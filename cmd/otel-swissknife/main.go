@@ -188,6 +188,9 @@ func start(cfg *config.Config, configPath string) (*app, error) {
 	if err := a.pipe.SetSampling(cfg.Sampling); err != nil {
 		return nil, err
 	}
+	if err := a.pipe.Clock.SetSettings(cfg.ClockSkew); err != nil {
+		return nil, err
+	}
 	a.recv = receiver.New(a.pipe)
 	for _, kind := range receiver.Kinds {
 		if err := a.recv.Apply(kind, *cfg.Receivers.Listeners()[kind]); err != nil {

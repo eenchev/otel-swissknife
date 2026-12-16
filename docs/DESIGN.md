@@ -19,6 +19,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Checks](checks.md) | schema and semantic-convention checks on the live data |
 | [Sampling](sampling.md) | opt-in head and tail sampling of the forwarded traces |
 | [Tail-sampling simulator](tail-sampling.md) | Collector tail_sampling policies run on captured traces |
+| [Clock-skew detector](clock-skew.md) | services whose clocks do not agree with the proxy |
 | [Backend limits](limits.md) | data over the limits of a backend: request size, attribute length, label count |
 | [Cardinality explorer](cardinality.md) | series for each metric and the attributes that cause them |
 | [Trace view](trace-view.md) | waterfall, log and trace correlation, exemplars |

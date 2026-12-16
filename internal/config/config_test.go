@@ -214,3 +214,14 @@ func TestLimitsValidate(t *testing.T) {
 		t.Errorf("want a max_metric_labels error, got %v", err)
 	}
 }
+
+func TestClockSkewValidate(t *testing.T) {
+	c := Default()
+	if err := c.Validate(); err != nil || c.ClockSkew != DefaultClockSkew() {
+		t.Fatalf("defaults %+v %v", c.ClockSkew, err)
+	}
+	c.ClockSkew.FutureTolerance = -1
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "clock_skew") {
+		t.Errorf("want a clock_skew error, got %v", err)
+	}
+}

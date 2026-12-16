@@ -73,6 +73,7 @@ func (s *Server) liveConfig() *config.Config {
 	cfg.Destinations = s.P.Forward.Configs()
 	cfg.Processors = s.P.Processors().Config()
 	cfg.Limits = s.P.Limits()
+	cfg.ClockSkew = s.P.Clock.Settings()
 	if smp := s.P.Sampler(); smp != nil {
 		cfg.Sampling = smp.Config()
 	}
@@ -153,7 +154,7 @@ func (s *Server) reloadConfig(r *http.Request) (any, error) {
 }
 
 // Reload reads the config file again and applies its receivers, response
-// mode, destinations, processors, limits and sampling. SIGHUP and the reload endpoint call
+// mode, destinations, processors, limits, sampling and clock-skew settings. SIGHUP and the reload endpoint call
 // it.
 func (s *Server) Reload() error {
 	f, err := s.file()
@@ -190,6 +191,9 @@ func (s *Server) Reload() error {
 		return badRequest(err)
 	}
 	if err := s.P.SetSampling(cfg.Sampling); err != nil {
+		return badRequest(err)
+	}
+	if err := s.P.Clock.SetSettings(cfg.ClockSkew); err != nil {
 		return badRequest(err)
 	}
 	return nil

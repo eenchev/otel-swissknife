@@ -41,6 +41,7 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **Backend limits**: Set the limits of your backend (request size, attribute length, attribute and label count, log body size). The proxy shows the data over a limit before the backend rejects it. See [Backend limits](docs/limits.md).
 - **Sampling**: Optional head sampling (a percentage of traces) and tail sampling (Collector `tail_sampling` policies) of the forwarded traces. See [Sampling](docs/sampling.md).
 - **Tail-sampling simulator**: Run the policies of the Collector `tail_sampling` processor on captured traces. See which traces the Collector would keep, and why. See [Tail-sampling simulator](docs/tail-sampling.md).
+- **Clock-skew detector**: Find the services that send data with a time in the future, or much older than its arrival. See [Clock-skew detector](docs/clock-skew.md).
 - **Cardinality explorer**: Find the metric attributes that cause too many series, and see their top values. See [Cardinality explorer](docs/cardinality.md).
 - **Trace view**: A waterfall for each trace shows the related logs and the metric exemplars that refer to the trace. See [Trace view](docs/trace-view.md).
 - **Protocol bridges**: The proxy accepts Zipkin, Jaeger (HTTP, gRPC and the UDP agent) and Prometheus remote write 1.0 and 2.0 (with native histograms), and changes the data to OTLP. See [Protocol bridges](docs/protocol-bridges.md).

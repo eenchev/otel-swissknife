@@ -272,6 +272,37 @@ func (s *Server) checkRoutes(h func(string, func(*http.Request) (any, error))) {
 	h("GET /api/v1/cardinality", s.cardinality)
 	h("GET /api/v1/cardinality/metric", s.cardinalityMetric)
 	h("DELETE /api/v1/cardinality", s.resetCardinality)
+	h("GET /api/v1/clockskew", s.clockSkew)
+	h("DELETE /api/v1/clockskew", s.resetClockSkew)
+	h("PUT /api/v1/clockskew/settings", s.autosaved(s.updateClockSkew))
+}
+
+// clockSkew takes an optional ?signal=.
+func (s *Server) clockSkew(r *http.Request) (any, error) {
+	var sig model.Signal
+	if q := r.URL.Query().Get("signal"); q != "" {
+		var err error
+		if sig, err = model.ParseSignal(q); err != nil {
+			return nil, badRequest(err)
+		}
+	}
+	return s.P.Clock.Report(sig), nil
+}
+
+func (s *Server) resetClockSkew(*http.Request) (any, error) {
+	s.P.Clock.Reset()
+	return map[string]bool{"ok": true}, nil
+}
+
+func (s *Server) updateClockSkew(r *http.Request) (any, error) {
+	var c config.ClockSkew
+	if err := decode(r, &c); err != nil {
+		return nil, err
+	}
+	if err := s.P.Clock.SetSettings(c); err != nil {
+		return nil, badRequest(err)
+	}
+	return s.P.Clock.Settings(), nil
 }
 
 func (s *Server) limits(*http.Request) (any, error) { return s.P.Limits(), nil }
