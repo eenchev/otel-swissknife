@@ -33,6 +33,7 @@ flowchart LR
 - **Edit, resend, compose**: change captured data or build custom OTLP and send it to a backend. See [Edit, resend and compose](docs/resend-and-composer.md).
 - **Checks**: flags a missing `service.name`, wrong attribute types and deprecated or non-standard names as data passes. See [Checks](docs/checks.md).
 - **Cardinality explorer**: see which metric attributes make series explode, with their top values. See [Cardinality explorer](docs/cardinality.md).
+- **Trace view**: a waterfall per trace, with its logs and the metric exemplars that point to it, and links between them. See [Trace view](docs/trace-view.md).
 - **Fault injection**: add latency, errors, timeouts or partial success per destination to test exporter retries. See [Fault injection](docs/fault-injection.md).
 - **Runs anywhere**: one binary, Docker, Kubernetes sidecar or gateway. See [Operations](docs/operations.md).
 

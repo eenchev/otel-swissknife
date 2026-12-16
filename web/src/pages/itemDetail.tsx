@@ -3,64 +3,11 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { KV, Seg } from "../components/ui";
-import { api } from "../lib/api";
 import { fromCapture, openInComposer } from "../lib/compose";
 import { orDash, show } from "../lib/format";
 import type { Attrs, CaptureInfo, CapturedItem, ComposeLoad } from "../lib/types";
 import { RequestDetail } from "./requests";
-
-interface Span {
-  r: CapturedItem;
-  start: number;
-  end: number;
-}
-
-function spans(items: CapturedItem[]): Span[] {
-  return items
-    .filter((r) => r.signal === "traces" && typeof r.item.start_time === "string")
-    .map((r) => ({
-      r,
-      start: Date.parse(String(r.item.start_time)),
-      end: Date.parse(String(r.item.end_time)),
-    }))
-    .sort((a, b) => a.start - b.start);
-}
-
-export function Waterfall({ items }: { items: CapturedItem[] }): JSX.Element {
-  const list = spans(items);
-  if (!list.length) {
-    return (
-      <div class="hint" style={{ marginTop: "8px" }}>
-        {items.length} items of this trace are in the capture (no spans with timing).
-      </div>
-    );
-  }
-  const t0 = Math.min(...list.map((s) => s.start));
-  const total = Math.max(Math.max(...list.map((s) => s.end)) - t0, 1);
-  const pct = (v: number): string => String((v / total) * 100) + "%";
-  return (
-    <div style={{ marginTop: "10px" }}>
-      <div class="hint">
-        {list.length} spans of this trace in the capture · {total} ms
-      </div>
-      <div class="waterfall" style={{ marginTop: "6px" }}>
-        {list.map((s) => (
-          <div key={s.r.seq} class="wf-row" title={s.r.name}>
-            <span class="wf-name">
-              {s.r.service} · {s.r.name}
-            </span>
-            <div class="wf-track">
-              <div
-                class={s.r.error ? "wf-bar err" : "wf-bar"}
-                style={{ left: pct(s.start - t0), width: pct(s.end - s.start) }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
+import { signalHref, traceHref } from "./trace";
 
 const KIND_TITLE = { traces: "Span", metrics: "Data point", logs: "Log record" };
 
@@ -74,19 +21,55 @@ interface Event {
   attributes?: Attrs;
 }
 
-function Fields(props: {
-  r: CapturedItem;
-  capture: CaptureInfo;
-  onTrace: (t: string) => void;
-}): JSX.Element {
-  const { r, capture } = props;
-  const [trace, setTrace] = useState<{ items: CapturedItem[] } | null>(null);
-  const { attributes, events, links, ...rest } = r.item;
+interface Exemplar {
+  time?: string;
+  value?: number;
+  trace_id?: string;
+  span_id?: string;
+  attributes?: Attrs;
+}
+
+// Exemplars lists a data point's exemplars, linked to their traces.
+export function Exemplars({ list }: { list: unknown }): JSX.Element | null {
+  const exs = Array.isArray(list) ? (list as Exemplar[]) : [];
+  if (!exs.length) {
+    return null;
+  }
+  return (
+    <>
+      <div class="section-title">Exemplars ({exs.length})</div>
+      <table>
+        <tbody>
+          {exs.map((e, i) => (
+            <tr key={i}>
+              <td class="mono small">{orDash(e.time)}</td>
+              <td class="num">{show(e.value)}</td>
+              <td class="mono small">
+                {e.trace_id ? (
+                  <a href={traceHref(e.trace_id, e.span_id)} title="Open in the trace view">
+                    {e.trace_id}
+                  </a>
+                ) : (
+                  "no trace"
+                )}
+              </td>
+              <td class="mono small hint">{orDash(e.span_id)}</td>
+              <td class="small">
+                <KV obj={e.attributes} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+function Fields(props: { r: CapturedItem; onTrace: (t: string) => void }): JSX.Element {
+  const { r } = props;
+  const { attributes, events, links, exemplars, ...rest } = r.item;
   const evs = Array.isArray(events) ? (events as Event[]) : [];
   const lks = Array.isArray(links) ? links : [];
-  const loadTrace = async (): Promise<void> => {
-    setTrace(await api(`/captures/${capture.id}/traces/${r.trace_id ?? ""}`));
-  };
   return (
     <>
       <div class="section-title">{KIND_TITLE[r.signal]}</div>
@@ -97,7 +80,13 @@ function Fields(props: {
       </div>
       {r.trace_id && (
         <div class="inline" style={{ marginTop: "8px" }}>
-          <button onClick={() => void loadTrace()}>Show this trace's items in capture</button>
+          <button
+            onClick={() => {
+              location.hash = traceHref(r.trace_id ?? "");
+            }}
+          >
+            Open trace view
+          </button>
           <button
             class="ghost"
             onClick={() => {
@@ -106,9 +95,12 @@ function Fields(props: {
           >
             Filter list by trace
           </button>
+          <a href={signalHref(r.signal === "logs" ? "traces" : "logs", r.trace_id)}>
+            {r.signal === "logs" ? "Spans of this trace" : "Logs of this trace"}
+          </a>
         </div>
       )}
-      {trace && <Waterfall items={trace.items} />}
+      <Exemplars list={exemplars} />
       <div class="section-title">Attributes</div>
       <KV obj={attributes as Attrs | undefined} />
       {evs.length > 0 && <div class="section-title">Events ({evs.length})</div>}
@@ -194,7 +186,7 @@ export function ItemDetail(props: {
           {JSON.stringify(r, null, 2)}
         </pre>
       ) : (
-        <Fields r={r} capture={capture} onTrace={props.onTrace} />
+        <Fields r={r} onTrace={props.onTrace} />
       )}
     </div>
   );

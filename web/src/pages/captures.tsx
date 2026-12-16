@@ -131,6 +131,7 @@ type Editing = null | "new" | CaptureInfo;
 export function Captures(props: {
   signal: Signal;
   initial: string | null;
+  trace?: string;
   live: boolean;
 }): JSX.Element {
   const { signal, initial, live } = props;
@@ -192,7 +193,15 @@ export function Captures(props: {
           }}
         />
       )}
-      {cur && <ItemBrowser key={cur.id} capture={cur} signal={signal} live={live} />}
+      {cur && (
+        <ItemBrowser
+          key={cur.id + (props.trace ?? "")}
+          capture={cur}
+          signal={signal}
+          trace={props.trace}
+          live={live}
+        />
+      )}
     </div>
   );
 }

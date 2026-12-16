@@ -208,6 +208,7 @@ export interface CapturedItem {
   type: string;
   error?: boolean;
   trace_id?: string;
+  exemplar_trace_ids?: string[];
   item: Attrs;
   resource: Attrs;
   scope: { name?: string; version?: string; attributes?: Attrs };

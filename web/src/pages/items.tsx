@@ -205,10 +205,16 @@ function emptyText(c: CaptureInfo): string {
 export function ItemBrowser(props: {
   capture: CaptureInfo;
   signal: Signal;
+  trace?: string;
   live: boolean;
 }): JSX.Element {
   const { capture, signal, live } = props;
-  const [f, setF] = useState<Query>({ q: "", status: "", errorsOnly: false, traceId: "" });
+  const [f, setF] = useState<Query>({
+    q: "",
+    status: "",
+    errorsOnly: false,
+    traceId: props.trace ?? "",
+  });
   const [open, setOpen] = useState<CapturedItem | null>(null);
   const [follow, setFollow] = useState(true);
   const q = useDebounced(f.q, 300);

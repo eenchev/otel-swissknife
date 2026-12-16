@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/hex"
+	"slices"
 	"strings"
 	"time"
 
@@ -278,8 +279,8 @@ func spanMap(sp *tracepb.Span) map[string]any {
 	links := make([]map[string]any, 0, len(sp.GetLinks()))
 	for _, l := range sp.GetLinks() {
 		links = append(links, map[string]any{
-			"trace_id":    hexID(l.GetTraceId()),
-			"span_id":     hexID(l.GetSpanId()),
+			keyTraceID:    hexID(l.GetTraceId()),
+			keySpanID:     hexID(l.GetSpanId()),
 			keyAttributes: AttrsToMap(l.GetAttributes()),
 		})
 	}
@@ -290,8 +291,8 @@ func spanMap(sp *tracepb.Span) map[string]any {
 	return map[string]any{
 		"name":           sp.GetName(),
 		"kind":           spanKind(sp.GetKind()),
-		"trace_id":       hexID(sp.GetTraceId()),
-		"span_id":        hexID(sp.GetSpanId()),
+		keyTraceID:       hexID(sp.GetTraceId()),
+		keySpanID:        hexID(sp.GetSpanId()),
 		"parent_span_id": hexID(sp.GetParentSpanId()),
 		"trace_state":    sp.GetTraceState(),
 		"start_time":     ts(sp.GetStartTimeUnixNano()),
@@ -367,7 +368,7 @@ func numberPointMap(out map[string]any, p *metricspb.NumberDataPoint) {
 	case *metricspb.NumberDataPoint_AsDouble:
 		out["value"] = val.AsDouble
 	}
-	out["exemplars"] = len(p.GetExemplars())
+	out["exemplars"] = exemplarList(p.GetExemplars())
 }
 
 // setOpt sets out[k] when the optional field is present.
@@ -385,7 +386,7 @@ func histogramPointMap(out map[string]any, p *metricspb.HistogramDataPoint) {
 	setOpt(out, "max", p.Max)
 	out["bucket_counts"] = p.GetBucketCounts()
 	out["explicit_bounds"] = p.GetExplicitBounds()
-	out["exemplars"] = len(p.GetExemplars())
+	out["exemplars"] = exemplarList(p.GetExemplars())
 }
 
 func expHistogramPointMap(out map[string]any, p *metricspb.ExponentialHistogramDataPoint) {
@@ -398,7 +399,7 @@ func expHistogramPointMap(out map[string]any, p *metricspb.ExponentialHistogramD
 	out["zero_count"] = p.GetZeroCount()
 	out["positive"] = buckets(p.GetPositive())
 	out["negative"] = buckets(p.GetNegative())
-	out["exemplars"] = len(p.GetExemplars())
+	out["exemplars"] = exemplarList(p.GetExemplars())
 }
 
 func temporality(t metricspb.AggregationTemporality) string {
@@ -415,8 +416,8 @@ func logMap(lr *logspb.LogRecord) map[string]any {
 		"event_name":      lr.GetEventName(),
 		"body":            AnyToGo(lr.GetBody()),
 		keyAttributes:     AttrsToMap(lr.GetAttributes()),
-		"trace_id":        hexID(lr.GetTraceId()),
-		"span_id":         hexID(lr.GetSpanId()),
+		keyTraceID:        hexID(lr.GetTraceId()),
+		keySpanID:         hexID(lr.GetSpanId()),
 		"flags":           lr.GetFlags(),
 	}
 }
@@ -456,6 +457,47 @@ func (v *View) NumberValue() (float64, bool) {
 		return val.AsDouble, true
 	}
 	return 0, false
+}
+
+const (
+	keyTraceID = "trace_id"
+	keySpanID  = "span_id"
+)
+
+func exemplarList(exs []*metricspb.Exemplar) []map[string]any {
+	out := make([]map[string]any, 0, len(exs))
+	for _, e := range exs {
+		m := map[string]any{
+			"time":        ts(e.GetTimeUnixNano()),
+			keyTraceID:    hexID(e.GetTraceId()),
+			keySpanID:     hexID(e.GetSpanId()),
+			keyAttributes: AttrsToMap(e.GetFilteredAttributes()),
+		}
+		switch v := e.GetValue().(type) {
+		case *metricspb.Exemplar_AsInt:
+			m["value"] = v.AsInt
+		case *metricspb.Exemplar_AsDouble:
+			m["value"] = v.AsDouble
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+// ExemplarTraceIDs returns the distinct hex trace ids of a data point's
+// exemplars.
+func (v *View) ExemplarTraceIDs() []string {
+	p, ok := v.dp.(interface{ GetExemplars() []*metricspb.Exemplar })
+	if !ok {
+		return nil
+	}
+	var out []string
+	for _, e := range p.GetExemplars() {
+		if id := hexID(e.GetTraceId()); id != "" && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // TraceID returns the hex trace id of a span or log record.

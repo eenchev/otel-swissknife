@@ -46,7 +46,12 @@ export function SignalPage(props: {
         <Seg options={tabsFor(signal)} value={tab} onChange={setTab} />
       </div>
       {tab === "captures" && (
-        <Captures signal={signal} initial={query.get("capture")} live={live} />
+        <Captures
+          signal={signal}
+          initial={query.get("capture")}
+          trace={query.get("trace") ?? ""}
+          live={live}
+        />
       )}
       {tab === "requests" && <Requests signal={signal} live={live} />}
       {tab === "checks" && <Checks signal={signal} live={live} />}
