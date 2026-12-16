@@ -64,7 +64,5 @@ func TestNoDestinationsAnswersOK(t *testing.T) {
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
 		t.Fatalf("export with no destinations: %v", err)
 	}
-	if n := proxy.p.Stats.Get(model.Traces).Summary().Items; n != 2 {
-		t.Errorf("counted %d spans, want 2", n)
-	}
+	eventually(t, "both spans counted", func() bool { return proxy.p.Stats.Get(model.Traces).Summary().Items == 2 })
 }

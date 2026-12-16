@@ -77,7 +77,7 @@ func TestJaegerAgentUDP(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "backend got the span", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 1 })
-	if n := proxy.p.Stats.Get(model.Traces).Detail(1).ByTransport["jaeger-udp-binary"]; n != 1 {
-		t.Errorf("by transport %d", n)
-	}
+	eventually(t, "counted by transport", func() bool {
+		return proxy.p.Stats.Get(model.Traces).Detail(1).ByTransport["jaeger-udp-binary"] == 1
+	})
 }
