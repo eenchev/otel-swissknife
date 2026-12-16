@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -199,5 +200,17 @@ destinations:
 		if _, err := parse([]byte(body)); err == nil {
 			t.Errorf("%s: no error", name)
 		}
+	}
+}
+
+func TestLimitsValidate(t *testing.T) {
+	c := Default()
+	c.Limits = Limits{MaxRequestSize: 4 << 20, MaxAttributes: 128}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	c.Limits.MaxMetricLabels = -1
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "limits.max_metric_labels") {
+		t.Errorf("want a max_metric_labels error, got %v", err)
 	}
 }

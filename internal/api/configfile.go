@@ -72,6 +72,7 @@ func (s *Server) liveConfig() *config.Config {
 	}
 	cfg.Destinations = s.P.Forward.Configs()
 	cfg.Processors = s.P.Processors().Config()
+	cfg.Limits = s.P.Limits()
 	cfg.Captures = nil
 	for _, c := range s.P.Captures.List("") {
 		if !c.Tail {
@@ -149,7 +150,7 @@ func (s *Server) reloadConfig(r *http.Request) (any, error) {
 }
 
 // Reload reads the config file again and applies its receivers, response
-// mode, destinations and processors. SIGHUP and the reload endpoint call
+// mode, destinations, processors and limits. SIGHUP and the reload endpoint call
 // it.
 func (s *Server) Reload() error {
 	f, err := s.file()
@@ -180,6 +181,9 @@ func (s *Server) Reload() error {
 		return badRequest(err)
 	}
 	if err := s.P.SetProcessors(cfg.Processors); err != nil {
+		return badRequest(err)
+	}
+	if err := s.P.SetLimits(cfg.Limits); err != nil {
 		return badRequest(err)
 	}
 	return nil

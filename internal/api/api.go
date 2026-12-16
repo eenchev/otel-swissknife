@@ -71,11 +71,7 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/v1/requests/{signal}", s.requests)
 	h("DELETE /api/v1/requests/{signal}", s.clearRequests)
 	h("GET /api/v1/meta/{signal}", s.meta)
-	h("GET /api/v1/checks/{signal}", s.checks)
-	h("DELETE /api/v1/checks/{signal}", s.resetChecks)
-	h("GET /api/v1/cardinality", s.cardinality)
-	h("GET /api/v1/cardinality/metric", s.cardinalityMetric)
-	h("DELETE /api/v1/cardinality", s.resetCardinality)
+	s.checkRoutes(h)
 
 	h("GET /api/v1/captures", s.listCaptures)
 	h("POST /api/v1/captures", s.createCapture)
@@ -262,6 +258,30 @@ func (s *Server) resetChecks(r *http.Request) (any, error) {
 	}
 	s.P.Checks[sig].Reset()
 	return map[string]bool{"ok": true}, nil
+}
+
+// checkRoutes are the checks, backend limits and cardinality routes.
+func (s *Server) checkRoutes(h func(string, func(*http.Request) (any, error))) {
+	h("GET /api/v1/checks/{signal}", s.checks)
+	h("DELETE /api/v1/checks/{signal}", s.resetChecks)
+	h("GET /api/v1/limits", s.limits)
+	h("PUT /api/v1/limits", s.autosaved(s.updateLimits))
+	h("GET /api/v1/cardinality", s.cardinality)
+	h("GET /api/v1/cardinality/metric", s.cardinalityMetric)
+	h("DELETE /api/v1/cardinality", s.resetCardinality)
+}
+
+func (s *Server) limits(*http.Request) (any, error) { return s.P.Limits(), nil }
+
+func (s *Server) updateLimits(r *http.Request) (any, error) {
+	var l config.Limits
+	if err := decode(r, &l); err != nil {
+		return nil, err
+	}
+	if err := s.P.SetLimits(l); err != nil {
+		return nil, badRequest(err)
+	}
+	return s.P.Limits(), nil
 }
 
 func (s *Server) cardinality(*http.Request) (any, error) { return s.P.Cardinality.Overview(), nil }

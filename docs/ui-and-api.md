@@ -32,5 +32,6 @@ REST API in `/api/v1`, with JSON:
 - `GET /captures/{id}/export` (OTLP JSON)
 - `GET /tail/{signal}` (SSE stream of live items), `GET /stats/stream` (SSE of stats each second)
 - `GET /config` (the effective configuration, with secrets hidden)
+- `GET/DELETE /checks/{signal}`, `GET/PUT /limits` (see [Checks](checks.md) and [Backend limits](limits.md))
 
 Router: Go 1.22+ `net/http` `ServeMux` patterns. A framework is not necessary. SSE uses plain HTTP.

@@ -1,4 +1,4 @@
-// Schema and semantic-convention issues seen in a signal's data.
+// Schema, semantic-convention and backend-limit issues seen in a signal's data.
 import type { JSX } from "preact";
 
 import { ErrorBanner, Loading, Pill } from "../components/ui";
@@ -6,6 +6,7 @@ import { api } from "../lib/api";
 import { ago, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { CheckIssue, CheckReport, Signal } from "../lib/types";
+import { LimitsForm } from "./limitsForm";
 
 const RULES: Record<string, string> = {
   missing_service_name: "missing service.name",
@@ -14,17 +15,28 @@ const RULES: Record<string, string> = {
   non_standard_name: "non-standard name",
   invalid_metric_name: "invalid metric name",
   invalid_id: "invalid id",
+  request_too_large: "request too large",
+  attribute_name_too_long: "name too long",
+  attribute_value_too_long: "value too long",
+  too_many_attributes: "too many attributes",
+  too_many_labels: "too many labels",
+  log_body_too_large: "log body too large",
 };
+
+const PILL: Record<string, string> = { error: "error", warning: "warn", limit: "failing" };
 
 function IssueRow({ is }: { is: CheckIssue }): JSX.Element {
   return (
     <tr>
       <td>
-        <Pill state={is.level === "error" ? "error" : "warn"}>{RULES[is.rule] ?? is.rule}</Pill>
+        <Pill state={PILL[is.level] ?? "warn"}>{RULES[is.rule] ?? is.rule}</Pill>
       </td>
       <td class="small">{is.where}</td>
       <td class="mono trunc">{is.subject}</td>
-      <td class="small">{is.detail}</td>
+      <td class="small">
+        {is.detail}
+        {is.max ? <div class="hint">largest: {fmtNum(is.max)}</div> : null}
+      </td>
       <td class="small trunc">
         {is.services.join(", ") || "–"}
         <div class="hint trunc">e.g. {is.example || "–"}</div>
@@ -51,38 +63,41 @@ export function Checks(props: { signal: Signal; live: boolean }): JSX.Element {
     reload();
   };
   return (
-    <div class="card flush">
-      <div class="head">
-        <h3>
-          Schema & semantic-convention checks · {fmtNum(rep.checked)} items checked
-          {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} more not listed`}
-        </h3>
-        <button class="ghost small" onClick={() => void clear()}>
-          Clear
-        </button>
+    <div class="stack">
+      <LimitsForm />
+      <div class="card flush">
+        <div class="head">
+          <h3>
+            Schema, semantic-convention & limit checks · {fmtNum(rep.checked)} items checked
+            {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} more not listed`}
+          </h3>
+          <button class="ghost small" onClick={() => void clear()}>
+            Clear
+          </button>
+        </div>
+        {rep.issues.length === 0 ? (
+          <div class="empty">No issues found.</div>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Check</th>
+                <th>Where</th>
+                <th>Name</th>
+                <th>Problem</th>
+                <th>Services</th>
+                <th class="num">Count</th>
+                <th>Last seen</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rep.issues.map((is) => (
+                <IssueRow key={is.rule + is.where + is.subject + is.detail} is={is} />
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
-      {rep.issues.length === 0 ? (
-        <div class="empty">No issues found.</div>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Check</th>
-              <th>Where</th>
-              <th>Name</th>
-              <th>Problem</th>
-              <th>Services</th>
-              <th class="num">Count</th>
-              <th>Last seen</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rep.issues.map((is) => (
-              <IssueRow key={is.rule + is.where + is.subject + is.detail} is={is} />
-            ))}
-          </tbody>
-        </table>
-      )}
     </div>
   );
 }

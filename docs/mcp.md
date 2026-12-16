@@ -136,7 +136,8 @@ Read tools (always available):
 | `list_receivers`, `list_destinations` | The receivers and destinations, with state and counters. The secrets are redacted. |
 | `list_captures`, `get_capture_items`, `get_capture_item` | The captures and their items. The live tail of a signal is `tail-traces`, `tail-metrics` or `tail-logs`. Filter by text, trace ID or errors. |
 | `get_trace` | All spans of one trace, with the related logs. |
-| `get_cardinality`, `get_checks` | Metric cardinality, and the problems that the schema checks found. |
+| `get_cardinality`, `get_checks` | Metric cardinality, and the problems that the schema and limit checks found. |
+| `get_limits` | The backend limits that the checks use (see [Backend limits](limits.md)). |
 | `get_processors`, `preview_processors` | The OTTL transforms and filters, and a test of draft steps on captured items. |
 | `get_settings`, `get_config_file`, `list_replays` | Settings, config file status and replays. |
 | `lint_collector_config`, `lint_ottl` | Check a Collector config or OTTL (see [Collector config lint](collector-lint.md)). |
@@ -150,6 +151,7 @@ Write tools (not available when `read_only: true`):
 | `add_blackhole`, `update_destination`, `destination_action`, `delete_destination` | Add a black hole, change the settings of a destination, enable, disable or remove it. The endpoint and the credentials cannot change (see [Config reload](config-reload.md)). |
 | `receiver_action` | Enable or disable a receiver. |
 | `set_processors` | Replace the OTTL transforms and filters. |
+| `set_limits` | Replace the backend limits (see [Backend limits](limits.md)). |
 | `update_settings`, `reset_stats` | Change the settings, and set the counters of a signal to zero. |
 | `start_replay`, `stop_replay` | Replay a capture to a configured destination (see [Record and replay](replay.md)). |
 | `send_otlp` | Send a composed OTLP request to a configured destination. |

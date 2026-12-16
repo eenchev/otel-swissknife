@@ -1,18 +1,21 @@
 // Package checks flags schema and semantic-convention problems in the
 // data that passes: a missing service.name, attributes of the wrong type,
-// deprecated or badly formed names, invalid ids. It keeps one counter
-// per distinct problem.
+// deprecated or badly formed names, invalid ids. It also flags data over
+// the configured backend limits (limits.go). It keeps one counter per
+// distinct problem.
 package checks
 
 import (
 	"cmp"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
+	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -35,15 +38,18 @@ const (
 type Issue struct {
 	Rule string `json:"rule"`
 	// Level is "error" for data that breaks the spec or semantic
-	// conventions, "warning" for names that should change.
+	// conventions, "warning" for names that should change, "limit" for
+	// data over a backend limit.
 	Level string `json:"level"`
 	// Where is resource, span, data point, log or metric.
 	Where   string `json:"where"`
 	Subject string `json:"subject"` // attribute key, metric name or id field
 	Detail  string `json:"detail"`
 	// Example is the name of the last item that had the problem.
-	Example   string    `json:"example"`
-	Services  []string  `json:"services"`
+	Example  string   `json:"example"`
+	Services []string `json:"services"`
+	// Max is the largest size or count seen, for a limit issue.
+	Max       int       `json:"max,omitempty"`
 	Count     uint64    `json:"count"`
 	FirstSeen time.Time `json:"first_seen"`
 	LastSeen  time.Time `json:"last_seen"`
@@ -64,20 +70,25 @@ type Checker struct {
 	issues   map[string]*Issue
 	checked  uint64
 	overflow uint64
+	// limitHits counts hits per limit rule; Reset keeps it.
+	limitHits map[string]uint64
+	limits    atomic.Pointer[config.Limits]
 }
 
 // New returns an empty checker.
-func New() *Checker { return &Checker{issues: map[string]*Issue{}} }
+func New() *Checker { return &Checker{issues: map[string]*Issue{}, limitHits: map[string]uint64{}} }
 
 // Session checks the items of one request. Not safe for concurrent use.
 type Session struct {
 	c       *Checker
 	lastRes *resourcepb.Resource
 	items   uint64
+	size    int // request bytes, uncompressed
+	lim     config.Limits
 }
 
-// Begin starts checking one request.
-func (c *Checker) Begin() *Session { return &Session{c: c} }
+// Begin starts checking one request of size bytes (uncompressed).
+func (c *Checker) Begin(size int) *Session { return &Session{c: c, size: size, lim: c.Limits()} }
 
 // Done adds the session's item count.
 func (s *Session) Done() {
@@ -89,11 +100,15 @@ func (s *Session) Done() {
 // Item checks one item; each resource is checked once per request.
 func (s *Session) Item(v *model.View) {
 	s.items++
+	if s.items == 1 {
+		s.limitRequest(v)
+	}
 	if v.Resource != s.lastRes || s.items == 1 {
 		s.lastRes = v.Resource
 		s.resource(v)
 	}
 	s.attrs(v, itemWhere(v.Signal), v.Attrs)
+	s.limitItem(v, itemWhere(v.Signal))
 	switch v.Signal {
 	case model.Traces:
 		s.ids(v, v.Span().GetTraceId(), v.Span().GetSpanId(), false)
@@ -114,6 +129,7 @@ func (s *Session) resource(v *model.View) {
 			"every resource needs service.name; backends show such data as unknown_service")
 	}
 	s.attrs(v, "resource", attrs)
+	s.limitAttrs(v, "resource", attrs, TooManyAttrs, s.lim.MaxAttributes)
 }
 
 func (s *Session) attrs(v *model.View, where string, kvs []*commonpb.KeyValue) {
@@ -190,18 +206,29 @@ func kind(v *commonpb.AnyValue) string {
 }
 
 func level(rule string) string {
-	if rule == Deprecated || rule == BadName {
+	switch {
+	case rule == Deprecated || rule == BadName:
 		return "warning"
+	case slices.Contains(LimitRules, rule):
+		return "limit"
 	}
 	return "error"
 }
 
 func (s *Session) add(v *model.View, rule, where, subject, detail string) {
+	s.addMax(v, rule, where, subject, detail, 0)
+}
+
+// addMax adds one issue; size is the size or count seen, for limit rules.
+func (s *Session) addMax(v *model.View, rule, where, subject, detail string, size int) {
 	c := s.c
 	key := rule + "\x00" + where + "\x00" + subject + "\x00" + detail
 	now := time.Now()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if size > 0 {
+		c.limitHits[rule]++
+	}
 	is, ok := c.issues[key]
 	if !ok {
 		if len(c.issues) >= maxIssues {
@@ -214,6 +241,7 @@ func (s *Session) add(v *model.View, rule, where, subject, detail string) {
 		c.issues[key] = is
 	}
 	is.Count++
+	is.Max = max(is.Max, size)
 	is.LastSeen = now
 	is.Example = v.Name
 	if svc := v.Service(); svc != "" && len(is.Services) < maxServices && !slices.Contains(is.Services, svc) {

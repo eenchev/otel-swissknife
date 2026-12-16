@@ -1,0 +1,25 @@
+# Flags data that is over the limits of the backends before they reject it.
+# The values are the defaults of Grafana Mimir and Loki. They can change
+# between versions: compare them with the documentation of your version.
+# The Checks tab of each signal page shows the problems. See docs/limits.md.
+receivers:
+  grpc: {listen: "0.0.0.0:4317"}
+  http: {listen: "0.0.0.0:4318"}
+
+destinations:
+  - name: collector
+    endpoint: collector:4317
+    protocol: grpc
+    tls: {insecure: true}
+    primary: true
+
+limits:
+  # gRPC servers accept 4 MiB by default.
+  max_request_size: 4MiB
+  # Mimir and Loki: label name 1024 bytes, label value 2048 bytes.
+  max_attribute_name_length: 1024
+  max_attribute_value_length: 2048
+  # Mimir: 30 labels per series. The backend adds __name__, job and instance.
+  max_metric_labels: 27
+  # Loki: 256 KB for each log line.
+  max_log_body_size: 256KB
