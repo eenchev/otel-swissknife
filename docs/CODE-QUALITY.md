@@ -59,6 +59,23 @@ The CI job `web-lint` runs when `web/package.json` exists. This file must supply
 
 To run these checks on your computer, run `make web-lint`.
 
+## Test coverage
+
+The `test` job measures the total statement coverage of all Go packages with `-coverpkg=./...`. Thus the end-to-end tests in `internal/e2e` count for each package that they run. The job fails when the total is less than `COVERAGE_MIN` in the `Makefile`.
+
+| Item | Value |
+|---|---|
+| Minimum now (`COVERAGE_MIN`) | 65% |
+| Target | 80% |
+
+Each new feature must come with tests that keep the total at or above the minimum. Increase `COVERAGE_MIN` in steps to the target when the total increases. Do not decrease it.
+
+To measure the coverage on your computer, run `make cover`. To see each function, run `go tool cover -func=coverage.out`.
+
+## Documents
+
+A Markdown document has a maximum of 800 lines (`DOC_MAX_LINES` in the `Makefile`). The CI job `docs` checks each `.md` file that git tracks, but not `CHANGELOG.md`. When a document is longer, make it shorter or divide it into more documents. To run the check on your computer, run `make doc-length`.
+
 ## Pre-commit hook
 
 Run `make hooks` one time for each clone. This sets git to use [`.githooks/pre-commit`](../.githooks/pre-commit). When Go files are staged, the hook runs `make lint`. When files in `web/` are staged, the hook runs the web checks.
