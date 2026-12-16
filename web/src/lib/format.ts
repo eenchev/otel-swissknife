@@ -1,0 +1,107 @@
+// Number, size and time formatting for the UI.
+
+export function fmtNum(n: number | null | undefined, digits = 1): string {
+  if (n === null || n === undefined || Number.isNaN(n)) {
+    return "–";
+  }
+  const abs = Math.abs(n);
+  if (abs >= 1e9) {
+    return (n / 1e9).toFixed(digits) + "G";
+  }
+  if (abs >= 1e6) {
+    return (n / 1e6).toFixed(digits) + "M";
+  }
+  if (abs >= 1e4) {
+    return (n / 1e3).toFixed(digits) + "k";
+  }
+  if (Number.isInteger(n)) {
+    return n.toLocaleString();
+  }
+  return n.toFixed(abs < 10 ? 2 : 1);
+}
+
+export function fmtBytes(bytes: number | undefined): string {
+  if (!bytes) {
+    return "0 B";
+  }
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+  let n = bytes;
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  return (i === 0 ? String(n) : n.toFixed(1)) + " " + (units[i] ?? "");
+}
+
+export function fmtTime(t: string | undefined): string {
+  if (!t) {
+    return "–";
+  }
+  const d = new Date(t);
+  return (
+    d.toLocaleTimeString([], { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0")
+  );
+}
+
+export function ago(t: string | undefined, now = Date.now()): string {
+  if (!t) {
+    return "never";
+  }
+  const s = (now - new Date(t).getTime()) / 1000;
+  if (s < 2) {
+    return "just now";
+  }
+  if (s < 60) {
+    return String(Math.round(s)) + "s ago";
+  }
+  if (s < 3600) {
+    return String(Math.round(s / 60)) + "m ago";
+  }
+  return String(Math.round(s / 3600)) + "h ago";
+}
+
+export function fmtMs(ms: number | undefined): string {
+  return ms ? ms.toFixed(1) + " ms" : "–";
+}
+
+// show renders an attribute value: objects as JSON, the rest as text.
+export function show(v: unknown): string {
+  if (typeof v === "object" && v !== null) {
+    return JSON.stringify(v);
+  }
+  return String(v);
+}
+
+// parseHeaders reads "key: value" lines.
+export function parseHeaders(text: string): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    const i = line.indexOf(":");
+    if (i > 0) {
+      headers[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+    }
+  }
+  return headers;
+}
+
+export function splitList(text: string, sep: string | RegExp): string[] {
+  return text
+    .split(sep)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function prettyJSON(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text;
+  }
+}
+
+// orDash shows "–" for a missing or empty text.
+export function orDash(s: string | undefined): string {
+  return s === undefined || s === "" ? "–" : s;
+}

@@ -1,17 +1,16 @@
-// Package ui embeds the web UI (Preact + htm, no build step).
+// Package ui serves the web UI: the Preact + TypeScript app in web/, built
+// with `npm run build` into web/dist, which is committed and embedded.
 package ui
 
 import (
-	"embed"
 	"io/fs"
+
+	"github.com/eenchev/otel-swissknife/web"
 )
 
-//go:embed static
-var static embed.FS
-
-// FS returns the UI files rooted at static/.
+// FS returns the built UI files, rooted at web/dist.
 func FS() fs.FS {
-	sub, err := fs.Sub(static, "static")
+	sub, err := fs.Sub(web.Dist, "dist")
 	if err != nil {
 		panic(err)
 	}

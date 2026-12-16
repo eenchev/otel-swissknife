@@ -1,0 +1,72 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
+
+import type { ConfigFile } from "../lib/types";
+import { ConfigFileCard } from "./settings";
+
+function file(p: Partial<ConfigFile>): ConfigFile {
+  return {
+    path: "/etc/osk.yaml",
+    writable: true,
+    changed_on_disk: false,
+    modified: true,
+    diff: [
+      { op: " ", text: "destinations:" },
+      { op: "+", text: "  - name: mirror" },
+    ],
+    ...p,
+  };
+}
+
+function mockFetch(responses: Record<string, { status?: number; body: unknown }>): string[] {
+  const calls: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      const r = responses[url] ?? { status: 404, body: { error: "no" } };
+      return Promise.resolve(new Response(JSON.stringify(r.body), { status: r.status ?? 200 }));
+    }),
+  );
+  return calls;
+}
+
+describe("ConfigFileCard", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("shows unsaved changes and saves", async () => {
+    const calls = mockFetch({
+      "/api/v1/config/file": { body: file({}) },
+      "/api/v1/config/save": { body: file({ modified: false }) },
+    });
+    render(<ConfigFileCard live={false} onReloaded={() => undefined} />);
+    await screen.findByText("unsaved changes");
+    fireEvent.click(screen.getByText(/Show changes \(1\)/));
+    expect(screen.getByText(/name: mirror/).className).toBe("add");
+    fireEvent.click(screen.getByText("Save to config file"));
+    await screen.findByText(/Saved\./);
+    expect(calls).toContain("POST /api/v1/config/save");
+  });
+
+  it("offers overwrite on a conflict", async () => {
+    mockFetch({
+      "/api/v1/config/file": { body: file({ changed_on_disk: true }) },
+      "/api/v1/config/save": { status: 409, body: { error: "changed on disk" } },
+    });
+    render(<ConfigFileCard live={false} onReloaded={() => undefined} />);
+    fireEvent.click(await screen.findByText("Save to config file"));
+    await screen.findByText("Overwrite anyway");
+  });
+
+  it("disables Save for a read-only file", async () => {
+    mockFetch({
+      "/api/v1/config/file": { body: file({ writable: false, reason: "file is read-only" }) },
+    });
+    render(<ConfigFileCard live={false} onReloaded={() => undefined} />);
+    await screen.findByText(/Save is not available: file is read-only/);
+    await waitFor(() => {
+      expect(screen.getByText("Save to config file").closest("button")?.disabled).toBe(true);
+    });
+  });
+});

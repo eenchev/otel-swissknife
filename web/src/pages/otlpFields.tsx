@@ -1,0 +1,260 @@
+// The fields of an OTLP backend destination.
+import type { JSX } from "preact";
+
+import { Check, SignalChecks } from "../components/ui";
+import { inputValue } from "../lib/hooks";
+import type { DestConfig } from "../lib/types";
+import { SIGNALS } from "../lib/types";
+
+type Set = (p: Partial<DestConfig>) => void;
+
+export interface LBForm {
+  on: boolean;
+  routing: string;
+  dns: string;
+  endpointsText: string;
+}
+
+export function PrimaryCheck({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
+  return (
+    <>
+      <SignalChecks
+        all={SIGNALS}
+        value={f.signals}
+        onChange={(signals) => {
+          set({ signals });
+        }}
+      />
+      <Check
+        checked={f.primary}
+        onChange={(primary) => {
+          set({ primary });
+        }}
+      >
+        primary (clients get its answer)
+      </Check>
+    </>
+  );
+}
+
+interface Props {
+  f: DestConfig;
+  set: Set;
+  lb: LBForm;
+  setLb: (lb: LBForm) => void;
+  headers: string;
+  setHeaders: (h: string) => void;
+}
+
+function retryValue(enabled: boolean | null): string {
+  if (enabled === null) {
+    return "default";
+  }
+  return enabled ? "on" : "off";
+}
+
+function retryEnabled(v: string): boolean | null {
+  return v === "default" ? null : v === "on";
+}
+
+function QueueRetry({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
+  return (
+    <>
+      <label class="field">
+        Queue size
+        <input
+          type="number"
+          value={f.queue.size}
+          onInput={(e) => {
+            set({ queue: { ...f.queue, size: Number(inputValue(e)) } });
+          }}
+        />
+      </label>
+      <label class="field">
+        Workers
+        <input
+          type="number"
+          value={f.queue.workers}
+          onInput={(e) => {
+            set({ queue: { ...f.queue, workers: Number(inputValue(e)) } });
+          }}
+        />
+      </label>
+      <label class="field">
+        Proxy retries
+        <select
+          value={retryValue(f.retry.enabled)}
+          onChange={(e) => {
+            set({ retry: { ...f.retry, enabled: retryEnabled(inputValue(e)) } });
+          }}
+        >
+          <option value="default">default (off for primary, on for others)</option>
+          <option value="on">on</option>
+          <option value="off">off</option>
+        </select>
+      </label>
+    </>
+  );
+}
+
+function Transport({ f, set, lbOn }: { f: DestConfig; set: Set; lbOn: boolean }): JSX.Element {
+  return (
+    <div class="form-grid">
+      <label class="field">
+        Protocol
+        <select
+          value={f.protocol}
+          onChange={(e) => {
+            set({ protocol: inputValue(e) });
+          }}
+        >
+          <option>grpc</option>
+          <option>http/protobuf</option>
+          <option>http/json</option>
+        </select>
+      </label>
+      {!lbOn && (
+        <label class="field" style={{ gridColumn: "span 2" }}>
+          Endpoint
+          <input
+            class="mono"
+            value={f.endpoint}
+            placeholder={f.protocol === "grpc" ? "collector:4317" : "http://collector:4318"}
+            onInput={(e) => {
+              set({ endpoint: inputValue(e) });
+            }}
+          />
+        </label>
+      )}
+      <label class="field">
+        Compression
+        <select
+          value={f.compression || "none"}
+          onChange={(e) => {
+            set({ compression: inputValue(e) });
+          }}
+        >
+          <option>none</option>
+          <option>gzip</option>
+        </select>
+      </label>
+      <label class="field">
+        Timeout
+        <input
+          value={f.timeout}
+          onInput={(e) => {
+            set({ timeout: inputValue(e) });
+          }}
+        />
+      </label>
+      <QueueRetry f={f} set={set} />
+    </div>
+  );
+}
+
+function Balance({ lb, setLb }: { lb: LBForm; setLb: (lb: LBForm) => void }): JSX.Element {
+  return (
+    <div>
+      <Check
+        checked={lb.on}
+        onChange={(on) => {
+          setLb({ ...lb, on });
+        }}
+      >
+        load balance over several backends
+      </Check>
+      {lb.on && (
+        <div class="form-grid" style={{ marginTop: "8px" }}>
+          <label class="field">
+            Routing
+            <select
+              value={lb.routing}
+              onChange={(e) => {
+                setLb({ ...lb, routing: inputValue(e) });
+              }}
+            >
+              <option value="trace_id">by trace id (keeps traces together)</option>
+              <option value="service">by service.name</option>
+              <option value="round_robin">round robin (whole requests)</option>
+            </select>
+          </label>
+          <label class="field">
+            DNS name (re-resolved every 30 s)
+            <input
+              class="mono"
+              value={lb.dns}
+              placeholder="collectors-headless:4317"
+              onInput={(e) => {
+                setLb({ ...lb, dns: inputValue(e) });
+              }}
+            />
+          </label>
+          <label class="field" style={{ gridColumn: "span 2" }}>
+            …or static endpoints (one per line)
+            <textarea
+              rows={3}
+              value={lb.endpointsText}
+              placeholder="collector-1:4317"
+              onInput={(e) => {
+                setLb({ ...lb, endpointsText: inputValue(e) });
+              }}
+            />
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function OTLPFields({ f, set, lb, setLb, headers, setHeaders }: Props): JSX.Element {
+  const fwd = Array.isArray(f.forward_headers) ? f.forward_headers.join(", ") : f.forward_headers;
+  return (
+    <div class="stack">
+      <Transport f={f} set={set} lbOn={lb.on} />
+      <div class="inline">
+        <PrimaryCheck f={f} set={set} />
+        <Check
+          checked={!!f.tls.insecure}
+          onChange={(insecure) => {
+            set({ tls: { ...f.tls, insecure } });
+          }}
+        >
+          plaintext (no TLS)
+        </Check>
+        <Check
+          checked={!!f.tls.insecure_skip_verify}
+          onChange={(v) => {
+            set({ tls: { ...f.tls, insecure_skip_verify: v } });
+          }}
+        >
+          skip TLS verify
+        </Check>
+      </div>
+      <Balance lb={lb} setLb={setLb} />
+      <div class="form-grid">
+        <label class="field" style={{ gridColumn: "span 2" }}>
+          Headers (one "key: value" per line)
+          <textarea
+            rows={3}
+            value={headers}
+            placeholder="x-api-key: ..."
+            onInput={(e) => {
+              setHeaders(inputValue(e));
+            }}
+          />
+        </label>
+        <label class="field" style={{ gridColumn: "span 2" }}>
+          Forward inbound headers (comma separated)
+          <input
+            class="mono"
+            value={fwd}
+            placeholder="authorization"
+            onInput={(e) => {
+              set({ forward_headers: inputValue(e) });
+            }}
+          />
+        </label>
+      </div>
+    </div>
+  );
+}

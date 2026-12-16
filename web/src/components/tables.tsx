@@ -1,0 +1,160 @@
+// Tables shared by the overview and the destinations page.
+import type { JSX } from "preact";
+
+import { describeFilter } from "../lib/filters";
+import { ago, fmtMs, fmtNum } from "../lib/format";
+import type { CaptureInfo, DestConfig, DestStatus } from "../lib/types";
+import { Pill } from "./ui";
+
+function endpointText(c: DestConfig): string {
+  if (c.loadbalance) {
+    return c.loadbalance.dns ? "dns:" + c.loadbalance.dns : "load balanced";
+  }
+  return c.type === "blackhole" ? "black hole" : c.endpoint;
+}
+
+function Endpoint({ d }: { d: DestStatus }): JSX.Element {
+  const lb = d.config.loadbalance;
+  const backends = d.backends ?? [];
+  return (
+    <td>
+      <span class="mono">{endpointText(d.config)}</span>
+      <div class="hint">
+        {d.config.protocol}
+        {lb && ` · by ${lb.routing} · ${String(backends.length)} backends`}
+      </div>
+      {d.backends && <div class="hint mono">{d.backends.join(", ")}</div>}
+    </td>
+  );
+}
+
+function DestRow({
+  d,
+  actions,
+}: {
+  d: DestStatus;
+  actions?: (d: DestStatus) => JSX.Element;
+}): JSX.Element {
+  return (
+    <tr>
+      <td>
+        <b>{d.config.name}</b>
+        {d.config.primary && (
+          <>
+            {" "}
+            <Pill state="ok">primary</Pill>
+          </>
+        )}
+      </td>
+      <Endpoint d={d} />
+      <td class="small">{d.config.signals.join(", ")}</td>
+      <td>
+        <Pill state={d.health}>{d.health}</Pill>
+        {d.last_error && (
+          <div class="small" style={{ color: "var(--bad)", maxWidth: "280px" }}>
+            {d.last_error}
+            <span class="hint"> · {ago(d.last_error_at)}</span>
+          </div>
+        )}
+      </td>
+      <td class="num">
+        {fmtNum(d.sent_requests)}
+        <div class="hint">{fmtNum(d.sent_items)} items</div>
+      </td>
+      <td class="num">
+        {fmtNum(d.failed_requests)}
+        {d.rejected_items > 0 && <div class="hint">{fmtNum(d.rejected_items)} rejected</div>}
+      </td>
+      <td class="num">{fmtNum(d.dropped_requests)}</td>
+      <td class="num">{fmtNum(d.retries)}</td>
+      <td class="num">
+        {d.queue_depth}/{d.queue_capacity}
+      </td>
+      <td class="num">{fmtMs(d.avg_latency_ms)}</td>
+      {actions && <td>{actions(d)}</td>}
+    </tr>
+  );
+}
+
+const DEST_COLUMNS = ["Sent", "Failed", "Dropped", "Retries", "Queue", "Avg latency"];
+
+export function DestTable(props: {
+  dests: DestStatus[];
+  actions?: (d: DestStatus) => JSX.Element;
+}): JSX.Element {
+  if (!props.dests.length) {
+    return <div class="empty">No destinations.</div>;
+  }
+  return (
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Endpoint</th>
+            <th>Signals</th>
+            <th>Health</th>
+            {DEST_COLUMNS.map((c) => (
+              <th key={c} class="num">
+                {c}
+              </th>
+            ))}
+            {props.actions && <th />}
+          </tr>
+        </thead>
+        <tbody>
+          {props.dests.map((d) => (
+            <DestRow key={d.config.name} d={d} actions={props.actions} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function CaptureTable({ caps }: { caps: CaptureInfo[] }): JSX.Element {
+  return (
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Capture</th>
+            <th>Signal</th>
+            <th>Filter</th>
+            <th class="num">Matched</th>
+            <th class="num">Buffered</th>
+            <th>State</th>
+          </tr>
+        </thead>
+        <tbody>
+          {caps.map((c) => (
+            <tr
+              key={c.id}
+              class="clickable"
+              onClick={() => {
+                location.hash = `#/${c.signal}?capture=${c.id}`;
+              }}
+            >
+              <td>
+                <b>{c.name}</b>
+              </td>
+              <td>{c.signal}</td>
+              <td class="small trunc">{c.tail ? "everything (live tail)" : describeFilter(c)}</td>
+              <td class="num">{fmtNum(c.matched)}</td>
+              <td class="num">
+                {c.buffered}/{c.capacity}
+              </td>
+              <td>
+                {c.paused ? (
+                  <Pill state="disabled">paused</Pill>
+                ) : (
+                  <Pill state="ok">capturing</Pill>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
