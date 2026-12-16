@@ -36,7 +36,8 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | `serviceMonitor.enabled` | `false` | Prometheus Operator scrape of `/metrics` on the UI port. |
 | `replicaCount` | `1` | Captures are in memory, so more replicas each show a slice of the flow. |
 | `resources` | 100m / 128Mi request, 512Mi limit | Raise the memory with the capture limits. |
-| `livenessProbe`, `readinessProbe` | TCP on `otlp-grpc` | |
+| `livenessProbe`, `readinessProbe` | `GET /healthz` on `ui` | |
+| `persistence.enabled` | `false` | Keeps captures across restarts in a PersistentVolumeClaim (`--data-dir`). |
 
 The pod runs as UID 65532 with a read-only root filesystem and every
 capability dropped. See [`values.yaml`](values.yaml) for every value.

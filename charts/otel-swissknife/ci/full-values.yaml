@@ -30,3 +30,6 @@ serviceMonitor:
   enabled: true
 podAnnotations:
   example.com/team: observability
+persistence:
+  enabled: true
+  size: 2Gi
