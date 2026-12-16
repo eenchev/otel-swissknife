@@ -18,7 +18,11 @@ async function api(path, opts = {}) {
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { error: text }; }
-  if (!res.ok) throw new Error((data && data.error) || res.statusText);
+  if (!res.ok) {
+    const e = new Error((data && data.error) || res.statusText);
+    e.status = res.status;
+    throw e;
+  }
   return data;
 }
 
@@ -660,6 +664,7 @@ function Destinations({ live }) {
   return html`<div class="stack">
     ${err && html`<div class="banner error">${err}</div>`}
     ${msg && html`<div class="banner error">${msg}</div>`}
+    <${UnsavedBanner} live=${live} />
     <div class="card">
       <div class="spread">
         <div><h3>Response to clients</h3>
@@ -782,10 +787,48 @@ function Settings({ live }) {
   return html`<div class="stack">
     ${err && html`<div class="banner error">${err}</div>`}
     <div class="row">${data.receivers.map((r) => html`<${ReceiverCard} key=${r.kind} r=${r} onDone=${reload} />`)}</div>
-    <div class="card">
-      <div class="head"><h3>Configuration</h3></div>
-      <p class="muted" style="margin-top:0">Changes made in the UI (destinations, receivers, captures) live in memory until restart. Download the current state as a config file to keep them.</p>
-      <div class="inline"><a class="btn" href="/api/v1/config?download=1">Download current config (YAML)</a><a class="btn" href="/api/v1/config" target="_blank">View</a><a class="btn" href="/metrics" target="_blank">Prometheus /metrics</a></div>
+    <${ConfigFileCard} live=${live} onReloaded=${reload} />
+  </div>`;
+}
+
+function UnsavedBanner({ live }) {
+  const [st] = usePoll(() => api("/config/file").catch(() => null), [], 5000, live);
+  if (!st || !st.modified) return null;
+  return html`<div class="banner">Receivers or destinations differ from ${st.path ? html`<span class="mono">${st.path}</span>` : "the config file"}. <a href="#/settings">Review and save</a></div>`;
+}
+
+function ConfigFileCard({ live, onReloaded }) {
+  const [st, err, reload] = usePoll(() => api("/config/file"), [], 3000, live);
+  const [path, setPath] = useState("");
+  const [msg, setMsg] = useState(null);
+  const [showDiff, setShowDiff] = useState(false);
+  const run = async (fn, done) => {
+    setMsg(null);
+    try { await fn(); setMsg({ ok: true, text: done }); reload(); onReloaded(); }
+    catch (e) { setMsg({ ok: false, text: e.message, conflict: e.status === 409 }); }
+  };
+  const save = (force) => run(() => api("/config/save", { method: "POST", body: { path: st.path ? "" : path, force } }), "Saved. The previous version is kept as .bak.");
+  const discard = () => run(() => api("/config/reload", { method: "POST", body: {} }), "Reloaded from the file.");
+  if (!st) return html`<div class="card">${err ? html`<div class="banner error">${err}</div>` : "Loading…"}</div>`;
+  const changes = st.diff.filter((l) => l.op !== " ").length;
+  const state = st.changed_on_disk ? html`<${Pill} state="error">changed on disk<//>` : st.modified ? html`<${Pill} state="warn">unsaved changes<//>` : html`<${Pill} state="ok">saved<//>`;
+  return html`<div class="card">
+    <div class="head"><h3>Configuration file</h3>${st.path && state}</div>
+    <div class="stack">
+      <div class="hint">Receivers, the response mode and destinations load from the file and can be edited in the UI. Saving writes them back, keeping comments and \${env:VAR} references, and keeps the previous file as .bak. Captures and other settings are not changed.</div>
+      ${st.path ? html`<div>File: <span class="mono">${st.path}</span></div>`
+        : html`<label class="field">Started without --config. Save to<input class="mono" value=${path} placeholder="/etc/otel-swissknife/config.yaml" onInput=${(e) => setPath(e.target.value)} /></label>`}
+      ${st.path && !st.writable && html`<div class="banner">Save is not available: ${st.reason}. Download the YAML and apply it yourself (for example to the ConfigMap or Helm values); UI changes last until restart.</div>`}
+      ${msg && html`<div class="banner ${msg.ok ? "ok" : "error"}">${msg.text}
+        ${msg.conflict && html` <button class="ghost" onClick=${() => save(true)}>Overwrite anyway</button> <button class="ghost" onClick=${discard}>Reload from file</button>`}</div>`}
+      <div class="inline">
+        <button class="primary" disabled=${!st.modified || (st.path ? !st.writable : !path)} onClick=${() => save(false)}>Save to config file</button>
+        ${st.path && html`<button disabled=${!st.modified} onClick=${() => { if (confirm("Discard the UI changes and reload receivers and destinations from the file?")) discard(); }}>Discard (reload from file)</button>`}
+        <button class="ghost" disabled=${!changes} onClick=${() => setShowDiff(!showDiff)}>${showDiff ? "Hide" : "Show"} changes (${changes})</button>
+        <a class="btn" href="/api/v1/config?download=1">Download YAML</a>
+        <a class="btn" href="/metrics" target="_blank">Prometheus /metrics</a>
+      </div>
+      ${showDiff && html`<pre class="json diff">${st.diff.map((l) => html`<div class=${l.op === "+" ? "add" : l.op === "-" ? "del" : ""}>${l.op} ${l.text}</div>`)}</pre>`}
     </div>
   </div>`;
 }

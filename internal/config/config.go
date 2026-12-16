@@ -178,29 +178,39 @@ var envRe = regexp.MustCompile(`\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)\}`)
 
 // Load reads a config file on top of the defaults.
 func Load(path string) (*Config, error) {
-	cfg := Default()
 	if path == "" {
-		if err := cfg.Validate(); err != nil {
-			return nil, err
-		}
-		return cfg, nil
+		return parse(nil)
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	expanded := envRe.ReplaceAllStringFunc(string(raw), func(m string) string {
-		return os.Getenv(envRe.FindStringSubmatch(m)[1])
-	})
-	dec := yaml.NewDecoder(strings.NewReader(expanded))
+	cfg, err := parse(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return cfg, nil
+}
+
+// parse decodes a config file's content on top of the defaults.
+func parse(raw []byte) (*Config, error) {
+	cfg := Default()
+	dec := yaml.NewDecoder(strings.NewReader(expandEnv(string(raw))))
 	dec.KnownFields(true)
 	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, err
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
 	return cfg, nil
+}
+
+// expandEnv replaces ${env:VAR} and ${VAR} with the variable's value.
+func expandEnv(s string) string {
+	return envRe.ReplaceAllStringFunc(s, func(m string) string {
+		return os.Getenv(envRe.FindStringSubmatch(m)[1])
+	})
 }
 
 // AddForward adds a destination from a URL such as grpc://host:4317,

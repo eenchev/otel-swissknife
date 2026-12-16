@@ -1,0 +1,169 @@
+package config
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const fileSrc = `# proxy for the checkout team
+receivers:
+  grpc: { listen: "127.0.0.1:14317" } # local only
+destinations:
+  # the main backend
+  - name: main
+    endpoint: collector:4317
+    headers:
+      x-api-key: ${env:OSK_FILE_KEY}
+  - name: old
+    endpoint: old:4317
+captures:
+  - name: errors
+    signal: traces
+    match: [{ field: error, op: eq, value: "true" }]
+`
+
+func writeConfig(t *testing.T) string {
+	t.Helper()
+	t.Setenv("OSK_FILE_KEY", "s3cret")
+	path := filepath.Join(t.TempDir(), "osk.yaml")
+	if err := os.WriteFile(path, []byte(fileSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestRenderKeepsFileAndAppliesChanges(t *testing.T) {
+	path := writeConfig(t)
+	live, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// UI edits: change main's timeout, drop "old", add an HTTP backend and a black hole.
+	live.Destinations[0].Timeout = Duration(3 * time.Second)
+	added := Destination{Name: "http", Endpoint: "http://h:4318", Protocol: "http/protobuf"}
+	hole := Destination{Name: "hole", Type: TypeBlackhole}
+	for _, d := range []*Destination{&added, &hole} {
+		if err := d.Normalize(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	live.Destinations = []Destination{live.Destinations[0], added, hole}
+
+	f := NewFile(path)
+	current, proposed, err := f.Render(live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(current), "name: old") {
+		t.Errorf("current is not the file:\n%s", current)
+	}
+	out := string(proposed)
+	for _, want := range []string{
+		"# proxy for the checkout team", "# local only", "# the main backend",
+		"${env:OSK_FILE_KEY}", "timeout: 3s", "name: http", "protocol: http/protobuf",
+		"type: blackhole", "name: errors",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("saved file lacks %q:\n%s", want, out)
+		}
+	}
+	for _, unwanted := range []string{"s3cret", "name: old", "queue:", "workers:", "response_mode"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("saved file has %q:\n%s", unwanted, out)
+		}
+	}
+	// What is saved loads back to the same destinations.
+	back, err := parse(proposed)
+	if err != nil {
+		t.Fatalf("saved file does not load: %v\n%s", err, out)
+	}
+	if len(back.Destinations) != 3 || back.Destinations[0].Timeout.D() != 3*time.Second ||
+		back.Destinations[0].Headers["x-api-key"] != "s3cret" || back.Destinations[2].Type != TypeBlackhole {
+		t.Errorf("round trip %+v", back.Destinations)
+	}
+}
+
+func TestRenderUnchangedIsStable(t *testing.T) {
+	path := writeConfig(t)
+	live, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, once, err := NewFile(path).Render(live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	twice, err := render(once, live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(once, twice) {
+		t.Errorf("render is not stable:\n%s\n---\n%s", once, twice)
+	}
+}
+
+func TestSaveBackupAndConflict(t *testing.T) {
+	path := writeConfig(t)
+	live, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := NewFile(path)
+	if st := f.Status(); !st.Writable || st.ChangedOnDisk {
+		t.Fatalf("status %+v", st)
+	}
+	live.ResponseMode = ModeAsync
+	if err := f.Save(live, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path + ".bak"); string(b) != fileSrc {
+		t.Error("no backup of the previous file")
+	}
+	if b, _ := os.ReadFile(path); !strings.Contains(string(b), "response_mode: async") {
+		t.Errorf("saved:\n%s", b)
+	}
+	// Someone edits the file: saving again is a conflict until forced.
+	if err := os.WriteFile(path, []byte(fileSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !f.Status().ChangedOnDisk {
+		t.Error("change on disk not noticed")
+	}
+	if err := f.Save(live, "", false); !errors.Is(err, ErrConflict) {
+		t.Errorf("want conflict, got %v", err)
+	}
+	if err := f.Save(live, "", true); err != nil {
+		t.Errorf("forced save: %v", err)
+	}
+	cfg, err := f.Reload()
+	if err != nil || cfg.ResponseMode != ModeAsync {
+		t.Errorf("reload: %v %+v", err, cfg)
+	}
+}
+
+func TestSaveWithoutConfigFile(t *testing.T) {
+	f := NewFile("")
+	if st := f.Status(); st.Writable || st.Reason == "" {
+		t.Errorf("status without a file %+v", st)
+	}
+	live := Default()
+	if err := live.AddForward("grpc://collector:4317"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Save(live, "", false); err == nil {
+		t.Error("saved without a path")
+	}
+	path := filepath.Join(t.TempDir(), "new.yaml")
+	if err := f.Save(live, path, false); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil || len(cfg.Destinations) != 1 || cfg.Destinations[0].Endpoint != "collector:4317" {
+		t.Errorf("new file: %v %+v", err, cfg)
+	}
+}

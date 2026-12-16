@@ -1,0 +1,423 @@
+package config
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+
+	"gopkg.in/yaml.v3"
+)
+
+// ErrConflict means the file changed on disk since it was loaded or saved.
+var ErrConflict = errors.New("the config file changed on disk since it was loaded")
+
+// File is the config file the proxy started from. It renders the live
+// receivers, response mode and destinations back into that file, keeping
+// its comments, key order and ${env:VAR} references, and saves it.
+type File struct {
+	mu   sync.Mutex
+	path string
+	sum  [sha256.Size]byte // of the file as last loaded or saved
+}
+
+// FileStatus describes the file for the UI.
+type FileStatus struct {
+	Path          string `json:"path"`
+	Writable      bool   `json:"writable"`
+	Reason        string `json:"reason,omitempty"` // why it is not writable
+	ChangedOnDisk bool   `json:"changed_on_disk"`
+}
+
+// NewFile remembers path (empty when started without --config) and the
+// current content's checksum.
+func NewFile(path string) *File {
+	f := &File{path: path}
+	if b, err := os.ReadFile(path); err == nil {
+		f.sum = sha256.Sum256(b)
+	}
+	return f
+}
+
+// Path returns the file's path, or "" when there is none yet.
+func (f *File) Path() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.path
+}
+
+// Status reports whether the file can be saved and whether it changed on
+// disk since it was loaded.
+func (f *File) Status() FileStatus {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	st := FileStatus{Path: f.path}
+	if f.path == "" {
+		st.Reason = "started without --config: give a path to save to"
+		return st
+	}
+	if b, err := os.ReadFile(f.path); err == nil {
+		st.ChangedOnDisk = sha256.Sum256(b) != f.sum
+	}
+	st.Writable, st.Reason = writable(f.path)
+	return st
+}
+
+// writable checks that the file and its directory (for the temp file of an
+// atomic save) can be written.
+func writable(path string) (ok bool, reason string) {
+	if w, err := os.OpenFile(path, os.O_WRONLY, 0); err == nil {
+		_ = w.Close()
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return false, "file is read-only: " + err.Error()
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".otel-swissknife-*")
+	if err != nil {
+		return false, "directory is read-only: " + err.Error()
+	}
+	_ = tmp.Close()
+	_ = os.Remove(tmp.Name())
+	return true, ""
+}
+
+// Render returns the file as Save would write it for its own content
+// (so formatting that Save normalizes does not show as a change) and as
+// Save would write it for live.
+func (f *File) Render(live *Config) (current, proposed []byte, err error) {
+	f.mu.Lock()
+	path := f.path
+	f.mu.Unlock()
+	if path != "" {
+		current, err = os.ReadFile(path)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, nil, err
+		}
+	}
+	proposed, err = render(current, live)
+	if err != nil {
+		return nil, nil, err
+	}
+	if cfg, perr := parse(current); perr == nil && len(current) > 0 {
+		if base, rerr := render(current, cfg); rerr == nil {
+			current = base
+		}
+	}
+	return current, proposed, nil
+}
+
+// Save writes live into the file atomically, keeping the previous
+// version as <path>.bak. path is used when the proxy started without
+// --config. Unless force is set, a file changed on disk is ErrConflict.
+func (f *File) Save(live *Config, path string, force bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.path == "" {
+		if path == "" {
+			return errors.New("no config file: give a path")
+		}
+		f.path = path
+	}
+	current, err := os.ReadFile(f.path)
+	exists := err == nil
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if exists && sha256.Sum256(current) != f.sum && !force {
+		return ErrConflict
+	}
+	out, err := render(current, live)
+	if err != nil {
+		return err
+	}
+	if _, err := parse(out); err != nil {
+		return fmt.Errorf("refusing to save a config that does not load: %w", err)
+	}
+	if exists {
+		// The path is the --config file or one the UI user chose to save to.
+		if err := os.WriteFile(f.path+".bak", current, 0o600); err != nil { //nolint:gosec // G703: operator-chosen path
+			return fmt.Errorf("backup: %w", err)
+		}
+	}
+	if err := writeAtomic(f.path, out); err != nil {
+		return err
+	}
+	f.sum = sha256.Sum256(out)
+	return nil
+}
+
+// Reload reads the file again (for "discard UI changes").
+func (f *File) Reload() (*Config, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.path == "" {
+		return nil, errors.New("no config file to reload")
+	}
+	b, err := os.ReadFile(f.path)
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := parse(b)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", f.path, err)
+	}
+	f.sum = sha256.Sum256(b)
+	return cfg, nil
+}
+
+func writeAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".otel-swissknife-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
+
+// render merges the live receivers, response mode and destinations into
+// the YAML document src (which may be empty).
+func render(src []byte, live *Config) ([]byte, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(src, &doc); err != nil {
+		return nil, err
+	}
+	if doc.Kind == 0 {
+		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode, Tag: "!!map"}}}
+	}
+	root := doc.Content[0]
+	if root.Kind != yaml.MappingNode {
+		return nil, errors.New("config file is not a YAML mapping")
+	}
+	def := Default()
+	if err := def.Validate(); err != nil {
+		return nil, err
+	}
+	sections := []struct {
+		key       string
+		live, def any
+	}{
+		{"receivers", live.Receivers, def.Receivers},
+		{"response_mode", live.ResponseMode, ModePrimary},
+		{"destinations", live.Destinations, destinationDefaults(live.Destinations)},
+	}
+	for _, s := range sections {
+		if err := setSection(root, s.key, s.live, s.def); err != nil {
+			return nil, err
+		}
+	}
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(&doc); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), enc.Close()
+}
+
+// setSection merges value into root[key]. A section missing from the file
+// is only added when it differs from def.
+func setSection(root *yaml.Node, key string, value, def any) error {
+	nv, err := toNode(value)
+	if err != nil {
+		return err
+	}
+	var dv *yaml.Node
+	if def != nil {
+		if dv, err = toNode(def); err != nil {
+			return err
+		}
+	}
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		if root.Content[i].Value == key {
+			root.Content[i+1] = merge(root.Content[i+1], nv, dv)
+			return nil
+		}
+	}
+	pruned := merge(nil, nv, dv)
+	if pruned == nil || (dv != nil && sameNode(pruned, dv)) || isEmpty(pruned) {
+		return nil
+	}
+	root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}, pruned)
+	return nil
+}
+
+// dropKeys removes keys from mapping m.
+func dropKeys(m *yaml.Node, keys ...string) {
+	out := m.Content[:0]
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if !slices.Contains(keys, m.Content[i].Value) {
+			out = append(out, m.Content[i], m.Content[i+1])
+		}
+	}
+	m.Content = out
+}
+
+// destinationDefaults is, per destination, what it would be with only its
+// identity set, so saved entries leave out fields that repeat defaults.
+func destinationDefaults(ds []Destination) *yaml.Node {
+	seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+	for _, d := range ds {
+		def := Destination{Name: d.Name, Type: d.Type, Endpoint: d.Endpoint, LoadBalance: d.LoadBalance}
+		_ = def.Normalize()
+		n, err := toNode(def)
+		if err != nil {
+			n = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		}
+		// Identity is always written; a load-balanced endpoint is derived.
+		keep := []string{"name", "type", "loadbalance"}
+		if d.LoadBalance == nil && d.Endpoint != "" {
+			keep = append(keep, "endpoint")
+		}
+		dropKeys(n, keep...)
+		seq.Content = append(seq.Content, n)
+	}
+	return seq
+}
+
+func toNode(v any) (*yaml.Node, error) {
+	if n, ok := v.(*yaml.Node); ok {
+		return n, nil
+	}
+	var n yaml.Node
+	if err := n.Encode(v); err != nil {
+		return nil, err
+	}
+	return &n, nil
+}
+
+// merge returns the node to write for new, given the old node from the
+// file (or nil) and the defaults (or nil). Mappings merge key by key,
+// keeping the file's order and comments and dropping keys that are new and
+// only repeat a default. Sequences of mappings match items by "name".
+// Scalars keep the file's text, such as ${env:VAR}, while its expansion
+// still equals the live value.
+func merge(old, nv, def *yaml.Node) *yaml.Node {
+	switch {
+	case nv.Kind == yaml.MappingNode:
+		return mergeMapping(old, nv, def)
+	case nv.Kind == yaml.SequenceNode:
+		return mergeSequence(old, nv, def)
+	case old != nil && old.Kind == yaml.ScalarNode && nv.Kind == yaml.ScalarNode &&
+		expandEnv(old.Value) == nv.Value:
+		return old
+	}
+	if old != nil {
+		nv.HeadComment, nv.LineComment, nv.FootComment = old.HeadComment, old.LineComment, old.FootComment
+	}
+	return nv
+}
+
+func mergeMapping(old, nv, def *yaml.Node) *yaml.Node {
+	out := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	if old != nil && old.Kind == yaml.MappingNode {
+		keepLook(out, old)
+		// Keys the file has, in its order.
+		for i := 0; i+1 < len(old.Content); i += 2 {
+			if v := lookup(nv, old.Content[i].Value); v != nil {
+				out.Content = append(out.Content, old.Content[i], merge(old.Content[i+1], v, lookup(def, old.Content[i].Value)))
+			}
+		}
+	}
+	for i := 0; i+1 < len(nv.Content); i += 2 {
+		k, v := nv.Content[i], nv.Content[i+1]
+		if lookup(out, k.Value) != nil {
+			continue
+		}
+		d := lookup(def, k.Value)
+		m := merge(nil, v, d)
+		if (d != nil && sameNode(m, d)) || isEmpty(m) {
+			continue
+		}
+		out.Content = append(out.Content, k, m)
+	}
+	return out
+}
+
+// mergeSequence merges item by item; def, when a sequence, holds each
+// item's defaults at the same index.
+func mergeSequence(old, nv, def *yaml.Node) *yaml.Node {
+	out := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: nv.Style}
+	if old != nil && old.Kind == yaml.SequenceNode {
+		keepLook(out, old)
+	}
+	for i, item := range nv.Content {
+		var d *yaml.Node
+		if def != nil && def.Kind == yaml.SequenceNode && i < len(def.Content) {
+			d = def.Content[i]
+		}
+		out.Content = append(out.Content, merge(matchItem(old, item, i), item, d))
+	}
+	return out
+}
+
+// matchItem finds the old item with the same name, or at the same index
+// for items without one.
+func matchItem(old, item *yaml.Node, i int) *yaml.Node {
+	if old == nil || old.Kind != yaml.SequenceNode {
+		return nil
+	}
+	if name := lookup(item, "name"); name != nil {
+		for _, o := range old.Content {
+			if n := lookup(o, "name"); n != nil && expandEnv(n.Value) == name.Value {
+				return o
+			}
+		}
+		return nil
+	}
+	if i < len(old.Content) {
+		return old.Content[i]
+	}
+	return nil
+}
+
+// keepLook copies old's comments and flow/block style to n.
+func keepLook(n, old *yaml.Node) {
+	n.HeadComment, n.LineComment, n.FootComment, n.Style = old.HeadComment, old.LineComment, old.FootComment, old.Style
+}
+
+func lookup(m *yaml.Node, key string) *yaml.Node {
+	if m == nil || m.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return m.Content[i+1]
+		}
+	}
+	return nil
+}
+
+func sameNode(a, b *yaml.Node) bool {
+	x, errA := yaml.Marshal(a)
+	y, errB := yaml.Marshal(b)
+	return errA == nil && errB == nil && bytes.Equal(x, y)
+}
+
+// isEmpty is true for empty mappings and sequences and null scalars.
+func isEmpty(n *yaml.Node) bool {
+	switch n.Kind {
+	case yaml.MappingNode, yaml.SequenceNode:
+		return len(n.Content) == 0
+	case yaml.ScalarNode:
+		return n.Tag == "!!null"
+	default:
+		return false
+	}
+}

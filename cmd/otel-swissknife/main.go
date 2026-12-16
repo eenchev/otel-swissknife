@@ -131,7 +131,7 @@ func run() error {
 	defer stopLogs()
 	slog.SetDefault(logger)
 
-	a, err := start(cfg)
+	a, err := start(cfg, f.config)
 	if err != nil {
 		return err
 	}
@@ -151,7 +151,7 @@ type app struct {
 	ui   *http.Server
 }
 
-func start(cfg *config.Config) (*app, error) {
+func start(cfg *config.Config, configPath string) (*app, error) {
 	caps := capture.NewManager(cfg.Capture.TailSize, cfg.Capture.DataDir)
 	for _, spec := range cfg.Captures {
 		if _, err := caps.Create(spec); err != nil {
@@ -174,7 +174,7 @@ func start(cfg *config.Config) (*app, error) {
 	if err := a.recv.Apply(receiver.HTTP, cfg.Receivers.HTTP); err != nil {
 		return nil, err
 	}
-	if err := a.startUI(cfg); err != nil {
+	if err := a.startUI(cfg, configPath); err != nil {
 		return nil, err
 	}
 	if len(cfg.Destinations) == 0 {
@@ -183,10 +183,10 @@ func start(cfg *config.Config) (*app, error) {
 	return a, nil
 }
 
-func (a *app) startUI(cfg *config.Config) error {
+func (a *app) startUI(cfg *config.Config, configPath string) error {
 	srv := &api.Server{
 		P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
-		Composer: &compose.Sender{P: a.pipe},
+		Composer: &compose.Sender{P: a.pipe}, File: config.NewFile(configPath),
 	}
 	if !cfg.Telemetry.Metrics.Prometheus.Disabled {
 		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path

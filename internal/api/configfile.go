@@ -1,0 +1,199 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+	"reflect"
+	"strings"
+
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/receiver"
+)
+
+func (s *Server) configFileRoutes(h func(string, func(*http.Request) (any, error))) {
+	h("GET /api/v1/config/file", s.configFile)
+	h("POST /api/v1/config/save", s.saveConfig)
+	h("POST /api/v1/config/reload", s.reloadConfig)
+}
+
+// liveConfig is the initial config with the receivers, response mode,
+// destinations and (non-tail) captures as they are now.
+func (s *Server) liveConfig() *config.Config {
+	cfg := *s.Config
+	cfg.Receivers.GRPC = s.Receivers.Config(receiver.GRPC)
+	cfg.Receivers.HTTP = s.Receivers.Config(receiver.HTTP)
+	cfg.ResponseMode = s.P.Forward.Mode()
+	cfg.Destinations = s.P.Forward.Configs()
+	cfg.Captures = nil
+	for _, c := range s.P.Captures.List("") {
+		if !c.Tail {
+			cfg.Captures = append(cfg.Captures, c.Spec)
+		}
+	}
+	return &cfg
+}
+
+type configFileBody struct {
+	config.FileStatus
+	// Modified is true when the live receivers or destinations differ
+	// from the file.
+	Modified bool       `json:"modified"`
+	Diff     []diffLine `json:"diff"`
+}
+
+func (s *Server) file() (*config.File, error) {
+	if s.File == nil {
+		return nil, httpError{http.StatusNotFound, "config file support is not enabled"}
+	}
+	return s.File, nil
+}
+
+func (s *Server) configFile(*http.Request) (any, error) {
+	f, err := s.file()
+	if err != nil {
+		return nil, err
+	}
+	current, proposed, err := f.Render(s.liveConfig())
+	if err != nil {
+		return nil, err
+	}
+	d := lineDiff(string(current), string(proposed))
+	b := configFileBody{FileStatus: f.Status(), Diff: d}
+	for _, l := range d {
+		if l.Op != " " {
+			b.Modified = true
+			break
+		}
+	}
+	return b, nil
+}
+
+type saveBody struct {
+	Path  string `json:"path"`  // only when started without --config
+	Force bool   `json:"force"` // overwrite a file changed on disk
+}
+
+func (s *Server) saveConfig(r *http.Request) (any, error) {
+	f, err := s.file()
+	if err != nil {
+		return nil, err
+	}
+	var b saveBody
+	if err := decode(r, &b); err != nil {
+		return nil, err
+	}
+	if err := f.Save(s.liveConfig(), b.Path, b.Force); err != nil {
+		if errors.Is(err, config.ErrConflict) {
+			return nil, httpError{http.StatusConflict, err.Error()}
+		}
+		return nil, badRequest(err)
+	}
+	return s.configFile(r)
+}
+
+// reloadConfig discards the UI changes: receivers, response mode and
+// destinations go back to what the file says.
+func (s *Server) reloadConfig(r *http.Request) (any, error) {
+	f, err := s.file()
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := f.Reload()
+	if err != nil {
+		return nil, badRequest(err)
+	}
+	for kind, l := range map[string]config.Listener{receiver.GRPC: cfg.Receivers.GRPC, receiver.HTTP: cfg.Receivers.HTTP} {
+		if !reflect.DeepEqual(s.Receivers.Config(kind), l) {
+			if err := s.Receivers.Apply(kind, l); err != nil {
+				return nil, badRequest(err)
+			}
+		}
+	}
+	if err := s.P.Forward.SetMode(cfg.ResponseMode); err != nil {
+		return nil, badRequest(err)
+	}
+	if err := s.syncDestinations(cfg.Destinations); err != nil {
+		return nil, badRequest(err)
+	}
+	return s.configFile(r)
+}
+
+// syncDestinations makes the live destinations equal to want, leaving
+// unchanged ones running.
+func (s *Server) syncDestinations(want []config.Destination) error {
+	keep := map[string]config.Destination{}
+	for _, d := range want {
+		keep[d.Name] = d
+	}
+	for _, d := range s.P.Forward.Configs() {
+		if _, ok := keep[d.Name]; !ok {
+			if err := s.P.Forward.Remove(d.Name); err != nil {
+				return err
+			}
+		}
+	}
+	for _, d := range want {
+		cur, ok := s.P.Forward.Config(d.Name)
+		var err error
+		switch {
+		case !ok:
+			_, err = s.P.Forward.Add(d)
+		case !reflect.DeepEqual(cur, d):
+			_, err = s.P.Forward.Update(d.Name, d)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// diffLine is one line of a line diff: Op is " ", "-" or "+".
+type diffLine struct {
+	Op   string `json:"op"`
+	Text string `json:"text"`
+}
+
+// lineDiff is a longest-common-subsequence diff of two small texts.
+func lineDiff(a, b string) []diffLine {
+	x, y := splitLines(a), splitLines(b)
+	// lcs[i][j] is the LCS length of x[i:] and y[j:].
+	lcs := make([][]int, len(x)+1)
+	for i := range lcs {
+		lcs[i] = make([]int, len(y)+1)
+	}
+	for i := len(x) - 1; i >= 0; i-- {
+		for j := len(y) - 1; j >= 0; j-- {
+			if x[i] == y[j] {
+				lcs[i][j] = lcs[i+1][j+1] + 1
+			} else {
+				lcs[i][j] = max(lcs[i+1][j], lcs[i][j+1])
+			}
+		}
+	}
+	out := make([]diffLine, 0, len(x)+len(y))
+	i, j := 0, 0
+	for i < len(x) || j < len(y) {
+		switch {
+		case i < len(x) && j < len(y) && x[i] == y[j]:
+			out = append(out, diffLine{" ", x[i]})
+			i++
+			j++
+		case j < len(y) && (i == len(x) || lcs[i][j+1] >= lcs[i+1][j]):
+			out = append(out, diffLine{"+", y[j]})
+			j++
+		default:
+			out = append(out, diffLine{"-", x[i]})
+			i++
+		}
+	}
+	return out
+}
+
+func splitLines(s string) []string {
+	s = strings.TrimSuffix(s, "\n")
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, "\n")
+}
