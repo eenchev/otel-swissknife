@@ -92,6 +92,12 @@ helm-test:
 	! helm template test $(CHART) --set ports.ui=0 > /dev/null 2>&1
 	! helm template test $(CHART) --set-json 'extraVolumeMounts=[{"name":"x"}]' > /dev/null 2>&1
 	! helm template test $(CHART) --set-json 'mountFiles=[{"name":"x","mountPath":"/x","secret":"a","configMap":"b"}]' > /dev/null 2>&1
+	@# The MCP sidecar needs tokens or noAuth.
+	! helm template test $(CHART) --set mcp.enabled=true > /dev/null 2>&1
+	helm template test $(CHART) --set mcp.enabled=true --set mcp.noAuth=true > /dev/null
+	@# ui.tls with client certificates: TCP probes.
+	helm template test $(CHART) --set config.ui.tls.cert_file=/c --set config.ui.tls.key_file=/k \
+		--set config.ui.tls.client_ca_file=/ca | grep -q 'tcpSocket'
 	sh tools/check-artifacthub.sh
 
 docker:

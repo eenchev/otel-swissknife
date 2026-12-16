@@ -46,11 +46,11 @@ The description of a Release is its section of [`CHANGELOG.md`](../CHANGELOG.md)
 
 Then `release.yml` does these steps. The sequence makes sure that a failure leaves nothing partly published.
 
-1. It runs the tests and builds the archives for linux, darwin (amd64, arm64) and windows (amd64), with `otel-swissknife-<version>-sha256sums.txt`. It builds the image for `linux/amd64` and `linux/arm64`, but does not push it.
-2. It pushes the image as `ghcr.io/eenchev/otel-swissknife:<version>`, with an SBOM and build provenance.
-3. It signs the image (by digest) and the checksums file with keyless cosign, and verifies both.
+1. It runs the tests and builds the archives of the proxy (`otel-swissknife`) and of the MCP server (`otel-swissknife-mcp`) for linux, darwin (amd64, arm64) and windows (amd64), with one `otel-swissknife-<version>-sha256sums.txt` for all. It builds the two images for `linux/amd64` and `linux/arm64`, but does not push them. The MCP server image is the target `mcp` of the `Dockerfile`.
+2. It pushes the images as `ghcr.io/eenchev/otel-swissknife:<version>` and `ghcr.io/eenchev/otel-swissknife-mcp:<version>`, with an SBOM and build provenance.
+3. It signs the images (by digest) and the checksums file with keyless cosign, and verifies them.
 4. It makes the GitHub Release "otel-swissknife v<version>" as a draft with all assets. Then it publishes the Release.
-5. It moves `MAJOR.MINOR` to the new image when the image is the newest of its line. It moves `latest` when the image is the newest of all. A patch to an older line does not change `latest`.
+5. For each image, it moves `MAJOR.MINOR` to the new image when the image is the newest of its line. It moves `latest` when the image is the newest of all. A patch to an older line does not change `latest`.
 
 The build writes the version into the binary with `-ldflags "-X main.version=<version> -X main.revision=<commit>"`.
 

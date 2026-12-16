@@ -55,3 +55,97 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- include "otel-swissknife.fullname" . }}
 {{- end }}
 {{- end }}
+
+{{/*
+The TLS mode of the UI port, from ui.tls in config: "" (plain HTTP), "tls",
+"require" (clients need a certificate) or "optional".
+*/}}
+{{- define "otel-swissknife.uiTLSMode" -}}
+{{- $ui := .Values.config.ui | default dict -}}
+{{- $tls := $ui.tls | default dict -}}
+{{- if $tls.cert_file -}}
+{{- if $tls.client_ca_file -}}
+{{- $tls.client_cert | default "require" -}}
+{{- else -}}
+tls
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+A probe of the UI port, changed for ui.tls: HTTPS for TLS, and a TCP probe
+when clients need a certificate (a Kubernetes HTTP probe sends none).
+Call with (dict "probe" .Values.livenessProbe "mode" $uiTLSMode).
+*/}}
+{{- define "otel-swissknife.uiProbe" -}}
+{{- $probe := deepCopy .probe -}}
+{{- if and $probe.httpGet .mode -}}
+{{- if eq .mode "require" -}}
+{{- $_ := set $probe "tcpSocket" (dict "port" $probe.httpGet.port) -}}
+{{- $_ := unset $probe "httpGet" -}}
+{{- else if not $probe.httpGet.scheme -}}
+{{- $_ := set $probe.httpGet "scheme" "HTTPS" -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $probe -}}
+{{- end }}
+
+{{- define "otel-swissknife.mcpImage" -}}
+{{- if .Values.mcp.image.digest }}
+{{- printf "%s@%s" .Values.mcp.image.repository .Values.mcp.image.digest }}
+{{- else }}
+{{- printf "%s:%s" .Values.mcp.image.repository (.Values.mcp.image.tag | default .Chart.AppVersion) }}
+{{- end }}
+{{- end }}
+
+{{/*
+The TLS mode of the MCP port: "", "tls", "require" or "optional".
+*/}}
+{{- define "otel-swissknife.mcpTLSMode" -}}
+{{- with .Values.mcp.tls.secret -}}
+{{- if $.Values.mcp.tls.clientCAKey -}}
+{{- $.Values.mcp.tls.clientCert | default "require" -}}
+{{- else -}}
+tls
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The configuration file of the MCP server. Secrets are references to the
+files that the chart mounts, never values.
+*/}}
+{{- define "otel-swissknife.mcpConfig" -}}
+{{- $m := .Values.mcp -}}
+{{- $uiTLS := include "otel-swissknife.uiTLSMode" . -}}
+{{- $scheme := ternary "https" "http" (ne $uiTLS "") -}}
+{{- $proxy := dict "url" ($m.proxyURL | default (printf "%s://127.0.0.1:%v" $scheme .Values.ports.ui)) "timeout" $m.proxyTimeout -}}
+{{- if $m.proxyAuth.username -}}
+{{- $_ := set $proxy "username" $m.proxyAuth.username -}}
+{{- $_ := set $proxy "password" (printf "${file:/secrets/mcp-proxy-auth/%s}" $m.proxyAuth.passwordSecret.key) -}}
+{{- end -}}
+{{- $ptls := dict -}}
+{{- with $m.proxyTLS.secret -}}
+{{- if $m.proxyTLS.caKey }}{{ $_ := set $ptls "ca_file" (printf "/secrets/mcp-proxy-tls/%s" $m.proxyTLS.caKey) }}{{ end -}}
+{{- if $m.proxyTLS.certKey }}{{ $_ := set $ptls "cert_file" (printf "/secrets/mcp-proxy-tls/%s" $m.proxyTLS.certKey) }}{{ end -}}
+{{- if $m.proxyTLS.keyKey }}{{ $_ := set $ptls "key_file" (printf "/secrets/mcp-proxy-tls/%s" $m.proxyTLS.keyKey) }}{{ end -}}
+{{- end -}}
+{{- if $m.proxyTLS.insecureSkipVerify }}{{ $_ := set $ptls "insecure_skip_verify" true }}{{ end -}}
+{{- if $ptls }}{{ $_ := set $proxy "tls" $ptls }}{{ end -}}
+{{- $tokens := list -}}
+{{- range $m.tokensSecret.keys -}}
+{{- $tokens = append $tokens (printf "${file:/secrets/mcp-tokens/%s}" .) -}}
+{{- end -}}
+{{- $auth := dict "tokens" $tokens -}}
+{{- if $m.noAuth }}{{ $_ := set $auth "no_auth" true }}{{ end -}}
+{{- $cfg := dict "listen" (printf "0.0.0.0:%v" $m.port) "path" $m.path "read_only" $m.readOnly "proxy" $proxy "auth" $auth "metrics" (dict "path" $m.metrics.path "disabled" $m.metrics.disabled) -}}
+{{- with $m.tls.secret -}}
+{{- $stls := dict "cert_file" (printf "/secrets/mcp-tls/%s" $m.tls.certKey) "key_file" (printf "/secrets/mcp-tls/%s" $m.tls.keyKey) -}}
+{{- if $m.tls.clientCAKey -}}
+{{- $_ := set $stls "client_ca_file" (printf "/secrets/mcp-tls/%s" $m.tls.clientCAKey) -}}
+{{- $_ := set $stls "client_cert" ($m.tls.clientCert | default "require") -}}
+{{- end -}}
+{{- $_ := set $cfg "tls" $stls -}}
+{{- end -}}
+{{- toYaml (mergeOverwrite $cfg (deepCopy $m.extraConfig)) -}}
+{{- end }}

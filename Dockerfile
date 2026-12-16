@@ -27,11 +27,35 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath \
     -ldflags="-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" \
-    -o /out/otel-swissknife ./cmd/otel-swissknife
+    -o /out/ ./cmd/otel-swissknife ./cmd/otel-swissknife-mcp
 
+# The MCP server image (docs/mcp.md): build it with --target mcp. It is
+# published as ghcr.io/eenchev/otel-swissknife-mcp.
+FROM gcr.io/distroless/static-debian13:nonroot AS mcp
+
+LABEL org.opencontainers.image.source="https://github.com/eenchev/otel-swissknife"
+LABEL org.opencontainers.image.description="OTEL swissknife MCP server: tools for AI agents to examine and change a running otel-swissknife proxy"
+LABEL org.opencontainers.image.licenses="Apache-2.0"
+
+COPY --from=build /out/otel-swissknife-mcp /bin/otel-swissknife-mcp
+
+USER 65532:65532
+
+# 8090: MCP (streamable HTTP), /metrics and /healthz.
+EXPOSE 8090
+
+ENTRYPOINT ["/bin/otel-swissknife-mcp"]
+
+# The MCP server listens on 127.0.0.1 by default. In a container it must
+# listen on all interfaces. It does not start there without auth.tokens or
+# auth.no_auth: give a config with --config.
+CMD ["--listen=0.0.0.0:8090"]
+
+# The proxy image, the default target. It stays the last stage, so that a
+# build without --target makes it.
 # A static Go binary needs no libc or shell: distroless static carries CA
 # certificates (for TLS to forward destinations) and tzdata, and nothing else.
-FROM gcr.io/distroless/static-debian13:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot AS proxy
 
 LABEL org.opencontainers.image.source="https://github.com/eenchev/otel-swissknife"
 LABEL org.opencontainers.image.description="OTEL swissknife: an OTLP proxy with a web UI to inspect and capture the flow"

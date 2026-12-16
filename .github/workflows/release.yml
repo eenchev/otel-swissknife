@@ -1,7 +1,8 @@
 name: release
 # Releases the application: a vMAJOR.MINOR.PATCH tag on a commit of main
-# publishes the binaries as a GitHub Release and the image to GHCR, once CI has
-# passed on that commit. The chart is released separately (release-chart.yml).
+# publishes the binaries of the proxy and of the MCP server as a GitHub Release
+# and their images to GHCR, once CI has passed on that commit. The proxy and the
+# MCP server have the same version. The chart is released separately (release-chart.yml).
 # See docs/RELEASING.md.
 on:
   push:
@@ -13,6 +14,7 @@ permissions:
 
 env:
   IMAGE_NAME: ghcr.io/${{ github.repository }}
+  MCP_IMAGE_NAME: ghcr.io/${{ github.repository }}-mcp
 
 jobs:
   preflight:
@@ -82,23 +84,25 @@ jobs:
         run: |
           set -eu
           mkdir -p dist
-          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
-            os="${target%/*}"
-            arch="${target#*/}"
-            name="otel-swissknife-${VERSION}-${os}-${arch}"
-            bin="otel-swissknife"
-            [ "$os" = windows ] && bin="otel-swissknife.exe"
-            mkdir -p "dist/$name"
-            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
-              -ldflags="-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" \
-              -o "dist/$name/$bin" ./cmd/otel-swissknife
-            cp LICENSE README.md "dist/$name/"
-            if [ "$os" = windows ]; then
-              (cd dist && zip -qr "$name.zip" "$name")
-            else
-              tar -czf "dist/$name.tar.gz" -C dist "$name"
-            fi
-            rm -rf "dist/$name"
+          for app in otel-swissknife otel-swissknife-mcp; do
+            for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+              os="${target%/*}"
+              arch="${target#*/}"
+              name="${app}-${VERSION}-${os}-${arch}"
+              bin="$app"
+              [ "$os" = windows ] && bin="${app}.exe"
+              mkdir -p "dist/$name"
+              CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+                -ldflags="-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" \
+                -o "dist/$name/$bin" "./cmd/$app"
+              cp LICENSE README.md "dist/$name/"
+              if [ "$os" = windows ]; then
+                (cd dist && zip -qr "$name.zip" "$name")
+              else
+                tar -czf "dist/$name.tar.gz" -C dist "$name"
+              fi
+              rm -rf "dist/$name"
+            done
           done
           (cd dist && sha256sum otel-swissknife-* > "otel-swissknife-${VERSION}-sha256sums.txt" \
             && sha256sum -c "otel-swissknife-${VERSION}-sha256sums.txt")
@@ -108,6 +112,16 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=${{ steps.version.outputs.version }}
+
+      - name: Extract Docker metadata of the MCP server
+        id: mcp_meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.MCP_IMAGE_NAME }}
+          labels: |
+            org.opencontainers.image.title=otel-swissknife-mcp
           tags: |
             type=raw,value=${{ steps.version.outputs.version }}
 
@@ -138,6 +152,19 @@ jobs:
             VERSION=${{ steps.version.outputs.version }}
             REVISION=${{ github.sha }}
 
+      - name: Build the MCP server image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: mcp
+          push: false
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.mcp_meta.outputs.tags }}
+          labels: ${{ steps.mcp_meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            REVISION=${{ github.sha }}
+
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: Log in to GHCR
@@ -162,16 +189,35 @@ jobs:
             VERSION=${{ steps.version.outputs.version }}
             REVISION=${{ github.sha }}
 
+      - name: Push the MCP server image
+        id: mcp_image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: mcp
+          push: true
+          sbom: true
+          provenance: mode=max
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.mcp_meta.outputs.tags }}
+          labels: ${{ steps.mcp_meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            REVISION=${{ github.sha }}
+
       # By digest, not tag: a tag could move between the push and the signature.
-      - name: Sign the image
+      - name: Sign the images
         env:
           DIGEST: ${{ steps.image.outputs.digest }}
+          MCP_DIGEST: ${{ steps.mcp_image.outputs.digest }}
         run: |
           set -eu
-          cosign sign --yes "${IMAGE_NAME}@${DIGEST}"
-          cosign verify "${IMAGE_NAME}@${DIGEST}" \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@${GITHUB_REF}" > /dev/null
+          for ref in "${IMAGE_NAME}@${DIGEST}" "${MCP_IMAGE_NAME}@${MCP_DIGEST}"; do
+            cosign sign --yes "$ref"
+            cosign verify "$ref" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@${GITHUB_REF}" > /dev/null
+          done
 
       - name: Sign the checksums
         env:
@@ -206,18 +252,25 @@ jobs:
       - name: Move latest and MAJOR.MINOR
         env:
           DIGEST: ${{ steps.image.outputs.digest }}
+          MCP_DIGEST: ${{ steps.mcp_image.outputs.digest }}
           MAJOR_MINOR: ${{ steps.version.outputs.major_minor }}
           NEWEST_IN_LINE: ${{ steps.version.outputs.newest_in_line }}
           LATEST: ${{ steps.version.outputs.latest }}
         run: |
           set -eu
-          set --
-          if [ "$NEWEST_IN_LINE" = true ]; then
-            set -- "$@" --tag "${IMAGE_NAME}:${MAJOR_MINOR}"
-          fi
-          if [ "$LATEST" = true ]; then
-            set -- "$@" --tag "${IMAGE_NAME}:latest"
-          fi
-          if [ "$#" -gt 0 ]; then
-            docker buildx imagetools create "$@" "${IMAGE_NAME}@${DIGEST}"
-          fi
+          move() {
+            image="$1"
+            digest="$2"
+            set --
+            if [ "$NEWEST_IN_LINE" = true ]; then
+              set -- "$@" --tag "${image}:${MAJOR_MINOR}"
+            fi
+            if [ "$LATEST" = true ]; then
+              set -- "$@" --tag "${image}:latest"
+            fi
+            if [ "$#" -gt 0 ]; then
+              docker buildx imagetools create "$@" "${image}@${digest}"
+            fi
+          }
+          move "$IMAGE_NAME" "$DIGEST"
+          move "$MCP_IMAGE_NAME" "$MCP_DIGEST"
