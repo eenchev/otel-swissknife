@@ -6,6 +6,31 @@ config:
       endpoint: collector.prod:4317
 extraArgs:
   - --log-level=debug
+env:
+  LOG_FORMAT: json
+envFrom:
+  - secretRef:
+      name: more-credentials
+mountFiles:
+  - name: tls
+    secret: collector-tls
+    mountPath: /secrets/tls
+  - name: ca
+    configMap: ca-bundle
+    subPath: ca.crt
+    mountPath: /secrets/ca.crt
+    items:
+      - key: ca.crt
+        path: ca.crt
+inlineFiles:
+  files:
+    token: not-a-real-token
+extraVolumes:
+  - name: scratch
+    emptyDir: {}
+extraVolumeMounts:
+  - name: scratch
+    mountPath: /scratch
 extraEnv:
   - name: BACKEND_TOKEN
     valueFrom:

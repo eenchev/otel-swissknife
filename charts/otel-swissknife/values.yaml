@@ -45,6 +45,13 @@ existingConfigMap: ""
 # Flags added after the listen addresses, such as --forward=http://otel:4318.
 extraArgs: []
 
+# Plain environment variables, as a map of name to value. Do not put secrets
+# here: use extraEnv or envFrom with a Secret.
+#
+#   env:
+#     LOG_LEVEL: debug
+env: {}
+
 # Environment variables, as a list of EnvVar. The config can read them with
 # ${env:VAR}, which keeps credentials for destinations in a Secret:
 #
@@ -161,5 +168,41 @@ affinity: {}
 topologySpreadConstraints: []
 priorityClassName: ""
 
+# Files from Secrets or ConfigMaps that exist, mounted read-only. Set
+# exactly one of secret and configMap. Without subPath, mountPath is a
+# directory with one file for each key. With subPath, mountPath is one file:
+# the key subPath. Do not mount below /etc/otel-swissknife (the config).
+#
+#   mountFiles:
+#     - name: vendor-tls          # a directory: ca.crt, tls.crt, tls.key
+#       secret: vendor-tls
+#       mountPath: /secrets/vendor-tls
+#     - name: ca                  # one file
+#       configMap: ca-bundle
+#       subPath: ca.crt
+#       mountPath: /secrets/ca.crt
+#
+# Optional: items (select and rename keys), defaultMode, optional.
+mountFiles: []
+
+# Files with their contents in the values. The chart writes them to the Secret
+# <release>-otel-swissknife-files and mounts them read-only in mountPath, one
+# file for each key. Use --set-file to read a file from your computer:
+#   helm install ... --set-file inlineFiles.files.token=./token.txt
+inlineFiles:
+  mountPath: /secrets/files
+  files: {}
+
+# More volumes and mounts, as Kubernetes objects, for all other volume types. The
+# configuration reads files by path (TLS ca_file, cert_file and key_file):
+#
+#   extraVolumes:
+#     - name: vendor-tls
+#       secret:
+#         secretName: vendor-tls
+#   extraVolumeMounts:
+#     - name: vendor-tls
+#       mountPath: /secrets/vendor-tls
+#       readOnly: true
 extraVolumes: []
 extraVolumeMounts: []
