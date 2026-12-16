@@ -7,7 +7,7 @@ This document is part of the [OTEL swissknife design](DESIGN.md). The folder [`d
 | File | Contents |
 |---|---|
 | [`otel-swissknife.json`](../dashboards/otel-swissknife.json) | The self-metrics of the proxy, with one row for each feature area. |
-| [`otel-swissknife-mcp.json`](../dashboards/otel-swissknife-mcp.json) | Reserved for the metrics of the MCP server. The MCP server has no metrics yet. |
+| [`otel-swissknife-mcp.json`](../dashboards/otel-swissknife-mcp.json) | The self-metrics of the MCP server: tool calls by tool and result, call durations and refused requests (see [MCP server](mcp.md)). |
 
 ## Rows
 
@@ -29,6 +29,8 @@ To hide a row that you do not use, collapse it and save the dashboard. To remove
 - `job` and `instance`: the scrape targets of the proxy. The default is all targets.
 - `destination`: the destinations. The default is all destinations.
 
+The MCP dashboard has `job` and `instance` variables for the scrape targets of the MCP server.
+
 ## Install
 
 1. Make Prometheus scrape `/metrics` of the proxy.
@@ -46,7 +48,7 @@ The dashboards use the Prometheus names. If you export the self-metrics over OTL
 - Each file is valid JSON and has a unique `uid`, a title, a description, the `otel-swissknife` tag and a `datasource` variable.
 - The first panel is a row. Each row has a unique title. An open row holds no panels.
 - Each panel has a known type, a position in the 24-column grid and a unique ID. Each query uses `${datasource}` and `[$__rate_interval]`.
-- Each metric name in a query exists in the code. The test turns on all opt-in metrics.
+- Each metric name in a query exists in the code. The test turns on all opt-in metrics. The MCP dashboard uses only the metrics of the MCP server, and the other dashboards use only the metrics of the proxy.
 - Each metric that the code exports is in a dashboard.
 
 Thus a new metric fails the test until a dashboard shows it.

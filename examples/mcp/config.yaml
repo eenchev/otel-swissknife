@@ -1,0 +1,24 @@
+# The proxy side of examples/mcp/mcp.yaml: HTTPS with mTLS on the UI and the
+# API, and a basic auth user for the MCP server. See docs/mcp.md.
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+ui:
+  listen: 0.0.0.0:8080
+  tls:
+    cert_file: /secrets/ui-tls/tls.crt
+    key_file: /secrets/ui-tls/tls.key
+    # Clients need a certificate that this CA signed. "optional" lets
+    # clients without a certificate (browsers, probes) use the sign-in.
+    client_ca_file: /secrets/ui-tls/ca.crt
+    client_cert: optional
+  auth:
+    session_secret: ${env:OSK_SESSION_SECRET}
+    basic:
+      users:
+        - { username: admin, password: "${file:/secrets/ui/admin}" }
+        - { username: mcp, password: "${file:/secrets/mcp/proxy-password}" }
+destinations:
+  - name: collector
+    endpoint: otel-collector:4317
+    tls: { insecure: true }

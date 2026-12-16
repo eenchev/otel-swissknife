@@ -1,14 +1,14 @@
 {
   "uid": "otel-swissknife-mcp",
   "title": "OTEL swissknife: MCP server",
-  "description": "Self-metrics of the otel-swissknife MCP server. Reserved: no metrics yet. See docs/dashboards.md.",
+  "description": "Self-metrics of the otel-swissknife MCP server: tool calls, errors, durations and refused requests. See docs/dashboards.md and docs/mcp.md.",
   "tags": [
     "otel-swissknife",
     "mcp"
   ],
   "editable": true,
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "graphTooltip": 1,
   "refresh": "30s",
   "time": {
@@ -25,7 +25,7 @@
     {
       "type": "row",
       "id": 1,
-      "title": "MCP server (reserved)",
+      "title": "MCP server",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -36,18 +36,351 @@
       "panels": []
     },
     {
-      "type": "text",
-      "title": "MCP server",
-      "options": {
-        "mode": "markdown",
-        "content": "This dashboard is reserved for the metrics of the MCP server.\n\nThe MCP server has no metrics yet. When it gets metrics, add the panels to this row. See [docs/dashboards.md](https://github.com/eenchev/otel-swissknife/blob/main/docs/dashboards.md)."
+      "type": "stat",
+      "title": "Instances",
+      "description": "The number of MCP servers that report metrics.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
       },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "none",
+        "graphMode": "area"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "count(otel_swissknife_mcp_build_info{job=~\"$job\", instance=~\"$instance\"})",
+          "legendFormat": "__auto"
+        }
+      ],
       "id": 2,
       "gridPos": {
-        "h": 6,
-        "w": 24,
+        "h": 4,
+        "w": 6,
         "x": 0,
         "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Tool calls",
+      "description": "Tool calls per second, all tools.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "none",
+        "graphMode": "area"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(otel_swissknife_mcp_tool_calls_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "__auto"
+        }
+      ],
+      "id": 3,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Failed calls",
+      "description": "The part of the tool calls that failed.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "none",
+        "graphMode": "area"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(otel_swissknife_mcp_tool_calls_total{result!=\"ok\", job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) / sum(rate(otel_swissknife_mcp_tool_calls_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "__auto"
+        }
+      ],
+      "id": 4,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Refused requests",
+      "description": "Requests without a valid bearer token, per second.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "none",
+        "graphMode": "area"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(otel_swissknife_mcp_unauthorized_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "__auto"
+        }
+      ],
+      "id": 5,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Tool calls by tool",
+      "description": "Tool calls per second for each tool.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (tool) (rate(otel_swissknife_mcp_tool_calls_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{tool}}"
+        }
+      ],
+      "id": 6,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 5
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Tool calls by result",
+      "description": "ok; rejected (the proxy answered 4xx); proxy_err (the proxy answered 5xx); error (no answer, or bad arguments).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (result) (rate(otel_swissknife_mcp_tool_calls_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{result}}"
+        }
+      ],
+      "id": 7,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 5
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Mean call duration by tool",
+      "description": "The mean duration of a tool call. Most of it is the call to the proxy API.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (tool) (rate(otel_swissknife_mcp_tool_call_duration_seconds_sum{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) / sum by (tool) (rate(otel_swissknife_mcp_tool_call_duration_seconds_count{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{tool}}"
+        }
+      ],
+      "id": 8,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 13
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Refused requests by instance",
+      "description": "Requests without a valid bearer token. A rise can be a client with an old token, or a scan.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (instance) (rate(otel_swissknife_mcp_unauthorized_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{instance}}"
+        }
+      ],
+      "id": 9,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 13
       }
     }
   ],
@@ -72,10 +405,10 @@
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(otel_swissknife_build_info, job)",
+          "query": "label_values(otel_swissknife_mcp_build_info, job)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
-        "definition": "label_values(otel_swissknife_build_info, job)",
+        "definition": "label_values(otel_swissknife_mcp_build_info, job)",
         "refresh": 2,
         "includeAll": true,
         "multi": true,
@@ -102,10 +435,10 @@
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(otel_swissknife_build_info{job=~\"$job\"}, instance)",
+          "query": "label_values(otel_swissknife_mcp_build_info{job=~\"$job\"}, instance)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
-        "definition": "label_values(otel_swissknife_build_info{job=~\"$job\"}, instance)",
+        "definition": "label_values(otel_swissknife_mcp_build_info{job=~\"$job\"}, instance)",
         "refresh": 2,
         "includeAll": true,
         "multi": true,

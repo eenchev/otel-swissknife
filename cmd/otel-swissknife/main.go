@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -228,12 +229,21 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 	if err != nil {
 		return fmt.Errorf("ui: %w", err)
 	}
+	scheme := "http"
+	if t := cfg.UI.TLS; t != nil {
+		tc, err := t.ServerConfig()
+		if err != nil {
+			_ = ln.Close()
+			return fmt.Errorf("ui.tls: %w", err)
+		}
+		ln, scheme = tls.NewListener(ln, tc), "https"
+	}
 	go func() {
 		if err := a.ui.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("ui server", "err", err)
 		}
 	}()
-	slog.Info("otel-swissknife started", "version", version, "ui", "http://"+ln.Addr().String(),
+	slog.Info("otel-swissknife started", "version", version, "ui", scheme+"://"+ln.Addr().String(),
 		"destinations", len(cfg.Destinations), "response_mode", cfg.ResponseMode)
 	return nil
 }

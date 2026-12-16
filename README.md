@@ -42,6 +42,8 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **Trace view**: A waterfall for each trace shows the related logs and the metric exemplars that refer to the trace. See [Trace view](docs/trace-view.md).
 - **Protocol bridges**: The proxy accepts Zipkin, Jaeger (HTTP, gRPC and the UDP agent) and Prometheus remote write 1.0 and 2.0 (with native histograms), and changes the data to OTLP. See [Protocol bridges](docs/protocol-bridges.md).
 - **Transforms and filters**: Change and filter data with OTTL before the proxy forwards it. Test the steps on captured items before you apply them. See [Transforms and filters](docs/transforms-and-filters.md).
+- **MCP server**: `otel-swissknife-mcp` gives an AI agent tools to examine and change the proxy: stats, captures, traces, lint, replay and more. It has a read-only mode, bearer tokens, and optional basic auth and mTLS to the proxy. It runs as a sidecar. See [MCP server](docs/mcp.md).
+- **HTTPS and mTLS for the UI and the API**: Set `ui.tls` to serve the UI and the API over HTTPS. Clients can need a certificate. See [MCP server](docs/mcp.md#mcp-server-to-the-proxy).
 - **Credentials from variables and files**: Every value of the config can come from `${env:VAR}` or `${file:/path}`, for example tokens, passwords and TLS. The saved config keeps the references. See [Credentials](docs/credentials.md).
 - **Collector config lint**: Paste a Collector config and see errors (red) and deprecated syntax (yellow) as you type, with OTTL checks. See [Collector lint](docs/collector-lint.md).
 - **Record and replay**: Send a capture again, from memory or from the store, at a set speed or rate, with new timestamps and ids, and in a loop. See [Replay](docs/replay.md).
