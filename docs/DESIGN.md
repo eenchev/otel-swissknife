@@ -4,7 +4,11 @@ Status: v1.0 draft, 2026-12-16. The mark **[guess]** shows an assumption that is
 
 **Scope:** OTEL swissknife is a tool for tests and troubleshooting only. It is not a distributed tool, and it is not for permanent production pipelines. It runs as one instance (one replica). Its captures, stats and UI are in the memory of that instance. Do not run more than one replica. Use the tool for a limited time to examine or test a flow, then remove it.
 
-All documents use ASD-STE100 Simplified Technical English. When you add or change a feature, update the related document and examples in the same change.
+All documents use ASD-STE100 Simplified Technical English. When you add or change a feature, update these items in the same change:
+
+- the related document;
+- the examples;
+- the Grafana dashboards in `dashboards/`, if the feature adds, changes or removes a metric of the proxy.
 
 | Document | Contents (sections) |
 |---|---|

@@ -56,6 +56,6 @@ Decisions (Evgeni, 2026-12-16):
 - You can edit captured data and resend it to a backend. By default, resend and the Composer send to one backend, also when there are many.
 - Receivers and destinations come from the configuration file. You can edit them in the UI and save them back to the file, with a button or with optional autosave (off by default).
 - You can make a custom OTLP request, send it and examine the exchange.
-- All documents use ASD-STE100 Simplified Technical English. Each new feature updates its documents and examples in the same change.
+- All documents use ASD-STE100 Simplified Technical English. Each new feature updates its documents, its examples and the Grafana dashboards in `dashboards/` in the same change.
 
 There are no open questions at this time.
