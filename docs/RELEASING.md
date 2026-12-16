@@ -74,7 +74,7 @@ sha256sum -c otel-swissknife-0.1.0-sha256sums.txt
 
 `charts/otel-swissknife/Chart.yaml` contains the `version` of the chart and the default `appVersion` that it deploys. The workflow refuses a tag that is different from `version`. It also refuses a chart when the `appVersion` image is not on GHCR. Thus, release the application first.
 
-1. Increase `version` in `Chart.yaml`. To deploy a newer application, also increase `appVersion`. Add a `## chart 0.1.0` section to `CHANGELOG.md`. Commit, push to `main` and wait until CI passes.
+1. Increase `version` in `Chart.yaml`. Set `appVersion` to the application release that the chart deploys, and the tags in `artifacthub.io/images` to the same value. When the application and the chart are released together, `appVersion` is the same as `version`. The chart deploys the proxy and MCP server images with the `appVersion` tag, never `latest`. CI checks this (`tools/check-chart-images.sh`). Add a `## chart 0.1.0` section to `CHANGELOG.md`. Commit, push to `main` and wait until CI passes.
 2. Tag and push:
 
    ```sh

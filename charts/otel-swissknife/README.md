@@ -38,7 +38,7 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | `inlineFiles.mountPath` | `/secrets/files` | The directory of the inline files. |
 | `extraVolumes`, `extraVolumeMounts` | `[]` | More volumes and their mounts, as Kubernetes objects, for other volume types. |
 | `image.repository` | `ghcr.io/eenchev/otel-swissknife` | |
-| `image.tag` | chart `appVersion` | |
+| `image.tag` | chart `appVersion` | Empty: the release that this chart version was tested with, never `latest`. Set it to run another release. |
 | `image.digest` | `""` | Sets an exact image. It has priority over `tag`. |
 | `ports.*` | `4317`, `4318`, `8080` | Container listen ports for OTLP gRPC, OTLP HTTP and the UI. |
 | `service.*` | `ClusterIP`, same ports | |

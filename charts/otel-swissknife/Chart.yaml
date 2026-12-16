@@ -6,8 +6,8 @@ type: application
 # is the source of truth for the chart version: release-chart.yml refuses a
 # tag that disagrees with it.
 version: 0.0.1
-# The application release this chart version deploys: image.tag defaults to
-# it. release-chart.yml refuses to publish a chart whose appVersion image does
+# The application release this chart version deploys: image.tag and
+# mcp.image.tag default to it, never to latest (tools/check-chart-images.sh). release-chart.yml refuses to publish a chart whose appVersion image does
 # not exist on GHCR.
 appVersion: "0.0.1"
 
