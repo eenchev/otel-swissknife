@@ -136,7 +136,10 @@ func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.C
 	if kind == HTTP {
 		srv := &http.Server{Handler: r.httpHandler(int64(maxBytes)), ReadHeaderTimeout: 10 * time.Second}
 		go r.serve(kind, func() error { return srv.Serve(ln) })
-		return srv.Shutdown, ln.Addr().String(), nil
+		// Close ln too: Shutdown does not close a listener Serve has not
+		// picked up yet.
+		return func(ctx context.Context) error { err := srv.Shutdown(ctx); _ = ln.Close(); return err },
+			ln.Addr().String(), nil
 	}
 	srv := grpc.NewServer(grpc.ForceServerCodec(otlpgrpc.Codec{}), grpc.MaxRecvMsgSize(maxBytes))
 	for _, s := range model.AllSignals {
@@ -152,6 +155,7 @@ func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.C
 		case <-ctx.Done():
 			srv.Stop()
 		}
+		_ = ln.Close()
 		return nil
 	}
 	return stop, ln.Addr().String(), nil
