@@ -608,27 +608,51 @@ func (m *Manager) Close() {
 // SendOnce sends one payload to an ad-hoc destination, without queue or
 // retries, and returns the backend's answer.
 func SendOnce(ctx context.Context, cfg config.Destination, p *Payload) Outcome {
+	c, err := NewClient(ctx, cfg)
+	if err != nil {
+		return Outcome{Destination: cfg.Name, GRPCCode: -1, Result: flow.Result{State: flow.StateError, Error: err.Error()}}
+	}
+	defer c.Close()
+	return c.Send(ctx, p)
+}
+
+// Client sends payloads to one destination, without queue or retries.
+// It keeps its connection between sends.
+type Client struct {
+	cfg config.Destination
+	s   sender
+}
+
+// NewClient connects to the destination.
+func NewClient(ctx context.Context, cfg config.Destination) (*Client, error) {
 	if cfg.Name == "" {
 		cfg.Name = "ad-hoc"
 	}
 	if err := cfg.Normalize(); err != nil {
-		return Outcome{Destination: cfg.Name, GRPCCode: -1, Result: flow.Result{State: flow.StateError, Error: err.Error()}}
+		return nil, err
 	}
 	s, err := newSender(ctx, cfg)
 	if err != nil {
-		return Outcome{Destination: cfg.Name, GRPCCode: -1, Result: flow.Result{State: flow.StateError, Error: err.Error()}}
+		return nil, err
 	}
-	defer s.close()
-	ctx, cancel := context.WithTimeout(ctx, cfg.Timeout.D())
+	return &Client{cfg: cfg, s: s}, nil
+}
+
+// Send sends one payload and returns the backend's answer.
+func (c *Client) Send(ctx context.Context, p *Payload) Outcome {
+	ctx, cancel := context.WithTimeout(ctx, c.cfg.Timeout.D())
 	defer cancel()
 	t0 := time.Now()
-	out := s.send(ctx, p)
-	out.Destination, out.Protocol = cfg.Name, cfg.Protocol
+	out := c.s.send(ctx, p)
+	out.Destination, out.Protocol = c.cfg.Name, c.cfg.Protocol
 	out.Attempts = 1
 	out.LatencyMs = float64(time.Since(t0).Microseconds()) / 1000
 	out.At = time.Now()
 	return out
 }
+
+// Close closes the connection.
+func (c *Client) Close() error { return c.s.close() }
 
 // Reorder puts the destinations in the order of names (as in the config
 // file). Destinations not in names keep their order, after the others.

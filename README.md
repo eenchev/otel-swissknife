@@ -42,6 +42,7 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **Trace view**: A waterfall for each trace shows the related logs and the metric exemplars that refer to the trace. See [Trace view](docs/trace-view.md).
 - **Protocol bridges**: The proxy accepts Zipkin, Jaeger (HTTP, gRPC and the UDP agent) and Prometheus remote write 1.0 and 2.0 (with native histograms), and changes the data to OTLP. See [Protocol bridges](docs/protocol-bridges.md).
 - **Transforms and filters**: Change and filter data with OTTL before the proxy forwards it. Test the steps on captured items before you apply them. See [Transforms and filters](docs/transforms-and-filters.md).
+- **Record and replay**: Send a capture again, from memory or from the store, at a set speed or rate, with new timestamps and ids, and in a loop. See [Replay](docs/replay.md).
 - **Config reload and endpoint lock**: Addresses and credentials come only from the config file. Reload it with SIGHUP or an optional HTTP endpoint. See [Config reload](docs/config-reload.md).
 - **Capture storage**: Keep captures across restarts in files, in SQLite or in an S3-compatible bucket. See [Capture storage](docs/storage.md).
 - **Storage retention**: Captures on disk have a cap by age and by size (default 7 days and 1 GiB). See [Storage retention](docs/retention.md).

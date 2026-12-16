@@ -390,3 +390,30 @@ export interface ConnReport {
   ok: boolean;
   steps: ConnStep[];
 }
+
+// A replay of a capture (POST /api/v1/replays).
+export interface ReplaySpec {
+  capture: string;
+  source?: "memory" | "store";
+  destination?: string;
+  speed: number;
+  rate?: number;
+  time_shift?: boolean;
+  new_ids?: boolean;
+  loops: number;
+}
+
+export interface ReplayStatus {
+  id: string;
+  spec: ReplaySpec;
+  signal: Signal;
+  state: "running" | "done" | "stopped" | "failed";
+  started: string;
+  finished?: string;
+  total: number;
+  pass: number;
+  requests: number;
+  items: number;
+  errors: number;
+  error?: string;
+}

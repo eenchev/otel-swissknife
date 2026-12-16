@@ -118,6 +118,17 @@ func (s *S3) load(ctx context.Context, key string) (Capture, error) {
 	return Decode(strings.TrimSuffix(path.Base(key), ".json"), data)
 }
 
+// Get downloads one capture object.
+func (s *S3) Get(id string) (Capture, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), s3Timeout)
+	defer cancel()
+	c, err := s.load(ctx, s.key(id))
+	if minio.ToErrorResponse(err).Code == "NoSuchKey" {
+		return c, ErrNotFound
+	}
+	return c, err
+}
+
 // Delete removes the capture object.
 func (s *S3) Delete(id string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), s3Timeout)

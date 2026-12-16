@@ -31,6 +31,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
+	"github.com/eenchev/otel-swissknife/internal/replay"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
@@ -50,7 +51,8 @@ func start(tb testing.TB, mode string, dests ...config.Destination) *node {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := pipeline.New(stats.NewRegistry(), capture.NewManager(100, ""), fwd, 100, 1)
+	caps := capture.NewManager(100, "")
+	p := pipeline.New(stats.NewRegistry(), caps, fwd, 100, 1)
 	r := receiver.New(p)
 	if err := r.Apply(receiver.GRPC, config.Listener{Listen: "127.0.0.1:0"}); err != nil {
 		t.Fatal(err)
@@ -59,7 +61,10 @@ func start(tb testing.TB, mode string, dests ...config.Destination) *node {
 		t.Fatal(err)
 	}
 	st := r.Status()
-	srv := &api.Server{P: p, Receivers: r, Config: config.Default(), Version: "test", Composer: &compose.Sender{P: p}, MetricsPath: "/metrics"}
+	srv := &api.Server{
+		P: p, Receivers: r, Config: config.Default(), Version: "test", Composer: &compose.Sender{P: p},
+		Replays: &replay.Manager{P: p, Caps: caps}, MetricsPath: "/metrics",
+	}
 	n := &node{p: p, recv: r, grpcAddr: st[0].Address, httpAddr: st[1].Address, api: httptest.NewServer(srv.Handler())}
 	t.Cleanup(func() {
 		n.api.Close()

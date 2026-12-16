@@ -164,6 +164,19 @@ func (r *Record) Status() string {
 	return s.Status
 }
 
+// RequestID is the id of the export request the item came in (0 when not
+// known). Ids start again at 1 when the proxy restarts.
+func (r *Record) RequestID() uint64 {
+	if r.Request != nil {
+		return r.Request.ID
+	}
+	var s struct {
+		ID uint64 `json:"id"`
+	}
+	_ = json.Unmarshal(r.requestJSON, &s)
+	return s.ID
+}
+
 var seq atomic.Uint64
 
 func newRecord(v *model.View, req *flow.Request) *Record {

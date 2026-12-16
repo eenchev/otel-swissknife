@@ -25,6 +25,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
+	"github.com/eenchev/otel-swissknife/internal/replay"
 	"github.com/eenchev/otel-swissknife/internal/selftel"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 	"github.com/eenchev/otel-swissknife/internal/storage"
@@ -203,7 +204,8 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 	file.SetAutosave(cfg.File.Autosave)
 	srv := &api.Server{
 		P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
-		Composer: &compose.Sender{P: a.pipe}, File: file, ReloadEndpoint: cfg.File.Reload,
+		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
+		File: file, ReloadEndpoint: cfg.File.Reload,
 	}
 	if !cfg.Telemetry.Metrics.Prometheus.Disabled {
 		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path
@@ -285,6 +287,9 @@ func (a *app) save() {
 func (a *app) shutdown() {
 	slog.Info("shutting down")
 	a.api.SetDraining()
+	if a.api.Replays != nil {
+		a.api.Replays.Close()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	a.recv.Close(ctx)

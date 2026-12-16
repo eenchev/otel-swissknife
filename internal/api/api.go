@@ -26,6 +26,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
+	"github.com/eenchev/otel-swissknife/internal/replay"
 )
 
 // Server is the HTTP API + UI.
@@ -38,6 +39,8 @@ type Server struct {
 	Version  string
 	Revision string
 	Composer *compose.Sender
+	// Replays runs replays of captures; nil disables them.
+	Replays *replay.Manager
 	// MetricsPath serves Prometheus metrics there; empty disables it.
 	MetricsPath string
 	// Reload serves a config reload endpoint; nil disables it.
@@ -103,6 +106,7 @@ func (s *Server) Handler() http.Handler {
 	h("PUT /api/v1/settings", s.autosaved(s.updateSettings))
 	mux.HandleFunc("GET /api/v1/config", s.exportConfig)
 	s.composeRoutes(h)
+	s.replayRoutes(h)
 	s.configFileRoutes(h)
 
 	s.extraRoutes(mux)

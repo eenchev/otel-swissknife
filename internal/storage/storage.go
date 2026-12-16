@@ -35,10 +35,15 @@ type Store interface {
 	Save(c Capture) error
 	// Load returns every stored capture.
 	Load() ([]Capture, error)
+	// Get returns one capture, or ErrNotFound.
+	Get(id string) (Capture, error)
 	// Delete removes a capture.
 	Delete(id string) error
 	Close() error
 }
+
+// ErrNotFound is returned by Get for an unknown capture.
+var ErrNotFound = errors.New("capture not in the store")
 
 // Range returns the items captured in [from, to), oldest first. A zero
 // time is no limit. Record and replay reads items in this order.

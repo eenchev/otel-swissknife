@@ -1,5 +1,6 @@
 # Keeps captures across restarts in an S3-compatible bucket (here MinIO).
-# See docs/storage.md and docs/retention.md.
+# See docs/storage.md and docs/retention.md. To send a stored capture
+# again (replay), see docs/replay.md.
 #
 # For SQLite, use this storage section:
 #   storage:
