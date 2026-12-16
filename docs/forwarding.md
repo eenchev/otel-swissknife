@@ -28,7 +28,18 @@ destinations:
   - `passthrough` (default): the proxy waits for the **primary** destination (`primary: true`, or the only/first one) and returns its exact answer to the client: success, partial success (`rejected_*` count + message), gRPC status / HTTP code, `Retry-After`. Retries for the primary are configurable per destination (decided): `primary_retry: client` (default) passes the backend's answer straight back and leaves retrying to the client's exporter, so every attempt and error is visible and nothing is duplicated. `primary_retry: proxy` makes the proxy retry within the client's deadline (gRPC deadline or a configured budget, default 5 s) and return the final answer; the UI shows each proxy attempt in the request record, and the docs warn that client timeouts can then cause duplicates. Other destinations are fire-and-forget with their own queue and retries.
   - `async`: ack once enqueued for all destinations. For when the tool must never add latency.
   - When the primary times out the client gets `UNAVAILABLE` / 503 and the request record says so.
-- Zero destinations is valid: the tool then acts as a sink for pure debugging and answers success.
+- **Black hole destination (decided)**: a built-in destination type that sends nothing anywhere and always answers OK (gRPC `OK` / HTTP 200 with an empty export response, no partial success).
+  ```yaml
+  destinations:
+    - name: blackhole
+      type: blackhole        # no endpoint, protocol, TLS or queue settings
+      primary: true
+      signals: [traces, metrics, logs]
+  ```
+  - Can be primary (exporters always get OK, useful to test or debug an exporter with no backend, or to drain a flow) or a mirror (no effect, only counted).
+  - Data still goes through stats, request records and capture like any other destination, so everything stays visible in the UI; its stats show accepted items and zero latency.
+  - Can be added, removed or made primary from the UI (6a), and picked as the target for resend and Composer (3b, 3c).
+  - Zero configured destinations behaves the same as a single black hole primary, and the UI shows it as "black hole (implicit)".
 
 #### Load balancing (decided; behaviour modelled on the Collector's `loadbalancing` exporter **[assumption]**)
 

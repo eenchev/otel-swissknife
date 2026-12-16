@@ -17,7 +17,7 @@ Receivers (gRPC, HTTP; possibly several listeners each):
 
 Destinations:
 - Add, edit, remove, enable/disable (pause), and choose which one is primary.
-- Pausing a mirror keeps its queue up to its limit, then drops and counts. Pausing or removing the primary makes the next enabled destination primary, or, if none, the proxy switches to sink mode and answers success; the UI shows this clearly.
+- Pausing a mirror keeps its queue up to its limit, then drops and counts. Pausing or removing the primary makes the next enabled destination primary, or, if none, the proxy falls back to an implicit black hole (2.3) and answers success; the UI shows this clearly.
 - Edits build a new sender and swap it in atomically; the old one finishes in-flight sends and drains its queue (or drops it on remove, counted).
 - A "test connection" button sends an empty export to the destination and shows the answer.
 
