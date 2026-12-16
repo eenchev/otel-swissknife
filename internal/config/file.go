@@ -252,6 +252,7 @@ func render(src []byte, live *Config) ([]byte, error) {
 		{"response_mode", live.ResponseMode, ModePrimary},
 		{"config", live.File, def.File},
 		{"destinations", live.Destinations, destinationDefaults(live.Destinations)},
+		{"processors", live.Processors, nil},
 	}
 	for _, s := range sections {
 		if err := setSection(root, s.key, s.live, s.def); err != nil {

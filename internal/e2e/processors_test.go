@@ -1,0 +1,133 @@
+package e2e
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/compose"
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/flow"
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/transform"
+)
+
+var dropSelect = config.Processor{
+	Name: "drop-select", Type: "filter", Signal: "traces", Conditions: []string{`span.name == "SELECT"`},
+}
+
+// A filter set from the API drops items before forwarding; stats and
+// captures still see the request as received.
+func TestProcessorsForward(t *testing.T) {
+	backend := start(t, "async")
+	proxy := start(t, "primary", grpcDest("main", backend.grpcAddr))
+	base := proxy.api.URL + "/api/v1/processors"
+	tag := config.Processor{
+		Name: "tag", Type: "transform", Signal: "traces", Statements: []string{`set(span.attributes["env"], "dev")`},
+	}
+	if code, out := putJSON(t, base, map[string]any{"processors": []config.Processor{dropSelect, tag}}); code != 200 {
+		t.Fatalf("set: %d %s", code, out)
+	}
+	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "backend got the kept span", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 1 })
+	eventually(t, "proxy counted both", func() bool { return proxy.p.Stats.Get(model.Traces).Summary().Items == 2 })
+	if got := backend.p.Captures.Tail(model.Traces).Find(captureAll()).Items[0]; got.Name != "GET /pay" ||
+		got.Item["attributes"].(map[string]any)["env"] != "dev" {
+		t.Errorf("backend item %+v", got.Item)
+	}
+	var reqs struct{ Requests []*flow.Request }
+	getJSON(t, proxy.api.URL+"/api/v1/requests/traces", &reqs)
+	if f := reqs.Requests[0].Forwarded; f == nil || *f != 1 {
+		t.Errorf("forwarded %v", f)
+	}
+	var st struct{ Processors []transform.StepStatus }
+	getJSON(t, base, &st)
+	if len(st.Processors) != 2 || st.Processors[0].Dropped != 1 {
+		t.Errorf("status %+v", st.Processors)
+	}
+	if code, out := putJSON(t, base, map[string]any{"processors": []config.Processor{{Type: "filter", Signal: "traces"}}}); code != 400 ||
+		!strings.Contains(string(out), "needs conditions") {
+		t.Errorf("bad step: %d %s", code, out)
+	}
+}
+
+// The preview runs a draft chain on captured items without changing the
+// live chain.
+func TestProcessorsPreview(t *testing.T) {
+	proxy := start(t, "async")
+	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "tail", func() bool { return len(proxy.p.Captures.Tail(model.Traces).Find(captureAll()).Items) == 2 })
+	code, out := postJSON(t, proxy.api.URL+"/api/v1/processors/preview", map[string]any{
+		"signal": "traces", "processors": []config.Processor{dropSelect, {
+			Type: "transform", Signal: "traces", Statements: []string{`set(span.name, "renamed")`},
+		}},
+	})
+	var res struct {
+		Items []struct {
+			Before  map[string]any `json:"before"`
+			After   map[string]any `json:"after"`
+			Dropped bool           `json:"dropped"`
+		}
+	}
+	if err := json.Unmarshal(out, &res); code != 200 || err != nil || len(res.Items) != 2 {
+		t.Fatalf("preview %d %s", code, out)
+	}
+	dropped, renamed := 0, 0
+	for _, it := range res.Items {
+		if it.Dropped {
+			dropped++
+		} else if it.After["item"].(map[string]any)["name"] == "renamed" {
+			renamed++
+		}
+	}
+	if dropped != 1 || renamed != 1 || proxy.p.Processors().Active(model.Traces) {
+		t.Errorf("dropped %d renamed %d, %s", dropped, renamed, out)
+	}
+}
+
+// Processors are loaded from and saved to the config file.
+func TestProcessorsConfigFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "osk.yaml")
+	src := "processors:\n  - name: drop-select\n    type: filter\n    signal: traces\n" +
+		"    conditions: ['span.name == \"SELECT\"']\n"
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := start(t, "async")
+	if err := n.p.SetProcessors(cfg.Processors); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer((&api.Server{
+		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p}, File: config.NewFile(path),
+	}).Handler())
+	t.Cleanup(srv.Close)
+	tag := config.Processor{Name: "tag", Type: "transform", Signal: "logs", Statements: []string{`set(log.severity_text, "X")`}}
+	body := map[string]any{"processors": append(cfg.Processors, tag)}
+	if code, out := putJSON(t, srv.URL+"/api/v1/processors", body); code != http.StatusOK {
+		t.Fatalf("set: %d %s", code, out)
+	}
+	if code, out := postJSON(t, srv.URL+"/api/v1/config/save", map[string]any{}); code != http.StatusOK {
+		t.Fatalf("save: %d %s", code, out)
+	}
+	saved, _ := os.ReadFile(path)
+	again, err := config.Load(path)
+	if err != nil || len(again.Processors) != 2 || again.Processors[1].Statements[0] != `set(log.severity_text, "X")` {
+		t.Errorf("saved file:\n%s\n%v", saved, err)
+	}
+}
+
+func captureAll() capture.Query { return capture.Query{Limit: 100} }

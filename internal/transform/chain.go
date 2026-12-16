@@ -1,0 +1,191 @@
+// Package transform runs an ordered chain of OTTL transforms and filters,
+// with the semantics of the Collector's transform and filter processors,
+// on the requests the proxy forwards.
+package transform
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+
+	"go.opentelemetry.io/collector/pdata/plog"
+	"go.opentelemetry.io/collector/pdata/pmetric"
+	"go.opentelemetry.io/collector/pdata/ptrace"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/model"
+)
+
+type step struct {
+	cfg     config.Processor
+	c       *counters
+	traces  func(context.Context, ptrace.Traces)
+	metrics func(context.Context, pmetric.Metrics)
+	logs    func(context.Context, plog.Logs)
+}
+
+// Chain is a compiled, immutable list of steps. Its counters are live.
+type Chain struct {
+	cfgs  []config.Processor
+	steps map[model.Signal][]*step
+	all   []*step
+}
+
+// Compile checks and parses the steps. The error names the failing step.
+func Compile(cfgs []config.Processor) (*Chain, error) {
+	ch := &Chain{cfgs: slices.Clone(cfgs), steps: map[model.Signal][]*step{}}
+	names := map[string]bool{}
+	for i := range ch.cfgs {
+		p := &ch.cfgs[i]
+		if p.Name == "" {
+			p.Name = fmt.Sprintf("%s-%d", p.Type, i+1)
+		}
+		if names[p.Name] {
+			return nil, fmt.Errorf("processor %q: the name is used twice", p.Name)
+		}
+		names[p.Name] = true
+		s, err := newStep(*p)
+		if err != nil {
+			return nil, fmt.Errorf("processor %q: %w", p.Name, err)
+		}
+		p.Context = s.cfg.Context
+		ch.all = append(ch.all, s)
+		if !p.Disabled {
+			sig := model.Signal(p.Signal)
+			ch.steps[sig] = append(ch.steps[sig], s)
+		}
+	}
+	return ch, nil
+}
+
+func newStep(p config.Processor) (*step, error) {
+	if _, err := model.ParseSignal(p.Signal); err != nil {
+		return nil, err
+	}
+	if p.Context == "" {
+		p.Context = Contexts[p.Signal][0]
+	}
+	switch {
+	case p.Type == Transform && len(p.Statements) == 0:
+		return nil, errors.New("a transform needs statements")
+	case p.Type == Filter && len(p.Conditions) == 0:
+		return nil, errors.New("a filter needs conditions")
+	case p.Type != Transform && p.Type != Filter:
+		return nil, fmt.Errorf("type must be %s or %s, got %q", Transform, Filter, p.Type)
+	}
+	s := &step{cfg: p, c: &counters{}}
+	var err error
+	switch model.Signal(p.Signal) {
+	case model.Traces:
+		s.traces, err = tracesStep(p, s.c)
+	case model.Metrics:
+		s.metrics, err = metricsStep(p, s.c)
+	case model.Logs:
+		s.logs, err = logsStep(p, s.c)
+	}
+	return s, err
+}
+
+// Config returns the steps as configured (with defaults filled in).
+func (ch *Chain) Config() []config.Processor {
+	if ch == nil {
+		return nil
+	}
+	return slices.Clone(ch.cfgs)
+}
+
+// Active reports whether any enabled step works on the signal.
+func (ch *Chain) Active(sig model.Signal) bool { return ch != nil && len(ch.steps[sig]) > 0 }
+
+// Apply runs the signal's enabled steps on an export request. raw is its
+// protobuf encoding when the caller has it. It returns the result and its
+// protobuf encoding; a result with no items left is nil.
+func (ch *Chain) Apply(
+	sig model.Signal, msg proto.Message, raw []byte,
+) (out proto.Message, outRaw []byte, err error) {
+	if raw == nil {
+		if raw, err = proto.Marshal(msg); err != nil {
+			return nil, nil, err
+		}
+	}
+	if outRaw, err = ch.run(context.Background(), sig, raw); err != nil {
+		return nil, nil, err
+	}
+	res := model.NewRequest(sig)
+	if err := proto.Unmarshal(outRaw, res); err != nil {
+		return nil, nil, err
+	}
+	if model.CountItems(res) == 0 {
+		return nil, nil, nil
+	}
+	return res, outRaw, nil
+}
+
+func (ch *Chain) run(ctx context.Context, sig model.Signal, raw []byte) ([]byte, error) {
+	steps := ch.steps[sig]
+	switch sig {
+	case model.Traces:
+		td, err := (&ptrace.ProtoUnmarshaler{}).UnmarshalTraces(raw)
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range steps {
+			s.traces(ctx, td)
+			if s.cfg.Type == Filter {
+				pruneTraces(td)
+			}
+		}
+		return (&ptrace.ProtoMarshaler{}).MarshalTraces(td)
+	case model.Metrics:
+		md, err := (&pmetric.ProtoUnmarshaler{}).UnmarshalMetrics(raw)
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range steps {
+			s.metrics(ctx, md)
+			if s.cfg.Type == Filter {
+				pruneMetrics(md)
+			}
+		}
+		return (&pmetric.ProtoMarshaler{}).MarshalMetrics(md)
+	default:
+		ld, err := (&plog.ProtoUnmarshaler{}).UnmarshalLogs(raw)
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range steps {
+			s.logs(ctx, ld)
+			if s.cfg.Type == Filter {
+				pruneLogs(ld)
+			}
+		}
+		return (&plog.ProtoMarshaler{}).MarshalLogs(ld)
+	}
+}
+
+// StepStatus is a step with its live numbers: items it saw, items a
+// filter dropped, and statement or condition errors.
+type StepStatus struct {
+	config.Processor
+	Items     uint64 `json:"items"`
+	Dropped   uint64 `json:"dropped"`
+	Errors    uint64 `json:"errors"`
+	LastError string `json:"last_error,omitempty"`
+}
+
+// Status lists every step, enabled or not, in order.
+func (ch *Chain) Status() []StepStatus {
+	if ch == nil {
+		return []StepStatus{}
+	}
+	out := make([]StepStatus, 0, len(ch.all))
+	for _, s := range ch.all {
+		out = append(out, StepStatus{
+			Processor: s.cfg, Items: s.c.items.Load(), Dropped: s.c.dropped.Load(),
+			Errors: s.c.errors.Load(), LastError: s.c.lastError(),
+		})
+	}
+	return out
+}

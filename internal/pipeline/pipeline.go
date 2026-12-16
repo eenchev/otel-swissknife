@@ -4,6 +4,7 @@
 package pipeline
 
 import (
+	"log/slog"
 	"sync"
 	"sync/atomic"
 
@@ -15,10 +16,12 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cardinality"
 	"github.com/eenchev/otel-swissknife/internal/checks"
+	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/stats"
+	"github.com/eenchev/otel-swissknife/internal/transform"
 )
 
 // Meta describes where a request came from.
@@ -48,6 +51,7 @@ type Pipeline struct {
 	// Cardinality tracks the series and attribute values of every metric.
 	Cardinality *cardinality.Tracker
 
+	procs   atomic.Pointer[transform.Chain]
 	jobs    chan job
 	dropped atomic.Uint64
 	wg      sync.WaitGroup
@@ -75,6 +79,7 @@ func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, request
 		p.Requests[s] = flow.NewLog(requestLog)
 		p.Checks[s] = checks.New()
 	}
+	_ = p.SetProcessors(nil) // an empty chain cannot fail
 	for range workers {
 		p.wg.Add(1)
 		go p.worker()
@@ -97,12 +102,17 @@ func (p *Pipeline) Handle(
 ) (req *flow.Request, reply <-chan forwarder.Outcome) {
 	req = flow.NewRequest(sig, meta.Transport, meta.Peer, meta.UserAgent, meta.Size, model.CountItems(msg))
 	req.Headers = flow.Redact(meta.Headers)
+	fwdMsg, fwdRaw := msg, raw
+	if !meta.SelfTelemetry {
+		fwdMsg, fwdRaw = p.process(sig, msg, raw, req)
+	}
 	p.Requests[sig].Add(req)
-	if meta.SelfTelemetry {
+	switch {
+	case meta.SelfTelemetry:
 		meta.NoCapture = true
-	} else {
+	case fwdMsg != nil:
 		reply = p.Forward.Dispatch(&forwarder.Payload{
-			Signal: sig, Msg: msg, Raw: raw, Headers: meta.Headers, Items: req.Items, Request: req,
+			Signal: sig, Msg: fwdMsg, Raw: fwdRaw, Headers: meta.Headers, Items: model.CountItems(fwdMsg), Request: req,
 		})
 	}
 	select {
@@ -115,6 +125,39 @@ func (p *Pipeline) Handle(
 		r.Done()
 	}
 	return req, reply
+}
+
+// SetProcessors compiles a new transform and filter chain and puts it in
+// place for the next request. On error the current chain stays.
+func (p *Pipeline) SetProcessors(cfgs []config.Processor) error {
+	ch, err := transform.Compile(cfgs)
+	if err != nil {
+		return err
+	}
+	p.procs.Store(ch)
+	return nil
+}
+
+// Processors returns the current chain (nil before SetProcessors).
+func (p *Pipeline) Processors() *transform.Chain { return p.procs.Load() }
+
+// process runs the chain on what is forwarded; stats and captures keep
+// seeing the request as received. A nil message means nothing is left.
+func (p *Pipeline) process(
+	sig model.Signal, msg proto.Message, raw []byte, req *flow.Request,
+) (out proto.Message, outRaw []byte) {
+	ch := p.procs.Load()
+	if !ch.Active(sig) {
+		return msg, raw
+	}
+	out, outRaw, err := ch.Apply(sig, msg, raw)
+	if err != nil {
+		slog.Warn("processors failed, forwarding the request unchanged", "signal", sig, "err", err)
+		return msg, raw
+	}
+	n := model.CountItems(out)
+	req.Forwarded = &n
+	return out, outRaw
 }
 
 // Rejected counts a request that could not be decoded.

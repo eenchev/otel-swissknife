@@ -6,6 +6,7 @@
 | [fan-out](fan-out/config.yaml) | Sends all data to a primary backend and to mirrors. Reads a header value from the environment. |
 | [load-balancing](load-balancing/config.yaml) | Sends data to a pool of collectors. Gets the pool from a list or from DNS. Routes by trace ID. |
 | [blackhole](blackhole/config.yaml) | Accepts all data and keeps it for inspection. Sends no data to a backend. |
+| [transforms](transforms/config.yaml) | Changes and filters data with OTTL before the proxy forwards it. |
 | [docker-compose](docker-compose/compose.yaml) | Full demonstration: telemetrygen sends data through otel-swissknife to an OpenTelemetry Collector. |
 | [kubernetes](kubernetes/values.yaml) | Helm values for a gateway in front of a collector. Uses a Secret and a persistent volume. |
 | [config.yaml](config.yaml) | All configuration sections in one file. Use it as a reference. |

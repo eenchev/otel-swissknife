@@ -7,6 +7,7 @@ import { SIGNALS, SIGNAL_TITLES, isSignal } from "./lib/types";
 import { Composer } from "./pages/composer";
 import { Destinations } from "./pages/destinations";
 import { Overview } from "./pages/overview";
+import { Processors } from "./pages/processors";
 import { Settings } from "./pages/settings";
 import { SignalPage } from "./pages/signal";
 import { TracePage } from "./pages/trace";
@@ -15,6 +16,7 @@ const TABS: [string, string][] = [
   ["overview", "Overview"],
   ...SIGNALS.map((s): [string, string] => [s, SIGNAL_TITLES[s]]),
   ["composer", "Composer"],
+  ["processors", "Transforms & filters"],
   ["destinations", "Destinations"],
   ["settings", "Receivers & settings"],
 ];
@@ -29,6 +31,8 @@ function Page(props: { page: string; query: URLSearchParams; live: boolean }): J
       return <TracePage query={query} live={live} />;
     case "composer":
       return <Composer live={live} />;
+    case "processors":
+      return <Processors live={live} />;
     case "destinations":
       return <Destinations live={live} />;
     case "settings":

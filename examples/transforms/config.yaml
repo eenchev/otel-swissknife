@@ -1,0 +1,57 @@
+# Changes and filters data before the proxy forwards it.
+# The steps use the OpenTelemetry Transformation Language (OTTL).
+# Stats and captures show the data as the proxy received it.
+receivers:
+  grpc: {listen: "0.0.0.0:4317"}
+  http: {listen: "0.0.0.0:4318"}
+
+destinations:
+  - name: collector
+    endpoint: collector:4317
+    protocol: grpc
+    tls: {insecure: true}
+    primary: true
+
+processors:
+  # Removes health-check spans.
+  - name: drop-health-checks
+    type: filter
+    signal: traces
+    context: span
+    conditions:
+      - 'span.attributes["url.path"] == "/health"'
+      - 'IsMatch(span.name, "^GET /(healthz|ready)$")'
+
+  # Adds an attribute and removes a secret.
+  - name: tag-and-clean
+    type: transform
+    signal: traces
+    context: span
+    statements:
+      - 'set(span.attributes["deployment.environment.name"], "dev")'
+      - 'delete_key(span.attributes, "http.request.header.authorization")'
+
+  # Removes debug logs.
+  - name: drop-debug-logs
+    type: filter
+    signal: logs
+    context: log
+    conditions:
+      - 'log.severity_number < SEVERITY_NUMBER_INFO'
+
+  # Removes one attribute from all data points. This decreases the cardinality.
+  - name: drop-pod-uid
+    type: transform
+    signal: metrics
+    context: datapoint
+    statements:
+      - 'delete_key(datapoint.attributes, "k8s.pod.uid")'
+
+  # A step that is off. Turn it on in the UI to test it.
+  - name: keep-only-checkout
+    type: filter
+    signal: traces
+    context: resource
+    disabled: true
+    conditions:
+      - 'resource.attributes["service.name"] != "checkout"'

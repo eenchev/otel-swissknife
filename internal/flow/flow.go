@@ -45,6 +45,9 @@ type Request struct {
 	UserAgent string       `json:"user_agent,omitempty"`
 	Bytes     int          `json:"bytes"`
 	Items     int          `json:"items"`
+	// Forwarded is how many items the transform and filter chain left
+	// to forward; nil when no chain step ran.
+	Forwarded *int `json:"forwarded_items,omitempty"`
 	// Headers are the inbound HTTP headers or gRPC metadata, with secret
 	// values redacted.
 	Headers map[string]string `json:"headers,omitempty"`
@@ -134,13 +137,14 @@ func (r *Request) MarshalJSON() ([]byte, error) {
 		UserAgent string            `json:"user_agent,omitempty"`
 		Bytes     int               `json:"bytes"`
 		Items     int               `json:"items"`
+		Forwarded *int              `json:"forwarded_items,omitempty"`
 		Headers   map[string]string `json:"headers,omitempty"`
 		Status    string            `json:"status"`
 		Results   []DestResult      `json:"destinations"`
 	}
 	return json.Marshal(plain{
 		r.ID, r.Signal, r.Received, r.Transport, r.Peer, r.UserAgent,
-		r.Bytes, r.Items, r.Headers, r.Overall(), r.Results(),
+		r.Bytes, r.Items, r.Forwarded, r.Headers, r.Overall(), r.Results(),
 	})
 }
 

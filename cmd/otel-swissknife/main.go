@@ -168,6 +168,9 @@ func start(cfg *config.Config, configPath string) (*app, error) {
 	}
 	a := &app{caps: caps, fwd: fwd}
 	a.pipe = pipeline.New(stats.NewRegistry(), caps, fwd, cfg.Capture.RequestLogSize, 0)
+	if err := a.pipe.SetProcessors(cfg.Processors); err != nil {
+		return nil, err
+	}
 	a.recv = receiver.New(a.pipe)
 	for _, kind := range receiver.Kinds {
 		if err := a.recv.Apply(kind, *cfg.Receivers.Listeners()[kind]); err != nil {

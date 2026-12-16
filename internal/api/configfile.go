@@ -70,6 +70,7 @@ func (s *Server) liveConfig() *config.Config {
 		cfg.File.Autosave = s.File.Autosave()
 	}
 	cfg.Destinations = s.P.Forward.Configs()
+	cfg.Processors = s.P.Processors().Config()
 	cfg.Captures = nil
 	for _, c := range s.P.Captures.List("") {
 		if !c.Tail {
@@ -160,6 +161,9 @@ func (s *Server) reloadConfig(r *http.Request) (any, error) {
 		return nil, badRequest(err)
 	}
 	if err := s.syncDestinations(cfg.Destinations); err != nil {
+		return nil, badRequest(err)
+	}
+	if err := s.P.SetProcessors(cfg.Processors); err != nil {
 		return nil, badRequest(err)
 	}
 	return s.configFile(r)

@@ -1,0 +1,240 @@
+// The transform and filter chain: edit it, test it on captured items,
+// and put it in place.
+import type { JSX } from "preact";
+import { useEffect, useState } from "preact/hooks";
+
+import { ErrorBanner, Loading, Pill } from "../components/ui";
+import { api, message } from "../lib/api";
+import { fmtNum } from "../lib/format";
+import { inputChecked, inputValue, usePoll } from "../lib/hooks";
+import type { Processor, ProcessorList, StepStatus, StepType } from "../lib/processors";
+import { clean, move, newStep, toConfig } from "../lib/processors";
+import { SIGNALS, SIGNAL_TITLES, type Signal } from "../lib/types";
+import { Preview } from "./processorPreview";
+
+interface StepProps {
+  p: Processor;
+  status?: StepStatus;
+  contexts: string[];
+  onChange: (p: Processor) => void;
+  onMove: (d: number) => void;
+  onDelete: () => void;
+}
+
+function StepHead(props: StepProps): JSX.Element {
+  const { p, status: st, onChange, onMove, onDelete } = props;
+  return (
+    <div class="head">
+      <h3 class="inline">
+        <Pill state={p.type === "filter" ? "warn" : "ok"}>{p.type}</Pill>
+        <input
+          value={p.name}
+          onInput={(e) => {
+            onChange({ ...p, name: inputValue(e) });
+          }}
+        />
+        {st && (
+          <span class="hint">
+            {fmtNum(st.items)} items · {fmtNum(st.dropped)} dropped · {fmtNum(st.errors)} errors
+          </span>
+        )}
+      </h3>
+      <span class="inline">
+        <label class="inline small">
+          <input
+            type="checkbox"
+            checked={!p.disabled}
+            onChange={(e) => {
+              onChange({ ...p, disabled: !inputChecked(e) });
+            }}
+          />
+          enabled
+        </label>
+        <button
+          class="ghost small"
+          title="Move up"
+          onClick={() => {
+            onMove(-1);
+          }}
+        >
+          ↑
+        </button>
+        <button
+          class="ghost small"
+          title="Move down"
+          onClick={() => {
+            onMove(1);
+          }}
+        >
+          ↓
+        </button>
+        <button class="ghost small" onClick={onDelete}>
+          Remove
+        </button>
+      </span>
+    </div>
+  );
+}
+
+function StepCard(props: StepProps): JSX.Element {
+  const { p, status: st, contexts, onChange } = props;
+  const filter = p.type === "filter";
+  const text = (filter ? p.conditions : p.statements) ?? [];
+  return (
+    <div class="card">
+      <StepHead {...props} />
+      <div class="inline">
+        <label class="field">
+          Signal
+          <select
+            value={p.signal}
+            onChange={(e) => {
+              onChange({ ...p, signal: inputValue(e) as Signal, context: undefined });
+            }}
+          >
+            {SIGNALS.map((s) => (
+              <option key={s} value={s}>
+                {SIGNAL_TITLES[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label class="field">
+          Context
+          <select
+            value={p.context ?? contexts[0]}
+            onChange={(e) => {
+              onChange({ ...p, context: inputValue(e) });
+            }}
+          >
+            {contexts.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label class="field">
+        {filter ? "Conditions: drop the item when any line is true" : "Statements, run in order"}
+        <textarea
+          rows={Math.max(3, text.length + 1)}
+          spellcheck={false}
+          class="mono"
+          value={text.join("\n")}
+          onInput={(e) => {
+            const l = inputValue(e).split("\n");
+            onChange(filter ? { ...p, conditions: l } : { ...p, statements: l });
+          }}
+        />
+      </label>
+      {st?.last_error && <div class="hint">Last error: {st.last_error}</div>}
+    </div>
+  );
+}
+
+function Toolbar(props: {
+  dirty: boolean;
+  add: (t: StepType) => void;
+  apply: () => void;
+  reset: () => void;
+}): JSX.Element {
+  return (
+    <div class="spread">
+      <span class="inline">
+        <button
+          onClick={() => {
+            props.add("filter");
+          }}
+        >
+          + Filter
+        </button>
+        <button
+          onClick={() => {
+            props.add("transform");
+          }}
+        >
+          + Transform
+        </button>
+      </span>
+      <span class="inline">
+        {props.dirty && <span class="hint">Not applied yet</span>}
+        <button class="ghost" disabled={!props.dirty} onClick={props.reset}>
+          Discard changes
+        </button>
+        <button class="primary" disabled={!props.dirty} onClick={props.apply}>
+          Apply to the pipeline
+        </button>
+      </span>
+    </div>
+  );
+}
+
+export function Processors({ live }: { live: boolean }): JSX.Element {
+  const [list, err, reload] = usePoll(() => api<ProcessorList>("/processors"), [], 3000, live);
+  const [draft, setDraft] = useState<Processor[] | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const server = list?.processors.map(toConfig) ?? [];
+  const dirty = draft !== null && JSON.stringify(clean(draft)) !== JSON.stringify(clean(server));
+  useEffect(() => {
+    if (list && draft === null) {
+      setDraft(list.processors.map(toConfig));
+    }
+  }, [list, draft]);
+  if (!list || !draft) {
+    return err ? <ErrorBanner text={err} /> : <Loading />;
+  }
+  const apply = async (): Promise<void> => {
+    try {
+      const res = await api<ProcessorList>("/processors", {
+        method: "PUT",
+        body: { processors: clean(draft) },
+      });
+      setDraft(res.processors.map(toConfig));
+      setMsg(null);
+      reload();
+    } catch (e) {
+      setMsg(message(e));
+    }
+  };
+  const set = (i: number, p: Processor): void => {
+    setDraft(draft.map((x, j) => (j === i ? p : x)));
+  };
+  return (
+    <section>
+      <p class="hint">
+        Steps run in order on every request the proxy forwards, with OpenTelemetry Transformation
+        Language (OTTL). Stats and captures show the data as received.
+      </p>
+      <Toolbar
+        dirty={dirty}
+        add={(t) => {
+          setDraft([...draft, newStep(draft, t, "traces")]);
+        }}
+        apply={() => void apply()}
+        reset={() => {
+          setDraft(server);
+          setMsg(null);
+        }}
+      />
+      <ErrorBanner text={msg} />
+      {draft.length === 0 && <div class="empty">No steps. Everything is forwarded unchanged.</div>}
+      {draft.map((p, i) => (
+        <StepCard
+          key={i}
+          p={p}
+          status={list.processors.find((s) => s.name === p.name)}
+          contexts={list.contexts[p.signal]}
+          onChange={(np) => {
+            set(i, np);
+          }}
+          onMove={(d) => {
+            setDraft(move(draft, i, d));
+          }}
+          onDelete={() => {
+            setDraft(draft.filter((_, j) => j !== i));
+          }}
+        />
+      ))}
+      <Preview draft={draft} />
+    </section>
+  );
+}
