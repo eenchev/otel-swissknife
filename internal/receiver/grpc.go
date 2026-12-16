@@ -2,6 +2,7 @@ package receiver
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"google.golang.org/grpc"
@@ -38,7 +39,7 @@ func (r *Receivers) grpcExport(ctx context.Context, sig model.Signal, dec func(a
 		r.p.Rejected(sig, "grpc")
 		return nil, err
 	}
-	msg := newRequest(sig)
+	msg := model.NewRequest(sig)
 	if err := proto.Unmarshal(frame.Data, msg); err != nil {
 		r.p.Rejected(sig, "grpc")
 		return nil, status.Errorf(codes.InvalidArgument, "decode %s: %v", sig, err)
@@ -61,7 +62,7 @@ func (r *Receivers) grpcExport(ctx context.Context, sig model.Signal, dec func(a
 	meta.SelfTelemetry = marked && len(marker) > 0 && marker[0] == "self"
 	_, reply := r.p.Handle(sig, msg, frame.Data, meta)
 	out, err := wait(ctx, reply)
-	if err != nil {
+	if err != nil && !errors.Is(err, errNoPrimary) {
 		return nil, status.FromContextError(err).Err()
 	}
 	if out == nil || out.State == flow.StateOK || out.State == flow.StatePartial {

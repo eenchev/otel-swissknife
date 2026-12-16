@@ -303,7 +303,8 @@ func tracesTemplate(kind string) (string, error) {
 		if parent != "" {
 			p = `"parentSpanId": "{{span_id:` + parent + `}}", `
 		}
-		return `{"traceId": "{{trace_id}}", "spanId": "{{span_id:` + id + `}}", ` + p + `"name": "` + name + `", "kind": ` + kind +
+		return `{"traceId": "{{trace_id}}", "spanId": "{{span_id:` + id + `}}", ` + p +
+			`"name": "` + name + `", "kind": ` + kind +
 			`, "startTimeUnixNano": "{{now` + start + `}}", "endTimeUnixNano": "{{now` + end + `}}",
           "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}],
           "status": {"code": 1}}`
@@ -336,10 +337,12 @@ func metricsTemplate(kind string) (string, error) {
 	var metric string
 	switch kind {
 	case "", "gauge":
-		metric = `{"name": "composer.gauge", "unit": "1", "gauge": {"dataPoints": [{` + attrs + `, "timeUnixNano": "{{now}}", "asDouble": 42.5}]}}`
+		metric = `{"name": "composer.gauge", "unit": "1",
+          "gauge": {"dataPoints": [{` + attrs + `, "timeUnixNano": "{{now}}", "asDouble": 42.5}]}}`
 	case "sum":
 		metric = `{"name": "composer.requests", "unit": "{request}", "sum": {"aggregationTemporality": 2, "isMonotonic": true,
-          "dataPoints": [{` + attrs + `, "startTimeUnixNano": "{{now-1m}}", "timeUnixNano": "{{now}}", "asInt": "100"}]}}`
+          "dataPoints": [{` + attrs + `, "startTimeUnixNano": "{{now-1m}}", "timeUnixNano": "{{now}}",
+            "asInt": "100"}]}}`
 	case "histogram":
 		metric = `{"name": "composer.duration", "unit": "ms", "histogram": {"aggregationTemporality": 2,
           "dataPoints": [{` + attrs + `, "startTimeUnixNano": "{{now-1m}}", "timeUnixNano": "{{now}}",

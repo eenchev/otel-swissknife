@@ -23,7 +23,7 @@ func (s *Server) composeRoutes(h func(string, func(*http.Request) (any, error)))
 	})
 }
 
-func (s *Server) template(r *http.Request) (any, error) {
+func (*Server) template(r *http.Request) (any, error) {
 	sig, err := model.ParseSignal(r.URL.Query().Get("signal"))
 	if err != nil {
 		return nil, badRequest(err)

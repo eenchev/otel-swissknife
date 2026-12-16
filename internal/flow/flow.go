@@ -138,7 +138,10 @@ func (r *Request) MarshalJSON() ([]byte, error) {
 		Status    string            `json:"status"`
 		Results   []DestResult      `json:"destinations"`
 	}
-	return json.Marshal(plain{r.ID, r.Signal, r.Received, r.Transport, r.Peer, r.UserAgent, r.Bytes, r.Items, r.Headers, r.Overall(), r.Results()})
+	return json.Marshal(plain{
+		r.ID, r.Signal, r.Received, r.Transport, r.Peer, r.UserAgent,
+		r.Bytes, r.Items, r.Headers, r.Overall(), r.Results(),
+	})
 }
 
 // secretHeaders are shown as "<redacted>" in the UI. [guess: default list]
@@ -205,7 +208,7 @@ func (l *Log) Recent(limit int) []*Request {
 		limit = n
 	}
 	out := make([]*Request, 0, limit)
-	for i := 0; i < limit; i++ {
+	for i := range limit {
 		idx := (l.next - 1 - i + len(l.ring)) % len(l.ring)
 		out = append(out, l.ring[idx])
 	}

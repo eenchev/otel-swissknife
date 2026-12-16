@@ -15,7 +15,7 @@ import (
 // captured, so pointing the export at the proxy itself cannot loop.
 func TestSelfTelemetryNoLoop(t *testing.T) {
 	backend := start(t, "async")
-	proxy := start(t, "primary", grpcDest("b", backend.grpcAddr, true))
+	proxy := start(t, "primary", grpcDest("b", backend.grpcAddr))
 	target := &config.Destination{Endpoint: proxy.grpcAddr, Protocol: "grpc", TLS: config.TLS{Insecure: true}, Timeout: config.Duration(2 * time.Second)}
 	logger, stop, err := selftel.NewLogger("info", "json", target, "test")
 	if err != nil {

@@ -58,7 +58,8 @@ type flags struct {
 func parseFlags() *flags {
 	f := &flags{}
 	flag.StringVar(&f.config, "config", "", "path to the YAML config file")
-	flag.StringVar(&f.grpcListen, "grpc-listen", "", "OTLP/gRPC listen address (default 0.0.0.0:4317; empty string in config disables)")
+	flag.StringVar(&f.grpcListen, "grpc-listen", "",
+		"OTLP/gRPC listen address (default 0.0.0.0:4317; empty string in config disables)")
 	flag.StringVar(&f.httpListen, "http-listen", "", "OTLP/HTTP listen address (default 0.0.0.0:4318)")
 	flag.StringVar(&f.uiListen, "ui-listen", "", "web UI, API and /metrics listen address (default 127.0.0.1:8080)")
 	flag.StringVar(&f.mode, "response-mode", "", "primary (pass the primary backend's answer back to clients) or async")
@@ -67,7 +68,8 @@ func parseFlags() *flags {
 	flag.StringVar(&f.logFormat, "log-format", "", "own log format: text or json (default text)")
 	flag.StringVar(&f.metricsPath, "metrics-path", "", "path of the Prometheus endpoint on the UI port (default /metrics)")
 	flag.BoolVar(&f.version, "version", false, "print the version and exit")
-	flag.Var(&f.forwards, "forward", "destination URL, repeatable: grpc://host:4317, grpcs://host:4317, http://host:4318, https://host/path")
+	flag.Var(&f.forwards, "forward",
+		"destination URL, repeatable: grpc://host:4317, grpcs://host:4317, http://host:4318, https://host/path")
 	flag.Parse()
 	return f
 }
@@ -97,7 +99,10 @@ func loadConfig(f *flags) (*config.Config, error) {
 			return nil, err
 		}
 	}
-	return cfg, cfg.Validate()
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	return cfg, nil
 }
 
 func versionString() string {
@@ -117,7 +122,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	logger, stopLogs, err := selftel.NewLogger(cfg.Telemetry.Logs.Level, cfg.Telemetry.Logs.Format, cfg.Telemetry.Logs.OTLP, version)
+	logger, stopLogs, err := selftel.NewLogger(
+		cfg.Telemetry.Logs.Level, cfg.Telemetry.Logs.Format, cfg.Telemetry.Logs.OTLP, version,
+	)
 	if err != nil {
 		return err
 	}
@@ -177,8 +184,10 @@ func start(cfg *config.Config) (*app, error) {
 }
 
 func (a *app) startUI(cfg *config.Config) error {
-	srv := &api.Server{P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
-		Composer: &compose.Sender{P: a.pipe}}
+	srv := &api.Server{
+		P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
+		Composer: &compose.Sender{P: a.pipe},
+	}
 	if !cfg.Telemetry.Metrics.Prometheus.Disabled {
 		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path
 	}

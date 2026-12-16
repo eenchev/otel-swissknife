@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"sync"
@@ -49,7 +50,7 @@ const maxSampleKeys = 10000
 
 func newSampler(sig model.Signal, s *Sampling) (*sampler, error) {
 	if s == nil {
-		return nil, nil
+		return nil, errNoSampling
 	}
 	if err := s.validate(sig); err != nil {
 		return nil, err
@@ -72,23 +73,23 @@ func (s *Sampling) validate(sig model.Signal) error {
 	case "":
 	case "percent", "trace":
 		if s.Percent < 0 || s.Percent > 100 {
-			return fmt.Errorf("sampling.percent must be between 0 and 100")
+			return errors.New("sampling.percent must be between 0 and 100")
 		}
 		if s.Mode == "trace" && sig == model.Metrics {
-			return fmt.Errorf("sampling mode trace is not available for metrics; use percent")
+			return errors.New("sampling mode trace is not available for metrics; use percent")
 		}
 	default:
-		return fmt.Errorf("sampling.mode must be percent or trace")
+		return errors.New("sampling.mode must be percent or trace")
 	}
 	if s.PerSecond < 0 || s.Burst < 0 || s.MaxPerKey < 0 || s.MaxItemsPerRequest < 0 {
-		return fmt.Errorf("sampling limits must not be negative")
+		return errors.New("sampling limits must not be negative")
 	}
 	return nil
 }
 
 func (s *sampler) setupKey(sig model.Signal) error {
 	if s.cfg.Key == "" {
-		return fmt.Errorf("sampling.key is required with max_per_key")
+		return errors.New("sampling.key is required with max_per_key")
 	}
 	get, err := fieldAccessor(sig, s.cfg.Key)
 	if err != nil {
@@ -101,7 +102,7 @@ func (s *sampler) setupKey(sig model.Signal) error {
 	}
 	d, err := time.ParseDuration(s.cfg.Window)
 	if err != nil || d <= 0 {
-		return fmt.Errorf("sampling.window: want a duration like 1m")
+		return errors.New("sampling.window: want a duration like 1m")
 	}
 	s.window = d
 	return nil
@@ -193,3 +194,6 @@ func (s *sampler) keepRate(now time.Time) bool {
 	s.tokens--
 	return true
 }
+
+// errNoSampling tells the caller that no sampling is configured.
+var errNoSampling = errors.New("no sampling configured")

@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -64,12 +65,13 @@ func newResponse(s model.Signal) proto.Message {
 		return &coltracepb.ExportTraceServiceResponse{}
 	case model.Metrics:
 		return &colmetricspb.ExportMetricsServiceResponse{}
+	default:
+		return &collogspb.ExportLogsServiceResponse{}
 	}
-	return &collogspb.ExportLogsServiceResponse{}
 }
 
 // partial extracts the partial-success info of an export response.
-func partial(m proto.Message) (int64, string) {
+func partial(m proto.Message) (rejected int64, message string) {
 	switch r := m.(type) {
 	case *coltracepb.ExportTraceServiceResponse:
 		return r.GetPartialSuccess().GetRejectedSpans(), r.GetPartialSuccess().GetErrorMessage()
@@ -175,6 +177,7 @@ func (g *grpcSender) send(ctx context.Context, p *Payload) Outcome {
 	case codes.Unavailable, codes.ResourceExhausted, codes.DeadlineExceeded, codes.Aborted,
 		codes.Canceled, codes.OutOfRange, codes.DataLoss:
 		out.Retryable = true
+	default:
 	}
 	return out
 }
@@ -206,7 +209,11 @@ func newHTTPSender(cfg config.Destination) (*httpSender, error) {
 	if err != nil {
 		return nil, err
 	}
-	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return nil, errors.New("default HTTP transport is not an *http.Transport")
+	}
+	tr = tr.Clone()
 	tr.TLSClientConfig = tc
 	tr.MaxIdleConnsPerHost = cfg.Queue.Workers * 2
 	return &httpSender{cfg: cfg, base: u, client: &http.Client{Transport: tr}}, nil
@@ -231,8 +238,10 @@ func (h *httpSender) send(ctx context.Context, p *Payload) Outcome {
 	}
 	resp, err := h.client.Do(req)
 	if err != nil {
-		return Outcome{Result: flow.Result{State: flow.StateError, Error: err.Error()}, GRPCCode: -1, Retryable: true,
-			ErrorMessage: err.Error()}
+		return Outcome{
+			Result: flow.Result{State: flow.StateError, Error: err.Error()}, GRPCCode: -1, Retryable: true,
+			ErrorMessage: err.Error(),
+		}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	rb, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -249,7 +258,8 @@ func (h *httpSender) send(ctx context.Context, p *Payload) Outcome {
 	} else {
 		out = httpFailure(resp, rb, ctype)
 	}
-	out.GRPCCode, out.HTTPStatus, out.Body, out.ContentType, out.Code = -1, resp.StatusCode, rb, ctype, strconv.Itoa(resp.StatusCode)
+	out.GRPCCode, out.HTTPStatus, out.Body, out.ContentType = -1, resp.StatusCode, rb, ctype
+	out.Code = strconv.Itoa(resp.StatusCode)
 	return out
 }
 
@@ -296,7 +306,10 @@ func (h *httpSender) request(ctx context.Context, p *Payload) (*http.Request, er
 
 func httpFailure(resp *http.Response, body []byte, ctype string) Outcome {
 	msg := httpErrorMessage(body, ctype)
-	out := Outcome{Result: flow.Result{State: flow.StateError, Error: fmt.Sprintf("HTTP %d: %s", resp.StatusCode, msg)}, ErrorMessage: msg}
+	out := Outcome{
+		Result:       flow.Result{State: flow.StateError, Error: fmt.Sprintf("HTTP %d: %s", resp.StatusCode, msg)},
+		ErrorMessage: msg,
+	}
 	switch resp.StatusCode {
 	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
 		out.Retryable = true

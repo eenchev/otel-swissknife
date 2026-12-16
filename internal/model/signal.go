@@ -44,11 +44,14 @@ func (s Signal) ItemNoun() string {
 func (s Signal) Types() []string {
 	switch s {
 	case Traces:
-		return []string{"internal", "server", "client", "producer", "consumer", "unspecified"}
+		return []string{"internal", "server", "client", "producer", "consumer", unspecified}
 	case Metrics:
 		return []string{"gauge", "sum", "histogram", "exponential_histogram", "summary"}
 	case Logs:
-		return []string{"trace", "debug", "info", "warn", "error", "fatal", "unspecified"}
+		return []string{"trace", "debug", "info", "warn", "error", "fatal", unspecified}
 	}
 	return nil
 }
+
+// unspecified names an unset span kind or log severity.
+const unspecified = "unspecified"

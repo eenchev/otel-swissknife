@@ -2,7 +2,6 @@
 package testutil
 
 import (
-	"github.com/eenchev/otel-swissknife/internal/numutil"
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
@@ -11,6 +10,8 @@ import (
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
+
+	"github.com/eenchev/otel-swissknife/internal/numutil"
 )
 
 // Str makes a string attribute.
@@ -29,11 +30,15 @@ func Resource(service string) *resourcepb.Resource {
 }
 
 // Span is a shorthand for a span.
-func Span(traceID, spanID, parent byte, name string, kind tracepb.Span_SpanKind, durMs int, errStatus bool, attrs ...*commonpb.KeyValue) *tracepb.Span {
+func Span(
+	traceID, spanID, parent byte, name string, kind tracepb.Span_SpanKind, durMs int, errStatus bool,
+	attrs ...*commonpb.KeyValue,
+) *tracepb.Span {
 	sp := &tracepb.Span{
 		TraceId: bytesOf(traceID, 16), SpanId: bytesOf(spanID, 8), Name: name, Kind: kind,
-		StartTimeUnixNano: 1_700_000_000_000_000_000, EndTimeUnixNano: 1_700_000_000_000_000_000 + numutil.U64(int64(durMs))*1_000_000,
-		Attributes: attrs,
+		StartTimeUnixNano: 1_700_000_000_000_000_000,
+		EndTimeUnixNano:   1_700_000_000_000_000_000 + numutil.U64(int64(durMs))*1_000_000,
+		Attributes:        attrs,
 	}
 	if parent != 0 {
 		sp.ParentSpanId = bytesOf(parent, 8)
@@ -63,24 +68,31 @@ func Traces(service string, spans ...*tracepb.Span) *coltracepb.ExportTraceServi
 // Gauge makes a metrics request with one gauge of n data points (value i,
 // attribute idx=i).
 func Gauge(service, name string, n int) *colmetricspb.ExportMetricsServiceRequest {
-	var dps []*metricspb.NumberDataPoint
-	for i := 0; i < n; i++ {
-		dps = append(dps, &metricspb.NumberDataPoint{TimeUnixNano: 1_700_000_000_000_000_000,
-			Attributes: []*commonpb.KeyValue{Int("idx", int64(i))}, Value: &metricspb.NumberDataPoint_AsDouble{AsDouble: float64(i)}})
+	dps := make([]*metricspb.NumberDataPoint, 0, n)
+	for i := range n {
+		dps = append(dps, &metricspb.NumberDataPoint{
+			TimeUnixNano: 1_700_000_000_000_000_000,
+			Attributes:   []*commonpb.KeyValue{Int("idx", int64(i))},
+			Value:        &metricspb.NumberDataPoint_AsDouble{AsDouble: float64(i)},
+		})
 	}
 	return &colmetricspb.ExportMetricsServiceRequest{ResourceMetrics: []*metricspb.ResourceMetrics{{
 		Resource: Resource(service),
-		ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{Name: name, Unit: "1",
-			Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: dps}}}}}},
+		ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{
+			Name: name, Unit: "1",
+			Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: dps}},
+		}}}},
 	}}}
 }
 
 // Logs makes a logs request with one record per body.
 func Logs(service string, sev logspb.SeverityNumber, bodies ...string) *collogspb.ExportLogsServiceRequest {
-	var recs []*logspb.LogRecord
+	recs := make([]*logspb.LogRecord, 0, len(bodies))
 	for _, b := range bodies {
-		recs = append(recs, &logspb.LogRecord{TimeUnixNano: 1_700_000_000_000_000_000, SeverityNumber: sev,
-			Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: b}}})
+		recs = append(recs, &logspb.LogRecord{
+			TimeUnixNano: 1_700_000_000_000_000_000, SeverityNumber: sev,
+			Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: b}},
+		})
 	}
 	return &collogspb.ExportLogsServiceRequest{ResourceLogs: []*logspb.ResourceLogs{{
 		Resource: Resource(service), ScopeLogs: []*logspb.ScopeLogs{{LogRecords: recs}},

@@ -16,6 +16,7 @@ import (
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 )
@@ -38,6 +39,53 @@ func (f *Family) add(v float64, labels ...string) {
 	f.Samples = append(f.Samples, Sample{Labels: labels, Value: v})
 }
 
+// destMetric is one per-destination metric family.
+type destMetric struct {
+	name    string
+	counter bool
+	help    string
+	get     func(d forwarder.Status) float64
+}
+
+var destMetrics = []destMetric{
+	{
+		"otel_swissknife_destination_sent_requests_total", true, "Requests delivered to a destination.",
+		func(d forwarder.Status) float64 { return float64(d.SentRequests) },
+	},
+	{
+		"otel_swissknife_destination_failed_requests_total", true, "Requests a destination did not accept.",
+		func(d forwarder.Status) float64 { return float64(d.FailedReqs) },
+	},
+	{
+		"otel_swissknife_destination_dropped_requests_total", true, "Requests dropped (queue full or destination stopped).",
+		func(d forwarder.Status) float64 { return float64(d.DroppedReqs) },
+	},
+	{
+		"otel_swissknife_destination_retries_total", true, "Retried sends.",
+		func(d forwarder.Status) float64 { return float64(d.Retries) },
+	},
+	{
+		"otel_swissknife_destination_sent_items_total", true, "Items delivered.",
+		func(d forwarder.Status) float64 { return float64(d.SentItems) },
+	},
+	{
+		"otel_swissknife_destination_failed_items_total", true, "Items not delivered.",
+		func(d forwarder.Status) float64 { return float64(d.FailedItems) },
+	},
+	{
+		"otel_swissknife_destination_rejected_items_total", true, "Items rejected by the backend in a partial success.",
+		func(d forwarder.Status) float64 { return float64(d.RejectedItems) },
+	},
+	{
+		"otel_swissknife_destination_queue_depth", false, "Requests waiting in the queue.",
+		func(d forwarder.Status) float64 { return float64(d.QueueDepth) },
+	},
+	{
+		"otel_swissknife_destination_avg_latency_seconds", false, "Average send latency since start.",
+		func(d forwarder.Status) float64 { return d.AvgLatencyMs / 1000 },
+	},
+}
+
 // Collect reads the current values of every self metric.
 func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	var out []*Family
@@ -51,7 +99,8 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	reqs := fam("otel_swissknife_received_requests_total", true, "Export requests received, by signal and transport.")
 	items := fam("otel_swissknife_received_items_total", true, "Spans, data points and log records received.")
 	bytes := fam("otel_swissknife_received_bytes_total", true, "Payload bytes received (uncompressed).")
-	errs := fam("otel_swissknife_received_error_items_total", true, "Received spans with status ERROR and logs with severity >= ERROR.")
+	errs := fam("otel_swissknife_received_error_items_total", true,
+		"Received spans with status ERROR and logs with severity >= ERROR.")
 	rej := fam("otel_swissknife_rejected_requests_total", true, "Requests that could not be decoded.")
 	for _, sig := range model.AllSignals {
 		sum := p.Stats.Get(sig).Summary()
@@ -73,25 +122,10 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	}
 
 	dests := p.Forward.List()
-	for _, d := range []struct {
-		name    string
-		counter bool
-		help    string
-		get     func(i int) float64
-	}{
-		{"otel_swissknife_destination_sent_requests_total", true, "Requests delivered to a destination.", func(i int) float64 { return float64(dests[i].SentRequests) }},
-		{"otel_swissknife_destination_failed_requests_total", true, "Requests a destination did not accept.", func(i int) float64 { return float64(dests[i].FailedReqs) }},
-		{"otel_swissknife_destination_dropped_requests_total", true, "Requests dropped (queue full or destination stopped).", func(i int) float64 { return float64(dests[i].DroppedReqs) }},
-		{"otel_swissknife_destination_retries_total", true, "Retried sends.", func(i int) float64 { return float64(dests[i].Retries) }},
-		{"otel_swissknife_destination_sent_items_total", true, "Items delivered.", func(i int) float64 { return float64(dests[i].SentItems) }},
-		{"otel_swissknife_destination_failed_items_total", true, "Items not delivered.", func(i int) float64 { return float64(dests[i].FailedItems) }},
-		{"otel_swissknife_destination_rejected_items_total", true, "Items rejected by the backend in a partial success.", func(i int) float64 { return float64(dests[i].RejectedItems) }},
-		{"otel_swissknife_destination_queue_depth", false, "Requests waiting in the queue.", func(i int) float64 { return float64(dests[i].QueueDepth) }},
-		{"otel_swissknife_destination_avg_latency_seconds", false, "Average send latency since start.", func(i int) float64 { return dests[i].AvgLatencyMs / 1000 }},
-	} {
+	for _, d := range destMetrics {
 		f := fam(d.name, d.counter, d.help)
-		for i, x := range dests {
-			f.add(d.get(i), "destination", x.Config.Name, "protocol", x.Config.Protocol)
+		for _, x := range dests {
+			f.add(d.get(x), "destination", x.Config.Name, "protocol", x.Config.Protocol)
 		}
 	}
 
@@ -102,8 +136,8 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 		matched.add(float64(c.Matched), "capture", c.ID, "signal", string(c.Signal))
 		buffered.add(float64(c.Buffered), "capture", c.ID, "signal", string(c.Signal))
 	}
-	fam("otel_swissknife_inspection_dropped_total", true, "Requests forwarded but not inspected because the inspection queue was full.").
-		add(float64(p.InspectionDropped()))
+	fam("otel_swissknife_inspection_dropped_total", true,
+		"Requests forwarded but not inspected because the inspection queue was full.").add(float64(p.InspectionDropped()))
 	return out
 }
 
@@ -148,11 +182,14 @@ func Resource(version string) *resourcepb.Resource {
 // cumulative monotonic sums starting at start, gauges become gauges.
 // Prometheus "_total" suffixes are dropped from names.
 func ToOTLP(fams []*Family, start, now time.Time, version string) *colmetricspb.ExportMetricsServiceRequest {
-	var ms []*metricspb.Metric
+	ms := make([]*metricspb.Metric, 0, len(fams))
 	for _, f := range fams {
-		var dps []*metricspb.NumberDataPoint
+		dps := make([]*metricspb.NumberDataPoint, 0, len(f.Samples))
 		for _, s := range f.Samples {
-			dp := &metricspb.NumberDataPoint{TimeUnixNano: uint64(now.UnixNano()), Value: &metricspb.NumberDataPoint_AsDouble{AsDouble: s.Value}}
+			dp := &metricspb.NumberDataPoint{
+				TimeUnixNano: uint64(now.UnixNano()),
+				Value:        &metricspb.NumberDataPoint_AsDouble{AsDouble: s.Value},
+			}
 			if f.Counter {
 				dp.StartTimeUnixNano = uint64(start.UnixNano())
 			}
@@ -163,16 +200,21 @@ func ToOTLP(fams []*Family, start, now time.Time, version string) *colmetricspb.
 		}
 		m := &metricspb.Metric{Name: strings.ReplaceAll(strings.TrimSuffix(f.Name, "_total"), "_", "."), Description: f.Help}
 		if f.Counter {
-			m.Data = &metricspb.Metric_Sum{Sum: &metricspb.Sum{IsMonotonic: true,
-				AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE, DataPoints: dps}}
+			m.Data = &metricspb.Metric_Sum{Sum: &metricspb.Sum{
+				IsMonotonic:            true,
+				AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE, DataPoints: dps,
+			}}
 		} else {
 			m.Data = &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: dps}}
 		}
 		ms = append(ms, m)
 	}
 	return &colmetricspb.ExportMetricsServiceRequest{ResourceMetrics: []*metricspb.ResourceMetrics{{
-		Resource:     Resource(version),
-		ScopeMetrics: []*metricspb.ScopeMetrics{{Scope: &commonpb.InstrumentationScope{Name: "otel-swissknife", Version: version}, Metrics: ms}},
+		Resource: Resource(version),
+		ScopeMetrics: []*metricspb.ScopeMetrics{{
+			Scope:   &commonpb.InstrumentationScope{Name: "otel-swissknife", Version: version},
+			Metrics: ms,
+		}},
 	}}}
 }
 

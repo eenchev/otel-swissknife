@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -140,7 +141,9 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.WriteHeader(code)
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
-	_ = enc.Encode(v)
+	if err := enc.Encode(v); err != nil {
+		slog.Debug("writing JSON response", "err", err)
+	}
 }
 
 func decode(r *http.Request, v any) error {
@@ -170,7 +173,7 @@ func intParam(r *http.Request, name string, def int) int {
 // --- stats ---
 
 func (s *Server) overview(*http.Request) (any, error) {
-	sigs := []any{}
+	sigs := make([]any, 0, len(model.AllSignals))
 	for _, sig := range model.AllSignals {
 		d := s.P.Stats.Get(sig).Detail(5)
 		// Only the last 60 s of history for sparklines.
@@ -247,7 +250,7 @@ func (s *Server) clearRequests(r *http.Request) (any, error) {
 	return map[string]bool{"ok": true}, nil
 }
 
-func (s *Server) meta(r *http.Request) (any, error) {
+func (*Server) meta(r *http.Request) (any, error) {
 	sig, err := signalOf(r)
 	if err != nil {
 		return nil, err
@@ -394,7 +397,9 @@ func (s *Server) exportCapture(w http.ResponseWriter, r *http.Request) {
 	page := sess.Find(capture.Query{Limit: 1000})
 	for {
 		for _, rec := range page.Items {
-			_ = enc.Encode(rec)
+			if err := enc.Encode(rec); err != nil {
+				return // client went away
+			}
 		}
 		if page.NextBefore == 0 {
 			return

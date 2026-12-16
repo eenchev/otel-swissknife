@@ -49,8 +49,8 @@ func TestCaptureRingAndQuery(t *testing.T) {
 	}
 	// Backend answers show up on captured items.
 	req.Set("backend", flow.Result{State: flow.StateError, Error: "nope"})
-	b, _ := json.Marshal(page.Items[0])
-	if !json.Valid(b) || page.Items[0].Status() != flow.StateError {
+	b, err := json.Marshal(page.Items[0])
+	if err != nil || !json.Valid(b) || page.Items[0].Status() != flow.StateError {
 		t.Errorf("status %q, want error", page.Items[0].Status())
 	}
 	if p := s.Find(Query{Status: "ok"}); len(p.Items) != 0 {
@@ -100,7 +100,7 @@ func TestSampling(t *testing.T) {
 	}
 	// Trace sampling keeps whole traces.
 	f, _ := m.Create(Spec{ID: "half", Signal: model.Traces, Sampling: &Sampling{Mode: "trace", Percent: 50}})
-	for i := 0; i < 50; i++ {
+	for i := range 50 {
 		offerTraces(m, nil, testutil.Span(byte(i+10), 1, 0, "p", 0, 1, false), testutil.Span(byte(i+10), 2, 1, "c", 0, 1, false))
 	}
 	s, _ := m.Session(f.ID)

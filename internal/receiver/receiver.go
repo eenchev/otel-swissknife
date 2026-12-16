@@ -136,7 +136,7 @@ func (r *Receivers) serve(kind string, fn func() error) {
 func (r *Receivers) Status() []Status {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := []Status{}
+	out := make([]Status, 0, 2)
 	for _, k := range []string{GRPC, HTTP} {
 		l := r.ls[k]
 		s := Status{Kind: k, Config: l.cfg, Running: l.running, Address: l.addr, Error: l.err}
@@ -168,16 +168,6 @@ func (r *Receivers) Close(ctx context.Context) {
 	}
 }
 
-func newRequest(s model.Signal) proto.Message {
-	switch s {
-	case model.Traces:
-		return &coltracepb.ExportTraceServiceRequest{}
-	case model.Metrics:
-		return &colmetricspb.ExportMetricsServiceRequest{}
-	}
-	return &collogspb.ExportLogsServiceRequest{}
-}
-
 func newResponse(s model.Signal, o *forwarder.Outcome) proto.Message {
 	var rej int64
 	var msg string
@@ -198,18 +188,19 @@ func newResponse(s model.Signal, o *forwarder.Outcome) proto.Message {
 			r.PartialSuccess = &colmetricspb.ExportMetricsPartialSuccess{RejectedDataPoints: rej, ErrorMessage: msg}
 		}
 		return r
+	default:
+		r := &collogspb.ExportLogsServiceResponse{}
+		if partial {
+			r.PartialSuccess = &collogspb.ExportLogsPartialSuccess{RejectedLogRecords: rej, ErrorMessage: msg}
+		}
+		return r
 	}
-	r := &collogspb.ExportLogsServiceResponse{}
-	if partial {
-		r.PartialSuccess = &collogspb.ExportLogsPartialSuccess{RejectedLogRecords: rej, ErrorMessage: msg}
-	}
-	return r
 }
 
 // wait blocks for the primary destination's answer, if there is one.
 func wait(ctx context.Context, reply <-chan forwarder.Outcome) (*forwarder.Outcome, error) {
 	if reply == nil {
-		return nil, nil
+		return nil, errNoPrimary
 	}
 	select {
 	case o := <-reply:
@@ -235,3 +226,6 @@ func statusCode(c codes.Code) int32 {
 	}
 	return int32(c)
 }
+
+// errNoPrimary means no destination answers for the client: reply OK.
+var errNoPrimary = errors.New("no primary destination")

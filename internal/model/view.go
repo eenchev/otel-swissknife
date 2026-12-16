@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eenchev/otel-swissknife/internal/numutil"
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
@@ -15,6 +14,8 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/eenchev/otel-swissknife/internal/numutil"
 )
 
 // View is a flat, read-only look at one OTLP item: a span, one metric data
@@ -157,13 +158,13 @@ func CountTraces(req *coltracepb.ExportTraceServiceRequest) (n int) {
 			n += len(ss.GetSpans())
 		}
 	}
-	return
+	return n
 }
 
 // CountMetrics returns the number of data points.
 func CountMetrics(req *colmetricspb.ExportMetricsServiceRequest) (n int) {
 	WalkMetrics(req, func(*View) { n++ })
-	return
+	return n
 }
 
 // CountLogs returns the number of log records.
@@ -173,7 +174,7 @@ func CountLogs(req *collogspb.ExportLogsServiceRequest) (n int) {
 			n += len(sl.GetLogRecords())
 		}
 	}
-	return
+	return n
 }
 
 func spanKind(k tracepb.Span_SpanKind) string {
@@ -188,8 +189,9 @@ func spanKind(k tracepb.Span_SpanKind) string {
 		return "producer"
 	case tracepb.Span_SPAN_KIND_CONSUMER:
 		return "consumer"
+	default:
+		return unspecified
 	}
-	return "unspecified"
 }
 
 // MetricType returns the lower-case metric data type.
@@ -225,7 +227,7 @@ func SeverityClass(s logspb.SeverityNumber) string {
 	case s >= 1:
 		return "trace"
 	}
-	return "unspecified"
+	return unspecified
 }
 
 func ts(nanos uint64) any {
@@ -245,9 +247,9 @@ func hexID(b []byte) string {
 // ScopeMap renders the instrumentation scope.
 func (v *View) ScopeMap() map[string]any {
 	return map[string]any{
-		"name":       v.Scope.GetName(),
-		"version":    v.Scope.GetVersion(),
-		"attributes": AttrsToMap(v.Scope.GetAttributes()),
+		"name":        v.Scope.GetName(),
+		"version":     v.Scope.GetVersion(),
+		keyAttributes: AttrsToMap(v.Scope.GetAttributes()),
 	}
 }
 
@@ -268,17 +270,17 @@ func spanMap(sp *tracepb.Span) map[string]any {
 	events := make([]map[string]any, 0, len(sp.GetEvents()))
 	for _, e := range sp.GetEvents() {
 		events = append(events, map[string]any{
-			"name":       e.GetName(),
-			"time":       ts(e.GetTimeUnixNano()),
-			"attributes": AttrsToMap(e.GetAttributes()),
+			"name":        e.GetName(),
+			"time":        ts(e.GetTimeUnixNano()),
+			keyAttributes: AttrsToMap(e.GetAttributes()),
 		})
 	}
 	links := make([]map[string]any, 0, len(sp.GetLinks()))
 	for _, l := range sp.GetLinks() {
 		links = append(links, map[string]any{
-			"trace_id":   hexID(l.GetTraceId()),
-			"span_id":    hexID(l.GetSpanId()),
-			"attributes": AttrsToMap(l.GetAttributes()),
+			"trace_id":    hexID(l.GetTraceId()),
+			"span_id":     hexID(l.GetSpanId()),
+			keyAttributes: AttrsToMap(l.GetAttributes()),
 		})
 	}
 	var durMs float64
@@ -299,7 +301,7 @@ func spanMap(sp *tracepb.Span) map[string]any {
 			"code":    strings.TrimPrefix(sp.GetStatus().GetCode().String(), "STATUS_CODE_"),
 			"message": sp.GetStatus().GetMessage(),
 		},
-		"attributes":               AttrsToMap(sp.GetAttributes()),
+		keyAttributes:              AttrsToMap(sp.GetAttributes()),
 		"events":                   events,
 		"links":                    links,
 		"dropped_attributes_count": sp.GetDroppedAttributesCount(),
@@ -351,7 +353,7 @@ type point interface {
 }
 
 func pointCommon(out map[string]any, p point) {
-	out["attributes"] = AttrsToMap(p.GetAttributes())
+	out[keyAttributes] = AttrsToMap(p.GetAttributes())
 	out["time"] = ts(p.GetTimeUnixNano())
 	out["start_time"] = ts(p.GetStartTimeUnixNano())
 	out["flags"] = p.GetFlags()
@@ -394,8 +396,8 @@ func expHistogramPointMap(out map[string]any, p *metricspb.ExponentialHistogramD
 	setOpt(out, "max", p.Max)
 	out["scale"] = p.GetScale()
 	out["zero_count"] = p.GetZeroCount()
-	out["positive"] = map[string]any{"offset": p.GetPositive().GetOffset(), "bucket_counts": p.GetPositive().GetBucketCounts()}
-	out["negative"] = map[string]any{"offset": p.GetNegative().GetOffset(), "bucket_counts": p.GetNegative().GetBucketCounts()}
+	out["positive"] = buckets(p.GetPositive())
+	out["negative"] = buckets(p.GetNegative())
 	out["exemplars"] = len(p.GetExemplars())
 }
 
@@ -412,7 +414,7 @@ func logMap(lr *logspb.LogRecord) map[string]any {
 		"severity_class":  SeverityClass(lr.GetSeverityNumber()),
 		"event_name":      lr.GetEventName(),
 		"body":            AnyToGo(lr.GetBody()),
-		"attributes":      AttrsToMap(lr.GetAttributes()),
+		keyAttributes:     AttrsToMap(lr.GetAttributes()),
 		"trace_id":        hexID(lr.GetTraceId()),
 		"span_id":         hexID(lr.GetSpanId()),
 		"flags":           lr.GetFlags(),
@@ -473,127 +475,153 @@ func BuildRequest(sig Signal, views []*View) proto.Message {
 		return buildTraces(views)
 	case Metrics:
 		return buildMetrics(views)
+	default:
+		return buildLogs(views)
 	}
-	return buildLogs(views)
 }
 
-// rsKey and ssKey group items by resource, and by resource and scope.
-type rsKey struct {
-	r *resourcepb.Resource
-}
-
+// ssKey groups items by resource and scope.
 type ssKey struct {
 	r *resourcepb.Resource
 	s *commonpb.InstrumentationScope
 }
 
+// group regroups views by resource and then scope, creating each
+// container on first use with newRS and newSS, and adds each view to its
+// scope container.
+func group[RS, SS any](
+	views []*View,
+	newRS func(*resourcepb.Resource) RS,
+	newSS func(RS, *commonpb.InstrumentationScope) SS,
+	add func(SS, *View),
+) {
+	rs := map[*resourcepb.Resource]RS{}
+	ss := map[ssKey]SS{}
+	for _, v := range views {
+		r, ok := rs[v.Resource]
+		if !ok {
+			r = newRS(v.Resource)
+			rs[v.Resource] = r
+		}
+		k := ssKey{v.Resource, v.Scope}
+		sc, ok := ss[k]
+		if !ok {
+			sc = newSS(r, v.Scope)
+			ss[k] = sc
+		}
+		add(sc, v)
+	}
+}
+
+// push appends v to *s and returns v.
+func push[T any](s *[]*T, v *T) *T {
+	*s = append(*s, v)
+	return v
+}
+
+//nolint:dupl // buildLogs is the same regrouping over the log types.
 func buildTraces(views []*View) proto.Message {
 	req := &coltracepb.ExportTraceServiceRequest{}
-	rs := map[rsKey]*tracepb.ResourceSpans{}
-	ss := map[ssKey]*tracepb.ScopeSpans{}
-	for _, v := range views {
-		r := rs[rsKey{v.Resource}]
-		if r == nil {
-			r = &tracepb.ResourceSpans{Resource: v.Resource}
-			rs[rsKey{v.Resource}] = r
-			req.ResourceSpans = append(req.ResourceSpans, r)
-		}
-		s := ss[ssKey{v.Resource, v.Scope}]
-		if s == nil {
-			s = &tracepb.ScopeSpans{Scope: v.Scope}
-			ss[ssKey{v.Resource, v.Scope}] = s
-			r.ScopeSpans = append(r.ScopeSpans, s)
-		}
-		s.Spans = append(s.Spans, v.span)
-	}
+	group(views,
+		func(r *resourcepb.Resource) *tracepb.ResourceSpans {
+			return push(&req.ResourceSpans, &tracepb.ResourceSpans{Resource: r})
+		},
+		func(rs *tracepb.ResourceSpans, sc *commonpb.InstrumentationScope) *tracepb.ScopeSpans {
+			return push(&rs.ScopeSpans, &tracepb.ScopeSpans{Scope: sc})
+		},
+		func(ss *tracepb.ScopeSpans, v *View) { ss.Spans = append(ss.Spans, v.span) })
 	return req
 }
 
+//nolint:dupl // buildTraces is the same regrouping over the span types.
 func buildLogs(views []*View) proto.Message {
 	req := &collogspb.ExportLogsServiceRequest{}
-	rl := map[rsKey]*logspb.ResourceLogs{}
-	sl := map[ssKey]*logspb.ScopeLogs{}
-	for _, v := range views {
-		r := rl[rsKey{v.Resource}]
-		if r == nil {
-			r = &logspb.ResourceLogs{Resource: v.Resource}
-			rl[rsKey{v.Resource}] = r
-			req.ResourceLogs = append(req.ResourceLogs, r)
-		}
-		s := sl[ssKey{v.Resource, v.Scope}]
-		if s == nil {
-			s = &logspb.ScopeLogs{Scope: v.Scope}
-			sl[ssKey{v.Resource, v.Scope}] = s
-			r.ScopeLogs = append(r.ScopeLogs, s)
-		}
-		s.LogRecords = append(s.LogRecords, v.log)
-	}
+	group(views,
+		func(r *resourcepb.Resource) *logspb.ResourceLogs {
+			return push(&req.ResourceLogs, &logspb.ResourceLogs{Resource: r})
+		},
+		func(rl *logspb.ResourceLogs, sc *commonpb.InstrumentationScope) *logspb.ScopeLogs {
+			return push(&rl.ScopeLogs, &logspb.ScopeLogs{Scope: sc})
+		},
+		func(sl *logspb.ScopeLogs, v *View) { sl.LogRecords = append(sl.LogRecords, v.log) })
 	return req
 }
 
 func buildMetrics(views []*View) proto.Message {
 	req := &colmetricspb.ExportMetricsServiceRequest{}
-	rm := map[rsKey]*metricspb.ResourceMetrics{}
-	sm := map[ssKey]*metricspb.ScopeMetrics{}
 	type mKey struct {
 		s *metricspb.ScopeMetrics
 		m *metricspb.Metric
 	}
 	ms := map[mKey]*metricspb.Metric{}
-	for _, v := range views {
-		r := rm[rsKey{v.Resource}]
-		if r == nil {
-			r = &metricspb.ResourceMetrics{Resource: v.Resource}
-			rm[rsKey{v.Resource}] = r
-			req.ResourceMetrics = append(req.ResourceMetrics, r)
-		}
-		s := sm[ssKey{v.Resource, v.Scope}]
-		if s == nil {
-			s = &metricspb.ScopeMetrics{Scope: v.Scope}
-			sm[ssKey{v.Resource, v.Scope}] = s
-			r.ScopeMetrics = append(r.ScopeMetrics, s)
-		}
-		m := ms[mKey{s, v.metric}]
-		if m == nil {
-			m = emptyMetricLike(v.metric)
-			ms[mKey{s, v.metric}] = m
-			s.Metrics = append(s.Metrics, m)
-		}
-		appendDataPoint(m, v.dp)
-	}
+	group(views,
+		func(r *resourcepb.Resource) *metricspb.ResourceMetrics {
+			return push(&req.ResourceMetrics, &metricspb.ResourceMetrics{Resource: r})
+		},
+		func(rm *metricspb.ResourceMetrics, sc *commonpb.InstrumentationScope) *metricspb.ScopeMetrics {
+			return push(&rm.ScopeMetrics, &metricspb.ScopeMetrics{Scope: sc})
+		},
+		func(sm *metricspb.ScopeMetrics, v *View) {
+			m := ms[mKey{sm, v.metric}]
+			if m == nil {
+				m = emptyMetricLike(v.metric)
+				ms[mKey{sm, v.metric}] = m
+				sm.Metrics = append(sm.Metrics, m)
+			}
+			appendDataPoint(m, v.dp)
+		})
 	return req
 }
 
 // emptyMetricLike copies m's identity and data settings, without points.
 func emptyMetricLike(src *metricspb.Metric) *metricspb.Metric {
-	m := &metricspb.Metric{Name: src.GetName(), Description: src.GetDescription(), Unit: src.GetUnit(), Metadata: src.GetMetadata()}
+	m := &metricspb.Metric{
+		Name: src.GetName(), Description: src.GetDescription(), Unit: src.GetUnit(), Metadata: src.GetMetadata(),
+	}
 	switch d := src.GetData().(type) {
 	case *metricspb.Metric_Gauge:
 		m.Data = &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{}}
 	case *metricspb.Metric_Sum:
-		m.Data = &metricspb.Metric_Sum{Sum: &metricspb.Sum{AggregationTemporality: d.Sum.GetAggregationTemporality(), IsMonotonic: d.Sum.GetIsMonotonic()}}
+		m.Data = &metricspb.Metric_Sum{Sum: &metricspb.Sum{
+			AggregationTemporality: d.Sum.GetAggregationTemporality(), IsMonotonic: d.Sum.GetIsMonotonic(),
+		}}
 	case *metricspb.Metric_Histogram:
-		m.Data = &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{AggregationTemporality: d.Histogram.GetAggregationTemporality()}}
+		m.Data = &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{
+			AggregationTemporality: d.Histogram.GetAggregationTemporality(),
+		}}
 	case *metricspb.Metric_ExponentialHistogram:
-		m.Data = &metricspb.Metric_ExponentialHistogram{ExponentialHistogram: &metricspb.ExponentialHistogram{AggregationTemporality: d.ExponentialHistogram.GetAggregationTemporality()}}
+		m.Data = &metricspb.Metric_ExponentialHistogram{ExponentialHistogram: &metricspb.ExponentialHistogram{
+			AggregationTemporality: d.ExponentialHistogram.GetAggregationTemporality(),
+		}}
 	case *metricspb.Metric_Summary:
 		m.Data = &metricspb.Metric_Summary{Summary: &metricspb.Summary{}}
 	}
 	return m
 }
 
+// appendDataPoint adds dp to m; dp must be of m's data point type.
 func appendDataPoint(m *metricspb.Metric, dp any) {
 	switch d := m.Data.(type) {
 	case *metricspb.Metric_Gauge:
-		d.Gauge.DataPoints = append(d.Gauge.DataPoints, dp.(*metricspb.NumberDataPoint))
+		if p, ok := dp.(*metricspb.NumberDataPoint); ok {
+			d.Gauge.DataPoints = append(d.Gauge.DataPoints, p)
+		}
 	case *metricspb.Metric_Sum:
-		d.Sum.DataPoints = append(d.Sum.DataPoints, dp.(*metricspb.NumberDataPoint))
+		if p, ok := dp.(*metricspb.NumberDataPoint); ok {
+			d.Sum.DataPoints = append(d.Sum.DataPoints, p)
+		}
 	case *metricspb.Metric_Histogram:
-		d.Histogram.DataPoints = append(d.Histogram.DataPoints, dp.(*metricspb.HistogramDataPoint))
+		if p, ok := dp.(*metricspb.HistogramDataPoint); ok {
+			d.Histogram.DataPoints = append(d.Histogram.DataPoints, p)
+		}
 	case *metricspb.Metric_ExponentialHistogram:
-		d.ExponentialHistogram.DataPoints = append(d.ExponentialHistogram.DataPoints, dp.(*metricspb.ExponentialHistogramDataPoint))
+		if p, ok := dp.(*metricspb.ExponentialHistogramDataPoint); ok {
+			d.ExponentialHistogram.DataPoints = append(d.ExponentialHistogram.DataPoints, p)
+		}
 	case *metricspb.Metric_Summary:
-		d.Summary.DataPoints = append(d.Summary.DataPoints, dp.(*metricspb.SummaryDataPoint))
+		if p, ok := dp.(*metricspb.SummaryDataPoint); ok {
+			d.Summary.DataPoints = append(d.Summary.DataPoints, p)
+		}
 	}
 }
 
@@ -604,19 +632,26 @@ func NewRequest(sig Signal) proto.Message {
 		return &coltracepb.ExportTraceServiceRequest{}
 	case Metrics:
 		return &colmetricspb.ExportMetricsServiceRequest{}
+	default:
+		return &collogspb.ExportLogsServiceRequest{}
 	}
-	return &collogspb.ExportLogsServiceRequest{}
 }
 
 // Merge appends the resource entries of src to dst (same signal).
 func Merge(dst, src proto.Message) {
 	switch d := dst.(type) {
 	case *coltracepb.ExportTraceServiceRequest:
-		d.ResourceSpans = append(d.ResourceSpans, src.(*coltracepb.ExportTraceServiceRequest).GetResourceSpans()...)
+		if s, ok := src.(*coltracepb.ExportTraceServiceRequest); ok {
+			d.ResourceSpans = append(d.ResourceSpans, s.GetResourceSpans()...)
+		}
 	case *colmetricspb.ExportMetricsServiceRequest:
-		d.ResourceMetrics = append(d.ResourceMetrics, src.(*colmetricspb.ExportMetricsServiceRequest).GetResourceMetrics()...)
+		if s, ok := src.(*colmetricspb.ExportMetricsServiceRequest); ok {
+			d.ResourceMetrics = append(d.ResourceMetrics, s.GetResourceMetrics()...)
+		}
 	case *collogspb.ExportLogsServiceRequest:
-		d.ResourceLogs = append(d.ResourceLogs, src.(*collogspb.ExportLogsServiceRequest).GetResourceLogs()...)
+		if s, ok := src.(*collogspb.ExportLogsServiceRequest); ok {
+			d.ResourceLogs = append(d.ResourceLogs, s.GetResourceLogs()...)
+		}
 	}
 }
 
@@ -644,3 +679,10 @@ func Walk(msg proto.Message, fn func(*View)) {
 		WalkLogs(m, fn)
 	}
 }
+
+func buckets(b *metricspb.ExponentialHistogramDataPoint_Buckets) map[string]any {
+	return map[string]any{"offset": b.GetOffset(), "bucket_counts": b.GetBucketCounts()}
+}
+
+// keyAttributes is the attributes key of the flattened item maps.
+const keyAttributes = "attributes"

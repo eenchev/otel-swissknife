@@ -43,8 +43,9 @@ type node struct {
 	api      *httptest.Server
 }
 
-func start(t testing.TB, mode string, dests ...config.Destination) *node {
-	t.Helper()
+func start(tb testing.TB, mode string, dests ...config.Destination) *node {
+	tb.Helper()
+	t := tb
 	fwd, err := forwarder.NewManager(mode, dests)
 	if err != nil {
 		t.Fatal(err)
@@ -69,9 +70,11 @@ func start(t testing.TB, mode string, dests ...config.Destination) *node {
 	return n
 }
 
-func grpcDest(name, addr string, primary bool) config.Destination {
-	return config.Destination{Name: name, Endpoint: addr, Protocol: "grpc", TLS: config.TLS{Insecure: true}, Primary: primary,
-		Timeout: config.Duration(2 * time.Second)}
+func grpcDest(name, addr string) config.Destination {
+	return config.Destination{
+		Name: name, Endpoint: addr, Protocol: "grpc", TLS: config.TLS{Insecure: true}, Primary: true,
+		Timeout: config.Duration(2 * time.Second),
+	}
 }
 
 func httpDest(name, url string) config.Destination {
@@ -95,8 +98,9 @@ func exportTraces(t *testing.T, addr string, req *coltracepb.ExportTraceServiceR
 	return resp, err
 }
 
-func eventually(t testing.TB, what string, cond func() bool) {
-	t.Helper()
+func eventually(tb testing.TB, what string, cond func() bool) {
+	tb.Helper()
+	t := tb
 	deadline := time.Now().Add(5 * time.Second)
 	for !cond() {
 		if time.Now().After(deadline) {
@@ -122,9 +126,12 @@ func getJSON(t *testing.T, url string, v any) {
 	}
 }
 
-func postJSON(t *testing.T, url string, body any) (int, []byte) {
+func postJSON(t *testing.T, url string, body any) (code int, respBody []byte) {
 	t.Helper()
-	b, _ := json.Marshal(body)
+	b, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
 	res, err := http.Post(url, "application/json", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
@@ -145,7 +152,7 @@ func sampleTraces() *coltracepb.ExportTraceServiceRequest {
 // answer.
 func TestForwardAndCapture(t *testing.T) {
 	backend := start(t, "async")
-	proxy := start(t, "primary", grpcDest("grpc-backend", backend.grpcAddr, true), httpDest("http-backend", "http://"+backend.httpAddr))
+	proxy := start(t, "primary", grpcDest("grpc-backend", backend.grpcAddr), httpDest("http-backend", "http://"+backend.httpAddr))
 
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces(), "authorization", "Bearer x"); err != nil {
 		t.Fatal(err)
@@ -211,7 +218,7 @@ func TestForwardAndCapture(t *testing.T) {
 func TestPrimaryAnswerPassedBack(t *testing.T) {
 	// A fake HTTP backend that rejects with 400, or answers partial success.
 	mode := "bad"
-	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if mode == "bad" {
 			http.Error(w, "attribute too long", http.StatusBadRequest)
 			return
@@ -252,7 +259,7 @@ func TestPrimaryAnswerPassedBack(t *testing.T) {
 
 // A dead primary gives the client a retryable error; async mode does not.
 func TestDeadPrimary(t *testing.T) {
-	proxy := start(t, "primary", grpcDest("dead", "127.0.0.1:1", true))
+	proxy := start(t, "primary", grpcDest("dead", "127.0.0.1:1"))
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); status.Code(err) != codes.Unavailable {
 		t.Errorf("got %v, want Unavailable", err)
 	}
@@ -267,7 +274,7 @@ func TestDeadPrimary(t *testing.T) {
 // Requests with the resend marker are forwarded but not captured.
 func TestMarkerNotCaptured(t *testing.T) {
 	backend := start(t, "async")
-	proxy := start(t, "primary", grpcDest("b", backend.grpcAddr, true))
+	proxy := start(t, "primary", grpcDest("b", backend.grpcAddr))
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces(), forwarder.MarkerHeader, "1"); err != nil {
 		t.Fatal(err)
 	}
@@ -288,13 +295,15 @@ func TestAPI(t *testing.T) {
 	base := proxy.api.URL + "/api/v1"
 
 	// Add a destination at runtime.
-	code, out := postJSON(t, base+"/destinations", grpcDest("backend", backend.grpcAddr, true))
+	code, out := postJSON(t, base+"/destinations", grpcDest("backend", backend.grpcAddr))
 	if code != 200 {
 		t.Fatalf("add destination: %d %s", code, out)
 	}
 	// A capture for error spans only.
-	code, out = postJSON(t, base+"/captures", capture.Spec{ID: "err", Name: "errors", Signal: model.Traces,
-		Match: []capture.Rule{{Field: "status.code", Op: "eq", Value: "ERROR"}}})
+	code, out = postJSON(t, base+"/captures", capture.Spec{
+		ID: "err", Name: "errors", Signal: model.Traces,
+		Match: []capture.Rule{{Field: "status.code", Op: "eq", Value: "ERROR"}},
+	})
 	if code != 200 {
 		t.Fatalf("create capture: %d %s", code, out)
 	}
@@ -325,6 +334,7 @@ func TestAPI(t *testing.T) {
 }
 
 func testResend(t *testing.T, base string, backend *node, seq uint64) {
+	t.Helper()
 	// Edit and resend: build the request from the captured item...
 	code, out := postJSON(t, base+"/compose/from-capture", map[string]any{"capture": "err", "seqs": []uint64{seq}})
 	if code != 200 {
@@ -340,8 +350,10 @@ func testResend(t *testing.T, base string, backend *node, seq uint64) {
 	}
 	// ...change it and send it straight to the backend.
 	edited := strings.Replace(built.OTLP, `"GET /pay"`, `"GET /pay-edited"`, 1)
-	code, out = postJSON(t, base+"/compose/send", compose.SendRequest{Signal: model.Traces, OTLP: edited, Origin: "resend",
-		Edits: compose.Edits{ShiftToNow: true, NewIDs: true}, Route: "direct", Target: compose.Target{Destination: "backend"}})
+	code, out = postJSON(t, base+"/compose/send", compose.SendRequest{
+		Signal: model.Traces, OTLP: edited, Origin: "resend",
+		Edits: compose.Edits{ShiftToNow: true, NewIDs: true}, Route: "direct", Target: compose.Target{Destination: "backend"},
+	})
 	if code != 200 {
 		t.Fatalf("send: %d %s", code, out)
 	}
@@ -352,10 +364,10 @@ func testResend(t *testing.T, base string, backend *node, seq uint64) {
 	}
 	// The backend got it, but did not capture it (marker header).
 	eventually(t, "resend at backend", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 3 })
-
 }
 
 func testComposeViaProxy(t *testing.T, base string, proxy *node) {
+	t.Helper()
 	// Composer template through the proxy: counted and captured there.
 	var tpl struct {
 		OTLP string `json:"otlp"`
@@ -377,10 +389,10 @@ func testComposeViaProxy(t *testing.T, base string, proxy *node) {
 	if code, _ := postJSON(t, base+"/compose/send", compose.SendRequest{Signal: model.Logs, OTLP: `{"resourceLogs": 1}`, Route: "proxy"}); code != 400 {
 		t.Errorf("invalid OTLP accepted: %d", code)
 	}
-
 }
 
 func testMoveReceiver(t *testing.T, base string, proxy *node) {
+	t.Helper()
 	// Move the HTTP receiver at runtime.
 	req, _ := http.NewRequest(http.MethodPut, base+"/receivers/http", strings.NewReader(`{"listen":"127.0.0.1:0"}`))
 	resp, err := http.DefaultClient.Do(req)
@@ -396,10 +408,10 @@ func testMoveReceiver(t *testing.T, base string, proxy *node) {
 	if r, err := http.Post("http://"+newAddr+"/v1/logs", "application/x-protobuf", bytes.NewReader(b)); err != nil || r.StatusCode != http.StatusOK {
 		t.Errorf("post to moved receiver: %v %v", err, r)
 	}
-
 }
 
 func testMetricsAndDisable(t *testing.T, base string, proxy, backend *node) {
+	t.Helper()
 	// Prometheus metrics.
 	mres, err := http.Get(proxy.api.URL + "/metrics")
 	if err != nil {

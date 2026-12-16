@@ -253,8 +253,10 @@ func (m *Manager) Save() error {
 	for _, s := range list {
 		info := s.Info()
 		recs := s.records()
-		out := savedSessionOut{savedSession: savedSession{Spec: info.Spec, Created: info.Created, Matched: info.Matched,
-			Stored: info.Stored, Skipped: info.Skipped}, Records: make([]savedRecord, 0, len(recs))}
+		out := savedSessionOut{savedSession: savedSession{
+			Spec: info.Spec, Created: info.Created, Matched: info.Matched,
+			Stored: info.Stored, Skipped: info.Skipped,
+		}, Records: make([]savedRecord, 0, len(recs))}
 		for _, r := range recs {
 			out.Records = append(out.Records, r.saved())
 		}
