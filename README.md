@@ -4,7 +4,8 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/eenchev/otel-swissknife/ci.yml?branch=main&label=CI&logo=github)](https://github.com/eenchev/otel-swissknife/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/eenchev/otel-swissknife?filter=v*&label=release&color=fe7d37)](https://github.com/eenchev/otel-swissknife/releases)
-[![Chart release](https://img.shields.io/github/v/release/eenchev/otel-swissknife?filter=chart%2F*&label=chart&color=fe7d37&logo=helm&logoColor=white)](https://github.com/eenchev/otel-swissknife/releases)
+[![Docker image](https://img.shields.io/github/v/release/eenchev/otel-swissknife?filter=v*&label=docker%20image&color=2496ed&logo=docker&logoColor=white)](https://github.com/eenchev/otel-swissknife/pkgs/container/otel-swissknife)
+[![Helm chart](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Feenchev%2Fotel-swissknife%2Fmain%2Fcharts%2Fotel-swissknife%2FChart.yaml&query=%24.version&prefix=v&label=helm%20chart&color=0f1689&logo=helm&logoColor=white)](https://github.com/eenchev/otel-swissknife/pkgs/container/charts%2Fotel-swissknife)
 [![Go](https://img.shields.io/github/go-mod/go-version/eenchev/otel-swissknife?logo=go&logoColor=white)](go.mod)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
