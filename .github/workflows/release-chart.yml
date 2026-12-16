@@ -75,6 +75,12 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: sh tools/release-notes.sh chart "$VERSION" > "$RUNNER_TEMP/release-notes.md"
 
+      # Artifact Hub shows the changelog of a chart version from the
+      # artifacthub.io/changes annotation. It comes from the same CHANGELOG.md
+      # section as the Release description. Not committed.
+      - name: Add the changelog for Artifact Hub to Chart.yaml
+        run: python3 tools/chart-changes.py --chart "$CHART/Chart.yaml" < "$RUNNER_TEMP/release-notes.md"
+
       - run: make helm-test
 
       # A chart whose default image was never published would install a pod
