@@ -13,7 +13,7 @@ VERSION ?= $(shell git describe --tags --match 'v*' --always --dirty 2>/dev/null
 REVISION ?= $(shell git rev-parse HEAD 2>/dev/null)
 LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
-.PHONY: build run test race vet fmt fmt-check lint vulncheck helm-test docker ci clean
+.PHONY: build run test race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint docker hooks ci clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(APP) $(PKG)
@@ -30,15 +30,29 @@ race:
 vet:
 	go vet ./...
 
+# Formats with the formatters .golangci.yml enables (gofumpt, goimports).
 fmt:
-	gofmt -w $$(git ls-files '*.go')
+	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) fmt ./...
 
 fmt-check:
 	@out="$$(gofmt -l $$(git ls-files '*.go'))"; \
 	if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 
+# Linters, complexity limits and formatters; any finding fails, as in CI.
 lint:
 	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run ./...
+
+# Applies every fix golangci-lint can make on its own.
+lint-fix:
+	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run --fix ./...
+
+# The front end's lint, format and type checks, as CI runs them.
+web-lint:
+	cd web && npm ci && npm run lint && npm run format:check && npm run typecheck
+
+# Uses .githooks/pre-commit, which runs the lint on what is committed.
+hooks:
+	git config core.hooksPath .githooks
 
 vulncheck:
 	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...

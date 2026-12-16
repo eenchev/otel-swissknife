@@ -1,30 +1,126 @@
-# golangci-lint v2 configuration, modeled on prometheus-universal-exporter.
-# The version CI runs is GOLANGCI_LINT_VERSION in the Makefile.
+# golangci-lint v2 configuration. CI runs it at GOLANGCI_LINT_VERSION from
+# the Makefile, and every finding fails the build, so the rules hold from the
+# first line of code. Limits are set for new code: raise one only with a
+# reason in the pull request, and prefer a //nolint:<linter> // <why> on the
+# one function over loosening it for everything.
 version: "2"
 
 run:
   timeout: 5m
 
 linters:
-  default: standard
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
   enable:
-    - bodyclose # HTTP response bodies must be closed
+    # Complexity and size.
+    - cyclop # cyclomatic complexity per function and average per package
+    - gocognit # cognitive complexity: how hard a function is to read
+    - gocyclo
+    - funlen
+    - nestif # deeply nested if chains
+    - maintidx # maintainability index
+    - dupl # copy-pasted blocks
+    - nakedret
+    # Correctness.
+    - bodyclose
+    - contextcheck
     - copyloopvar
-    - errorlint # wrapped errors compared with == instead of errors.Is
-    - gocritic
+    - durationcheck
+    - errchkjson
+    - errorlint
+    - exhaustive # switch over an enum covers every value
+    - forcetypeassert
     - gosec
-    - misspell
+    - makezero
     - nilerr
-    - noctx # outbound requests must carry a context
-    - revive
-    - unconvert
-    - usestdlibvars # http.MethodGet over "GET", and friends
+    - nilnil
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    - unparam
     - wastedassign
+    # Style and idiom.
+    - errname # error types end in Error, sentinel values start with Err
+    - gocritic
+    - goconst
+    - godox # TODO/FIXME left in the code
+    - intrange
+    - lll
+    - misspell
+    - nolintlint # every //nolint names its linter and says why
+    - perfsprint
+    - prealloc
+    - predeclared
+    - revive
+    - sloglint # consistent log/slog usage
+    - testifylint
+    - thelper
+    - unconvert
+    - usestdlibvars
+    - usetesting
+    - whitespace
 
   settings:
+    cyclop:
+      max-complexity: 15
+      package-average: 8
+    gocyclo:
+      min-complexity: 15
+    gocognit:
+      min-complexity: 30
+    funlen:
+      lines: 80
+      statements: 50
+      ignore-comments: true
+    nestif:
+      min-complexity: 5
+    maintidx:
+      under: 30
+    dupl:
+      threshold: 120
+    nakedret:
+      max-func-lines: 0
+    lll:
+      line-length: 120
+    goconst:
+      min-len: 3
+      min-occurrences: 4
+    exhaustive:
+      default-signifies-exhaustive: true
+    godox:
+      keywords:
+        - FIXME
+        - XXX
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    sloglint:
+      no-mixed-args: true
+      kv-only: false
+      attr-only: false
+      context: scope
+      static-msg: false
+      key-naming-case: snake
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - performance
+        - style
+      disabled-checks:
+        - whyNoLint # nolintlint covers it
+        - hugeParam # pdata types are passed by value by design
+      settings:
+        rangeValCopy:
+          sizeThreshold: 512
     revive:
       rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: early-return
         - name: empty-block
+        - name: error-naming
+        - name: error-return
         - name: error-strings
         - name: errorf
         - name: exported
@@ -32,10 +128,19 @@ linters:
             - disableStutteringCheck
         - name: increment-decrement
         - name: indent-error-flow
+        - name: package-comments
+        - name: range
+        - name: receiver-naming
         - name: redefines-builtin-id
         - name: superfluous-else
+        - name: time-naming
+        - name: unexported-return
         - name: unreachable-code
+        - name: unused-parameter
+        - name: unused-receiver
+        - name: use-any
         - name: var-declaration
+        - name: var-naming
     gosec:
       excludes:
         - G304 # file paths come from the operator's own config
@@ -45,11 +150,21 @@ linters:
     presets:
       - std-error-handling
     rules:
+      # Tests are table-driven and long by nature; keep correctness checks.
       - path: _test\.go
         linters:
           - bodyclose
+          - cyclop
+          - dupl
           - errcheck
+          - forcetypeassert
+          - funlen
+          - gocognit
+          - gocyclo
+          - goconst
+          - lll
           - gosec
+          - maintidx
           - noctx
 
 issues:
@@ -58,4 +173,11 @@ issues:
 
 formatters:
   enable:
-    - gofmt
+    - gofumpt # stricter gofmt
+    - goimports
+  settings:
+    gofumpt:
+      extra-rules: true
+    goimports:
+      local-prefixes:
+        - github.com/eenchev/otel-swissknife
