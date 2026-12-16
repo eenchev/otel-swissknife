@@ -155,6 +155,7 @@ type app struct {
 
 func start(cfg *config.Config, configPath string) (*app, error) {
 	caps := capture.NewManager(cfg.Capture.TailSize, cfg.Capture.DataDir)
+	caps.SetRetention(cfg.Capture.Retention.MaxAge.D(), int64(cfg.Capture.Retention.MaxSize))
 	for _, spec := range cfg.Captures {
 		if _, err := caps.Create(spec); err != nil {
 			return nil, fmt.Errorf("capture %q: %w", spec.Name, err)

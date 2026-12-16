@@ -15,6 +15,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Trace view](trace-view.md) | waterfall, log and trace correlation, exemplars |
 | [Protocol bridges](protocol-bridges.md) | Zipkin, Jaeger and Prometheus remote write changed to OTLP |
 | [Transforms and filters](transforms-and-filters.md) | OTTL steps that change and filter the forwarded data, with a test on captured items |
+| [Storage retention](retention.md) | age and size caps for the stored captures |
 | [Connection test](connection-test.md) | step-by-step check of DNS, TCP, TLS, mTLS and credentials for a destination |
 | [Kafka](kafka.md) | Kafka receiver and Kafka destination for OTLP messages |
 | [UI sign-in](ui-auth.md) | optional basic auth and OpenID Connect sign-in for the UI and the API |

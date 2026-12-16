@@ -30,6 +30,18 @@ type Manager struct {
 	order    []string
 	tails    map[model.Signal]*Session
 	dataDir  string
+	// retention caps the items on disk; zero values mean no cap.
+	maxAge   time.Duration
+	maxBytes int64
+}
+
+// SetRetention caps the persisted items: items older than maxAge, and
+// the oldest items past maxBytes in all files, are not saved. Zero means
+// no cap.
+func (m *Manager) SetRetention(maxAge time.Duration, maxBytes int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.maxAge, m.maxBytes = maxAge, maxBytes
 }
 
 // TailID returns the id of a signal's live tail.
@@ -255,12 +267,8 @@ type savedSession struct {
 	Records []*Record `json:"records"` // newest first
 }
 
-type savedSessionOut struct {
-	savedSession
-	Records []savedRecord `json:"records"`
-}
-
-// Save writes every capture with persist: true to the data directory.
+// Save writes every capture with persist: true to the data directory,
+// within the retention caps.
 func (m *Manager) Save() error {
 	if m.dataDir == "" {
 		return nil
@@ -276,34 +284,115 @@ func (m *Manager) Save() error {
 			list = append(list, s)
 		}
 	}
+	maxAge, maxBytes := m.maxAge, m.maxBytes
 	m.mu.RUnlock()
-	var errs []error
+	files := make([]savedFile, 0, len(list))
 	for _, s := range list {
-		info := s.Info()
-		recs := s.records()
-		out := savedSessionOut{savedSession: savedSession{
-			Spec: info.Spec, Created: info.Created, Matched: info.Matched,
-			Stored: info.Stored, Skipped: info.Skipped,
-		}, Records: make([]savedRecord, 0, len(recs))}
-		for _, r := range recs {
-			out.Records = append(out.Records, r.saved())
-		}
-		data, err := json.Marshal(out)
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		path := filepath.Join(dir, info.ID+".json")
-		tmp := path + ".tmp"
-		if err := os.WriteFile(tmp, data, 0o600); err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		if err := os.Rename(tmp, path); err != nil {
+		files = append(files, encodeSession(s, maxAge))
+	}
+	capSize(files, maxBytes)
+	var errs []error
+	for _, f := range files {
+		if err := f.write(dir); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// savedFile is one capture, encoded for the disk.
+type savedFile struct {
+	info     Info
+	records  []encodedRecord // newest first
+	overhead int64           // the size of the file without records
+}
+
+type encodedRecord struct {
+	captured time.Time
+	data     []byte
+	drop     bool
+}
+
+// encodeSession encodes the records not older than maxAge (0: all).
+func encodeSession(s *Session, maxAge time.Duration) savedFile {
+	f := savedFile{info: s.Info()}
+	cutoff := time.Time{}
+	if maxAge > 0 {
+		cutoff = time.Now().Add(-maxAge)
+	}
+	for _, r := range s.records() {
+		if r.Captured.Before(cutoff) {
+			break // newest first: the rest are older
+		}
+		b, err := json.Marshal(r.saved())
+		if err != nil {
+			slog.Warn("skipping a capture item that does not encode", "capture", f.info.ID, "err", err)
+			continue
+		}
+		f.records = append(f.records, encodedRecord{captured: r.Captured, data: b})
+	}
+	if empty, err := (savedFile{info: f.info}).marshal(); err == nil {
+		f.overhead = int64(len(empty))
+	}
+	return f
+}
+
+// capSize marks the oldest records of all files as dropped until the
+// total size is at most maxBytes (0: no cap).
+func capSize(files []savedFile, maxBytes int64) {
+	if maxBytes <= 0 {
+		return
+	}
+	var total int64
+	var all []*encodedRecord
+	for i := range files {
+		total += files[i].overhead
+		for j := range files[i].records {
+			r := &files[i].records[j]
+			total += int64(len(r.data)) + 1
+			all = append(all, r)
+		}
+	}
+	if total <= maxBytes {
+		return
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].captured.Before(all[j].captured) })
+	for _, r := range all {
+		if total <= maxBytes {
+			break
+		}
+		r.drop = true
+		total -= int64(len(r.data)) + 1
+	}
+}
+
+func (f savedFile) write(dir string) error {
+	data, err := f.marshal()
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(dir, f.info.ID+".json")
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+func (f savedFile) marshal() ([]byte, error) {
+	recs := make([]json.RawMessage, 0, len(f.records))
+	for _, r := range f.records {
+		if !r.drop {
+			recs = append(recs, r.data)
+		}
+	}
+	return json.Marshal(struct {
+		savedSession
+		Records []json.RawMessage `json:"records"`
+	}{savedSession{
+		Spec: f.info.Spec, Created: f.info.Created, Matched: f.info.Matched,
+		Stored: f.info.Stored, Skipped: f.info.Skipped,
+	}, recs})
 }
 
 // Load restores persisted captures from the data directory. Captures that
@@ -333,7 +422,7 @@ func (m *Manager) Load() error {
 			}
 			s, _ = m.Session(saved.Spec.ID)
 		}
-		s.load(saved.Records)
+		s.load(m.unexpired(saved.Records))
 		s.mu.Lock()
 		s.matched, s.stored, s.skipped, s.created = saved.Matched, saved.Stored, saved.Skipped, saved.Created
 		s.mu.Unlock()
@@ -347,4 +436,22 @@ func (m *Manager) Load() error {
 		}
 	}
 	return nil
+}
+
+// unexpired returns the records (newest first) not older than the
+// retention age.
+func (m *Manager) unexpired(recs []*Record) []*Record {
+	m.mu.RLock()
+	maxAge := m.maxAge
+	m.mu.RUnlock()
+	if maxAge <= 0 {
+		return recs
+	}
+	cutoff := time.Now().Add(-maxAge)
+	for i, r := range recs {
+		if r.Captured.Before(cutoff) {
+			return recs[:i]
+		}
+	}
+	return recs
 }
