@@ -143,9 +143,14 @@ var readTools = []tool{
 		desc: "The metrics with the most time series, and the labels that make them.",
 	},
 	{
-		name: "get_checks", title: "Schema checks", method: http.MethodGet, path: "/checks/{signal}",
-		desc:   "The problems that the schema checks found in a signal (for example missing service.name).",
+		name: "get_checks", title: "Schema and limit checks", method: http.MethodGet, path: "/checks/{signal}",
+		desc: "The problems that the checks found in a signal: schema problems (for example missing service.name) " +
+			"and data over a backend limit (level \"limit\", with the largest value seen in max).",
 		params: []param{signalParam()},
+	},
+	{
+		name: "get_limits", title: "Backend limits", method: http.MethodGet, path: "/limits",
+		desc: "The backend limits that the checks look for. A missing key is off.",
 	},
 	{
 		name: "get_processors", title: "Transforms and filters", method: http.MethodGet, path: "/processors",
@@ -283,6 +288,13 @@ var writeTools = []tool{
 		desc: "Replace the OTTL transform and filter steps of the pipeline. Check them first with lint_ottl " +
 			"and preview_processors.",
 		params: []param{bodyParam("The steps: {\"processors\": [...]}.")},
+	},
+	{
+		name: "set_limits", title: "Set backend limits", write: true, method: http.MethodPut, path: "/limits",
+		desc: "Replace the backend limits that the checks look for. Keys: max_request_size and max_log_body_size " +
+			"(sizes such as \"4MiB\"), max_attribute_name_length, max_attribute_value_length, max_attributes, " +
+			"max_metric_labels (numbers). A missing key or 0 is off.",
+		params: []param{bodyParam("The limits, for example {\"max_request_size\": \"4MiB\", \"max_metric_labels\": 27}.")},
 	},
 	{
 		name: "update_settings", title: "Change settings", write: true, method: http.MethodPut, path: "/settings",

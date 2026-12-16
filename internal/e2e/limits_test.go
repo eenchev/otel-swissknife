@@ -13,6 +13,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/mcpserver"
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
@@ -102,5 +103,25 @@ func TestLimitsSaveAndReload(t *testing.T) {
 	}
 	if l := n.p.Limits(); l.MaxMetricLabels != 27 || l.MaxAttributes != 0 {
 		t.Errorf("after reload %+v", l)
+	}
+}
+
+// The MCP tools read and set the limits.
+func TestMCPLimits(t *testing.T) {
+	proxy := start(t, "async")
+	hs, _ := mcpServer(t, func(c *mcpserver.Config) { c.Proxy.URL = proxy.api.URL })
+	cs := mcpSession(t, hs.URL)
+	out, isErr := callText(t, cs, "set_limits", map[string]any{"body": map[string]any{"max_metric_labels": 27}})
+	if isErr || !strings.Contains(out, `"max_metric_labels":27`) {
+		t.Fatalf("set_limits: %v %s", isErr, out)
+	}
+	if out, isErr = callText(t, cs, "get_limits", nil); isErr || !strings.Contains(out, "27") {
+		t.Errorf("get_limits: %v %s", isErr, out)
+	}
+	if out, isErr = callText(t, cs, "set_limits", map[string]any{"body": map[string]any{"max_attributes": -1}}); !isErr {
+		t.Errorf("negative limit: %s", out)
+	}
+	if proxy.p.Limits().MaxMetricLabels != 27 {
+		t.Errorf("limits %+v", proxy.p.Limits())
 	}
 }

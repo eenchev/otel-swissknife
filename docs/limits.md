@@ -67,3 +67,7 @@ The **Checks** tab of each signal page has a **Backend limits** form. Type a val
 - `GET /api/v1/limits` gives the current limits.
 - `PUT /api/v1/limits` sets the limits. The body has the keys of the table above. A key that is not in the body is off. A negative value gives the error 400.
 - `GET /api/v1/checks/{signal}` gives the problems. A limit problem has `"level": "limit"` and the field `max`.
+
+## MCP
+
+The [MCP server](mcp.md) has the tools `get_limits` and `set_limits`. `set_limits` is a write tool. It is not available when `read_only: true`. `get_checks` also gives the limit problems.
