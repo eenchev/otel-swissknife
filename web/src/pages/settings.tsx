@@ -300,6 +300,17 @@ export function ConfigFileCard(props: { live: boolean; onReloaded: () => void })
   );
 }
 
+function HTTPPaths(): JSX.Element {
+  return (
+    <div class="hint" style={{ marginTop: "8px" }}>
+      Paths: /v1/traces, /v1/metrics, /v1/logs · protobuf or JSON · gzip
+      <br />
+      Bridges to OTLP: Zipkin v2 JSON /api/v2/spans · Jaeger Thrift /api/traces · Prometheus remote
+      write /api/v1/write
+    </div>
+  );
+}
+
 function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }): JSX.Element {
   const [listen, setListen] = useState(r.config.listen);
   const [max, setMax] = useState(String(r.config.max_request_mib));
@@ -370,11 +381,7 @@ function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }):
           </button>
         )}
       </div>
-      {!grpc && (
-        <div class="hint" style={{ marginTop: "8px" }}>
-          Paths: /v1/traces, /v1/metrics, /v1/logs · protobuf or JSON · gzip
-        </div>
-      )}
+      {!grpc && <HTTPPaths />}
     </div>
   );
 }
