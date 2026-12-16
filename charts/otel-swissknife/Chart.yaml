@@ -12,6 +12,9 @@ version: 0.0.1
 appVersion: "0.0.1"
 
 home: https://github.com/eenchev/otel-swissknife
+# Artifact Hub shows this image. It must be an absolute URL. docs/logo.png is
+# docs/logo.svg rendered at 512 x 512 px.
+icon: https://raw.githubusercontent.com/eenchev/otel-swissknife/main/docs/logo.png
 sources:
   - https://github.com/eenchev/otel-swissknife
 
