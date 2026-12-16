@@ -1,0 +1,95 @@
+# Weekly update of the version pins Dependabot cannot read: the Go the image
+# builds with (Dockerfile GO_VERSION), the golangci-lint, Helm and govulncheck
+# versions in the Makefile, and the Node LTS in web/.nvmrc
+# (tools/update-pins.sh). Go modules, GitHub Actions, npm packages and Docker
+# base images are updated by Dependabot (.github/dependabot.yml), on the same
+# Tuesday-morning schedule.
+#
+# The checks run against the new versions before the pull request is opened,
+# so an update that breaks the build never arrives looking ready to merge. A
+# pull request opened with GITHUB_TOKEN starts no workflow by itself, so the
+# last step dispatches ci.yml on the branch: its checks then show on the pull
+# request.
+#
+# 08:00 UTC is 10:00 in Sofia in winter, 11:00 in summer.
+name: update-pins
+on:
+  schedule:
+    - cron: '0 8 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the deps/pins branch
+      pull-requests: write # open or update its pull request
+      actions: write # dispatch ci.yml on it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Resolving versions needs a Go, any recent one.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+
+      - name: Resolve newer pinned versions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: sh tools/update-pins.sh "$RUNNER_TEMP/update-pins.md"
+
+      - name: Record whether anything moved
+        id: changes
+        run: |
+          if git diff --quiet; then
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+            git --no-pager diff
+          fi
+
+      # The checks, with the Go the updated Dockerfile names.
+      - uses: ./.github/actions/setup-go
+        if: steps.changes.outputs.updated == 'true'
+      - name: Read the helm version
+        id: helm
+        if: steps.changes.outputs.updated == 'true'
+        run: echo "version=$(sed -n 's/^HELM_VERSION := //p' Makefile)" >> "$GITHUB_OUTPUT"
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        if: steps.changes.outputs.updated == 'true'
+        with:
+          version: ${{ steps.helm.outputs.version }}
+      - name: Lint, test and check the chart against the new versions
+        if: steps.changes.outputs.updated == 'true'
+        run: make lint test helm-test
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.changes.outputs.updated == 'true' && hashFiles('web/package.json') != ''
+        with:
+          node-version-file: web/.nvmrc
+      - name: Check the front end with the new Node
+        if: steps.changes.outputs.updated == 'true' && hashFiles('web/package.json') != ''
+        run: make web-lint
+      - name: Build the image with the new versions
+        if: steps.changes.outputs.updated == 'true'
+        run: docker build --tag otel-swissknife:update-pins .
+
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        id: pr
+        if: steps.changes.outputs.updated == 'true'
+        with:
+          branch: deps/pins
+          base: main
+          title: 'deps: update Go, tool and Node pins'
+          body-path: ${{ runner.temp }}/update-pins.md
+          commit-message: 'deps: update Go, tool and Node pins'
+          labels: |
+            dependencies
+          delete-branch: true
+
+      - name: Run CI on the pull request
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run ci.yml --ref deps/pins --repo "$GITHUB_REPOSITORY"
