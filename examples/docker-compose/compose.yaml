@@ -4,12 +4,14 @@
 #
 #   telemetrygen ──OTLP──> otel-swissknife ──OTLP──> collector (debug output)
 #                               │
-#                               └── web UI on http://localhost:8080
+#                               ├── web UI on http://localhost:8080
+#                               └── /metrics ──> Prometheus ──> Grafana on http://localhost:3000
 #
 # To start:
 #   docker compose -f examples/docker-compose/compose.yaml up
 #
-# Then open http://localhost:8080.
+# Then open http://localhost:8080. To see the self-metrics dashboards
+# (docs/dashboards.md), open http://localhost:3000.
 # To see the log of the collector:
 #   docker compose -f examples/docker-compose/compose.yaml logs -f collector
 
@@ -31,6 +33,28 @@ services:
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
       - ./collector.yaml:/etc/otelcol/config.yaml:ro
+
+  prometheus:
+    image: prom/prometheus:latest
+    command: ["--config.file=/etc/prometheus/prometheus.yaml"]
+    volumes:
+      - ./prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+    depends_on: [otel-swissknife]
+
+  # Anonymous access as admin: for a local demonstration only.
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/otel-swissknife.yaml:ro
+      - ./grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/otel-swissknife.yaml:ro
+      - ../../dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000" # Grafana
+    depends_on: [prometheus]
 
   # One generator for each signal. Each generator sends 5 items each second
   # for ten minutes.

@@ -30,6 +30,7 @@ These requirements apply to all parts of the design and to all changes.
 - Concurrency: All tests run with `-race`. Tests change receivers and destinations at runtime while there is load.
 - Benchmarks measure the hot path (receive and forward, filter matching). CI keeps the results, thus a decrease in performance is visible.
 - UI: Component tests use Vitest and Preact Testing Library. A small Playwright smoke test runs against the real binary. It examines these functions: the overview opens, a capture fills, a resend shows the answer of the backend, and the theme changes.
+- Dashboards: A change that adds, removes or renames a self-metric also updates the Grafana dashboards in `dashboards/`, in the same pull request. This is the same rule as for the documents and the examples. A test fails when a metric is not in a dashboard (see [Grafana dashboards](dashboards.md)).
 - CI runs lint (`golangci-lint`), unit tests, race tests, end-to-end tests and UI tests for each push. Do not merge when CI fails. CI shows the test coverage. The target is 80% for Go packages **[guess]**. Tests that examine real behavior are more important than this number.
 
 ## 9. Performance targets **[guess]**

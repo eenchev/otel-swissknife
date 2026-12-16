@@ -27,5 +27,6 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Web UI and API](ui-and-api.md) | screens, Preact, theme (6), REST and SSE API (5) |
 | [Configuration](configuration.md) | configuration file and flags (7), runtime control of receivers and destinations (6a) |
 | [Operations](operations.md) | installation on a laptop, Docker and Kubernetes (7a), logs and metrics of the proxy (7b) |
+| [Grafana dashboards](dashboards.md) | dashboards for the self-metrics, one row for each feature area, and their tests |
 | [Decisions](decisions.md) | libraries (8), milestones (10), decision log (11) |
 | [Code quality](CODE-QUALITY.md), [Dependencies](DEPENDENCIES.md), [Releasing](RELEASING.md) | rules for code, dependency updates and releases |
