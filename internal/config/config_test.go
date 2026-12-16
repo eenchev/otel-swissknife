@@ -120,3 +120,43 @@ func TestBlackhole(t *testing.T) {
 		t.Error("unknown type accepted")
 	}
 }
+
+func TestUIAuth(t *testing.T) {
+	cfg, err := parse([]byte(`
+ui:
+  auth:
+    session_secret: "0123456789abcdef0123456789abcdef"
+    basic: { users: [{ username: a, password: pw }] }
+    oidc:
+      issuer: https://idp
+      client_id: c
+      client_secret: s
+      redirect_url: https://ui/auth/callback
+      allowed_domains: [example.com]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.UI.Auth.SessionTTL.D() != 12*time.Hour {
+		t.Errorf("ttl %v", cfg.UI.Auth.SessionTTL)
+	}
+	r := cfg.Redacted().UI.Auth
+	if r.SessionSecret != redactedValue || r.Basic.Users[0].Password != redactedValue || r.OIDC.ClientSecret != redactedValue {
+		t.Errorf("redacted %+v", r)
+	}
+	if cfg.UI.Auth.Basic.Users[0].Password != "pw" {
+		t.Error("redaction changed the live config")
+	}
+	for name, body := range map[string]string{
+		"empty":        `ui: { auth: {} }`,
+		"secret":       `ui: { auth: { session_secret: short, basic: { users: [{ username: a, password: b }] } } }`,
+		"no users":     `ui: { auth: { basic: { users: [] } } }`,
+		"two secrets":  `ui: { auth: { basic: { users: [{ username: a, password: b, password_hash: c }] } } }`,
+		"oidc fields":  `ui: { auth: { oidc: { issuer: x } } }`,
+		"oidc allowed": `ui: { auth: { oidc: { issuer: x, client_id: c, redirect_url: r } } }`,
+	} {
+		if _, err := parse([]byte(body)); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}

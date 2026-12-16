@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { SignedIn } from "./components/signedIn";
 import { ThemeToggle } from "./components/ui";
 import { useHash } from "./lib/hooks";
 import { SIGNALS, SIGNAL_TITLES, isSignal } from "./lib/types";
@@ -70,6 +71,7 @@ export function App(): JSX.Element {
             {live ? "❚❚ Pause" : "▶ Live"}
           </button>
           <ThemeToggle />
+          <SignedIn />
         </div>
       </header>
       <main>
