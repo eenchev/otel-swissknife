@@ -1,0 +1,46 @@
+# A complete demo: telemetrygen sends traces, metrics and logs through
+# otel-swissknife to an OpenTelemetry Collector, which prints what it gets.
+#
+#   telemetrygen ──OTLP──> otel-swissknife ──OTLP──> collector (debug output)
+#                               │
+#                               └── web UI on http://localhost:8080
+#
+#   docker compose -f examples/docker-compose/compose.yaml up
+#
+# Then open http://localhost:8080, and watch the collector's output with
+#   docker compose -f examples/docker-compose/compose.yaml logs -f collector
+services:
+  otel-swissknife:
+    image: ghcr.io/eenchev/otel-swissknife:latest
+    command: ["--config=/etc/otel-swissknife/config.yaml"]
+    volumes:
+      - ./otel-swissknife.yaml:/etc/otel-swissknife/config.yaml:ro
+    ports:
+      - "4317:4317" # OTLP gRPC, for your own apps too
+      - "4318:4318" # OTLP HTTP
+      - "8080:8080" # web UI
+    depends_on:
+      - collector
+
+  collector:
+    image: otel/opentelemetry-collector:latest
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./collector.yaml:/etc/otelcol/config.yaml:ro
+
+  # One generator per signal, each sending a few items a second for ten minutes.
+  traces:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:latest
+    command: ["traces", "--otlp-endpoint=otel-swissknife:4317", "--otlp-insecure", "--rate=5", "--duration=10m", "--service=checkout"]
+    depends_on: [otel-swissknife]
+    restart: on-failure
+  metrics:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:latest
+    command: ["metrics", "--otlp-endpoint=otel-swissknife:4317", "--otlp-insecure", "--rate=5", "--duration=10m", "--service=checkout"]
+    depends_on: [otel-swissknife]
+    restart: on-failure
+  logs:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:latest
+    command: ["logs", "--otlp-endpoint=otel-swissknife:4317", "--otlp-insecure", "--rate=5", "--duration=10m", "--service=checkout"]
+    depends_on: [otel-swissknife]
+    restart: on-failure

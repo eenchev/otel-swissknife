@@ -1,0 +1,41 @@
+# Fan-out: send the same data to a primary backend and to mirrors.
+#
+#                                  ┌──> prod-collector:4317   (primary)
+#   exporters ──> otel-swissknife ─┼──> https://vendor/otlp   (mirror)
+#                                  └──> staging-collector:4318 (mirror)
+#
+# Exporters get the primary's answer. Mirrors get a copy of every request,
+# retry on their own and never slow the primary path down, which makes this
+# a safe way to trial a new backend or vendor with production traffic.
+#
+#   VENDOR_API_KEY=... otel-swissknife --config examples/fan-out/config.yaml
+
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+ui:
+  listen: 127.0.0.1:8080
+
+response_mode: primary
+
+destinations:
+  - name: prod-collector
+    endpoint: prod-collector:4317
+    protocol: grpc
+    primary: true
+    tls: { insecure: true }
+    timeout: 10s
+
+  - name: vendor
+    endpoint: https://otlp.vendor.example.com/otlp
+    protocol: http/protobuf
+    headers:
+      # Read from the environment when the config loads.
+      api-key: ${env:VENDOR_API_KEY}
+    retry: { initial: 1s, max: 30s, max_elapsed: 5m }
+
+  - name: staging-collector
+    endpoint: http://staging-collector:4318
+    protocol: http/protobuf
+    # Pause a mirror without deleting it; it can be enabled again from the UI.
+    disabled: false

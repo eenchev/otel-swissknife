@@ -1,0 +1,32 @@
+# Black hole: accept everything, forward nothing, answer OK.
+#
+#   exporters ──> otel-swissknife ──X
+#
+# Use it to check what an SDK or collector really sends, before there is a
+# backend, or to stop data from reaching one while you look at it. Every
+# request is still counted and can be captured and browsed in the UI.
+#
+#   otel-swissknife --config examples/blackhole/config.yaml
+#
+# Same thing without a file: otel-swissknife, or --forward blackhole
+
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+ui:
+  listen: 127.0.0.1:8080
+
+destinations:
+  - name: drain
+    type: blackhole
+
+# Keep a capture of error spans and every log, ready to browse.
+captures:
+  - name: error spans
+    signal: traces
+    match:
+      - { field: error, op: eq, value: "true" }
+    limits: { max_items: 2000 }
+  - name: all logs
+    signal: logs
+    limits: { max_items: 2000 }

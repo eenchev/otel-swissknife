@@ -1,0 +1,47 @@
+# Helm values: otel-swissknife as a gateway in front of a collector.
+#
+#   helm install otel-swissknife oci://ghcr.io/eenchev/charts/otel-swissknife \
+#     -n observability --create-namespace -f examples/kubernetes/values.yaml
+#
+# Point your exporters at otel-swissknife.observability:4317 (gRPC) or :4318
+# (HTTP), and open the UI with
+#   kubectl -n observability port-forward svc/otel-swissknife 8080:8080
+
+# The application config, the same format as the other examples. The chart
+# sets the listen addresses, so they are not repeated here.
+config:
+  destinations:
+    - name: collector
+      endpoint: otel-collector.observability.svc.cluster.local:4317
+      protocol: grpc
+      tls: { insecure: true }
+      timeout: 10s
+    - name: vendor
+      endpoint: https://otlp.vendor.example.com/otlp
+      protocol: http/protobuf
+      headers:
+        api-key: ${env:VENDOR_API_KEY}
+  captures:
+    - name: errors
+      signal: traces
+      match:
+        - { field: error, op: eq, value: "true" }
+      limits: { max_items: 5000 }
+      persist: true
+
+# The vendor key, from a Secret, read in the config above as ${env:...}.
+extraEnv:
+  - name: VENDOR_API_KEY
+    valueFrom:
+      secretKeyRef:
+        name: vendor-otlp
+        key: api-key
+
+# Keep persisted captures across restarts.
+persistence:
+  enabled: true
+  size: 2Gi
+
+# Scrape otel-swissknife's own metrics with the Prometheus Operator.
+serviceMonitor:
+  enabled: true
