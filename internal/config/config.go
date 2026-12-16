@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -121,6 +122,64 @@ type Destination struct {
 	Timeout        Duration `yaml:"timeout" json:"timeout"`
 	Queue          Queue    `yaml:"queue" json:"queue"`
 	Retry          Retry    `yaml:"retry" json:"retry"`
+	// Faults injects latency, errors, timeouts or partial success, to test
+	// how exporters handle them. Nil or disabled: no faults.
+	Faults *Faults `yaml:"faults,omitempty" json:"faults,omitempty"`
+}
+
+// FaultCodes are the errors Faults can inject, as gRPC code names; HTTP
+// clients get the matching status (503, 429, 500, 400, 504, 401).
+var FaultCodes = []string{
+	"unavailable", "resource_exhausted", "internal", "invalid_argument", "deadline_exceeded", "unauthenticated",
+}
+
+// Faults are injected on every send to a destination, in this order:
+// latency, then a timeout or an error (sent nowhere), else the real send,
+// whose success can be turned into a partial success.
+type Faults struct {
+	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+	// Latency is added before each send; Jitter adds up to that much more.
+	Latency Duration `yaml:"latency,omitempty" json:"latency,omitempty"`
+	Jitter  Duration `yaml:"jitter,omitempty" json:"jitter,omitempty"`
+	// ErrorPercent of sends fail with ErrorCode (default unavailable).
+	ErrorPercent float64 `yaml:"error_percent,omitempty" json:"error_percent,omitempty"`
+	ErrorCode    string  `yaml:"error_code,omitempty" json:"error_code,omitempty"`
+	// TimeoutPercent of sends hang until the destination's timeout.
+	TimeoutPercent float64 `yaml:"timeout_percent,omitempty" json:"timeout_percent,omitempty"`
+	// PartialPercent of successful sends answer partial success with
+	// PartialRejected items rejected (default 1, at most the request's).
+	PartialPercent  float64 `yaml:"partial_percent,omitempty" json:"partial_percent,omitempty"`
+	PartialRejected int64   `yaml:"partial_rejected,omitempty" json:"partial_rejected,omitempty"`
+}
+
+// Active reports whether any fault is configured and on.
+func (f *Faults) Active() bool {
+	return f != nil && !f.Disabled &&
+		(f.Latency > 0 || f.Jitter > 0 || f.ErrorPercent > 0 || f.TimeoutPercent > 0 || f.PartialPercent > 0)
+}
+
+func (f *Faults) validate(dest string) error {
+	if f == nil {
+		return nil
+	}
+	for _, p := range []float64{f.ErrorPercent, f.TimeoutPercent, f.PartialPercent} {
+		if p < 0 || p > 100 {
+			return fmt.Errorf("destination %q: fault percentages must be between 0 and 100", dest)
+		}
+	}
+	if f.Latency < 0 || f.Jitter < 0 || f.PartialRejected < 0 {
+		return fmt.Errorf("destination %q: fault latency, jitter and partial_rejected cannot be negative", dest)
+	}
+	if f.ErrorCode == "" {
+		f.ErrorCode = FaultCodes[0]
+	}
+	if !slices.Contains(FaultCodes, f.ErrorCode) {
+		return fmt.Errorf("destination %q: fault error_code must be one of %v", dest, FaultCodes)
+	}
+	if f.PartialRejected == 0 {
+		f.PartialRejected = 1
+	}
+	return nil
 }
 
 // LoadBalance sends to one of several backends, like the Collector's
@@ -447,7 +506,7 @@ func (d *Destination) Normalize() error {
 	orDefault(&d.Retry.Initial, Duration(500*time.Millisecond))
 	orDefault(&d.Retry.Max, Duration(30*time.Second))
 	orDefault(&d.Retry.MaxElapsed, Duration(2*time.Minute))
-	return nil
+	return d.Faults.validate(d.Name)
 }
 
 func (d *Destination) normalizeEndpoint() error {

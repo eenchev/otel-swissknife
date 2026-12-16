@@ -96,6 +96,18 @@ export interface DestConfig {
   queue: { size: number; workers: number };
   retry: { enabled: boolean | null };
   loadbalance?: LoadBalance;
+  faults?: Faults;
+}
+
+export interface Faults {
+  disabled?: boolean;
+  latency?: string;
+  jitter?: string;
+  error_percent?: number;
+  error_code?: string;
+  timeout_percent?: number;
+  partial_percent?: number;
+  partial_rejected?: number;
 }
 
 export interface DestStatus {

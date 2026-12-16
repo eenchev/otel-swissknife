@@ -3,8 +3,17 @@ import type { JSX } from "preact";
 
 import { describeFilter } from "../lib/filters";
 import { ago, fmtMs, fmtNum } from "../lib/format";
-import type { CaptureInfo, DestConfig, DestStatus } from "../lib/types";
+import type { CaptureInfo, DestConfig, DestStatus, Faults } from "../lib/types";
 import { Pill } from "./ui";
+
+function faultsOn(f: Faults | undefined): boolean {
+  if (!f || f.disabled) {
+    return false;
+  }
+  return Boolean(
+    f.latency ?? f.jitter ?? f.error_percent ?? f.timeout_percent ?? f.partial_percent,
+  );
+}
 
 function endpointText(c: DestConfig): string {
   if (c.loadbalance) {
@@ -43,6 +52,12 @@ function DestRow({
           <>
             {" "}
             <Pill state="ok">primary</Pill>
+          </>
+        )}
+        {faultsOn(d.config.faults) && (
+          <>
+            {" "}
+            <Pill state="warn">faults</Pill>
           </>
         )}
       </td>

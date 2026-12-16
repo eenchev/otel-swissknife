@@ -95,6 +95,14 @@ type destStats struct {
 }
 
 func newSender(ctx context.Context, cfg config.Destination) (sender, error) {
+	s, err := baseSender(ctx, cfg)
+	if err != nil || !cfg.Faults.Active() {
+		return s, err
+	}
+	return &faultSender{next: s, f: *cfg.Faults}, nil
+}
+
+func baseSender(ctx context.Context, cfg config.Destination) (sender, error) {
 	switch {
 	case cfg.Type == config.TypeBlackhole:
 		return blackhole{}, nil
@@ -339,7 +347,7 @@ func (d *Destination) status() Status {
 		s.Health = "ok"
 	}
 	s.Config.Headers = redactMap(s.Config.Headers)
-	if lb, ok := d.sender.(*lbSender); ok {
+	if lb, ok := d.sender.(interface{ Backends() []string }); ok {
 		s.Backends = lb.Backends()
 	}
 	return s

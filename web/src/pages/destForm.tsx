@@ -9,6 +9,7 @@ import { inputValue } from "../lib/hooks";
 import type { DestConfig, LoadBalance } from "../lib/types";
 import { SIGNALS } from "../lib/types";
 import type { LBForm } from "./otlpFields";
+import { FaultFields, cleanFaults } from "./faultFields";
 import { OTLPFields, PrimaryCheck } from "./otlpFields";
 
 function blank(): DestConfig {
@@ -57,9 +58,10 @@ export function toBody(
       type: "blackhole",
       signals: f.signals,
       primary: f.primary,
+      faults: cleanFaults(f.faults),
     } as DestConfig;
   }
-  const body: DestConfig = { ...f, headers: parseHeaders(headers) };
+  const body: DestConfig = { ...f, headers: parseHeaders(headers), faults: cleanFaults(f.faults) };
   delete body.loadbalance;
   if (typeof body.forward_headers === "string") {
     body.forward_headers = splitList(body.forward_headers, ",");
@@ -134,6 +136,12 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
             setHeaders={setHeaders}
           />
         )}
+        <FaultFields
+          faults={f.faults}
+          onChange={(faults) => {
+            set({ faults });
+          }}
+        />
         {spec && (
           <div class="hint">
             Saving restarts the destination; requests still queued for it are dropped. Header values
