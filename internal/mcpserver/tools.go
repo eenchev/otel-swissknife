@@ -173,6 +173,12 @@ var readTools = []tool{
 		params: []param{{name: argSignal, typ: tString, in: inQuery, enum: signals, desc: "Only this signal."}},
 	},
 	{
+		name: "get_pii_findings", title: "PII findings", method: http.MethodGet, path: "/pii/{signal}",
+		desc: "Values that look like personal data or secrets in a signal (e-mail, card number, token, " +
+			"a key such as password with a value), with masked examples. Redact one with redact_pii.",
+		params: []param{signalParam()},
+	},
+	{
 		name: "get_limits", title: "Backend limits", method: http.MethodGet, path: "/limits",
 		desc: "The backend limits that the checks look for. A missing key is off.",
 	},
@@ -331,6 +337,23 @@ var writeTools = []tool{
 		name: "reset_clock_skew", title: "Reset clock skew", write: true, destructive: true,
 		method: http.MethodDelete, path: "/clockskew",
 		desc: "Forget the clock-skew rows of all signals.",
+	},
+	{
+		name: "redact_pii", title: "Redact PII", write: true, destructive: true,
+		method: http.MethodPost, path: "/pii/redact",
+		desc: "Add an OTTL step to the transform chain that replaces the values of one PII finding with *** in " +
+			"the forwarded data. Give the signal, where, key and kind of a row of get_pii_findings.",
+		params: []param{
+			{name: argSignal, typ: tString, in: inBody, enum: signals, required: true, desc: "The signal."},
+			{name: "where", typ: tString, in: inBody, required: true, desc: "The where of the finding."},
+			{name: "key", typ: tString, in: inBody, desc: "The key of the finding (empty for the log body)."},
+			{name: "kind", typ: tString, in: inBody, required: true, desc: "The kind of the finding."},
+		},
+	},
+	{
+		name: "reset_pii", title: "Reset PII findings", write: true, destructive: true,
+		method: http.MethodDelete, path: "/pii/{signal}",
+		desc: "Forget the PII findings of a signal.", params: []param{signalParam()},
 	},
 	{
 		name: "set_limits", title: "Set backend limits", write: true, method: http.MethodPut, path: "/limits",

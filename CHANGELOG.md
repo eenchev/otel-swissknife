@@ -23,6 +23,13 @@ follow when they have lines.
 
 ### New
 
+- PII scanner: the PII tab of each signal page shows the keys whose values
+  look like personal data or secrets (e-mail, card number, US SSN, IBAN, JWT,
+  bearer token, API key, IP address, secret keys), with a masked example and
+  the services. Click Redact to add a transform step that replaces them with
+  `***`. New self-metric `otel_swissknife_pii_findings_total` and a dashboard
+  row. MCP tools `get_pii_findings`, `redact_pii` and `reset_pii`. See
+  [docs/pii.md](docs/pii.md).
 - Clock-skew detector: the Clock skew tab of each signal page shows the
   services that send items with a time in the future (ahead) or much older
   than their arrival (late), with the offsets. Set the thresholds in
