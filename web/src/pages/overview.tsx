@@ -54,6 +54,13 @@ function SignalCard({ s }: { s: SignalSummary }): JSX.Element {
   );
 }
 
+const RECEIVER_NAMES: Record<string, string> = {
+  grpc: "OTLP/gRPC",
+  http: "OTLP/HTTP",
+  jaeger_compact: "Jaeger UDP compact",
+  jaeger_binary: "Jaeger UDP binary",
+};
+
 export function ReceiverPill({ r }: { r: ReceiverStatus }): JSX.Element {
   if (r.running) {
     return <Pill state="ok">listening</Pill>;
@@ -72,7 +79,7 @@ function Receivers({ receivers }: { receivers: ReceiverStatus[] }): JSX.Element 
         <tbody>
           {receivers.map((r) => [
             <tr key={r.kind}>
-              <td>OTLP/{r.kind === "grpc" ? "gRPC" : "HTTP"}</td>
+              <td>{RECEIVER_NAMES[r.kind] ?? r.kind}</td>
               <td class="mono">{r.address ?? (r.config.listen || "–")}</td>
               <td>
                 <ReceiverPill r={r} />

@@ -87,6 +87,10 @@ func (s *Server) Handler() http.Handler {
 	h("DELETE /api/v1/destinations/{name}", s.autosaved(s.deleteDestination))
 	h("POST /api/v1/destinations/{name}/{action}", s.autosaved(s.destinationAction))
 
+	h("GET /api/v1/processors", s.listProcessors)
+	h("PUT /api/v1/processors", s.autosaved(s.updateProcessors))
+	h("POST /api/v1/processors/preview", s.previewProcessors)
+
 	h("GET /api/v1/receivers", s.listReceivers)
 	h("PUT /api/v1/receivers/{kind}", s.autosaved(s.updateReceiver))
 	h("GET /api/v1/settings", s.settings)

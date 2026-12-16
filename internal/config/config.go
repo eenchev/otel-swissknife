@@ -31,11 +31,14 @@ type Config struct {
 	//             (the first one if none is marked) and return its answer:
 	//             errors, partial success, back-pressure.
 	//   async   - OK as soon as the request is queued for every destination.
-	ResponseMode string          `yaml:"response_mode" json:"response_mode"`
-	Destinations []Destination   `yaml:"destinations" json:"destinations"`
-	Capture      CaptureSettings `yaml:"capture" json:"capture"`
-	Captures     []capture.Spec  `yaml:"captures" json:"captures"`
-	Telemetry    Telemetry       `yaml:"telemetry" json:"telemetry"`
+	ResponseMode string        `yaml:"response_mode" json:"response_mode"`
+	Destinations []Destination `yaml:"destinations" json:"destinations"`
+	// Processors is the ordered chain of OTTL transforms and filters that
+	// every forwarded request goes through.
+	Processors []Processor     `yaml:"processors,omitempty" json:"processors"`
+	Capture    CaptureSettings `yaml:"capture" json:"capture"`
+	Captures   []capture.Spec  `yaml:"captures" json:"captures"`
+	Telemetry  Telemetry       `yaml:"telemetry" json:"telemetry"`
 }
 
 // Telemetry configures the troubleshooter's own logs and metrics.
@@ -575,3 +578,21 @@ const (
 	// TypeBlackhole is a destination that sends nothing and answers OK.
 	TypeBlackhole = "blackhole"
 )
+
+// Processor is one step of the transform and filter chain. It uses the
+// OpenTelemetry Transformation Language (OTTL), as the Collector's
+// transform and filter processors do.
+type Processor struct {
+	Name string `yaml:"name" json:"name"`
+	// Type is transform (run Statements) or filter (drop the items for
+	// which any of Conditions is true).
+	Type   string `yaml:"type" json:"type"`
+	Signal string `yaml:"signal" json:"signal"` // traces, metrics or logs
+	// Context is the OTTL context the step runs on: resource, scope, span,
+	// spanevent (traces), metric, datapoint (metrics) or log (logs). The
+	// default is span, datapoint or log.
+	Context    string   `yaml:"context,omitempty" json:"context,omitempty"`
+	Statements []string `yaml:"statements,omitempty" json:"statements,omitempty"`
+	Conditions []string `yaml:"conditions,omitempty" json:"conditions,omitempty"`
+	Disabled   bool     `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+}

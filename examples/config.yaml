@@ -40,6 +40,14 @@ capture:
   tail_size: 1000 # live tail per signal
   data_dir: /var/lib/otel-swissknife # enables persistence of captures marked persist
 
+# OTTL steps that run on the forwarded data, in sequence.
+# See docs/transforms-and-filters.md and examples/transforms/.
+processors:
+  - name: drop-health-checks
+    type: filter
+    signal: traces
+    conditions: ['span.attributes["url.path"] == "/health"']
+
 captures:
   - name: checkout errors
     signal: traces
