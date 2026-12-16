@@ -37,16 +37,21 @@ func TestSaveAndReloadConfigFile(t *testing.T) {
 	n := start(t, cfg.ResponseMode, cfg.Destinations...)
 	srv := httptest.NewServer((&api.Server{
 		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p}, File: config.NewFile(path),
+		ReloadEndpoint: &config.ReloadEndpoint{Path: "/-/reload", Method: http.MethodPut},
 	}).Handler())
 	t.Cleanup(srv.Close)
 	base := srv.URL + "/api/v1"
 
+	// Only a black hole can be added at runtime; endpoints come from the file.
+	if code, _ := postJSON(t, base+"/destinations", httpDest("other", "http://127.0.0.1:1")); code != http.StatusForbidden {
+		t.Errorf("runtime endpoint: %d, want 403", code)
+	}
 	var st fileState
 	getJSON(t, base+"/config/file", &st)
 	if st.Path != path || !st.Writable || st.Modified {
 		t.Fatalf("file state %+v", st)
 	}
-	if code, out := postJSON(t, base+"/destinations", httpDest("mirror", "http://127.0.0.1:1")); code != http.StatusOK {
+	if code, out := postJSON(t, base+"/destinations", mirror); code != http.StatusOK {
 		t.Fatalf("add destination: %d %s", code, out)
 	}
 	getJSON(t, base+"/config/file", &st)
@@ -78,7 +83,27 @@ func TestSaveAndReloadConfigFile(t *testing.T) {
 	if _, ok := n.p.Forward.Config("hole"); !ok {
 		t.Error("reload lost the file's destination")
 	}
+	// The reload endpoint applies a new destination of the file.
+	src = strings.Replace(src, "  - name: hole\n", "  - name: added\n    endpoint: http://127.0.0.1:1\n  - name: hole\n", 1)
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := sendJSON(t, http.MethodPut, srv.URL+"/-/reload", nil); code != http.StatusOK {
+		t.Fatalf("reload endpoint: %d %s", code, out)
+	}
+	if c := n.p.Forward.Configs(); len(c) != 2 || c[0].Name != "added" {
+		t.Errorf("the reload endpoint did not add the destination in the file order: %+v", c)
+	}
+	getJSON(t, base+"/config/file", &st)
+	if st.Modified {
+		t.Errorf("modified after a reload: %+v", st.Diff)
+	}
+	if code, _ := postJSON(t, srv.URL+"/-/reload", nil); code != http.StatusMethodNotAllowed {
+		t.Errorf("reload with another method: %d", code)
+	}
 }
+
+var mirror = config.Destination{Name: "mirror", Type: config.TypeBlackhole}
 
 func hasLine(st fileState, op, text string) bool {
 	for _, l := range st.Diff {
@@ -112,7 +137,7 @@ func TestAutosave(t *testing.T) {
 	}
 
 	// Off by default: an edit stays unsaved.
-	if code, out := postJSON(t, base+"/destinations", httpDest("mirror", "http://127.0.0.1:1")); code != http.StatusOK {
+	if code, out := postJSON(t, base+"/destinations", mirror); code != http.StatusOK {
 		t.Fatalf("add destination: %d %s", code, out)
 	}
 	if strings.Contains(read(), "mirror") {

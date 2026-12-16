@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"regexp"
@@ -202,6 +203,42 @@ type FileSettings struct {
 	// Autosave writes UI changes to receivers, the response mode and
 	// destinations back to the file right away, instead of on Save.
 	Autosave bool `yaml:"autosave" json:"autosave"`
+	// Reload is an HTTP endpoint on the UI port that reloads the config
+	// file; off when nil. SIGHUP always reloads the file.
+	Reload *ReloadEndpoint `yaml:"reload,omitempty" json:"reload,omitempty"`
+}
+
+// ReloadEndpoint configures the HTTP reload endpoint.
+type ReloadEndpoint struct {
+	// Path is the URL path (default /-/reload); it must not be under /api/.
+	Path string `yaml:"path,omitempty" json:"path,omitempty"`
+	// Method is the HTTP method (default POST).
+	Method string `yaml:"method,omitempty" json:"method,omitempty"`
+	// NoAuth makes the endpoint open when ui.auth is set; by default it
+	// needs the same sign-in as the UI.
+	NoAuth bool `yaml:"no_auth,omitempty" json:"no_auth,omitempty"`
+}
+
+var methodRe = regexp.MustCompile(`^[A-Z]+$`)
+
+func (r *ReloadEndpoint) validate() error {
+	if r == nil {
+		return nil
+	}
+	if r.Path == "" {
+		r.Path = "/-/reload"
+	}
+	if r.Method == "" {
+		r.Method = http.MethodPost
+	}
+	r.Method = strings.ToUpper(r.Method)
+	switch {
+	case !strings.HasPrefix(r.Path, "/") || strings.HasPrefix(r.Path, "/api/") || strings.ContainsAny(r.Path, " {}"):
+		return fmt.Errorf("config.reload.path must start with / and not be under /api/, got %q", r.Path)
+	case !methodRe.MatchString(r.Method):
+		return fmt.Errorf("config.reload.method must be an HTTP method, got %q", r.Method)
+	}
+	return nil
 }
 
 // CaptureSettings configures buffers and persistence.
@@ -454,6 +491,9 @@ func (c *Config) Validate() error {
 	orDefault(&c.Capture.Retention.MaxAge, Duration(7*24*time.Hour))
 	orDefault(&c.Capture.Retention.MaxSize, ByteSize(1<<30))
 	if err := c.Capture.Storage.Validate(c.Capture.DataDir); err != nil {
+		return err
+	}
+	if err := c.File.Reload.validate(); err != nil {
 		return err
 	}
 	if err := c.UI.Auth.validate(); err != nil {

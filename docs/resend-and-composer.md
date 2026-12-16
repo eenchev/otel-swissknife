@@ -15,7 +15,7 @@ Edit procedures:
 - **Bulk transforms** for many items at the same time: set or delete an attribute, move timestamps to "now" (relative offsets do not change), make new trace and span IDs (parent links stay correct), replace `service.name`.
 
 Send procedure:
-- Target (decided): By default, the proxy sends to **exactly one backend**. You select it from the configured destinations, also when there are many. The proxy does not send copies to mirrors. For a load-balanced destination, you can select the destination (routing applies) or one specific endpoint. You can also type an ad-hoc endpoint (URL, protocol, headers). To send to many or all destinations, you must select them explicitly. This is never the default.
+- Target (decided): By default, the proxy sends to **exactly one backend**. You select it from the configured destinations, also when there are many. The proxy does not send copies to mirrors. For a load-balanced destination, you can select the destination (routing applies) or one specific endpoint. Ad-hoc endpoints are not available: the targets are only the destinations of the configuration file and black holes. To send to many or all destinations, you must select them explicitly. This is never the default.
 - Options: repeat N times, rate limit, batch size, dry run. A dry run shows the request but does not send it.
 - Optional mark header `x-otel-swissknife-resend: <id>` **[guess: on by default]**.
 
@@ -41,7 +41,7 @@ Make the request:
 - You can send incorrect data on purpose (the raw mode can skip validation). Use this to test how a backend handles bad input, for example missing IDs or incorrect types. The UI shows a warning but sends the data.
 
 Send:
-- Target: The rule is the same as for resend (3b). By default, there is one backend. Select it from the configured destinations (or one endpoint of a load-balanced destination), or type an ad-hoc endpoint. In the dialog, set the protocol (gRPC, HTTP protobuf, HTTP JSON), compression, headers, TLS options and timeout. Many targets are possible only when you select them explicitly.
+- Target: The rule is the same as for resend (3b). By default, there is one backend. Select it from the configured destinations (or one endpoint of a load-balanced destination). Ad-hoc endpoints are not available. Many targets are possible only when you select them explicitly.
 - Route **direct** (default: only to the selected target) or **through the proxy**. Through the proxy, the request goes into the normal pipeline. The proxy counts it, captures it and sends it to all destinations, as for live traffic. The dialog tells you this.
 - Repeat N times at a rate, with new placeholder values each time. Use this for small reproductions. The Composer is not a load generator.
 

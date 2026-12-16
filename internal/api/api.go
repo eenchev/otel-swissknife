@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -39,9 +40,11 @@ type Server struct {
 	Composer *compose.Sender
 	// MetricsPath serves Prometheus metrics there; empty disables it.
 	MetricsPath string
-	UI          fs.FS
-	started     time.Time
-	health      health
+	// Reload serves a config reload endpoint; nil disables it.
+	ReloadEndpoint *config.ReloadEndpoint
+	UI             fs.FS
+	started        time.Time
+	health         health
 }
 
 // Handler returns the HTTP handler.
@@ -85,7 +88,6 @@ func (s *Server) Handler() http.Handler {
 
 	h("GET /api/v1/destinations", s.listDestinations)
 	h("POST /api/v1/destinations", s.autosaved(s.createDestination))
-	h("POST /api/v1/destinations/test", s.testDestination)
 	h("PUT /api/v1/destinations/{name}", s.autosaved(s.updateDestination))
 	h("DELETE /api/v1/destinations/{name}", s.autosaved(s.deleteDestination))
 	h("POST /api/v1/destinations/{name}/{action}", s.autosaved(s.destinationAction))
@@ -96,15 +98,14 @@ func (s *Server) Handler() http.Handler {
 
 	h("GET /api/v1/receivers", s.listReceivers)
 	h("PUT /api/v1/receivers/{kind}", s.autosaved(s.updateReceiver))
+	h("POST /api/v1/receivers/{kind}/{action}", s.autosaved(s.receiverAction))
 	h("GET /api/v1/settings", s.settings)
 	h("PUT /api/v1/settings", s.autosaved(s.updateSettings))
 	mux.HandleFunc("GET /api/v1/config", s.exportConfig)
 	s.composeRoutes(h)
 	s.configFileRoutes(h)
 
-	if s.MetricsPath != "" {
-		mux.HandleFunc("GET "+s.MetricsPath, s.metrics)
-	}
+	s.extraRoutes(mux)
 	s.healthRoutes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeErr(w, httpError{http.StatusNotFound, "no such API endpoint"})
@@ -113,6 +114,16 @@ func (s *Server) Handler() http.Handler {
 		mux.Handle("/", spa(s.UI))
 	}
 	return mux
+}
+
+// extraRoutes adds the metrics and the reload endpoints, when set.
+func (s *Server) extraRoutes(mux *http.ServeMux) {
+	if s.MetricsPath != "" {
+		mux.HandleFunc("GET "+s.MetricsPath, s.metrics)
+	}
+	if e := s.ReloadEndpoint; e != nil {
+		mux.HandleFunc(e.Method+" "+e.Path, s.reloadEndpoint)
+	}
 }
 
 // spa serves static files and falls back to index.html for client routes.
@@ -473,10 +484,20 @@ func (s *Server) listDestinations(*http.Request) (any, error) {
 	return map[string]any{"destinations": s.P.Forward.List(), "mode": s.P.Forward.Mode()}, nil
 }
 
+// errLocked is the answer to a change of an endpoint: endpoints come only
+// from the config file.
+var errLocked = httpError{http.StatusForbidden, "endpoints come from the config file: " +
+	"edit the file and reload the config (SIGHUP, or Reload in the UI)"}
+
+// createDestination adds a black hole destination; other destinations come
+// only from the config file.
 func (s *Server) createDestination(r *http.Request) (any, error) {
 	var d config.Destination
 	if err := decode(r, &d); err != nil {
 		return nil, err
+	}
+	if d.Type != config.TypeBlackhole {
+		return nil, errLocked
 	}
 	st, err := s.P.Forward.Add(d)
 	if err != nil {
@@ -492,11 +513,63 @@ func (s *Server) updateDestination(r *http.Request) (any, error) {
 		return nil, err
 	}
 	s.keepSecrets(name, &d)
+	cur, ok := s.P.Forward.Config(name)
+	if !ok {
+		return nil, forwarder.ErrNotFound
+	}
+	if d.Type != config.TypeBlackhole && !sameEndpoint(cur, d) {
+		return nil, errLocked
+	}
 	st, err := s.P.Forward.Update(name, d)
 	if err != nil && !errors.Is(err, forwarder.ErrNotFound) {
 		return nil, badRequest(err)
 	}
 	return st, err
+}
+
+// sameEndpoint reports whether b has the identity of a: where it sends
+// (type, endpoint, protocol, load-balancing backends, Kafka brokers) and
+// how it signs in (TLS, headers, SASL). Only these come from the config
+// file alone; all other settings can change at runtime.
+func sameEndpoint(a, b config.Destination) bool {
+	return reflect.DeepEqual(destIdentity(a), destIdentity(b))
+}
+
+type identity struct {
+	Type, Endpoint, Protocol string
+	TLS                      config.TLS
+	Headers                  map[string]string
+	LBEndpoints              []string
+	LBDNS                    string
+	Kafka                    any
+}
+
+func destIdentity(d config.Destination) identity {
+	_ = d.Normalize()
+	id := identity{
+		Type: d.Type, Endpoint: d.Endpoint, Protocol: d.Protocol, TLS: d.TLS, Headers: d.Headers,
+		Kafka: kafkaIdentity(d.Kafka),
+	}
+	if len(id.Headers) == 0 {
+		id.Headers = nil
+	}
+	if lb := d.LoadBalance; lb != nil {
+		id.LBEndpoints, id.LBDNS = lb.Endpoints, lb.DNS
+	}
+	return id
+}
+
+// kafkaIdentity is where a Kafka client connects and how it signs in.
+func kafkaIdentity(k *config.Kafka) any {
+	if k == nil {
+		return nil
+	}
+	return struct {
+		Brokers  []string
+		ClientID string
+		TLS      *config.TLS
+		SASL     *config.KafkaSASL
+	}{k.Brokers, k.ClientID, k.TLS, k.SASL}
 }
 
 // testTimeout bounds a connection test.
@@ -517,19 +590,12 @@ func (s *Server) keepSecrets(name string, d *config.Destination) {
 	}
 }
 
-// testDestination checks the connection to a destination config, saved
-// or not, step by step.
+// testDestination checks the connection to a configured destination,
+// step by step.
 func (s *Server) testDestination(r *http.Request) (any, error) {
-	var d config.Destination
-	if err := decode(r, &d); err != nil {
-		return nil, err
-	}
-	if d.Name == "" {
-		d.Name = "test"
-	}
-	s.keepSecrets(d.Name, &d)
-	if err := d.Normalize(); err != nil {
-		return nil, badRequest(err)
+	d, ok := s.P.Forward.Config(r.PathValue("name"))
+	if !ok {
+		return nil, forwarder.ErrNotFound
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), testTimeout)
 	defer cancel()
@@ -547,8 +613,10 @@ func (s *Server) destinationAction(r *http.Request) (any, error) {
 		return map[string]bool{"ok": true}, s.P.Forward.SetDisabled(name, false)
 	case "disable":
 		return map[string]bool{"ok": true}, s.P.Forward.SetDisabled(name, true)
+	case "test":
+		return s.testDestination(r)
 	}
-	return nil, httpError{http.StatusNotFound, "unknown action (enable, disable)"}
+	return nil, httpError{http.StatusNotFound, "unknown action (enable, disable, test)"}
 }
 
 // --- receivers & settings ---
@@ -561,6 +629,43 @@ func (s *Server) listReceivers(*http.Request) (any, error) {
 	return s.receiverList(), nil
 }
 
+// receiverAction enables or disables a receiver of the config file. The
+// addresses come only from the config file.
+func (s *Server) receiverAction(r *http.Request) (any, error) {
+	kind := r.PathValue("kind")
+	var disabled bool
+	switch r.PathValue("action") {
+	case "enable":
+	case "disable":
+		disabled = true
+	default:
+		return nil, httpError{http.StatusNotFound, "unknown action (enable, disable)"}
+	}
+	if kind == receiver.Kafka {
+		k := s.Receivers.KafkaConfig()
+		if k == nil {
+			return nil, httpError{http.StatusNotFound, "the config file has no Kafka receiver"}
+		}
+		k.Disabled = disabled
+		if err := s.Receivers.ApplyKafka(k); err != nil {
+			return nil, badRequest(err)
+		}
+		return s.receiverList(), nil
+	}
+	if !slices.Contains(receiver.Kinds, kind) {
+		return nil, httpError{http.StatusNotFound, fmt.Sprintf("receiver must be one of %v", receiver.Kinds)}
+	}
+	l := s.Receivers.Config(kind)
+	l.Disabled = disabled
+	if err := s.Receivers.Apply(kind, l); err != nil {
+		return nil, badRequest(err)
+	}
+	return s.receiverList(), nil
+}
+
+// updateReceiver changes the settings of a receiver of the config file,
+// except its address (and for Kafka the brokers, TLS and SASL), which come
+// from the config file.
 func (s *Server) updateReceiver(r *http.Request) (any, error) {
 	kind := r.PathValue("kind")
 	if kind == receiver.Kafka {
@@ -573,7 +678,35 @@ func (s *Server) updateReceiver(r *http.Request) (any, error) {
 	if err := decode(r, &l); err != nil {
 		return nil, err
 	}
+	if l.Listen != s.Receivers.Config(kind).Listen {
+		return nil, errLocked
+	}
 	if err := s.Receivers.Apply(kind, l); err != nil {
+		return nil, badRequest(err)
+	}
+	return s.receiverList(), nil
+}
+
+// updateKafkaReceiver changes the topics, the encoding and the consumer
+// group of the Kafka receiver of the config file. A SASL password shown as
+// <redacted> keeps its current value.
+func (s *Server) updateKafkaReceiver(r *http.Request) (any, error) {
+	cur := s.Receivers.KafkaConfig()
+	if cur == nil {
+		return nil, httpError{http.StatusNotFound, "the config file has no Kafka receiver"}
+	}
+	var k config.KafkaReceiver
+	if err := decode(r, &k); err != nil {
+		return nil, err
+	}
+	keepKafkaPassword(&k.Kafka, &cur.Kafka)
+	if err := (&config.Config{Receivers: config.Receivers{Kafka: &k}}).Validate(); err != nil {
+		return nil, badRequest(err)
+	}
+	if !reflect.DeepEqual(kafkaIdentity(&k.Kafka), kafkaIdentity(&cur.Kafka)) {
+		return nil, errLocked
+	}
+	if err := s.Receivers.ApplyKafka(&k); err != nil {
 		return nil, badRequest(err)
 	}
 	return s.receiverList(), nil
@@ -585,25 +718,6 @@ func keepKafkaPassword(k, cur *config.Kafka) {
 	if k != nil && k.SASL != nil && k.SASL.Password == "<redacted>" && cur != nil && cur.SASL != nil {
 		k.SASL.Password = cur.SASL.Password
 	}
-}
-
-// updateKafkaReceiver applies a Kafka consumer config; a SASL password
-// shown as <redacted> keeps its current value.
-func (s *Server) updateKafkaReceiver(r *http.Request) (any, error) {
-	var k config.KafkaReceiver
-	if err := decode(r, &k); err != nil {
-		return nil, err
-	}
-	if cur := s.Receivers.KafkaConfig(); cur != nil {
-		keepKafkaPassword(&k.Kafka, &cur.Kafka)
-	}
-	if err := (&config.Config{Receivers: config.Receivers{Kafka: &k}}).Validate(); err != nil {
-		return nil, badRequest(err)
-	}
-	if err := s.Receivers.ApplyKafka(&k); err != nil {
-		return nil, badRequest(err)
-	}
-	return s.receiverList(), nil
 }
 
 type settingsBody struct {

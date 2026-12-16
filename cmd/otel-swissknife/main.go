@@ -203,7 +203,7 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 	file.SetAutosave(cfg.File.Autosave)
 	srv := &api.Server{
 		P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
-		Composer: &compose.Sender{P: a.pipe}, File: file,
+		Composer: &compose.Sender{P: a.pipe}, File: file, ReloadEndpoint: cfg.File.Reload,
 	}
 	if !cfg.Telemetry.Metrics.Prometheus.Disabled {
 		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path
@@ -211,7 +211,11 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 	a.api = srv
 	handler := srv.Handler()
 	if cfg.UI.Auth != nil {
-		guard, err := auth.New(*cfg.UI.Auth, "/livez", "/healthz", "/readyz", srv.MetricsPath)
+		open := []string{"/livez", "/healthz", "/readyz", srv.MetricsPath}
+		if r := cfg.File.Reload; r != nil && r.NoAuth {
+			open = append(open, r.Path)
+		}
+		guard, err := auth.New(*cfg.UI.Auth, open...)
 		if err != nil {
 			return err
 		}
@@ -247,6 +251,9 @@ func (a *app) serve(ctx context.Context, cfg *config.Config) {
 	}
 	save := time.NewTicker(cfg.Capture.SaveInterval.D())
 	defer save.Stop()
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	defer signal.Stop(hup)
 	for {
 		select {
 		case <-ctx.Done():
@@ -254,8 +261,19 @@ func (a *app) serve(ctx context.Context, cfg *config.Config) {
 			return
 		case <-save.C:
 			a.save()
+		case <-hup:
+			a.reload(ctx)
 		}
 	}
+}
+
+// reload applies the config file again (SIGHUP).
+func (a *app) reload(ctx context.Context) {
+	if err := a.api.Reload(); err != nil { //nolint:contextcheck // receivers use their own shutdown timeout
+		slog.ErrorContext(ctx, "config reload failed; the running config stays", "err", err)
+		return
+	}
+	slog.InfoContext(ctx, "config reloaded", "by", "SIGHUP")
 }
 
 func (a *app) save() {

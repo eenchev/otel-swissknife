@@ -41,6 +41,10 @@ type kafkaConsumer struct {
 
 func (c *kafkaConsumer) setErr(s string) { c.err.Store(&s) }
 
+// regexRefresh is how often a receiver with topic patterns looks for new
+// topics.
+const regexRefresh = 5 * time.Second
+
 // ApplyKafka starts, restarts or (nil or disabled) stops the Kafka
 // consumer.
 func (r *Receivers) ApplyKafka(cfg *config.KafkaReceiver) error {
@@ -81,7 +85,8 @@ func (r *Receivers) startKafka(cfg config.KafkaReceiver) (*kafkaConsumer, error)
 	}
 	opts = append(opts, kgo.ConsumerGroup(cfg.GroupID), kgo.ConsumeTopics(names...), kgo.ConsumeResetOffset(offset))
 	if len(c.patterns) > 0 {
-		opts = append(opts, kgo.ConsumeRegex())
+		// New matching topics are found at each metadata refresh.
+		opts = append(opts, kgo.ConsumeRegex(), kgo.MetadataMaxAge(regexRefresh))
 	}
 	if c.client, err = kgo.NewClient(opts...); err != nil {
 		return nil, err

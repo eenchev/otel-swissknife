@@ -7,8 +7,10 @@ The test sends no telemetry. For an OTLP destination, it sends one **empty** exp
 ## Run a test
 
 - In **Destinations**, click **Test** on a destination.
-- In the destination form, click **Test connection**. The test uses the values in the form, also before you save them.
-- With the API: `POST /api/v1/destinations/test` with a destination config as the body. Header values and the Kafka password shown as `<redacted>` take the current value of the destination with the same name.
+- In the destination form, click **Test connection**.
+- With the API: `POST /api/v1/destinations/{name}/test`.
+
+The test uses the live configuration of the destination. Destinations come from the configuration file. Thus the test cannot send to other endpoints.
 
 A test stops after 20 seconds.
 

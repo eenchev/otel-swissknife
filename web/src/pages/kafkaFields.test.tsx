@@ -4,19 +4,25 @@ import type { ReceiverStatus } from "../lib/types";
 import { KafkaReceiverCard } from "./kafkaFields";
 
 describe("KafkaReceiverCard", () => {
-  it("starts the consumer with the form values", async () => {
+  it("starts the consumer of the config file; the brokers cannot change", async () => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response("{}")));
     vi.stubGlobal("fetch", fetchMock);
     const r: ReceiverStatus = {
       kind: "kafka",
       running: false,
       config: { listen: "", max_request_mib: 0 },
+      kafka: {
+        brokers: ["k:9092"],
+        topics: { traces: "otlp_spans" },
+        encoding: "otlp_proto",
+        group_id: "otel-swissknife",
+        initial_offset: "latest",
+      },
     };
     const done = vi.fn();
     render(<KafkaReceiverCard r={r} onDone={done} />);
-    fireEvent.input(screen.getByPlaceholderText("kafka-1:9092, kafka-2:9092"), {
-      target: { value: "k:9092" },
-    });
+    const brokers = screen.getByDisplayValue<HTMLInputElement>("k:9092");
+    expect(brokers.disabled).toBe(true);
     fireEvent.click(screen.getByText("Start"));
     await waitFor(() => {
       expect(done).toHaveBeenCalled();
@@ -31,5 +37,16 @@ describe("KafkaReceiverCard", () => {
     expect(body.brokers).toEqual(["k:9092"]);
     expect(body.topics.traces).toBe("otlp_spans");
     expect(body.disabled).toBe(false);
+  });
+
+  it("says when the config file has no Kafka receiver", () => {
+    const r: ReceiverStatus = {
+      kind: "kafka",
+      running: false,
+      config: { listen: "", max_request_mib: 0 },
+    };
+    render(<KafkaReceiverCard r={r} onDone={vi.fn()} />);
+    expect(screen.getByText(/has no Kafka receiver/)).toBeTruthy();
+    expect(screen.queryByText("Start")).toBeNull();
   });
 });
