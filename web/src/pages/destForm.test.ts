@@ -28,6 +28,26 @@ describe("toBody", () => {
     });
   });
 
+  it("builds a Kafka destination without empty topics", () => {
+    const kafka = {
+      brokers: ["k:9092", ""],
+      topics: { traces: "spans", logs: "" },
+      encoding: "otlp_json",
+    };
+    const b = toBody({ ...base, type: "kafka", kafka }, noLB, "x: y", null) as DestConfig;
+    expect(b.kafka).toEqual({
+      brokers: ["k:9092"],
+      topics: { traces: "spans" },
+      encoding: "otlp_json",
+    });
+    expect(b.forward_headers).toEqual(["authorization", "x-tenant"]);
+    expect(b.headers).toEqual({ x: "y" });
+    expect(b.endpoint).toBeUndefined();
+    expect(toBody({ ...base, type: "kafka" }, noLB, "", null)).toBe(
+      "Kafka needs at least one broker",
+    );
+  });
+
   it("parses headers and forwarded headers", () => {
     const b = toBody(base, noLB, "x-api-key: k", null) as DestConfig;
     expect(b.headers).toEqual({ "x-api-key": "k" });

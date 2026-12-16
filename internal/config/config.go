@@ -11,6 +11,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -87,6 +88,8 @@ type Receivers struct {
 	// (usually :6831 and :6832); off unless a listen address is set.
 	JaegerCompact Listener `yaml:"jaeger_compact,omitempty" json:"jaeger_compact"`
 	JaegerBinary  Listener `yaml:"jaeger_binary,omitempty" json:"jaeger_binary"`
+	// Kafka consumes OTLP from Kafka topics; off when nil.
+	Kafka *KafkaReceiver `yaml:"kafka,omitempty" json:"kafka,omitempty"`
 }
 
 // Listeners maps receiver kinds to their config.
@@ -235,6 +238,8 @@ type Destination struct {
 	// Faults injects latency, errors, timeouts or partial success, to test
 	// how exporters handle them. Nil or disabled: no faults.
 	Faults *Faults `yaml:"faults,omitempty" json:"faults,omitempty"`
+	// Kafka is the producer config of a kafka destination.
+	Kafka *Kafka `yaml:"kafka,omitempty" json:"kafka,omitempty"`
 }
 
 // FaultCodes are the errors Faults can inject, as gRPC code names; HTTP
@@ -438,6 +443,11 @@ func (c *Config) Validate() error {
 	if err := c.UI.Auth.validate(); err != nil {
 		return err
 	}
+	if k := c.Receivers.Kafka; k != nil {
+		if err := k.normalize(); err != nil {
+			return err
+		}
+	}
 	if err := c.Telemetry.validate(); err != nil {
 		return err
 	}
@@ -529,6 +539,7 @@ func (c *Config) Redacted() *Config {
 			h[k] = redactedValue
 		}
 		d.Headers = h
+		d.Kafka = d.Kafka.Redacted()
 		cp.Destinations[i] = d
 	}
 	redact := func(d *Destination) *Destination {
@@ -546,6 +557,11 @@ func (c *Config) Redacted() *Config {
 	cp.Telemetry.Logs.OTLP = redact(c.Telemetry.Logs.OTLP)
 	cp.Telemetry.Metrics.OTLP = redact(c.Telemetry.Metrics.OTLP)
 	cp.UI.Auth = c.UI.Auth.redacted()
+	if k := c.Receivers.Kafka; k != nil {
+		x := *k
+		x.Kafka = *k.Redacted()
+		cp.Receivers.Kafka = &x
+	}
 	return &cp
 }
 
@@ -605,8 +621,16 @@ func (d *Destination) Normalize() error {
 		}
 	case TypeBlackhole:
 		d.Protocol, d.Endpoint, d.LoadBalance = TypeBlackhole, "", nil
+	case TypeKafka:
+		if err := d.Kafka.normalize("destination " + strconv.Quote(d.Name)); err != nil {
+			return err
+		}
+		d.Protocol, d.Endpoint, d.LoadBalance = TypeKafka, strings.Join(d.Kafka.Brokers, ","), nil
+		if len(d.Signals) == 0 {
+			d.Signals = d.Kafka.Topics.Signals()
+		}
 	default:
-		return fmt.Errorf("destination %q: type must be empty or blackhole", d.Name)
+		return fmt.Errorf("destination %q: type must be empty, blackhole or kafka", d.Name)
 	}
 	if len(d.Signals) == 0 {
 		d.Signals = model.AllSignals
@@ -679,6 +703,8 @@ const (
 	ProtocolGRPC = "grpc"
 	// TypeBlackhole is a destination that sends nothing and answers OK.
 	TypeBlackhole = "blackhole"
+	// TypeKafka is a destination that produces to Kafka topics.
+	TypeKafka = "kafka"
 )
 
 // Processor is one step of the transform and filter chain. It uses the

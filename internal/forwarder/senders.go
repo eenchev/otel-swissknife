@@ -4,14 +4,11 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -35,29 +32,6 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/otlpgrpc"
 	"github.com/eenchev/otel-swissknife/internal/otlpjson"
 )
-
-func tlsConfig(t config.TLS) (*tls.Config, error) {
-	c := &tls.Config{InsecureSkipVerify: t.InsecureSkipVerify} //nolint:gosec // user opt-in
-	if t.CAFile != "" {
-		pem, err := os.ReadFile(t.CAFile)
-		if err != nil {
-			return nil, err
-		}
-		pool := x509.NewCertPool()
-		if !pool.AppendCertsFromPEM(pem) {
-			return nil, fmt.Errorf("no certificates in %s", t.CAFile)
-		}
-		c.RootCAs = pool
-	}
-	if t.CertFile != "" || t.KeyFile != "" {
-		cert, err := tls.LoadX509KeyPair(t.CertFile, t.KeyFile)
-		if err != nil {
-			return nil, err
-		}
-		c.Certificates = []tls.Certificate{cert}
-	}
-	return c, nil
-}
 
 func newResponse(s model.Signal) proto.Message {
 	switch s {
@@ -129,7 +103,7 @@ func newGRPCSender(cfg config.Destination) (*grpcSender, error) {
 	}
 	var creds credentials.TransportCredentials
 	if useTLS {
-		tc, err := tlsConfig(cfg.TLS)
+		tc, err := cfg.TLS.ClientConfig()
 		if err != nil {
 			return nil, err
 		}
@@ -205,7 +179,7 @@ func newHTTPSender(cfg config.Destination) (*httpSender, error) {
 	if err != nil || u.Host == "" {
 		return nil, fmt.Errorf("bad endpoint %q", cfg.Endpoint)
 	}
-	tc, err := tlsConfig(cfg.TLS)
+	tc, err := cfg.TLS.ClientConfig()
 	if err != nil {
 		return nil, err
 	}

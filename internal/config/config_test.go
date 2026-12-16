@@ -101,7 +101,7 @@ func TestExampleConfig(t *testing.T) {
 	if err := c.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Destinations) != 4 || len(c.Captures) != 2 || c.Destinations[1].Headers["authorization"] != "Bearer x" {
+	if len(c.Destinations) != 5 || len(c.Captures) != 2 || c.Destinations[1].Headers["authorization"] != "Bearer x" {
 		t.Fatalf("unexpected config: %+v", c)
 	}
 }
@@ -154,6 +154,44 @@ ui:
 		"two secrets":  `ui: { auth: { basic: { users: [{ username: a, password: b, password_hash: c }] } } }`,
 		"oidc fields":  `ui: { auth: { oidc: { issuer: x } } }`,
 		"oidc allowed": `ui: { auth: { oidc: { issuer: x, client_id: c, redirect_url: r } } }`,
+	} {
+		if _, err := parse([]byte(body)); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}
+
+func TestKafka(t *testing.T) {
+	cfg, err := parse([]byte(`
+receivers:
+  kafka:
+    brokers: [k:9092]
+    sasl: { mechanism: scram-sha-512, username: u, password: p }
+destinations:
+  - name: out
+    type: kafka
+    kafka: { brokers: [a:9092, b:9092], encoding: otlp_json, topics: { traces: t } }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := cfg.Receivers.Kafka
+	if r.GroupID != "otel-swissknife" || r.InitialOffset != "latest" || r.Topics != DefaultKafkaTopics ||
+		r.Encoding != EncodingProto || r.SASL.Mechanism != "SCRAM-SHA-512" {
+		t.Errorf("receiver %+v", r)
+	}
+	d := cfg.Destinations[0]
+	if d.Endpoint != "a:9092,b:9092" || d.Protocol != TypeKafka || d.Kafka.Topics.For("logs") != "" || d.Kafka.Topics.For("traces") != "t" || len(d.Signals) != 1 {
+		t.Errorf("destination %+v", d)
+	}
+	if red := cfg.Redacted(); red.Receivers.Kafka.SASL.Password != redactedValue || cfg.Receivers.Kafka.SASL.Password != "p" {
+		t.Error("redaction")
+	}
+	for name, body := range map[string]string{
+		"no brokers": `destinations: [{ name: x, type: kafka }]`,
+		"encoding":   `receivers: { kafka: { brokers: [k], encoding: avro } }`,
+		"offset":     `receivers: { kafka: { brokers: [k], initial_offset: middle } }`,
+		"sasl":       `receivers: { kafka: { brokers: [k], sasl: { mechanism: GSSAPI } } }`,
 	} {
 		if _, err := parse([]byte(body)); err == nil {
 			t.Errorf("%s: no error", name)

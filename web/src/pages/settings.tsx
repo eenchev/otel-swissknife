@@ -5,6 +5,7 @@ import { useState } from "preact/hooks";
 import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
 import { APIError, api, message } from "../lib/api";
 import { inputValue, usePoll } from "../lib/hooks";
+import { KafkaReceiverCard } from "./kafkaFields";
 import type { ConfigFile, ReceiverStatus } from "../lib/types";
 
 export function Settings({ live }: { live: boolean }): JSX.Element {
@@ -21,9 +22,13 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
     <div class="stack">
       <ErrorBanner text={err} />
       <div class="row">
-        {data.receivers.map((r) => (
-          <ReceiverCard key={r.kind} r={r} onDone={reload} />
-        ))}
+        {data.receivers.map((r) =>
+          r.kind === "kafka" ? (
+            <KafkaReceiverCard key={r.kind} r={r} onDone={reload} />
+          ) : (
+            <ReceiverCard key={r.kind} r={r} onDone={reload} />
+          ),
+        )}
       </div>
       <ConfigFileCard live={live} onReloaded={reload} />
     </div>

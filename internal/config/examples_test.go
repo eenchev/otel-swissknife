@@ -23,6 +23,7 @@ func TestExamplesLoad(t *testing.T) {
 		"../../examples/blackhole/config.yaml",
 		"../../examples/transforms/config.yaml",
 		"../../examples/ui-auth/config.yaml",
+		"../../examples/kafka/config.yaml",
 		"../../examples/docker-compose/otel-swissknife.yaml",
 	}
 	for _, f := range files {

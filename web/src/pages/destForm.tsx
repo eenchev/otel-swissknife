@@ -1,4 +1,4 @@
-// Adding and editing a destination: an OTLP backend or a black hole.
+// Adding and editing a destination: an OTLP backend, a black hole or Kafka.
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
@@ -10,6 +10,7 @@ import type { DestConfig, LoadBalance } from "../lib/types";
 import { SIGNALS } from "../lib/types";
 import type { LBForm } from "./otlpFields";
 import { FaultFields, cleanFaults } from "./faultFields";
+import { KafkaFields, blankKafka, cleanKafka } from "./kafkaFields";
 import { OTLPFields, PrimaryCheck } from "./otlpFields";
 
 function blank(): DestConfig {
@@ -52,6 +53,28 @@ export function toBody(
   headers: string,
   spec: DestConfig | null,
 ): DestConfig | string {
+  if (f.type === "kafka") {
+    const kafka = cleanKafka(f.kafka ?? blankKafka());
+    if (!kafka.brokers.length) {
+      return "Kafka needs at least one broker";
+    }
+    return {
+      name: f.name,
+      type: "kafka",
+      signals: f.signals,
+      primary: f.primary,
+      timeout: f.timeout,
+      queue: f.queue,
+      retry: f.retry,
+      forward_headers:
+        typeof f.forward_headers === "string"
+          ? splitList(f.forward_headers, ",")
+          : f.forward_headers,
+      headers: parseHeaders(headers),
+      kafka,
+      faults: cleanFaults(f.faults),
+    } as DestConfig;
+  }
   if (f.type === "blackhole") {
     return {
       name: f.name,
@@ -124,9 +147,21 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
       </div>
       <div class="stack">
         <NameType f={f} set={set} editing={!!spec} />
-        {f.type === "blackhole" ? (
-          <BlackholeFields f={f} set={set} />
-        ) : (
+        {f.type === "blackhole" && <BlackholeFields f={f} set={set} />}
+        {f.type === "kafka" && (
+          <>
+            <KafkaFields
+              k={f.kafka ?? blankKafka()}
+              set={(kafka) => {
+                set({ kafka });
+              }}
+            />
+            <div class="inline">
+              <PrimaryCheck f={f} set={set} />
+            </div>
+          </>
+        )}
+        {f.type !== "blackhole" && f.type !== "kafka" && (
           <OTLPFields
             f={f}
             set={set}
@@ -186,6 +221,7 @@ function NameType({ f, set, editing }: { f: DestConfig; set: Set; editing: boole
         >
           <option value="">OTLP backend</option>
           <option value="blackhole">black hole (send nothing, always answer OK)</option>
+          <option value="kafka">Kafka (produce to topics)</option>
         </select>
       </label>
     </div>

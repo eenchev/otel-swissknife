@@ -1,0 +1,40 @@
+# Kafka: examine OTLP data that flows through Kafka.
+#
+#   Collector (kafka exporter) ──> Kafka ──> otel-swissknife ──> backend
+#                                     ▲                    └──> Kafka (other topics)
+#
+# The proxy reads the Collector's default topics in its own consumer group,
+# so it does not take messages from your other consumers. It forwards the
+# data to a backend, and also writes a copy to other Kafka topics.
+#
+# To start:
+#   export KAFKA_PASSWORD=...
+#   otel-swissknife --config examples/kafka/config.yaml
+
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+  kafka:
+    brokers: [kafka-1:9092, kafka-2:9092]
+    group_id: otel-swissknife
+    initial_offset: latest     # or earliest: also read the messages that Kafka keeps
+    encoding: otlp_proto       # or otlp_json
+    topics: { traces: otlp_spans, metrics: otlp_metrics, logs: otlp_logs }
+    tls: { ca_file: /etc/kafka/ca.pem }
+    sasl: { mechanism: SCRAM-SHA-512, username: otel-swissknife, password: "${KAFKA_PASSWORD}" }
+ui:
+  listen: 127.0.0.1:8080
+destinations:
+  - name: backend
+    endpoint: collector:4317
+    tls: { insecure: true }
+    primary: true
+  # Do not write to the topics that the receiver reads: that makes a loop.
+  - name: kafka-copy
+    type: kafka
+    kafka:
+      brokers: [kafka-1:9092, kafka-2:9092]
+      encoding: otlp_json
+      topics: { traces: debug_spans }
+      tls: { ca_file: /etc/kafka/ca.pem }
+      sasl: { mechanism: SCRAM-SHA-512, username: otel-swissknife, password: "${KAFKA_PASSWORD}" }
