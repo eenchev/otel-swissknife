@@ -7,6 +7,7 @@
 [![Docker image](https://img.shields.io/github/v/release/eenchev/otel-swissknife?filter=v*&label=docker%20image&color=2496ed&logo=docker&logoColor=white)](https://github.com/eenchev/otel-swissknife/pkgs/container/otel-swissknife)
 [![Helm chart](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Feenchev%2Fotel-swissknife%2Fmain%2Fcharts%2Fotel-swissknife%2FChart.yaml&query=%24.version&prefix=v&label=helm%20chart&color=0f1689&logo=helm&logoColor=white)](https://github.com/eenchev/otel-swissknife/pkgs/container/charts%2Fotel-swissknife)
 [![Go](https://img.shields.io/github/go-mod/go-version/eenchev/otel-swissknife?logo=go&logoColor=white)](go.mod)
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/otel-swissknife)](https://artifacthub.io/packages/search?repo=otel-swissknife)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 **Purpose:** See and test the OTLP telemetry that goes from your applications to your backends.
@@ -48,8 +49,6 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **Destination stats**: Optional p50, p95 and p99 of the send latency, the payload size and the items per request for each destination. You can also export them in the self-metrics. See [Destination stats](docs/destination-stats.md).
 - **Fault injection**: Add latency, errors, timeouts or partial success to a destination. Use this to test the retries of an exporter. See [Fault injection](docs/fault-injection.md).
 - **Runs in many environments**: Use one binary, Docker, a Kubernetes sidecar or a Kubernetes Deployment with one replica. See [Operations](docs/operations.md).
-
-otel-swissknife is a tool for tests and troubleshooting. It is not a distributed production component. Run one instance (one replica) and put it in the flow only while you troubleshoot.
 
 ## Quick start
 

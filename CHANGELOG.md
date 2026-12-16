@@ -16,9 +16,13 @@ follow when they have lines.
 - Chart: the chart always runs one replica, because otel-swissknife is a tool
   for troubleshooting, not a distributed component. `replicaCount` is removed.
   If you set it, the chart stops with an error.
+- Chart: `values.schema.json` checks all values. An unknown value or a wrong
+  type stops the install with an error.
 
 ### New
 
+- Chart: Artifact Hub metadata, so that Artifact Hub shows the chart as from a
+  verified publisher.
 - Built with Go 1.27. All Go modules, UI packages and GitHub Actions are at
   their latest versions.
 - `/livez` and `/readyz` health endpoints on the UI port. `/readyz` answers

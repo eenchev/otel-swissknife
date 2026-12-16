@@ -87,6 +87,10 @@ helm-test:
 	helm template test $(CHART) -f $(CHART)/ci/full-values.yaml > /dev/null
 	helm lint $(CHART) -f examples/kubernetes/values.yaml
 	helm template test $(CHART) -f examples/kubernetes/values.yaml > /dev/null
+	@# values.schema.json must refuse unknown values and wrong types.
+	! helm template test $(CHART) --set replicaCount=2 > /dev/null 2>&1
+	! helm template test $(CHART) --set ports.ui=0 > /dev/null 2>&1
+	sh tools/check-artifacthub.sh
 
 docker:
 	docker build --build-arg VERSION=$(VERSION) --build-arg REVISION=$(REVISION) -t $(IMAGE):dev .

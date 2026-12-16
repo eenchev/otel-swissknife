@@ -44,3 +44,15 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | `persistence.enabled` | `false` | Keeps captures after restarts in a PersistentVolumeClaim (`--data-dir`). |
 
 The pod runs as UID 65532 with a read-only root file system and with no capabilities. For all values, see [`values.yaml`](values.yaml).
+
+[`values.schema.json`](values.schema.json) gives the names and types of all values. Helm checks your values against it before it renders the chart. An unknown value, for example a typing error or `replicaCount`, or a wrong type stops the install with an error.
+
+## Verify the chart signature
+
+Each chart release is signed with keyless cosign by digest. To verify a release, use:
+
+```sh
+cosign verify ghcr.io/eenchev/charts/otel-swissknife:0.0.1 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/eenchev/otel-swissknife/\.github/workflows/release-chart\.yml@refs/tags/chart/otel-swissknife-'
+```
