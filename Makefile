@@ -9,11 +9,15 @@ GOLANGCI_LINT_VERSION := v2.16.0
 HELM_VERSION := v4.3.3
 GOVULNCHECK_VERSION := v1.11.0
 
+# Quality limits. CI reads them from here (docs/CODE-QUALITY.md).
+COVERAGE_MIN := 65
+DOC_MAX_LINES := 800
+
 VERSION ?= $(shell git describe --tags --match 'v*' --always --dirty 2>/dev/null | sed 's/^v//')
 REVISION ?= $(shell git rev-parse HEAD 2>/dev/null)
 LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
-.PHONY: build run test race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
+.PHONY: build run test cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(APP) $(PKG)
@@ -23,6 +27,16 @@ run: build
 
 test:
 	go test ./...
+
+# Total coverage of all packages, end-to-end tests included; fails below
+# COVERAGE_MIN.
+cover:
+	go test -count=1 -coverpkg=./... -coverprofile=coverage.out ./...
+	sh tools/check-coverage.sh coverage.out $(COVERAGE_MIN)
+
+# Fails when a Markdown document has more than DOC_MAX_LINES lines.
+doc-length:
+	sh tools/check-doc-length.sh $(DOC_MAX_LINES)
 
 race:
 	go test -race ./...
@@ -77,7 +91,7 @@ helm-test:
 docker:
 	docker build --build-arg VERSION=$(VERSION) --build-arg REVISION=$(REVISION) -t $(IMAGE):dev .
 
-ci: fmt-check vet lint test race helm-test
+ci: fmt-check vet lint cover race helm-test doc-length
 
 clean:
 	rm -rf bin dist

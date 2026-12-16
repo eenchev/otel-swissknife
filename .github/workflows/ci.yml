@@ -34,7 +34,10 @@ jobs:
       # The release gate (tools/ci-passed.py) finds by this step's name whether
       # a run ran the suite, so keep the name as that script writes it.
       - name: Run the tests
-        run: go test -count=1 -coverprofile=coverage.out ./...
+        run: go test -count=1 -coverpkg=./... -coverprofile=coverage.out ./...
+      # COVERAGE_MIN in the Makefile; the target is 80% (docs/CODE-QUALITY.md).
+      - name: Check the total coverage
+        run: sh tools/check-coverage.sh coverage.out "$(sed -n 's/^COVERAGE_MIN := //p' Makefile)"
       - name: Run the tests with the race detector
         run: go test -race -count=1 ./...
 
@@ -147,6 +150,14 @@ jobs:
 
   # Checks the release machinery itself, which no other job exercises until a
   # tag is pushed.
+  # DOC_MAX_LINES in the Makefile (docs/CODE-QUALITY.md).
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the length of each document
+        run: make doc-length
+
   release-tooling:
     runs-on: ubuntu-latest
     steps:
@@ -175,7 +186,7 @@ jobs:
   # above did.
   ci-passed:
     if: always()
-    needs: [test, lint, web-lint, build, image, chart, release-tooling]
+    needs: [test, lint, web-lint, build, image, chart, docs, release-tooling]
     runs-on: ubuntu-latest
     steps:
       - name: Every CI job passed
