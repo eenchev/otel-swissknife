@@ -625,6 +625,9 @@ func (d *Destination) Normalize() error {
 		if err := d.Kafka.normalize("destination " + strconv.Quote(d.Name)); err != nil {
 			return err
 		}
+		if d.Kafka.Topics.hasRegex() || d.Kafka.Topics.All != "" {
+			return fmt.Errorf("destination %q: a Kafka destination topic cannot be a regex or all", d.Name)
+		}
 		d.Protocol, d.Endpoint, d.LoadBalance = TypeKafka, strings.Join(d.Kafka.Brokers, ","), nil
 		if len(d.Signals) == 0 {
 			d.Signals = d.Kafka.Topics.Signals()

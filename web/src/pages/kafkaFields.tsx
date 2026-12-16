@@ -68,7 +68,8 @@ export function KafkaFields({ k, set }: { k: Kafka; set: (k: Kafka) => void }): 
       </div>
       <div class="hint">
         One OTLP export request per message, as the Collector&apos;s Kafka exporter and receiver
-        use. An empty topic turns that signal off.
+        use. An empty topic turns that signal off. On the receiver, a topic that starts with ^ is a
+        regex, and it reads every topic that matches.
         {(k.tls ?? k.sasl) && " TLS and SASL settings from the config file are kept."}
       </div>
     </>
@@ -150,29 +151,44 @@ function GroupFields({
   set: (k: KafkaReceiver) => void;
 }): JSX.Element {
   return (
-    <div class="form-grid">
-      <label class="field">
-        Consumer group
-        <input
-          class="mono"
-          value={k.group_id}
-          onInput={(e) => {
-            set({ ...k, group_id: inputValue(e) });
-          }}
-        />
-      </label>
-      <label class="field">
-        A new group starts at
-        <select
-          value={k.initial_offset}
-          onChange={(e) => {
-            set({ ...k, initial_offset: inputValue(e) });
-          }}
-        >
-          <option value="latest">latest (new messages only)</option>
-          <option value="earliest">earliest (all kept messages)</option>
-        </select>
-      </label>
-    </div>
+    <>
+      <div class="form-grid">
+        <label class="field">
+          Topic for all signals (the receiver finds the signal of each message)
+          <input
+            class="mono"
+            value={k.topics.all ?? ""}
+            placeholder="(none), e.g. ^otel-.*"
+            onInput={(e) => {
+              set({ ...k, topics: { ...k.topics, all: inputValue(e) } });
+            }}
+          />
+        </label>
+      </div>
+      <div class="form-grid">
+        <label class="field">
+          Consumer group
+          <input
+            class="mono"
+            value={k.group_id}
+            onInput={(e) => {
+              set({ ...k, group_id: inputValue(e) });
+            }}
+          />
+        </label>
+        <label class="field">
+          A new group starts at
+          <select
+            value={k.initial_offset}
+            onChange={(e) => {
+              set({ ...k, initial_offset: inputValue(e) });
+            }}
+          >
+            <option value="latest">latest (new messages only)</option>
+            <option value="earliest">earliest (all kept messages)</option>
+          </select>
+        </label>
+      </div>
+    </>
   );
 }

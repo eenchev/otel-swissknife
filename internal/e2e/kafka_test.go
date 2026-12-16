@@ -8,6 +8,9 @@ import (
 
 	"github.com/twmb/franz-go/pkg/kfake"
 	"github.com/twmb/franz-go/pkg/kgo"
+	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
+	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -144,4 +147,82 @@ func TestKafkaAPI(t *testing.T) {
 	if c := n.p.Forward.Configs()[0]; c.Kafka.SASL.Password != "pw" {
 		t.Errorf("destination password %q", c.Kafka.SASL.Password)
 	}
+}
+
+// A topic that starts with ^ is a regex: the receiver reads every matching
+// topic, also one made later, and routes it by the pattern.
+func TestKafkaTopicRegex(t *testing.T) {
+	brokers := fakeKafka(t)
+	consumer := start(t, "async")
+	rc := &config.KafkaReceiver{InitialOffset: "earliest", Kafka: config.Kafka{
+		Brokers: brokers, Topics: config.KafkaTopics{Traces: "^spans-.*", Logs: "logs.x"},
+	}}
+	if err := (&config.Config{Receivers: config.Receivers{Kafka: rc}}).Validate(); err != nil {
+		t.Fatal(err)
+	}
+	cl, err := kgo.NewClient(kgo.SeedBrokers(brokers...), kgo.AllowAutoTopicCreation())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cl.Close()
+	spans, _ := proto.Marshal(sampleTraces())
+	logs, _ := proto.Marshal(model.NewRequest(model.Logs))
+	produce := func(topic string, v []byte) {
+		if err := cl.ProduceSync(t.Context(), &kgo.Record{Topic: topic, Value: v}).FirstErr(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	produce("spans-a", spans)
+	produce("logs.x", logs)
+	produce("logsXx", logs) // "." is literal in a plain topic: not read
+	if err := consumer.recv.ApplyKafka(rc); err != nil {
+		t.Fatal(err)
+	}
+	produce("spans-b", spans)
+	eventually(t, "spans from both topics", func() bool {
+		return consumer.p.Stats.Get(model.Traces).Summary().Items == 4
+	})
+	eventually(t, "logs from the plain topic", func() bool {
+		return consumer.p.Stats.Get(model.Logs).Summary().Requests == 1
+	})
+	if n := consumer.p.Stats.Get(model.Logs).Summary().Requests; n != 1 {
+		t.Errorf("logs requests %d", n)
+	}
+}
+
+// topics.all reads matching topics for every signal; the receiver finds
+// each message's signal from its content.
+func TestKafkaTopicAll(t *testing.T) {
+	brokers := fakeKafka(t)
+	consumer := start(t, "async")
+	rc := &config.KafkaReceiver{InitialOffset: "earliest", Kafka: config.Kafka{
+		Brokers: brokers, Topics: config.KafkaTopics{All: "^otel-.*"},
+	}}
+	if err := (&config.Config{Receivers: config.Receivers{Kafka: rc}}).Validate(); err != nil {
+		t.Fatal(err)
+	}
+	cl, err := kgo.NewClient(kgo.SeedBrokers(brokers...), kgo.AllowAutoTopicCreation())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cl.Close()
+	spans, _ := proto.Marshal(sampleTraces())
+	metrics, _ := proto.Marshal(&colmetricspb.ExportMetricsServiceRequest{ResourceMetrics: []*metricspb.ResourceMetrics{{
+		ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{
+			Name: "up", Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: []*metricspb.NumberDataPoint{{}}}},
+		}}}},
+	}}})
+	for topic, v := range map[string][]byte{"otel-a": spans, "otel-b": metrics, "otel-c": {0xff}} {
+		if err := cl.ProduceSync(t.Context(), &kgo.Record{Topic: topic, Value: v}).FirstErr(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := consumer.recv.ApplyKafka(rc); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "spans, the metric and the rejected message", func() bool {
+		return consumer.p.Stats.Get(model.Traces).Summary().Items == 2 &&
+			consumer.p.Stats.Get(model.Metrics).Summary().Items == 1 &&
+			consumer.p.Stats.Get(model.Traces).Summary().Rejected == 1
+	})
 }

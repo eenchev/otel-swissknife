@@ -23,6 +23,37 @@ receivers:
     topics: { traces: otlp_spans, metrics: otlp_metrics, logs: otlp_logs }
 ```
 
+### Topic patterns
+
+On the receiver, a topic that starts with `^` is a regular expression (Go syntax), as in the Collector. The receiver reads all topics that match. It also reads a topic that is made after it starts, at the next metadata refresh. The receiver uses the signal of the pattern that matches. A topic without `^` must match exactly.
+
+```yaml
+receivers:
+  kafka:
+    brokers: [kafka-1:9092]
+    topics: { traces: "^otlp_spans(_.+)?$", metrics: otlp_metrics, logs: "^logs-.*" }
+```
+
+### One topic or pattern for all signals
+
+On the receiver, `topics.all` is a topic or a pattern for all signals. The receiver reads all topics that match, and finds the signal of each message from its content:
+
+- `otlp_json`: the top-level key, for example `resourceSpans`.
+- `otlp_proto`: the signal whose export request decodes without unknown fields and with correct items (spans with a 16-byte trace ID and an 8-byte span ID, metrics with a name and data).
+
+```yaml
+receivers:
+  kafka:
+    brokers: [kafka-1:9092]
+    topics: { all: "^otel-.*" }
+```
+
+When a topic matches more than one setting, the receiver uses the first in this order: a per-signal topic, a per-signal pattern, `all`. A message that is not an OTLP export request is counted as rejected (in traces when its signal is not known).
+
+Destination topics cannot be patterns or `all`. A destination writes each signal to one topic.
+
+### Consumer group
+
 The receiver reads in its own consumer group. Thus, it gets a copy of all messages and does not take messages from the other consumers. `initial_offset` is used only when the group has no committed offset:
 
 - `latest`: read only new messages.

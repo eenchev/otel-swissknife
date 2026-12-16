@@ -192,6 +192,9 @@ destinations:
 		"encoding":   `receivers: { kafka: { brokers: [k], encoding: avro } }`,
 		"offset":     `receivers: { kafka: { brokers: [k], initial_offset: middle } }`,
 		"sasl":       `receivers: { kafka: { brokers: [k], sasl: { mechanism: GSSAPI } } }`,
+		"bad regex":  `receivers: { kafka: { brokers: [k], topics: { traces: "^(" } } }`,
+		"dest all":   `destinations: [{ name: x, type: kafka, kafka: { brokers: [k], topics: { all: a } } }]`,
+		"dest regex": `destinations: [{ name: x, type: kafka, kafka: { brokers: [k], topics: { logs: "^l.*" } } }]`,
 	} {
 		if _, err := parse([]byte(body)); err == nil {
 			t.Errorf("%s: no error", name)
