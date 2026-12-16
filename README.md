@@ -7,3 +7,31 @@
 [![Chart release](https://img.shields.io/github/v/release/eenchev/otel-swissknife?filter=chart%2F*&label=chart&color=fe7d37&logo=helm&logoColor=white)](https://github.com/eenchev/otel-swissknife/releases)
 [![Go](https://img.shields.io/github/go-mod/go-version/eenchev/otel-swissknife?logo=go&logoColor=white)](go.mod)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
+An OTLP troubleshooting proxy. Point your exporters at it, and it forwards everything unchanged to one or more backends, while a web UI shows what passes through and what the backends answer.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  E[Exporters<br/>SDKs, collectors] -->|OTLP gRPC :4317<br/>HTTP :4318| R[Receivers]
+  R --> P[Pipeline]
+  P -->|original bytes| F[Forwarder<br/>primary + mirrors,<br/>load balancing]
+  F --> B1[Backend A]
+  F --> B2[Backend B]
+  P -.->|side tap, never blocks| S[Stats]
+  P -.-> C[Capture<br/>filters + sampling]
+  C --> M[(Memory store<br/>optional disk)]
+  S & M & F --> U[Web UI + API :8080]
+  U -->|edit, resend, compose| F
+```
+
+- **Transparent**: the client gets the primary backend's real answer; the hot path never waits on the UI or capture. [More](docs/forwarding.md)
+- **Debug per signal**: traces, metrics and logs screens with live throughput and every request's outcome. [More](docs/architecture.md)
+- **Capture**: filters by type and attributes, with sampling, browsable in the UI. [More](docs/capture.md)
+- **Edit, resend, compose**: change captured data or build custom OTLP and send it to a backend. [More](docs/resend-and-composer.md)
+- **Runs anywhere**: one binary, Docker, Kubernetes sidecar or gateway. [More](docs/operations.md)
+
+## Docs
+
+Full design index: [docs/DESIGN.md](docs/DESIGN.md). Releasing: [docs/RELEASING.md](docs/RELEASING.md).
