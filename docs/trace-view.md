@@ -1,23 +1,23 @@
 # Trace view and correlation
 
-The trace view (`#/trace?id=<trace id>`) shows a trace's items from the live tails and every capture, all signals together:
+The trace view (`#/trace?id=<trace id>`) shows the items of a trace from the live tails and from all captures. It shows all signals together:
 
-- **Waterfall:** spans nested under their parents, with children ordered by start time and their durations. A span whose parent was not captured starts a new root. Error spans are red, and a tick marks each log record of the span. Click a span to see its kind, ids, status, attributes, resource and logs.
-- **Logs of this trace:** every log record with this trace id. Click one to select its span.
-- **Metric data points with exemplars in this trace:** data points whose exemplars carry this trace id, with links to the exemplar's span.
+- **Waterfall:** Spans show below their parents. Children are in the sequence of their start time, with their durations. When the parent of a span was not captured, the span starts a new root. Error spans are red. A tick shows each log record of the span. Click a span to see its kind, IDs, status, attributes, resource and logs.
+- **Logs of this trace:** All log records with this trace ID. Click a log record to select its span.
+- **Metric data points with exemplars in this trace:** Data points that have exemplars with this trace ID. Each has a link to the span of the exemplar.
 
-## Moving between signals
+## Move between signals
 
 | From | To |
 |---|---|
-| a span or a log (item detail) | **Open trace view**, **Filter list by trace**, and **Logs of this trace** or **Spans of this trace**: the other signal's live tail filtered to the trace |
-| the trace view | **spans in Traces** and **logs in Logs**, filtered the same way |
-| a metric data point (item detail) | its **Exemplars** table: time, value, trace id (opens the trace view with the exemplar's span selected), span id and filtered attributes |
+| A span or a log (item detail) | **Open trace view**, **Filter list by trace**, and **Logs of this trace** or **Spans of this trace**. The last two open the live tail of the other signal, filtered to the trace. |
+| The trace view | **spans in Traces** and **logs in Logs**, with the same filter. |
+| A metric data point (item detail) | Its **Exemplars** table: time, value, trace ID (opens the trace view with the span of the exemplar selected), span ID and filtered attributes. |
 
-Correlation uses the hex trace id, in any case, and the span id. The Logs and Traces pages also take `?trace=<id>` in the URL to open their item list filtered to one trace.
+Correlation uses the hex trace ID (upper case or lower case) and the span ID. The Logs and Traces pages also accept `?trace=<id>` in the URL. This opens their item list with a filter for one trace.
 
 ## Exemplars
 
-Exemplars on gauge, sum, histogram and exponential histogram data points are kept as received. They are shown with each captured data point and are counted in the trace they point to. The item list's trace filter also matches a data point through its exemplars.
+The proxy keeps exemplars on gauge, sum, histogram and exponential histogram data points as it received them. The UI shows them with each captured data point. The proxy counts them in the trace that they refer to. The trace filter of the item list also finds a data point through its exemplars.
 
-API: `GET /api/v1/traces/{traceId}` returns the items, at most 1000, oldest first. Each item is returned once, even when several captures hold it.
+API: `GET /api/v1/traces/{traceId}` gives the items, a maximum of 1000, oldest first. The API gives each item one time, also when many captures contain it.

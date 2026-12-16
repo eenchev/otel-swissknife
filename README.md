@@ -9,34 +9,37 @@
 [![Go](https://img.shields.io/github/go-mod/go-version/eenchev/otel-swissknife?logo=go&logoColor=white)](go.mod)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-An OTLP troubleshooting proxy. Point your exporters at it, and it forwards everything unchanged to one or more backends, while a web UI shows what passes through and what the backends answer.
+**Purpose:** See and test the OTLP telemetry that goes from your applications to your backends.
 
-## Architecture
+otel-swissknife is a proxy for OTLP troubleshooting. Set your exporters to send data to the proxy. The proxy sends all data, with no changes, to one or more backends. A web UI shows the data that goes through the proxy and the answers from the backends.
+
+## How it works
 
 ```mermaid
 flowchart LR
-  E[Exporters<br/>SDKs, collectors] -->|OTLP gRPC :4317<br/>HTTP :4318| R[Receivers]
-  R --> P[Pipeline]
-  P -->|original bytes| F[Forwarder<br/>primary + mirrors,<br/>load balancing]
-  F --> B1[Backend A]
-  F --> B2[Backend B]
-  P -.->|side tap, never blocks| S[Stats]
-  P -.-> C[Capture<br/>filters + sampling]
-  C --> M[(Memory store<br/>optional disk)]
-  S & M & F --> U[Web UI + API :8080]
-  U -->|edit, resend, compose| F
+  A[Your applications<br/>and collectors] -->|OTLP| S[otel-swissknife]
+  S -->|same data, no changes| B[Your backends]
+  S --> U[Web UI:<br/>see, capture, test]
 ```
 
-- **Transparent**: the client gets the primary backend's real answer; the hot path never waits on the UI or capture. See [Forwarding](docs/forwarding.md).
-- **Debug per signal**: traces, metrics and logs screens with live throughput and every request's outcome. See [Architecture](docs/architecture.md).
-- **Capture**: filters by type and attributes, with sampling, browsable in the UI. See [Capture](docs/capture.md).
-- **Edit, resend, compose**: change captured data or build custom OTLP and send it to a backend. See [Edit, resend and compose](docs/resend-and-composer.md).
-- **Checks**: flags a missing `service.name`, wrong attribute types and deprecated or non-standard names as data passes. See [Checks](docs/checks.md).
-- **Cardinality explorer**: see which metric attributes make series explode, with their top values. See [Cardinality explorer](docs/cardinality.md).
-- **Trace view**: a waterfall per trace, with its logs and the metric exemplars that point to it, and links between them. See [Trace view](docs/trace-view.md).
-- **Protocol bridges**: accepts Zipkin, Jaeger (HTTP, gRPC and the UDP agent) and Prometheus remote write 1.0 and 2.0 (with native histograms), converted to OTLP. See [Protocol bridges](docs/protocol-bridges.md).
-- **Fault injection**: add latency, errors, timeouts or partial success per destination to test exporter retries. See [Fault injection](docs/fault-injection.md).
-- **Runs anywhere**: one binary, Docker, Kubernetes sidecar or gateway. See [Operations](docs/operations.md).
+1. Your exporters send OTLP to otel-swissknife, not directly to the backend.
+2. otel-swissknife sends the same data to your backends and gives their answers back to the exporters.
+3. While the data goes through, the web UI shows it. You can capture data, examine it, change it and send it again.
+
+For the detailed component diagram, see [Architecture](docs/architecture.md).
+
+## Features
+
+- **Transparent**: The client gets the real answer from the primary backend. Forwarding does not wait for the UI or for capture. See [Forwarding](docs/forwarding.md).
+- **Debug screens for each signal**: The traces, metrics and logs screens show the live throughput and the result of each request. See [Architecture](docs/architecture.md).
+- **Capture**: Filters select data by type and by attribute. Sampling decreases the quantity of data. You can examine the captured data in the UI. See [Capture](docs/capture.md).
+- **Edit, resend and compose**: Change captured data, or make a custom OTLP request, and send it to a backend. See [Edit, resend and compose](docs/resend-and-composer.md).
+- **Checks**: The proxy finds a missing `service.name`, incorrect attribute types, and deprecated or non-standard names in the live data. See [Checks](docs/checks.md).
+- **Cardinality explorer**: Find the metric attributes that cause too many series, and see their top values. See [Cardinality explorer](docs/cardinality.md).
+- **Trace view**: A waterfall for each trace shows the related logs and the metric exemplars that refer to the trace. See [Trace view](docs/trace-view.md).
+- **Protocol bridges**: The proxy accepts Zipkin, Jaeger (HTTP, gRPC and the UDP agent) and Prometheus remote write 1.0 and 2.0 (with native histograms), and changes the data to OTLP. See [Protocol bridges](docs/protocol-bridges.md).
+- **Fault injection**: Add latency, errors, timeouts or partial success to a destination. Use this to test the retries of an exporter. See [Fault injection](docs/fault-injection.md).
+- **Runs in many environments**: Use one binary, Docker, a Kubernetes sidecar or a Kubernetes gateway. See [Operations](docs/operations.md).
 
 ## Quick start
 
@@ -55,14 +58,20 @@ docker run --rm -p 4317:4317 -p 4318:4318 -p 8080:8080 \
 
 ### From source
 
-```bash
-go run ./cmd/otel-swissknife --forward grpc://localhost:14317
-```
+1. Start the proxy:
 
-Point exporters at `localhost:4317` (gRPC) or `http://localhost:4318` (HTTP) and open http://127.0.0.1:8080. For test traffic, run `go run ./cmd/otlpgen`. For example configuration files (forward, fan-out, load balancing, black hole, Docker Compose, Helm), refer to [examples/](examples/README.md). For a list of the flags, use `--help`.
+   ```bash
+   go run ./cmd/otel-swissknife --forward grpc://localhost:14317
+   ```
 
-The UI is Preact + TypeScript in [web/](web/); its build in `web/dist` is committed and embedded, so `go build` needs no Node. After changing `web/src`, run `make web-build`.
+2. Set your exporters to send to `localhost:4317` (gRPC) or `http://localhost:4318` (HTTP).
+3. Open http://127.0.0.1:8080.
+4. To make test traffic, run `go run ./cmd/otlpgen`.
+
+For example configuration files (forward, fan-out, load balancing, black hole, Docker Compose, Helm), see [examples/](examples/README.md). To see all flags, use `--help`.
+
+The UI uses Preact and TypeScript. The source is in [web/](web/). The built UI in `web/dist` is in the repository and in the binary, thus `go build` does not need Node. If you change `web/src`, run `make web-build`.
 
 ## Docs
 
-Full design index: [docs/DESIGN.md](docs/DESIGN.md). Releasing: [docs/RELEASING.md](docs/RELEASING.md).
+For the full design index, see [docs/DESIGN.md](docs/DESIGN.md). For the release procedure, see [docs/RELEASING.md](docs/RELEASING.md).

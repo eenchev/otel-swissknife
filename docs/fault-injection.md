@@ -1,27 +1,31 @@
 # Fault injection
 
-Each destination can inject faults on its sends, to test how exporters handle a misbehaving backend: their retries, backoff, timeouts and partial-success handling. Set faults in the destination form in the UI or in the config file:
+Each destination can inject faults into its sends. Use this to test how exporters handle a backend that does not operate correctly: their retries, back-off, timeouts and partial-success handling. Set the faults in the destination form of the UI or in the configuration file:
 
 ```yaml
 destinations:
   - name: hole
-    type: blackhole        # faults work on any destination; a black hole needs no backend
+    type: blackhole        # faults work on all destinations; a black hole needs no backend
     primary: true
     timeout: 5s
     faults:
-      latency: 200ms         # added before every send
-      jitter: 100ms          # plus up to this much more, at random
-      error_percent: 10      # answer an error without sending
+      latency: 200ms         # added before each send
+      jitter: 100ms          # plus a random value up to this
+      error_percent: 10      # answer an error and do not send
       error_code: unavailable
-      timeout_percent: 5     # hang until the destination's timeout
-      partial_percent: 10    # turn a success into partial success
-      partial_rejected: 1    # items rejected (at most the request's)
-      disabled: false        # pause the faults and keep the settings
+      timeout_percent: 5     # wait until the timeout of the destination
+      partial_percent: 10    # change a success into a partial success
+      partial_rejected: 1    # rejected items (maximum: the items in the request)
+      disabled: false        # stop the faults and keep the settings
 ```
 
-The faults apply in this order: latency first, then a timeout or an error (in either case nothing is sent), else the real send, whose success may become a partial success.
+The proxy applies the faults in this sequence:
 
-| `error_code` | gRPC clients get | HTTP clients get | Retryable |
+1. The latency.
+2. A timeout or an error. In these two conditions, the proxy sends nothing.
+3. If there is no timeout or error, the real send. A successful send can then become a partial success.
+
+| `error_code` | gRPC clients get | HTTP clients get | Retry permitted |
 |---|---|---|---|
 | `unavailable` (default) | UNAVAILABLE | 503 | yes |
 | `resource_exhausted` | RESOURCE_EXHAUSTED | 429 | yes |
@@ -30,4 +34,4 @@ The faults apply in this order: latency first, then a timeout or an error (in ei
 | `invalid_argument` | INVALID_ARGUMENT | 400 | no |
 | `unauthenticated` | UNAUTHENTICATED | 401 | no |
 
-On the primary destination, clients get these answers as if a real backend sent them. On other destinations, the faults test the proxy's own retries, and the request list shows each outcome. Faults also apply to Composer sends that target the destination. In the destinations table, a destination with active faults shows a **faults** tag.
+On the primary destination, clients get these answers as from a real backend. On other destinations, the faults test the retries of the proxy, and the request list shows each result. Faults also apply to Composer sends to the destination. In the destinations table, a destination with active faults shows a **faults** tag.

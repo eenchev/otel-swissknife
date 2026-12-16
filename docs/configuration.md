@@ -1,36 +1,42 @@
 # Configuration and runtime control
 
-Part of the [OTEL swissknife design](DESIGN.md). Section numbers match the design index; **[guess]** marks assumptions still to confirm.
+This document is part of the [OTEL swissknife design](DESIGN.md). The section numbers agree with the design index. The mark **[guess]** shows an assumption that is not yet confirmed.
 
 ## 7. Configuration
 
-Single YAML file (`--config`), env var expansion `${env:VAR}`, flags for the common things (`--grpc-listen`, `--http-listen`, `--ui-listen`, `--forward <url>` repeatable). Captures can be defined in config or created at runtime via UI/API; runtime ones survive restarts only when persistence is on. Receivers and destinations come from this file and can then be edited in the UI and saved back to it (6a).
+The proxy uses one YAML file (`--config`). It expands environment variables in the form `${env:VAR}`. Flags set the usual settings (`--grpc-listen`, `--http-listen`, `--ui-listen`, and `--forward <url>`, which you can use more than one time). You can define captures in the configuration or make them at runtime in the UI or the API. Captures that you make at runtime stay after a restart only when persistence is on. Receivers and destinations come from this file. You can then edit them in the UI and save them back to the file (6a).
 
 ## 6a. Runtime control of receivers and destinations (decided)
 
-Both can be switched from the UI while the proxy runs.
+You can change receivers and destinations in the UI while the proxy runs.
 
-Receivers (gRPC, HTTP; possibly several listeners each):
-- Enable / disable, change listen address, TLS and max message size.
-- Disabling stops accepting new connections and drains in-flight requests (grace period, default 10 s), then closes the listener. Changing an address starts the new listener first, then drains the old one, so there is no gap.
-- Guard: the UI warns before disabling the last enabled receiver, because exporters will start failing.
+Receivers (gRPC and HTTP; each can have more than one listener):
+- Enable or disable a receiver. Change the listen address, TLS and the maximum message size.
+- When you disable a receiver, it stops accepting new connections. It completes the requests in progress (grace period, default 10 s). Then it closes the listener. When you change an address, the proxy starts the new listener first. Then it closes the old one in the same way. Thus there is no gap.
+- Guard: Before you disable the last enabled receiver, the UI shows a warning, because the exporters will start to fail.
 
 Destinations:
-- Add, edit, remove, enable/disable (pause), and choose which one is primary.
-- Pausing a mirror keeps its queue up to its limit, then drops and counts. Pausing or removing the primary makes the next enabled destination primary, or, if none, the proxy falls back to an implicit black hole (2.3) and answers success; the UI shows this clearly.
-- Edits build a new sender and swap it in atomically; the old one finishes in-flight sends and drains its queue (or drops it on remove, counted).
+- Add, edit, remove, enable or disable (pause) a destination. Select the primary.
+- When you pause a mirror, its queue keeps data up to its limit. Then the proxy drops data and counts it. When you pause or remove the primary, the next enabled destination becomes the primary. If there is no other destination, the proxy uses an implicit black hole (2.3) and answers success. The UI shows this clearly.
+- An edit makes a new sender and replaces the old sender atomically. The old sender completes the sends in progress and empties its queue. When you remove a destination, the proxy drops its queue and counts the dropped data.
 - A "test connection" button sends an empty export to the destination and shows the answer.
 
-Implementation: a `runtime` manager owns the live set of receivers and senders behind an atomic snapshot; the pipeline reads the snapshot per request, so changes never lock the hot path.
+Implementation: A `runtime` manager owns the live set of receivers and senders behind an atomic snapshot. The pipeline reads the snapshot for each request. Thus changes never lock the hot path.
 
-Source and persistence (decided): receivers and destinations are **loaded from the config file** at start, then editable in the UI, with an option to **save back to the file**.
-- UI edits apply live but are unsaved at first. The UI marks the config as "modified", shows a diff against the file, and offers **Save to config file** and **Discard (reload from file)**.
-- Save writes the YAML atomically (temp file + rename) and keeps the previous version as `<config>.bak`. It edits the YAML node tree (`yaml.v3`), so comments, ordering and `${env:VAR}` references are kept; expanded secret values are never written to the file.
-- **Autosave** (off by default): a checkbox in the UI or `config: { autosave: true }` in the file saves every change to receivers, destinations and the response mode right after it is applied, with the same `.bak` and comment-keeping rules. Toggling it saves immediately, so the file remembers the setting. Autosave never overwrites edits made to the file on disk; it stops on that conflict and the UI shows why (`autosave_error`) until you save or reload. A failed autosave does not undo the live change.
-- If the file changed on disk since it was loaded, Save shows the conflict and asks to overwrite or reload.
-- Read-only file (e.g. a Kubernetes ConfigMap or a read-only mount): Save is disabled with the reason shown, and **Download YAML** gives the edited config to apply yourself (e.g. into the ConfigMap or Helm values). Changes then last until restart.
-- Without `--config` (flags only), Save asks for a path and writes a new file.
+Source and persistence (decided): At start, the proxy **loads receivers and destinations from the configuration file**. You can then edit them in the UI, and you can **save them back to the file**.
+- UI edits apply immediately, but they are not saved at first. The UI shows the configuration as "modified" and shows a diff against the file. It has the buttons **Save to config file** and **Discard (reload from file)**.
+- Save writes the YAML atomically (a temporary file, then a rename). It keeps the previous version as `<config>.bak`. It edits the YAML node tree (`yaml.v3`). Thus comments, the sequence of keys and `${env:VAR}` references do not change. The proxy never writes expanded secret values into the file.
+- **Autosave** (off by default): Use a checkbox in the UI or `config: { autosave: true }` in the file. Then the proxy saves each change to receivers, destinations and the answer mode immediately after it applies the change. The same `.bak` and comment rules apply. When you change the autosave setting, the proxy saves immediately, thus the file keeps the setting. Autosave never writes over edits that a person made to the file on disk. If this conflict occurs, autosave stops and the UI shows the reason (`autosave_error`) until you save or reload. When an autosave fails, the live change stays.
+- If the file changed on disk after the proxy loaded it, Save shows the conflict. You can then write over the file or reload it.
+- Read-only file (for example a Kubernetes ConfigMap or a read-only mount): Save is not available, and the UI shows the reason. **Download YAML** gives you the edited configuration. Apply it yourself, for example to the ConfigMap or the Helm values. Until then, the changes stay only until a restart.
+- Without `--config` (only flags), Save asks for a path and writes a new file.
 
-Safety: the UI is localhost-only by default; once runtime control exists, enabling remote UI access requires a token (**[guess]**), since anyone with UI access can redirect telemetry.
+Safety: By default, the UI is available only on localhost. Remote access to the UI needs a token (**[guess]**), because a person with UI access can send telemetry to a different place.
 
-API: `GET /api/v1/receivers`, `PUT /api/v1/receivers/{kind}`, `GET/POST /api/v1/destinations`, `PUT/DELETE /api/v1/destinations/{name}`, `POST /api/v1/destinations/{name}/{action}`, `GET /api/v1/config/file` (file status: path, writable or why not, modified, diff against the file, autosave on/off and last autosave error), `POST /api/v1/config/save`, `POST /api/v1/config/reload`, `PUT /api/v1/config/autosave` (`{"enabled": true|false}`), `GET /api/v1/config` (export of the effective config, secrets redacted).
+API:
+- `GET /api/v1/receivers`, `PUT /api/v1/receivers/{kind}`
+- `GET/POST /api/v1/destinations`, `PUT/DELETE /api/v1/destinations/{name}`, `POST /api/v1/destinations/{name}/{action}`
+- `GET /api/v1/config/file`: file status (path, writable or the reason why not, modified, diff against the file, autosave on or off, last autosave error)
+- `POST /api/v1/config/save`, `POST /api/v1/config/reload`
+- `PUT /api/v1/config/autosave` (`{"enabled": true|false}`)
+- `GET /api/v1/config`: export of the effective configuration, with secrets hidden

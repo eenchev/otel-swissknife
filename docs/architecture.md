@@ -1,20 +1,25 @@
 # Architecture
 
-Part of the [OTEL swissknife design](DESIGN.md). Section numbers match the design index; **[guess]** marks assumptions still to confirm.
+This document is part of the [OTEL swissknife design](DESIGN.md). The section numbers agree with the design index. The mark **[guess]** shows an assumption that is not yet confirmed.
 
-## 1. What it is
+## 1. Purpose
 
-OTEL swissknife is a single Go binary you drop into the middle of an OTLP flow. Exporters (SDKs, collectors, agents) point at it instead of their real backend. It:
+OTEL swissknife is one Go binary. You put it in the middle of an OTLP flow. Exporters (SDKs, collectors, agents) send to the proxy, not to their real backend. The proxy does these tasks:
 
-1. Receives OTLP traces, metrics and logs over gRPC and HTTP.
-2. Forwards every request, unchanged in content, to one or more downstream OTLP destinations (fan-out).
-3. Counts what passes (calls, items, bytes, errors, latency) per signal, per client and per destination.
-4. Captures a subset of the data, selected by filter rules on type and attributes, into bounded in-memory buffers.
-5. Serves a web UI with a debug screen per signal, live throughput charts, capture management and a browser for captured data.
+1. It receives OTLP traces, metrics and logs over gRPC and HTTP.
+2. It sends each request, with no change to the content, to one or more OTLP destinations (fan-out).
+3. It counts the data that goes through it: calls, items, bytes, errors and latency. It counts for each signal, each client and each destination.
+4. It captures a part of the data into memory buffers that have a size limit. Filter rules on type and attributes select this data.
+5. It has a web UI. The UI has a debug screen for each signal, live throughput charts, capture control and a browser for captured data.
 
-It is a troubleshooting tool, not a Collector distribution: no processors and no component framework. The live flow is forwarded unchanged; editing happens only on captured copies that you choose to resend (section 3b). Non-goals for v1: long-term storage, multi-tenant auth.
+The proxy is a troubleshooting tool. It is not a Collector distribution. It has no processors and no component framework. The proxy does not change the live flow. You can only edit captured copies that you resend (section 3b). Long-term storage and multi-tenant authentication are not goals for v1.
 
-Target environments: a developer laptop, Docker, Kubernetes as a sidecar next to an app or collector, and Kubernetes as a standalone Deployment acting as a gateway.
+Target environments:
+
+- A developer laptop.
+- Docker.
+- Kubernetes, as a sidecar next to an application or a collector.
+- Kubernetes, as a standalone Deployment that is a gateway.
 
 ```
  SDK / collector ──OTLP──▶ ┌──────────────── otel-swissknife ────────────────┐ ──OTLP──▶ backend A
@@ -27,73 +32,98 @@ Target environments: a developer laptop, Docker, Kubernetes as a sidecar next to
 
 ## 2. Components
 
-| Package (proposed) | Responsibility |
+Component diagram:
+
+```mermaid
+flowchart LR
+  E[Exporters<br/>SDKs, collectors] -->|OTLP gRPC :4317<br/>HTTP :4318| R[Receivers]
+  R --> P[Pipeline]
+  P -->|original bytes| F[Forwarder<br/>primary + mirrors,<br/>load balancing]
+  F --> B1[Backend A]
+  F --> B2[Backend B]
+  P -.->|side tap, never blocks| S[Stats]
+  P -.-> C[Capture<br/>filters + sampling]
+  C --> M[(Memory store<br/>optional disk)]
+  S & M & F --> U[Web UI + API :8080]
+  U -->|edit, resend, compose| F
+```
+
+
+| Package (proposed) | Function |
 |---|---|
-| `cmd/otel-swissknife` | main: load config, wire components, signal handling, graceful shutdown |
-| `internal/config` | YAML config + flags + env overrides, validation |
+| `cmd/otel-swissknife` | Main program: loads the configuration, connects the components, handles signals, stops gracefully |
+| `internal/config` | YAML configuration, flags and environment overrides, validation |
 | `internal/receiver` | OTLP gRPC server (:4317) and HTTP server (:4318, protobuf and JSON, gzip) |
-| `internal/model` | Signal enum, per-item `View` over the OTLP protobuf structs, item walkers/counters *(exists)* |
-| `internal/pipeline` | Takes a decoded request plus request metadata, creates the request record (see 2.5) and hands it to stats, capture and forwarders |
-| `internal/forwarder` | One sender per destination with its own queue, retry and protocol (gRPC or HTTP) |
+| `internal/model` | Signal enum, a `View` of each item in the OTLP protobuf structs, functions that walk and count items *(exists)* |
+| `internal/pipeline` | Gets a decoded request and its metadata, makes the request record (see 2.5), and gives it to stats, capture and forwarders |
+| `internal/forwarder` | One sender for each destination. Each sender has its own queue, retry and protocol (gRPC or HTTP) |
 | `internal/stats` | Counters and rolling time series for the UI |
-| `internal/selfobs` | The proxy's own logs and metrics (7b) |
+| `internal/selfobs` | Logs and metrics of the proxy (7b) |
 | `internal/capture` | Filter rules (`filter.go`, exists), capture sessions with limits, live tail |
-| `internal/store` | In-memory ring buffers, optional on-disk persistence, indexes for the browser |
-| `internal/api` | REST + SSE JSON API used by the UI |
-| `web/` + `internal/ui` | Front-end source and `go:embed` of the built assets |
+| `internal/store` | Ring buffers in memory, optional persistence on disk, indexes for the browser |
+| `internal/api` | REST and SSE JSON API for the UI |
+| `web/` and `internal/ui` | Front-end source, and `go:embed` of the built files |
 
 ### 2.1 Receivers
 
-- gRPC: implement the `TraceService`, `MetricsService` and `LogsService` servers from `go.opentelemetry.io/proto/otlp` on one `grpc.Server`. Accept gzip. Raise `MaxRecvMsgSize` for bulk exports (default 64 MiB).
-- HTTP: `POST /v1/traces`, `/v1/metrics`, `/v1/logs`; `Content-Type: application/x-protobuf` or `application/json`; `Content-Encoding: gzip`. Respond in the same encoding, per the OTLP spec.
-- Request metadata kept for stats and the browser: transport, peer address, user-agent, received time, payload bytes, and **request headers / gRPC metadata** so you can see what the exporter actually sent (auth headers shown redacted by default, e.g. `authorization: Bearer ****`; configurable list of headers to show in full).
-- Partial success: the response to the client reflects the forwarding policy (see 2.3).
-- Max request size configurable (default 64 MiB, to allow bulk exports) **[guess]**.
+- gRPC: The proxy uses the `TraceService`, `MetricsService` and `LogsService` servers from `go.opentelemetry.io/proto/otlp` on one `grpc.Server`. It accepts gzip. `MaxRecvMsgSize` is larger for bulk exports (default 64 MiB).
+- HTTP: The paths are `POST /v1/traces`, `/v1/metrics` and `/v1/logs`. The content types are `application/x-protobuf` and `application/json`. `Content-Encoding: gzip` is accepted. The answer uses the same encoding as the request, as the OTLP specification tells.
+- The proxy keeps this request metadata for stats and the browser: transport, peer address, user agent, time of receipt, payload bytes, and **request headers or gRPC metadata**. Thus you can see what the exporter sent. By default, the UI hides the values of authentication headers, for example `authorization: Bearer ****`. A configuration list sets the headers that the UI shows in full.
+- Partial success: The answer to the client follows the forwarding policy (see 2.3).
+- You can set the maximum request size (default 64 MiB, for bulk exports) **[guess]**.
 
-Decision (confirmed): standalone tool, not a Collector distribution. The code works on the generated OTLP protobuf types (`go.opentelemetry.io/proto/otlp`) directly, which keeps the original bytes and fields intact and avoids the Collector's component framework. Queue and retry logic is ours.
+Decision (confirmed): The proxy is a standalone tool, not a Collector distribution. The code uses the generated OTLP protobuf types (`go.opentelemetry.io/proto/otlp`) directly. Thus the original bytes and fields do not change, and the Collector component framework is not necessary. The proxy has its own queue and retry logic.
 
 ### 2.2 Pipeline
 
-For each received request:
+For each request that the proxy receives, these steps occur:
 
-1. Decode once into the OTLP protobuf request; keep the raw bytes too.
-2. `stats.Record(signal, meta, counts)` (cheap, synchronous).
-3. Create the request record (2.5), then send to every destination whose signal set includes it. Forwarders reuse the inbound protobuf bytes when possible, so a bulk request is not re-marshalled.
-4. `capture.Offer(signal, data, meta)`: every active capture session evaluates its filter. Matching is done on a bounded worker pool fed by a channel; if the channel is full the offer is dropped and counted (`capture_dropped`), so capture never slows forwarding.
+1. The proxy decodes the request one time into the OTLP protobuf request. It also keeps the raw bytes.
+2. `stats.Record(signal, meta, counts)` counts the request. This step is fast and synchronous.
+3. The proxy makes the request record (2.5). Then it sends the request to each destination that accepts this signal. When possible, forwarders use the received protobuf bytes again. Thus the proxy does not encode a bulk request again.
+4. `capture.Offer(signal, data, meta)`: Each active capture session applies its filter. A worker pool with a limit does the matching, and a channel supplies the work. If the channel is full, the proxy drops the offer and counts it (`capture_dropped`). Thus capture never makes forwarding slower.
 
-The hot path (receive → forward) must not be blocked by UI, capture or stats. Everything the UI shows beyond the exact counters comes from this side tap; when the tap drops, the UI says so (tap-drop counter on every screen) rather than silently showing partial data.
+The UI, capture and stats must not block the hot path (receive, then forward). All UI data, other than the exact counters, comes from this side tap. When the tap drops data, the UI shows this with a tap-drop counter on each screen. The UI does not show partial data without a warning.
 
-The envelope passed along carries: signal, transport, content type and encoding, the **raw request bytes**, the decoded proto (parsed once, shared read-only), source metadata (peer, received time, sizes compressed and uncompressed, headers) and the request id. Room is left for a fourth signal (profiles) after v1.
+The envelope contains:
 
-### 2.5 Request lifecycle (the "whole flow" view)
+- the signal, the transport, the content type and the encoding;
+- the **raw request bytes**;
+- the decoded proto, which is parsed one time and shared as read-only;
+- the source metadata: peer, time of receipt, compressed and uncompressed sizes, headers;
+- the request ID.
 
-Every inbound export call becomes a **request record**, with a short id:
+The envelope has space for a fourth signal (profiles) after v1.
+
+### 2.5 Request lifecycle (the view of the full flow)
+
+Each export call that the proxy receives becomes a **request record** with a short ID:
 
 ```
 received ──▶ forwarding ──▶ answered by primary ──▶ answered to client
                     └──▶ dest B: queued → sent → ok / partial / error (retry n)
 ```
 
-Record fields: id, signal, transport, client (peer, user-agent, selected headers), received time, bytes, item count, resource count, per-destination outcome {status, code, message, `rejected_*` count, latency, attempts, last attempt time}, response sent to the client, and how many items of it were captured.
+A record contains these fields: ID, signal, transport, client (peer, user agent, selected headers), time of receipt, bytes, item count and resource count. It also contains the result for each destination: status, code, message, `rejected_*` count, latency, attempts and time of the last attempt. It also contains the answer to the client and the number of captured items.
 
-- Records are kept in a bounded ring per signal (default last 10 000), independent of captures, so you can always see what passed and what each backend said even with no filter active.
-- Captured items carry the request id. In the browser an item shows the stage it reached when captured (received/forwarding) and is **updated live** (SSE) when the backend answers: its status then shows the destination outcomes.
-- OTLP partial success only returns a count and a message, not which items were rejected. The UI therefore marks the whole request as "partially rejected (n of m)" and shows the backend's message; it never guesses per-item rejection.
+- The proxy keeps records in a ring for each signal (default: the last 10 000). The ring does not depend on captures. Thus you can always see the data that went through and the answer of each backend, also when no filter is active.
+- Captured items contain the request ID. The browser shows the stage of the item at capture time (received or forwarding). When the backend answers, the item **updates live** (SSE) and shows the results of the destinations.
+- OTLP partial success gives only a count and a message. It does not tell which items the backend rejected. Thus the UI shows the full request as "partially rejected (n of m)" and shows the message from the backend. The UI does not guess which items the backend rejected.
 
-Bulk exports (one request with thousands of spans/points/logs):
+Bulk exports (one request with thousands of spans, points or logs):
 
-- Request-level data (metadata, outcome) is stored once; items only point at it.
-- Capture matching walks the request on the worker pool, not on the forward path. Per-request cap on captured items (`max_items_per_request`, default 1000) with a "truncated: n more matched" marker, so one big batch cannot flush a capture buffer.
-- The browser groups items by request with paging inside a request, and the request list shows item counts, size and duration so big batches stand out.
-- Stats count items and bytes, not only calls, and keep a request-size histogram so bulk traffic is visible.
-- Forwarding reuses the inbound bytes; memory for a bulk request is released as soon as forwarding and matching finish, matched items are copied out.
+- The proxy keeps the data of the request (metadata and result) one time. Items only refer to it.
+- The worker pool does the capture matching, not the forward path. A limit for each request sets the number of captured items (`max_items_per_request`, default 1000). A "truncated: n more matched" mark shows the items that the limit stopped. Thus one large batch cannot fill a capture buffer.
+- The browser groups items by request, with pages in a request. The request list shows the item count, size and duration. Thus large batches are easy to see.
+- Stats count items and bytes, not only calls. Stats also keep a histogram of request sizes. Thus bulk traffic is visible.
+- Forwarding uses the received bytes again. When forwarding and matching are complete, the proxy releases the memory of the bulk request. It copies the matched items before this.
 
 ### 2.4 Stats
 
 Dimensions: signal × {receiver transport, client (peer IP or `service.name`), destination}.
 
-Per dimension: requests, items (spans / data points / log records), bytes, errors, latency.
+For each dimension: requests, items (spans, data points or log records), bytes, errors and latency.
 
-Storage: rolling 1 s buckets for the last 15 min (ring of 900 buckets per series) for live charts, plus totals since start. Client cardinality capped (default 200, rest collapse into `other`) **[guess]**. These are the UI's numbers; the proxy's own operational metrics are described in 7b.
+Storage: The proxy keeps rolling 1 s buckets for the last 15 minutes (a ring of 900 buckets for each series) for live charts. It also keeps totals since the start. The number of clients has a limit (default 200). The other clients go into `other` **[guess]**. These numbers are for the UI. Section 7b describes the operational metrics of the proxy.
 
-Further breakdowns shown on the debug screens, computed from a sampled stream **[guess]**: top `service.name`s, top span names, top metric names, top log severities.
+The debug screens show more breakdowns. The proxy calculates them from a sampled stream **[guess]**: top `service.name` values, top span names, top metric names and top log severities.

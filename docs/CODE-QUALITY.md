@@ -1,52 +1,39 @@
 # Code quality rules
 
-Lint, complexity and formatting rules are enforced from the first line of
-code. CI fails on any finding, and the `ci-passed` check covers every job.
+Lint, complexity and format rules apply from the first line of code. CI fails when it finds a problem. The `ci-passed` check includes all jobs.
 
 ## Go
 
-The config is [`.golangci.yml`](../.golangci.yml), run by golangci-lint at the
-`GOLANGCI_LINT_VERSION` pinned in the `Makefile`.
+The configuration is [`.golangci.yml`](../.golangci.yml). golangci-lint runs it, at the `GOLANGCI_LINT_VERSION` that the `Makefile` sets.
 
 | Rule | Limit |
 |---|---|
-| Cyclomatic complexity (`gocyclo`, `cyclop`) | 15 per function, average 8 per package |
+| Cyclomatic complexity (`gocyclo`, `cyclop`) | 15 for each function, average 8 for each package |
 | Cognitive complexity (`gocognit`) | 30 |
 | Function length (`funlen`) | 80 lines, 50 statements |
 | Nested `if` complexity (`nestif`) | 5 |
-| Maintainability index (`maintidx`) | at least 30 |
+| Maintainability index (`maintidx`) | minimum 30 |
 | Duplicated blocks (`dupl`) | 120 tokens |
 | Line length (`lll`) | 120 (not in tests) |
-| Formatting | `gofumpt` (extra rules) and `goimports` with the module as local prefix |
+| Formatting | `gofumpt` (more rules) and `goimports`, with the module as the local prefix |
 
-It also enables a set of correctness checks (`errorlint`, `exhaustive`,
-`forcetypeassert`, `contextcheck`, `bodyclose`, `noctx`, `gosec` and others)
-and style checks (`revive`, `gocritic`, `errname`, `sloglint`, `perfsprint`,
-`intrange`, `nolintlint`). Tests are exempt from the size and complexity
-limits, but not from the correctness checks.
+The configuration also enables correctness checks (`errorlint`, `exhaustive`, `forcetypeassert`, `contextcheck`, `bodyclose`, `noctx`, `gosec` and others) and style checks (`revive`, `gocritic`, `errname`, `sloglint`, `perfsprint`, `intrange`, `nolintlint`). The size and complexity limits do not apply to tests. The correctness checks apply to tests.
 
-A `//nolint` has to name its linter and give a reason:
+A `//nolint` must name its linter and give a reason, for example:
 `//nolint:gocognit // state machine, split would hide the transitions`.
-Raise a limit in `.golangci.yml` only with a reason in the pull request.
+Increase a limit in `.golangci.yml` only with a reason in the pull request.
 
 ```sh
-make lint       # every check, as CI runs it
-make lint-fix   # apply the fixes golangci-lint can make itself
+make lint       # all checks, as CI runs them
+make lint-fix   # apply the fixes that golangci-lint can make
 make fmt        # gofumpt + goimports
 ```
 
 ## Front end (`web/`)
 
-[`web/eslint.config.js`](../web/eslint.config.js) uses ESLint with
-typescript-eslint's strict, type-checked rules, the React hooks rules (which
-also hold for Preact hooks) and Prettier for formatting
-([`web/.prettierrc.json`](../web/.prettierrc.json)). The complexity limits
-match the Go side: cyclomatic 15, cognitive 30, 80 lines per function,
-4 levels of nesting, 4 parameters and 400 lines per file. The Node version is
-in `web/.nvmrc`.
+[`web/eslint.config.js`](../web/eslint.config.js) uses ESLint with the strict, type-checked rules of typescript-eslint and the React hooks rules (they also apply to Preact hooks). Prettier does the format ([`web/.prettierrc.json`](../web/.prettierrc.json)). The complexity limits are the same as for Go: cyclomatic 15, cognitive 30, 80 lines for each function, 4 levels of nesting, 4 parameters and 400 lines for each file. `web/.nvmrc` sets the Node version.
 
-CI's `web-lint` job runs once `web/package.json` exists, which must provide
-these scripts and devDependencies:
+The CI job `web-lint` runs when `web/package.json` exists. This file must supply these scripts and devDependencies:
 
 ```json
 {
@@ -70,15 +57,12 @@ these scripts and devDependencies:
 }
 ```
 
-Run `make web-lint` to run them locally.
+To run these checks on your computer, run `make web-lint`.
 
 ## Pre-commit hook
 
-`make hooks` once per clone points git at [`.githooks/pre-commit`](../.githooks/pre-commit).
-The hook runs `make lint` when Go files are staged, and the web checks when
-files under `web/` are staged.
+Run `make hooks` one time for each clone. This sets git to use [`.githooks/pre-commit`](../.githooks/pre-commit). When Go files are staged, the hook runs `make lint`. When files in `web/` are staged, the hook runs the web checks.
 
 ## Editors
 
-[`.editorconfig`](../.editorconfig) sets line endings, the final newline,
-tabs for Go and Makefiles, and two spaces for everything else.
+[`.editorconfig`](../.editorconfig) sets the line endings and the final newline. It sets tabs for Go and Makefiles, and two spaces for all other files.

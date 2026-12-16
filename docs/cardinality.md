@@ -1,10 +1,10 @@
 # Cardinality explorer
 
-The **Cardinality** tab on the Metrics page shows which metric attributes make the number of series explode, and the most frequent values of each.
+The **Cardinality** tab on the Metrics page shows the metric attributes that cause too many series. It also shows the most frequent values of each attribute.
 
-- **Series per metric:** every metric seen, with its type, the number of distinct series (resource attributes plus data point attributes), the number of attribute keys, and its data points. The metric with the most series comes first, and you can filter by name.
-- **Attributes of one metric:** click a metric to see each attribute key, data point and resource keys alike, with its number of distinct values and its top 10 values by data points. A key with 100 or more values is tagged **high**; it is usually an id, a URL or a timestamp that belongs in a span or log, not a metric.
+- **Series for each metric:** The tab shows each metric with its type, the number of different series (resource attributes and data point attributes), the number of attribute keys and the number of data points. The metric with the most series is first. You can filter by name.
+- **Attributes of one metric:** Click a metric. The tab shows each attribute key, data point keys and resource keys. For each key, it shows the number of different values and the top 10 values by data points. A key with 100 or more values has the tag **high**. Usually such a key is an ID, a URL or a timestamp. This type of value must be in a span or a log, not in a metric.
 
-Counting runs on the inspection workers, off the forwarding path, from start-up or the last **Reset**. To keep memory bounded there are caps: 2,000 metrics, 10,000 series per metric, 100 keys per metric and 1,000 values per key. A count that reached its cap shows as `10.0k+`.
+The inspection workers do the counts, not the forwarding path. The counts start at start-up or at the last **Reset**. Limits keep the memory use small: 2,000 metrics, 10,000 series for each metric, 100 keys for each metric and 1,000 values for each key. When a count is at its limit, it shows as `10.0k+`.
 
-API: `GET /api/v1/cardinality` (the metrics), `GET /api/v1/cardinality/metric?name=<metric>` (its attributes), `DELETE /api/v1/cardinality` (reset).
+API: `GET /api/v1/cardinality` (the metrics), `GET /api/v1/cardinality/metric?name=<metric>` (the attributes of one metric), `DELETE /api/v1/cardinality` (reset).
