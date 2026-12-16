@@ -21,6 +21,7 @@ follow when they have lines.
 
 ### New
 
+- Chart: the logo of the project as the chart icon on Artifact Hub.
 - Chart: `mountFiles` mounts files from a Secret or a ConfigMap that exists,
   as a directory or as one file (`subPath`). `inlineFiles` writes files from
   the values (or from `--set-file`) to a Secret and mounts them. `env` sets

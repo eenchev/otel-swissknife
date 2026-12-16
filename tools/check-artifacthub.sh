@@ -14,4 +14,17 @@ if [ "$image" != "$app" ]; then
 	echo "check-artifacthub: the artifacthub.io/images tag ($image) is not the appVersion ($app) in Chart.yaml" >&2
 	exit 1
 fi
+icon="$(sed -n 's/^icon: *//p' charts/otel-swissknife/Chart.yaml)"
+case "$icon" in
+https://raw.githubusercontent.com/eenchev/otel-swissknife/main/*)
+	if [ ! -f "${icon#https://raw.githubusercontent.com/eenchev/otel-swissknife/main/}" ]; then
+		echo "check-artifacthub: the icon $icon in Chart.yaml is not a file in the repository" >&2
+		exit 1
+	fi
+	;;
+*)
+	echo "check-artifacthub: Chart.yaml has no icon URL in this repository (got \"$icon\")" >&2
+	exit 1
+	;;
+esac
 echo "check-artifacthub: repositoryID $id, image tag $app"
