@@ -2,6 +2,7 @@ package storage
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"os"
@@ -78,6 +79,12 @@ func contract(t *testing.T, st Store) {
 	}
 	if r := Range(a.Items, a.Items[2].Time, a.Items[0].Time); fmt.Sprint(seqs(Capture{Items: r})) != "[3 5]" {
 		t.Errorf("range %v", seqs(Capture{Items: r}))
+	}
+	if c, err := st.Get("a"); err != nil || len(c.Items) != 4 || c.ID != "a" {
+		t.Errorf("get: %v %v", c, err)
+	}
+	if _, err := st.Get("never"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("get unknown: %v", err)
 	}
 	// An empty capture keeps its metadata.
 	if err := st.Save(capture("b")); err != nil {

@@ -202,17 +202,30 @@ func shiftToNow(msg proto.Message, now time.Time) {
 	if newest == 0 {
 		return
 	}
-	delta := now.UnixNano() - int64(newest)
+	Shift(msg, time.Duration(now.UnixNano()-numutil.I64(newest)))
+}
+
+// Shift moves every timestamp of the request (that is set) by delta.
+func Shift(msg proto.Message, delta time.Duration) {
 	timestamps(msg, func(t *uint64) {
 		if *t != 0 {
-			*t = numutil.U64(numutil.I64(*t) + delta)
+			*t = numutil.U64(numutil.I64(*t) + int64(delta))
 		}
 	})
 }
 
-func newIDs(msg proto.Message) {
-	traces := map[string][]byte{}
-	spans := map[string][]byte{}
+func newIDs(msg proto.Message) { NewIDs().Apply(msg) }
+
+// IDMap gives trace and span ids new random values, the same new value for
+// the same old one. Use one map for many requests to keep traces whole.
+type IDMap struct{ traces, spans map[string][]byte }
+
+// NewIDs returns an empty id map.
+func NewIDs() *IDMap { return &IDMap{traces: map[string][]byte{}, spans: map[string][]byte{}} }
+
+// Apply replaces the ids of msg.
+func (x *IDMap) Apply(msg proto.Message) {
+	traces, spans := x.traces, x.spans
 	mapID := func(m map[string][]byte, id []byte, n int) []byte {
 		if len(id) == 0 {
 			return id

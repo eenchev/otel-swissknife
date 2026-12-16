@@ -11,6 +11,7 @@ import { usePoll } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
 import { CaptureForm } from "./captureForm";
 import { ItemBrowser } from "./items";
+import { ReplayPanel } from "./replay";
 
 function Chip(props: { c: CaptureInfo; active: boolean; onPick: () => void }): JSX.Element {
   const { c } = props;
@@ -50,6 +51,7 @@ interface HeaderProps {
 }
 
 function CaptureHeader({ cur, signal, act, onEdit, onDeleted }: HeaderProps): JSX.Element {
+  const [replaying, setReplaying] = useState(false);
   const remove = async (): Promise<void> => {
     if (confirm("Delete capture " + cur.name + "?")) {
       await api(`/captures/${cur.id}`, { method: "DELETE" });
@@ -57,45 +59,64 @@ function CaptureHeader({ cur, signal, act, onEdit, onDeleted }: HeaderProps): JS
     }
   };
   return (
-    <div class="card">
-      <div class="spread">
-        <div>
-          <h3>{cur.name}</h3>
-          <div class="hint">{summary(cur, signal)}</div>
-        </div>
-        <div class="inline">
-          <button
-            onClick={() => {
-              act(cur.paused ? "resume" : "pause");
-            }}
-          >
-            {cur.paused ? "Resume" : "Pause"}
-          </button>
-          <button
-            onClick={() => {
-              act("clear");
-            }}
-          >
-            Clear
-          </button>
-          <a class="btn" href={`/api/v1/captures/${cur.id}/export`}>
-            Export JSONL
-          </a>
-          <button
-            title="Newest 1000 items as one request"
-            onClick={() => void openInComposer({ capture: cur.id, all: true })}
-          >
-            Edit & resend all
-          </button>
-          {!cur.tail && <button onClick={onEdit}>Edit</button>}
-          {!cur.tail && (
-            <button class="danger" onClick={() => void remove()}>
-              Delete
+    <>
+      <div class="card">
+        <div class="spread">
+          <div>
+            <h3>{cur.name}</h3>
+            <div class="hint">{summary(cur, signal)}</div>
+          </div>
+          <div class="inline">
+            <button
+              onClick={() => {
+                act(cur.paused ? "resume" : "pause");
+              }}
+            >
+              {cur.paused ? "Resume" : "Pause"}
             </button>
-          )}
+            <button
+              onClick={() => {
+                act("clear");
+              }}
+            >
+              Clear
+            </button>
+            <a class="btn" href={`/api/v1/captures/${cur.id}/export`}>
+              Export JSONL
+            </a>
+            <button
+              title="Newest 1000 items as one request"
+              onClick={() => void openInComposer({ capture: cur.id, all: true })}
+            >
+              Edit & resend all
+            </button>
+            <button
+              title="Send the items again at their original timing"
+              onClick={() => {
+                setReplaying(true);
+              }}
+            >
+              Replay
+            </button>
+            {!cur.tail && <button onClick={onEdit}>Edit</button>}
+            {!cur.tail && (
+              <button class="danger" onClick={() => void remove()}>
+                Delete
+              </button>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+      {replaying && (
+        <ReplayPanel
+          key={cur.id}
+          capture={cur}
+          onClose={() => {
+            setReplaying(false);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -127,6 +148,24 @@ function CaptureList(props: {
 }
 
 type Editing = null | "new" | CaptureInfo;
+
+function EditForm(props: {
+  signal: Signal;
+  editing: "new" | CaptureInfo;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}): JSX.Element {
+  return (
+    <CaptureForm
+      signal={props.signal}
+      spec={props.editing === "new" ? null : props.editing}
+      onClose={props.onClose}
+      onSaved={(info) => {
+        props.onSaved(info.id);
+      }}
+    />
+  );
+}
 
 export function Captures(props: {
   signal: Signal;
@@ -166,15 +205,15 @@ export function Captures(props: {
         }}
       />
       {editing && (
-        <CaptureForm
+        <EditForm
           signal={signal}
-          spec={editing === "new" ? null : editing}
+          editing={editing}
           onClose={() => {
             setEditing(null);
           }}
-          onSaved={(info) => {
+          onSaved={(id) => {
             setEditing(null);
-            setSel(info.id);
+            setSel(id);
             reload();
           }}
         />

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -97,6 +98,22 @@ func (s *SQLite) Load() ([]Capture, error) {
 		}
 	}
 	return out, nil
+}
+
+// Get reads one capture with its items.
+func (s *SQLite) Get(id string) (Capture, error) {
+	c := Capture{ID: id}
+	var meta []byte
+	err := s.db.QueryRowContext(context.Background(), `SELECT meta FROM captures WHERE id = ?`, id).Scan(&meta)
+	if errors.Is(err, sql.ErrNoRows) {
+		return c, ErrNotFound
+	}
+	if err != nil {
+		return c, err
+	}
+	c.Meta = meta
+	c.Items, err = s.items(id)
+	return c, err
 }
 
 func (s *SQLite) captures() ([]Capture, error) {

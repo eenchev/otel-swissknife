@@ -57,6 +57,18 @@ func (f *File) Load() ([]Capture, error) {
 	return out, errors.Join(errs...)
 }
 
+// Get reads one capture file.
+func (f *File) Get(id string) (Capture, error) {
+	data, err := os.ReadFile(f.path(id))
+	if errors.Is(err, os.ErrNotExist) {
+		return Capture{}, ErrNotFound
+	}
+	if err != nil {
+		return Capture{}, err
+	}
+	return Decode(id, data)
+}
+
 // Delete removes the capture file.
 func (f *File) Delete(id string) error {
 	if err := os.Remove(f.path(id)); err != nil && !errors.Is(err, os.ErrNotExist) {

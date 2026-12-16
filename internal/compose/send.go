@@ -178,12 +178,17 @@ func (s *Sender) target(req SendRequest) (config.Destination, error) {
 	if req.Route == routeProxy {
 		return config.Destination{}, nil
 	}
-	if req.Target.Destination == "" {
+	return ResolveTarget(s.P, req.Target)
+}
+
+// ResolveTarget returns the config of a configured destination by name.
+func ResolveTarget(p *pipeline.Pipeline, t Target) (config.Destination, error) {
+	if t.Destination == "" {
 		return config.Destination{}, errors.New("target: give the name of a configured destination")
 	}
-	d, ok := s.P.Forward.Config(req.Target.Destination)
+	d, ok := p.Forward.Config(t.Destination)
 	if !ok {
-		return d, fmt.Errorf("unknown destination %q", req.Target.Destination)
+		return d, fmt.Errorf("unknown destination %q", t.Destination)
 	}
 	return d, nil
 }
