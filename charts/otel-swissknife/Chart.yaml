@@ -5,11 +5,11 @@ type: application
 # The chart is versioned and released independently of the application. This
 # is the source of truth for the chart version: release-chart.yml refuses a
 # tag that disagrees with it.
-version: 0.1.0
+version: 0.0.1
 # The application release this chart version deploys: image.tag defaults to
 # it. release-chart.yml refuses to publish a chart whose appVersion image does
 # not exist on GHCR.
-appVersion: "0.1.0"
+appVersion: "0.0.1"
 
 home: https://github.com/eenchev/otel-swissknife
 sources:
