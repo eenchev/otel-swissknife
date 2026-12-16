@@ -276,3 +276,22 @@ export interface ConfigFile {
   autosave_error?: string;
   diff: DiffLine[];
 }
+
+export interface CheckIssue {
+  rule: string;
+  level: "error" | "warning";
+  where: string;
+  subject: string;
+  detail: string;
+  example: string;
+  services: string[];
+  count: number;
+  first_seen: string;
+  last_seen: string;
+}
+
+export interface CheckReport {
+  issues: CheckIssue[];
+  checked: number;
+  overflow: number;
+}

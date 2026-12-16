@@ -9,13 +9,15 @@ import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { AttrStat, AttrStats, Count, HistoryPoint, Signal, SignalDetail } from "../lib/types";
 import { Captures } from "./captures";
+import { Checks } from "./checks";
 import { Requests } from "./requests";
 
-type Tab = "captures" | "requests" | "breakdown";
+type Tab = "captures" | "requests" | "breakdown" | "checks";
 const TABS = [
   ["captures", "Captured items"],
   ["requests", "Requests & backend answers"],
   ["breakdown", "Breakdown"],
+  ["checks", "Checks"],
 ] as const;
 
 function isTab(s: string | null): s is Tab {
@@ -41,6 +43,7 @@ export function SignalPage(props: {
         <Captures signal={signal} initial={query.get("capture")} live={live} />
       )}
       {tab === "requests" && <Requests signal={signal} live={live} />}
+      {tab === "checks" && <Checks signal={signal} live={live} />}
       {tab === "breakdown" && detail && <Breakdown signal={signal} d={detail} live={live} />}
     </div>
   );
