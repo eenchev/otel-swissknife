@@ -190,7 +190,9 @@ jobs:
             echo "CHANGELOG.md has no \"## chart $version\" section yet; add it before tagging chart/otel-swissknife-$version"
           fi
       - name: Python scripts compile
-        run: python3 -m py_compile tools/ci-passed.py
+        run: python3 -m py_compile tools/ci-passed.py tools/chart-changes.py
+      - name: The Artifact Hub changelog script
+        run: python3 tools/test_chart_changes.py
 
   # One required check for branch protection: it passes only when every job
   # above did.
