@@ -15,7 +15,7 @@ Screens:
 6. **Requests**: the request-record list (2.5) with headers, sizes and every destination's answer.
 7. **Destinations**: status and per-destination stats.
 
-Tech (decided): **Preact** + TypeScript, built by Vite to `web/dist` and embedded with `go:embed`, so the result is still one binary. Charts: uPlot **[guess]**.
+Tech (decided): **Preact** + TypeScript under `web/`, built by Vite to `web/dist` and embedded with `go:embed`, so the result is still one binary. The first builds ship a plain-JS UI from `internal/ui/static`; it moves to Preact under `web/`. Charts: uPlot **[guess]**.
 
 Theme (decided): **dark / light / auto**. Auto follows `prefers-color-scheme`; the choice is a toggle in the header and saved in `localStorage`. Colours are CSS custom properties per theme, and charts read the same variables so they switch with the page.
 

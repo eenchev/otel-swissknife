@@ -26,11 +26,10 @@ Implementation: a `runtime` manager owns the live set of receivers and senders b
 Source and persistence (decided): receivers and destinations are **loaded from the config file** at start, then editable in the UI, with an option to **save back to the file**.
 - UI edits apply live but are unsaved at first. The UI marks the config as "modified", shows a diff against the file, and offers **Save to config file** and **Discard (reload from file)**.
 - Save writes the YAML atomically (temp file + rename) and keeps the previous version as `<config>.bak`. It edits the YAML node tree (`yaml.v3`), so comments, ordering and `${env:VAR}` references are kept; expanded secret values are never written to the file.
-- `config.autosave: true` saves every UI change immediately instead of waiting for the button **[guess: default false]**.
 - If the file changed on disk since it was loaded, Save shows the conflict and asks to overwrite or reload.
 - Read-only file (e.g. a Kubernetes ConfigMap or a read-only mount): Save is disabled with the reason shown, and **Download YAML** gives the edited config to apply yourself (e.g. into the ConfigMap or Helm values). Changes then last until restart.
 - Without `--config` (flags only), Save asks for a path and writes a new file.
 
 Safety: the UI is localhost-only by default; once runtime control exists, enabling remote UI access requires a token (**[guess]**), since anyone with UI access can redirect telemetry.
 
-API: `GET/POST/PUT/DELETE /api/v1/receivers[/{id}]`, `GET/POST/PUT/DELETE /api/v1/destinations[/{id}]`, `POST /api/v1/destinations/{id}/test`, `GET /api/v1/config/diff`, `POST /api/v1/config/save`, `POST /api/v1/config/reload`, `GET /api/v1/config/export`.
+API: `GET /api/v1/receivers`, `PUT /api/v1/receivers/{kind}`, `GET/POST /api/v1/destinations`, `PUT/DELETE /api/v1/destinations/{name}`, `POST /api/v1/destinations/{name}/{action}`, `GET /api/v1/config/file` (file status: path, writable or why not, modified, diff against the file), `POST /api/v1/config/save`, `POST /api/v1/config/reload`, `GET /api/v1/config` (export of the effective config, secrets redacted).
