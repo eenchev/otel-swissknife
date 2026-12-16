@@ -69,6 +69,17 @@ type Prometheus struct {
 type Receivers struct {
 	GRPC Listener `yaml:"grpc" json:"grpc"`
 	HTTP Listener `yaml:"http" json:"http"`
+	// JaegerCompact and JaegerBinary are the Jaeger agent's UDP ports
+	// (usually :6831 and :6832); off unless a listen address is set.
+	JaegerCompact Listener `yaml:"jaeger_compact,omitempty" json:"jaeger_compact"`
+	JaegerBinary  Listener `yaml:"jaeger_binary,omitempty" json:"jaeger_binary"`
+}
+
+// Listeners maps receiver kinds to their config.
+func (r *Receivers) Listeners() map[string]*Listener {
+	return map[string]*Listener{
+		"grpc": &r.GRPC, "http": &r.HTTP, "jaeger_compact": &r.JaegerCompact, "jaeger_binary": &r.JaegerBinary,
+	}
 }
 
 // Listener is one OTLP listener. An empty Listen disables it.

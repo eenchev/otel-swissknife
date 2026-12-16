@@ -28,7 +28,11 @@ type jaegerRef struct {
 // Jaeger converts a Thrift-binary jaeger.Batch, as Jaeger clients POST
 // to the collector's /api/traces.
 func Jaeger(data []byte) (*coltracepb.ExportTraceServiceRequest, error) {
-	r := &thriftReader{b: data}
+	return jaegerBatch(&thriftReader{b: data})
+}
+
+// jaegerBatch reads a jaeger.Batch struct in either Thrift protocol.
+func jaegerBatch(r tproto) (*coltracepb.ExportTraceServiceRequest, error) {
 	var service string
 	var procTags []*commonpb.KeyValue
 	var spans []*tracepb.Span
@@ -42,7 +46,7 @@ func Jaeger(data []byte) (*coltracepb.ExportTraceServiceRequest, error) {
 					service = s
 					return true, err
 				case id == 2 && typ == tList:
-					tags, err := r.tags()
+					tags, err := readTags(r)
 					procTags = tags
 					return true, err
 				}
@@ -50,7 +54,7 @@ func Jaeger(data []byte) (*coltracepb.ExportTraceServiceRequest, error) {
 			})
 		case id == 2 && typ == tList:
 			return true, r.list(func(byte) error {
-				sp, err := r.span()
+				sp, err := readSpan(r)
 				spans = append(spans, sp)
 				return err
 			})
@@ -67,10 +71,10 @@ func Jaeger(data []byte) (*coltracepb.ExportTraceServiceRequest, error) {
 	return &coltracepb.ExportTraceServiceRequest{ResourceSpans: g.list()}, nil
 }
 
-func (r *thriftReader) tags() ([]*commonpb.KeyValue, error) {
+func readTags(r tproto) ([]*commonpb.KeyValue, error) {
 	var out []*commonpb.KeyValue
 	err := r.list(func(byte) error {
-		t, err := r.tag()
+		t, err := readTag(r)
 		if err == nil && t.value != nil {
 			out = append(out, &commonpb.KeyValue{Key: t.key, Value: t.value})
 		}
@@ -79,7 +83,7 @@ func (r *thriftReader) tags() ([]*commonpb.KeyValue, error) {
 	return out, err
 }
 
-func (r *thriftReader) tag() (jaegerTag, error) {
+func readTag(r tproto) (jaegerTag, error) {
 	var t jaegerTag
 	err := r.structFields(func(id int16, typ byte) (bool, error) {
 		var err error
@@ -95,9 +99,9 @@ func (r *thriftReader) tag() (jaegerTag, error) {
 			d, err = r.double()
 			t.value = &commonpb.AnyValue{Value: &commonpb.AnyValue_DoubleValue{DoubleValue: d}}
 		case id == 5 && typ == tBool:
-			var b byte
-			b, err = r.byte()
-			t.value = &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: b != 0}}
+			var b bool
+			b, err = r.boolean()
+			t.value = &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: b}}
 		case id == 6 && typ == tI64:
 			var v int64
 			v, err = r.i64()
@@ -123,7 +127,7 @@ type jaegerSpan struct {
 	refs                []jaegerRef
 }
 
-func (r *thriftReader) span() (*tracepb.Span, error) {
+func readSpan(r tproto) (*tracepb.Span, error) {
 	j := &jaegerSpan{sp: &tracepb.Span{}}
 	if err := r.structFields(j.field(r)); err != nil {
 		return nil, err
@@ -148,7 +152,7 @@ func (r *thriftReader) span() (*tracepb.Span, error) {
 	return sp, nil
 }
 
-func (j *jaegerSpan) field(r *thriftReader) func(int16, byte) (bool, error) {
+func (j *jaegerSpan) field(r tproto) func(int16, byte) (bool, error) {
 	return func(id int16, typ byte) (bool, error) {
 		if typ == tI64 {
 			return j.number(r, id)
@@ -159,15 +163,15 @@ func (j *jaegerSpan) field(r *thriftReader) func(int16, byte) (bool, error) {
 			j.sp.Name, err = r.str()
 		case id == 6 && typ == tList:
 			err = r.list(func(byte) error {
-				ref, err := r.ref()
+				ref, err := readRef(r)
 				j.refs = append(j.refs, ref)
 				return err
 			})
 		case id == 10 && typ == tList:
-			j.tags, err = r.tags()
+			j.tags, err = readTags(r)
 		case id == 11 && typ == tList:
 			err = r.list(func(byte) error {
-				ev, err := r.log()
+				ev, err := readLog(r)
 				j.sp.Events = append(j.sp.Events, ev)
 				return err
 			})
@@ -179,7 +183,7 @@ func (j *jaegerSpan) field(r *thriftReader) func(int16, byte) (bool, error) {
 }
 
 // number reads the span's i64 fields: ids and timing.
-func (j *jaegerSpan) number(r *thriftReader, id int16) (bool, error) {
+func (j *jaegerSpan) number(r tproto, id int16) (bool, error) {
 	var dst *int64
 	var spanID int64
 	switch id {
@@ -206,7 +210,7 @@ func (j *jaegerSpan) number(r *thriftReader, id int16) (bool, error) {
 	return true, err
 }
 
-func (r *thriftReader) ref() (jaegerRef, error) {
+func readRef(r tproto) (jaegerRef, error) {
 	var ref jaegerRef
 	err := r.structFields(func(id int16, typ byte) (bool, error) {
 		var err error
@@ -227,7 +231,7 @@ func (r *thriftReader) ref() (jaegerRef, error) {
 	return ref, err
 }
 
-func (r *thriftReader) log() (*tracepb.Span_Event, error) {
+func readLog(r tproto) (*tracepb.Span_Event, error) {
 	ev := &tracepb.Span_Event{Name: "log"}
 	err := r.structFields(func(id int16, typ byte) (bool, error) {
 		switch {
@@ -236,7 +240,7 @@ func (r *thriftReader) log() (*tracepb.Span_Event, error) {
 			ev.TimeUnixNano = micros(ts)
 			return true, err
 		case id == 2 && typ == tList:
-			tags, err := r.tags()
+			tags, err := readTags(r)
 			for _, t := range tags {
 				if t.GetKey() == "event" || t.GetKey() == "message" {
 					ev.Name = t.GetValue().GetStringValue()

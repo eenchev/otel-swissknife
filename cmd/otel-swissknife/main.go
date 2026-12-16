@@ -169,11 +169,10 @@ func start(cfg *config.Config, configPath string) (*app, error) {
 	a := &app{caps: caps, fwd: fwd}
 	a.pipe = pipeline.New(stats.NewRegistry(), caps, fwd, cfg.Capture.RequestLogSize, 0)
 	a.recv = receiver.New(a.pipe)
-	if err := a.recv.Apply(receiver.GRPC, cfg.Receivers.GRPC); err != nil {
-		return nil, err
-	}
-	if err := a.recv.Apply(receiver.HTTP, cfg.Receivers.HTTP); err != nil {
-		return nil, err
+	for _, kind := range receiver.Kinds {
+		if err := a.recv.Apply(kind, *cfg.Receivers.Listeners()[kind]); err != nil {
+			return nil, err
+		}
 	}
 	if err := a.startUI(cfg, configPath); err != nil {
 		return nil, err

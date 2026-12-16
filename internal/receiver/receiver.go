@@ -27,11 +27,18 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 )
 
-// Kinds of listeners.
+// Kinds of listeners. GRPC also serves Jaeger's gRPC collector API and
+// HTTP the Zipkin, Jaeger and Prometheus bridges; the Jaeger agent kinds
+// are UDP.
 const (
-	GRPC = "grpc"
-	HTTP = "http"
+	GRPC          = "grpc"
+	HTTP          = "http"
+	JaegerCompact = "jaeger_compact"
+	JaegerBinary  = "jaeger_binary"
 )
+
+// Kinds lists every listener kind, in display order.
+var Kinds = []string{GRPC, HTTP, JaegerCompact, JaegerBinary}
 
 // Status is the JSON view of one listener.
 type Status struct {
@@ -61,64 +68,97 @@ type Receivers struct {
 
 // New creates the receivers (not started).
 func New(p *pipeline.Pipeline) *Receivers {
-	return &Receivers{p: p, ls: map[string]*listener{GRPC: {}, HTTP: {}}}
+	ls := map[string]*listener{}
+	for _, k := range Kinds {
+		ls[k] = &listener{}
+	}
+	return &Receivers{p: p, ls: ls}
 }
 
-// Apply (re)configures a listener: stops it if running, then starts it
-// unless disabled or without an address.
+// Apply (re)configures a listener. A new address is bound before the
+// old listener closes, so no export is refused while it moves; in-flight
+// requests on the old one finish. For the same address again (a new
+// request size limit) the old listener is closed first. On failure the
+// old listener keeps running.
 func (r *Receivers) Apply(kind string, cfg config.Listener) error {
-	if kind != GRPC && kind != HTTP {
+	if _, ok := r.ls[kind]; !ok {
 		return fmt.Errorf("unknown receiver %q", kind)
 	}
-	if cfg.MaxRequestMiB <= 0 {
+	if cfg.MaxRequestMiB <= 0 && (kind == GRPC || kind == HTTP) {
 		cfg.MaxRequestMiB = 16
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	l := r.ls[kind]
-	if l.running {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		_ = l.stop(ctx)
-		cancel()
-		l.running = false
-	}
-	l.cfg, l.err, l.addr = cfg, "", ""
 	if cfg.Disabled || cfg.Listen == "" {
+		l.close()
+		l.cfg, l.err, l.addr = cfg, "", ""
 		return nil
+	}
+	if l.running && (cfg.Listen == l.cfg.Listen || cfg.Listen == l.addr) {
+		l.close() // the same port: it must be free before binding again
+	}
+	stop, addr, err := r.start(kind, cfg)
+	if err != nil {
+		if !l.running {
+			l.cfg, l.err, l.addr = cfg, err.Error(), ""
+		}
+		return fmt.Errorf("%s receiver: %w", kind, err)
+	}
+	l.close()
+	l.cfg, l.err, l.addr, l.stop = cfg, "", addr, stop
+	l.since, l.running = time.Now(), true
+	slog.Info("receiver listening", "kind", kind, "address", addr)
+	return nil
+}
+
+// close stops a running listener, waiting up to 5 s for in-flight requests.
+func (l *listener) close() {
+	if !l.running {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = l.stop(ctx)
+	l.running = false
+}
+
+// start binds and serves one listener.
+func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.Context) error, addr string, err error) {
+	if kind == JaegerCompact || kind == JaegerBinary {
+		return r.startUDP(kind, cfg.Listen)
 	}
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", cfg.Listen)
 	if err != nil {
-		l.err = err.Error()
-		return fmt.Errorf("%s receiver: %w", kind, err)
+		return nil, "", err
 	}
-	l.addr = ln.Addr().String()
-	l.since = time.Now()
-	l.running = true
 	maxBytes := cfg.MaxRequestMiB << 20
-	switch kind {
-	case GRPC:
-		srv := grpc.NewServer(grpc.ForceServerCodec(otlpgrpc.Codec{}), grpc.MaxRecvMsgSize(maxBytes))
-		for _, s := range model.AllSignals {
-			srv.RegisterService(r.serviceDesc(s), struct{}{})
-		}
-		go r.serve(kind, func() error { return srv.Serve(ln) })
-		l.stop = func(ctx context.Context) error {
-			done := make(chan struct{})
-			go func() { srv.GracefulStop(); close(done) }()
-			select {
-			case <-done:
-			case <-ctx.Done():
-				srv.Stop()
-			}
-			return nil
-		}
-	case HTTP:
+	if kind == HTTP {
 		srv := &http.Server{Handler: r.httpHandler(int64(maxBytes)), ReadHeaderTimeout: 10 * time.Second}
 		go r.serve(kind, func() error { return srv.Serve(ln) })
-		l.stop = srv.Shutdown
+		// Close ln too: Shutdown does not close a listener Serve has not
+		// picked up yet.
+		return func(ctx context.Context) error { err := srv.Shutdown(ctx); _ = ln.Close(); return err },
+			ln.Addr().String(), nil
 	}
-	slog.Info("OTLP receiver listening", "kind", kind, "address", l.addr)
-	return nil
+	srv := grpc.NewServer(grpc.ForceServerCodec(otlpgrpc.Codec{}), grpc.MaxRecvMsgSize(maxBytes))
+	for _, s := range model.AllSignals {
+		srv.RegisterService(r.serviceDesc(s), struct{}{})
+	}
+	srv.RegisterService(r.jaegerService(), struct{}{})
+	go r.serve(kind, func() error { return srv.Serve(ln) })
+	stop = func(ctx context.Context) error {
+		done := make(chan struct{})
+		go func() { srv.GracefulStop(); close(done) }()
+		select {
+		case <-done:
+		case <-ctx.Done():
+			srv.Stop()
+		}
+		_ = ln.Close()
+		return nil
+	}
+	return stop, ln.Addr().String(), nil
 }
 
 func (r *Receivers) serve(kind string, fn func() error) {
@@ -136,8 +176,8 @@ func (r *Receivers) serve(kind string, fn func() error) {
 func (r *Receivers) Status() []Status {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := make([]Status, 0, 2)
-	for _, k := range []string{GRPC, HTTP} {
+	out := make([]Status, 0, len(Kinds))
+	for _, k := range Kinds {
 		l := r.ls[k]
 		s := Status{Kind: k, Config: l.cfg, Running: l.running, Address: l.addr, Error: l.err}
 		if l.running {

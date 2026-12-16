@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
-	"github.com/eenchev/otel-swissknife/internal/receiver"
 )
 
 func (s *Server) configFileRoutes(h func(string, func(*http.Request) (any, error))) {
@@ -63,8 +62,9 @@ func (s *Server) setAutosave(r *http.Request) (any, error) {
 // destinations and (non-tail) captures as they are now.
 func (s *Server) liveConfig() *config.Config {
 	cfg := *s.Config
-	cfg.Receivers.GRPC = s.Receivers.Config(receiver.GRPC)
-	cfg.Receivers.HTTP = s.Receivers.Config(receiver.HTTP)
+	for kind, l := range cfg.Receivers.Listeners() {
+		*l = s.Receivers.Config(kind)
+	}
 	cfg.ResponseMode = s.P.Forward.Mode()
 	if s.File != nil {
 		cfg.File.Autosave = s.File.Autosave()
@@ -149,9 +149,9 @@ func (s *Server) reloadConfig(r *http.Request) (any, error) {
 		return nil, badRequest(err)
 	}
 	f.SetAutosave(cfg.File.Autosave)
-	for kind, l := range map[string]config.Listener{receiver.GRPC: cfg.Receivers.GRPC, receiver.HTTP: cfg.Receivers.HTTP} {
-		if !reflect.DeepEqual(s.Receivers.Config(kind), l) {
-			if err := s.Receivers.Apply(kind, l); err != nil {
+	for kind, l := range cfg.Receivers.Listeners() {
+		if !reflect.DeepEqual(s.Receivers.Config(kind), *l) {
+			if err := s.Receivers.Apply(kind, *l); err != nil {
 				return nil, badRequest(err)
 			}
 		}
