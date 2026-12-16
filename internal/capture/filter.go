@@ -22,7 +22,7 @@ type Rule struct {
 }
 
 // Ops lists the supported operators.
-var Ops = []string{"eq", "neq", "in", "regex", "prefix", "contains", "exists", "not_exists", "gt", "gte", "lt", "lte"}
+var Ops = []string{"eq", "neq", "in", "regex", "prefix", "contains", "exists", "not_exists", opGt, opGte, opLt, opLte}
 
 // Fields lists the supported fields per signal (besides resource.<key>,
 // scope.attributes.<key> and attributes.<key>).
@@ -30,11 +30,16 @@ func Fields(s model.Signal) []string {
 	common := []string{"service", "type", "error", "scope.name", "scope.version"}
 	switch s {
 	case model.Traces:
-		return append([]string{"name", "kind", "status.code", "status.message", "trace_id", "span_id", "parent_span_id", "duration", "event.name"}, common...)
+		return append([]string{
+			fieldName, "kind", "status.code", "status.message", fieldTraceID, fieldSpanID,
+			"parent_span_id", "duration", "event.name",
+		}, common...)
 	case model.Metrics:
 		return append([]string{"metric.name", "metric.type", "metric.unit", "metric.temporality", "value"}, common...)
 	case model.Logs:
-		return append([]string{"severity", "severity_number", "severity_text", "body", "event_name", "trace_id", "span_id"}, common...)
+		return append([]string{
+			"severity", "severity_number", "severity_text", "body", "event_name", fieldTraceID, fieldSpanID,
+		}, common...)
 	}
 	return common
 }
@@ -80,7 +85,7 @@ func compileRule(sig model.Signal, r Rule) (*compiledRule, error) {
 		for _, v := range vals {
 			cr.set[strings.TrimSpace(v)] = true
 		}
-	case "gt", "gte", "lt", "lte":
+	case opGt, opGte, opLt, opLte:
 		n, err := parseNumber(r.Value, cr.isDurMs)
 		if err != nil {
 			return nil, fmt.Errorf("field %s: %w", r.Field, err)
@@ -146,7 +151,7 @@ func (c *compiledRule) matchOne(x any) bool {
 		return strings.HasPrefix(str(x), c.rule.Value)
 	case "contains":
 		return strings.Contains(str(x), c.rule.Value)
-	case "gt", "gte", "lt", "lte":
+	case opGt, opGte, opLt, opLte:
 		n, ok := num(x)
 		if !ok {
 			return false
@@ -154,7 +159,7 @@ func (c *compiledRule) matchOne(x any) bool {
 		switch c.rule.Op {
 		case "gt":
 			return n > c.num
-		case "gte":
+		case opGte:
 			return n >= c.num
 		case "lt":
 			return n < c.num
@@ -224,9 +229,11 @@ func attrAccessor(get func(*model.View) []*attrKV, key string) accessor {
 func fieldAccessor(sig model.Signal, field string) (accessor, error) {
 	switch {
 	case strings.HasPrefix(field, "resource."):
-		return attrAccessor(func(v *model.View) []*attrKV { return v.Resource.GetAttributes() }, strings.TrimPrefix(field, "resource.")), nil
+		return attrAccessor(func(v *model.View) []*attrKV { return v.Resource.GetAttributes() },
+			strings.TrimPrefix(field, "resource.")), nil
 	case strings.HasPrefix(field, "scope.attributes."):
-		return attrAccessor(func(v *model.View) []*attrKV { return v.Scope.GetAttributes() }, strings.TrimPrefix(field, "scope.attributes.")), nil
+		return attrAccessor(func(v *model.View) []*attrKV { return v.Scope.GetAttributes() },
+			strings.TrimPrefix(field, "scope.attributes.")), nil
 	case strings.HasPrefix(field, "attributes."):
 		return attrAccessor(func(v *model.View) []*attrKV { return v.Attrs }, strings.TrimPrefix(field, "attributes.")), nil
 	}
@@ -253,14 +260,14 @@ func signalFields(sig model.Signal) map[string]accessor {
 	switch sig {
 	case model.Traces:
 		return map[string]accessor{
-			"name": func(v *model.View) []any { return one(v.Name) },
-			"kind": func(v *model.View) []any { return one(enumValue(v.Type)) },
+			fieldName: func(v *model.View) []any { return one(v.Name) },
+			"kind":    func(v *model.View) []any { return one(enumValue(v.Type)) },
 			"status.code": func(v *model.View) []any {
 				return one(enumValue(strings.TrimPrefix(v.Span().GetStatus().GetCode().String(), "STATUS_CODE_")))
 			},
 			"status.message": func(v *model.View) []any { return nonEmpty(v.Span().GetStatus().GetMessage()) },
-			"trace_id":       func(v *model.View) []any { return nonEmpty(hexID(v.Span().GetTraceId())) },
-			"span_id":        func(v *model.View) []any { return nonEmpty(hexID(v.Span().GetSpanId())) },
+			fieldTraceID:     func(v *model.View) []any { return nonEmpty(hexID(v.Span().GetTraceId())) },
+			fieldSpanID:      func(v *model.View) []any { return nonEmpty(hexID(v.Span().GetSpanId())) },
 			"parent_span_id": func(v *model.View) []any { return nonEmpty(hexID(v.Span().GetParentSpanId())) },
 			"duration": func(v *model.View) []any {
 				sp := v.Span()
@@ -270,7 +277,7 @@ func signalFields(sig model.Signal) map[string]accessor {
 				return one(float64(sp.GetEndTimeUnixNano()-sp.GetStartTimeUnixNano()) / 1e6)
 			},
 			"event.name": func(v *model.View) []any {
-				var out []any
+				out := make([]any, 0, len(v.Span().GetEvents()))
 				for _, e := range v.Span().GetEvents() {
 					out = append(out, e.GetName())
 				}
@@ -279,7 +286,7 @@ func signalFields(sig model.Signal) map[string]accessor {
 		}
 	case model.Metrics:
 		return map[string]accessor{
-			"name":               func(v *model.View) []any { return one(v.Name) },
+			fieldName:            func(v *model.View) []any { return one(v.Name) },
 			"metric.name":        func(v *model.View) []any { return one(v.Name) },
 			"metric.type":        func(v *model.View) []any { return one(enumValue(v.Type)) },
 			"metric.unit":        func(v *model.View) []any { return nonEmpty(v.Metric().GetUnit()) },
@@ -297,10 +304,10 @@ func signalFields(sig model.Signal) map[string]accessor {
 			"severity_number": func(v *model.View) []any { return one(float64(v.Log().GetSeverityNumber())) },
 			"severity_text":   func(v *model.View) []any { return nonEmpty(v.Log().GetSeverityText()) },
 			"body":            func(v *model.View) []any { return nonEmpty(model.AnyToString(v.Log().GetBody())) },
-			"name":            func(v *model.View) []any { return nonEmpty(v.Name) },
+			fieldName:         func(v *model.View) []any { return nonEmpty(v.Name) },
 			"event_name":      func(v *model.View) []any { return nonEmpty(v.Log().GetEventName()) },
-			"trace_id":        func(v *model.View) []any { return nonEmpty(hexID(v.Log().GetTraceId())) },
-			"span_id":         func(v *model.View) []any { return nonEmpty(hexID(v.Log().GetSpanId())) },
+			fieldTraceID:      func(v *model.View) []any { return nonEmpty(hexID(v.Log().GetTraceId())) },
+			fieldSpanID:       func(v *model.View) []any { return nonEmpty(hexID(v.Log().GetSpanId())) },
 		}
 	}
 	return nil
@@ -351,3 +358,14 @@ func (f *Filter) Match(v *model.View) bool {
 	}
 	return false
 }
+
+// fieldName and the comparison operators, used in several places.
+const (
+	fieldName    = "name"
+	fieldSpanID  = "span_id"
+	fieldTraceID = "trace_id"
+	opGt         = "gt"
+	opGte        = "gte"
+	opLt         = "lt"
+	opLte        = "lte"
+)

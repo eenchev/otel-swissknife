@@ -167,7 +167,7 @@ func Default() *Config {
 		},
 		// Localhost by default: captured data can contain secrets.
 		UI:           UI{Listen: "127.0.0.1:8080"},
-		ResponseMode: "primary",
+		ResponseMode: ModePrimary,
 	}
 }
 
@@ -177,7 +177,10 @@ var envRe = regexp.MustCompile(`\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)\}`)
 func Load(path string) (*Config, error) {
 	cfg := Default()
 	if path == "" {
-		return cfg, cfg.Validate()
+		if err := cfg.Validate(); err != nil {
+			return nil, err
+		}
+		return cfg, nil
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -191,7 +194,10 @@ func Load(path string) (*Config, error) {
 	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	return cfg, cfg.Validate()
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	return cfg, nil
 }
 
 // AddForward adds a destination from a URL such as grpc://host:4317,
@@ -199,14 +205,16 @@ func Load(path string) (*Config, error) {
 func (c *Config) AddForward(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
-		return fmt.Errorf("--forward %q: want grpc://host:port, grpcs://host:port, http://host:port or https://host[/path]", raw)
+		return fmt.Errorf(
+			"--forward %q: want grpc://host:port, grpcs://host:port, http://host:port or https://host[/path]", raw,
+		)
 	}
 	d := Destination{Name: fmt.Sprintf("forward-%d", len(c.Destinations)+1)}
 	switch u.Scheme {
-	case "grpc":
-		d.Protocol, d.Endpoint, d.TLS.Insecure = "grpc", u.Host, true
+	case ProtocolGRPC:
+		d.Protocol, d.Endpoint, d.TLS.Insecure = ProtocolGRPC, u.Host, true
 	case "grpcs":
-		d.Protocol, d.Endpoint = "grpc", u.Host
+		d.Protocol, d.Endpoint = ProtocolGRPC, u.Host
 	case "http", "https":
 		d.Protocol, d.Endpoint = "http/protobuf", raw
 	default:
@@ -220,8 +228,8 @@ func (c *Config) AddForward(raw string) error {
 func (c *Config) Validate() error {
 	switch c.ResponseMode {
 	case "":
-		c.ResponseMode = "primary"
-	case "async", "primary":
+		c.ResponseMode = ModePrimary
+	case ModeAsync, ModePrimary:
 	default:
 		return fmt.Errorf("response_mode must be async or primary, got %q", c.ResponseMode)
 	}
@@ -259,13 +267,13 @@ func (t *Telemetry) validate() error {
 		t.Logs.Format = "text"
 	}
 	if t.Logs.Format != "text" && t.Logs.Format != "json" {
-		return fmt.Errorf("telemetry.logs.format must be text or json")
+		return errors.New("telemetry.logs.format must be text or json")
 	}
 	if t.Metrics.Prometheus.Path == "" {
 		t.Metrics.Prometheus.Path = "/metrics"
 	}
 	if !strings.HasPrefix(t.Metrics.Prometheus.Path, "/") || strings.HasPrefix(t.Metrics.Prometheus.Path, "/api/") {
-		return fmt.Errorf("telemetry.metrics.prometheus.path must start with / and not be under /api/")
+		return errors.New("telemetry.metrics.prometheus.path must start with / and not be under /api/")
 	}
 	orDefault(&t.Metrics.Interval, Duration(30*time.Second))
 	for _, d := range []*Destination{t.Logs.OTLP, t.Metrics.OTLP} {
@@ -302,7 +310,7 @@ func (c *Config) validateDestinations() error {
 	if primaries > 1 {
 		return errors.New("at most one destination can be primary")
 	}
-	if c.ResponseMode == "primary" && primaries == 0 && len(c.Destinations) > 0 {
+	if c.ResponseMode == ModePrimary && primaries == 0 && len(c.Destinations) > 0 {
 		// Default the first destination to primary.
 		c.Destinations[0].Primary = true
 	}
@@ -439,8 +447,8 @@ func (d *Destination) normalizeEndpoint() error {
 func (d *Destination) normalizeProtocol() error {
 	switch d.Protocol {
 	case "":
-		d.Protocol = "grpc"
-	case "grpc", "http/protobuf", "http/json":
+		d.Protocol = ProtocolGRPC
+	case ProtocolGRPC, "http/protobuf", "http/json":
 	case "http":
 		d.Protocol = "http/protobuf"
 	default:
@@ -453,3 +461,10 @@ func (d *Destination) normalizeProtocol() error {
 	}
 	return nil
 }
+
+// Response modes and the gRPC protocol name.
+const (
+	ModePrimary  = "primary"
+	ModeAsync    = "async"
+	ProtocolGRPC = "grpc"
+)

@@ -16,15 +16,15 @@ import (
 // inspection. Run with: go test ./internal/e2e -bench . -benchmem
 func BenchmarkHandle(b *testing.B) {
 	n := start(b, "async")
-	var spans []*tracepb.Span
-	for i := 0; i < 100; i++ {
+	spans := make([]*tracepb.Span, 0, 100)
+	for i := range 100 {
 		spans = append(spans, testutil.Span(byte(i), byte(i), 0, "op", 0, 1, false, testutil.Str("k", "v")))
 	}
 	req := testutil.Traces("svc", spans...)
 	raw, _ := proto.Marshal(req)
 	b.SetBytes(int64(len(raw)))
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		msg := model.NewRequest(model.Traces)
 		_ = proto.Unmarshal(raw, msg)
 		n.p.Handle(model.Traces, msg, raw, pipeline.Meta{Transport: "grpc", Size: len(raw)})

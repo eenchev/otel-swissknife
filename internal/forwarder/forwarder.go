@@ -94,10 +94,10 @@ type destStats struct {
 	started   time.Time
 }
 
-func newSender(cfg config.Destination) (sender, error) {
+func newSender(ctx context.Context, cfg config.Destination) (sender, error) {
 	switch {
 	case cfg.LoadBalance != nil:
-		return newLBSender(cfg)
+		return newLBSender(ctx, cfg)
 	case cfg.Protocol == "grpc":
 		return newGRPCSender(cfg)
 	case cfg.Protocol == "http/protobuf", cfg.Protocol == "http/json":
@@ -107,15 +107,16 @@ func newSender(cfg config.Destination) (sender, error) {
 }
 
 func newDestination(cfg config.Destination) (*Destination, error) {
-	s, err := newSender(cfg)
+	ctx, cancel := context.WithCancel(context.Background())
+	s, err := newSender(ctx, cfg)
 	if err != nil {
+		cancel()
 		return nil, fmt.Errorf("destination %q: %w", cfg.Name, err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
 	d := &Destination{cfg: cfg, sender: s, queue: make(chan *job, cfg.Queue.Size), ctx: ctx, cancel: cancel}
 	d.st.started = time.Now()
 	d.primary.Store(cfg.Primary)
-	for i := 0; i < cfg.Queue.Workers; i++ {
+	for range cfg.Queue.Workers {
 		d.wg.Add(1)
 		go d.worker()
 	}
@@ -153,8 +154,10 @@ func (d *Destination) drop(j *job, why string) {
 	j.p.Request.Set(d.cfg.Name, res)
 	d.setErr("dropped: " + why)
 	if j.reply != nil {
-		j.reply <- Outcome{Destination: d.cfg.Name, Protocol: d.cfg.Protocol, Result: res, GRPCCode: -1,
-			Retryable: true, ErrorMessage: "otel-swissknife: destination " + d.cfg.Name + " " + why}
+		j.reply <- Outcome{
+			Destination: d.cfg.Name, Protocol: d.cfg.Protocol, Result: res, GRPCCode: -1,
+			Retryable: true, ErrorMessage: "otel-swissknife: destination " + d.cfg.Name + " " + why,
+		}
 	}
 }
 
@@ -207,7 +210,9 @@ func (d *Destination) sendWithRetry(p *Payload) Outcome {
 		}
 		d.st.retries.Add(1)
 		d.setErr(out.Error + " (retrying)")
-		p.Request.Set(d.cfg.Name, flow.Result{State: flow.StatePending, Error: "retrying: " + out.Error, Attempts: attempts, At: time.Now()})
+		p.Request.Set(d.cfg.Name, flow.Result{
+			State: flow.StatePending, Error: "retrying: " + out.Error, Attempts: attempts, At: time.Now(),
+		})
 		select {
 		case <-time.After(wait):
 		case <-d.ctx.Done():
@@ -379,7 +384,7 @@ func (m *Manager) Mode() string {
 // SetMode switches the response mode at runtime.
 func (m *Manager) SetMode(mode string) error {
 	if mode != "primary" && mode != "async" {
-		return fmt.Errorf("mode must be primary or async")
+		return errors.New("mode must be primary or async")
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -551,7 +556,7 @@ func SendOnce(ctx context.Context, cfg config.Destination, p *Payload) Outcome {
 	if err := cfg.Normalize(); err != nil {
 		return Outcome{Destination: cfg.Name, GRPCCode: -1, Result: flow.Result{State: flow.StateError, Error: err.Error()}}
 	}
-	s, err := newSender(cfg)
+	s, err := newSender(ctx, cfg)
 	if err != nil {
 		return Outcome{Destination: cfg.Name, GRPCCode: -1, Result: flow.Result{State: flow.StateError, Error: err.Error()}}
 	}

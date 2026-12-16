@@ -2,6 +2,7 @@ package capture
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -218,16 +219,19 @@ func newSession(spec Spec) (*Session, error) {
 		spec.Limits.MaxItems = defaultMaxItems
 	}
 	if spec.Limits.MaxItems > 1_000_000 {
-		return nil, fmt.Errorf("limits.max_items must be at most 1000000")
+		return nil, errors.New("limits.max_items must be at most 1000000")
 	}
 	sm, err := newSampler(spec.Signal, spec.Sampling)
-	if err != nil {
+	if err != nil && !errors.Is(err, errNoSampling) {
 		return nil, err
 	}
 	if strings.TrimSpace(spec.Name) == "" {
 		spec.Name = spec.ID
 	}
-	return &Session{spec: spec, filter: f, sampler: sm, created: time.Now(), ring: make([]*Record, spec.Limits.MaxItems)}, nil
+	return &Session{
+		spec: spec, filter: f, sampler: sm, created: time.Now(),
+		ring: make([]*Record, spec.Limits.MaxItems),
+	}, nil
 }
 
 // wants reports whether the session keeps this item. It counts matches.
@@ -278,8 +282,10 @@ type Info struct {
 func (s *Session) Info() Info {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	info := Info{Spec: s.spec, Tail: s.tail, Created: s.created, Buffered: s.size, Capacity: len(s.ring),
-		Matched: s.matched, Stored: s.stored, Skipped: s.skipped, KeptRatio: 1}
+	info := Info{
+		Spec: s.spec, Tail: s.tail, Created: s.created, Buffered: s.size, Capacity: len(s.ring),
+		Matched: s.matched, Stored: s.stored, Skipped: s.skipped, KeptRatio: 1,
+	}
 	if s.matched > 0 {
 		info.KeptRatio = float64(s.stored) / float64(s.matched)
 	}
@@ -304,7 +310,7 @@ func (s *Session) records() []*Record {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make([]*Record, 0, s.size)
-	for i := 0; i < s.size; i++ {
+	for i := range s.size {
 		idx := (s.next - 1 - i + len(s.ring)) % len(s.ring)
 		out = append(out, s.ring[idx])
 	}
@@ -344,23 +350,8 @@ func (s *Session) Find(q Query) Page {
 	text := strings.ToLower(strings.TrimSpace(q.Text))
 	page := Page{Items: []*Record{}, Total: len(recs)}
 	for _, r := range recs {
-		if q.Before != 0 && r.Seq >= q.Before {
+		if !q.matches(r, text) {
 			continue
-		}
-		if q.TraceID != "" && !strings.EqualFold(r.TraceID, q.TraceID) {
-			continue
-		}
-		if q.Errors && !r.Error {
-			continue
-		}
-		if q.Status != "" && r.Status() != q.Status {
-			continue
-		}
-		if text != "" {
-			b, _ := json.Marshal(r)
-			if !strings.Contains(strings.ToLower(string(b)), text) {
-				continue
-			}
 		}
 		if len(page.Items) == q.Limit {
 			page.NextBefore = page.Items[len(page.Items)-1].Seq
@@ -393,4 +384,20 @@ func (s savedRecord) MarshalJSON() ([]byte, error) {
 	out = append(out, `,"otlp":`...)
 	out = append(out, s.OTLP...)
 	return append(out, '}'), nil
+}
+
+// matches reports whether r passes the query's filters; text is the
+// lower-cased search text.
+func (q Query) matches(r *Record, text string) bool {
+	switch {
+	case q.Before != 0 && r.Seq >= q.Before,
+		q.TraceID != "" && !strings.EqualFold(r.TraceID, q.TraceID),
+		q.Errors && !r.Error,
+		q.Status != "" && r.Status() != q.Status:
+		return false
+	case text == "":
+		return true
+	}
+	b, err := json.Marshal(r)
+	return err == nil && strings.Contains(strings.ToLower(string(b)), text)
 }

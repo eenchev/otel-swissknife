@@ -115,7 +115,7 @@ func (s *Sender) Send(ctx context.Context, req SendRequest) (*Result, error) {
 		return nil, err
 	}
 	res.Target, res.Protocol = dest.Name, dest.Protocol
-	if req.Route == "proxy" {
+	if req.Route == routeProxy {
 		res.Target = "proxy pipeline"
 	}
 	marker := map[string][]string{MarkerHeader: {strconv.FormatUint(res.ID, 10)}}
@@ -132,11 +132,13 @@ func (s *Sender) Send(ctx context.Context, req SendRequest) (*Result, error) {
 			}
 		}
 		var a Attempt
-		if req.Route == "proxy" {
+		if req.Route == routeProxy {
 			a = s.viaProxy(ctx, req.Signal, msg, raw, marker)
 		} else {
-			a = attempt(forwarder.SendOnce(ctx, dest, &forwarder.Payload{Signal: req.Signal, Msg: msg, Raw: raw, Headers: marker,
-				Items: res.Items, Request: flow.NewRequest(req.Signal, "composer", "", "", len(raw), res.Items)}))
+			a = attempt(forwarder.SendOnce(ctx, dest, &forwarder.Payload{
+				Signal: req.Signal, Msg: msg, Raw: raw, Headers: marker,
+				Items: res.Items, Request: flow.NewRequest(req.Signal, "composer", "", "", len(raw), res.Items),
+			}))
 		}
 		a.Seq = i
 		res.Attempts = append(res.Attempts, a)
@@ -166,7 +168,7 @@ func (req *SendRequest) normalize() error {
 	if req.Route == "" {
 		req.Route = "direct"
 	}
-	if req.Route != "direct" && req.Route != "proxy" {
+	if req.Route != "direct" && req.Route != routeProxy {
 		return errors.New(`route must be "direct" or "proxy"`)
 	}
 	return nil
@@ -174,7 +176,7 @@ func (req *SendRequest) normalize() error {
 
 // target resolves where a direct send goes; a proxy send has none.
 func (s *Sender) target(req SendRequest) (config.Destination, error) {
-	if req.Route == "proxy" {
+	if req.Route == routeProxy {
 		return config.Destination{}, nil
 	}
 	switch {
@@ -189,28 +191,34 @@ func (s *Sender) target(req SendRequest) (config.Destination, error) {
 		if d.Name == "" {
 			d.Name = "ad-hoc"
 		}
-		return d, d.Normalize()
+		if err := d.Normalize(); err != nil {
+			return d, err
+		}
+		return d, nil
 	}
 	return config.Destination{}, errors.New("target: give a destination name or an ad-hoc endpoint")
 }
 
 // build resolves the placeholders for send number i and applies the edits.
-func build(req SendRequest, i int) (proto.Message, []byte, error) {
+func build(req SendRequest, i int) (msg proto.Message, raw []byte, err error) {
 	text, err := Resolve(req.OTLP, i, time.Now())
 	if err != nil {
 		return nil, nil, err
 	}
-	msg := model.NewRequest(req.Signal)
+	msg = model.NewRequest(req.Signal)
 	if err := otlpjson.Unmarshal([]byte(text), msg); err != nil {
 		return nil, nil, fmt.Errorf("request is not valid OTLP/JSON for %s: %w", req.Signal, err)
 	}
 	Apply(msg, req.Edits)
-	raw, err := proto.Marshal(msg)
+	raw, err = proto.Marshal(msg)
 	return msg, raw, err
 }
 
 func attempt(o forwarder.Outcome) Attempt {
-	a := Attempt{Destination: o.Destination, State: o.State, Code: o.Code, Error: o.Error, Rejected: o.Rejected, LatencyMs: o.LatencyMs}
+	a := Attempt{
+		Destination: o.Destination, State: o.State, Code: o.Code, Error: o.Error,
+		Rejected: o.Rejected, LatencyMs: o.LatencyMs,
+	}
 	if o.State == flow.StatePartial {
 		a.PartialMsg = o.ErrorMessage
 	}
@@ -222,10 +230,14 @@ func attempt(o forwarder.Outcome) Attempt {
 
 // viaProxy puts the request through the pipeline like received traffic
 // and waits (up to 30 s) for every destination to answer.
-func (s *Sender) viaProxy(ctx context.Context, sig model.Signal, msg proto.Message, raw []byte, headers map[string][]string) Attempt {
+func (s *Sender) viaProxy(
+	ctx context.Context, sig model.Signal, msg proto.Message, raw []byte, headers map[string][]string,
+) Attempt {
 	t0 := time.Now()
-	req, reply := s.P.Handle(sig, msg, raw, pipeline.Meta{Transport: "composer", Peer: "composer", UserAgent: "otel-swissknife composer",
-		Headers: headers, Size: len(raw)})
+	req, reply := s.P.Handle(sig, msg, raw, pipeline.Meta{
+		Transport: "composer", Peer: "composer", UserAgent: "otel-swissknife composer",
+		Headers: headers, Size: len(raw),
+	})
 	if reply != nil {
 		select {
 		case <-reply:
@@ -236,8 +248,10 @@ func (s *Sender) viaProxy(ctx context.Context, sig model.Signal, msg proto.Messa
 	for req.Overall() == flow.StatePending && time.Now().Before(deadline) && ctx.Err() == nil {
 		time.Sleep(50 * time.Millisecond)
 	}
-	a := Attempt{Destination: "all destinations", State: req.Overall(), RequestID: req.ID,
-		LatencyMs: float64(time.Since(t0).Microseconds()) / 1000}
+	a := Attempt{
+		Destination: "all destinations", State: req.Overall(), RequestID: req.ID,
+		LatencyMs: float64(time.Since(t0).Microseconds()) / 1000,
+	}
 	var errs []string
 	for _, r := range req.Results() {
 		if r.Error != "" {
@@ -251,7 +265,9 @@ func (s *Sender) viaProxy(ctx context.Context, sig model.Signal, msg proto.Messa
 
 // describe returns the URL, the headers sent (secrets redacted) and a
 // command line that reproduces the request.
-func describe(d config.Destination, sig model.Signal, msg proto.Message, marker map[string][]string) (string, map[string]string, string) {
+func describe(
+	d config.Destination, sig model.Signal, msg proto.Message, marker map[string][]string,
+) (addr string, sent map[string]string, command string) {
 	h := map[string][]string{}
 	for k, v := range d.Headers {
 		h[strings.ToLower(k)] = []string{v}
@@ -310,3 +326,6 @@ func truncate(s string, n int) string {
 	}
 	return s[:n] + "…"
 }
+
+// routeProxy sends a composed request through the proxy pipeline.
+const routeProxy = "proxy"

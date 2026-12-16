@@ -12,10 +12,10 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"time"
 
-	"github.com/eenchev/otel-swissknife/internal/numutil"
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
@@ -27,6 +27,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/eenchev/otel-swissknife/internal/numutil"
 )
 
 func main() {
@@ -128,32 +130,38 @@ func httpSend(base string) sendFunc {
 	}
 }
 
-func (g *gen) send(ctx context.Context, send sendFunc, sig string) error {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	switch sig {
-	case "traces":
-		return send(ctx, "/opentelemetry.proto.collector.trace.v1.TraceService/Export", g.traces(), &coltracepb.ExportTraceServiceResponse{})
-	case "metrics":
-		return send(ctx, "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export", g.metrics(), &colmetricspb.ExportMetricsServiceResponse{})
-	case "logs":
-		return send(ctx, "/opentelemetry.proto.collector.logs.v1.LogsService/Export", g.logs(), &collogspb.ExportLogsServiceResponse{})
-	}
-	return fmt.Errorf("unknown signal %q", sig)
-}
-
 type gen struct {
 	batch  int
 	errPct float64
 	n      int64
 }
 
-var services = []string{"checkout", "cart", "payments", "frontend"}
-var routes = []string{"/api/cart", "/api/checkout", "/api/pay", "/health"}
+func (g *gen) send(ctx context.Context, send sendFunc, sig string) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	switch sig {
+	case "traces":
+		return send(ctx, "/opentelemetry.proto.collector.trace.v1.TraceService/Export",
+			g.traces(), &coltracepb.ExportTraceServiceResponse{})
+	case "metrics":
+		return send(ctx, "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export",
+			g.metrics(), &colmetricspb.ExportMetricsServiceResponse{})
+	case "logs":
+		return send(ctx, "/opentelemetry.proto.collector.logs.v1.LogsService/Export",
+			g.logs(), &collogspb.ExportLogsServiceResponse{})
+	}
+	return fmt.Errorf("unknown signal %q", sig)
+}
+
+var (
+	services = []string{"checkout", "cart", "payments", "frontend"}
+	routes   = []string{"/api/cart", "/api/checkout", "/api/pay", "/health"}
+)
 
 func str(k, v string) *commonpb.KeyValue {
 	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
 }
+
 func num(k string, v int64) *commonpb.KeyValue {
 	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: v}}}
 }
@@ -161,15 +169,17 @@ func id(n int) []byte     { b := make([]byte, n); _, _ = rand.Read(b); return b 
 func pick[T any](s []T) T { return s[numutil.IntN(len(s))] }
 
 func resource() *resourcepb.Resource {
-	return &resourcepb.Resource{Attributes: []*commonpb.KeyValue{str("service.name", pick(services)), str("deployment.environment", "dev")}}
+	return &resourcepb.Resource{Attributes: []*commonpb.KeyValue{
+		str("service.name", pick(services)), str("deployment.environment", "dev"),
+	}}
 }
 
 var scope = &commonpb.InstrumentationScope{Name: "otlpgen", Version: "1"}
 
 func (g *gen) traces() *coltracepb.ExportTraceServiceRequest {
-	var spans []*tracepb.Span
+	spans := make([]*tracepb.Span, 0, 2*g.batch)
 	now := time.Now()
-	for i := 0; i < g.batch; i++ {
+	for range g.batch {
 		tid, root := id(16), id(8)
 		start := now.Add(-time.Duration(numutil.IntN(500)+50) * time.Millisecond)
 		status := &tracepb.Status{Code: tracepb.Status_STATUS_CODE_OK}
@@ -180,52 +190,78 @@ func (g *gen) traces() *coltracepb.ExportTraceServiceRequest {
 		}
 		route := pick(routes)
 		spans = append(spans,
-			&tracepb.Span{TraceId: tid, SpanId: root, Name: "GET " + route, Kind: tracepb.Span_SPAN_KIND_SERVER,
+			&tracepb.Span{
+				TraceId: tid, SpanId: root, Name: "GET " + route, Kind: tracepb.Span_SPAN_KIND_SERVER,
 				StartTimeUnixNano: uint64(start.UnixNano()), EndTimeUnixNano: uint64(now.UnixNano()), Status: status,
-				Attributes: []*commonpb.KeyValue{str("http.route", route), num("http.response.status_code", code)}},
-			&tracepb.Span{TraceId: tid, SpanId: id(8), ParentSpanId: root, Name: "SELECT orders", Kind: tracepb.Span_SPAN_KIND_CLIENT,
-				StartTimeUnixNano: uint64(start.Add(5 * time.Millisecond).UnixNano()), EndTimeUnixNano: uint64(start.Add(30 * time.Millisecond).UnixNano()),
-				Attributes: []*commonpb.KeyValue{str("db.system", "postgresql")}})
+				Attributes: []*commonpb.KeyValue{str("http.route", route), num("http.response.status_code", code)},
+			},
+			&tracepb.Span{
+				TraceId: tid, SpanId: id(8), ParentSpanId: root, Name: "SELECT orders", Kind: tracepb.Span_SPAN_KIND_CLIENT,
+				StartTimeUnixNano: uint64(start.Add(5 * time.Millisecond).UnixNano()),
+				EndTimeUnixNano:   uint64(start.Add(30 * time.Millisecond).UnixNano()),
+				Attributes:        []*commonpb.KeyValue{str("db.system", "postgresql")},
+			})
 	}
-	return &coltracepb.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{{Resource: resource(),
-		ScopeSpans: []*tracepb.ScopeSpans{{Scope: scope, Spans: spans}}}}}
+	return &coltracepb.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{{
+		Resource:   resource(),
+		ScopeSpans: []*tracepb.ScopeSpans{{Scope: scope, Spans: spans}},
+	}}}
 }
 
 func (g *gen) metrics() *colmetricspb.ExportMetricsServiceRequest {
 	now := uint64(time.Now().UnixNano())
 	g.n += int64(g.batch)
-	var gauge, sum []*metricspb.NumberDataPoint
-	var hist []*metricspb.HistogramDataPoint
-	for i := 0; i < g.batch; i++ {
+	gauge, sum := make([]*metricspb.NumberDataPoint, 0, g.batch), make([]*metricspb.NumberDataPoint, 0, g.batch)
+	hist := make([]*metricspb.HistogramDataPoint, 0, g.batch)
+	for range g.batch {
 		attrs := []*commonpb.KeyValue{str("http.route", pick(routes))}
-		gauge = append(gauge, &metricspb.NumberDataPoint{Attributes: attrs, TimeUnixNano: now, Value: &metricspb.NumberDataPoint_AsDouble{AsDouble: numutil.Float64() * 100}})
-		sum = append(sum, &metricspb.NumberDataPoint{Attributes: attrs, TimeUnixNano: now, Value: &metricspb.NumberDataPoint_AsInt{AsInt: g.n}})
+		gauge = append(gauge, &metricspb.NumberDataPoint{
+			Attributes: attrs, TimeUnixNano: now,
+			Value: &metricspb.NumberDataPoint_AsDouble{AsDouble: numutil.Float64() * 100},
+		})
+		sum = append(sum, &metricspb.NumberDataPoint{
+			Attributes: attrs, TimeUnixNano: now, Value: &metricspb.NumberDataPoint_AsInt{AsInt: g.n},
+		})
 		s := numutil.Float64() * 1000
-		hist = append(hist, &metricspb.HistogramDataPoint{Attributes: attrs, TimeUnixNano: now, Count: 4, Sum: &s,
-			ExplicitBounds: []float64{10, 100, 500}, BucketCounts: []uint64{1, 1, 1, 1}})
+		hist = append(hist, &metricspb.HistogramDataPoint{
+			Attributes: attrs, TimeUnixNano: now, Count: 4, Sum: &s,
+			ExplicitBounds: []float64{10, 100, 500}, BucketCounts: []uint64{1, 1, 1, 1},
+		})
 	}
-	return &colmetricspb.ExportMetricsServiceRequest{ResourceMetrics: []*metricspb.ResourceMetrics{{Resource: resource(),
+	return &colmetricspb.ExportMetricsServiceRequest{ResourceMetrics: []*metricspb.ResourceMetrics{{
+		Resource: resource(),
 		ScopeMetrics: []*metricspb.ScopeMetrics{{Scope: scope, Metrics: []*metricspb.Metric{
-			{Name: "system.cpu.utilization", Unit: "%", Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: gauge}}},
-			{Name: "http.server.requests", Unit: "{request}", Data: &metricspb.Metric_Sum{Sum: &metricspb.Sum{IsMonotonic: true,
-				AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE, DataPoints: sum}}},
+			{
+				Name: "system.cpu.utilization", Unit: "%",
+				Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: gauge}},
+			},
+			{Name: "http.server.requests", Unit: "{request}", Data: &metricspb.Metric_Sum{Sum: &metricspb.Sum{
+				IsMonotonic:            true,
+				AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE, DataPoints: sum,
+			}}},
 			{Name: "http.server.duration", Unit: "ms", Data: &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{
-				AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_DELTA, DataPoints: hist}}},
-		}}}}}}
+				AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_DELTA, DataPoints: hist,
+			}}},
+		}}},
+	}}}
 }
 
 func (g *gen) logs() *collogspb.ExportLogsServiceRequest {
-	var recs []*logspb.LogRecord
+	recs := make([]*logspb.LogRecord, 0, g.batch)
 	now := uint64(time.Now().UnixNano())
-	for i := 0; i < g.batch; i++ {
+	for range g.batch {
 		sev, text, body := logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "INFO", "request handled"
 		if numutil.Float64()*100 < g.errPct {
 			sev, text, body = logspb.SeverityNumber_SEVERITY_NUMBER_ERROR, "ERROR", "payment failed: card declined"
 		}
-		recs = append(recs, &logspb.LogRecord{TimeUnixNano: now, ObservedTimeUnixNano: now, SeverityNumber: sev, SeverityText: text,
+		recs = append(recs, &logspb.LogRecord{
+			TimeUnixNano: now, ObservedTimeUnixNano: now, SeverityNumber: sev, SeverityText: text,
 			Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: body}}, TraceId: id(16), SpanId: id(8),
-			Attributes: []*commonpb.KeyValue{str("http.route", pick(routes)), str("user.id", fmt.Sprint(numutil.IntN(100)))}})
+			Attributes: []*commonpb.KeyValue{str("http.route", pick(routes)), str("user.id", strconv.Itoa(numutil.IntN(100)))},
+		})
 	}
-	return &collogspb.ExportLogsServiceRequest{ResourceLogs: []*logspb.ResourceLogs{{Resource: resource(),
-		ScopeLogs: []*logspb.ScopeLogs{{Scope: scope, LogRecords: recs}}}}}
+	return &collogspb.ExportLogsServiceRequest{ResourceLogs: []*logspb.ResourceLogs{{
+		Resource:  resource(),
+		ScopeLogs: []*logspb.ScopeLogs{{Scope: scope, LogRecords: recs}},
+	}}}
 }

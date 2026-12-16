@@ -28,12 +28,12 @@ const SelfMarker = "self"
 
 // send exports one request; failures go to stderr, never to slog (that
 // would feed the log exporter with its own errors).
-func send(cfg config.Destination, sig model.Signal, msg proto.Message) {
+func send(ctx context.Context, cfg config.Destination, sig model.Signal, msg proto.Message) {
 	raw, err := proto.Marshal(msg)
 	if err != nil {
 		return
 	}
-	out := forwarder.SendOnce(context.Background(), cfg, &forwarder.Payload{
+	out := forwarder.SendOnce(ctx, cfg, &forwarder.Payload{
 		Signal: sig, Msg: msg, Raw: raw, Items: model.CountItems(msg),
 		Headers: map[string][]string{forwarder.MarkerHeader: {SelfMarker}},
 		Request: flow.NewRequest(sig, "self", "", "", len(raw), 0),
@@ -44,7 +44,9 @@ func send(cfg config.Destination, sig model.Signal, msg proto.Message) {
 }
 
 // ExportMetrics pushes the self metrics every interval until ctx is done.
-func ExportMetrics(ctx context.Context, cfg config.Destination, interval time.Duration, collect func() []*Family, version string) {
+func ExportMetrics(
+	ctx context.Context, cfg config.Destination, interval time.Duration, collect func() []*Family, version string,
+) {
 	cfg.Name = "self-metrics"
 	start := time.Now()
 	t := time.NewTicker(interval)
@@ -52,10 +54,10 @@ func ExportMetrics(ctx context.Context, cfg config.Destination, interval time.Du
 	for {
 		select {
 		case <-ctx.Done():
-			send(cfg, model.Metrics, ToOTLP(collect(), start, time.Now(), version))
+			send(context.WithoutCancel(ctx), cfg, model.Metrics, ToOTLP(collect(), start, time.Now(), version))
 			return
 		case <-t.C:
-			send(cfg, model.Metrics, ToOTLP(collect(), start, time.Now(), version))
+			send(ctx, cfg, model.Metrics, ToOTLP(collect(), start, time.Now(), version))
 		}
 	}
 }
@@ -107,10 +109,14 @@ func (b *batcher) run() {
 		if len(buf) == 0 {
 			return
 		}
-		send(b.cfg, model.Logs, &collogspb.ExportLogsServiceRequest{ResourceLogs: []*logspb.ResourceLogs{{
-			Resource:  Resource(b.version),
-			ScopeLogs: []*logspb.ScopeLogs{{Scope: &commonpb.InstrumentationScope{Name: "otel-swissknife", Version: b.version}, LogRecords: buf}},
-		}}})
+		req := &collogspb.ExportLogsServiceRequest{ResourceLogs: []*logspb.ResourceLogs{{
+			Resource: Resource(b.version),
+			ScopeLogs: []*logspb.ScopeLogs{{
+				Scope:      &commonpb.InstrumentationScope{Name: "otel-swissknife", Version: b.version},
+				LogRecords: buf,
+			}},
+		}}}
+		send(context.Background(), b.cfg, model.Logs, req)
 		buf = nil
 	}
 	for {
@@ -148,7 +154,7 @@ type teeHandler struct {
 	group   string
 }
 
-func (t *teeHandler) Enabled(ctx context.Context, l slog.Level) bool { return l >= t.level }
+func (t *teeHandler) Enabled(_ context.Context, l slog.Level) bool { return l >= t.level }
 
 func (t *teeHandler) Handle(ctx context.Context, r slog.Record) error {
 	err := t.console.Handle(ctx, r)

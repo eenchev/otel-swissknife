@@ -59,11 +59,14 @@ func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, request
 	if workers <= 0 {
 		workers = 2
 	}
-	p := &Pipeline{Stats: st, Captures: cm, Forward: fm, Requests: map[model.Signal]*flow.Log{}, jobs: make(chan job, 4096)}
+	p := &Pipeline{
+		Stats: st, Captures: cm, Forward: fm,
+		Requests: map[model.Signal]*flow.Log{}, jobs: make(chan job, 4096),
+	}
 	for _, s := range model.AllSignals {
 		p.Requests[s] = flow.NewLog(requestLog)
 	}
-	for i := 0; i < workers; i++ {
+	for range workers {
 		p.wg.Add(1)
 		go p.worker()
 	}
@@ -75,16 +78,17 @@ func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, request
 func (p *Pipeline) InspectionDropped() uint64 { return p.dropped.Load() }
 
 // InspectionQueue returns the current depth and capacity of the queue.
-func (p *Pipeline) InspectionQueue() (int, int) { return len(p.jobs), cap(p.jobs) }
+func (p *Pipeline) InspectionQueue() (depth, capacity int) { return len(p.jobs), cap(p.jobs) }
 
 // Handle processes one decoded request. raw is the protobuf encoding as
 // received, or nil. In primary response mode the returned channel delivers
 // the primary destination's answer.
-func (p *Pipeline) Handle(sig model.Signal, msg proto.Message, raw []byte, meta Meta) (*flow.Request, <-chan forwarder.Outcome) {
-	req := flow.NewRequest(sig, meta.Transport, meta.Peer, meta.UserAgent, meta.Size, model.CountItems(msg))
+func (p *Pipeline) Handle(
+	sig model.Signal, msg proto.Message, raw []byte, meta Meta,
+) (req *flow.Request, reply <-chan forwarder.Outcome) {
+	req = flow.NewRequest(sig, meta.Transport, meta.Peer, meta.UserAgent, meta.Size, model.CountItems(msg))
 	req.Headers = flow.Redact(meta.Headers)
 	p.Requests[sig].Add(req)
-	var reply <-chan forwarder.Outcome
 	if meta.SelfTelemetry {
 		meta.NoCapture = true
 	} else {

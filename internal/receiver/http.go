@@ -56,7 +56,7 @@ func (r *Receivers) httpExport(w http.ResponseWriter, req *http.Request, sig mod
 		writeStatus(w, isJSON, code, err.Error())
 		return
 	}
-	msg := newRequest(sig)
+	msg := model.NewRequest(sig)
 	var raw []byte
 	if isJSON {
 		err = otlpjson.Unmarshal(data, msg)
@@ -79,7 +79,7 @@ func (r *Receivers) httpExport(w http.ResponseWriter, req *http.Request, sig mod
 		NoCapture: marked, SelfTelemetry: marked && len(marker) > 0 && marker[0] == "self",
 	})
 	out, err := wait(req.Context(), reply)
-	if err != nil {
+	if err != nil && !errors.Is(err, errNoPrimary) {
 		return // client went away
 	}
 	writeOutcome(w, isJSON, sig, out)
@@ -89,7 +89,7 @@ var errTooLarge = errors.New("request too large")
 
 // readBody reads the (possibly gzip) body, at most maxBytes after
 // decompression. On error it also returns the HTTP status to answer.
-func readBody(w http.ResponseWriter, req *http.Request, maxBytes int64) ([]byte, int, error) {
+func readBody(w http.ResponseWriter, req *http.Request, maxBytes int64) (data []byte, status int, err error) {
 	var body io.Reader = http.MaxBytesReader(w, req.Body, maxBytes)
 	switch strings.ToLower(req.Header.Get("Content-Encoding")) {
 	case "", "identity":
@@ -103,7 +103,7 @@ func readBody(w http.ResponseWriter, req *http.Request, maxBytes int64) ([]byte,
 	default:
 		return nil, http.StatusUnsupportedMediaType, errors.New("unsupported content encoding")
 	}
-	data, err := io.ReadAll(body)
+	data, err = io.ReadAll(body)
 	if err == nil && int64(len(data)) > maxBytes {
 		err = errTooLarge
 	}
@@ -134,7 +134,7 @@ func writeOutcome(w http.ResponseWriter, isJSON bool, sig model.Signal, out *for
 // httpError maps a failed primary outcome to the HTTP status the client
 // gets: the backend's own status for HTTP backends, mapped for gRPC ones
 // (per the OTLP spec's retryable codes).
-func httpError(o *forwarder.Outcome) (int, string) {
+func httpError(o *forwarder.Outcome) (status int, message string) {
 	msg := o.ErrorMessage
 	if msg == "" {
 		msg = o.Error
@@ -157,11 +157,12 @@ func httpError(o *forwarder.Outcome) (int, string) {
 		return http.StatusGatewayTimeout, msg
 	case codes.Unavailable, codes.Aborted:
 		return http.StatusServiceUnavailable, msg
+	default:
+		if o.GRPCCode < 0 { // network error or dropped
+			return http.StatusServiceUnavailable, msg
+		}
+		return http.StatusInternalServerError, msg
 	}
-	if o.GRPCCode < 0 { // network error or dropped
-		return http.StatusServiceUnavailable, msg
-	}
-	return http.StatusInternalServerError, msg
 }
 
 func writeMessage(w http.ResponseWriter, isJSON bool, code int, m proto.Message) {

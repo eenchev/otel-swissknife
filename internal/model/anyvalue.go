@@ -3,6 +3,7 @@ package model
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"strconv"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -51,7 +52,10 @@ func AnyToString(v *commonpb.AnyValue) string {
 	case *commonpb.AnyValue_DoubleValue:
 		return strconv.FormatFloat(x.DoubleValue, 'g', -1, 64)
 	}
-	b, _ := json.Marshal(AnyToGo(v))
+	b, err := json.Marshal(AnyToGo(v))
+	if err != nil {
+		return fmt.Sprint(AnyToGo(v))
+	}
 	return string(b)
 }
 

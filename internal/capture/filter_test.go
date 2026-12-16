@@ -65,7 +65,7 @@ func TestFilterMetricsAndLogs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []bool
+	got := make([]bool, 0, len(dps))
 	for _, v := range dps {
 		got = append(got, f.Match(v))
 	}

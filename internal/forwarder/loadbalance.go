@@ -33,16 +33,16 @@ type lbSender struct {
 	wg       sync.WaitGroup
 }
 
-func newLBSender(cfg config.Destination) (*lbSender, error) {
+func newLBSender(ctx context.Context, cfg config.Destination) (*lbSender, error) {
 	l := &lbSender{cfg: cfg, backends: map[string]sender{}, stop: make(chan struct{})}
 	lb := cfg.LoadBalance
 	if lb.DNS != "" {
-		if err := l.resolve(); err != nil {
+		if err := l.resolve(ctx); err != nil {
 			// Start anyway; the backends may appear later.
-			slog.Warn("load balancer DNS lookup failed", "destination", cfg.Name, "dns", lb.DNS, "err", err)
+			slog.WarnContext(ctx, "load balancer DNS lookup failed", "destination", cfg.Name, "dns", lb.DNS, "err", err)
 		}
 		l.wg.Add(1)
-		go l.refresh()
+		go l.refresh(ctx)
 	} else if err := l.setEndpoints(lb.Endpoints); err != nil {
 		return nil, err
 	}
@@ -93,7 +93,7 @@ func (l *lbSender) setEndpoints(eps []string) error {
 	return nil
 }
 
-func (l *lbSender) resolve() error {
+func (l *lbSender) resolve(ctx context.Context) error {
 	dns := l.cfg.LoadBalance.DNS
 	scheme := ""
 	if i := strings.Index(dns, "://"); i >= 0 {
@@ -103,7 +103,7 @@ func (l *lbSender) resolve() error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	ips, err := net.DefaultResolver.LookupHost(ctx, host)
 	if err != nil {
@@ -116,7 +116,7 @@ func (l *lbSender) resolve() error {
 	return l.setEndpoints(eps)
 }
 
-func (l *lbSender) refresh() {
+func (l *lbSender) refresh(ctx context.Context) {
 	defer l.wg.Done()
 	t := time.NewTicker(l.cfg.LoadBalance.DNSInterval.D())
 	defer t.Stop()
@@ -124,9 +124,11 @@ func (l *lbSender) refresh() {
 		select {
 		case <-l.stop:
 			return
+		case <-ctx.Done():
+			return
 		case <-t.C:
-			if err := l.resolve(); err != nil {
-				slog.Warn("load balancer DNS lookup failed", "destination", l.cfg.Name, "err", err)
+			if err := l.resolve(ctx); err != nil {
+				slog.WarnContext(ctx, "load balancer DNS lookup failed", "destination", l.cfg.Name, "err", err)
 			}
 		}
 	}
@@ -169,7 +171,10 @@ func (l *lbSender) send(ctx context.Context, p *Payload) Outcome {
 	order, backends := l.order, l.backends
 	l.mu.RUnlock()
 	if len(order) == 0 {
-		return Outcome{GRPCCode: -1, Retryable: true, Result: flow.Result{State: flow.StateError, Error: "no backends (load balancer)"}}
+		return Outcome{
+			GRPCCode: -1, Retryable: true,
+			Result: flow.Result{State: flow.StateError, Error: "no backends (load balancer)"},
+		}
 	}
 	if l.cfg.LoadBalance.Routing == "round_robin" || len(order) == 1 {
 		e := order[(l.rr.Add(1)-1)%numutil.U64(int64(len(order)))]
@@ -187,7 +192,10 @@ func (l *lbSender) send(ctx context.Context, p *Payload) Outcome {
 	}
 	results := make(chan backendOutcome, len(groups))
 	for e, views := range groups {
-		sub := &Payload{Signal: p.Signal, Msg: model.BuildRequest(p.Signal, views), Headers: p.Headers, Items: len(views), Request: p.Request}
+		sub := &Payload{
+			Signal: p.Signal, Msg: model.BuildRequest(p.Signal, views), Headers: p.Headers,
+			Items: len(views), Request: p.Request,
+		}
 		go func(e string) { results <- backendOutcome{e, backends[e].send(ctx, sub)} }(e)
 	}
 	outs := make([]backendOutcome, 0, len(groups))
@@ -253,7 +261,7 @@ func (l *lbSender) close() error {
 	l.wg.Wait()
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	var errs []error
+	errs := make([]error, 0, len(l.backends))
 	for _, s := range l.backends {
 		errs = append(errs, s.close())
 	}
