@@ -128,11 +128,35 @@ func getJSON(t *testing.T, url string, v any) {
 
 func postJSON(t *testing.T, url string, body any) (code int, respBody []byte) {
 	t.Helper()
-	b, err := json.Marshal(body)
+	return sendJSON(t, http.MethodPost, url, body)
+}
+
+func putJSON(t *testing.T, url string, body any) (code int, respBody []byte) {
+	t.Helper()
+	return sendJSON(t, http.MethodPut, url, body)
+}
+
+func deleteReq(t *testing.T, url string) (code int, respBody []byte) {
+	t.Helper()
+	return sendJSON(t, http.MethodDelete, url, nil)
+}
+
+func sendJSON(t *testing.T, method, url string, body any) (code int, respBody []byte) {
+	t.Helper()
+	var r io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), method, url, r)
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := http.Post(url, "application/json", bytes.NewReader(b))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

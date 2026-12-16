@@ -32,6 +32,13 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
 
 export function UnsavedBanner({ live }: { live: boolean }): JSX.Element | null {
   const [st] = usePoll(() => api<ConfigFile>("/config/file"), [], 5000, live);
+  if (st?.autosave_error) {
+    return (
+      <Banner error>
+        Autosave failed: {st.autosave_error}. <a href="#/settings">Review and save</a>
+      </Banner>
+    );
+  }
   if (!st?.modified) {
     return null;
   }
@@ -54,7 +61,44 @@ function FileState({ st }: { st: ConfigFile }): JSX.Element {
   if (st.changed_on_disk) {
     return <Pill state="error">changed on disk</Pill>;
   }
-  return st.modified ? <Pill state="warn">unsaved changes</Pill> : <Pill state="ok">saved</Pill>;
+  if (st.modified) {
+    return <Pill state="warn">unsaved changes</Pill>;
+  }
+  return <Pill state="ok">{st.autosave ? "saved (autosave)" : "saved"}</Pill>;
+}
+
+// AutosaveToggle turns autosave on or off; the file keeps the setting.
+export function AutosaveToggle(props: { st: ConfigFile; onDone: () => void }): JSX.Element {
+  const { st } = props;
+  const [error, setError] = useState<string | null>(null);
+  const toggle = (enabled: boolean): void => {
+    setError(null);
+    api("/config/autosave", { method: "PUT", body: { enabled } }).then(
+      props.onDone,
+      (e: unknown) => {
+        setError(message(e));
+      },
+    );
+  };
+  return (
+    <div>
+      <label class="check">
+        <input
+          type="checkbox"
+          checked={st.autosave}
+          disabled={!st.path || !st.writable}
+          onChange={(e) => {
+            toggle(e.currentTarget.checked);
+          }}
+        />{" "}
+        autosave: write every change in the UI to the file right away
+      </label>
+      {st.autosave_error && (
+        <Banner error>The last autosave failed: {st.autosave_error}. Save or reload below.</Banner>
+      )}
+      <ErrorBanner text={error} />
+    </div>
+  );
 }
 
 function Diff({ st }: { st: ConfigFile }): JSX.Element {
@@ -216,9 +260,12 @@ export function ConfigFileCard(props: { live: boolean; onReloaded: () => void })
           previous file as .bak. Captures and other settings are not changed.
         </div>
         {st.path ? (
-          <div>
-            File: <span class="mono">{st.path}</span>
-          </div>
+          <>
+            <div>
+              File: <span class="mono">{st.path}</span>
+            </div>
+            <AutosaveToggle st={st} onDone={reload} />
+          </>
         ) : (
           <label class="field">
             Started without --config. Save to

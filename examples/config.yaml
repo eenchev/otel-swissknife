@@ -4,6 +4,9 @@ receivers:
   http: { listen: 0.0.0.0:4318, max_request_mib: 16 }
 ui:
   listen: 127.0.0.1:8080
+# autosave: write UI changes to receivers and destinations back to this
+# file at once (false: they wait for "Save to config file").
+config: { autosave: false }
 
 # primary: the exporter waits for the primary backend and gets its answer.
 # async: the exporter gets OK at once.

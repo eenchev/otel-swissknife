@@ -9,6 +9,7 @@ function file(p: Partial<ConfigFile>): ConfigFile {
     writable: true,
     changed_on_disk: false,
     modified: true,
+    autosave: false,
     diff: [
       { op: " ", text: "destinations:" },
       { op: "+", text: "  - name: mirror" },
@@ -68,5 +69,27 @@ describe("ConfigFileCard", () => {
     await waitFor(() => {
       expect(screen.getByText("Save to config file").closest("button")?.disabled).toBe(true);
     });
+  });
+
+  it("turns autosave on", async () => {
+    const calls = mockFetch({
+      "/api/v1/config/file": { body: file({}) },
+      "/api/v1/config/autosave": { body: file({ autosave: true, modified: false }) },
+    });
+    render(<ConfigFileCard live={false} onReloaded={() => undefined} />);
+    fireEvent.click(await screen.findByLabelText(/autosave/));
+    await waitFor(() => {
+      expect(calls).toContain("PUT /api/v1/config/autosave");
+    });
+  });
+
+  it("shows a failed autosave", async () => {
+    mockFetch({
+      "/api/v1/config/file": {
+        body: file({ autosave: true, autosave_error: "the config file changed on disk" }),
+      },
+    });
+    render(<ConfigFileCard live={false} onReloaded={() => undefined} />);
+    await screen.findByText(/The last autosave failed: the config file changed on disk/);
   });
 });
