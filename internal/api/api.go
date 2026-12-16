@@ -64,6 +64,9 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/v1/meta/{signal}", s.meta)
 	h("GET /api/v1/checks/{signal}", s.checks)
 	h("DELETE /api/v1/checks/{signal}", s.resetChecks)
+	h("GET /api/v1/cardinality", s.cardinality)
+	h("GET /api/v1/cardinality/metric", s.cardinalityMetric)
+	h("DELETE /api/v1/cardinality", s.resetCardinality)
 
 	h("GET /api/v1/captures", s.listCaptures)
 	h("POST /api/v1/captures", s.createCapture)
@@ -234,6 +237,23 @@ func (s *Server) resetChecks(r *http.Request) (any, error) {
 		return nil, err
 	}
 	s.P.Checks[sig].Reset()
+	return map[string]bool{"ok": true}, nil
+}
+
+func (s *Server) cardinality(*http.Request) (any, error) { return s.P.Cardinality.Overview(), nil }
+
+// cardinalityMetric takes the metric in ?name=, as names may hold "/".
+func (s *Server) cardinalityMetric(r *http.Request) (any, error) {
+	name := r.URL.Query().Get("name")
+	d, ok := s.P.Cardinality.Detail(name)
+	if !ok {
+		return nil, httpError{http.StatusNotFound, fmt.Sprintf("metric %q not seen", name)}
+	}
+	return d, nil
+}
+
+func (s *Server) resetCardinality(*http.Request) (any, error) {
+	s.P.Cardinality.Reset()
 	return map[string]bool{"ok": true}, nil
 }
 

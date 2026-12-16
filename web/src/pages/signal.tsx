@@ -9,19 +9,25 @@ import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { AttrStat, AttrStats, Count, HistoryPoint, Signal, SignalDetail } from "../lib/types";
 import { Captures } from "./captures";
+import { Cardinality } from "./cardinality";
 import { Checks } from "./checks";
 import { Requests } from "./requests";
 
-type Tab = "captures" | "requests" | "breakdown" | "checks";
-const TABS = [
+type Tab = "captures" | "requests" | "breakdown" | "checks" | "cardinality";
+const TABS: readonly (readonly [Tab, string])[] = [
   ["captures", "Captured items"],
   ["requests", "Requests & backend answers"],
   ["breakdown", "Breakdown"],
   ["checks", "Checks"],
-] as const;
+];
+const METRIC_TABS = [...TABS, ["cardinality", "Cardinality"] as const];
+
+function tabsFor(s: Signal): readonly (readonly [Tab, string])[] {
+  return s === "metrics" ? METRIC_TABS : TABS;
+}
 
 function isTab(s: string | null): s is Tab {
-  return TABS.some(([k]) => k === s);
+  return METRIC_TABS.some(([k]) => k === s);
 }
 
 export function SignalPage(props: {
@@ -37,13 +43,14 @@ export function SignalPage(props: {
     <div class="stack">
       <SignalStats signal={signal} d={detail} />
       <div class="spread">
-        <Seg options={TABS} value={tab} onChange={setTab} />
+        <Seg options={tabsFor(signal)} value={tab} onChange={setTab} />
       </div>
       {tab === "captures" && (
         <Captures signal={signal} initial={query.get("capture")} live={live} />
       )}
       {tab === "requests" && <Requests signal={signal} live={live} />}
       {tab === "checks" && <Checks signal={signal} live={live} />}
+      {tab === "cardinality" && signal === "metrics" && <Cardinality live={live} />}
       {tab === "breakdown" && detail && <Breakdown signal={signal} d={detail} live={live} />}
     </div>
   );
