@@ -710,3 +710,14 @@ pre.diff .del {
   border-radius: 2px 2px 0 0;
   background: var(--accent);
 }
+
+.conn-hint {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--warn);
+  background: var(--warn-bg);
+  font-size: 0.9em;
+}
+.cert {
+  margin: 6px 0 0 12px;
+}

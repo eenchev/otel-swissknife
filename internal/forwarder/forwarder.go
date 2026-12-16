@@ -649,3 +649,19 @@ func (blackhole) send(context.Context, *Payload) Outcome {
 }
 
 func (blackhole) close() error { return nil }
+
+// Probe sends one empty export request of sig to cfg's endpoint, without
+// faults or load balancing, and returns the answer. Backends accept an
+// empty request, so it checks the protocol, the path and the auth headers
+// without sending data.
+func Probe(ctx context.Context, cfg config.Destination, sig model.Signal) Outcome {
+	cfg.Faults, cfg.LoadBalance = nil, nil
+	s, err := baseSender(ctx, cfg)
+	if err != nil {
+		return Outcome{
+			Result: flow.Result{State: flow.StateError, Error: err.Error()}, GRPCCode: -1, ErrorMessage: err.Error(),
+		}
+	}
+	defer func() { _ = s.close() }()
+	return s.send(ctx, &Payload{Signal: sig, Msg: model.NewRequest(sig)})
+}

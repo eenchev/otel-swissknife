@@ -2,6 +2,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { ConnTestResult, useConnTest } from "../components/connTest";
 import { ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
 import { parseHeaders, splitList } from "../lib/format";
@@ -119,6 +120,7 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
   const [lb, setLb] = useState<LBForm>(() => lbForm(spec));
   const [headers, setHeaders] = useState(() => headersText(spec));
   const [error, setError] = useState<string | null>(null);
+  const conn = useConnTest();
   const set = (p: Partial<DestConfig>): void => {
     setF({ ...f, ...p });
   };
@@ -148,19 +150,7 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
       <div class="stack">
         <NameType f={f} set={set} editing={!!spec} />
         {f.type === "blackhole" && <BlackholeFields f={f} set={set} />}
-        {f.type === "kafka" && (
-          <>
-            <KafkaFields
-              k={f.kafka ?? blankKafka()}
-              set={(kafka) => {
-                set({ kafka });
-              }}
-            />
-            <div class="inline">
-              <PrimaryCheck f={f} set={set} />
-            </div>
-          </>
-        )}
+        {f.type === "kafka" && <KafkaDestFields f={f} set={set} />}
         {f.type !== "blackhole" && f.type !== "kafka" && (
           <OTLPFields
             f={f}
@@ -188,8 +178,17 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
           <button class="primary" onClick={() => void save()}>
             {spec ? "Save" : "Add"}
           </button>
+          <button
+            onClick={() => {
+              conn.test(toBody(f, lb, headers, spec));
+            }}
+          >
+            Test connection
+          </button>
           <button onClick={onClose}>Cancel</button>
         </div>
+        <ErrorBanner text={conn.error} />
+        {conn.report && <ConnTestResult report={conn.report} />}
       </div>
     </div>
   );
@@ -235,6 +234,22 @@ function BlackholeFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
         A black hole accepts everything and sends nothing. As primary, exporters always get OK; data
         is still counted and captured.
       </div>
+      <div class="inline">
+        <PrimaryCheck f={f} set={set} />
+      </div>
+    </>
+  );
+}
+
+function KafkaDestFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
+  return (
+    <>
+      <KafkaFields
+        k={f.kafka ?? blankKafka()}
+        set={(kafka) => {
+          set({ kafka });
+        }}
+      />
       <div class="inline">
         <PrimaryCheck f={f} set={set} />
       </div>

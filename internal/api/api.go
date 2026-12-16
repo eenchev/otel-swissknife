@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/conntest"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -83,6 +85,7 @@ func (s *Server) Handler() http.Handler {
 
 	h("GET /api/v1/destinations", s.listDestinations)
 	h("POST /api/v1/destinations", s.autosaved(s.createDestination))
+	h("POST /api/v1/destinations/test", s.testDestination)
 	h("PUT /api/v1/destinations/{name}", s.autosaved(s.updateDestination))
 	h("DELETE /api/v1/destinations/{name}", s.autosaved(s.deleteDestination))
 	h("POST /api/v1/destinations/{name}/{action}", s.autosaved(s.destinationAction))
@@ -488,7 +491,20 @@ func (s *Server) updateDestination(r *http.Request) (any, error) {
 	if err := decode(r, &d); err != nil {
 		return nil, err
 	}
-	// Headers shown as <redacted> keep their current value.
+	s.keepSecrets(name, &d)
+	st, err := s.P.Forward.Update(name, d)
+	if err != nil && !errors.Is(err, forwarder.ErrNotFound) {
+		return nil, badRequest(err)
+	}
+	return st, err
+}
+
+// testTimeout bounds a connection test.
+const testTimeout = 20 * time.Second
+
+// keepSecrets gives header values and the Kafka password shown as
+// <redacted> the current value of destination name.
+func (s *Server) keepSecrets(name string, d *config.Destination) {
 	for _, cur := range s.P.Forward.Configs() {
 		if cur.Name == name {
 			for k, v := range d.Headers {
@@ -499,11 +515,25 @@ func (s *Server) updateDestination(r *http.Request) (any, error) {
 			keepKafkaPassword(d.Kafka, cur.Kafka)
 		}
 	}
-	st, err := s.P.Forward.Update(name, d)
-	if err != nil && !errors.Is(err, forwarder.ErrNotFound) {
+}
+
+// testDestination checks the connection to a destination config, saved
+// or not, step by step.
+func (s *Server) testDestination(r *http.Request) (any, error) {
+	var d config.Destination
+	if err := decode(r, &d); err != nil {
+		return nil, err
+	}
+	if d.Name == "" {
+		d.Name = "test"
+	}
+	s.keepSecrets(d.Name, &d)
+	if err := d.Normalize(); err != nil {
 		return nil, badRequest(err)
 	}
-	return st, err
+	ctx, cancel := context.WithTimeout(r.Context(), testTimeout)
+	defer cancel()
+	return conntest.Run(ctx, d), nil
 }
 
 func (s *Server) deleteDestination(r *http.Request) (any, error) {

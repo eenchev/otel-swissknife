@@ -358,3 +358,35 @@ export interface CardAttribute {
 export interface CardDetail extends CardMetric {
   keys: CardAttribute[];
 }
+
+export interface TLSInfo {
+  version: string;
+  cipher: string;
+  server_name: string;
+  alpn?: string;
+  client_cert_requested: boolean;
+  client_cert_sent: boolean;
+  chain: {
+    subject: string;
+    issuer: string;
+    dns_names?: string[];
+    not_before: string;
+    not_after: string;
+  }[];
+}
+
+export interface ConnStep {
+  name: string;
+  target: string;
+  status: "ok" | "warn" | "fail" | "skip";
+  ms: number;
+  detail?: string;
+  hint?: string;
+  tls?: TLSInfo;
+}
+
+export interface ConnReport {
+  destination: string;
+  ok: boolean;
+  steps: ConnStep[];
+}
