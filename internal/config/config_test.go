@@ -101,7 +101,22 @@ func TestExampleConfig(t *testing.T) {
 	if err := c.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Destinations) != 3 || len(c.Captures) != 2 || c.Destinations[1].Headers["authorization"] != "Bearer x" {
+	if len(c.Destinations) != 4 || len(c.Captures) != 2 || c.Destinations[1].Headers["authorization"] != "Bearer x" {
 		t.Fatalf("unexpected config: %+v", c)
+	}
+}
+
+func TestBlackhole(t *testing.T) {
+	c := Default()
+	if err := c.AddForward("blackhole"); err != nil {
+		t.Fatal(err)
+	}
+	d := c.Destinations[0]
+	if d.Type != TypeBlackhole || d.Protocol != TypeBlackhole || !d.Primary || len(d.Signals) != 3 {
+		t.Errorf("black hole destination %+v", d)
+	}
+	bad := Destination{Name: "x", Type: "nope"}
+	if err := bad.Normalize(); err == nil {
+		t.Error("unknown type accepted")
 	}
 }

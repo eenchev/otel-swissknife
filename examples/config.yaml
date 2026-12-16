@@ -22,6 +22,9 @@ destinations:
     headers:
       authorization: Bearer ${env:MIRROR_TOKEN}
     retry: { initial: 1s, max: 30s, max_elapsed: 5m } # mirrors retry by default
+  - name: drain
+    type: blackhole # sends nothing, always answers OK; make it primary to test an exporter without a backend
+    disabled: true
   - name: sharded
     disabled: true
     protocol: grpc

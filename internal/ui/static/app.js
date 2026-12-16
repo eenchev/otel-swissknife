@@ -198,7 +198,7 @@ function DestTable({ dests, actions }) {
     <thead><tr><th>Name</th><th>Endpoint</th><th>Signals</th><th>Health</th><th class="num">Sent</th><th class="num">Failed</th><th class="num">Dropped</th><th class="num">Retries</th><th class="num">Queue</th><th class="num">Avg latency</th>${actions && html`<th></th>`}</tr></thead>
     <tbody>${dests.map((d) => html`<tr>
       <td><b>${d.config.name}</b>${d.config.primary && html` <${Pill} state="ok">primary<//>`}</td>
-      <td><span class="mono">${d.config.loadbalance ? (d.config.loadbalance.dns ? "dns:" + d.config.loadbalance.dns : "load balanced") : d.config.endpoint}</span>
+      <td><span class="mono">${d.config.loadbalance ? (d.config.loadbalance.dns ? "dns:" + d.config.loadbalance.dns : "load balanced") : d.config.type === "blackhole" ? "black hole" : d.config.endpoint}</span>
         <div class="hint">${d.config.protocol}${d.config.loadbalance ? " · by " + d.config.loadbalance.routing + " · " + (d.backends || []).length + " backends" : ""}</div>
         ${d.backends && html`<div class="hint mono">${d.backends.join(", ")}</div>`}</td>
       <td class="small">${d.config.signals.join(", ")}</td>
@@ -697,6 +697,15 @@ function DestForm({ spec, onClose, onSaved }) {
     });
     const body = { ...f, headers };
     delete body.loadbalance;
+    if (f.type === "blackhole") {
+      try {
+        const bh = { name: f.name, type: "blackhole", signals: f.signals, primary: f.primary };
+        if (spec) await api(`/destinations/${spec.name}`, { method: "PUT", body: bh });
+        else await api(`/destinations`, { method: "POST", body: bh });
+        onSaved();
+      } catch (e) { setError(e.message); }
+      return;
+    }
     if (lbOn) {
       body.loadbalance = { routing: lb.routing, endpoints: lb.endpointsText.split("\n").map((x) => x.trim()).filter(Boolean) };
       if (lb.dns) { body.loadbalance.dns = lb.dns; delete body.loadbalance.endpoints; }
@@ -716,6 +725,24 @@ function DestForm({ spec, onClose, onSaved }) {
     <div class="stack">
       <div class="form-grid">
         <label class="field">Name<input value=${f.name} disabled=${!!spec} onInput=${(e) => set({ name: e.target.value })} placeholder="e.g. prod-collector" /></label>
+        <label class="field">Type<select value=${f.type || ""} onChange=${(e) => set({ type: e.target.value, protocol: e.target.value === "blackhole" ? "grpc" : f.protocol })}>
+          <option value="">OTLP backend</option><option value="blackhole">black hole (send nothing, always answer OK)</option></select></label>
+      </div>
+      ${f.type === "blackhole" ? html`<div class="hint">A black hole accepts everything and sends nothing. As primary, exporters always get OK; data is still counted and captured.</div>
+        <div class="inline">
+          ${SIGNALS.map((s) => html`<label class="check"><input type="checkbox" checked=${f.signals.includes(s)} onChange=${(e) => set({ signals: e.target.checked ? [...f.signals, s] : f.signals.filter((x) => x !== s) })} /> ${s}</label>`)}
+          <label class="check"><input type="checkbox" checked=${f.primary} onChange=${(e) => set({ primary: e.target.checked })} /> primary (clients get its answer)</label>
+        </div>` : html`<${OTLPFields} f=${f} set=${set} lbOn=${lbOn} setLbOn=${setLbOn} lb=${lb} setLb=${setLb} headersText=${headersText} setHT=${setHT} retryVal=${retryVal} />`}
+      ${spec && html`<div class="hint">Saving restarts the destination; requests still queued for it are dropped. Header values shown as &lt;redacted&gt; keep their current value.</div>`}
+      ${error && html`<div class="banner error">${error}</div>`}
+      <div class="inline"><button class="primary" onClick=${save}>${spec ? "Save" : "Add"}</button><button onClick=${onClose}>Cancel</button></div>
+    </div>
+  </div>`;
+}
+
+function OTLPFields({ f, set, lbOn, setLbOn, lb, setLb, headersText, setHT, retryVal }) {
+  return html`<div class="stack">
+      <div class="form-grid">
         <label class="field">Protocol<select value=${f.protocol} onChange=${(e) => set({ protocol: e.target.value })}><option>grpc</option><option>http/protobuf</option><option>http/json</option></select></label>
         ${!lbOn && html`<label class="field" style="grid-column:span 2">Endpoint<input class="mono" value=${f.endpoint} onInput=${(e) => set({ endpoint: e.target.value })} placeholder=${f.protocol === "grpc" ? "collector:4317" : "http://collector:4318"} /></label>`}
         <label class="field">Compression<select value=${f.compression || "none"} onChange=${(e) => set({ compression: e.target.value })}><option>none</option><option>gzip</option></select></label>
@@ -744,11 +771,7 @@ function DestForm({ spec, onClose, onSaved }) {
         <label class="field" style="grid-column:span 2">Headers (one "key: value" per line)<textarea rows="3" value=${headersText} onInput=${(e) => setHT(e.target.value)} placeholder="x-api-key: ..."></textarea></label>
         <label class="field" style="grid-column:span 2">Forward inbound headers (comma separated)<input class="mono" value=${Array.isArray(f.forward_headers) ? (f.forward_headers || []).join(", ") : f.forward_headers} onInput=${(e) => set({ forward_headers: e.target.value })} placeholder="authorization" /></label>
       </div>
-      ${spec && html`<div class="hint">Saving restarts the destination; requests still queued for it are dropped. Header values shown as &lt;redacted&gt; keep their current value.</div>`}
-      ${error && html`<div class="banner error">${error}</div>`}
-      <div class="inline"><button class="primary" onClick=${save}>${spec ? "Save" : "Add"}</button><button onClick=${onClose}>Cancel</button></div>
-    </div>
-  </div>`;
+    </div>`;
 }
 
 // ---------- receivers & settings ----------

@@ -268,6 +268,9 @@ func (s *Sender) viaProxy(
 func describe(
 	d config.Destination, sig model.Signal, msg proto.Message, marker map[string][]string,
 ) (addr string, sent map[string]string, command string) {
+	if d.Type == config.TypeBlackhole {
+		return "black hole (nothing is sent)", map[string]string{}, ""
+	}
 	h := map[string][]string{}
 	for k, v := range d.Headers {
 		h[strings.ToLower(k)] = []string{v}
