@@ -27,6 +27,10 @@ spec:
         # Rolls the pod when the config changes.
         checksum/config: {{ toYaml .Values.config | sha256sum }}
         {{- end }}
+        {{- if .Values.inlineFiles.files }}
+        # Rolls the pod when an inline file changes.
+        checksum/files: {{ toYaml .Values.inlineFiles.files | sha256sum }}
+        {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -74,9 +78,15 @@ spec:
             - name: ui
               containerPort: {{ .Values.ports.ui }}
               protocol: TCP
-          {{- with .Values.extraEnv }}
+          {{- if or .Values.env .Values.extraEnv }}
           env:
+            {{- range $name, $value := .Values.env }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
           {{- with .Values.envFrom }}
           envFrom:
@@ -110,6 +120,19 @@ spec:
             - name: data
               mountPath: {{ .Values.persistence.mountPath }}
             {{- end }}
+            {{- range .Values.mountFiles }}
+            - name: file-{{ .name }}
+              mountPath: {{ .mountPath }}
+              {{- with .subPath }}
+              subPath: {{ . }}
+              {{- end }}
+              readOnly: true
+            {{- end }}
+            {{- if .Values.inlineFiles.files }}
+            - name: inline-files
+              mountPath: {{ .Values.inlineFiles.mountPath }}
+              readOnly: true
+            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -125,6 +148,34 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: {{ .Values.persistence.existingClaim | default (include "otel-swissknife.fullname" .) }}
+        {{- end }}
+        {{- range .Values.mountFiles }}
+        {{- if eq (len (compact (list .secret .configMap))) 1 | not }}
+        {{- fail (printf "mountFiles %s: set exactly one of secret or configMap" .name) }}
+        {{- end }}
+        - name: file-{{ .name }}
+          {{- if .secret }}
+          secret:
+            secretName: {{ .secret }}
+          {{- else }}
+          configMap:
+            name: {{ .configMap }}
+          {{- end }}
+            {{- with .items }}
+            items:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+            {{- with .defaultMode }}
+            defaultMode: {{ . }}
+            {{- end }}
+            {{- if .optional }}
+            optional: true
+            {{- end }}
+        {{- end }}
+        {{- if .Values.inlineFiles.files }}
+        - name: inline-files
+          secret:
+            secretName: {{ include "otel-swissknife.fullname" . }}-files
         {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}

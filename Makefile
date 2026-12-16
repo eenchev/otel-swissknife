@@ -90,6 +90,8 @@ helm-test:
 	@# values.schema.json must refuse unknown values and wrong types.
 	! helm template test $(CHART) --set replicaCount=2 > /dev/null 2>&1
 	! helm template test $(CHART) --set ports.ui=0 > /dev/null 2>&1
+	! helm template test $(CHART) --set-json 'extraVolumeMounts=[{"name":"x"}]' > /dev/null 2>&1
+	! helm template test $(CHART) --set-json 'mountFiles=[{"name":"x","mountPath":"/x","secret":"a","configMap":"b"}]' > /dev/null 2>&1
 	sh tools/check-artifacthub.sh
 
 docker:

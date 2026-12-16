@@ -55,8 +55,24 @@
     },
     "existingConfigMap": { "type": "string" },
     "extraArgs": { "type": "array", "items": { "type": "string" } },
-    "extraEnv": { "type": "array", "items": { "type": "object" } },
-    "envFrom": { "type": "array", "items": { "type": "object" } },
+    "env": {
+      "type": "object",
+      "description": "Plain environment variables: name to value.",
+      "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+      "additionalProperties": { "type": ["string", "number", "boolean"] }
+    },
+    "extraEnv": {
+      "type": "array",
+      "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } } }
+    },
+    "envFrom": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": { "prefix": { "type": "string" }, "secretRef": { "type": "object" }, "configMapRef": { "type": "object" } }
+      }
+    },
     "service": {
       "type": "object",
       "additionalProperties": false,
@@ -141,8 +157,56 @@
     "affinity": { "type": "object" },
     "topologySpreadConstraints": { "type": "array", "items": { "type": "object" } },
     "priorityClassName": { "type": "string" },
-    "extraVolumes": { "type": "array", "items": { "type": "object" } },
-    "extraVolumeMounts": { "type": "array", "items": { "type": "object" } }
+    "mountFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "mountPath"],
+        "oneOf": [{ "required": ["secret"] }, { "required": ["configMap"] }],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,56}[a-z0-9])?$" },
+          "secret": { "type": "string", "minLength": 1 },
+          "configMap": { "type": "string", "minLength": 1 },
+          "mountPath": { "type": "string", "pattern": "^/" },
+          "subPath": { "type": "string", "minLength": 1 },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["key", "path"],
+              "properties": { "key": { "type": "string" }, "path": { "type": "string" }, "mode": { "type": "integer" } }
+            }
+          },
+          "defaultMode": { "type": "integer", "minimum": 0, "maximum": 511 },
+          "optional": { "type": "boolean" }
+        }
+      }
+    },
+    "inlineFiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mountPath": { "type": "string", "pattern": "^/" },
+        "files": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[-._a-zA-Z0-9]+$" },
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "extraVolumes": {
+      "type": "array",
+      "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } } }
+    },
+    "extraVolumeMounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "mountPath"],
+        "properties": { "name": { "type": "string", "minLength": 1 }, "mountPath": { "type": "string", "pattern": "^/" } }
+      }
+    }
   },
   "$defs": {
     "stringMap": {

@@ -23,6 +23,15 @@ config:
       protocol: http/protobuf
       headers:
         api-key: ${env:VENDOR_API_KEY}
+    # A collector that wants mutual TLS. The certificate files come from the
+    # Secret secure-collector-tls, mounted below.
+    - name: secure
+      endpoint: collector.secure.svc.cluster.local:4317
+      protocol: grpc
+      tls:
+        ca_file: /secrets/secure-tls/ca.crt
+        cert_file: /secrets/secure-tls/tls.crt
+        key_file: /secrets/secure-tls/tls.key
   captures:
     - name: errors
       signal: traces
@@ -39,6 +48,13 @@ extraEnv:
       secretKeyRef:
         name: vendor-otlp
         key: api-key
+
+# The client certificate for the secure destination, as files from the
+# Secret secure-collector-tls (keys ca.crt, tls.crt and tls.key).
+mountFiles:
+  - name: secure-tls
+    secret: secure-collector-tls
+    mountPath: /secrets/secure-tls
 
 # Keep the persisted captures when the pod restarts.
 persistence:

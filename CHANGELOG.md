@@ -21,6 +21,11 @@ follow when they have lines.
 
 ### New
 
+- Chart: `mountFiles` mounts files from a Secret or a ConfigMap that exists,
+  as a directory or as one file (`subPath`). `inlineFiles` writes files from
+  the values (or from `--set-file`) to a Secret and mounts them. `env` sets
+  plain environment variables. The chart README tells how to give
+  credentials as environment variables or files.
 - Chart: Artifact Hub metadata, so that Artifact Hub shows the chart as from a
   verified publisher.
 - Built with Go 1.27. All Go modules, UI packages and GitHub Actions are at
