@@ -56,7 +56,7 @@ Decided (Evgeni, 2026-12-16):
 - Capture sampling with percent / trace / rate / per-key / per-request modes.
 - A built-in black hole destination that always accepts and answers OK.
 - Edit captured data and resend it to a backend; resend and Composer target one backend by default, even when several are configured.
-- Receivers and destinations come from the config file, are editable in the UI and can be saved back to the file.
+- Receivers and destinations come from the config file, are editable in the UI and can be saved back to the file, by button or with optional autosave (off by default).
 - Compose a fully custom OTLP request, send it, and inspect the exchange.
 
 No open questions right now.
