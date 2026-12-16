@@ -4,7 +4,7 @@ Part of the [OTEL swissknife design](DESIGN.md). Section numbers match the desig
 
 ## 7. Configuration
 
-Single YAML file (`--config`), env var expansion `${env:VAR}`, flags for the common things (`--grpc-listen`, `--http-listen`, `--ui-listen`, `--forward <url>` repeatable). Captures can be defined in config or created at runtime via UI/API; runtime ones survive restarts only when persistence is on. Destinations and receivers can also be changed at runtime (6a).
+Single YAML file (`--config`), env var expansion `${env:VAR}`, flags for the common things (`--grpc-listen`, `--http-listen`, `--ui-listen`, `--forward <url>` repeatable). Captures can be defined in config or created at runtime via UI/API; runtime ones survive restarts only when persistence is on. Receivers and destinations come from this file and can then be edited in the UI and saved back to it (6a).
 
 ## 6a. Runtime control of receivers and destinations (decided)
 
@@ -23,8 +23,14 @@ Destinations:
 
 Implementation: a `runtime` manager owns the live set of receivers and senders behind an atomic snapshot; the pipeline reads the snapshot per request, so changes never lock the hot path.
 
-Persistence of changes: runtime changes are written to a state file next to the config (`<config>.state.yaml`) **[guess]**, so they survive restart; a "reset to config file" action discards them. In Kubernetes the ConfigMap stays read-only, so the state file goes to `storage.dir` when set, otherwise changes are lost on restart and the UI says so.
+Source and persistence (decided): receivers and destinations are **loaded from the config file** at start, then editable in the UI, with an option to **save back to the file**.
+- UI edits apply live but are unsaved at first. The UI marks the config as "modified", shows a diff against the file, and offers **Save to config file** and **Discard (reload from file)**.
+- Save writes the YAML atomically (temp file + rename) and keeps the previous version as `<config>.bak`. It edits the YAML node tree (`yaml.v3`), so comments, ordering and `${env:VAR}` references are kept; expanded secret values are never written to the file.
+- `config.autosave: true` saves every UI change immediately instead of waiting for the button **[guess: default false]**.
+- If the file changed on disk since it was loaded, Save shows the conflict and asks to overwrite or reload.
+- Read-only file (e.g. a Kubernetes ConfigMap or a read-only mount): Save is disabled with the reason shown, and **Download YAML** gives the edited config to apply yourself (e.g. into the ConfigMap or Helm values). Changes then last until restart.
+- Without `--config` (flags only), Save asks for a path and writes a new file.
 
 Safety: the UI is localhost-only by default; once runtime control exists, enabling remote UI access requires a token (**[guess]**), since anyone with UI access can redirect telemetry.
 
-API: `GET/POST/PUT/DELETE /api/v1/receivers[/{id}]`, `GET/POST/PUT/DELETE /api/v1/destinations[/{id}]`, `POST /api/v1/destinations/{id}/test`, `POST /api/v1/config/reset`.
+API: `GET/POST/PUT/DELETE /api/v1/receivers[/{id}]`, `GET/POST/PUT/DELETE /api/v1/destinations[/{id}]`, `POST /api/v1/destinations/{id}/test`, `GET /api/v1/config/diff`, `POST /api/v1/config/save`, `POST /api/v1/config/reload`, `GET /api/v1/config/export`.
