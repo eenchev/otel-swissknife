@@ -1,0 +1,179 @@
+package storage
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/johannesboyne/gofakes3"
+	"github.com/johannesboyne/gofakes3/backend/s3mem"
+)
+
+func item(seq uint64, at time.Time) Item {
+	return Item{Seq: seq, Time: at, Data: json.RawMessage(fmt.Sprintf(
+		`{"seq":%d,"captured":%q,"name":"n%d"}`, seq, at.Format(time.RFC3339Nano), seq))}
+}
+
+func capture(id string, seqs ...uint64) Capture {
+	c := Capture{ID: id, Meta: json.RawMessage(`{"spec":{"id":"` + id + `"},"stored":3}`)}
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, s := range seqs {
+		c.Items = append(c.Items, item(s, base.Add(time.Duration(s)*time.Second)))
+	}
+	return c
+}
+
+func seqs(c Capture) []uint64 {
+	out := make([]uint64, 0, len(c.Items))
+	for _, it := range c.Items {
+		out = append(out, it.Seq)
+	}
+	return out
+}
+
+func load(t *testing.T, st Store) map[string]Capture {
+	t.Helper()
+	caps, err := st.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]Capture{}
+	for _, c := range caps {
+		out[c.ID] = c
+	}
+	return out
+}
+
+// contract checks what every store must do.
+func contract(t *testing.T, st Store) {
+	t.Helper()
+	if got := load(t, st); len(got) != 0 {
+		t.Fatalf("new store has %v", got)
+	}
+	if err := st.Save(capture("a", 3, 2, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Save(capture("b", 4)); err != nil {
+		t.Fatal(err)
+	}
+	// A later save replaces the items: 1 goes, 5 and 6 come.
+	if err := st.Save(capture("a", 6, 5, 3, 2)); err != nil {
+		t.Fatal(err)
+	}
+	got := load(t, st)
+	if fmt.Sprint(seqs(got["a"])) != "[6 5 3 2]" || fmt.Sprint(seqs(got["b"])) != "[4]" {
+		t.Fatalf("loaded %v", got)
+	}
+	a := got["a"]
+	var meta map[string]any
+	if err := json.Unmarshal(a.Meta, &meta); err != nil || meta["stored"] != 3.0 || meta["records"] != nil {
+		t.Errorf("meta %s %v", a.Meta, err)
+	}
+	if !a.Items[0].Time.Equal(capture("a", 6).Items[0].Time) {
+		t.Errorf("time %v", a.Items[0].Time)
+	}
+	if r := Range(a.Items, a.Items[2].Time, a.Items[0].Time); fmt.Sprint(seqs(Capture{Items: r})) != "[3 5]" {
+		t.Errorf("range %v", seqs(Capture{Items: r}))
+	}
+	// An empty capture keeps its metadata.
+	if err := st.Save(capture("b")); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Delete("a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Delete("never"); err != nil {
+		t.Errorf("delete unknown: %v", err)
+	}
+	got = load(t, st)
+	if _, ok := got["a"]; ok || len(got["b"].Items) != 0 || len(got) != 1 {
+		t.Errorf("after delete %v", got)
+	}
+	if err := st.Close(); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestFile(t *testing.T) {
+	dir := t.TempDir()
+	contract(t, NewFile(dir))
+	// A file that does not decode is reported; the others load.
+	_ = os.WriteFile(filepath.Join(dir, "bad.json"), []byte("{"), 0o600)
+	caps, err := NewFile(dir).Load()
+	if err == nil || len(caps) != 1 {
+		t.Errorf("bad file: %v %v", caps, err)
+	}
+}
+
+func TestSQLite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x", "c.db")
+	st, err := OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contract(t, st)
+	// The data stays in the file.
+	st, _ = OpenSQLite(path)
+	defer st.Close()
+	if got := load(t, st); len(got) != 1 {
+		t.Errorf("reopened %v", got)
+	}
+}
+
+func TestS3(t *testing.T) {
+	backend := s3mem.New()
+	srv := httptest.NewServer(gofakes3.New(backend).Server())
+	defer srv.Close()
+	if err := backend.CreateBucket("osk"); err != nil {
+		t.Fatal(err)
+	}
+	cfg := S3Config{Endpoint: srv.URL, Bucket: "osk", Prefix: "p/", AccessKey: "k", SecretKey: "s", PathStyle: true, Region: "us-east-1"}
+	st, err := OpenS3(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contract(t, st)
+	cfg.Bucket = "missing"
+	st, _ = OpenS3(cfg)
+	if _, err := st.Load(); err == nil {
+		t.Error("missing bucket: no error")
+	}
+}
+
+func TestOpen(t *testing.T) {
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		cfg  Config
+		dir  string
+		want string
+	}{
+		{Config{}, "", "<nil>"},
+		{Config{}, dir, "*storage.File"},
+		{Config{Type: TypeSQLite}, dir, "*storage.SQLite"},
+		{Config{Type: TypeS3, S3: &S3Config{Bucket: "b", Endpoint: "localhost:9000", Insecure: true}}, "", "*storage.S3"},
+	} {
+		if err := tc.cfg.Validate(tc.dir); err != nil {
+			t.Fatal(err)
+		}
+		st, err := Open(tc.cfg, tc.dir)
+		got := fmt.Sprintf("%T", st)
+		if st == nil {
+			got = "<nil>"
+		}
+		if err != nil || got != tc.want {
+			t.Errorf("%+v: %T %v", tc.cfg, st, err)
+		}
+	}
+	for _, bad := range []Config{{Type: "disk"}, {Type: TypeSQLite}, {Type: TypeS3}} {
+		if err := bad.Validate(""); err == nil {
+			t.Errorf("%+v accepted", bad)
+		}
+	}
+	if _, err := Open(Config{Type: TypeSQLite, SQLitePath: "/dev/null/x/c.db"}, ""); err == nil {
+		t.Error("bad sqlite path accepted")
+	}
+}

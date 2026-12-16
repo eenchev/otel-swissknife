@@ -27,6 +27,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/selftel"
 	"github.com/eenchev/otel-swissknife/internal/stats"
+	"github.com/eenchev/otel-swissknife/internal/storage"
 	"github.com/eenchev/otel-swissknife/internal/ui"
 )
 
@@ -154,7 +155,12 @@ type app struct {
 }
 
 func start(cfg *config.Config, configPath string) (*app, error) {
-	caps := capture.NewManager(cfg.Capture.TailSize, cfg.Capture.DataDir)
+	caps := capture.NewManager(cfg.Capture.TailSize, "")
+	store, err := storage.Open(cfg.Capture.Storage, cfg.Capture.DataDir)
+	if err != nil {
+		return nil, fmt.Errorf("capture storage: %w", err)
+	}
+	caps.SetStore(store)
 	caps.SetRetention(cfg.Capture.Retention.MaxAge.D(), int64(cfg.Capture.Retention.MaxSize))
 	for _, spec := range cfg.Captures {
 		if _, err := caps.Create(spec); err != nil {
@@ -268,4 +274,7 @@ func (a *app) shutdown() {
 	a.fwd.Close()
 	_ = a.ui.Shutdown(ctx)
 	a.save()
+	if st := a.caps.Store(); st != nil {
+		_ = st.Close()
+	}
 }
