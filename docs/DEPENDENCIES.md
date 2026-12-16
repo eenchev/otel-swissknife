@@ -17,6 +17,8 @@ Dependabot cannot read the pins in the last three rows of the table. Thus [`.git
 
 The workflow does not change the `go` line of `go.mod`. This line is the oldest Go version that the module supports, not the version for the build. Change it manually when the code needs a newer language feature.
 
+`web/package.json` holds TypeScript at `~6.0.3`. Do not update TypeScript to 7 until `typescript-eslint` supports it. The peer range of `typescript-eslint` 8.76 is `<6.1.0`, and with TypeScript 7 the lint stops with an error.
+
 To run the update on your computer, use:
 
 ```sh
