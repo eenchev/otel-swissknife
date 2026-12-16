@@ -29,7 +29,9 @@ ui:
     oidc:
       issuer: https://accounts.google.com
       client_id: 1234567890-example.apps.googleusercontent.com
-      client_secret: ${OIDC_CLIENT_SECRET}
+      # From a mounted file (for example a Kubernetes Secret); see
+      # docs/credentials.md.
+      client_secret: ${file:/secrets/oidc/client-secret}
       redirect_url: https://otel-swissknife.example.com/auth/callback
       allowed_domains: [example.com]
       allowed_emails: [contractor@partner.example]

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -29,7 +30,7 @@ func TestExamplesLoad(t *testing.T) {
 	}
 	for _, f := range files {
 		t.Run(f, func(t *testing.T) {
-			if _, err := Load(f); err != nil {
+			if _, err := parse(withTestFiles(t, f)); err != nil {
 				t.Fatal(err)
 			}
 		})
@@ -49,6 +50,25 @@ func TestExamplesLoad(t *testing.T) {
 		}
 	}
 }
+
+// withTestFiles reads an example and points each ${file:/path} at a
+// temporary file, as the example's paths exist only in a deployment.
+func withTestFiles(t *testing.T, path string) []byte {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fileRef.ReplaceAllFunc(raw, func([]byte) []byte {
+		p := filepath.Join(t.TempDir(), "secret")
+		if err := os.WriteFile(p, []byte("test\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return []byte("${file:" + p + "}")
+	})
+}
+
+var fileRef = regexp.MustCompile(`\$\{file:[^}]+\}`)
 
 // TestHelmExampleConfigLoads checks the application config inside the Helm
 // values example, which the chart writes to config.yaml as is.

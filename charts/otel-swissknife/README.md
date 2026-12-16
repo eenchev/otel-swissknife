@@ -100,7 +100,16 @@ helm upgrade --install otel-swissknife oci://ghcr.io/eenchev/charts/otel-swisskn
   --set-file inlineFiles.files.token=./token.txt
 ```
 
-The file is then `/secrets/files/token`.
+The file is then `/secrets/files/token`. To use the content of a file as a value, write `${file:<path>}`:
+
+```yaml
+config:
+  destinations:
+    - name: vendor
+      endpoint: https://otlp.vendor.example.com/otlp
+      headers:
+        authorization: Bearer ${file:/secrets/files/token}
+```
 
 All files are read-only. Do not mount files below `/etc/otel-swissknife`, because the configuration is there. For other volume types, use `extraVolumes` and `extraVolumeMounts`.
 

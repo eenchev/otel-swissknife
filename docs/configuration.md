@@ -4,7 +4,7 @@ This document is part of the [OTEL swissknife design](DESIGN.md). The section nu
 
 ## 7. Configuration
 
-The proxy uses one YAML file (`--config`). It expands environment variables in the form `${env:VAR}`. Flags set the usual settings (`--grpc-listen`, `--http-listen`, `--ui-listen`, and `--forward <url>`, which you can use more than one time). You can define captures in the configuration or make them at runtime in the UI or the API. Captures that you make at runtime stay after a restart only when persistence is on. Receivers and destinations come from this file. You can then change their settings (but not their addresses or credentials) in the UI and save them back to the file (6a). To change an address, edit the file and reload it (SIGHUP, the reload endpoint, or Reload in the UI).
+The proxy uses one YAML file (`--config`). It expands `${env:VAR}` to the value of an environment variable and `${file:/path}` to the content of a file. Use them for credentials. See [Credentials](credentials.md). Flags set the usual settings (`--grpc-listen`, `--http-listen`, `--ui-listen`, and `--forward <url>`, which you can use more than one time). You can define captures in the configuration or make them at runtime in the UI or the API. Captures that you make at runtime stay after a restart only when persistence is on. Receivers and destinations come from this file. You can then change their settings (but not their addresses or credentials) in the UI and save them back to the file (6a). To change an address, edit the file and reload it (SIGHUP, the reload endpoint, or Reload in the UI).
 
 ## 6a. Runtime control of receivers and destinations (decided)
 
