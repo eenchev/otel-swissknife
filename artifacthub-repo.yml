@@ -5,3 +5,6 @@
 # there at each chart release. Do not change repositoryID: Artifact Hub made
 # it when the repository was added.
 repositoryID: 94aa302c-11ef-44bb-9715-cb46b6f3cd66
+owners:
+  - name: Evgeni Enchev
+    email: eenchev2@gmail.com

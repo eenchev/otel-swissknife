@@ -11,6 +11,8 @@ follow when they have lines.
 
 ### What changed for you
 
+- Chart: the proxy and the MCP server images default to the `appVersion` tag
+  of the chart, never `latest`. CI checks this.
 - The container image now uses the distroless Debian 13 base image
   (`gcr.io/distroless/static-debian13:nonroot`). The user stays UID 65532.
 - Chart: the chart always runs one replica, because otel-swissknife is a tool

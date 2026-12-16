@@ -99,6 +99,7 @@ helm-test:
 	helm template test $(CHART) --set config.ui.tls.cert_file=/c --set config.ui.tls.key_file=/k \
 		--set config.ui.tls.client_ca_file=/ca | grep -q 'tcpSocket'
 	sh tools/check-artifacthub.sh
+	sh tools/check-chart-images.sh
 
 docker:
 	docker build --build-arg VERSION=$(VERSION) --build-arg REVISION=$(REVISION) -t $(IMAGE):dev .
