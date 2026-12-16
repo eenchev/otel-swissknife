@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -41,6 +42,8 @@ type Pipeline struct {
 	Captures *capture.Manager
 	Forward  *forwarder.Manager
 	Requests map[model.Signal]*flow.Log
+	// Checks has each signal's schema and semantic-convention issues.
+	Checks map[model.Signal]*checks.Checker
 
 	jobs    chan job
 	dropped atomic.Uint64
@@ -61,10 +64,12 @@ func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, request
 	}
 	p := &Pipeline{
 		Stats: st, Captures: cm, Forward: fm,
-		Requests: map[model.Signal]*flow.Log{}, jobs: make(chan job, 4096),
+		Requests: map[model.Signal]*flow.Log{}, Checks: map[model.Signal]*checks.Checker{},
+		jobs: make(chan job, 4096),
 	}
 	for _, s := range model.AllSignals {
 		p.Requests[s] = flow.NewLog(requestLog)
+		p.Checks[s] = checks.New()
 	}
 	for range workers {
 		p.wg.Add(1)
@@ -122,8 +127,10 @@ func (p *Pipeline) worker() {
 
 func (p *Pipeline) inspect(j job) {
 	rec := p.Stats.Get(j.sig).Begin(j.req.Transport, j.req.Bytes)
+	chk := p.Checks[j.sig].Begin()
 	fn := func(v *model.View) {
 		rec.Item(v)
+		chk.Item(v)
 		if !j.noCapture {
 			p.Captures.Offer(v, j.req)
 		}
@@ -137,6 +144,7 @@ func (p *Pipeline) inspect(j job) {
 		model.WalkLogs(m, fn)
 	}
 	rec.Done()
+	chk.Done()
 }
 
 // Close stops the inspection workers after draining the queue.

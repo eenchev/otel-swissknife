@@ -31,6 +31,7 @@ flowchart LR
 - **Debug per signal**: traces, metrics and logs screens with live throughput and every request's outcome. See [Architecture](docs/architecture.md).
 - **Capture**: filters by type and attributes, with sampling, browsable in the UI. See [Capture](docs/capture.md).
 - **Edit, resend, compose**: change captured data or build custom OTLP and send it to a backend. See [Edit, resend and compose](docs/resend-and-composer.md).
+- **Checks**: flags a missing `service.name`, wrong attribute types and deprecated or non-standard names as data passes. See [Checks](docs/checks.md).
 - **Fault injection**: add latency, errors, timeouts or partial success per destination to test exporter retries. See [Fault injection](docs/fault-injection.md).
 - **Runs anywhere**: one binary, Docker, Kubernetes sidecar or gateway. See [Operations](docs/operations.md).
 

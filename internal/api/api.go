@@ -62,6 +62,8 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/v1/requests/{signal}", s.requests)
 	h("DELETE /api/v1/requests/{signal}", s.clearRequests)
 	h("GET /api/v1/meta/{signal}", s.meta)
+	h("GET /api/v1/checks/{signal}", s.checks)
+	h("DELETE /api/v1/checks/{signal}", s.resetChecks)
 
 	h("GET /api/v1/captures", s.listCaptures)
 	h("POST /api/v1/captures", s.createCapture)
@@ -216,6 +218,23 @@ func (s *Server) attributes(r *http.Request) (any, error) {
 		return nil, err
 	}
 	return s.P.Stats.Get(sig).Attributes(), nil
+}
+
+func (s *Server) checks(r *http.Request) (any, error) {
+	sig, err := signalOf(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.P.Checks[sig].Report(), nil
+}
+
+func (s *Server) resetChecks(r *http.Request) (any, error) {
+	sig, err := signalOf(r)
+	if err != nil {
+		return nil, err
+	}
+	s.P.Checks[sig].Reset()
+	return map[string]bool{"ok": true}, nil
 }
 
 func (s *Server) resetStats(r *http.Request) (any, error) {
