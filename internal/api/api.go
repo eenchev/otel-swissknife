@@ -1,0 +1,526 @@
+// Package api serves the REST API under /api/v1, Prometheus metrics on
+// /metrics and the embedded web UI.
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/compose"
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/pipeline"
+	"github.com/eenchev/otel-swissknife/internal/receiver"
+)
+
+// Server is the HTTP API + UI.
+type Server struct {
+	P         *pipeline.Pipeline
+	Receivers *receiver.Receivers
+	Config    *config.Config // initial config, used for config export
+	Version   string
+	Revision  string
+	Composer  *compose.Sender
+	// MetricsPath serves Prometheus metrics there; empty disables it.
+	MetricsPath string
+	UI          fs.FS
+	started     time.Time
+}
+
+// Handler returns the HTTP handler.
+func (s *Server) Handler() http.Handler {
+	s.started = time.Now()
+	mux := http.NewServeMux()
+	h := func(pattern string, fn func(*http.Request) (any, error)) {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			v, err := fn(r)
+			if err != nil {
+				writeErr(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, v)
+		})
+	}
+	h("GET /api/v1/stats/overview", s.overview)
+	h("GET /api/v1/stats/{signal}", s.signalStats)
+	h("GET /api/v1/stats/{signal}/attributes", s.attributes)
+	h("POST /api/v1/stats/{signal}/reset", s.resetStats)
+	h("GET /api/v1/requests/{signal}", s.requests)
+	h("DELETE /api/v1/requests/{signal}", s.clearRequests)
+	h("GET /api/v1/meta/{signal}", s.meta)
+
+	h("GET /api/v1/captures", s.listCaptures)
+	h("POST /api/v1/captures", s.createCapture)
+	h("GET /api/v1/captures/{id}", s.getCapture)
+	h("PUT /api/v1/captures/{id}", s.updateCapture)
+	h("DELETE /api/v1/captures/{id}", s.deleteCapture)
+	h("POST /api/v1/captures/{id}/{action}", s.captureAction)
+	h("GET /api/v1/captures/{id}/items", s.items)
+	h("GET /api/v1/captures/{id}/items/{seq}", s.item)
+	h("GET /api/v1/captures/{id}/traces/{traceId}", s.trace)
+	mux.HandleFunc("GET /api/v1/captures/{id}/export", s.exportCapture)
+
+	h("GET /api/v1/destinations", s.listDestinations)
+	h("POST /api/v1/destinations", s.createDestination)
+	h("PUT /api/v1/destinations/{name}", s.updateDestination)
+	h("DELETE /api/v1/destinations/{name}", s.deleteDestination)
+	h("POST /api/v1/destinations/{name}/{action}", s.destinationAction)
+
+	h("GET /api/v1/receivers", s.listReceivers)
+	h("PUT /api/v1/receivers/{kind}", s.updateReceiver)
+	h("GET /api/v1/settings", s.settings)
+	h("PUT /api/v1/settings", s.updateSettings)
+	mux.HandleFunc("GET /api/v1/config", s.exportConfig)
+	s.composeRoutes(h)
+
+	if s.MetricsPath != "" {
+		mux.HandleFunc("GET "+s.MetricsPath, s.metrics)
+	}
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
+		writeErr(w, httpError{http.StatusNotFound, "no such API endpoint"})
+	})
+	if s.UI != nil {
+		mux.Handle("/", spa(s.UI))
+	}
+	return mux
+}
+
+// spa serves static files and falls back to index.html for client routes.
+func spa(root fs.FS) http.Handler {
+	files := http.FileServerFS(root)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := strings.TrimPrefix(r.URL.Path, "/")
+		if p != "" {
+			if _, err := fs.Stat(root, p); err != nil {
+				r.URL.Path = "/"
+			}
+		}
+		if strings.HasSuffix(p, ".mjs") || strings.HasSuffix(p, ".js") {
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		files.ServeHTTP(w, r)
+	})
+}
+
+type httpError struct {
+	code int
+	msg  string
+}
+
+func (e httpError) Error() string { return e.msg }
+
+func badRequest(err error) error { return httpError{http.StatusBadRequest, err.Error()} }
+
+func writeErr(w http.ResponseWriter, err error) {
+	code := http.StatusInternalServerError
+	var he httpError
+	switch {
+	case errors.As(err, &he):
+		code = he.code
+	case errors.Is(err, capture.ErrNotFound), errors.Is(err, forwarder.ErrNotFound):
+		code = http.StatusNotFound
+	}
+	writeJSON(w, code, map[string]string{"error": err.Error()})
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v)
+}
+
+func decode(r *http.Request, v any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return badRequest(fmt.Errorf("bad JSON body: %w", err))
+	}
+	return nil
+}
+
+func signalOf(r *http.Request) (model.Signal, error) {
+	s, err := model.ParseSignal(r.PathValue("signal"))
+	if err != nil {
+		return "", httpError{http.StatusNotFound, err.Error()}
+	}
+	return s, nil
+}
+
+func intParam(r *http.Request, name string, def int) int {
+	if v, err := strconv.Atoi(r.URL.Query().Get(name)); err == nil {
+		return v
+	}
+	return def
+}
+
+// --- stats ---
+
+func (s *Server) overview(*http.Request) (any, error) {
+	sigs := []any{}
+	for _, sig := range model.AllSignals {
+		d := s.P.Stats.Get(sig).Detail(5)
+		// Only the last 60 s of history for sparklines.
+		d.History = d.History[len(d.History)-60:]
+		sigs = append(sigs, d)
+	}
+	depth, capacity := s.P.InspectionQueue()
+	return map[string]any{
+		"version":      s.Version,
+		"revision":     s.Revision,
+		"started":      s.started,
+		"signals":      sigs,
+		"destinations": s.P.Forward.List(),
+		"receivers":    s.Receivers.Status(),
+		"mode":         s.P.Forward.Mode(),
+		"captures":     s.P.Captures.List(""),
+		"inspection": map[string]any{
+			"dropped":        s.P.InspectionDropped(),
+			"queue_depth":    depth,
+			"queue_capacity": capacity,
+		},
+	}, nil
+}
+
+func (s *Server) signalStats(r *http.Request) (any, error) {
+	sig, err := signalOf(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.P.Stats.Get(sig).Detail(intParam(r, "top", 20)), nil
+}
+
+func (s *Server) attributes(r *http.Request) (any, error) {
+	sig, err := signalOf(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.P.Stats.Get(sig).Attributes(), nil
+}
+
+func (s *Server) resetStats(r *http.Request) (any, error) {
+	sig, err := signalOf(r)
+	if err != nil {
+		return nil, err
+	}
+	s.P.Stats.Get(sig).Reset()
+	return map[string]bool{"ok": true}, nil
+}
+
+func (s *Server) requests(r *http.Request) (any, error) {
+	sig, err := signalOf(r)
+	if err != nil {
+		return nil, err
+	}
+	reqs := s.P.Requests[sig].Recent(intParam(r, "limit", 100))
+	if st := r.URL.Query().Get("status"); st != "" {
+		filtered := reqs[:0]
+		for _, q := range reqs {
+			if q.Overall() == st {
+				filtered = append(filtered, q)
+			}
+		}
+		reqs = filtered
+	}
+	return map[string]any{"requests": reqs}, nil
+}
+
+func (s *Server) clearRequests(r *http.Request) (any, error) {
+	sig, err := signalOf(r)
+	if err != nil {
+		return nil, err
+	}
+	s.P.Requests[sig].Clear()
+	return map[string]bool{"ok": true}, nil
+}
+
+func (s *Server) meta(r *http.Request) (any, error) {
+	sig, err := signalOf(r)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"signal":    sig,
+		"item_noun": sig.ItemNoun(),
+		"fields":    capture.Fields(sig),
+		"ops":       capture.Ops,
+		"types":     sig.Types(),
+	}, nil
+}
+
+// --- captures ---
+
+func (s *Server) listCaptures(r *http.Request) (any, error) {
+	var sig model.Signal
+	if v := r.URL.Query().Get("signal"); v != "" {
+		var err error
+		if sig, err = model.ParseSignal(v); err != nil {
+			return nil, badRequest(err)
+		}
+	}
+	return map[string]any{"captures": s.P.Captures.List(sig)}, nil
+}
+
+func (s *Server) createCapture(r *http.Request) (any, error) {
+	var spec capture.Spec
+	if err := decode(r, &spec); err != nil {
+		return nil, err
+	}
+	info, err := s.P.Captures.Create(spec)
+	if err != nil {
+		return nil, badRequest(err)
+	}
+	return info, nil
+}
+
+func (s *Server) session(r *http.Request) (*capture.Session, error) {
+	return s.P.Captures.Session(r.PathValue("id"))
+}
+
+func (s *Server) getCapture(r *http.Request) (any, error) {
+	sess, err := s.session(r)
+	if err != nil {
+		return nil, err
+	}
+	return sess.Info(), nil
+}
+
+func (s *Server) updateCapture(r *http.Request) (any, error) {
+	var spec capture.Spec
+	if err := decode(r, &spec); err != nil {
+		return nil, err
+	}
+	info, err := s.P.Captures.Update(r.PathValue("id"), spec)
+	if err != nil && !errors.Is(err, capture.ErrNotFound) {
+		return nil, badRequest(err)
+	}
+	return info, err
+}
+
+func (s *Server) deleteCapture(r *http.Request) (any, error) {
+	return map[string]bool{"ok": true}, s.P.Captures.Delete(r.PathValue("id"))
+}
+
+func (s *Server) captureAction(r *http.Request) (any, error) {
+	id := r.PathValue("id")
+	var err error
+	switch r.PathValue("action") {
+	case "pause":
+		err = s.P.Captures.SetPaused(id, true)
+	case "resume":
+		err = s.P.Captures.SetPaused(id, false)
+	case "clear":
+		err = s.P.Captures.Clear(id)
+	default:
+		return nil, httpError{http.StatusNotFound, "unknown action (pause, resume, clear)"}
+	}
+	if err != nil {
+		return nil, err
+	}
+	sess, err := s.P.Captures.Session(id)
+	if err != nil {
+		return nil, err
+	}
+	return sess.Info(), nil
+}
+
+func (s *Server) items(r *http.Request) (any, error) {
+	sess, err := s.session(r)
+	if err != nil {
+		return nil, err
+	}
+	q := r.URL.Query()
+	before, _ := strconv.ParseUint(q.Get("before"), 10, 64)
+	return sess.Find(capture.Query{
+		Before:  before,
+		Limit:   intParam(r, "limit", 100),
+		Text:    q.Get("q"),
+		TraceID: q.Get("trace_id"),
+		Status:  q.Get("status"),
+		Errors:  q.Get("errors") == "1" || q.Get("errors") == "true",
+	}), nil
+}
+
+func (s *Server) item(r *http.Request) (any, error) {
+	sess, err := s.session(r)
+	if err != nil {
+		return nil, err
+	}
+	seq, err := strconv.ParseUint(r.PathValue("seq"), 10, 64)
+	if err != nil {
+		return nil, badRequest(err)
+	}
+	rec := sess.Get(seq)
+	if rec == nil {
+		return nil, httpError{http.StatusNotFound, "item not in buffer (evicted?)"}
+	}
+	return rec, nil
+}
+
+func (s *Server) trace(r *http.Request) (any, error) {
+	sess, err := s.session(r)
+	if err != nil {
+		return nil, err
+	}
+	page := sess.Find(capture.Query{TraceID: r.PathValue("traceId"), Limit: 1000})
+	return map[string]any{"trace_id": r.PathValue("traceId"), "items": page.Items}, nil
+}
+
+// exportCapture downloads the buffered records as JSON lines.
+func (s *Server) exportCapture(w http.ResponseWriter, r *http.Request) {
+	sess, err := s.session(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	info := sess.Info()
+	w.Header().Set("Content-Type", "application/x-ndjson")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="capture-%s.jsonl"`, info.ID))
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	page := sess.Find(capture.Query{Limit: 1000})
+	for {
+		for _, rec := range page.Items {
+			_ = enc.Encode(rec)
+		}
+		if page.NextBefore == 0 {
+			return
+		}
+		page = sess.Find(capture.Query{Limit: 1000, Before: page.NextBefore})
+	}
+}
+
+// --- destinations ---
+
+func (s *Server) listDestinations(*http.Request) (any, error) {
+	return map[string]any{"destinations": s.P.Forward.List(), "mode": s.P.Forward.Mode()}, nil
+}
+
+func (s *Server) createDestination(r *http.Request) (any, error) {
+	var d config.Destination
+	if err := decode(r, &d); err != nil {
+		return nil, err
+	}
+	st, err := s.P.Forward.Add(d)
+	if err != nil {
+		return nil, badRequest(err)
+	}
+	return st, nil
+}
+
+func (s *Server) updateDestination(r *http.Request) (any, error) {
+	name := r.PathValue("name")
+	var d config.Destination
+	if err := decode(r, &d); err != nil {
+		return nil, err
+	}
+	// Headers shown as <redacted> keep their current value.
+	for _, cur := range s.P.Forward.Configs() {
+		if cur.Name == name {
+			for k, v := range d.Headers {
+				if v == "<redacted>" {
+					d.Headers[k] = cur.Headers[k]
+				}
+			}
+		}
+	}
+	st, err := s.P.Forward.Update(name, d)
+	if err != nil && !errors.Is(err, forwarder.ErrNotFound) {
+		return nil, badRequest(err)
+	}
+	return st, err
+}
+
+func (s *Server) deleteDestination(r *http.Request) (any, error) {
+	return map[string]bool{"ok": true}, s.P.Forward.Remove(r.PathValue("name"))
+}
+
+func (s *Server) destinationAction(r *http.Request) (any, error) {
+	name := r.PathValue("name")
+	switch r.PathValue("action") {
+	case "enable":
+		return map[string]bool{"ok": true}, s.P.Forward.SetDisabled(name, false)
+	case "disable":
+		return map[string]bool{"ok": true}, s.P.Forward.SetDisabled(name, true)
+	}
+	return nil, httpError{http.StatusNotFound, "unknown action (enable, disable)"}
+}
+
+// --- receivers & settings ---
+
+func (s *Server) listReceivers(*http.Request) (any, error) {
+	return map[string]any{"receivers": s.Receivers.Status()}, nil
+}
+
+func (s *Server) updateReceiver(r *http.Request) (any, error) {
+	kind := r.PathValue("kind")
+	if kind != receiver.GRPC && kind != receiver.HTTP {
+		return nil, httpError{http.StatusNotFound, "receiver must be grpc or http"}
+	}
+	var l config.Listener
+	if err := decode(r, &l); err != nil {
+		return nil, err
+	}
+	if err := s.Receivers.Apply(kind, l); err != nil {
+		return nil, badRequest(err)
+	}
+	return map[string]any{"receivers": s.Receivers.Status()}, nil
+}
+
+type settingsBody struct {
+	ResponseMode string `json:"response_mode"`
+}
+
+func (s *Server) settings(*http.Request) (any, error) {
+	return settingsBody{ResponseMode: s.P.Forward.Mode()}, nil
+}
+
+func (s *Server) updateSettings(r *http.Request) (any, error) {
+	var b settingsBody
+	if err := decode(r, &b); err != nil {
+		return nil, err
+	}
+	if err := s.P.Forward.SetMode(b.ResponseMode); err != nil {
+		return nil, badRequest(err)
+	}
+	return b, nil
+}
+
+// exportConfig returns the current runtime state as a config file, with
+// header values redacted.
+func (s *Server) exportConfig(w http.ResponseWriter, r *http.Request) {
+	cfg := *s.Config
+	cfg.Receivers.GRPC = s.Receivers.Config(receiver.GRPC)
+	cfg.Receivers.HTTP = s.Receivers.Config(receiver.HTTP)
+	cfg.ResponseMode = s.P.Forward.Mode()
+	cfg.Destinations = s.P.Forward.Configs()
+	cfg.Captures = nil
+	for _, c := range s.P.Captures.List("") {
+		if !c.Tail {
+			cfg.Captures = append(cfg.Captures, c.Spec)
+		}
+	}
+	b, err := yaml.Marshal(cfg.Redacted())
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/yaml")
+	if r.URL.Query().Get("download") == "1" {
+		w.Header().Set("Content-Disposition", `attachment; filename="otel-swissknife.yaml"`)
+	}
+	_, _ = w.Write(b)
+}

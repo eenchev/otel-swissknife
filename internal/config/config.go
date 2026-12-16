@@ -1,0 +1,455 @@
+// Package config loads the YAML configuration, expands environment
+// variables and applies defaults.
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/model"
+)
+
+// Config is the whole configuration file.
+type Config struct {
+	Receivers Receivers `yaml:"receivers" json:"receivers"`
+	UI        UI        `yaml:"ui" json:"ui"`
+	// ResponseMode decides what inbound clients get back:
+	//   primary - (default) wait for the destination marked primary: true
+	//             (the first one if none is marked) and return its answer:
+	//             errors, partial success, back-pressure.
+	//   async   - OK as soon as the request is queued for every destination.
+	ResponseMode string          `yaml:"response_mode" json:"response_mode"`
+	Destinations []Destination   `yaml:"destinations" json:"destinations"`
+	Capture      CaptureSettings `yaml:"capture" json:"capture"`
+	Captures     []capture.Spec  `yaml:"captures" json:"captures"`
+	Telemetry    Telemetry       `yaml:"telemetry" json:"telemetry"`
+}
+
+// Telemetry configures the troubleshooter's own logs and metrics.
+type Telemetry struct {
+	Logs    LogsTelemetry    `yaml:"logs" json:"logs"`
+	Metrics MetricsTelemetry `yaml:"metrics" json:"metrics"`
+}
+
+// LogsTelemetry configures the tool's own logs: they always go to the console (stderr); OTLP is optional.
+type LogsTelemetry struct {
+	Level  string       `yaml:"level" json:"level"`   // debug, info, warn, error
+	Format string       `yaml:"format" json:"format"` // text or json
+	OTLP   *Destination `yaml:"otlp,omitempty" json:"otlp,omitempty"`
+}
+
+// MetricsTelemetry configures the tool's own metrics: a Prometheus endpoint on the UI port, and optional
+// OTLP push.
+type MetricsTelemetry struct {
+	Prometheus Prometheus   `yaml:"prometheus" json:"prometheus"`
+	OTLP       *Destination `yaml:"otlp,omitempty" json:"otlp,omitempty"`
+	Interval   Duration     `yaml:"interval" json:"interval"`
+}
+
+// Prometheus configures the /metrics endpoint.
+type Prometheus struct {
+	Disabled bool   `yaml:"disabled" json:"disabled"`
+	Path     string `yaml:"path" json:"path"`
+}
+
+// Receivers configures the OTLP listeners.
+type Receivers struct {
+	GRPC Listener `yaml:"grpc" json:"grpc"`
+	HTTP Listener `yaml:"http" json:"http"`
+}
+
+// Listener is one OTLP listener. An empty Listen disables it.
+type Listener struct {
+	Disabled      bool   `yaml:"disabled" json:"disabled"`
+	Listen        string `yaml:"listen" json:"listen"`
+	MaxRequestMiB int    `yaml:"max_request_mib" json:"max_request_mib"`
+}
+
+// UI configures the web UI / API listener.
+type UI struct {
+	Listen string `yaml:"listen" json:"listen"`
+}
+
+// CaptureSettings configures buffers and persistence.
+type CaptureSettings struct {
+	TailSize       int `yaml:"tail_size" json:"tail_size"`
+	RequestLogSize int `yaml:"request_log_size" json:"request_log_size"`
+	// DataDir enables on-disk persistence of captures with persist: true.
+	DataDir      string   `yaml:"data_dir" json:"data_dir"`
+	SaveInterval Duration `yaml:"save_interval" json:"save_interval"`
+}
+
+// Destination is one place received data is forwarded to.
+type Destination struct {
+	Name string `yaml:"name" json:"name"`
+	// Disabled destinations get nothing; they can be switched on from the UI.
+	Disabled bool   `yaml:"disabled" json:"disabled"`
+	Endpoint string `yaml:"endpoint" json:"endpoint"`
+	// LoadBalance spreads data over several backends instead of Endpoint.
+	LoadBalance *LoadBalance      `yaml:"loadbalance,omitempty" json:"loadbalance,omitempty"`
+	Protocol    string            `yaml:"protocol" json:"protocol"` // grpc | http/protobuf | http/json
+	Signals     []model.Signal    `yaml:"signals" json:"signals"`
+	Primary     bool              `yaml:"primary" json:"primary"`
+	TLS         TLS               `yaml:"tls" json:"tls"`
+	Headers     map[string]string `yaml:"headers" json:"headers"`
+	// ForwardHeaders copies these inbound headers / metadata keys to the
+	// destination (e.g. authorization).
+	ForwardHeaders []string `yaml:"forward_headers" json:"forward_headers"`
+	Compression    string   `yaml:"compression" json:"compression"` // gzip | none
+	Timeout        Duration `yaml:"timeout" json:"timeout"`
+	Queue          Queue    `yaml:"queue" json:"queue"`
+	Retry          Retry    `yaml:"retry" json:"retry"`
+}
+
+// LoadBalance sends to one of several backends, like the Collector's
+// loadbalancing exporter. Routing "trace_id" keeps all spans (and logs) of a
+// trace on one backend, "service" keeps a service.name on one backend (the
+// only keyed routing for metrics), "round_robin" spreads whole requests.
+// Backends come from a static list or from a DNS name (e.g. a Kubernetes
+// headless service) that is re-resolved every DNSInterval.
+type LoadBalance struct {
+	Endpoints   []string `yaml:"endpoints,omitempty" json:"endpoints,omitempty"`
+	DNS         string   `yaml:"dns,omitempty" json:"dns,omitempty"` // host:port
+	DNSInterval Duration `yaml:"dns_interval,omitempty" json:"dns_interval,omitempty"`
+	Routing     string   `yaml:"routing,omitempty" json:"routing,omitempty"`
+}
+
+// TLS settings of a destination.
+type TLS struct {
+	Insecure           bool   `yaml:"insecure" json:"insecure"` // plaintext
+	CAFile             string `yaml:"ca_file" json:"ca_file"`
+	CertFile           string `yaml:"cert_file" json:"cert_file"`
+	KeyFile            string `yaml:"key_file" json:"key_file"`
+	InsecureSkipVerify bool   `yaml:"insecure_skip_verify" json:"insecure_skip_verify"`
+}
+
+// Queue settings of a destination.
+type Queue struct {
+	Size    int `yaml:"size" json:"size"`
+	Workers int `yaml:"workers" json:"workers"`
+}
+
+// Retry settings of a destination.
+type Retry struct {
+	Enabled    *bool    `yaml:"enabled" json:"enabled"`
+	Initial    Duration `yaml:"initial" json:"initial"`
+	Max        Duration `yaml:"max" json:"max"`
+	MaxElapsed Duration `yaml:"max_elapsed" json:"max_elapsed"`
+}
+
+// On reports whether the proxy retries failed sends. By default the
+// primary destination is not retried (the client's exporter retries and
+// gets the backend's answer passed straight back) and the other
+// destinations are retried in the background.
+func (r Retry) On(primary bool) bool {
+	if r.Enabled == nil {
+		return !primary
+	}
+	return *r.Enabled
+}
+
+// Default returns the configuration used without a file.
+func Default() *Config {
+	return &Config{
+		Receivers: Receivers{
+			GRPC: Listener{Listen: "0.0.0.0:4317"},
+			HTTP: Listener{Listen: "0.0.0.0:4318"},
+		},
+		// Localhost by default: captured data can contain secrets.
+		UI:           UI{Listen: "127.0.0.1:8080"},
+		ResponseMode: "primary",
+	}
+}
+
+var envRe = regexp.MustCompile(`\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)\}`)
+
+// Load reads a config file on top of the defaults.
+func Load(path string) (*Config, error) {
+	cfg := Default()
+	if path == "" {
+		return cfg, cfg.Validate()
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	expanded := envRe.ReplaceAllStringFunc(string(raw), func(m string) string {
+		return os.Getenv(envRe.FindStringSubmatch(m)[1])
+	})
+	dec := yaml.NewDecoder(strings.NewReader(expanded))
+	dec.KnownFields(true)
+	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return cfg, cfg.Validate()
+}
+
+// AddForward adds a destination from a URL such as grpc://host:4317,
+// grpcs://host:4317, http://host:4318 or https://host/otlp.
+func (c *Config) AddForward(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return fmt.Errorf("--forward %q: want grpc://host:port, grpcs://host:port, http://host:port or https://host[/path]", raw)
+	}
+	d := Destination{Name: fmt.Sprintf("forward-%d", len(c.Destinations)+1)}
+	switch u.Scheme {
+	case "grpc":
+		d.Protocol, d.Endpoint, d.TLS.Insecure = "grpc", u.Host, true
+	case "grpcs":
+		d.Protocol, d.Endpoint = "grpc", u.Host
+	case "http", "https":
+		d.Protocol, d.Endpoint = "http/protobuf", raw
+	default:
+		return fmt.Errorf("--forward %q: unknown scheme %q", raw, u.Scheme)
+	}
+	c.Destinations = append(c.Destinations, d)
+	return c.Validate()
+}
+
+// Validate applies defaults and validates.
+func (c *Config) Validate() error {
+	switch c.ResponseMode {
+	case "":
+		c.ResponseMode = "primary"
+	case "async", "primary":
+	default:
+		return fmt.Errorf("response_mode must be async or primary, got %q", c.ResponseMode)
+	}
+	orDefault(&c.Receivers.GRPC.MaxRequestMiB, 16) // [guess]
+	orDefault(&c.Receivers.HTTP.MaxRequestMiB, 16)
+	orDefault(&c.Capture.TailSize, 1000)
+	orDefault(&c.Capture.RequestLogSize, 500)
+	orDefault(&c.Capture.SaveInterval, Duration(30*time.Second))
+	if err := c.Telemetry.validate(); err != nil {
+		return err
+	}
+	if err := c.validateDestinations(); err != nil {
+		return err
+	}
+	for i := range c.Captures {
+		if c.Captures[i].ID == "" {
+			c.Captures[i].ID = fmt.Sprintf("config-%d", i+1)
+		}
+	}
+	return nil
+}
+
+// orDefault sets *p to def when it is zero or negative.
+func orDefault[T int | Duration](p *T, def T) {
+	if *p <= 0 {
+		*p = def
+	}
+}
+
+func (t *Telemetry) validate() error {
+	if t.Logs.Level == "" {
+		t.Logs.Level = "info"
+	}
+	if t.Logs.Format == "" {
+		t.Logs.Format = "text"
+	}
+	if t.Logs.Format != "text" && t.Logs.Format != "json" {
+		return fmt.Errorf("telemetry.logs.format must be text or json")
+	}
+	if t.Metrics.Prometheus.Path == "" {
+		t.Metrics.Prometheus.Path = "/metrics"
+	}
+	if !strings.HasPrefix(t.Metrics.Prometheus.Path, "/") || strings.HasPrefix(t.Metrics.Prometheus.Path, "/api/") {
+		return fmt.Errorf("telemetry.metrics.prometheus.path must start with / and not be under /api/")
+	}
+	orDefault(&t.Metrics.Interval, Duration(30*time.Second))
+	for _, d := range []*Destination{t.Logs.OTLP, t.Metrics.OTLP} {
+		if d == nil {
+			continue
+		}
+		d.Name = "self-telemetry"
+		if err := d.Normalize(); err != nil {
+			return fmt.Errorf("telemetry otlp: %w", err)
+		}
+	}
+	return nil
+}
+
+func (c *Config) validateDestinations() error {
+	names := map[string]bool{}
+	primaries := 0
+	for i := range c.Destinations {
+		d := &c.Destinations[i]
+		if d.Name == "" {
+			d.Name = fmt.Sprintf("destination-%d", i+1)
+		}
+		if names[d.Name] {
+			return fmt.Errorf("duplicate destination name %q", d.Name)
+		}
+		names[d.Name] = true
+		if err := d.Normalize(); err != nil {
+			return err
+		}
+		if d.Primary {
+			primaries++
+		}
+	}
+	if primaries > 1 {
+		return errors.New("at most one destination can be primary")
+	}
+	if c.ResponseMode == "primary" && primaries == 0 && len(c.Destinations) > 0 {
+		// Default the first destination to primary.
+		c.Destinations[0].Primary = true
+	}
+	return nil
+}
+
+// Redacted returns a copy safe to show in the UI.
+func (c *Config) Redacted() *Config {
+	cp := *c
+	cp.Destinations = make([]Destination, len(c.Destinations))
+	for i, d := range c.Destinations {
+		h := map[string]string{}
+		for k := range d.Headers {
+			h[k] = "<redacted>"
+		}
+		d.Headers = h
+		cp.Destinations[i] = d
+	}
+	redact := func(d *Destination) *Destination {
+		if d == nil {
+			return nil
+		}
+		x := *d
+		h := map[string]string{}
+		for k := range d.Headers {
+			h[k] = "<redacted>"
+		}
+		x.Headers = h
+		return &x
+	}
+	cp.Telemetry.Logs.OTLP = redact(c.Telemetry.Logs.OTLP)
+	cp.Telemetry.Metrics.OTLP = redact(c.Telemetry.Metrics.OTLP)
+	return &cp
+}
+
+// Duration is a time.Duration written as "10s" in YAML and JSON.
+type Duration time.Duration
+
+// D returns the value as time.Duration.
+func (d Duration) D() time.Duration { return time.Duration(d) }
+
+func (d Duration) String() string { return time.Duration(d).String() }
+
+// MarshalJSON implements json.Marshaler.
+func (d Duration) MarshalJSON() ([]byte, error) { return json.Marshal(d.String()) }
+
+// UnmarshalJSON accepts "10s" or a number of nanoseconds.
+func (d *Duration) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		var n int64
+		if err2 := json.Unmarshal(b, &n); err2 != nil {
+			return err
+		}
+		*d = Duration(n)
+		return nil
+	}
+	if s == "" {
+		*d = 0
+		return nil
+	}
+	v, err := time.ParseDuration(s)
+	*d = Duration(v)
+	return err
+}
+
+// MarshalYAML implements yaml.Marshaler.
+func (d Duration) MarshalYAML() (any, error) { return d.String(), nil }
+
+// UnmarshalYAML implements yaml.Unmarshaler.
+func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
+	v, err := time.ParseDuration(n.Value)
+	*d = Duration(v)
+	return err
+}
+
+// Normalize applies defaults to a destination and validates it.
+func (d *Destination) Normalize() error {
+	if d.Name == "" {
+		return errors.New("destination name is required")
+	}
+	if err := d.normalizeEndpoint(); err != nil {
+		return err
+	}
+	if err := d.normalizeProtocol(); err != nil {
+		return err
+	}
+	if len(d.Signals) == 0 {
+		d.Signals = model.AllSignals
+	}
+	for _, s := range d.Signals {
+		if _, err := model.ParseSignal(string(s)); err != nil {
+			return fmt.Errorf("destination %q: %w", d.Name, err)
+		}
+	}
+	orDefault(&d.Timeout, Duration(10*time.Second))
+	orDefault(&d.Queue.Size, 1000)
+	orDefault(&d.Queue.Workers, 4)
+	orDefault(&d.Retry.Initial, Duration(500*time.Millisecond))
+	orDefault(&d.Retry.Max, Duration(30*time.Second))
+	orDefault(&d.Retry.MaxElapsed, Duration(2*time.Minute))
+	return nil
+}
+
+func (d *Destination) normalizeEndpoint() error {
+	lb := d.LoadBalance
+	if lb == nil {
+		if d.Endpoint == "" {
+			return fmt.Errorf("destination %q: endpoint is required", d.Name)
+		}
+		return nil
+	}
+	if len(lb.Endpoints) == 0 && lb.DNS == "" {
+		return fmt.Errorf("destination %q: loadbalance needs endpoints or dns", d.Name)
+	}
+	switch lb.Routing {
+	case "":
+		lb.Routing = "trace_id"
+	case "trace_id", "service", "round_robin":
+	default:
+		return fmt.Errorf("destination %q: loadbalance.routing must be trace_id, service or round_robin", d.Name)
+	}
+	orDefault(&lb.DNSInterval, Duration(30*time.Second))
+	switch {
+	case d.Endpoint != "":
+	case lb.DNS != "":
+		d.Endpoint = "dns:" + lb.DNS
+	default:
+		d.Endpoint = strings.Join(lb.Endpoints, ",")
+	}
+	return nil
+}
+
+func (d *Destination) normalizeProtocol() error {
+	switch d.Protocol {
+	case "":
+		d.Protocol = "grpc"
+	case "grpc", "http/protobuf", "http/json":
+	case "http":
+		d.Protocol = "http/protobuf"
+	default:
+		return fmt.Errorf("destination %q: protocol must be grpc, http/protobuf or http/json", d.Name)
+	}
+	switch d.Compression {
+	case "", "none", "gzip":
+	default:
+		return fmt.Errorf("destination %q: compression must be gzip or none", d.Name)
+	}
+	return nil
+}

@@ -1,0 +1,181 @@
+// Package selftel is the troubleshooter's own telemetry: its metrics (as
+// Prometheus text or pushed over OTLP) and its logs (console, optionally
+// also over OTLP).
+package selftel
+
+import (
+	"fmt"
+	"io"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
+
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/pipeline"
+)
+
+// Family is one metric with its samples.
+type Family struct {
+	Name    string
+	Counter bool // else gauge
+	Help    string
+	Samples []Sample
+}
+
+// Sample is one labelled value.
+type Sample struct {
+	Labels []string // key, value, key, value...
+	Value  float64
+}
+
+func (f *Family) add(v float64, labels ...string) {
+	f.Samples = append(f.Samples, Sample{Labels: labels, Value: v})
+}
+
+// Collect reads the current values of every self metric.
+func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
+	var out []*Family
+	fam := func(name string, counter bool, help string) *Family {
+		f := &Family{Name: name, Counter: counter, Help: help}
+		out = append(out, f)
+		return f
+	}
+	fam("otel_swissknife_build_info", false, "Build information.").add(1, "version", version, "revision", revision)
+
+	reqs := fam("otel_swissknife_received_requests_total", true, "Export requests received, by signal and transport.")
+	items := fam("otel_swissknife_received_items_total", true, "Spans, data points and log records received.")
+	bytes := fam("otel_swissknife_received_bytes_total", true, "Payload bytes received (uncompressed).")
+	errs := fam("otel_swissknife_received_error_items_total", true, "Received spans with status ERROR and logs with severity >= ERROR.")
+	rej := fam("otel_swissknife_rejected_requests_total", true, "Requests that could not be decoded.")
+	for _, sig := range model.AllSignals {
+		sum := p.Stats.Get(sig).Summary()
+		keys := make([]string, 0, len(sum.ByTransport))
+		for k := range sum.ByTransport {
+			if !strings.HasSuffix(k, "(rejected)") {
+				keys = append(keys, k)
+			}
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			reqs.add(float64(sum.ByTransport[k]), "signal", string(sig), "transport", k)
+		}
+		s := string(sig)
+		items.add(float64(sum.Items), "signal", s)
+		bytes.add(float64(sum.Bytes), "signal", s)
+		errs.add(float64(sum.ErrorItems), "signal", s)
+		rej.add(float64(sum.Rejected), "signal", s)
+	}
+
+	dests := p.Forward.List()
+	for _, d := range []struct {
+		name    string
+		counter bool
+		help    string
+		get     func(i int) float64
+	}{
+		{"otel_swissknife_destination_sent_requests_total", true, "Requests delivered to a destination.", func(i int) float64 { return float64(dests[i].SentRequests) }},
+		{"otel_swissknife_destination_failed_requests_total", true, "Requests a destination did not accept.", func(i int) float64 { return float64(dests[i].FailedReqs) }},
+		{"otel_swissknife_destination_dropped_requests_total", true, "Requests dropped (queue full or destination stopped).", func(i int) float64 { return float64(dests[i].DroppedReqs) }},
+		{"otel_swissknife_destination_retries_total", true, "Retried sends.", func(i int) float64 { return float64(dests[i].Retries) }},
+		{"otel_swissknife_destination_sent_items_total", true, "Items delivered.", func(i int) float64 { return float64(dests[i].SentItems) }},
+		{"otel_swissknife_destination_failed_items_total", true, "Items not delivered.", func(i int) float64 { return float64(dests[i].FailedItems) }},
+		{"otel_swissknife_destination_rejected_items_total", true, "Items rejected by the backend in a partial success.", func(i int) float64 { return float64(dests[i].RejectedItems) }},
+		{"otel_swissknife_destination_queue_depth", false, "Requests waiting in the queue.", func(i int) float64 { return float64(dests[i].QueueDepth) }},
+		{"otel_swissknife_destination_avg_latency_seconds", false, "Average send latency since start.", func(i int) float64 { return dests[i].AvgLatencyMs / 1000 }},
+	} {
+		f := fam(d.name, d.counter, d.help)
+		for i, x := range dests {
+			f.add(d.get(i), "destination", x.Config.Name, "protocol", x.Config.Protocol)
+		}
+	}
+
+	caps := p.Captures.List("")
+	matched := fam("otel_swissknife_capture_matched_total", true, "Items that matched a capture's filter.")
+	buffered := fam("otel_swissknife_capture_buffered_items", false, "Items currently held by a capture.")
+	for _, c := range caps {
+		matched.add(float64(c.Matched), "capture", c.ID, "signal", string(c.Signal))
+		buffered.add(float64(c.Buffered), "capture", c.ID, "signal", string(c.Signal))
+	}
+	fam("otel_swissknife_inspection_dropped_total", true, "Requests forwarded but not inspected because the inspection queue was full.").
+		add(float64(p.InspectionDropped()))
+	return out
+}
+
+// WritePrometheus writes the families in Prometheus text format.
+func WritePrometheus(w io.Writer, fams []*Family) {
+	esc := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
+	var b strings.Builder
+	for _, f := range fams {
+		typ := "gauge"
+		if f.Counter {
+			typ = "counter"
+		}
+		fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s %s\n", f.Name, f.Help, f.Name, typ)
+		for _, s := range f.Samples {
+			b.WriteString(f.Name)
+			if len(s.Labels) > 0 {
+				b.WriteByte('{')
+				for i := 0; i+1 < len(s.Labels); i += 2 {
+					if i > 0 {
+						b.WriteByte(',')
+					}
+					fmt.Fprintf(&b, `%s="%s"`, s.Labels[i], esc.Replace(s.Labels[i+1]))
+				}
+				b.WriteByte('}')
+			}
+			b.WriteByte(' ')
+			b.WriteString(strconv.FormatFloat(s.Value, 'g', -1, 64))
+			b.WriteByte('\n')
+		}
+	}
+	_, _ = io.WriteString(w, b.String())
+}
+
+// Resource describes this process in OTLP.
+func Resource(version string) *resourcepb.Resource {
+	return &resourcepb.Resource{Attributes: []*commonpb.KeyValue{
+		strKV("service.name", "otel-swissknife"), strKV("service.version", version),
+	}}
+}
+
+// ToOTLP converts the families to an OTLP metrics request: counters become
+// cumulative monotonic sums starting at start, gauges become gauges.
+// Prometheus "_total" suffixes are dropped from names.
+func ToOTLP(fams []*Family, start, now time.Time, version string) *colmetricspb.ExportMetricsServiceRequest {
+	var ms []*metricspb.Metric
+	for _, f := range fams {
+		var dps []*metricspb.NumberDataPoint
+		for _, s := range f.Samples {
+			dp := &metricspb.NumberDataPoint{TimeUnixNano: uint64(now.UnixNano()), Value: &metricspb.NumberDataPoint_AsDouble{AsDouble: s.Value}}
+			if f.Counter {
+				dp.StartTimeUnixNano = uint64(start.UnixNano())
+			}
+			for i := 0; i+1 < len(s.Labels); i += 2 {
+				dp.Attributes = append(dp.Attributes, strKV(s.Labels[i], s.Labels[i+1]))
+			}
+			dps = append(dps, dp)
+		}
+		m := &metricspb.Metric{Name: strings.ReplaceAll(strings.TrimSuffix(f.Name, "_total"), "_", "."), Description: f.Help}
+		if f.Counter {
+			m.Data = &metricspb.Metric_Sum{Sum: &metricspb.Sum{IsMonotonic: true,
+				AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE, DataPoints: dps}}
+		} else {
+			m.Data = &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: dps}}
+		}
+		ms = append(ms, m)
+	}
+	return &colmetricspb.ExportMetricsServiceRequest{ResourceMetrics: []*metricspb.ResourceMetrics{{
+		Resource:     Resource(version),
+		ScopeMetrics: []*metricspb.ScopeMetrics{{Scope: &commonpb.InstrumentationScope{Name: "otel-swissknife", Version: version}, Metrics: ms}},
+	}}}
+}
+
+func strKV(k, v string) *commonpb.KeyValue {
+	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
+}

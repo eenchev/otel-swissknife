@@ -1,0 +1,55 @@
+package e2e
+
+import (
+	"log/slog"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/selftel"
+)
+
+// Own logs exported to a proxy are counted there but never forwarded or
+// captured, so pointing the export at the proxy itself cannot loop.
+func TestSelfTelemetryNoLoop(t *testing.T) {
+	backend := start(t, "async")
+	proxy := start(t, "primary", grpcDest("b", backend.grpcAddr, true))
+	target := &config.Destination{Endpoint: proxy.grpcAddr, Protocol: "grpc", TLS: config.TLS{Insecure: true}, Timeout: config.Duration(2 * time.Second)}
+	logger, stop, err := selftel.NewLogger("info", "json", target, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger.Info("hello", "k", "v")
+	logger.Debug("not exported: below level")
+	stop()
+	eventually(t, "own log at the proxy", func() bool { return proxy.p.Stats.Get(model.Logs).Summary().Items == 1 })
+	if n := proxy.p.Captures.Tail(model.Logs).Info().Buffered; n != 0 {
+		t.Errorf("own logs captured: %d", n)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if n := backend.p.Stats.Get(model.Logs).Summary().Items; n != 0 {
+		t.Errorf("own logs forwarded to the backend: %d", n)
+	}
+
+	// Own metrics over OTLP.
+	fams := selftel.Collect(proxy.p, "test", "abc")
+	req := selftel.ToOTLP(fams, time.Now().Add(-time.Minute), time.Now(), "test")
+	names := map[string]bool{}
+	for _, m := range req.ResourceMetrics[0].ScopeMetrics[0].Metrics {
+		names[m.Name] = true
+	}
+	if !names["otel.swissknife.received.items"] || !names["otel.swissknife.destination.queue.depth"] {
+		t.Errorf("OTLP metric names: %v", names)
+	}
+	var sb strings.Builder
+	selftel.WritePrometheus(&sb, fams)
+	if !strings.Contains(sb.String(), `otel_swissknife_build_info{version="test",revision="abc"} 1`) {
+		t.Errorf("prometheus:\n%s", sb.String())
+	}
+	if _, _, err := selftel.NewLogger("loud", "text", nil, ""); err == nil {
+		t.Error("bad level accepted")
+	}
+	_ = slog.LevelInfo
+}

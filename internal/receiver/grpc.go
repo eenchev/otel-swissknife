@@ -1,0 +1,104 @@
+package receiver
+
+import (
+	"context"
+	"strings"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	_ "google.golang.org/grpc/encoding/gzip" // accept gzip-compressed requests
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/peer"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/eenchev/otel-swissknife/internal/flow"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/otlpgrpc"
+	"github.com/eenchev/otel-swissknife/internal/pipeline"
+)
+
+func (r *Receivers) serviceDesc(sig model.Signal) *grpc.ServiceDesc {
+	return &grpc.ServiceDesc{
+		ServiceName: otlpgrpc.ServiceName(sig),
+		HandlerType: (*any)(nil),
+		Methods: []grpc.MethodDesc{{
+			MethodName: "Export",
+			Handler: func(_ any, ctx context.Context, dec func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
+				return r.grpcExport(ctx, sig, dec)
+			},
+		}},
+	}
+}
+
+func (r *Receivers) grpcExport(ctx context.Context, sig model.Signal, dec func(any) error) (any, error) {
+	frame := &otlpgrpc.Frame{}
+	if err := dec(frame); err != nil {
+		r.p.Rejected(sig, "grpc")
+		return nil, err
+	}
+	msg := newRequest(sig)
+	if err := proto.Unmarshal(frame.Data, msg); err != nil {
+		r.p.Rejected(sig, "grpc")
+		return nil, status.Errorf(codes.InvalidArgument, "decode %s: %v", sig, err)
+	}
+	meta := pipeline.Meta{Transport: "grpc", Size: len(frame.Data)}
+	if p, ok := peer.FromContext(ctx); ok {
+		meta.Peer = p.Addr.String()
+	}
+	if md, ok := metadata.FromIncomingContext(ctx); ok {
+		meta.Headers = map[string][]string{}
+		for k, v := range md {
+			meta.Headers[strings.ToLower(k)] = v
+		}
+		if ua := md.Get("user-agent"); len(ua) > 0 {
+			meta.UserAgent = ua[0]
+		}
+	}
+	marker, marked := meta.Headers[forwarder.MarkerHeader]
+	meta.NoCapture = marked
+	meta.SelfTelemetry = marked && len(marker) > 0 && marker[0] == "self"
+	_, reply := r.p.Handle(sig, msg, frame.Data, meta)
+	out, err := wait(ctx, reply)
+	if err != nil {
+		return nil, status.FromContextError(err).Err()
+	}
+	if out == nil || out.State == flow.StateOK || out.State == flow.StatePartial {
+		return newResponse(sig, out), nil
+	}
+	return nil, grpcError(out)
+}
+
+// grpcError turns a failed primary outcome into the status the client
+// gets: the backend's own code for gRPC backends, mapped for HTTP ones.
+func grpcError(o *forwarder.Outcome) error {
+	if o.GRPCCode > 0 {
+		return status.Error(grpcCode(o.GRPCCode), o.ErrorMessage)
+	}
+	code := codes.Unavailable // network errors, dropped requests
+	switch o.HTTPStatus {
+	case 0:
+	case 400:
+		code = codes.InvalidArgument
+	case 401:
+		code = codes.Unauthenticated
+	case 403:
+		code = codes.PermissionDenied
+	case 404:
+		code = codes.Unimplemented
+	case 413:
+		code = codes.InvalidArgument
+	case 429:
+		code = codes.ResourceExhausted
+	case 502, 503, 504:
+		code = codes.Unavailable
+	default:
+		code = codes.Unknown
+	}
+	msg := o.ErrorMessage
+	if msg == "" {
+		msg = o.Error
+	}
+	return status.Error(code, msg)
+}

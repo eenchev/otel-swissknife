@@ -32,6 +32,14 @@ flowchart LR
 - **Edit, resend, compose**: change captured data or build custom OTLP and send it to a backend. [More](docs/resend-and-composer.md)
 - **Runs anywhere**: one binary, Docker, Kubernetes sidecar or gateway. [More](docs/operations.md)
 
+## Quick start
+
+```bash
+go run ./cmd/otel-swissknife --forward grpc://localhost:14317
+```
+
+Point exporters at `localhost:4317` (gRPC) or `http://localhost:4318` (HTTP) and open http://127.0.0.1:8080. For test traffic, run `go run ./cmd/otlpgen`. A full config is in [examples/config.yaml](examples/config.yaml); `--help` lists the flags.
+
 ## Docs
 
 Full design index: [docs/DESIGN.md](docs/DESIGN.md). Releasing: [docs/RELEASING.md](docs/RELEASING.md).

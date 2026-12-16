@@ -1,0 +1,207 @@
+package receiver
+
+import (
+	"compress/gzip"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"strconv"
+	"strings"
+
+	spb "google.golang.org/genproto/googleapis/rpc/status"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/eenchev/otel-swissknife/internal/flow"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/otlpjson"
+	"github.com/eenchev/otel-swissknife/internal/pipeline"
+)
+
+func (r *Receivers) httpHandler(maxBytes int64) http.Handler {
+	mux := http.NewServeMux()
+	for _, s := range model.AllSignals {
+		sig := s
+		mux.HandleFunc("/v1/"+string(sig), func(w http.ResponseWriter, req *http.Request) {
+			r.httpExport(w, req, sig, maxBytes)
+		})
+	}
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "otel-swissknife OTLP/HTTP receiver: POST to /v1/traces, /v1/metrics or /v1/logs", http.StatusNotFound)
+	})
+	return mux
+}
+
+func (r *Receivers) httpExport(w http.ResponseWriter, req *http.Request, sig model.Signal, maxBytes int64) {
+	ct, _, _ := mime.ParseMediaType(req.Header.Get("Content-Type"))
+	isJSON := ct == "application/json"
+	if !isJSON && ct != "application/x-protobuf" && ct != "application/protobuf" {
+		writeStatus(w, false, http.StatusUnsupportedMediaType, fmt.Sprintf("unsupported content type %q", ct))
+		return
+	}
+	if req.Method != http.MethodPost {
+		writeStatus(w, isJSON, http.StatusMethodNotAllowed, "use POST")
+		return
+	}
+	transport := "http/protobuf"
+	if isJSON {
+		transport = "http/json"
+	}
+	data, code, err := readBody(w, req, maxBytes)
+	if err != nil {
+		r.p.Rejected(sig, transport)
+		writeStatus(w, isJSON, code, err.Error())
+		return
+	}
+	msg := newRequest(sig)
+	var raw []byte
+	if isJSON {
+		err = otlpjson.Unmarshal(data, msg)
+	} else {
+		err = proto.Unmarshal(data, msg)
+		raw = data
+	}
+	if err != nil {
+		r.p.Rejected(sig, transport)
+		writeStatus(w, isJSON, http.StatusBadRequest, fmt.Sprintf("decode %s: %v", sig, err))
+		return
+	}
+	headers := make(map[string][]string, len(req.Header))
+	for k, v := range req.Header {
+		headers[strings.ToLower(k)] = v
+	}
+	marker, marked := headers[forwarder.MarkerHeader]
+	_, reply := r.p.Handle(sig, msg, raw, pipeline.Meta{
+		Transport: transport, Peer: req.RemoteAddr, UserAgent: req.UserAgent(), Headers: headers, Size: len(data),
+		NoCapture: marked, SelfTelemetry: marked && len(marker) > 0 && marker[0] == "self",
+	})
+	out, err := wait(req.Context(), reply)
+	if err != nil {
+		return // client went away
+	}
+	writeOutcome(w, isJSON, sig, out)
+}
+
+var errTooLarge = errors.New("request too large")
+
+// readBody reads the (possibly gzip) body, at most maxBytes after
+// decompression. On error it also returns the HTTP status to answer.
+func readBody(w http.ResponseWriter, req *http.Request, maxBytes int64) ([]byte, int, error) {
+	var body io.Reader = http.MaxBytesReader(w, req.Body, maxBytes)
+	switch strings.ToLower(req.Header.Get("Content-Encoding")) {
+	case "", "identity":
+	case "gzip":
+		zr, err := gzip.NewReader(body)
+		if err != nil {
+			return nil, http.StatusBadRequest, fmt.Errorf("bad gzip body: %w", err)
+		}
+		defer func() { _ = zr.Close() }()
+		body = io.LimitReader(zr, maxBytes+1)
+	default:
+		return nil, http.StatusUnsupportedMediaType, errors.New("unsupported content encoding")
+	}
+	data, err := io.ReadAll(body)
+	if err == nil && int64(len(data)) > maxBytes {
+		err = errTooLarge
+	}
+	var mbe *http.MaxBytesError
+	switch {
+	case err == nil:
+		return data, http.StatusOK, nil
+	case errors.As(err, &mbe) || errors.Is(err, errTooLarge):
+		return nil, http.StatusRequestEntityTooLarge, err
+	}
+	return nil, http.StatusBadRequest, err
+}
+
+// writeOutcome answers the client with the primary backend's outcome
+// (nil when nobody is primary).
+func writeOutcome(w http.ResponseWriter, isJSON bool, sig model.Signal, out *forwarder.Outcome) {
+	if out == nil || out.State == flow.StateOK || out.State == flow.StatePartial {
+		writeMessage(w, isJSON, http.StatusOK, newResponse(sig, out))
+		return
+	}
+	code, text := httpError(out)
+	if out.RetryAfter > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(out.RetryAfter.Seconds())))
+	}
+	writeStatus(w, isJSON, code, text)
+}
+
+// httpError maps a failed primary outcome to the HTTP status the client
+// gets: the backend's own status for HTTP backends, mapped for gRPC ones
+// (per the OTLP spec's retryable codes).
+func httpError(o *forwarder.Outcome) (int, string) {
+	msg := o.ErrorMessage
+	if msg == "" {
+		msg = o.Error
+	}
+	if o.HTTPStatus >= 400 {
+		return o.HTTPStatus, msg
+	}
+	switch grpcCode(o.GRPCCode) {
+	case codes.InvalidArgument:
+		return http.StatusBadRequest, msg
+	case codes.Unauthenticated:
+		return http.StatusUnauthorized, msg
+	case codes.PermissionDenied:
+		return http.StatusForbidden, msg
+	case codes.ResourceExhausted:
+		return http.StatusTooManyRequests, msg
+	case codes.Unimplemented:
+		return http.StatusNotFound, msg
+	case codes.DeadlineExceeded:
+		return http.StatusGatewayTimeout, msg
+	case codes.Unavailable, codes.Aborted:
+		return http.StatusServiceUnavailable, msg
+	}
+	if o.GRPCCode < 0 { // network error or dropped
+		return http.StatusServiceUnavailable, msg
+	}
+	return http.StatusInternalServerError, msg
+}
+
+func writeMessage(w http.ResponseWriter, isJSON bool, code int, m proto.Message) {
+	var b []byte
+	var err error
+	if isJSON {
+		w.Header().Set("Content-Type", "application/json")
+		b, err = otlpjson.Marshal(m)
+	} else {
+		w.Header().Set("Content-Type", "application/x-protobuf")
+		b, err = proto.Marshal(m)
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(code)
+	_, _ = w.Write(b)
+}
+
+func writeStatus(w http.ResponseWriter, isJSON bool, code int, msg string) {
+	writeMessage(w, isJSON, code, &spb.Status{Code: statusCode(grpcCodeFor(code)), Message: msg})
+}
+
+func grpcCodeFor(httpCode int) codes.Code {
+	switch httpCode {
+	case 400, 413, 415:
+		return codes.InvalidArgument
+	case 401:
+		return codes.Unauthenticated
+	case 403:
+		return codes.PermissionDenied
+	case 404:
+		return codes.NotFound
+	case 405:
+		return codes.Unimplemented
+	case 429:
+		return codes.ResourceExhausted
+	case 502, 503, 504:
+		return codes.Unavailable
+	}
+	return codes.Unknown
+}
