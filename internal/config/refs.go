@@ -118,3 +118,8 @@ func expandDoc(raw []byte) ([]byte, error) {
 	}
 	return buf.Bytes(), nil
 }
+
+// ExpandYAML expands the ${env:VAR}, ${VAR} and ${file:/path} references
+// of a YAML document, as Load does. Other programs (the MCP server) use it
+// for their own config files.
+func ExpandYAML(raw []byte) ([]byte, error) { return expandDoc(raw) }

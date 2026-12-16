@@ -10,6 +10,8 @@ ui:
   # docs/ui-auth.md and examples/ui-auth.
   # auth:
   #   basic: { users: [{ username: admin, password: "${OSK_ADMIN_PASSWORD}" }] }
+  # Optional HTTPS, with optional mTLS (client_ca_file). See docs/ui-auth.md.
+  # tls: { cert_file: /secrets/tls.crt, key_file: /secrets/tls.key }
 # autosave: write UI changes to receivers and destinations back to this
 # file at once (false: they wait for "Save to config file").
 config:

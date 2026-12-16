@@ -1,0 +1,181 @@
+# MCP server
+
+This document is part of the [OTEL swissknife design](DESIGN.md). `otel-swissknife-mcp` is a Model Context Protocol (MCP) server. It gives an AI agent (for example Claude) tools to examine the OTLP flow of a running proxy, and to change the proxy.
+
+The MCP server is a separate program. It calls the HTTP API of the proxy. Thus you can run it on your computer, or as a sidecar container next to the proxy.
+
+```
+MCP client (agent) --MCP--> otel-swissknife-mcp --HTTP API--> otel-swissknife
+```
+
+## Start
+
+Streamable HTTP, for a sidecar or a shared server:
+
+```bash
+otel-swissknife-mcp --config mcp.yaml
+```
+
+Standard input and output, for an agent on your computer:
+
+```bash
+otel-swissknife-mcp --stdio --proxy-url http://127.0.0.1:8080
+```
+
+An example client configuration for stdio:
+
+```json
+{
+  "mcpServers": {
+    "otel-swissknife": {
+      "command": "otel-swissknife-mcp",
+      "args": ["--stdio", "--proxy-url", "http://127.0.0.1:8080", "--read-only"]
+    }
+  }
+}
+```
+
+The flags `--listen`, `--proxy-url` and `--read-only` replace the values of the config file. `--version` shows the version.
+
+## Configuration
+
+All fields are optional. The values below are the defaults. Every value can be a reference to an environment variable or a file (see [Credentials](credentials.md)).
+
+```yaml
+listen: 127.0.0.1:8090     # the HTTP address
+path: /mcp                 # the MCP endpoint
+read_only: false           # true: no tools that change the proxy
+proxy:
+  url: http://127.0.0.1:8080   # the UI and API address of the proxy
+  username: ""                 # basic auth of the proxy (ui.auth.basic)
+  password: ""
+  timeout: 30s                 # for one API call
+  tls:                         # for an https URL
+    ca_file: ""                # the CA of the proxy certificate
+    cert_file: ""              # a client certificate, for mTLS
+    key_file: ""
+    insecure_skip_verify: false
+auth:
+  tokens: []                   # bearer tokens of the MCP clients
+  no_auth: false
+tls:                           # optional: serve MCP over HTTPS
+  cert_file: /secrets/mcp/tls.crt
+  key_file: /secrets/mcp/tls.key
+  client_ca_file: ""           # optional: mTLS for the MCP clients
+  client_cert: require         # require or optional
+metrics:
+  path: /metrics
+  disabled: false
+```
+
+The example [`examples/mcp/mcp.yaml`](../examples/mcp/mcp.yaml) is a sidecar configuration.
+
+## Authentication
+
+### MCP clients to the MCP server
+
+- **Bearer tokens**: A client sends `Authorization: Bearer <token>`. Write the tokens in `auth.tokens`, as references to files or environment variables. A token must have at least 16 characters. A request without a valid token gets 401.
+- **mTLS**: Set `tls.client_ca_file`. A client must then show a certificate that this CA signed.
+- **No authentication**: The MCP server does not start on an address that is not on the loopback interface (`127.0.0.1`, `::1`, `localhost`) without tokens. To accept this, set `auth.no_auth: true`. Use it only when a network policy keeps other clients out.
+
+The stdio transport has no client authentication, because only the program that starts the MCP server can use it.
+
+`/healthz` and the metrics path do not need a token.
+
+### MCP server to the proxy
+
+The link between the MCP server and the proxy can have authentication and mTLS. The two are optional.
+
+1. **Basic auth**: Turn on `ui.auth.basic` in the proxy (see [UI sign-in](ui-auth.md)). Make a user for the MCP server. Set `proxy.username` and `proxy.password` in the MCP config.
+2. **TLS and mTLS**: Set `ui.tls` in the proxy. Set `proxy.url` to `https://...` and `proxy.tls` in the MCP config.
+
+Proxy config:
+
+```yaml
+ui:
+  listen: 0.0.0.0:8080
+  tls:
+    cert_file: /secrets/ui-tls/tls.crt
+    key_file: /secrets/ui-tls/tls.key
+    client_ca_file: /secrets/ui-tls/ca.crt   # mTLS: clients need a certificate
+    client_cert: require                     # or optional
+  auth:
+    basic:
+      users:
+        - { username: mcp, password: "${file:/secrets/mcp/proxy-password}" }
+```
+
+MCP config:
+
+```yaml
+proxy:
+  url: https://127.0.0.1:8080
+  username: mcp
+  password: ${file:/secrets/mcp/proxy-password}
+  tls:
+    ca_file: /secrets/mcp-tls/ca.crt
+    cert_file: /secrets/mcp-tls/tls.crt
+    key_file: /secrets/mcp-tls/tls.key
+```
+
+With `client_cert: require`, every client of the UI and the API needs a certificate: browsers, probes and scrapers too. Kubernetes HTTP probes do not send a certificate. Use TCP probes, or `client_cert: optional` together with `ui.auth`. With `optional`, a client without a certificate can connect, and the sign-in protects the API. A certificate that a client shows must be valid.
+
+The proxy and the MCP server read a renewed certificate and key from the files at the next connection. A restart is not necessary.
+
+## Tools
+
+Each tool is one call to the API of the proxy (see [UI and API](ui-and-api.md)). The answer is the JSON of the API. An error of the proxy (for example 404) is a tool error with the message of the proxy.
+
+Read tools (always available):
+
+| Tool | Function |
+|---|---|
+| `get_overview` | Counts and rates of each signal, the receivers and the destinations. Start here. |
+| `get_signal_stats`, `get_attribute_stats` | Statistics and attribute keys of one signal. |
+| `list_requests` | The recent export requests of a signal, with the answers of the destinations. |
+| `list_receivers`, `list_destinations` | The receivers and destinations, with state and counters. The secrets are redacted. |
+| `list_captures`, `get_capture_items`, `get_capture_item` | The captures and their items. The live tail of a signal is `tail-traces`, `tail-metrics` or `tail-logs`. Filter by text, trace ID or errors. |
+| `get_trace` | All spans of one trace, with the related logs. |
+| `get_cardinality`, `get_checks` | Metric cardinality, and the problems that the schema checks found. |
+| `get_processors`, `preview_processors` | The OTTL transforms and filters, and a test of draft steps on captured items. |
+| `get_settings`, `get_config_file`, `list_replays` | Settings, config file status and replays. |
+| `lint_collector_config`, `lint_ottl` | Check a Collector config or OTTL (see [Collector config lint](collector-lint.md)). |
+| `test_destination` | Check the connection to a destination (see [Connection test](connection-test.md)). |
+
+Write tools (not available when `read_only: true`):
+
+| Tool | Function |
+|---|---|
+| `create_capture`, `update_capture`, `capture_action`, `delete_capture` | Make, change, pause, resume, clear and delete captures. |
+| `add_blackhole`, `update_destination`, `destination_action`, `delete_destination` | Add a black hole, change the settings of a destination, enable, disable or remove it. The endpoint and the credentials cannot change (see [Config reload](config-reload.md)). |
+| `receiver_action` | Enable or disable a receiver. |
+| `set_processors` | Replace the OTTL transforms and filters. |
+| `update_settings`, `reset_stats` | Change the settings, and set the counters of a signal to zero. |
+| `start_replay`, `stop_replay` | Replay a capture to a configured destination (see [Record and replay](replay.md)). |
+| `send_otlp` | Send a composed OTLP request to a configured destination. |
+| `reload_config`, `save_config` | Reload or save the config file. |
+
+The tools have MCP annotations. Read tools are `readOnlyHint`. Tools that remove data or stop a flow are `destructiveHint`. Tools that connect to systems outside the proxy are `openWorldHint`. A client can ask the user before it calls such a tool.
+
+The MCP server cannot do more than the API. For example, it cannot add a destination with a new address, because the API refuses it.
+
+## Metrics
+
+The MCP server shows Prometheus metrics on `/metrics`. The dashboard [`otel-swissknife-mcp.json`](../dashboards/otel-swissknife-mcp.json) shows them (see [Grafana dashboards](dashboards.md)).
+
+| Metric | Labels | Function |
+|---|---|---|
+| `otel_swissknife_mcp_build_info` | `version` | Always 1. |
+| `otel_swissknife_mcp_tool_calls_total` | `tool`, `result` | Tool calls. `result` is `ok`, `rejected` (the proxy answered 4xx), `proxy_err` (5xx) or `error` (no answer, or bad arguments). |
+| `otel_swissknife_mcp_tool_call_duration_seconds` | `tool`, `result` | A summary (`_sum` and `_count`) of the call durations. |
+| `otel_swissknife_mcp_unauthorized_requests_total` | | Requests without a valid bearer token. |
+
+## Container and sidecar
+
+The image is `ghcr.io/eenchev/otel-swissknife-mcp`. It listens on port 8090. Use it as a sidecar in the pod of the proxy:
+
+- Set `listen: 0.0.0.0:8090` and `proxy.url: http://127.0.0.1:8080`. In a pod, the containers share `127.0.0.1`.
+- Mount the tokens and the proxy password from a Secret, and refer to them with `${file:}`.
+- Use `/healthz` for the probes.
+
+The Helm chart has an option for the sidecar.

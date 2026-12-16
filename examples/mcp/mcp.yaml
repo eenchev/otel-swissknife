@@ -1,0 +1,25 @@
+# otel-swissknife-mcp as a sidecar next to the proxy. See docs/mcp.md.
+# Start: otel-swissknife-mcp --config examples/mcp/mcp.yaml
+listen: 0.0.0.0:8090
+path: /mcp
+# true: only the read tools (no changes to the proxy).
+read_only: false
+proxy:
+  # In a pod, the containers share 127.0.0.1.
+  url: https://127.0.0.1:8080
+  # A basic auth user of the proxy (ui.auth.basic in config.yaml).
+  username: mcp
+  password: ${file:/secrets/mcp/proxy-password}
+  timeout: 30s
+  # mTLS to the proxy (ui.tls in config.yaml).
+  tls:
+    ca_file: /secrets/mcp-tls/ca.crt
+    cert_file: /secrets/mcp-tls/tls.crt
+    key_file: /secrets/mcp-tls/tls.key
+auth:
+  # Bearer tokens of the MCP clients (at least 16 characters each).
+  tokens:
+    - ${file:/secrets/mcp/token}
+    - ${env:MCP_TOKEN_CI}
+metrics:
+  path: /metrics

@@ -12,6 +12,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/mcpserver"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 )
@@ -53,6 +54,8 @@ type dashboard struct {
 	} `json:"templating"`
 }
 
+const mcpDashboard = "otel-swissknife-mcp.json"
+
 var metricName = regexp.MustCompile(`otel_swissknife_[a-z0-9_]+`)
 
 // selfMetricNames are the series names that /metrics can show, with every
@@ -79,6 +82,16 @@ func selfMetricNames(t *testing.T) map[string]bool {
 	return names
 }
 
+// mcpMetricNames are the series names of the MCP server's /metrics. Only
+// otel-swissknife-mcp.json shows them.
+func mcpMetricNames() map[string]bool {
+	names := map[string]bool{}
+	for _, n := range mcpserver.MetricNames() {
+		names[n] = true
+	}
+	return names
+}
+
 func loadDashboards(t *testing.T) map[string]dashboard {
 	t.Helper()
 	files, err := filepath.Glob("../../dashboards/*.json")
@@ -101,14 +114,18 @@ func loadDashboards(t *testing.T) map[string]dashboard {
 }
 
 func TestDashboards(t *testing.T) {
-	known := selfMetricNames(t)
+	proxyNames, mcpNames := selfMetricNames(t), mcpMetricNames()
 	used := map[string]bool{}
 	uids := map[string]string{}
 	dashes := loadDashboards(t)
-	if _, ok := dashes["otel-swissknife-mcp.json"]; !ok {
-		t.Error("the reserved MCP dashboard otel-swissknife-mcp.json is missing")
+	if _, ok := dashes[mcpDashboard]; !ok {
+		t.Error("the MCP dashboard " + mcpDashboard + " is missing")
 	}
 	for file, d := range dashes {
+		known := proxyNames
+		if file == mcpDashboard {
+			known = mcpNames
+		}
 		if other, ok := uids[d.UID]; ok {
 			t.Errorf("%s: uid %q also in %s", file, d.UID, other)
 		}
@@ -125,7 +142,10 @@ func TestDashboards(t *testing.T) {
 			}
 		}
 	}
-	for m := range known {
+	for m := range mcpNames {
+		proxyNames[m] = true
+	}
+	for m := range proxyNames {
 		base := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(m, "_bucket"), "_sum"), "_count")
 		if !used[m] && !used[base+"_bucket"] && !used[base+"_sum"] && !used[base+"_count"] {
 			t.Errorf("no dashboard shows %s: add a panel (docs/dashboards.md)", m)

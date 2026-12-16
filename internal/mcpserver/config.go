@@ -1,0 +1,163 @@
+// Package mcpserver is the otel-swissknife MCP server: it gives an AI agent
+// tools that read and (unless read-only) change a running otel-swissknife
+// proxy, through the proxy's HTTP API. It runs as its own program, for
+// example as a sidecar next to the proxy.
+package mcpserver
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/url"
+	"os"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/eenchev/otel-swissknife/internal/config"
+)
+
+// Config is the MCP server's config file.
+type Config struct {
+	// Listen is the address of the HTTP transport (streamable HTTP).
+	Listen string `yaml:"listen"`
+	// Path is the URL path of the MCP endpoint.
+	Path string `yaml:"path"`
+	// Proxy is the otel-swissknife the tools work on.
+	Proxy Proxy `yaml:"proxy"`
+	// ReadOnly removes every tool that changes the proxy.
+	ReadOnly bool `yaml:"read_only"`
+	// Auth is the authentication of MCP clients.
+	Auth Auth `yaml:"auth"`
+	// Metrics is the Prometheus endpoint of the MCP server's own metrics.
+	Metrics Metrics `yaml:"metrics"`
+	// TLS serves MCP over HTTPS, with optional mTLS for the clients.
+	TLS *config.ServerTLS `yaml:"tls"`
+}
+
+// Proxy is how the MCP server reaches the proxy's API.
+type Proxy struct {
+	// URL is the proxy's UI and API address.
+	URL string `yaml:"url"`
+	// Username and Password sign in when the proxy has basic auth (ui.auth).
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+	// Timeout of one API call.
+	Timeout config.Duration `yaml:"timeout"`
+	// TLS for an https URL: the CA of the proxy, and a client certificate
+	// for mTLS (the proxy's ui.tls.client_ca_file).
+	TLS config.TLS `yaml:"tls"`
+}
+
+// Auth is the authentication of MCP clients: a bearer token.
+type Auth struct {
+	// Tokens are the accepted bearer tokens. Use ${file:/path} or
+	// ${env:VAR} for them.
+	Tokens []string `yaml:"tokens"`
+	// NoAuth accepts clients without a token. Only for a listen address on
+	// the loopback interface, or with a network policy in front.
+	NoAuth bool `yaml:"no_auth"`
+}
+
+// Metrics is the MCP server's Prometheus endpoint.
+type Metrics struct {
+	Path     string `yaml:"path"`
+	Disabled bool   `yaml:"disabled"`
+}
+
+// Defaults.
+const (
+	DefaultListen = "127.0.0.1:8090"
+	DefaultPath   = "/mcp"
+	DefaultProxy  = "http://127.0.0.1:8080"
+)
+
+// DefaultConfig is the config without a file.
+func DefaultConfig() Config {
+	return Config{
+		Listen: DefaultListen, Path: DefaultPath,
+		Proxy:   Proxy{URL: DefaultProxy, Timeout: config.Duration(30e9)},
+		Metrics: Metrics{Path: "/metrics"},
+	}
+}
+
+// LoadConfig reads a config file on top of the defaults. An empty path
+// gives the defaults.
+func LoadConfig(path string) (Config, error) {
+	cfg := DefaultConfig()
+	if path != "" {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return cfg, err
+		}
+		raw, err = config.ExpandYAML(raw)
+		if err != nil {
+			return cfg, fmt.Errorf("%s: %w", path, err)
+		}
+		dec := yaml.NewDecoder(bytes.NewReader(raw))
+		dec.KnownFields(true)
+		if err := dec.Decode(&cfg); err != nil && !errors.Is(err, io.EOF) {
+			return cfg, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	return cfg, nil
+}
+
+// Validate checks the config. stdio is true for the stdio transport, which
+// needs no listen address and no client auth.
+func (c *Config) Validate(stdio bool) error {
+	u, err := url.Parse(c.Proxy.URL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("proxy.url %q: want http(s)://host:port", c.Proxy.URL)
+	}
+	c.Proxy.URL = strings.TrimRight(c.Proxy.URL, "/")
+	if c.Proxy.Timeout <= 0 {
+		c.Proxy.Timeout = config.Duration(30e9)
+	}
+	if (c.Proxy.Username == "") != (c.Proxy.Password == "") {
+		return errors.New("proxy: give both username and password, or neither")
+	}
+	if t := c.Proxy.TLS; (t.CertFile == "") != (t.KeyFile == "") {
+		return errors.New("proxy.tls: give both cert_file and key_file, or neither")
+	}
+	if stdio {
+		return nil
+	}
+	return c.validateHTTP()
+}
+
+// validateHTTP checks the settings of the HTTP transport.
+func (c *Config) validateHTTP() error {
+	if err := c.TLS.Validate("mcp"); err != nil {
+		return err
+	}
+	if !strings.HasPrefix(c.Path, "/") || (!c.Metrics.Disabled && !strings.HasPrefix(c.Metrics.Path, "/")) {
+		return errors.New("path and metrics.path must start with /")
+	}
+	if !c.Metrics.Disabled && c.Metrics.Path == c.Path {
+		return errors.New("path and metrics.path must be different")
+	}
+	for _, t := range c.Auth.Tokens {
+		if len(t) < 16 {
+			return errors.New("auth.tokens: a token must have at least 16 characters")
+		}
+	}
+	if len(c.Auth.Tokens) == 0 && !c.Auth.NoAuth && !loopback(c.Listen) {
+		return fmt.Errorf("listen %s is not on the loopback interface: set auth.tokens (or auth.no_auth)", c.Listen)
+	}
+	return nil
+}
+
+func loopback(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}

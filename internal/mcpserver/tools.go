@@ -1,0 +1,338 @@
+package mcpserver
+
+import "net/http"
+
+// The tools: each one is one call to the proxy's API. A tool's arguments
+// fill the path, the query or the JSON body of the call.
+
+// Common argument names.
+const (
+	argBody   = "body"
+	argAction = "action"
+)
+
+// Where an argument goes.
+const (
+	inPath  = "path"
+	inQuery = "query"
+	inBody  = "body"  // a field of the JSON body
+	inWhole = "whole" // the whole JSON body (an object)
+)
+
+// JSON schema types of the arguments.
+const (
+	tString = "string"
+	tInt    = "integer"
+	tBool   = "boolean"
+	tObject = "object"
+	tArray  = "array"
+)
+
+type param struct {
+	name, typ, in, desc string
+	enum                []string
+	required            bool
+}
+
+type tool struct {
+	name, title, desc string
+	// write is true for a tool that changes the proxy; read_only removes it.
+	write bool
+	// destructive marks a write that removes data or stops a flow.
+	destructive bool
+	// network marks a tool that connects to systems outside the proxy.
+	network bool
+	method  string
+	path    string // with {name} for path arguments
+	params  []param
+}
+
+var signals = []string{"traces", "metrics", "logs"}
+
+func signalParam() param {
+	return param{name: "signal", typ: tString, in: inPath, enum: signals, required: true, desc: "The signal."}
+}
+
+func idParam(desc string) param {
+	return param{name: "id", typ: tString, in: inPath, required: true, desc: desc}
+}
+
+func nameParam() param {
+	return param{name: "name", typ: tString, in: inPath, required: true, desc: "The destination name."}
+}
+
+// bodyParam is an object that is the whole JSON body.
+func bodyParam(desc string) param {
+	return param{name: argBody, typ: tObject, in: inWhole, required: true, desc: desc}
+}
+
+func limitParam() param {
+	return param{name: "limit", typ: tInt, in: inQuery, desc: "The maximum number of entries (default 100)."}
+}
+
+var readTools = []tool{
+	{
+		name: "get_overview", title: "Traffic overview", method: http.MethodGet, path: "/stats/overview",
+		desc: "Counts and rates of requests and items for each signal, the receivers and the destinations. " +
+			"Start here to see what passes through the proxy.",
+	},
+	{
+		name: "get_signal_stats", title: "Signal statistics", method: http.MethodGet, path: "/stats/{signal}",
+		desc:   "Statistics of one signal: rates, sizes, errors, by transport and by service.",
+		params: []param{signalParam()},
+	},
+	{
+		name: "get_attribute_stats", title: "Attribute statistics",
+		method: http.MethodGet, path: "/stats/{signal}/attributes",
+		desc:   "The attribute keys seen in one signal, with counts and example values.",
+		params: []param{signalParam()},
+	},
+	{
+		name: "list_requests", title: "Recent requests", method: http.MethodGet, path: "/requests/{signal}",
+		desc: "The most recent export requests of a signal, with the client, the size and the answer of each " +
+			"destination.",
+		params: []param{signalParam(), limitParam(), {
+			name: "status", typ: tString, in: inQuery,
+			desc: "Only requests with this outcome, for example error or partial.",
+		}},
+	},
+	{
+		name: "list_receivers", title: "Receivers", method: http.MethodGet, path: "/receivers",
+		desc: "The receivers (gRPC, HTTP, Kafka and others), their addresses and state.",
+	},
+	{
+		name: "list_destinations", title: "Destinations", method: http.MethodGet, path: "/destinations",
+		desc: "The destinations, their settings (secrets are redacted), state, counters and the answer mode.",
+	},
+	{
+		name: "list_captures", title: "Captures", method: http.MethodGet, path: "/captures",
+		desc: "The capture sessions: the live tail of each signal and the capture filters, with their counts.",
+		params: []param{{
+			name: "signal", typ: tString, in: inQuery, enum: signals, desc: "Only the captures of this signal.",
+		}},
+	},
+	{
+		name: "get_capture_items", title: "Captured items", method: http.MethodGet, path: "/captures/{id}/items",
+		desc: "Items (spans, metric data points or log records) of a capture, newest first. The id of the live " +
+			"tail is tail-<signal>, for example tail-traces.",
+		params: []param{
+			idParam("The capture id."), limitParam(),
+			{name: "q", typ: tString, in: inQuery, desc: "Only items whose text contains this."},
+			{name: "trace_id", typ: tString, in: inQuery, desc: "Only items of this trace (hex)."},
+			{name: "errors", typ: tBool, in: inQuery, desc: "Only items with an error status."},
+			{name: "before", typ: tInt, in: inQuery, desc: "Only items with a sequence number below this (paging)."},
+		},
+	},
+	{
+		name: "get_capture_item", title: "One captured item", method: http.MethodGet, path: "/captures/{id}/items/{seq}",
+		desc: "One captured item with its resource, scope, attributes and the request it came in.",
+		params: []param{
+			idParam("The capture id."),
+			{name: "seq", typ: tInt, in: inPath, required: true, desc: "The sequence number of the item."},
+		},
+	},
+	{
+		name: "get_trace", title: "Trace", method: http.MethodGet, path: "/traces/{traceId}",
+		desc: "All captured spans of one trace, with the related logs.",
+		params: []param{{
+			name: "traceId", typ: tString, in: inPath, required: true, desc: "The trace id (32 hex characters).",
+		}},
+	},
+	{
+		name: "get_cardinality", title: "Metric cardinality", method: http.MethodGet, path: "/cardinality",
+		desc: "The metrics with the most time series, and the labels that make them.",
+	},
+	{
+		name: "get_checks", title: "Schema checks", method: http.MethodGet, path: "/checks/{signal}",
+		desc:   "The problems that the schema checks found in a signal (for example missing service.name).",
+		params: []param{signalParam()},
+	},
+	{
+		name: "get_processors", title: "Transforms and filters", method: http.MethodGet, path: "/processors",
+		desc: "The OTTL transform and filter steps of the pipeline, with their counters.",
+	},
+	{
+		name: "get_settings", title: "Settings", method: http.MethodGet, path: "/settings",
+		desc: "The settings of the proxy (answer mode, capture and sampling settings).",
+	},
+	{
+		name: "get_config_file", title: "Config file status", method: http.MethodGet, path: "/config/file",
+		desc: "The config file: its path, if it can be written, and the difference between the running config " +
+			"and the file.",
+	},
+	{
+		name: "list_replays", title: "Replays", method: http.MethodGet, path: "/replays",
+		desc: "The replays of captures, newest first, with their progress.",
+	},
+	{
+		name: "lint_collector_config", title: "Lint a Collector config", method: http.MethodPost, path: "/lint/collector",
+		desc: "Check an OpenTelemetry Collector config (YAML). Gives errors (the Collector refuses it, or the " +
+			"OTTL does not parse) and warnings (deprecated or removed syntax), each with a line and a column.",
+		params: []param{{name: "config", typ: tString, in: inBody, required: true, desc: "The Collector config (YAML)."}},
+	},
+	{
+		name: "lint_ottl", title: "Check OTTL", method: http.MethodPost, path: "/lint/ottl",
+		desc: "Check OTTL statements (type transform) or conditions (type filter) for a signal and context.",
+		params: []param{
+			{
+				name: "type", typ: tString, in: inBody, enum: []string{"transform", "filter"}, required: true,
+				desc: "The step type.",
+			},
+			{name: "signal", typ: tString, in: inBody, enum: signals, required: true, desc: "The signal."},
+			{name: "context", typ: tString, in: inBody, desc: "The OTTL context, such as span or datapoint. Empty: any."},
+			{name: "exprs", typ: tArray, in: inBody, required: true, desc: "The statements or conditions."},
+		},
+	},
+	{
+		name: "preview_processors", title: "Test transforms", method: http.MethodPost, path: "/processors/preview",
+		desc: "Run draft transform and filter steps on captured items, without a change to the pipeline. " +
+			"The body is as for set_processors, with the capture to test on.",
+		params: []param{bodyParam("The preview request.")},
+	},
+	{
+		name: "test_destination", title: "Test a destination", method: http.MethodPost, path: "/destinations/{name}/{action}",
+		network: true,
+		desc: "Check the connection to a destination step by step (DNS, TCP, TLS, authentication, OTLP), with " +
+			"an explanation of each failure.",
+		params: []param{nameParam(), {
+			name: argAction, typ: tString, in: inPath, enum: []string{"test"}, required: true,
+			desc: "Always test.",
+		}},
+	},
+}
+
+var writeTools = []tool{
+	{
+		name: "create_capture", title: "Create a capture", write: true, method: http.MethodPost, path: "/captures",
+		desc: "Make a capture filter that keeps the items that match, for example the spans of one service with " +
+			"an error. Use list_captures to see the format of a spec.",
+		params: []param{{
+			name: argBody, typ: tObject, in: inWhole, required: true,
+			desc: "The capture spec: id, signal, match rules, capacity, sampling, persist.",
+		}},
+	},
+	{
+		name: "update_capture", title: "Change a capture", write: true, method: http.MethodPut, path: "/captures/{id}",
+		desc:   "Change the spec of a capture filter.",
+		params: []param{idParam("The capture id."), bodyParam("The new spec.")},
+	},
+	{
+		name: "capture_action", title: "Pause, resume or clear a capture", write: true,
+		method: http.MethodPost, path: "/captures/{id}/{action}",
+		desc: "Pause or resume a capture, or clear its items.",
+		params: []param{idParam("The capture id."), {
+			name: argAction, typ: tString, in: inPath, required: true,
+			enum: []string{"pause", "resume", "clear"}, desc: "The action.",
+		}},
+	},
+	{
+		name: "delete_capture", title: "Delete a capture", write: true, destructive: true,
+		method: http.MethodDelete, path: "/captures/{id}",
+		desc:   "Delete a capture filter and its items (also from the store).",
+		params: []param{idParam("The capture id.")},
+	},
+	{
+		name: "add_blackhole", title: "Add a black hole", write: true, method: http.MethodPost, path: "/destinations",
+		desc: "Add a black hole destination, which accepts everything and sends nothing. Other destinations " +
+			"come only from the config file.",
+		params: []param{{
+			name: argBody, typ: tObject, in: inWhole, required: true,
+			desc: "The destination: name, type blackhole, signals, and faults to inject.",
+		}},
+	},
+	{
+		name: "update_destination", title: "Change a destination", write: true,
+		method: http.MethodPut, path: "/destinations/{name}",
+		desc: "Change the settings of a destination: signals, timeout, queue, retries, compression, faults. " +
+			"The endpoint and the credentials cannot change. Use list_destinations for the current config.",
+		params: []param{nameParam(), {
+			name: argBody, typ: tObject, in: inWhole, required: true,
+			desc: "The whole destination config.",
+		}},
+	},
+	{
+		name: "destination_action", title: "Enable or disable a destination", write: true, destructive: true,
+		method: http.MethodPost, path: "/destinations/{name}/{action}",
+		desc: "Enable or disable (pause) a destination.",
+		params: []param{nameParam(), {
+			name: argAction, typ: tString, in: inPath, required: true,
+			enum: []string{"enable", "disable"}, desc: "The action.",
+		}},
+	},
+	{
+		name: "delete_destination", title: "Remove a destination", write: true, destructive: true,
+		method: http.MethodDelete, path: "/destinations/{name}",
+		desc:   "Remove a destination. Its queue is dropped.",
+		params: []param{nameParam()},
+	},
+	{
+		name: "receiver_action", title: "Enable or disable a receiver", write: true, destructive: true,
+		method: http.MethodPost, path: "/receivers/{kind}/{action}",
+		desc: "Enable or disable a receiver.",
+		params: []param{
+			{name: "kind", typ: tString, in: inPath, required: true, desc: "The receiver kind, such as grpc, http or kafka."},
+			{
+				name: argAction, typ: tString, in: inPath, required: true,
+				enum: []string{"enable", "disable"}, desc: "The action.",
+			},
+		},
+	},
+	{
+		name: "set_processors", title: "Set transforms and filters", write: true, destructive: true,
+		method: http.MethodPut, path: "/processors",
+		desc: "Replace the OTTL transform and filter steps of the pipeline. Check them first with lint_ottl " +
+			"and preview_processors.",
+		params: []param{bodyParam("The steps: {\"processors\": [...]}.")},
+	},
+	{
+		name: "update_settings", title: "Change settings", write: true, method: http.MethodPut, path: "/settings",
+		desc:   "Change the settings, such as the answer mode (primary or async).",
+		params: []param{bodyParam("The settings.")},
+	},
+	{
+		name: "reset_stats", title: "Reset statistics", write: true, destructive: true,
+		method: http.MethodPost, path: "/stats/{signal}/reset",
+		desc:   "Set the counters of a signal to zero.",
+		params: []param{signalParam()},
+	},
+	{
+		name: "start_replay", title: "Replay a capture", write: true, network: true,
+		method: http.MethodPost, path: "/replays",
+		desc: "Send the items of a capture again, to a configured destination or through the pipeline, at a " +
+			"speed or rate, with time shift, new ids and loops.",
+		params: []param{
+			{name: "capture", typ: tString, in: inBody, required: true, desc: "The capture id."},
+			{name: "source", typ: tString, in: inBody, enum: []string{"memory", "store"}, desc: "Where the items come from."},
+			{name: "destination", typ: tString, in: inBody, desc: "A configured destination. Empty: the pipeline."},
+			{name: "speed", typ: "number", in: inBody, desc: "1 is real time, 0 is as fast as possible."},
+			{name: "rate", typ: "number", in: inBody, desc: "The maximum requests per second (0: no limit)."},
+			{name: "loops", typ: tInt, in: inBody, desc: "The number of passes; 0 repeats until stopped."},
+			{name: "time_shift", typ: tBool, in: inBody, desc: "Move the timestamps to the send time."},
+			{name: "new_ids", typ: tBool, in: inBody, desc: "New trace and span ids for each pass."},
+		},
+	},
+	{
+		name: "stop_replay", title: "Stop a replay", write: true, method: http.MethodPost, path: "/replays/{id}/stop",
+		desc:   "Stop a running replay.",
+		params: []param{idParam("The replay id.")},
+	},
+	{
+		name: "send_otlp", title: "Send an OTLP request", write: true, network: true,
+		method: http.MethodPost, path: "/compose/send",
+		desc: "Send a composed OTLP request (JSON) to a configured destination or through the pipeline. Use " +
+			"get_capture_item or the compose templates as a start.",
+		params: []param{{
+			name: argBody, typ: tObject, in: inWhole, required: true,
+			desc: "The send request: signal, otlp (OTLP JSON), route (direct or proxy), target {destination}.",
+		}},
+	},
+	{
+		name: "reload_config", title: "Reload the config file", write: true, destructive: true,
+		method: http.MethodPost, path: "/config/reload",
+		desc: "Read the config file again and apply it. Changes made at runtime that are not saved are lost.",
+	},
+	{
+		name: "save_config", title: "Save the config file", write: true, method: http.MethodPost, path: "/config/save",
+		desc: "Write the running config to the config file (comments and references stay).",
+	},
+}

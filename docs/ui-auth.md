@@ -11,7 +11,20 @@ When you set the two methods, browsers go to the OIDC sign-in, and the API also 
 
 These paths are always open, because probes and scrapers use them: `/livez`, `/healthz`, `/readyz` and the metrics path (default `/metrics`). The OTLP receivers are not related to this setting.
 
-**Warning:** Basic auth and session cookies are not encrypted. Put a TLS proxy (for example an ingress) in front of the UI.
+**Warning:** Without TLS, basic auth and session cookies are not encrypted. Set `ui.tls`, or put a TLS proxy (for example an ingress) in front of the UI.
+
+## HTTPS and mTLS
+
+```yaml
+ui:
+  tls:
+    cert_file: /secrets/ui-tls/tls.crt
+    key_file: /secrets/ui-tls/tls.key
+    client_ca_file: /secrets/ui-tls/ca.crt   # optional: mTLS
+    client_cert: require                     # require (default) or optional
+```
+
+With `client_ca_file`, clients must show a certificate that this CA signed. With `client_cert: optional`, clients without a certificate can connect, and the sign-in protects the API. The proxy reads a renewed certificate from the files without a restart. See [MCP server](mcp.md#mcp-server-to-the-proxy) for the MCP server as a client.
 
 ## Basic auth
 

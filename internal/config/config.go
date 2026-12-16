@@ -114,6 +114,8 @@ type UI struct {
 	Listen string `yaml:"listen" json:"listen"`
 	// Auth protects the UI and the API; off when nil.
 	Auth *UIAuth `yaml:"auth,omitempty" json:"auth,omitempty"`
+	// TLS serves the UI and the API over HTTPS, with optional mTLS.
+	TLS *ServerTLS `yaml:"tls,omitempty" json:"tls,omitempty"`
 }
 
 // UIAuth configures sign-in to the UI and the API: HTTP basic auth,
@@ -506,6 +508,9 @@ func (c *Config) Validate() error {
 		return err
 	}
 	if err := c.UI.Auth.validate(); err != nil {
+		return err
+	}
+	if err := c.UI.TLS.Validate("ui"); err != nil {
 		return err
 	}
 	if k := c.Receivers.Kafka; k != nil {
