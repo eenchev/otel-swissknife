@@ -36,7 +36,8 @@ func TestCardinalityAPI(t *testing.T) {
 	var ov cardinality.Overview
 	eventually(t, "cardinality", func() bool {
 		getJSON(t, base, &ov)
-		return len(ov.Metrics) == 1
+		// The request is inspected item by item, so wait for all of it.
+		return len(ov.Metrics) == 1 && ov.Metrics[0].Points == 7
 	})
 	if ov.Metrics[0].Series != 7 {
 		t.Errorf("overview %+v", ov.Metrics)
