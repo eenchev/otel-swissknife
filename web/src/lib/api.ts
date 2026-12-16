@@ -35,6 +35,11 @@ export async function api<T>(path: string, opts: APIOptions = {}): Promise<T> {
   } catch {
     data = { error: text };
   }
+  if (res.status === 401) {
+    // The sign-in ended (for example an OIDC session expired): reload so
+    // the server sends the browser to sign in again.
+    window.location.reload();
+  }
   if (!res.ok) {
     throw new APIError(errorText(data, res.statusText), res.status);
   }

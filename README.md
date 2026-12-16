@@ -39,6 +39,7 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **Trace view**: A waterfall for each trace shows the related logs and the metric exemplars that refer to the trace. See [Trace view](docs/trace-view.md).
 - **Protocol bridges**: The proxy accepts Zipkin, Jaeger (HTTP, gRPC and the UDP agent) and Prometheus remote write 1.0 and 2.0 (with native histograms), and changes the data to OTLP. See [Protocol bridges](docs/protocol-bridges.md).
 - **Transforms and filters**: Change and filter data with OTTL before the proxy forwards it. Test the steps on captured items before you apply them. See [Transforms and filters](docs/transforms-and-filters.md).
+- **UI sign-in**: Optional basic auth and OpenID Connect sign-in for the UI and the API. See [UI sign-in](docs/ui-auth.md).
 - **Destination stats**: Optional p50, p95 and p99 of the send latency, the payload size and the items per request for each destination. You can also export them in the self-metrics. See [Destination stats](docs/destination-stats.md).
 - **Fault injection**: Add latency, errors, timeouts or partial success to a destination. Use this to test the retries of an exporter. See [Fault injection](docs/fault-injection.md).
 - **Runs in many environments**: Use one binary, Docker, a Kubernetes sidecar or a Kubernetes gateway. See [Operations](docs/operations.md).

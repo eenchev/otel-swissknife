@@ -4,6 +4,10 @@ receivers:
   http: { listen: 0.0.0.0:4318, max_request_mib: 16 }
 ui:
   listen: 127.0.0.1:8080
+  # Optional sign-in to the UI and the API (basic, OIDC or both). See
+  # docs/ui-auth.md and examples/ui-auth.
+  # auth:
+  #   basic: { users: [{ username: admin, password: "${OSK_ADMIN_PASSWORD}" }] }
 # autosave: write UI changes to receivers and destinations back to this
 # file at once (false: they wait for "Save to config file").
 config: { autosave: false }

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/auth"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -198,7 +199,15 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path
 	}
 	a.api = srv
-	a.ui = &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	handler := srv.Handler()
+	if cfg.UI.Auth != nil {
+		guard, err := auth.New(*cfg.UI.Auth, "/livez", "/healthz", "/readyz", srv.MetricsPath)
+		if err != nil {
+			return err
+		}
+		handler = guard.Wrap(handler)
+	}
+	a.ui = &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", cfg.UI.Listen)
 	if err != nil {
 		return fmt.Errorf("ui: %w", err)

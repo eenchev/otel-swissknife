@@ -13,6 +13,8 @@ import (
 // KnownFields, so a misspelled or removed key fails too.
 func TestExamplesLoad(t *testing.T) {
 	t.Setenv("VENDOR_API_KEY", "test")
+	t.Setenv("OSK_ADMIN_PASSWORD", "test")
+	t.Setenv("OSK_SESSION_SECRET", "0123456789abcdef0123456789abcdef")
 	files := []string{
 		"../../examples/config.yaml",
 		"../../examples/basic-forward/config.yaml",
@@ -20,6 +22,7 @@ func TestExamplesLoad(t *testing.T) {
 		"../../examples/load-balancing/config.yaml",
 		"../../examples/blackhole/config.yaml",
 		"../../examples/transforms/config.yaml",
+		"../../examples/ui-auth/config.yaml",
 		"../../examples/docker-compose/otel-swissknife.yaml",
 	}
 	for _, f := range files {

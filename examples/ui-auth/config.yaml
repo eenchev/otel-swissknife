@@ -1,0 +1,38 @@
+# UI sign-in: protect the UI and the API when you open them outside localhost.
+#
+# Browsers sign in with OpenID Connect. Scripts and curl use basic auth.
+# The health endpoints (/livez, /healthz, /readyz) and /metrics stay open.
+#
+# To start:
+#   export OSK_ADMIN_PASSWORD=change-me OSK_SESSION_SECRET=$(openssl rand -hex 32) OIDC_CLIENT_SECRET=...
+#   otel-swissknife --config examples/ui-auth/config.yaml
+#
+# Put a TLS proxy (an ingress, for example) in front of the UI, so passwords
+# and cookies are not sent as clear text.
+
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+ui:
+  listen: 0.0.0.0:8080
+  auth:
+    session_ttl: 8h
+    # Keep sessions after a restart and across replicas.
+    session_secret: ${OSK_SESSION_SECRET}
+    basic:
+      users:
+        - username: admin
+          password: ${OSK_ADMIN_PASSWORD}
+        # A bcrypt hash, for example from: htpasswd -nbB ci 'secret' | cut -d: -f2
+        - username: ci
+          password_hash: "$2y$10$V4Gd3iJDKC/MX2EAYyblS.ma.bWsmnd./gct0eBoMOOY/lqModmI6"
+    oidc:
+      issuer: https://accounts.google.com
+      client_id: 1234567890-example.apps.googleusercontent.com
+      client_secret: ${OIDC_CLIENT_SECRET}
+      redirect_url: https://otel-swissknife.example.com/auth/callback
+      allowed_domains: [example.com]
+      allowed_emails: [contractor@partner.example]
+destinations:
+  - name: hole
+    type: blackhole
