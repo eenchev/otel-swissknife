@@ -40,11 +40,26 @@ flowchart LR
 
 ## Quick start
 
+### Docker
+
+```bash
+docker run --rm -p 4317:4317 -p 4318:4318 -p 8080:8080 \
+  ghcr.io/eenchev/otel-swissknife:latest \
+  --forward grpc://host.docker.internal:14317 --ui-listen=0.0.0.0:8080
+```
+
+- To keep all data for inspection and send no data to a backend, remove `--forward`.
+- To use a configuration file, add `-v $PWD/config.yaml:/etc/otel-swissknife/config.yaml:ro` and `--config=/etc/otel-swissknife/config.yaml`.
+- To see a full demonstration with test data and a collector, run `docker compose -f examples/docker-compose/compose.yaml up`.
+- To install on Kubernetes, use the Helm chart: `helm install otel-swissknife oci://ghcr.io/eenchev/charts/otel-swissknife`.
+
+### From source
+
 ```bash
 go run ./cmd/otel-swissknife --forward grpc://localhost:14317
 ```
 
-Point exporters at `localhost:4317` (gRPC) or `http://localhost:4318` (HTTP) and open http://127.0.0.1:8080. For test traffic, run `go run ./cmd/otlpgen`. A full config is in [examples/config.yaml](examples/config.yaml); `--help` lists the flags.
+Point exporters at `localhost:4317` (gRPC) or `http://localhost:4318` (HTTP) and open http://127.0.0.1:8080. For test traffic, run `go run ./cmd/otlpgen`. For example configuration files (forward, fan-out, load balancing, black hole, Docker Compose, Helm), refer to [examples/](examples/README.md). For a list of the flags, use `--help`.
 
 The UI is Preact + TypeScript in [web/](web/); its build in `web/dist` is committed and embedded, so `go build` needs no Node. After changing `web/src`, run `make web-build`.
 

@@ -1,0 +1,43 @@
+# Load balancing: otel-swissknife sends data to a pool of collectors.
+#
+#                                  ┌──> collector-0:4317
+#   exporters ──> otel-swissknife ─┼──> collector-1:4317
+#                                  └──> collector-2:4317
+#
+# With "routing: trace_id", all spans of one trace go to the same collector.
+# Tail sampling needs this. The other routing values are "service" (by
+# service.name) and "round_robin".
+#
+# To start:
+#   otel-swissknife --config examples/load-balancing/config.yaml
+
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+ui:
+  listen: 127.0.0.1:8080
+
+destinations:
+  # A pool from a fixed list of endpoints.
+  - name: collectors
+    protocol: grpc
+    tls: { insecure: true }
+    timeout: 10s
+    loadbalance:
+      endpoints:
+        - collector-0:4317
+        - collector-1:4317
+        - collector-2:4317
+      routing: trace_id
+
+  # A pool from DNS, for example a Kubernetes headless Service. The pool
+  # changes when pods start and stop. To use it, enable it and disable the
+  # destination above.
+  - name: collectors-dns
+    disabled: true
+    protocol: grpc
+    tls: { insecure: true }
+    loadbalance:
+      dns: collectors-headless.observability.svc.cluster.local:4317
+      dns_interval: 30s
+      routing: trace_id

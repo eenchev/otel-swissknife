@@ -1,0 +1,23 @@
+# otel-swissknife configuration for the Docker Compose demonstration (compose.yaml).
+
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+# All interfaces in the container. Docker Compose publishes the UI on
+# localhost:8080.
+ui:
+  listen: 0.0.0.0:8080
+
+destinations:
+  - name: collector
+    endpoint: collector:4317
+    protocol: grpc
+    tls: { insecure: true }
+    timeout: 10s
+
+captures:
+  - name: checkout spans
+    signal: traces
+    match:
+      - { field: resource.service.name, op: eq, value: checkout }
+    limits: { max_items: 1000 }

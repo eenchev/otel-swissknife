@@ -71,6 +71,8 @@ helm-test:
 	helm lint $(CHART) -f $(CHART)/ci/full-values.yaml
 	helm template test $(CHART) > /dev/null
 	helm template test $(CHART) -f $(CHART)/ci/full-values.yaml > /dev/null
+	helm lint $(CHART) -f examples/kubernetes/values.yaml
+	helm template test $(CHART) -f examples/kubernetes/values.yaml > /dev/null
 
 docker:
 	docker build --build-arg VERSION=$(VERSION) --build-arg REVISION=$(REVISION) -t $(IMAGE):dev .

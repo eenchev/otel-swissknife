@@ -1,0 +1,35 @@
+# Examples
+
+| Example | Function |
+|---|---|
+| [basic-forward](basic-forward/config.yaml) | Sends all data to one backend. The exporters get the answer of the backend. |
+| [fan-out](fan-out/config.yaml) | Sends all data to a primary backend and to mirrors. Reads a header value from the environment. |
+| [load-balancing](load-balancing/config.yaml) | Sends data to a pool of collectors. Gets the pool from a list or from DNS. Routes by trace ID. |
+| [blackhole](blackhole/config.yaml) | Accepts all data and keeps it for inspection. Sends no data to a backend. |
+| [docker-compose](docker-compose/compose.yaml) | Full demonstration: telemetrygen sends data through otel-swissknife to an OpenTelemetry Collector. |
+| [kubernetes](kubernetes/values.yaml) | Helm values for a gateway in front of a collector. Uses a Secret and a persistent volume. |
+| [config.yaml](config.yaml) | All configuration sections in one file. Use it as a reference. |
+
+## Run an example with the binary
+
+```bash
+otel-swissknife --config examples/basic-forward/config.yaml
+```
+
+## Run an example with Docker
+
+1. Mount the configuration file in the container.
+2. Set the UI listen address to `0.0.0.0:8080`. This makes the UI available outside the container.
+
+```bash
+docker run --rm -p 4317:4317 -p 4318:4318 -p 8080:8080 \
+  -v "$PWD/examples/basic-forward/config.yaml:/etc/otel-swissknife/config.yaml:ro" \
+  ghcr.io/eenchev/otel-swissknife:latest \
+  --config=/etc/otel-swissknife/config.yaml --ui-listen=0.0.0.0:8080
+```
+
+## Configuration format
+
+The configuration format is in [docs/configuration.md](../docs/configuration.md).
+
+The tests load all examples (`internal/config/examples_test.go`). When the format changes, a test fails if an example is not correct.

@@ -1,0 +1,37 @@
+# Black hole: otel-swissknife accepts all data, sends no data and answers OK.
+#
+#   exporters ──> otel-swissknife ──X
+#
+# Use this configuration for these tasks:
+#   - Examine the data that an SDK or a collector sends, before you have a backend.
+#   - Stop data to a backend while you examine the data.
+# otel-swissknife counts each request. You can capture the data and examine
+# it in the UI.
+#
+# To start:
+#   otel-swissknife --config examples/blackhole/config.yaml
+#
+# To get the same result without a file:
+#   otel-swissknife --forward blackhole
+
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+ui:
+  listen: 127.0.0.1:8080
+
+destinations:
+  - name: drain
+    type: blackhole
+
+# Two captures: one for error spans and one for all logs. You can examine
+# them in the UI.
+captures:
+  - name: error spans
+    signal: traces
+    match:
+      - { field: error, op: eq, value: "true" }
+    limits: { max_items: 2000 }
+  - name: all logs
+    signal: logs
+    limits: { max_items: 2000 }
