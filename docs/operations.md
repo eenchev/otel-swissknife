@@ -9,7 +9,7 @@ Part of the [OTEL swissknife design](DESIGN.md). Section numbers match the desig
 - **Kubernetes sidecar**: add the container to the pod, point the app's `OTEL_EXPORTER_OTLP_ENDPOINT` at `localhost:4317`, forward to the real collector. Low resource requests (e.g. 50m CPU / 64 MiB), memory caps from config. UI reached via `kubectl port-forward`.
 - **Kubernetes Deployment / gateway**: Service in front of 4317/4318; config via ConfigMap, secrets via env. Example manifests and a Helm chart **[guess: manifests first, Helm later]**.
   With more than one replica each pod has its own UI and data; v1 does not aggregate across replicas, so for troubleshooting run one replica or port-forward to a specific pod.
-- Health: `/healthz` (live) and `/readyz` (receivers up, primary reachable optional) on the UI port. Graceful shutdown drains in-flight requests and forward queues within a timeout.
+- Health on the UI port: `/livez` (also `/healthz`) answers 200 while the process serves; `/readyz` answers 200 once the config is loaded and every enabled OTLP receiver is listening, and 503 with a JSON reason otherwise or while shutting down. Graceful shutdown drains in-flight requests and forward queues within a timeout.
 - Memory safety matters most in sidecar/gateway mode: global cap, per-capture caps, bounded request-record ring, drop-and-count instead of blocking.
 
 ## 7b. Self-observability (decided)

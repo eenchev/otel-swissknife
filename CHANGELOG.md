@@ -9,6 +9,14 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 Nothing; you can upgrade without changes.
 
+### New
+
+- `/livez` and `/readyz` health endpoints on the UI port. `/readyz` answers
+  503 until every enabled OTLP receiver listens, and while shutting down.
+  `/healthz` stays as an alias of `/livez`.
+- Chart: separate `startupProbe` (`/livez`), `livenessProbe` (`/livez`) and
+  `readinessProbe` (`/readyz`), each configurable or removable with `null`.
+
 ## chart 0.0.1
 
 ### What changed for you
