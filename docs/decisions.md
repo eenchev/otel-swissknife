@@ -54,6 +54,7 @@ Decided (Evgeni, 2026-12-16):
 - Destinations support load balancing across endpoints with static/DNS resolvers and routing by trace id, service, resource, metric, stream or round robin (2.3).
 - Own logs (JSON/text, level, console + optional OTLP) and own metrics (Prometheus endpoint and/or OTLP); configurable UI port (7b).
 - Capture sampling with percent / trace / rate / per-key / per-request modes.
+- A built-in black hole destination that always accepts and answers OK.
 - Edit captured data and resend it to a backend; resend and Composer target one backend by default, even when several are configured.
 - Receivers and destinations come from the config file, are editable in the UI and can be saved back to the file.
 - Compose a fully custom OTLP request, send it, and inspect the exchange.
