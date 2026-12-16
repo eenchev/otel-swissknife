@@ -7,7 +7,7 @@ This document is part of the [OTEL swissknife design](DESIGN.md). The section nu
 Screens:
 
 1. **Overview**: Sparklines of requests per second and items per second for each signal, error rate, health of each destination (queue depth, last error), list of clients.
-2. **Traces debug**: Throughput chart, top services and span names, live tail table, list of captures. A trace view with a span waterfall and an attribute panel.
+2. **Traces debug**: Throughput chart, top services and span names, live tail table, list of captures. A trace view with a span waterfall and an attribute panel. A tail-sampling simulator (see [Tail-sampling simulator](tail-sampling.md)).
 3. **Metrics debug**: Throughput, list of metric names with type, unit and data point count, series explorer (attributes and their values over time for captured points).
 4. **Logs debug**: Throughput, breakdown by severity, log table with body and attributes. When `trace_id` is present, there is a link to the trace.
 5. **Composer**: Make and send custom OTLP requests (3c).
@@ -32,6 +32,7 @@ REST API in `/api/v1`, with JSON:
 - `GET /captures/{id}/export` (OTLP JSON)
 - `GET /tail/{signal}` (SSE stream of live items), `GET /stats/stream` (SSE of stats each second)
 - `GET /config` (the effective configuration, with secrets hidden)
+- `POST /sampling/simulate` (see [Tail-sampling simulator](tail-sampling.md))
 - `GET/DELETE /checks/{signal}`, `GET/PUT /limits` (see [Checks](checks.md) and [Backend limits](limits.md))
 
 Router: Go 1.22+ `net/http` `ServeMux` patterns. A framework is not necessary. SSE uses plain HTTP.

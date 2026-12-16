@@ -17,6 +17,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Forwarding](forwarding.md) | fan-out, primary passthrough, retries, load balancing (2.3) |
 | [Capture](capture.md) | filter model (3), sampling (3a), buffers, retention, persistence (4) |
 | [Checks](checks.md) | schema and semantic-convention checks on the live data |
+| [Tail-sampling simulator](tail-sampling.md) | Collector tail_sampling policies run on captured traces |
 | [Backend limits](limits.md) | data over the limits of a backend: request size, attribute length, label count |
 | [Cardinality explorer](cardinality.md) | series for each metric and the attributes that cause them |
 | [Trace view](trace-view.md) | waterfall, log and trace correlation, exemplars |

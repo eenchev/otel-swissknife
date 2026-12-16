@@ -137,6 +137,7 @@ Read tools (always available):
 | `list_captures`, `get_capture_items`, `get_capture_item` | The captures and their items. The live tail of a signal is `tail-traces`, `tail-metrics` or `tail-logs`. Filter by text, trace ID or errors. |
 | `get_trace` | All spans of one trace, with the related logs. |
 | `get_cardinality`, `get_checks` | Metric cardinality, and the problems that the schema and limit checks found. |
+| `simulate_tail_sampling` | Run Collector tail_sampling policies on captured traces (see [Tail-sampling simulator](tail-sampling.md)). |
 | `get_limits` | The backend limits that the checks use (see [Backend limits](limits.md)). |
 | `get_processors`, `preview_processors` | The OTTL transforms and filters, and a test of draft steps on captured items. |
 | `get_settings`, `get_config_file`, `list_replays` | Settings, config file status and replays. |

@@ -21,6 +21,11 @@ follow when they have lines.
 
 ### New
 
+- Tail-sampling simulator: the Traces page has a Tail sampling tab. Paste
+  the policies of a Collector `tail_sampling` processor, and see which
+  captured traces the Collector would keep, and the decision of each policy.
+  The MCP server has the tool `simulate_tail_sampling`. See
+  [docs/tail-sampling.md](docs/tail-sampling.md).
 - Backend limits: set the limits of your backend in the `limits` section or
   in the Checks tab. The proxy shows requests that are too large, attribute
   names and values that are too long, too many attributes or labels, and log

@@ -94,6 +94,7 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/v1/processors", s.listProcessors)
 	h("PUT /api/v1/processors", s.autosaved(s.updateProcessors))
 	h("POST /api/v1/processors/preview", s.previewProcessors)
+	h("POST /api/v1/sampling/simulate", s.simulateSampling)
 
 	h("GET /api/v1/receivers", s.listReceivers)
 	h("PUT /api/v1/receivers/{kind}", s.autosaved(s.updateReceiver))
