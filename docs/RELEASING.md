@@ -83,7 +83,7 @@ sha256sum -c otel-swissknife-0.1.0-sha256sums.txt
       
    ```
 
-`release-chart.yml` lints and renders the chart, packages it and pushes it to `oci://ghcr.io/eenchev/charts`. It signs the chart with cosign by digest. It pushes [`artifacthub-repo.yml`](../artifacthub-repo.yml) to the tag `artifacthub.io` of the chart repository. Artifact Hub reads this file and shows the repository as "Verified publisher". Do not change the `repositoryID` in this file. `make helm-test` checks the file, and checks that `values.schema.json` refuses unknown values. It makes a GitHub Release "otel-swissknife chart <version>" with the `.tgz`. This Release is not marked as latest, thus the Release of the application stays the latest Release of the repository.
+`release-chart.yml` lints and renders the chart, packages it and pushes it to `oci://ghcr.io/eenchev/charts`. It signs the chart with cosign by digest. It pushes [`artifacthub-repo.yml`](../artifacthub-repo.yml) to the tag `artifacthub.io` of the chart repository. Artifact Hub reads this file and shows the repository as "Verified publisher". Do not change the `repositoryID` in this file. To push the file without a chart release, run the `artifacthub-metadata` workflow (Actions, Run workflow). It also runs when the file changes on `main`. `make helm-test` checks the file, and checks that `values.schema.json` refuses unknown values. It makes a GitHub Release "otel-swissknife chart <version>" with the `.tgz`. This Release is not marked as latest, thus the Release of the application stays the latest Release of the repository.
 
 To install the chart, use:
 

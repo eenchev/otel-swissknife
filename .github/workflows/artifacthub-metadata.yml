@@ -1,0 +1,42 @@
+name: artifacthub-metadata
+# Pushes artifacthub-repo.yml to the tag artifacthub.io of the chart's OCI
+# repository, where Artifact Hub reads it to show the publisher as verified.
+# release-chart.yml also pushes it at each chart release. This workflow pushes
+# it without a release: when the file changes on main, or by hand (Actions,
+# Run workflow).
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - artifacthub-repo.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the Artifact Hub repository metadata
+        run: sh tools/check-artifacthub.sh
+      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+      - name: Push and verify the Artifact Hub repository metadata
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          ref="ghcr.io/${GITHUB_REPOSITORY_OWNER}/charts/otel-swissknife:artifacthub.io"
+          echo "$GH_TOKEN" | oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          oras push "$ref" \
+            --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml \
+            artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
+          mkdir -p "$RUNNER_TEMP/pulled"
+          oras pull "$ref" -o "$RUNNER_TEMP/pulled"
+          cmp artifacthub-repo.yml "$RUNNER_TEMP/pulled/artifacthub-repo.yml"
+          echo "pushed and verified $ref"
