@@ -71,7 +71,7 @@ failure:
    SBOM and build provenance attached;
 3. signs the image (by digest) and the checksums file with keyless cosign, and
    verifies both;
-4. creates the GitHub Release as a draft with every asset, then publishes it;
+4. creates the GitHub Release "otel-swissknife v<version>" as a draft with every asset, then publishes it;
 5. moves `MAJOR.MINOR` and `latest` to the new image when it is the newest of
    its line or of all. A patch to an older line leaves `latest` alone.
 
@@ -107,13 +107,13 @@ release the application first.
 2. Tag and push:
 
    ```sh
-   git tag -a chart/otel-swissknife-0.1.0 -m "Chart 0.1.0"
+   git tag -a chart/otel-swissknife-0.1.0 -m "otel-swissknife chart 0.1.0"
    git push origin chart/otel-swissknife-0.1.0
    ```
 
 `release-chart.yml` lints and renders the chart, packages it, pushes it to
 `oci://ghcr.io/eenchev/charts`, signs it with cosign by digest, and creates a
-GitHub Release with the `.tgz` (not marked latest, so the application's
+GitHub Release "otel-swissknife chart <version>" with the `.tgz` (not marked latest, so the application's
 Release stays the repository's latest).
 
 Install it with:
