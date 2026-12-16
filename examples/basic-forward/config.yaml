@@ -1,20 +1,22 @@
-# Basic forward: sit between your exporters and one backend.
+# Basic forward: otel-swissknife is between your exporters and one backend.
 #
 #   exporters ──OTLP──> otel-swissknife ──OTLP──> collector:4317
 #
-# Exporters get the backend's real answer (response_mode: primary), so the
-# proxy is transparent: errors and back-pressure still reach them.
+# The exporters get the real answer of the backend (response_mode: primary).
+# Thus, errors and back-pressure from the backend go back to the exporters.
 #
+# To start:
 #   otel-swissknife --config examples/basic-forward/config.yaml
 #
-# Same thing without a file: otel-swissknife --forward grpc://collector:4317
+# To get the same result without a file:
+#   otel-swissknife --forward grpc://collector:4317
 
 receivers:
   grpc: { listen: 0.0.0.0:4317 }
   http: { listen: 0.0.0.0:4318 }
 
-# The UI shows captured data, which can be sensitive: keep it on localhost
-# unless it sits behind authentication.
+# The UI shows captured data. This data can be sensitive. Keep the UI on
+# localhost, or put authentication in front of it.
 ui:
   listen: 127.0.0.1:8080
 
@@ -22,5 +24,5 @@ destinations:
   - name: collector
     endpoint: collector:4317
     protocol: grpc
-    tls: { insecure: true } # plaintext; drop this line for TLS
+    tls: { insecure: true } # no TLS; remove this line to use TLS
     timeout: 10s

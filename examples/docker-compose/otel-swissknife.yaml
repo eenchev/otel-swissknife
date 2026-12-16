@@ -1,8 +1,10 @@
-# otel-swissknife config for the docker compose demo (compose.yaml).
+# otel-swissknife configuration for the Docker Compose demonstration (compose.yaml).
+
 receivers:
   grpc: { listen: 0.0.0.0:4317 }
   http: { listen: 0.0.0.0:4318 }
-# Every interface inside the container; compose publishes it on localhost:8080.
+# All interfaces in the container. Docker Compose publishes the UI on
+# localhost:8080.
 ui:
   listen: 0.0.0.0:8080
 

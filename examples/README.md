@@ -1,23 +1,25 @@
 # Examples
 
-| Example | What it shows |
+| Example | Function |
 |---|---|
-| [basic-forward](basic-forward/config.yaml) | One backend; exporters get its real answer |
-| [fan-out](fan-out/config.yaml) | A primary backend plus mirrors, with headers from the environment |
-| [load-balancing](load-balancing/config.yaml) | A pool of collectors, from a fixed list or DNS, routed by trace ID |
-| [blackhole](blackhole/config.yaml) | Accept and inspect everything, forward nothing |
-| [docker-compose](docker-compose/compose.yaml) | Full demo: telemetrygen → otel-swissknife → OpenTelemetry Collector |
-| [kubernetes](kubernetes/values.yaml) | Helm values for a gateway in front of a collector, with a Secret and persistence |
-| [config.yaml](config.yaml) | Every config section in one file, for reference |
+| [basic-forward](basic-forward/config.yaml) | Sends all data to one backend. The exporters get the answer of the backend. |
+| [fan-out](fan-out/config.yaml) | Sends all data to a primary backend and to mirrors. Reads a header value from the environment. |
+| [load-balancing](load-balancing/config.yaml) | Sends data to a pool of collectors. Gets the pool from a list or from DNS. Routes by trace ID. |
+| [blackhole](blackhole/config.yaml) | Accepts all data and keeps it for inspection. Sends no data to a backend. |
+| [docker-compose](docker-compose/compose.yaml) | Full demonstration: telemetrygen sends data through otel-swissknife to an OpenTelemetry Collector. |
+| [kubernetes](kubernetes/values.yaml) | Helm values for a gateway in front of a collector. Uses a Secret and a persistent volume. |
+| [config.yaml](config.yaml) | All configuration sections in one file. Use it as a reference. |
 
-Run any of them with the binary:
+## Run an example with the binary
 
 ```bash
 otel-swissknife --config examples/basic-forward/config.yaml
 ```
 
-Or with Docker, mounting the file. The listen addresses are given as flags
-so the UI is reachable from outside the container:
+## Run an example with Docker
+
+1. Mount the configuration file in the container.
+2. Set the UI listen address to `0.0.0.0:8080`. This makes the UI available outside the container.
 
 ```bash
 docker run --rm -p 4317:4317 -p 4318:4318 -p 8080:8080 \
@@ -26,6 +28,8 @@ docker run --rm -p 4317:4317 -p 4318:4318 -p 8080:8080 \
   --config=/etc/otel-swissknife/config.yaml --ui-listen=0.0.0.0:8080
 ```
 
-The full format is in [docs/configuration.md](../docs/configuration.md). The
-tests load every example (`internal/config/examples_test.go`), so they stay
-valid as the format changes.
+## Configuration format
+
+The configuration format is in [docs/configuration.md](../docs/configuration.md).
+
+The tests load all examples (`internal/config/examples_test.go`). When the format changes, a test fails if an example is not correct.
