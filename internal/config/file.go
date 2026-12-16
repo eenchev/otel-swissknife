@@ -10,7 +10,7 @@ import (
 	"slices"
 	"sync"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // ErrConflict means the file changed on disk since it was loaded or saved.

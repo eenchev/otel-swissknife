@@ -9,7 +9,7 @@ This document is part of the [OTEL swissknife design](DESIGN.md). The section nu
 | OTLP data model, proto encoding and decoding, gRPC service stubs | `go.opentelemetry.io/proto/otlp` and `google.golang.org/protobuf` (`protojson` for OTLP JSON) *(in go.mod)* |
 | gRPC | `google.golang.org/grpc` |
 | HTTP server and router | standard library `net/http` |
-| Configuration | `gopkg.in/yaml.v3` (or `knadh/koanf` if the layered configuration becomes larger) |
+| Configuration | `go.yaml.in/yaml/v3` (the maintained fork of `gopkg.in/yaml.v3`) (or `knadh/koanf` if the layered configuration becomes larger) |
 | Logs | standard library `log/slog` (JSON and text handlers); `go.opentelemetry.io/contrib/bridges/otelslog` for optional OTLP export |
 | Metrics of the proxy | OpenTelemetry Go SDK (`go.opentelemetry.io/otel/sdk/metric`) with the Prometheus exporter and the OTLP metric exporters (gRPC and HTTP) |
 | Gzip and zstd | standard library `compress/gzip`; `klauspost/compress` for zstd, if necessary |
