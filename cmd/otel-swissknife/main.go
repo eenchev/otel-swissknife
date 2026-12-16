@@ -179,6 +179,9 @@ func start(cfg *config.Config, configPath string) (*app, error) {
 			return nil, err
 		}
 	}
+	if err := a.recv.ApplyKafka(cfg.Receivers.Kafka); err != nil {
+		return nil, err
+	}
 	if err := a.startUI(cfg, configPath); err != nil {
 		return nil, err
 	}

@@ -1,0 +1,80 @@
+# Kafka
+
+The proxy can read OTLP data from Kafka topics and write OTLP data to Kafka topics. Use this when your pipeline sends telemetry through Kafka, for example with the Kafka exporter and the Kafka receiver of the OpenTelemetry Collector.
+
+Each Kafka message contains one OTLP export request. The message format is the same as the format of the Collector:
+
+| Encoding | Message value |
+|---|---|
+| `otlp_proto` (default) | The export request as protobuf |
+| `otlp_json` | The export request as OTLP/JSON |
+
+The default topics are the topics of the Collector: `otlp_spans`, `otlp_metrics` and `otlp_logs`. If you set `topics`, a signal without a topic is not read or written.
+
+## Kafka receiver
+
+```yaml
+receivers:
+  kafka:
+    brokers: [kafka-1:9092]
+    group_id: otel-swissknife    # default
+    initial_offset: latest       # default; or earliest
+    encoding: otlp_proto
+    topics: { traces: otlp_spans, metrics: otlp_metrics, logs: otlp_logs }
+```
+
+The receiver reads in its own consumer group. Thus, it gets a copy of all messages and does not take messages from the other consumers. `initial_offset` is used only when the group has no committed offset:
+
+- `latest`: read only new messages.
+- `earliest`: read all messages that Kafka keeps.
+
+The receiver commits the offsets automatically. A message that the proxy cannot decode is counted as rejected and the proxy goes to the next message.
+
+The proxy forwards each message as a request with the transport `kafka`. The peer is `<topic>/<partition>`. The Kafka record headers become the request headers. Kafka has no answer to the producer. Thus, the receiver does not wait for the primary destination, also in `primary` mode.
+
+In the UI, open **Settings** to start, stop or change the Kafka consumer.
+
+## Kafka destination
+
+```yaml
+destinations:
+  - name: kafka-copy
+    type: kafka
+    kafka:
+      brokers: [kafka-1:9092]
+      encoding: otlp_json
+      topics: { traces: debug_spans }
+    forward_headers: [x-tenant]
+```
+
+The destination writes each request as one message to the topic of its signal, and waits for the acknowledgement of the brokers. The `headers` and `forward_headers` of the destination become Kafka record headers. The queue, the timeout, the retries, the primary setting, the faults and the stats are the same as for other destinations. If you do not set `signals`, the destination gets the signals that have a topic.
+
+If the broker allows it (`auto.create.topics.enable`), the broker makes a topic that does not exist.
+
+The proxy answers the exporters with these codes:
+
+- A Kafka error that can go away, or a timeout: `UNAVAILABLE` (HTTP 503). The proxy retries when retries are on.
+- Other errors, for example a message that is too large: `INVALID_ARGUMENT` (HTTP 400).
+
+In the UI, select the type **Kafka** in **Destinations** > **Add destination**.
+
+**Warning:** Do not write to the topics that the Kafka receiver reads. This makes a loop.
+
+## TLS and SASL
+
+The receiver and the destination use the same settings:
+
+```yaml
+kafka:
+  brokers: [kafka-1:9093]
+  client_id: otel-swissknife                 # default
+  tls: { ca_file: /etc/kafka/ca.pem, cert_file: client.pem, key_file: client-key.pem }
+  sasl: { mechanism: SCRAM-SHA-512, username: u, password: "${KAFKA_PASSWORD}" }
+```
+
+- `tls`: when it is set, the proxy uses TLS. Without `tls`, the proxy uses plaintext. `ca_file`, `cert_file`, `key_file` and `insecure_skip_verify` are the same as for other destinations.
+- `sasl.mechanism`: `PLAIN`, `SCRAM-SHA-256` or `SCRAM-SHA-512`.
+
+The UI and the config export show `<redacted>` in place of the SASL password. When you save in the UI, the password does not change. TLS and SASL are set only in the config file.
+
+See [examples/kafka](../examples/kafka/config.yaml).

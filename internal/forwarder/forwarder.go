@@ -109,6 +109,8 @@ func baseSender(ctx context.Context, cfg config.Destination) (sender, error) {
 	switch {
 	case cfg.Type == config.TypeBlackhole:
 		return blackhole{}, nil
+	case cfg.Type == config.TypeKafka:
+		return newKafkaSender(cfg)
 	case cfg.LoadBalance != nil:
 		return newLBSender(ctx, cfg)
 	case cfg.Protocol == "grpc":
@@ -362,6 +364,7 @@ func (d *Destination) status() Status {
 		s.Health = "ok"
 	}
 	s.Config.Headers = redactMap(s.Config.Headers)
+	s.Config.Kafka = s.Config.Kafka.Redacted()
 	if lb, ok := d.sender.(interface{ Backends() []string }); ok {
 		s.Backends = lb.Backends()
 	}

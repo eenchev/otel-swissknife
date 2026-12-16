@@ -311,15 +311,16 @@ func dropKeys(m *yaml.Node, keys ...string) {
 func destinationDefaults(ds []Destination) *yaml.Node {
 	seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
 	for _, d := range ds {
-		def := Destination{Name: d.Name, Type: d.Type, Endpoint: d.Endpoint, LoadBalance: d.LoadBalance}
+		def := Destination{Name: d.Name, Type: d.Type, Endpoint: d.Endpoint, LoadBalance: d.LoadBalance, Kafka: d.Kafka}
 		_ = def.Normalize()
 		n, err := toNode(def)
 		if err != nil {
 			n = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 		}
-		// Identity is always written; a load-balanced endpoint is derived.
-		keep := []string{"name", "type", "loadbalance"}
-		if d.LoadBalance == nil && d.Endpoint != "" {
+		// Identity is always written; a load-balanced or Kafka endpoint is
+		// derived.
+		keep := []string{"name", "type", "loadbalance", "kafka"}
+		if d.LoadBalance == nil && d.Type == "" && d.Endpoint != "" {
 			keep = append(keep, "endpoint")
 		}
 		dropKeys(n, keep...)

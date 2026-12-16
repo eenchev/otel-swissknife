@@ -67,11 +67,27 @@ export interface Listener {
 }
 
 export interface ReceiverStatus {
-  kind: "grpc" | "http";
+  kind: string;
   running: boolean;
   address?: string;
   error?: string;
   config: Listener;
+  kafka?: KafkaReceiver;
+}
+
+export interface Kafka {
+  brokers: string[];
+  topics: { traces?: string; metrics?: string; logs?: string };
+  encoding: string;
+  client_id?: string;
+  tls?: object;
+  sasl?: { mechanism: string; username: string; password: string };
+}
+
+export interface KafkaReceiver extends Kafka {
+  disabled?: boolean;
+  group_id: string;
+  initial_offset: string;
 }
 
 export interface LoadBalance {
@@ -97,6 +113,7 @@ export interface DestConfig {
   retry: { enabled: boolean | null };
   loadbalance?: LoadBalance;
   faults?: Faults;
+  kafka?: Kafka;
 }
 
 export interface Faults {

@@ -65,6 +65,7 @@ func (s *Server) liveConfig() *config.Config {
 	for kind, l := range cfg.Receivers.Listeners() {
 		*l = s.Receivers.Config(kind)
 	}
+	cfg.Receivers.Kafka = s.Receivers.KafkaConfig()
 	cfg.ResponseMode = s.P.Forward.Mode()
 	if s.File != nil {
 		cfg.File.Autosave = s.File.Autosave()
@@ -155,6 +156,11 @@ func (s *Server) reloadConfig(r *http.Request) (any, error) {
 			if err := s.Receivers.Apply(kind, *l); err != nil {
 				return nil, badRequest(err)
 			}
+		}
+	}
+	if !reflect.DeepEqual(s.Receivers.KafkaConfig(), cfg.Receivers.Kafka) {
+		if err := s.Receivers.ApplyKafka(cfg.Receivers.Kafka); err != nil {
+			return nil, badRequest(err)
 		}
 	}
 	if err := s.P.Forward.SetMode(cfg.ResponseMode); err != nil {

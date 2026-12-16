@@ -1,0 +1,178 @@
+// Kafka settings: the shared fields of the Kafka destination and the Kafka
+// receiver, and the receiver's card. TLS and SASL come from the config
+// file and are kept when you save.
+import type { JSX } from "preact";
+import { useState } from "preact/hooks";
+
+import { ErrorBanner, Pill } from "../components/ui";
+import { api, message } from "../lib/api";
+import { splitList } from "../lib/format";
+import { inputValue } from "../lib/hooks";
+import type { Kafka, KafkaReceiver, ReceiverStatus } from "../lib/types";
+import { SIGNALS } from "../lib/types";
+
+export const DEFAULT_TOPICS = { traces: "otlp_spans", metrics: "otlp_metrics", logs: "otlp_logs" };
+
+export function blankKafka(): Kafka {
+  return { brokers: [], topics: { ...DEFAULT_TOPICS }, encoding: "otlp_proto" };
+}
+
+// cleanKafka drops empty topics, so that signal is not sent or read.
+export function cleanKafka<T extends Kafka>(k: T): T {
+  const topics = Object.fromEntries(Object.entries(k.topics).filter(([, v]) => v));
+  return { ...k, brokers: k.brokers.filter(Boolean), topics };
+}
+
+export function KafkaFields({ k, set }: { k: Kafka; set: (k: Kafka) => void }): JSX.Element {
+  return (
+    <>
+      <div class="form-grid">
+        <label class="field">
+          Brokers (comma-separated)
+          <input
+            class="mono"
+            value={k.brokers.join(", ")}
+            placeholder="kafka-1:9092, kafka-2:9092"
+            onInput={(e) => {
+              set({ ...k, brokers: splitList(inputValue(e), ",") });
+            }}
+          />
+        </label>
+        <label class="field">
+          Encoding
+          <select
+            value={k.encoding}
+            onChange={(e) => {
+              set({ ...k, encoding: inputValue(e) });
+            }}
+          >
+            <option value="otlp_proto">otlp_proto (protobuf)</option>
+            <option value="otlp_json">otlp_json (OTLP/JSON)</option>
+          </select>
+        </label>
+      </div>
+      <div class="form-grid">
+        {SIGNALS.map((s) => (
+          <label key={s} class="field">
+            Topic for {s}
+            <input
+              class="mono"
+              value={k.topics[s] ?? ""}
+              placeholder="(none)"
+              onInput={(e) => {
+                set({ ...k, topics: { ...k.topics, [s]: inputValue(e) } });
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      <div class="hint">
+        One OTLP export request per message, as the Collector&apos;s Kafka exporter and receiver
+        use. An empty topic turns that signal off.
+        {(k.tls ?? k.sasl) && " TLS and SASL settings from the config file are kept."}
+      </div>
+    </>
+  );
+}
+
+function blankReceiver(): KafkaReceiver {
+  return { ...blankKafka(), group_id: "otel-swissknife", initial_offset: "latest" };
+}
+
+export function KafkaReceiverCard({
+  r,
+  onDone,
+}: {
+  r: ReceiverStatus;
+  onDone: () => void;
+}): JSX.Element {
+  const [k, setK] = useState<KafkaReceiver>(() =>
+    r.kafka ? structuredClone(r.kafka) : blankReceiver(),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const apply = (disabled: boolean): void => {
+    setError(null);
+    api("/receivers/kafka", { method: "PUT", body: { ...cleanKafka(k), disabled } }).then(
+      onDone,
+      (e: unknown) => {
+        setError(message(e));
+      },
+    );
+  };
+  return (
+    <div class="card">
+      <div class="head">
+        <h3>Kafka consumer</h3>
+        {r.running ? (
+          <Pill state={r.error ? "warn" : "ok"}>consuming from {r.address}</Pill>
+        ) : (
+          <Pill state="disabled">off</Pill>
+        )}
+      </div>
+      <div class="stack">
+        <KafkaFields
+          k={k}
+          set={(x) => {
+            setK({ ...k, ...x });
+          }}
+        />
+        <GroupFields k={k} set={setK} />
+        <ErrorBanner text={error ?? r.error} />
+        <div class="inline">
+          <button
+            class="primary"
+            onClick={() => {
+              apply(false);
+            }}
+          >
+            {r.running ? "Apply & restart" : "Start"}
+          </button>
+          {r.running && (
+            <button
+              onClick={() => {
+                apply(true);
+              }}
+            >
+              Stop
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GroupFields({
+  k,
+  set,
+}: {
+  k: KafkaReceiver;
+  set: (k: KafkaReceiver) => void;
+}): JSX.Element {
+  return (
+    <div class="form-grid">
+      <label class="field">
+        Consumer group
+        <input
+          class="mono"
+          value={k.group_id}
+          onInput={(e) => {
+            set({ ...k, group_id: inputValue(e) });
+          }}
+        />
+      </label>
+      <label class="field">
+        A new group starts at
+        <select
+          value={k.initial_offset}
+          onChange={(e) => {
+            set({ ...k, initial_offset: inputValue(e) });
+          }}
+        >
+          <option value="latest">latest (new messages only)</option>
+          <option value="earliest">earliest (all kept messages)</option>
+        </select>
+      </label>
+    </div>
+  );
+}

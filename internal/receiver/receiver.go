@@ -48,6 +48,8 @@ type Status struct {
 	Address string          `json:"address,omitempty"` // actual bound address
 	Error   string          `json:"error,omitempty"`
 	Since   *time.Time      `json:"since,omitempty"`
+	// Kafka is the consumer config (kind kafka only).
+	Kafka *config.KafkaReceiver `json:"kafka,omitempty"`
 }
 
 type listener struct {
@@ -64,6 +66,9 @@ type Receivers struct {
 	p  *pipeline.Pipeline
 	mu sync.Mutex
 	ls map[string]*listener
+	// kafka is the running Kafka consumer, if any.
+	kafka    *kafkaConsumer
+	kafkaCfg *config.KafkaReceiver
 }
 
 // New creates the receivers (not started).
@@ -186,7 +191,7 @@ func (r *Receivers) Status() []Status {
 		}
 		out = append(out, s)
 	}
-	return out
+	return append(out, r.kafkaStatus())
 }
 
 // Config returns a listener's current config.
@@ -196,9 +201,13 @@ func (r *Receivers) Config(kind string) config.Listener {
 	return r.ls[kind].cfg
 }
 
-// Close stops both listeners.
+// Close stops the listeners and the Kafka consumer.
 func (r *Receivers) Close(ctx context.Context) {
 	r.mu.Lock()
+	if r.kafka != nil {
+		r.kafka.stop()
+		r.kafka = nil
+	}
 	defer r.mu.Unlock()
 	for _, l := range r.ls {
 		if l.running {

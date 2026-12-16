@@ -496,6 +496,7 @@ func (s *Server) updateDestination(r *http.Request) (any, error) {
 					d.Headers[k] = cur.Headers[k]
 				}
 			}
+			keepKafkaPassword(d.Kafka, cur.Kafka)
 		}
 	}
 	st, err := s.P.Forward.Update(name, d)
@@ -522,12 +523,19 @@ func (s *Server) destinationAction(r *http.Request) (any, error) {
 
 // --- receivers & settings ---
 
+func (s *Server) receiverList() map[string]any {
+	return map[string]any{"receivers": s.Receivers.Status()}
+}
+
 func (s *Server) listReceivers(*http.Request) (any, error) {
-	return map[string]any{"receivers": s.Receivers.Status()}, nil
+	return s.receiverList(), nil
 }
 
 func (s *Server) updateReceiver(r *http.Request) (any, error) {
 	kind := r.PathValue("kind")
+	if kind == receiver.Kafka {
+		return s.updateKafkaReceiver(r)
+	}
 	if !slices.Contains(receiver.Kinds, kind) {
 		return nil, httpError{http.StatusNotFound, fmt.Sprintf("receiver must be one of %v", receiver.Kinds)}
 	}
@@ -538,7 +546,34 @@ func (s *Server) updateReceiver(r *http.Request) (any, error) {
 	if err := s.Receivers.Apply(kind, l); err != nil {
 		return nil, badRequest(err)
 	}
-	return map[string]any{"receivers": s.Receivers.Status()}, nil
+	return s.receiverList(), nil
+}
+
+// keepKafkaPassword keeps the current SASL password when the UI sends it
+// back as <redacted>.
+func keepKafkaPassword(k, cur *config.Kafka) {
+	if k != nil && k.SASL != nil && k.SASL.Password == "<redacted>" && cur != nil && cur.SASL != nil {
+		k.SASL.Password = cur.SASL.Password
+	}
+}
+
+// updateKafkaReceiver applies a Kafka consumer config; a SASL password
+// shown as <redacted> keeps its current value.
+func (s *Server) updateKafkaReceiver(r *http.Request) (any, error) {
+	var k config.KafkaReceiver
+	if err := decode(r, &k); err != nil {
+		return nil, err
+	}
+	if cur := s.Receivers.KafkaConfig(); cur != nil {
+		keepKafkaPassword(&k.Kafka, &cur.Kafka)
+	}
+	if err := (&config.Config{Receivers: config.Receivers{Kafka: &k}}).Validate(); err != nil {
+		return nil, badRequest(err)
+	}
+	if err := s.Receivers.ApplyKafka(&k); err != nil {
+		return nil, badRequest(err)
+	}
+	return s.receiverList(), nil
 }
 
 type settingsBody struct {

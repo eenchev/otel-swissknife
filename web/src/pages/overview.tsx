@@ -59,6 +59,7 @@ const RECEIVER_NAMES: Record<string, string> = {
   http: "OTLP/HTTP",
   jaeger_compact: "Jaeger UDP compact",
   jaeger_binary: "Jaeger UDP binary",
+  kafka: "Kafka",
 };
 
 export function ReceiverPill({ r }: { r: ReceiverStatus }): JSX.Element {

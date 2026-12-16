@@ -47,12 +47,13 @@ func TestRenderKeepsFileAndAppliesChanges(t *testing.T) {
 	live.Destinations[0].Timeout = Duration(3 * time.Second)
 	added := Destination{Name: "http", Endpoint: "http://h:4318", Protocol: "http/protobuf"}
 	hole := Destination{Name: "hole", Type: TypeBlackhole}
-	for _, d := range []*Destination{&added, &hole} {
+	kafka := Destination{Name: "kafka", Type: TypeKafka, Kafka: &Kafka{Brokers: []string{"k:9092"}}}
+	for _, d := range []*Destination{&added, &hole, &kafka} {
 		if err := d.Normalize(); err != nil {
 			t.Fatal(err)
 		}
 	}
-	live.Destinations = []Destination{live.Destinations[0], added, hole}
+	live.Destinations = []Destination{live.Destinations[0], added, hole, kafka}
 
 	f := NewFile(path)
 	current, proposed, err := f.Render(live)
@@ -66,13 +67,13 @@ func TestRenderKeepsFileAndAppliesChanges(t *testing.T) {
 	for _, want := range []string{
 		"# proxy for the checkout team", "# local only", "# the main backend",
 		"${env:OSK_FILE_KEY}", "timeout: 3s", "name: http", "protocol: http/protobuf",
-		"type: blackhole", "name: errors",
+		"type: blackhole", "name: errors", "type: kafka", "- k:9092",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("saved file lacks %q:\n%s", want, out)
 		}
 	}
-	for _, unwanted := range []string{"s3cret", "name: old", "queue:", "workers:", "response_mode"} {
+	for _, unwanted := range []string{"s3cret", "name: old", "queue:", "workers:", "response_mode", "endpoint: k:9092", "protocol: kafka"} {
 		if strings.Contains(out, unwanted) {
 			t.Errorf("saved file has %q:\n%s", unwanted, out)
 		}
@@ -82,7 +83,7 @@ func TestRenderKeepsFileAndAppliesChanges(t *testing.T) {
 	if err != nil {
 		t.Fatalf("saved file does not load: %v\n%s", err, out)
 	}
-	if len(back.Destinations) != 3 || back.Destinations[0].Timeout.D() != 3*time.Second ||
+	if len(back.Destinations) != 4 || back.Destinations[0].Timeout.D() != 3*time.Second ||
 		back.Destinations[0].Headers["x-api-key"] != "s3cret" || back.Destinations[2].Type != TypeBlackhole {
 		t.Errorf("round trip %+v", back.Destinations)
 	}
