@@ -22,22 +22,40 @@ type bridgeSpec struct {
 	signal    model.Signal
 	transport string
 	ok        int // status for success, as the protocol's clients expect
-	convert   func(body []byte, maxBytes int64) (proto.Message, error)
+	// convert may set response headers, which go out on success.
+	convert func(body []byte, maxBytes int64, req *http.Request, h http.Header) (proto.Message, error)
 }
 
 var bridges = []bridgeSpec{
 	{
 		path: "/api/v2/spans", signal: model.Traces, transport: "zipkin", ok: http.StatusAccepted,
-		convert: func(b []byte, _ int64) (proto.Message, error) { return bridge.Zipkin(b) },
+		convert: func(b []byte, _ int64, _ *http.Request, _ http.Header) (proto.Message, error) {
+			return bridge.Zipkin(b)
+		},
 	},
 	{
 		path: "/api/traces", signal: model.Traces, transport: "jaeger", ok: http.StatusAccepted,
-		convert: func(b []byte, _ int64) (proto.Message, error) { return bridge.Jaeger(b) },
+		convert: func(b []byte, _ int64, _ *http.Request, _ http.Header) (proto.Message, error) {
+			return bridge.Jaeger(b)
+		},
 	},
 	{
 		path: "/api/v1/write", signal: model.Metrics, transport: "prometheus", ok: http.StatusNoContent,
-		convert: func(b []byte, limit int64) (proto.Message, error) { return bridge.PrometheusRemoteWrite(b, int(limit)) },
+		convert: remoteWrite,
 	},
+}
+
+// remoteWrite takes 1.0 and, by its content type, 2.0; 2.0 answers with
+// the counts of what was written.
+func remoteWrite(b []byte, limit int64, req *http.Request, h http.Header) (proto.Message, error) {
+	v2 := strings.Contains(req.Header.Get("Content-Type"), bridge.RemoteWriteV2)
+	msg, st, err := bridge.PrometheusRemoteWrite(b, int(limit), v2)
+	if err == nil && v2 {
+		h.Set("X-Prometheus-Remote-Write-Samples-Written", strconv.Itoa(st.Samples))
+		h.Set("X-Prometheus-Remote-Write-Histograms-Written", strconv.Itoa(st.Histograms))
+		h.Set("X-Prometheus-Remote-Write-Exemplars-Written", strconv.Itoa(st.Exemplars))
+	}
+	return msg, err
 }
 
 func (r *Receivers) bridgeExport(w http.ResponseWriter, req *http.Request, b bridgeSpec, maxBytes int64) {
@@ -52,7 +70,8 @@ func (r *Receivers) bridgeExport(w http.ResponseWriter, req *http.Request, b bri
 		http.Error(w, err.Error(), code)
 		return
 	}
-	msg, err := b.convert(data, maxBytes)
+	ok := http.Header{}
+	msg, err := b.convert(data, maxBytes, req, ok)
 	if err != nil {
 		r.p.Rejected(b.signal, b.transport)
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -72,6 +91,9 @@ func (r *Receivers) bridgeExport(w http.ResponseWriter, req *http.Request, b bri
 		return // client went away
 	}
 	if out == nil || out.State == flow.StateOK || out.State == flow.StatePartial {
+		for k, v := range ok {
+			w.Header()[k] = v
+		}
 		w.WriteHeader(b.ok)
 		return
 	}
