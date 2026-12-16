@@ -14,7 +14,10 @@ export function usePoll<T>(
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fnRef = useRef(fn);
-  fnRef.current = fn;
+  // Keep the latest fn without restarting the poll; updated after render.
+  useEffect(() => {
+    fnRef.current = fn;
+  });
   const load = useCallback(() => {
     fnRef.current().then(
       (v) => {

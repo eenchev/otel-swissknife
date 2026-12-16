@@ -3,14 +3,21 @@
 Each release's GitHub Release description is its section here
 ([docs/RELEASING.md](docs/RELEASING.md#release-notes)). The application's
 sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
-`## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased
+`## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased`. Every
+section begins with `### What changed for you`; `### New` and `### Fixed`
+follow when they have lines.
+
+## Unreleased
 
 ### What changed for you
 
-Nothing; you can upgrade without changes.
+- The container image now uses the distroless Debian 13 base image
+  (`gcr.io/distroless/static-debian13:nonroot`). The user stays UID 65532.
 
 ### New
 
+- Built with Go 1.27. All Go modules, UI packages and GitHub Actions are at
+  their latest versions.
 - `/livez` and `/readyz` health endpoints on the UI port. `/readyz` answers
   503 until every enabled OTLP receiver listens, and while shutting down.
   `/healthz` stays as an alias of `/livez`.

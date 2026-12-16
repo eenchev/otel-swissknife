@@ -1,7 +1,7 @@
 # GO_VERSION is the Go the image builds with. CI and the release workflows
 # read it from here (.github/actions/setup-go), so the binary in the image and
 # the one the tests ran against are built by the same Go.
-ARG GO_VERSION=1.26
+ARG GO_VERSION=1.27
 
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS build
 
@@ -31,7 +31,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 
 # A static Go binary needs no libc or shell: distroless static carries CA
 # certificates (for TLS to forward destinations) and tzdata, and nothing else.
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 
 LABEL org.opencontainers.image.source="https://github.com/eenchev/otel-swissknife"
 LABEL org.opencontainers.image.description="OTEL swissknife: an OTLP proxy with a web UI to inspect and capture the flow"
