@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -177,6 +179,32 @@ func (m *Manager) List(sig model.Signal) []Info {
 			out = append(out, s.Info())
 		}
 	}
+	return out
+}
+
+// FindTrace returns the items of one trace from every capture and live
+// tail, all signals, each item once, oldest first.
+func (m *Manager) FindTrace(traceID string, limit int) []*Record {
+	m.mu.RLock()
+	sessions := make([]*Session, 0, len(m.order)+len(m.tails))
+	for _, s := range model.AllSignals {
+		sessions = append(sessions, m.tails[s])
+	}
+	for _, id := range m.order {
+		sessions = append(sessions, m.sessions[id])
+	}
+	m.mu.RUnlock()
+	seen := map[uint64]bool{}
+	out := []*Record{}
+	for _, s := range sessions {
+		for _, r := range s.Find(Query{TraceID: traceID, Limit: limit}).Items {
+			if !seen[r.Seq] && len(out) < limit {
+				seen[r.Seq] = true
+				out = append(out, r)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b *Record) int { return cmp.Compare(a.Seq, b.Seq) })
 	return out
 }
 

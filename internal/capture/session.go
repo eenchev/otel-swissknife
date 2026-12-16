@@ -50,6 +50,9 @@ type Record struct {
 	Type     string       `json:"type"`
 	Error    bool         `json:"error"`
 	TraceID  string       `json:"trace_id,omitempty"`
+	// ExemplarTraceIDs are the traces a metric data point's exemplars
+	// point to.
+	ExemplarTraceIDs []string `json:"exemplar_trace_ids,omitempty"`
 	// SampleRatio is the probability an item like this was kept (1 when
 	// the capture does not sample probabilistically).
 	SampleRatio float64        `json:"sample_ratio"`
@@ -181,7 +184,9 @@ func newRecord(v *model.View, req *flow.Request) *Record {
 
 		SampleRatio: 1,
 	}
-	if v.Signal != model.Metrics {
+	if v.Signal == model.Metrics {
+		r.ExemplarTraceIDs = v.ExemplarTraceIDs()
+	} else {
 		r.TraceID = v.TraceID()
 	}
 	if len(r.Name) > 300 {
@@ -324,6 +329,20 @@ func (s *Session) load(recs []*Record) {
 	}
 }
 
+// InTrace reports whether the record belongs to the trace (hex id, any
+// case): its trace id, or one of its exemplars'.
+func (r *Record) InTrace(id string) bool {
+	if strings.EqualFold(r.TraceID, id) {
+		return true
+	}
+	for _, e := range r.ExemplarTraceIDs {
+		if strings.EqualFold(e, id) {
+			return true
+		}
+	}
+	return false
+}
+
 // Query selects records from a session.
 type Query struct {
 	Before  uint64 // only records with seq < Before (0 = newest)
@@ -391,7 +410,7 @@ func (s savedRecord) MarshalJSON() ([]byte, error) {
 func (q Query) matches(r *Record, text string) bool {
 	switch {
 	case q.Before != 0 && r.Seq >= q.Before,
-		q.TraceID != "" && !strings.EqualFold(r.TraceID, q.TraceID),
+		q.TraceID != "" && !r.InTrace(q.TraceID),
 		q.Errors && !r.Error,
 		q.Status != "" && r.Status() != q.Status:
 		return false

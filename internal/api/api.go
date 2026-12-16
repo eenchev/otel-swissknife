@@ -77,6 +77,7 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/v1/captures/{id}/items", s.items)
 	h("GET /api/v1/captures/{id}/items/{seq}", s.item)
 	h("GET /api/v1/captures/{id}/traces/{traceId}", s.trace)
+	h("GET /api/v1/traces/{traceId}", s.traceAll)
 	mux.HandleFunc("GET /api/v1/captures/{id}/export", s.exportCapture)
 
 	h("GET /api/v1/destinations", s.listDestinations)
@@ -423,6 +424,13 @@ func (s *Server) trace(r *http.Request) (any, error) {
 	}
 	page := sess.Find(capture.Query{TraceID: r.PathValue("traceId"), Limit: 1000})
 	return map[string]any{"trace_id": r.PathValue("traceId"), "items": page.Items}, nil
+}
+
+// traceAll returns a trace's items from every capture: spans, logs and
+// metric data points whose exemplars point to it.
+func (s *Server) traceAll(r *http.Request) (any, error) {
+	id := r.PathValue("traceId")
+	return map[string]any{"trace_id": id, "items": s.P.Captures.FindTrace(id, 1000)}, nil
 }
 
 // exportCapture downloads the buffered records as JSON lines.

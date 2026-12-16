@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
@@ -134,6 +135,27 @@ type gen struct {
 	batch  int
 	errPct float64
 	n      int64
+
+	// last is a recent server span: logs and exemplars point to it, so
+	// the trace view has correlated data.
+	mu   sync.Mutex
+	last [2][]byte // trace id, span id
+}
+
+func (g *gen) remember(traceID, spanID []byte) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.last = [2][]byte{traceID, spanID}
+}
+
+// recent returns the last remembered span, or new random ids.
+func (g *gen) recent() (traceID, spanID []byte) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.last[0] == nil {
+		return id(16), id(8)
+	}
+	return g.last[0], g.last[1]
 }
 
 func (g *gen) send(ctx context.Context, send sendFunc, sig string) error {
@@ -189,6 +211,7 @@ func (g *gen) traces() *coltracepb.ExportTraceServiceRequest {
 			code = 500
 		}
 		route := pick(routes)
+		g.remember(tid, root)
 		spans = append(spans,
 			&tracepb.Span{
 				TraceId: tid, SpanId: root, Name: "GET " + route, Kind: tracepb.Span_SPAN_KIND_SERVER,
@@ -223,9 +246,13 @@ func (g *gen) metrics() *colmetricspb.ExportMetricsServiceRequest {
 			Attributes: attrs, TimeUnixNano: now, Value: &metricspb.NumberDataPoint_AsInt{AsInt: g.n},
 		})
 		s := numutil.Float64() * 1000
+		tid, sid := g.recent()
 		hist = append(hist, &metricspb.HistogramDataPoint{
 			Attributes: attrs, TimeUnixNano: now, Count: 4, Sum: &s,
 			ExplicitBounds: []float64{10, 100, 500}, BucketCounts: []uint64{1, 1, 1, 1},
+			Exemplars: []*metricspb.Exemplar{{
+				TimeUnixNano: now, TraceId: tid, SpanId: sid, Value: &metricspb.Exemplar_AsDouble{AsDouble: s / 4},
+			}},
 		})
 	}
 	return &colmetricspb.ExportMetricsServiceRequest{ResourceMetrics: []*metricspb.ResourceMetrics{{
@@ -254,9 +281,10 @@ func (g *gen) logs() *collogspb.ExportLogsServiceRequest {
 		if numutil.Float64()*100 < g.errPct {
 			sev, text, body = logspb.SeverityNumber_SEVERITY_NUMBER_ERROR, "ERROR", "payment failed: card declined"
 		}
+		tid, sid := g.recent()
 		recs = append(recs, &logspb.LogRecord{
 			TimeUnixNano: now, ObservedTimeUnixNano: now, SeverityNumber: sev, SeverityText: text,
-			Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: body}}, TraceId: id(16), SpanId: id(8),
+			Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: body}}, TraceId: tid, SpanId: sid,
 			Attributes: []*commonpb.KeyValue{str("http.route", pick(routes)), str("user.id", strconv.Itoa(numutil.IntN(100)))},
 		})
 	}
