@@ -1,0 +1,107 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestLoad(t *testing.T) {
+	t.Setenv("OSK_KEY", "secret")
+	path := filepath.Join(t.TempDir(), "c.yaml")
+	_ = os.WriteFile(path, []byte(`
+receivers:
+  grpc: { listen: "127.0.0.1:14317" }
+destinations:
+  - name: a
+    endpoint: collector:4317
+    headers: { x-api-key: "${env:OSK_KEY}" }
+  - name: b
+    endpoint: http://collector:4318
+    protocol: http
+    signals: [traces]
+    timeout: 3s
+    retry: { enabled: false }
+captures:
+  - name: errors
+    signal: traces
+    match: [{ field: error, op: eq, value: "true" }]
+    sampling: { mode: percent, percent: 5 }
+`), 0o600)
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Receivers.GRPC.Listen != "127.0.0.1:14317" || c.Receivers.HTTP.Listen != "0.0.0.0:4318" || c.UI.Listen != "127.0.0.1:8080" {
+		t.Errorf("listeners: %+v %+v", c.Receivers, c.UI)
+	}
+	checkLoadedDestinations(t, c)
+	if c.Captures[0].ID == "" || c.Captures[0].Sampling.Percent != 5 {
+		t.Errorf("captures: %+v", c.Captures)
+	}
+	if c.Redacted().Destinations[0].Headers["x-api-key"] != "<redacted>" {
+		t.Error("headers not redacted")
+	}
+}
+
+func checkLoadedDestinations(t *testing.T, c *Config) {
+	t.Helper()
+	a, b := c.Destinations[0], c.Destinations[1]
+	if a.Headers["x-api-key"] != "secret" || !a.Primary || a.Protocol != "grpc" || len(a.Signals) != 3 {
+		t.Errorf("destination a: %+v", a)
+	}
+	if b.Protocol != "http/protobuf" || b.Timeout.D() != 3*time.Second || b.Retry.On(false) {
+		t.Errorf("destination b: %+v", b)
+	}
+	if !(Retry{}).On(false) || (Retry{}).On(true) {
+		t.Error("default retry: on for secondaries, off for the primary")
+	}
+}
+
+func TestBadConfig(t *testing.T) {
+	for _, y := range []string{
+		"unknown_key: 1",
+		"response_mode: sometimes",
+		"destinations: [{name: a}]",
+		"destinations: [{name: a, endpoint: x, protocol: smtp}]",
+		"destinations: [{name: a, endpoint: x}, {name: a, endpoint: y}]",
+		"destinations: [{name: a, endpoint: x, primary: true}, {name: b, endpoint: y, primary: true}]",
+	} {
+		path := filepath.Join(t.TempDir(), "c.yaml")
+		_ = os.WriteFile(path, []byte(y), 0o600)
+		if _, err := Load(path); err == nil {
+			t.Errorf("%q: expected an error", y)
+		}
+	}
+}
+
+func TestAddForward(t *testing.T) {
+	c := Default()
+	for _, u := range []string{"grpc://a:4317", "grpcs://b:4317", "http://c:4318", "https://d/otlp"} {
+		if err := c.AddForward(u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := c.Destinations
+	if !d[0].TLS.Insecure || d[1].TLS.Insecure || d[2].Protocol != "http/protobuf" || d[3].Endpoint != "https://d/otlp" || !d[0].Primary {
+		t.Errorf("%+v", d)
+	}
+	if err := c.AddForward("ftp://x"); err == nil {
+		t.Error("ftp should be refused")
+	}
+}
+
+func TestExampleConfig(t *testing.T) {
+	t.Setenv("MIRROR_TOKEN", "x")
+	c, err := Load("../../examples/config.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Destinations) != 3 || len(c.Captures) != 2 || c.Destinations[1].Headers["authorization"] != "Bearer x" {
+		t.Fatalf("unexpected config: %+v", c)
+	}
+}

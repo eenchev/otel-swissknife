@@ -1,0 +1,579 @@
+// Package forwarder sends received requests on to one or more destinations.
+// Each destination has its own queue and workers, so a slow or dead backend
+// never holds up the others. Destinations can be added, changed, switched
+// on or off and removed at runtime.
+package forwarder
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sort"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/flow"
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/numutil"
+)
+
+// MarkerHeader marks requests made by the composer or by resend. A
+// receiver that sees it forwards the request but does not capture it.
+const MarkerHeader = "x-otel-swissknife-resend"
+
+// Payload is one received request to forward.
+type Payload struct {
+	Signal model.Signal
+	Msg    proto.Message
+	// Raw is the protobuf encoding exactly as received (nil when the
+	// request came in as JSON). Sent as-is to protobuf destinations.
+	Raw []byte
+	// Headers are the inbound HTTP headers / gRPC metadata (lower-case keys).
+	Headers map[string][]string
+	Items   int
+	Request *flow.Request
+}
+
+// Outcome is what a destination answered.
+type Outcome struct {
+	Destination string
+	Protocol    string
+	flow.Result
+	// GRPCCode / HTTPStatus carry the backend's answer so the receiver can
+	// pass it straight back to the client in primary mode.
+	GRPCCode     int // codes.Code, -1 if not gRPC
+	HTTPStatus   int
+	Body         []byte // HTTP response body as returned by the backend
+	ContentType  string
+	ErrorMessage string // partial success message or error text
+	Retryable    bool
+	RetryAfter   time.Duration
+}
+
+// sender does one attempt.
+type sender interface {
+	send(ctx context.Context, p *Payload) Outcome
+	close() error
+}
+
+type job struct {
+	p     *Payload
+	reply chan Outcome
+}
+
+// Destination is one running destination.
+type Destination struct {
+	cfg    config.Destination
+	sender sender
+	queue  chan *job
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+	st     destStats
+	// primary mirrors cfg.Primary for the workers (cfg is guarded by the
+	// manager's lock).
+	primary atomic.Bool
+}
+
+type destStats struct {
+	sentReqs, failedReqs, droppedReqs, retries atomic.Uint64
+	sentItems, failedItems, rejectedItems      atomic.Uint64
+	bytes                                      atomic.Uint64
+	inFlight                                   atomic.Int64
+	latencySumUs, latencyCount                 atomic.Uint64
+
+	mu        sync.Mutex
+	lastErr   string
+	lastErrAt time.Time
+	lastOKAt  time.Time
+	started   time.Time
+}
+
+func newSender(cfg config.Destination) (sender, error) {
+	switch {
+	case cfg.LoadBalance != nil:
+		return newLBSender(cfg)
+	case cfg.Protocol == "grpc":
+		return newGRPCSender(cfg)
+	case cfg.Protocol == "http/protobuf", cfg.Protocol == "http/json":
+		return newHTTPSender(cfg)
+	}
+	return nil, fmt.Errorf("unknown protocol %q", cfg.Protocol)
+}
+
+func newDestination(cfg config.Destination) (*Destination, error) {
+	s, err := newSender(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("destination %q: %w", cfg.Name, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	d := &Destination{cfg: cfg, sender: s, queue: make(chan *job, cfg.Queue.Size), ctx: ctx, cancel: cancel}
+	d.st.started = time.Now()
+	d.primary.Store(cfg.Primary)
+	for i := 0; i < cfg.Queue.Workers; i++ {
+		d.wg.Add(1)
+		go d.worker()
+	}
+	return d, nil
+}
+
+func (d *Destination) wants(s model.Signal) bool {
+	if d.cfg.Disabled {
+		return false
+	}
+	for _, x := range d.cfg.Signals {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// enqueue adds a job; when the queue is full the job is dropped.
+func (d *Destination) enqueue(j *job) bool {
+	j.p.Request.Set(d.cfg.Name, flow.Result{State: flow.StatePending})
+	select {
+	case d.queue <- j:
+		return true
+	default:
+		d.drop(j, "queue full")
+		return false
+	}
+}
+
+func (d *Destination) drop(j *job, why string) {
+	d.st.droppedReqs.Add(1)
+	d.st.failedItems.Add(numutil.U64(int64(j.p.Items)))
+	res := flow.Result{State: flow.StateDropped, Error: why, At: time.Now()}
+	j.p.Request.Set(d.cfg.Name, res)
+	d.setErr("dropped: " + why)
+	if j.reply != nil {
+		j.reply <- Outcome{Destination: d.cfg.Name, Protocol: d.cfg.Protocol, Result: res, GRPCCode: -1,
+			Retryable: true, ErrorMessage: "otel-swissknife: destination " + d.cfg.Name + " " + why}
+	}
+}
+
+func (d *Destination) worker() {
+	defer d.wg.Done()
+	for {
+		select {
+		case <-d.ctx.Done():
+			// Drain what is left so nobody waits forever.
+			for {
+				select {
+				case j := <-d.queue:
+					d.drop(j, "destination stopped")
+				default:
+					return
+				}
+			}
+		case j := <-d.queue:
+			d.process(j)
+		}
+	}
+}
+
+func (d *Destination) process(j *job) {
+	d.st.inFlight.Add(1)
+	defer d.st.inFlight.Add(-1)
+	out := d.sendWithRetry(j.p)
+	d.record(j.p, out)
+	j.p.Request.Set(d.cfg.Name, out.Result)
+	if j.reply != nil {
+		j.reply <- out
+	}
+}
+
+// sendWithRetry sends p, retrying with backoff when retries are on for
+// this destination and the failure is retryable.
+func (d *Destination) sendWithRetry(p *Payload) Outcome {
+	retry := d.cfg.Retry.On(d.primary.Load())
+	start := time.Now()
+	backoff := d.cfg.Retry.Initial.D()
+	for attempts := 1; ; attempts++ {
+		out := d.sendOnce(p, attempts)
+		if out.State == flow.StateOK || out.State == flow.StatePartial || !retry || !out.Retryable {
+			return out
+		}
+		wait := max(backoff, out.RetryAfter)
+		wait += time.Duration(numutil.IntN(int(wait/5) + 1)) // jitter
+		if time.Since(start)+wait > d.cfg.Retry.MaxElapsed.D() {
+			return out
+		}
+		d.st.retries.Add(1)
+		d.setErr(out.Error + " (retrying)")
+		p.Request.Set(d.cfg.Name, flow.Result{State: flow.StatePending, Error: "retrying: " + out.Error, Attempts: attempts, At: time.Now()})
+		select {
+		case <-time.After(wait):
+		case <-d.ctx.Done():
+			return out
+		}
+		backoff = min(backoff*2, d.cfg.Retry.Max.D())
+	}
+}
+
+func (d *Destination) sendOnce(p *Payload, attempt int) Outcome {
+	ctx, cancel := context.WithTimeout(d.ctx, d.cfg.Timeout.D())
+	defer cancel()
+	t0 := time.Now()
+	out := d.sender.send(ctx, p)
+	lat := time.Since(t0)
+	d.st.latencySumUs.Add(numutil.U64(lat.Microseconds()))
+	d.st.latencyCount.Add(1)
+	out.Destination, out.Protocol = d.cfg.Name, d.cfg.Protocol
+	out.Attempts = attempt
+	out.LatencyMs = float64(lat.Microseconds()) / 1000
+	out.At = time.Now()
+	return out
+}
+
+// record updates the destination's counters and status with the final
+// outcome of one payload.
+func (d *Destination) record(p *Payload, out Outcome) {
+	switch out.State {
+	case flow.StateOK, flow.StatePartial:
+		d.st.sentReqs.Add(1)
+		d.st.sentItems.Add(numutil.U64(int64(p.Items)))
+		d.st.rejectedItems.Add(numutil.U64(out.Rejected))
+		d.st.mu.Lock()
+		d.st.lastOKAt = time.Now()
+		d.st.mu.Unlock()
+		if out.State == flow.StatePartial {
+			d.setErr("partial success: " + out.ErrorMessage)
+		}
+	default:
+		d.st.failedReqs.Add(1)
+		d.st.failedItems.Add(numutil.U64(int64(p.Items)))
+		d.setErr(out.Error)
+	}
+	if p.Raw != nil {
+		d.st.bytes.Add(uint64(len(p.Raw)))
+	}
+}
+
+func (d *Destination) setErr(e string) {
+	d.st.mu.Lock()
+	defer d.st.mu.Unlock()
+	d.st.lastErr = e
+	d.st.lastErrAt = time.Now()
+}
+
+func (d *Destination) stop() {
+	d.cancel()
+	d.wg.Wait()
+	if err := d.sender.close(); err != nil {
+		slog.Warn("closing destination", "destination", d.cfg.Name, "err", err)
+	}
+}
+
+// Status is the JSON view of a destination.
+type Status struct {
+	Config        config.Destination `json:"config"`
+	QueueDepth    int                `json:"queue_depth"`
+	QueueCapacity int                `json:"queue_capacity"`
+	InFlight      int64              `json:"in_flight"`
+	SentRequests  uint64             `json:"sent_requests"`
+	FailedReqs    uint64             `json:"failed_requests"`
+	DroppedReqs   uint64             `json:"dropped_requests"`
+	Retries       uint64             `json:"retries"`
+	SentItems     uint64             `json:"sent_items"`
+	FailedItems   uint64             `json:"failed_items"`
+	RejectedItems uint64             `json:"rejected_items"`
+	AvgLatencyMs  float64            `json:"avg_latency_ms"`
+	LastError     string             `json:"last_error,omitempty"`
+	LastErrorAt   *time.Time         `json:"last_error_at,omitempty"`
+	LastOKAt      *time.Time         `json:"last_ok_at,omitempty"`
+	Health        string             `json:"health"` // ok, failing, idle, disabled
+	// Backends are the current endpoints of a load-balancing destination.
+	Backends []string `json:"backends,omitempty"`
+}
+
+func (d *Destination) status() Status {
+	s := Status{
+		Config:        d.cfg,
+		QueueDepth:    len(d.queue),
+		QueueCapacity: cap(d.queue),
+		InFlight:      d.st.inFlight.Load(),
+		SentRequests:  d.st.sentReqs.Load(),
+		FailedReqs:    d.st.failedReqs.Load(),
+		DroppedReqs:   d.st.droppedReqs.Load(),
+		Retries:       d.st.retries.Load(),
+		SentItems:     d.st.sentItems.Load(),
+		FailedItems:   d.st.failedItems.Load(),
+		RejectedItems: d.st.rejectedItems.Load(),
+	}
+	if n := d.st.latencyCount.Load(); n > 0 {
+		s.AvgLatencyMs = float64(d.st.latencySumUs.Load()) / float64(n) / 1000
+	}
+	d.st.mu.Lock()
+	s.LastError = d.st.lastErr
+	if !d.st.lastErrAt.IsZero() {
+		t := d.st.lastErrAt
+		s.LastErrorAt = &t
+	}
+	if !d.st.lastOKAt.IsZero() {
+		t := d.st.lastOKAt
+		s.LastOKAt = &t
+	}
+	d.st.mu.Unlock()
+	switch {
+	case d.cfg.Disabled:
+		s.Health = "disabled"
+	case s.LastErrorAt != nil && (s.LastOKAt == nil || s.LastErrorAt.After(*s.LastOKAt)):
+		s.Health = "failing"
+	case s.LastOKAt == nil:
+		s.Health = "idle"
+	default:
+		s.Health = "ok"
+	}
+	s.Config.Headers = redactMap(s.Config.Headers)
+	if lb, ok := d.sender.(*lbSender); ok {
+		s.Backends = lb.Backends()
+	}
+	return s
+}
+
+func redactMap(h map[string]string) map[string]string {
+	if len(h) == 0 {
+		return h
+	}
+	out := make(map[string]string, len(h))
+	for k := range h {
+		out[k] = "<redacted>"
+	}
+	return out
+}
+
+// Manager owns all destinations.
+type Manager struct {
+	mu    sync.RWMutex
+	dests map[string]*Destination
+	order []string
+	mode  string // primary | async
+}
+
+// NewManager starts the configured destinations.
+func NewManager(mode string, dests []config.Destination) (*Manager, error) {
+	m := &Manager{dests: map[string]*Destination{}, mode: mode}
+	for _, c := range dests {
+		if _, err := m.Add(c); err != nil {
+			m.Close()
+			return nil, err
+		}
+	}
+	return m, nil
+}
+
+// Mode returns the response mode.
+func (m *Manager) Mode() string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.mode
+}
+
+// SetMode switches the response mode at runtime.
+func (m *Manager) SetMode(mode string) error {
+	if mode != "primary" && mode != "async" {
+		return fmt.Errorf("mode must be primary or async")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.mode = mode
+	return nil
+}
+
+// ErrNotFound is returned for unknown destinations.
+var ErrNotFound = errors.New("destination not found")
+
+// Add starts a new destination.
+func (m *Manager) Add(cfg config.Destination) (Status, error) {
+	if err := cfg.Normalize(); err != nil {
+		return Status{}, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.dests[cfg.Name]; ok {
+		return Status{}, fmt.Errorf("destination %q already exists", cfg.Name)
+	}
+	d, err := newDestination(cfg)
+	if err != nil {
+		return Status{}, err
+	}
+	if cfg.Primary {
+		m.clearPrimaryLocked(cfg.Name)
+	}
+	m.dests[cfg.Name] = d
+	m.order = append(m.order, cfg.Name)
+	return d.status(), nil
+}
+
+func (m *Manager) clearPrimaryLocked(except string) {
+	for name, d := range m.dests {
+		if name != except && d.cfg.Primary {
+			d.cfg.Primary = false
+			d.primary.Store(false)
+		}
+	}
+}
+
+// Update replaces a destination's config (restarting it). Requests queued
+// for the old one are dropped.
+func (m *Manager) Update(name string, cfg config.Destination) (Status, error) {
+	cfg.Name = name
+	if err := cfg.Normalize(); err != nil {
+		return Status{}, err
+	}
+	d, err := newDestination(cfg)
+	if err != nil {
+		return Status{}, err
+	}
+	m.mu.Lock()
+	old, ok := m.dests[name]
+	if !ok {
+		m.mu.Unlock()
+		d.stop()
+		return Status{}, ErrNotFound
+	}
+	if cfg.Primary {
+		m.clearPrimaryLocked(name)
+	}
+	m.dests[name] = d
+	m.mu.Unlock()
+	go old.stop()
+	return d.status(), nil
+}
+
+// SetDisabled switches a destination off or on without losing its stats.
+func (m *Manager) SetDisabled(name string, disabled bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	d, ok := m.dests[name]
+	if !ok {
+		return ErrNotFound
+	}
+	d.cfg.Disabled = disabled
+	return nil
+}
+
+// Remove stops and deletes a destination.
+func (m *Manager) Remove(name string) error {
+	m.mu.Lock()
+	d, ok := m.dests[name]
+	if ok {
+		delete(m.dests, name)
+		for i, x := range m.order {
+			if x == name {
+				m.order = append(m.order[:i], m.order[i+1:]...)
+				break
+			}
+		}
+	}
+	m.mu.Unlock()
+	if !ok {
+		return ErrNotFound
+	}
+	go d.stop()
+	return nil
+}
+
+// List returns the status of every destination.
+func (m *Manager) List() []Status {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]Status, 0, len(m.order))
+	for _, n := range m.order {
+		out = append(out, m.dests[n].status())
+	}
+	return out
+}
+
+// Configs returns the current destination configs (with secrets).
+func (m *Manager) Configs() []config.Destination {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]config.Destination, 0, len(m.order))
+	for _, n := range m.order {
+		out = append(out, m.dests[n].cfg)
+	}
+	return out
+}
+
+// Dispatch queues the payload for every destination that wants the signal.
+// In primary mode it returns a channel that receives the primary
+// destination's outcome; otherwise nil.
+func (m *Manager) Dispatch(p *Payload) <-chan Outcome {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	var reply chan Outcome
+	names := append([]string(nil), m.order...)
+	sort.SliceStable(names, func(i, j int) bool { return m.dests[names[i]].cfg.Primary && !m.dests[names[j]].cfg.Primary })
+	for _, n := range names {
+		d := m.dests[n]
+		if !d.wants(p.Signal) {
+			continue
+		}
+		j := &job{p: p}
+		if m.mode == "primary" && d.cfg.Primary && reply == nil {
+			reply = make(chan Outcome, 1)
+			j.reply = reply
+		}
+		d.enqueue(j)
+	}
+	return reply
+}
+
+// Close stops all destinations.
+func (m *Manager) Close() {
+	m.mu.Lock()
+	list := make([]*Destination, 0, len(m.dests))
+	for _, d := range m.dests {
+		list = append(list, d)
+	}
+	m.dests = map[string]*Destination{}
+	m.order = nil
+	m.mu.Unlock()
+	for _, d := range list {
+		d.stop()
+	}
+}
+
+// SendOnce sends one payload to an ad-hoc destination, without queue or
+// retries, and returns the backend's answer.
+func SendOnce(ctx context.Context, cfg config.Destination, p *Payload) Outcome {
+	if cfg.Name == "" {
+		cfg.Name = "ad-hoc"
+	}
+	if err := cfg.Normalize(); err != nil {
+		return Outcome{Destination: cfg.Name, GRPCCode: -1, Result: flow.Result{State: flow.StateError, Error: err.Error()}}
+	}
+	s, err := newSender(cfg)
+	if err != nil {
+		return Outcome{Destination: cfg.Name, GRPCCode: -1, Result: flow.Result{State: flow.StateError, Error: err.Error()}}
+	}
+	defer s.close()
+	ctx, cancel := context.WithTimeout(ctx, cfg.Timeout.D())
+	defer cancel()
+	t0 := time.Now()
+	out := s.send(ctx, p)
+	out.Destination, out.Protocol = cfg.Name, cfg.Protocol
+	out.Attempts = 1
+	out.LatencyMs = float64(time.Since(t0).Microseconds()) / 1000
+	out.At = time.Now()
+	return out
+}
+
+// Config returns the config of one destination.
+func (m *Manager) Config(name string) (config.Destination, bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	d, ok := m.dests[name]
+	if !ok {
+		return config.Destination{}, false
+	}
+	return d.cfg, true
+}

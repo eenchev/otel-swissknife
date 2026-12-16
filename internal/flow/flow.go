@@ -1,0 +1,221 @@
+// Package flow tracks each received export request through the
+// troubleshooter: when it arrived, from whom, how big it was, and what each
+// destination answered. Captured items keep a pointer to their request, so
+// one bulk export with thousands of items is updated once when a backend
+// responds and every captured item sees the new state.
+package flow
+
+import (
+	"encoding/json"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/model"
+)
+
+// Destination states.
+const (
+	StatePending = "pending"
+	StateOK      = "ok"
+	StatePartial = "partial" // backend accepted the request but rejected some items
+	StateError   = "error"
+	StateDropped = "dropped" // queue full, never sent
+)
+
+// Result is what one destination did with a request.
+type Result struct {
+	State     string    `json:"state"`
+	Error     string    `json:"error,omitempty"`
+	Code      string    `json:"code,omitempty"` // gRPC code or HTTP status
+	Rejected  int64     `json:"rejected,omitempty"`
+	Attempts  int       `json:"attempts,omitempty"`
+	LatencyMs float64   `json:"latency_ms,omitempty"`
+	At        time.Time `json:"at,omitempty"`
+}
+
+// Request describes one export request.
+type Request struct {
+	ID        uint64       `json:"id"`
+	Signal    model.Signal `json:"signal"`
+	Received  time.Time    `json:"received"`
+	Transport string       `json:"transport"` // grpc, http/protobuf, http/json
+	Peer      string       `json:"peer,omitempty"`
+	UserAgent string       `json:"user_agent,omitempty"`
+	Bytes     int          `json:"bytes"`
+	Items     int          `json:"items"`
+	// Headers are the inbound HTTP headers or gRPC metadata, with secret
+	// values redacted.
+	Headers map[string]string `json:"headers,omitempty"`
+
+	mu      sync.Mutex
+	results map[string]*Result
+	order   []string
+}
+
+var nextID atomic.Uint64
+
+// NewRequest creates a request record with a unique id.
+func NewRequest(sig model.Signal, transport, peer, ua string, size, items int) *Request {
+	return &Request{
+		ID:        nextID.Add(1),
+		Signal:    sig,
+		Received:  time.Now(),
+		Transport: transport,
+		Peer:      peer,
+		UserAgent: ua,
+		Bytes:     size,
+		Items:     items,
+		results:   map[string]*Result{},
+	}
+}
+
+// Set records the result of one destination.
+func (r *Request) Set(dest string, res Result) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.results[dest]; !ok {
+		r.order = append(r.order, dest)
+	}
+	cp := res
+	r.results[dest] = &cp
+}
+
+// DestResult is a Result with the destination name, for JSON.
+type DestResult struct {
+	Destination string `json:"destination"`
+	Result
+}
+
+// Results returns the destination results in the order they were added.
+func (r *Request) Results() []DestResult {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]DestResult, 0, len(r.order))
+	for _, d := range r.order {
+		out = append(out, DestResult{Destination: d, Result: *r.results[d]})
+	}
+	return out
+}
+
+// Overall summarises the destination states: pending while any is pending,
+// error if any failed, otherwise ok. "none" when there are no destinations.
+func (r *Request) Overall() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.results) == 0 {
+		return "none"
+	}
+	state := StateOK
+	for _, res := range r.results {
+		switch res.State {
+		case StatePending:
+			return StatePending
+		case StateError, StateDropped:
+			state = StateError
+		case StatePartial:
+			if state == StateOK {
+				state = StatePartial
+			}
+		}
+	}
+	return state
+}
+
+// MarshalJSON includes the destination results.
+func (r *Request) MarshalJSON() ([]byte, error) {
+	type plain struct {
+		ID        uint64            `json:"id"`
+		Signal    model.Signal      `json:"signal"`
+		Received  time.Time         `json:"received"`
+		Transport string            `json:"transport"`
+		Peer      string            `json:"peer,omitempty"`
+		UserAgent string            `json:"user_agent,omitempty"`
+		Bytes     int               `json:"bytes"`
+		Items     int               `json:"items"`
+		Headers   map[string]string `json:"headers,omitempty"`
+		Status    string            `json:"status"`
+		Results   []DestResult      `json:"destinations"`
+	}
+	return json.Marshal(plain{r.ID, r.Signal, r.Received, r.Transport, r.Peer, r.UserAgent, r.Bytes, r.Items, r.Headers, r.Overall(), r.Results()})
+}
+
+// secretHeaders are shown as "<redacted>" in the UI. [guess: default list]
+var secretHeaders = map[string]bool{
+	"authorization": true, "proxy-authorization": true, "cookie": true,
+	"x-api-key": true, "api-key": true, "x-honeycomb-team": true,
+	"dd-api-key": true, "x-sf-token": true, "signoz-access-token": true,
+}
+
+// Redact returns a copy of headers with secret values hidden. Keys are
+// lower-cased; multiple values are joined with ", ".
+func Redact(h map[string][]string) map[string]string {
+	if len(h) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(h))
+	for k, vs := range h {
+		lk := strings.ToLower(k)
+		if secretHeaders[lk] || strings.Contains(lk, "token") || strings.Contains(lk, "secret") {
+			out[lk] = "<redacted>"
+			continue
+		}
+		out[lk] = strings.Join(vs, ", ")
+	}
+	return out
+}
+
+// Log keeps the most recent requests of one signal.
+type Log struct {
+	mu   sync.Mutex
+	ring []*Request
+	next int
+	full bool
+}
+
+// NewLog creates a log holding up to size requests.
+func NewLog(size int) *Log {
+	if size <= 0 {
+		size = 500
+	}
+	return &Log{ring: make([]*Request, size)}
+}
+
+// Add appends a request.
+func (l *Log) Add(r *Request) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.ring[l.next] = r
+	l.next = (l.next + 1) % len(l.ring)
+	if l.next == 0 {
+		l.full = true
+	}
+}
+
+// Recent returns up to limit requests, newest first.
+func (l *Log) Recent(limit int) []*Request {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := l.next
+	if l.full {
+		n = len(l.ring)
+	}
+	if limit <= 0 || limit > n {
+		limit = n
+	}
+	out := make([]*Request, 0, limit)
+	for i := 0; i < limit; i++ {
+		idx := (l.next - 1 - i + len(l.ring)) % len(l.ring)
+		out = append(out, l.ring[idx])
+	}
+	return out
+}
+
+// Clear empties the log.
+func (l *Log) Clear() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.ring = make([]*Request, len(l.ring))
+	l.next, l.full = 0, false
+}

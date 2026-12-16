@@ -1,0 +1,75 @@
+package model
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"strconv"
+
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+)
+
+// AnyToGo converts an OTLP AnyValue to a plain Go value suitable for JSON.
+func AnyToGo(v *commonpb.AnyValue) any {
+	if v == nil {
+		return nil
+	}
+	switch x := v.Value.(type) {
+	case *commonpb.AnyValue_StringValue:
+		return x.StringValue
+	case *commonpb.AnyValue_BoolValue:
+		return x.BoolValue
+	case *commonpb.AnyValue_IntValue:
+		return x.IntValue
+	case *commonpb.AnyValue_DoubleValue:
+		return x.DoubleValue
+	case *commonpb.AnyValue_BytesValue:
+		return base64.StdEncoding.EncodeToString(x.BytesValue)
+	case *commonpb.AnyValue_ArrayValue:
+		out := make([]any, 0, len(x.ArrayValue.GetValues()))
+		for _, e := range x.ArrayValue.GetValues() {
+			out = append(out, AnyToGo(e))
+		}
+		return out
+	case *commonpb.AnyValue_KvlistValue:
+		return AttrsToMap(x.KvlistValue.GetValues())
+	}
+	return nil
+}
+
+// AnyToString renders an AnyValue as a string for matching and display.
+func AnyToString(v *commonpb.AnyValue) string {
+	if v == nil {
+		return ""
+	}
+	switch x := v.Value.(type) {
+	case *commonpb.AnyValue_StringValue:
+		return x.StringValue
+	case *commonpb.AnyValue_BoolValue:
+		return strconv.FormatBool(x.BoolValue)
+	case *commonpb.AnyValue_IntValue:
+		return strconv.FormatInt(x.IntValue, 10)
+	case *commonpb.AnyValue_DoubleValue:
+		return strconv.FormatFloat(x.DoubleValue, 'g', -1, 64)
+	}
+	b, _ := json.Marshal(AnyToGo(v))
+	return string(b)
+}
+
+// AttrsToMap converts a list of KeyValue to a map.
+func AttrsToMap(kvs []*commonpb.KeyValue) map[string]any {
+	m := make(map[string]any, len(kvs))
+	for _, kv := range kvs {
+		m[kv.GetKey()] = AnyToGo(kv.GetValue())
+	}
+	return m
+}
+
+// LookupAttr finds an attribute by key.
+func LookupAttr(kvs []*commonpb.KeyValue, key string) (*commonpb.AnyValue, bool) {
+	for _, kv := range kvs {
+		if kv.GetKey() == key {
+			return kv.GetValue(), true
+		}
+	}
+	return nil, false
+}

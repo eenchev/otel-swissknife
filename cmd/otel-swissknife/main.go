@@ -1,0 +1,241 @@
+// Command otel-swissknife is an OTLP troubleshooting proxy: point exporters
+// at it, it forwards to one or more backends and shows what passes in a
+// web UI.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/compose"
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/pipeline"
+	"github.com/eenchev/otel-swissknife/internal/receiver"
+	"github.com/eenchev/otel-swissknife/internal/selftel"
+	"github.com/eenchev/otel-swissknife/internal/stats"
+	"github.com/eenchev/otel-swissknife/internal/ui"
+)
+
+// Set at build time with -ldflags "-X main.version=... -X main.revision=...".
+var (
+	version  = "dev"
+	revision = ""
+)
+
+type multiFlag []string
+
+func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
+func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "otel-swissknife:", err)
+		os.Exit(1)
+	}
+}
+
+// flags are the command-line overrides; an empty value keeps the config's.
+type flags struct {
+	config, grpcListen, httpListen, uiListen, mode, dataDir string
+	logLevel, logFormat, metricsPath                        string
+	version                                                 bool
+	forwards                                                multiFlag
+}
+
+func parseFlags() *flags {
+	f := &flags{}
+	flag.StringVar(&f.config, "config", "", "path to the YAML config file")
+	flag.StringVar(&f.grpcListen, "grpc-listen", "", "OTLP/gRPC listen address (default 0.0.0.0:4317; empty string in config disables)")
+	flag.StringVar(&f.httpListen, "http-listen", "", "OTLP/HTTP listen address (default 0.0.0.0:4318)")
+	flag.StringVar(&f.uiListen, "ui-listen", "", "web UI, API and /metrics listen address (default 127.0.0.1:8080)")
+	flag.StringVar(&f.mode, "response-mode", "", "primary (pass the primary backend's answer back to clients) or async")
+	flag.StringVar(&f.dataDir, "data-dir", "", "directory for persisted captures")
+	flag.StringVar(&f.logLevel, "log-level", "", "own log level: debug, info, warn or error (default info)")
+	flag.StringVar(&f.logFormat, "log-format", "", "own log format: text or json (default text)")
+	flag.StringVar(&f.metricsPath, "metrics-path", "", "path of the Prometheus endpoint on the UI port (default /metrics)")
+	flag.BoolVar(&f.version, "version", false, "print the version and exit")
+	flag.Var(&f.forwards, "forward", "destination URL, repeatable: grpc://host:4317, grpcs://host:4317, http://host:4318, https://host/path")
+	flag.Parse()
+	return f
+}
+
+// override sets *dst to v unless v is empty.
+func override(dst *string, v string) {
+	if v != "" {
+		*dst = v
+	}
+}
+
+func loadConfig(f *flags) (*config.Config, error) {
+	cfg, err := config.Load(f.config)
+	if err != nil {
+		return nil, err
+	}
+	override(&cfg.Receivers.GRPC.Listen, f.grpcListen)
+	override(&cfg.Receivers.HTTP.Listen, f.httpListen)
+	override(&cfg.UI.Listen, f.uiListen)
+	override(&cfg.ResponseMode, f.mode)
+	override(&cfg.Capture.DataDir, f.dataDir)
+	override(&cfg.Telemetry.Logs.Level, f.logLevel)
+	override(&cfg.Telemetry.Logs.Format, f.logFormat)
+	override(&cfg.Telemetry.Metrics.Prometheus.Path, f.metricsPath)
+	for _, u := range f.forwards {
+		if err := cfg.AddForward(u); err != nil {
+			return nil, err
+		}
+	}
+	return cfg, cfg.Validate()
+}
+
+func versionString() string {
+	if revision != "" {
+		return fmt.Sprintf("otel-swissknife %s (%s)", version, revision)
+	}
+	return "otel-swissknife " + version
+}
+
+func run() error {
+	f := parseFlags()
+	if f.version {
+		fmt.Println(versionString())
+		return nil
+	}
+	cfg, err := loadConfig(f)
+	if err != nil {
+		return err
+	}
+	logger, stopLogs, err := selftel.NewLogger(cfg.Telemetry.Logs.Level, cfg.Telemetry.Logs.Format, cfg.Telemetry.Logs.OTLP, version)
+	if err != nil {
+		return err
+	}
+	defer stopLogs()
+	slog.SetDefault(logger)
+
+	a, err := start(cfg)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	a.serve(ctx, cfg)
+	a.shutdown()
+	return nil
+}
+
+// app is the running proxy.
+type app struct {
+	caps *capture.Manager
+	fwd  *forwarder.Manager
+	pipe *pipeline.Pipeline
+	recv *receiver.Receivers
+	ui   *http.Server
+}
+
+func start(cfg *config.Config) (*app, error) {
+	caps := capture.NewManager(cfg.Capture.TailSize, cfg.Capture.DataDir)
+	for _, spec := range cfg.Captures {
+		if _, err := caps.Create(spec); err != nil {
+			return nil, fmt.Errorf("capture %q: %w", spec.Name, err)
+		}
+	}
+	if err := caps.Load(); err != nil {
+		return nil, fmt.Errorf("loading captures: %w", err)
+	}
+	fwd, err := forwarder.NewManager(cfg.ResponseMode, cfg.Destinations)
+	if err != nil {
+		return nil, err
+	}
+	a := &app{caps: caps, fwd: fwd}
+	a.pipe = pipeline.New(stats.NewRegistry(), caps, fwd, cfg.Capture.RequestLogSize, 0)
+	a.recv = receiver.New(a.pipe)
+	if err := a.recv.Apply(receiver.GRPC, cfg.Receivers.GRPC); err != nil {
+		return nil, err
+	}
+	if err := a.recv.Apply(receiver.HTTP, cfg.Receivers.HTTP); err != nil {
+		return nil, err
+	}
+	if err := a.startUI(cfg); err != nil {
+		return nil, err
+	}
+	if len(cfg.Destinations) == 0 {
+		slog.Warn("no destinations configured: received data is inspected and dropped (sink mode)")
+	}
+	return a, nil
+}
+
+func (a *app) startUI(cfg *config.Config) error {
+	srv := &api.Server{P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
+		Composer: &compose.Sender{P: a.pipe}}
+	if !cfg.Telemetry.Metrics.Prometheus.Disabled {
+		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path
+	}
+	a.ui = &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", cfg.UI.Listen)
+	if err != nil {
+		return fmt.Errorf("ui: %w", err)
+	}
+	go func() {
+		if err := a.ui.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("ui server", "err", err)
+		}
+	}()
+	slog.Info("otel-swissknife started", "version", version, "ui", "http://"+ln.Addr().String(),
+		"destinations", len(cfg.Destinations), "response_mode", cfg.ResponseMode)
+	return nil
+}
+
+// serve runs the periodic work (capture saves, own metrics export) until
+// ctx is done.
+func (a *app) serve(ctx context.Context, cfg *config.Config) {
+	exportDone := make(chan struct{})
+	if m := cfg.Telemetry.Metrics.OTLP; m != nil {
+		go func() {
+			defer close(exportDone)
+			selftel.ExportMetrics(ctx, *m, cfg.Telemetry.Metrics.Interval.D(),
+				func() []*selftel.Family { return selftel.Collect(a.pipe, version, revision) }, version)
+		}()
+	} else {
+		close(exportDone)
+	}
+	save := time.NewTicker(cfg.Capture.SaveInterval.D())
+	defer save.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			<-exportDone
+			return
+		case <-save.C:
+			a.save()
+		}
+	}
+}
+
+func (a *app) save() {
+	if err := a.caps.Save(); err != nil {
+		slog.Warn("saving captures", "err", err)
+	}
+}
+
+func (a *app) shutdown() {
+	slog.Info("shutting down")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	a.recv.Close(ctx)
+	a.pipe.Close()
+	a.fwd.Close()
+	_ = a.ui.Shutdown(ctx)
+	a.save()
+}

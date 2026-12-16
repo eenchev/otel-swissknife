@@ -1,0 +1,361 @@
+// Package stats counts what passes through the troubleshooter: requests,
+// items and bytes per signal, a per-second history, top names and services,
+// and a catalog of attribute keys and sample values.
+package stats
+
+import (
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/numutil"
+)
+
+const (
+	historySeconds = 300  // per-second history kept for charts
+	maxTopKeys     = 2000 // distinct names/services tracked before folding into "(other)"
+	maxAttrKeys    = 500  // distinct attribute keys tracked per location
+	maxAttrValues  = 20   // sample values kept per attribute key
+	otherKey       = "(other)"
+)
+
+// Registry holds the statistics of every signal.
+type Registry struct {
+	signals map[model.Signal]*Signal
+	started time.Time
+}
+
+// NewRegistry creates an empty registry.
+func NewRegistry() *Registry {
+	r := &Registry{signals: map[model.Signal]*Signal{}, started: time.Now()}
+	for _, s := range model.AllSignals {
+		r.signals[s] = newSignal(s)
+	}
+	return r
+}
+
+// Get returns the statistics of one signal.
+func (r *Registry) Get(s model.Signal) *Signal { return r.signals[s] }
+
+// Started is when the registry was created (or last reset).
+func (r *Registry) Started() time.Time { return r.started }
+
+type bucket struct {
+	sec      int64
+	requests uint64
+	items    uint64
+	bytes    uint64
+	errors   uint64
+}
+
+// Signal holds the statistics of one signal type.
+type Signal struct {
+	signal model.Signal
+
+	mu        sync.Mutex
+	requests  uint64
+	items     uint64
+	bytes     uint64
+	errItems  uint64 // items flagged as errors (span status / log severity)
+	rejected  uint64 // requests we failed to decode
+	byTrans   map[string]uint64
+	lastSeen  time.Time
+	history   [historySeconds]bucket
+	names     map[string]uint64
+	services  map[string]uint64
+	types     map[string]uint64
+	resAttrs  map[string]*attrStat
+	itemAttrs map[string]*attrStat
+}
+
+type attrStat struct {
+	count  uint64
+	values map[string]uint64
+}
+
+func newSignal(s model.Signal) *Signal {
+	sig := &Signal{signal: s}
+	sig.resetLocked()
+	return sig
+}
+
+func (s *Signal) resetLocked() {
+	s.requests, s.items, s.bytes, s.errItems, s.rejected = 0, 0, 0, 0, 0
+	s.byTrans = map[string]uint64{}
+	s.lastSeen = time.Time{}
+	s.history = [historySeconds]bucket{}
+	s.names = map[string]uint64{}
+	s.services = map[string]uint64{}
+	s.types = map[string]uint64{}
+	s.resAttrs = map[string]*attrStat{}
+	s.itemAttrs = map[string]*attrStat{}
+}
+
+// Reset clears all counters of the signal.
+func (s *Signal) Reset() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.resetLocked()
+}
+
+// Rejected counts a request that could not be decoded.
+func (s *Signal) Rejected(transport string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rejected++
+	s.byTrans[transport+" (rejected)"]++
+}
+
+// Request is an in-progress recording of one export request. Call Item for
+// every item and then Done.
+type Request struct {
+	s       *Signal
+	now     time.Time
+	items   uint64
+	errs    uint64
+	seenRes map[any]bool
+}
+
+// Begin starts recording one request and holds the signal's lock until Done.
+func (s *Signal) Begin(transport string, size int) *Request {
+	s.mu.Lock()
+	now := time.Now()
+	s.requests++
+	s.bytes += numutil.U64(int64(size))
+	s.byTrans[transport]++
+	s.lastSeen = now
+	b := s.bucketLocked(now)
+	b.requests++
+	b.bytes += numutil.U64(int64(size))
+	return &Request{s: s, now: now, seenRes: map[any]bool{}}
+}
+
+func (s *Signal) bucketLocked(now time.Time) *bucket {
+	sec := now.Unix()
+	b := &s.history[sec%historySeconds]
+	if b.sec != sec {
+		*b = bucket{sec: sec}
+	}
+	return b
+}
+
+// Item records one item of the request.
+func (r *Request) Item(v *model.View) {
+	s := r.s
+	r.items++
+	if v.Error {
+		r.errs++
+	}
+	bump(s.names, v.Label())
+	bump(s.types, v.Type)
+	svc := v.Service()
+	if svc == "" {
+		svc = "(no service.name)"
+	}
+	bump(s.services, svc)
+	if !r.seenRes[v.Resource] {
+		r.seenRes[v.Resource] = true
+		for _, kv := range v.Resource.GetAttributes() {
+			catalog(s.resAttrs, kv.GetKey(), model.AnyToString(kv.GetValue()))
+		}
+	}
+	for _, kv := range v.Attrs {
+		catalog(s.itemAttrs, kv.GetKey(), model.AnyToString(kv.GetValue()))
+	}
+}
+
+// AddItems counts items without per-item breakdowns.
+func (r *Request) AddItems(n int) { r.items += numutil.U64(int64(n)) }
+
+// Done finishes the request and releases the lock.
+func (r *Request) Done() {
+	s := r.s
+	s.items += r.items
+	s.errItems += r.errs
+	b := s.bucketLocked(r.now)
+	b.items += r.items
+	b.errors += r.errs
+	s.mu.Unlock()
+}
+
+func bump(m map[string]uint64, k string) {
+	if _, ok := m[k]; !ok && len(m) >= maxTopKeys {
+		k = otherKey
+	}
+	m[k]++
+}
+
+func catalog(m map[string]*attrStat, key, val string) {
+	a, ok := m[key]
+	if !ok {
+		if len(m) >= maxAttrKeys {
+			return
+		}
+		a = &attrStat{values: map[string]uint64{}}
+		m[key] = a
+	}
+	a.count++
+	if len(val) > 200 {
+		val = val[:200] + "…"
+	}
+	if _, ok := a.values[val]; ok || len(a.values) < maxAttrValues {
+		a.values[val]++
+	}
+}
+
+// Point is one second of history.
+type Point struct {
+	Time     int64  `json:"t"`
+	Requests uint64 `json:"requests"`
+	Items    uint64 `json:"items"`
+	Bytes    uint64 `json:"bytes"`
+	Errors   uint64 `json:"errors"`
+}
+
+// Count is a key with a counter.
+type Count struct {
+	Key   string `json:"key"`
+	Count uint64 `json:"count"`
+}
+
+// Summary is the JSON-friendly snapshot of a signal's counters.
+type Summary struct {
+	Signal      model.Signal      `json:"signal"`
+	ItemNoun    string            `json:"item_noun"`
+	Requests    uint64            `json:"requests"`
+	Items       uint64            `json:"items"`
+	Bytes       uint64            `json:"bytes"`
+	ErrorItems  uint64            `json:"error_items"`
+	Rejected    uint64            `json:"rejected"`
+	ByTransport map[string]uint64 `json:"by_transport"`
+	LastSeen    *time.Time        `json:"last_seen,omitempty"`
+	// Rates over the last 10 seconds.
+	RequestsPerSec float64 `json:"requests_per_sec"`
+	ItemsPerSec    float64 `json:"items_per_sec"`
+	BytesPerSec    float64 `json:"bytes_per_sec"`
+}
+
+// Detail adds history and breakdowns to Summary.
+type Detail struct {
+	Summary
+	History  []Point `json:"history"`
+	Names    []Count `json:"top_names"`
+	Services []Count `json:"top_services"`
+	Types    []Count `json:"types"`
+}
+
+// AttrKey describes one attribute key seen in traffic.
+type AttrKey struct {
+	Key    string  `json:"key"`
+	Count  uint64  `json:"count"`
+	Values []Count `json:"values"`
+}
+
+// Attributes lists attribute keys seen on resources and on items.
+type Attributes struct {
+	Resource []AttrKey `json:"resource"`
+	Item     []AttrKey `json:"item"`
+}
+
+// Summary returns a snapshot of the counters.
+func (s *Signal) Summary() Summary {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.summaryLocked()
+}
+
+func (s *Signal) summaryLocked() Summary {
+	sum := Summary{
+		Signal:      s.signal,
+		ItemNoun:    s.signal.ItemNoun(),
+		Requests:    s.requests,
+		Items:       s.items,
+		Bytes:       s.bytes,
+		ErrorItems:  s.errItems,
+		Rejected:    s.rejected,
+		ByTransport: map[string]uint64{},
+	}
+	for k, v := range s.byTrans {
+		sum.ByTransport[k] = v
+	}
+	if !s.lastSeen.IsZero() {
+		t := s.lastSeen
+		sum.LastSeen = &t
+	}
+	// Rate over the last 10 complete seconds.
+	now := time.Now().Unix()
+	const window = 10
+	var r, i, b uint64
+	for sec := now - window; sec < now; sec++ {
+		bk := s.history[((sec%historySeconds)+historySeconds)%historySeconds]
+		if bk.sec == sec {
+			r += bk.requests
+			i += bk.items
+			b += bk.bytes
+		}
+	}
+	sum.RequestsPerSec = float64(r) / window
+	sum.ItemsPerSec = float64(i) / window
+	sum.BytesPerSec = float64(b) / window
+	return sum
+}
+
+// Detail returns the summary plus history and top lists.
+func (s *Signal) Detail(top int) Detail {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d := Detail{Summary: s.summaryLocked()}
+	now := time.Now().Unix()
+	d.History = make([]Point, 0, historySeconds)
+	for sec := now - historySeconds + 1; sec <= now; sec++ {
+		bk := s.history[sec%historySeconds]
+		p := Point{Time: sec}
+		if bk.sec == sec {
+			p.Requests, p.Items, p.Bytes, p.Errors = bk.requests, bk.items, bk.bytes, bk.errors
+		}
+		d.History = append(d.History, p)
+	}
+	d.Names = topN(s.names, top)
+	d.Services = topN(s.services, top)
+	d.Types = topN(s.types, 0)
+	return d
+}
+
+// Attributes returns the attribute catalog.
+func (s *Signal) Attributes() Attributes {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return Attributes{Resource: attrList(s.resAttrs), Item: attrList(s.itemAttrs)}
+}
+
+func attrList(m map[string]*attrStat) []AttrKey {
+	out := make([]AttrKey, 0, len(m))
+	for k, a := range m {
+		out = append(out, AttrKey{Key: k, Count: a.count, Values: topN(a.values, 0)})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Key < out[j].Key
+	})
+	return out
+}
+
+func topN(m map[string]uint64, n int) []Count {
+	out := make([]Count, 0, len(m))
+	for k, v := range m {
+		out = append(out, Count{k, v})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Key < out[j].Key
+	})
+	if n > 0 && len(out) > n {
+		out = out[:n]
+	}
+	return out
+}

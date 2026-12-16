@@ -1,0 +1,54 @@
+# Example otel-swissknife config. Every field is optional; see docs/configuration.md.
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318, max_request_mib: 16 }
+ui:
+  listen: 127.0.0.1:8080
+
+# primary: the exporter waits for the primary backend and gets its answer.
+# async: the exporter gets OK at once.
+response_mode: primary
+
+destinations:
+  - name: main
+    endpoint: backend:4317
+    protocol: grpc # grpc, http/protobuf or http/json
+    primary: true
+    tls: { insecure: true }
+    timeout: 10s
+  - name: mirror
+    endpoint: http://mirror:4318
+    protocol: http/protobuf
+    headers:
+      authorization: Bearer ${env:MIRROR_TOKEN}
+    retry: { initial: 1s, max: 30s, max_elapsed: 5m } # mirrors retry by default
+  - name: sharded
+    disabled: true
+    protocol: grpc
+    tls: { insecure: true }
+    loadbalance:
+      dns: collectors-headless.observability.svc:4317
+      routing: trace_id # trace_id, service or round_robin
+
+capture:
+  tail_size: 1000 # live tail per signal
+  data_dir: /var/lib/otel-swissknife # enables persistence of captures marked persist
+
+captures:
+  - name: checkout errors
+    signal: traces
+    match:
+      - { field: resource.service.name, op: eq, value: checkout }
+      - { field: error, op: eq, value: "true" }
+    limits: { max_items: 5000 }
+    persist: true
+  - name: http metrics, sampled
+    signal: metrics
+    match:
+      - { field: metric.name, op: prefix, value: http. }
+    sampling: { key: metric.name, max_per_key: 10, window: 1m }
+
+telemetry:
+  logs: { level: info, format: json }
+  metrics:
+    prometheus: { path: /metrics }
