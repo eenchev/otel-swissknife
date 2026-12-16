@@ -6,18 +6,19 @@ import { useState } from "preact/hooks";
 
 import { api, message } from "../lib/api";
 import { fmtTime } from "../lib/format";
-import type { ConnReport, ConnStep, DestConfig, TLSInfo } from "../lib/types";
+import type { ConnReport, ConnStep, TLSInfo } from "../lib/types";
 import { Pill } from "./ui";
 
-export function testConnection(d: DestConfig): Promise<ConnReport> {
-  return api<ConnReport>("/destinations/test", { method: "POST", body: d });
+// testConnection tests a configured destination.
+export function testConnection(name: string): Promise<ConnReport> {
+  return api<ConnReport>(`/destinations/${encodeURIComponent(name)}/test`, { method: "POST" });
 }
 
 // useConnTest runs tests; the report or the error of the last one.
 export function useConnTest(): {
   report: ConnReport | null;
   error: string | null;
-  test: (d: DestConfig | string) => void;
+  test: (name: string) => void;
   clear: () => void;
 } {
   const [report, setReport] = useState<ConnReport | null>(null);
@@ -26,13 +27,9 @@ export function useConnTest(): {
     setReport(null);
     setError(null);
   };
-  const test = (d: DestConfig | string): void => {
+  const test = (name: string): void => {
     clear();
-    if (typeof d === "string") {
-      setError(d);
-      return;
-    }
-    testConnection(d).then(setReport, (e: unknown) => {
+    testConnection(name).then(setReport, (e: unknown) => {
       setError(message(e));
     });
   };

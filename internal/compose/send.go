@@ -25,10 +25,9 @@ import (
 )
 
 // Target is where a composed request goes: a configured destination by
-// name, or an ad-hoc endpoint.
+// name. Endpoints that are not in the config file are not allowed.
 type Target struct {
-	Destination string              `json:"destination,omitempty"`
-	Adhoc       *config.Destination `json:"adhoc,omitempty"`
+	Destination string `json:"destination,omitempty"`
 }
 
 // SendRequest asks to send an OTLP/JSON request.
@@ -179,24 +178,14 @@ func (s *Sender) target(req SendRequest) (config.Destination, error) {
 	if req.Route == routeProxy {
 		return config.Destination{}, nil
 	}
-	switch {
-	case req.Target.Destination != "":
-		d, ok := s.P.Forward.Config(req.Target.Destination)
-		if !ok {
-			return d, fmt.Errorf("unknown destination %q", req.Target.Destination)
-		}
-		return d, nil
-	case req.Target.Adhoc != nil:
-		d := *req.Target.Adhoc
-		if d.Name == "" {
-			d.Name = "ad-hoc"
-		}
-		if err := d.Normalize(); err != nil {
-			return d, err
-		}
-		return d, nil
+	if req.Target.Destination == "" {
+		return config.Destination{}, errors.New("target: give the name of a configured destination")
 	}
-	return config.Destination{}, errors.New("target: give a destination name or an ad-hoc endpoint")
+	d, ok := s.P.Forward.Config(req.Target.Destination)
+	if !ok {
+		return d, fmt.Errorf("unknown destination %q", req.Target.Destination)
+	}
+	return d, nil
 }
 
 // build resolves the placeholders for send number i and applies the edits.

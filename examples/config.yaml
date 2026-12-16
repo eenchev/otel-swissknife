@@ -12,7 +12,14 @@ ui:
   #   basic: { users: [{ username: admin, password: "${OSK_ADMIN_PASSWORD}" }] }
 # autosave: write UI changes to receivers and destinations back to this
 # file at once (false: they wait for "Save to config file").
-config: { autosave: false }
+config:
+  autosave: false
+  # Addresses and credentials come only from this file. To change them,
+  # edit the file and reload: SIGHUP, or this endpoint. See
+  # docs/config-reload.md.
+  reload:
+    path: /-/reload
+    method: POST
 
 # primary: the exporter waits for the primary backend and gets its answer.
 # async: the exporter gets OK at once.

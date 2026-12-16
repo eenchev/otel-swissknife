@@ -142,37 +142,58 @@ func (s *Server) saveConfig(r *http.Request) (any, error) {
 // reloadConfig discards the UI changes: receivers, response mode and
 // destinations go back to what the file says.
 func (s *Server) reloadConfig(r *http.Request) (any, error) {
+	if err := s.Reload(); err != nil {
+		return nil, err
+	}
+	return s.configFile(r)
+}
+
+// Reload reads the config file again and applies its receivers, response
+// mode, destinations and processors. SIGHUP and the reload endpoint call
+// it.
+func (s *Server) Reload() error {
 	f, err := s.file()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	cfg, err := f.Reload()
 	if err != nil {
-		return nil, badRequest(err)
+		return badRequest(err)
 	}
 	f.SetAutosave(cfg.File.Autosave)
 	for kind, l := range cfg.Receivers.Listeners() {
 		if !reflect.DeepEqual(s.Receivers.Config(kind), *l) {
 			if err := s.Receivers.Apply(kind, *l); err != nil {
-				return nil, badRequest(err)
+				return badRequest(err)
 			}
 		}
 	}
 	if !reflect.DeepEqual(s.Receivers.KafkaConfig(), cfg.Receivers.Kafka) {
 		if err := s.Receivers.ApplyKafka(cfg.Receivers.Kafka); err != nil {
-			return nil, badRequest(err)
+			return badRequest(err)
 		}
 	}
 	if err := s.P.Forward.SetMode(cfg.ResponseMode); err != nil {
-		return nil, badRequest(err)
+		return badRequest(err)
 	}
 	if err := s.syncDestinations(cfg.Destinations); err != nil {
-		return nil, badRequest(err)
+		return badRequest(err)
 	}
 	if err := s.P.SetProcessors(cfg.Processors); err != nil {
-		return nil, badRequest(err)
+		return badRequest(err)
 	}
-	return s.configFile(r)
+	return nil
+}
+
+// reloadEndpoint serves the configured HTTP reload endpoint.
+func (s *Server) reloadEndpoint(w http.ResponseWriter, r *http.Request) {
+	if err := s.Reload(); err != nil { //nolint:contextcheck // receivers use their own shutdown timeout
+		slog.WarnContext(r.Context(), "config reload failed", "err", err)
+		writeErr(w, err)
+		return
+	}
+	slog.InfoContext(r.Context(), "config reloaded", "by", "http")
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // syncDestinations makes the live destinations equal to want, leaving
@@ -202,6 +223,11 @@ func (s *Server) syncDestinations(want []config.Destination) error {
 			return err
 		}
 	}
+	names := make([]string, len(want))
+	for i, d := range want {
+		names[i] = d.Name
+	}
+	s.P.Forward.Reorder(names)
 	return nil
 }
 

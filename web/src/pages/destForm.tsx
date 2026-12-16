@@ -12,7 +12,7 @@ import { SIGNALS } from "../lib/types";
 import type { LBForm } from "./otlpFields";
 import { FaultFields, cleanFaults } from "./faultFields";
 import { KafkaFields, blankKafka, cleanKafka } from "./kafkaFields";
-import { OTLPFields, PrimaryCheck } from "./otlpFields";
+import { OTLPFields, PrimaryCheck, QueueRetry } from "./otlpFields";
 
 function blank(): DestConfig {
   return {
@@ -116,7 +116,9 @@ interface Props {
 }
 
 export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
-  const [f, setF] = useState<DestConfig>(() => (spec ? structuredClone(spec) : blank()));
+  const [f, setF] = useState<DestConfig>(() =>
+    spec ? structuredClone(spec) : { ...blank(), type: "blackhole" },
+  );
   const [lb, setLb] = useState<LBForm>(() => lbForm(spec));
   const [headers, setHeaders] = useState(() => headersText(spec));
   const [error, setError] = useState<string | null>(null);
@@ -142,7 +144,7 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
   return (
     <div class="card">
       <div class="head">
-        <h3>{spec ? "Edit " + spec.name : "Add destination"}</h3>
+        <h3>{spec ? "Edit " + spec.name : "Add a black hole"}</h3>
         <button class="ghost" onClick={onClose}>
           Close
         </button>
@@ -168,23 +170,22 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
           }}
         />
         {spec && (
-          <div class="hint">
-            Saving restarts the destination; requests still queued for it are dropped. Header values
-            shown as &lt;redacted&gt; keep their current value.
-          </div>
+          <div class="hint">Saving restarts the destination; queued requests are dropped.</div>
         )}
         <ErrorBanner text={error} />
         <div class="inline">
           <button class="primary" onClick={() => void save()}>
             {spec ? "Save" : "Add"}
           </button>
-          <button
-            onClick={() => {
-              conn.test(toBody(f, lb, headers, spec));
-            }}
-          >
-            Test connection
-          </button>
+          {spec && (
+            <button
+              onClick={() => {
+                conn.test(spec.name);
+              }}
+            >
+              Test connection
+            </button>
+          )}
           <button onClick={onClose}>Cancel</button>
         </div>
         <ErrorBanner text={conn.error} />
@@ -212,12 +213,7 @@ function NameType({ f, set, editing }: { f: DestConfig; set: Set; editing: boole
       </label>
       <label class="field">
         Type
-        <select
-          value={f.type ?? ""}
-          onChange={(e) => {
-            set({ type: inputValue(e) });
-          }}
-        >
+        <select value={f.type ?? ""} disabled>
           <option value="">OTLP backend</option>
           <option value="blackhole">black hole (send nothing, always answer OK)</option>
           <option value="kafka">Kafka (produce to topics)</option>
@@ -236,6 +232,18 @@ function BlackholeFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
       </div>
       <div class="inline">
         <PrimaryCheck f={f} set={set} />
+      </div>
+      <div class="form-grid">
+        <label class="field">
+          Timeout
+          <input
+            value={f.timeout}
+            onInput={(e) => {
+              set({ timeout: inputValue(e) });
+            }}
+          />
+        </label>
+        <QueueRetry f={f} set={set} />
       </div>
     </>
   );

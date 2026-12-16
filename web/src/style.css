@@ -721,3 +721,15 @@ pre.diff .del {
 .cert {
   margin: 6px 0 0 12px;
 }
+
+fieldset.locked {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+fieldset.locked input,
+fieldset.locked select,
+fieldset.locked textarea {
+  opacity: 0.75;
+}

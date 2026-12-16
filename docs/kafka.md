@@ -87,7 +87,7 @@ The proxy answers the exporters with these codes:
 - A Kafka error that can go away, or a timeout: `UNAVAILABLE` (HTTP 503). The proxy retries when retries are on.
 - Other errors, for example a message that is too large: `INVALID_ARGUMENT` (HTTP 400).
 
-In the UI, select the type **Kafka** in **Destinations** > **Add destination**.
+Kafka destinations come from the configuration file. In the UI, you can change the topics, the encoding and the other settings. The brokers, TLS and SASL come only from the file.
 
 **Warning:** Do not write to the topics that the Kafka receiver reads. This makes a loop.
 

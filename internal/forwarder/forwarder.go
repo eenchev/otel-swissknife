@@ -630,6 +630,26 @@ func SendOnce(ctx context.Context, cfg config.Destination, p *Payload) Outcome {
 	return out
 }
 
+// Reorder puts the destinations in the order of names (as in the config
+// file). Destinations not in names keep their order, after the others.
+func (m *Manager) Reorder(names []string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]string, 0, len(m.order))
+	seen := map[string]bool{}
+	for _, n := range names {
+		if _, ok := m.dests[n]; ok && !seen[n] {
+			out, seen[n] = append(out, n), true
+		}
+	}
+	for _, n := range m.order {
+		if !seen[n] {
+			out = append(out, n)
+		}
+	}
+	m.order = out
+}
+
 // Config returns the config of one destination.
 func (m *Manager) Config(name string) (config.Destination, bool) {
 	m.mu.RLock()

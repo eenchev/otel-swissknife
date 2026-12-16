@@ -2,17 +2,12 @@
 import type { ComponentChildren, JSX } from "preact";
 
 import { Check } from "../components/ui";
-import { parseHeaders } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type { DestStatus, Signal } from "../lib/types";
 
 export interface SendOptions {
   route: "direct" | "proxy";
-  dest: string; // a destination's name, or "" for an ad-hoc endpoint
-  endpoint: string;
-  protocol: string;
-  insecure: boolean;
-  headers: string;
+  dest: string; // a configured destination's name
   repeat: number;
   shiftToNow: boolean;
   newIds: boolean;
@@ -23,10 +18,6 @@ export function defaultOptions(resend: boolean): SendOptions {
   return {
     route: "direct",
     dest: "",
-    endpoint: "localhost:4317",
-    protocol: "grpc",
-    insecure: true,
-    headers: "",
     repeat: 1,
     shiftToNow: resend,
     newIds: false,
@@ -38,22 +29,7 @@ export function targetText(o: SendOptions): string {
   if (o.route === "proxy") {
     return "the proxy pipeline (all destinations)";
   }
-  return o.dest ? `destination "${o.dest}"` : `${o.protocol} ${o.endpoint}`;
-}
-
-function target(o: SendOptions): unknown {
-  if (o.dest) {
-    return { destination: o.dest };
-  }
-  return {
-    adhoc: {
-      name: "ad-hoc",
-      endpoint: o.endpoint,
-      protocol: o.protocol,
-      tls: { insecure: o.insecure },
-      headers: parseHeaders(o.headers),
-    },
-  };
+  return o.dest ? `destination "${o.dest}"` : "no destination (choose one)";
 }
 
 // sendBody builds the /compose/send request.
@@ -72,61 +48,11 @@ export function sendBody(
       new_ids: o.newIds,
       ...(o.service ? { set_resource: { "service.name": o.service } } : {}),
     },
-    ...(o.route === "direct" ? { target: target(o) } : {}),
+    ...(o.route === "direct" ? { target: { destination: o.dest } } : {}),
   };
 }
 
 type Set = (p: Partial<SendOptions>) => void;
-
-function AdHoc({ o, set }: { o: SendOptions; set: Set }): JSX.Element {
-  return (
-    <div class="form-grid" style={{ marginTop: "12px" }}>
-      <label class="field" style={{ gridColumn: "span 2" }}>
-        Endpoint
-        <input
-          class="mono"
-          value={o.endpoint}
-          onInput={(e) => {
-            set({ endpoint: inputValue(e) });
-          }}
-        />
-      </label>
-      <label class="field">
-        Protocol
-        <select
-          value={o.protocol}
-          onChange={(e) => {
-            set({ protocol: inputValue(e) });
-          }}
-        >
-          <option>grpc</option>
-          <option>http/protobuf</option>
-          <option>http/json</option>
-        </select>
-      </label>
-      <div style={{ alignSelf: "end" }}>
-        <Check
-          checked={o.insecure}
-          onChange={(insecure) => {
-            set({ insecure });
-          }}
-        >
-          plaintext
-        </Check>
-      </div>
-      <label class="field" style={{ gridColumn: "1/-1" }}>
-        Headers ("key: value" per line)
-        <textarea
-          rows={2}
-          value={o.headers}
-          onInput={(e) => {
-            set({ headers: inputValue(e) });
-          }}
-        />
-      </label>
-    </div>
-  );
-}
 
 function Route({ o, set, dests }: { o: SendOptions; set: Set; dests: DestStatus[] }): JSX.Element {
   return (
@@ -152,7 +78,7 @@ function Route({ o, set, dests }: { o: SendOptions; set: Set; dests: DestStatus[
               set({ dest: inputValue(e) });
             }}
           >
-            <option value="">ad-hoc endpoint…</option>
+            <option value="">choose a destination…</option>
             {dests.map((d) => (
               <option key={d.config.name} value={d.config.name}>
                 {d.config.name} ({d.config.protocol} {d.config.endpoint})
@@ -190,7 +116,12 @@ export function SendOptionsCard(props: {
   return (
     <div class="card">
       <Route o={o} set={set} dests={props.dests} />
-      {o.route === "direct" && !o.dest && <AdHoc o={o} set={set} />}
+      {o.route === "direct" && (
+        <div class="hint" style={{ marginTop: "8px" }}>
+          Only the destinations of the config file (and black holes) are targets. To send to another
+          endpoint, add it to the config file and reload.
+        </div>
+      )}
       <div class="inline" style={{ marginTop: "12px" }}>
         <Check
           checked={o.shiftToNow}

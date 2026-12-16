@@ -116,7 +116,7 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
               setEditing("new");
             }}
           >
-            + Add destination
+            + Add black hole
           </button>
         </div>
         <DestTable
@@ -129,7 +129,7 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
                 setEditing(d.config);
               }}
               onTest={() => {
-                conn.test(d.config);
+                conn.test(d.config.name);
               }}
             />
           )}

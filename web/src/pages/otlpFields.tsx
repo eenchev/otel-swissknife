@@ -5,6 +5,7 @@ import { Check, SignalChecks } from "../components/ui";
 import { inputValue } from "../lib/hooks";
 import type { DestConfig } from "../lib/types";
 import { SIGNALS } from "../lib/types";
+import { FROM_FILE } from "./kafkaFields";
 
 type Set = (p: Partial<DestConfig>) => void;
 
@@ -57,7 +58,7 @@ function retryEnabled(v: string): boolean | null {
   return v === "default" ? null : v === "on";
 }
 
-function QueueRetry({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
+export function QueueRetry({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
   return (
     <>
       <label class="field">
@@ -104,6 +105,8 @@ function Transport({ f, set, lbOn }: { f: DestConfig; set: Set; lbOn: boolean })
         Protocol
         <select
           value={f.protocol}
+          disabled
+          title={FROM_FILE}
           onChange={(e) => {
             set({ protocol: inputValue(e) });
           }}
@@ -119,6 +122,8 @@ function Transport({ f, set, lbOn }: { f: DestConfig; set: Set; lbOn: boolean })
           <input
             class="mono"
             value={f.endpoint}
+            disabled
+            title={FROM_FILE}
             placeholder={f.protocol === "grpc" ? "collector:4317" : "http://collector:4318"}
             onInput={(e) => {
               set({ endpoint: inputValue(e) });
@@ -156,6 +161,7 @@ function Balance({ lb, setLb }: { lb: LBForm; setLb: (lb: LBForm) => void }): JS
   return (
     <div>
       <Check
+        disabled
         checked={lb.on}
         onChange={(on) => {
           setLb({ ...lb, on });
@@ -183,6 +189,7 @@ function Balance({ lb, setLb }: { lb: LBForm; setLb: (lb: LBForm) => void }): JS
             <input
               class="mono"
               value={lb.dns}
+              disabled
               placeholder="collectors-headless:4317"
               onInput={(e) => {
                 setLb({ ...lb, dns: inputValue(e) });
@@ -194,6 +201,7 @@ function Balance({ lb, setLb }: { lb: LBForm; setLb: (lb: LBForm) => void }): JS
             <textarea
               rows={3}
               value={lb.endpointsText}
+              disabled
               placeholder="collector-1:4317"
               onInput={(e) => {
                 setLb({ ...lb, endpointsText: inputValue(e) });
@@ -214,6 +222,7 @@ export function OTLPFields({ f, set, lb, setLb, headers, setHeaders }: Props): J
       <div class="inline">
         <PrimaryCheck f={f} set={set} />
         <Check
+          disabled
           checked={!!f.tls.insecure}
           onChange={(insecure) => {
             set({ tls: { ...f.tls, insecure } });
@@ -222,6 +231,7 @@ export function OTLPFields({ f, set, lb, setLb, headers, setHeaders }: Props): J
           plaintext (no TLS)
         </Check>
         <Check
+          disabled
           checked={!!f.tls.insecure_skip_verify}
           onChange={(v) => {
             set({ tls: { ...f.tls, insecure_skip_verify: v } });
@@ -231,12 +241,15 @@ export function OTLPFields({ f, set, lb, setLb, headers, setHeaders }: Props): J
         </Check>
       </div>
       <Balance lb={lb} setLb={setLb} />
+      <div class="hint">{FROM_FILE}</div>
       <div class="form-grid">
         <label class="field" style={{ gridColumn: "span 2" }}>
           Headers (one "key: value" per line)
           <textarea
             rows={3}
             value={headers}
+            disabled
+            title={FROM_FILE}
             placeholder="x-api-key: ..."
             onInput={(e) => {
               setHeaders(inputValue(e));

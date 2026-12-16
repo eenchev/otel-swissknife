@@ -120,11 +120,13 @@ export function Check(props: {
   checked: boolean;
   onChange: (v: boolean) => void;
   children: ComponentChildren;
+  disabled?: boolean;
 }): JSX.Element {
   return (
     <label class="check">
       <input
         type="checkbox"
+        disabled={props.disabled}
         checked={props.checked}
         onChange={(e) => {
           props.onChange(e.currentTarget.checked);

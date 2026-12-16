@@ -23,6 +23,10 @@ export function cleanKafka<T extends Kafka>(k: T): T {
   return { ...k, brokers: k.brokers.filter(Boolean), topics };
 }
 
+// FROM_FILE explains why an address cannot be edited.
+export const FROM_FILE =
+  "The address and the credentials come from the config file. To change them, edit the file and reload the config.";
+
 export function KafkaFields({ k, set }: { k: Kafka; set: (k: Kafka) => void }): JSX.Element {
   return (
     <>
@@ -32,7 +36,8 @@ export function KafkaFields({ k, set }: { k: Kafka; set: (k: Kafka) => void }): 
           <input
             class="mono"
             value={k.brokers.join(", ")}
-            placeholder="kafka-1:9092, kafka-2:9092"
+            disabled
+            title={FROM_FILE}
             onInput={(e) => {
               set({ ...k, brokers: splitList(inputValue(e), ",") });
             }}
@@ -69,15 +74,10 @@ export function KafkaFields({ k, set }: { k: Kafka; set: (k: Kafka) => void }): 
       <div class="hint">
         One OTLP export request per message, as the Collector&apos;s Kafka exporter and receiver
         use. An empty topic turns that signal off. On the receiver, a topic that starts with ^ is a
-        regex, and it reads every topic that matches.
-        {(k.tls ?? k.sasl) && " TLS and SASL settings from the config file are kept."}
+        regex, and it reads every topic that matches. {FROM_FILE}
       </div>
     </>
   );
-}
-
-function blankReceiver(): KafkaReceiver {
-  return { ...blankKafka(), group_id: "otel-swissknife", initial_offset: "latest" };
 }
 
 export function KafkaReceiverCard({
@@ -87,12 +87,15 @@ export function KafkaReceiverCard({
   r: ReceiverStatus;
   onDone: () => void;
 }): JSX.Element {
-  const [k, setK] = useState<KafkaReceiver>(() =>
-    r.kafka ? structuredClone(r.kafka) : blankReceiver(),
+  const [k, setK] = useState<KafkaReceiver | null>(() =>
+    r.kafka ? structuredClone(r.kafka) : null,
   );
   const [error, setError] = useState<string | null>(null);
   const apply = (disabled: boolean): void => {
     setError(null);
+    if (!k) {
+      return;
+    }
     api("/receivers/kafka", { method: "PUT", body: { ...cleanKafka(k), disabled } }).then(
       onDone,
       (e: unknown) => {
@@ -110,35 +113,55 @@ export function KafkaReceiverCard({
           <Pill state="disabled">off</Pill>
         )}
       </div>
-      <div class="stack">
-        <KafkaFields
-          k={k}
-          set={(x) => {
-            setK({ ...k, ...x });
-          }}
-        />
-        <GroupFields k={k} set={setK} />
-        <ErrorBanner text={error ?? r.error} />
-        <div class="inline">
-          <button
-            class="primary"
-            onClick={() => {
-              apply(false);
-            }}
-          >
-            {r.running ? "Apply & restart" : "Start"}
-          </button>
-          {r.running && (
+      {k ? (
+        <KafkaReceiverForm k={k} setK={setK} />
+      ) : (
+        <div class="hint">The config file has no Kafka receiver (receivers.kafka).</div>
+      )}
+      {k && (
+        <div class="stack">
+          <ErrorBanner text={error ?? r.error} />
+          <div class="inline">
             <button
+              class="primary"
               onClick={() => {
-                apply(true);
+                apply(false);
               }}
             >
-              Stop
+              {r.running ? "Apply & restart" : "Start"}
             </button>
-          )}
+            {r.running && (
+              <button
+                onClick={() => {
+                  apply(true);
+                }}
+              >
+                Stop
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
+    </div>
+  );
+}
+
+function KafkaReceiverForm({
+  k,
+  setK,
+}: {
+  k: KafkaReceiver;
+  setK: (k: KafkaReceiver) => void;
+}): JSX.Element {
+  return (
+    <div class="stack">
+      <KafkaFields
+        k={k}
+        set={(x) => {
+          setK({ ...k, ...x });
+        }}
+      />
+      <GroupFields k={k} set={setK} />
     </div>
   );
 }

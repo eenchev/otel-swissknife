@@ -9,12 +9,12 @@ describe("send options", () => {
     expect(sendBody(ed, o)).toMatchObject({ route: "direct", target: { destination: "prod" } });
   });
 
-  it("sends to an ad-hoc endpoint with headers", () => {
-    const o = { ...defaultOptions(true), headers: "k: v", service: "svc" };
-    expect(targetText(o)).toBe("grpc localhost:4317");
+  it("has no ad-hoc endpoints: a destination must be chosen", () => {
+    const o = { ...defaultOptions(true), service: "svc" };
+    expect(targetText(o)).toBe("no destination (choose one)");
     expect(sendBody(ed, o)).toMatchObject({
       edits: { shift_to_now: true, new_ids: false, set_resource: { "service.name": "svc" } },
-      target: { adhoc: { endpoint: "localhost:4317", headers: { k: "v" } } },
+      target: { destination: "" },
     });
   });
 

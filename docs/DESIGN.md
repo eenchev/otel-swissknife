@@ -17,6 +17,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Trace view](trace-view.md) | waterfall, log and trace correlation, exemplars |
 | [Protocol bridges](protocol-bridges.md) | Zipkin, Jaeger and Prometheus remote write changed to OTLP |
 | [Transforms and filters](transforms-and-filters.md) | OTTL steps that change and filter the forwarded data, with a test on captured items |
+| [Config reload and endpoint lock](config-reload.md) | identity from the file only, reload by SIGHUP or HTTP |
 | [Capture storage](storage.md) | file, SQLite and S3-compatible stores for persisted captures |
 | [Storage retention](retention.md) | age and size caps for the stored captures |
 | [Connection test](connection-test.md) | step-by-step check of DNS, TCP, TLS, mTLS and credentials for a destination |

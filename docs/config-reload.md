@@ -1,0 +1,60 @@
+# Config reload and endpoint lock
+
+## Endpoint lock
+
+The configuration file is the only source of the **identity** of receivers and destinations:
+
+- The address: the listen address of a receiver, the endpoint and the protocol of a destination, the load-balancing backends (static list or DNS name), and the Kafka brokers.
+- The credentials: TLS, headers (for example `authorization` or an API key), and Kafka SASL.
+
+The UI and the API cannot change the identity. Thus a person with access to the UI cannot send telemetry to a different place.
+
+You can change all other settings in the UI and the API while the proxy runs:
+
+| Item | You can change |
+|---|---|
+| Receiver | Enable or disable, maximum message size |
+| Kafka receiver | Enable or disable, topics, encoding, consumer group, initial offset |
+| Destination | Enable or disable, remove, primary, signals, timeout, queue, retries, compression, forwarded headers, load-balancing routing, fault injection |
+| Kafka destination | The destination settings, topics, encoding |
+| Black hole | All settings. You can also add black holes |
+
+The Composer, resend and the connection test send only to configured destinations (black holes included). Ad-hoc endpoints are not available.
+
+When a change tries to modify the identity, the API answers `403 Forbidden` with the message "endpoints come from the config file".
+
+## Reload the config
+
+To change an address or credentials, edit the configuration file. Then reload it. The proxy applies the receivers, the destinations, the answer mode and the processors from the file. Receivers and destinations that did not change continue without a restart.
+
+There are three ways to reload:
+
+1. Send `SIGHUP` to the process:
+
+   ```bash
+   kill -HUP $(pidof otel-swissknife)
+   ```
+
+   `SIGTERM` and `SIGINT` stop the proxy (graceful shutdown). They do not reload.
+
+2. Click **Reload from file** in **Settings** in the UI.
+
+3. Call the reload endpoint, if you configure it:
+
+   ```yaml
+   config:
+     reload:
+       path: /-/reload  # default; must not be under /api/
+       method: POST     # default; any HTTP method
+       no_auth: false   # default; true makes the endpoint open when ui.auth is set
+   ```
+
+   ```bash
+   curl -X POST http://localhost:8080/-/reload
+   ```
+
+   The endpoint is on the UI port. It is off when `config.reload` is not set. When `ui.auth` is set, the endpoint needs the same sign-in as the UI, unless `no_auth` is true.
+
+When the new file is not valid, the reload fails and the running configuration does not change. The proxy writes the error to its log, and the endpoint answers with the error.
+
+In Kubernetes, change the ConfigMap, wait until the kubelet updates the mounted file, and then call the reload endpoint (for example from a sidecar or a CI job).

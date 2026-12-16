@@ -5,7 +5,7 @@ import { useState } from "preact/hooks";
 import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
 import { APIError, api, message } from "../lib/api";
 import { inputValue, usePoll } from "../lib/hooks";
-import { KafkaReceiverCard } from "./kafkaFields";
+import { FROM_FILE, KafkaReceiverCard } from "./kafkaFields";
 import type { ConfigFile, ReceiverStatus } from "../lib/types";
 
 export function Settings({ live }: { live: boolean }): JSX.Element {
@@ -324,12 +324,11 @@ const RECEIVERS: Record<string, { title: string; placeholder: string }> = {
 };
 
 function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }): JSX.Element {
-  const [listen, setListen] = useState(r.config.listen);
   const [max, setMax] = useState(String(r.config.max_request_mib));
   const [error, setError] = useState<string | null>(null);
   const apply = (disabled: boolean): void => {
     setError(null);
-    const body = { listen, max_request_mib: Number(max), disabled };
+    const body = { listen: r.config.listen, max_request_mib: Number(max), disabled };
     api(`/receivers/${r.kind}`, { method: "PUT", body }).then(onDone, (e: unknown) => {
       setError(message(e));
       onDone();
@@ -350,14 +349,7 @@ function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }):
       <div class="form-grid">
         <label class="field">
           Listen address
-          <input
-            class="mono"
-            value={listen}
-            placeholder={info.placeholder}
-            onInput={(e) => {
-              setListen(inputValue(e));
-            }}
-          />
+          <input class="mono" value={r.config.listen} disabled title={FROM_FILE} />
         </label>
         <label class="field" hidden={udp}>
           Max request (MiB)
@@ -370,6 +362,7 @@ function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }):
           />
         </label>
       </div>
+      <div class="hint">{FROM_FILE}</div>
       {(error ?? r.error) && (
         <div class="banner error" style={{ marginTop: "10px" }}>
           {error ?? r.error}

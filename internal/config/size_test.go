@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"net/http"
 	"testing"
 	"time"
 
@@ -67,5 +68,20 @@ capture:
 	}
 	if _, err := parse([]byte("capture:\n  storage: { type: sqlite }\n")); err == nil {
 		t.Error("sqlite without a path accepted")
+	}
+}
+
+func TestReloadEndpoint(t *testing.T) {
+	cfg, err := parse([]byte("config:\n  reload: { method: put }\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := cfg.File.Reload; r.Path != "/-/reload" || r.Method != http.MethodPut || r.NoAuth {
+		t.Errorf("reload %+v", r)
+	}
+	for _, bad := range []string{"path: /api/v1/reload", "path: reload", "method: \"PO ST\""} {
+		if _, err := parse([]byte("config:\n  reload: { " + bad + " }\n")); err == nil {
+			t.Errorf("%s accepted", bad)
+		}
 	}
 }

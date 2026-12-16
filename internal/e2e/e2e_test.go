@@ -100,8 +100,13 @@ func exportTraces(t *testing.T, addr string, req *coltracepb.ExportTraceServiceR
 
 func eventually(tb testing.TB, what string, cond func() bool) {
 	tb.Helper()
+	eventuallyWithin(tb, 5*time.Second, what, cond)
+}
+
+func eventuallyWithin(tb testing.TB, d time.Duration, what string, cond func() bool) {
+	tb.Helper()
 	t := tb
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(d)
 	for !cond() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)
@@ -317,16 +322,11 @@ func TestMarkerNotCaptured(t *testing.T) {
 // The REST API: captures, destinations, receivers, composer, resend, metrics.
 func TestAPI(t *testing.T) {
 	backend := start(t, "async")
-	proxy := start(t, "primary")
+	proxy := start(t, "primary", grpcDest("backend", backend.grpcAddr))
 	base := proxy.api.URL + "/api/v1"
 
-	// Add a destination at runtime.
-	code, out := postJSON(t, base+"/destinations", grpcDest("backend", backend.grpcAddr))
-	if code != 200 {
-		t.Fatalf("add destination: %d %s", code, out)
-	}
 	// A capture for error spans only.
-	code, out = postJSON(t, base+"/captures", capture.Spec{
+	code, out := postJSON(t, base+"/captures", capture.Spec{
 		ID: "err", Name: "errors", Signal: model.Traces,
 		Match: []capture.Rule{{Field: "status.code", Op: "eq", Value: "ERROR"}},
 	})
@@ -355,7 +355,7 @@ func TestAPI(t *testing.T) {
 
 	testResend(t, base, backend, page.Items[0].Seq)
 	testComposeViaProxy(t, base, proxy)
-	testMoveReceiver(t, base, proxy)
+	testReceiverSwitch(t, base, proxy)
 	testMetricsAndDisable(t, base, proxy, backend)
 }
 
@@ -415,22 +415,40 @@ func testComposeViaProxy(t *testing.T, base string, proxy *node) {
 	}
 }
 
-func testMoveReceiver(t *testing.T, base string, proxy *node) {
+func testReceiverSwitch(t *testing.T, base string, proxy *node) {
 	t.Helper()
-	// Move the HTTP receiver at runtime.
-	req, _ := http.NewRequest(http.MethodPut, base+"/receivers/http", strings.NewReader(`{"listen":"127.0.0.1:0"}`))
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil || resp.StatusCode != http.StatusOK {
-		t.Fatalf("move receiver: %v %v", err, resp)
+	// The address comes from the config file: a receiver can only be
+	// switched off and on.
+	if code, _ := putJSON(t, base+"/receivers/http", map[string]any{"listen": "127.0.0.1:1"}); code != http.StatusForbidden {
+		t.Errorf("a receiver moved at runtime: %d", code)
 	}
-	resp.Body.Close()
-	newAddr := proxy.recv.Status()[1].Address
-	if newAddr == proxy.httpAddr || newAddr == "" {
-		t.Errorf("receiver did not move: %s", newAddr)
+	// The other settings can change.
+	if code, out := putJSON(t, base+"/receivers/http", map[string]any{"listen": "127.0.0.1:0", "max_request_mib": 3}); code != http.StatusOK ||
+		proxy.recv.Config("http").MaxRequestMiB != 3 {
+		t.Errorf("max request size: %d %s", code, out)
 	}
 	b, _ := proto.Marshal(testutil.Logs("svc", logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "hi"))
-	if r, err := http.Post("http://"+newAddr+"/v1/logs", "application/x-protobuf", bytes.NewReader(b)); err != nil || r.StatusCode != http.StatusOK {
-		t.Errorf("post to moved receiver: %v %v", err, r)
+	post := func() error {
+		r, err := http.Post("http://"+proxy.recv.Status()[1].Address+"/v1/logs", "application/x-protobuf", bytes.NewReader(b))
+		if err == nil {
+			r.Body.Close()
+		}
+		return err
+	}
+	if code, out := postJSON(t, base+"/receivers/http/disable", nil); code != http.StatusOK {
+		t.Fatalf("disable receiver: %d %s", code, out)
+	}
+	if post() == nil {
+		t.Error("the disabled receiver still accepts data")
+	}
+	if code, out := postJSON(t, base+"/receivers/http/enable", nil); code != http.StatusOK {
+		t.Fatalf("enable receiver: %d %s", code, out)
+	}
+	if l := proxy.recv.Config("http").Listen; l != "127.0.0.1:0" {
+		t.Errorf("receiver config changed to %s", l)
+	}
+	if err := post(); err != nil {
+		t.Errorf("post to the enabled receiver: %v", err)
 	}
 }
 
