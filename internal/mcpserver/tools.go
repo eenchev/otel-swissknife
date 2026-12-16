@@ -9,6 +9,7 @@ import "net/http"
 const (
 	argBody   = "body"
 	argAction = "action"
+	argSignal = "signal"
 )
 
 // Where an argument goes.
@@ -50,7 +51,7 @@ type tool struct {
 var signals = []string{"traces", "metrics", "logs"}
 
 func signalParam() param {
-	return param{name: "signal", typ: tString, in: inPath, enum: signals, required: true, desc: "The signal."}
+	return param{name: argSignal, typ: tString, in: inPath, enum: signals, required: true, desc: "The signal."}
 }
 
 func idParam(desc string) param {
@@ -108,7 +109,7 @@ var readTools = []tool{
 		name: "list_captures", title: "Captures", method: http.MethodGet, path: "/captures",
 		desc: "The capture sessions: the live tail of each signal and the capture filters, with their counts.",
 		params: []param{{
-			name: "signal", typ: tString, in: inQuery, enum: signals, desc: "Only the captures of this signal.",
+			name: argSignal, typ: tString, in: inQuery, enum: signals, desc: "Only the captures of this signal.",
 		}},
 	},
 	{
@@ -166,6 +167,12 @@ var readTools = []tool{
 		desc: "The head and tail sampling of the forwarded traces, with counters. null means off.",
 	},
 	{
+		name: "get_clock_skew", title: "Clock skew", method: http.MethodGet, path: "/clockskew",
+		desc: "The services whose clocks do not agree with the proxy: items from the future (status ahead) or much " +
+			"older than their arrival (status late), with the offsets in milliseconds (receive time minus item time).",
+		params: []param{{name: argSignal, typ: tString, in: inQuery, enum: signals, desc: "Only this signal."}},
+	},
+	{
 		name: "get_limits", title: "Backend limits", method: http.MethodGet, path: "/limits",
 		desc: "The backend limits that the checks look for. A missing key is off.",
 	},
@@ -200,7 +207,7 @@ var readTools = []tool{
 				name: "type", typ: tString, in: inBody, enum: []string{"transform", "filter"}, required: true,
 				desc: "The step type.",
 			},
-			{name: "signal", typ: tString, in: inBody, enum: signals, required: true, desc: "The signal."},
+			{name: argSignal, typ: tString, in: inBody, enum: signals, required: true, desc: "The signal."},
 			{name: "context", typ: tString, in: inBody, desc: "The OTTL context, such as span or datapoint. Empty: any."},
 			{name: "exprs", typ: tArray, in: inBody, required: true, desc: "The statements or conditions."},
 		},
@@ -313,6 +320,17 @@ var writeTools = []tool{
 			"{decision_wait, num_traces, policies_yaml} with Collector tail_sampling policies. Omit a stage to turn " +
 			"it off. Test tail policies first with simulate_tail_sampling.",
 		params: []param{bodyParam("The sampling, for example {\"head\": {\"sampling_percentage\": 25}}.")},
+	},
+	{
+		name: "set_clock_skew_settings", title: "Set clock-skew thresholds", write: true,
+		method: http.MethodPut, path: "/clockskew/settings",
+		desc:   "Set when an item is flagged: future_tolerance (default 2s) and max_delay (default 5m), as durations.",
+		params: []param{bodyParam("The thresholds, for example {\"future_tolerance\": \"1s\", \"max_delay\": \"10m\"}.")},
+	},
+	{
+		name: "reset_clock_skew", title: "Reset clock skew", write: true, destructive: true,
+		method: http.MethodDelete, path: "/clockskew",
+		desc: "Forget the clock-skew rows of all signals.",
 	},
 	{
 		name: "set_limits", title: "Set backend limits", write: true, method: http.MethodPut, path: "/limits",

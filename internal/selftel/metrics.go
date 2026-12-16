@@ -18,6 +18,7 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
 	"github.com/eenchev/otel-swissknife/internal/checks"
+	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -117,6 +118,8 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	errs := fam("otel_swissknife_received_error_items_total", true,
 		"Received spans with status ERROR and logs with severity >= ERROR.")
 	rej := fam("otel_swissknife_rejected_requests_total", true, "Requests that could not be decoded.")
+	skew := fam("otel_swissknife_clock_skew_items_total", true,
+		"Items with a time ahead of the proxy clock, or later than the max delay, by signal and kind.")
 	lim := fam("otel_swissknife_limit_violations_total", true,
 		"Items and requests over a configured backend limit, by signal and rule.")
 	for _, sig := range model.AllSignals {
@@ -136,6 +139,9 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 		bytes.add(float64(sum.Bytes), "signal", s)
 		errs.add(float64(sum.ErrorItems), "signal", s)
 		rej.add(float64(sum.Rejected), "signal", s)
+		ahead, late := p.Clock.Totals(sig)
+		skew.add(float64(ahead), "signal", s, "kind", clockskew.StatusAhead)
+		skew.add(float64(late), "signal", s, "kind", clockskew.StatusLate)
 		hits := p.Checks[sig].LimitCounts()
 		for _, rule := range checks.LimitRules {
 			lim.add(float64(hits[rule]), "signal", s, "rule", rule)

@@ -425,6 +425,25 @@ func logMap(lr *logspb.LogRecord) map[string]any {
 // Span returns the span of a traces view (nil otherwise).
 func (v *View) Span() *tracepb.Span { return v.span }
 
+// Timestamp is when the item happened, in Unix nanoseconds: the span end,
+// the data point time, or the log time (the observed time when the log
+// has none). 0 means unknown.
+func (v *View) Timestamp() uint64 {
+	switch {
+	case v.span != nil:
+		return v.span.GetEndTimeUnixNano()
+	case v.log != nil:
+		if t := v.log.GetTimeUnixNano(); t != 0 {
+			return t
+		}
+		return v.log.GetObservedTimeUnixNano()
+	}
+	if p, ok := v.dp.(point); ok {
+		return p.GetTimeUnixNano()
+	}
+	return 0
+}
+
 // Metric returns the metric of a metrics view (nil otherwise).
 func (v *View) Metric() *metricspb.Metric { return v.metric }
 

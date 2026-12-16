@@ -23,6 +23,13 @@ follow when they have lines.
 
 ### New
 
+- Clock-skew detector: the Clock skew tab of each signal page shows the
+  services that send items with a time in the future (ahead) or much older
+  than their arrival (late), with the offsets. Set the thresholds in
+  `clock_skew` or in the tab. New self-metric
+  `otel_swissknife_clock_skew_items_total` and a dashboard row. MCP tools
+  `get_clock_skew`, `set_clock_skew_settings` and `reset_clock_skew`. See
+  [docs/clock-skew.md](docs/clock-skew.md).
 - Sampling of the forwarded traces: opt-in head sampling (a percentage of
   traces, by trace ID) and tail sampling (Collector `tail_sampling` policies,
   after `decision_wait`). Set it in the `sampling` section or in Traces >

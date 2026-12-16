@@ -16,6 +16,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cardinality"
 	"github.com/eenchev/otel-swissknife/internal/checks"
+	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
@@ -51,6 +52,8 @@ type Pipeline struct {
 	Checks map[model.Signal]*checks.Checker
 	// Cardinality tracks the series and attribute values of every metric.
 	Cardinality *cardinality.Tracker
+	// Clock finds services whose clocks do not agree with the proxy.
+	Clock *clockskew.Tracker
 
 	procs   atomic.Pointer[transform.Chain]
 	sampler atomic.Pointer[sampling.Sampler]
@@ -74,8 +77,8 @@ func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, request
 	p := &Pipeline{
 		Stats: st, Captures: cm, Forward: fm,
 		Requests: map[model.Signal]*flow.Log{}, Checks: map[model.Signal]*checks.Checker{},
-		Cardinality: cardinality.New(),
-		jobs:        make(chan job, 4096),
+		Cardinality: cardinality.New(), Clock: clockskew.New(),
+		jobs: make(chan job, 4096),
 	}
 	for _, s := range model.AllSignals {
 		p.Requests[s] = flow.NewLog(requestLog)
@@ -199,6 +202,7 @@ func (p *Pipeline) inspect(j job) {
 		rec.Item(v)
 		chk.Item(v)
 		card.Item(v)
+		p.Clock.Observe(v, j.req.Received)
 		if !j.noCapture {
 			p.Captures.Offer(v, j.req)
 		}

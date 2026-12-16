@@ -49,6 +49,8 @@ type Config struct {
 	Limits Limits `yaml:"limits,omitempty" json:"limits"`
 	// Sampling is the opt-in head and tail sampling of forwarded traces.
 	Sampling Sampling `yaml:"sampling,omitempty" json:"sampling"`
+	// ClockSkew sets the thresholds of the clock-skew detector.
+	ClockSkew ClockSkew `yaml:"clock_skew,omitempty" json:"clock_skew"`
 }
 
 // DestinationStats are opt-in histograms of each destination's send
@@ -522,7 +524,7 @@ func (c *Config) Validate() error {
 			return err
 		}
 	}
-	if err := errors.Join(c.Limits.Validate(), c.Sampling.Validate()); err != nil {
+	if err := errors.Join(c.Limits.Validate(), c.Sampling.Validate(), c.ClockSkew.Validate()); err != nil {
 		return err
 	}
 	if err := c.Telemetry.validate(); err != nil {
