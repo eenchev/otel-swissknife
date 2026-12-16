@@ -20,6 +20,7 @@ sources:
 
 maintainers:
   - name: Evgeni Enchev
+    email: eenchev2@gmail.com
 
 keywords:
   - opentelemetry
