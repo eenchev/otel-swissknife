@@ -29,3 +29,14 @@ keywords:
 annotations:
   artifacthub.io/category: monitoring-logging
   artifacthub.io/license: Apache-2.0
+  artifacthub.io/images: |
+    - name: otel-swissknife
+      image: ghcr.io/eenchev/otel-swissknife:0.0.1
+      platforms:
+        - linux/amd64
+        - linux/arm64
+  artifacthub.io/links: |
+    - name: Chart documentation
+      url: https://github.com/eenchev/otel-swissknife/blob/main/charts/otel-swissknife/README.md
+    - name: Documentation
+      url: https://github.com/eenchev/otel-swissknife/blob/main/docs/DESIGN.md

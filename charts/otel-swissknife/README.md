@@ -2,6 +2,12 @@
 
 This chart deploys [otel-swissknife](https://github.com/eenchev/otel-swissknife). otel-swissknife is an OTLP proxy with a web UI. Set your exporters to send to the proxy. The proxy forwards all data to your real destinations and shows the data that goes through it.
 
+## One replica only
+
+otel-swissknife is a tool for tests and troubleshooting. It is not a distributed production component. The chart always runs one replica, and you cannot change this. Each replica has its own captures, stats and UI, and the replicas do not share data. If you set `replicaCount`, the chart stops with an error.
+
+Do not put otel-swissknife in the production path of your telemetry for a long time. Put it in the flow while you troubleshoot, then remove it.
+
 ## Install
 
 ```sh
@@ -31,7 +37,6 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | `service.*` | `ClusterIP`, same ports | |
 | `ingress.*` | disabled | Makes the UI available. Put authentication in front of it, because captures can contain sensitive data. |
 | `serviceMonitor.enabled` | `false` | Prometheus Operator scrape of `/metrics` on the UI port. |
-| `replicaCount` | `1` | Captures are in memory. Thus, with more replicas, each replica shows only a part of the flow. |
 | `resources` | 100m / 128Mi request, 512Mi limit | Increase the memory when you increase the capture limits. |
 | `startupProbe` | `GET /livez` on `ui`, up to 60 s | Stops the liveness probe while the process starts. |
 | `livenessProbe` | `GET /livez` on `ui` | The process is up and operates. |
@@ -39,3 +44,15 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | `persistence.enabled` | `false` | Keeps captures after restarts in a PersistentVolumeClaim (`--data-dir`). |
 
 The pod runs as UID 65532 with a read-only root file system and with no capabilities. For all values, see [`values.yaml`](values.yaml).
+
+[`values.schema.json`](values.schema.json) gives the names and types of all values. Helm checks your values against it before it renders the chart. An unknown value, for example a typing error or `replicaCount`, or a wrong type stops the install with an error.
+
+## Verify the chart signature
+
+Each chart release is signed with keyless cosign by digest. To verify a release, use:
+
+```sh
+cosign verify ghcr.io/eenchev/charts/otel-swissknife:0.0.1 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/eenchev/otel-swissknife/\.github/workflows/release-chart\.yml@refs/tags/chart/otel-swissknife-'
+```

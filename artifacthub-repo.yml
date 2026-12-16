@@ -1,0 +1,7 @@
+# Artifact Hub repository metadata. With it, Artifact Hub shows the chart
+# repository oci://ghcr.io/eenchev/charts/otel-swissknife as "Verified
+# publisher". For an OCI repository, Artifact Hub reads this file from the tag
+# `artifacthub.io` of the chart's OCI repository. release-chart.yml pushes it
+# there at each chart release. Do not change repositoryID: Artifact Hub made
+# it when the repository was added.
+repositoryID: 94aa302c-11ef-44bb-9715-cb46b6f3cd66
