@@ -34,7 +34,7 @@ These requirements apply to all parts of the design and to all changes.
 
 ## 9. Performance targets **[guess]**
 
-Sidecar: low rates (hundreds to some thousands of items per second) and little memory. Gateway: tens of thousands of items per second.
+The proxy is for tests and troubleshooting, with one instance. Usual rates are from hundreds to tens of thousands of items per second, for a limited time. The targets below make sure that the proxy does not slow the flow while you troubleshoot it. They are not a statement that the proxy is a production gateway.
 
 Requirement (1a): The proxy is never the limit. These targets make this requirement measurable **[guess, adjust them after the first benchmarks]**:
 

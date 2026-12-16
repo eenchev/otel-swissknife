@@ -60,7 +60,7 @@ The proxy gets the provider settings when the first user signs in. Thus, the pro
 
 ### Session secret
 
-The proxy signs the session cookies with `session_secret`. If you do not set it, the proxy makes a random secret when it starts. Then, all users must sign in again after a restart, and replicas do not accept the sessions of other replicas. To prevent this, set the same secret on all replicas. To make a secret, use `openssl rand -hex 32`.
+The proxy signs the session cookies with `session_secret`. If you do not set it, the proxy makes a random secret when it starts. Then, all users must sign in again after a restart. To prevent this, set a fixed secret. To make a secret, use `openssl rand -hex 32`.
 
 ## API
 
