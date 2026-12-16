@@ -1,0 +1,31 @@
+name: Set up the image's Go
+description: The Go the Dockerfile's GO_VERSION names, at its newest patch release, and the Go modules.
+runs:
+  using: composite
+  steps:
+    - name: Read the Go version the image builds with
+      id: go
+      shell: bash
+      run: |
+        set -eu
+        version="$(sed -n 's/^ARG GO_VERSION=//p' Dockerfile)"
+        if [ -z "$version" ]; then
+          echo "the Dockerfile declares no GO_VERSION" >&2
+          exit 1
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version: ${{ steps.go.outputs.version }}
+        check-latest: true
+    - name: Download the modules, retried
+      shell: bash
+      run: |
+        for attempt in 1 2 3; do
+          if go mod download; then exit 0; fi
+          if [ "$attempt" -lt 3 ]; then
+            echo "go mod download failed (attempt $attempt of 3); trying again in $((attempt * 10))s" >&2
+            sleep $((attempt * 10))
+          fi
+        done
+        exit 1

@@ -1,0 +1,31 @@
+apiVersion: v2
+name: otel-swissknife
+description: An OTLP proxy you put in the middle of a telemetry flow; it forwards to one or more destinations and shows what passes through in a web UI, with per-signal stats and filtered captures
+type: application
+# The chart is versioned and released independently of the application. This
+# is the source of truth for the chart version: release-chart.yml refuses a
+# tag that disagrees with it.
+version: 0.1.0
+# The application release this chart version deploys: image.tag defaults to
+# it. release-chart.yml refuses to publish a chart whose appVersion image does
+# not exist on GHCR.
+appVersion: "0.1.0"
+
+home: https://github.com/eenchev/otel-swissknife
+sources:
+  - https://github.com/eenchev/otel-swissknife
+
+maintainers:
+  - name: Evgeni Enchev
+
+keywords:
+  - opentelemetry
+  - otlp
+  - otel
+  - proxy
+  - debugging
+  - observability
+
+annotations:
+  artifacthub.io/category: monitoring-logging
+  artifacthub.io/license: Apache-2.0

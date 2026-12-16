@@ -1,0 +1,142 @@
+name: ci
+# A push to main runs CI, and a pull request runs it on the pull request. A tag
+# push runs nothing: a release tag names a commit on main, whose push run is
+# the one the release workflows wait for (tools/ci-passed.py).
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request ends the run of the one before it. Runs on
+# main are never cancelled: a release waits for exactly that run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-go
+      - name: Check formatting
+        run: make fmt-check
+      - name: Check go.mod and go.sum are tidy
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+      - run: go vet ./...
+      # The release gate (tools/ci-passed.py) finds by this step's name whether
+      # a run ran the suite, so keep the name as that script writes it.
+      - name: Run the tests
+        run: go test -count=1 -coverprofile=coverage.out ./...
+      - name: Run the tests with the race detector
+        run: go test -race -count=1 ./...
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-go
+      - name: Read the golangci-lint version
+        id: lint
+        run: echo "version=$(sed -n 's/^GOLANGCI_LINT_VERSION := //p' Makefile)" >> "$GITHUB_OUTPUT"
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: ${{ steps.lint.outputs.version }}
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-go
+      # Every platform a release ships, so a release never meets a compile
+      # error CI did not.
+      - name: Cross-compile the release platforms
+        run: |
+          set -eu
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+            echo "building $target"
+            CGO_ENABLED=0 GOOS="${target%/*}" GOARCH="${target#*/}" \
+              go build -trimpath -o /dev/null ./cmd/otel-swissknife
+          done
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the image for every platform, without pushing
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            VERSION=0.0.0-ci
+            REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the helm version
+        id: helm
+        run: echo "version=$(sed -n 's/^HELM_VERSION := //p' Makefile)" >> "$GITHUB_OUTPUT"
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ steps.helm.outputs.version }}
+      - name: Lint and render the chart
+        run: make helm-test
+
+  # Checks the release machinery itself, which no other job exercises until a
+  # tag is pushed.
+  release-tooling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The release gate's step name is a step of this workflow
+        run: |
+          set -eu
+          step="$(sed -n 's/^SUITE_STEP = "\(.*\)"$/\1/p' tools/ci-passed.py)"
+          if ! grep -Fq "name: $step" .github/workflows/ci.yml; then
+            echo "tools/ci-passed.py waits for the step \"$step\", which ci.yml no longer has" >&2
+            exit 1
+          fi
+      - name: The chart's Chart.yaml has a CHANGELOG section
+        run: |
+          set -eu
+          version="$(sed -n 's/^version: //p' charts/otel-swissknife/Chart.yaml)"
+          if grep -Fxq "## chart $version" CHANGELOG.md; then
+            sh tools/release-notes.sh chart "$version" > /dev/null
+          else
+            echo "CHANGELOG.md has no \"## chart $version\" section yet; add it before tagging chart/otel-swissknife-$version"
+          fi
+      - name: Python scripts compile
+        run: python3 -m py_compile tools/ci-passed.py
+
+  # One required check for branch protection: it passes only when every job
+  # above did.
+  ci-passed:
+    if: always()
+    needs: [test, lint, build, image, chart, release-tooling]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every CI job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              echo "a CI job ended with $result" >&2
+              exit 1
+            fi
+          done

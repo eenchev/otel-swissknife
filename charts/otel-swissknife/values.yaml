@@ -1,0 +1,137 @@
+# Captures and stats live in memory, so a second replica would show a
+# different slice of the flow in its UI. Keep one unless you only use it as a
+# forwarding proxy.
+replicaCount: 1
+
+image:
+  repository: ghcr.io/eenchev/otel-swissknife
+  # Defaults to the chart's appVersion.
+  tag: ""
+  # Pin an exact image; when set it wins over tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  # Defaults to the release's full name.
+  name: ""
+  automount: false
+
+# Listen ports inside the pod.
+ports:
+  otlpGrpc: 4317
+  otlpHttp: 4318
+  # Web UI, REST API and Prometheus /metrics.
+  ui: 8080
+
+# The application's YAML configuration (docs/DESIGN.md, Configuration),
+# written to a ConfigMap and passed with --config. Empty, no file is passed
+# and the application runs on its flags and defaults. Destinations to forward
+# to go here, for example:
+#
+#   config:
+#     destinations:
+#       - name: prod-collector
+#         endpoint: collector.prod:4317
+config: {}
+
+# Use an existing ConfigMap holding config.yaml instead of `config`.
+existingConfigMap: ""
+
+# Flags added after the listen addresses, such as --forward=http://otel:4318.
+extraArgs: []
+
+# Environment variables, as a list of EnvVar. The config can read them with
+# ${env:VAR}, which keeps credentials for destinations in a Secret:
+#
+#   extraEnv:
+#     - name: BACKEND_TOKEN
+#       valueFrom:
+#         secretKeyRef: {name: backend, key: token}
+extraEnv: []
+envFrom: []
+
+service:
+  type: ClusterIP
+  annotations: {}
+  # The ports clients send OTLP to; point exporters at
+  # <release>-otel-swissknife.<namespace>:4317 or :4318.
+  otlpGrpcPort: 4317
+  otlpHttpPort: 4318
+  uiPort: 8080
+
+# Exposes the web UI. Captured telemetry can hold sensitive attributes: put
+# authentication in front of it (an auth proxy annotation, say) before you
+# enable this on a shared cluster.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: otel-swissknife.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# Prometheus Operator ServiceMonitor for the application's own /metrics.
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  scrapeTimeout: 10s
+  path: /metrics
+  labels: {}
+
+# TCP probes on the OTLP gRPC port by default, which need nothing of the
+# application but to listen. Replace them with httpGet probes on an
+# application health endpoint once it has one.
+livenessProbe:
+  tcpSocket:
+    port: otlp-grpc
+  initialDelaySeconds: 5
+  periodSeconds: 10
+readinessProbe:
+  tcpSocket:
+    port: otlp-grpc
+  periodSeconds: 5
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    # Captures and the live tail are held in memory: raise this together with
+    # the capture limits in `config`.
+    memory: 512Mi
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+priorityClassName: ""
+
+extraVolumes: []
+extraVolumeMounts: []

@@ -1,0 +1,26 @@
+# The image builds the binary from the Go sources alone: everything is left
+# out (*), and what the build reads is let back in. A new top-level directory
+# the build needs (web/ for the embedded UI, say) is let in here too.
+*
+!go.mod
+!go.sum
+!*.go
+!cmd
+!internal
+!pkg
+!web
+# Tests and their data are not part of the binary.
+**/*_test.go
+**/testdata
+# Nor are a front end's sources and dependencies: only its built web/dist is
+# embedded.
+web/node_modules
+# Nor are keys, certificates and .env files a checkout may hold.
+**/*.pem
+**/*.key
+**/*.crt
+**/.env
+**/.env.*
+**/.DS_Store
+.git
+vendor/

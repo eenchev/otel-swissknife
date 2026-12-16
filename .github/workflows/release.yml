@@ -1,0 +1,213 @@
+name: release
+# Releases the application: a vMAJOR.MINOR.PATCH tag on a commit of main
+# publishes the binaries as a GitHub Release and the image to GHCR, once CI has
+# passed on that commit. The chart is released separately (release-chart.yml).
+# See docs/RELEASING.md.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository }}
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Validate the release tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "tag $TAG is not a release tag; expected vMAJOR.MINOR.PATCH, for example v0.1.0" >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Wait for CI to pass on the tagged commit
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/ci-passed.py --repository "$GITHUB_REPOSITORY" --sha "$(git rev-parse HEAD)"
+
+  release:
+    needs: preflight
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the GitHub Release
+      packages: write # the image on GHCR
+      id-token: write # keyless cosign signatures
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Resolve the version
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          version="${TAG#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "major_minor=${version%.*}" >> "$GITHUB_OUTPUT"
+          versions="$(git tag -l 'v*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)"
+          versions="$(printf '%s\n%s\n' "$versions" "$version" | grep -v '^$' | sort -V | uniq)"
+          newest="$(printf '%s\n' "$versions" | tail -n 1)"
+          newest_in_line="$(printf '%s\n' "$versions" | grep -E "^${version%.*}\.[0-9]+$" | tail -n 1)"
+          echo "latest=$([ "$version" = "$newest" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "newest_in_line=$([ "$version" = "$newest_in_line" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      # Before anything is built: a release whose notes are missing stops here.
+      - name: Read the release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: sh tools/release-notes.sh app "$VERSION" > "$RUNNER_TEMP/release-notes.md"
+
+      - uses: ./.github/actions/setup-go
+      - run: go test -count=1 ./...
+
+      - name: Build the release archives
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -eu
+          mkdir -p dist
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            name="otel-swissknife-${VERSION}-${os}-${arch}"
+            bin="otel-swissknife"
+            [ "$os" = windows ] && bin="otel-swissknife.exe"
+            mkdir -p "dist/$name"
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -ldflags="-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" \
+              -o "dist/$name/$bin" ./cmd/otel-swissknife
+            cp LICENSE README.md "dist/$name/"
+            if [ "$os" = windows ]; then
+              (cd dist && zip -qr "$name.zip" "$name")
+            else
+              tar -czf "dist/$name.tar.gz" -C dist "$name"
+            fi
+            rm -rf "dist/$name"
+          done
+          (cd dist && sha256sum otel-swissknife-* > "otel-swissknife-${VERSION}-sha256sums.txt" \
+            && sha256sum -c "otel-swissknife-${VERSION}-sha256sums.txt")
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=${{ steps.version.outputs.version }}
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Built first without pushing, so a broken image fails the release
+      # before anything is published.
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            REVISION=${{ github.sha }}
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the image
+        id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          sbom: true
+          provenance: mode=max
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            REVISION=${{ github.sha }}
+
+      # By digest, not tag: a tag could move between the push and the signature.
+      - name: Sign the image
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          set -eu
+          cosign sign --yes "${IMAGE_NAME}@${DIGEST}"
+          cosign verify "${IMAGE_NAME}@${DIGEST}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@${GITHUB_REF}" > /dev/null
+
+      - name: Sign the checksums
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          sums="dist/otel-swissknife-${VERSION}-sha256sums.txt"
+          cosign sign-blob --yes --bundle "${sums}.sigstore.json" "$sums"
+          cosign verify-blob --bundle "${sums}.sigstore.json" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@${GITHUB_REF}" \
+            "$sums"
+
+      # Created as a draft with every asset, then published, so the Release
+      # never shows without them. A re-run replaces the assets of the existing
+      # Release instead.
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
+            gh release edit "${GITHUB_REF_NAME}" --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "${GITHUB_REF_NAME}" dist/* --draft --verify-tag \
+              --notes-file "$RUNNER_TEMP/release-notes.md" --title "otel-swissknife v${VERSION}"
+          fi
+          gh release edit "${GITHUB_REF_NAME}" --draft=false
+
+      - name: Move latest and MAJOR.MINOR
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+          MAJOR_MINOR: ${{ steps.version.outputs.major_minor }}
+          NEWEST_IN_LINE: ${{ steps.version.outputs.newest_in_line }}
+          LATEST: ${{ steps.version.outputs.latest }}
+        run: |
+          set -eu
+          set --
+          if [ "$NEWEST_IN_LINE" = true ]; then
+            set -- "$@" --tag "${IMAGE_NAME}:${MAJOR_MINOR}"
+          fi
+          if [ "$LATEST" = true ]; then
+            set -- "$@" --tag "${IMAGE_NAME}:latest"
+          fi
+          if [ "$#" -gt 0 ]; then
+            docker buildx imagetools create "$@" "${IMAGE_NAME}@${DIGEST}"
+          fi
