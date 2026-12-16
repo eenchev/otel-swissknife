@@ -1,0 +1,8 @@
+# Prometheus configuration for the Docker Compose demonstration (compose.yaml).
+# Prometheus reads the self-metrics of otel-swissknife from /metrics.
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: otel-swissknife
+    static_configs:
+      - targets: ["otel-swissknife:8080"]

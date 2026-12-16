@@ -1,0 +1,9 @@
+# Grafana loads the dashboards in dashboards/ of the repository
+# (docs/dashboards.md). compose.yaml mounts that folder.
+apiVersion: 1
+providers:
+  - name: otel-swissknife
+    folder: otel-swissknife
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

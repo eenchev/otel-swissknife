@@ -52,6 +52,7 @@ Metrics
   - A Prometheus endpoint. You can set the path and the port. By default it is on the UI listener. A separate listener is possible. Thus you can make the metrics available while the UI stays on localhost.
   - A periodic OTLP exporter.
 - Instruments (prefix `otelsk.`): received requests, items and bytes by signal and transport; forwarded requests and items, failures, retries and drops by destination; forward latency histogram; queue depth; tap drops; capture matched, kept and dropped; memory that captures use; active captures; resend and Composer sends.
+- The Grafana dashboards in `dashboards/` show these metrics. See [Grafana dashboards](dashboards.md).
 - Cardinality has a limit. The attributes are signal, transport, destination name and result. There are no client or service names.
 
 Feedback-loop guard
