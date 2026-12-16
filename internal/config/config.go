@@ -3,6 +3,7 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -405,8 +406,6 @@ func Default() *Config {
 	}
 }
 
-var envRe = regexp.MustCompile(`\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)\}`)
-
 // Load reads a config file on top of the defaults.
 func Load(path string) (*Config, error) {
 	if path == "" {
@@ -426,9 +425,16 @@ func Load(path string) (*Config, error) {
 // parse decodes a config file's content on top of the defaults.
 func parse(raw []byte) (*Config, error) {
 	cfg := Default()
-	dec := yaml.NewDecoder(strings.NewReader(expandEnv(string(raw))))
-	dec.KnownFields(true)
-	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
+	expanded, err := expandDoc(raw)
+	if err != nil {
+		return nil, err
+	}
+	if err := decodeStrict(expanded, cfg); err != nil {
+		// The expanded text has other line numbers: give the error of the
+		// file's own text when it has the same problem.
+		if orig := decodeStrict(raw, Default()); orig != nil {
+			return nil, orig
+		}
 		return nil, err
 	}
 	if err := cfg.Validate(); err != nil {
@@ -437,11 +443,14 @@ func parse(raw []byte) (*Config, error) {
 	return cfg, nil
 }
 
-// expandEnv replaces ${env:VAR} and ${VAR} with the variable's value.
-func expandEnv(s string) string {
-	return envRe.ReplaceAllStringFunc(s, func(m string) string {
-		return os.Getenv(envRe.FindStringSubmatch(m)[1])
-	})
+// decodeStrict decodes YAML into cfg and refuses unknown fields.
+func decodeStrict(raw []byte, cfg *Config) error {
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	dec.KnownFields(true)
+	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
 }
 
 // AddForward adds a destination from a URL such as grpc://host:4317,
