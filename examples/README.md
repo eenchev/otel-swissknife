@@ -10,7 +10,7 @@
 | [kafka](kafka/config.yaml) | Reads OTLP from Kafka topics, forwards it to a backend and writes a copy to other Kafka topics. |
 | [ui-auth](ui-auth/config.yaml) | Protects the UI and the API with OpenID Connect sign-in and basic auth. |
 | [docker-compose](docker-compose/compose.yaml) | Full demonstration: telemetrygen sends data through otel-swissknife to an OpenTelemetry Collector. |
-| [kubernetes](kubernetes/values.yaml) | Helm values for a gateway in front of a collector. Uses a Secret and a persistent volume. |
+| [kubernetes](kubernetes/values.yaml) | Helm values for one instance in front of a collector, for a troubleshooting session. Uses a Secret and a persistent volume. |
 | [config.yaml](config.yaml) | All configuration sections in one file. Use it as a reference. |
 
 ## Run an example with the binary

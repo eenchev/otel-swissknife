@@ -14,12 +14,14 @@ OTEL swissknife is one Go binary. You put it in the middle of an OTLP flow. Expo
 
 The proxy is a troubleshooting tool. It is not a Collector distribution. It has no processors and no component framework. The proxy does not change the live flow. You can only edit captured copies that you resend (section 3b). Long-term storage and multi-tenant authentication are not goals for v1.
 
+Scope (decided): The proxy is for tests and troubleshooting only. It is not a distributed tool. It always runs as one instance (one replica). The proxy does not share captures, stats or UI state between instances, and no design part supports more than one replica. Do not use it as a permanent part of a production pipeline.
+
 Target environments:
 
 - A developer laptop.
 - Docker.
 - Kubernetes, as a sidecar next to an application or a collector.
-- Kubernetes, as a standalone Deployment that is a gateway.
+- Kubernetes, as one Deployment with one replica, in front of a collector, for a troubleshooting session.
 
 ```
  SDK / collector ──OTLP──▶ ┌──────────────── otel-swissknife ────────────────┐ ──OTLP──▶ backend A

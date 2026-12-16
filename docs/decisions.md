@@ -42,7 +42,8 @@ Options that were examined:
 Decisions (Evgeni, 2026-12-16):
 - The proxy is a standalone troubleshooting tool, not a Collector distribution. It uses the raw OTLP protos (`go.opentelemetry.io/proto/otlp`), not `pdata`.
 - Captures are in memory. Persistence on disk is optional.
-- The proxy runs on a laptop, in Docker, as a Kubernetes sidecar and in Kubernetes generally.
+- The proxy runs on a laptop, in Docker, as a Kubernetes sidecar and as a Kubernetes Deployment.
+- The proxy is for tests and troubleshooting only. It is not a distributed tool. It always runs as one replica, and the Helm chart deploys exactly one replica.
 - Clients see the real answer of the backend (passthrough to the primary). Captured items show their stage and get the result of the backend when it arrives. Section 2.5 tells how the proxy handles bulk exports.
 - The UI uses Preact, with a dark, light or auto theme.
 - You can change receivers and destinations at runtime in the UI.

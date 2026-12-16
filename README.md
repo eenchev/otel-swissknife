@@ -13,6 +13,8 @@
 
 otel-swissknife is a proxy for OTLP troubleshooting. Set your exporters to send data to the proxy. The proxy sends all data, with no changes, to one or more backends. A web UI shows the data that goes through the proxy and the answers from the backends.
 
+otel-swissknife is for tests and troubleshooting only. It always runs as one instance. It is not a distributed tool or a permanent production component.
+
 ## How it works
 
 ```mermaid
@@ -44,7 +46,7 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **UI sign-in**: Optional basic auth and OpenID Connect sign-in for the UI and the API. See [UI sign-in](docs/ui-auth.md).
 - **Destination stats**: Optional p50, p95 and p99 of the send latency, the payload size and the items per request for each destination. You can also export them in the self-metrics. See [Destination stats](docs/destination-stats.md).
 - **Fault injection**: Add latency, errors, timeouts or partial success to a destination. Use this to test the retries of an exporter. See [Fault injection](docs/fault-injection.md).
-- **Runs in many environments**: Use one binary, Docker, a Kubernetes sidecar or a Kubernetes gateway. See [Operations](docs/operations.md).
+- **Runs in many environments**: Use one binary, Docker, a Kubernetes sidecar or a Kubernetes Deployment with one replica. See [Operations](docs/operations.md).
 
 ## Quick start
 
