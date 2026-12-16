@@ -25,6 +25,7 @@ These requirements apply to all parts of the design and to all changes.
 **Tests**
 - Each package has unit tests. Use table-driven tests when possible. Logic without a test is not complete.
 - Each bug fix has a test that fails before the fix.
+- Each feature updates its documents, examples and Grafana dashboards (`dashboards/`) in the same pull request. A metric of the proxy that is added, changed or removed must also change in the dashboards. Tests examine the format of the dashboards.
 - End-to-end tests run in one process. A fake exporter sends OTLP (gRPC and HTTP, protobuf and JSON, gzip) through the proxy to fake backends. The fake backends can answer with success, partial success, errors and delays, and they can disconnect. The tests examine forwarding, answers to the client, retries, stats, capture, sampling, resend and the Composer.
 - Use fuzz tests for all code that parses input: OTLP HTTP and JSON decoding, the filter rule parser and the placeholder expansion of the Composer.
 - Concurrency: All tests run with `-race`. Tests change receivers and destinations at runtime while there is load.
