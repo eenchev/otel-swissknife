@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 9 72 50" width="72" height="50" role="img" aria-label="otel-swissknife">
+  <title>otel-swissknife</title>
+  <desc>A pocket knife with one blade open, sitting in a flow: telemetry comes in on one end and is exported from the other.</desc>
+  <g fill="none" stroke="#768390" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 45h7"/>
+    <path d="M56 45h16m-5-5 5 5-5 5"/>
+    <rect x="18" y="40" width="34" height="10" rx="5"/>
+  </g>
+  <path d="M25 34L55 15" fill="none" stroke="#e0823d" stroke-width="6" stroke-linecap="round"/>
+</svg>

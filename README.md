@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" alt="otel-swissknife" width="104">
+
 # otel-swissknife
 
 [![CI](https://img.shields.io/github/actions/workflow/status/eenchev/otel-swissknife/ci.yml?branch=main&label=CI&logo=github)](https://github.com/eenchev/otel-swissknife/actions/workflows/ci.yml)
