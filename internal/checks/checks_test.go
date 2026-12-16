@@ -12,7 +12,7 @@ import (
 )
 
 func run(c *Checker, msg proto.Message) {
-	s := c.Begin()
+	s := c.Begin(0)
 	model.Walk(msg, s.Item)
 	s.Done()
 }

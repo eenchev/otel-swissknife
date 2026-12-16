@@ -21,6 +21,12 @@ follow when they have lines.
 
 ### New
 
+- Backend limits: set the limits of your backend in the `limits` section or
+  in the Checks tab. The proxy shows requests that are too large, attribute
+  names and values that are too long, too many attributes or labels, and log
+  bodies that are too large, before the backend rejects them. The new
+  self-metric `otel_swissknife_limit_violations_total` counts them. See
+  [docs/limits.md](docs/limits.md).
 - Chart: Artifact Hub shows the changelog of each new chart version.
 - Chart: the logo of the project as the chart icon on Artifact Hub.
 - Chart: `mountFiles` mounts files from a Secret or a ConfigMap that exists,

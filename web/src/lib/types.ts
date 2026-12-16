@@ -314,15 +314,25 @@ export interface ConfigFile {
 
 export interface CheckIssue {
   rule: string;
-  level: "error" | "warning";
+  level: "error" | "warning" | "limit";
   where: string;
   subject: string;
   detail: string;
   example: string;
   services: string[];
+  max?: number;
   count: number;
   first_seen: string;
   last_seen: string;
+}
+
+export interface Limits {
+  max_request_size?: string | number;
+  max_attribute_name_length?: number;
+  max_attribute_value_length?: number;
+  max_attributes?: number;
+  max_metric_labels?: number;
+  max_log_body_size?: string | number;
 }
 
 export interface CheckReport {

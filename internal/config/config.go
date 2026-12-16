@@ -45,6 +45,8 @@ type Config struct {
 	Telemetry  Telemetry       `yaml:"telemetry" json:"telemetry"`
 	// DestinationStats turns on the per-destination histograms.
 	DestinationStats DestinationStats `yaml:"destination_stats,omitempty" json:"destination_stats"`
+	// Limits are the backend limits that the checks look for.
+	Limits Limits `yaml:"limits,omitempty" json:"limits"`
 }
 
 // DestinationStats are opt-in histograms of each destination's send
@@ -517,6 +519,9 @@ func (c *Config) Validate() error {
 		if err := k.normalize(); err != nil {
 			return err
 		}
+	}
+	if err := c.Limits.Validate(); err != nil {
+		return err
 	}
 	if err := c.Telemetry.validate(); err != nil {
 		return err

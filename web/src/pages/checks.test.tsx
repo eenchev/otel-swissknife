@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/preact";
+import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
 
 import type { CheckReport } from "../lib/types";
 import { Checks } from "./checks";
+import { LimitsForm, toLimits } from "./limitsForm";
 
 const report: CheckReport = {
   checked: 12,
@@ -36,3 +37,46 @@ describe("Checks", () => {
     expect(screen.getByText(/12 items checked/)).toBeTruthy();
   });
 });
+
+describe("LimitsForm", () => {
+  it("loads, edits and applies the limits", async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        const body =
+          init?.method === "PUT" ? init.body : JSON.stringify({ max_request_size: "4MiB" });
+        return Promise.resolve(new Response(body as string));
+      }),
+    );
+    render(<LimitsForm />);
+    const input = await screen.findByDisplayValue("4MiB");
+    expect(input).toBeTruthy();
+    const labels = screen.getByLabelText<HTMLInputElement>(/Max data point attributes/);
+    fireEvent.input(labels, { target: { value: "27" } });
+    fireEvent.click(screen.getByText("Apply"));
+    await screen.findByText(/Limits applied/);
+    const put = calls.find((c) => c.init?.method === "PUT");
+    expect(JSON.parse(put?.init?.body as string)).toEqual({
+      max_request_size: "4MiB",
+      max_metric_labels: 27,
+    });
+  });
+
+  it("turns empty fields off", () => {
+    const d = { ...toDraftEmpty(), max_attributes: " " };
+    expect(toLimits(d)).toEqual({});
+  });
+});
+
+function toDraftEmpty(): Parameters<typeof toLimits>[0] {
+  return {
+    max_request_size: "",
+    max_attribute_name_length: "",
+    max_attribute_value_length: "",
+    max_attributes: "",
+    max_metric_labels: "",
+    max_log_body_size: "",
+  };
+}

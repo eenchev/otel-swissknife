@@ -138,6 +138,20 @@ func (p *Pipeline) SetProcessors(cfgs []config.Processor) error {
 	return nil
 }
 
+// SetLimits sets the backend limits that the checks of every signal use.
+func (p *Pipeline) SetLimits(l config.Limits) error {
+	if err := l.Validate(); err != nil {
+		return err
+	}
+	for _, c := range p.Checks {
+		c.SetLimits(l)
+	}
+	return nil
+}
+
+// Limits returns the backend limits that the checks use.
+func (p *Pipeline) Limits() config.Limits { return p.Checks[model.Traces].Limits() }
+
 // Processors returns the current chain (nil before SetProcessors).
 func (p *Pipeline) Processors() *transform.Chain { return p.procs.Load() }
 
@@ -174,7 +188,7 @@ func (p *Pipeline) worker() {
 
 func (p *Pipeline) inspect(j job) {
 	rec := p.Stats.Get(j.sig).Begin(j.req.Transport, j.req.Bytes)
-	chk := p.Checks[j.sig].Begin()
+	chk := p.Checks[j.sig].Begin(j.req.Bytes)
 	card := p.Cardinality.Begin()
 	fn := func(v *model.View) {
 		rec.Item(v)
