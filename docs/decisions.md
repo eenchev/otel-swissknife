@@ -16,7 +16,7 @@ This document is part of the [OTEL swissknife design](DESIGN.md). The section nu
 | Tests | standard library `testing`, `stretchr/testify` |
 | Front end | Preact, Vite and uPlot **[guess for uPlot]** |
 
-Go version: 1.26 (as in go.mod).
+Go version: The image, CI and releases build with Go 1.27 (`GO_VERSION` in the `Dockerfile`). The `go` directive in `go.mod` stays at 1.26.0. It is the oldest Go version that the module supports.
 
 Options that were examined:
 
