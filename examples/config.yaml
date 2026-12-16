@@ -18,6 +18,8 @@ config: { autosave: false }
 # async: the exporter gets OK at once.
 response_mode: primary
 
+# To check DNS, TCP, TLS and the credentials of a destination, click Test
+# in the Destinations tab. See docs/connection-test.md.
 destinations:
   - name: main
     endpoint: backend:4317

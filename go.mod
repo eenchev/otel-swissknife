@@ -9,6 +9,7 @@ require (
 	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/ottl v1.6.0
 	github.com/twmb/franz-go v1.22.4
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261216071504-f8087af624b5
+	github.com/twmb/franz-go/pkg/kmsg v1.15.2
 	go.opentelemetry.io/collector/component v1.73.0
 	go.opentelemetry.io/collector/component/componenttest v0.167.0
 	go.opentelemetry.io/collector/pdata v1.73.0
@@ -44,7 +45,6 @@ require (
 	github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee // indirect
 	github.com/open-telemetry/opentelemetry-collector-contrib/internal/coreinternal v0.167.0 // indirect
 	github.com/pierrec/lz4/v4 v4.1.34 // indirect
-	github.com/twmb/franz-go/pkg/kmsg v1.15.2 // indirect
 	github.com/twmb/murmur3 v1.2.2 // indirect
 	github.com/ua-parser/uap-go v0.0.0-20251207011819-db9adb27a0b8 // indirect
 	github.com/zeebo/xxh3 v1.2.0 // indirect

@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { ConnTestResult, useConnTest } from "../components/connTest";
 import { DestHistTable } from "../components/destHist";
 import { DestTable } from "../components/tables";
 import { ErrorBanner, Loading, Seg } from "../components/ui";
@@ -25,6 +26,7 @@ function Actions(props: {
   d: DestStatus;
   run: (fn: () => Promise<unknown>) => void;
   onEdit: () => void;
+  onTest: () => void;
 }): JSX.Element {
   const name = props.d.config.name;
   const toggle = props.d.config.disabled ? "enable" : "disable";
@@ -36,6 +38,9 @@ function Actions(props: {
         }}
       >
         {props.d.config.disabled ? "Enable" : "Disable"}
+      </button>
+      <button onClick={props.onTest} title="Check DNS, TCP, TLS and the OTLP or Kafka credentials">
+        Test
       </button>
       <button onClick={props.onEdit}>Edit</button>
       <button
@@ -52,6 +57,26 @@ function Actions(props: {
   );
 }
 
+function ModeCard({
+  mode,
+  onChange,
+}: {
+  mode: string;
+  onChange: (m: string) => void;
+}): JSX.Element {
+  return (
+    <div class="card">
+      <div class="spread">
+        <div>
+          <h3>Response to clients</h3>
+          <div class="hint">{MODE_HINT[mode]}</div>
+        </div>
+        <Seg options={MODES} value={mode} onChange={onChange} />
+      </div>
+    </div>
+  );
+}
+
 export function Destinations({ live }: { live: boolean }): JSX.Element {
   const [data, err, reload] = usePoll(
     () => api<{ mode: "primary" | "async"; destinations: DestStatus[] }>("/destinations"),
@@ -61,6 +86,7 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
   );
   const [editing, setEditing] = useState<null | "new" | DestConfig>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const conn = useConnTest();
   const run = (fn: () => Promise<unknown>): void => {
     setMsg(null);
     fn().then(reload, (e: unknown) => {
@@ -75,21 +101,12 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
       <ErrorBanner text={err} />
       <ErrorBanner text={msg} />
       <UnsavedBanner live={live} />
-      <div class="card">
-        <div class="spread">
-          <div>
-            <h3>Response to clients</h3>
-            <div class="hint">{MODE_HINT[data.mode]}</div>
-          </div>
-          <Seg
-            options={MODES}
-            value={data.mode}
-            onChange={(m) => {
-              run(() => api("/settings", { method: "PUT", body: { response_mode: m } }));
-            }}
-          />
-        </div>
-      </div>
+      <ModeCard
+        mode={data.mode}
+        onChange={(m) => {
+          run(() => api("/settings", { method: "PUT", body: { response_mode: m } }));
+        }}
+      />
       <div class="card flush">
         <div class="head">
           <h2>Destinations</h2>
@@ -111,10 +128,15 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
               onEdit={() => {
                 setEditing(d.config);
               }}
+              onTest={() => {
+                conn.test(d.config);
+              }}
             />
           )}
         />
       </div>
+      <ErrorBanner text={conn.error} />
+      {conn.report && <ConnTestResult report={conn.report} onClose={conn.clear} />}
       <DestHistTable dests={data.destinations} />
       {editing && (
         <DestForm
