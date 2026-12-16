@@ -1,0 +1,44 @@
+name: govulncheck
+# Reports known vulnerabilities that reach the code, on every push and pull
+# request and weekly (new advisories land without a code change). It warns in
+# the run summary and does not block merging.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-go
+      - name: Check for known vulnerabilities
+        run: |
+          set +e
+          make vulncheck > "$RUNNER_TEMP/govulncheck.txt" 2>&1
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/govulncheck.txt"
+          {
+            echo '## govulncheck'
+            echo
+            case "$status" in
+              0) echo 'No known vulnerabilities reach the code.' ;;
+              *) echo "Known vulnerabilities reach the code, or govulncheck could not complete (exit $status)." ;;
+            esac
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/govulncheck.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            echo '::warning title=govulncheck::see the run summary'
+          fi

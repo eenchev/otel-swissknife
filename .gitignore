@@ -1,0 +1,34 @@
+.DS_Store
+
+# Environment and local secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# Go build and test artifacts
+/otel-swissknife
+bin/
+dist/
+*.test
+coverage.out
+coverage.html
+*.prof
+
+# Local configuration and editor files
+config.local.yaml
+.idea/
+.vscode/
+
+# Front end dependencies (the built web/dist is embedded and kept)
+node_modules/
+
+/vendor/
+
+# Packaged Helm charts are build output; the release workflow packages the
+# chart from source and pushes it to GHCR.
+*.tgz
+
+__pycache__/

@@ -1,0 +1,19 @@
+otel-swissknife is running as {{ include "otel-swissknife.fullname" . }} in {{ .Release.Namespace }}.
+
+Point your OTLP exporters at it instead of their backend:
+
+  gRPC: {{ include "otel-swissknife.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.otlpGrpcPort }}
+  HTTP: http://{{ include "otel-swissknife.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.otlpHttpPort }}
+
+Open the web UI:
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+{{- end }}
+{{- else }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "otel-swissknife.fullname" . }} {{ .Values.service.uiPort }}:{{ .Values.service.uiPort }}
+  then http://127.0.0.1:{{ .Values.service.uiPort }}
+{{- end }}
+
+The UI shows captured telemetry, which can hold sensitive attributes: keep it
+behind authentication when it is reachable by others.

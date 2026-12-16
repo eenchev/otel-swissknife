@@ -1,0 +1,32 @@
+# Values that switch on every optional template, rendered and linted by
+# `make helm-test` in CI.
+config:
+  destinations:
+    - name: prod-collector
+      endpoint: collector.prod:4317
+extraArgs:
+  - --log-level=debug
+extraEnv:
+  - name: BACKEND_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: backend
+        key: token
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: swissknife.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: swissknife-tls
+      hosts:
+        - swissknife.example.com
+serviceMonitor:
+  enabled: true
+podAnnotations:
+  example.com/team: observability
