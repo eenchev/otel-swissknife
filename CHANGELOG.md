@@ -3,20 +3,46 @@
 Each release's GitHub Release description is its section here
 ([docs/RELEASING.md](docs/RELEASING.md#release-notes)). The application's
 sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
-`## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased`. Every
-section begins with `### What changed for you`; `### New` and `### Fixed`
-follow when they have lines.
-
-## Unreleased
+`## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased
 
 ### What changed for you
 
 Nothing; you can upgrade without changes.
 
+## chart 0.0.1
+
+### What changed for you
+
+Nothing; this is the first release of the chart.
+
 ### New
 
-- First release: an OTLP proxy (gRPC and HTTP) that forwards to one or more
-  destinations, with a web UI for per-signal stats and filtered captures.
-- Container image `ghcr.io/eenchev/otel-swissknife` for linux/amd64 and
-  linux/arm64, and binaries for Linux, macOS and Windows.
-- Helm chart `oci://ghcr.io/eenchev/charts/otel-swissknife`.
+- Helm chart `oci://ghcr.io/eenchev/charts/otel-swissknife`, deploying
+  otel-swissknife 0.0.1: one Service for OTLP gRPC (4317), OTLP HTTP (4318)
+  and the UI (8080), the application config from `config` or
+  `existingConfigMap`, optional `ingress` for the UI, `serviceMonitor` for
+  `/metrics` and `persistence` for captures, `/healthz` probes and a
+  non-root, read-only pod.
+
+## app 0.0.1
+
+### What changed for you
+
+Nothing; this is the first release.
+
+### New
+
+- OTLP proxy for traces, metrics and logs over gRPC and HTTP (protobuf and
+  JSON), forwarding the original bytes to a primary backend and mirrors, with
+  load balancing; the client gets the primary's real answer. With no
+  destinations it acts as a black hole.
+- Web UI (Preact) with a debug screen per signal: live throughput and the
+  outcome of every request.
+- Captures with filters by type and attributes and sampling, browsable in the
+  UI, optionally kept on disk (`--data-dir`).
+- Edit and resend captured data, or compose custom OTLP and send it to a
+  backend.
+- Config autosave from the UI, Prometheus `/metrics` and `/healthz`.
+- Container image `ghcr.io/eenchev/otel-swissknife:0.0.1` for linux/amd64 and
+  linux/arm64, signed with cosign, and binaries for Linux, macOS (amd64,
+  arm64) and Windows (amd64).
