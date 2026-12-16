@@ -77,10 +77,15 @@ func TestDestinationHistograms(t *testing.T) {
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
 		t.Fatal(err)
 	}
-	var list struct{ Destinations []forwarder.Status }
-	getJSON(t, proxy.api.URL+"/api/v1/destinations", &list)
-	h := list.Destinations[0].Histograms
-	if h == nil || h.Latency.Count != 1 || h.Batch.Count != 1 || h.Batch.P50 == 0 {
+	// The batch and payload samples are taken after the answer: wait.
+	var h *forwarder.DestHistograms
+	eventually(t, "the histograms", func() bool {
+		var list struct{ Destinations []forwarder.Status }
+		getJSON(t, proxy.api.URL+"/api/v1/destinations", &list)
+		h = list.Destinations[0].Histograms
+		return h != nil && h.Batch.Count == 1
+	})
+	if h.Latency.Count != 1 || h.Batch.P50 == 0 || h.Payload.Count != 1 {
 		t.Fatalf("histograms %+v", h)
 	}
 	res, err := http.Get(proxy.api.URL + "/metrics")
