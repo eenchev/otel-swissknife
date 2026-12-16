@@ -210,6 +210,14 @@ type CaptureSettings struct {
 	// DataDir enables on-disk persistence of captures with persist: true.
 	DataDir      string   `yaml:"data_dir" json:"data_dir"`
 	SaveInterval Duration `yaml:"save_interval" json:"save_interval"`
+	// Retention caps the stored items, by age and by size.
+	Retention Retention `yaml:"retention" json:"retention"`
+}
+
+// Retention caps the stored capture items. The oldest items go first.
+type Retention struct {
+	MaxAge  Duration `yaml:"max_age" json:"max_age"`
+	MaxSize ByteSize `yaml:"max_size" json:"max_size"`
 }
 
 // Destination is one place received data is forwarded to.
@@ -440,6 +448,8 @@ func (c *Config) Validate() error {
 	orDefault(&c.Capture.TailSize, 1000)
 	orDefault(&c.Capture.RequestLogSize, 500)
 	orDefault(&c.Capture.SaveInterval, Duration(30*time.Second))
+	orDefault(&c.Capture.Retention.MaxAge, Duration(7*24*time.Hour))
+	orDefault(&c.Capture.Retention.MaxSize, ByteSize(1<<30))
 	if err := c.UI.Auth.validate(); err != nil {
 		return err
 	}
@@ -463,7 +473,7 @@ func (c *Config) Validate() error {
 }
 
 // orDefault sets *p to def when it is zero or negative.
-func orDefault[T int | Duration](p *T, def T) {
+func orDefault[T int | Duration | ByteSize](p *T, def T) {
 	if *p <= 0 {
 		*p = def
 	}
@@ -591,9 +601,21 @@ func (d *Duration) UnmarshalJSON(b []byte) error {
 		*d = 0
 		return nil
 	}
-	v, err := time.ParseDuration(s)
+	v, err := parseDuration(s)
 	*d = Duration(v)
 	return err
+}
+
+// parseDuration is time.ParseDuration, plus whole days such as "7d".
+func parseDuration(s string) (time.Duration, error) {
+	if days, ok := strings.CutSuffix(s, "d"); ok {
+		n, err := strconv.Atoi(days)
+		if err != nil {
+			return 0, fmt.Errorf("invalid duration %q", s)
+		}
+		return time.Duration(n) * 24 * time.Hour, nil
+	}
+	return time.ParseDuration(s)
 }
 
 // MarshalYAML implements yaml.Marshaler.
@@ -601,7 +623,7 @@ func (d Duration) MarshalYAML() (any, error) { return d.String(), nil }
 
 // UnmarshalYAML implements yaml.Unmarshaler.
 func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
-	v, err := time.ParseDuration(n.Value)
+	v, err := parseDuration(n.Value)
 	*d = Duration(v)
 	return err
 }

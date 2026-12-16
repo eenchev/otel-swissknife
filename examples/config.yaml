@@ -51,6 +51,9 @@ destinations:
 capture:
   tail_size: 1000 # live tail per signal
   data_dir: /var/lib/otel-swissknife # enables persistence of captures marked persist
+  retention: # caps for the stored items; see docs/retention.md
+    max_age: 7d
+    max_size: 1GiB
 
 # Optional latency, payload and batch-size histograms for each destination.
 # See docs/destination-stats.md.

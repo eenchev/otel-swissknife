@@ -1,0 +1,50 @@
+package config
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+)
+
+func TestByteSize(t *testing.T) {
+	for in, want := range map[string]ByteSize{
+		"1024": 1024, "1KiB": 1024, "500MB": 500e6, "1.5 GiB": 3 << 29, "2TB": 2e12, "10B": 10,
+	} {
+		if got, err := ParseByteSize(in); err != nil || got != want {
+			t.Errorf("%s: %d %v", in, got, err)
+		}
+	}
+	for _, bad := range []string{"", "-1", "1XB", "MB"} {
+		if _, err := ParseByteSize(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	for b, want := range map[ByteSize]string{1 << 30: "1GiB", 1536: "1536", 0: "0", 5 << 20: "5MiB"} {
+		if b.String() != want {
+			t.Errorf("%d: %s", b, b.String())
+		}
+	}
+	var r Retention
+	if err := yaml.Unmarshal([]byte("max_age: 7d\nmax_size: 2GiB\n"), &r); err != nil || r.MaxAge.D() != 7*24*time.Hour || r.MaxSize != 2<<30 {
+		t.Errorf("yaml: %+v %v", r, err)
+	}
+	if err := yaml.Unmarshal([]byte("max_age: xd\n"), &r); err == nil {
+		t.Error("bad days accepted")
+	}
+	if err := json.Unmarshal([]byte(`{"max_age":"1h","max_size":100}`), &r); err != nil || r.MaxSize != 100 {
+		t.Errorf("json: %+v %v", r, err)
+	}
+	if err := json.Unmarshal([]byte(`{"max_size":"1MB"}`), &r); err != nil || r.MaxSize != 1e6 {
+		t.Errorf("json string: %+v %v", r, err)
+	}
+	b, err := json.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	y, _ := yaml.Marshal(r)
+	if string(b) != `{"max_age":"1h0m0s","max_size":"1000000"}` || string(y) != "max_age: 1h0m0s\nmax_size: \"1000000\"\n" {
+		t.Errorf("marshal %s %s", b, y)
+	}
+}
