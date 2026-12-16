@@ -70,3 +70,28 @@ func TestBridges(t *testing.T) {
 		t.Errorf("by transport %v", d.ByTransport)
 	}
 }
+
+// Remote write 2.0 is chosen by the content type and answers with the
+// written counts.
+func TestRemoteWriteV2(t *testing.T) {
+	backend := start(t, "async")
+	proxy := start(t, "primary", grpcDest("main", backend.grpcAddr))
+	var req []byte
+	for _, s := range []string{"", "__name__", "up", "job", "api"} {
+		req = protowire.AppendBytes(protowire.AppendTag(req, 4, protowire.BytesType), []byte(s))
+	}
+	ts := protowire.AppendBytes(protowire.AppendTag(nil, 1, protowire.BytesType), []byte{1, 2, 3, 4})
+	smp := protowire.AppendFixed64(protowire.AppendTag(nil, 1, protowire.Fixed64Type), math.Float64bits(1))
+	ts = protowire.AppendBytes(protowire.AppendTag(ts, 2, protowire.BytesType), smp)
+	req = protowire.AppendBytes(protowire.AppendTag(req, 5, protowire.BytesType), ts)
+	res, err := http.Post("http://"+proxy.httpAddr+"/api/v1/write",
+		"application/x-protobuf;proto=io.prometheus.write.v2.Request", bytes.NewReader(s2.EncodeSnappy(nil, req)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusNoContent || res.Header.Get("X-Prometheus-Remote-Write-Samples-Written") != "1" {
+		t.Errorf("status %d headers %v", res.StatusCode, res.Header)
+	}
+	eventually(t, "backend got the sample", func() bool { return backend.p.Stats.Get(model.Metrics).Summary().Items == 1 })
+}

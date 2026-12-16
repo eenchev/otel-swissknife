@@ -172,7 +172,7 @@ func TestPrometheusRemoteWrite(t *testing.T) {
 		timeSeries([][2]string{{"__name__", "http_requests_total"}, {"job", "api"}, {"instance", "a:9090"}, {"code", "500"}}, 3, 1_700_000_000_000),
 		timeSeries([][2]string{{"__name__", "up"}, {"job", "db"}}, 1, 1_700_000_000_000),
 	)
-	req, err := PrometheusRemoteWrite(body, 1<<20)
+	req, _, err := PrometheusRemoteWrite(body, 1<<20, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,10 +196,10 @@ func TestPrometheusRemoteWrite(t *testing.T) {
 	if up.GetGauge() == nil || up.GetName() != "up" {
 		t.Errorf("up %v", up)
 	}
-	if _, err := PrometheusRemoteWrite(body, 10); err == nil {
+	if _, _, err := PrometheusRemoteWrite(body, 10, false); err == nil {
 		t.Error("over the size limit accepted")
 	}
-	if _, err := PrometheusRemoteWrite([]byte("not snappy"), 1<<20); err == nil {
+	if _, _, err := PrometheusRemoteWrite([]byte("not snappy"), 1<<20, false); err == nil {
 		t.Error("bad snappy accepted")
 	}
 }
