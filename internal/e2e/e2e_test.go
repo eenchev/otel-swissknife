@@ -182,14 +182,16 @@ func TestForwardAndCapture(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "backend to get both copies", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 4 })
-	sum := proxy.p.Stats.Get(model.Traces).Summary()
-	if sum.Items != 2 || sum.ByTransport["grpc"] != 1 {
-		t.Errorf("proxy stats %+v", sum)
-	}
+	// Inspection is asynchronous: wait for the counts, do not read them once.
+	eventually(t, "proxy stats", func() bool {
+		sum := proxy.p.Stats.Get(model.Traces).Summary()
+		return sum.Items == 2 && sum.ByTransport["grpc"] == 1
+	})
 	// Backend sees both transports.
-	if bt := backend.p.Stats.Get(model.Traces).Summary().ByTransport; bt["grpc"] != 1 || bt["http/protobuf"] != 1 {
-		t.Errorf("backend transports %v", bt)
-	}
+	eventually(t, "backend transports", func() bool {
+		bt := backend.p.Stats.Get(model.Traces).Summary().ByTransport
+		return bt["grpc"] == 1 && bt["http/protobuf"] == 1
+	})
 
 	var page struct {
 		Items []struct {
@@ -406,9 +408,7 @@ func testComposeViaProxy(t *testing.T, base string, proxy *node) {
 	if len(res.Attempts) != 2 || res.Attempts[1].State != "ok" || res.Attempts[1].RequestID == 0 {
 		t.Errorf("proxy send %+v", res.Attempts)
 	}
-	if n := proxy.p.Stats.Get(model.Logs).Summary().Items; n != 2 {
-		t.Errorf("proxy counted %d composed logs, want 2", n)
-	}
+	eventually(t, "proxy counted the 2 composed logs", func() bool { return proxy.p.Stats.Get(model.Logs).Summary().Items == 2 })
 	// Invalid JSON is reported.
 	if code, _ := postJSON(t, base+"/compose/send", compose.SendRequest{Signal: model.Logs, OTLP: `{"resourceLogs": 1}`, Route: "proxy"}); code != 400 {
 		t.Errorf("invalid OTLP accepted: %d", code)

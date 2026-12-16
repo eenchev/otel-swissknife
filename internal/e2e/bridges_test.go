@@ -66,9 +66,7 @@ func TestBridges(t *testing.T) {
 	}
 	eventually(t, "backend got the span", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 1 })
 	eventually(t, "backend got the sample", func() bool { return backend.p.Stats.Get(model.Metrics).Summary().Items == 1 })
-	if d := proxy.p.Stats.Get(model.Traces).Detail(5); d.ByTransport["zipkin"] != 1 {
-		t.Errorf("by transport %v", d.ByTransport)
-	}
+	eventually(t, "zipkin counted", func() bool { return proxy.p.Stats.Get(model.Traces).Detail(5).ByTransport["zipkin"] == 1 })
 }
 
 // Remote write 2.0 is chosen by the content type and answers with the
