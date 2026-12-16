@@ -49,6 +49,8 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **Fault injection**: Add latency, errors, timeouts or partial success to a destination. Use this to test the retries of an exporter. See [Fault injection](docs/fault-injection.md).
 - **Runs in many environments**: Use one binary, Docker, a Kubernetes sidecar or a Kubernetes Deployment with one replica. See [Operations](docs/operations.md).
 
+otel-swissknife is a tool for tests and troubleshooting. It is not a distributed production component. Run one instance (one replica) and put it in the flow only while you troubleshoot.
+
 ## Quick start
 
 ### Docker

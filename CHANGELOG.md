@@ -13,6 +13,9 @@ follow when they have lines.
 
 - The container image now uses the distroless Debian 13 base image
   (`gcr.io/distroless/static-debian13:nonroot`). The user stays UID 65532.
+- Chart: the chart always runs one replica, because otel-swissknife is a tool
+  for troubleshooting, not a distributed component. `replicaCount` is removed.
+  If you set it, the chart stops with an error.
 
 ### New
 

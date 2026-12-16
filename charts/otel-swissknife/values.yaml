@@ -1,7 +1,6 @@
-# Captures and stats live in memory, so a second replica would show a
-# different slice of the flow in its UI. Keep one unless you only use it as a
-# forwarding proxy.
-replicaCount: 1
+# The chart always runs one replica. otel-swissknife is a tool for tests and
+# troubleshooting, not a distributed production component. Each replica has
+# its own captures and stats, thus there is no replica count to set.
 
 image:
   repository: ghcr.io/eenchev/otel-swissknife
