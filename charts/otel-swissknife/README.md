@@ -26,6 +26,7 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 
 | Value | Default | Description |
 |---|---|---|
+| `mcp.*` | off | The MCP server sidecar. See [MCP server sidecar](#mcp-server-sidecar). |
 | `config` | `{}` | The YAML configuration of the application. The chart writes it to a ConfigMap and gives it with `--config`. |
 | `existingConfigMap` | `""` | Your own ConfigMap with `config.yaml`, to use in place of `config`. |
 | `extraArgs` | `[]` | More flags. |
@@ -112,6 +113,72 @@ config:
 ```
 
 All files are read-only. Do not mount files below `/etc/otel-swissknife`, because the configuration is there. For other volume types, use `extraVolumes` and `extraVolumeMounts`.
+
+## MCP server sidecar
+
+The chart can add the MCP server ([docs/mcp.md](../../docs/mcp.md)) as a second container in the pod. AI agents (MCP clients) then connect to the `mcp` port (8090) of the Service, at the path `/mcp`. The MCP server calls the API of the proxy on `127.0.0.1`. The sidecar is off by default.
+
+The MCP server does not start without client authentication. Make a Secret with one bearer token (16 or more characters) in each key, and give its name:
+
+```sh
+kubectl create secret generic mcp-tokens --from-literal=token="$(openssl rand -hex 24)"
+```
+
+```yaml
+mcp:
+  enabled: true
+  readOnly: true            # false: also the tools that change the proxy
+  tokensSecret:
+    name: mcp-tokens
+    keys: [token]
+```
+
+The chart writes the MCP config to the ConfigMap `<release>-otel-swissknife-mcp`. The config contains only `${file:...}` references to the mounted Secrets, not the secrets. To add or replace keys of the config, use `mcp.extraConfig`. `mcp.noAuth: true` turns off the client authentication. Use it only with a NetworkPolicy.
+
+| Value | Default | Description |
+|---|---|---|
+| `mcp.enabled` | `false` | Adds the MCP server container and the `mcp` Service port. |
+| `mcp.image.*` | `ghcr.io/eenchev/otel-swissknife-mcp`, chart `appVersion` | |
+| `mcp.readOnly` | `true` | Only the tools that read. |
+| `mcp.tokensSecret.name`, `.keys` | `""`, `[token]` | The Secret with the bearer tokens of the MCP clients. It is mounted in `/secrets/mcp-tokens`. |
+| `mcp.proxyAuth.username`, `.passwordSecret` | `""` | Basic auth to the proxy. The password Secret is mounted in `/secrets/mcp-proxy-auth`. |
+| `mcp.proxyTLS.*` | off | TLS and mTLS to the proxy: a Secret with `ca.crt`, `tls.crt` and `tls.key`, mounted in `/secrets/mcp-proxy-tls`. |
+| `mcp.tls.*` | off | HTTPS for the MCP clients: a Secret with `tls.crt` and `tls.key` (for example from cert-manager). Set `clientCAKey` for mTLS. |
+| `mcp.proxyURL` | automatic | `http://127.0.0.1:<ports.ui>`, or `https://` when `ui.tls` is in `config`. |
+| `mcp.metrics.*` | `/metrics`, on | The ServiceMonitor also collects the MCP metrics when `serviceMonitor.enabled` is `true`. |
+| `mcp.extraConfig`, `mcp.extraArgs`, `mcp.extraEnv`, `mcp.resources` | | |
+
+The probes of the sidecar use `GET /healthz`, with HTTPS when `mcp.tls` is on, or TCP when the MCP clients need a certificate.
+
+### Basic auth and TLS to the proxy
+
+The proxy and the MCP server must agree. The user of the MCP server must be a `ui.auth.basic` user in `config`. Mount its password into the proxy with `mountFiles`, from the same Secret:
+
+```yaml
+config:
+  ui:
+    tls:
+      cert_file: /secrets/ui-tls/tls.crt
+      key_file: /secrets/ui-tls/tls.key
+      client_ca_file: /secrets/ui-tls/ca.crt
+      client_cert: optional
+    auth:
+      basic:
+        users:
+          - { username: mcp, password: "${file:/secrets/mcp-proxy/password}" }
+mountFiles:
+  - { name: ui-tls, secret: ui-tls, mountPath: /secrets/ui-tls }
+  - { name: mcp-proxy, secret: mcp-proxy, mountPath: /secrets/mcp-proxy }
+mcp:
+  enabled: true
+  tokensSecret: { name: mcp-tokens }
+  proxyAuth: { username: mcp, passwordSecret: { name: mcp-proxy, key: password } }
+  proxyTLS: { secret: mcp-client-tls }
+```
+
+## TLS on the UI port
+
+When `config` has `ui.tls` with `cert_file`, the chart changes the UI probes to HTTPS. When `ui.tls` has `client_ca_file` and `client_cert` is `require` (the default), the chart uses TCP probes, because a Kubernetes HTTP probe does not send a client certificate. Set `serviceMonitor.tlsConfig` for the scraper. With `existingConfigMap`, the chart cannot read `ui.tls`: set the probes and `mcp.proxyURL` yourself.
 
 ## Verify the chart signature
 

@@ -180,4 +180,6 @@ The image is `ghcr.io/eenchev/otel-swissknife-mcp`. It listens on port 8090. Use
 - Mount the tokens and the proxy password from a Secret, and refer to them with `${file:}`.
 - Use `/healthz` for the probes.
 
-The Helm chart has an option for the sidecar.
+The Helm chart has an option for the sidecar (`mcp.enabled`). See [MCP server sidecar](../charts/otel-swissknife/README.md#mcp-server-sidecar).
+
+The release of the MCP server is part of the release of the proxy: the same tag `vX.Y.Z` publishes the image `ghcr.io/eenchev/otel-swissknife-mcp:X.Y.Z` and the archives `otel-swissknife-mcp-X.Y.Z-<os>-<arch>` (see [Releasing](RELEASING.md)). The first release is 0.0.2.

@@ -1,4 +1,6 @@
 {{- $configMap := include "otel-swissknife.configMapName" . }}
+{{- $uiTLS := include "otel-swissknife.uiTLSMode" . }}
+{{- $mcpTLS := include "otel-swissknife.mcpTLSMode" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -30,6 +32,10 @@ spec:
         {{- if .Values.inlineFiles.files }}
         # Rolls the pod when an inline file changes.
         checksum/files: {{ toYaml .Values.inlineFiles.files | sha256sum }}
+        {{- end }}
+        {{- if .Values.mcp.enabled }}
+        # Rolls the pod when the MCP server config changes.
+        checksum/mcp: {{ include "otel-swissknife.mcpConfig" . | sha256sum }}
         {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
@@ -94,15 +100,15 @@ spec:
           {{- end }}
           {{- with .Values.startupProbe }}
           startupProbe:
-            {{- toYaml . | nindent 12 }}
+            {{- include "otel-swissknife.uiProbe" (dict "probe" . "mode" $uiTLS) | nindent 12 }}
           {{- end }}
           {{- with .Values.livenessProbe }}
           livenessProbe:
-            {{- toYaml . | nindent 12 }}
+            {{- include "otel-swissknife.uiProbe" (dict "probe" . "mode" $uiTLS) | nindent 12 }}
           {{- end }}
           {{- with .Values.readinessProbe }}
           readinessProbe:
-            {{- toYaml . | nindent 12 }}
+            {{- include "otel-swissknife.uiProbe" (dict "probe" . "mode" $uiTLS) | nindent 12 }}
           {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
@@ -136,6 +142,63 @@ spec:
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+        {{- if .Values.mcp.enabled }}
+        {{- $m := .Values.mcp }}
+        # The MCP server (docs/mcp.md). It calls the API of the proxy on
+        # 127.0.0.1, inside the pod.
+        - name: mcp
+          image: {{ include "otel-swissknife.mcpImage" . | quote }}
+          imagePullPolicy: {{ $m.image.pullPolicy }}
+          args:
+            - --config=/etc/otel-swissknife-mcp/mcp.yaml
+            {{- range $m.extraArgs }}
+            - {{ . | quote }}
+            {{- end }}
+          ports:
+            - name: mcp
+              containerPort: {{ $m.port }}
+              protocol: TCP
+          {{- with $m.extraEnv }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- $probe := dict "httpGet" (dict "path" "/healthz" "port" "mcp" "scheme" (ternary "HTTPS" "HTTP" (ne $mcpTLS ""))) }}
+          {{- if eq $mcpTLS "require" }}
+          {{- $probe = dict "tcpSocket" (dict "port" "mcp") }}
+          {{- end }}
+          livenessProbe:
+            {{- toYaml (merge (dict "periodSeconds" 10 "timeoutSeconds" 2 "failureThreshold" 3) $probe) | nindent 12 }}
+          readinessProbe:
+            {{- toYaml (merge (dict "periodSeconds" 5 "timeoutSeconds" 2 "failureThreshold" 2) $probe) | nindent 12 }}
+          resources:
+            {{- toYaml $m.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: mcp-config
+              mountPath: /etc/otel-swissknife-mcp
+              readOnly: true
+            {{- if $m.tokensSecret.name }}
+            - name: mcp-tokens
+              mountPath: /secrets/mcp-tokens
+              readOnly: true
+            {{- end }}
+            {{- if $m.proxyAuth.username }}
+            - name: mcp-proxy-auth
+              mountPath: /secrets/mcp-proxy-auth
+              readOnly: true
+            {{- end }}
+            {{- if $m.proxyTLS.secret }}
+            - name: mcp-proxy-tls
+              mountPath: /secrets/mcp-proxy-tls
+              readOnly: true
+            {{- end }}
+            {{- if $m.tls.secret }}
+            - name: mcp-tls
+              mountPath: /secrets/mcp-tls
+              readOnly: true
+            {{- end }}
+        {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -179,6 +242,34 @@ spec:
         {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if .Values.mcp.enabled }}
+        - name: mcp-config
+          configMap:
+            name: {{ include "otel-swissknife.fullname" . }}-mcp
+        {{- with .Values.mcp.tokensSecret.name }}
+        - name: mcp-tokens
+          secret:
+            secretName: {{ . }}
+        {{- end }}
+        {{- if .Values.mcp.proxyAuth.username }}
+        {{- if not .Values.mcp.proxyAuth.passwordSecret.name }}
+        {{- fail "mcp.proxyAuth.username needs mcp.proxyAuth.passwordSecret.name" }}
+        {{- end }}
+        - name: mcp-proxy-auth
+          secret:
+            secretName: {{ .Values.mcp.proxyAuth.passwordSecret.name }}
+        {{- end }}
+        {{- with .Values.mcp.proxyTLS.secret }}
+        - name: mcp-proxy-tls
+          secret:
+            secretName: {{ . }}
+        {{- end }}
+        {{- with .Values.mcp.tls.secret }}
+        - name: mcp-tls
+          secret:
+            secretName: {{ . }}
+        {{- end }}
         {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

@@ -38,6 +38,11 @@ annotations:
       platforms:
         - linux/amd64
         - linux/arm64
+    - name: otel-swissknife-mcp
+      image: ghcr.io/eenchev/otel-swissknife-mcp:0.0.1
+      platforms:
+        - linux/amd64
+        - linux/arm64
   artifacthub.io/links: |
     - name: Chart documentation
       url: https://github.com/eenchev/otel-swissknife/blob/main/charts/otel-swissknife/README.md

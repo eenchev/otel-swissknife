@@ -81,7 +81,8 @@
         "annotations": { "$ref": "#/$defs/stringMap" },
         "otlpGrpcPort": { "$ref": "#/$defs/port" },
         "otlpHttpPort": { "$ref": "#/$defs/port" },
-        "uiPort": { "$ref": "#/$defs/port" }
+        "uiPort": { "$ref": "#/$defs/port" },
+        "mcpPort": { "$ref": "#/$defs/port" }
       }
     },
     "ingress": {
@@ -125,7 +126,8 @@
         "interval": { "$ref": "#/$defs/duration" },
         "scrapeTimeout": { "$ref": "#/$defs/duration" },
         "path": { "type": "string", "pattern": "^/" },
-        "labels": { "$ref": "#/$defs/stringMap" }
+        "labels": { "$ref": "#/$defs/stringMap" },
+        "tlsConfig": { "type": "object" }
       }
     },
     "startupProbe": { "$ref": "#/$defs/probe" },
@@ -199,6 +201,81 @@
       "type": "array",
       "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } } }
     },
+    "mcp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": { "type": "string", "minLength": 1 },
+            "tag": { "type": "string" },
+            "digest": { "type": "string", "pattern": "^(sha256:[0-9a-f]{64})?$" },
+            "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
+          }
+        },
+        "port": { "$ref": "#/$defs/port" },
+        "path": { "type": "string", "pattern": "^/" },
+        "readOnly": { "type": "boolean" },
+        "tokensSecret": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "keys": { "type": "array", "items": { "$ref": "#/$defs/secretKey" } }
+          }
+        },
+        "noAuth": { "type": "boolean" },
+        "proxyURL": { "type": "string", "pattern": "^(https?://.+)?$" },
+        "proxyTimeout": { "$ref": "#/$defs/duration" },
+        "proxyAuth": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "username": { "type": "string" },
+            "passwordSecret": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": { "name": { "type": "string" }, "key": { "$ref": "#/$defs/secretKey" } }
+            }
+          }
+        },
+        "proxyTLS": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "secret": { "type": "string" },
+            "caKey": { "type": "string" },
+            "certKey": { "type": "string" },
+            "keyKey": { "type": "string" },
+            "insecureSkipVerify": { "type": "boolean" }
+          }
+        },
+        "tls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "secret": { "type": "string" },
+            "certKey": { "$ref": "#/$defs/secretKey" },
+            "keyKey": { "$ref": "#/$defs/secretKey" },
+            "clientCAKey": { "type": "string" },
+            "clientCert": { "type": "string", "enum": ["require", "optional"] }
+          }
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "path": { "type": "string", "pattern": "^/" }, "disabled": { "type": "boolean" } }
+        },
+        "serviceMonitorTLSConfig": { "type": "object" },
+        "extraConfig": { "type": "object" },
+        "extraArgs": { "type": "array", "items": { "type": "string" } },
+        "extraEnv": { "type": "array", "items": { "type": "object", "required": ["name"] } },
+        "resources": { "type": "object" }
+      }
+    },
     "extraVolumeMounts": {
       "type": "array",
       "items": {
@@ -214,6 +291,7 @@
       "additionalProperties": { "type": "string" }
     },
     "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "secretKey": { "type": "string", "pattern": "^[-._a-zA-Z0-9]+$" },
     "duration": { "type": "string", "pattern": "^([0-9]+(ms|s|m|h))+$" },
     "probe": {
       "description": "A Kubernetes probe. null removes it.",

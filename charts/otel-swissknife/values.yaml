@@ -70,6 +70,8 @@ service:
   otlpGrpcPort: 4317
   otlpHttpPort: 4318
   uiPort: 8080
+  # Used only when mcp.enabled is true.
+  mcpPort: 8090
 
 # Exposes the web UI. Captured telemetry can hold sensitive attributes: put
 # authentication in front of it (an auth proxy annotation, say) before you
@@ -92,8 +94,14 @@ serviceMonitor:
   scrapeTimeout: 10s
   path: /metrics
   labels: {}
+  # Set when ui.tls is on in config, for example {insecureSkipVerify: true}
+  # or a CA. With client_cert: require, the scraper also needs a certificate.
+  tlsConfig: {}
 
-# Probes on the application's health endpoints, served on the UI port:
+# Probes on the application's health endpoints, served on the UI port.
+# With ui.tls in config, the chart sets scheme HTTPS. With ui.tls client_cert
+# require (the default when client_ca_file is set), it uses TCP probes,
+# because a Kubernetes HTTP probe sends no client certificate.
 #   /livez   the process is up and serving HTTP (also answered at /healthz)
 #   /readyz  config loaded and every enabled OTLP receiver is listening;
 #            503 while shutting down, so no new traffic is sent to the pod
@@ -206,3 +214,74 @@ inlineFiles:
 #       readOnly: true
 extraVolumes: []
 extraVolumeMounts: []
+
+# The MCP server (docs/mcp.md) as a sidecar container in the same pod. AI
+# agents (MCP clients) connect to the mcp port of the Service. The MCP server
+# calls the API of the proxy on 127.0.0.1. Off by default.
+mcp:
+  enabled: false
+  image:
+    repository: ghcr.io/eenchev/otel-swissknife-mcp
+    # Defaults to the chart's appVersion.
+    tag: ""
+    digest: ""
+    pullPolicy: IfNotPresent
+  port: 8090
+  path: /mcp
+  # true: only the tools that read. false: also the tools that change the
+  # proxy (captures, destinations, processors, replays).
+  readOnly: true
+  # Bearer tokens of the MCP clients: an existing Secret, one token (16 or
+  # more characters) in each key that `keys` names. Make it with, for example:
+  #   kubectl create secret generic mcp-tokens --from-literal=token=$(openssl rand -hex 24)
+  tokensSecret:
+    name: ""
+    keys:
+      - token
+  # true: no client authentication. The MCP server then accepts every client
+  # that can reach the port: use it only with a NetworkPolicy.
+  noAuth: false
+  # Empty: http://127.0.0.1:<ports.ui>, or https:// when ui.tls is on in config.
+  proxyURL: ""
+  proxyTimeout: 30s
+  # Basic auth to the proxy: a ui.auth.basic user in config with this name.
+  # The password is a key of an existing Secret.
+  proxyAuth:
+    username: ""
+    passwordSecret:
+      name: ""
+      key: password
+  # TLS to the proxy, when ui.tls is on: an existing Secret with the CA and,
+  # for mTLS, a client certificate and key. Set a key to "" to not use it.
+  proxyTLS:
+    secret: ""
+    caKey: ca.crt
+    certKey: tls.crt
+    keyKey: tls.key
+    insecureSkipVerify: false
+  # Serve MCP over HTTPS: an existing Secret (for example from cert-manager).
+  # Set clientCAKey for mTLS of the MCP clients. A renewed certificate is
+  # used at the next connection, without a restart.
+  tls:
+    secret: ""
+    certKey: tls.crt
+    keyKey: tls.key
+    clientCAKey: ""
+    # require or optional
+    clientCert: require
+  metrics:
+    path: /metrics
+    disabled: false
+  # Set when mcp.tls is on, as serviceMonitor.tlsConfig.
+  serviceMonitorTLSConfig: {}
+  # More keys of the MCP config file, merged over the keys that the chart
+  # makes from the values above.
+  extraConfig: {}
+  extraArgs: []
+  extraEnv: []
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi

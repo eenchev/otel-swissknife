@@ -59,3 +59,15 @@ persistence:
   enabled: true
   size: 2Gi
 startupProbe: null
+mcp:
+  enabled: true
+  readOnly: false
+  tokensSecret:
+    name: mcp-tokens
+    keys: [token]
+  proxyAuth:
+    username: mcp
+    passwordSecret:
+      name: mcp-proxy
+  tls:
+    secret: mcp-server-tls

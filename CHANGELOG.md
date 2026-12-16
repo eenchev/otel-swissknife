@@ -28,6 +28,14 @@ follow when they have lines.
   self-metric `otel_swissknife_limit_violations_total` counts them. The MCP
   server has the tools `get_limits` and `set_limits`. See
   [docs/limits.md](docs/limits.md).
+- The MCP server is released with the proxy, with the same version: the image
+  `ghcr.io/eenchev/otel-swissknife-mcp` and the archives
+  `otel-swissknife-mcp-<version>-<os>-<arch>`.
+- Chart: `mcp.enabled` adds the MCP server as a sidecar, with the `mcp`
+  Service port (8090), bearer tokens from a Secret, optional basic auth and
+  TLS to the proxy, HTTPS for the MCP clients and ServiceMonitor metrics.
+- Chart: with `ui.tls` in `config`, the UI probes use HTTPS, or TCP when the
+  clients need a certificate. `serviceMonitor.tlsConfig` is new.
 - Chart: Artifact Hub shows the changelog of each new chart version.
 - Chart: the logo of the project as the chart icon on Artifact Hub.
 - Chart: `mountFiles` mounts files from a Secret or a ConfigMap that exists,
