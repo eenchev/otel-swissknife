@@ -138,6 +138,7 @@ Read tools (always available):
 | `get_trace` | All spans of one trace, with the related logs. |
 | `get_cardinality`, `get_checks` | Metric cardinality, and the problems that the schema and limit checks found. |
 | `simulate_tail_sampling` | Run Collector tail_sampling policies on captured traces (see [Tail-sampling simulator](tail-sampling.md)). |
+| `get_sampling` | The head and tail sampling of the forwarded traces (see [Sampling](sampling.md)). |
 | `get_limits` | The backend limits that the checks use (see [Backend limits](limits.md)). |
 | `get_processors`, `preview_processors` | The OTTL transforms and filters, and a test of draft steps on captured items. |
 | `get_settings`, `get_config_file`, `list_replays` | Settings, config file status and replays. |
@@ -152,6 +153,7 @@ Write tools (not available when `read_only: true`):
 | `add_blackhole`, `update_destination`, `destination_action`, `delete_destination` | Add a black hole, change the settings of a destination, enable, disable or remove it. The endpoint and the credentials cannot change (see [Config reload](config-reload.md)). |
 | `receiver_action` | Enable or disable a receiver. |
 | `set_processors` | Replace the OTTL transforms and filters. |
+| `set_sampling` | Replace the head and tail sampling of the forwarded traces. |
 | `set_limits` | Replace the backend limits (see [Backend limits](limits.md)). |
 | `update_settings`, `reset_stats` | Change the settings, and set the counters of a signal to zero. |
 | `start_replay`, `stop_replay` | Replay a capture to a configured destination (see [Record and replay](replay.md)). |

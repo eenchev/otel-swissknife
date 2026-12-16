@@ -1,0 +1,26 @@
+# Forwards 25% of the traces to the collector, and of those only the
+# traces with an error or that are slow. Stats and captures see all data.
+# Test the policies first in Traces > Tail sampling. See docs/sampling.md.
+receivers:
+  grpc: {listen: "0.0.0.0:4317"}
+  http: {listen: "0.0.0.0:4318"}
+
+destinations:
+  - name: collector
+    endpoint: collector:4317
+    protocol: grpc
+    tls: {insecure: true}
+    primary: true
+
+sampling:
+  head:
+    sampling_percentage: 25
+  tail:
+    decision_wait: 10s
+    policies:
+      - name: errors
+        type: status_code
+        status_code: {status_codes: [ERROR]}
+      - name: slow
+        type: latency
+        latency: {threshold_ms: 500}

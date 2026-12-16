@@ -21,6 +21,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
+	"github.com/eenchev/otel-swissknife/internal/sampling"
 )
 
 // Family is one metric with its samples.
@@ -149,6 +150,7 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 		}
 	}
 
+	out = append(out, samplingFamilies(p)...)
 	if p.Forward.ExportHistograms() {
 		out = append(out, destHistograms(dests)...)
 	}
@@ -163,6 +165,34 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	fam("otel_swissknife_inspection_dropped_total", true,
 		"Requests forwarded but not inspected because the inspection queue was full.").add(float64(p.InspectionDropped()))
 	return out
+}
+
+// samplingFamilies are the counters of the head and tail sampler.
+func samplingFamilies(p *pipeline.Pipeline) []*Family {
+	var st sampling.Stats
+	if s := p.Sampler(); s != nil {
+		st = s.Stats()
+	}
+	spans := &Family{
+		Name: "otel_swissknife_sampling_spans_total", Counter: true,
+		Help: "Forwarded spans that the head and tail samplers kept or dropped.",
+	}
+	spans.add(float64(st.HeadKeptSpans), "stage", "head", "decision", "kept")
+	spans.add(float64(st.HeadDroppedSpans), "stage", "head", "decision", "dropped")
+	spans.add(float64(st.TailKeptSpans), "stage", "tail", "decision", "kept")
+	spans.add(float64(st.TailDroppedSpans), "stage", "tail", "decision", "dropped")
+	traces := &Family{
+		Name: "otel_swissknife_tail_sampling_traces_total", Counter: true,
+		Help: "Traces that the tail sampler kept or dropped.",
+	}
+	traces.add(float64(st.TailKeptTraces), "decision", "kept")
+	traces.add(float64(st.TailDroppedTrace), "decision", "dropped")
+	buf := &Family{
+		Name: "otel_swissknife_tail_sampling_buffered_traces",
+		Help: "Traces that wait for a tail-sampling decision.",
+	}
+	buf.add(float64(st.TailBuffered))
+	return []*Family{spans, traces, buf}
 }
 
 // destHistograms are the opt-in latency, payload and batch histograms.

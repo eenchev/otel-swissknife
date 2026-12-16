@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
-import type { SamplingReport } from "../lib/types";
+import type { SamplingReport } from "../lib/samplingTypes";
 import { TailSampling } from "./tailSampling";
 
 const report: SamplingReport = {
@@ -41,6 +41,9 @@ describe("TailSampling", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((url: string, init?: RequestInit) => {
+        if (url.endsWith("/sampling")) {
+          return Promise.resolve(new Response("{}"));
+        }
         if (url.includes("/captures")) {
           return Promise.resolve(
             new Response(JSON.stringify({ captures: [{ id: "c1", name: "errors", tail: false }] })),
@@ -70,8 +73,8 @@ describe("TailSampling", () => {
       "fetch",
       vi.fn((url: string) =>
         Promise.resolve(
-          url.includes("/captures")
-            ? new Response("{}", { status: 500 })
+          url.includes("/captures") || url.endsWith("/sampling")
+            ? new Response("{}", { status: url.endsWith("/sampling") ? 200 : 500 })
             : new Response(JSON.stringify({ error: "invalid YAML" }), { status: 400 }),
         ),
       ),

@@ -21,6 +21,12 @@ follow when they have lines.
 
 ### New
 
+- Sampling of the forwarded traces: opt-in head sampling (a percentage of
+  traces, by trace ID) and tail sampling (Collector `tail_sampling` policies,
+  after `decision_wait`). Set it in the `sampling` section or in Traces >
+  Tail sampling. New self-metrics and a Sampling dashboard row. The MCP server
+  has the tools `get_sampling` and `set_sampling`. See
+  [docs/sampling.md](docs/sampling.md).
 - Tail-sampling simulator: the Traces page has a Tail sampling tab. Paste
   the policies of a Collector `tail_sampling` processor, and see which
   captured traces the Collector would keep, and the decision of each policy.

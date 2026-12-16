@@ -7,7 +7,9 @@ import { Pill, Seg } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { inputValue } from "../lib/hooks";
-import type { CaptureInfo, SamplingReport } from "../lib/types";
+import type { SamplingReport } from "../lib/samplingTypes";
+import type { CaptureInfo } from "../lib/types";
+import { ForwardSampling } from "./forwardSampling";
 import { traceHref } from "./trace";
 
 export const EXAMPLE = `policies:
@@ -228,6 +230,7 @@ export function TailSampling(): JSX.Element {
       </div>
       {rep && <Summary rep={rep} />}
       {rep && <Traces rep={rep} />}
+      <ForwardSampling policies={policies} />
     </div>
   );
 }

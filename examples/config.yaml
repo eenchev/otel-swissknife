@@ -85,6 +85,10 @@ limits:
   max_attribute_value_length: 2048
   max_metric_labels: 27
 
+# Opt-in sampling of the forwarded traces. See docs/sampling.md.
+sampling:
+  head: {sampling_percentage: 50}
+
 captures:
   - name: checkout errors
     signal: traces

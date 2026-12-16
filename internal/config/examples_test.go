@@ -28,6 +28,7 @@ func TestExamplesLoad(t *testing.T) {
 		"../../examples/storage/config.yaml",
 		"../../examples/mcp/config.yaml",
 		"../../examples/limits/config.yaml",
+		"../../examples/tail-sampling/config.yaml",
 		"../../examples/docker-compose/otel-swissknife.yaml",
 	}
 	for _, f := range files {
