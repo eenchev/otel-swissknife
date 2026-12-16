@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kgo"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/kafkaotlp"
@@ -29,9 +31,12 @@ type kafkaConsumer struct {
 	cfg    config.KafkaReceiver
 	client *kgo.Client
 	topics map[string]model.Signal
-	done   chan struct{}
-	since  time.Time
-	err    atomic.Pointer[string]
+	// patterns are the regex topics (a topic that starts with ^), in
+	// signal order.
+	patterns []topicPattern
+	done     chan struct{}
+	since    time.Time
+	err      atomic.Pointer[string]
 }
 
 func (c *kafkaConsumer) setErr(s string) { c.err.Store(&s) }
@@ -66,28 +71,91 @@ func (r *Receivers) startKafka(cfg config.KafkaReceiver) (*kafkaConsumer, error)
 		return nil, err
 	}
 	c := &kafkaConsumer{cfg: cfg, topics: map[string]model.Signal{}, done: make(chan struct{}), since: time.Now()}
-	for _, s := range model.AllSignals {
-		if t := cfg.Topics.For(s); t != "" {
-			c.topics[t] = s
-		}
-	}
-	if len(c.topics) < len(cfg.Topics.Signals()) {
-		return nil, errors.New("each signal needs its own topic")
-	}
-	names := make([]string, 0, len(c.topics))
-	for t := range c.topics {
-		names = append(names, t)
+	names, err := c.routeTopics()
+	if err != nil {
+		return nil, err
 	}
 	offset := kgo.NewOffset().AtEnd()
 	if cfg.InitialOffset == "earliest" {
 		offset = kgo.NewOffset().AtStart()
 	}
 	opts = append(opts, kgo.ConsumerGroup(cfg.GroupID), kgo.ConsumeTopics(names...), kgo.ConsumeResetOffset(offset))
+	if len(c.patterns) > 0 {
+		opts = append(opts, kgo.ConsumeRegex())
+	}
 	if c.client, err = kgo.NewClient(opts...); err != nil {
 		return nil, err
 	}
 	go r.consume(c)
 	return c, nil
+}
+
+type topicPattern struct {
+	re  *regexp.Regexp
+	sig model.Signal
+}
+
+// routeTopics maps topics to signals and returns what to subscribe to. A
+// topic that starts with ^ is a regex, as in the Collector; with one, the
+// client subscribes by regex, so the plain topics are quoted.
+func (c *kafkaConsumer) routeTopics() ([]string, error) {
+	var names []string
+	for _, s := range model.AllSignals {
+		t := c.cfg.Topics.For(s)
+		switch {
+		case t == "":
+			continue
+		case strings.HasPrefix(t, "^"):
+			re, err := regexp.Compile(t)
+			if err != nil {
+				return nil, err
+			}
+			c.patterns = append(c.patterns, topicPattern{re, s})
+		default:
+			if _, dup := c.topics[t]; dup {
+				return nil, errors.New("each signal needs its own topic")
+			}
+			c.topics[t] = s
+		}
+		names = append(names, t)
+	}
+	switch all := c.cfg.Topics.All; {
+	case all == "":
+	case strings.HasPrefix(all, "^"):
+		re, err := regexp.Compile(all)
+		if err != nil {
+			return nil, err
+		}
+		c.patterns = append(c.patterns, topicPattern{re, ""})
+		names = append(names, all)
+	default:
+		if _, dup := c.topics[all]; !dup {
+			c.topics[all] = ""
+			names = append(names, all)
+		}
+	}
+	if len(c.patterns) > 0 {
+		for i, t := range names {
+			if !strings.HasPrefix(t, "^") {
+				names[i] = "^" + regexp.QuoteMeta(t) + "$"
+			}
+		}
+	}
+	return names, nil
+}
+
+// signal is the signal of a topic: a plain topic, else the first pattern
+// that matches. Empty: the topic is "all", so the message tells.
+func (c *kafkaConsumer) signal(topic string) model.Signal {
+	if s, ok := c.topics[topic]; ok {
+		return s
+	}
+	for _, p := range c.patterns {
+		if p.re.MatchString(topic) {
+			return p.sig
+		}
+	}
+	return ""
 }
 
 func (r *Receivers) consume(c *kafkaConsumer) {
@@ -109,9 +177,18 @@ func (r *Receivers) consume(c *kafkaConsumer) {
 }
 
 func (r *Receivers) handleKafka(c *kafkaConsumer, rec *kgo.Record) {
-	sig := c.topics[rec.Topic]
-	msg, err := kafkaotlp.Decode(c.cfg.Encoding, sig, rec.Value)
+	sig := c.signal(rec.Topic)
+	var msg proto.Message
+	var err error
+	if sig == "" {
+		sig, msg, err = kafkaotlp.Detect(c.cfg.Encoding, rec.Value)
+	} else {
+		msg, err = kafkaotlp.Decode(c.cfg.Encoding, sig, rec.Value)
+	}
 	if err != nil {
+		if sig == "" {
+			sig = model.Traces // counted somewhere: the stats are per signal
+		}
 		r.p.Rejected(sig, Kafka)
 		slog.Debug("bad Kafka message", "topic", rec.Topic, "offset", rec.Offset, "err", err)
 		return

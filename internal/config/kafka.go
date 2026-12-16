@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -37,6 +38,9 @@ type KafkaTopics struct {
 	Traces  string `yaml:"traces,omitempty" json:"traces,omitempty"`
 	Metrics string `yaml:"metrics,omitempty" json:"metrics,omitempty"`
 	Logs    string `yaml:"logs,omitempty" json:"logs,omitempty"`
+	// All (receiver only) is read for every signal: the receiver finds the
+	// signal of each message from its content.
+	All string `yaml:"all,omitempty" json:"all,omitempty"`
 }
 
 // For returns the topic of a signal.
@@ -49,6 +53,18 @@ func (t KafkaTopics) For(s model.Signal) string {
 	default:
 		return t.Logs
 	}
+}
+
+func (t KafkaTopics) list() []string { return []string{t.Traces, t.Metrics, t.Logs, t.All} }
+
+// hasRegex reports whether a topic is a regex (starts with ^).
+func (t KafkaTopics) hasRegex() bool {
+	for _, s := range t.list() {
+		if strings.HasPrefix(s, "^") {
+			return true
+		}
+	}
+	return false
 }
 
 // Signals are the signals that have a topic.
@@ -83,6 +99,13 @@ type KafkaReceiver struct {
 func (k *KafkaReceiver) normalize() error {
 	if err := k.Kafka.normalize("receivers.kafka"); err != nil {
 		return err
+	}
+	for _, t := range k.Topics.list() {
+		if strings.HasPrefix(t, "^") {
+			if _, err := regexp.Compile(t); err != nil {
+				return fmt.Errorf("receivers.kafka: topic %q: %w", t, err)
+			}
+		}
 	}
 	if k.GroupID == "" {
 		k.GroupID = "otel-swissknife"

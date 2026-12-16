@@ -19,7 +19,9 @@ receivers:
     group_id: otel-swissknife
     initial_offset: latest     # or earliest: also read the messages that Kafka keeps
     encoding: otlp_proto       # or otlp_json
-    topics: { traces: otlp_spans, metrics: otlp_metrics, logs: otlp_logs }
+    # A topic that starts with ^ is a regex: here, otlp_spans and all
+    # otlp_spans_<team> topics.
+    topics: { traces: "^otlp_spans(_.+)?$", metrics: otlp_metrics, logs: otlp_logs }
     tls: { ca_file: /etc/kafka/ca.pem }
     sasl: { mechanism: SCRAM-SHA-512, username: otel-swissknife, password: "${KAFKA_PASSWORD}" }
 ui:

@@ -77,7 +77,7 @@ export interface ReceiverStatus {
 
 export interface Kafka {
   brokers: string[];
-  topics: { traces?: string; metrics?: string; logs?: string };
+  topics: { traces?: string; metrics?: string; logs?: string; all?: string };
   encoding: string;
   client_id?: string;
   tls?: object;

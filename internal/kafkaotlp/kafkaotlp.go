@@ -5,12 +5,17 @@
 package kafkaotlp
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/sasl/plain"
 	"github.com/twmb/franz-go/pkg/sasl/scram"
+	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
+	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -67,4 +72,90 @@ func Decode(encoding string, sig model.Signal, value []byte) (proto.Message, err
 		err = proto.Unmarshal(value, msg)
 	}
 	return msg, err
+}
+
+// Detect decodes a message of unknown signal. For OTLP/JSON the top-level
+// key tells the signal. Protobuf requests of all signals share field
+// numbers, so Detect takes the first signal that parses with no unknown
+// fields and with valid items (spans with 16-byte trace and 8-byte span
+// IDs, metrics with a name and data). An empty request is traces.
+func Detect(encoding string, value []byte) (model.Signal, proto.Message, error) {
+	if encoding == config.EncodingJSON {
+		sig, err := jsonSignal(value)
+		if err != nil {
+			return "", nil, err
+		}
+		msg, err := Decode(encoding, sig, value)
+		return sig, msg, err
+	}
+	for _, sig := range model.AllSignals {
+		msg, err := Decode(encoding, sig, value)
+		if err == nil && !hasUnknown(msg.ProtoReflect()) && validItems(msg) {
+			return sig, msg, nil
+		}
+	}
+	return "", nil, errNotOTLP
+}
+
+var errNotOTLP = errors.New("the message is not an OTLP traces, metrics or logs export request")
+
+func jsonSignal(value []byte) (model.Signal, error) {
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(value, &top); err != nil {
+		return "", err
+	}
+	for key, sig := range map[string]model.Signal{
+		"resourceSpans": model.Traces, "resource_spans": model.Traces,
+		"resourceMetrics": model.Metrics, "resource_metrics": model.Metrics,
+		"resourceLogs": model.Logs, "resource_logs": model.Logs,
+	} {
+		if _, ok := top[key]; ok {
+			return sig, nil
+		}
+	}
+	if len(top) == 0 {
+		return model.Traces, nil
+	}
+	return "", errNotOTLP
+}
+
+func validItems(msg proto.Message) bool {
+	ok := true
+	switch m := msg.(type) {
+	case *coltracepb.ExportTraceServiceRequest:
+		model.WalkTraces(m, func(v *model.View) {
+			ok = ok && len(v.Span().GetTraceId()) == 16 && len(v.Span().GetSpanId()) == 8
+		})
+	case *colmetricspb.ExportMetricsServiceRequest:
+		for _, rm := range m.GetResourceMetrics() {
+			for _, sm := range rm.GetScopeMetrics() {
+				for _, x := range sm.GetMetrics() {
+					ok = ok && x.GetName() != "" && x.GetData() != nil
+				}
+			}
+		}
+	}
+	return ok
+}
+
+// hasUnknown reports whether m or a message inside it has unknown fields.
+func hasUnknown(m protoreflect.Message) bool {
+	if len(m.GetUnknown()) > 0 {
+		return true
+	}
+	found := false
+	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		switch {
+		case fd.IsList() && fd.Message() != nil:
+			l := v.List()
+			for i := 0; i < l.Len() && !found; i++ {
+				found = hasUnknown(l.Get(i).Message())
+			}
+		case fd.IsMap():
+		case fd.Message() != nil:
+			found = hasUnknown(v.Message())
+		}
+		return !found
+	})
+	return found
 }
