@@ -70,7 +70,7 @@ func TestLimitsAPI(t *testing.T) {
 // puts back the limits of the file.
 func TestLimitsSaveAndReload(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "osk.yaml")
-	if err := os.WriteFile(path, []byte("limits:\n  max_attributes: 64\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(localReceivers+"limits:\n  max_attributes: 64\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := config.Load(path)
@@ -95,7 +95,7 @@ func TestLimitsSaveAndReload(t *testing.T) {
 	if err != nil || again.Limits.MaxAttributes != 32 {
 		t.Fatalf("saved limits %+v %v", again.Limits, err)
 	}
-	if err := os.WriteFile(path, []byte("limits:\n  max_metric_labels: 27\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(localReceivers+"limits:\n  max_metric_labels: 27\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if code, out := postJSON(t, srv.URL+"/api/v1/config/reload", map[string]any{}); code != http.StatusOK {

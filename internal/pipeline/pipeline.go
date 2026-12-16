@@ -20,6 +20,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/sampling"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
@@ -52,6 +53,7 @@ type Pipeline struct {
 	Cardinality *cardinality.Tracker
 
 	procs   atomic.Pointer[transform.Chain]
+	sampler atomic.Pointer[sampling.Sampler]
 	jobs    chan job
 	dropped atomic.Uint64
 	wg      sync.WaitGroup
@@ -105,6 +107,9 @@ func (p *Pipeline) Handle(
 	fwdMsg, fwdRaw := msg, raw
 	if !meta.SelfTelemetry {
 		fwdMsg, fwdRaw = p.process(sig, msg, raw, req)
+		if fwdMsg != nil {
+			fwdMsg, fwdRaw = p.sample(sig, fwdMsg, fwdRaw, req)
+		}
 	}
 	p.Requests[sig].Add(req)
 	switch {
@@ -214,4 +219,7 @@ func (p *Pipeline) inspect(j job) {
 func (p *Pipeline) Close() {
 	close(p.jobs)
 	p.wg.Wait()
+	if s := p.sampler.Load(); s != nil {
+		s.Close() // forwards the traces that it keeps
+	}
 }

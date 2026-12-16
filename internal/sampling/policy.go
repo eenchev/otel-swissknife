@@ -174,3 +174,19 @@ func child(n *yaml.Node, key string) *yaml.Node {
 	}
 	return nil
 }
+
+// PolicyMaps reads policies from YAML in the same forms as Parse, and
+// returns them as plain maps for the config.
+func PolicyMaps(text string) ([]map[string]any, error) {
+	if _, err := Parse(text); err != nil {
+		return nil, err
+	}
+	var root yaml.Node
+	_ = yaml.Unmarshal([]byte(text), &root) // Parse checked it
+	node, _ := policiesNode(root.Content[0])
+	var out []map[string]any
+	if err := node.Decode(&out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

@@ -162,6 +162,10 @@ var readTools = []tool{
 		},
 	},
 	{
+		name: "get_sampling", title: "Forwarding sampling", method: http.MethodGet, path: "/sampling",
+		desc: "The head and tail sampling of the forwarded traces, with counters. null means off.",
+	},
+	{
 		name: "get_limits", title: "Backend limits", method: http.MethodGet, path: "/limits",
 		desc: "The backend limits that the checks look for. A missing key is off.",
 	},
@@ -301,6 +305,14 @@ var writeTools = []tool{
 		desc: "Replace the OTTL transform and filter steps of the pipeline. Check them first with lint_ottl " +
 			"and preview_processors.",
 		params: []param{bodyParam("The steps: {\"processors\": [...]}.")},
+	},
+	{
+		name: "set_sampling", title: "Set forwarding sampling", write: true, destructive: true,
+		method: http.MethodPut, path: "/sampling",
+		desc: "Replace the sampling of the forwarded traces. head: {sampling_percentage, hash_salt}; tail: " +
+			"{decision_wait, num_traces, policies_yaml} with Collector tail_sampling policies. Omit a stage to turn " +
+			"it off. Test tail policies first with simulate_tail_sampling.",
+		params: []param{bodyParam("The sampling, for example {\"head\": {\"sampling_percentage\": 25}}.")},
 	},
 	{
 		name: "set_limits", title: "Set backend limits", write: true, method: http.MethodPut, path: "/limits",

@@ -4,7 +4,7 @@ This document is part of the [OTEL swissknife design](DESIGN.md). It tells how t
 
 ## Purpose
 
-Tail-sampling policies are difficult to test. A wrong policy can drop the traces that you need, or keep too many traces. The simulator runs your policies on traces that the proxy captured. It shows which traces the Collector would keep, and the decision of each policy. The simulator does not change the data or the forwarding.
+Tail-sampling policies are difficult to test. A wrong policy can drop the traces that you need, or keep too many traces. The simulator runs your policies on traces that the proxy captured. It shows which traces the Collector would keep, and the decision of each policy. The simulator does not change the data or the forwarding. To use the policies on the forwarded traces, see [Sampling](sampling.md).
 
 ## How to use it
 

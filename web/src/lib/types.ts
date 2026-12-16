@@ -335,25 +335,6 @@ export interface Limits {
   max_log_body_size?: string | number;
 }
 
-export interface SamplingReport {
-  traces: number;
-  spans: number;
-  sampled_traces: number;
-  sampled_spans: number;
-  policies: { name: string; type: string; decisions: Record<string, number> }[];
-  warnings: string[];
-  items: {
-    trace_id: string;
-    service: string;
-    root: string;
-    spans: number;
-    duration_ms: number;
-    sampled: boolean;
-    partial: boolean;
-    decisions: string[];
-  }[];
-}
-
 export interface CheckReport {
   issues: CheckIssue[];
   checked: number;

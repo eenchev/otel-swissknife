@@ -3,7 +3,10 @@ package api
 import (
 	"net/http"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/sampling"
 )
@@ -48,4 +51,57 @@ func (s *Server) simulateSampling(r *http.Request) (any, error) {
 		page = sess.Find(capture.Query{Limit: 1000, Before: page.NextBefore})
 	}
 	return sampling.Simulate(policies, recs, sampling.Options{Limit: b.Limit, Only: b.Only})
+}
+
+// samplingBody is the head and tail sampling of the forwarding path. The
+// tail policies are YAML text, as in the Collector.
+type samplingBody struct {
+	Head *config.HeadSampling `json:"head"`
+	Tail *tailBody            `json:"tail"`
+	// Stats is only in answers.
+	Stats *sampling.Stats `json:"stats,omitempty"`
+}
+
+type tailBody struct {
+	DecisionWait config.Duration `json:"decision_wait"`
+	NumTraces    int             `json:"num_traces"`
+	PoliciesYAML string          `json:"policies_yaml"`
+}
+
+func (s *Server) getSampling(*http.Request) (any, error) {
+	smp := s.P.Sampler()
+	b := samplingBody{}
+	if smp == nil {
+		return b, nil
+	}
+	cfg := smp.Config()
+	st := smp.Stats()
+	b.Head, b.Stats = cfg.Head, &st
+	if t := cfg.Tail; t != nil {
+		y, err := yaml.Marshal(map[string]any{"policies": t.Policies})
+		if err != nil {
+			return nil, err
+		}
+		b.Tail = &tailBody{DecisionWait: t.DecisionWait, NumTraces: t.NumTraces, PoliciesYAML: string(y)}
+	}
+	return b, nil
+}
+
+func (s *Server) updateSampling(r *http.Request) (any, error) {
+	var b samplingBody
+	if err := decode(r, &b); err != nil {
+		return nil, err
+	}
+	cfg := config.Sampling{Head: b.Head}
+	if t := b.Tail; t != nil {
+		ps, err := sampling.PolicyMaps(t.PoliciesYAML)
+		if err != nil {
+			return nil, badRequest(err)
+		}
+		cfg.Tail = &config.TailSampling{DecisionWait: t.DecisionWait, NumTraces: t.NumTraces, Policies: ps}
+	}
+	if err := s.P.SetSampling(cfg); err != nil {
+		return nil, badRequest(err)
+	}
+	return s.getSampling(r)
 }
