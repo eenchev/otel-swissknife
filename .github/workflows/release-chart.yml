@@ -135,5 +135,5 @@ jobs:
             gh release edit "${GITHUB_REF_NAME}" --notes-file "$RUNNER_TEMP/release-notes.md"
           else
             gh release create "${GITHUB_REF_NAME}" dist/*.tgz --verify-tag --latest=false \
-              --notes-file "$RUNNER_TEMP/release-notes.md" --title "Chart ${VERSION}"
+              --notes-file "$RUNNER_TEMP/release-notes.md" --title "otel-swissknife chart ${VERSION}"
           fi
