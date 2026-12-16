@@ -4,9 +4,11 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { ErrorBanner, Loading, Pill } from "../components/ui";
+import { LintEditor } from "../components/lintEditor";
 import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { inputChecked, inputValue, usePoll } from "../lib/hooks";
+import { useOTTLLint } from "../lib/ottlLint";
 import type { Processor, ProcessorList, StepStatus, StepType } from "../lib/processors";
 import { clean, move, newStep, toConfig } from "../lib/processors";
 import { SIGNALS, SIGNAL_TITLES, type Signal } from "../lib/types";
@@ -80,6 +82,7 @@ function StepCard(props: StepProps): JSX.Element {
   const { p, status: st, contexts, onChange } = props;
   const filter = p.type === "filter";
   const text = (filter ? p.conditions : p.statements) ?? [];
+  const marks = useOTTLLint(p.type, p.signal, p.context ?? contexts[0] ?? "", text);
   return (
     <div class="card">
       <StepHead {...props} />
@@ -115,13 +118,12 @@ function StepCard(props: StepProps): JSX.Element {
       </div>
       <label class="field">
         {filter ? "Conditions: drop the item when any line is true" : "Statements, run in order"}
-        <textarea
+        <LintEditor
           rows={Math.max(3, text.length + 1)}
-          spellcheck={false}
-          class="mono"
           value={text.join("\n")}
-          onInput={(e) => {
-            const l = inputValue(e).split("\n");
+          marks={marks}
+          onInput={(v) => {
+            const l = v.split("\n");
             onChange(filter ? { ...p, conditions: l } : { ...p, statements: l });
           }}
         />

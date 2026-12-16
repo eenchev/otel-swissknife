@@ -21,6 +21,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Trace view](trace-view.md) | waterfall, log and trace correlation, exemplars |
 | [Protocol bridges](protocol-bridges.md) | Zipkin, Jaeger and Prometheus remote write changed to OTLP |
 | [Transforms and filters](transforms-and-filters.md) | OTTL steps that change and filter the forwarded data, with a test on captured items |
+| [Collector config lint](collector-lint.md) | Collector config and OTTL checks with underlines in the editor |
 | [Record and replay](replay.md) | replay captures with speed, rate, time shift and loops |
 | [Config reload and endpoint lock](config-reload.md) | identity from the file only, reload by SIGHUP or HTTP |
 | [Capture storage](storage.md) | file, SQLite and S3-compatible stores for persisted captures |

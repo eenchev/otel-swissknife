@@ -1,0 +1,48 @@
+package e2e
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestLintAPI(t *testing.T) {
+	n := start(t, "async")
+	base := n.api.URL + "/api/v1"
+	var out struct {
+		Diagnostics []struct {
+			Index    int
+			Severity string
+			Message  string
+			Line     int
+		}
+	}
+	code, body := postJSON(t, base+"/lint/collector", map[string]string{"config": "exporters:\n  logging:\n"})
+	if err := json.Unmarshal(body, &out); err != nil || code != http.StatusOK {
+		t.Fatalf("collector: %d %s", code, body)
+	}
+	if len(out.Diagnostics) != 2 || out.Diagnostics[1].Line != 2 || out.Diagnostics[1].Severity != "warning" {
+		t.Errorf("collector %+v", out)
+	}
+	code, body = postJSON(t, base+"/lint/collector", map[string]string{"config": strings.Repeat("a", 1<<20+1)})
+	if code != http.StatusBadRequest {
+		t.Errorf("large: %d %s", code, body)
+	}
+	code, body = postJSON(t, base+"/lint/ottl", map[string]any{
+		"type": "filter", "signal": "logs", "exprs": []string{`severity_number > 9`, "", `body ==`},
+	})
+	out.Diagnostics = nil
+	if err := json.Unmarshal(body, &out); err != nil || code != http.StatusOK {
+		t.Fatalf("ottl: %d %s", code, body)
+	}
+	if len(out.Diagnostics) != 1 || out.Diagnostics[0].Index != 2 || strings.Contains(out.Diagnostics[0].Message, "unable to parse") {
+		t.Errorf("ottl %+v", out)
+	}
+	if code, _ := postJSON(t, base+"/lint/ottl", map[string]any{"exprs": make([]string, 1001)}); code != http.StatusBadRequest {
+		t.Errorf("many: %d", code)
+	}
+	if code, _ := postJSON(t, base+"/lint/collector", "x"); code != http.StatusBadRequest {
+		t.Errorf("bad body: %d", code)
+	}
+}
