@@ -78,6 +78,9 @@ type Destination struct {
 	// primary mirrors cfg.Primary for the workers (cfg is guarded by the
 	// manager's lock).
 	primary atomic.Bool
+	// hists are the opt-in latency, payload and batch histograms (nil
+	// when off).
+	hists atomic.Pointer[destHists]
 }
 
 type destStats struct {
@@ -238,6 +241,9 @@ func (d *Destination) sendOnce(p *Payload, attempt int) Outcome {
 	t0 := time.Now()
 	out := d.sender.send(ctx, p)
 	lat := time.Since(t0)
+	if h := d.hists.Load(); h != nil {
+		h.latency.observe(lat.Seconds())
+	}
 	d.st.latencySumUs.Add(numutil.U64(lat.Microseconds()))
 	d.st.latencyCount.Add(1)
 	out.Destination, out.Protocol = d.cfg.Name, d.cfg.Protocol
@@ -268,6 +274,10 @@ func (d *Destination) record(p *Payload, out Outcome) {
 	}
 	if p.Raw != nil {
 		d.st.bytes.Add(uint64(len(p.Raw)))
+	}
+	if h := d.hists.Load(); h != nil {
+		h.batch.observe(float64(p.Items))
+		h.payload.observe(float64(p.size()))
 	}
 }
 
@@ -306,6 +316,8 @@ type Status struct {
 	Health        string             `json:"health"` // ok, failing, idle, disabled
 	// Backends are the current endpoints of a load-balancing destination.
 	Backends []string `json:"backends,omitempty"`
+	// Histograms are set when destination stats are on.
+	Histograms *DestHistograms `json:"histograms,omitempty"`
 }
 
 func (d *Destination) status() Status {
@@ -321,6 +333,9 @@ func (d *Destination) status() Status {
 		SentItems:     d.st.sentItems.Load(),
 		FailedItems:   d.st.failedItems.Load(),
 		RejectedItems: d.st.rejectedItems.Load(),
+	}
+	if h := d.hists.Load(); h != nil {
+		s.Histograms = h.snapshot()
 	}
 	if n := d.st.latencyCount.Load(); n > 0 {
 		s.AvgLatencyMs = float64(d.st.latencySumUs.Load()) / float64(n) / 1000
@@ -370,6 +385,34 @@ type Manager struct {
 	dests map[string]*Destination
 	order []string
 	mode  string // primary | async
+	hists bool   // destination histograms on
+	// export puts the histograms in the self-metrics.
+	export atomic.Bool
+}
+
+// SetHistograms turns the latency, payload and batch histograms of every
+// destination on or off, and their export in the self-metrics. Turning
+// them on starts them empty.
+func (m *Manager) SetHistograms(on, export bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.hists = on
+	m.export.Store(on && export)
+	for _, d := range m.dests {
+		d.setHists(on)
+	}
+}
+
+// ExportHistograms reports whether the self-metrics include the
+// destination histograms.
+func (m *Manager) ExportHistograms() bool { return m.export.Load() }
+
+func (d *Destination) setHists(on bool) {
+	if !on {
+		d.hists.Store(nil)
+	} else if d.hists.Load() == nil {
+		d.hists.Store(newDestHists())
+	}
 }
 
 // NewManager starts the configured destinations.
@@ -419,6 +462,7 @@ func (m *Manager) Add(cfg config.Destination) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
+	d.setHists(m.hists)
 	if cfg.Primary {
 		m.clearPrimaryLocked(cfg.Name)
 	}
@@ -454,6 +498,7 @@ func (m *Manager) Update(name string, cfg config.Destination) (Status, error) {
 		d.stop()
 		return Status{}, ErrNotFound
 	}
+	d.setHists(m.hists)
 	if cfg.Primary {
 		m.clearPrimaryLocked(name)
 	}

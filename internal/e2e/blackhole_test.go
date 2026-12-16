@@ -2,11 +2,14 @@ package e2e
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -65,4 +68,28 @@ func TestNoDestinationsAnswersOK(t *testing.T) {
 		t.Fatalf("export with no destinations: %v", err)
 	}
 	eventually(t, "both spans counted", func() bool { return proxy.p.Stats.Get(model.Traces).Summary().Items == 2 })
+}
+
+// Opt-in destination histograms show in the status and, when exported, in /metrics.
+func TestDestinationHistograms(t *testing.T) {
+	proxy := start(t, "primary", config.Destination{Name: "hole", Type: config.TypeBlackhole})
+	proxy.p.Forward.SetHistograms(true, true)
+	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
+		t.Fatal(err)
+	}
+	var list struct{ Destinations []forwarder.Status }
+	getJSON(t, proxy.api.URL+"/api/v1/destinations", &list)
+	h := list.Destinations[0].Histograms
+	if h == nil || h.Latency.Count != 1 || h.Batch.Count != 1 || h.Batch.P50 == 0 {
+		t.Fatalf("histograms %+v", h)
+	}
+	res, err := http.Get(proxy.api.URL + "/metrics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(body), `otel_swissknife_destination_batch_items_bucket{destination="hole",protocol="blackhole",le="2"} 1`) {
+		t.Errorf("metrics:\n%s", body)
+	}
 }
