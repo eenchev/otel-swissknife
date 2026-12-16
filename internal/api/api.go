@@ -29,9 +29,11 @@ type Server struct {
 	P         *pipeline.Pipeline
 	Receivers *receiver.Receivers
 	Config    *config.Config // initial config, used for config export
-	Version   string
-	Revision  string
-	Composer  *compose.Sender
+	// File saves runtime changes back to the config file; nil disables it.
+	File     *config.File
+	Version  string
+	Revision string
+	Composer *compose.Sender
 	// MetricsPath serves Prometheus metrics there; empty disables it.
 	MetricsPath string
 	UI          fs.FS
@@ -83,6 +85,7 @@ func (s *Server) Handler() http.Handler {
 	h("PUT /api/v1/settings", s.updateSettings)
 	mux.HandleFunc("GET /api/v1/config", s.exportConfig)
 	s.composeRoutes(h)
+	s.configFileRoutes(h)
 
 	if s.MetricsPath != "" {
 		mux.HandleFunc("GET "+s.MetricsPath, s.metrics)
@@ -507,18 +510,7 @@ func (s *Server) updateSettings(r *http.Request) (any, error) {
 // exportConfig returns the current runtime state as a config file, with
 // header values redacted.
 func (s *Server) exportConfig(w http.ResponseWriter, r *http.Request) {
-	cfg := *s.Config
-	cfg.Receivers.GRPC = s.Receivers.Config(receiver.GRPC)
-	cfg.Receivers.HTTP = s.Receivers.Config(receiver.HTTP)
-	cfg.ResponseMode = s.P.Forward.Mode()
-	cfg.Destinations = s.P.Forward.Configs()
-	cfg.Captures = nil
-	for _, c := range s.P.Captures.List("") {
-		if !c.Tail {
-			cfg.Captures = append(cfg.Captures, c.Spec)
-		}
-	}
-	b, err := yaml.Marshal(cfg.Redacted())
+	b, err := yaml.Marshal(s.liveConfig().Redacted())
 	if err != nil {
 		writeErr(w, err)
 		return

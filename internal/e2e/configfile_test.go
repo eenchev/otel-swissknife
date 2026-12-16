@@ -1,0 +1,90 @@
+package e2e
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/compose"
+	"github.com/eenchev/otel-swissknife/internal/config"
+)
+
+type fileState struct {
+	Path     string `json:"path"`
+	Writable bool   `json:"writable"`
+	Modified bool   `json:"modified"`
+	Diff     []struct {
+		Op   string `json:"op"`
+		Text string `json:"text"`
+	} `json:"diff"`
+}
+
+func TestSaveAndReloadConfigFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "osk.yaml")
+	src := "# my proxy\nreceivers:\n  grpc: {listen: 127.0.0.1:0}\n  http: {listen: 127.0.0.1:0}\n" +
+		"destinations:\n  - name: hole\n    type: blackhole\n"
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := start(t, cfg.ResponseMode, cfg.Destinations...)
+	srv := httptest.NewServer((&api.Server{
+		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p}, File: config.NewFile(path),
+	}).Handler())
+	t.Cleanup(srv.Close)
+	base := srv.URL + "/api/v1"
+
+	var st fileState
+	getJSON(t, base+"/config/file", &st)
+	if st.Path != path || !st.Writable || st.Modified {
+		t.Fatalf("file state %+v", st)
+	}
+	if code, out := postJSON(t, base+"/destinations", httpDest("mirror", "http://127.0.0.1:1")); code != http.StatusOK {
+		t.Fatalf("add destination: %d %s", code, out)
+	}
+	getJSON(t, base+"/config/file", &st)
+	if !st.Modified || !hasLine(st, "+", "name: mirror") {
+		t.Fatalf("diff does not show the new destination: %+v", st.Diff)
+	}
+
+	if code, out := postJSON(t, base+"/config/save", map[string]any{}); code != http.StatusOK {
+		t.Fatalf("save: %d %s", code, out)
+	}
+	saved, _ := os.ReadFile(path)
+	if !strings.Contains(string(saved), "# my proxy") || !strings.Contains(string(saved), "name: mirror") {
+		t.Errorf("saved file:\n%s", saved)
+	}
+
+	// The file is edited by hand: saving is a conflict, reloading applies it.
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := postJSON(t, base+"/config/save", map[string]any{}); code != http.StatusConflict {
+		t.Errorf("save over a changed file: %d, want 409", code)
+	}
+	if code, out := postJSON(t, base+"/config/reload", map[string]any{}); code != http.StatusOK {
+		t.Fatalf("reload: %d %s", code, out)
+	}
+	if _, ok := n.p.Forward.Config("mirror"); ok {
+		t.Error("reload kept the destination the file does not have")
+	}
+	if _, ok := n.p.Forward.Config("hole"); !ok {
+		t.Error("reload lost the file's destination")
+	}
+}
+
+func hasLine(st fileState, op, text string) bool {
+	for _, l := range st.Diff {
+		if l.Op == op && strings.Contains(l.Text, text) {
+			return true
+		}
+	}
+	return false
+}

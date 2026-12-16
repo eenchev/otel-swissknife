@@ -227,3 +227,8 @@ pre.json {
 .banner.error { background: var(--bad-bg); color: var(--bad); }
 .empty { color: var(--text-muted); padding: 24px; text-align: center; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+pre.diff { max-height: 360px; overflow: auto; }
+pre.diff .add { background: var(--good-bg); color: var(--good); }
+pre.diff .del { background: var(--bad-bg); color: var(--bad); }
+.banner.ok { background: var(--good-bg); color: var(--good); }
