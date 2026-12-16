@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/cardinality"
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
@@ -44,6 +45,8 @@ type Pipeline struct {
 	Requests map[model.Signal]*flow.Log
 	// Checks has each signal's schema and semantic-convention issues.
 	Checks map[model.Signal]*checks.Checker
+	// Cardinality tracks the series and attribute values of every metric.
+	Cardinality *cardinality.Tracker
 
 	jobs    chan job
 	dropped atomic.Uint64
@@ -65,7 +68,8 @@ func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, request
 	p := &Pipeline{
 		Stats: st, Captures: cm, Forward: fm,
 		Requests: map[model.Signal]*flow.Log{}, Checks: map[model.Signal]*checks.Checker{},
-		jobs: make(chan job, 4096),
+		Cardinality: cardinality.New(),
+		jobs:        make(chan job, 4096),
 	}
 	for _, s := range model.AllSignals {
 		p.Requests[s] = flow.NewLog(requestLog)
@@ -128,9 +132,11 @@ func (p *Pipeline) worker() {
 func (p *Pipeline) inspect(j job) {
 	rec := p.Stats.Get(j.sig).Begin(j.req.Transport, j.req.Bytes)
 	chk := p.Checks[j.sig].Begin()
+	card := p.Cardinality.Begin()
 	fn := func(v *model.View) {
 		rec.Item(v)
 		chk.Item(v)
+		card.Item(v)
 		if !j.noCapture {
 			p.Captures.Offer(v, j.req)
 		}

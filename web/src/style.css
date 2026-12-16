@@ -674,3 +674,11 @@ pre.diff .del {
   background: var(--good-bg);
   color: var(--good);
 }
+
+.chip {
+  display: inline-block;
+  margin: 1px 4px 1px 0;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}

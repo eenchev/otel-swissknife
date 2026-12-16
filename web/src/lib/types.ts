@@ -295,3 +295,31 @@ export interface CheckReport {
   checked: number;
   overflow: number;
 }
+
+export interface CardMetric {
+  name: string;
+  type: string;
+  points: number;
+  series: number;
+  series_capped: boolean;
+  attributes: number;
+  last_seen: string;
+}
+
+export interface CardOverview {
+  metrics: CardMetric[];
+  dropped: number;
+  since: string;
+}
+
+export interface CardAttribute {
+  key: string;
+  resource: boolean;
+  distinct: number;
+  capped: boolean;
+  top: { value: string; points: number }[];
+}
+
+export interface CardDetail extends CardMetric {
+  keys: CardAttribute[];
+}
