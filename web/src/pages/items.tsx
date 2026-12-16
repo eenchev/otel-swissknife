@@ -1,0 +1,270 @@
+// The item browser of a capture: search, a table and the selected item.
+import type { JSX } from "preact";
+import { useState } from "preact/hooks";
+
+import { Check, ErrorBanner, Pill } from "../components/ui";
+import { api } from "../lib/api";
+import { fmtNum, fmtTime, show } from "../lib/format";
+import { inputValue, useDebounced, usePoll } from "../lib/hooks";
+import type { Attrs, CaptureInfo, CapturedItem, ItemPage, Signal } from "../lib/types";
+import { ItemDetail } from "./itemDetail";
+import { StatusSelect } from "./requests";
+
+type Column = readonly [string, (r: CapturedItem) => string];
+
+function metricValue(it: Attrs): string {
+  if (typeof it.value === "number") {
+    return fmtNum(it.value, 2);
+  }
+  if (typeof it.count === "number") {
+    const sum = typeof it.sum === "number" ? " · sum " + fmtNum(it.sum, 2) : "";
+    return `count ${fmtNum(it.count)}${sum}`;
+  }
+  return "–";
+}
+
+export function attrsShort(a: unknown): string {
+  if (typeof a !== "object" || a === null) {
+    return "";
+  }
+  return Object.entries(a)
+    .slice(0, 4)
+    .map(([k, v]) => `${k}=${show(v)}`)
+    .join(" ");
+}
+
+function duration(it: Attrs): string {
+  return typeof it.duration_ms === "number" ? it.duration_ms.toFixed(2) + " ms" : "–";
+}
+
+function statusCode(it: Attrs): string {
+  const s = it.status as { code?: string } | undefined;
+  return s?.code ?? "";
+}
+
+const COLUMNS: Record<Signal, Column[]> = {
+  traces: [
+    ["Span", (r) => r.name],
+    ["Kind", (r) => r.type],
+    ["Duration", (r) => duration(r.item)],
+    ["Status", (r) => statusCode(r.item)],
+  ],
+  metrics: [
+    ["Metric", (r) => r.name],
+    ["Type", (r) => r.type],
+    ["Value", (r) => metricValue(r.item)],
+    ["Attributes", (r) => attrsShort(r.item.attributes)],
+  ],
+  logs: [
+    ["Severity", (r) => (typeof r.item.severity_text === "string" ? r.item.severity_text : r.type)],
+    ["Body", (r) => r.name],
+    ["Attributes", (r) => attrsShort(r.item.attributes)],
+  ],
+};
+
+function backend(r: CapturedItem): [string, string] {
+  if (!r.request) {
+    return ["", "?"];
+  }
+  return [r.request.status, r.request.status === "none" ? "–" : r.request.status];
+}
+
+interface Query {
+  q: string;
+  status: string;
+  errorsOnly: boolean;
+  traceId: string;
+}
+
+function itemsPath(id: string, f: Query): string {
+  const p = new URLSearchParams({ limit: "200" });
+  if (f.q) {
+    p.set("q", f.q);
+  }
+  if (f.status) {
+    p.set("status", f.status);
+  }
+  if (f.errorsOnly) {
+    p.set("errors", "1");
+  }
+  if (f.traceId) {
+    p.set("trace_id", f.traceId);
+  }
+  return `/captures/${id}/items?${p.toString()}`;
+}
+
+function ItemTable(props: {
+  items: CapturedItem[];
+  signal: Signal;
+  sel: number | undefined;
+  onOpen: (r: CapturedItem) => void;
+}): JSX.Element {
+  const cols = COLUMNS[props.signal];
+  return (
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Received</th>
+            <th>Service</th>
+            {cols.map(([l]) => (
+              <th key={l}>{l}</th>
+            ))}
+            <th>Backend</th>
+          </tr>
+        </thead>
+        <tbody>
+          {props.items.map((r) => {
+            const [state, text] = backend(r);
+            return (
+              <tr
+                key={r.seq}
+                class={props.sel === r.seq ? "clickable selected" : "clickable"}
+                onClick={() => {
+                  props.onOpen(r);
+                }}
+              >
+                <td class="mono">{fmtTime(r.captured)}</td>
+                <td class="small trunc">{r.service ?? "–"}</td>
+                {cols.map(([l, f]) => (
+                  <td
+                    key={l}
+                    class="small trunc"
+                    style={r.error ? { color: "var(--bad)" } : undefined}
+                  >
+                    {f(r)}
+                  </td>
+                ))}
+                <td>
+                  <Pill state={state}>{text}</Pill>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Toolbar(props: {
+  signal: Signal;
+  f: Query;
+  set: (p: Partial<Query>) => void;
+}): JSX.Element {
+  const { signal, f, set } = props;
+  return (
+    <div class="inline">
+      <input
+        type="search"
+        placeholder="Search text in items…"
+        value={f.q}
+        style={{ width: "240px" }}
+        onInput={(e) => {
+          set({ q: inputValue(e) });
+        }}
+      />
+      {signal !== "metrics" && (
+        <input
+          placeholder="trace id"
+          class="mono"
+          value={f.traceId}
+          style={{ width: "150px" }}
+          onInput={(e) => {
+            set({ traceId: inputValue(e).trim() });
+          }}
+        />
+      )}
+      <StatusSelect
+        value={f.status}
+        any="any backend answer"
+        onChange={(status) => {
+          set({ status });
+        }}
+      />
+      {signal !== "metrics" && (
+        <Check
+          checked={f.errorsOnly}
+          onChange={(errorsOnly) => {
+            set({ errorsOnly });
+          }}
+        >
+          errors only
+        </Check>
+      )}
+    </div>
+  );
+}
+
+function emptyText(c: CaptureInfo): string {
+  return c.matched || c.buffered
+    ? "Nothing matches the search."
+    : "Nothing captured yet. Items that pass the filter show up here.";
+}
+
+export function ItemBrowser(props: {
+  capture: CaptureInfo;
+  signal: Signal;
+  live: boolean;
+}): JSX.Element {
+  const { capture, signal, live } = props;
+  const [f, setF] = useState<Query>({ q: "", status: "", errorsOnly: false, traceId: "" });
+  const [open, setOpen] = useState<CapturedItem | null>(null);
+  const [follow, setFollow] = useState(true);
+  const q = useDebounced(f.q, 300);
+  const query = { ...f, q };
+  const [page, err] = usePoll(
+    () => api<ItemPage>(itemsPath(capture.id, query)),
+    [capture.id, q, f.status, f.errorsOnly, f.traceId],
+    2000,
+    live && follow,
+  );
+  const set = (p: Partial<Query>): void => {
+    setF({ ...f, ...p });
+  };
+  const items = page?.items ?? [];
+  const sel = open ? (items.find((r) => r.seq === open.seq) ?? open) : null;
+  return (
+    <div class="split">
+      <div class="card flush">
+        <div class="head">
+          <Toolbar signal={signal} f={f} set={set} />
+          <div class="inline">
+            <span class="hint">
+              {page ? `${String(items.length)} shown of ${String(page.total)} kept` : ""}
+            </span>
+            <Check checked={follow} onChange={setFollow}>
+              auto-refresh
+            </Check>
+          </div>
+        </div>
+        <ErrorBanner text={err} />
+        {items.length === 0 ? (
+          <div class="empty">{emptyText(capture)}</div>
+        ) : (
+          <ItemTable items={items} signal={signal} sel={sel?.seq} onOpen={setOpen} />
+        )}
+        {page?.next_before ? (
+          <div class="hint" style={{ padding: "10px 16px" }}>
+            Showing the newest 200. Narrow the search to see older items.
+          </div>
+        ) : null}
+      </div>
+      <div class="card detail">
+        {sel ? (
+          <ItemDetail
+            r={sel}
+            capture={capture}
+            onTrace={(traceId) => {
+              set({ traceId });
+            }}
+          />
+        ) : (
+          <div class="empty">
+            Select an item to see its attributes, resource, request and what each backend answered.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

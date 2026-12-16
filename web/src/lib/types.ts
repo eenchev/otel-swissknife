@@ -1,0 +1,264 @@
+// Shapes of the JSON the proxy's API returns (internal/api).
+
+export const SIGNALS = ["traces", "metrics", "logs"] as const;
+export type Signal = (typeof SIGNALS)[number];
+export const SIGNAL_TITLES: Record<Signal, string> = {
+  traces: "Traces",
+  metrics: "Metrics",
+  logs: "Logs",
+};
+
+export function isSignal(s: string): s is Signal {
+  return (SIGNALS as readonly string[]).includes(s);
+}
+
+export type Attrs = Record<string, unknown>;
+
+export interface HistoryPoint {
+  t: number;
+  items: number;
+  requests: number;
+  bytes: number;
+  errors: number;
+}
+
+export interface SignalSummary {
+  signal: Signal;
+  item_noun: string;
+  last_seen?: string;
+  items_per_sec: number;
+  requests_per_sec: number;
+  items: number;
+  error_items: number;
+  rejected: number;
+  bytes: number;
+  history: HistoryPoint[];
+}
+
+export interface Count {
+  key: string;
+  count: number;
+}
+
+export interface SignalDetail extends SignalSummary {
+  bytes_per_sec: number;
+  requests: number;
+  by_transport: Record<string, number>;
+  top_names: Count[];
+  top_services: Count[];
+  types: Count[];
+}
+
+export interface AttrStat {
+  key: string;
+  count: number;
+  values: Count[];
+}
+
+export interface AttrStats {
+  resource: AttrStat[];
+  item: AttrStat[];
+}
+
+export interface Listener {
+  listen: string;
+  max_request_mib: number;
+  disabled?: boolean;
+}
+
+export interface ReceiverStatus {
+  kind: "grpc" | "http";
+  running: boolean;
+  address?: string;
+  error?: string;
+  config: Listener;
+}
+
+export interface LoadBalance {
+  routing: string;
+  endpoints?: string[];
+  dns?: string;
+}
+
+export interface DestConfig {
+  name: string;
+  type?: string;
+  endpoint: string;
+  protocol: string;
+  signals: Signal[];
+  primary: boolean;
+  disabled?: boolean;
+  tls: { insecure?: boolean; insecure_skip_verify?: boolean };
+  headers: Record<string, string>;
+  forward_headers: string[] | string;
+  compression: string;
+  timeout: string;
+  queue: { size: number; workers: number };
+  retry: { enabled: boolean | null };
+  loadbalance?: LoadBalance;
+}
+
+export interface DestStatus {
+  config: DestConfig;
+  health: string;
+  backends?: string[];
+  last_error?: string;
+  last_error_at?: string;
+  sent_requests: number;
+  sent_items: number;
+  failed_requests: number;
+  rejected_items: number;
+  dropped_requests: number;
+  retries: number;
+  queue_depth: number;
+  queue_capacity: number;
+  avg_latency_ms: number;
+}
+
+export interface Rule {
+  field: string;
+  op: string;
+  value?: string;
+  values?: string[];
+}
+
+export interface Sampling {
+  mode?: string;
+  percent?: number | string;
+  per_second?: number | string;
+  burst?: number | string;
+  key?: string;
+  max_per_key?: number | string;
+  window?: string;
+  max_items_per_request?: number | string;
+}
+
+export interface CaptureSpec {
+  id?: string;
+  name: string;
+  signal: Signal;
+  match: Rule[];
+  any: Rule[];
+  limits: { max_items?: number; stop_when_full?: boolean };
+  sampling?: Sampling;
+  persist?: boolean;
+}
+
+export interface CaptureInfo extends CaptureSpec {
+  id: string;
+  tail: boolean;
+  paused: boolean;
+  matched: number;
+  buffered: number;
+  capacity: number;
+  kept_ratio: number;
+}
+
+export interface Overview {
+  mode: string;
+  inspection: { dropped: number };
+  signals: SignalSummary[];
+  destinations: DestStatus[];
+  receivers: ReceiverStatus[];
+  captures: CaptureInfo[];
+}
+
+export interface DestAnswer {
+  destination: string;
+  state: string;
+  code?: string;
+  latency_ms?: number;
+  attempts: number;
+  rejected?: number;
+  error?: string;
+}
+
+export interface RequestInfo {
+  id: number;
+  signal: Signal;
+  received: string;
+  transport: string;
+  peer?: string;
+  user_agent?: string;
+  items: number;
+  bytes: number;
+  status: string;
+  destinations: DestAnswer[];
+  headers?: Record<string, string>;
+}
+
+export interface CapturedItem {
+  seq: number;
+  signal: Signal;
+  captured: string;
+  service?: string;
+  name: string;
+  type: string;
+  error?: boolean;
+  trace_id?: string;
+  item: Attrs;
+  resource: Attrs;
+  scope: { name?: string; version?: string; attributes?: Attrs };
+  request?: RequestInfo;
+}
+
+export interface ItemPage {
+  items: CapturedItem[];
+  total: number;
+  next_before?: number;
+}
+
+export interface Meta {
+  fields: string[];
+  ops: string[];
+  types: string[];
+}
+
+export interface ComposeLoad {
+  signal: Signal;
+  otlp: string;
+  items?: number;
+}
+
+export interface Attempt {
+  seq: number;
+  state: string;
+  code?: string;
+  latency_ms: number;
+  request_id?: number;
+  rejected?: number;
+  partial_message?: string;
+  error?: string;
+  response_body?: string;
+}
+
+export interface SendResult {
+  id: number;
+  at: string;
+  origin: string;
+  signal: Signal;
+  items: number;
+  bytes: number;
+  route: string;
+  target: string;
+  protocol?: string;
+  url?: string;
+  attempts: Attempt[];
+  headers?: Record<string, string>;
+  reproduce?: string;
+  body: string;
+}
+
+export interface DiffLine {
+  op: " " | "+" | "-";
+  text: string;
+}
+
+export interface ConfigFile {
+  path: string;
+  writable: boolean;
+  reason?: string;
+  changed_on_disk: boolean;
+  modified: boolean;
+  diff: DiffLine[];
+}

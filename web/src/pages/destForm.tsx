@@ -1,0 +1,199 @@
+// Adding and editing a destination: an OTLP backend or a black hole.
+import type { JSX } from "preact";
+import { useState } from "preact/hooks";
+
+import { ErrorBanner } from "../components/ui";
+import { api, message } from "../lib/api";
+import { parseHeaders, splitList } from "../lib/format";
+import { inputValue } from "../lib/hooks";
+import type { DestConfig, LoadBalance } from "../lib/types";
+import { SIGNALS } from "../lib/types";
+import type { LBForm } from "./otlpFields";
+import { OTLPFields, PrimaryCheck } from "./otlpFields";
+
+function blank(): DestConfig {
+  return {
+    name: "",
+    endpoint: "",
+    protocol: "grpc",
+    signals: [...SIGNALS],
+    primary: false,
+    tls: { insecure: true },
+    headers: {},
+    forward_headers: [],
+    compression: "none",
+    timeout: "10s",
+    queue: { size: 1000, workers: 4 },
+    retry: { enabled: null },
+  };
+}
+
+function lbForm(spec: DestConfig | null): LBForm {
+  const lb = spec?.loadbalance;
+  return {
+    on: !!lb,
+    routing: lb?.routing ?? "trace_id",
+    dns: lb?.dns ?? "",
+    endpointsText: (lb?.endpoints ?? []).join("\n"),
+  };
+}
+
+function headersText(spec: DestConfig | null): string {
+  return Object.entries(spec?.headers ?? {})
+    .map(([k, v]) => `${k}: ${v}`)
+    .join("\n");
+}
+
+// toBody builds what the API takes from the form, or an error text.
+export function toBody(
+  f: DestConfig,
+  lb: LBForm,
+  headers: string,
+  spec: DestConfig | null,
+): DestConfig | string {
+  if (f.type === "blackhole") {
+    return {
+      name: f.name,
+      type: "blackhole",
+      signals: f.signals,
+      primary: f.primary,
+    } as DestConfig;
+  }
+  const body: DestConfig = { ...f, headers: parseHeaders(headers) };
+  delete body.loadbalance;
+  if (typeof body.forward_headers === "string") {
+    body.forward_headers = splitList(body.forward_headers, ",");
+  }
+  if (!lb.on) {
+    return body;
+  }
+  const balance: LoadBalance = { routing: lb.routing };
+  if (lb.dns) {
+    balance.dns = lb.dns;
+  } else {
+    balance.endpoints = splitList(lb.endpointsText, "\n");
+    if (!balance.endpoints.length) {
+      return "Load balancing needs endpoints or a DNS name";
+    }
+  }
+  body.loadbalance = balance;
+  if (spec?.loadbalance && body.endpoint === spec.endpoint) {
+    body.endpoint = "";
+  }
+  return body;
+}
+
+interface Props {
+  spec: DestConfig | null;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
+  const [f, setF] = useState<DestConfig>(() => (spec ? structuredClone(spec) : blank()));
+  const [lb, setLb] = useState<LBForm>(() => lbForm(spec));
+  const [headers, setHeaders] = useState(() => headersText(spec));
+  const [error, setError] = useState<string | null>(null);
+  const set = (p: Partial<DestConfig>): void => {
+    setF({ ...f, ...p });
+  };
+  const save = async (): Promise<void> => {
+    setError(null);
+    const body = toBody(f, lb, headers, spec);
+    if (typeof body === "string") {
+      setError(body);
+      return;
+    }
+    try {
+      const path = spec ? `/destinations/${spec.name}` : "/destinations";
+      await api(path, { method: spec ? "PUT" : "POST", body });
+      onSaved();
+    } catch (e) {
+      setError(message(e));
+    }
+  };
+  return (
+    <div class="card">
+      <div class="head">
+        <h3>{spec ? "Edit " + spec.name : "Add destination"}</h3>
+        <button class="ghost" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      <div class="stack">
+        <NameType f={f} set={set} editing={!!spec} />
+        {f.type === "blackhole" ? (
+          <BlackholeFields f={f} set={set} />
+        ) : (
+          <OTLPFields
+            f={f}
+            set={set}
+            lb={lb}
+            setLb={setLb}
+            headers={headers}
+            setHeaders={setHeaders}
+          />
+        )}
+        {spec && (
+          <div class="hint">
+            Saving restarts the destination; requests still queued for it are dropped. Header values
+            shown as &lt;redacted&gt; keep their current value.
+          </div>
+        )}
+        <ErrorBanner text={error} />
+        <div class="inline">
+          <button class="primary" onClick={() => void save()}>
+            {spec ? "Save" : "Add"}
+          </button>
+          <button onClick={onClose}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type Set = (p: Partial<DestConfig>) => void;
+
+function NameType({ f, set, editing }: { f: DestConfig; set: Set; editing: boolean }): JSX.Element {
+  return (
+    <div class="form-grid">
+      <label class="field">
+        Name
+        <input
+          value={f.name}
+          disabled={editing}
+          placeholder="e.g. prod-collector"
+          onInput={(e) => {
+            set({ name: inputValue(e) });
+          }}
+        />
+      </label>
+      <label class="field">
+        Type
+        <select
+          value={f.type ?? ""}
+          onChange={(e) => {
+            set({ type: inputValue(e) });
+          }}
+        >
+          <option value="">OTLP backend</option>
+          <option value="blackhole">black hole (send nothing, always answer OK)</option>
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function BlackholeFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
+  return (
+    <>
+      <div class="hint">
+        A black hole accepts everything and sends nothing. As primary, exporters always get OK; data
+        is still counted and captured.
+      </div>
+      <div class="inline">
+        <PrimaryCheck f={f} set={set} />
+      </div>
+    </>
+  );
+}

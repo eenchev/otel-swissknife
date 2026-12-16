@@ -1,0 +1,198 @@
+// Capture sessions of one signal: pick one, manage it, browse its items.
+import type { JSX } from "preact";
+import { useEffect, useState } from "preact/hooks";
+
+import { ErrorBanner, Pill } from "../components/ui";
+import { api } from "../lib/api";
+import { openInComposer } from "../lib/compose";
+import { describeFilter, describeSampling } from "../lib/filters";
+import { fmtNum } from "../lib/format";
+import { usePoll } from "../lib/hooks";
+import type { CaptureInfo, Signal } from "../lib/types";
+import { CaptureForm } from "./captureForm";
+import { ItemBrowser } from "./items";
+
+function Chip(props: { c: CaptureInfo; active: boolean; onPick: () => void }): JSX.Element {
+  const { c } = props;
+  return (
+    <div class={props.active ? "capture-chip active" : "capture-chip"} onClick={props.onPick}>
+      <span class="name">
+        {c.name}
+        {c.paused && (
+          <>
+            {" "}
+            <Pill state="disabled">paused</Pill>
+          </>
+        )}
+      </span>
+      <span class="meta">
+        {c.tail ? "everything" : fmtNum(c.matched) + " matched"} · {c.buffered}/{c.capacity} kept
+      </span>
+    </div>
+  );
+}
+
+function summary(c: CaptureInfo, signal: Signal): string {
+  const base = c.tail
+    ? `Live tail: the last ${String(c.capacity)} ${signal} items, no filter.`
+    : describeFilter(c);
+  const kept =
+    c.matched && c.kept_ratio < 1 ? ` · kept ${(c.kept_ratio * 100).toFixed(1)}% of matches` : "";
+  return base + describeSampling(c.sampling) + kept + (c.persist ? " · persisted" : "");
+}
+
+interface HeaderProps {
+  cur: CaptureInfo;
+  signal: Signal;
+  act: (action: string) => void;
+  onEdit: () => void;
+  onDeleted: () => void;
+}
+
+function CaptureHeader({ cur, signal, act, onEdit, onDeleted }: HeaderProps): JSX.Element {
+  const remove = async (): Promise<void> => {
+    if (confirm("Delete capture " + cur.name + "?")) {
+      await api(`/captures/${cur.id}`, { method: "DELETE" });
+      onDeleted();
+    }
+  };
+  return (
+    <div class="card">
+      <div class="spread">
+        <div>
+          <h3>{cur.name}</h3>
+          <div class="hint">{summary(cur, signal)}</div>
+        </div>
+        <div class="inline">
+          <button
+            onClick={() => {
+              act(cur.paused ? "resume" : "pause");
+            }}
+          >
+            {cur.paused ? "Resume" : "Pause"}
+          </button>
+          <button
+            onClick={() => {
+              act("clear");
+            }}
+          >
+            Clear
+          </button>
+          <a class="btn" href={`/api/v1/captures/${cur.id}/export`}>
+            Export JSONL
+          </a>
+          <button
+            title="Newest 1000 items as one request"
+            onClick={() => void openInComposer({ capture: cur.id, all: true })}
+          >
+            Edit & resend all
+          </button>
+          {!cur.tail && <button onClick={onEdit}>Edit</button>}
+          {!cur.tail && (
+            <button class="danger" onClick={() => void remove()}>
+              Delete
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CaptureList(props: {
+  list: CaptureInfo[];
+  cur: CaptureInfo | undefined;
+  onPick: (id: string) => void;
+  onNew: () => void;
+}): JSX.Element {
+  return (
+    <div class="spread">
+      <div class="capture-list">
+        {props.list.map((c) => (
+          <Chip
+            key={c.id}
+            c={c}
+            active={props.cur?.id === c.id}
+            onPick={() => {
+              props.onPick(c.id);
+            }}
+          />
+        ))}
+      </div>
+      <button class="primary" onClick={props.onNew}>
+        + New capture filter
+      </button>
+    </div>
+  );
+}
+
+type Editing = null | "new" | CaptureInfo;
+
+export function Captures(props: {
+  signal: Signal;
+  initial: string | null;
+  live: boolean;
+}): JSX.Element {
+  const { signal, initial, live } = props;
+  const tail = "tail-" + signal;
+  const [sel, setSel] = useState(initial ?? tail);
+  const [editing, setEditing] = useState<Editing>(null);
+  const [caps, err, reload] = usePoll(
+    () => api<{ captures: CaptureInfo[] }>(`/captures?signal=${signal}`),
+    [signal],
+    2000,
+    live,
+  );
+  useEffect(() => {
+    setSel(initial ?? tail);
+  }, [initial, tail]);
+  const list = caps?.captures ?? [];
+  const cur = list.find((c) => c.id === sel) ?? list[0];
+  const act = (action: string): void => {
+    if (cur) {
+      void api(`/captures/${cur.id}/${action}`, { method: "POST" }).then(reload);
+    }
+  };
+  return (
+    <div class="stack">
+      <ErrorBanner text={err} />
+      <CaptureList
+        list={list}
+        cur={cur}
+        onPick={setSel}
+        onNew={() => {
+          setEditing("new");
+        }}
+      />
+      {editing && (
+        <CaptureForm
+          signal={signal}
+          spec={editing === "new" ? null : editing}
+          onClose={() => {
+            setEditing(null);
+          }}
+          onSaved={(info) => {
+            setEditing(null);
+            setSel(info.id);
+            reload();
+          }}
+        />
+      )}
+      {cur && (
+        <CaptureHeader
+          cur={cur}
+          signal={signal}
+          act={act}
+          onEdit={() => {
+            setEditing(cur);
+          }}
+          onDeleted={() => {
+            setSel(tail);
+            reload();
+          }}
+        />
+      )}
+      {cur && <ItemBrowser key={cur.id} capture={cur} signal={signal} live={live} />}
+    </div>
+  );
+}

@@ -147,6 +147,9 @@ linters:
 
   exclusions:
     generated: lax
+    # npm packages can ship Go code (web/node_modules after npm ci).
+    paths:
+      - web/node_modules
     presets:
       - std-error-handling
     rules:

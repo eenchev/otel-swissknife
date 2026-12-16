@@ -1,0 +1,46 @@
+import type { DestConfig } from "../lib/types";
+import { toBody } from "./destForm";
+import type { LBForm } from "./otlpFields";
+
+const base: DestConfig = {
+  name: "main",
+  endpoint: "collector:4317",
+  protocol: "grpc",
+  signals: ["traces"],
+  primary: true,
+  tls: { insecure: true },
+  headers: {},
+  forward_headers: "authorization, x-tenant",
+  compression: "none",
+  timeout: "10s",
+  queue: { size: 1000, workers: 4 },
+  retry: { enabled: null },
+};
+const noLB: LBForm = { on: false, routing: "trace_id", dns: "", endpointsText: "" };
+
+describe("toBody", () => {
+  it("sends only identity for a black hole", () => {
+    expect(toBody({ ...base, type: "blackhole" }, noLB, "x: y", null)).toEqual({
+      name: "main",
+      type: "blackhole",
+      signals: ["traces"],
+      primary: true,
+    });
+  });
+
+  it("parses headers and forwarded headers", () => {
+    const b = toBody(base, noLB, "x-api-key: k", null) as DestConfig;
+    expect(b.headers).toEqual({ "x-api-key": "k" });
+    expect(b.forward_headers).toEqual(["authorization", "x-tenant"]);
+    expect(b.loadbalance).toBeUndefined();
+  });
+
+  it("needs endpoints or DNS to load balance", () => {
+    const on = { ...noLB, on: true };
+    expect(toBody(base, on, "", null)).toBe("Load balancing needs endpoints or a DNS name");
+    const b = toBody(base, { ...on, endpointsText: "a:4317\n\n b:4317" }, "", null) as DestConfig;
+    expect(b.loadbalance).toEqual({ routing: "trace_id", endpoints: ["a:4317", "b:4317"] });
+    const d = toBody(base, { ...on, dns: "svc:4317" }, "", null) as DestConfig;
+    expect(d.loadbalance).toEqual({ routing: "trace_id", dns: "svc:4317" });
+  });
+});

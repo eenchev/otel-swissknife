@@ -13,7 +13,7 @@ VERSION ?= $(shell git describe --tags --match 'v*' --always --dirty 2>/dev/null
 REVISION ?= $(shell git rev-parse HEAD 2>/dev/null)
 LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
-.PHONY: build run test race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint docker hooks ci clean
+.PHONY: build run test race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(APP) $(PKG)
@@ -49,6 +49,15 @@ lint-fix:
 # The front end's lint, format and type checks, as CI runs them.
 web-lint:
 	cd web && npm ci && npm run lint && npm run format:check && npm run typecheck
+
+# The front end's Vitest tests.
+web-test:
+	cd web && npm ci && npm test
+
+# Rebuilds web/dist, which is committed and embedded in the binary: run it
+# after changing web/src.
+web-build:
+	cd web && npm ci && npm run build
 
 # Uses .githooks/pre-commit, which runs the lint on what is committed.
 hooks:

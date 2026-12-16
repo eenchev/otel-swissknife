@@ -11,7 +11,7 @@
 # Go build and test artifacts
 /otel-swissknife
 bin/
-dist/
+/dist/
 *.test
 coverage.out
 coverage.html
