@@ -8,6 +8,7 @@
 | [blackhole](blackhole/config.yaml) | Accepts all data and keeps it for inspection. Sends no data to a backend. |
 | [transforms](transforms/config.yaml) | Changes and filters data with OTTL before the proxy forwards it. |
 | [kafka](kafka/config.yaml) | Reads OTLP from Kafka topics, forwards it to a backend and writes a copy to other Kafka topics. |
+| [storage](storage/config.yaml) | Keeps captures across restarts in an S3-compatible bucket, with retention caps. |
 | [ui-auth](ui-auth/config.yaml) | Protects the UI and the API with OpenID Connect sign-in and basic auth. |
 | [docker-compose](docker-compose/compose.yaml) | Full demonstration: telemetrygen sends data through otel-swissknife to an OpenTelemetry Collector. |
 | [kubernetes](kubernetes/values.yaml) | Helm values for one instance in front of a collector, for a troubleshooting session. Uses a Secret and a persistent volume. |

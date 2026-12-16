@@ -48,3 +48,24 @@ func TestByteSize(t *testing.T) {
 		t.Errorf("marshal %s %s", b, y)
 	}
 }
+
+func TestCaptureStorage(t *testing.T) {
+	cfg, err := parse([]byte(`
+capture:
+  storage:
+    type: s3
+    s3: { bucket: b, access_key: k, secret_key: s3cret }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Capture.Retention.MaxAge.D() != 7*24*time.Hour || cfg.Capture.Retention.MaxSize != 1<<30 {
+		t.Errorf("retention defaults %+v", cfg.Capture.Retention)
+	}
+	if r := cfg.Redacted().Capture.Storage.S3; r.SecretKey != redactedValue || cfg.Capture.Storage.S3.SecretKey != "s3cret" {
+		t.Errorf("redacted %+v", r)
+	}
+	if _, err := parse([]byte("capture:\n  storage: { type: sqlite }\n")); err == nil {
+		t.Error("sqlite without a path accepted")
+	}
+}

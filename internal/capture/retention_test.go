@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
+
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/testutil"
@@ -38,7 +40,7 @@ func fill(t *testing.T, m *Manager, id string, names ...string) {
 		t.Fatal(err)
 	}
 	for _, n := range names {
-		offerTraces(m, flow.NewRequest(model.Traces, "grpc", "", "", 0, 1), testutil.Span(1, 1, 0, n, 0, 1, false))
+		offerTraces(m, flowReq(), spanNamed(n))
 	}
 }
 
@@ -113,3 +115,7 @@ func dirSize(t *testing.T, dir string) int64 {
 	}
 	return n
 }
+
+func flowReq() *flow.Request { return flow.NewRequest(model.Traces, "grpc", "", "", 0, 1) }
+
+func spanNamed(n string) *tracepb.Span { return testutil.Span(1, 1, 0, n, 0, 1, false) }

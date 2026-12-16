@@ -24,6 +24,7 @@ func TestExamplesLoad(t *testing.T) {
 		"../../examples/transforms/config.yaml",
 		"../../examples/ui-auth/config.yaml",
 		"../../examples/kafka/config.yaml",
+		"../../examples/storage/config.yaml",
 		"../../examples/docker-compose/otel-swissknife.yaml",
 	}
 	for _, f := range files {

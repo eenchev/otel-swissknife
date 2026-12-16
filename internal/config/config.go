@@ -19,6 +19,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
 // Config is the whole configuration file.
@@ -212,6 +213,8 @@ type CaptureSettings struct {
 	SaveInterval Duration `yaml:"save_interval" json:"save_interval"`
 	// Retention caps the stored items, by age and by size.
 	Retention Retention `yaml:"retention" json:"retention"`
+	// Storage is where captures with persist: true are kept.
+	Storage storage.Config `yaml:"storage,omitempty" json:"storage,omitempty"`
 }
 
 // Retention caps the stored capture items. The oldest items go first.
@@ -450,6 +453,9 @@ func (c *Config) Validate() error {
 	orDefault(&c.Capture.SaveInterval, Duration(30*time.Second))
 	orDefault(&c.Capture.Retention.MaxAge, Duration(7*24*time.Hour))
 	orDefault(&c.Capture.Retention.MaxSize, ByteSize(1<<30))
+	if err := c.Capture.Storage.Validate(c.Capture.DataDir); err != nil {
+		return err
+	}
 	if err := c.UI.Auth.validate(); err != nil {
 		return err
 	}
@@ -567,6 +573,11 @@ func (c *Config) Redacted() *Config {
 	cp.Telemetry.Logs.OTLP = redact(c.Telemetry.Logs.OTLP)
 	cp.Telemetry.Metrics.OTLP = redact(c.Telemetry.Metrics.OTLP)
 	cp.UI.Auth = c.UI.Auth.redacted()
+	if s3 := c.Capture.Storage.S3; s3 != nil && s3.SecretKey != "" {
+		x := *s3
+		x.SecretKey = redactedValue
+		cp.Capture.Storage.S3 = &x
+	}
 	if k := c.Receivers.Kafka; k != nil {
 		x := *k
 		x.Kafka = *k.Redacted()
