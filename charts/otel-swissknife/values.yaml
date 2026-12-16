@@ -87,18 +87,30 @@ serviceMonitor:
   path: /metrics
   labels: {}
 
-# TCP probes on the OTLP gRPC port by default, which need nothing of the
-# application but to listen. Replace them with httpGet probes on an
-# application health endpoint once it has one.
+# The application's own health endpoint on the UI port.
 livenessProbe:
-  tcpSocket:
-    port: otlp-grpc
+  httpGet:
+    path: /healthz
+    port: ui
   initialDelaySeconds: 5
   periodSeconds: 10
 readinessProbe:
-  tcpSocket:
-    port: otlp-grpc
+  httpGet:
+    path: /healthz
+    port: ui
   periodSeconds: 5
+
+# Keeps captures across restarts (--data-dir). Off, captures live in memory
+# only and are lost when the pod restarts.
+persistence:
+  enabled: false
+  # Use an existing PersistentVolumeClaim instead of creating one.
+  existingClaim: ""
+  storageClassName: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 1Gi
+  mountPath: /data
 
 resources:
   requests:
