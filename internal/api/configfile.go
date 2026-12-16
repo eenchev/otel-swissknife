@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"reflect"
 	"strings"
@@ -14,6 +15,48 @@ func (s *Server) configFileRoutes(h func(string, func(*http.Request) (any, error
 	h("GET /api/v1/config/file", s.configFile)
 	h("POST /api/v1/config/save", s.saveConfig)
 	h("POST /api/v1/config/reload", s.reloadConfig)
+	h("PUT /api/v1/config/autosave", s.setAutosave)
+}
+
+// autosaved wraps a handler that changes receivers, the response mode or
+// destinations: after it succeeds, the change is saved when autosave is on.
+// An autosave failure does not fail the change; the UI shows it.
+func (s *Server) autosaved(fn func(*http.Request) (any, error)) func(*http.Request) (any, error) {
+	return func(r *http.Request) (any, error) {
+		v, err := fn(r)
+		if err == nil && s.File != nil {
+			if aerr := s.File.AutoSave(s.liveConfig()); aerr != nil {
+				slog.WarnContext(r.Context(), "autosave failed", "error", aerr)
+			}
+		}
+		return v, err
+	}
+}
+
+type autosaveBody struct {
+	Enabled bool `json:"enabled"`
+}
+
+// setAutosave turns autosave on or off. Turning it on saves right away, so
+// the file also remembers the setting; turning it off saves that too.
+func (s *Server) setAutosave(r *http.Request) (any, error) {
+	f, err := s.file()
+	if err != nil {
+		return nil, err
+	}
+	var b autosaveBody
+	if err := decode(r, &b); err != nil {
+		return nil, err
+	}
+	f.SetAutosave(b.Enabled)
+	if err := f.Save(s.liveConfig(), "", false); err != nil {
+		f.SetAutosave(!b.Enabled)
+		if errors.Is(err, config.ErrConflict) {
+			return nil, httpError{http.StatusConflict, err.Error()}
+		}
+		return nil, badRequest(err)
+	}
+	return s.configFile(r)
 }
 
 // liveConfig is the initial config with the receivers, response mode,
@@ -23,6 +66,9 @@ func (s *Server) liveConfig() *config.Config {
 	cfg.Receivers.GRPC = s.Receivers.Config(receiver.GRPC)
 	cfg.Receivers.HTTP = s.Receivers.Config(receiver.HTTP)
 	cfg.ResponseMode = s.P.Forward.Mode()
+	if s.File != nil {
+		cfg.File.Autosave = s.File.Autosave()
+	}
 	cfg.Destinations = s.P.Forward.Configs()
 	cfg.Captures = nil
 	for _, c := range s.P.Captures.List("") {
@@ -102,6 +148,7 @@ func (s *Server) reloadConfig(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, badRequest(err)
 	}
+	f.SetAutosave(cfg.File.Autosave)
 	for kind, l := range map[string]config.Listener{receiver.GRPC: cfg.Receivers.GRPC, receiver.HTTP: cfg.Receivers.HTTP} {
 		if !reflect.DeepEqual(s.Receivers.Config(kind), l) {
 			if err := s.Receivers.Apply(kind, l); err != nil {

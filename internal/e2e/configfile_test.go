@@ -88,3 +88,53 @@ func hasLine(st fileState, op, text string) bool {
 	}
 	return false
 }
+
+func TestAutosave(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "osk.yaml")
+	src := "receivers:\n  grpc: {listen: 127.0.0.1:0}\n  http: {listen: 127.0.0.1:0}\n" +
+		"destinations:\n  - name: hole\n    type: blackhole\n"
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := start(t, cfg.ResponseMode, cfg.Destinations...)
+	srv := httptest.NewServer((&api.Server{
+		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p}, File: config.NewFile(path),
+	}).Handler())
+	t.Cleanup(srv.Close)
+	base := srv.URL + "/api/v1"
+	read := func() string {
+		b, _ := os.ReadFile(path)
+		return string(b)
+	}
+
+	// Off by default: an edit stays unsaved.
+	if code, out := postJSON(t, base+"/destinations", httpDest("mirror", "http://127.0.0.1:1")); code != http.StatusOK {
+		t.Fatalf("add destination: %d %s", code, out)
+	}
+	if strings.Contains(read(), "mirror") {
+		t.Fatal("saved without autosave")
+	}
+	// Turning it on saves at once, the setting included.
+	if code, out := putJSON(t, base+"/config/autosave", map[string]bool{"enabled": true}); code != http.StatusOK {
+		t.Fatalf("autosave on: %d %s", code, out)
+	}
+	if f := read(); !strings.Contains(f, "name: mirror") || !strings.Contains(f, "autosave: true") {
+		t.Fatalf("after turning autosave on:\n%s", f)
+	}
+	// From now on every edit is written.
+	if code, out := deleteReq(t, base+"/destinations/mirror"); code != http.StatusOK {
+		t.Fatalf("remove destination: %d %s", code, out)
+	}
+	if strings.Contains(read(), "mirror") {
+		t.Errorf("removal not autosaved:\n%s", read())
+	}
+	var st fileState
+	getJSON(t, base+"/config/file", &st)
+	if st.Modified {
+		t.Errorf("still modified after autosave: %+v", st.Diff)
+	}
+}

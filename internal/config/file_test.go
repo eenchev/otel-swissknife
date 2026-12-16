@@ -167,3 +167,42 @@ func TestSaveWithoutConfigFile(t *testing.T) {
 		t.Errorf("new file: %v %+v", err, cfg)
 	}
 }
+
+func TestAutoSave(t *testing.T) {
+	path := writeConfig(t)
+	live, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := NewFile(path)
+	live.ResponseMode = ModeAsync
+	if err := f.AutoSave(live); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); string(b) != fileSrc {
+		t.Error("saved while autosave is off")
+	}
+
+	f.SetAutosave(true)
+	live.File.Autosave = true
+	if err := f.AutoSave(live); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	if !strings.Contains(string(b), "response_mode: async") || !strings.Contains(string(b), "autosave: true") {
+		t.Errorf("autosaved file:\n%s", b)
+	}
+	// A hand edit is never overwritten; the failure shows in the status.
+	if err := os.WriteFile(path, []byte(fileSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.AutoSave(live); !errors.Is(err, ErrConflict) {
+		t.Errorf("want conflict, got %v", err)
+	}
+	if st := f.Status(); !st.Autosave || st.AutosaveError == "" {
+		t.Errorf("status %+v", st)
+	}
+	if b, _ := os.ReadFile(path); string(b) != fileSrc {
+		t.Error("autosave overwrote a file changed on disk")
+	}
+}

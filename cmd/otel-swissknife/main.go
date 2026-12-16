@@ -184,9 +184,11 @@ func start(cfg *config.Config, configPath string) (*app, error) {
 }
 
 func (a *app) startUI(cfg *config.Config, configPath string) error {
+	file := config.NewFile(configPath)
+	file.SetAutosave(cfg.File.Autosave)
 	srv := &api.Server{
 		P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
-		Composer: &compose.Sender{P: a.pipe}, File: config.NewFile(configPath),
+		Composer: &compose.Sender{P: a.pipe}, File: file,
 	}
 	if !cfg.Telemetry.Metrics.Prometheus.Disabled {
 		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path

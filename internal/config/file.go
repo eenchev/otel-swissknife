@@ -20,9 +20,11 @@ var ErrConflict = errors.New("the config file changed on disk since it was loade
 // receivers, response mode and destinations back into that file, keeping
 // its comments, key order and ${env:VAR} references, and saves it.
 type File struct {
-	mu   sync.Mutex
-	path string
-	sum  [sha256.Size]byte // of the file as last loaded or saved
+	mu       sync.Mutex
+	path     string
+	sum      [sha256.Size]byte // of the file as last loaded or saved
+	autosave bool
+	autoErr  string // why the last autosave failed, "" when it worked
 }
 
 // FileStatus describes the file for the UI.
@@ -31,6 +33,8 @@ type FileStatus struct {
 	Writable      bool   `json:"writable"`
 	Reason        string `json:"reason,omitempty"` // why it is not writable
 	ChangedOnDisk bool   `json:"changed_on_disk"`
+	Autosave      bool   `json:"autosave"`
+	AutosaveError string `json:"autosave_error,omitempty"`
 }
 
 // NewFile remembers path (empty when started without --config) and the
@@ -55,7 +59,7 @@ func (f *File) Path() string {
 func (f *File) Status() FileStatus {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	st := FileStatus{Path: f.path}
+	st := FileStatus{Path: f.path, Autosave: f.autosave, AutosaveError: f.autoErr}
 	if f.path == "" {
 		st.Reason = "started without --config: give a path to save to"
 		return st
@@ -82,6 +86,37 @@ func writable(path string) (ok bool, reason string) {
 	_ = tmp.Close()
 	_ = os.Remove(tmp.Name())
 	return true, ""
+}
+
+// SetAutosave turns autosave on or off.
+func (f *File) SetAutosave(on bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.autosave = on
+	f.autoErr = ""
+}
+
+// Autosave reports whether autosave is on.
+func (f *File) Autosave() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.autosave
+}
+
+// AutoSave saves live when autosave is on. It never overwrites a file
+// changed on disk; a failure is kept for Status and returned.
+func (f *File) AutoSave(live *Config) error {
+	if !f.Autosave() {
+		return nil
+	}
+	err := f.Save(live, "", false)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.autoErr = ""
+	if err != nil {
+		f.autoErr = err.Error()
+	}
+	return err
 }
 
 // Render returns the file as Save would write it for its own content
@@ -215,6 +250,7 @@ func render(src []byte, live *Config) ([]byte, error) {
 	}{
 		{"receivers", live.Receivers, def.Receivers},
 		{"response_mode", live.ResponseMode, ModePrimary},
+		{"config", live.File, def.File},
 		{"destinations", live.Destinations, destinationDefaults(live.Destinations)},
 	}
 	for _, s := range sections {

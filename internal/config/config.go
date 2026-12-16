@@ -23,6 +23,8 @@ import (
 type Config struct {
 	Receivers Receivers `yaml:"receivers" json:"receivers"`
 	UI        UI        `yaml:"ui" json:"ui"`
+	// File is about the config file itself.
+	File FileSettings `yaml:"config" json:"config"`
 	// ResponseMode decides what inbound clients get back:
 	//   primary - (default) wait for the destination marked primary: true
 	//             (the first one if none is marked) and return its answer:
@@ -78,6 +80,13 @@ type Listener struct {
 // UI configures the web UI / API listener.
 type UI struct {
 	Listen string `yaml:"listen" json:"listen"`
+}
+
+// FileSettings is about the config file itself.
+type FileSettings struct {
+	// Autosave writes UI changes to receivers, the response mode and
+	// destinations back to the file right away, instead of on Save.
+	Autosave bool `yaml:"autosave" json:"autosave"`
 }
 
 // CaptureSettings configures buffers and persistence.

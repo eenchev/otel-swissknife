@@ -260,5 +260,7 @@ export interface ConfigFile {
   reason?: string;
   changed_on_disk: boolean;
   modified: boolean;
+  autosave: boolean;
+  autosave_error?: string;
   diff: DiffLine[];
 }
