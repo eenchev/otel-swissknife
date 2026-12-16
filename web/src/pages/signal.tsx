@@ -12,8 +12,9 @@ import { Captures } from "./captures";
 import { Cardinality } from "./cardinality";
 import { Checks } from "./checks";
 import { Requests } from "./requests";
+import { TailSampling } from "./tailSampling";
 
-type Tab = "captures" | "requests" | "breakdown" | "checks" | "cardinality";
+type Tab = "captures" | "requests" | "breakdown" | "checks" | "cardinality" | "sampling";
 const TABS: readonly (readonly [Tab, string])[] = [
   ["captures", "Captured items"],
   ["requests", "Requests & backend answers"],
@@ -21,13 +22,17 @@ const TABS: readonly (readonly [Tab, string])[] = [
   ["checks", "Checks"],
 ];
 const METRIC_TABS = [...TABS, ["cardinality", "Cardinality"] as const];
+const TRACE_TABS = [...TABS, ["sampling", "Tail sampling"] as const];
 
 function tabsFor(s: Signal): readonly (readonly [Tab, string])[] {
-  return s === "metrics" ? METRIC_TABS : TABS;
+  if (s === "metrics") {
+    return METRIC_TABS;
+  }
+  return s === "traces" ? TRACE_TABS : TABS;
 }
 
 function isTab(s: string | null): s is Tab {
-  return METRIC_TABS.some(([k]) => k === s);
+  return [...METRIC_TABS, ...TRACE_TABS].some(([k]) => k === s);
 }
 
 export function SignalPage(props: {
@@ -56,6 +61,7 @@ export function SignalPage(props: {
       {tab === "requests" && <Requests signal={signal} live={live} />}
       {tab === "checks" && <Checks signal={signal} live={live} />}
       {tab === "cardinality" && signal === "metrics" && <Cardinality live={live} />}
+      {tab === "sampling" && signal === "traces" && <TailSampling />}
       {tab === "breakdown" && detail && <Breakdown signal={signal} d={detail} live={live} />}
     </div>
   );

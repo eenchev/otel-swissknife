@@ -149,6 +149,19 @@ var readTools = []tool{
 		params: []param{signalParam()},
 	},
 	{
+		name: "simulate_tail_sampling", title: "Simulate tail sampling", method: http.MethodPost,
+		path: "/sampling/simulate",
+		desc: "Run Collector tail_sampling policies on captured traces and tell which traces the Collector " +
+			"would keep, with the decision of each policy. policies is YAML: a Collector config, a tail_sampling " +
+			"processor or a list of policies. rate_limiting, bytes_limiting and composite are not simulated.",
+		params: []param{
+			{name: "policies", typ: tString, in: inBody, required: true, desc: "The policies as YAML."},
+			{name: "capture", typ: tString, in: inBody, desc: "The capture id; empty means tail-traces."},
+			{name: "only", typ: tString, in: inBody, enum: []string{"sampled", "not_sampled"}, desc: "List only these."},
+			{name: "limit", typ: tInt, in: inBody, desc: "The most traces to list (default 200)."},
+		},
+	},
+	{
 		name: "get_limits", title: "Backend limits", method: http.MethodGet, path: "/limits",
 		desc: "The backend limits that the checks look for. A missing key is off.",
 	},

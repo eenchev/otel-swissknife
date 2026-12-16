@@ -1,0 +1,25 @@
+# Tail-sampling policies to paste in Traces > Tail sampling.
+# This is the body of a Collector tail_sampling processor. You can also
+# paste a full Collector config. See docs/tail-sampling.md.
+decision_wait: 10s
+policies:
+  # Keeps all traces with an error.
+  - name: errors
+    type: status_code
+    status_code: {status_codes: [ERROR]}
+  # Keeps the slow traces.
+  - name: slow
+    type: latency
+    latency: {threshold_ms: 500}
+  # Keeps 10% of the other traces.
+  - name: ten-percent
+    type: probabilistic
+    probabilistic: {sampling_percentage: 10}
+  # Never keeps the health checks.
+  - name: no-health-checks
+    type: drop
+    drop:
+      drop_sub_policy:
+        - name: health
+          type: string_attribute
+          string_attribute: {key: url.path, values: ['^/(health|ready)'], enabled_regex_matching: true}
