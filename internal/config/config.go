@@ -92,6 +92,9 @@ type CaptureSettings struct {
 // Destination is one place received data is forwarded to.
 type Destination struct {
 	Name string `yaml:"name" json:"name"`
+	// Type is empty for an OTLP backend, or "blackhole": send nothing and
+	// always answer OK.
+	Type string `yaml:"type,omitempty" json:"type,omitempty"`
 	// Disabled destinations get nothing; they can be switched on from the UI.
 	Disabled bool   `yaml:"disabled" json:"disabled"`
 	Endpoint string `yaml:"endpoint" json:"endpoint"`
@@ -203,10 +206,16 @@ func Load(path string) (*Config, error) {
 // AddForward adds a destination from a URL such as grpc://host:4317,
 // grpcs://host:4317, http://host:4318 or https://host/otlp.
 func (c *Config) AddForward(raw string) error {
+	if raw == TypeBlackhole || raw == TypeBlackhole+"://" {
+		c.Destinations = append(c.Destinations, Destination{
+			Name: fmt.Sprintf("forward-%d", len(c.Destinations)+1), Type: TypeBlackhole,
+		})
+		return c.Validate()
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
 		return fmt.Errorf(
-			"--forward %q: want grpc://host:port, grpcs://host:port, http://host:port or https://host[/path]", raw,
+			"--forward %q: want grpc://host:port, grpcs://, http://, https://host[/path] or blackhole", raw,
 		)
 	}
 	d := Destination{Name: fmt.Sprintf("forward-%d", len(c.Destinations)+1)}
@@ -392,11 +401,18 @@ func (d *Destination) Normalize() error {
 	if d.Name == "" {
 		return errors.New("destination name is required")
 	}
-	if err := d.normalizeEndpoint(); err != nil {
-		return err
-	}
-	if err := d.normalizeProtocol(); err != nil {
-		return err
+	switch d.Type {
+	case "":
+		if err := d.normalizeEndpoint(); err != nil {
+			return err
+		}
+		if err := d.normalizeProtocol(); err != nil {
+			return err
+		}
+	case TypeBlackhole:
+		d.Protocol, d.Endpoint, d.LoadBalance = TypeBlackhole, "", nil
+	default:
+		return fmt.Errorf("destination %q: type must be empty or blackhole", d.Name)
 	}
 	if len(d.Signals) == 0 {
 		d.Signals = model.AllSignals
@@ -467,4 +483,6 @@ const (
 	ModePrimary  = "primary"
 	ModeAsync    = "async"
 	ProtocolGRPC = "grpc"
+	// TypeBlackhole is a destination that sends nothing and answers OK.
+	TypeBlackhole = "blackhole"
 )

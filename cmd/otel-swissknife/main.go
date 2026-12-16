@@ -69,7 +69,7 @@ func parseFlags() *flags {
 	flag.StringVar(&f.metricsPath, "metrics-path", "", "path of the Prometheus endpoint on the UI port (default /metrics)")
 	flag.BoolVar(&f.version, "version", false, "print the version and exit")
 	flag.Var(&f.forwards, "forward",
-		"destination URL, repeatable: grpc://host:4317, grpcs://host:4317, http://host:4318, https://host/path")
+		"destination, repeatable: grpc://host:4317, grpcs://host:4317, http://host:4318, https://host/path or blackhole")
 	flag.Parse()
 	return f
 }
@@ -178,7 +178,7 @@ func start(cfg *config.Config) (*app, error) {
 		return nil, err
 	}
 	if len(cfg.Destinations) == 0 {
-		slog.Warn("no destinations configured: received data is inspected and dropped (sink mode)")
+		slog.Warn("no destinations configured: clients get OK and data is only inspected (implicit black hole)")
 	}
 	return a, nil
 }

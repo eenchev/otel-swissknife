@@ -96,6 +96,8 @@ type destStats struct {
 
 func newSender(ctx context.Context, cfg config.Destination) (sender, error) {
 	switch {
+	case cfg.Type == config.TypeBlackhole:
+		return blackhole{}, nil
 	case cfg.LoadBalance != nil:
 		return newLBSender(ctx, cfg)
 	case cfg.Protocol == "grpc":
@@ -582,3 +584,12 @@ func (m *Manager) Config(name string) (config.Destination, bool) {
 	}
 	return d.cfg, true
 }
+
+// blackhole accepts everything and sends nothing.
+type blackhole struct{}
+
+func (blackhole) send(context.Context, *Payload) Outcome {
+	return Outcome{GRPCCode: 0, HTTPStatus: 0, Result: flow.Result{State: flow.StateOK, Code: "OK"}}
+}
+
+func (blackhole) close() error { return nil }
