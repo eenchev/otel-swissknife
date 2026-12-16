@@ -149,6 +149,7 @@ type app struct {
 	pipe *pipeline.Pipeline
 	recv *receiver.Receivers
 	ui   *http.Server
+	api  *api.Server
 }
 
 func start(cfg *config.Config, configPath string) (*app, error) {
@@ -193,6 +194,7 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 	if !cfg.Telemetry.Metrics.Prometheus.Disabled {
 		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path
 	}
+	a.api = srv
 	a.ui = &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", cfg.UI.Listen)
 	if err != nil {
@@ -242,6 +244,7 @@ func (a *app) save() {
 
 func (a *app) shutdown() {
 	slog.Info("shutting down")
+	a.api.SetDraining()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	a.recv.Close(ctx)

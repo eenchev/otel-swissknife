@@ -38,6 +38,7 @@ type Server struct {
 	MetricsPath string
 	UI          fs.FS
 	started     time.Time
+	health      health
 }
 
 // Handler returns the HTTP handler.
@@ -90,7 +91,7 @@ func (s *Server) Handler() http.Handler {
 	if s.MetricsPath != "" {
 		mux.HandleFunc("GET "+s.MetricsPath, s.metrics)
 	}
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
+	s.healthRoutes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeErr(w, httpError{http.StatusNotFound, "no such API endpoint"})
 	})

@@ -33,3 +33,4 @@ podAnnotations:
 persistence:
   enabled: true
   size: 2Gi
+startupProbe: null

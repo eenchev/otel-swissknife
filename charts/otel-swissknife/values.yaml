@@ -87,18 +87,35 @@ serviceMonitor:
   path: /metrics
   labels: {}
 
-# The application's own health endpoint on the UI port.
+# Probes on the application's health endpoints, served on the UI port:
+#   /livez   the process is up and serving HTTP (also answered at /healthz)
+#   /readyz  config loaded and every enabled OTLP receiver is listening;
+#            503 while shutting down, so no new traffic is sent to the pod
+# Set a probe to null to drop it, or replace it entirely.
+#
+# startupProbe holds off the liveness probe until the process first answers,
+# giving a slow start (loading persisted captures, say) up to
+# failureThreshold x periodSeconds before Kubernetes restarts the pod.
+startupProbe:
+  httpGet:
+    path: /livez
+    port: ui
+  periodSeconds: 2
+  failureThreshold: 30
 livenessProbe:
   httpGet:
-    path: /healthz
+    path: /livez
     port: ui
-  initialDelaySeconds: 5
   periodSeconds: 10
+  timeoutSeconds: 2
+  failureThreshold: 3
 readinessProbe:
   httpGet:
-    path: /healthz
+    path: /readyz
     port: ui
   periodSeconds: 5
+  timeoutSeconds: 2
+  failureThreshold: 2
 
 # Keeps captures across restarts (--data-dir). Off, captures live in memory
 # only and are lost when the pod restarts.
