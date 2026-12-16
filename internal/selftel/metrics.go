@@ -6,6 +6,7 @@ package selftel
 import (
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,6 +28,18 @@ type Family struct {
 	Counter bool // else gauge
 	Help    string
 	Samples []Sample
+	// Hists makes the family a histogram (Samples is then unused).
+	Hists []HistSample
+}
+
+// HistSample is one labelled histogram: per-bucket counts, the last for
+// values above every bound.
+type HistSample struct {
+	Labels []string
+	Bounds []float64
+	Counts []uint64
+	Sum    float64
+	Count  uint64
 }
 
 // Sample is one labelled value.
@@ -129,6 +142,10 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 		}
 	}
 
+	if p.Forward.ExportHistograms() {
+		out = append(out, destHistograms(dests)...)
+	}
+
 	caps := p.Captures.List("")
 	matched := fam("otel_swissknife_capture_matched_total", true, "Items that matched a capture's filter.")
 	buffered := fam("otel_swissknife_capture_buffered_items", false, "Items currently held by a capture.")
@@ -141,11 +158,38 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	return out
 }
 
+// destHistograms are the opt-in latency, payload and batch histograms.
+func destHistograms(dests []forwarder.Status) []*Family {
+	lat := &Family{Name: "otel_swissknife_destination_send_latency_seconds", Help: "Send latency of each attempt."}
+	pay := &Family{Name: "otel_swissknife_destination_payload_bytes", Help: "Protobuf size of each request sent."}
+	bat := &Family{Name: "otel_swissknife_destination_batch_items", Help: "Items in each request sent."}
+	for _, d := range dests {
+		h := d.Histograms
+		if h == nil {
+			continue
+		}
+		labels := []string{"destination", d.Config.Name, "protocol", d.Config.Protocol}
+		for _, x := range []struct {
+			f *Family
+			h forwarder.Histogram
+		}{{lat, h.Latency}, {pay, h.Payload}, {bat, h.Batch}} {
+			x.f.Hists = append(x.f.Hists, HistSample{
+				Labels: labels, Bounds: x.h.Bounds, Counts: x.h.Counts, Sum: x.h.Sum, Count: x.h.Count,
+			})
+		}
+	}
+	return []*Family{lat, pay, bat}
+}
+
 // WritePrometheus writes the families in Prometheus text format.
 func WritePrometheus(w io.Writer, fams []*Family) {
 	esc := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
 	var b strings.Builder
 	for _, f := range fams {
+		if f.Hists != nil {
+			writeHistogram(&b, f, esc)
+			continue
+		}
 		typ := "gauge"
 		if f.Counter {
 			typ = "counter"
@@ -169,6 +213,35 @@ func WritePrometheus(w io.Writer, fams []*Family) {
 		}
 	}
 	_, _ = io.WriteString(w, b.String())
+}
+
+func labelText(labels []string, esc *strings.Replacer, extra ...string) string {
+	all := append(slices.Clone(labels), extra...)
+	if len(all) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(all)/2)
+	for i := 0; i+1 < len(all); i += 2 {
+		parts = append(parts, all[i]+`="`+esc.Replace(all[i+1])+`"`)
+	}
+	return "{" + strings.Join(parts, ",") + "}"
+}
+
+func writeHistogram(b *strings.Builder, f *Family, esc *strings.Replacer) {
+	fmt.Fprintf(b, "# HELP %s %s\n# TYPE %s histogram\n", f.Name, f.Help, f.Name)
+	for _, h := range f.Hists {
+		var cum uint64
+		for i, c := range h.Counts {
+			cum += c
+			le := "+Inf"
+			if i < len(h.Bounds) {
+				le = strconv.FormatFloat(h.Bounds[i], 'g', -1, 64)
+			}
+			fmt.Fprintf(b, "%s_bucket%s %d\n", f.Name, labelText(h.Labels, esc, "le", le), cum)
+		}
+		fmt.Fprintf(b, "%s_sum%s %s\n", f.Name, labelText(h.Labels, esc), strconv.FormatFloat(h.Sum, 'g', -1, 64))
+		fmt.Fprintf(b, "%s_count%s %d\n", f.Name, labelText(h.Labels, esc), h.Count)
+	}
 }
 
 // Resource describes this process in OTLP.
@@ -199,12 +272,15 @@ func ToOTLP(fams []*Family, start, now time.Time, version string) *colmetricspb.
 			dps = append(dps, dp)
 		}
 		m := &metricspb.Metric{Name: strings.ReplaceAll(strings.TrimSuffix(f.Name, "_total"), "_", "."), Description: f.Help}
-		if f.Counter {
+		switch {
+		case f.Hists != nil:
+			m.Data = &metricspb.Metric_Histogram{Histogram: otlpHistogram(f.Hists, start, now)}
+		case f.Counter:
 			m.Data = &metricspb.Metric_Sum{Sum: &metricspb.Sum{
 				IsMonotonic:            true,
 				AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE, DataPoints: dps,
 			}}
-		} else {
+		default:
 			m.Data = &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: dps}}
 		}
 		ms = append(ms, m)
@@ -216,6 +292,22 @@ func ToOTLP(fams []*Family, start, now time.Time, version string) *colmetricspb.
 			Metrics: ms,
 		}},
 	}}}
+}
+
+func otlpHistogram(hs []HistSample, start, now time.Time) *metricspb.Histogram {
+	cumulative := metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE
+	out := &metricspb.Histogram{AggregationTemporality: cumulative}
+	for _, h := range hs {
+		dp := &metricspb.HistogramDataPoint{
+			StartTimeUnixNano: uint64(start.UnixNano()), TimeUnixNano: uint64(now.UnixNano()),
+			Count: h.Count, Sum: &h.Sum, ExplicitBounds: h.Bounds, BucketCounts: h.Counts,
+		}
+		for i := 0; i+1 < len(h.Labels); i += 2 {
+			dp.Attributes = append(dp.Attributes, strKV(h.Labels[i], h.Labels[i+1]))
+		}
+		out.DataPoints = append(out.DataPoints, dp)
+	}
+	return out
 }
 
 func strKV(k, v string) *commonpb.KeyValue {

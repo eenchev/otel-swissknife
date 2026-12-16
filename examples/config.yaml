@@ -40,6 +40,12 @@ capture:
   tail_size: 1000 # live tail per signal
   data_dir: /var/lib/otel-swissknife # enables persistence of captures marked persist
 
+# Optional latency, payload and batch-size histograms for each destination.
+# See docs/destination-stats.md.
+destination_stats:
+  histograms: true
+  export: true
+
 # OTTL steps that run on the forwarded data, in sequence.
 # See docs/transforms-and-filters.md and examples/transforms/.
 processors:

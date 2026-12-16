@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { DestHistTable } from "../components/destHist";
 import { DestTable } from "../components/tables";
 import { ErrorBanner, Loading, Seg } from "../components/ui";
 import { api, message } from "../lib/api";
@@ -114,6 +115,7 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
           )}
         />
       </div>
+      <DestHistTable dests={data.destinations} />
       {editing && (
         <DestForm
           spec={editing === "new" ? null : editing}

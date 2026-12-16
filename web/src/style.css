@@ -696,3 +696,17 @@ pre.diff .del {
   border: 1px solid var(--border);
   border-radius: 4px;
 }
+
+.bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 22px;
+}
+.bars i {
+  display: block;
+  width: 6px;
+  min-height: 1px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+}

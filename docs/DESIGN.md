@@ -15,6 +15,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Trace view](trace-view.md) | waterfall, log and trace correlation, exemplars |
 | [Protocol bridges](protocol-bridges.md) | Zipkin, Jaeger and Prometheus remote write changed to OTLP |
 | [Transforms and filters](transforms-and-filters.md) | OTTL steps that change and filter the forwarded data, with a test on captured items |
+| [Destination stats](destination-stats.md) | optional latency, payload and batch-size histograms for each destination |
 | [Fault injection](fault-injection.md) | latency, errors, timeouts and partial success for each destination |
 | [Edit, resend and compose](resend-and-composer.md) | edit and resend captured data (3b), the Composer for custom OTLP requests (3c) |
 | [Web UI and API](ui-and-api.md) | screens, Preact, theme (6), REST and SSE API (5) |

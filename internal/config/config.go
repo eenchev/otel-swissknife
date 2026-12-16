@@ -39,6 +39,17 @@ type Config struct {
 	Capture    CaptureSettings `yaml:"capture" json:"capture"`
 	Captures   []capture.Spec  `yaml:"captures" json:"captures"`
 	Telemetry  Telemetry       `yaml:"telemetry" json:"telemetry"`
+	// DestinationStats turns on the per-destination histograms.
+	DestinationStats DestinationStats `yaml:"destination_stats,omitempty" json:"destination_stats"`
+}
+
+// DestinationStats are opt-in histograms of each destination's send
+// latency, payload size and batch size (items per request), with p50, p95
+// and p99.
+type DestinationStats struct {
+	Histograms bool `yaml:"histograms,omitempty" json:"histograms,omitempty"`
+	// Export also puts them in the self-metrics (/metrics and OTLP).
+	Export bool `yaml:"export,omitempty" json:"export,omitempty"`
 }
 
 // Telemetry configures the troubleshooter's own logs and metrics.

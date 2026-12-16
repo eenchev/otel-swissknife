@@ -125,6 +125,23 @@ export interface DestStatus {
   queue_depth: number;
   queue_capacity: number;
   avg_latency_ms: number;
+  histograms?: DestHistograms;
+}
+
+export interface Histogram {
+  bounds: number[];
+  counts: number[];
+  count: number;
+  sum: number;
+  p50: number;
+  p95: number;
+  p99: number;
+}
+
+export interface DestHistograms {
+  latency_seconds: Histogram;
+  payload_bytes: Histogram;
+  batch_items: Histogram;
 }
 
 export interface Rule {
