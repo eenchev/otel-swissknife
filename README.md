@@ -26,11 +26,11 @@ flowchart LR
   U -->|edit, resend, compose| F
 ```
 
-- **Transparent**: the client gets the primary backend's real answer; the hot path never waits on the UI or capture. [More](docs/forwarding.md)
-- **Debug per signal**: traces, metrics and logs screens with live throughput and every request's outcome. [More](docs/architecture.md)
-- **Capture**: filters by type and attributes, with sampling, browsable in the UI. [More](docs/capture.md)
-- **Edit, resend, compose**: change captured data or build custom OTLP and send it to a backend. [More](docs/resend-and-composer.md)
-- **Runs anywhere**: one binary, Docker, Kubernetes sidecar or gateway. [More](docs/operations.md)
+- **Transparent**: the client gets the primary backend's real answer; the hot path never waits on the UI or capture. See [Forwarding](docs/forwarding.md).
+- **Debug per signal**: traces, metrics and logs screens with live throughput and every request's outcome. See [Architecture](docs/architecture.md).
+- **Capture**: filters by type and attributes, with sampling, browsable in the UI. See [Capture](docs/capture.md).
+- **Edit, resend, compose**: change captured data or build custom OTLP and send it to a backend. See [Edit, resend and compose](docs/resend-and-composer.md).
+- **Runs anywhere**: one binary, Docker, Kubernetes sidecar or gateway. See [Operations](docs/operations.md).
 
 ## Quick start
 
