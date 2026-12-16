@@ -11,6 +11,7 @@ Status: v1.0 draft, 2026-12-16. **[guess]** marks assumptions still to confirm.
 | [Checks](checks.md) | schema and semantic-convention checks on the live data |
 | [Cardinality explorer](cardinality.md) | series per metric and the attributes behind them |
 | [Trace view](trace-view.md) | waterfall, log and trace correlation, exemplars |
+| [Protocol bridges](protocol-bridges.md) | Zipkin, Jaeger and Prometheus remote write converted to OTLP |
 | [Fault injection](fault-injection.md) | per-destination latency, errors, timeouts and partial success |
 | [Edit, resend and compose](resend-and-composer.md) | edit and resend captured data (3b), Composer for custom OTLP requests (3c) |
 | [Web UI and API](ui-and-api.md) | screens, Preact, theme (6), REST/SSE API (5) |

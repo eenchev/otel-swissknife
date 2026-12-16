@@ -3,6 +3,7 @@ module github.com/eenchev/otel-swissknife
 go 1.26.0
 
 require (
+	github.com/klauspost/compress v1.21.0
 	go.opentelemetry.io/proto/otlp v1.12.0
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb
 	google.golang.org/grpc v1.86.0
