@@ -1,20 +1,23 @@
 # OTEL swissknife design
 
-Status: v1.0 draft, 2026-12-16. **[guess]** marks assumptions still to confirm.
+Status: v1.0 draft, 2026-12-16. The mark **[guess]** shows an assumption that is not yet confirmed.
 
-| Document | Covers (sections) |
+All documents use ASD-STE100 Simplified Technical English. When you add or change a feature, update the related document and examples in the same change.
+
+| Document | Contents (sections) |
 |---|---|
-| [Architecture](architecture.md) | what it is (1), components (2), receivers (2.1), pipeline (2.2), request lifecycle and bulk exports (2.5), stats (2.4) |
-| [Requirements](requirements.md) | KISS, testing, speed (1a), performance targets (9) |
+| [Architecture](architecture.md) | the purpose of the tool (1), components (2), receivers (2.1), pipeline (2.2), request lifecycle and bulk exports (2.5), stats (2.4) |
+| [Requirements](requirements.md) | simplicity (KISS), tests, speed (1a), performance targets (9) |
 | [Forwarding](forwarding.md) | fan-out, primary passthrough, retries, load balancing (2.3) |
-| [Capture](capture.md) | filter model (3), sampling (3a), buffering, retention, persistence (4) |
+| [Capture](capture.md) | filter model (3), sampling (3a), buffers, retention, persistence (4) |
 | [Checks](checks.md) | schema and semantic-convention checks on the live data |
-| [Cardinality explorer](cardinality.md) | series per metric and the attributes behind them |
+| [Cardinality explorer](cardinality.md) | series for each metric and the attributes that cause them |
 | [Trace view](trace-view.md) | waterfall, log and trace correlation, exemplars |
-| [Protocol bridges](protocol-bridges.md) | Zipkin, Jaeger and Prometheus remote write converted to OTLP |
-| [Fault injection](fault-injection.md) | per-destination latency, errors, timeouts and partial success |
-| [Edit, resend and compose](resend-and-composer.md) | edit and resend captured data (3b), Composer for custom OTLP requests (3c) |
-| [Web UI and API](ui-and-api.md) | screens, Preact, theme (6), REST/SSE API (5) |
-| [Configuration](configuration.md) | config file and flags (7), runtime control of receivers and destinations (6a) |
-| [Operations](operations.md) | deployment on laptop, Docker, Kubernetes (7a), own logs and metrics (7b) |
+| [Protocol bridges](protocol-bridges.md) | Zipkin, Jaeger and Prometheus remote write changed to OTLP |
+| [Fault injection](fault-injection.md) | latency, errors, timeouts and partial success for each destination |
+| [Edit, resend and compose](resend-and-composer.md) | edit and resend captured data (3b), the Composer for custom OTLP requests (3c) |
+| [Web UI and API](ui-and-api.md) | screens, Preact, theme (6), REST and SSE API (5) |
+| [Configuration](configuration.md) | configuration file and flags (7), runtime control of receivers and destinations (6a) |
+| [Operations](operations.md) | installation on a laptop, Docker and Kubernetes (7a), logs and metrics of the proxy (7b) |
 | [Decisions](decisions.md) | libraries (8), milestones (10), decision log (11) |
+| [Code quality](CODE-QUALITY.md), [Dependencies](DEPENDENCIES.md), [Releasing](RELEASING.md) | rules for code, dependency updates and releases |

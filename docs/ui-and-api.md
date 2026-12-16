@@ -1,36 +1,36 @@
 # Web UI and API
 
-Part of the [OTEL swissknife design](DESIGN.md). Section numbers match the design index; **[guess]** marks assumptions still to confirm.
+This document is part of the [OTEL swissknife design](DESIGN.md). The section numbers agree with the design index. The mark **[guess]** shows an assumption that is not yet confirmed.
 
 ## 6. Web UI
 
 Screens:
 
-1. **Overview**: per-signal req/s and items/s sparklines, error rate, destination health (queue depth, last error), client list.
-2. **Traces debug**: throughput chart, top services/span names, live tail table, capture list. Trace view with span waterfall and attribute panel.
-3. **Metrics debug**: throughput, metric name list with type/unit/data point count, series explorer (attributes → values over time for captured points).
-4. **Logs debug**: throughput, severity breakdown, log table with body and attributes, link to trace when `trace_id` present.
-5. **Composer**: build and send custom OTLP requests (3c).
-5b. **Captures**: create/edit filters with a form builder (field autocomplete from the schema view), see fill level, pause/clear/export. A **"capture like this"** button on any item or request pre-fills a rule from its attributes.
-6. **Requests**: the request-record list (2.5) with headers, sizes and every destination's answer.
-7. **Destinations**: status and per-destination stats.
+1. **Overview**: Sparklines of requests per second and items per second for each signal, error rate, health of each destination (queue depth, last error), list of clients.
+2. **Traces debug**: Throughput chart, top services and span names, live tail table, list of captures. A trace view with a span waterfall and an attribute panel.
+3. **Metrics debug**: Throughput, list of metric names with type, unit and data point count, series explorer (attributes and their values over time for captured points).
+4. **Logs debug**: Throughput, breakdown by severity, log table with body and attributes. When `trace_id` is present, there is a link to the trace.
+5. **Composer**: Make and send custom OTLP requests (3c).
+5b. **Captures**: Make and edit filters with a form editor. The field autocomplete comes from the schema view. See the fill level. Pause, clear or export a capture. A **"capture like this"** button on each item or request fills in a rule from its attributes.
+6. **Requests**: The list of request records (2.5) with headers, sizes and the answer of each destination.
+7. **Destinations**: Status and stats for each destination.
 
-Tech (decided): **Preact** + TypeScript under `web/`, built by Vite to `web/dist` and embedded with `go:embed`, so the result is still one binary. Charts: uPlot **[guess]**.
+Technology (decided): **Preact** and TypeScript in `web/`. Vite builds the UI into `web/dist`, and `go:embed` puts it in the binary. Thus the result is one binary. Charts: uPlot **[guess]**.
 
-Theme (decided): **dark / light / auto**. Auto follows `prefers-color-scheme`; the choice is a toggle in the header and saved in `localStorage`. Colours are CSS custom properties per theme, and charts read the same variables so they switch with the page.
+Theme (decided): **dark, light or auto**. Auto follows `prefers-color-scheme`. A control in the header changes the theme, and `localStorage` keeps the selection. Each theme has its colors in CSS custom properties. The charts use the same variables, thus they change with the page.
 
-UI listen address is configurable (`ui.listen`, `--ui-listen`, env `OTEL_SWISSKNIFE_UI_LISTEN`); it binds to `127.0.0.1:8080` by default because captured data may contain sensitive attributes. Optional basic auth / token for remote access.
+You can set the UI listen address (`ui.listen`, `--ui-listen`, environment variable `OTEL_SWISSKNIFE_UI_LISTEN`). By default it is `127.0.0.1:8080`, because captured data can contain sensitive attributes. Basic authentication or a token is optional for remote access.
 
 ## 5. API
 
-REST under `/api/v1`, JSON:
+REST API in `/api/v1`, with JSON:
 
 - `GET /stats/overview`, `GET /stats/{signal}?window=5m` (time series), `GET /stats/destinations`
 - `GET/POST/DELETE /captures`, `POST /captures/{id}/pause|resume|clear`
 - `GET /captures/{id}/items?cursor=&q=&limit=`, `GET /captures/{id}/items/{itemId}`
-- `GET /captures/{id}/traces/{traceId}` (assembled trace)
+- `GET /captures/{id}/traces/{traceId}` (the assembled trace)
 - `GET /captures/{id}/export` (OTLP JSON)
-- `GET /tail/{signal}` (SSE stream of live items), `GET /stats/stream` (SSE of 1 s stats ticks)
-- `GET /config` (effective config, secrets redacted)
+- `GET /tail/{signal}` (SSE stream of live items), `GET /stats/stream` (SSE of stats each second)
+- `GET /config` (the effective configuration, with secrets hidden)
 
-Router: Go 1.22+ `net/http` `ServeMux` patterns (no framework needed). SSE over plain HTTP.
+Router: Go 1.22+ `net/http` `ServeMux` patterns. A framework is not necessary. SSE uses plain HTTP.

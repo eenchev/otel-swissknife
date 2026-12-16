@@ -1,20 +1,20 @@
 # Deployment and self-observability
 
-Part of the [OTEL swissknife design](DESIGN.md). Section numbers match the design index; **[guess]** marks assumptions still to confirm.
+This document is part of the [OTEL swissknife design](DESIGN.md). The section numbers agree with the design index. The mark **[guess]** shows an assumption that is not yet confirmed.
 
 ## 7a. Deployment
 
-- **Laptop**: `go install` or a release binary; `otel-swissknife --forward grpc://localhost:14317` and point the app at :4317.
-- **Docker**: small static image (distroless/scratch, non-root), multi-arch amd64/arm64. Ports 4317, 4318, 8080. Volume for `storage.dir`. *(Dockerfile exists)*
-- **Kubernetes sidecar**: add the container to the pod, point the app's `OTEL_EXPORTER_OTLP_ENDPOINT` at `localhost:4317`, forward to the real collector. Low resource requests (e.g. 50m CPU / 64 MiB), memory caps from config. UI reached via `kubectl port-forward`.
-- **Kubernetes Deployment / gateway**: Service in front of 4317/4318; config via ConfigMap, secrets via env. Example manifests and a Helm chart **[guess: manifests first, Helm later]**.
-  With more than one replica each pod has its own UI and data; v1 does not aggregate across replicas, so for troubleshooting run one replica or port-forward to a specific pod.
-- Health on the UI port: `/livez` (also `/healthz`) answers 200 while the process serves; `/readyz` answers 200 once the config is loaded and every enabled OTLP receiver is listening, and 503 with a JSON reason otherwise or while shutting down. Graceful shutdown drains in-flight requests and forward queues within a timeout.
-- Memory safety matters most in sidecar/gateway mode: global cap, per-capture caps, bounded request-record ring, drop-and-count instead of blocking.
+- **Laptop**: Use `go install` or a release binary. Run `otel-swissknife --forward grpc://localhost:14317`. Set the application to send to port 4317.
+- **Docker**: The image is small and static (distroless or scratch) and does not run as root. It is multi-architecture (amd64 and arm64). Ports: 4317, 4318 and 8080. Use a volume for `storage.dir`. *(The Dockerfile exists.)*
+- **Kubernetes sidecar**: Add the container to the pod. Set `OTEL_EXPORTER_OTLP_ENDPOINT` of the application to `localhost:4317`. Set the proxy to forward to the real collector. Use low resource requests (for example 50m CPU and 64 MiB). The configuration sets the memory limits. To open the UI, use `kubectl port-forward`.
+- **Kubernetes Deployment or gateway**: Put a Service in front of ports 4317 and 4318. Supply the configuration with a ConfigMap and the secrets with environment variables. There are example manifests and a Helm chart **[guess: manifests first, Helm later]**.
+  When there is more than one replica, each pod has its own UI and data. Version 1 does not combine data from replicas. Thus, for troubleshooting, run one replica or use port-forward to one specific pod.
+- Health endpoints on the UI port: `/livez` (also `/healthz`) answers 200 while the process operates. `/readyz` answers 200 when the configuration is loaded and all enabled OTLP receivers listen. In other conditions, and during shutdown, it answers 503 with a JSON reason. A graceful shutdown completes the requests in progress and empties the forward queues in a time limit.
+- Memory safety is most important in sidecar and gateway mode. Use the global limit, the limits for each capture and the request-record ring with a limit. The proxy drops and counts data. It does not block.
 
 ## 7b. Self-observability (decided)
 
-The proxy reports on itself, separately from the traffic it debugs.
+The proxy gives data about itself. This data is separate from the traffic that it debugs.
 
 ```yaml
 ui:
@@ -44,17 +44,19 @@ self:
 ```
 
 Logs
-- Structured logs via `log/slog`, JSON or text, to the console always; optionally also exported as OTLP logs through the otelslog bridge.
-- Level set by config/flag (`--log-level`) and switchable at runtime from the UI and API.
-- What is logged: start/stop, listener and destination changes, backend errors (rate-limited, one line per destination per interval with a count, so a dead backend cannot flood the log), drops, config reload. Never telemetry payloads or secret header values.
+- The proxy writes structured logs with `log/slog`, in JSON or text, always to the console. Optionally, it also exports them as OTLP logs through the otelslog bridge.
+- The configuration or a flag (`--log-level`) sets the level. You can change the level at runtime in the UI and the API.
+- The proxy logs these events: start and stop, changes to listeners and destinations, backend errors, drops and configuration reloads. Backend errors have a rate limit: one line for each destination in each interval, with a count. Thus a stopped backend cannot fill the log. The proxy never logs telemetry payloads or secret header values.
 
 Metrics
-- Recorded with the OpenTelemetry Go metrics API once, exported through one or both readers: a Prometheus endpoint (path and port configurable, on the UI listener by default or a separate listener so it can be exposed while the UI stays on localhost) and/or a periodic OTLP exporter.
-- Instruments (prefix `otelsk.`): received requests/items/bytes by signal and transport; forwarded requests/items, failures, retries and drops by destination; forward latency histogram; queue depth; tap drops; capture matched/kept/dropped; memory used by captures; active captures; resend/composer sends.
-- Cardinality is bounded: attributes are signal, transport, destination name, result; no client or service names.
+- The proxy records metrics one time with the OpenTelemetry Go metrics API. One or both readers export them:
+  - A Prometheus endpoint. You can set the path and the port. By default it is on the UI listener. A separate listener is possible. Thus you can make the metrics available while the UI stays on localhost.
+  - A periodic OTLP exporter.
+- Instruments (prefix `otelsk.`): received requests, items and bytes by signal and transport; forwarded requests and items, failures, retries and drops by destination; forward latency histogram; queue depth; tap drops; capture matched, kept and dropped; memory that captures use; active captures; resend and Composer sends.
+- Cardinality has a limit. The attributes are signal, transport, destination name and result. There are no client or service names.
 
 Feedback-loop guard
-- If the self-telemetry OTLP endpoint points at one of the proxy's own receivers, it is refused at startup with a clear error unless `self.allow_loopback: true`.
-- With loopback allowed, self telemetry is forwarded but excluded from captures, live tail and UI stats by default (recognised by `service.name=otel-swissknife` plus a marker header).
+- If the OTLP endpoint for self-telemetry is one of the receivers of the proxy, the proxy does not start and shows a clear error. To permit this, set `self.allow_loopback: true`.
+- When loopback is permitted, the proxy forwards its own telemetry. By default, it does not put this telemetry into captures, the live tail or UI stats. It finds this telemetry by `service.name=otel-swissknife` and a mark header.
 
-Health endpoints `/healthz` and `/readyz` live on the UI listener and, when set, also on the separate metrics listener.
+The health endpoints `/healthz` and `/readyz` are on the UI listener. When a separate metrics listener is set, they are also on that listener.

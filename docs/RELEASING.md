@@ -1,34 +1,26 @@
 # Releasing
 
-The application and the Helm chart are released independently, each from its
-own tag and workflow. A chart fix needs no application release, and an
-application release does not republish the chart.
+The application and the Helm chart have separate releases. Each has its own tag and workflow. A chart fix does not need an application release. An application release does not publish the chart again.
 
-| What | Tag | Workflow | Publishes |
+| Item | Tag | Workflow | Publishes |
 |---|---|---|---|
-| Application | `vMAJOR.MINOR.PATCH` | `.github/workflows/release.yml` | Image `ghcr.io/eenchev/otel-swissknife`, binaries on a GitHub Release |
-| Helm chart | `chart/otel-swissknife-MAJOR.MINOR.PATCH` | `.github/workflows/release-chart.yml` | Chart `oci://ghcr.io/eenchev/charts/otel-swissknife`, the `.tgz` on a GitHub Release |
+| Application | `vMAJOR.MINOR.PATCH` | `.github/workflows/release.yml` | Image `ghcr.io/eenchev/otel-swissknife`, binaries in a GitHub Release |
+| Helm chart | `chart/otel-swissknife-MAJOR.MINOR.PATCH` | `.github/workflows/release-chart.yml` | Chart `oci://ghcr.io/eenchev/charts/otel-swissknife`, the `.tgz` in a GitHub Release |
 
-Both publish with the workflow's own `GITHUB_TOKEN`: no secret has to be set.
+Both workflows publish with their own `GITHUB_TOKEN`. You do not have to set a secret.
 
-## CI has to pass first
+## CI must pass first
 
-CI (`.github/workflows/ci.yml`) runs on every push to `main` and on every pull
-request. Its `ci-passed` job is the single check to require in branch
-protection.
+CI (`.github/workflows/ci.yml`) runs for each push to `main` and for each pull request. Its `ci-passed` job is the only check to require in branch protection.
 
-Neither release publishes anything unless CI has passed on the commit the tag
-names. Each release workflow starts with a `preflight` job that checks the
-tag's format and runs `tools/ci-passed.py`, which reads that commit's `ci.yml`
-runs through the GitHub API. CI has passed when the newest finished run that a
-push of that commit to `main` started concluded `success` and its step *Run
-the tests* ran. Pull request runs do not count, since they tested a merge, not
-the commit. A tag must therefore name a commit on `main`.
+A release publishes nothing if CI did not pass on the commit of the tag. Each release workflow starts with a `preflight` job. This job examines the format of the tag and runs `tools/ci-passed.py`. The script reads the `ci.yml` runs of that commit through the GitHub API. CI passed when these two conditions are true:
 
-A tag pushed right after its commit is merged waits, for up to an hour, for
-that commit's CI run. If CI failed, the release stops before anything is built.
-After fixing a flaky run, re-run the release from its page under Actions, or
-delete and push the tag again:
+- The newest completed run that a push of the commit to `main` started has the result `success`.
+- Its step *Run the tests* ran.
+
+Pull request runs are not included, because they tested a merge, not the commit. Thus a tag must refer to a commit on `main`.
+
+When you push a tag immediately after the merge of its commit, the workflow waits for the CI run of that commit, for a maximum of one hour. If CI failed, the release stops before it builds anything. If a run failed for a random reason, run it again. Then run the release again from its page in Actions, or delete the tag and push it again:
 
 ```sh
 git push --delete origin v0.1.0
@@ -37,50 +29,34 @@ git push origin v0.1.0
 
 ## Release notes
 
-A Release's description is its section of [`CHANGELOG.md`](../CHANGELOG.md):
-`## app X.Y.Z` for the application, `## chart X.Y.Z` for the chart. Every pull
-request adds its user-facing lines under `## Unreleased`. Every section begins
-with `### What changed for you`: what someone upgrading must do or will notice,
-or "Nothing; you can upgrade without changes.". `### New` and `### Fixed`
-follow when they have lines.
+The description of a Release is its section of [`CHANGELOG.md`](../CHANGELOG.md): `## app X.Y.Z` for the application, `## chart X.Y.Z` for the chart. Each pull request adds its user-facing lines below `## Unreleased`. Each section starts with `### What changed for you`. This part tells what a person who upgrades must do or will see. If there is nothing, it says "Nothing; you can upgrade without changes.". `### New` and `### Fixed` follow when they have lines.
 
-`tools/release-notes.sh app|chart VERSION` prints a section without its
-heading. Both workflows run it before building anything, and fail when the
-section is missing or does not begin with `### What changed for you` and a
-line under it.
+`tools/release-notes.sh app|chart VERSION` shows a section without its heading. Both workflows run it before they build anything. They fail when the section is missing, or when it does not start with `### What changed for you` and a line below it.
 
-## Releasing the application
+## Release the application
 
-1. Move the release's lines from `## Unreleased` into a new `## app 0.1.0`
-   section in `CHANGELOG.md`, commit, push to `main` (or merge the pull
-   request) and let CI pass.
+1. Move the lines of the release from `## Unreleased` into a new `## app 0.1.0` section in `CHANGELOG.md`. Commit, push to `main` (or merge the pull request) and wait until CI passes.
 2. Tag that commit and push the tag:
 
    ```sh
-   git tag -a v0.1.0 -m "otel-swissknife v0.1.0"
-   git push origin v0.1.0
+      git tag -a v0.1.0 -m "otel-swissknife v0.1.0"
+      git push origin v0.1.0
+      
    ```
 
-`release.yml` then, in an order that leaves nothing half-published on a
-failure:
+Then `release.yml` does these steps. The sequence makes sure that a failure leaves nothing partly published.
 
-1. runs the tests and builds the archives for linux, darwin (amd64, arm64) and
-   windows (amd64), with `otel-swissknife-<version>-sha256sums.txt`, and builds
-   the image for `linux/amd64` and `linux/arm64` without pushing;
-2. pushes the image as `ghcr.io/eenchev/otel-swissknife:<version>`, with an
-   SBOM and build provenance attached;
-3. signs the image (by digest) and the checksums file with keyless cosign, and
-   verifies both;
-4. creates the GitHub Release "otel-swissknife v<version>" as a draft with every asset, then publishes it;
-5. moves `MAJOR.MINOR` and `latest` to the new image when it is the newest of
-   its line or of all. A patch to an older line leaves `latest` alone.
+1. It runs the tests and builds the archives for linux, darwin (amd64, arm64) and windows (amd64), with `otel-swissknife-<version>-sha256sums.txt`. It builds the image for `linux/amd64` and `linux/arm64`, but does not push it.
+2. It pushes the image as `ghcr.io/eenchev/otel-swissknife:<version>`, with an SBOM and build provenance.
+3. It signs the image (by digest) and the checksums file with keyless cosign, and verifies both.
+4. It makes the GitHub Release "otel-swissknife v<version>" as a draft with all assets. Then it publishes the Release.
+5. It moves `MAJOR.MINOR` to the new image when the image is the newest of its line. It moves `latest` when the image is the newest of all. A patch to an older line does not change `latest`.
 
-The version is stamped into the binary through
-`-ldflags "-X main.version=<version> -X main.revision=<commit>"`.
+The build writes the version into the binary with `-ldflags "-X main.version=<version> -X main.revision=<commit>"`.
 
-Re-running a release repeats every step and replaces the Release's assets.
+When you run a release again, it does all steps again and replaces the assets of the Release.
 
-### Verifying a release
+### Verify a release
 
 ```sh
 cosign verify ghcr.io/eenchev/otel-swissknife:0.1.0 \
@@ -94,29 +70,22 @@ cosign verify-blob --bundle otel-swissknife-0.1.0-sha256sums.txt.sigstore.json \
 sha256sum -c otel-swissknife-0.1.0-sha256sums.txt
 ```
 
-## Releasing the chart
+## Release the chart
 
-`charts/otel-swissknife/Chart.yaml` holds the chart's `version` and the
-`appVersion` it deploys by default. The workflow refuses a tag that disagrees
-with `version`, and a chart whose `appVersion` image is not on GHCR, so
-release the application first.
+`charts/otel-swissknife/Chart.yaml` contains the `version` of the chart and the default `appVersion` that it deploys. The workflow refuses a tag that is different from `version`. It also refuses a chart when the `appVersion` image is not on GHCR. Thus, release the application first.
 
-1. Bump `version` (and `appVersion`, to deploy a newer application) in
-   `Chart.yaml`, add a `## chart 0.1.0` section to `CHANGELOG.md`, commit,
-   push to `main` and let CI pass.
+1. Increase `version` in `Chart.yaml`. To deploy a newer application, also increase `appVersion`. Add a `## chart 0.1.0` section to `CHANGELOG.md`. Commit, push to `main` and wait until CI passes.
 2. Tag and push:
 
    ```sh
-   git tag -a chart/otel-swissknife-0.1.0 -m "otel-swissknife chart 0.1.0"
-   git push origin chart/otel-swissknife-0.1.0
+      git tag -a chart/otel-swissknife-0.1.0 -m "otel-swissknife chart 0.1.0"
+      git push origin chart/otel-swissknife-0.1.0
+      
    ```
 
-`release-chart.yml` lints and renders the chart, packages it, pushes it to
-`oci://ghcr.io/eenchev/charts`, signs it with cosign by digest, and creates a
-GitHub Release "otel-swissknife chart <version>" with the `.tgz` (not marked latest, so the application's
-Release stays the repository's latest).
+`release-chart.yml` lints and renders the chart, packages it and pushes it to `oci://ghcr.io/eenchev/charts`. It signs the chart with cosign by digest. It makes a GitHub Release "otel-swissknife chart <version>" with the `.tgz`. This Release is not marked as latest, thus the Release of the application stays the latest Release of the repository.
 
-Install it with:
+To install the chart, use:
 
 ```sh
 helm install otel-swissknife oci://ghcr.io/eenchev/charts/otel-swissknife --version 0.1.0
@@ -124,8 +93,4 @@ helm install otel-swissknife oci://ghcr.io/eenchev/charts/otel-swissknife --vers
 
 ## First release on a new repository
 
-GHCR creates the `otel-swissknife` and `charts/otel-swissknife` packages on the
-first push, as private. Make them public once under the repository's
-*Packages* (Package settings, Change visibility) so they can be pulled without
-a login. In *Settings, Actions, General*, workflow permissions can stay
-read-only: each job asks for the permissions it needs.
+On the first push, GHCR makes the `otel-swissknife` and `charts/otel-swissknife` packages as private. Make them public one time in the *Packages* of the repository (Package settings, Change visibility). Then you can pull them without a login. In *Settings, Actions, General*, the workflow permissions can stay read-only. Each job asks for the permissions that it needs.

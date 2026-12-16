@@ -1,32 +1,23 @@
 # Dependency updates
 
-Dependency updates arrive as pull requests every Tuesday morning (Sofia time).
+Dependency updates come as pull requests each Tuesday morning (Sofia time).
 
-| What | Updated by | Branch / PR |
+| Item | Updated by | Branch or pull request |
 |---|---|---|
-| Go modules (`go.mod`) | Dependabot, minor and patch grouped; majors are left to a person | `dependabot/go_modules/...` |
+| Go modules (`go.mod`) | Dependabot. Minor and patch updates are grouped. A person does major updates. | `dependabot/go_modules/...` |
 | GitHub Actions in workflows and `.github/actions` | Dependabot, grouped | `dependabot/github_actions/...` |
-| npm packages in `web/` | Dependabot, minor and patch grouped | `dependabot/npm_and_yarn/...` |
+| npm packages in `web/` | Dependabot. Minor and patch updates are grouped. | `dependabot/npm_and_yarn/...` |
 | Docker base images | Dependabot | `dependabot/docker/...` |
-| The Go the image and CI build with (`Dockerfile` `GO_VERSION`) | `update-pins.yml` | `deps/pins` |
+| The Go version for the image and CI builds (`Dockerfile` `GO_VERSION`) | `update-pins.yml` | `deps/pins` |
 | golangci-lint, Helm and govulncheck (`Makefile`) | `update-pins.yml` | `deps/pins` |
 | Node LTS (`web/.nvmrc`) | `update-pins.yml` | `deps/pins` |
 
-Dependabot is configured in [`.github/dependabot.yml`](../.github/dependabot.yml).
-Dependabot cannot read the pins in the second half of the table, so
-[`.github/workflows/update-pins.yml`](../.github/workflows/update-pins.yml)
-runs [`tools/update-pins.sh`](../tools/update-pins.sh) and handles them.
-That workflow runs the lint, the tests, the chart checks and the image build
-against the new versions before it opens or updates the `deps/pins` pull
-request. It then dispatches CI on the branch, so the pull request shows the
-usual checks. You can also run it at any time from the Actions tab (*Run
-workflow*).
+The Dependabot configuration is in [`.github/dependabot.yml`](../.github/dependabot.yml).
+Dependabot cannot read the pins in the last three rows of the table. Thus [`.github/workflows/update-pins.yml`](../.github/workflows/update-pins.yml) runs [`tools/update-pins.sh`](../tools/update-pins.sh) to update them. Before it opens or updates the `deps/pins` pull request, the workflow runs the lint, the tests, the chart checks and the image build with the new versions. Then it starts CI on the branch, thus the pull request shows the usual checks. You can also start the workflow at any time from the Actions tab (*Run workflow*).
 
-`go.mod`'s `go` line is not moved: it is the oldest Go the module supports,
-not the one it is built with. Raise it by hand when the code needs a newer
-language feature.
+The workflow does not change the `go` line of `go.mod`. This line is the oldest Go version that the module supports, not the version for the build. Change it manually when the code needs a newer language feature.
 
-Run the update locally with:
+To run the update on your computer, use:
 
 ```sh
 sh tools/update-pins.sh

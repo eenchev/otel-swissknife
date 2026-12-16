@@ -1,62 +1,60 @@
 # Libraries, milestones and decisions
 
-Part of the [OTEL swissknife design](DESIGN.md). Section numbers match the design index; **[guess]** marks assumptions still to confirm.
+This document is part of the [OTEL swissknife design](DESIGN.md). The section numbers agree with the design index. The mark **[guess]** shows an assumption that is not yet confirmed.
 
 ## 8. Libraries
 
-| Need | Library |
+| Function | Library |
 |---|---|
-| OTLP data model, proto (de)serialisation, gRPC service stubs | `go.opentelemetry.io/proto/otlp` + `google.golang.org/protobuf` (`protojson` for OTLP JSON) *(in go.mod)* |
+| OTLP data model, proto encoding and decoding, gRPC service stubs | `go.opentelemetry.io/proto/otlp` and `google.golang.org/protobuf` (`protojson` for OTLP JSON) *(in go.mod)* |
 | gRPC | `google.golang.org/grpc` |
-| HTTP server/router | stdlib `net/http` |
-| Config | `gopkg.in/yaml.v3` (or `knadh/koanf` if layered config grows) |
-| Logging | stdlib `log/slog` (JSON and text handlers); `go.opentelemetry.io/contrib/bridges/otelslog` for optional OTLP export |
-| Self metrics | OpenTelemetry Go SDK (`go.opentelemetry.io/otel/sdk/metric`) with the Prometheus exporter and the OTLP metric exporters (gRPC/HTTP) |
-| Gzip / zstd | stdlib `compress/gzip`, `klauspost/compress` for zstd if needed |
-| Tests | stdlib `testing`, `stretchr/testify` |
-| Front end | Preact/Svelte + Vite + uPlot **[guess]** |
+| HTTP server and router | standard library `net/http` |
+| Configuration | `gopkg.in/yaml.v3` (or `knadh/koanf` if the layered configuration becomes larger) |
+| Logs | standard library `log/slog` (JSON and text handlers); `go.opentelemetry.io/contrib/bridges/otelslog` for optional OTLP export |
+| Metrics of the proxy | OpenTelemetry Go SDK (`go.opentelemetry.io/otel/sdk/metric`) with the Prometheus exporter and the OTLP metric exporters (gRPC and HTTP) |
+| Gzip and zstd | standard library `compress/gzip`; `klauspost/compress` for zstd, if necessary |
+| Tests | standard library `testing`, `stretchr/testify` |
+| Front end | Preact, Vite and uPlot **[guess for uPlot]** |
 
 Go version: 1.26 (as in go.mod).
 
-Options considered:
+Options that were examined:
 
-| Option | For | Against |
+| Option | Advantages | Disadvantages |
 |---|---|---|
-| **Raw OTLP protos + grpc + net/http (chosen)** | small binary, byte-exact pass-through, full control of reply codes and headers, few dependencies | we write receivers, queue and retry ourselves |
-| Collector `pdata` + `otlpreceiver` / `otlpexporter` | proven retry/queueing | heavy dependencies, re-encodes every request, hides raw bytes and headers |
-| Collector processor | runs inside existing collectors | needs a custom build; UI and store fit poorly |
+| **Raw OTLP protos, grpc and net/http (selected)** | Small binary, byte-exact pass-through, full control of answer codes and headers, few dependencies | We must write the receivers, the queue and the retry logic |
+| Collector `pdata`, `otlpreceiver` and `otlpexporter` | Retry and queue logic that is already tested | Many dependencies, encodes each request again, hides the raw bytes and headers |
+| Collector processor | Runs in existing collectors | Needs a custom build; the UI and the store are not a good fit |
 
 ## 10. Milestones
 
-1. **M1 proxy**: receivers (gRPC + HTTP), passthrough to primary + fan-out with queues/retry, request records, basic counters, `/metrics`, config file. *(being built in the parallel thread)*
-2. **M2 stats + API**: rolling time series, per-client/destination stats, REST + SSE.
-2a. **M2b load balancing**: multi-endpoint destinations, resolvers, routing keys, request splitting, endpoint health.
-3. **M3 capture**: filter engine, capture sessions, ring store, live tail.
-4. **M4 UI**: overview, per-signal debug screens, capture builder with sampling, browser, trace waterfall.
-4a. **M4b edit, resend and compose**: form and raw editors, bulk transforms, resend, Composer with templates and placeholders, detailed request/response view, loop guard.
-5. **M5 persistence + deploy**: on-disk segments, restart recovery, k8s manifests, Helm chart.
-6. **M6 polish**: export/replay, keep-whole-trace, auth for UI.
+1. **M1 proxy**: Receivers (gRPC and HTTP), passthrough to the primary, fan-out with queues and retry, request records, basic counters, `/metrics`, configuration file.
+2. **M2 stats and API**: Rolling time series, stats for each client and destination, REST and SSE.
+2a. **M2b load balancing**: Destinations with many endpoints, resolvers, routing keys, request splitting, endpoint health.
+3. **M3 capture**: Filter engine, capture sessions, ring store, live tail.
+4. **M4 UI**: Overview, debug screens for each signal, capture editor with sampling, browser, trace waterfall.
+4a. **M4b edit, resend and compose**: Form and raw editors, bulk transforms, resend, Composer with templates and placeholders, detailed view of request and answer, loop guard.
+5. **M5 persistence and deployment**: Segments on disk, recovery after restart, Kubernetes manifests, Helm chart.
+6. **M6 improvements**: Export and replay, keep-whole-trace, authentication for the UI.
 
 ## 11. Decisions and open questions
 
-Decided (Evgeni, 2026-12-16):
-- Standalone troubleshooting tool, not a Collector distribution; built on the raw OTLP protos (`go.opentelemetry.io/proto/otlp`), not `pdata`.
-- Captures in memory, optional on-disk persistence.
-- Runs on a laptop, in Docker, as a k8s sidecar and in k8s generally.
-- Clients see the real backend's answer (passthrough to primary); captured items show their stage and get the backend outcome when it arrives; bulk exports handled as in 2.5.
+Decisions (Evgeni, 2026-12-16):
+- The proxy is a standalone troubleshooting tool, not a Collector distribution. It uses the raw OTLP protos (`go.opentelemetry.io/proto/otlp`), not `pdata`.
+- Captures are in memory. Persistence on disk is optional.
+- The proxy runs on a laptop, in Docker, as a Kubernetes sidecar and in Kubernetes generally.
+- Clients see the real answer of the backend (passthrough to the primary). Captured items show their stage and get the result of the backend when it arrives. Section 2.5 tells how the proxy handles bulk exports.
+- The UI uses Preact, with a dark, light or auto theme.
+- You can change receivers and destinations at runtime in the UI.
+- You can set the retry of the primary for each destination. By default, the exporter of the client does the retries.
+- Simplicity (KISS), full test coverage and the "never the limit" performance are requirements (1a, 9).
+- Destinations can use load balancing across endpoints. Resolvers are static or DNS. Routing is by trace ID, service, resource, metric, stream or round robin (2.3).
+- The proxy has its own logs (JSON or text, level, console and optional OTLP) and its own metrics (Prometheus endpoint, OTLP or both). You can set the UI port (7b).
+- Capture sampling has these modes: percent, trace, rate, per key and per request.
+- There is a built-in black hole destination. It always accepts data and answers OK.
+- You can edit captured data and resend it to a backend. By default, resend and the Composer send to one backend, also when there are many.
+- Receivers and destinations come from the configuration file. You can edit them in the UI and save them back to the file, with a button or with optional autosave (off by default).
+- You can make a custom OTLP request, send it and examine the exchange.
+- All documents use ASD-STE100 Simplified Technical English. Each new feature updates its documents and examples in the same change.
 
-- UI in Preact with dark / light / auto theme.
-- Receivers and destinations switchable at runtime from the UI.
-
-- Primary retries configurable per destination, client's exporter by default.
-
-- KISS, full test coverage and "never the limiter" performance are requirements (1a, 9).
-- Destinations support load balancing across endpoints with static/DNS resolvers and routing by trace id, service, resource, metric, stream or round robin (2.3).
-- Own logs (JSON/text, level, console + optional OTLP) and own metrics (Prometheus endpoint and/or OTLP); configurable UI port (7b).
-- Capture sampling with percent / trace / rate / per-key / per-request modes.
-- A built-in black hole destination that always accepts and answers OK.
-- Edit captured data and resend it to a backend; resend and Composer target one backend by default, even when several are configured.
-- Receivers and destinations come from the config file, are editable in the UI and can be saved back to the file, by button or with optional autosave (off by default).
-- Compose a fully custom OTLP request, send it, and inspect the exchange.
-
-No open questions right now.
+There are no open questions at this time.

@@ -1,54 +1,54 @@
 # Edit, resend and compose
 
-Part of the [OTEL swissknife design](DESIGN.md). Section numbers match the design index; **[guess]** marks assumptions still to confirm.
+This document is part of the [OTEL swissknife design](DESIGN.md). The section numbers agree with the design index. The mark **[guess]** shows an assumption that is not yet confirmed.
 
 ## 3b. Edit and resend (decided)
 
-From the browser you can take captured data, change it, and send it to a backend. The live flow is never modified; resends are new, separate requests.
+In the browser, you can select captured data, change it and send it to a backend. The proxy never changes the live flow. Each resend is a new, separate request.
 
-What can be resent:
-- a single item, a selection, a whole trace, an entire capture, or an original **request** (byte-exact, unchanged, for "send that exact batch again").
+Data that you can resend:
+- One item, a selection, a full trace, a full capture, or an original **request**. An original request is byte-exact and has no changes. Use it to send the same batch again.
 
-How to edit:
-- **Form editor** for common changes: set / rename / delete attributes (item, resource, scope), change span name, status, severity, body, metric value.
-- **Raw editor**: the selection as OTLP JSON in a code editor with schema validation; what you see is what is sent.
-- **Bulk transforms** for many items at once: set/delete attribute, shift timestamps to "now" (keeping relative offsets), regenerate trace/span ids (keeping parent links consistent), override `service.name`.
+Edit procedures:
+- **Form editor** for usual changes: set, rename or delete attributes (item, resource, scope). Change the span name, status, severity, body or metric value.
+- **Raw editor**: The selection shows as OTLP JSON in a code editor with schema validation. The proxy sends the data exactly as the editor shows it.
+- **Bulk transforms** for many items at the same time: set or delete an attribute, move timestamps to "now" (relative offsets do not change), make new trace and span IDs (parent links stay correct), replace `service.name`.
 
-How to send:
-- Target (decided): by default **exactly one backend**, picked from the configured destinations, even when several exist; no fan-out to mirrors. For a load-balanced destination you can pick the destination (routing applies) or one specific endpoint. An ad-hoc endpoint (URL, protocol, headers) can be entered instead. Sending to several or all destinations is an explicit multi-select, never the default.
-- Options: repeat N times, rate limit, batch size, dry run (show the request that would be sent).
-- Optional marker header `x-otel-swissknife-resend: <id>` **[guess: on by default]**.
+Send procedure:
+- Target (decided): By default, the proxy sends to **exactly one backend**. You select it from the configured destinations, also when there are many. The proxy does not send copies to mirrors. For a load-balanced destination, you can select the destination (routing applies) or one specific endpoint. You can also type an ad-hoc endpoint (URL, protocol, headers). To send to many or all destinations, you must select them explicitly. This is never the default.
+- Options: repeat N times, rate limit, batch size, dry run. A dry run shows the request but does not send it.
+- Optional mark header `x-otel-swissknife-resend: <id>` **[guess: on by default]**.
 
 Tracking:
-- Each resend becomes a request record with origin `resend`, linked to the source items and to the edits applied, and shows the backend's answer exactly like live traffic.
-- Loop guard: if the target is the proxy itself (or the marker header comes back in), the request is forwarded but not re-captured, so replays never fill captures with their own copies.
-- Edits are never written back into the capture; the original stays as captured. Edited versions can be saved as a new capture ("draft") to tweak and send again.
+- Each resend becomes a request record with the origin `resend`. The record has links to the source items and to the edits. It shows the answer of the backend, as for live traffic.
+- Loop guard: If the target is the proxy, or the mark header comes back, the proxy forwards the request but does not capture it again. Thus resends never fill captures with their own copies.
+- The proxy never writes edits into the capture. The original data stays as captured. You can save edited versions as a new capture ("draft"). Then you can change them and send them again.
 
-API: `POST /api/v1/resend` with `{source: {capture, items|trace_id|request_id}, edits: [...] | otlp_json, target: {destination, endpoint?} | {destinations: [...]} | {url, protocol, headers}, options}`; `GET /api/v1/resend/{id}` for status.
+API: `POST /api/v1/resend` with `{source: {capture, items|trace_id|request_id}, edits: [...] | otlp_json, target: {destination, endpoint?} | {destinations: [...]} | {url, protocol, headers}, options}`. `GET /api/v1/resend/{id}` gives the status.
 
-Safety: resend can hit production backends, so the dialog shows target and item count and asks for confirmation; it is disabled when the UI is exposed without a token.
+Safety: A resend can send data to production backends. Thus the dialog shows the target and the item count, and you must confirm. Resend is not available when the UI is open to the network without a token.
 
 ## 3c. Compose and send a custom signal (decided)
 
-A **Composer** screen lets you build an OTLP request from scratch, send it to a backend, and see exactly what happened. It shares the editor and send machinery with edit and resend (3b).
+On the **Composer** screen, you make an OTLP request from the start, send it to a backend and see exactly what occurred. The Composer uses the same editor and send functions as edit and resend (3b).
 
-Building the request:
-- Pick a signal and a template: span / small trace (N spans, parent links), gauge, sum (delta or cumulative), histogram, exponential histogram, summary, log record. Templates fill valid defaults (ids, timestamps, a `service.name`).
-- Edit with the **form editor** (resource, scope, items, attributes of any type including arrays and maps) or the **raw editor** (OTLP JSON with schema validation and autocomplete from the schema view). The two stay in sync.
-- Placeholders resolved at send time: `{{now}}`, `{{now-5s}}`, `{{trace_id}}`, `{{span_id}}`, `{{uuid}}`, `{{seq}}`, so a saved request can be sent many times with fresh ids and timestamps.
-- Start points besides templates: "open in composer" on any captured item/request, or import an OTLP JSON or protobuf file.
-- Saved requests: named, stored under `storage.dir` (or a `composer` section of the config file when saved there, 6a) so they survive restarts; export/import as JSON.
-- Deliberately invalid data is allowed (raw mode can skip validation) to test how a backend handles bad input, e.g. missing ids or wrong types. The UI warns but sends.
+Make the request:
+- Select a signal and a template: span or small trace (N spans with parent links), gauge, sum (delta or cumulative), histogram, exponential histogram, summary, log record. Templates fill in correct default values (IDs, timestamps, a `service.name`).
+- Edit with the **form editor** (resource, scope, items, attributes of all types, also arrays and maps) or with the **raw editor** (OTLP JSON with schema validation and autocomplete from the schema view). The two editors always show the same data.
+- The proxy replaces placeholders when it sends: `{{now}}`, `{{now-5s}}`, `{{trace_id}}`, `{{span_id}}`, `{{uuid}}`, `{{seq}}`. Thus you can send a saved request many times with new IDs and timestamps.
+- Other start points: "open in composer" on a captured item or request, or import of an OTLP JSON or protobuf file.
+- Saved requests: Each has a name. The proxy keeps them in `storage.dir`, or in a `composer` section of the configuration file when you save it there (6a). Thus they stay after a restart. You can export and import them as JSON.
+- You can send incorrect data on purpose (the raw mode can skip validation). Use this to test how a backend handles bad input, for example missing IDs or incorrect types. The UI shows a warning but sends the data.
 
-Sending:
-- Target: same rule as resend (3b): one backend by default, chosen from the configured destinations (or one endpoint of a load-balanced one), or an ad-hoc endpoint with protocol (gRPC, HTTP protobuf, HTTP JSON), compression, headers, TLS options and timeout set in the dialog. Several targets only by explicit multi-select.
-- Route **direct** (default: only to the chosen target) or **through the proxy** (enters the normal pipeline, so it is counted, captured and fanned out to all destinations like live traffic; the dialog says so).
-- Repeat N times, at a rate, with fresh placeholders each time, for small reproductions; not meant as a load generator.
+Send:
+- Target: The rule is the same as for resend (3b). By default, there is one backend. Select it from the configured destinations (or one endpoint of a load-balanced destination), or type an ad-hoc endpoint. In the dialog, set the protocol (gRPC, HTTP protobuf, HTTP JSON), compression, headers, TLS options and timeout. Many targets are possible only when you select them explicitly.
+- Route **direct** (default: only to the selected target) or **through the proxy**. Through the proxy, the request goes into the normal pipeline. The proxy counts it, captures it and sends it to all destinations, as for live traffic. The dialog tells you this.
+- Repeat N times at a rate, with new placeholder values each time. Use this for small reproductions. The Composer is not a load generator.
 
-Troubleshooting view of each send (stored as a request record with origin `composer`):
-- the exact request: headers / gRPC metadata, encoded size, compression, the decoded body;
-- the exact response: HTTP status or gRPC code, message and details (`RetryInfo`, `BadRequest`), `partial_success` counts and message, response headers, latency split into connect / TLS / first byte / total;
-- connection errors in plain words (DNS, refused, TLS handshake and certificate details, timeout);
-- "copy as curl" / "copy as grpcurl" so the same request can be reproduced outside the tool.
+Troubleshooting view of each send (kept as a request record with the origin `composer`):
+- The exact request: headers or gRPC metadata, encoded size, compression, decoded body.
+- The exact answer: HTTP status or gRPC code, message and details (`RetryInfo`, `BadRequest`), `partial_success` counts and message, answer headers, and latency in parts (connect, TLS, first byte, total).
+- Connection errors in plain words: DNS, connection refused, TLS handshake and certificate details, timeout.
+- "copy as curl" and "copy as grpcurl". Use them to send the same request without the tool.
 
 API: `POST /api/v1/compose/send` (`{request: otlp_json | template + edits, target, route, options}`), `GET/POST/DELETE /api/v1/compose/saved`.
