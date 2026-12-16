@@ -5,10 +5,10 @@ go 1.26.0
 require (
 	github.com/klauspost/compress v1.21.0
 	go.opentelemetry.io/proto/otlp v1.12.0
+	go.yaml.in/yaml/v3 v3.0.6
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
-	gopkg.in/yaml.v3 v3.0.1
 )
 
 require (
