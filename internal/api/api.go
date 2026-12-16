@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -523,8 +524,8 @@ func (s *Server) listReceivers(*http.Request) (any, error) {
 
 func (s *Server) updateReceiver(r *http.Request) (any, error) {
 	kind := r.PathValue("kind")
-	if kind != receiver.GRPC && kind != receiver.HTTP {
-		return nil, httpError{http.StatusNotFound, "receiver must be grpc or http"}
+	if !slices.Contains(receiver.Kinds, kind) {
+		return nil, httpError{http.StatusNotFound, fmt.Sprintf("receiver must be one of %v", receiver.Kinds)}
 	}
 	var l config.Listener
 	if err := decode(r, &l); err != nil {

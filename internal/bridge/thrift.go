@@ -28,6 +28,18 @@ const (
 
 var errShort = errors.New("thrift: truncated data")
 
+// tproto is what the Jaeger decoder needs from a Thrift protocol. Types
+// passed to callbacks are binary-protocol type ids in both protocols.
+type tproto interface {
+	structFields(fn func(id int16, typ byte) (bool, error)) error
+	list(fn func(elem byte) error) error
+	i32() (int32, error)
+	i64() (int64, error)
+	str() (string, error)
+	double() (float64, error)
+	boolean() (bool, error)
+}
+
 type thriftReader struct {
 	b     []byte
 	depth int
@@ -48,6 +60,11 @@ func (r *thriftReader) byte() (byte, error) {
 		return 0, err
 	}
 	return b[0], nil
+}
+
+func (r *thriftReader) boolean() (bool, error) {
+	b, err := r.byte()
+	return b != 0, err
 }
 
 func (r *thriftReader) i16() (int16, error) {

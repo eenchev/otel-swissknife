@@ -311,6 +311,13 @@ function HTTPPaths(): JSX.Element {
   );
 }
 
+const RECEIVERS: Record<string, { title: string; placeholder: string }> = {
+  grpc: { title: "OTLP/gRPC receiver (also Jaeger gRPC)", placeholder: "0.0.0.0:4317" },
+  http: { title: "OTLP/HTTP receiver", placeholder: "0.0.0.0:4318" },
+  jaeger_compact: { title: "Jaeger agent UDP, compact Thrift", placeholder: "0.0.0.0:6831" },
+  jaeger_binary: { title: "Jaeger agent UDP, binary Thrift", placeholder: "0.0.0.0:6832" },
+};
+
 function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }): JSX.Element {
   const [listen, setListen] = useState(r.config.listen);
   const [max, setMax] = useState(String(r.config.max_request_mib));
@@ -323,11 +330,12 @@ function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }):
       onDone();
     });
   };
-  const grpc = r.kind === "grpc";
+  const udp = r.kind.startsWith("jaeger_");
+  const info = RECEIVERS[r.kind] ?? { title: r.kind, placeholder: "" };
   return (
     <div class="card">
       <div class="head">
-        <h3>OTLP/{grpc ? "gRPC" : "HTTP"} receiver</h3>
+        <h3>{info.title}</h3>
         {r.running ? (
           <Pill state="ok">listening on {r.address}</Pill>
         ) : (
@@ -340,13 +348,13 @@ function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }):
           <input
             class="mono"
             value={listen}
-            placeholder={grpc ? "0.0.0.0:4317" : "0.0.0.0:4318"}
+            placeholder={info.placeholder}
             onInput={(e) => {
               setListen(inputValue(e));
             }}
           />
         </label>
-        <label class="field">
+        <label class="field" hidden={udp}>
           Max request (MiB)
           <input
             type="number"
@@ -381,7 +389,7 @@ function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }):
           </button>
         )}
       </div>
-      {!grpc && <HTTPPaths />}
+      {r.kind === "http" && <HTTPPaths />}
     </div>
   );
 }
