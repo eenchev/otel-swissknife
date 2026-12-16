@@ -5,6 +5,7 @@ import { SignedIn } from "./components/signedIn";
 import { ThemeToggle } from "./components/ui";
 import { useHash } from "./lib/hooks";
 import { SIGNALS, SIGNAL_TITLES, isSignal } from "./lib/types";
+import { CollectorLint } from "./pages/collectorLint";
 import { Composer } from "./pages/composer";
 import { Destinations } from "./pages/destinations";
 import { Overview } from "./pages/overview";
@@ -18,6 +19,7 @@ const TABS: [string, string][] = [
   ...SIGNALS.map((s): [string, string] => [s, SIGNAL_TITLES[s]]),
   ["composer", "Composer"],
   ["processors", "Transforms & filters"],
+  ["lint", "Collector lint"],
   ["destinations", "Destinations"],
   ["settings", "Receivers & settings"],
 ];
@@ -34,6 +36,8 @@ function Page(props: { page: string; query: URLSearchParams; live: boolean }): J
       return <Composer live={live} />;
     case "processors":
       return <Processors live={live} />;
+    case "lint":
+      return <CollectorLint />;
     case "destinations":
       return <Destinations live={live} />;
     case "settings":

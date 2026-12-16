@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"go.opentelemetry.io/collector/pdata/plog"
 	"go.opentelemetry.io/collector/pdata/pmetric"
@@ -188,4 +190,45 @@ func (ch *Chain) Status() []StepStatus {
 		})
 	}
 	return out
+}
+
+// CheckExpr parses one statement (typ transform) or condition (typ
+// filter) of signal in context; an empty context tries every context of
+// the signal, as the Collector infers it from the paths.
+func CheckExpr(typ, signal, ottlContext, expr string) error {
+	p := config.Processor{Type: typ, Signal: signal, Context: ottlContext}
+	if typ == Filter {
+		p.Conditions = []string{expr}
+	} else {
+		p.Statements = []string{expr}
+	}
+	if ottlContext != "" {
+		_, err := newStep(p)
+		return short(err, expr)
+	}
+	var first error
+	for _, c := range Contexts[signal] {
+		p.Context = c
+		_, err := newStep(p)
+		if err == nil {
+			return nil
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	return short(first, expr)
+}
+
+// short removes the statement itself from a parse error, as the editor
+// shows the error under the statement.
+func short(err error, expr string) error {
+	if err == nil {
+		return nil
+	}
+	msg := err.Error()
+	for _, kind := range []string{"statement", "condition"} {
+		msg = strings.TrimPrefix(msg, "unable to parse OTTL "+kind+" "+strconv.Quote(expr)+": ")
+	}
+	return errors.New(msg)
 }

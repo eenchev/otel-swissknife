@@ -722,14 +722,78 @@ pre.diff .del {
   margin: 6px 0 0 12px;
 }
 
-fieldset.locked {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  min-width: 0;
+.lint-editor {
+  position: relative;
 }
-fieldset.locked input,
-fieldset.locked select,
-fieldset.locked textarea {
-  opacity: 0.75;
+.lint-editor textarea {
+  display: block;
+  white-space: pre;
+  line-height: 18px;
+}
+.lint-overlay {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 18px;
+  white-space: pre;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+}
+.lint-overlay > div > div {
+  height: 18px;
+}
+.lint-error,
+.lint-warning {
+  text-decoration: underline wavy;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+.lint-error {
+  text-decoration-color: var(--bad);
+}
+.lint-warning {
+  text-decoration-color: var(--warn);
+}
+.lint-tip {
+  position: absolute;
+  z-index: 20;
+  max-width: 520px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: 12px;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
+}
+.lint-tip.error {
+  border-left: 3px solid var(--bad);
+}
+.lint-tip.warning {
+  border-left: 3px solid var(--warn);
+}
+.lint-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12.5px;
+}
+.lint-item {
+  padding: 3px 0 3px 8px;
+  border-left: 3px solid var(--bad);
+  margin-bottom: 3px;
+  cursor: pointer;
+}
+.lint-item.warning {
+  border-left-color: var(--warn);
+}
+.lint-pos {
+  color: var(--text-secondary);
+  font-family: var(--mono);
 }

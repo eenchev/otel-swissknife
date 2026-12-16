@@ -1,0 +1,43 @@
+# Collector config lint
+
+The **Collector lint** tab checks an OpenTelemetry Collector configuration while you type. Paste the config in the editor. The editor underlines each problem:
+
+- **Red** (error): the Collector refuses the config, or the config is wrong.
+- **Yellow** (warning): the syntax is deprecated or removed, or it is a likely mistake.
+
+Point at an underline to read the message. The list below the editor shows all findings. Click a finding to select its text in the editor. The editor keeps your text in the browser (local storage).
+
+## Checks
+
+| Check | Severity |
+|---|---|
+| The YAML is not valid | error |
+| Unknown top-level section (not receivers, processors, exporters, extensions, connectors or service) | error |
+| A component id is not `type` or `type/name` | error |
+| No `service` section, or no pipelines | error |
+| A pipeline id is not `traces`, `metrics`, `logs` or `profiles`, with an optional `/name` | error |
+| A pipeline has no receivers or no exporters, or has an unknown key | error |
+| A pipeline or `service.extensions` refers to a component that is not defined, or lists it two times | error |
+| A component is defined but not used | warning |
+| The `otlp` receiver has no protocols | error |
+| The `otlp` or `otlphttp` exporter has no endpoint | error |
+| An OTTL statement or condition of the `transform` or `filter` processor does not parse (for example an unknown function, a wrong argument or a wrong path) | error |
+| `error_mode` is not `ignore`, `silent` or `propagate` | error |
+| The `logging`, `jaeger` or `jaeger_thrift` exporter, or the `memory_ballast` extension (removed) | warning |
+| `ballast_size_mib` in the `memory_limiter` processor (removed) | warning |
+| `service.telemetry.metrics.address` (deprecated: use `readers`) | warning |
+| The `include`/`exclude` syntax of the `filter` processor (deprecated: use OTTL conditions) | warning |
+| `$VAR` (not expanded: use `${env:VAR}`) | warning |
+
+The linter knows the configuration of only some components. It does not report unknown component types, because the Collector has many components in contrib and custom builds.
+
+The OTTL check uses the same OTTL parser as the Transforms and filters of the proxy, with the standard functions. A statement without a context (the flat list of the `transform` processor) is correct when it parses in one of the contexts of its signal.
+
+## Transforms editor
+
+The editor of **Transforms & filters** uses the same underlines. Each line that does not parse in the selected signal and context has a red underline, before you save the step.
+
+## API
+
+- `POST /api/v1/lint/collector` with `{"config": "<YAML>"}` gives `{"diagnostics": [...]}`. Each diagnostic has `severity` (`error` or `warning`), `message`, `line`, `col`, `end_line` and `end_col`. Lines and columns start at 1. `end_col` is after the last character. The maximum input is 1 MiB.
+- `POST /api/v1/lint/ottl` with `{"type": "transform"|"filter", "signal": "traces", "context": "span", "exprs": ["..."]}` gives `{"diagnostics": [{"index": 0, "severity": "error", "message": "..."}]}`. An empty `context` tries all contexts of the signal.
