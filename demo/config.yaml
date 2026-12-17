@@ -8,7 +8,10 @@
 
 receivers:
   grpc: { listen: 127.0.0.1:4317 }
-  http: { listen: 127.0.0.1:4318 }
+  http:
+    listen: 127.0.0.1:4318
+    # Browser apps of this origin can send OTLP/HTTP (docs/receiver-auth.md).
+    cors: { allowed_origins: ["https://otel-swissknife.evgeni.dev"], max_age: 600 }
 ui:
   listen: 0.0.0.0:8080
 response_mode: primary
@@ -26,6 +29,13 @@ destinations:
     compression: gzip
     batch: { enabled: true, timeout: 500ms }
     faults: { error_percent: 5, error_code: unavailable, partial_percent: 5, partial_rejected: 1 }
+
+# All self-metric groups, so the Settings page shows them on
+# (docs/self-metrics.md).
+self_metrics:
+  groups:
+    destination_histograms: true
+    runtime: true
 
 processors:
   - name: drop-health-checks
