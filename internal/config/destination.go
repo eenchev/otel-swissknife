@@ -30,10 +30,13 @@ type Destination struct {
 	// ForwardHeaders copies these inbound headers / metadata keys to the
 	// destination (e.g. authorization).
 	ForwardHeaders []string `yaml:"forward_headers" json:"forward_headers"`
-	Compression    string   `yaml:"compression" json:"compression"` // gzip | none
+	Compression    string   `yaml:"compression" json:"compression"` // none (default) | gzip | zstd | snappy
 	Timeout        Duration `yaml:"timeout" json:"timeout"`
 	Queue          Queue    `yaml:"queue" json:"queue"`
 	Retry          Retry    `yaml:"retry" json:"retry"`
+	// Batch groups requests into bigger ones before they are sent. Nil or
+	// disabled: each request is sent as it came in.
+	Batch *Batch `yaml:"batch,omitempty" json:"batch,omitempty"`
 	// Faults injects latency, errors, timeouts or partial success, to test
 	// how exporters handle them. Nil or disabled: no faults.
 	Faults *Faults `yaml:"faults,omitempty" json:"faults,omitempty"`
@@ -180,12 +183,21 @@ func (d *Destination) Normalize() error {
 			return fmt.Errorf("destination %q: %w", d.Name, err)
 		}
 	}
+	return d.normalizeSending()
+}
+
+// normalizeSending applies the defaults of the timeout, the queue, the
+// retries and the batching, and validates the batching and the faults.
+func (d *Destination) normalizeSending() error {
 	orDefault(&d.Timeout, Duration(10*time.Second))
 	orDefault(&d.Queue.Size, 1000)
 	orDefault(&d.Queue.Workers, 4)
 	orDefault(&d.Retry.Initial, Duration(500*time.Millisecond))
 	orDefault(&d.Retry.Max, Duration(30*time.Second))
 	orDefault(&d.Retry.MaxElapsed, Duration(2*time.Minute))
+	if err := d.Batch.normalize(d.Name); err != nil {
+		return err
+	}
 	return d.Faults.validate(d.Name)
 }
 
@@ -240,9 +252,9 @@ func (d *Destination) normalizeProtocol() error {
 		return fmt.Errorf("destination %q: protocol must be grpc, http/protobuf or http/json", d.Name)
 	}
 	switch d.Compression {
-	case "", "none", "gzip":
+	case "", "none", "gzip", "zstd", "snappy":
 	default:
-		return fmt.Errorf("destination %q: compression must be gzip or none", d.Name)
+		return fmt.Errorf("destination %q: compression must be none, gzip, zstd or snappy", d.Name)
 	}
 	return nil
 }

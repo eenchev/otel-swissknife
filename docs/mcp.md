@@ -135,6 +135,7 @@ Read tools (always available):
 | `get_signal_stats`, `get_attribute_stats` | Statistics and attribute keys of one signal. |
 | `list_requests` | The recent export requests of a signal, with the answers of the destinations. |
 | `list_receivers`, `list_destinations` | The receivers and destinations, with state and counters. The secrets are redacted. |
+| `get_destination_batches` | The recent batches of a destination, with the backend's answer to each batch (see [Compression and batching](batching.md)). |
 | `list_captures`, `get_capture_items`, `get_capture_item` | The captures and their items. The live tail of a signal is `tail-traces`, `tail-metrics` or `tail-logs`. Filter by text, trace ID or errors. |
 | `get_trace` | All spans of one trace, with the related logs. |
 | `get_cardinality`, `get_checks` | Metric cardinality, and the problems that the schema and limit checks found. |

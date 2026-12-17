@@ -94,6 +94,10 @@ var destMetrics = []destMetric{
 		func(d forwarder.Status) float64 { return float64(d.RejectedItems) },
 	},
 	{
+		"otel_swissknife_destination_batches_total", true, "Batches sent (destinations with batching on).",
+		func(d forwarder.Status) float64 { return float64(d.Batches) },
+	},
+	{
 		"otel_swissknife_destination_queue_depth", false, "Requests waiting in the queue.",
 		func(d forwarder.Status) float64 { return float64(d.QueueDepth) },
 	},

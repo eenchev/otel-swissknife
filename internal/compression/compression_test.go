@@ -1,0 +1,79 @@
+package compression
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/klauspost/compress/s2"
+	"google.golang.org/grpc/encoding"
+)
+
+var text = []byte(strings.Repeat("otlp payload ", 200))
+
+func TestEncodeDecode(t *testing.T) {
+	for _, enc := range []string{"", None, Gzip, Zstd, Snappy} {
+		b, err := Encode(enc, text)
+		if err != nil {
+			t.Fatal(enc, err)
+		}
+		got, err := Decode(enc, bytes.NewReader(b), int64(len(text)))
+		if err != nil || !bytes.Equal(got, text) {
+			t.Errorf("%q: %v", enc, err)
+		}
+		// One byte less than the decoded size: more than limit is returned.
+		got, err = Decode(enc, bytes.NewReader(b), int64(len(text)-1))
+		if err == nil && len(got) <= len(text)-1 {
+			t.Errorf("%q: limit not seen (%d bytes)", enc, len(got))
+		}
+	}
+	var buf bytes.Buffer
+	w := s2.NewWriter(&buf, s2.WriterSnappyCompat())
+	_, _ = w.Write(text)
+	_ = w.Close()
+	if got, err := Decode(SnappyFramed, &buf, 1<<20); err != nil || !bytes.Equal(got, text) {
+		t.Errorf("framed: %v", err)
+	}
+}
+
+func TestBadInput(t *testing.T) {
+	if _, err := Encode("br", text); !errors.Is(err, ErrUnsupported) {
+		t.Error("encode br")
+	}
+	if _, err := Decode("br", bytes.NewReader(text), 10); !errors.Is(err, ErrUnsupported) {
+		t.Error("decode br")
+	}
+	for _, enc := range []string{Gzip, Snappy, Zstd} {
+		if _, err := Decode(enc, strings.NewReader("not compressed"), 1<<20); err == nil {
+			t.Errorf("%s: bad body accepted", enc)
+		}
+	}
+}
+
+func TestGRPCCompressors(t *testing.T) {
+	for _, name := range []string{Gzip, Zstd, Snappy} {
+		c := encoding.GetCompressor(name)
+		if c == nil {
+			t.Fatalf("%s not registered", name)
+		}
+		var buf bytes.Buffer
+		w, err := c.Compress(&buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write(text)
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		r, err := c.Decompress(&buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := io.ReadAll(r)
+		if err != nil || !bytes.Equal(got, text) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

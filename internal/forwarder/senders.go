@@ -2,7 +2,6 @@ package forwarder
 
 import (
 	"bytes"
-	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -21,11 +20,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
-	grpcgzip "google.golang.org/grpc/encoding/gzip"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/eenchev/otel-swissknife/internal/compression"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -127,8 +126,8 @@ func (g *grpcSender) send(ctx context.Context, p *Payload) Outcome {
 	}
 	ctx = metadata.NewOutgoingContext(ctx, md)
 	var opts []grpc.CallOption
-	if g.cfg.Compression == "gzip" {
-		opts = append(opts, grpc.UseCompressor(grpcgzip.Name))
+	if c := g.cfg.Compression; c != "" && c != compression.None {
+		opts = append(opts, grpc.UseCompressor(c))
 	}
 	var req any = p.Msg
 	if p.Raw != nil {
@@ -254,12 +253,8 @@ func (h *httpSender) request(ctx context.Context, p *Payload) (*http.Request, er
 	if err != nil {
 		return nil, fmt.Errorf("encode: %w", err)
 	}
-	if h.cfg.Compression == "gzip" {
-		var buf bytes.Buffer
-		zw := gzip.NewWriter(&buf)
-		_, _ = zw.Write(body)
-		_ = zw.Close()
-		body = buf.Bytes()
+	if body, err = compression.Encode(h.cfg.Compression, body); err != nil {
+		return nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.urlFor(p.Signal), bytes.NewReader(body))
 	if err != nil {
@@ -271,8 +266,8 @@ func (h *httpSender) request(ctx context.Context, p *Payload) (*http.Request, er
 		}
 	}
 	req.Header.Set("Content-Type", ctype)
-	if h.cfg.Compression == "gzip" {
-		req.Header.Set("Content-Encoding", "gzip")
+	if c := h.cfg.Compression; c != "" && c != compression.None {
+		req.Header.Set("Content-Encoding", c)
 	}
 	req.Header.Set("User-Agent", "otel-swissknife")
 	return req, nil

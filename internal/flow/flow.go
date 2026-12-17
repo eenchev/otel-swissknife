@@ -33,6 +33,19 @@ type Result struct {
 	Attempts  int       `json:"attempts,omitempty"`
 	LatencyMs float64   `json:"latency_ms,omitempty"`
 	At        time.Time `json:"at,omitempty"`
+	// Batch is the batch this request went in, when the destination
+	// batches. The other fields are then the backend's answer to the
+	// whole batch.
+	Batch *Batch `json:"batch,omitempty"`
+}
+
+// Batch describes one batch: several requests sent to a destination as
+// one request.
+type Batch struct {
+	ID       uint64 `json:"id"`
+	Requests int    `json:"requests"`
+	Items    int    `json:"items"`
+	Bytes    int    `json:"bytes"`
 }
 
 // Request describes one export request.
@@ -76,6 +89,9 @@ func NewRequest(sig model.Signal, transport, peer, ua string, size, items int) *
 
 // Set records the result of one destination.
 func (r *Request) Set(dest string, res Result) {
+	if r == nil {
+		return
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if _, ok := r.results[dest]; !ok {
