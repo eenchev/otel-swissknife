@@ -3,6 +3,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { LintEditor } from "../components/lintEditor";
 import { Pill, Seg } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
@@ -198,15 +199,7 @@ export function TailSampling(): JSX.Element {
           Paste a Collector config, a tail_sampling processor or a list of policies. The simulator
           runs the policies on the captured traces and shows which traces the Collector would keep.
         </div>
-        <textarea
-          class="mono"
-          rows={12}
-          aria-label="Policies"
-          value={policies}
-          onInput={(e) => {
-            setPolicies(inputValue(e));
-          }}
-        />
+        <LintEditor lang="yaml" rows={12} label="Policies" value={policies} onInput={setPolicies} />
         <div class="inline" style={{ marginTop: "12px" }}>
           <CaptureSelect value={capture} onChange={setCapture} />
           <button class="primary" onClick={() => void run()}>

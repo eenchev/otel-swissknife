@@ -20,6 +20,14 @@
   --pending: #5a5a5a;
   --pending-bg: #ececea;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --tk-key: #1f5fbf;
+  --tk-str: #0a7d24;
+  --tk-num: #a15c00;
+  --tk-kw: #7b3fd1;
+  --tk-fn: #b4235a;
+  --tk-com: #8a8a8a;
+  --tk-op: #6b6b6b;
+  --tk-var: #00838f;
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) {
@@ -42,6 +50,14 @@
     --bad-bg: #3a1a1a;
     --pending: #b0b0b0;
     --pending-bg: #2a2a2a;
+    --tk-key: #6cb6ff;
+    --tk-str: #7ee787;
+    --tk-num: #f0b35a;
+    --tk-kw: #c39bff;
+    --tk-fn: #ff8fb1;
+    --tk-com: #7a7a7a;
+    --tk-op: #9c9c9c;
+    --tk-var: #56d4dd;
   }
 }
 :root[data-theme="dark"] {
@@ -64,6 +80,14 @@
   --bad-bg: #3a1a1a;
   --pending: #b0b0b0;
   --pending-bg: #2a2a2a;
+  --tk-key: #6cb6ff;
+  --tk-str: #7ee787;
+  --tk-num: #f0b35a;
+  --tk-kw: #c39bff;
+  --tk-fn: #ff8fb1;
+  --tk-com: #7a7a7a;
+  --tk-op: #9c9c9c;
+  --tk-var: #56d4dd;
 }
 
 * {
@@ -838,6 +862,60 @@ pre.diff .del {
 .lint-pos {
   color: var(--text-secondary);
   font-family: var(--mono);
+}
+
+/* Code editors: a colored layer under a textarea with transparent text. */
+.code-editor {
+  background: var(--surface-1);
+  border-radius: 6px;
+}
+.code-editor textarea {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text-primary);
+}
+.code-editor textarea::placeholder {
+  color: var(--text-muted);
+}
+.code-editor textarea::selection {
+  color: transparent;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.lint-editor .lint-overlay {
+  z-index: 2;
+}
+.lint-editor .code-layer {
+  z-index: 0;
+  color: var(--text-primary);
+}
+.code-tools {
+  margin-top: -4px;
+}
+.tk-key {
+  color: var(--tk-key);
+}
+.tk-str {
+  color: var(--tk-str);
+}
+.tk-num {
+  color: var(--tk-num);
+}
+.tk-kw {
+  color: var(--tk-kw);
+}
+.tk-fn {
+  color: var(--tk-fn);
+}
+.tk-com {
+  color: var(--tk-com);
+}
+.tk-op {
+  color: var(--tk-op);
+}
+.tk-var {
+  color: var(--tk-var);
 }
 
 /* Pipeline map: moving dots on the lines of live flows. */

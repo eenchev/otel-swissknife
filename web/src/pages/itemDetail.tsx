@@ -2,6 +2,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { Code } from "../components/code";
 import { KV, Seg } from "../components/ui";
 import { fromCapture, openInComposer } from "../lib/compose";
 import { orDash, show } from "../lib/format";
@@ -187,9 +188,9 @@ export function ItemDetail(props: {
         <Seg options={VIEWS} value={view} onChange={setView} />
       </div>
       {view === "json" ? (
-        <pre class="json" style={{ marginTop: "10px" }}>
-          {JSON.stringify(r, null, 2)}
-        </pre>
+        <div style={{ marginTop: "10px" }}>
+          <Code lang="json" text={JSON.stringify(r, null, 2)} />
+        </div>
       ) : (
         <Fields r={r} onTrace={props.onTrace} />
       )}

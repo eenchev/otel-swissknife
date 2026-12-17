@@ -85,7 +85,7 @@ export function CollectorLint(): JSX.Element {
       </div>
       <ErrorBanner text={err} />
       <div class="hint">{counts(marks)}</div>
-      <LintEditor value={text} onInput={setText} marks={marks} />
+      <LintEditor lang="yaml" value={text} onInput={setText} marks={marks} />
     </div>
   );
 }
