@@ -17,13 +17,17 @@ VERSION ?= $(shell git describe --tags --match 'v*' --always --dirty 2>/dev/null
 REVISION ?= $(shell git rev-parse HEAD 2>/dev/null)
 LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
-.PHONY: build run test openapi cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
+.PHONY: build run test bench openapi cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(APP) $(PKG)
 
 run: build
 	./bin/$(APP)
+
+# bench runs each Go benchmark a fixed number of times: quick, for CI.
+bench:
+	go test -run '^$$' -bench . -benchtime 50x -benchmem ./...
 
 test:
 	go test ./...

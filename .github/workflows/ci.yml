@@ -117,6 +117,19 @@ jobs:
               go build -trimpath -o /dev/null ./cmd/otel-swissknife
           done
 
+  # A quick run of every Go benchmark: it fails on a benchmark that breaks,
+  # and the job summary shows the numbers. It is not a gate on speed.
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-go
+      - name: Run the benchmarks
+        run: |
+          set -o pipefail
+          make bench | tee bench.txt
+          { echo '### Benchmarks'; echo '```'; grep -E '^(Benchmark|pkg:)' bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   image:
     runs-on: ubuntu-latest
     steps:
@@ -230,7 +243,7 @@ jobs:
   # above did.
   ci-passed:
     if: always()
-    needs: [test, lint, web-lint, build, image, chart, docs, release-tooling, demo]
+    needs: [test, lint, web-lint, build, bench, image, chart, docs, release-tooling, demo]
     runs-on: ubuntu-latest
     steps:
       - name: Every CI job passed

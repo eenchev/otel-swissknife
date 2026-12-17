@@ -12,12 +12,8 @@ import { Processors } from "./processors";
 import { configured } from "./receiverInfo";
 import { Receivers } from "./settings";
 
-export const STAGES = ["receivers", "transforms", "sampling", "destinations"] as const;
-export type Stage = (typeof STAGES)[number];
-
-export function stageOf(s: string | null): Stage {
-  return STAGES.find((x) => x === s) ?? "receivers";
-}
+import { STAGES, type Stage } from "./pipelineStages";
+export { STAGES, type Stage, stageOf } from "./pipelineStages";
 
 export interface Data {
   receivers?: ReceiverStatus[];

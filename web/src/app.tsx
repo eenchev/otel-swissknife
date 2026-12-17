@@ -9,14 +9,20 @@ import { useFeatures } from "./lib/features";
 import { overlayOpen } from "./lib/focus";
 import { useHash } from "./lib/hooks";
 import { type Signal, isSignal } from "./lib/types";
-import { Agents } from "./pages/agents";
-import { CollectorConfigPage } from "./pages/collectorConfig";
-import { Composer } from "./pages/composer";
+import { lazyPage } from "./lib/lazy";
 import { Overview } from "./pages/overview";
-import { Pipeline, stageOf } from "./pages/pipeline";
-import { Settings } from "./pages/settings";
+import { stageOf } from "./pages/pipelineStages";
 import { SignalPage, tabOf } from "./pages/signal";
 import { TracePage } from "./pages/trace";
+
+// The pages of the top bar and the tools load their code when first shown.
+const Agents = lazyPage(() => import("./pages/agents").then((m) => m.Agents));
+const CollectorConfigPage = lazyPage(() =>
+  import("./pages/collectorConfig").then((m) => m.CollectorConfigPage),
+);
+const Composer = lazyPage(() => import("./pages/composer").then((m) => m.Composer));
+const Pipeline = lazyPage(() => import("./pages/pipeline").then((m) => m.Pipeline));
+const Settings = lazyPage(() => import("./pages/settings").then((m) => m.Settings));
 
 function Page(props: { page: string; query: URLSearchParams; live: boolean }): JSX.Element {
   const { page, query, live } = props;

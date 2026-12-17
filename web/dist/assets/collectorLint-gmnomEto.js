@@ -1,0 +1,1 @@
+function e(e){let t=e.filter(e=>e.severity===`error`).length,n=e.length-t;return e.length===0?`No problems found.`:`${String(t)} error${t===1?``:`s`}, ${String(n)} warning${n===1?``:`s`}.`}export{e as t};

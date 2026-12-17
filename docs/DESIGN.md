@@ -47,6 +47,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Kafka](kafka.md) | Kafka receiver and Kafka destination for OTLP messages |
 | [OpAMP agents](opamp.md) | optional OpAMP server: the agent list, health, effective config, remote config and restart |
 | [OTel Arrow](arrow.md) | optional OTel Arrow receiver and Arrow destination, Arrow and OTLP sizes side by side |
+| [Performance](performance.md) | big item lists, pages that load on first open, benchmarks in CI |
 | [Receiver authentication](receiver-auth.md) | bearer tokens, TLS and mTLS on the receivers, CORS on OTLP/HTTP |
 | [UI sign-in](ui-auth.md) | optional basic auth and OpenID Connect sign-in for the UI and the API |
 | [Security](security.md) | localhost default, browser guards (DNS rebinding, CSRF, security headers), sign-in, endpoint lock, secrets, input limits, MCP server |
