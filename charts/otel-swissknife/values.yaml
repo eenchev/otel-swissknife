@@ -104,7 +104,7 @@ serviceMonitor:
 # With ui.tls in config, the chart sets scheme HTTPS. With ui.tls client_cert
 # require (the default when client_ca_file is set), it uses TCP probes,
 # because a Kubernetes HTTP probe sends no client certificate.
-#   /livez   the process is up and serving HTTP (also answered at /healthz)
+#   /livez   the process is up and serving HTTP
 #   /readyz  config loaded and every enabled OTLP receiver is listening;
 #            503 while shutting down, so no new traffic is sent to the pod
 # Set a probe to null to drop it, or replace it entirely.

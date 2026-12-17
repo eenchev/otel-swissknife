@@ -1,6 +1,6 @@
 # Tail-sampling simulator
 
-This document is part of the [OTEL swissknife design](DESIGN.md). It tells how to test the policies of the Collector `tail_sampling` processor on captured traces.
+This document tells how to test the policies of the Collector `tail_sampling` processor on captured traces.
 
 ## Purpose
 

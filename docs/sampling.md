@@ -1,6 +1,6 @@
 # Sampling of the forwarded traces
 
-This document is part of the [OTEL swissknife design](DESIGN.md). It tells how the proxy can drop part of the traces before it forwards them.
+This document tells how the proxy can drop part of the traces before it forwards them.
 
 ## Purpose
 

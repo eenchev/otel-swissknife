@@ -1,39 +1,52 @@
 # Web UI and API
 
-This document is part of the [OTEL swissknife design](DESIGN.md). The section numbers agree with the design index. The mark **[guess]** shows an assumption that is not yet confirmed.
+## Web UI
 
-## 6. Web UI
+The tabs are in four groups:
 
-Screens:
+| Group | Tab | Contents |
+|---|---|---|
+| Flow | **Overview** | A card for each signal (rates, totals, errors), the data-flow diagram, the destinations and the receivers |
+| | **Map** | A live graph of the services, senders, receivers and destinations, and a table of the flows. See [pipeline map](pipeline-map.md). |
+| Signals | **Traces**, **Metrics**, **Logs** | Rate cards, a chart of the last 5 minutes, and the sub-tabs below |
+| Tools | **Composer** | Make and send custom OTLP requests, and the [load generator](load-generator.md). See [edit, resend and compose](resend-and-composer.md). |
+| | **Transforms** | OTTL transforms and filters, with a test on captured items. See [transforms and filters](transforms-and-filters.md). |
+| | **Lint** | Collector configuration and OTTL checks. See [collector config lint](collector-lint.md). |
+| Setup | **Destinations** | The answer mode, the destinations, their health and stats, the connection test and fault injection |
+| | **Settings** | The receivers and the config file (diff, save, reload, autosave, Download YAML) |
 
-1. **Overview**: Sparklines of requests per second and items per second for each signal, error rate, health of each destination (queue depth, last error), list of clients.
-1b. **Map**: A live graph of the services, senders, receivers and destinations, and a table of the flows. See [Pipeline map](pipeline-map.md).
-2. **Traces debug**: Throughput chart, top services and span names, live tail table, list of captures. A trace view with a span waterfall and an attribute panel. A tail-sampling simulator (see [Tail-sampling simulator](tail-sampling.md)).
-3. **Metrics debug**: Throughput, list of metric names with type, unit and data point count, series explorer (attributes and their values over time for captured points).
-4. **Logs debug**: Throughput, breakdown by severity, log table with body and attributes. When `trace_id` is present, there is a link to the trace.
-5. **Composer**: Make and send custom OTLP requests (3c).
-5b. **Captures**: Make and edit filters with a form editor. The field autocomplete comes from the schema view. See the fill level. Pause, clear or export a capture. A **"capture like this"** button on each item or request fills in a rule from its attributes.
-6. **Requests**: The list of request records (2.5) with headers, sizes and the answer of each destination.
-7. **Destinations**: Status and stats for each destination.
+The sub-tabs of each signal page:
 
-Technology (decided): **Preact** and TypeScript in `web/`. Vite builds the UI into `web/dist`, and `go:embed` puts it in the binary. Thus the result is one binary. Charts: uPlot **[guess]**.
+- **Captured items**: the live tail and the captures, a search, and the item detail with its request and the answer of each destination. From an item, you can open the [trace view](trace-view.md), edit and resend it, or [replay](replay.md) the capture.
+- **Requests & backend answers**: the request records with headers, sizes and the answer of each destination.
+- **Breakdown**: the top services and names.
+- **Checks** (with the backend limits), **Clock skew**, **Duplicates**, **PII**: see [checks](checks.md), [backend limits](limits.md), [clock-skew detector](clock-skew.md), [duplicate detector](duplicates.md) and [PII scanner](pii.md).
+- Metrics only: **Cardinality**. See [cardinality explorer](cardinality.md).
+- Traces only: **Tail sampling**, with the simulator and the sampling of the forwarded traces. See [tail-sampling simulator](tail-sampling.md) and [sampling](sampling.md).
 
-Theme (decided): **dark, light or auto**. Auto follows `prefers-color-scheme`. A control in the header changes the theme, and `localStorage` keeps the selection. Each theme has its colors in CSS custom properties. The charts use the same variables, thus they change with the page.
+The UI uses hash routes (for example `/#/traces?tab=checks`). Thus you can share a link to a page.
 
-You can set the UI listen address (`ui.listen`, `--ui-listen`, environment variable `OTEL_SWISSKNIFE_UI_LISTEN`). By default it is `127.0.0.1:8080`, because captured data can contain sensitive attributes. Basic authentication or a token is optional for remote access.
+Technology: Preact and TypeScript in `web/`. Vite builds the UI into `web/dist`, and `go:embed` puts it in the binary. Thus the result is one binary. `web/dist` is in git, and CI fails when it is not the build of `web/src`.
 
-## 5. API
+Theme: **dark, light or auto**. Auto follows `prefers-color-scheme`. A control in the header changes the theme, and `localStorage` keeps the selection. Each theme has its colors in CSS custom properties. The charts use the same variables.
 
-REST API in `/api/v1`, with JSON:
+**Pause** in the header stops the polling of all pages. The pages read the API again every few seconds.
 
-- `GET /stats/overview`, `GET /stats/{signal}?window=5m` (time series), `GET /stats/destinations`
-- `GET/POST/DELETE /captures`, `POST /captures/{id}/pause|resume|clear`
-- `GET /captures/{id}/items?cursor=&q=&limit=`, `GET /captures/{id}/items/{itemId}`
-- `GET /traces/{traceId}` (the items of a trace from the live tails and all captures)
-- `GET /captures/{id}/export` (OTLP JSON)
-- `GET /tail/{signal}` (SSE stream of live items), `GET /stats/stream` (SSE of stats each second)
-- `GET /config` (the effective configuration, with secrets hidden)
-- `POST /sampling/simulate` (see [Tail-sampling simulator](tail-sampling.md)), `GET/PUT /sampling` (see [Sampling](sampling.md))
-- `GET/DELETE /checks/{signal}`, `GET/PUT /limits` (see [Checks](checks.md) and [Backend limits](limits.md)), `GET/DELETE /clockskew`, `PUT /clockskew/settings` (see [Clock-skew detector](clock-skew.md)), `GET/DELETE /map` (see [Pipeline map](pipeline-map.md)), `GET/DELETE /duplicates`, `PUT /duplicates/settings` (see [Duplicate detector](duplicates.md)), `GET/DELETE /pii/{signal}`, `POST /pii/redact` (see [PII scanner](pii.md))
+You can set the UI listen address (`ui.listen` or `--ui-listen`). By default it is `127.0.0.1:8080`, because captured data can contain sensitive attributes. For remote access, set [UI sign-in](ui-auth.md).
 
-Router: Go 1.22+ `net/http` `ServeMux` patterns. A framework is not necessary. SSE uses plain HTTP.
+## API
+
+The REST API is in `/api/v1`, with JSON. The UI uses only this API. Errors have the form `{"error": "..."}` with an HTTP status code. The main routes:
+
+- Stats: `GET /stats/overview`, `GET /stats/{signal}`, `GET /stats/{signal}/attributes`, `POST /stats/{signal}/reset`, `GET /meta/{signal}`
+- Request records: `GET` and `DELETE /requests/{signal}`
+- Captures: `GET` and `POST /captures`, `GET`, `PUT` and `DELETE /captures/{id}`, `POST /captures/{id}/{pause|resume|clear}`, `GET /captures/{id}/items`, `GET /captures/{id}/items/{seq}`, `GET /captures/{id}/export` (JSON lines)
+- Traces: `GET /traces/{traceId}` (the items of a trace from the live tails and all captures)
+- Receivers, destinations and the config file: see [configuration](configuration.md#api)
+- Transforms and sampling: `GET` and `PUT /processors`, `POST /processors/preview`, `GET` and `PUT /sampling`, `POST /sampling/simulate`
+- Checks and detectors: `GET` and `DELETE /checks/{signal}`, `GET` and `PUT /limits`, `GET` and `DELETE /cardinality`, `GET /cardinality/metric`, `GET` and `DELETE /clockskew`, `PUT /clockskew/settings`, `GET` and `DELETE /map`, `GET` and `DELETE /duplicates`, `PUT /duplicates/settings`, `GET` and `DELETE /pii/{signal}`, `POST /pii/redact`
+- Send tools: `GET /compose/templates`, `GET /compose/template`, `POST /compose/from-capture`, `POST /compose/send`, `GET /compose/results`, `GET` and `POST /replays`, `GET /replays/{id}`, `POST /replays/{id}/stop`, `GET` and `POST /loads`, `GET /loads/{id}`, `POST /loads/{id}/stop`
+- Lint: `POST /lint/collector`, `POST /lint/ottl`
+- Settings: `GET` and `PUT /settings`, `GET /config`
+
+Outside `/api/v1`: `/livez`, `/readyz`, the metrics path (default `/metrics`), the optional reload endpoint, and `/auth/` for the sign-in.

@@ -1,6 +1,6 @@
 # Backend limits
 
-This document is part of the [OTEL swissknife design](DESIGN.md). It tells how the proxy finds data that is over the limits of a backend.
+This document tells how the proxy finds data that is over the limits of a backend.
 
 ## Purpose
 

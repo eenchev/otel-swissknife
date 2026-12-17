@@ -1,6 +1,6 @@
-# OTEL swissknife design
+# OTEL swissknife documentation
 
-Status: v1.0 draft, 2026-12-16. The mark **[guess]** shows an assumption that is not yet confirmed.
+These documents tell how OTEL swissknife operates. They agree with the code. Tests load the configuration examples in the documents and in `examples/`.
 
 **Scope:** OTEL swissknife is a tool for tests and troubleshooting only. It is not a distributed tool, and it is not for permanent production pipelines. It runs as one instance (one replica). Its captures, stats and UI are in the memory of that instance. Do not run more than one replica. Use the tool for a limited time to examine or test a flow, then remove it.
 
@@ -10,12 +10,12 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 - the examples;
 - the Grafana dashboards in `dashboards/`, if the feature adds, changes or removes a metric of the proxy.
 
-| Document | Contents (sections) |
+| Document | Contents |
 |---|---|
-| [Architecture](architecture.md) | the purpose of the tool (1), components (2), receivers (2.1), pipeline (2.2), request lifecycle and bulk exports (2.5), stats (2.4) |
-| [Requirements](requirements.md) | simplicity (KISS), tests, speed (1a), performance targets (9) |
-| [Forwarding](forwarding.md) | fan-out, primary passthrough, retries, load balancing (2.3) |
-| [Capture](capture.md) | filter model (3), sampling (3a), buffers, retention, persistence (4) |
+| [Architecture](architecture.md) | the purpose of the tool, packages, receivers, pipeline, request records, stats |
+| [Requirements](requirements.md) | simplicity (KISS), speed, tests |
+| [Forwarding](forwarding.md) | fan-out, the answer to the client, retries, black hole, load balancing |
+| [Capture](capture.md) | filters, the live tail, capture sampling, buffers |
 | [Checks](checks.md) | schema and semantic-convention checks on the live data |
 | [Sampling](sampling.md) | opt-in head and tail sampling of the forwarded traces |
 | [Tail-sampling simulator](tail-sampling.md) | Collector tail_sampling policies run on captured traces |
@@ -41,10 +41,10 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [UI sign-in](ui-auth.md) | optional basic auth and OpenID Connect sign-in for the UI and the API |
 | [Destination stats](destination-stats.md) | optional latency, payload and batch-size histograms for each destination |
 | [Fault injection](fault-injection.md) | latency, errors, timeouts and partial success for each destination |
-| [Edit, resend and compose](resend-and-composer.md) | edit and resend captured data (3b), the Composer for custom OTLP requests (3c) |
-| [Web UI and API](ui-and-api.md) | screens, Preact, theme (6), REST and SSE API (5) |
-| [Configuration](configuration.md) | configuration file and flags (7), runtime control of receivers and destinations (6a) |
-| [Operations](operations.md) | installation on a laptop, Docker and Kubernetes (7a), logs and metrics of the proxy (7b) |
+| [Edit, resend and compose](resend-and-composer.md) | edit and resend captured data, the Composer for custom OTLP requests |
+| [Web UI and API](ui-and-api.md) | tabs, Preact, theme, REST API |
+| [Configuration](configuration.md) | configuration file and flags, runtime control of receivers and destinations, save to the file |
+| [Operations](operations.md) | installation on a laptop, Docker and Kubernetes, logs and metrics of the proxy |
 | [Grafana dashboards](dashboards.md) | dashboards for the self-metrics, one row for each feature area, and their tests |
-| [Decisions](decisions.md) | libraries (8), milestones (10), decision log (11) |
+| [Decisions](decisions.md) | libraries, decisions |
 | [Code quality](CODE-QUALITY.md), [Dependencies](DEPENDENCIES.md), [Releasing](RELEASING.md) | rules for code, dependency updates and releases |

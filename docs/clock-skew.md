@@ -1,6 +1,6 @@
 # Clock-skew detector
 
-This document is part of the [OTEL swissknife design](DESIGN.md). It tells how the proxy finds services whose clocks do not agree with the clock of the proxy.
+This document tells how the proxy finds services whose clocks do not agree with the clock of the proxy.
 
 ## Purpose
 

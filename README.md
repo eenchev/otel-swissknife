@@ -99,4 +99,4 @@ The UI uses Preact and TypeScript. The source is in [web/](web/). The built UI i
 
 ## Docs
 
-For the full design index, see [docs/DESIGN.md](docs/DESIGN.md). For the release procedure, see [docs/RELEASING.md](docs/RELEASING.md).
+For the full documentation index, see [docs/DESIGN.md](docs/DESIGN.md). For the release procedure, see [docs/RELEASING.md](docs/RELEASING.md).

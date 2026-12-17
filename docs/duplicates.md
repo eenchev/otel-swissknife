@@ -1,6 +1,6 @@
 # Duplicate detector
 
-This document is part of the [OTEL swissknife design](DESIGN.md). It tells how the proxy finds items that it receives more than one time.
+This document tells how the proxy finds items that it receives more than one time.
 
 ## Purpose
 
