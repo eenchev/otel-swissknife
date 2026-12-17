@@ -14,6 +14,7 @@
 | OTTL transforms and filters, Collector config lint | `opentelemetry-collector-contrib/pkg/ottl` and `go.opentelemetry.io/collector/pdata` |
 | Kafka | `twmb/franz-go` (`kfake` in tests) |
 | OTel Arrow receiver and destination | `open-telemetry/otel-arrow/go` and `go.opentelemetry.io/collector/pdata`, only in `internal/arrow` |
+| OpAMP server | `open-telemetry/opamp-go` (the `server` package; the `client` package in tests) |
 | Capture storage | `modernc.org/sqlite` (no CGO), `minio/minio-go` (`gofakes3` in tests) |
 | UI sign-in | `coreos/go-oidc`, `golang.org/x/oauth2`, `golang.org/x/crypto` (bcrypt) |
 | MCP server | `modelcontextprotocol/go-sdk`, `google/jsonschema-go` |

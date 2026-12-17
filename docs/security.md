@@ -51,6 +51,12 @@ The proxy writes only the `--config` file (and `<config>.bak`), with mode 0600. 
 - OTLP/HTTP and the HTTP bridges: at most `receivers.http.max_request_mib` (default 16 MiB), also after decompression (gzip, zstd or snappy).
 - OTLP/gRPC: at most `receivers.grpc.max_request_mib` (default 16 MiB) after decompression.
 - API request bodies: at most 1 MiB, or 32 MiB for the Composer.
+- OpAMP messages: at most 8 MiB.
+
+## OpAMP server
+
+- The OpAMP server is off by default. With `opamp.tokens`, an agent must send one of the bearer tokens. Without `opamp.tls`, OpAMP is plaintext.
+- A person with UI or API access can send a config to an agent and restart it. Set [UI sign-in](ui-auth.md) before you open the UI on a network. The MCP write tools for OpAMP are not available with `read_only: true`. See [OpAMP agents](opamp.md).
 
 ## MCP server
 

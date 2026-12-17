@@ -62,6 +62,7 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **Storage retention**: Captures on disk have a cap by age and by size (default 7 days and 1 GiB). See [Storage retention](docs/retention.md).
 - **Connection test**: Check DNS, TCP, TLS and mTLS, and the bearer token or API key of a destination, with an explanation of each failure. See [Connection test](docs/connection-test.md).
 - **Kafka**: Read OTLP from Kafka topics and write OTLP to Kafka topics, in the format of the Collector (`otlp_proto` or `otlp_json`). See [Kafka](docs/kafka.md).
+- **OpAMP agents**: An optional OpAMP server. See the Collectors and SDKs that connect, with their health and effective config. Send a remote config or a restart to an agent that accepts it. See [OpAMP agents](docs/opamp.md).
 - **OTel Arrow**: An optional OTel Arrow receiver and an optional Arrow destination, with the Arrow size and the OTLP size of the same data side by side. See [OTel Arrow](docs/arrow.md).
 - **UI sign-in**: Optional basic auth and OpenID Connect sign-in for the UI and the API. See [UI sign-in](docs/ui-auth.md).
 - **OpenAPI schema**: The proxy serves an OpenAPI 3.1 document of its REST API at `/api/v1/openapi.json`. Tests keep it in step with the code. See [OpenAPI schema](docs/openapi.md).

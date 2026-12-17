@@ -5,6 +5,7 @@ import { SignedIn } from "./components/signedIn";
 import { ThemeToggle } from "./components/ui";
 import { useHash } from "./lib/hooks";
 import { SIGNALS, SIGNAL_TITLES, isSignal } from "./lib/types";
+import { Agents } from "./pages/agents";
 import { CollectorLint } from "./pages/collectorLint";
 import { Composer } from "./pages/composer";
 import { Destinations } from "./pages/destinations";
@@ -29,6 +30,7 @@ const TABS: [string, string][][] = [
   ],
   [
     ["destinations", "Destinations"],
+    ["agents", "Agents"],
     ["settings", "Settings"],
   ],
 ];
@@ -51,6 +53,8 @@ function Page(props: { page: string; query: URLSearchParams; live: boolean }): J
       return <CollectorLint />;
     case "destinations":
       return <Destinations live={live} />;
+    case "agents":
+      return <Agents live={live} />;
     case "settings":
       return <Settings live={live} />;
     default:

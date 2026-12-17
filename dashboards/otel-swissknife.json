@@ -2199,6 +2199,110 @@
           }
         }
       ]
+    },
+    {
+      "type": "row",
+      "id": 67,
+      "title": "OpAMP agents (opt-in: opamp.listen)",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 145
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "OpAMP agents",
+          "description": "Agents (Collectors and SDKs) in the OpAMP registry, by state: connected or disconnected.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (state) (otel_swissknife_opamp_agents{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{state}}"
+            }
+          ],
+          "id": 68,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 146
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "OpAMP messages",
+          "description": "OpAMP messages that the server gets from the agents each second (status reports and heartbeats).",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(rate(otel_swissknife_opamp_messages_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "messages/s"
+            }
+          ],
+          "id": 69,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 146
+          }
+        }
+      ]
     }
   ],
   "templating": {

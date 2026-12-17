@@ -4,9 +4,9 @@
 
 The proxy uses one YAML file (`--config`). The proxy refuses unknown keys. It expands `${env:VAR}` to the value of an environment variable and `${file:/path}` to the content of a file. Use them for credentials. See [credentials](credentials.md). [`examples/config.yaml`](../examples/config.yaml) shows all sections.
 
-The Arrow receiver (`receivers.arrow`) has no flag. Set it in the file.
+The [OpAMP server](opamp.md) (`opamp`) is off by default. `--opamp-listen` sets its listen address. Set the other OpAMP settings in the file.
 
-Flags set the usual settings: `--grpc-listen`, `--http-listen`, `--arrow-listen`, `--ui-listen`, `--response-mode`, `--data-dir`, `--log-level`, `--log-format`, `--metrics-path`, and `--forward <url>`, which you can use more than one time. A flag is stronger than the file. `--version` shows the version.
+Flags set the usual settings: `--grpc-listen`, `--http-listen`, `--arrow-listen`, `--ui-listen`, `--response-mode`, `--data-dir`, `--log-level`, `--log-format`, `--metrics-path`, `--opamp-listen`, and `--forward <url>`, which you can use more than one time. A flag is stronger than the file. `--version` shows the version.
 
 You can define captures in the file, or make them at runtime in the UI or the API. A capture that you make at runtime stays after a restart only when it has `persist: true` and a store is set. See [capture storage](storage.md).
 
@@ -47,6 +47,7 @@ By default, the UI listens only on localhost (`127.0.0.1:8080`), because a perso
 - `GET /api/v1/receivers`, `PUT /api/v1/receivers/{kind}` (the address cannot change), `POST /api/v1/receivers/{kind}/{enable|disable}`
 - `GET /api/v1/destinations`, `POST /api/v1/destinations` (black hole only), `PUT` and `DELETE /api/v1/destinations/{name}` (the identity cannot change), `POST /api/v1/destinations/{name}/{enable|disable|test}`, `GET /api/v1/destinations/{name}/batches` (see [Compression and batching](batching.md))
 - `GET /api/v1/arrow`, `DELETE /api/v1/arrow`: the Arrow and the OTLP sizes of the OTel Arrow receiver and destinations (see [OTel Arrow](arrow.md))
+- `GET /api/v1/opamp/agents`, `GET /api/v1/opamp/agents/{id}`, `PUT /api/v1/opamp/agents/{id}/config`, `POST /api/v1/opamp/agents/{id}/restart`: the OpAMP agents, a remote config and a restart (see [OpAMP agents](opamp.md))
 - `GET /api/v1/config/file`: the file status (path, writable or the reason why not, modified, diff against the file, autosave, last autosave error)
 - `POST /api/v1/config/save`, `POST /api/v1/config/reload`
 - `PUT /api/v1/config/autosave` (`{"enabled": true|false}`)

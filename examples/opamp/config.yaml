@@ -1,0 +1,27 @@
+# OpAMP: see and manage the Collectors and SDKs that connect to the proxy.
+#
+#   Collector (opamp extension, or opampsupervisor) ──> otel-swissknife :4320 /v1/opamp
+#
+# Open the Agents page: it shows each agent with its health, attributes and
+# effective config. For an agent under the OpAMP supervisor, you can send a
+# remote config and a restart. See docs/opamp.md.
+#
+# To start:
+#   OPAMP_TOKEN=$(openssl rand -hex 16) otel-swissknife --config examples/opamp/config.yaml
+
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+ui:
+  listen: 127.0.0.1:8080
+opamp:
+  listen: 0.0.0.0:4320
+  # The agents send "Authorization: Bearer <token>".
+  tokens: ["${env:OPAMP_TOKEN}"]
+  # tls: { cert_file: /certs/tls.crt, key_file: /certs/tls.key }
+  max_agents: 1000
+  forget_after: 1h
+destinations:
+  - name: backend
+    endpoint: collector:4317
+    tls: { insecure: true }

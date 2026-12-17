@@ -241,6 +241,18 @@ var readTools = []tool{
 		params: []param{signalQuery()},
 	},
 	{
+		name: "list_opamp_agents", title: "OpAMP agents", method: http.MethodGet, path: "/opamp/agents",
+		desc: "The Collectors and SDKs that connect to the proxy's OpAMP server (opamp.listen): instance id, " +
+			"service name and version, host, OS, capabilities, health, connected or not, last seen and the status " +
+			"of the last remote config. enabled is false when the OpAMP server is off.",
+	},
+	{
+		name: "get_opamp_agent", title: "OpAMP agent", method: http.MethodGet, path: "/opamp/agents/{id}",
+		desc: "One OpAMP agent with its attributes, the health of each component, its effective config (YAML) " +
+			"and the last remote config that the proxy sent.",
+		params: []param{idParam("The instance id of the agent, from list_opamp_agents.")},
+	},
+	{
 		name: "get_pii_findings", title: "PII findings", method: http.MethodGet, path: "/pii/{signal}",
 		desc: "Values that look like personal data or secrets in a signal (e-mail, card number, token, " +
 			"a key such as password with a value), with masked examples. Redact one with redact_pii.",
@@ -434,6 +446,23 @@ var writeTools = []tool{
 		name: "reset_arrow_sizes", title: "Reset OTel Arrow sizes", write: true, destructive: true,
 		method: http.MethodDelete, path: "/arrow",
 		desc: "Set the OTel Arrow size stats of the receiver and of all destinations to zero.",
+	},
+	{
+		name: "set_opamp_remote_config", title: "Send a remote config to an OpAMP agent", write: true,
+		destructive: true, network: true, method: http.MethodPut, path: "/opamp/agents/{id}/config",
+		desc: "Send a config (YAML) to an OpAMP agent. The agent replaces its config with it, thus a bad " +
+			"config can stop its pipelines. Only for agents with accepts_remote_config. The agent reports the " +
+			"status (applying, applied or failed) in remote_config_status.",
+		params: []param{
+			idParam("The instance id of the agent."),
+			{name: "config", typ: tString, in: inBody, required: true, desc: "The full config (YAML)."},
+		},
+	},
+	{
+		name: "restart_opamp_agent", title: "Restart an OpAMP agent", write: true, destructive: true, network: true,
+		method: http.MethodPost, path: "/opamp/agents/{id}/restart",
+		desc:   "Ask an OpAMP agent to restart. Only for agents with accepts_restart.",
+		params: []param{idParam("The instance id of the agent.")},
 	},
 	{
 		name: "redact_pii", title: "Redact PII", write: true, destructive: true,
