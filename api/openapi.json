@@ -1120,7 +1120,14 @@
             "type": "integer",
             "minimum": 0
           },
+          "otlp_zstd_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
           "ratio": {
+            "type": "number"
+          },
+          "ratio_zstd": {
             "type": "number"
           }
         },
@@ -1131,7 +1138,9 @@
           "batches",
           "arrow_bytes",
           "otlp_bytes",
-          "ratio"
+          "otlp_zstd_bytes",
+          "ratio",
+          "ratio_zstd"
         ],
         "additionalProperties": false
       },

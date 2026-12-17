@@ -33,6 +33,14 @@ follow when they have lines.
   Capture filters have `function`, `sample_type` and other profile fields.
   The API has `GET /api/v1/profiles/functions` and the MCP server has
   `get_profile_functions`. See [docs/profiles.md](docs/profiles.md).
+- The OTel Arrow tab also shows the OTLP bytes after zstd compression and
+  the ratio to them. The Arrow library compresses its records with zstd, so
+  this is the fair comparison. **Saved** now uses it. The metric
+  `otel_swissknife_arrow_bytes_total` has the new encoding `otlp_zstd`.
+- The flag `--arrow-listen` sets the listen address of the OTel Arrow
+  receiver.
+- Chart: `arrow.enabled` opens the OTel Arrow receiver on port 4319 of the
+  pod and of the Service (`ports.arrow`, `service.arrowPort`).
 
 ## chart 0.0.2
 

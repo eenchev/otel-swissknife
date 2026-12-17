@@ -88,11 +88,7 @@ func (s *server) batch(
 		out.StatusCode, out.StatusMessage = arrowpb.StatusCode_INVALID_ARGUMENT, err.Error()
 		return out
 	}
-	n := 0
-	for _, r := range reqs {
-		n += len(r)
-	}
-	Sizes.Add(SideReceiver, "", sig, proto.Size(bar), n)
+	Sizes.Add(SideReceiver, "", sig, proto.Size(bar), reqs...)
 	for _, r := range reqs {
 		if err := s.h(ctx, sig, r, hdrs); err != nil {
 			st := status.Convert(err)

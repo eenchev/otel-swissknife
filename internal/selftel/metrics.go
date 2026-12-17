@@ -221,13 +221,15 @@ func arrowFamilies() []*Family {
 	}
 	bytes := &Family{
 		Name: "otel_swissknife_arrow_bytes_total", Counter: true,
-		Help: "Bytes of the OTel Arrow batches (encoding arrow) and of the same data as OTLP protobuf (encoding otlp).",
+		Help: "Bytes of the OTel Arrow batches (encoding arrow), of the same data as OTLP protobuf (encoding otlp) " +
+			"and as OTLP compressed with zstd (encoding otlp_zstd).",
 	}
 	for _, r := range arrow.Sizes.Rows("") {
 		l := []string{"side", r.Side, "destination", r.Name, "signal", string(r.Signal)}
 		batches.add(float64(r.Batches), l...)
 		bytes.add(float64(r.ArrowBytes), append(l, "encoding", "arrow")...)
 		bytes.add(float64(r.OTLPBytes), append(l, "encoding", "otlp")...)
+		bytes.add(float64(r.OTLPZstdBytes), append(l, "encoding", "otlp_zstd")...)
 	}
 	return []*Family{batches, bytes}
 }

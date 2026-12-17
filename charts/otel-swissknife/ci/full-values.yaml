@@ -4,6 +4,8 @@ config:
   destinations:
     - name: prod-collector
       endpoint: collector.prod:4317
+arrow:
+  enabled: true
 extraArgs:
   - --log-level=debug
 env:

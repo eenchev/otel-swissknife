@@ -27,8 +27,16 @@ serviceAccount:
 ports:
   otlpGrpc: 4317
   otlpHttp: 4318
+  # OTel Arrow gRPC; used only when arrow.enabled is true.
+  arrow: 4319
   # Web UI, REST API and Prometheus /metrics.
   ui: 8080
+
+# Opens the OTel Arrow receiver (docs/arrow.md) on ports.arrow and on the
+# Service port service.arrowPort. Point an OTel Arrow exporter at
+# <release>-otel-swissknife.<namespace>:4319.
+arrow:
+  enabled: false
 
 # The application's YAML configuration (docs/DESIGN.md, Configuration),
 # written to a ConfigMap and passed with --config. Empty, no file is passed
@@ -71,6 +79,8 @@ service:
   # <release>-otel-swissknife.<namespace>:4317 or :4318.
   otlpGrpcPort: 4317
   otlpHttpPort: 4318
+  # Used only when arrow.enabled is true.
+  arrowPort: 4319
   uiPort: 8080
   # Used only when mcp.enabled is true.
   mcpPort: 8090

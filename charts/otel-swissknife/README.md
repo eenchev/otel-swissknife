@@ -41,6 +41,7 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | `image.tag` | chart `appVersion` | Empty: the release that this chart version was tested with, never `latest`. Set it to run another release. |
 | `image.digest` | `""` | Sets an exact image. It has priority over `tag`. |
 | `ports.*` | `4317`, `4318`, `8080` | Container listen ports for OTLP gRPC, OTLP HTTP and the UI. |
+| `arrow.enabled` | `false` | Opens the [OTel Arrow](../../docs/arrow.md) receiver on `ports.arrow` and `service.arrowPort` (`4319`). |
 | `service.*` | `ClusterIP`, same ports | |
 | `ingress.*` | disabled | Makes the UI available. Put authentication in front of it, because captures can contain sensitive data. |
 | `serviceMonitor.enabled` | `false` | Prometheus Operator scrape of `/metrics` on the UI port. |

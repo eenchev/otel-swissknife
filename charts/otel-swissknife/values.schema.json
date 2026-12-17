@@ -46,7 +46,16 @@
       "properties": {
         "otlpGrpc": { "$ref": "#/$defs/port" },
         "otlpHttp": { "$ref": "#/$defs/port" },
+        "arrow": { "$ref": "#/$defs/port" },
         "ui": { "$ref": "#/$defs/port" }
+      }
+    },
+    "arrow": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Opens the OTel Arrow receiver on ports.arrow and service.arrowPort.",
+      "properties": {
+        "enabled": { "type": "boolean" }
       }
     },
     "config": {
@@ -81,6 +90,7 @@
         "annotations": { "$ref": "#/$defs/stringMap" },
         "otlpGrpcPort": { "$ref": "#/$defs/port" },
         "otlpHttpPort": { "$ref": "#/$defs/port" },
+        "arrowPort": { "$ref": "#/$defs/port" },
         "uiPort": { "$ref": "#/$defs/port" },
         "mcpPort": { "$ref": "#/$defs/port" }
       }
