@@ -37,7 +37,7 @@ export function Flows(props: { rep: MapReport; flows: MapFlow[] }): JSX.Element 
             <td>
               <Pill state={f.active ? "ok" : "disabled"}>{f.signal}</Pill>
             </td>
-            <td class="mono trunc">{serviceOf(f)}</td>
+            <td class="trunc">{serviceOf(f)}</td>
             <td class="small trunc">{senderOf(f)}</td>
             <td class="small">{f.transport}</td>
             <td class="num">{fmtNum(f.items)}</td>

@@ -22,6 +22,12 @@ follow when they have lines.
   boxes.
 - A sender with no known agent shows its address; the load generator is
   "synthetic data (load generator)".
+- Select items with checkboxes, then edit and resend them or export them as
+  JSONL.
+- Drag the handle next to the item detail to change its width.
+- Denser table rows. Tabs show the selected tab raised in a track, and quiet
+  buttons have the accent color, so both look clickable. "Loading" shows only
+  after 300 ms, so a fast tab change does not flicker.
 - The demo bar says DEMO in upper case, with hazard stripes at both ends.
 
 - Less text on the pages: the explanations are in a ⓘ button next to the
