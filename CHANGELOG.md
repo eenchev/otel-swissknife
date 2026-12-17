@@ -9,6 +9,15 @@ follow when they have lines.
 
 ## Unreleased
 
+## chart 0.0.5
+
+### What changed for you
+
+- The chart deploys otel-swissknife 0.0.5 and the MCP server 0.0.5. The
+  values do not change, so you can upgrade without changes.
+
+## app 0.0.5
+
 ### What changed for you
 
 - The item detail has a **trace** view: the waterfall of the trace in the
