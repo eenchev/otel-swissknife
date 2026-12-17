@@ -182,6 +182,7 @@ func (r *Receivers) consume(c *kafkaConsumer) {
 }
 
 func (r *Receivers) handleKafka(c *kafkaConsumer, rec *kgo.Record) {
+	defer logPanic("a Kafka message", rec.Topic)
 	sig := c.signal(rec.Topic)
 	var msg proto.Message
 	var err error

@@ -235,6 +235,19 @@ func configFiles(m *protobufs.AgentConfigMap) []ConfigFile {
 	return out
 }
 
+// limitFiles keeps the files while they have at most maxConfigBytes in
+// all. The body of a file after the limit becomes a short note.
+func limitFiles(files []ConfigFile) []ConfigFile {
+	total := 0
+	for i := range files {
+		total += len(files[i].Body)
+		if total > maxConfigBytes {
+			files[i].Body = fmt.Sprintf("# not kept: the effective config has more than %d bytes", maxConfigBytes)
+		}
+	}
+	return files
+}
+
 var remoteStatusNames = map[protobufs.RemoteConfigStatuses]string{
 	protobufs.RemoteConfigStatuses_RemoteConfigStatuses_UNSET:    "unset",
 	protobufs.RemoteConfigStatuses_RemoteConfigStatuses_APPLIED:  "applied",

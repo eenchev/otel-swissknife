@@ -21,6 +21,7 @@ The proxy masks sensitive values by default. A masked value is `***`.
 - The value of an attribute or a header with a secret key, for example `db.password`, `api_key` or `authorization`, is masked.
 - In all other strings, the proxy masks what the [PII scanner](pii.md) finds: e-mail addresses, card numbers, US SSNs, IBANs, JWTs, bearer tokens, API keys and IP addresses. These strings include attribute values, log bodies, span names, status messages, the string table of profiles, the client address and the user agent.
 - The values in the match rules of the filter are also scanned.
+- A capture filter rule on an attribute with a secret key, or a key in `keys` (for example `attributes.db.password`), has its values masked.
 - Add more keys to mask with `keys`, for example `keys=user.id,client.address`.
 - The proxy does not change the live capture. It masks a copy.
 
@@ -41,7 +42,7 @@ In profiles, an attribute key is in the string table. Thus the proxy does not ma
 ## Import
 
 - In the UI, on the page of a signal, click **Import bundle** and select the file. The UI opens the new capture on the page of its signal.
-- API: `POST /api/v1/captures/import` with the bundle as the body (at most 64 MiB). The answer has the new capture and the `stats` of the bundle.
+- API: `POST /api/v1/captures/import` with the bundle as the body (at most 64 MiB and 1,000,000 items). The answer has the new capture and the `stats` of the bundle.
 - MCP: the write tool `import_capture_bundle`.
 
 The new capture is paused. Its name starts with `Imported:`. The capture header shows when the bundle was made, the version of otel-swissknife that made it, and the number of masked values. The items get new sequence numbers. All capture functions work on the items: search, the item detail, the trace view, edit and resend, and replay.

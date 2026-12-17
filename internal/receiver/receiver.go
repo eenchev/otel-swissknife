@@ -150,7 +150,8 @@ func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.C
 		return func(ctx context.Context) error { err := srv.Shutdown(ctx); _ = ln.Close(); return err },
 			ln.Addr().String(), nil
 	}
-	srv := grpc.NewServer(grpc.ForceServerCodec(otlpgrpc.Codec{}), grpc.MaxRecvMsgSize(maxBytes))
+	srv := grpc.NewServer(grpc.ForceServerCodec(otlpgrpc.Codec{}), grpc.MaxRecvMsgSize(maxBytes),
+		grpc.ChainStreamInterceptor(recoverStream))
 	for _, s := range model.AllSignals {
 		srv.RegisterService(r.serviceDesc(s), struct{}{})
 	}

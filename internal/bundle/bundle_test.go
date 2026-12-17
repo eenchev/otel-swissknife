@@ -21,7 +21,12 @@ func session(t *testing.T) *capture.Session {
 	m := capture.NewManager(10, "")
 	info, err := m.Create(capture.Spec{
 		Name: "checkout", Signal: model.Traces,
-		Any: []capture.Rule{{Field: "name", Op: "contains", Value: "op"}, {Field: "attributes.user", Value: "jane@example.com"}},
+		Any: []capture.Rule{
+			{Field: "name", Op: "contains", Value: "op"},
+			{Field: "attributes.user", Value: "jane@example.com"},
+			{Field: "resource.db.password", Op: "in", Values: []string{"s3cret-1", "s3cret-2"}},
+			{Field: "attributes.tenant", Op: "eq", Value: "acme-corp"},
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +47,7 @@ func session(t *testing.T) *capture.Session {
 
 func TestMakeRedacts(t *testing.T) {
 	s := session(t)
-	b, err := Make(s, Options{Redact: true, Keys: []string{"span.kind ", ""}, From: "1.2.3"})
+	b, err := Make(s, Options{Redact: true, Keys: []string{"span.kind ", "", "tenant"}, From: "1.2.3"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +56,7 @@ func TestMakeRedacts(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(raw)
-	for _, leak := range []string{"jane@example.com", "hunter2", "10.0.0.7"} {
+	for _, leak := range []string{"jane@example.com", "hunter2", "10.0.0.7", "s3cret", "acme-corp"} {
 		if strings.Contains(text, leak) {
 			t.Errorf("the bundle has %q", leak)
 		}
@@ -68,7 +73,10 @@ func TestMakeRedacts(t *testing.T) {
 	if b.Capture.Any[1].Value != pii.Mask || b.Counts.Matched != 3 {
 		t.Errorf("capture %+v %+v", b.Capture, b.Counts)
 	}
-	// The live capture keeps its data.
+	// The live capture keeps its data and its filter.
+	if live := s.Info().Spec; live.Any[2].Values[1] != "s3cret-2" || live.Any[3].Value != "acme-corp" {
+		t.Errorf("live filter changed: %+v", live.Any)
+	}
 	if p := s.Find(capture.Query{Text: "jane@example.com"}); len(p.Items) != 2 {
 		t.Errorf("live capture changed: %d items", len(p.Items))
 	}
@@ -158,6 +166,11 @@ func TestImportRefuses(t *testing.T) {
 		}
 	}
 	b := *good
+	b.Items = make([]json.RawMessage, capture.MaxImport+1)
+	if _, err := b.Read(); err == nil || !strings.Contains(err.Error(), "at most") {
+		t.Errorf("too many items: %v", err)
+	}
+	b = *good
 	b.Format = "x"
 	if _, err := Import(m, &b); !errors.Is(err, ErrFormat) {
 		t.Errorf("format error: %v", err)

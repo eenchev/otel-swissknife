@@ -34,6 +34,7 @@ opamp:
 
 - The agents connect to the path `/v1/opamp`. The server accepts WebSocket (`ws://`, `wss://`) and plain HTTP (`http://`, `https://`) on the same port.
 - `tokens` is optional. When you set it, an agent must send the header `Authorization: Bearer <token>`. An agent with no token or a wrong token gets HTTP 401. Use `${env:NAME}` or `${file:/path}` for the tokens (see [credentials](credentials.md)). `GET /api/v1/config` shows the tokens as `<redacted>`.
+- Without `tokens`, each client that can connect can show as an agent, and it can get the remote config of an agent when it sends the instance uid of that agent. On an address that is not loopback, the proxy logs a warning.
 - Without `tls`, OpAMP is plaintext. Use `tls`, or keep the port in a private network.
 - The OpAMP settings come only from the configuration file. A change needs a restart of the proxy. A config reload does not change them.
 
