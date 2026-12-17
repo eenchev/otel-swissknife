@@ -10,6 +10,12 @@ import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
 import { CaptureForm } from "./captureForm";
+
+const ITEM_NOUN: Record<Signal, string> = {
+  traces: "spans",
+  metrics: "data points",
+  logs: "log records",
+};
 import { ItemBrowser } from "./items";
 import { ReplayPanel } from "./replay";
 
@@ -35,7 +41,7 @@ function Chip(props: { c: CaptureInfo; active: boolean; onPick: () => void }): J
 
 function summary(c: CaptureInfo, signal: Signal): string {
   const base = c.tail
-    ? `Live tail: the last ${String(c.capacity)} ${signal} items, no filter.`
+    ? `Live tail: the last ${String(c.capacity)} ${ITEM_NOUN[signal]}, no filter.`
     : describeFilter(c);
   const kept =
     c.matched && c.kept_ratio < 1 ? ` · kept ${(c.kept_ratio * 100).toFixed(1)}% of matches` : "";

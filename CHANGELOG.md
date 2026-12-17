@@ -11,6 +11,10 @@ follow when they have lines.
 
 ### What changed for you
 
+- UI: the logo is in the header. All seven stat tiles of a signal fit in one
+  row. The fields that come only from the config file look disabled. The
+  Composer editor does not wrap long lines. A long attribute list in the item
+  table is cut, and the full text shows when you point at it.
 - New logo: the grey line on the left is removed. The orange tools, the handle
   and the arrow stay. It is the README image, the tab icon and the chart icon.
 - The proxy no longer answers `/healthz`. Use `/livez` for liveness probes

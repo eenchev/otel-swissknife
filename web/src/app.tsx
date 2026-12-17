@@ -67,6 +67,7 @@ export function App(): JSX.Element {
     <>
       <header class="top">
         <div class="brand">
+          <img src="/logo.svg" alt="" width="25" height="20" />
           OTEL swissknife<span>OTLP troubleshooter</span>
         </div>
         <nav class="tabs">
