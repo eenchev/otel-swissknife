@@ -3,144 +3,82 @@
 Each release's GitHub Release description is its section here
 ([docs/RELEASING.md](docs/RELEASING.md#release-notes)). The application's
 sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
-`## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased`. Every
-section begins with `### What changed for you`; `### New` and `### Fixed`
-follow when they have lines.
-
-## Unreleased
+`## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased
 
 ### What changed for you
 
-- MCP: choose the tools at the start with `tools.allow` and `tools.deny`
-  (tool names or groups such as `read`, `write`, `destructive`, `capture`,
-  `config`), the flags `--tools-allow` and `--tools-deny`, or the environment
-  variables `OSK_MCP_TOOLS_ALLOW` and `OSK_MCP_TOOLS_DENY`. `--list-tools`
-  shows the tools and their groups.
 - Chart: `mcp.tools.allow` and `mcp.tools.deny` choose the tools of the MCP
   sidecar.
-- Self-metrics are in groups (`core`, `runtime`, `destinations`,
-  `destination_histograms`, `transforms` and more). Turn each group on or off
-  in `self_metrics.groups`, in **Settings**, in the API
-  (`/api/v1/self-metrics`) or with the MCP tools `get_self_metric_groups` and
-  `set_self_metric_groups`. `destination_stats.export` still works, as the
-  group `destination_histograms` (see [docs/self-metrics.md](docs/self-metrics.md)).
-- The proxy dashboard has one row for each group.
-- New self-metrics: Go runtime and process metrics, destination health,
-  injected faults, transform and filter step counters. Rejected requests have
-  a `reason` label (`decode`, `too_large`, `unauthenticated`).
-- Requests that a receiver refuses for a bad or missing token are counted.
-- Fixed: the OTLP/gRPC and Jaeger gRPC receivers did not check the receiver
-  tokens.
-- The MCP server's call duration is a histogram. Its dashboard shows p50 and
-  p95 by tool.
-- MCP: new tools for the Composer (`list_compose_templates`,
-  `get_compose_template`, `compose_from_capture`, `list_compose_results`), the
-  filter fields of a signal (`get_signal_meta`), one metric's cardinality
-  (`get_cardinality_metric`), one run (`get_load`, `get_replay`), the live
-  config (`get_live_config`), readiness (`get_readiness`), autosave
-  (`set_config_autosave`) and resets (`reset_cardinality`, `reset_checks`,
-  `reset_requests`). `update_destination` tells about the retry times and the
-  load-balancing settings.
-- A sidebar on the left has all pages and the views of the signal. Chips on
-  the top bar select the signal.
-- **Insights** has the analyses (checks, clock skew, duplicates, PII,
-  cardinality, OTel Arrow, compare) as lenses, the ones that found something
-  first, in place of seven tabs.
-- The capture and item panels have one primary action and a "⋯" menu.
-- The Agents page and the OTel Arrow lens show only when they are on.
-- The Data flow card filters by a column and a value, and you can drag its
-  boxes.
-- A sender with no known agent shows its address; the load generator is
-  "synthetic data (load generator)".
-- Performance: the item list renders only the rows near the view, and
-  "Load 200 older items" adds older pages. Send, Pipeline, Settings, Agents
-  and the Collector page load their code on first open (first load 140 KB
-  instead of 204 KB). A `bench` CI job runs the Go benchmarks (`make bench`).
-- Fix: a shared link to an item lost the item when the page loaded again.
-  The page now loads the item from the capture, also when it is not on the
-  first page of the list.
-- `#/send` opens the Send page.
-- The destination table shows a black hole on one line, without a protocol.
-- A receiver without tokens or mTLS on a non-loopback address logs a
-  warning. The OTLP/HTTP receiver closes idle connections after 90 s.
-- Destination form: the retry back-off times (first retry, longest wait,
-  give up after) and the DNS re-resolve interval of load balancing.
-- Receiver authentication: bearer `tokens` and `tls` (with mTLS) on the
-  gRPC, HTTP and Arrow receivers, from the config file. The receiver card
-  shows them in grey, or an "Unauthenticated" warning. CORS on OTLP/HTTP,
-  editable in the UI, the API and the MCP tool `update_receiver`.
-- The content uses the full width of the window. Send, Requests and Agents
-  give the right column 42% of a wide screen.
-- The name is "OTEL SwissKnife" in the README, the browser tab, the header,
-  the API schema, the MCP server and the dashboards.
-- Keyboard and contrast: focus rings, a skip link, keyboard rows in the item
-  list, capture cards and Data flow boxes as buttons. The light theme text
-  and accent are darker, for a contrast of 4.5:1 or more.
-- Accessibility and keyboard review: the palette keeps the focus inside and
-  gives it back when it closes. The "⋯" menus move with the arrow keys. The
-  request rows and the trace spans open with Enter. All controls have a name,
-  and each page has a title and a heading. The text of the primary buttons in
-  the dark theme has a contrast of 4.5:1 or more. See
-  [docs/accessibility.md](docs/accessibility.md).
-- Shareable links: the URL keeps the capture, the search and the open item.
-  "Copy link to this item" is in the "⋯" menu of the item.
-- Command palette: ⌘K (Mac) or Ctrl+K (Linux, Windows) finds a page, a view,
-  a lens or an action, and opens a pasted trace id.
-- The Pause button is green while the pages refresh and red while they are
-  paused.
-- The demo bar is thinner, with soft stripes.
-- The item detail looks like the span detail of the Grafana trace explorer,
-  for all signals: chips with the service and the main fields, sections that
-  you can close with a count, and striped key and value rows that align.
-- The rules of a capture filter show as code, apart from its name.
-- The Send editor formats the JSON of a template, a draft or a resend, so
-  long lines are not cut.
-- Pipeline, Agents and Settings are buttons on the top bar, next to Pause.
-  The sidebar keeps the settings of one signal (Tail sampling for traces).
-- The "any" and "all" options of the drop-downs start with a capital letter,
-  and the signal cards say "last: just now".
-- One **Pipeline** page: receivers → transforms → sampling → destinations,
-  each with its state. Click a stage to edit it.
-- One **Send** tool with three modes: send once, resend, load generator.
-- Batching and fault injection of a destination are in an "Advanced"
-  section. The receivers that are off are in a closed section.
-- The cursor line of the charts is dotted, and shows at the same time on all
-  charts of the page.
-- Select items with checkboxes, then edit and resend them or export them as
-  JSONL.
-- Drag the handle next to the item detail to change its width.
-- Denser table rows. Tabs show the selected tab raised in a track, and quiet
-  buttons have the accent color, so both look clickable. "Loading" shows only
-  after 300 ms, so a fast tab change does not flicker.
-- The demo bar says DEMO in upper case, with stripes at both ends.
-
-- Less text on the pages: the explanations are in a ⓘ button next to the
-  card title, with a link to the doc. A lock icon marks a field from the config
-  file. The paths of a receiver are in a closed Details section.
-- One spacing scale, one corner radius and two text sizes for all pages.
-  Empty states are one short sentence.
-- In the demo, the message about writes links the README on GitHub.
-
-- Phones and tablets: an open item or request covers the screen, with
-  **← Back to the list**. The top bar wraps up to 900 px wide and scrolls away
-  on a phone. The Insights lenses are one row that scrolls. On touch screens,
-  the controls are at least 40 px high. No page scrolls sideways at 375 px.
 - Chart: the README has a **Receiver authentication** section (tokens from a
   Secret, TLS from mounted files, CORS). The install notes warn when the OTLP
   receivers have no tokens and no mTLS, and show `https` for an HTTP receiver
   with TLS.
 
-- Docs: the pages name the Insights lenses, the sidebar views and the Pipeline
-  stages in place of the old tabs. The examples README lists receiver-auth.
+## app 0.0.6
+
+### What changed for you
+
+- The name is "OTEL SwissKnife" in the UI, the README, the API schema, the
+  MCP server and the dashboards.
+- The UI has a new layout: a sidebar with the pages and the views of the
+  signal, signal chips on the top bar, and Pipeline, Agents and Settings
+  next to Pause. The analyses are lenses in **Insights**. One **Pipeline**
+  page has the receivers, transforms, sampling and destinations. One **Send**
+  page sends once, resends and runs the load generator. Old links still open
+  the right view.
+- Self-metrics are in groups (`core`, `runtime`, `destinations`,
+  `destination_histograms`, `transforms` and more). `destination_stats.export`
+  still works, as the group `destination_histograms`. Rejected requests have
+  a `reason` label. The proxy dashboard has one row for each group. See
+  [docs/self-metrics.md](docs/self-metrics.md).
+- The MCP call duration is a histogram. Its dashboard shows p50 and p95 by
+  tool.
+- A receiver without tokens or mTLS on a non-loopback address logs a
+  warning at start.
+
+### New
+
+- Receiver authentication: bearer `tokens` and `tls` (with mTLS) on the
+  gRPC, HTTP and Arrow receivers, from the config file. The receiver card
+  shows the state, or an "Unauthenticated" warning. CORS on OTLP/HTTP, which
+  you can change in the UI, the API and the MCP tool `update_receiver`. See
+  [docs/receiver-auth.md](docs/receiver-auth.md).
+- MCP: choose the tools at the start with `tools.allow` and `tools.deny`
+  (names or groups such as `read`, `write`, `destructive`, `capture`), the
+  flags `--tools-allow` and `--tools-deny`, or `OSK_MCP_TOOLS_ALLOW` and
+  `OSK_MCP_TOOLS_DENY`. `--list-tools` shows the tools and their groups.
+- MCP: new tools for the Composer, the filter fields of a signal, one
+  metric's cardinality, one load or replay run, the live config, readiness,
+  autosave, resets, and the self-metric groups.
+- New self-metrics: Go runtime and process, destination health, injected
+  faults, transform and filter steps, and requests refused for a bad token.
+- Command palette: ⌘K (Mac) or Ctrl+K (Linux, Windows) finds a page, a view,
+  a lens or an action, and opens a pasted trace id.
+- Shareable links: the URL keeps the capture, the search and the open item.
+  "Copy link to this item" is in the "⋯" menu of the item.
+- Item list: select items to resend or export them as JSONL, drag the width
+  of the detail, and "Load 200 older items". A long list renders only the
+  rows near the view. The item detail has chips and sections with counts.
+- Destination form: the retry back-off times and the DNS re-resolve interval
+  of load balancing.
+- Phones and tablets: an open item or request covers the screen, the top
+  bar wraps, and touch targets are at least 40 px high.
+- Accessibility: keyboard use of all pages, focus rings, a skip link, and a
+  contrast of 4.5:1 or more in both themes. See
+  [docs/accessibility.md](docs/accessibility.md).
+- Wide screens use the full width of the window.
+- Pages that you do not open do not load their code: the first load is
+  140 KB instead of 204 KB. A `bench` CI job runs the Go benchmarks.
 
 ### Fixed
 
-- `PUT /api/v1/receivers/{kind}` (and the MCP tool `update_receiver`) without
-  `listen` keeps the address. Before, it failed with "endpoints come from the
-  config file".
-- A bad item number in `GET /captures/{id}/items/{seq}` gives a clear message.
-- "Load 200 older items" shows an error when the older page does not load.
-- The arrow of a drop-down list is inside its border, with space around it.
+- The OTLP/gRPC and Jaeger gRPC receivers did not check the receiver tokens.
+- A shared link to an item lost the item when the page loaded again.
+- `PUT /api/v1/receivers/{kind}` without `listen` failed with "endpoints come
+  from the config file". It now keeps the address.
+- A bad item number in `GET /captures/{id}/items/{seq}` gives a clear
+  message.
+- The arrow of a drop-down list is inside its border.
 
 ## chart 0.0.5
 
