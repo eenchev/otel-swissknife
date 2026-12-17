@@ -54,7 +54,7 @@ describe("TailSampling", () => {
       }),
     );
     render(<TailSampling />);
-    await screen.findByText("errors");
+    await screen.findByRole("option", { name: "errors" });
     fireEvent.change(screen.getByLabelText("Capture"), { target: { value: "c1" } });
     fireEvent.click(screen.getByText("Simulate"));
     await screen.findByText(/Kept 1 of 2 traces/);

@@ -142,6 +142,7 @@ function StepCard(props: StepProps): JSX.Element {
       <label class="field">
         {filter ? "Conditions: drop the item when any line is true" : "Statements, run in order"}
         <LintEditor
+          lang="ottl"
           rows={Math.max(3, text.length + 1)}
           value={text.join("\n")}
           marks={marks}

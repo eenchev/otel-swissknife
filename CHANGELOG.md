@@ -27,6 +27,9 @@ follow when they have lines.
 
 ### New
 
+- Code editors: the Composer, Transforms, Lint, tail-sampling and Agents
+  editors color the syntax (JSON, YAML, OTTL) and have a **Format** button
+  (Shift+Alt+F). See [docs/code-editors.md](docs/code-editors.md).
 - OpAMP: an optional OpAMP server (`opamp.listen` or `--opamp-listen`,
   usually port 4320, WebSocket and plain HTTP at `/v1/opamp`, optional
   bearer `tokens` and `tls`). The new **Agents** page lists the Collectors

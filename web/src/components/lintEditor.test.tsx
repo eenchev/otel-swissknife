@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/preact";
+import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { describe, expect, it } from "vitest";
 
 import { counts } from "../pages/collectorLint";
@@ -70,5 +70,41 @@ describe("LintEditor", () => {
     }
     fireEvent.input(ta, { target: { value: "c: 3" } });
     expect(v).toBe("c: 3");
+  });
+});
+
+describe("LintEditor with a lang", () => {
+  it("colors the syntax and formats on the button and on Shift+Alt+F", async () => {
+    let v = '{"a":1}';
+    const { rerender } = render(
+      <LintEditor
+        lang="json"
+        value={v}
+        onInput={(x) => {
+          v = x;
+        }}
+      />,
+    );
+    expect(document.querySelector(".code-layer .tk-key")?.textContent).toBe('"a"');
+    fireEvent.click(screen.getByText("Format"));
+    await waitFor(() => {
+      expect(v).toBe('{\n  "a": 1\n}');
+    });
+    v = "";
+    const ta = document.querySelector("textarea");
+    if (!ta) {
+      throw new Error("no textarea");
+    }
+    fireEvent.keyDown(ta, { code: "KeyF", shiftKey: true, altKey: true });
+    await waitFor(() => {
+      expect(v).toBe('{\n  "a": 1\n}');
+    });
+    rerender(<LintEditor lang="json" value="{" onInput={() => undefined} />);
+    fireEvent.click(screen.getByText("Format"));
+    expect(await screen.findByText(/Not valid JSON/)).toBeTruthy();
+  });
+  it("has no Format button without a lang", () => {
+    render(<LintEditor value="x" onInput={() => undefined} />);
+    expect(screen.queryByText("Format")).toBeNull();
   });
 });

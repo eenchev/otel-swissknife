@@ -5,7 +5,7 @@ The **Lint** tab checks an OpenTelemetry Collector configuration while you type.
 - **Red** (error): the Collector refuses the config, or the config is wrong.
 - **Yellow** (warning): the syntax is deprecated or removed, or it is a likely mistake.
 
-Point at an underline to read the message. The list below the editor shows all findings. Click a finding to select its text in the editor. The editor keeps your text in the browser (local storage).
+The editor colors the YAML, and **Format** formats it; see [Code editors](code-editors.md). Point at an underline to read the message. The list below the editor shows all findings. Click a finding to select its text in the editor. The editor keeps your text in the browser (local storage).
 
 ## Checks
 

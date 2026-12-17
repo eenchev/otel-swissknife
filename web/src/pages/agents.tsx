@@ -4,6 +4,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { Code } from "../components/code";
 import { LintEditor, type Mark } from "../components/lintEditor";
 import { ErrorBanner, Loading, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
@@ -191,7 +192,7 @@ function RemoteConfig(props: { a: OpAMPAgent; reload: () => void }): JSX.Element
       {a.accepts_remote_config ? (
         <>
           <div class="hint">The agent replaces its config with this text. {counts(marks)}</div>
-          <LintEditor value={text} onInput={setText} marks={marks} />
+          <LintEditor lang="yaml" value={text} onInput={setText} marks={marks} />
           <div class="inline">
             <button class="primary" onClick={() => void apply()}>
               Apply
@@ -286,9 +287,7 @@ export function AgentDetail(props: { id: string; live: boolean }): JSX.Element {
         files.map((f) => (
           <div key={f.name}>
             {files.length > 1 && <div class="hint mono">{f.name || "(main)"}</div>}
-            <pre class="json tall" aria-label="Effective config">
-              {f.body}
-            </pre>
+            <Code lang="yaml" class="json tall" label="Effective config" text={f.body} />
           </div>
         ))
       )}

@@ -1,7 +1,11 @@
 // A code textarea that underlines findings: red for errors, yellow for
-// deprecated syntax, with the message on hover and a list below.
+// deprecated syntax, with the message on hover and a list below. With a
+// lang it also colors the syntax and has a Format button (Shift+Alt+F).
 import type { JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
+import { formatCode } from "../lib/codeFormat";
+import type { Lang } from "../lib/highlight";
+import { CodeLines } from "./code";
 
 export interface Mark {
   severity: "error" | "warning";
@@ -107,38 +111,85 @@ function LintList(props: { marks: Mark[]; onPick: (m: Mark) => void }): JSX.Elem
   );
 }
 
+// tipAt finds the mark under the mouse, if any.
+function tipAt(e: MouseEvent, marks: Mark[]): Tip | null {
+  const box = (e.currentTarget as HTMLElement).parentElement;
+  const spans = box?.querySelectorAll<HTMLElement>("span[data-mark]") ?? [];
+  for (const s of spans) {
+    for (const r of s.getClientRects()) {
+      const inside =
+        e.clientX >= r.left &&
+        e.clientX <= r.right &&
+        e.clientY >= r.top &&
+        e.clientY <= r.bottom + 2;
+      const m = marks[Number(s.dataset.mark)];
+      if (inside && m && box) {
+        const b = box.getBoundingClientRect();
+        return { x: e.clientX - b.left, y: e.clientY - b.top, m };
+      }
+    }
+  }
+  return null;
+}
+
+// useFormat formats the text of lang; it keeps the error of a failed format.
+function useFormat(
+  lang: Lang | undefined,
+  value: string,
+  onInput: (v: string) => void,
+): [string, () => void] {
+  const [err, setErr] = useState("");
+  const format = async (): Promise<void> => {
+    if (!lang) {
+      return;
+    }
+    const r = await formatCode(lang, value);
+    if ("error" in r) {
+      setErr(r.error);
+      return;
+    }
+    setErr("");
+    onInput(r.text);
+  };
+  return [
+    err,
+    () => {
+      void format();
+    },
+  ];
+}
+
+// FormatBar has the Format button and the error of the last format.
+function FormatBar(props: { onFormat: () => void; error: string }): JSX.Element {
+  return (
+    <div class="inline code-tools">
+      <button title="Shift+Alt+F" onClick={props.onFormat}>
+        Format
+      </button>
+      <span class="hint">Shift+Alt+F</span>
+      {props.error && <span class="bad-text">{props.error}</span>}
+    </div>
+  );
+}
+
 export function LintEditor(props: {
   value: string;
   onInput: (v: string) => void;
-  marks: Mark[];
+  marks?: Mark[];
+  lang?: Lang;
   rows?: number;
   list?: boolean;
   placeholder?: string;
+  label?: string;
 }): JSX.Element {
+  const marks = props.marks ?? [];
+  const { lang } = props;
+  const [fmtErr, format] = useFormat(lang, props.value, props.onInput);
   const ta = useRef<HTMLTextAreaElement>(null);
   const [scroll, setScroll] = useState({ top: 0, left: 0 });
   const [tip, setTip] = useState<Tip | null>(null);
   const hover = (e: MouseEvent): void => {
-    const box = (e.currentTarget as HTMLElement).parentElement;
-    const spans = box?.querySelectorAll<HTMLElement>("span[data-mark]") ?? [];
-    for (const s of spans) {
-      for (const r of s.getClientRects()) {
-        if (
-          e.clientX >= r.left &&
-          e.clientX <= r.right &&
-          e.clientY >= r.top &&
-          e.clientY <= r.bottom + 2
-        ) {
-          const m = props.marks[Number(s.dataset.mark)];
-          if (m && box) {
-            const b = box.getBoundingClientRect();
-            setTip({ x: e.clientX - b.left, y: e.clientY - b.top, m });
-            return;
-          }
-        }
-      }
-    }
-    setTip(null);
+    setTip(tipAt(e, marks));
   };
   const pick = (m: Mark): void => {
     const t = ta.current;
@@ -150,10 +201,12 @@ export function LintEditor(props: {
   };
   return (
     <div class="stack">
-      <div class="lint-editor">
+      <div class={lang ? "lint-editor code-editor" : "lint-editor"}>
+        {lang && <CodeLines lang={lang} text={props.value} top={scroll.top} left={scroll.left} />}
         <textarea
           ref={ta}
           class="mono"
+          aria-label={props.label}
           wrap="off"
           spellcheck={false}
           placeholder={props.placeholder}
@@ -161,6 +214,12 @@ export function LintEditor(props: {
           value={props.value}
           onInput={(e) => {
             props.onInput(e.currentTarget.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.shiftKey && e.altKey && e.code === "KeyF") {
+              e.preventDefault();
+              format();
+            }
           }}
           onScroll={(e) => {
             setScroll({ top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft });
@@ -170,7 +229,7 @@ export function LintEditor(props: {
             setTip(null);
           }}
         />
-        <Overlay text={props.value} marks={props.marks} top={scroll.top} left={scroll.left} />
+        <Overlay text={props.value} marks={marks} top={scroll.top} left={scroll.left} />
         {tip && (
           <div
             class={"lint-tip " + tip.m.severity}
@@ -180,7 +239,8 @@ export function LintEditor(props: {
           </div>
         )}
       </div>
-      {props.list !== false && <LintList marks={props.marks} onPick={pick} />}
+      {lang && <FormatBar onFormat={format} error={fmtErr} />}
+      {props.list !== false && <LintList marks={marks} onPick={pick} />}
     </div>
   );
 }

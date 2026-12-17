@@ -2,6 +2,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { LintEditor } from "../components/lintEditor";
 import { ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
 import { takeComposerLoad } from "../lib/compose";
@@ -118,8 +119,8 @@ function CheckLine({ signal, text }: { signal: Signal; text: string }): JSX.Elem
   );
 }
 
-function EditorFooter(props: { format: () => void; saveDraft: () => void }): JSX.Element {
-  const { format, saveDraft } = props;
+function EditorFooter(props: { saveDraft: () => void }): JSX.Element {
+  const { saveDraft } = props;
   return (
     <div class="spread" style={{ marginTop: "6px" }}>
       <span class="hint">
@@ -127,9 +128,6 @@ function EditorFooter(props: { format: () => void; saveDraft: () => void }): JSX
         {"{{now}}, {{now-5s}}, {{trace_id}}, {{span_id}}, {{span_id:name}}, {{seq}}"}.
       </span>
       <span class="inline">
-        <button class="ghost" onClick={format}>
-          Format
-        </button>
         <button class="ghost" onClick={saveDraft}>
           Save draft
         </button>
@@ -162,14 +160,6 @@ function EditorCard(props: {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- first render only
   }, []);
-  const format = (): void => {
-    try {
-      setEd({ ...ed, text: JSON.stringify(JSON.parse(ed.text), null, 2) });
-      setError(null);
-    } catch (e) {
-      setError("Not valid JSON: " + message(e));
-    }
-  };
   const saveDraft = (): void => {
     const name = prompt("Draft name");
     if (name) {
@@ -194,17 +184,17 @@ function EditorCard(props: {
           />
         </div>
       </div>
-      <textarea
+      <LintEditor
+        lang="json"
         rows={26}
-        wrap="off"
-        spellcheck={false}
+        label="OTLP/JSON request"
         value={ed.text}
-        onInput={(e) => {
-          setEd({ ...ed, text: inputValue(e) });
+        onInput={(text) => {
+          setEd({ ...ed, text });
         }}
       />
       <CheckLine signal={ed.signal} text={ed.text} />
-      <EditorFooter format={format} saveDraft={saveDraft} />
+      <EditorFooter saveDraft={saveDraft} />
     </div>
   );
 }
