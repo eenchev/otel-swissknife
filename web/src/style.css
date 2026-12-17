@@ -155,6 +155,8 @@ header.top {
   z-index: 10;
 }
 header.top .brand {
+  color: inherit;
+  text-decoration: none;
   font-weight: 700;
   font-size: 15px;
   white-space: nowrap;
@@ -162,84 +164,13 @@ header.top .brand {
   align-items: center;
   gap: 8px;
 }
-.nav-menu {
-  position: relative;
-}
-.nav-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-}
-.nav-toggle .burger {
-  font-size: 15px;
-  line-height: 1;
-}
-.nav-pages {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 30;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(130px, auto));
-  gap: 4px 16px;
-  padding: 12px;
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
-}
-.nav-pages[hidden] {
-  display: none;
-}
 @media (max-width: 760px) {
   header.top {
     flex-wrap: wrap;
     height: auto;
-    padding: 8px 12px;
-    gap: 6px 12px;
+    padding: var(--sp-2) var(--sp-3);
+    gap: 6px var(--sp-3);
   }
-}
-@media (max-width: 640px) {
-  /* The menu takes the width of the top bar. */
-  .nav-menu {
-    position: static;
-  }
-  .nav-pages {
-    top: 100%;
-    left: 12px;
-    right: 12px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.nav-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.nav-group h4 {
-  margin: 0 0 4px;
-  padding: 0 10px;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-}
-.nav-group a {
-  padding: 6px 10px;
-  border-radius: var(--radius);
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-.nav-group a.active {
-  background: var(--surface-2);
-  color: var(--text-primary);
-}
-.nav-group a:hover {
-  text-decoration: none;
-  background: var(--surface-2);
-  color: var(--text-primary);
 }
 .icon-btn {
   padding: 5px 7px;
@@ -255,8 +186,137 @@ header.top .brand {
   margin-left: auto;
 }
 
+/* The sidebar on the left, the top bar and the page on the right. */
+.layout {
+  display: flex;
+  min-height: 100vh;
+}
+.content {
+  flex: 1;
+  min-width: 0;
+}
+.sidebar {
+  width: 188px;
+  flex: none;
+  background: var(--surface-1);
+  border-right: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  padding: var(--sp-3) var(--sp-2);
+}
+.sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sidebar h4 {
+  margin: var(--sp-4) 0 var(--sp-1);
+  padding: 0 10px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.sidebar a {
+  padding: 5px 10px;
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+}
+.sidebar a:hover {
+  text-decoration: none;
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+.sidebar a.active {
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.menu-btn {
+  display: none;
+}
+@media (max-width: 900px) {
+  .menu-btn {
+    display: inline-flex;
+  }
+  .sidebar {
+    position: fixed;
+    z-index: 50;
+    left: 0;
+    top: 0;
+    transform: translateX(-100%);
+    transition: transform var(--motion);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  }
+  .sidebar.open {
+    transform: none;
+  }
+}
+.signal-chips {
+  display: flex;
+  gap: 2px;
+}
+.chip-link {
+  padding: 4px 10px;
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+}
+.chip-link:hover {
+  text-decoration: none;
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+.chip-link.on {
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+/* Insights: the lenses on the left, the chosen lens on the right. */
+.insights {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .insights {
+    grid-template-columns: 1fr;
+  }
+}
+.lens-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.lens-list a {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+}
+.lens-list a:hover {
+  text-decoration: none;
+  background: var(--surface-2);
+}
+.lens-list a.active {
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.lens-list .count {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.lens-list .count.found {
+  color: var(--warn);
+}
+
 main {
-  padding: 20px;
+  padding: var(--sp-5);
   max-width: 1500px;
   margin: 0 auto;
 }
@@ -1205,4 +1265,16 @@ details.info[open] > summary {
 details.info > div {
   color: var(--text-secondary);
   font-size: var(--fs-sm);
+}
+/* The boxes of the map can be dragged. */
+.map-svg {
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+}
+.map-node {
+  cursor: grab;
+}
+.map-node:active {
+  cursor: grabbing;
 }

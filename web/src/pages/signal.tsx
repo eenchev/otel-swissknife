@@ -3,77 +3,34 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { TimeChart } from "../components/chart";
+import { viewsOf } from "../components/sidebar";
 import { Loading, Seg } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { AttrStat, AttrStats, Count, HistoryPoint, Signal, SignalDetail } from "../lib/types";
-import { ArrowSizes } from "./arrowSizes";
-import { CaptureDiff } from "./captureDiff";
 import { Captures } from "./captures";
-import { Cardinality } from "./cardinality";
-import { Checks } from "./checks";
-import { ClockSkew } from "./clockSkew";
-import { Duplicates } from "./duplicates";
-import { PII } from "./pii";
+import { Insights } from "./insights";
 import { ProfileFunctions } from "./profileFunctions";
 import { Requests } from "./requests";
 import { SpanMetrics } from "./spanMetrics";
 import { TailSampling } from "./tailSampling";
 
-type Tab =
-  | "captures"
-  | "requests"
-  | "breakdown"
-  | "checks"
-  | "cardinality"
-  | "sampling"
-  | "clock"
-  | "duplicates"
-  | "pii"
-  | "arrow"
-  | "diff"
-  | "spanmetrics"
-  | "functions";
-const TABS: readonly (readonly [Tab, string])[] = [
-  ["captures", "Captured items"],
-  ["requests", "Requests & backend answers"],
-  ["breakdown", "Breakdown"],
-  ["checks", "Checks"],
-  ["clock", "Clock skew"],
-  ["duplicates", "Duplicates"],
-  ["pii", "PII"],
-  ["arrow", "OTel Arrow"],
-  ["diff", "Compare"],
-];
-const METRIC_TABS = [...TABS, ["cardinality", "Cardinality"] as const];
-const TRACE_TABS = [
-  ...TABS,
-  ["sampling", "Tail sampling"] as const,
-  ["spanmetrics", "Span metrics"] as const,
-];
-const PROFILE_TABS = [...TABS, ["functions", "Functions"] as const];
-const SIGNAL_TABS: Partial<Record<Signal, readonly (readonly [Tab, string])[]>> = {
-  metrics: METRIC_TABS,
-  traces: TRACE_TABS,
-  profiles: PROFILE_TABS,
-};
+// The view of the page is the "tab" of the URL. The analyses are lenses of
+// the Insights view: their old tab names open their lens.
+const LENSES = ["checks", "clock", "duplicates", "pii", "cardinality", "arrow", "diff"];
 
-function tabsFor(s: Signal): readonly (readonly [Tab, string])[] {
-  return SIGNAL_TABS[s] ?? TABS;
-}
-
-// tabOf is the tab in the URL, when the signal has it.
-export function tabOf(s: Signal, q: string | null): Tab {
-  return tabsFor(s).find(([k]) => k === q)?.[0] ?? "captures";
-}
-
-// SignalTab shows the tabs that only one signal has.
-function SignalTab(props: { signal: Signal; tab: Tab; live: boolean }): JSX.Element | null {
-  const { signal, tab, live } = props;
-  if (tab === "cardinality" && signal === "metrics") {
-    return <Cardinality live={live} />;
+// tabOf is the view in the URL, when the signal has it.
+export function tabOf(s: Signal, q: string | null): string {
+  if (q && LENSES.includes(q)) {
+    return "insights";
   }
+  return viewsOf(s).find((v) => v.key === q)?.key ?? "captures";
+}
+
+// SignalTab shows the views that only one signal has.
+function SignalTab(props: { signal: Signal; tab: string; live: boolean }): JSX.Element | null {
+  const { signal, tab, live } = props;
   if (tab === "sampling" && signal === "traces") {
     return <TailSampling />;
   }
@@ -92,27 +49,24 @@ export function SignalPage(props: {
   live: boolean;
 }): JSX.Element {
   const { signal, query, live } = props;
-  // The tab is in the URL: links and the back button work, and a tab
-  // that the next signal does not have falls back to the captures.
+  // The view is in the URL: links and the back button work, and a view
+  // that the next signal does not have falls back to the items.
   const tab = tabOf(signal, query.get("tab"));
-  const setTab = (t: Tab): void => {
-    location.hash = `#/${signal}?tab=${t}`;
-  };
+  const lens =
+    query.get("lens") ?? (LENSES.includes(query.get("tab") ?? "") ? query.get("tab") : null);
   const [detail] = usePoll(() => api<SignalDetail>(`/stats/${signal}`), [signal], 2000, live);
   return (
     <div class="stack">
       <SignalStats signal={signal} d={detail} />
-      <div class="spread">
-        <Seg options={tabsFor(signal)} value={tab} onChange={setTab} />
-      </div>
-      <TabBody tab={tab} signal={signal} query={query} live={live} detail={detail} />
+      <TabBody tab={tab} lens={lens} signal={signal} query={query} live={live} detail={detail} />
     </div>
   );
 }
 
 // TabBody is the content of the chosen tab.
 function TabBody(props: {
-  tab: Tab;
+  tab: string;
+  lens: string | null;
   signal: Signal;
   query: URLSearchParams;
   live: boolean;
@@ -130,12 +84,7 @@ function TabBody(props: {
         />
       )}
       {tab === "requests" && <Requests signal={signal} live={live} />}
-      {tab === "checks" && <Checks signal={signal} live={live} />}
-      {tab === "clock" && <ClockSkew signal={signal} live={live} />}
-      {tab === "duplicates" && <Duplicates signal={signal} live={live} />}
-      {tab === "pii" && <PII signal={signal} live={live} />}
-      {tab === "arrow" && <ArrowSizes signal={signal} live={live} />}
-      {tab === "diff" && <CaptureDiff signal={signal} />}
+      {tab === "insights" && <Insights signal={signal} lens={props.lens} live={live} />}
       <SignalTab signal={signal} tab={tab} live={live} />
       {tab === "breakdown" && detail && <Breakdown signal={signal} d={detail} live={live} />}
     </>

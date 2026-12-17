@@ -68,6 +68,26 @@ describe("PipelineMap", () => {
     });
   });
 
+  it("drags a box without selecting it, and filters by a column", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(report)))),
+    );
+    render(<PipelineMap live={false} />);
+    const svg = await screen.findByRole("img", { name: "Pipeline map" });
+    const box = screen.getByRole("button", { name: "checkout" });
+    fireEvent.pointerDown(box, { clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20 });
+    fireEvent.pointerUp(svg);
+    fireEvent.click(box);
+    expect(box.getAttribute("transform")).not.toBe("translate(0,0)");
+    expect(screen.getByText(/Click a box/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Filter column"), { target: { value: "receiver" } });
+    expect(screen.getByRole("option", { name: "grpc" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Filter value"), { target: { value: "grpc" } });
+    expect(screen.getByText("3.30")).toBeTruthy();
+  });
+
   it("shows the empty state", async () => {
     vi.stubGlobal(
       "fetch",

@@ -47,7 +47,7 @@ describe("trace view in the detail panel", () => {
   it("shows the trace, selects the item's span and goes back with Escape", async () => {
     stub();
     render(<ItemDetail r={CHILD} capture={CAPTURE} onTrace={() => undefined} />);
-    fireEvent.click(screen.getByText("Trace view"));
+    fireEvent.click(screen.getByText("trace"));
     await screen.findByText(/2 spans/);
     // The item's span is open below the waterfall.
     expect(screen.getByText("svc · span b")).toBeTruthy();
@@ -69,6 +69,6 @@ describe("trace view in the detail panel", () => {
       />,
     );
     expect(screen.queryByText("trace")).toBeNull();
-    expect(screen.queryByText("Trace view")).toBeNull();
+    expect(screen.queryByLabelText("More actions")).toBeNull();
   });
 });

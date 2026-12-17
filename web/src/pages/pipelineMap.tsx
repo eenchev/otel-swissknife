@@ -3,23 +3,21 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { ErrorBanner, Loading, Pill } from "../components/ui";
+import { ErrorBanner, Loading } from "../components/ui";
 import { api } from "../lib/api";
-import { ago, fmtNum } from "../lib/format";
-import { inputValue, usePoll } from "../lib/hooks";
+import { fmtNum } from "../lib/format";
+import { usePoll } from "../lib/hooks";
 import {
   buildGraph,
-  flowKey,
+  type FlowColumn,
+  filterFlows,
   matches,
   type MapEdge,
-  type MapFlow,
   type MapGraph,
   type MapNode,
   type MapReport,
-  senderOf,
-  serviceOf,
 } from "../lib/pipemap";
-import { SIGNALS, SIGNAL_TITLES } from "../lib/types";
+import { ColumnFilter, Flows, FlowsHead, SignalSelect } from "./pipelineFlows";
 
 const COL_X = [0, 270, 540, 810];
 const NODE_W = 190;
@@ -28,6 +26,68 @@ const GAP = 10;
 const TITLES = ["Services", "Senders", "Receivers", "Destinations"];
 
 const y = (i: number): number => 24 + i * (NODE_H + GAP);
+
+// useDrag moves boxes of the map with the pointer. It keeps the offset of
+// each moved box, in SVG units, until the page reloads.
+interface Grab {
+  id: string;
+  x: number;
+  y: number;
+  from: [number, number];
+}
+
+function useDrag(): {
+  offset: (id: string) => [number, number];
+  start: (id: string, e: PointerEvent) => void;
+  move: (e: PointerEvent) => void;
+  end: () => void;
+  moved: boolean;
+} {
+  const [offsets, setOffsets] = useState<Record<string, [number, number]>>({});
+  const [grab, setGrab] = useState<Grab | null>(null);
+  const [moved, setMoved] = useState(false);
+  const offset = (id: string): [number, number] => offsets[id] ?? [0, 0];
+  return {
+    offset,
+    moved,
+    start: (id, e) => {
+      setGrab({ id, x: e.clientX, y: e.clientY, from: offset(id) });
+      setMoved(false);
+    },
+    move: (e) => {
+      if (!grab || !(e.currentTarget instanceof Element)) {
+        return;
+      }
+      // Screen pixels to SVG units: the SVG is 1000 units wide.
+      const k = 1000 / Math.max(1, e.currentTarget.getBoundingClientRect().width);
+      const dx = (e.clientX - grab.x) * k;
+      const dy = (e.clientY - grab.y) * k;
+      if (!moved && Math.hypot(dx, dy) < 4) {
+        return;
+      }
+      setMoved(true);
+      setOffsets((o) => ({ ...o, [grab.id]: [grab.from[0] + dx, grab.from[1] + dy] }));
+    },
+    end: () => {
+      setGrab(null);
+    },
+  };
+}
+
+// positions are the top-left corners of the boxes, with their drag offsets.
+function positions(
+  cols: MapNode[][],
+  offset: (id: string) => [number, number],
+): Map<string, [number, number]> {
+  const pos = new Map<string, [number, number]>();
+  cols.forEach((col, c) => {
+    col.forEach((n, i) => {
+      const [dx, dy] = offset(n.id);
+      pos.set(n.id, [(COL_X[c] ?? 0) + dx, y(i) + dy]);
+    });
+  });
+  return pos;
+}
 
 function nodeStroke(n: MapNode, selected: boolean): string {
   if (n.health === "failing") {
@@ -48,8 +108,10 @@ function Node(props: {
   n: MapNode;
   x: number;
   i: number;
+  offset: [number, number];
   selected: boolean;
   onSelect?: (id: string) => void;
+  onGrab: (id: string, e: PointerEvent) => void;
 }): JSX.Element {
   const { n, x, i, selected, onSelect } = props;
   const label = n.label.length > 28 ? n.label.slice(0, 27) + "…" : n.label;
@@ -61,6 +123,10 @@ function Node(props: {
       role={onSelect ? "button" : undefined}
       aria-pressed={onSelect ? selected : undefined}
       aria-label={onSelect ? `${n.label}${failing}` : undefined}
+      transform={`translate(${String(props.offset[0])},${String(props.offset[1])})`}
+      onPointerDown={(e) => {
+        props.onGrab(n.id, e);
+      }}
     >
       <title>{`${n.label}${failing}: ${nodeHint(n)}${n.active ? "" : " (no items in the last minute)"}`}</title>
       <rect
@@ -118,23 +184,41 @@ function Edge(props: {
 // Graph draws the columns. maxRows cuts long columns (with a "+N more"
 // line); onSelect makes the boxes buttons, and selected dims the lines
 // that do not touch the selected box.
+//
+// The boxes can be dragged to another place, and the lines follow them.
+// The places are not saved: a reload puts the boxes back.
 export function Graph(props: {
   g: MapGraph;
   maxRows?: number;
   selected?: string;
   onSelect?: (id: string) => void;
 }): JSX.Element {
-  const { g, maxRows = Infinity, selected, onSelect } = props;
+  const { g, maxRows = Infinity, selected } = props;
+  const drag = useDrag();
+  // A drag is not a click: the box is not selected after a drag.
+  const onSelect = props.onSelect
+    ? (id: string) => {
+        if (!drag.moved) {
+          props.onSelect?.(id);
+        }
+      }
+    : undefined;
   const cols = g.columns.map((c) => c.slice(0, maxRows));
-  const pos = new Map<string, [number, number]>();
-  cols.forEach((col, c) => {
-    col.forEach((n, i) => pos.set(n.id, [COL_X[c] ?? 0, y(i)]));
-  });
+  const pos = positions(cols, drag.offset);
   const more = g.columns.map((c) => c.length - Math.min(c.length, maxRows));
   const rows = Math.max(1, ...cols.map((c) => c.length)) + (more.some((m) => m > 0) ? 1 : 0);
   const max = Math.max(1, ...g.edges.map((e) => e.items));
   return (
-    <svg viewBox={`0 0 1000 ${String(y(rows))}`} width="100%" role="img" aria-label="Pipeline map">
+    <svg
+      viewBox={`0 0 1000 ${String(y(rows))}`}
+      width="100%"
+      role="img"
+      aria-label="Pipeline map"
+      class="map-svg"
+      onPointerMove={drag.move}
+      onPointerUp={drag.end}
+      onPointerLeave={drag.end}
+    >
       {TITLES.map((t, c) => (
         <text key={t} x={COL_X[c]} y={14} font-size="11" fill="var(--text-secondary)">
           {t}
@@ -156,8 +240,10 @@ export function Graph(props: {
             n={n}
             x={COL_X[c] ?? 0}
             i={i}
+            offset={drag.offset(n.id)}
             selected={n.id === selected}
             onSelect={onSelect}
+            onGrab={drag.start}
           />
         )),
       )}
@@ -178,57 +264,12 @@ export function Graph(props: {
   );
 }
 
-function Flows(props: { rep: MapReport; flows: MapFlow[] }): JSX.Element {
-  return (
-    <table>
-      <thead>
-        <tr>
-          <th>Signal</th>
-          <th>Service</th>
-          <th>Sender</th>
-          <th>Receiver</th>
-          <th class="num">Items</th>
-          <th class="num">Items/s</th>
-          <th class="num">Requests</th>
-          <th>Last seen</th>
-        </tr>
-      </thead>
-      <tbody>
-        {props.flows.map((f) => (
-          <tr key={flowKey(f)}>
-            <td>
-              <Pill state={f.active ? "ok" : "disabled"}>{f.signal}</Pill>
-            </td>
-            <td class="mono trunc">{serviceOf(f)}</td>
-            <td class="small trunc">{senderOf(f)}</td>
-            <td class="small">{f.transport}</td>
-            <td class="num">{fmtNum(f.items)}</td>
-            <td class="num">{fmtNum(f.rate)}</td>
-            <td class="num">{fmtNum(f.requests)}</td>
-            <td class="small hint">{ago(f.last_seen)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function FlowsHead(props: { selected?: string; clear: () => void }): JSX.Element {
-  if (!props.selected) {
-    return <div class="hint map-hint">Click a box to see only its flows.</div>;
-  }
-  return (
-    <div class="hint map-hint">
-      Only the flows through <b>{props.selected.slice(2)}</b>.{" "}
-      <button class="ghost small" onClick={props.clear}>
-        Show all
-      </button>
-    </div>
-  );
-}
-
 export function PipelineMap(props: { live: boolean }): JSX.Element {
   const [signal, setSignal] = useState("");
+  const [filter, setFilter] = useState<{ col: FlowColumn; value: string }>({
+    col: "service",
+    value: "",
+  });
   const [selected, setSelected] = useState<string | undefined>();
   const [rep, err, reload] = usePoll(
     () => api<MapReport>(signal ? `/map?signal=${signal}` : "/map"),
@@ -243,6 +284,7 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
     await api("/map", { method: "DELETE" });
     reload();
   };
+  const shown = { ...rep, flows: filterFlows(rep.flows, filter.col, filter.value) };
   return (
     <div class="card flush">
       <div class="head">
@@ -251,20 +293,15 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
           {rep.flows.length} flows · dashed: no items in the last minute
           {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} items of flows not listed`}
         </span>
-        <select
-          aria-label="Signal"
-          value={signal}
-          onChange={(e) => {
-            setSignal(inputValue(e));
+        <SignalSelect value={signal} set={setSignal} />
+        <ColumnFilter
+          flows={rep.flows}
+          col={filter.col}
+          value={filter.value}
+          set={(col, value) => {
+            setFilter({ col, value });
           }}
-        >
-          <option value="">All signals</option>
-          {SIGNALS.map((s) => (
-            <option key={s} value={s}>
-              {SIGNAL_TITLES[s]}
-            </option>
-          ))}
-        </select>
+        />
         <button class="ghost small" onClick={() => void clear()}>
           Clear
         </button>
@@ -275,7 +312,7 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
         <>
           <div style={{ padding: "8px 12px" }}>
             <Graph
-              g={buildGraph(rep)}
+              g={buildGraph(shown)}
               selected={selected}
               onSelect={(id) => {
                 setSelected(id === selected ? undefined : id);
@@ -289,8 +326,8 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
             }}
           />
           <Flows
-            rep={rep}
-            flows={selected ? rep.flows.filter((f) => matches(f, selected, rep)) : rep.flows}
+            rep={shown}
+            flows={selected ? shown.flows.filter((f) => matches(f, selected, shown)) : shown.flows}
           />
         </>
       )}

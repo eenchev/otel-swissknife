@@ -62,8 +62,21 @@ export function serviceOf(f: MapFlow): string {
   return (f.namespace ? f.namespace + "/" : "") + (f.service || "(no service.name)");
 }
 
+// The senders inside the proxy: their peer is their name.
+const INTERNAL: Record<string, string> = {
+  loadgen: "synthetic data (load generator)",
+  replay: "replay",
+  composer: "Send tool",
+};
+
+// senderOf names the sender of a flow: the agent and its address, the
+// address alone when the agent is unknown, or a sender inside the proxy.
 export function senderOf(f: MapFlow): string {
-  return [f.agent ?? "unknown agent", f.peer].filter(Boolean).join(" @ ");
+  const internal = f.peer ? INTERNAL[f.peer] : undefined;
+  if (internal) {
+    return internal;
+  }
+  return [f.agent, f.peer].filter(Boolean).join(" @ ") || "unknown sender";
 }
 
 type NodeRef = Pick<MapNode, "id" | "label" | "hint">;
@@ -161,4 +174,24 @@ export function matches(f: MapFlow, id: string, rep: MapReport): boolean {
   }
   const d = rep.destinations.find((x) => x.name === name);
   return !!d && !d.disabled && d.signals.includes(f.signal);
+}
+
+// The columns of a flow that the Data flow card can filter on.
+export const FLOW_COLUMNS = {
+  service: { label: "Service", of: serviceOf },
+  sender: { label: "Sender", of: senderOf },
+  receiver: { label: "Receiver", of: (f: MapFlow) => f.transport },
+  sdk: { label: "SDK", of: (f: MapFlow) => f.sdk ?? "" },
+} as const;
+
+export type FlowColumn = keyof typeof FLOW_COLUMNS;
+
+/** columnValues are the values of a column in the flows, sorted. */
+export function columnValues(flows: MapFlow[], col: FlowColumn): string[] {
+  return [...new Set(flows.map(FLOW_COLUMNS[col].of))].sort();
+}
+
+/** filterFlows keeps the flows whose column has the value; an empty value keeps all. */
+export function filterFlows(flows: MapFlow[], col: FlowColumn, value: string): MapFlow[] {
+  return value ? flows.filter((f) => FLOW_COLUMNS[col].of(f) === value) : flows;
 }

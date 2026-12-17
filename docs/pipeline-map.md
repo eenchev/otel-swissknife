@@ -18,7 +18,7 @@ The proxy examines each request on the inspection workers. The map does not slow
 | Column | Source |
 |---|---|
 | Service | The resource attributes `service.namespace` and `service.name`. The SDK is `telemetry.sdk.language`. |
-| Sender | The first product of the user agent (for example `OTel-OTLP-Exporter-Go/1.28.0` or `OpenTelemetry Collector Contrib/0.110.0`) and the host of the peer address. For Kafka, the peer is the broker. |
+| Sender | The first product of the user agent (for example `OTel-OTLP-Exporter-Go/1.28.0` or `OpenTelemetry Collector Contrib/0.110.0`) and the host of the peer address. When the user agent is not known, the sender is the address only. For Kafka, the peer is the broker. The load generator is **synthetic data (load generator)**, and the replays and the Send tool have their names. |
 | Receiver | The transport of the receiver: `grpc`, `http/protobuf`, `http/json`, `kafka`, or a protocol bridge. |
 | Destination | The destinations of the proxy, with their signals and health. |
 
@@ -28,7 +28,7 @@ The edges from the receivers to the destinations show the items that came in for
 
 ## UI
 
-The map is the **Data flow** card of the **Overview** page (`#/map` opens the Overview page too). The graph has four columns: services, senders, receivers and destinations. A thick line has more items. A dashed box or line had no items in the last minute. A red box is a failing destination. Moving dots show the live flows (not when the system asks for reduced motion). Each box shows its items, and its items per second when it is live. Select a signal to show only its flows. Click a box to show only the flows through it: the table shows only these flows, and the other lines fade. Click the box again, or **Show all**, to show all flows.
+The map is the **Data flow** card of the **Overview** page (`#/map` opens the Overview page too). The graph has four columns: services, senders, receivers and destinations. A thick line has more items. A dashed box or line had no items in the last minute. A red box is a failing destination. Moving dots show the live flows (not when the system asks for reduced motion). Each box shows its items, and its items per second when it is live. Select a signal to show only its flows. Click a box to show only the flows through it: the table shows only these flows, and the other lines fade. Click the box again, or **Show all**, to show all flows. Select a column (Service, Sender, Receiver or SDK) and one of its values to show only the flows with that value. You can drag a box to another place: the lines follow it. A reload puts the boxes back.
 
 The **Overview** page shows the same graph, with the five biggest boxes of each column, under **Data flow**.
 
