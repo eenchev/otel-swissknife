@@ -173,6 +173,14 @@ var readTools = []tool{
 		params: []param{{name: argSignal, typ: tString, in: inQuery, enum: signals, desc: "Only this signal."}},
 	},
 	{
+		name: "get_pipeline_map", title: "Pipeline map", method: http.MethodGet, path: "/map",
+		desc: "The live map of the data flows: which service (service.name, service.namespace, SDK language) sends " +
+			"which signal through which sender (peer host and user agent, for example a Collector) to which " +
+			"receiver, with items, requests and if the flow is active (an item in the last minute), and the " +
+			"destinations with their health and counters.",
+		params: []param{{name: argSignal, typ: tString, in: inQuery, enum: signals, desc: "Only this signal."}},
+	},
+	{
 		name: "get_duplicates", title: "Duplicates", method: http.MethodGet, path: "/duplicates",
 		desc: "The services that send the same spans, log records or data points more than one time in the " +
 			"window (double exporters, retries, loops). same_request counts duplicates inside one request.",
@@ -347,6 +355,11 @@ var writeTools = []tool{
 		name: "reset_clock_skew", title: "Reset clock skew", write: true, destructive: true,
 		method: http.MethodDelete, path: "/clockskew",
 		desc: "Forget the clock-skew rows of all signals.",
+	},
+	{
+		name: "reset_pipeline_map", title: "Reset pipeline map", write: true, destructive: true,
+		method: http.MethodDelete, path: "/map",
+		desc: "Forget the flows of the pipeline map.",
 	},
 	{
 		name: "set_duplicate_settings", title: "Set duplicate window", write: true,

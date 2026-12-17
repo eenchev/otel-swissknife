@@ -1,0 +1,58 @@
+import { fireEvent, render, screen } from "@testing-library/preact";
+
+import type { MapReport } from "../lib/pipemap";
+import { PipelineMap } from "./pipelineMap";
+
+const report: MapReport = {
+  overflow: 3,
+  flows: [
+    {
+      signal: "traces",
+      service: "checkout",
+      sdk: "go",
+      agent: "otelcol/0.110.0",
+      peer: "10.0.0.5",
+      transport: "grpc",
+      items: 10,
+      requests: 2,
+      first_seen: new Date().toISOString(),
+      last_seen: new Date().toISOString(),
+      active: true,
+    },
+  ],
+  destinations: [
+    { name: "tempo", protocol: "grpc", signals: ["traces"], disabled: false, health: "failing", sent_items: 9, failed_items: 1, dropped_requests: 0 },
+  ],
+};
+
+describe("PipelineMap", () => {
+  it("draws the map and the flows", async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        return Promise.resolve(new Response(JSON.stringify(report)));
+      }),
+    );
+    render(<PipelineMap live={false} />);
+    await screen.findByRole("img", { name: "Pipeline map" });
+    expect(screen.getAllByText("checkout").length).toBeGreaterThan(0);
+    expect(screen.getByText("tempo")).toBeTruthy();
+    expect(screen.getByText(/3 items of flows not listed/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Signal"), { target: { value: "traces" } });
+    await vi.waitFor(() => {
+      expect(calls.some((c) => c.url.includes("/map?signal=traces"))).toBe(true);
+    });
+    fireEvent.click(screen.getByText("Clear"));
+    await vi.waitFor(() => {
+      expect(calls.some((c) => c.init?.method === "DELETE")).toBe(true);
+    });
+  });
+
+  it("shows the empty state", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...report, flows: [] })))));
+    render(<PipelineMap live={false} />);
+    await screen.findByText(/No data yet/);
+  });
+});

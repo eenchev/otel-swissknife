@@ -179,6 +179,10 @@ func findingFamilies(p *pipeline.Pipeline) []*Family {
 		Name: "otel_swissknife_duplicate_items_total", Counter: true,
 		Help: "Items received again in the duplicate window, by signal.",
 	}
+	svcs := &Family{
+		Name: "otel_swissknife_active_services",
+		Help: "Services that sent items in the last minute, by signal.",
+	}
 	lim := &Family{
 		Name: "otel_swissknife_limit_violations_total", Counter: true,
 		Help: "Items and requests over a configured backend limit, by signal and rule.",
@@ -193,12 +197,13 @@ func findingFamilies(p *pipeline.Pipeline) []*Family {
 		skew.add(float64(ahead), "signal", s, "kind", clockskew.StatusAhead)
 		skew.add(float64(late), "signal", s, "kind", clockskew.StatusLate)
 		dup.add(float64(p.Dups.Total(sig)), "signal", s)
+		svcs.add(float64(p.Map.Services(sig, time.Now())), "signal", s)
 		hits := p.Checks[sig].LimitCounts()
 		for _, rule := range checks.LimitRules {
 			lim.add(float64(hits[rule]), "signal", s, "rule", rule)
 		}
 	}
-	return []*Family{piiF, skew, dup, lim}
+	return []*Family{piiF, skew, dup, svcs, lim}
 }
 
 // samplingFamilies are the counters of the head and tail sampler.

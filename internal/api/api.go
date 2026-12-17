@@ -75,7 +75,7 @@ func (s *Server) Handler() http.Handler {
 	h("DELETE /api/v1/requests/{signal}", s.clearRequests)
 	h("GET /api/v1/meta/{signal}", s.meta)
 	s.checkRoutes(h)
-	s.piiRoutes(h)
+	s.inspectRoutes(h)
 
 	h("GET /api/v1/captures", s.listCaptures)
 	h("POST /api/v1/captures", s.createCapture)
@@ -267,8 +267,8 @@ func (s *Server) resetChecks(r *http.Request) (any, error) {
 	return map[string]bool{"ok": true}, nil
 }
 
-// checkRoutes are the checks, backend limits, cardinality, clock-skew and
-// duplicate routes.
+// checkRoutes are the checks, backend limits, cardinality and clock-skew
+// routes.
 func (s *Server) checkRoutes(h func(string, func(*http.Request) (any, error))) {
 	h("GET /api/v1/checks/{signal}", s.checks)
 	h("DELETE /api/v1/checks/{signal}", s.resetChecks)
@@ -280,7 +280,6 @@ func (s *Server) checkRoutes(h func(string, func(*http.Request) (any, error))) {
 	h("GET /api/v1/clockskew", s.clockSkew)
 	h("DELETE /api/v1/clockskew", s.resetClockSkew)
 	h("PUT /api/v1/clockskew/settings", s.autosaved(s.updateClockSkew))
-	s.duplicateRoutes(h)
 }
 
 // clockSkew takes an optional ?signal=.
