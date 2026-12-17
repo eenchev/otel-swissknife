@@ -113,7 +113,12 @@ jobs:
           mkdir -p dist
           helm package "$CHART" --destination dist
           echo "$GH_TOKEN" | helm registry login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
-          pushed="$(helm push dist/otel-swissknife-*.tgz "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER}/charts" 2>&1)"
+          # Show the output of helm also when the push fails (set -e would
+          # stop at the assignment and hide it).
+          if ! pushed="$(helm push dist/otel-swissknife-*.tgz "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER}/charts" 2>&1)"; then
+            printf '%s\n' "$pushed" >&2
+            exit 1
+          fi
           printf '%s\n' "$pushed"
           digest="$(printf '%s\n' "$pushed" | sed -n 's/^Digest: \(sha256:[0-9a-f]\{64\}\)$/\1/p')"
           if [ -z "$digest" ]; then
