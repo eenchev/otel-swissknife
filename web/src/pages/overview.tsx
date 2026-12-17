@@ -66,7 +66,7 @@ const RECEIVER_NAMES: Record<string, string> = {
 
 function ReceiverPill({ r }: { r: ReceiverStatus }): JSX.Element {
   if (r.running) {
-    return <Pill state="ok">listening</Pill>;
+    return <Pill state="ok">{r.kind === "kafka" ? "consuming" : "listening"}</Pill>;
   }
   return r.error ? <Pill state="error">error</Pill> : <Pill state="disabled">off</Pill>;
 }
