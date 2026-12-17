@@ -28,6 +28,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/opamp"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/replay"
@@ -48,6 +49,8 @@ type Server struct {
 	Replays *replay.Manager
 	// Loads runs the load generator; nil disables it.
 	Loads *loadgen.Manager
+	// OpAMP is the OpAMP server; nil when it is off.
+	OpAMP *opamp.Server
 	// MetricsPath serves Prometheus metrics there; empty disables it.
 	MetricsPath string
 	// Reload serves a config reload endpoint; nil disables it.
@@ -85,6 +88,7 @@ func (s *Server) Handler() http.Handler {
 		s.statsRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
 		s.checkRoutes, s.piiRoutes, s.duplicateRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
 		s.loadRoutes, lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
+		s.opampRoutes,
 	} {
 		add(h)
 	}

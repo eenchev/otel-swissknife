@@ -47,7 +47,8 @@
         "otlpGrpc": { "$ref": "#/$defs/port" },
         "otlpHttp": { "$ref": "#/$defs/port" },
         "arrow": { "$ref": "#/$defs/port" },
-        "ui": { "$ref": "#/$defs/port" }
+        "ui": { "$ref": "#/$defs/port" },
+        "opamp": { "$ref": "#/$defs/port" }
       }
     },
     "arrow": {
@@ -92,7 +93,8 @@
         "otlpHttpPort": { "$ref": "#/$defs/port" },
         "arrowPort": { "$ref": "#/$defs/port" },
         "uiPort": { "$ref": "#/$defs/port" },
-        "mcpPort": { "$ref": "#/$defs/port" }
+        "mcpPort": { "$ref": "#/$defs/port" },
+        "opampPort": { "$ref": "#/$defs/port" }
       }
     },
     "ingress": {
@@ -210,6 +212,11 @@
     "extraVolumes": {
       "type": "array",
       "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } } }
+    },
+    "opamp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "enabled": { "type": "boolean" } }
     },
     "mcp": {
       "type": "object",

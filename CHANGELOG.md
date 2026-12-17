@@ -19,6 +19,19 @@ follow when they have lines.
 
 ### New
 
+- OpAMP: an optional OpAMP server (`opamp.listen` or `--opamp-listen`,
+  usually port 4320, WebSocket and plain HTTP at `/v1/opamp`, optional
+  bearer `tokens` and `tls`). The new **Agents** page lists the Collectors
+  and SDKs that connect, with their health, attributes, components and
+  effective config. For an agent that accepts it, **Apply** sends a remote
+  config and **Restart** restarts it. API `/api/v1/opamp/agents`, MCP tools
+  `list_opamp_agents`, `get_opamp_agent`, `set_opamp_remote_config` and
+  `restart_opamp_agent`, metrics `otel_swissknife_opamp_agents` and
+  `otel_swissknife_opamp_messages_total`, and the dashboard row OpAMP
+  agents. See [OpAMP agents](docs/opamp.md) and `examples/opamp`.
+- Chart: `opamp.enabled` (off by default) starts the OpAMP server on
+  `ports.opamp` and adds the `opamp` Service port (`service.opampPort`,
+  4320).
 - OTel Arrow: an optional OTel Arrow receiver (`receivers.arrow`, also takes
   plain OTLP/gRPC) and an optional Arrow destination (`type: arrow`). The
   OTel Arrow tab of each signal shows the Arrow bytes and the OTLP bytes of

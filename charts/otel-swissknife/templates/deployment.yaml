@@ -68,6 +68,9 @@ spec:
             - --arrow-listen=0.0.0.0:{{ .Values.ports.arrow }}
             {{- end }}
             - --ui-listen=0.0.0.0:{{ .Values.ports.ui }}
+            {{- if .Values.opamp.enabled }}
+            - --opamp-listen=0.0.0.0:{{ .Values.ports.opamp }}
+            {{- end }}
             {{- if $configMap }}
             - --config=/etc/otel-swissknife/config.yaml
             {{- end }}
@@ -92,6 +95,11 @@ spec:
             - name: ui
               containerPort: {{ .Values.ports.ui }}
               protocol: TCP
+            {{- if .Values.opamp.enabled }}
+            - name: opamp
+              containerPort: {{ .Values.ports.opamp }}
+              protocol: TCP
+            {{- end }}
           {{- if or .Values.env .Values.extraEnv }}
           env:
             {{- range $name, $value := .Values.env }}

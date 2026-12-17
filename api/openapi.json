@@ -450,6 +450,31 @@
         ],
         "additionalProperties": false
       },
+      "api.opampAgents": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "address": {
+            "type": "string"
+          },
+          "agents": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/opamp.Agent"
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "agents"
+        ],
+        "additionalProperties": false
+      },
       "api.ottlLintAnswer": {
         "type": "object",
         "properties": {
@@ -883,6 +908,18 @@
           "step",
           "added",
           "processors"
+        ],
+        "additionalProperties": false
+      },
+      "api.remoteConfigBody": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "config"
         ],
         "additionalProperties": false
       },
@@ -3544,6 +3581,250 @@
           "rate_actual",
           "latency_avg_ms",
           "latency_max_ms"
+        ],
+        "additionalProperties": false
+      },
+      "opamp.Agent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "identifying_attributes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/opamp.Attribute"
+            }
+          },
+          "non_identifying_attributes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/opamp.Attribute"
+            }
+          },
+          "capabilities": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "accepts_remote_config": {
+            "type": "boolean"
+          },
+          "accepts_restart": {
+            "type": "boolean"
+          },
+          "transport": {
+            "type": "string"
+          },
+          "remote_address": {
+            "type": "string"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "connected_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "messages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "health": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "healthy": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string"
+              },
+              "last_error": {
+                "type": "string"
+              },
+              "start_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "status_time": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "healthy",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "components": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/opamp.ComponentHealth"
+            }
+          },
+          "remote_config_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/opamp.RemoteConfigStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restart_pending": {
+            "type": "boolean"
+          },
+          "effective_config": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/opamp.ConfigFile"
+            }
+          },
+          "remote_config": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "host",
+          "os",
+          "identifying_attributes",
+          "non_identifying_attributes",
+          "capabilities",
+          "accepts_remote_config",
+          "accepts_restart",
+          "transport",
+          "remote_address",
+          "connected",
+          "connected_at",
+          "last_seen",
+          "messages",
+          "restart_pending"
+        ],
+        "additionalProperties": false
+      },
+      "opamp.Attribute": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "opamp.ComponentHealth": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "healthy": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status_time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "healthy",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "opamp.ConfigFile": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "content_type",
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "opamp.RemoteConfigStatus": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "current"
         ],
         "additionalProperties": false
       },
@@ -6380,6 +6661,158 @@
           }
         },
         "summary": "Get the filter fields, operators and item types of a signal"
+      }
+    },
+    "/api/v1/opamp/agents": {
+      "get": {
+        "operationId": "getOpampAgents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.opampAgents"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the agents that connect over OpAMP"
+      }
+    },
+    "/api/v1/opamp/agents/{id}": {
+      "get": {
+        "operationId": "getOpampAgentsId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/opamp.Agent"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get one OpAMP agent with its effective config"
+      }
+    },
+    "/api/v1/opamp/agents/{id}/config": {
+      "put": {
+        "operationId": "putOpampAgentsIdConfig",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.remoteConfigBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/opamp.Agent"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Send a remote config (YAML) to an OpAMP agent that accepts it"
+      }
+    },
+    "/api/v1/opamp/agents/{id}/restart": {
+      "post": {
+        "operationId": "postOpampAgentsIdRestart",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/opamp.Agent"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Ask an OpAMP agent that accepts restart commands to restart"
       }
     },
     "/api/v1/openapi.json": {

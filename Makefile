@@ -106,6 +106,10 @@ helm-test:
 	@# ui.tls with client certificates: TCP probes.
 	helm template test $(CHART) --set config.ui.tls.cert_file=/c --set config.ui.tls.key_file=/k \
 		--set config.ui.tls.client_ca_file=/ca | grep -q 'tcpSocket'
+	@# The OpAMP port is off by default, and opamp.enabled opens it.
+	! helm template test $(CHART) | grep -q 'opamp'
+	helm template test $(CHART) --set opamp.enabled=true --set ports.opamp=14320 | grep -q -- '--opamp-listen=0.0.0.0:14320'
+	helm template test $(CHART) --set opamp.enabled=true | grep -q 'targetPort: opamp'
 	sh tools/check-artifacthub.sh
 	sh tools/check-chart-images.sh
 

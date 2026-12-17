@@ -25,6 +25,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
+	"github.com/eenchev/otel-swissknife/internal/opamp"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/replay"
@@ -55,7 +56,7 @@ func main() {
 // flags are the command-line overrides; an empty value keeps the config's.
 type flags struct {
 	config, grpcListen, httpListen, arrowListen, uiListen, mode string
-	dataDir, logLevel, logFormat, metricsPath                   string
+	dataDir, logLevel, logFormat, metricsPath, opampListen      string
 	version                                                     bool
 	forwards                                                    multiFlag
 }
@@ -69,6 +70,7 @@ func parseFlags() *flags {
 	flag.StringVar(&f.arrowListen, "arrow-listen", "",
 		"OTel Arrow gRPC listen address (off by default), for example 0.0.0.0:4319")
 	flag.StringVar(&f.uiListen, "ui-listen", "", "web UI, API and /metrics listen address (default 127.0.0.1:8080)")
+	flag.StringVar(&f.opampListen, "opamp-listen", "", "OpAMP server listen address, such as 0.0.0.0:4320 (default off)")
 	flag.StringVar(&f.mode, "response-mode", "", "primary (pass the primary backend's answer back to clients) or async")
 	flag.StringVar(&f.dataDir, "data-dir", "", "directory for persisted captures")
 	flag.StringVar(&f.logLevel, "log-level", "", "own log level: debug, info, warn or error (default info)")
@@ -97,6 +99,7 @@ func loadConfig(f *flags) (*config.Config, error) {
 	override(&cfg.Receivers.HTTP.Listen, f.httpListen)
 	override(&cfg.Receivers.Arrow.Listen, f.arrowListen)
 	override(&cfg.UI.Listen, f.uiListen)
+	override(&cfg.OpAMP.Listen, f.opampListen)
 	override(&cfg.ResponseMode, f.mode)
 	override(&cfg.Capture.DataDir, f.dataDir)
 	override(&cfg.Telemetry.Logs.Level, f.logLevel)
@@ -158,6 +161,8 @@ type app struct {
 	recv *receiver.Receivers
 	ui   *http.Server
 	api  *api.Server
+	// opamp is the OpAMP server; nil when opamp.listen is empty.
+	opamp *opamp.Server
 }
 
 func start(cfg *config.Config, configPath string) (*app, error) {
@@ -213,14 +218,38 @@ func start(cfg *config.Config, configPath string) (*app, error) {
 	return a, nil
 }
 
+// startOpAMP starts the OpAMP server when opamp.listen is set.
+func (a *app) startOpAMP(c config.OpAMP) error {
+	if c.Listen == "" {
+		return nil
+	}
+	var tc *tls.Config
+	if c.TLS != nil {
+		var err error
+		if tc, err = c.TLS.ServerConfig(); err != nil {
+			return fmt.Errorf("opamp.tls: %w", err)
+		}
+	}
+	srv := opamp.New(opamp.Settings{Tokens: c.Tokens, MaxAgents: c.MaxAgents, ForgetAfter: c.ForgetAfter.D()})
+	if err := srv.Start(c.Listen, tc); err != nil {
+		return err
+	}
+	a.opamp = srv
+	slog.Info("opamp server started", "address", srv.Addr(), "tls", tc != nil, "tokens", len(c.Tokens))
+	return nil
+}
+
 func (a *app) startUI(cfg *config.Config, configPath string) error {
+	if err := a.startOpAMP(cfg.OpAMP); err != nil {
+		return err
+	}
 	file := config.NewFile(configPath)
 	file.SetAutosave(cfg.File.Autosave)
 	srv := &api.Server{
 		P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
 		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
-		Loads: &loadgen.Manager{P: a.pipe},
-		File:  file, ReloadEndpoint: cfg.File.Reload,
+		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp,
+		File: file, ReloadEndpoint: cfg.File.Reload,
 	}
 	if !cfg.Telemetry.Metrics.Prometheus.Disabled {
 		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path
@@ -271,7 +300,9 @@ func (a *app) serve(ctx context.Context, cfg *config.Config) {
 		go func() {
 			defer close(exportDone)
 			selftel.ExportMetrics(ctx, *m, cfg.Telemetry.Metrics.Interval.D(),
-				func() []*selftel.Family { return selftel.Collect(a.pipe, version, revision) }, version)
+				func() []*selftel.Family {
+					return append(selftel.Collect(a.pipe, version, revision), selftel.OpAMPFamilies(a.opamp)...)
+				}, version)
 		}()
 	} else {
 		close(exportDone)
@@ -322,6 +353,9 @@ func (a *app) shutdown() {
 	defer cancel()
 	// The UI stops first: its Composer sends go through the pipeline.
 	_ = a.ui.Shutdown(ctx)
+	if a.opamp != nil {
+		_ = a.opamp.Stop(ctx)
+	}
 	a.recv.Close(ctx)
 	a.pipe.Close()
 	a.fwd.Close()

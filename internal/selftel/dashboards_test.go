@@ -70,7 +70,7 @@ func selfMetricNames(t *testing.T) map[string]bool {
 	p := pipeline.New(stats.NewRegistry(), capture.NewManager(10, ""), fwd, 10, 1)
 	t.Cleanup(func() { p.Close(); fwd.Close() })
 	names := map[string]bool{}
-	for _, f := range Collect(p, "v", "r") {
+	for _, f := range append(Collect(p, "v", "r"), OpAMPFamilies(nil)...) {
 		if f.Hists == nil {
 			names[f.Name] = true
 			continue

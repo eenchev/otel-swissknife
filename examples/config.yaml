@@ -6,6 +6,8 @@ receivers:
   # arrow: { listen: 0.0.0.0:4319 }
   # Optional Kafka consumer of OTLP messages. See docs/kafka.md.
   # kafka: { brokers: [kafka:9092], encoding: otlp_proto }
+# Optional OpAMP server for Collectors and SDKs (Agents page). See docs/opamp.md.
+# opamp: { listen: 0.0.0.0:4320, tokens: ["${env:OPAMP_TOKEN}"] }
 ui:
   listen: 127.0.0.1:8080
   # Optional sign-in to the UI and the API (basic, OIDC or both). See

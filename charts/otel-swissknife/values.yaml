@@ -31,6 +31,8 @@ ports:
   arrow: 4319
   # Web UI, REST API and Prometheus /metrics.
   ui: 8080
+  # OpAMP server for Collectors and SDKs; used only when opamp.enabled is true.
+  opamp: 4320
 
 # Opens the OTel Arrow receiver (docs/arrow.md) on ports.arrow and on the
 # Service port service.arrowPort. Point an OTel Arrow exporter at
@@ -84,6 +86,8 @@ service:
   uiPort: 8080
   # Used only when mcp.enabled is true.
   mcpPort: 8090
+  # Used only when opamp.enabled is true.
+  opampPort: 4320
 
 # Exposes the web UI. Captured telemetry can hold sensitive attributes: put
 # authentication in front of it (an auth proxy annotation, say) before you
@@ -226,6 +230,12 @@ inlineFiles:
 #       readOnly: true
 extraVolumes: []
 extraVolumeMounts: []
+
+# The OpAMP server (docs/opamp.md): Collectors and SDKs connect to the
+# `opamp` Service port at /v1/opamp. Set agent tokens, TLS and the other
+# settings under `config.opamp`; the chart sets only the listen address.
+opamp:
+  enabled: false
 
 # The MCP server (docs/mcp.md) as a sidecar container in the same pod. AI
 # agents (MCP clients) connect to the mcp port of the Service. The MCP server

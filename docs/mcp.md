@@ -147,6 +147,7 @@ Read tools (always available):
 | `get_pipeline_map` | The live map of the flows from the services, through the senders, to the receivers and destinations (see [Pipeline map](pipeline-map.md)). |
 | `get_duplicates` | The services that send the same items more than one time (see [Duplicate detector](duplicates.md)). |
 | `get_arrow_sizes` | The Arrow bytes and the OTLP bytes of the same data, for the OTel Arrow receiver and destinations (see [OTel Arrow](arrow.md)). |
+| `list_opamp_agents`, `get_opamp_agent` | The Collectors and SDKs that connect over OpAMP, and one agent with its health and effective config (see [OpAMP agents](opamp.md)). |
 | `get_pii_findings` | The personal data and secrets that the scanner found (see [PII scanner](pii.md)). |
 | `get_limits` | The backend limits that the checks use (see [Backend limits](limits.md)). |
 | `get_processors`, `preview_processors` | The OTTL transforms and filters, and a test of draft steps on captured items. |
@@ -168,6 +169,7 @@ Write tools (not available when `read_only: true`):
 | `reset_pipeline_map` | Forget the flows of the pipeline map. |
 | `set_duplicate_settings`, `reset_duplicates` | Set the duplicate window, and forget the duplicate rows. |
 | `reset_arrow_sizes` | Set the OTel Arrow size counts to zero. |
+| `set_opamp_remote_config`, `restart_opamp_agent` | Send a remote config to an OpAMP agent, and restart it. Only for agents with the capability. |
 | `redact_pii`, `reset_pii` | Add a redact step for a PII finding, and forget the PII rows. |
 | `set_limits` | Replace the backend limits (see [Backend limits](limits.md)). |
 | `update_settings`, `reset_stats` | Change the settings, and set the counters of a signal to zero. |

@@ -919,3 +919,6 @@ details.more[open] > summary {
   padding: 3px 8px;
   font-size: 12px;
 }
+.nowrap {
+  white-space: nowrap;
+}

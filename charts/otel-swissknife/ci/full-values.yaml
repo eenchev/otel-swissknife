@@ -61,6 +61,8 @@ persistence:
   enabled: true
   size: 2Gi
 startupProbe: null
+opamp:
+  enabled: true
 mcp:
   enabled: true
   readOnly: false

@@ -51,6 +51,8 @@ type Config struct {
 	ClockSkew ClockSkew `yaml:"clock_skew,omitempty" json:"clock_skew"`
 	// Duplicates sets the window of the duplicate detector.
 	Duplicates Duplicates `yaml:"duplicates,omitempty" json:"duplicates"`
+	// OpAMP is the opt-in OpAMP server for Collectors and SDKs.
+	OpAMP OpAMP `yaml:"opamp,omitempty" json:"opamp"`
 }
 
 // DestinationStats are opt-in histograms of each destination's send
@@ -306,7 +308,7 @@ func (c *Config) Validate() error {
 		}
 	}
 	if err := errors.Join(c.Limits.Validate(), c.Sampling.Validate(), c.ClockSkew.Validate(),
-		c.Duplicates.Validate()); err != nil {
+		c.Duplicates.Validate(), c.OpAMP.Validate()); err != nil {
 		return err
 	}
 	if err := c.Telemetry.validate(); err != nil {
@@ -418,6 +420,7 @@ func (c *Config) Redacted() *Config {
 	cp.Telemetry.Logs.OTLP = redact(c.Telemetry.Logs.OTLP)
 	cp.Telemetry.Metrics.OTLP = redact(c.Telemetry.Metrics.OTLP)
 	cp.UI.Auth = c.UI.Auth.redacted()
+	cp.OpAMP = c.OpAMP.redacted()
 	if s3 := c.Capture.Storage.S3; s3 != nil && s3.SecretKey != "" {
 		x := *s3
 		x.SecretKey = redactedValue

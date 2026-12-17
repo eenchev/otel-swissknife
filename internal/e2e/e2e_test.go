@@ -47,6 +47,12 @@ type node struct {
 
 func start(tb testing.TB, mode string, dests ...config.Destination) *node {
 	tb.Helper()
+	return startWith(tb, mode, nil, dests...)
+}
+
+// startWith is start; mut changes the API server before it starts.
+func startWith(tb testing.TB, mode string, mut func(*api.Server), dests ...config.Destination) *node {
+	tb.Helper()
 	t := tb
 	fwd, err := forwarder.NewManager(mode, dests)
 	if err != nil {
@@ -65,6 +71,9 @@ func start(tb testing.TB, mode string, dests ...config.Destination) *node {
 	srv := &api.Server{
 		P: p, Receivers: r, Config: config.Default(), Version: "test", Composer: &compose.Sender{P: p},
 		Replays: &replay.Manager{P: p, Caps: caps}, Loads: &loadgen.Manager{P: p}, MetricsPath: "/metrics",
+	}
+	if mut != nil {
+		mut(srv)
 	}
 	n := &node{p: p, recv: r, grpcAddr: st[0].Address, httpAddr: st[1].Address, api: httptest.NewServer(srv.Handler())}
 	t.Cleanup(func() {

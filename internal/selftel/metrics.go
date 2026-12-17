@@ -22,6 +22,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/opamp"
 	"github.com/eenchev/otel-swissknife/internal/pii"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/sampling"
@@ -232,6 +233,21 @@ func arrowFamilies() []*Family {
 		bytes.add(float64(r.OTLPZstdBytes), append(l, "encoding", "otlp_zstd")...)
 	}
 	return []*Family{batches, bytes}
+}
+
+// OpAMPFamilies are the agents and the messages of the OpAMP server; zero
+// when it is off (nil).
+func OpAMPFamilies(s *opamp.Server) []*Family {
+	st := s.Stats()
+	agents := &Family{Name: "otel_swissknife_opamp_agents", Help: "OpAMP agents in the registry, by state."}
+	agents.add(float64(st.Connected), "state", "connected")
+	agents.add(float64(st.Disconnected), "state", "disconnected")
+	msgs := &Family{
+		Name: "otel_swissknife_opamp_messages_total", Counter: true,
+		Help: "OpAMP messages that the server got from the agents.",
+	}
+	msgs.add(float64(st.Messages))
+	return []*Family{agents, msgs}
 }
 
 // samplingFamilies are the counters of the head and tail sampler.

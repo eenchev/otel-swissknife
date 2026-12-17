@@ -35,6 +35,13 @@ spec:
       targetPort: ui
       protocol: TCP
       appProtocol: {{ ternary "https" "http" (ne (include "otel-swissknife.uiTLSMode" .) "") }}
+    {{- if .Values.opamp.enabled }}
+    - name: opamp
+      port: {{ .Values.service.opampPort }}
+      targetPort: opamp
+      protocol: TCP
+      appProtocol: http
+    {{- end }}
     {{- if .Values.mcp.enabled }}
     - name: mcp
       port: {{ .Values.service.mcpPort }}
