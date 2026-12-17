@@ -9,6 +9,7 @@ import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { AttrStat, AttrStats, Count, HistoryPoint, Signal, SignalDetail } from "../lib/types";
 import { ArrowSizes } from "./arrowSizes";
+import { CaptureDiff } from "./captureDiff";
 import { Captures } from "./captures";
 import { Cardinality } from "./cardinality";
 import { Checks } from "./checks";
@@ -30,6 +31,7 @@ type Tab =
   | "duplicates"
   | "pii"
   | "arrow"
+  | "diff"
   | "functions";
 const TABS: readonly (readonly [Tab, string])[] = [
   ["captures", "Captured items"],
@@ -40,6 +42,7 @@ const TABS: readonly (readonly [Tab, string])[] = [
   ["duplicates", "Duplicates"],
   ["pii", "PII"],
   ["arrow", "OTel Arrow"],
+  ["diff", "Compare"],
 ];
 const METRIC_TABS = [...TABS, ["cardinality", "Cardinality"] as const];
 const TRACE_TABS = [...TABS, ["sampling", "Tail sampling"] as const];
@@ -123,6 +126,7 @@ function TabBody(props: {
       {tab === "duplicates" && <Duplicates signal={signal} live={live} />}
       {tab === "pii" && <PII signal={signal} live={live} />}
       {tab === "arrow" && <ArrowSizes signal={signal} live={live} />}
+      {tab === "diff" && <CaptureDiff signal={signal} />}
       <SignalTab signal={signal} tab={tab} live={live} />
       {tab === "breakdown" && detail && <Breakdown signal={signal} d={detail} live={live} />}
     </>

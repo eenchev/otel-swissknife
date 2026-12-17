@@ -85,6 +85,10 @@ func limitParam() param {
 	return param{name: "limit", typ: tInt, in: inQuery, desc: "The maximum number of entries (default 100)."}
 }
 
+// diffSideDesc describes one side of diff_captures.
+const diffSideDesc = "An object: capture (a capture id, or a live tail such as tail-traces), source (memory or " +
+	"store), from and to (RFC 3339 times; empty is no limit)."
+
 var readTools = []tool{
 	apiSchemaTool,
 	{
@@ -314,6 +318,18 @@ var readTools = []tool{
 		desc: "Run draft transform and filter steps on captured items, without a change to the pipeline. " +
 			"The body is as for set_processors, with the capture to test on.",
 		params: []param{bodyParam("The preview request.")},
+	},
+	{
+		name: "diff_captures", title: "Compare captures", method: http.MethodPost, path: "/captures/diff",
+		desc: "Compare two captures, or two time windows of one capture, of one signal. Gives the attribute keys " +
+			"(resource, scope, item) that are missing in B or new in B, the names (span names, metrics, log " +
+			"severities) and scopes that only one side has, and the changes of cardinality: distinct values per " +
+			"key and series per metric, with the delta (B - A).",
+		params: []param{
+			{name: "a", typ: tObject, in: inBody, required: true, desc: diffSideDesc + " Side A, the baseline."},
+			{name: "b", typ: tObject, in: inBody, required: true, desc: diffSideDesc + " Side B."},
+			{name: argSignal, typ: tString, in: inBody, enum: signals, desc: "Check that both captures have this signal."},
+		},
 	},
 	{
 		name: "test_destination", title: "Test a destination", method: http.MethodPost, path: "/destinations/{name}/test",

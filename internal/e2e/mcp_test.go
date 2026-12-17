@@ -132,6 +132,12 @@ func TestMCP(t *testing.T) {
 	if _, isErr = callText(t, cs, "capture_action", map[string]any{"id": "mcp", "action": "pause"}); isErr {
 		t.Error("pause failed")
 	}
+	out, isErr = callText(t, cs, "diff_captures", map[string]any{
+		"a": map[string]any{"capture": "tail-traces"}, "b": map[string]any{"capture": "mcp"}, "signal": "traces",
+	})
+	if isErr || !strings.Contains(out, `"missing"`) {
+		t.Errorf("diff_captures: %v %s", isErr, out)
+	}
 
 	// The metrics count the calls.
 	body := get(t, hs.URL+"/metrics")

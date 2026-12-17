@@ -22,6 +22,7 @@ The sub-tabs of each signal page:
 - **Requests & backend answers**: the request records with headers, sizes and the answer of each destination.
 - **Breakdown**: the top services and names.
 - **Checks** (with the backend limits), **Clock skew**, **Duplicates**, **PII**: see [checks](checks.md), [backend limits](limits.md), [clock-skew detector](clock-skew.md), [duplicate detector](duplicates.md) and [PII scanner](pii.md).
+- **Compare**: two captures or time windows side by side. See [capture diff](capture-diff.md).
 - Metrics only: **Cardinality**. See [cardinality explorer](cardinality.md).
 - Profiles only: **Functions**, the hot functions of the captured profiles. See [profiles](profiles.md).
 - Traces only: **Tail sampling**, with the simulator and the sampling of the forwarded traces. See [tail-sampling simulator](tail-sampling.md) and [sampling](sampling.md).
@@ -44,7 +45,7 @@ The REST API is in `/api/v1`, with JSON. The UI uses only this API. `GET /api/v1
 
 - Stats: `GET /stats/overview`, `GET /stats/{signal}`, `GET /stats/{signal}/attributes`, `POST /stats/{signal}/reset`, `GET /meta/{signal}`
 - Request records: `GET` and `DELETE /requests/{signal}`
-- Captures: `GET` and `POST /captures`, `GET`, `PUT` and `DELETE /captures/{id}`, `POST /captures/{id}/{pause|resume|clear}`, `GET /captures/{id}/items`, `GET /captures/{id}/items/{seq}`, `GET /captures/{id}/export` (JSON lines), `GET /captures/{id}/bundle` and `POST /captures/import` ([capture bundles](bundles.md))
+- Captures: `GET` and `POST /captures`, `GET`, `PUT` and `DELETE /captures/{id}`, `POST /captures/{id}/{pause|resume|clear}`, `GET /captures/{id}/items`, `GET /captures/{id}/items/{seq}`, `GET /captures/{id}/export` (JSON lines), `GET /captures/{id}/bundle` and `POST /captures/import` ([capture bundles](bundles.md)), `POST /captures/diff` ([capture diff](capture-diff.md))
 - Traces: `GET /traces/{traceId}` (the items of a trace from the live tails and all captures)
 - Profiles: `GET /profiles/functions` (the function table of the captured profiles)
 - Receivers, destinations and the config file: see [configuration](configuration.md#api)
