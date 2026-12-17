@@ -12,18 +12,28 @@ import { Captures } from "./captures";
 import { Cardinality } from "./cardinality";
 import { Checks } from "./checks";
 import { ClockSkew } from "./clockSkew";
+import { Duplicates } from "./duplicates";
 import { PII } from "./pii";
 import { Requests } from "./requests";
 import { TailSampling } from "./tailSampling";
 
 type Tab =
-  "captures" | "requests" | "breakdown" | "checks" | "cardinality" | "sampling" | "clock" | "pii";
+  | "captures"
+  | "requests"
+  | "breakdown"
+  | "checks"
+  | "cardinality"
+  | "sampling"
+  | "clock"
+  | "duplicates"
+  | "pii";
 const TABS: readonly (readonly [Tab, string])[] = [
   ["captures", "Captured items"],
   ["requests", "Requests & backend answers"],
   ["breakdown", "Breakdown"],
   ["checks", "Checks"],
   ["clock", "Clock skew"],
+  ["duplicates", "Duplicates"],
   ["pii", "PII"],
 ];
 const METRIC_TABS = [...TABS, ["cardinality", "Cardinality"] as const];
@@ -66,6 +76,7 @@ export function SignalPage(props: {
       {tab === "requests" && <Requests signal={signal} live={live} />}
       {tab === "checks" && <Checks signal={signal} live={live} />}
       {tab === "clock" && <ClockSkew signal={signal} live={live} />}
+      {tab === "duplicates" && <Duplicates signal={signal} live={live} />}
       {tab === "pii" && <PII signal={signal} live={live} />}
       {tab === "cardinality" && signal === "metrics" && <Cardinality live={live} />}
       {tab === "sampling" && signal === "traces" && <TailSampling />}
