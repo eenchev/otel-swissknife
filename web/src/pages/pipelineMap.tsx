@@ -121,6 +121,13 @@ function Node(props: {
       class={onSelect ? "map-node clickable" : "map-node"}
       onClick={() => onSelect?.(n.id)}
       role={onSelect ? "button" : undefined}
+      tabIndex={onSelect ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (onSelect && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onSelect(n.id);
+        }
+      }}
       aria-pressed={onSelect ? selected : undefined}
       aria-label={onSelect ? `${n.label}${failing}` : undefined}
       transform={`translate(${String(props.offset[0])},${String(props.offset[1])})`}

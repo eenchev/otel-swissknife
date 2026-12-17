@@ -5,83 +5,13 @@ import { useEffect, useState } from "preact/hooks";
 import { useDetailWidth } from "../components/resizer";
 import { Check, ErrorBanner, Pill } from "../components/ui";
 import { api } from "../lib/api";
-import { fmtNum, fmtTime, show } from "../lib/format";
+import { fmtTime } from "../lib/format";
 import { hashQuery, inputValue, replaceQuery, useDebounced, usePoll } from "../lib/hooks";
-import type { Attrs, CaptureInfo, CapturedItem, ItemPage, Signal } from "../lib/types";
+import type { CaptureInfo, CapturedItem, ItemPage, Signal } from "../lib/types";
+import { type Column, backend, columnsOf } from "./itemColumns";
 import { ItemDetail } from "./itemDetail";
 import { SelectionBar } from "./itemSelection";
 import { StatusSelect } from "./requests";
-
-type Column = readonly [string, (r: CapturedItem) => string];
-
-function metricValue(it: Attrs): string {
-  if (typeof it.value === "number") {
-    return fmtNum(it.value, 2);
-  }
-  if (typeof it.count === "number") {
-    const sum = typeof it.sum === "number" ? " · sum " + fmtNum(it.sum, 2) : "";
-    return `count ${fmtNum(it.count)}${sum}`;
-  }
-  return "–";
-}
-
-function attrsShort(a: unknown): string {
-  if (typeof a !== "object" || a === null) {
-    return "";
-  }
-  return Object.entries(a)
-    .slice(0, 4)
-    .map(([k, v]) => `${k}=${show(v)}`)
-    .join(" ");
-}
-
-function duration(it: Attrs): string {
-  return typeof it.duration_ms === "number" ? it.duration_ms.toFixed(2) + " ms" : "–";
-}
-
-function statusCode(it: Attrs): string {
-  const s = it.status as { code?: string } | undefined;
-  return s?.code ?? "";
-}
-
-const COLUMNS: Record<Signal, Column[]> = {
-  traces: [
-    ["Span", (r) => r.name],
-    ["Kind", (r) => r.type],
-    ["Duration", (r) => duration(r.item)],
-    ["Status", (r) => statusCode(r.item)],
-  ],
-  metrics: [
-    ["Metric", (r) => r.name],
-    ["Type", (r) => r.type],
-    ["Value", (r) => metricValue(r.item)],
-    ["Attributes", (r) => attrsShort(r.item.attributes)],
-  ],
-  logs: [
-    ["Severity", (r) => (typeof r.item.severity_text === "string" ? r.item.severity_text : r.type)],
-    ["Body", (r) => r.name],
-    ["Attributes", (r) => attrsShort(r.item.attributes)],
-  ],
-  profiles: [
-    ["Sample type", (r) => r.name],
-    ["Samples", (r) => (typeof r.item.samples === "number" ? String(r.item.samples) : "")],
-    ["Top function", (r) => topFunction(r.item)],
-    ["Attributes", (r) => attrsShort(r.item.attributes)],
-  ],
-};
-
-// topFunction is the leaf function with the highest self value.
-function topFunction(it: Attrs): string {
-  const top = it.top_functions as { function: string }[] | undefined;
-  return top?.[0]?.function ?? "";
-}
-
-function backend(r: CapturedItem): [string, string] {
-  if (!r.request) {
-    return ["", "?"];
-  }
-  return [r.request.status, r.request.status === "none" ? "–" : r.request.status];
-}
 
 interface Query {
   q: string;
@@ -107,6 +37,32 @@ function itemsPath(id: string, f: Query): string {
   return `/captures/${id}/items?${p.toString()}`;
 }
 
+/**
+ * rowKey lets the keyboard use the list: Enter or Space opens the row, and
+ * the arrow keys move the focus to the row above or below.
+ */
+export function rowKey(e: KeyboardEvent, open: () => void): void {
+  const row = e.currentTarget as HTMLElement;
+  if (e.target !== row) {
+    return;
+  }
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    open();
+    return;
+  }
+  const next =
+    e.key === "ArrowDown"
+      ? row.nextElementSibling
+      : e.key === "ArrowUp"
+        ? row.previousElementSibling
+        : null;
+  if (next instanceof HTMLElement) {
+    e.preventDefault();
+    next.focus();
+  }
+}
+
 function ItemRow(props: {
   r: CapturedItem;
   cols: readonly Column[];
@@ -120,8 +76,15 @@ function ItemRow(props: {
   return (
     <tr
       class={props.selected ? "clickable selected" : "clickable"}
+      tabIndex={0}
+      aria-selected={props.selected}
       onClick={() => {
         props.onOpen(r);
+      }}
+      onKeyDown={(e) => {
+        rowKey(e, () => {
+          props.onOpen(r);
+        });
       }}
     >
       <td
@@ -172,7 +135,7 @@ function ItemTable(props: {
   // a click opens the row that the user sees.
   onHover: (inside: boolean) => void;
 }): JSX.Element {
-  const cols = COLUMNS[props.signal];
+  const cols = columnsOf(props.signal);
   return (
     <div
       class="table-wrap"

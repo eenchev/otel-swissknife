@@ -6,9 +6,9 @@
   --surface-2: #f0f0ee;
   --border: #e2e2df;
   --text-primary: #191919;
-  --text-secondary: #666666;
-  --text-muted: #8a8a8a;
-  --accent: #257de0;
+  --text-secondary: #5c5c5c;
+  --text-muted: #686868;
+  --accent: #1a64c0;
   --series-1: #257de0;
   --grid: #ececea;
   --good: #0a7d24;
@@ -35,7 +35,7 @@
   --tk-num: #a15c00;
   --tk-kw: #7b3fd1;
   --tk-fn: #b4235a;
-  --tk-com: #8a8a8a;
+  --tk-com: #6e6e6e;
   --tk-op: #6b6b6b;
   --tk-var: #00838f;
 }
@@ -48,7 +48,7 @@
     --border: #2e2e2e;
     --text-primary: #efefef;
     --text-secondary: #9c9c9c;
-    --text-muted: #7a7a7a;
+    --text-muted: #8c8c8c;
     --accent: #338ced;
     --series-1: #338ced;
     --grid: #262626;
@@ -65,7 +65,7 @@
     --tk-num: #f0b35a;
     --tk-kw: #c39bff;
     --tk-fn: #ff8fb1;
-    --tk-com: #7a7a7a;
+    --tk-com: #8c8c8c;
     --tk-op: #9c9c9c;
     --tk-var: #56d4dd;
   }
@@ -78,7 +78,7 @@
   --border: #2e2e2e;
   --text-primary: #efefef;
   --text-secondary: #9c9c9c;
-  --text-muted: #7a7a7a;
+  --text-muted: #8c8c8c;
   --accent: #338ced;
   --series-1: #338ced;
   --grid: #262626;
@@ -95,7 +95,7 @@
   --tk-num: #f0b35a;
   --tk-kw: #c39bff;
   --tk-fn: #ff8fb1;
-  --tk-com: #7a7a7a;
+  --tk-com: #8c8c8c;
   --tk-op: #9c9c9c;
   --tk-var: #56d4dd;
 }
@@ -643,6 +643,27 @@ textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
+/* A clear focus ring for the keyboard on everything that takes focus. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+tr.clickable:focus-visible {
+  outline-offset: -2px;
+}
+.skip-link {
+  position: absolute;
+  left: var(--sp-2);
+  top: -40px;
+  z-index: 200;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--surface-1);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+.skip-link:focus {
+  top: var(--sp-2);
+}
 label.field {
   display: flex;
   flex-direction: column;
@@ -884,6 +905,10 @@ details.sec > summary .count {
   margin-top: 10px;
 }
 .capture-chip {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  align-items: stretch;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 8px 10px;

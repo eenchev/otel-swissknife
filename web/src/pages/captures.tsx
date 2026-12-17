@@ -25,7 +25,12 @@ import { ReplayPanel } from "./replay";
 function Chip(props: { c: CaptureInfo; active: boolean; onPick: () => void }): JSX.Element {
   const { c } = props;
   return (
-    <div class={props.active ? "capture-chip active" : "capture-chip"} onClick={props.onPick}>
+    <button
+      type="button"
+      class={props.active ? "capture-chip active" : "capture-chip"}
+      aria-pressed={props.active}
+      onClick={props.onPick}
+    >
       <span class="name">
         {c.name}
         {c.paused && (
@@ -40,7 +45,7 @@ function Chip(props: { c: CaptureInfo; active: boolean; onPick: () => void }): J
         {c.tail ? "" : fmtNum(c.matched) + " matched · "}
         {c.buffered}/{c.capacity} kept
       </span>
-    </div>
+    </button>
   );
 }
 
