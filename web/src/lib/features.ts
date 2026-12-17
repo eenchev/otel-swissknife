@@ -1,0 +1,29 @@
+// The optional features that are on in the config file. The UI shows the
+// pages and views of a feature only when it is on.
+import { api } from "./api";
+import { usePoll } from "./hooks";
+import type { OpAMPAgents } from "./opampTypes";
+import type { Overview } from "./types";
+
+export interface Features {
+  arrow: boolean;
+  opamp: boolean;
+}
+
+export const ALL_ON: Features = { arrow: true, opamp: true };
+
+export function featuresOf(ov: Overview | null, op: OpAMPAgents | null): Features {
+  if (!ov || !op) {
+    return ALL_ON;
+  }
+  const arrowRx = ov.receivers.some((r) => r.kind === "arrow" && Boolean(r.config.listen));
+  const arrowDest = ov.destinations.some((d) => d.config.type === "arrow");
+  return { arrow: arrowRx || arrowDest, opamp: op.enabled };
+}
+
+/** useFeatures reads the features now and every 30 seconds. Until it knows, all are on. */
+export function useFeatures(): Features {
+  const [ov] = usePoll(() => api<Overview>("/stats/overview"), [], 30000);
+  const [op] = usePoll(() => api<OpAMPAgents>("/opamp/agents"), [], 30000);
+  return featuresOf(ov, op);
+}

@@ -14,18 +14,6 @@ export interface ImportAnswer {
   stats: { items: number; errors: number; requests: number };
 }
 
-export function ExportBundle({ id }: { id: string }): JSX.Element {
-  return (
-    <a
-      class="btn"
-      href={`/api/v1/captures/${id}/bundle?download=1`}
-      title="One JSON file with the items, the filter and stats, with sensitive values masked, for a bug report"
-    >
-      Export bundle
-    </a>
-  );
-}
-
 // importedText tells where an imported capture comes from.
 export function importedText(i: Imported): string {
   const from = i.from ? ` by otel-swissknife ${i.from}` : "";

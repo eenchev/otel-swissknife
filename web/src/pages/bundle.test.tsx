@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
-import { ExportBundle, ImportBundle, importedText } from "./bundle";
+import { ImportBundle, importedText } from "./bundle";
 
 function pick(content: string): void {
   const input = document.querySelector<HTMLInputElement>("input[type=file]");
@@ -18,13 +18,6 @@ const answer = (signal: string) => ({
 });
 
 describe("bundles", () => {
-  it("links the export", () => {
-    render(<ExportBundle id="tail-traces" />);
-    expect(screen.getByText("Export bundle").getAttribute("href")).toBe(
-      "/api/v1/captures/tail-traces/bundle?download=1",
-    );
-  });
-
   it("tells where an import comes from", () => {
     const t = importedText({
       bundled: "2026-12-17T10:00:00Z",

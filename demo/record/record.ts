@@ -115,6 +115,10 @@ async function clickTabs(page: Page, route: string): Promise<void> {
   }
 }
 
+// The links that lead to the pages and views to crawl.
+const LINKS = "#nav-pages a, .signal-chips a, .lens-list a";
+const CONCURRENCY = 6;
+
 /** Clicks through the UI and returns the API requests it made, and the files. */
 async function crawl(): Promise<{ reqs: Map<string, Req>; files: Set<string>; csp: string }> {
   // PW_CHANNEL=chrome uses the installed Chrome: no browser download.
@@ -148,18 +152,42 @@ async function crawl(): Promise<{ reqs: Map<string, Req>; files: Set<string>; cs
   const first = await page.goto(BASE + "/");
   const csp = (await first?.allHeaders())?.["content-security-policy"] ?? "";
   await sleep(2000);
-  const routes = await page
-    .locator("nav.tabs a, #nav-pages a")
-    .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
-  // Each page in its own tab, all at the same time.
-  await Promise.all(
-    routes.map(async (route) => {
-      const tab = await context.newPage();
-      await tab.goto(BASE + "/" + route);
-      await sleep(2500);
-      await clickTabs(tab, route);
-    }),
-  );
+  await page.close();
+  // Each route in its own tab, a few at a time. A route adds the links that
+  // it shows (the sidebar, the signal chips, the Insights lenses), so each
+  // view of each signal is crawled once.
+  const seen = new Set<string>(["#/overview"]);
+  const todo = ["#/overview"];
+  const visit = async (route: string): Promise<void> => {
+    const tab = await context.newPage();
+    await tab.goto(BASE + "/" + route);
+    await sleep(2500);
+    const links = await tab
+      .locator(LINKS)
+      .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+    for (const l of links) {
+      if (l.startsWith("#/") && !seen.has(l)) {
+        seen.add(l);
+        todo.push(l);
+      }
+    }
+    await clickTabs(tab, route);
+    await tab.close();
+  };
+  const workers = Array.from({ length: CONCURRENCY }, async () => {
+    // A worker waits a little for the links of the routes that are open.
+    for (let idle = 0; idle < 20; idle++) {
+      const route = todo.shift();
+      if (route === undefined) {
+        await sleep(500);
+        continue;
+      }
+      idle = 0;
+      await visit(route);
+    }
+  });
+  await Promise.all(workers);
+  console.log(`crawled ${seen.size} routes`);
   await browser.close();
   return { reqs, files, csp };
 }

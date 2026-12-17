@@ -2,7 +2,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import { Help } from "../components/popover";
+import { Help, More } from "../components/popover";
 import { ErrorBanner, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { openInComposer } from "../lib/compose";
@@ -10,7 +10,7 @@ import { describeFilter, describeSampling } from "../lib/filters";
 import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
-import { ExportBundle, ImportBundle, importedText } from "./bundle";
+import { ImportBundle, importedText } from "./bundle";
 import { CaptureForm } from "./captureForm";
 
 const ITEM_NOUN: Record<Signal, string> = {
@@ -82,44 +82,43 @@ function CaptureHeader({ cur, signal, reload, onEdit, onDeleted }: HeaderProps):
             {cur.imported && <div class="hint">{importedText(cur.imported)}</div>}
           </div>
           <div class="inline">
-            <button
-              onClick={() => {
-                act(cur.paused ? "resume" : "pause");
-              }}
-            >
-              {cur.paused ? "Resume" : "Pause"}
-            </button>
-            <button
-              onClick={() => {
-                act("clear");
-              }}
-            >
-              Clear
-            </button>
-            <a class="btn" href={`/api/v1/captures/${cur.id}/export`}>
-              Export JSONL
-            </a>
-            <ExportBundle id={cur.id} />
-            <button
-              title="Newest 1000 items as one request"
-              onClick={() => void openInComposer({ capture: cur.id, all: true })}
-            >
-              Edit & resend all
-            </button>
-            <button
-              title="Send the items again at their original timing"
-              onClick={() => {
-                setReplaying(true);
-              }}
-            >
-              Replay
-            </button>
-            {!cur.tail && <button onClick={onEdit}>Edit</button>}
-            {!cur.tail && (
-              <button class="danger" onClick={() => void remove()}>
-                Delete
-              </button>
-            )}
+            {!cur.tail && <button onClick={onEdit}>Edit filter</button>}
+            <More
+              actions={[
+                {
+                  label: cur.paused ? "Resume" : "Pause",
+                  onClick: () => {
+                    act(cur.paused ? "resume" : "pause");
+                  },
+                },
+                {
+                  label: "Clear",
+                  onClick: () => {
+                    act("clear");
+                  },
+                },
+                { label: "Export JSONL", href: `/api/v1/captures/${cur.id}/export` },
+                {
+                  label: "Export bundle",
+                  href: `/api/v1/captures/${cur.id}/bundle?download=1`,
+                  title:
+                    "One JSON file with the items, the filter and stats, with sensitive values masked",
+                },
+                {
+                  label: "Edit & resend all",
+                  title: "Newest 1000 items as one request",
+                  onClick: () => void openInComposer({ capture: cur.id, all: true }),
+                },
+                {
+                  label: "Replay",
+                  title: "Send the items again at their original timing",
+                  onClick: () => {
+                    setReplaying(true);
+                  },
+                },
+                !cur.tail && { label: "Delete", danger: true, onClick: () => void remove() },
+              ]}
+            />
           </div>
         </div>
       </div>

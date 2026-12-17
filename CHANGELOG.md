@@ -11,6 +11,19 @@ follow when they have lines.
 
 ### What changed for you
 
+- A sidebar on the left has all pages and the views of the signal. Chips on
+  the top bar select the signal.
+- **Insights** has the analyses (checks, clock skew, duplicates, PII,
+  cardinality, OTel Arrow, compare) as lenses, the ones that found something
+  first, in place of seven tabs.
+- The capture and item panels have one primary action and a "⋯" menu.
+- The Agents page and the OTel Arrow lens show only when they are on.
+- The Data flow card filters by a column and a value, and you can drag its
+  boxes.
+- A sender with no known agent shows its address; the load generator is
+  "synthetic data (load generator)".
+- The demo bar says DEMO in upper case, with hazard stripes at both ends.
+
 - Less text on the pages: the explanations are in a ⓘ button next to the
   card title, with a link to the doc. A lock icon marks a field from the config
   file. The paths of a receiver are in a closed Details section.

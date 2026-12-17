@@ -115,10 +115,15 @@ export interface MenuAction {
 }
 
 /** More is a "⋯" button with a menu of actions. */
-export function More(props: { actions: (MenuAction | false | undefined)[] }): JSX.Element {
+export function More(props: {
+  actions: (MenuAction | false | "" | null | undefined)[];
+}): JSX.Element | null {
   const [open, setOpen, root] = usePopover<HTMLSpanElement>();
   const [pos, setPos] = useState<Record<string, string>>({});
   const acts = props.actions.filter((a): a is MenuAction => !!a);
+  if (acts.length === 0) {
+    return null;
+  }
   return (
     <span class="more-menu" ref={root}>
       <button

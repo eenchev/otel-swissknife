@@ -1,11 +1,12 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { type NavGroup, NavMenu } from "./components/navMenu";
+import { Sidebar, SignalChips } from "./components/sidebar";
 import { SignedIn } from "./components/signedIn";
 import { ThemeToggle } from "./components/ui";
+import { useFeatures } from "./lib/features";
 import { useHash } from "./lib/hooks";
-import { SIGNALS, SIGNAL_TITLES, isSignal } from "./lib/types";
+import { type Signal, isSignal } from "./lib/types";
 import { Agents } from "./pages/agents";
 import { CollectorConfigPage } from "./pages/collectorConfig";
 import { Composer } from "./pages/composer";
@@ -13,34 +14,8 @@ import { Destinations } from "./pages/destinations";
 import { Overview } from "./pages/overview";
 import { Processors } from "./pages/processors";
 import { Settings } from "./pages/settings";
-import { SignalPage } from "./pages/signal";
+import { SignalPage, tabOf } from "./pages/signal";
 import { TracePage } from "./pages/trace";
-
-// The pages, in groups: home, inspect each signal, tools, configure. The
-// pipeline map is on the Overview page (#/map opens the Overview too).
-const PAGES: NavGroup[] = [
-  {
-    title: "Home",
-    pages: [["overview", "Overview"]],
-  },
-  { title: "Signals", pages: SIGNALS.map((s): [string, string] => [s, SIGNAL_TITLES[s]]) },
-  {
-    title: "Tools",
-    pages: [
-      ["composer", "Composer"],
-      ["processors", "Transforms"],
-      ["collector", "Collector"],
-    ],
-  },
-  {
-    title: "Configure",
-    pages: [
-      ["destinations", "Destinations"],
-      ["agents", "Agents"],
-      ["settings", "Settings"],
-    ],
-  },
-];
 
 function Page(props: { page: string; query: URLSearchParams; live: boolean }): JSX.Element {
   const { page, query, live } = props;
@@ -67,38 +42,75 @@ function Page(props: { page: string; query: URLSearchParams; live: boolean }): J
   }
 }
 
+// lastSignal is the signal of the sidebar on the pages of no signal.
+function lastSignal(page: string): Signal {
+  if (isSignal(page)) {
+    localStorage.setItem("osk-signal", page);
+    return page;
+  }
+  const s = localStorage.getItem("osk-signal") ?? "";
+  return isSignal(s) ? s : "traces";
+}
+
 export function App(): JSX.Element {
   const hash = useHash();
   const [live, setLive] = useState(true);
+  const [menu, setMenu] = useState(false);
+  const features = useFeatures();
   const [path = "", qs = ""] = hash.split("?");
   const name = path.replace(/^\//, "");
   // The old Map page is part of the Overview page, and the Collector page
   // lints, as the old Lint page did.
   const page = name === "" || name === "map" ? "overview" : name === "lint" ? "collector" : name;
+  const query = new URLSearchParams(qs);
+  const signal = lastSignal(page);
+  const tab = isSignal(page) ? tabOf(page, query.get("tab")) : "";
   return (
-    <>
-      <header class="top">
-        <div class="brand">
-          <img src="/logo.svg" alt="" width="25" height="20" />
-          OTEL swissknife
-        </div>
-        <NavMenu groups={PAGES} page={page} />
-        <div class="top-controls">
+    <div class="layout">
+      <Sidebar
+        page={page}
+        tab={tab}
+        signal={signal}
+        features={features}
+        open={menu}
+        onPick={() => {
+          setMenu(false);
+        }}
+      />
+      <div class="content">
+        <header class="top">
           <button
-            title="Pause or resume auto-refresh"
+            class="icon-btn menu-btn"
+            aria-label="Pages"
+            aria-expanded={menu}
             onClick={() => {
-              setLive(!live);
+              setMenu(!menu);
             }}
           >
-            {live ? "❚❚ Pause" : "▶ Live"}
+            ☰
           </button>
-          <ThemeToggle />
-          <SignedIn />
-        </div>
-      </header>
-      <main>
-        <Page page={page} query={new URLSearchParams(qs)} live={live} />
-      </main>
-    </>
+          <a class="brand" href="#/overview">
+            <img src="/logo.svg" alt="" width="25" height="20" />
+            OTEL swissknife
+          </a>
+          <SignalChips signal={signal} tab={tab} active={isSignal(page)} />
+          <div class="top-controls">
+            <button
+              title="Pause or resume auto-refresh"
+              onClick={() => {
+                setLive(!live);
+              }}
+            >
+              {live ? "❚❚ Pause" : "▶ Live"}
+            </button>
+            <ThemeToggle />
+            <SignedIn />
+          </div>
+        </header>
+        <main>
+          <Page page={page} query={query} live={live} />
+        </main>
+      </div>
+    </div>
   );
 }

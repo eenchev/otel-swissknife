@@ -1,4 +1,13 @@
-import { buildGraph, matches, type MapFlow, type MapReport, senderOf, serviceOf } from "./pipemap";
+import {
+  columnValues,
+  filterFlows,
+  buildGraph,
+  matches,
+  type MapFlow,
+  type MapReport,
+  senderOf,
+  serviceOf,
+} from "./pipemap";
 
 const flow: MapFlow = {
   signal: "traces",
@@ -60,7 +69,18 @@ describe("pipemap", () => {
     expect(serviceOf(flow)).toBe("shop/checkout");
     expect(serviceOf({ ...flow, namespace: "", service: "" })).toBe("(no service.name)");
     expect(senderOf(flow)).toBe("otelcol/0.110.0 @ 10.0.0.5");
-    expect(senderOf({ ...flow, agent: undefined, peer: "" })).toBe("unknown agent");
+    expect(senderOf({ ...flow, agent: undefined, peer: "" })).toBe("unknown sender");
+    expect(senderOf({ ...flow, agent: undefined })).toBe("10.0.0.5");
+    expect(senderOf({ ...flow, agent: undefined, peer: "loadgen" })).toBe(
+      "synthetic data (load generator)",
+    );
+  });
+
+  it("filters the flows by a column", () => {
+    const flows = [flow, { ...flow, transport: "http", service: "cart", namespace: "" }];
+    expect(columnValues(flows, "receiver")).toEqual(["grpc", "http"]);
+    expect(filterFlows(flows, "service", "cart")).toHaveLength(1);
+    expect(filterFlows(flows, "service", "")).toHaveLength(2);
   });
 
   it("builds the columns and edges", () => {

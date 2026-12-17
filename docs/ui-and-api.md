@@ -2,32 +2,27 @@
 
 ## Web UI
 
-The menu button on the top bar shows the current page. Click it to see all pages, in four groups:
+The **sidebar** on the left has all pages. On a narrow screen, the ☰ button opens it. The **signal chips** on the top bar (Traces, Metrics, Logs, Profiles) select the signal. The sidebar shows the views of that signal:
 
-| Group | Page | Contents |
+| Group | Page or view | Contents |
 |---|---|---|
-| Home | **Overview** | A card for each signal (rates, totals, errors), the live [pipeline map](pipeline-map.md) with a table of the flows, the destinations, the receivers and the captures |
-| Signals | **Traces**, **Metrics**, **Logs**, **Profiles** | Rate cards, a chart of the last 5 minutes, and the sub-tabs below |
-| Tools | **Composer** | Make and send custom OTLP requests, and the [load generator](load-generator.md). See [edit, resend and compose](resend-and-composer.md). |
+| | **Overview** | A card for each signal (rates, totals, errors), the live [pipeline map](pipeline-map.md) with a table of the flows, the destinations, the receivers and the captures |
+| Signal | **Items** | The **Capture filters** card (the live tail and each capture, with its rules and how many items it keeps), a search, and the item detail with its request and the answer of each destination. From an item, you can open the [trace view](trace-view.md), edit and resend it, or [replay](replay.md) the capture. |
+| | **Requests** | The request records with headers, sizes and the answer of each destination |
+| | **Breakdown** | The top services and names |
+| | **Insights** | The analyses as lenses: **Checks** (with the backend limits), **Clock skew**, **Duplicates**, **PII**, **Cardinality** (metrics), **OTel Arrow** (only when Arrow is in the config) and **Compare**. The lenses that found something are first, with a count. See [checks](checks.md), [backend limits](limits.md), [clock-skew detector](clock-skew.md), [duplicate detector](duplicates.md), [PII scanner](pii.md), [cardinality explorer](cardinality.md), [OTel Arrow](arrow.md) and [capture diff](capture-diff.md). |
+| | **Tail sampling**, **Span metrics** (traces) | See [tail-sampling simulator](tail-sampling.md), [sampling](sampling.md) and [span-metrics preview](span-metrics.md). |
+| | **Functions** (profiles) | The hot functions of the captured profiles. See [profiles](profiles.md). |
+| Tools | **Send** | Make and send custom OTLP requests, and the [load generator](load-generator.md). See [edit, resend and compose](resend-and-composer.md). |
 | | **Transforms** | OTTL transforms and filters, with a test on captured items. See [transforms and filters](transforms-and-filters.md). |
-| | **Collector** | The live settings as a Collector config, with notes, copy and download. The editor checks the text while you type, also a config that you paste. See [Collector config generator](collector-config-generator.md) and [collector config lint](collector-lint.md). |
+| | **Collector** | The live settings as a Collector config. The editor checks the text while you type. See [Collector config generator](collector-config-generator.md) and [collector config lint](collector-lint.md). |
 | Configure | **Destinations** | The answer mode, the destinations, their health and stats, the connection test and fault injection |
-| | **Agents** | The OpAMP agents: health, attributes, effective config, remote config and restart. See [OpAMP agents](opamp.md). |
+| | **Agents** | Only when the OpAMP server is on. See [OpAMP agents](opamp.md). |
 | | **Settings** | The receivers, the state of the OpAMP server, and the config file (diff, save, reload, autosave, download with the secrets redacted) |
 
-The sub-tabs of each signal page:
+A panel has one primary action. The other actions are in its **⋯** menu, for example Pause, Clear, Export JSONL, Export bundle, Edit & resend all, Replay and Delete of a capture.
 
-- **Captured items**: the **Capture filters** card (the live tail and each capture, with its rules and how many items it keeps), a search, and the item detail with its request and the answer of each destination. From an item, you can open the [trace view](trace-view.md), edit and resend it, or [replay](replay.md) the capture.
-- **Requests & backend answers**: the request records with headers, sizes and the answer of each destination.
-- **Breakdown**: the top services and names.
-- **Checks** (with the backend limits), **Clock skew**, **Duplicates**, **PII**: see [checks](checks.md), [backend limits](limits.md), [clock-skew detector](clock-skew.md), [duplicate detector](duplicates.md) and [PII scanner](pii.md).
-- **Compare**: two captures or time windows side by side. See [capture diff](capture-diff.md).
-- Metrics only: **Cardinality**. See [cardinality explorer](cardinality.md).
-- Profiles only: **Functions**, the hot functions of the captured profiles. See [profiles](profiles.md).
-- Traces only: **Tail sampling**, with the simulator and the sampling of the forwarded traces. See [tail-sampling simulator](tail-sampling.md) and [sampling](sampling.md).
-- Traces only: **Span metrics**, the metrics of the Collector spanmetrics connector. See [span-metrics preview](span-metrics.md).
-
-The UI uses hash routes (for example `/#/traces?tab=checks`). Thus you can share a link to a page, and the back button goes to the last tab. When the next signal does not have the tab, the UI shows **Captured items**.
+The UI uses hash routes (for example `/#/traces?tab=insights&lens=checks`). Thus you can share a link to a page, and the back button goes to the last view. The old tab links, such as `?tab=pii`, open their lens. When the next signal does not have the view, the UI shows **Items**.
 
 While the pointer is on the item list, the list does not refresh. Thus a click opens the row that you see.
 
