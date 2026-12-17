@@ -43,6 +43,7 @@ func New(cfg Config, version string) (*Server, error) {
 	for _, t := range s.tools {
 		mcp.AddTool(s.mcp, mcpTool(t), s.handler(t))
 	}
+	s.mcp.AddResource(apiSchemaResource, s.readAPISchema)
 	return s, nil
 }
 
@@ -110,7 +111,11 @@ func (s *Server) call(ctx context.Context, t tool, args map[string]any) (json.Ra
 	if err != nil {
 		return nil, err
 	}
-	return s.api.do(ctx, t.method, path, q, body)
+	out, err := s.api.do(ctx, t.method, path, q, body)
+	if err != nil || t.pick == nil {
+		return out, err
+	}
+	return t.pick(out, args)
 }
 
 // build makes the path, the query and the body of a tool's call.
@@ -125,7 +130,7 @@ func build(t tool, args map[string]any) (path string, q url.Values, body any, er
 			}
 			continue
 		}
-		switch p.in {
+		switch p.in { // inLocal arguments are not sent
 		case inPath:
 			path = strings.Replace(path, "{"+p.name+"}", url.PathEscape(text(v)), 1)
 		case inQuery:

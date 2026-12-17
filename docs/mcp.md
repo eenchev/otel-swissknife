@@ -130,6 +130,7 @@ Read tools (always available):
 
 | Tool | Function |
 |---|---|
+| `get_api_schema` | The [OpenAPI schema](openapi.md) of the API. With no arguments: the paths, their operations and summaries, and the schema names. With `path`: the operations of one path. With `schema`: one schema. |
 | `get_overview` | Counts and rates of each signal, the receivers and the destinations. Start here. |
 | `get_signal_stats`, `get_attribute_stats` | Statistics and attribute keys of one signal. |
 | `list_requests` | The recent export requests of a signal, with the answers of the destinations. |
@@ -171,6 +172,10 @@ Write tools (not available when `read_only: true`):
 
 The tools have MCP annotations. Read tools are `readOnlyHint`. Tools that remove data or stop a flow are `destructiveHint`. Tools that connect to systems outside the proxy are `openWorldHint`. A client can ask the user before it calls such a tool.
 
+## Resources
+
+The resource `otel-swissknife://api/openapi.json` is the full [OpenAPI schema](openapi.md) of the API (about 150 KiB of JSON). The MCP server gets it from the proxy at each read, thus it agrees with the version of the proxy. The resource is available also when `read_only: true`. To read one part only, use the tool `get_api_schema`.
+
 The MCP server cannot do more than the API. For example, it cannot add a destination with a new address, because the API refuses it.
 
 ## Metrics
@@ -180,7 +185,7 @@ The MCP server shows Prometheus metrics on `/metrics`. The dashboard [`otel-swis
 | Metric | Labels | Function |
 |---|---|---|
 | `otel_swissknife_mcp_build_info` | `version` | Always 1. |
-| `otel_swissknife_mcp_tool_calls_total` | `tool`, `result` | Tool calls. `result` is `ok`, `rejected` (the proxy answered 4xx), `proxy_err` (5xx) or `error` (no answer, or bad arguments). |
+| `otel_swissknife_mcp_tool_calls_total` | `tool`, `result` | Tool calls. A read of the OpenAPI resource has `tool="resource:openapi"`. `result` is `ok`, `rejected` (the proxy answered 4xx), `proxy_err` (5xx) or `error` (no answer, or bad arguments). |
 | `otel_swissknife_mcp_tool_call_duration_seconds` | `tool`, `result` | A summary (`_sum` and `_count`) of the call durations. |
 | `otel_swissknife_mcp_unauthorized_requests_total` | | Requests without a valid bearer token. |
 

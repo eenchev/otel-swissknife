@@ -5,6 +5,7 @@ The proxy describes its REST API in an [OpenAPI 3.1](https://spec.openapis.org/o
 ## Get the document
 
 - From a running proxy: `GET /api/v1/openapi.json`. The `info.version` field is the version of the proxy. When `ui.auth` is set, this path needs the same sign-in as the API.
+- From the [MCP server](mcp.md): the resource `otel-swissknife://api/openapi.json`, or parts of it with the tool `get_api_schema`.
 - From the repository: [`api/openapi.json`](../api/openapi.json). Its `info.version` is `dev`.
 
 ```bash

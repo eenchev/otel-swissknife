@@ -1,6 +1,9 @@
 package mcpserver
 
-import "net/http"
+import (
+	"encoding/json"
+	"net/http"
+)
 
 // The tools: each one is one call to the proxy's API. A tool's arguments
 // fill the path, the query or the JSON body of the call.
@@ -18,6 +21,7 @@ const (
 	inQuery = "query"
 	inBody  = "body"  // a field of the JSON body
 	inWhole = "whole" // the whole JSON body (an object)
+	inLocal = "local" // used by the tool's pick function, not sent
 )
 
 // JSON schema types of the arguments.
@@ -46,6 +50,8 @@ type tool struct {
 	method  string
 	path    string // with {name} for path arguments
 	params  []param
+	// pick, when set, makes the tool's answer from the API's answer.
+	pick func(answer json.RawMessage, args map[string]any) (json.RawMessage, error)
 }
 
 var signals = []string{"traces", "metrics", "logs"}
@@ -72,6 +78,7 @@ func limitParam() param {
 }
 
 var readTools = []tool{
+	apiSchemaTool,
 	{
 		name: "get_overview", title: "Traffic overview", method: http.MethodGet, path: "/stats/overview",
 		desc: "Counts and rates of requests and items for each signal, the receivers and the destinations. " +
