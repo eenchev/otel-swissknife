@@ -31,7 +31,7 @@ destinations:
       enabled: true
       max_items: 8192       # default 8192, at most 1000000
       max_bytes: 4MiB       # default 4MiB, from 1KiB to 64MiB
-      timeout: 200ms        # default 200ms, from 1ms to 1m
+      timeout: 500ms        # default 500ms, from 1ms to 1m
 ```
 
 - With batching, the proxy keeps the requests for a destination and sends them together as one request.

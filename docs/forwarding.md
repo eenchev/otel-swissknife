@@ -18,7 +18,7 @@ destinations:
     timeout: 10s
     queue: { size: 1000, workers: 4 }
     retry: { enabled: true, initial: 500ms, max: 30s, max_elapsed: 2m }
-    batch: { enabled: false, max_items: 8192, max_bytes: 4MiB, timeout: 200ms }
+    batch: { enabled: false, max_items: 8192, max_bytes: 4MiB, timeout: 500ms }
 ```
 
 - **Compression and batching**: Both are optional and off by default. See [Compression and batching](batching.md).
