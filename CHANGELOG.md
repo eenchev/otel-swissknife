@@ -9,6 +9,16 @@ follow when they have lines.
 
 ## Unreleased
 
+## chart 0.0.4
+
+### What changed for you
+
+- The chart deploys otel-swissknife 0.0.4 and the MCP server 0.0.4. The
+  values do not change, so you can upgrade without changes.
+- The chart README links the live demo.
+
+## app 0.0.4
+
 ### What changed for you
 
 - The top bar has one menu button for all pages, in groups (Home, Signals,
@@ -25,10 +35,14 @@ follow when they have lines.
 
 ### New
 
+- The MCP server 0.0.4: `send_otlp` accepts custom filter and transform
+  steps for one send.
 - Composer: send a request through custom filter and transform steps,
   for that send only. The live pipeline does not change. The result shows
   the counters of each step. The load generator and the MCP tool
   `send_otlp` accept the same steps.
+- A public demo with synthetic data at <https://otel-swissknife.evgeni.dev>
+  (see [docs/demo.md](docs/demo.md)).
 
 ## chart 0.0.3
 
