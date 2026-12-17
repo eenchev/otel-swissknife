@@ -60,6 +60,7 @@ func remoteWrite(b []byte, limit int64, req *http.Request, h http.Header) (proto
 
 func (r *Receivers) bridgeExport(w http.ResponseWriter, req *http.Request, b bridgeSpec, maxBytes int64) {
 	if req.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
 		http.Error(w, "use POST", http.StatusMethodNotAllowed)
 		return
 	}

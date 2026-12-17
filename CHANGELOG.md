@@ -118,6 +118,12 @@ follow when they have lines.
 
 ### Fixed
 
+- The OTLP/HTTP receiver and the Zipkin, Jaeger and remote write receivers
+  answer a method that is not POST with 405 and an `Allow: POST` header. Before,
+  a GET to `/v1/traces` got 415 (unsupported content type).
+- A capture cannot take the id of the live tail of a different signal (for
+  example `tail-logs` for traces). Before, such a capture hid that live tail.
+- The `test_destination` MCP tool does not ask for an `action` argument.
 - Security: the OIDC sign-in state cookie could be used as a session
   cookie, thus a person without an account could get past the OIDC sign-in.
   The cookie signature now covers the cookie name.
