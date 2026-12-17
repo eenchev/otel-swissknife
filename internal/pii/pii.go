@@ -1,0 +1,198 @@
+// Package pii finds personal data and secrets in the data that passes:
+// e-mail addresses, card numbers, tokens, keys such as password with a
+// value. It keeps one row per signal, place, key and kind, and makes the
+// OTTL step that redacts a row's values (redact.go).
+package pii
+
+import (
+	"cmp"
+	"slices"
+	"sync"
+	"time"
+
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
+
+	"github.com/eenchev/otel-swissknife/internal/model"
+)
+
+const (
+	maxFindings = 500  // rows kept for each signal
+	maxServices = 5    // services listed for each row
+	maxScanLen  = 4096 // longer values are scanned in their first bytes only
+)
+
+// Places of a value.
+const (
+	WhereResource  = "resource"
+	WhereSpan      = "span"
+	WhereDataPoint = "data point"
+	WhereLog       = "log"
+	WhereLogBody   = "log body"
+)
+
+// Finding is one row: a kind of data found in one key.
+type Finding struct {
+	Kind  string `json:"kind"`
+	Level string `json:"level"`
+	Where string `json:"where"`
+	Key   string `json:"key"` // empty for the log body
+	// Example is the last value found, masked.
+	Example   string    `json:"example"`
+	Services  []string  `json:"services"`
+	Count     uint64    `json:"count"`
+	FirstSeen time.Time `json:"first_seen"`
+	LastSeen  time.Time `json:"last_seen"`
+}
+
+// Report lists a signal's findings, most frequent first.
+type Report struct {
+	Findings []Finding `json:"findings"`
+	Scanned  uint64    `json:"scanned"` // items
+	Overflow uint64    `json:"overflow"`
+}
+
+// Scanner keeps the findings of one signal.
+type Scanner struct {
+	mu       sync.Mutex
+	rows     map[string]*Finding
+	scanned  uint64
+	overflow uint64
+	totals   map[string]uint64 // per kind; Reset keeps them
+}
+
+// New returns an empty scanner.
+func New() *Scanner { return &Scanner{rows: map[string]*Finding{}, totals: map[string]uint64{}} }
+
+// Session scans the items of one request. Not safe for concurrent use.
+type Session struct {
+	s       *Scanner
+	lastRes *resourcepb.Resource
+	items   uint64
+}
+
+// Begin starts one request.
+func (s *Scanner) Begin() *Session { return &Session{s: s} }
+
+// Done adds the item count.
+func (ss *Session) Done() {
+	ss.s.mu.Lock()
+	ss.s.scanned += ss.items
+	ss.s.mu.Unlock()
+}
+
+// Item scans one item; each resource once per request.
+func (ss *Session) Item(v *model.View) {
+	ss.items++
+	if v.Resource != ss.lastRes || ss.items == 1 {
+		ss.lastRes = v.Resource
+		ss.attrs(v, WhereResource, v.Resource.GetAttributes())
+	}
+	switch v.Signal {
+	case model.Traces:
+		ss.attrs(v, WhereSpan, v.Attrs)
+	case model.Metrics:
+		ss.attrs(v, WhereDataPoint, v.Attrs)
+	case model.Logs:
+		ss.attrs(v, WhereLog, v.Attrs)
+		if b, ok := v.Log().GetBody().GetValue().(*commonpb.AnyValue_StringValue); ok {
+			ss.value(v, WhereLogBody, "", b.StringValue)
+		}
+	}
+}
+
+func (ss *Session) attrs(v *model.View, where string, kvs []*commonpb.KeyValue) {
+	for _, kv := range kvs {
+		s, ok := kv.GetValue().GetValue().(*commonpb.AnyValue_StringValue)
+		if !ok {
+			continue
+		}
+		if secretKey(kv.GetKey()) && !redacted(s.StringValue) {
+			ss.add(v, SecretKey, High, where, kv.GetKey(), mask(s.StringValue))
+			continue
+		}
+		ss.value(v, where, kv.GetKey(), s.StringValue)
+	}
+}
+
+// value runs the detectors on one string; each kind is added once.
+func (ss *Session) value(v *model.View, where, key, s string) {
+	if len(s) < 6 {
+		return
+	}
+	if len(s) > maxScanLen {
+		s = s[:maxScanLen]
+	}
+	for _, d := range detectors {
+		if !d.pre(s) {
+			continue
+		}
+		for _, m := range d.re.FindAllString(s, 4) {
+			if d.valid == nil || d.valid(m) {
+				ss.add(v, d.kind, d.level, where, key, mask(m))
+				break
+			}
+		}
+	}
+}
+
+func (ss *Session) add(v *model.View, kind, level, where, key, example string) {
+	s := ss.s
+	id := kind + "\x00" + where + "\x00" + key
+	now := time.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.totals[kind]++
+	f := s.rows[id]
+	if f == nil {
+		if len(s.rows) >= maxFindings {
+			s.overflow++
+			return
+		}
+		f = &Finding{Kind: kind, Level: level, Where: where, Key: key, FirstSeen: now}
+		s.rows[id] = f
+	}
+	f.Count++
+	f.LastSeen = now
+	f.Example = example
+	if svc := v.Service(); svc != "" && len(f.Services) < maxServices && !slices.Contains(f.Services, svc) {
+		f.Services = append(f.Services, svc)
+	}
+}
+
+// Report returns the findings.
+func (s *Scanner) Report() Report {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := Report{Findings: make([]Finding, 0, len(s.rows)), Scanned: s.scanned, Overflow: s.overflow}
+	for _, f := range s.rows {
+		cp := *f
+		cp.Services = slices.Clone(f.Services)
+		out.Findings = append(out.Findings, cp)
+	}
+	slices.SortFunc(out.Findings, func(a, b Finding) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Key, b.Key), cmp.Compare(a.Kind, b.Kind))
+	})
+	return out
+}
+
+// Totals returns the findings per kind since the start.
+func (s *Scanner) Totals() map[string]uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]uint64, len(Kinds))
+	for _, k := range Kinds {
+		out[k] = s.totals[k]
+	}
+	return out
+}
+
+// Kinds lists the kinds in a fixed order.
+var Kinds = []string{Email, CreditCard, SSN, IBAN, JWT, Bearer, APIKey, IPAddress, SecretKey}
+
+// Reset forgets the findings. The totals stay, as they are counters.
+func (s *Scanner) Reset() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rows, s.scanned, s.overflow = map[string]*Finding{}, 0, 0
+}

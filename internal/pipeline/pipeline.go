@@ -21,6 +21,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/pii"
 	"github.com/eenchev/otel-swissknife/internal/sampling"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 	"github.com/eenchev/otel-swissknife/internal/transform"
@@ -50,6 +51,8 @@ type Pipeline struct {
 	Requests map[model.Signal]*flow.Log
 	// Checks has each signal's schema and semantic-convention issues.
 	Checks map[model.Signal]*checks.Checker
+	// PII has each signal's personal data and secret findings.
+	PII map[model.Signal]*pii.Scanner
 	// Cardinality tracks the series and attribute values of every metric.
 	Cardinality *cardinality.Tracker
 	// Clock finds services whose clocks do not agree with the proxy.
@@ -77,12 +80,14 @@ func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, request
 	p := &Pipeline{
 		Stats: st, Captures: cm, Forward: fm,
 		Requests: map[model.Signal]*flow.Log{}, Checks: map[model.Signal]*checks.Checker{},
+		PII:         map[model.Signal]*pii.Scanner{},
 		Cardinality: cardinality.New(), Clock: clockskew.New(),
 		jobs: make(chan job, 4096),
 	}
 	for _, s := range model.AllSignals {
 		p.Requests[s] = flow.NewLog(requestLog)
 		p.Checks[s] = checks.New()
+		p.PII[s] = pii.New()
 	}
 	_ = p.SetProcessors(nil) // an empty chain cannot fail
 	for range workers {
@@ -198,10 +203,12 @@ func (p *Pipeline) inspect(j job) {
 	rec := p.Stats.Get(j.sig).Begin(j.req.Transport, j.req.Bytes)
 	chk := p.Checks[j.sig].Begin(j.req.Bytes)
 	card := p.Cardinality.Begin()
+	scan := p.PII[j.sig].Begin()
 	fn := func(v *model.View) {
 		rec.Item(v)
 		chk.Item(v)
 		card.Item(v)
+		scan.Item(v)
 		p.Clock.Observe(v, j.req.Received)
 		if !j.noCapture {
 			p.Captures.Offer(v, j.req)
@@ -217,6 +224,7 @@ func (p *Pipeline) inspect(j job) {
 	}
 	rec.Done()
 	chk.Done()
+	scan.Done()
 }
 
 // Close stops the inspection workers after draining the queue.

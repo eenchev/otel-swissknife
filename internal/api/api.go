@@ -72,6 +72,7 @@ func (s *Server) Handler() http.Handler {
 	h("DELETE /api/v1/requests/{signal}", s.clearRequests)
 	h("GET /api/v1/meta/{signal}", s.meta)
 	s.checkRoutes(h)
+	s.piiRoutes(h)
 
 	h("GET /api/v1/captures", s.listCaptures)
 	h("POST /api/v1/captures", s.createCapture)

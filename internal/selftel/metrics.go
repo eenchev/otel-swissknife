@@ -21,6 +21,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/pii"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/sampling"
 )
@@ -118,10 +119,6 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	errs := fam("otel_swissknife_received_error_items_total", true,
 		"Received spans with status ERROR and logs with severity >= ERROR.")
 	rej := fam("otel_swissknife_rejected_requests_total", true, "Requests that could not be decoded.")
-	skew := fam("otel_swissknife_clock_skew_items_total", true,
-		"Items with a time ahead of the proxy clock, or later than the max delay, by signal and kind.")
-	lim := fam("otel_swissknife_limit_violations_total", true,
-		"Items and requests over a configured backend limit, by signal and rule.")
 	for _, sig := range model.AllSignals {
 		sum := p.Stats.Get(sig).Summary()
 		keys := make([]string, 0, len(sum.ByTransport))
@@ -139,14 +136,8 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 		bytes.add(float64(sum.Bytes), "signal", s)
 		errs.add(float64(sum.ErrorItems), "signal", s)
 		rej.add(float64(sum.Rejected), "signal", s)
-		ahead, late := p.Clock.Totals(sig)
-		skew.add(float64(ahead), "signal", s, "kind", clockskew.StatusAhead)
-		skew.add(float64(late), "signal", s, "kind", clockskew.StatusLate)
-		hits := p.Checks[sig].LimitCounts()
-		for _, rule := range checks.LimitRules {
-			lim.add(float64(hits[rule]), "signal", s, "rule", rule)
-		}
 	}
+	out = append(out, findingFamilies(p)...)
 
 	dests := p.Forward.List()
 	for _, d := range destMetrics {
@@ -171,6 +162,38 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	fam("otel_swissknife_inspection_dropped_total", true,
 		"Requests forwarded but not inspected because the inspection queue was full.").add(float64(p.InspectionDropped()))
 	return out
+}
+
+// findingFamilies count the PII findings, the clock-skew items and the limit
+// violations of each signal.
+func findingFamilies(p *pipeline.Pipeline) []*Family {
+	piiF := &Family{
+		Name: "otel_swissknife_pii_findings_total", Counter: true,
+		Help: "Values that look like personal data or secrets, by signal and kind.",
+	}
+	skew := &Family{
+		Name: "otel_swissknife_clock_skew_items_total", Counter: true,
+		Help: "Items with a time ahead of the proxy clock, or later than the max delay, by signal and kind.",
+	}
+	lim := &Family{
+		Name: "otel_swissknife_limit_violations_total", Counter: true,
+		Help: "Items and requests over a configured backend limit, by signal and rule.",
+	}
+	for _, sig := range model.AllSignals {
+		s := string(sig)
+		found := p.PII[sig].Totals()
+		for _, kind := range pii.Kinds {
+			piiF.add(float64(found[kind]), "signal", s, "kind", kind)
+		}
+		ahead, late := p.Clock.Totals(sig)
+		skew.add(float64(ahead), "signal", s, "kind", clockskew.StatusAhead)
+		skew.add(float64(late), "signal", s, "kind", clockskew.StatusLate)
+		hits := p.Checks[sig].LimitCounts()
+		for _, rule := range checks.LimitRules {
+			lim.add(float64(hits[rule]), "signal", s, "rule", rule)
+		}
+	}
+	return []*Family{piiF, skew, lim}
 }
 
 // samplingFamilies are the counters of the head and tail sampler.

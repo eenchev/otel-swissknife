@@ -1,0 +1,70 @@
+import { fireEvent, render, screen } from "@testing-library/preact";
+
+import { PII, type PIIReport } from "./pii";
+
+const report: PIIReport = {
+  scanned: 9,
+  overflow: 1,
+  findings: [
+    {
+      kind: "email",
+      level: "medium",
+      where: "span",
+      key: "user.email",
+      example: "j****m",
+      services: ["checkout"],
+      count: 3,
+      last_seen: new Date().toISOString(),
+    },
+  ],
+};
+
+describe("PII", () => {
+  it("lists the findings and redacts one", async () => {
+    const posts: string[] = [];
+    let added = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          posts.push(init.body as string);
+          const r = { step: { name: "redact email in span user.email" }, added };
+          added = false;
+          return Promise.resolve(new Response(JSON.stringify(r)));
+        }
+        return Promise.resolve(new Response(JSON.stringify(report)));
+      }),
+    );
+    render(<PII signal="traces" live={false} />);
+    await screen.findByText("user.email");
+    expect(screen.getByText("e-mail")).toBeTruthy();
+    expect(screen.getByText(/1 more not listed/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Redact"));
+    await screen.findByText(/Added the step/);
+    fireEvent.click(screen.getByText("Redact"));
+    await screen.findByText(/is already there/);
+    expect(JSON.parse(posts[0] ?? "{}")).toEqual({
+      signal: "traces",
+      where: "span",
+      key: "user.email",
+      kind: "email",
+    });
+    fireEvent.click(screen.getByText("Clear"));
+  });
+
+  it("shows a redact error", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: RequestInit) =>
+        Promise.resolve(
+          init?.method === "POST"
+            ? new Response(JSON.stringify({ error: "cannot redact" }), { status: 400 })
+            : new Response(JSON.stringify(report)),
+        ),
+      ),
+    );
+    render(<PII signal="traces" live={false} />);
+    fireEvent.click(await screen.findByText("Redact"));
+    await screen.findByText(/cannot redact/);
+  });
+});

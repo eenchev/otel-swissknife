@@ -140,6 +140,7 @@ Read tools (always available):
 | `simulate_tail_sampling` | Run Collector tail_sampling policies on captured traces (see [Tail-sampling simulator](tail-sampling.md)). |
 | `get_sampling` | The head and tail sampling of the forwarded traces (see [Sampling](sampling.md)). |
 | `get_clock_skew` | The services whose clocks do not agree with the proxy (see [Clock-skew detector](clock-skew.md)). |
+| `get_pii_findings` | The personal data and secrets that the scanner found (see [PII scanner](pii.md)). |
 | `get_limits` | The backend limits that the checks use (see [Backend limits](limits.md)). |
 | `get_processors`, `preview_processors` | The OTTL transforms and filters, and a test of draft steps on captured items. |
 | `get_settings`, `get_config_file`, `list_replays` | Settings, config file status and replays. |
@@ -156,6 +157,7 @@ Write tools (not available when `read_only: true`):
 | `set_processors` | Replace the OTTL transforms and filters. |
 | `set_sampling` | Replace the head and tail sampling of the forwarded traces. |
 | `set_clock_skew_settings`, `reset_clock_skew` | Set the clock-skew thresholds, and forget the clock-skew rows. |
+| `redact_pii`, `reset_pii` | Add a redact step for a PII finding, and forget the PII rows. |
 | `set_limits` | Replace the backend limits (see [Backend limits](limits.md)). |
 | `update_settings`, `reset_stats` | Change the settings, and set the counters of a signal to zero. |
 | `start_replay`, `stop_replay` | Replay a capture to a configured destination (see [Record and replay](replay.md)). |

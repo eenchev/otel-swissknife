@@ -31,6 +31,14 @@ processors:
       - 'set(span.attributes["deployment.environment.name"], "dev")'
       - 'delete_key(span.attributes, "http.request.header.authorization")'
 
+  # A step that the Redact button of the PII tab adds. See docs/pii.md.
+  - name: redact email in span user.email
+    type: transform
+    signal: traces
+    context: span
+    statements:
+      - 'replace_pattern(span.attributes["user.email"], "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}", "***")'
+
   # Removes debug logs.
   - name: drop-debug-logs
     type: filter
