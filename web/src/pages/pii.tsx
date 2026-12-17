@@ -123,7 +123,9 @@ export function PII(props: { signal: Signal; live: boolean }): JSX.Element {
               <th>Services</th>
               <th class="num">Count</th>
               <th>Last seen</th>
-              <th />
+              <th>
+                <span class="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>

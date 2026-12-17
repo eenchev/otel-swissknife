@@ -29,7 +29,7 @@ The item detail has chips at the top with the service and the main fields (for s
 
 Shareable links: the URL keeps the view, the capture, the search (`q`, `status`, `errors`, `trace`) and the open item (`item`). Copy the URL, or use **Copy link to this item** in the **⋯** menu of the item, to send a link to an exact span, log record or data point. The item opens when it is still in the capture.
 
-Keyboard: Tab moves to each control, and a blue ring shows the focus. **Skip to the content** is the first stop. In the item list, Enter or Space opens a row, and the arrow keys move to the row above or below. The capture cards and the Data flow boxes are buttons. Esc closes the sidebar on a narrow screen. A test keeps the text colors of both themes at a contrast of 4.5:1 or more (WCAG AA).
+Keyboard and screen readers: you can use all of the UI with the keyboard only. See [Accessibility and keyboard](accessibility.md) for the keys, the focus rules and the contrast tests.
 
 Command palette: press **⌘K** on a Mac, or **Ctrl+K** on Linux and Windows. Type some words to find a page, a view of a signal, an Insights lens or an action (pause, theme). Paste a trace id (32 hex characters) to open the trace. Use the arrow keys and Enter, or click. Esc closes the palette.
 

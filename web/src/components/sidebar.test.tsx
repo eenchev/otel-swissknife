@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/preact";
 import { ALL_ON, featuresOf } from "../lib/features";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { Overview } from "../lib/types";
-import { ConfigLinks, Sidebar, SignalChips, viewsOf } from "./sidebar";
+import { ConfigLinks, Sidebar, SignalChips, pageTitle, viewsOf } from "./sidebar";
 
 describe("Sidebar", () => {
   it("lists the views of the signal and hides the features that are off", () => {
@@ -84,5 +84,15 @@ describe("ConfigLinks", () => {
     expect(screen.getByText("Configure traces")).toBeTruthy();
     expect(screen.getByText("Tail sampling").getAttribute("aria-current")).toBe("page");
     expect(screen.queryByText("Settings")).toBeNull();
+  });
+});
+
+describe("pageTitle", () => {
+  it("names the page and the view", () => {
+    expect(pageTitle("traces", "requests")).toBe("Traces: Requests");
+    expect(pageTitle("logs", "nope")).toBe("Logs");
+    expect(pageTitle("composer", "")).toBe("Send");
+    expect(pageTitle("settings", "")).toBe("Settings");
+    expect(pageTitle("other", "")).toBe("Overview");
   });
 });

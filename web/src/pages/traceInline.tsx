@@ -5,6 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { ErrorBanner, Loading } from "../components/ui";
 import { api } from "../lib/api";
+import { overlayOpen } from "../lib/focus";
 import { fmtMs } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import { buildTrace } from "../lib/trace";
@@ -23,7 +24,7 @@ export function TraceInline(props: {
   }, [props.spanId]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !overlayOpen()) {
         onBack();
       }
     };

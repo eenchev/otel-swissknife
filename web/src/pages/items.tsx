@@ -6,6 +6,7 @@ import { useDetailWidth } from "../components/resizer";
 import { Check, ErrorBanner, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtTime } from "../lib/format";
+import { rowKey } from "../lib/keys";
 import { hashQuery, inputValue, replaceQuery, useDebounced, usePoll } from "../lib/hooks";
 import type { CaptureInfo, CapturedItem, ItemPage, Signal } from "../lib/types";
 import { type Column, backend, columnsOf } from "./itemColumns";
@@ -35,32 +36,6 @@ function itemsPath(id: string, f: Query): string {
     p.set("trace_id", f.traceId);
   }
   return `/captures/${id}/items?${p.toString()}`;
-}
-
-/**
- * rowKey lets the keyboard use the list: Enter or Space opens the row, and
- * the arrow keys move the focus to the row above or below.
- */
-export function rowKey(e: KeyboardEvent, open: () => void): void {
-  const row = e.currentTarget as HTMLElement;
-  if (e.target !== row) {
-    return;
-  }
-  if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault();
-    open();
-    return;
-  }
-  const next =
-    e.key === "ArrowDown"
-      ? row.nextElementSibling
-      : e.key === "ArrowUp"
-        ? row.previousElementSibling
-        : null;
-  if (next instanceof HTMLElement) {
-    e.preventDefault();
-    next.focus();
-  }
 }
 
 function ItemRow(props: {

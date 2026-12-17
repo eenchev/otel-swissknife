@@ -44,26 +44,3 @@ describe("ItemBrowser", () => {
     expect(await screen.findAllByText("request handled")).toBeTruthy();
   });
 });
-
-describe("item list keyboard", () => {
-  it("opens a row with Enter and moves with the arrow keys", async () => {
-    const { rowKey } = await import("./items");
-    document.body.innerHTML =
-      "<table><tbody><tr tabindex='0' id='a'></tr><tr tabindex='0' id='b'></tr></tbody></table>";
-    const a = document.querySelector<HTMLElement>("#a");
-    if (!a) {
-      throw new Error("no row");
-    }
-    const open = vi.fn();
-    const ev = (key: string): KeyboardEvent => {
-      const e = new KeyboardEvent("keydown", { key, cancelable: true });
-      Object.defineProperty(e, "currentTarget", { value: a });
-      Object.defineProperty(e, "target", { value: a });
-      return e;
-    };
-    rowKey(ev("Enter"), open);
-    expect(open).toHaveBeenCalledTimes(1);
-    rowKey(ev("ArrowDown"), open);
-    expect(document.activeElement?.id).toBe("b");
-  });
-});

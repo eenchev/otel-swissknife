@@ -31,6 +31,7 @@ function StepHead(props: StepProps): JSX.Element {
       <h3 class="inline">
         <Pill state={p.type === "filter" ? "warn" : "ok"}>{p.type}</Pill>
         <input
+          aria-label="Step name"
           value={p.name}
           onInput={(e) => {
             onChange({ ...p, name: inputValue(e) });

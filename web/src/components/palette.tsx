@@ -1,8 +1,10 @@
 // The command palette: ⌘K (Mac) or Ctrl+K (Linux, Windows) opens it. Type
-// to find a page, a view, a lens or an action, and press Enter.
+// to find a page, a view, a lens or an action, and press Enter. The focus
+// stays in the palette, and goes back to where it was when it closes.
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { trapTab, useRestoreFocus } from "../lib/focus";
 import { isModKey, modKey } from "../lib/keys";
 import { SIGNALS, SIGNAL_TITLES } from "../lib/types";
 import { setTheme } from "./ui";
@@ -137,25 +139,36 @@ function step(e: KeyboardEvent, at: number, n: number): number | null {
   return null;
 }
 
-export function Palette(props: { toggleLive: () => void }): JSX.Element | null {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [at, setAt] = useState(0);
-  const input = useRef<HTMLInputElement>(null);
+// useModK calls toggle on ⌘K (Mac) or Ctrl+K (Linux, Windows).
+function useModK(toggle: () => void): void {
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
       if (isModKey(e, "k")) {
         e.preventDefault();
-        setOpen((o) => !o);
-        setQuery("");
-        setAt(0);
+        toggle();
       }
     };
     window.addEventListener("keydown", on);
     return () => {
       window.removeEventListener("keydown", on);
     };
+    // toggle only sets state, so the first one is enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+}
+
+export function Palette(props: { toggleLive: () => void }): JSX.Element | null {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [at, setAt] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  useModK(() => {
+    setOpen((o) => !o);
+    setQuery("");
+    setAt(0);
+  });
+  // Before the focus moves to the input: it keeps the element that had it.
+  useRestoreFocus(open);
   useEffect(() => {
     if (open) {
       input.current?.focus();
@@ -183,6 +196,9 @@ export function Palette(props: { toggleLive: () => void }): JSX.Element | null {
         aria-label="Command palette"
         onMouseDown={(e) => {
           e.stopPropagation();
+        }}
+        onKeyDown={(e) => {
+          trapTab(e, e.currentTarget);
         }}
       >
         <input

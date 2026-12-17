@@ -1,0 +1,60 @@
+# Accessibility and keyboard
+
+The web UI follows WCAG 2.1 AA. You can use all of the UI with the keyboard only. Screen readers get a name for each control and a title for each page.
+
+## Keys
+
+The modifier key is **⌘** on a Mac. On Linux and Windows, it is **Ctrl**.
+
+| Key | Where | What it does |
+| --- | --- | --- |
+| Tab, Shift+Tab | all pages | Moves the focus to the next or the previous control. |
+| Enter (on **Skip to the content**) | first Tab stop | Moves the focus to the content, after the top bar and the sidebar. |
+| ⌘K or Ctrl+K | all pages | Opens or closes the command palette. |
+| ↑, ↓, Enter, Esc | command palette | Moves in the list, opens the entry, closes the palette. |
+| Enter or Space | item list, request list, trace spans | Opens the row. |
+| ↑, ↓ | item list, request list, trace spans | Moves the focus to the row above or below. |
+| Enter or Space | "⋯" button, ⓘ button | Opens the menu or the help. |
+| ↑, ↓, Home, End | "⋯" menu | Moves to the next, the previous, the first or the last action. |
+| Esc | menu, help, palette | Closes it. The focus goes back to its button. |
+| Esc | trace in the item detail | Goes back to the item. |
+| Esc | sidebar on a narrow screen | Closes the sidebar. |
+| ←, → | handle of the detail pane | Makes the pane wider or narrower. |
+| Shift+Alt+F | code editors | Formats the text. See [Code editors](code-editors.md). |
+
+Esc closes only the top item. For example, when a menu is open over the trace in the item detail, Esc closes the menu, and the trace stays open.
+
+## Focus
+
+- A blue ring shows the control that has the focus.
+- The command palette is a modal dialog. Tab stays in the palette. When the palette closes, the focus goes back to the control that had it before.
+- A "⋯" menu puts the focus on its first action. Tab closes the menu.
+- After a menu action, the focus goes back to the "⋯" button.
+
+## Names and structure
+
+- Each page has one `h1` heading for screen readers. The browser tab shows the same title, for example "Traces: Requests · OTEL SwissKnife".
+- The sidebar, the signal chips and the settings links are `nav` landmarks. The current page has `aria-current="page"`.
+- Each input, select and text area has a label or an `aria-label`.
+- Help (ⓘ) buttons are not inside a `summary`, because a control inside a control is not clear to a screen reader.
+
+## Contrast
+
+`web/src/lib/contrast.test.ts` reads `web/src/style.css` and checks these values in the light theme, the dark theme and the auto dark theme:
+
+- All text colors and code colors on all surfaces: 4.5:1 or more.
+- The text of the status pills on their background: 4.5:1 or more.
+- The text of the primary buttons (`--on-accent`) on the accent color: 4.5:1 or more.
+- The focus ring on all surfaces: 3:1 or more.
+
+The test also makes sure that the auto dark theme and the dark theme have the same colors.
+
+## Check the UI
+
+The unit tests check the focus helpers (`web/src/lib/focus.ts`), the row keys, the menus and the palette. To do a full check in a browser:
+
+1. Start the proxy with traffic, for example with `demo/config.yaml` and `otlpgen`.
+2. Run [axe-core](https://github.com/dequelabs/axe-core) on each page, in the light theme and in the dark theme.
+3. Push Tab on each page. Make sure that each stop shows the focus ring.
+
+The last review found no WCAG A or AA problems. One best-practice note stays: the card titles are `h3` below the `h1`, with no `h2`.

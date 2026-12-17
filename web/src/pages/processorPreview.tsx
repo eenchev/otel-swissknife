@@ -92,6 +92,7 @@ function Controls(props: {
       <h3>Test on captured items</h3>
       <span class="inline">
         <select
+          aria-label="Signal"
           value={props.signal}
           onChange={(e) => {
             props.setSignal(inputValue(e) as Signal);
@@ -104,6 +105,7 @@ function Controls(props: {
           ))}
         </select>
         <select
+          aria-label="Capture"
           value={props.capture}
           onChange={(e) => {
             props.setCapture(inputValue(e));

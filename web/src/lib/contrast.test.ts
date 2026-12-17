@@ -22,7 +22,9 @@ function ratio(a: string, b: string): number {
   return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
 }
 
+const TOKENS = ["tk-key", "tk-str", "tk-num", "tk-kw", "tk-fn", "tk-com", "tk-op", "tk-var"];
 const TEXT = ["text-primary", "text-secondary", "text-muted", "accent", "good", "warn", "bad"];
+const PILLS = ["good", "warn", "bad", "pending"];
 const SURFACES = ["bg", "surface-1", "surface-2"];
 
 describe.each([
@@ -35,4 +37,26 @@ describe.each([
       expect(ratio(t[fg] ?? "", t[bg] ?? "")).toBeGreaterThanOrEqual(4.5);
     }
   });
+  it.each(TOKENS)("code color %s is readable on all surfaces", (fg) => {
+    for (const bg of SURFACES) {
+      expect(ratio(t[fg] ?? "", t[bg] ?? "")).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it.each(PILLS)("the %s pill is readable", (p) => {
+    expect(ratio(t[p] ?? "", t[p + "-bg"] ?? "")).toBeGreaterThanOrEqual(4.5);
+  });
+  it("the text of a primary button is readable", () => {
+    expect(ratio(t["on-accent"] ?? "", t.accent ?? "")).toBeGreaterThanOrEqual(4.5);
+  });
+  it("the focus ring is visible on all surfaces (3:1)", () => {
+    for (const bg of SURFACES) {
+      expect(ratio(t.accent ?? "", t[bg] ?? "")).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
+it("the auto dark theme has the same colors as the dark theme", () => {
+  expect(block(':root:where(:not([data-theme="light"]))')).toEqual(
+    block(':root[data-theme="dark"]'),
+  );
 });

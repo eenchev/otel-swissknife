@@ -7,6 +7,7 @@ import { ErrorBanner, KV, Loading, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtMs, fmtTime, show } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
+import { rowKey } from "../lib/keys";
 import { buildTrace, mergeItems, type SpanRow, type Trace } from "../lib/trace";
 import type { Attrs, CapturedItem } from "../lib/types";
 import { DestAnswers } from "./requests";
@@ -34,7 +35,17 @@ export function Row(props: {
   const { s, total } = props;
   const pct = (v: number): string => String((v / total) * 100) + "%";
   return (
-    <div class={props.open ? "wf-row selected" : "wf-row"} title={s.r.name} onClick={props.onOpen}>
+    <div
+      class={props.open ? "wf-row selected" : "wf-row"}
+      title={s.r.name}
+      tabIndex={0}
+      role="button"
+      aria-pressed={props.open}
+      onClick={props.onOpen}
+      onKeyDown={(e) => {
+        rowKey(e, props.onOpen);
+      }}
+    >
       <span class="wf-name" style={{ paddingLeft: String(s.depth * 14) + "px" }}>
         <span class="hint">{s.r.service}</span> {s.r.name}
       </span>

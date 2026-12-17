@@ -5,7 +5,8 @@ export const BANNER_PATH = "/__demo/banner.css";
 
 export const BANNER_HTML =
   '<div class="osk-demo-bar" role="status"><span class="osk-demo-text"><b>DEMO</b> ' +
-  "Shows a recording of synthetic data. Changes are not possible here. <b>DEMO</b></span></div>";
+  "Shows a recording of synthetic data. Changes are not possible here. " +
+  "Push ⌘K or Ctrl+K to find a page. <b>DEMO</b></span></div>";
 
 export const BANNER_LINK = `<link rel="stylesheet" href="${BANNER_PATH}">`;
 
