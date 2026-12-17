@@ -2,6 +2,8 @@
 import type { Batch, BatchInfo } from "./batchTypes";
 import type { StepStatus } from "./processors";
 import type { CORS, ReceiverSecurity } from "./receiverTypes";
+import type { LoadBalance } from "./destTypes";
+export type { LoadBalance } from "./destTypes";
 
 export const SIGNALS = ["traces", "metrics", "logs", "profiles"] as const;
 export type Signal = (typeof SIGNALS)[number];
@@ -98,12 +100,6 @@ export interface KafkaReceiver extends Kafka {
   initial_offset: string;
 }
 
-export interface LoadBalance {
-  routing: string;
-  endpoints?: string[];
-  dns?: string;
-}
-
 export interface DestConfig {
   name: string;
   type?: string;
@@ -118,7 +114,7 @@ export interface DestConfig {
   compression: string;
   timeout: string;
   queue: { size: number; workers: number };
-  retry: { enabled: boolean | null };
+  retry: { enabled: boolean | null; initial?: string; max?: string; max_elapsed?: string };
   loadbalance?: LoadBalance;
   faults?: Faults;
   kafka?: Kafka;

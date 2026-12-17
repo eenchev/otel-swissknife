@@ -14,6 +14,7 @@ export interface LBForm {
   on: boolean;
   routing: string;
   dns: string;
+  dnsInterval: string;
   endpointsText: string;
 }
 
@@ -96,6 +97,33 @@ export function QueueRetry({ f, set }: { f: DestConfig; set: Set }): JSX.Element
           <option value="off">off</option>
         </select>
       </label>
+      {f.retry.enabled !== false && <RetryTimes f={f} set={set} />}
+    </>
+  );
+}
+
+const RETRY_TIMES = [
+  ["initial", "First retry after", "5s"],
+  ["max", "Longest wait between retries", "30s"],
+  ["max_elapsed", "Give up after", "5m"],
+] as const;
+
+// RetryTimes are the back-off times of the proxy's retries.
+function RetryTimes({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
+  return (
+    <>
+      {RETRY_TIMES.map(([key, label, ph]) => (
+        <label class="field" key={key}>
+          {label}
+          <input
+            placeholder={ph}
+            value={f.retry[key] ?? ""}
+            onInput={(e) => {
+              set({ retry: { ...f.retry, [key]: inputValue(e) } });
+            }}
+          />
+        </label>
+      ))}
     </>
   );
 }
@@ -196,7 +224,7 @@ function Balance({ lb, setLb }: { lb: LBForm; setLb: (lb: LBForm) => void }): JS
             </select>
           </label>
           <label class="field">
-            DNS name (re-resolved every 30 s)
+            DNS name
             <input
               class="mono"
               value={lb.dns}
@@ -207,6 +235,18 @@ function Balance({ lb, setLb }: { lb: LBForm; setLb: (lb: LBForm) => void }): JS
               }}
             />
           </label>
+          {lb.dns && (
+            <label class="field">
+              Resolve the DNS name again every
+              <input
+                placeholder="30s"
+                value={lb.dnsInterval}
+                onInput={(e) => {
+                  setLb({ ...lb, dnsInterval: inputValue(e) });
+                }}
+              />
+            </label>
+          )}
           <label class="field" style={{ gridColumn: "span 2" }}>
             …or static endpoints (one per line)
             <textarea

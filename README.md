@@ -11,13 +11,13 @@
 [![Demo](https://img.shields.io/badge/demo-live-f5b83d)](https://otel-swissknife.evgeni.dev)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-### See and test the OTLP telemetry that goes from your applications to your backends.
+### See and test the OTLP telemetry that goes from your applications to your backends. Or ask your AI assistant about it through the built-in MCP server.
 
-otel-swissknife is a proxy for OTLP troubleshooting. Set your exporters to send data to the proxy. The proxy sends all data, with no changes, to one or more backends. A web UI shows the data that goes through the proxy and the answers from the backends.
+OTEL SwissKnife is a proxy for OTLP troubleshooting. Set your exporters to send data to the proxy. The proxy sends all data, with no changes, to one or more backends. A web UI shows the data that goes through the proxy and the answers from the backends.
 
 otel-swissknife is for tests and troubleshooting only. It always runs as one instance. It is not a distributed tool or a permanent production component.
 
-**Demo:** See the UI with synthetic data at <https://otel-swissknife.evgeni.dev>. See [Demo](docs/demo.md).
+**Demo:** See the UI with synthetic data in the [live demo](https://otel-swissknife.evgeni.dev).
 
 ## How it works
 
@@ -103,7 +103,7 @@ docker run --rm -p 4317:4317 -p 4318:4318 -p 8080:8080 \
 
 2. Set your exporters to send to `localhost:4317` (gRPC) or `http://localhost:4318` (HTTP).
 3. Open http://127.0.0.1:8080.
-4. To make test traffic, run `go run ./cmd/otlpgen`.
+4. To produce test traffic, run `go run ./cmd/otlpgen`.
 
 For example configuration files (forward, fan-out, load balancing, black hole, Docker Compose, Helm), see [examples/](examples/README.md). To see all flags, use `--help`.
 

@@ -31,7 +31,7 @@ The [reload endpoint](config-reload.md) can use `GET`. A cross-site `GET` is not
 
 ## Endpoint lock
 
-The UI, the API and the MCP server cannot send data to an address that is not in the configuration file. Resend, the Composer, replay, the load generator and the connection test use only configured destinations and black holes. An edit cannot change the address or the credentials of a destination or a receiver. See [config reload and endpoint lock](config-reload.md).
+The UI, the API and the MCP server cannot send data to an address that is not in the configuration file. Resend, the Composer, replay, the load generator and the connection test use only configured destinations and black holes. An edit cannot change the address or the credentials of a destination or a receiver. You can edit all the other settings in the UI, the API and the MCP server: request size limits, Arrow streams, CORS, signals, protocol options, compression, timeout, queue, retry times, load-balancing routing and DNS interval, forwarded headers, batching and fault injection. See [config reload and endpoint lock](config-reload.md).
 
 A destination endpoint must not contain a user name or a password (`https://user:pass@host`), because the UI shows endpoints. Put credentials in `headers`, from `${env:VAR}` or `${file:/path}`. See [credentials](credentials.md).
 

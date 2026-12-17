@@ -33,12 +33,25 @@ function blank(): DestConfig {
   };
 }
 
+// cleanRetry drops empty back-off times, so the proxy uses its defaults.
+export function cleanRetry(r: DestConfig["retry"]): DestConfig["retry"] {
+  const out: DestConfig["retry"] = { enabled: r.enabled };
+  for (const k of ["initial", "max", "max_elapsed"] as const) {
+    const v = r[k]?.trim();
+    if (v) {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
 function lbForm(spec: DestConfig | null): LBForm {
   const lb = spec?.loadbalance;
   return {
     on: !!lb,
     routing: lb?.routing ?? "trace_id",
     dns: lb?.dns ?? "",
+    dnsInterval: lb?.dns_interval ?? "",
     endpointsText: (lb?.endpoints ?? []).join("\n"),
   };
 }
@@ -68,7 +81,7 @@ export function toBody(
       primary: f.primary,
       timeout: f.timeout,
       queue: f.queue,
-      retry: f.retry,
+      retry: cleanRetry(f.retry),
       forward_headers:
         typeof f.forward_headers === "string"
           ? splitList(f.forward_headers, ",")
@@ -105,6 +118,7 @@ export function toBody(
   const balance: LoadBalance = { routing: lb.routing };
   if (lb.dns) {
     balance.dns = lb.dns;
+    balance.dns_interval = lb.dnsInterval || undefined;
   } else {
     balance.endpoints = splitList(lb.endpointsText, "\n");
     if (!balance.endpoints.length) {
