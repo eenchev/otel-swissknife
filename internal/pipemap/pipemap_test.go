@@ -91,6 +91,32 @@ func TestOverflow(t *testing.T) {
 	}
 }
 
+func TestRate(t *testing.T) {
+	m := New()
+	r := Request{Signal: model.Traces, Transport: "grpc", Received: base}
+	feed(m, r, spans("a", 30))
+	at := func(d time.Duration) float64 { return m.Report("", base.Add(d)).Flows[0].Rate }
+	if got, want := at(0), 30.0/50; got != want { // base is 20 s into a bucket
+		t.Errorf("rate %v, want %v", got, want)
+	}
+	r.Received = base.Add(30 * time.Second)
+	feed(m, r, spans("a", 15))
+	if got, want := at(30*time.Second), 45.0/50; got != want {
+		t.Errorf("rate %v, want %v", got, want)
+	}
+	if got, want := at(60*time.Second), 15.0/50; got != want {
+		t.Errorf("rate a bucket later %v, want %v", got, want)
+	}
+	if got := at(5 * time.Minute); got != 0 {
+		t.Errorf("old rate %v", got)
+	}
+	r.Received = base.Add(5 * time.Minute)
+	feed(m, r, spans("a", 5))
+	if got, want := at(5*time.Minute), 5.0/50; got != want {
+		t.Errorf("rate after a gap %v, want %v", got, want)
+	}
+}
+
 func TestAgent(t *testing.T) {
 	for in, want := range map[string]string{
 		"":                              "",

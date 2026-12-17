@@ -15,13 +15,23 @@ const report: MapReport = {
       transport: "grpc",
       items: 10,
       requests: 2,
+      rate: 3.3,
       first_seen: new Date().toISOString(),
       last_seen: new Date().toISOString(),
       active: true,
     },
   ],
   destinations: [
-    { name: "tempo", protocol: "grpc", signals: ["traces"], disabled: false, health: "failing", sent_items: 9, failed_items: 1, dropped_requests: 0 },
+    {
+      name: "tempo",
+      protocol: "grpc",
+      signals: ["traces"],
+      disabled: false,
+      health: "failing",
+      sent_items: 9,
+      failed_items: 1,
+      dropped_requests: 0,
+    },
   ],
 };
 
@@ -39,6 +49,7 @@ describe("PipelineMap", () => {
     await screen.findByRole("img", { name: "Pipeline map" });
     expect(screen.getAllByText("checkout").length).toBeGreaterThan(0);
     expect(screen.getByText("tempo")).toBeTruthy();
+    expect(screen.getByText("3.30")).toBeTruthy();
     expect(screen.getByText(/3 items of flows not listed/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Signal"), { target: { value: "traces" } });
     await vi.waitFor(() => {
@@ -51,7 +62,10 @@ describe("PipelineMap", () => {
   });
 
   it("shows the empty state", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...report, flows: [] })))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...report, flows: [] })))),
+    );
     render(<PipelineMap live={false} />);
     await screen.findByText(/No data yet/);
   });

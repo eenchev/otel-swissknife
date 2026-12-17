@@ -36,9 +36,40 @@ type Flow struct {
 	Transport string    `json:"transport"`      // the receiver
 	Items     uint64    `json:"items"`
 	Requests  uint64    `json:"requests"`
+	Rate      float64   `json:"rate"` // items per second, over the last 30 to 60 s
 	FirstSeen time.Time `json:"first_seen"`
 	LastSeen  time.Time `json:"last_seen"`
 	Active    bool      `json:"active"`
+
+	bucket    int64  // the 30 s bucket of cur
+	cur, prev uint64 // items in the bucket and in the bucket before
+}
+
+const bucketSec = 30
+
+// add counts n items at t.
+func (f *Flow) add(n uint64, t time.Time) {
+	b := t.Unix() / bucketSec
+	if b != f.bucket {
+		f.prev = 0
+		if b == f.bucket+1 {
+			f.prev = f.cur
+		}
+		f.cur, f.bucket = 0, b
+	}
+	f.cur += n
+}
+
+// rate is items per second over the current and the last bucket.
+func (f *Flow) rate(now time.Time) float64 {
+	secs := float64(bucketSec + now.Unix()%bucketSec)
+	switch now.Unix()/bucketSec - f.bucket {
+	case 0:
+		return float64(f.prev+f.cur) / secs
+	case 1:
+		return float64(f.cur) / secs
+	}
+	return 0
 }
 
 // Report lists the flows, the most items first.
@@ -151,6 +182,7 @@ func (s *Session) Done() {
 			m.flows[k] = f
 		}
 		f.Items += n
+		f.add(n, s.req.Received)
 		f.Requests++
 		f.LastSeen = s.req.Received
 	}
@@ -165,6 +197,7 @@ func (m *Map) Report(sig model.Signal, now time.Time) Report {
 		if sig == "" || f.Signal == sig {
 			cp := *f
 			cp.Active = now.Sub(f.LastSeen) < Active
+			cp.Rate = f.rate(now)
 			out.Flows = append(out.Flows, cp)
 		}
 	}

@@ -1,7 +1,7 @@
 // The live map of the data flows: services → senders → receivers →
 // destinations.
 import type { JSX } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 
 import { ErrorBanner, Loading, Pill } from "../components/ui";
 import { api } from "../lib/api";
@@ -14,7 +14,6 @@ import {
   type MapGraph,
   type MapNode,
   type MapReport,
-  rates,
   senderOf,
   serviceOf,
 } from "../lib/pipemap";
@@ -62,7 +61,11 @@ function Node(props: { n: MapNode; x: number; i: number }): JSX.Element {
   );
 }
 
-function Edge(props: { e: MapEdge; pos: Map<string, [number, number]>; max: number }): JSX.Element | null {
+function Edge(props: {
+  e: MapEdge;
+  pos: Map<string, [number, number]>;
+  max: number;
+}): JSX.Element | null {
   const { e, pos, max } = props;
   const a = pos.get(e.from);
   const b = pos.get(e.to);
@@ -101,12 +104,14 @@ export function Graph({ g }: { g: MapGraph }): JSX.Element {
       {g.edges.map((e) => (
         <Edge key={e.from + e.to} e={e} pos={pos} max={max} />
       ))}
-      {g.columns.map((col, c) => col.map((n, i) => <Node key={n.id} n={n} x={COL_X[c] ?? 0} i={i} />))}
+      {g.columns.map((col, c) =>
+        col.map((n, i) => <Node key={n.id} n={n} x={COL_X[c] ?? 0} i={i} />),
+      )}
     </svg>
   );
 }
 
-function Flows(props: { rep: MapReport; rate: Map<string, number> }): JSX.Element {
+function Flows(props: { rep: MapReport }): JSX.Element {
   return (
     <table>
       <thead>
@@ -131,7 +136,7 @@ function Flows(props: { rep: MapReport; rate: Map<string, number> }): JSX.Elemen
             <td class="small trunc">{senderOf(f)}</td>
             <td class="small">{f.transport}</td>
             <td class="num">{fmtNum(f.items)}</td>
-            <td class="num">{fmtNum(props.rate.get(flowKey(f)))}</td>
+            <td class="num">{fmtNum(f.rate)}</td>
             <td class="num">{fmtNum(f.requests)}</td>
             <td class="small hint">{ago(f.last_seen)}</td>
           </tr>
@@ -143,16 +148,8 @@ function Flows(props: { rep: MapReport; rate: Map<string, number> }): JSX.Elemen
 
 export function PipelineMap(props: { live: boolean }): JSX.Element {
   const [signal, setSignal] = useState("");
-  const prev = useRef<{ rep: MapReport; at: number } | null>(null);
-  const [rate, setRate] = useState(new Map<string, number>());
   const [rep, err, reload] = usePoll(
-    async () => {
-      const r = await api<MapReport>(signal ? `/map?signal=${signal}` : "/map");
-      const now = Date.now();
-      setRate(rates(prev.current?.rep ?? null, r, (now - (prev.current?.at ?? now)) / 1000));
-      prev.current = { rep: r, at: now };
-      return r;
-    },
+    () => api<MapReport>(signal ? `/map?signal=${signal}` : "/map"),
     [signal],
     3000,
     props.live,
@@ -175,7 +172,6 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
           aria-label="Signal"
           value={signal}
           onChange={(e) => {
-            prev.current = null;
             setSignal(inputValue(e));
           }}
         >
@@ -197,7 +193,7 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
           <div style={{ padding: "8px 12px" }}>
             <Graph g={buildGraph(rep)} />
           </div>
-          <Flows rep={rep} rate={rate} />
+          <Flows rep={rep} />
         </>
       )}
     </div>
