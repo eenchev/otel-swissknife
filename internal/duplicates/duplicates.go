@@ -1,0 +1,259 @@
+// Package duplicates finds items that the proxy receives more than one
+// time: spans with the same trace and span ID, and log records and data
+// points with the same content and resource. Double exporters, retries and
+// fan-out loops cause them. It keeps one row per signal and service.
+package duplicates
+
+import (
+	"cmp"
+	"encoding/binary"
+	"hash/fnv"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/model"
+)
+
+const maxSources = 500 // rows kept
+
+// Source is the duplicates of one service for one signal.
+type Source struct {
+	Signal     model.Signal `json:"signal"`
+	Service    string       `json:"service"`
+	Items      uint64       `json:"items"`
+	Duplicates uint64       `json:"duplicates"`
+	// SameRequest counts the duplicates that were in the same request as
+	// the first item. The others came in a later request.
+	SameRequest uint64    `json:"same_request"`
+	Example     string    `json:"example"` // the name of the last duplicate
+	LastSeen    time.Time `json:"last_seen"`
+}
+
+// Report lists the sources, the most duplicates first.
+type Report struct {
+	Settings config.Duplicates `json:"settings"`
+	Sources  []Source          `json:"sources"`
+	// Remembered is the number of items in memory now. Forgotten counts the
+	// items forgotten before the window ended because MaxItems was full.
+	Remembered int    `json:"remembered"`
+	Forgotten  uint64 `json:"forgotten"`
+	Overflow   uint64 `json:"overflow"` // items of sources not listed
+}
+
+type seen struct {
+	key uint64
+	at  int64 // unix nanoseconds
+}
+
+// Detector remembers the recent items.
+type Detector struct {
+	settings atomic.Pointer[config.Duplicates]
+
+	mu        sync.Mutex
+	keys      map[uint64]int64 // key → when first seen
+	queue     []seen           // keys in arrival order, from head
+	head      int
+	sources   map[string]*Source
+	forgotten uint64
+	overflow  uint64
+	totals    map[model.Signal]uint64 // Reset keeps them
+}
+
+// New returns a detector with the default settings.
+func New() *Detector {
+	d := &Detector{totals: map[model.Signal]uint64{}}
+	d.clear()
+	def := config.DefaultDuplicates()
+	d.settings.Store(&def)
+	return d
+}
+
+func (d *Detector) clear() {
+	d.keys, d.queue, d.head = map[uint64]int64{}, nil, 0
+	d.sources, d.forgotten, d.overflow = map[string]*Source{}, 0, 0
+}
+
+// SetSettings sets the window; zero values get the defaults.
+func (d *Detector) SetSettings(c config.Duplicates) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	d.settings.Store(&c)
+	return nil
+}
+
+// Settings returns the settings.
+func (d *Detector) Settings() config.Duplicates { return *d.settings.Load() }
+
+// Total returns the duplicates of a signal since the start.
+func (d *Detector) Total(s model.Signal) uint64 {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.totals[s]
+}
+
+// Session collects the keys of one request. It is not safe for
+// concurrent use; Done records them under one lock.
+type Session struct {
+	d     *Detector
+	recv  time.Time
+	items []item
+	res   *resourcepb.Resource // the resource of rHash
+	rSet  bool
+	rHash uint64
+}
+
+type item struct {
+	key     uint64
+	signal  model.Signal
+	service string
+	name    string
+}
+
+// Begin starts a request that the proxy received at recv.
+func (d *Detector) Begin(recv time.Time) *Session { return &Session{d: d, recv: recv} }
+
+// Item adds one item of the request.
+func (s *Session) Item(v *model.View) {
+	h := fnv.New64a()
+	switch {
+	case v.Span() != nil:
+		if len(v.Span().GetSpanId()) == 0 {
+			return // the checks flag spans without an ID
+		}
+		_, _ = h.Write(v.Span().GetTraceId())
+		_, _ = h.Write(v.Span().GetSpanId())
+	case v.Log() != nil:
+		s.resource(h, v)
+		write(h, v.Log())
+	case v.Point() != nil:
+		s.resource(h, v)
+		_, _ = h.Write([]byte(v.Name))
+		write(h, v.Point())
+	default:
+		return
+	}
+	s.items = append(s.items, item{key: h.Sum64(), signal: v.Signal, service: v.Service(), name: v.Name})
+}
+
+// resource adds the hash of the resource. The items of one resource come
+// one after another, so the session hashes it one time.
+func (s *Session) resource(h interface{ Write([]byte) (int, error) }, v *model.View) {
+	if !s.rSet || s.res != v.Resource {
+		r := fnv.New64a()
+		write(r, v.Resource)
+		s.res, s.rSet, s.rHash = v.Resource, true, r.Sum64()
+	}
+	_, _ = h.Write(binary.LittleEndian.AppendUint64(nil, s.rHash))
+}
+
+func write(h interface{ Write([]byte) (int, error) }, m proto.Message) {
+	b, _ := proto.MarshalOptions{Deterministic: true}.Marshal(m)
+	_, _ = h.Write(b)
+}
+
+// Done records the items of the request.
+func (s *Session) Done() {
+	if len(s.items) == 0 {
+		return
+	}
+	d := s.d
+	set := d.settings.Load()
+	now := s.recv.UnixNano()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.expire(now-int64(set.Window.D()), set.MaxItems)
+	first := map[uint64]bool{} // keys that this request added
+	for _, it := range s.items {
+		dup := false
+		if _, ok := d.keys[it.key]; ok {
+			dup = true
+		} else {
+			d.keys[it.key] = now
+			d.queue = append(d.queue, seen{key: it.key, at: now})
+			first[it.key] = true
+		}
+		d.count(it, dup, dup && first[it.key], s.recv)
+	}
+}
+
+func (d *Detector) count(it item, dup, same bool, recv time.Time) {
+	key := string(it.signal) + "\x00" + it.service
+	src := d.sources[key]
+	if src == nil {
+		if len(d.sources) >= maxSources {
+			d.overflow++
+			if dup {
+				d.totals[it.signal]++
+			}
+			return
+		}
+		src = &Source{Signal: it.signal, Service: it.service}
+		d.sources[key] = src
+	}
+	src.Items++
+	src.LastSeen = recv
+	if !dup {
+		return
+	}
+	src.Duplicates++
+	src.Example = it.name
+	d.totals[it.signal]++
+	if same {
+		src.SameRequest++
+	}
+}
+
+// expire forgets the keys older than before, and the oldest keys over max.
+func (d *Detector) expire(before int64, maxItems int) {
+	for d.head < len(d.queue) {
+		e := d.queue[d.head]
+		full := len(d.keys) >= maxItems
+		if e.at >= before && !full {
+			break
+		}
+		if full && e.at >= before {
+			d.forgotten++
+		}
+		delete(d.keys, e.key)
+		d.head++
+	}
+	if d.head > len(d.queue)/2 {
+		d.queue = append(d.queue[:0], d.queue[d.head:]...)
+		d.head = 0
+	}
+}
+
+// Report returns the sources of one signal, or of all when sig is "".
+func (d *Detector) Report(sig model.Signal) Report {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	out := Report{
+		Settings: d.Settings(), Sources: []Source{}, Remembered: len(d.keys),
+		Forgotten: d.forgotten, Overflow: d.overflow,
+	}
+	for _, s := range d.sources {
+		if sig == "" || s.Signal == sig {
+			out.Sources = append(out.Sources, *s)
+		}
+	}
+	slices.SortFunc(out.Sources, func(a, b Source) int {
+		return cmp.Or(cmp.Compare(b.Duplicates, a.Duplicates), cmp.Compare(a.Service, b.Service),
+			cmp.Compare(a.Signal, b.Signal))
+	})
+	return out
+}
+
+// Reset forgets the items and the sources. The totals stay, as they are
+// counters.
+func (d *Detector) Reset() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.clear()
+}

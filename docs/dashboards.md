@@ -23,6 +23,7 @@ Each feature area has its own row. You can collapse a row, or remove it, as one 
 | Sampling | Spans kept and dropped by the head and tail samplers, tail-sampled traces, traces that wait for a decision | Collapsed. Needs the `sampling` section (see [Sampling](sampling.md)). |
 | Clock skew | Items ahead of the proxy clock, and late items, by signal | Collapsed |
 | PII | PII findings by signal and kind | Collapsed |
+| Duplicates | Duplicate items and the duplicate ratio, by signal | Collapsed |
 | Backend limits | Limit violations by rule and by signal | Collapsed. Needs the `limits` section (see [Backend limits](limits.md)). |
 
 To hide a row that you do not use, collapse it and save the dashboard. To remove a row, open the row menu and select **Remove**.

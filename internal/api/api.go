@@ -267,7 +267,8 @@ func (s *Server) resetChecks(r *http.Request) (any, error) {
 	return map[string]bool{"ok": true}, nil
 }
 
-// checkRoutes are the checks, backend limits and cardinality routes.
+// checkRoutes are the checks, backend limits, cardinality, clock-skew and
+// duplicate routes.
 func (s *Server) checkRoutes(h func(string, func(*http.Request) (any, error))) {
 	h("GET /api/v1/checks/{signal}", s.checks)
 	h("DELETE /api/v1/checks/{signal}", s.resetChecks)
@@ -279,6 +280,7 @@ func (s *Server) checkRoutes(h func(string, func(*http.Request) (any, error))) {
 	h("GET /api/v1/clockskew", s.clockSkew)
 	h("DELETE /api/v1/clockskew", s.resetClockSkew)
 	h("PUT /api/v1/clockskew/settings", s.autosaved(s.updateClockSkew))
+	s.duplicateRoutes(h)
 }
 
 // clockSkew takes an optional ?signal=.

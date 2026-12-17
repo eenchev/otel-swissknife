@@ -444,6 +444,12 @@ func (v *View) Timestamp() uint64 {
 	return 0
 }
 
+// Point returns the data point of a metrics view (nil otherwise).
+func (v *View) Point() proto.Message {
+	p, _ := v.dp.(proto.Message)
+	return p
+}
+
 // Metric returns the metric of a metrics view (nil otherwise).
 func (v *View) Metric() *metricspb.Metric { return v.metric }
 

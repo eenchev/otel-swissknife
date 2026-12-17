@@ -18,6 +18,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/duplicates"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -57,6 +58,8 @@ type Pipeline struct {
 	Cardinality *cardinality.Tracker
 	// Clock finds services whose clocks do not agree with the proxy.
 	Clock *clockskew.Tracker
+	// Dups finds items that the proxy receives more than one time.
+	Dups *duplicates.Detector
 
 	procs   atomic.Pointer[transform.Chain]
 	sampler atomic.Pointer[sampling.Sampler]
@@ -81,7 +84,7 @@ func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, request
 		Stats: st, Captures: cm, Forward: fm,
 		Requests: map[model.Signal]*flow.Log{}, Checks: map[model.Signal]*checks.Checker{},
 		PII:         map[model.Signal]*pii.Scanner{},
-		Cardinality: cardinality.New(), Clock: clockskew.New(),
+		Cardinality: cardinality.New(), Clock: clockskew.New(), Dups: duplicates.New(),
 		jobs: make(chan job, 4096),
 	}
 	for _, s := range model.AllSignals {
@@ -204,11 +207,13 @@ func (p *Pipeline) inspect(j job) {
 	chk := p.Checks[j.sig].Begin(j.req.Bytes)
 	card := p.Cardinality.Begin()
 	scan := p.PII[j.sig].Begin()
+	dup := p.Dups.Begin(j.req.Received)
 	fn := func(v *model.View) {
 		rec.Item(v)
 		chk.Item(v)
 		card.Item(v)
 		scan.Item(v)
+		dup.Item(v)
 		p.Clock.Observe(v, j.req.Received)
 		if !j.noCapture {
 			p.Captures.Offer(v, j.req)
@@ -225,6 +230,7 @@ func (p *Pipeline) inspect(j job) {
 	rec.Done()
 	chk.Done()
 	scan.Done()
+	dup.Done()
 }
 
 // Close stops the inspection workers after draining the queue.

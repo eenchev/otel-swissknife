@@ -164,8 +164,8 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	return out
 }
 
-// findingFamilies count the PII findings, the clock-skew items and the limit
-// violations of each signal.
+// findingFamilies count the PII findings, the clock-skew items, the
+// duplicates and the limit violations of each signal.
 func findingFamilies(p *pipeline.Pipeline) []*Family {
 	piiF := &Family{
 		Name: "otel_swissknife_pii_findings_total", Counter: true,
@@ -174,6 +174,10 @@ func findingFamilies(p *pipeline.Pipeline) []*Family {
 	skew := &Family{
 		Name: "otel_swissknife_clock_skew_items_total", Counter: true,
 		Help: "Items with a time ahead of the proxy clock, or later than the max delay, by signal and kind.",
+	}
+	dup := &Family{
+		Name: "otel_swissknife_duplicate_items_total", Counter: true,
+		Help: "Items received again in the duplicate window, by signal.",
 	}
 	lim := &Family{
 		Name: "otel_swissknife_limit_violations_total", Counter: true,
@@ -188,12 +192,13 @@ func findingFamilies(p *pipeline.Pipeline) []*Family {
 		ahead, late := p.Clock.Totals(sig)
 		skew.add(float64(ahead), "signal", s, "kind", clockskew.StatusAhead)
 		skew.add(float64(late), "signal", s, "kind", clockskew.StatusLate)
+		dup.add(float64(p.Dups.Total(sig)), "signal", s)
 		hits := p.Checks[sig].LimitCounts()
 		for _, rule := range checks.LimitRules {
 			lim.add(float64(hits[rule]), "signal", s, "rule", rule)
 		}
 	}
-	return []*Family{piiF, skew, lim}
+	return []*Family{piiF, skew, dup, lim}
 }
 
 // samplingFamilies are the counters of the head and tail sampler.
