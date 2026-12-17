@@ -103,7 +103,7 @@ docker run --rm -p 4317:4317 -p 4318:4318 -p 8080:8080 \
 
 2. Set your exporters to send to `localhost:4317` (gRPC) or `http://localhost:4318` (HTTP).
 3. Open http://127.0.0.1:8080.
-4. To make test traffic, run `go run ./cmd/otlpgen`.
+4. To produce test traffic, run `go run ./cmd/otlpgen`.
 
 For example configuration files (forward, fan-out, load balancing, black hole, Docker Compose, Helm), see [examples/](examples/README.md). To see all flags, use `--help`.
 
