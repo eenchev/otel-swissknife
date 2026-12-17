@@ -6,7 +6,7 @@ describe("otlpCheck", () => {
       '{"resourceSpans":[{"scopeSpans":[{"spans":[{"name":"a","x":{{seq}}},{"name":"b"}]}]}]}';
     expect(otlpCheck("traces", t)).toEqual({ ok: true, text: "1 resource, 2 spans" });
     const l = '{"resourceLogs":[{"scopeLogs":[{"logRecords":[{}]}]},{"scopeLogs":[]}]}';
-    expect(otlpCheck("logs", l)).toEqual({ ok: true, text: "2 resources, 1 log records" });
+    expect(otlpCheck("logs", l)).toEqual({ ok: true, text: "2 resources, 1 log record" });
   });
 
   it("tells what is wrong", () => {

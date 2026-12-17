@@ -41,5 +41,6 @@ export function otlpCheck(signal: Signal, text: string): OTLPCheck {
     }
   }
   const rs = resources.length === 1 ? "resource" : "resources";
-  return { ok: items > 0, text: `${String(resources.length)} ${rs}, ${String(items)} ${noun}` };
+  const one = items === 1 ? noun.replace(/s$/, "") : noun;
+  return { ok: items > 0, text: `${String(resources.length)} ${rs}, ${String(items)} ${one}` };
 }

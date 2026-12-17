@@ -54,7 +54,7 @@ Open the **Transforms** tab:
 
 1. Click **+ Filter** or **+ Transform** to add a step.
 2. Set the signal and the context.
-3. Write one statement or condition on each line.
+3. Write one statement or condition on each line. To start from an example, select one in **add an example line**. The editor adds the line at the end.
 4. Use the arrows to change the sequence of the steps.
 5. Click **Apply to the pipeline**. The new chain operates on the subsequent requests. If a step is not correct, the proxy keeps the current chain and shows the error.
 
@@ -75,6 +75,8 @@ The proxy runs the draft steps of that signal on the 50 newest items, one item a
 - **dropped**: a filter removed the item.
 - **changed**: the table names the fields that changed.
 - **unchanged**: no step changed the item.
+
+A line above the table counts the results. The **Attribute changes** column shows each attribute of the item or of its resource that the draft added (+), changed (~) or removed (−). Point to a change to see the old value.
 
 ## Errors
 
