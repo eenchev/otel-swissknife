@@ -18,6 +18,7 @@ import { Duplicates } from "./duplicates";
 import { PII } from "./pii";
 import { ProfileFunctions } from "./profileFunctions";
 import { Requests } from "./requests";
+import { SpanMetrics } from "./spanMetrics";
 import { TailSampling } from "./tailSampling";
 
 type Tab =
@@ -32,6 +33,7 @@ type Tab =
   | "pii"
   | "arrow"
   | "diff"
+  | "spanmetrics"
   | "functions";
 const TABS: readonly (readonly [Tab, string])[] = [
   ["captures", "Captured items"],
@@ -45,7 +47,11 @@ const TABS: readonly (readonly [Tab, string])[] = [
   ["diff", "Compare"],
 ];
 const METRIC_TABS = [...TABS, ["cardinality", "Cardinality"] as const];
-const TRACE_TABS = [...TABS, ["sampling", "Tail sampling"] as const];
+const TRACE_TABS = [
+  ...TABS,
+  ["sampling", "Tail sampling"] as const,
+  ["spanmetrics", "Span metrics"] as const,
+];
 const PROFILE_TABS = [...TABS, ["functions", "Functions"] as const];
 const SIGNAL_TABS: Partial<Record<Signal, readonly (readonly [Tab, string])[]>> = {
   metrics: METRIC_TABS,
@@ -70,6 +76,9 @@ function SignalTab(props: { signal: Signal; tab: Tab; live: boolean }): JSX.Elem
   }
   if (tab === "sampling" && signal === "traces") {
     return <TailSampling />;
+  }
+  if (tab === "spanmetrics" && signal === "traces") {
+    return <SpanMetrics />;
   }
   if (tab === "functions" && signal === "profiles") {
     return <ProfileFunctions live={live} />;

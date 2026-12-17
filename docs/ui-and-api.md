@@ -27,6 +27,7 @@ The sub-tabs of each signal page:
 - Metrics only: **Cardinality**. See [cardinality explorer](cardinality.md).
 - Profiles only: **Functions**, the hot functions of the captured profiles. See [profiles](profiles.md).
 - Traces only: **Tail sampling**, with the simulator and the sampling of the forwarded traces. See [tail-sampling simulator](tail-sampling.md) and [sampling](sampling.md).
+- Traces only: **Span metrics**, the metrics of the Collector spanmetrics connector. See [span-metrics preview](span-metrics.md).
 
 The UI uses hash routes (for example `/#/traces?tab=checks`). Thus you can share a link to a page, and the back button goes to the last tab. When the next signal does not have the tab, the UI shows **Captured items**.
 
@@ -48,6 +49,7 @@ The REST API is in `/api/v1`, with JSON. The UI uses only this API. `GET /api/v1
 - Request records: `GET` and `DELETE /requests/{signal}`
 - Captures: `GET` and `POST /captures`, `GET`, `PUT` and `DELETE /captures/{id}`, `POST /captures/{id}/{pause|resume|clear}`, `GET /captures/{id}/items`, `GET /captures/{id}/items/{seq}`, `GET /captures/{id}/export` (JSON lines), `GET /captures/{id}/bundle` and `POST /captures/import` ([capture bundles](bundles.md)), `POST /captures/diff` ([capture diff](capture-diff.md))
 - Traces: `GET /traces/{traceId}` (the items of a trace from the live tails and all captures)
+- Span metrics: `POST /traces/spanmetrics` ([span-metrics preview](span-metrics.md))
 - Profiles: `GET /profiles/functions` (the function table of the captured profiles)
 - Receivers, destinations and the config file: see [configuration](configuration.md#api)
 - Transforms and sampling: `GET` and `PUT /processors`, `POST /processors/preview`, `GET` and `PUT /sampling`, `POST /sampling/simulate`

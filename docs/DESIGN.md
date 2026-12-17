@@ -22,6 +22,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Checks](checks.md) | schema and semantic-convention checks on the live data |
 | [Sampling](sampling.md) | opt-in head and tail sampling of the forwarded traces |
 | [Tail-sampling simulator](tail-sampling.md) | Collector tail_sampling policies run on captured traces |
+| [Span-metrics preview](span-metrics.md) | the RED metrics of the Collector spanmetrics connector from captured spans |
 | [Clock-skew detector](clock-skew.md) | services whose clocks do not agree with the proxy |
 | [Pipeline map](pipeline-map.md) | live map of services, senders, receivers and destinations |
 | [Duplicate detector](duplicates.md) | items that the proxy receives more than one time |

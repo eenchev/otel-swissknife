@@ -1129,6 +1129,35 @@
         ],
         "additionalProperties": false
       },
+      "api.spanMetricsRequest": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/spanmetrics.Settings"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "additionalProperties": false
+      },
       "api.tailBody": {
         "type": "object",
         "properties": {
@@ -4579,6 +4608,284 @@
           "sampled",
           "partial",
           "decisions"
+        ],
+        "additionalProperties": false
+      },
+      "spanmetrics.Dimension": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "default": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "spanmetrics.ExpHistogram": {
+        "type": "object",
+        "properties": {
+          "scale": {
+            "type": "integer"
+          },
+          "zero_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "counts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "required": [
+          "scale",
+          "zero_count",
+          "offset",
+          "counts"
+        ],
+        "additionalProperties": false
+      },
+      "spanmetrics.Histogram": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "buckets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "max_size": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "spanmetrics.Result": {
+        "type": "object",
+        "properties": {
+          "calls_metric": {
+            "type": "string"
+          },
+          "duration_metric": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "histogram_type": {
+            "type": "string"
+          },
+          "dimensions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "bounds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "spans": {
+            "type": "integer"
+          },
+          "calls": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "integer"
+          },
+          "series_count": {
+            "type": "integer"
+          },
+          "time_series": {
+            "type": "integer"
+          },
+          "series": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/spanmetrics.Series"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "yaml": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "calls_metric",
+          "duration_metric",
+          "unit",
+          "histogram_type",
+          "dimensions",
+          "spans",
+          "calls",
+          "errors",
+          "series_count",
+          "time_series",
+          "series",
+          "yaml"
+        ],
+        "additionalProperties": false
+      },
+      "spanmetrics.Series": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          "resources": {
+            "type": "integer"
+          },
+          "calls": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "integer"
+          },
+          "error_rate": {
+            "type": "number"
+          },
+          "sum": {
+            "type": "number"
+          },
+          "p50": {
+            "type": "number"
+          },
+          "p95": {
+            "type": "number"
+          },
+          "p99": {
+            "type": "number"
+          },
+          "bucket_counts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "exponential": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/spanmetrics.ExpHistogram"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "values",
+          "resources",
+          "calls",
+          "errors",
+          "error_rate",
+          "sum",
+          "p50",
+          "p95",
+          "p99"
+        ],
+        "additionalProperties": false
+      },
+      "spanmetrics.Settings": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "dimensions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/spanmetrics.Dimension"
+            }
+          },
+          "exclude_dimensions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "histogram": {
+            "$ref": "#/components/schemas/spanmetrics.Histogram"
+          },
+          "resource_metrics_key_attributes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "histogram"
         ],
         "additionalProperties": false
       },
@@ -8123,6 +8430,51 @@
           }
         },
         "summary": "Set the stats of one signal to zero"
+      }
+    },
+    "/api/v1/traces/spanmetrics": {
+      "post": {
+        "operationId": "postTracesSpanmetrics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.spanMetricsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/spanmetrics.Result"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Preview the RED metrics (calls, errors, duration) that the spanmetrics connector derives from captured spans"
       }
     },
     "/api/v1/traces/{traceId}": {

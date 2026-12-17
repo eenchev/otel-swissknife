@@ -138,6 +138,12 @@ func TestMCP(t *testing.T) {
 	if isErr || !strings.Contains(out, `"missing"`) {
 		t.Errorf("diff_captures: %v %s", isErr, out)
 	}
+	out, isErr = callText(t, cs, "preview_span_metrics", map[string]any{
+		"settings": map[string]any{"histogram": map[string]any{"type": "exponential"}},
+	})
+	if isErr || !strings.Contains(out, "traces.span.metrics.calls") {
+		t.Errorf("preview_span_metrics: %v %s", isErr, out)
+	}
 
 	// The metrics count the calls.
 	body := get(t, hs.URL+"/metrics")
