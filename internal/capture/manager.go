@@ -49,6 +49,16 @@ func (m *Manager) SetRetention(maxAge time.Duration, maxBytes int64) {
 // TailID returns the id of a signal's live tail.
 func TailID(s model.Signal) string { return "tail-" + string(s) }
 
+// isTailID reports whether id is the id of the live tail of a signal.
+func isTailID(id string) bool {
+	for _, sig := range model.AllSignals {
+		if id == TailID(sig) {
+			return true
+		}
+	}
+	return false
+}
+
 // NewManager creates a manager with a live tail of tailSize items per
 // signal. dataDir, when set, keeps captures with persist: true in files
 // there (see SetStore for other stores).
@@ -90,7 +100,7 @@ func (m *Manager) Create(spec Spec) (Info, error) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.sessions[spec.ID]; ok || spec.ID == TailID(spec.Signal) {
+	if _, ok := m.sessions[spec.ID]; ok || isTailID(spec.ID) {
 		return Info{}, fmt.Errorf("capture %q already exists", spec.ID)
 	}
 	m.sessions[spec.ID] = s

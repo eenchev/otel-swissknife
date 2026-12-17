@@ -243,14 +243,11 @@ var readTools = []tool{
 		params: []param{bodyParam("The preview request.")},
 	},
 	{
-		name: "test_destination", title: "Test a destination", method: http.MethodPost, path: "/destinations/{name}/{action}",
+		name: "test_destination", title: "Test a destination", method: http.MethodPost, path: "/destinations/{name}/test",
 		network: true,
 		desc: "Check the connection to a destination step by step (DNS, TCP, TLS, authentication, OTLP), with " +
 			"an explanation of each failure.",
-		params: []param{nameParam(), {
-			name: argAction, typ: tString, in: inPath, enum: []string{"test"}, required: true,
-			desc: "Always test.",
-		}},
+		params: []param{nameParam()},
 	},
 }
 

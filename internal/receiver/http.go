@@ -44,12 +44,13 @@ func (r *Receivers) httpHandler(maxBytes int64) http.Handler {
 func (r *Receivers) httpExport(w http.ResponseWriter, req *http.Request, sig model.Signal, maxBytes int64) {
 	ct, _, _ := mime.ParseMediaType(req.Header.Get("Content-Type"))
 	isJSON := ct == "application/json"
-	if !isJSON && ct != "application/x-protobuf" && ct != "application/protobuf" {
-		writeStatus(w, false, http.StatusUnsupportedMediaType, fmt.Sprintf("unsupported content type %q", ct))
+	if req.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		writeStatus(w, isJSON, http.StatusMethodNotAllowed, "use POST")
 		return
 	}
-	if req.Method != http.MethodPost {
-		writeStatus(w, isJSON, http.StatusMethodNotAllowed, "use POST")
+	if !isJSON && ct != "application/x-protobuf" && ct != "application/protobuf" {
+		writeStatus(w, false, http.StatusUnsupportedMediaType, fmt.Sprintf("unsupported content type %q", ct))
 		return
 	}
 	transport := "http/protobuf"
