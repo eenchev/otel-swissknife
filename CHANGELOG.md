@@ -5,11 +5,18 @@ Each release's GitHub Release description is its section here
 sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 `## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased
 
+## chart 0.0.6
+
 ### What changed for you
 
-- Chart: `mcp.tools.allow` and `mcp.tools.deny` choose the tools of the MCP
+- The chart deploys OTEL SwissKnife 0.0.6 and the MCP server 0.0.6. The
+  values do not change, so you can upgrade without changes.
+
+### New
+
+- `mcp.tools.allow` and `mcp.tools.deny` choose the tools of the MCP
   sidecar.
-- Chart: the README has a **Receiver authentication** section (tokens from a
+- The README has a **Receiver authentication** section (tokens from a
   Secret, TLS from mounted files, CORS). The install notes warn when the OTLP
   receivers have no tokens and no mTLS, and show `https` for an HTTP receiver
   with TLS.
