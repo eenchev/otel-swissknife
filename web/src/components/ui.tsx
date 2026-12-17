@@ -7,11 +7,17 @@ import type { Attrs } from "../lib/types";
 export function Pill({
   state,
   children,
+  title,
 }: {
   state: string;
   children?: ComponentChildren;
+  title?: string;
 }): JSX.Element {
-  return <span class={`pill ${state}`}>{children ?? state}</span>;
+  return (
+    <span class={`pill ${state}`} title={title}>
+      {children ?? state}
+    </span>
+  );
 }
 
 export function Banner({

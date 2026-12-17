@@ -1,24 +1,21 @@
 // Collector config: the proxy's live settings as an OpenTelemetry
-// Collector config, with notes on what has no Collector equivalent.
+// Collector config, with notes on what has no Collector equivalent. The
+// editor also lints any Collector config: change or paste the text, and the
+// findings follow as you type.
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import { LintEditor } from "../components/lintEditor";
+import { LintEditor, type Mark } from "../components/lintEditor";
 import { ErrorBanner, Loading } from "../components/ui";
 import { api, message } from "../lib/api";
 import type { CollectorConfig } from "../lib/colgenTypes";
-import { KEY, counts } from "./collectorLint";
+import { useDebounced } from "../lib/hooks";
+import { counts } from "./collectorLint";
 
 export const FILE_NAME = "otelcol-config.yaml";
 
 export function downloadHref(text: string): string {
   return "data:application/yaml;charset=utf-8," + encodeURIComponent(text);
-}
-
-// openInLint puts the text in the Lint tab's editor and opens the tab.
-export function openInLint(text: string): void {
-  localStorage.setItem(KEY, text);
-  location.hash = "#/lint";
 }
 
 // Actions are the buttons above the editor.
@@ -40,15 +37,37 @@ function Actions(props: { text: string; onRegenerate: () => void }): JSX.Element
       <a class="btn" href={downloadHref(text)} download={FILE_NAME}>
         Download
       </a>
-      <button
-        onClick={() => {
-          openInLint(text);
-        }}
-      >
-        Open in Lint
-      </button>
     </div>
   );
+}
+
+// useLint gives the findings of the text: those of the generated config,
+// or, after a change, those of the lint API for the changed text.
+function useLint(cfg: CollectorConfig | null, text: string): Mark[] {
+  const src = useDebounced(text, 300);
+  const [linted, setLinted] = useState<{ src: string; marks: Mark[] } | null>(null);
+  const edited = cfg !== null && src !== cfg.yaml;
+  useEffect(() => {
+    if (!edited) {
+      return;
+    }
+    let stale = false;
+    api<{ diagnostics: Mark[] }>("/lint/collector", { method: "POST", body: { config: src } }).then(
+      (r) => {
+        if (!stale) {
+          setLinted({ src, marks: r.diagnostics });
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      stale = true;
+    };
+  }, [src, edited]);
+  if (!cfg || text === cfg.yaml) {
+    return cfg?.diagnostics ?? [];
+  }
+  return linted?.src === text ? linted.marks : [];
 }
 
 export function CollectorConfigPage(): JSX.Element {
@@ -73,11 +92,10 @@ export function CollectorConfigPage(): JSX.Element {
       stale = true;
     };
   }, [gen]);
+  const marks = useLint(cfg, text);
   if (!cfg) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
-  // The findings are for the generated text; edits make them stale.
-  const edited = text !== cfg.yaml;
   return (
     <div class="card stack">
       <div class="spread">
@@ -86,6 +104,8 @@ export function CollectorConfigPage(): JSX.Element {
           <div class="hint">
             The live settings of the proxy as an OpenTelemetry Collector (contrib) config. Header
             values and passwords are ${"{env:...}"} placeholders: set the environment variables.
+            Change the text, or paste your own config, to lint it as you type. Red: the Collector
+            refuses it, or it is wrong. Yellow: deprecated syntax or a likely mistake.
           </div>
         </div>
         <Actions
@@ -103,15 +123,13 @@ export function CollectorConfigPage(): JSX.Element {
           ))}
         </ul>
       )}
-      <div class="hint">
-        {edited ? "Edited: open in Lint to check it again." : counts(cfg.diagnostics)}
-      </div>
+      <div class="hint">{counts(marks)}</div>
       <LintEditor
         lang="yaml"
         label="Collector config"
         value={text}
         onInput={setText}
-        marks={edited ? [] : cfg.diagnostics}
+        marks={marks}
       />
     </div>
   );

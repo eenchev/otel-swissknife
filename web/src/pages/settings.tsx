@@ -7,7 +7,8 @@ import { APIError, api, message } from "../lib/api";
 import { inputValue, usePoll } from "../lib/hooks";
 import { OpAMPCard } from "./agents";
 import { KafkaReceiverCard } from "./kafkaFields";
-import { ReceiverCard } from "./receiverInfo";
+import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
+import type { OpAMPAgents } from "../lib/opampTypes";
 import type { ConfigFile, ReceiverStatus } from "../lib/types";
 
 export function Settings({ live }: { live: boolean }): JSX.Element {
@@ -17,22 +18,29 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
     3000,
     live,
   );
+  const [opamp] = usePoll(() => api<OpAMPAgents>("/opamp/agents"), [], 5000, live);
   if (!data) {
     return <Loading />;
+  }
+  const on = data.receivers.filter(configured);
+  const off = data.receivers.filter((r) => !configured(r)).map((r) => r.kind);
+  if (opamp && !opamp.enabled) {
+    off.push("opamp");
   }
   return (
     <div class="stack">
       <ErrorBanner text={err} />
-      <div class="row top">
-        {data.receivers.map((r) =>
+      <div class="card-grid">
+        {on.map((r) =>
           r.kind === "kafka" ? (
             <KafkaReceiverCard key={r.kind} r={r} onDone={reload} />
           ) : (
             <ReceiverCard key={r.kind} r={r} onDone={reload} />
           ),
         )}
-        <OpAMPCard live={live} />
+        {opamp?.enabled && <OpAMPCard rep={opamp} />}
       </div>
+      <OffReceivers kinds={off} />
       <ConfigFileCard live={live} onReloaded={reload} />
     </div>
   );

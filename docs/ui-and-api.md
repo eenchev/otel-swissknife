@@ -2,18 +2,16 @@
 
 ## Web UI
 
-The tabs are in four groups:
+The menu button on the top bar shows the current page. Click it to see all pages, in four groups:
 
-| Group | Tab | Contents |
+| Group | Page | Contents |
 |---|---|---|
-| Flow | **Overview** | A card for each signal (rates, totals, errors), the data-flow diagram, the destinations and the receivers |
-| | **Map** | A live graph of the services, senders, receivers and destinations, and a table of the flows. See [pipeline map](pipeline-map.md). |
+| Home | **Overview** | A card for each signal (rates, totals, errors), the live [pipeline map](pipeline-map.md) with a table of the flows, the destinations, the receivers and the captures |
 | Signals | **Traces**, **Metrics**, **Logs**, **Profiles** | Rate cards, a chart of the last 5 minutes, and the sub-tabs below |
 | Tools | **Composer** | Make and send custom OTLP requests, and the [load generator](load-generator.md). See [edit, resend and compose](resend-and-composer.md). |
 | | **Transforms** | OTTL transforms and filters, with a test on captured items. See [transforms and filters](transforms-and-filters.md). |
-| | **Lint** | Collector configuration and OTTL checks. See [collector config lint](collector-lint.md). |
-| | **Collector** | The live settings as a Collector config, with notes, copy and download. See [Collector config generator](collector-config-generator.md). |
-| Setup | **Destinations** | The answer mode, the destinations, their health and stats, the connection test and fault injection |
+| | **Collector** | The live settings as a Collector config, with notes, copy and download. The editor checks the text while you type, also a config that you paste. See [Collector config generator](collector-config-generator.md) and [collector config lint](collector-lint.md). |
+| Configure | **Destinations** | The answer mode, the destinations, their health and stats, the connection test and fault injection |
 | | **Agents** | The OpAMP agents: health, attributes, effective config, remote config and restart. See [OpAMP agents](opamp.md). |
 | | **Settings** | The receivers, the state of the OpAMP server, and the config file (diff, save, reload, autosave, download with the secrets redacted) |
 

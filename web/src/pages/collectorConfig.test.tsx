@@ -2,8 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CollectorConfig } from "../lib/colgenTypes";
-import { CollectorConfigPage, FILE_NAME, downloadHref, openInLint } from "./collectorConfig";
-import { KEY } from "./collectorLint";
+import { CollectorConfigPage, FILE_NAME, downloadHref } from "./collectorConfig";
 
 const answer: CollectorConfig = {
   yaml: "receivers:\n  otlp: {}\n",
@@ -11,10 +10,20 @@ const answer: CollectorConfig = {
   diagnostics: [{ severity: "warning", message: "unused", line: 2, col: 3, end_col: 7 }],
 };
 
+const lintAnswer = {
+  diagnostics: [{ severity: "error", message: "bad", line: 1, col: 1, end_col: 7 }],
+};
+
 function stub(body: unknown, status = 200): void {
   vi.stubGlobal(
     "fetch",
-    vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status }))),
+    vi.fn((url: string) =>
+      Promise.resolve(
+        new Response(JSON.stringify(url.endsWith("/lint/collector") ? lintAnswer : body), {
+          status,
+        }),
+      ),
+    ),
   );
 }
 
@@ -29,11 +38,6 @@ describe("helpers", () => {
     expect(downloadHref("a: b\n")).toBe("data:application/yaml;charset=utf-8,a%3A%20b%0A");
     expect(FILE_NAME).toMatch(/\.yaml$/);
   });
-  it("opens the text in the Lint tab", () => {
-    openInLint("x: 1\n");
-    expect(localStorage.getItem(KEY)).toBe("x: 1\n");
-    expect(location.hash).toBe("#/lint");
-  });
 });
 
 describe("CollectorConfigPage", () => {
@@ -47,9 +51,7 @@ describe("CollectorConfigPage", () => {
     const link = screen.getByText<HTMLAnchorElement>("Download");
     expect(link.getAttribute("download")).toBe(FILE_NAME);
     fireEvent.input(editor, { target: { value: "edited: true\n" } });
-    screen.getByText(/Edited/);
-    fireEvent.click(screen.getByText("Open in Lint"));
-    expect(localStorage.getItem(KEY)).toBe("edited: true\n");
+    await screen.findByText("1 error, 0 warnings.");
     fireEvent.click(screen.getByText("Regenerate"));
     await waitFor(() => {
       expect(editor.value).toBe(answer.yaml);

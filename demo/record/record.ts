@@ -15,7 +15,7 @@ import { FRAME_MS, type Manifest, encode, requestKey, sha256, tokenize } from ".
 
 const BASE = process.env.OSK_URL ?? "http://127.0.0.1:8080";
 const OUT = process.env.OUT ?? "dist";
-const WARMUP_S = Number(process.env.WARMUP_S ?? "90");
+const WARMUP_S = Number(process.env.WARMUP_S ?? "60");
 const FRAMES = Number(process.env.FRAMES ?? "30");
 
 // Buttons that only read or compute: the crawler clicks them to learn
@@ -117,11 +117,12 @@ async function clickTabs(page: Page, route: string): Promise<void> {
 
 /** Clicks through the UI and returns the API requests it made, and the files. */
 async function crawl(): Promise<{ reqs: Map<string, Req>; files: Set<string>; csp: string }> {
-  const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  // PW_CHANNEL=chrome uses the installed Chrome: no browser download.
+  const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined });
+  const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const reqs = new Map<string, Req>();
   const files = new Set<string>(["/index.html", "/logo.svg"]);
-  await page.route("**/*", (route) => {
+  await context.route("**/*", (route) => {
     const r = route.request();
     const url = new URL(r.url());
     if (url.pathname.startsWith("/api/") && !isRecorded(r.method(), url.pathname)) {
@@ -129,7 +130,7 @@ async function crawl(): Promise<{ reqs: Map<string, Req>; files: Set<string>; cs
     }
     return route.continue();
   });
-  page.on("request", (r) => {
+  context.on("request", (r) => {
     const url = new URL(r.url());
     if (url.origin !== new URL(BASE).origin) {
       return;
@@ -143,15 +144,22 @@ async function crawl(): Promise<{ reqs: Map<string, Req>; files: Set<string>; cs
       files.add(url.pathname);
     }
   });
+  const page = await context.newPage();
   const first = await page.goto(BASE + "/");
   const csp = (await first?.allHeaders())?.["content-security-policy"] ?? "";
   await sleep(2000);
-  const routes = await page.locator("nav.tabs a").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
-  for (const route of routes) {
-    await page.goto(BASE + "/" + route);
-    await sleep(2500);
-    await clickTabs(page, route);
-  }
+  const routes = await page
+    .locator("nav.tabs a, #nav-pages a")
+    .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+  // Each page in its own tab, all at the same time.
+  await Promise.all(
+    routes.map(async (route) => {
+      const tab = await context.newPage();
+      await tab.goto(BASE + "/" + route);
+      await sleep(2500);
+      await clickTabs(tab, route);
+    }),
+  );
   await browser.close();
   return { reqs, files, csp };
 }
@@ -215,26 +223,29 @@ function traceIds(value: unknown): string[] {
 
 async function main(): Promise<void> {
   await seed();
-  console.log(`seeded; warming up ${WARMUP_S} s`);
-  await sleep(WARMUP_S * 1000);
+  const seeded = Date.now();
+  await sleep(5000);
   const { reqs, files, csp } = await crawl();
   console.log(`crawled: ${reqs.size} API requests, ${files.size} files`);
   await saveFiles(files);
+  // The crawl is part of the warm-up: wait only for the rest of it.
+  const left = seeded + WARMUP_S * 1000 - Date.now();
+  console.log(`warming up ${Math.max(0, Math.round(left / 1000))} s more`);
+  await sleep(Math.max(0, left));
   const rec = new Recorder();
   const traces = new Set<string>();
+  const isList = (path: string): boolean =>
+    path.startsWith("/api/v1/captures/tail-traces/items") || path.startsWith("/api/v1/captures/tail-logs/items");
   for (let f = 0; f < FRAMES; f++) {
     const t = Date.now();
-    for (const req of reqs.values()) {
-      const value = await rec.record(req, t);
-      if (req.path.startsWith("/api/v1/captures/tail-traces/items") || req.path.startsWith("/api/v1/captures/tail-logs/items")) {
-        for (const id of traceIds(value)) {
-          if (!traces.has(id)) {
-            traces.add(id);
-            await rec.record({ method: "GET", path: "/api/v1/traces/" + id, body: "" }, t);
-          }
-        }
-      }
+    // All requests of a frame at the same time, so they agree.
+    const values = await Promise.all([...reqs.values()].map(async (req) => ({ req, value: await rec.record(req, t) })));
+    const ids = values.flatMap(({ req, value }) => (isList(req.path) ? traceIds(value) : []));
+    const fresh = [...new Set(ids)].filter((id) => !traces.has(id));
+    for (const id of fresh) {
+      traces.add(id);
     }
+    await Promise.all(fresh.map((id) => rec.record({ method: "GET", path: "/api/v1/traces/" + id, body: "" }, t)));
     await sleep(Math.max(0, t + FRAME_MS - Date.now()));
   }
   const manifest: Manifest = { csp, routes: rec.routes };

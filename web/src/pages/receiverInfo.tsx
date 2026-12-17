@@ -28,6 +28,71 @@ export const RECEIVERS: Record<string, { title: string; placeholder: string }> =
   jaeger_binary: { title: "Jaeger agent UDP, binary Thrift", placeholder: "0.0.0.0:6832" },
 };
 
+/** A receiver that the config file has. The others are in OffReceivers. */
+export function configured(r: ReceiverStatus): boolean {
+  return r.kind === "kafka" ? Boolean(r.kafka) : Boolean(r.config.listen);
+}
+
+/** How to turn on a receiver or the OpAMP server that is not in the config. */
+export interface OffItem {
+  title: string;
+  setting: string;
+  then: string;
+}
+
+export function offItem(kind: string): OffItem {
+  if (kind === "kafka") {
+    return { title: "Kafka consumer", setting: "receivers.kafka", then: "reload the config" };
+  }
+  if (kind === "opamp") {
+    return {
+      title: "OpAMP server",
+      setting: "opamp.listen: 0.0.0.0:4320",
+      then: "restart the proxy",
+    };
+  }
+  const info = RECEIVERS[kind] ?? { title: kind, placeholder: "" };
+  return {
+    title: info.title,
+    setting: `receivers.${kind}.listen: ${info.placeholder}`,
+    then: "reload the config",
+  };
+}
+
+// OffReceivers lists, in one card, what the config file does not turn on.
+export function OffReceivers({ kinds }: { kinds: string[] }): JSX.Element | null {
+  if (kinds.length === 0) {
+    return null;
+  }
+  return (
+    <div class="card flush">
+      <div class="head">
+        <h3>Not in the config file</h3>
+        <span class="hint">To use one, add its setting to the config file.</span>
+      </div>
+      <table>
+        <tbody>
+          {kinds.map((k) => {
+            const o = offItem(k);
+            return (
+              <tr key={k}>
+                <td>{o.title}</td>
+                <td>
+                  <code>{o.setting}</code>
+                </td>
+                <td class="hint">then {o.then}</td>
+                <td class="num">
+                  <Pill state="disabled">off</Pill>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function ReceiverCard({
   r,
   onDone,
@@ -58,27 +123,22 @@ export function ReceiverCard({
       <div class="head">
         <h3>{info.title}</h3>
         {r.running ? (
-          <Pill state="ok">listening on {r.address}</Pill>
+          <Pill state="ok" title={r.address}>
+            listening
+          </Pill>
         ) : (
-          <Pill state={r.error ? "error" : "disabled"}>{r.error ? "error" : "off"}</Pill>
+          <Pill state={r.error ? "error" : "disabled"}>{r.error ? "error" : "stopped"}</Pill>
         )}
       </div>
-      {!r.config.listen ? (
-        <div class="empty">
-          Not in the config file. To use it, set <code>receivers.{r.kind}.listen</code> (for example{" "}
-          <code>{info.placeholder}</code>) and reload the config.
-        </div>
-      ) : (
-        <ReceiverForm
-          r={r}
-          udp={udp}
-          max={max}
-          setMax={setMax}
-          error={error}
-          apply={apply}
-          streams={r.kind === "arrow" ? { value: streams, set: setStreams } : undefined}
-        />
-      )}
+      <ReceiverForm
+        r={r}
+        udp={udp}
+        max={max}
+        setMax={setMax}
+        error={error}
+        apply={apply}
+        streams={r.kind === "arrow" ? { value: streams, set: setStreams } : undefined}
+      />
       {r.kind === "http" && <HTTPPaths />}
     </div>
   );
