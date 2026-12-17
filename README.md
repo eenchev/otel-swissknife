@@ -37,6 +37,7 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **Debug screens for each signal**: The traces, metrics, logs and profiles screens show the live throughput and the result of each request. See [Architecture](docs/architecture.md).
 - **Profiles**: Receive, forward and capture the development OTLP profiles signal. Filter by function, and see the hot functions. See [Profiles](docs/profiles.md).
 - **Capture**: Filters select data by type and by attribute. Sampling decreases the quantity of data. You can examine the captured data in the UI. See [Capture](docs/capture.md).
+- **Capture diff**: Compare two captures, or the data before and after a deploy. See missing and new attributes and changed cardinality. See [Capture diff](docs/capture-diff.md).
 - **Capture bundles**: Export a capture as one file with stats and with sensitive values masked. Attach it to a bug report, and import it in another proxy to see the items again. See [Capture bundles](docs/bundles.md).
 - **Edit, resend and compose**: Change captured data, or make a custom OTLP request, and send it to a backend. See [Edit, resend and compose](docs/resend-and-composer.md).
 - **Checks**: The proxy finds a missing `service.name`, incorrect attribute types, and deprecated or non-standard names in the live data. See [Checks](docs/checks.md).

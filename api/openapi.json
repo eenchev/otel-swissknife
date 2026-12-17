@@ -164,6 +164,48 @@
         ],
         "additionalProperties": false
       },
+      "api.diffRequest": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/api.diffWindow"
+          },
+          "b": {
+            "$ref": "#/components/schemas/api.diffWindow"
+          },
+          "signal": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "api.diffWindow": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "capture"
+        ],
+        "additionalProperties": false
+      },
       "api.exprDiag": {
         "type": "object",
         "properties": {
@@ -1426,6 +1468,184 @@
           "services",
           "types",
           "statuses"
+        ],
+        "additionalProperties": false
+      },
+      "capdiff.Attribute": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "items_a": {
+            "type": "integer"
+          },
+          "items_b": {
+            "type": "integer"
+          },
+          "distinct_a": {
+            "type": "integer"
+          },
+          "distinct_b": {
+            "type": "integer"
+          },
+          "delta": {
+            "type": "integer"
+          },
+          "capped": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "level",
+          "key",
+          "change",
+          "items_a",
+          "items_b",
+          "distinct_a",
+          "distinct_b",
+          "delta"
+        ],
+        "additionalProperties": false
+      },
+      "capdiff.Name": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "count_a": {
+            "type": "integer"
+          },
+          "count_b": {
+            "type": "integer"
+          },
+          "series_a": {
+            "type": "integer"
+          },
+          "series_b": {
+            "type": "integer"
+          },
+          "delta": {
+            "type": "integer"
+          },
+          "capped": {
+            "type": "boolean"
+          },
+          "missing_keys": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "new_keys": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "change",
+          "count_a",
+          "count_b"
+        ],
+        "additionalProperties": false
+      },
+      "capdiff.Result": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "name_kind": {
+            "type": "string"
+          },
+          "a": {
+            "$ref": "#/components/schemas/capdiff.Side"
+          },
+          "b": {
+            "$ref": "#/components/schemas/capdiff.Side"
+          },
+          "attributes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/capdiff.Attribute"
+            }
+          },
+          "names": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/capdiff.Name"
+            }
+          },
+          "scopes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/capdiff.Name"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "signal",
+          "name_kind",
+          "a",
+          "b",
+          "attributes",
+          "names",
+          "scopes"
+        ],
+        "additionalProperties": false
+      },
+      "capdiff.Side": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "integer"
+          },
+          "names": {
+            "type": "integer"
+          },
+          "scopes": {
+            "type": "integer"
+          },
+          "keys": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "names",
+          "scopes",
+          "keys"
         ],
         "additionalProperties": false
       },
@@ -4819,6 +5039,44 @@
           }
         },
         "summary": "Make a capture"
+      }
+    },
+    "/api/v1/captures/diff": {
+      "post": {
+        "operationId": "postCapturesDiff",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.diffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/capdiff.Result"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Compare two captures or time windows: missing and new attributes, names and scopes, and changed cardinality"
       }
     },
     "/api/v1/captures/import": {

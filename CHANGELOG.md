@@ -27,6 +27,13 @@ follow when they have lines.
 
 ### New
 
+- Capture diff: the new **Compare** tab of each signal page compares two
+  captures, or two time windows (for example before and after a deploy).
+  It shows the attribute keys (resource, scope, item), the names and the
+  scopes that are missing in B or new in B, and the changes of distinct
+  values per key and of series per metric. API `POST /api/v1/captures/diff`,
+  MCP tool `diff_captures`. See [docs/capture-diff.md](docs/capture-diff.md)
+  and `examples/capture-diff`.
 - Code editors: the Composer, Transforms, Lint, tail-sampling and Agents
   editors color the syntax (JSON, YAML, OTTL) and have a **Format** button
   (Shift+Alt+F). See [docs/code-editors.md](docs/code-editors.md).
