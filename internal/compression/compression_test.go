@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/klauspost/compress/s2"
+	"github.com/klauspost/compress/zstd"
 	"google.golang.org/grpc/encoding"
 )
 
@@ -75,5 +76,22 @@ func TestGRPCCompressors(t *testing.T) {
 		if err != nil || !bytes.Equal(got, text) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// TestGRPCZstdWindow refuses a small gRPC message that asks for a big
+// window: the decoder would allocate the window.
+func TestGRPCZstdWindow(t *testing.T) {
+	enc, err := zstd.NewWriter(nil, zstd.WithWindowSize(512<<20), zstd.WithSingleSegment(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bomb := enc.EncodeAll(make([]byte, 16<<20), nil)
+	r, err := encoding.GetCompressor(Zstd).Decompress(bytes.NewReader(bomb))
+	if err == nil {
+		_, err = io.ReadAll(r)
+	}
+	if err == nil {
+		t.Errorf("a %d-byte message with a 512 MiB window was decoded", len(bomb))
 	}
 }

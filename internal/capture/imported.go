@@ -34,15 +34,15 @@ func (s *Session) Records() []*Record { return s.records() }
 // bundles keep it. UnmarshalJSON reads it back.
 func (r *Record) Saved() ([]byte, error) { return json.Marshal(r.saved()) }
 
-// maxImport is the largest number of items of one imported capture.
-const maxImport = 1_000_000
+// MaxImport is the largest number of items of one imported capture.
+const MaxImport = 1_000_000
 
 // Import makes a new paused capture with the records (newest first). The
 // records get new sequence numbers. The spec gets a new id, and it is not
 // persisted.
 func (m *Manager) Import(spec Spec, recs []*Record, counts Counts, from Imported) (Info, error) {
-	if len(recs) > maxImport {
-		return Info{}, fmt.Errorf("a bundle can have at most %d items", maxImport)
+	if len(recs) > MaxImport {
+		return Info{}, fmt.Errorf("a bundle can have at most %d items", MaxImport)
 	}
 	for _, r := range recs {
 		if r.Signal != spec.Signal {

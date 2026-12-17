@@ -140,8 +140,13 @@ func (grpcZstd) Compress(w io.Writer) (io.WriteCloser, error) {
 	return &zstdWriter{w: w}, nil
 }
 
+// maxGRPCWindow limits the zstd window of a gRPC message. Without it, a
+// small message can ask for a window of 512 MiB, and the decoder
+// allocates it. 8 MiB is the largest window of the usual levels.
+const maxGRPCWindow = 8 << 20
+
 func (grpcZstd) Decompress(r io.Reader) (io.Reader, error) {
-	zr, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1))
+	zr, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxWindow(maxGRPCWindow))
 	if err != nil {
 		return nil, err
 	}

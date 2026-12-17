@@ -26,9 +26,7 @@ func (r *Receivers) jaegerService() *grpc.ServiceDesc {
 		HandlerType: (*any)(nil),
 		Methods: []grpc.MethodDesc{{
 			MethodName: "PostSpans",
-			Handler: func(_ any, ctx context.Context, dec func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
-				return r.jaegerPostSpans(ctx, dec)
-			},
+			Handler:    safeUnary(r.jaegerPostSpans),
 		}},
 	}
 }
@@ -74,14 +72,21 @@ func (r *Receivers) serveUDP(kind string, conn net.PacketConn, compact bool) {
 			}
 			return
 		}
-		msg, err := bridge.JaegerAgent(buf[:n], compact)
-		if err != nil {
-			r.p.Rejected(model.Traces, transport)
-			slog.Debug("bad Jaeger agent datagram", "from", addr, "err", err)
-			continue
-		}
-		r.p.Handle(model.Traces, msg, nil, pipeline.Meta{Transport: transport, Peer: addr.String(), Size: n})
+		r.datagram(transport, buf[:n], addr, compact)
 	}
+}
+
+// datagram handles one Jaeger agent datagram. A panic is logged: it must
+// not stop the proxy.
+func (r *Receivers) datagram(transport string, b []byte, addr net.Addr, compact bool) {
+	defer logPanic("a Jaeger datagram", addr)
+	msg, err := bridge.JaegerAgent(b, compact)
+	if err != nil {
+		r.p.Rejected(model.Traces, transport)
+		slog.Debug("bad Jaeger agent datagram", "from", addr, "err", err)
+		return
+	}
+	r.p.Handle(model.Traces, msg, nil, pipeline.Meta{Transport: transport, Peer: addr.String(), Size: len(b)})
 }
 
 func (r *Receivers) setErr(kind string, err error) {

@@ -20,7 +20,12 @@ var Signals = model.StableSignals
 
 // toArrow encodes one OTLP export request (protobuf) as an Arrow batch.
 // The producer keeps the dictionaries of its stream.
-func toArrow(p *arrow_record.Producer, sig model.Signal, otlp []byte) (*arrowpb.BatchArrowRecords, error) {
+func toArrow(p *arrow_record.Producer, sig model.Signal, otlp []byte) (bar *arrowpb.BatchArrowRecords, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = panicErr(r)
+		}
+	}()
 	switch sig {
 	case model.Traces:
 		td, err := (&ptrace.ProtoUnmarshaler{}).UnmarshalTraces(otlp)
@@ -46,8 +51,14 @@ func toArrow(p *arrow_record.Producer, sig model.Signal, otlp []byte) (*arrowpb.
 }
 
 // fromArrow decodes an Arrow batch into OTLP export requests (protobuf).
-// The consumer keeps the dictionaries of its stream.
-func fromArrow(c *arrow_record.Consumer, sig model.Signal, bar *arrowpb.BatchArrowRecords) ([][]byte, error) {
+// The consumer keeps the dictionaries of its stream. A bad batch from a
+// client can make the Arrow library panic: that is an error, not a crash.
+func fromArrow(c *arrow_record.Consumer, sig model.Signal, bar *arrowpb.BatchArrowRecords) (out [][]byte, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = panicErr(r)
+		}
+	}()
 	switch sig {
 	case model.Traces:
 		tds, err := c.TracesFrom(bar)
@@ -62,6 +73,9 @@ func fromArrow(c *arrow_record.Consumer, sig model.Signal, bar *arrowpb.BatchArr
 	}
 	return nil, fmt.Errorf("unknown signal %q", sig)
 }
+
+// panicErr is the error for a panic of the Arrow library.
+func panicErr(r any) error { return fmt.Errorf("bad Arrow data: %v", r) }
 
 func marshalAll[T any](items []T, err error, marshal func(T) ([]byte, error)) ([][]byte, error) {
 	if err != nil {

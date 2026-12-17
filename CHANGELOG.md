@@ -84,6 +84,24 @@ follow when they have lines.
 - UI: Settings shows the OpAMP server. The OTLP/HTTP paths include
   `/v1development/profiles`. The component health of an agent with many
   components starts closed, errors first, and the effective config scrolls.
+- Security: a bad OTel Arrow batch could make the Arrow library panic and
+  stop the proxy. The receiver now answers `INVALID_ARGUMENT`. A panic in
+  any gRPC request, Jaeger UDP datagram or Kafka message is now logged and
+  does not stop the proxy. See [security](docs/security.md#bad-requests).
+- Security: a small gRPC message with zstd compression could ask for a
+  512 MiB window. The window is now at most 8 MiB.
+- Security: the OpAMP server had no header timeout (slow clients could
+  keep many connections open). It now has a 10 s header timeout, a 64 KiB
+  header limit and a 90 s idle timeout. Each agent now keeps at most 1 MiB
+  of effective config and 1000 component health entries, and an instance
+  uid must have 1 to 32 bytes. Without `opamp.tokens` on an address that
+  is not loopback, the proxy logs a warning.
+- Security: a capture bundle showed the value of a filter rule on a secret
+  attribute (for example `attributes.db.password`). The bundle now masks it.
+- Security: the import of a bundle with more than 1,000,000 small items
+  decoded all items before the check. The proxy now checks the count first.
+- Known problem: the Arrow library can allocate a lot of memory for a
+  crafted batch. Open the Arrow port only to clients that you trust.
 
 ## chart 0.0.2
 

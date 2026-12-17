@@ -39,6 +39,7 @@ A destination endpoint must not contain a user name or a password (`https://user
 
 - The UI, the API and `GET /api/v1/config` show destination headers, the Kafka password, the S3 secret key and the sign-in secrets as `<redacted>`.
 - Request records and the Composer show a header as `<redacted>` when its name is `Authorization`, `Proxy-Authorization`, `Cookie` or `Set-Cookie`, or when the name contains `token`, `secret`, `key`, `auth`, `password`, `session`, `credential` or `signature`.
+- A capture bundle masks the values of the capture filter rules on attributes with a secret key. See [capture bundles](bundles.md).
 - Save to file keeps the `${env:VAR}` and `${file:/path}` references. It never writes the values.
 - The captured data can contain personal data. Use the [PII scanner](pii.md) to find it, and a transform to remove it.
 
@@ -52,10 +53,27 @@ The proxy writes only the `--config` file (and `<config>.bak`), with mode 0600. 
 - OTLP/gRPC: at most `receivers.grpc.max_request_mib` (default 16 MiB) after decompression.
 - API request bodies: at most 1 MiB, or 32 MiB for the Composer.
 - OpAMP messages: at most 8 MiB.
+- gRPC messages with zstd compression: a zstd window of at most 8 MiB. A small message cannot make the decoder allocate a large window.
+- Capture bundle import: at most 64 MiB and 1,000,000 items. The proxy counts the items before it decodes them.
+
+## Bad requests
+
+A panic in a gRPC request, in a Jaeger UDP datagram or in a Kafka message does not stop the proxy. The proxy logs the panic with its stack. A gRPC client gets the code `Internal`. For HTTP requests, the Go HTTP server does the same.
+
+The decoders of Jaeger, Zipkin, Prometheus remote write and OTLP profiles have fuzz tests.
+
+## OTel Arrow receiver
+
+The OTel Arrow receiver is off by default. A bad Arrow batch gets the status `INVALID_ARGUMENT`. When the Arrow library panics on a bad batch, the proxy also sends `INVALID_ARGUMENT`, and the stream continues.
+
+**Known problem:** The Arrow library (arrow-go v18.9) can try to allocate many GiB of memory for a small, crafted batch. The memory limit of the Arrow decoder (70 MiB for each stream) does not stop this. Thus, open the Arrow port only to clients that you trust, for example with a network policy.
 
 ## OpAMP server
 
-- The OpAMP server is off by default. With `opamp.tokens`, an agent must send one of the bearer tokens. Without `opamp.tls`, OpAMP is plaintext.
+- The OpAMP server is off by default. With `opamp.tokens`, an agent must send one of the bearer tokens. The proxy compares the tokens in constant time. Without `opamp.tokens`, on an address that is not loopback, the proxy logs a warning. Without `opamp.tls`, OpAMP is plaintext.
+- A client must send the request headers in 10 seconds (at most 64 KiB). A plain HTTP connection that does not send a request for 90 seconds is closed.
+- A WebSocket request from a web page of another site (an `Origin` that is not the host) gets 403.
+- The registry keeps for each agent an instance uid of at most 32 bytes, at most 1 MiB of effective config and at most 1000 component health entries. The proxy does not keep the body of a config file after the 1 MiB limit. With the default `max_agents: 1000`, the registry uses at most about 1 GiB.
 - A person with UI or API access can send a config to an agent and restart it. Set [UI sign-in](ui-auth.md) before you open the UI on a network. The MCP write tools for OpAMP are not available with `read_only: true`. See [OpAMP agents](opamp.md).
 
 ## MCP server

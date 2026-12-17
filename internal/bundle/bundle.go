@@ -108,8 +108,11 @@ func keySet(keys []string) map[string]bool {
 	return m
 }
 
-// scrubSpec masks values in the match rules of the filter.
+// scrubSpec masks values in the match rules of the filter. A rule on an
+// attribute with a secret key, or a key in keys, has its values masked.
 func scrubSpec(spec *capture.Spec, keys map[string]bool) (int, error) {
+	spec.Match, spec.Any = slices.Clone(spec.Match), slices.Clone(spec.Any)
+	n := scrubRules(spec.Match, keys) + scrubRules(spec.Any, keys)
 	raw, err := json.Marshal(spec)
 	if err != nil {
 		return 0, err
@@ -118,12 +121,45 @@ func scrubSpec(spec *capture.Spec, keys map[string]bool) (int, error) {
 	if err := json.Unmarshal(raw, &tree); err != nil {
 		return 0, err
 	}
-	tree, n := pii.ScrubJSON(tree, keys)
+	tree, c := pii.ScrubJSON(tree, keys)
 	if raw, err = json.Marshal(tree); err != nil {
 		return 0, err
 	}
 	*spec = capture.Spec{}
-	return n, json.Unmarshal(raw, spec)
+	return n + c, json.Unmarshal(raw, spec)
+}
+
+// attrPrefixes are the field prefixes of the attribute rules.
+var attrPrefixes = []string{"resource.", "scope.attributes.", "attributes."}
+
+// scrubRules masks the values of the rules on secret attributes. The
+// rules share their arrays with the live capture: a changed rule gets
+// a new Values array, and the caller has a copy of the list.
+func scrubRules(rules []capture.Rule, keys map[string]bool) (n int) {
+	for i := range rules {
+		r := &rules[i]
+		key, ok := "", false
+		for _, p := range attrPrefixes {
+			if key, ok = strings.CutPrefix(r.Field, p); ok {
+				break
+			}
+		}
+		if !ok || (!pii.IsSecretKey(key) && !keys[key]) {
+			continue
+		}
+		if r.Value != "" && r.Value != pii.Mask {
+			r.Value = pii.Mask
+			n++
+		}
+		r.Values = slices.Clone(r.Values)
+		for j := range r.Values {
+			if r.Values[j] != pii.Mask {
+				r.Values[j] = pii.Mask
+				n++
+			}
+		}
+	}
+	return n
 }
 
 // encode writes a record as the store keeps it. With redact, it masks
@@ -185,6 +221,11 @@ func (b *Bundle) Read() ([]*capture.Record, error) {
 	}
 	if _, err := model.ParseSignal(string(b.Capture.Signal)); err != nil {
 		return nil, err
+	}
+	// Check the count before the items are decoded: a big file of small
+	// items must not fill the memory.
+	if len(b.Items) > capture.MaxImport {
+		return nil, fmt.Errorf("a bundle can have at most %d items", capture.MaxImport)
 	}
 	recs := make([]*capture.Record, 0, len(b.Items))
 	for i, raw := range b.Items {

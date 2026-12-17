@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/gorilla/websocket"
 	"github.com/open-telemetry/opamp-go/client"
 	"github.com/open-telemetry/opamp-go/client/types"
 	"github.com/open-telemetry/opamp-go/protobufs"
@@ -364,5 +367,66 @@ func TestAttributeText(t *testing.T) {
 	}
 	if got := capabilityNames(1<<40 | 1); len(got) != 2 || got[0] != "ReportsStatus" || got[1] != "0x10000000000" {
 		t.Errorf("capabilities: %v", got)
+	}
+}
+
+func TestAgentLimits(t *testing.T) {
+	s := New(Settings{})
+	c := &conn{}
+	for _, uid := range [][]byte{nil, make([]byte, maxUID+1)} {
+		resp := s.handle(c, &protobufs.AgentToServer{InstanceUid: uid})
+		if resp.GetErrorResponse() == nil {
+			t.Errorf("uid of %d bytes: no error", len(uid))
+		}
+	}
+	if len(s.Agents()) != 0 {
+		t.Fatal("a bad uid made an agent")
+	}
+	m := msg(1, 0)
+	big := make([]byte, maxConfigBytes)
+	m.EffectiveConfig = &protobufs.EffectiveConfig{ConfigMap: &protobufs.AgentConfigMap{
+		ConfigMap: map[string]*protobufs.AgentConfigObject{"a": {Body: []byte("x: 1")}, "b": {Body: big}},
+	}}
+	health := &protobufs.ComponentHealth{ComponentHealthMap: map[string]*protobufs.ComponentHealth{}}
+	for i := range maxComponents + 5 {
+		health.ComponentHealthMap[strconv.Itoa(i)] = &protobufs.ComponentHealth{Healthy: true}
+	}
+	m.Health = health
+	s.handle(c, m)
+	a, err := s.Agent("01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.EffectiveConfig) != 2 || a.EffectiveConfig[0].Body != "x: 1" ||
+		!strings.HasPrefix(a.EffectiveConfig[1].Body, "# not kept") {
+		t.Errorf("effective config: %d files", len(a.EffectiveConfig))
+	}
+	if len(a.Components) != maxComponents {
+		t.Errorf("%d components", len(a.Components))
+	}
+}
+
+// TestHeaderLimits: a client that sends its headers slowly is closed.
+func TestHeaderLimits(t *testing.T) {
+	s := startServer(t, Settings{})
+	if s.srv.ReadHeaderTimeout != headerTimeout || s.srv.MaxHeaderBytes != maxHeaderBytes || s.srv.IdleTimeout != httpIdle {
+		t.Errorf("server limits: %v %d %v", s.srv.ReadHeaderTimeout, s.srv.MaxHeaderBytes, s.srv.IdleTimeout)
+	}
+}
+
+// TestWebSocketOrigin refuses a WebSocket from a web page of another
+// site (a browser sends its Origin).
+func TestWebSocketOrigin(t *testing.T) {
+	s := startServer(t, Settings{})
+	h := http.Header{"Origin": {"https://evil.example"}}
+	_, resp, err := websocket.DefaultDialer.DialContext(t.Context(), "ws://"+s.Addr()+"/v1/opamp", h)
+	if err == nil {
+		t.Fatal("a cross-origin WebSocket was accepted")
+	}
+	if resp != nil {
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden {
+			t.Errorf("status %d", resp.StatusCode)
+		}
 	}
 }

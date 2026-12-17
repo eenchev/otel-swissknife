@@ -3,6 +3,8 @@ package receiver
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"runtime/debug"
 	"strings"
 
 	"google.golang.org/grpc"
@@ -26,10 +28,53 @@ func (r *Receivers) serviceDesc(sig model.Signal) *grpc.ServiceDesc {
 		HandlerType: (*any)(nil),
 		Methods: []grpc.MethodDesc{{
 			MethodName: "Export",
-			Handler: func(_ any, ctx context.Context, dec func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
+			Handler: safeUnary(func(ctx context.Context, dec func(any) error) (any, error) {
 				return r.grpcExport(ctx, sig, dec)
-			},
+			}),
 		}},
+	}
+}
+
+// unaryHandler is the handler of a gRPC method that has no interceptor.
+type unaryHandler = func(any, context.Context, func(any) error, grpc.UnaryServerInterceptor) (any, error)
+
+// safeUnary makes a gRPC method handler that turns a panic into an
+// Internal error, as net/http does for an HTTP request: gRPC does not
+// recover a panic, and one bad request would stop the proxy.
+func safeUnary(h func(context.Context, func(any) error) (any, error)) unaryHandler {
+	return func(_ any, ctx context.Context, dec func(any) error, _ grpc.UnaryServerInterceptor) (out any, err error) {
+		defer func() {
+			if p := recover(); p != nil {
+				err = panicErr(p)
+			}
+		}()
+		return h(ctx, dec)
+	}
+}
+
+// recoverStream is the stream interceptor that turns a panic into an
+// Internal error.
+func recoverStream(srv any, ss grpc.ServerStream, _ *grpc.StreamServerInfo, h grpc.StreamHandler) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = panicErr(p)
+		}
+	}()
+	return h(srv, ss)
+}
+
+// panicErr logs a panic with its stack and returns the error for the
+// client.
+func panicErr(p any) error {
+	slog.Error("receiver: panic in a request", "panic", p, "stack", string(debug.Stack()))
+	return status.Error(codes.Internal, "internal error")
+}
+
+// logPanic logs a panic with its stack. Defer it in the loops that read
+// messages (UDP, Kafka).
+func logPanic(what string, from any) {
+	if p := recover(); p != nil {
+		slog.Error("receiver: panic in "+what, "from", from, "panic", p, "stack", string(debug.Stack()))
 	}
 }
 

@@ -45,6 +45,23 @@ const sendTimeout = 5 * time.Second
 // maxMessageSize limits the OpAMP messages in both directions.
 const maxMessageSize = 8 << 20
 
+// The limits of what the registry keeps for one agent: with 1000 agents,
+// the registry stays at about 1 GiB at most.
+const (
+	// maxUID is the longest instance uid (a UUID has 16 bytes).
+	maxUID = 32
+	// maxConfigBytes is the most bytes of effective config.
+	maxConfigBytes = 1 << 20
+	// maxComponents is the most component health entries.
+	maxComponents = 1000
+)
+
+// headerTimeout and maxHeaderBytes limit the HTTP request headers.
+const (
+	headerTimeout  = 10 * time.Second
+	maxHeaderBytes = 64 << 10
+)
+
 // Settings of the server.
 type Settings struct {
 	// Tokens, when set, are the bearer tokens that the agents must send.
@@ -64,7 +81,7 @@ type Server struct {
 	mu       sync.Mutex
 	agents   map[string]*entry
 	messages uint64
-	srv      server.OpAMPServer
+	srv      *http.Server
 	addr     string
 }
 
@@ -97,26 +114,40 @@ func New(set Settings) *Server {
 	return &Server{set: set, now: time.Now, agents: map[string]*entry{}}
 }
 
-// Start listens on addr; tc enables TLS when it is not nil.
+// Start listens on addr; tc enables TLS when it is not nil. The HTTP
+// server has a header timeout, thus slow clients cannot keep many
+// connections open without a request.
 func (s *Server) Start(addr string, tc *tls.Config) error {
+	handler, connCtx, err := server.New(logger{}).Attach(server.Settings{
+		Callbacks:      types.Callbacks{OnConnecting: s.onConnecting},
+		MaxMessageSize: maxMessageSize, EnableCompression: true,
+	})
+	if err != nil {
+		return fmt.Errorf("opamp: %w", err)
+	}
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", addr)
 	if err != nil {
 		return fmt.Errorf("opamp: %w", err)
 	}
-	srv := server.New(logger{})
-	err = srv.Start(server.StartSettings{
-		Settings: server.Settings{
-			Callbacks:      types.Callbacks{OnConnecting: s.onConnecting},
-			MaxMessageSize: maxMessageSize, EnableCompression: true,
-		},
-		Listener: ln, TLSConfig: tc,
-	})
-	if err != nil {
-		_ = ln.Close()
-		return fmt.Errorf("opamp: %w", err)
+	if a, ok := ln.Addr().(*net.TCPAddr); ok && len(s.set.Tokens) == 0 && !a.IP.IsLoopback() {
+		slog.Warn("opamp: no opamp.tokens: each client that can connect can show as an agent and get its remote config")
 	}
+	if tc != nil {
+		ln = tls.NewListener(ln, tc)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/opamp", handler)
+	hs := &http.Server{
+		Handler: mux, ConnContext: connCtx,
+		ReadHeaderTimeout: headerTimeout, IdleTimeout: httpIdle, MaxHeaderBytes: maxHeaderBytes,
+	}
+	go func() {
+		if err := hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Warn("opamp server", "err", err)
+		}
+	}()
 	s.mu.Lock()
-	s.srv, s.addr = srv, ln.Addr().String()
+	s.srv, s.addr = hs, ln.Addr().String()
 	s.mu.Unlock()
 	return nil
 }
@@ -146,7 +177,7 @@ func (s *Server) Stop(ctx context.Context) error {
 	if srv == nil {
 		return nil
 	}
-	return srv.Stop(ctx)
+	return srv.Shutdown(ctx)
 }
 
 // onConnecting checks the bearer token and gives each connection its
@@ -162,7 +193,7 @@ func (s *Server) onConnecting(r *http.Request) types.ConnectionResponse {
 	return types.ConnectionResponse{Accept: true, ConnectionCallbacks: types.ConnectionCallbacks{
 		OnConnected: func(_ context.Context, tc types.Connection) { c.c = tc },
 		OnMessage: func(_ context.Context, _ types.Connection, m *protobufs.AgentToServer) *protobufs.ServerToAgent {
-			return s.onMessage(c, m)
+			return s.handle(c, m)
 		},
 		OnConnectionClose: func(types.Connection) { s.closed(c) },
 	}}
@@ -196,6 +227,18 @@ func (s *Server) closed(c *conn) {
 			e.conn, e.Connected = nil, false
 		}
 	}
+}
+
+// handle refuses a message with a bad instance uid, else gives it to
+// onMessage.
+func (s *Server) handle(c *conn, m *protobufs.AgentToServer) *protobufs.ServerToAgent {
+	if n := len(m.GetInstanceUid()); n == 0 || n > maxUID {
+		return &protobufs.ServerToAgent{ErrorResponse: &protobufs.ServerErrorResponse{
+			Type:         protobufs.ServerErrorResponseType_ServerErrorResponseType_BadRequest,
+			ErrorMessage: fmt.Sprintf("instance_uid must have 1 to %d bytes", maxUID),
+		}}
+	}
+	return s.onMessage(c, m)
 }
 
 // onMessage updates the registry and answers with what waits for the
@@ -258,9 +301,12 @@ func (e *entry) update(m *protobufs.AgentToServer) {
 	if h := m.GetHealth(); h != nil {
 		hh := health(h)
 		e.Health, e.Components = &hh, components("", h, nil)
+		if len(e.Components) > maxComponents {
+			e.Components = e.Components[:maxComponents]
+		}
 	}
 	if ec := m.GetEffectiveConfig(); ec != nil {
-		e.EffectiveConfig = configFiles(ec.GetConfigMap())
+		e.EffectiveConfig = limitFiles(configFiles(ec.GetConfigMap()))
 	}
 	if st := m.GetRemoteConfigStatus(); st != nil {
 		e.RemoteConfigStatus = &RemoteConfigStatus{
