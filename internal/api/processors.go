@@ -9,19 +9,17 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
 
-func (s *Server) listProcessors(*http.Request) (any, error) {
-	return map[string]any{"processors": s.P.Processors().Status(), "contexts": transform.Contexts}, nil
+func (s *Server) listProcessors(*http.Request) (processorsAnswer, error) {
+	return processorsAnswer{Processors: s.P.Processors().Status(), Contexts: transform.Contexts}, nil
 }
 
-func (s *Server) updateProcessors(r *http.Request) (any, error) {
-	var body struct {
-		Processors []config.Processor `json:"processors"`
-	}
+func (s *Server) updateProcessors(r *http.Request) (processorsAnswer, error) {
+	var body processorsBody
 	if err := decode(r, &body); err != nil {
-		return nil, err
+		return processorsAnswer{}, err
 	}
 	if err := s.P.SetProcessors(body.Processors); err != nil {
-		return nil, badRequest(err)
+		return processorsAnswer{}, badRequest(err)
 	}
 	return s.listProcessors(r)
 }
@@ -57,25 +55,25 @@ func itemMaps(v *model.View) map[string]any {
 
 // previewProcessors runs a draft chain on captured items, one at a time,
 // without changing the live chain or the items.
-func (s *Server) previewProcessors(r *http.Request) (any, error) {
+func (s *Server) previewProcessors(r *http.Request) (previewResult, error) {
 	var b previewBody
 	if err := decode(r, &b); err != nil {
-		return nil, err
+		return previewResult{}, err
 	}
 	sig, err := model.ParseSignal(b.Signal)
 	if err != nil {
-		return nil, badRequest(err)
+		return previewResult{}, badRequest(err)
 	}
 	ch, err := transform.Compile(b.Processors)
 	if err != nil {
-		return nil, badRequest(err)
+		return previewResult{}, badRequest(err)
 	}
 	if b.Capture == "" {
 		b.Capture = capture.TailID(sig)
 	}
 	sess, err := s.P.Captures.Session(b.Capture)
 	if err != nil {
-		return nil, httpError{http.StatusNotFound, err.Error()}
+		return previewResult{}, httpError{http.StatusNotFound, err.Error()}
 	}
 	if b.Limit <= 0 || b.Limit > 200 {
 		b.Limit = 20

@@ -25,7 +25,7 @@ type simulateBody struct {
 }
 
 // simulateSampling runs tail_sampling policies on a capture's traces.
-func (s *Server) simulateSampling(r *http.Request) (any, error) {
+func (s *Server) simulateSampling(r *http.Request) (*sampling.Report, error) {
 	var b simulateBody
 	if err := decode(r, &b); err != nil {
 		return nil, err
@@ -68,7 +68,7 @@ type tailBody struct {
 	PoliciesYAML string          `json:"policies_yaml"`
 }
 
-func (s *Server) getSampling(*http.Request) (any, error) {
+func (s *Server) getSampling(*http.Request) (samplingBody, error) {
 	smp := s.P.Sampler()
 	b := samplingBody{}
 	if smp == nil {
@@ -80,28 +80,28 @@ func (s *Server) getSampling(*http.Request) (any, error) {
 	if t := cfg.Tail; t != nil {
 		y, err := yaml.Marshal(map[string]any{"policies": t.Policies})
 		if err != nil {
-			return nil, err
+			return samplingBody{}, err
 		}
 		b.Tail = &tailBody{DecisionWait: t.DecisionWait, NumTraces: t.NumTraces, PoliciesYAML: string(y)}
 	}
 	return b, nil
 }
 
-func (s *Server) updateSampling(r *http.Request) (any, error) {
+func (s *Server) updateSampling(r *http.Request) (samplingBody, error) {
 	var b samplingBody
 	if err := decode(r, &b); err != nil {
-		return nil, err
+		return samplingBody{}, err
 	}
 	cfg := config.Sampling{Head: b.Head}
 	if t := b.Tail; t != nil {
 		ps, err := sampling.PolicyMaps(t.PoliciesYAML)
 		if err != nil {
-			return nil, badRequest(err)
+			return samplingBody{}, badRequest(err)
 		}
 		cfg.Tail = &config.TailSampling{DecisionWait: t.DecisionWait, NumTraces: t.NumTraces, Policies: ps}
 	}
 	if err := s.P.SetSampling(cfg); err != nil {
-		return nil, badRequest(err)
+		return samplingBody{}, badRequest(err)
 	}
 	return s.getSampling(r)
 }

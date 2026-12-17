@@ -1,0 +1,6576 @@
+{
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "api.autosaveBody": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "api.capturesAnswer": {
+        "type": "object",
+        "properties": {
+          "captures": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/capture.Info"
+            }
+          }
+        },
+        "required": [
+          "captures"
+        ],
+        "additionalProperties": false
+      },
+      "api.configFileBody": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "writable": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "changed_on_disk": {
+            "type": "boolean"
+          },
+          "autosave": {
+            "type": "boolean"
+          },
+          "autosave_error": {
+            "type": "string"
+          },
+          "modified": {
+            "type": "boolean"
+          },
+          "diff": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/api.diffLine"
+            }
+          }
+        },
+        "required": [
+          "path",
+          "writable",
+          "changed_on_disk",
+          "autosave",
+          "modified",
+          "diff"
+        ],
+        "additionalProperties": false
+      },
+      "api.destinationsAnswer": {
+        "type": "object",
+        "properties": {
+          "destinations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/forwarder.Status"
+            }
+          },
+          "mode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "destinations",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "api.diffLine": {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "api.exprDiag": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "severity",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "api.fromCaptureAnswer": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "otlp": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "signal",
+          "items",
+          "otlp"
+        ],
+        "additionalProperties": false
+      },
+      "api.fromCaptureBody": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "type": "string"
+          },
+          "seqs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "trace_id": {
+            "type": "string"
+          },
+          "all": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "capture"
+        ],
+        "additionalProperties": false
+      },
+      "api.inspection": {
+        "type": "object",
+        "properties": {
+          "dropped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "queue_depth": {
+            "type": "integer"
+          },
+          "queue_capacity": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dropped",
+          "queue_depth",
+          "queue_capacity"
+        ],
+        "additionalProperties": false
+      },
+      "api.lintAnswer": {
+        "type": "object",
+        "properties": {
+          "diagnostics": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/lint.Diagnostic"
+            }
+          }
+        },
+        "required": [
+          "diagnostics"
+        ],
+        "additionalProperties": false
+      },
+      "api.lintCollectorBody": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "additionalProperties": false
+      },
+      "api.lintOTTLBody": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "exprs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "signal",
+          "context",
+          "exprs"
+        ],
+        "additionalProperties": false
+      },
+      "api.loadsAnswer": {
+        "type": "object",
+        "properties": {
+          "loads": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/loadgen.Status"
+            }
+          }
+        },
+        "required": [
+          "loads"
+        ],
+        "additionalProperties": false
+      },
+      "api.mapDest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "signals": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "health": {
+            "type": "string"
+          },
+          "sent_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dropped_requests": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "protocol",
+          "signals",
+          "disabled",
+          "health",
+          "sent_items",
+          "failed_items",
+          "dropped_requests"
+        ],
+        "additionalProperties": false
+      },
+      "api.metaAnswer": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "item_noun": {
+            "type": "string"
+          },
+          "fields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "ops": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "types": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "signal",
+          "item_noun",
+          "fields",
+          "ops",
+          "types"
+        ],
+        "additionalProperties": false
+      },
+      "api.okAnswer": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "api.ottlLintAnswer": {
+        "type": "object",
+        "properties": {
+          "diagnostics": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/api.exprDiag"
+            }
+          }
+        },
+        "required": [
+          "diagnostics"
+        ],
+        "additionalProperties": false
+      },
+      "api.overviewAnswer": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "started": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "signals": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/stats.Detail"
+            }
+          },
+          "destinations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/forwarder.Status"
+            }
+          },
+          "receivers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/receiver.Status"
+            }
+          },
+          "mode": {
+            "type": "string"
+          },
+          "captures": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/capture.Info"
+            }
+          },
+          "inspection": {
+            "$ref": "#/components/schemas/api.inspection"
+          }
+        },
+        "required": [
+          "version",
+          "revision",
+          "started",
+          "signals",
+          "destinations",
+          "receivers",
+          "mode",
+          "captures",
+          "inspection"
+        ],
+        "additionalProperties": false
+      },
+      "api.pipelineMap": {
+        "type": "object",
+        "properties": {
+          "flows": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/pipemap.Flow"
+            }
+          },
+          "overflow": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "destinations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/api.mapDest"
+            }
+          }
+        },
+        "required": [
+          "flows",
+          "overflow",
+          "destinations"
+        ],
+        "additionalProperties": false
+      },
+      "api.previewBody": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "processors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "signal": {
+                  "type": "string"
+                },
+                "context": {
+                  "type": "string"
+                },
+                "statements": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "conditions": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "disabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "type",
+                "signal"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "capture": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "q": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "signal",
+          "processors",
+          "capture",
+          "limit",
+          "q"
+        ],
+        "additionalProperties": false
+      },
+      "api.previewItem": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "before": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": true
+          },
+          "after": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": true
+          },
+          "dropped": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "before",
+          "dropped"
+        ],
+        "additionalProperties": false
+      },
+      "api.previewResult": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/api.previewItem"
+            }
+          },
+          "processors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/transform.StepStatus"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "processors"
+        ],
+        "additionalProperties": false
+      },
+      "api.processorsAnswer": {
+        "type": "object",
+        "properties": {
+          "processors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/transform.StepStatus"
+            }
+          },
+          "contexts": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "processors",
+          "contexts"
+        ],
+        "additionalProperties": false
+      },
+      "api.processorsBody": {
+        "type": "object",
+        "properties": {
+          "processors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "signal": {
+                  "type": "string"
+                },
+                "context": {
+                  "type": "string"
+                },
+                "statements": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "conditions": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "disabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "type",
+                "signal"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "processors"
+        ],
+        "additionalProperties": false
+      },
+      "api.receiversAnswer": {
+        "type": "object",
+        "properties": {
+          "receivers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/receiver.Status"
+            }
+          }
+        },
+        "required": [
+          "receivers"
+        ],
+        "additionalProperties": false
+      },
+      "api.redactAnswer": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "signal": {
+                "type": "string"
+              },
+              "context": {
+                "type": "string"
+              },
+              "statements": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "conditions": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "disabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "type",
+              "signal"
+            ],
+            "additionalProperties": false
+          },
+          "added": {
+            "type": "boolean"
+          },
+          "processors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/transform.StepStatus"
+            }
+          }
+        },
+        "required": [
+          "step",
+          "added",
+          "processors"
+        ],
+        "additionalProperties": false
+      },
+      "api.replaysAnswer": {
+        "type": "object",
+        "properties": {
+          "replays": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/replay.Status"
+            }
+          }
+        },
+        "required": [
+          "replays"
+        ],
+        "additionalProperties": false
+      },
+      "api.requestsAnswer": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/flow.Request"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "additionalProperties": false
+      },
+      "api.resultsAnswer": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/compose.Result"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "additionalProperties": false
+      },
+      "api.samplingBody": {
+        "type": "object",
+        "properties": {
+          "head": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.HeadSampling"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/api.tailBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/sampling.Stats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "head",
+          "tail"
+        ],
+        "additionalProperties": false
+      },
+      "api.saveBody": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "force"
+        ],
+        "additionalProperties": false
+      },
+      "api.settingsBody": {
+        "type": "object",
+        "properties": {
+          "response_mode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "response_mode"
+        ],
+        "additionalProperties": false
+      },
+      "api.simulateBody": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "type": "string"
+          },
+          "policies": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "only": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "capture",
+          "policies",
+          "limit",
+          "only"
+        ],
+        "additionalProperties": false
+      },
+      "api.tailBody": {
+        "type": "object",
+        "properties": {
+          "decision_wait": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          },
+          "num_traces": {
+            "type": "integer"
+          },
+          "policies_yaml": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_wait",
+          "num_traces",
+          "policies_yaml"
+        ],
+        "additionalProperties": false
+      },
+      "api.templateAnswer": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "otlp": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "signal",
+          "otlp"
+        ],
+        "additionalProperties": false
+      },
+      "api.traceAnswer": {
+        "type": "object",
+        "properties": {
+          "trace_id": {
+            "type": "string"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/capture.Record"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "trace_id",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "capture.Info": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "match": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/capture.Rule"
+            }
+          },
+          "any": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/capture.Rule"
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/capture.Limits"
+          },
+          "sampling": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/capture.Sampling"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "persist": {
+            "type": "boolean"
+          },
+          "tail": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "buffered": {
+            "type": "integer"
+          },
+          "capacity": {
+            "type": "integer"
+          },
+          "matched": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stored": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kept_ratio": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "signal",
+          "limits",
+          "tail",
+          "created",
+          "buffered",
+          "capacity",
+          "matched",
+          "stored",
+          "skipped",
+          "kept_ratio"
+        ],
+        "additionalProperties": false
+      },
+      "capture.Limits": {
+        "type": "object",
+        "properties": {
+          "max_items": {
+            "type": "integer"
+          },
+          "stop_when_full": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "capture.Page": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/capture.Record"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "next_before": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "capture.Record": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "captured": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "error": {
+            "type": "boolean"
+          },
+          "trace_id": {
+            "type": "string"
+          },
+          "exemplar_trace_ids": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "sample_ratio": {
+            "type": "number"
+          },
+          "resource": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": true
+          },
+          "scope": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": true
+          },
+          "item": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": true
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/flow.Request"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "seq",
+          "captured",
+          "signal",
+          "service",
+          "name",
+          "type",
+          "error",
+          "sample_ratio",
+          "resource",
+          "scope",
+          "item"
+        ],
+        "additionalProperties": false
+      },
+      "capture.Rule": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "values": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "field",
+          "op"
+        ],
+        "additionalProperties": false
+      },
+      "capture.Sampling": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "percent": {
+            "type": "number"
+          },
+          "per_second": {
+            "type": "number"
+          },
+          "burst": {
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "max_per_key": {
+            "type": "integer"
+          },
+          "window": {
+            "type": "string"
+          },
+          "max_items_per_request": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "cardinality.Attribute": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "resource": {
+            "type": "boolean"
+          },
+          "distinct": {
+            "type": "integer"
+          },
+          "capped": {
+            "type": "boolean"
+          },
+          "top": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/cardinality.Value"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "resource",
+          "distinct",
+          "capped",
+          "top"
+        ],
+        "additionalProperties": false
+      },
+      "cardinality.Detail": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "series": {
+            "type": "integer"
+          },
+          "series_capped": {
+            "type": "boolean"
+          },
+          "attributes": {
+            "type": "integer"
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "keys": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/cardinality.Attribute"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "points",
+          "series",
+          "series_capped",
+          "attributes",
+          "last_seen",
+          "keys"
+        ],
+        "additionalProperties": false
+      },
+      "cardinality.Overview": {
+        "type": "object",
+        "properties": {
+          "metrics": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "series": {
+                  "type": "integer"
+                },
+                "series_capped": {
+                  "type": "boolean"
+                },
+                "attributes": {
+                  "type": "integer"
+                },
+                "last_seen": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "name",
+                "type",
+                "points",
+                "series",
+                "series_capped",
+                "attributes",
+                "last_seen"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "dropped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "metrics",
+          "dropped",
+          "since"
+        ],
+        "additionalProperties": false
+      },
+      "cardinality.Value": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "value",
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "checks.Issue": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "example": {
+            "type": "string"
+          },
+          "services": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "max": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_seen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "rule",
+          "level",
+          "where",
+          "subject",
+          "detail",
+          "example",
+          "services",
+          "count",
+          "first_seen",
+          "last_seen"
+        ],
+        "additionalProperties": false
+      },
+      "checks.Report": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/checks.Issue"
+            }
+          },
+          "checked": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "overflow": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "issues",
+          "checked",
+          "overflow"
+        ],
+        "additionalProperties": false
+      },
+      "clockskew.Report": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/config.ClockSkew"
+          },
+          "sources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/clockskew.Source"
+            }
+          },
+          "no_time": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "overflow": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "settings",
+          "sources",
+          "no_time",
+          "overflow"
+        ],
+        "additionalProperties": false
+      },
+      "clockskew.Source": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ahead": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "late": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "min_offset_ms": {
+            "type": "integer"
+          },
+          "max_offset_ms": {
+            "type": "integer"
+          },
+          "avg_offset_ms": {
+            "type": "integer"
+          },
+          "example": {
+            "type": "string"
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "signal",
+          "service",
+          "status",
+          "items",
+          "ahead",
+          "late",
+          "min_offset_ms",
+          "max_offset_ms",
+          "avg_offset_ms",
+          "example",
+          "last_seen"
+        ],
+        "additionalProperties": false
+      },
+      "compose.Attempt": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "rejected": {
+            "type": "integer"
+          },
+          "partial_message": {
+            "type": "string"
+          },
+          "latency_ms": {
+            "type": "number"
+          },
+          "response_body": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "seq",
+          "destination",
+          "state",
+          "latency_ms"
+        ],
+        "additionalProperties": false
+      },
+      "compose.Edits": {
+        "type": "object",
+        "properties": {
+          "shift_to_now": {
+            "type": "boolean"
+          },
+          "new_ids": {
+            "type": "boolean"
+          },
+          "set_resource": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "compose.Result": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "headers": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "attempts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/compose.Attempt"
+            }
+          },
+          "body": {
+            "type": "string"
+          },
+          "reproduce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "origin",
+          "signal",
+          "route",
+          "target",
+          "items",
+          "bytes",
+          "attempts",
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "compose.Target": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "config.ClockSkew": {
+        "type": "object",
+        "properties": {
+          "future_tolerance": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          },
+          "max_delay": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          }
+        },
+        "required": [
+          "future_tolerance",
+          "max_delay"
+        ],
+        "additionalProperties": false
+      },
+      "config.Destination": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "loadbalance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.LoadBalance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "signals": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "primary": {
+            "type": "boolean"
+          },
+          "tls": {
+            "$ref": "#/components/schemas/config.TLS"
+          },
+          "headers": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "forward_headers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "compression": {
+            "type": "string"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          },
+          "queue": {
+            "$ref": "#/components/schemas/config.Queue"
+          },
+          "retry": {
+            "$ref": "#/components/schemas/config.Retry"
+          },
+          "faults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.Faults"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kafka": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "brokers": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "topics": {
+                "$ref": "#/components/schemas/config.KafkaTopics"
+              },
+              "encoding": {
+                "type": "string"
+              },
+              "client_id": {
+                "type": "string"
+              },
+              "tls": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/config.TLS"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sasl": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/config.KafkaSASL"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "brokers",
+              "topics",
+              "encoding"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name",
+          "disabled",
+          "endpoint",
+          "protocol",
+          "signals",
+          "primary",
+          "tls",
+          "headers",
+          "forward_headers",
+          "compression",
+          "timeout",
+          "queue",
+          "retry"
+        ],
+        "additionalProperties": false
+      },
+      "config.Duplicates": {
+        "type": "object",
+        "properties": {
+          "window": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          },
+          "max_items": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window",
+          "max_items"
+        ],
+        "additionalProperties": false
+      },
+      "config.Faults": {
+        "type": "object",
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          },
+          "latency": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          },
+          "jitter": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          },
+          "error_percent": {
+            "type": "number"
+          },
+          "error_code": {
+            "type": "string"
+          },
+          "timeout_percent": {
+            "type": "number"
+          },
+          "partial_percent": {
+            "type": "number"
+          },
+          "partial_rejected": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "config.HeadSampling": {
+        "type": "object",
+        "properties": {
+          "sampling_percentage": {
+            "type": "number"
+          },
+          "hash_salt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sampling_percentage"
+        ],
+        "additionalProperties": false
+      },
+      "config.KafkaReceiver": {
+        "type": "object",
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          },
+          "brokers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "topics": {
+            "$ref": "#/components/schemas/config.KafkaTopics"
+          },
+          "encoding": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "tls": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.TLS"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sasl": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.KafkaSASL"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "group_id": {
+            "type": "string"
+          },
+          "initial_offset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "brokers",
+          "topics",
+          "encoding",
+          "group_id",
+          "initial_offset"
+        ],
+        "additionalProperties": false
+      },
+      "config.KafkaSASL": {
+        "type": "object",
+        "properties": {
+          "mechanism": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mechanism",
+          "username",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "config.KafkaTopics": {
+        "type": "object",
+        "properties": {
+          "traces": {
+            "type": "string"
+          },
+          "metrics": {
+            "type": "string"
+          },
+          "logs": {
+            "type": "string"
+          },
+          "all": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "config.Limits": {
+        "type": "object",
+        "properties": {
+          "max_request_size": {
+            "type": "string",
+            "description": "a size, for example 512KiB or 16MiB"
+          },
+          "max_attribute_name_length": {
+            "type": "integer"
+          },
+          "max_attribute_value_length": {
+            "type": "integer"
+          },
+          "max_attributes": {
+            "type": "integer"
+          },
+          "max_metric_labels": {
+            "type": "integer"
+          },
+          "max_log_body_size": {
+            "type": "string",
+            "description": "a size, for example 512KiB or 16MiB"
+          }
+        },
+        "additionalProperties": false
+      },
+      "config.Listener": {
+        "type": "object",
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          },
+          "listen": {
+            "type": "string"
+          },
+          "max_request_mib": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "disabled",
+          "listen",
+          "max_request_mib"
+        ],
+        "additionalProperties": false
+      },
+      "config.LoadBalance": {
+        "type": "object",
+        "properties": {
+          "endpoints": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "dns": {
+            "type": "string"
+          },
+          "dns_interval": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          },
+          "routing": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "config.Queue": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "integer"
+          },
+          "workers": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size",
+          "workers"
+        ],
+        "additionalProperties": false
+      },
+      "config.Retry": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "initial": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          },
+          "max": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          },
+          "max_elapsed": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          }
+        },
+        "required": [
+          "enabled",
+          "initial",
+          "max",
+          "max_elapsed"
+        ],
+        "additionalProperties": false
+      },
+      "config.TLS": {
+        "type": "object",
+        "properties": {
+          "insecure": {
+            "type": "boolean"
+          },
+          "ca_file": {
+            "type": "string"
+          },
+          "cert_file": {
+            "type": "string"
+          },
+          "key_file": {
+            "type": "string"
+          },
+          "insecure_skip_verify": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "insecure",
+          "ca_file",
+          "cert_file",
+          "key_file",
+          "insecure_skip_verify"
+        ],
+        "additionalProperties": false
+      },
+      "conntest.Cert": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "dns_names": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "not_before": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "not_after": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "subject",
+          "issuer",
+          "not_before",
+          "not_after"
+        ],
+        "additionalProperties": false
+      },
+      "conntest.Report": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "steps": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/conntest.Step"
+            }
+          }
+        },
+        "required": [
+          "destination",
+          "ok",
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "conntest.Step": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "ms": {
+            "type": "number"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "tls": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/conntest.TLSInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "target",
+          "status",
+          "ms"
+        ],
+        "additionalProperties": false
+      },
+      "conntest.TLSInfo": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "cipher": {
+            "type": "string"
+          },
+          "server_name": {
+            "type": "string"
+          },
+          "alpn": {
+            "type": "string"
+          },
+          "client_cert_requested": {
+            "type": "boolean"
+          },
+          "client_cert_sent": {
+            "type": "boolean"
+          },
+          "chain": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/conntest.Cert"
+            }
+          }
+        },
+        "required": [
+          "version",
+          "cipher",
+          "server_name",
+          "client_cert_requested",
+          "client_cert_sent",
+          "chain"
+        ],
+        "additionalProperties": false
+      },
+      "duplicates.Report": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/config.Duplicates"
+          },
+          "sources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/duplicates.Source"
+            }
+          },
+          "remembered": {
+            "type": "integer"
+          },
+          "forgotten": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "overflow": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "settings",
+          "sources",
+          "remembered",
+          "forgotten",
+          "overflow"
+        ],
+        "additionalProperties": false
+      },
+      "duplicates.Source": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "duplicates": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "same_request": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "example": {
+            "type": "string"
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "signal",
+          "service",
+          "items",
+          "duplicates",
+          "same_request",
+          "example",
+          "last_seen"
+        ],
+        "additionalProperties": false
+      },
+      "flow.DestResult": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "rejected": {
+            "type": "integer"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "latency_ms": {
+            "type": "number"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "destination",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "flow.Request": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "signal": {
+            "type": "string"
+          },
+          "received": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "transport": {
+            "type": "string"
+          },
+          "peer": {
+            "type": "string"
+          },
+          "user_agent": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "forwarded_items": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "headers": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string"
+          },
+          "destinations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/flow.DestResult"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "signal",
+          "received",
+          "transport",
+          "bytes",
+          "items",
+          "status",
+          "destinations"
+        ],
+        "additionalProperties": false
+      },
+      "forwarder.DestHistograms": {
+        "type": "object",
+        "properties": {
+          "latency_seconds": {
+            "$ref": "#/components/schemas/forwarder.Histogram"
+          },
+          "payload_bytes": {
+            "$ref": "#/components/schemas/forwarder.Histogram"
+          },
+          "batch_items": {
+            "$ref": "#/components/schemas/forwarder.Histogram"
+          }
+        },
+        "required": [
+          "latency_seconds",
+          "payload_bytes",
+          "batch_items"
+        ],
+        "additionalProperties": false
+      },
+      "forwarder.Histogram": {
+        "type": "object",
+        "properties": {
+          "bounds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "counts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sum": {
+            "type": "number"
+          },
+          "p50": {
+            "type": "number"
+          },
+          "p95": {
+            "type": "number"
+          },
+          "p99": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "bounds",
+          "counts",
+          "count",
+          "sum",
+          "p50",
+          "p95",
+          "p99"
+        ],
+        "additionalProperties": false
+      },
+      "forwarder.Status": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/config.Destination"
+          },
+          "queue_depth": {
+            "type": "integer"
+          },
+          "queue_capacity": {
+            "type": "integer"
+          },
+          "in_flight": {
+            "type": "integer"
+          },
+          "sent_requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed_requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dropped_requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "retries": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sent_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rejected_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "avg_latency_ms": {
+            "type": "number"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "last_error_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "last_ok_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "health": {
+            "type": "string"
+          },
+          "backends": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "histograms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/forwarder.DestHistograms"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "config",
+          "queue_depth",
+          "queue_capacity",
+          "in_flight",
+          "sent_requests",
+          "failed_requests",
+          "dropped_requests",
+          "retries",
+          "sent_items",
+          "failed_items",
+          "rejected_items",
+          "avg_latency_ms",
+          "health"
+        ],
+        "additionalProperties": false
+      },
+      "lint.Diagnostic": {
+        "type": "object",
+        "properties": {
+          "severity": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "col": {
+            "type": "integer"
+          },
+          "end_line": {
+            "type": "integer"
+          },
+          "end_col": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "severity",
+          "message",
+          "line",
+          "col",
+          "end_line",
+          "end_col"
+        ],
+        "additionalProperties": false
+      },
+      "loadgen.Spec": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "otlp": {
+            "type": "string"
+          },
+          "edits": {
+            "$ref": "#/components/schemas/compose.Edits"
+          },
+          "target": {
+            "$ref": "#/components/schemas/compose.Target"
+          },
+          "route": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "integer"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "duration_s": {
+            "type": "number"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "workers": {
+            "type": "integer"
+          },
+          "capture": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "signal",
+          "otlp",
+          "edits",
+          "target",
+          "route",
+          "repeat",
+          "origin",
+          "rate"
+        ],
+        "additionalProperties": false
+      },
+      "loadgen.Status": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/loadgen.Spec"
+          },
+          "state": {
+            "type": "string"
+          },
+          "started": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sent": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "rate_actual": {
+            "type": "number"
+          },
+          "latency_avg_ms": {
+            "type": "number"
+          },
+          "latency_max_ms": {
+            "type": "number"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "spec",
+          "state",
+          "started",
+          "sent",
+          "errors",
+          "items",
+          "bytes",
+          "rate_actual",
+          "latency_avg_ms",
+          "latency_max_ms"
+        ],
+        "additionalProperties": false
+      },
+      "pii.Finding": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "example": {
+            "type": "string"
+          },
+          "services": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_seen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "kind",
+          "level",
+          "where",
+          "key",
+          "example",
+          "services",
+          "count",
+          "first_seen",
+          "last_seen"
+        ],
+        "additionalProperties": false
+      },
+      "pii.Report": {
+        "type": "object",
+        "properties": {
+          "findings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/pii.Finding"
+            }
+          },
+          "scanned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "overflow": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "findings",
+          "scanned",
+          "overflow"
+        ],
+        "additionalProperties": false
+      },
+      "pii.Target": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "signal",
+          "where",
+          "key",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "pipemap.Flow": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "sdk": {
+            "type": "string"
+          },
+          "agent": {
+            "type": "string"
+          },
+          "peer": {
+            "type": "string"
+          },
+          "transport": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rate": {
+            "type": "number"
+          },
+          "first_seen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "signal",
+          "service",
+          "transport",
+          "items",
+          "requests",
+          "rate",
+          "first_seen",
+          "last_seen",
+          "active"
+        ],
+        "additionalProperties": false
+      },
+      "receiver.Status": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/config.Listener"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "address": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "since": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "kafka": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.KafkaReceiver"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "config",
+          "running"
+        ],
+        "additionalProperties": false
+      },
+      "replay.Spec": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "speed": {
+            "type": "number"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "time_shift": {
+            "type": "boolean"
+          },
+          "new_ids": {
+            "type": "boolean"
+          },
+          "loops": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capture",
+          "speed",
+          "loops"
+        ],
+        "additionalProperties": false
+      },
+      "replay.Status": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/replay.Spec"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "started": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "pass": {
+            "type": "integer"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "spec",
+          "signal",
+          "state",
+          "started",
+          "total",
+          "pass",
+          "requests",
+          "items",
+          "errors"
+        ],
+        "additionalProperties": false
+      },
+      "sampling.PolicyStats": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "decisions": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "decisions"
+        ],
+        "additionalProperties": false
+      },
+      "sampling.Report": {
+        "type": "object",
+        "properties": {
+          "traces": {
+            "type": "integer"
+          },
+          "spans": {
+            "type": "integer"
+          },
+          "sampled_traces": {
+            "type": "integer"
+          },
+          "sampled_spans": {
+            "type": "integer"
+          },
+          "policies": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/sampling.PolicyStats"
+            }
+          },
+          "warnings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/sampling.TraceResult"
+            }
+          }
+        },
+        "required": [
+          "traces",
+          "spans",
+          "sampled_traces",
+          "sampled_spans",
+          "policies",
+          "warnings",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "sampling.Stats": {
+        "type": "object",
+        "properties": {
+          "head_kept_spans": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "head_dropped_spans": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tail_kept_traces": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tail_dropped_traces": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tail_kept_spans": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tail_dropped_spans": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tail_buffered": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "head_kept_spans",
+          "head_dropped_spans",
+          "tail_kept_traces",
+          "tail_dropped_traces",
+          "tail_kept_spans",
+          "tail_dropped_spans",
+          "tail_buffered"
+        ],
+        "additionalProperties": false
+      },
+      "sampling.TraceResult": {
+        "type": "object",
+        "properties": {
+          "trace_id": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          },
+          "spans": {
+            "type": "integer"
+          },
+          "duration_ms": {
+            "type": "integer"
+          },
+          "sampled": {
+            "type": "boolean"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "decisions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "trace_id",
+          "service",
+          "root",
+          "spans",
+          "duration_ms",
+          "sampled",
+          "partial",
+          "decisions"
+        ],
+        "additionalProperties": false
+      },
+      "stats.AttrKey": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "values": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/stats.Count"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "count",
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "stats.Attributes": {
+        "type": "object",
+        "properties": {
+          "resource": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/stats.AttrKey"
+            }
+          },
+          "item": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/stats.AttrKey"
+            }
+          }
+        },
+        "required": [
+          "resource",
+          "item"
+        ],
+        "additionalProperties": false
+      },
+      "stats.Count": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "stats.Detail": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "item_noun": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rejected": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "by_transport": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_seen": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "requests_per_sec": {
+            "type": "number"
+          },
+          "items_per_sec": {
+            "type": "number"
+          },
+          "bytes_per_sec": {
+            "type": "number"
+          },
+          "history": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/stats.Point"
+            }
+          },
+          "top_names": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/stats.Count"
+            }
+          },
+          "top_services": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/stats.Count"
+            }
+          },
+          "types": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/stats.Count"
+            }
+          }
+        },
+        "required": [
+          "signal",
+          "item_noun",
+          "requests",
+          "items",
+          "bytes",
+          "error_items",
+          "rejected",
+          "by_transport",
+          "requests_per_sec",
+          "items_per_sec",
+          "bytes_per_sec",
+          "history",
+          "top_names",
+          "top_services",
+          "types"
+        ],
+        "additionalProperties": false
+      },
+      "stats.Point": {
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "integer"
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "t",
+          "requests",
+          "items",
+          "bytes",
+          "errors"
+        ],
+        "additionalProperties": false
+      },
+      "transform.StepStatus": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "statements": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "conditions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dropped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "signal",
+          "items",
+          "dropped",
+          "errors"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "info": {
+    "description": "The REST API of the OTEL swissknife UI. Errors have the form {\"error\": \"...\"}.",
+    "title": "OTEL swissknife API",
+    "version": "dev"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/-/reload": {
+      "post": {
+        "operationId": "postReload",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read the config file again (config.reload)"
+      }
+    },
+    "/api/v1/captures": {
+      "get": {
+        "operationId": "getCaptures",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "signal",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.capturesAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the captures and the live tails"
+      },
+      "post": {
+        "operationId": "postCaptures",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "signal": {
+                    "type": "string"
+                  },
+                  "match": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "$ref": "#/components/schemas/capture.Rule"
+                    }
+                  },
+                  "any": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "$ref": "#/components/schemas/capture.Rule"
+                    }
+                  },
+                  "limits": {
+                    "$ref": "#/components/schemas/capture.Limits"
+                  },
+                  "sampling": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/capture.Sampling"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "persist": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "signal",
+                  "limits"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/capture.Info"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Make a capture"
+      }
+    },
+    "/api/v1/captures/{id}": {
+      "delete": {
+        "operationId": "deleteCapturesId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Remove a capture"
+      },
+      "get": {
+        "operationId": "getCapturesId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/capture.Info"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get a capture"
+      },
+      "put": {
+        "operationId": "putCapturesId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "signal": {
+                    "type": "string"
+                  },
+                  "match": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "$ref": "#/components/schemas/capture.Rule"
+                    }
+                  },
+                  "any": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "$ref": "#/components/schemas/capture.Rule"
+                    }
+                  },
+                  "limits": {
+                    "$ref": "#/components/schemas/capture.Limits"
+                  },
+                  "sampling": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/capture.Sampling"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "persist": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "signal",
+                  "limits"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/capture.Info"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Change a capture"
+      }
+    },
+    "/api/v1/captures/{id}/export": {
+      "get": {
+        "operationId": "getCapturesIdExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Download the items of a capture as JSON lines"
+      }
+    },
+    "/api/v1/captures/{id}/items": {
+      "get": {
+        "operationId": "getCapturesIdItems",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trace_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "errors",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/capture.Page"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Find captured items, newest first"
+      }
+    },
+    "/api/v1/captures/{id}/items/{seq}": {
+      "get": {
+        "operationId": "getCapturesIdItemsSeq",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seq",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/capture.Record"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get one captured item with its request"
+      }
+    },
+    "/api/v1/captures/{id}/{action}": {
+      "post": {
+        "operationId": "postCapturesIdAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/capture.Info"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Pause, resume or clear a capture (action: pause, resume, clear)"
+      }
+    },
+    "/api/v1/cardinality": {
+      "delete": {
+        "operationId": "deleteCardinality",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Remove the cardinality data"
+      },
+      "get": {
+        "operationId": "getCardinality",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cardinality.Overview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the metrics by series count"
+      }
+    },
+    "/api/v1/cardinality/metric": {
+      "get": {
+        "operationId": "getCardinalityMetric",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cardinality.Detail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the attributes and top values of one metric"
+      }
+    },
+    "/api/v1/checks/{signal}": {
+      "delete": {
+        "operationId": "deleteChecksSignal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Remove the check findings of a signal"
+      },
+      "get": {
+        "operationId": "getChecksSignal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/checks.Report"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the check findings of a signal"
+      }
+    },
+    "/api/v1/clockskew": {
+      "delete": {
+        "operationId": "deleteClockskew",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Remove the clock-skew findings"
+      },
+      "get": {
+        "operationId": "getClockskew",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "signal",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/clockskew.Report"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the services with a clock skew"
+      }
+    },
+    "/api/v1/clockskew/settings": {
+      "put": {
+        "operationId": "putClockskewSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/config.ClockSkew"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/config.ClockSkew"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Set the clock-skew thresholds"
+      }
+    },
+    "/api/v1/compose/from-capture": {
+      "post": {
+        "operationId": "postComposeFromCapture",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.fromCaptureBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.fromCaptureAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get captured items as OTLP/JSON to edit and send"
+      }
+    },
+    "/api/v1/compose/results": {
+      "get": {
+        "operationId": "getComposeResults",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.resultsAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the newest Composer sends"
+      }
+    },
+    "/api/v1/compose/send": {
+      "post": {
+        "operationId": "postComposeSend",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "signal": {
+                    "type": "string"
+                  },
+                  "otlp": {
+                    "type": "string"
+                  },
+                  "edits": {
+                    "$ref": "#/components/schemas/compose.Edits"
+                  },
+                  "target": {
+                    "$ref": "#/components/schemas/compose.Target"
+                  },
+                  "route": {
+                    "type": "string"
+                  },
+                  "repeat": {
+                    "type": "integer"
+                  },
+                  "origin": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "signal",
+                  "otlp",
+                  "edits",
+                  "target",
+                  "route",
+                  "repeat",
+                  "origin"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/compose.Result"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Send an OTLP/JSON request to a destination or through the proxy"
+      }
+    },
+    "/api/v1/compose/template": {
+      "get": {
+        "operationId": "getComposeTemplate",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "signal",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.templateAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get a Composer template as OTLP/JSON"
+      }
+    },
+    "/api/v1/compose/templates": {
+      "get": {
+        "operationId": "getComposeTemplates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "additionalProperties": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the Composer templates of each signal"
+      }
+    },
+    "/api/v1/config": {
+      "get": {
+        "operationId": "getConfig",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "download",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/yaml": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get the live config as YAML, with secrets redacted"
+      }
+    },
+    "/api/v1/config/autosave": {
+      "put": {
+        "operationId": "putConfigAutosave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.autosaveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.configFileBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Turn autosave on or off"
+      }
+    },
+    "/api/v1/config/file": {
+      "get": {
+        "operationId": "getConfigFile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.configFileBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the config file status and the diff against the live config"
+      }
+    },
+    "/api/v1/config/reload": {
+      "post": {
+        "operationId": "postConfigReload",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.configFileBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Read the config file again"
+      }
+    },
+    "/api/v1/config/save": {
+      "post": {
+        "operationId": "postConfigSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.saveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.configFileBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Save the live config to the file"
+      }
+    },
+    "/api/v1/destinations": {
+      "get": {
+        "operationId": "getDestinations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.destinationsAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the destinations and the answer mode"
+      },
+      "post": {
+        "operationId": "postDestinations",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/config.Destination"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/forwarder.Status"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Add a black hole destination"
+      }
+    },
+    "/api/v1/destinations/{name}": {
+      "delete": {
+        "operationId": "deleteDestinationsName",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Remove a destination"
+      },
+      "put": {
+        "operationId": "putDestinationsName",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/config.Destination"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/forwarder.Status"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Change a destination (not its address or credentials)"
+      }
+    },
+    "/api/v1/destinations/{name}/test": {
+      "post": {
+        "operationId": "postDestinationsNameTest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/conntest.Report"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Test the connection to a destination, step by step"
+      }
+    },
+    "/api/v1/destinations/{name}/{action}": {
+      "post": {
+        "operationId": "postDestinationsNameAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Enable or disable a destination (action: enable, disable)"
+      }
+    },
+    "/api/v1/duplicates": {
+      "delete": {
+        "operationId": "deleteDuplicates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Remove the duplicate findings"
+      },
+      "get": {
+        "operationId": "getDuplicates",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "signal",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/duplicates.Report"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the services that send duplicates"
+      }
+    },
+    "/api/v1/duplicates/settings": {
+      "put": {
+        "operationId": "putDuplicatesSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/config.Duplicates"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/config.Duplicates"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Set the duplicate detector"
+      }
+    },
+    "/api/v1/limits": {
+      "get": {
+        "operationId": "getLimits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/config.Limits"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the backend limits"
+      },
+      "put": {
+        "operationId": "putLimits",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/config.Limits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/config.Limits"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Set the backend limits"
+      }
+    },
+    "/api/v1/lint/collector": {
+      "post": {
+        "operationId": "postLintCollector",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.lintCollectorBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.lintAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Check a Collector config"
+      }
+    },
+    "/api/v1/lint/ottl": {
+      "post": {
+        "operationId": "postLintOttl",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.lintOTTLBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.ottlLintAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Check OTTL statements or conditions"
+      }
+    },
+    "/api/v1/loads": {
+      "get": {
+        "operationId": "getLoads",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.loadsAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the load-generator runs"
+      },
+      "post": {
+        "operationId": "postLoads",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/loadgen.Spec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/loadgen.Status"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Start a load-generator run"
+      }
+    },
+    "/api/v1/loads/{id}": {
+      "get": {
+        "operationId": "getLoadsId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/loadgen.Status"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get a load-generator run"
+      }
+    },
+    "/api/v1/loads/{id}/stop": {
+      "post": {
+        "operationId": "postLoadsIdStop",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/loadgen.Status"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Stop a load-generator run"
+      }
+    },
+    "/api/v1/map": {
+      "delete": {
+        "operationId": "deleteMap",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Remove the pipeline map data"
+      },
+      "get": {
+        "operationId": "getMap",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "signal",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.pipelineMap"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the pipeline map"
+      }
+    },
+    "/api/v1/meta/{signal}": {
+      "get": {
+        "operationId": "getMetaSignal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.metaAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the filter fields, operators and item types of a signal"
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "operationId": "getOpenapiJson",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get this OpenAPI document"
+      }
+    },
+    "/api/v1/pii/redact": {
+      "post": {
+        "operationId": "postPiiRedact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pii.Target"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.redactAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Add a transform step that redacts one finding"
+      }
+    },
+    "/api/v1/pii/{signal}": {
+      "delete": {
+        "operationId": "deletePiiSignal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Remove the PII findings of a signal"
+      },
+      "get": {
+        "operationId": "getPiiSignal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pii.Report"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the PII findings of a signal"
+      }
+    },
+    "/api/v1/processors": {
+      "get": {
+        "operationId": "getProcessors",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.processorsAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the transform and filter steps"
+      },
+      "put": {
+        "operationId": "putProcessors",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.processorsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.processorsAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Set the transform and filter steps"
+      }
+    },
+    "/api/v1/processors/preview": {
+      "post": {
+        "operationId": "postProcessorsPreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.previewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.previewResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Test transform and filter steps on captured items"
+      }
+    },
+    "/api/v1/receivers": {
+      "get": {
+        "operationId": "getReceivers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.receiversAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the receivers"
+      }
+    },
+    "/api/v1/receivers/{kind}": {
+      "put": {
+        "operationId": "putReceiversKind",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/config.Listener"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.receiversAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Change a receiver, not its address (Kafka: a config.KafkaReceiver body)"
+      }
+    },
+    "/api/v1/receivers/{kind}/{action}": {
+      "post": {
+        "operationId": "postReceiversKindAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.receiversAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Enable or disable a receiver (action: enable, disable)"
+      }
+    },
+    "/api/v1/replays": {
+      "get": {
+        "operationId": "getReplays",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.replaysAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the replays"
+      },
+      "post": {
+        "operationId": "postReplays",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/replay.Spec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/replay.Status"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Start a replay of a capture"
+      }
+    },
+    "/api/v1/replays/{id}": {
+      "get": {
+        "operationId": "getReplaysId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/replay.Status"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get a replay"
+      }
+    },
+    "/api/v1/replays/{id}/stop": {
+      "post": {
+        "operationId": "postReplaysIdStop",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/replay.Status"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Stop a replay"
+      }
+    },
+    "/api/v1/requests/{signal}": {
+      "delete": {
+        "operationId": "deleteRequestsSignal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Remove the request records"
+      },
+      "get": {
+        "operationId": "getRequestsSignal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.requestsAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the newest request records"
+      }
+    },
+    "/api/v1/sampling": {
+      "get": {
+        "operationId": "getSampling",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.samplingBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the sampling of the forwarded traces"
+      },
+      "put": {
+        "operationId": "putSampling",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.samplingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.samplingBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Set the sampling of the forwarded traces"
+      }
+    },
+    "/api/v1/sampling/simulate": {
+      "post": {
+        "operationId": "postSamplingSimulate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.simulateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/sampling.Report"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Run tail-sampling policies on captured traces"
+      }
+    },
+    "/api/v1/settings": {
+      "get": {
+        "operationId": "getSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.settingsBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the answer mode"
+      },
+      "put": {
+        "operationId": "putSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.settingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.settingsBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Set the answer mode"
+      }
+    },
+    "/api/v1/stats/overview": {
+      "get": {
+        "operationId": "getStatsOverview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.overviewAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the totals of all signals, the destinations, the receivers and the captures"
+      }
+    },
+    "/api/v1/stats/{signal}": {
+      "get": {
+        "operationId": "getStatsSignal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "top",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/stats.Detail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the stats and the history of one signal"
+      }
+    },
+    "/api/v1/stats/{signal}/attributes": {
+      "get": {
+        "operationId": "getStatsSignalAttributes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/stats.Attributes"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the attribute keys and their top values"
+      }
+    },
+    "/api/v1/stats/{signal}/reset": {
+      "post": {
+        "operationId": "postStatsSignalReset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Set the stats of one signal to zero"
+      }
+    },
+    "/api/v1/traces/{traceId}": {
+      "get": {
+        "operationId": "getTracesTraceId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "traceId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.traceAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the items of a trace from the live tails and all captures"
+      }
+    },
+    "/livez": {
+      "get": {
+        "operationId": "getLivez",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Liveness: the process serves HTTP"
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "getMetrics",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get the self-metrics in the Prometheus text format"
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "getReadyz",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Readiness: every enabled receiver listens (503 when not ready)"
+      }
+    }
+  }
+}

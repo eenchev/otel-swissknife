@@ -126,23 +126,25 @@ func (r *Request) Overall() string {
 	return state
 }
 
+// RequestView is a request record as the API shows it.
+type RequestView struct {
+	ID        uint64            `json:"id"`
+	Signal    model.Signal      `json:"signal"`
+	Received  time.Time         `json:"received"`
+	Transport string            `json:"transport"`
+	Peer      string            `json:"peer,omitempty"`
+	UserAgent string            `json:"user_agent,omitempty"`
+	Bytes     int               `json:"bytes"`
+	Items     int               `json:"items"`
+	Forwarded *int              `json:"forwarded_items,omitempty"`
+	Headers   map[string]string `json:"headers,omitempty"`
+	Status    string            `json:"status"`
+	Results   []DestResult      `json:"destinations"`
+}
+
 // MarshalJSON includes the destination results.
 func (r *Request) MarshalJSON() ([]byte, error) {
-	type plain struct {
-		ID        uint64            `json:"id"`
-		Signal    model.Signal      `json:"signal"`
-		Received  time.Time         `json:"received"`
-		Transport string            `json:"transport"`
-		Peer      string            `json:"peer,omitempty"`
-		UserAgent string            `json:"user_agent,omitempty"`
-		Bytes     int               `json:"bytes"`
-		Items     int               `json:"items"`
-		Forwarded *int              `json:"forwarded_items,omitempty"`
-		Headers   map[string]string `json:"headers,omitempty"`
-		Status    string            `json:"status"`
-		Results   []DestResult      `json:"destinations"`
-	}
-	return json.Marshal(plain{
+	return json.Marshal(RequestView{
 		r.ID, r.Signal, r.Received, r.Transport, r.Peer, r.UserAgent,
 		r.Bytes, r.Items, r.Forwarded, r.Headers, r.Overall(), r.Results(),
 	})

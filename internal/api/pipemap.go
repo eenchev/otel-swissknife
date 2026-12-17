@@ -28,17 +28,17 @@ type pipelineMap struct {
 
 // mapRoutes are the pipeline map routes.
 func (s *Server) mapRoutes(h route) {
-	h("GET /api/v1/map", s.pipelineMap)
-	h("DELETE /api/v1/map", s.resetPipelineMap)
+	h("GET /api/v1/map", do("Get the pipeline map", s.pipelineMap).withQuery("signal"))
+	h("DELETE /api/v1/map", do("Remove the pipeline map data", s.resetPipelineMap))
 }
 
 // pipelineMap takes an optional ?signal=.
-func (s *Server) pipelineMap(r *http.Request) (any, error) {
+func (s *Server) pipelineMap(r *http.Request) (pipelineMap, error) {
 	var sig model.Signal
 	if q := r.URL.Query().Get("signal"); q != "" {
 		var err error
 		if sig, err = model.ParseSignal(q); err != nil {
-			return nil, badRequest(err)
+			return pipelineMap{}, badRequest(err)
 		}
 	}
 	out := pipelineMap{Report: s.P.Map.Report(sig, time.Now()), Destinations: []mapDest{}}
@@ -52,7 +52,7 @@ func (s *Server) pipelineMap(r *http.Request) (any, error) {
 	return out, nil
 }
 
-func (s *Server) resetPipelineMap(*http.Request) (any, error) {
+func (s *Server) resetPipelineMap(*http.Request) (okAnswer, error) {
 	s.P.Map.Reset()
-	return map[string]bool{"ok": true}, nil
+	return okResult, nil
 }

@@ -17,7 +17,7 @@ VERSION ?= $(shell git describe --tags --match 'v*' --always --dirty 2>/dev/null
 REVISION ?= $(shell git rev-parse HEAD 2>/dev/null)
 LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
-.PHONY: build run test cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
+.PHONY: build run test openapi cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(APP) $(PKG)
@@ -27,6 +27,11 @@ run: build
 
 test:
 	go test ./...
+
+# Writes api/openapi.json from the API routes. A test fails when the file
+# is out of date.
+openapi:
+	go test -count=1 -run TestOpenAPIUpToDate ./internal/api -update
 
 # Total coverage of all packages, end-to-end tests included; fails below
 # COVERAGE_MIN.

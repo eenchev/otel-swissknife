@@ -11,17 +11,17 @@ import (
 )
 
 func (s *Server) configFileRoutes(h route) {
-	h("GET /api/v1/config/file", s.configFile)
-	h("POST /api/v1/config/save", s.saveConfig)
-	h("POST /api/v1/config/reload", s.reloadConfig)
-	h("PUT /api/v1/config/autosave", s.setAutosave)
+	h("GET /api/v1/config/file", do("Get the config file status and the diff against the live config", s.configFile))
+	h("POST /api/v1/config/save", withBody[saveBody](do("Save the live config to the file", s.saveConfig)))
+	h("POST /api/v1/config/reload", do("Read the config file again", s.reloadConfig))
+	h("PUT /api/v1/config/autosave", withBody[autosaveBody](do("Turn autosave on or off", s.setAutosave)))
 }
 
 // autosaved wraps a handler that changes receivers, the response mode or
 // destinations: after it succeeds, the change is saved when autosave is on.
 // An autosave failure does not fail the change; the UI shows it.
-func (s *Server) autosaved(fn func(*http.Request) (any, error)) func(*http.Request) (any, error) {
-	return func(r *http.Request) (any, error) {
+func autosaved[A any](s *Server, fn func(*http.Request) (A, error)) func(*http.Request) (A, error) {
+	return func(r *http.Request) (A, error) {
 		v, err := fn(r)
 		if err == nil && s.File != nil {
 			if aerr := s.File.AutoSave(s.liveConfig()); aerr != nil {
@@ -38,22 +38,22 @@ type autosaveBody struct {
 
 // setAutosave turns autosave on or off. Turning it on saves right away, so
 // the file also remembers the setting; turning it off saves that too.
-func (s *Server) setAutosave(r *http.Request) (any, error) {
+func (s *Server) setAutosave(r *http.Request) (configFileBody, error) {
 	f, err := s.file()
 	if err != nil {
-		return nil, err
+		return configFileBody{}, err
 	}
 	var b autosaveBody
 	if err := decode(r, &b); err != nil {
-		return nil, err
+		return configFileBody{}, err
 	}
 	f.SetAutosave(b.Enabled)
 	if err := f.Save(s.liveConfig(), "", false); err != nil {
 		f.SetAutosave(!b.Enabled)
 		if errors.Is(err, config.ErrConflict) {
-			return nil, httpError{http.StatusConflict, err.Error()}
+			return configFileBody{}, httpError{http.StatusConflict, err.Error()}
 		}
-		return nil, badRequest(err)
+		return configFileBody{}, badRequest(err)
 	}
 	return s.configFile(r)
 }
@@ -102,14 +102,14 @@ func (s *Server) file() (*config.File, error) {
 	return s.File, nil
 }
 
-func (s *Server) configFile(*http.Request) (any, error) {
+func (s *Server) configFile(*http.Request) (configFileBody, error) {
 	f, err := s.file()
 	if err != nil {
-		return nil, err
+		return configFileBody{}, err
 	}
 	current, proposed, err := f.Render(s.liveConfig())
 	if err != nil {
-		return nil, err
+		return configFileBody{}, err
 	}
 	d := lineDiff(string(current), string(proposed))
 	b := configFileBody{FileStatus: f.Status(), Diff: d}
@@ -127,29 +127,29 @@ type saveBody struct {
 	Force bool   `json:"force"` // overwrite a file changed on disk
 }
 
-func (s *Server) saveConfig(r *http.Request) (any, error) {
+func (s *Server) saveConfig(r *http.Request) (configFileBody, error) {
 	f, err := s.file()
 	if err != nil {
-		return nil, err
+		return configFileBody{}, err
 	}
 	var b saveBody
 	if err := decode(r, &b); err != nil {
-		return nil, err
+		return configFileBody{}, err
 	}
 	if err := f.Save(s.liveConfig(), b.Path, b.Force); err != nil {
 		if errors.Is(err, config.ErrConflict) {
-			return nil, httpError{http.StatusConflict, err.Error()}
+			return configFileBody{}, httpError{http.StatusConflict, err.Error()}
 		}
-		return nil, badRequest(err)
+		return configFileBody{}, badRequest(err)
 	}
 	return s.configFile(r)
 }
 
 // reloadConfig discards the UI changes: receivers, response mode and
 // destinations go back to what the file says.
-func (s *Server) reloadConfig(r *http.Request) (any, error) {
+func (s *Server) reloadConfig(r *http.Request) (configFileBody, error) {
 	if err := s.Reload(); err != nil {
-		return nil, err
+		return configFileBody{}, err
 	}
 	return s.configFile(r)
 }

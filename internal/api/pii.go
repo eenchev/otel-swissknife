@@ -8,45 +8,46 @@ import (
 )
 
 func (s *Server) piiRoutes(h route) {
-	h("GET /api/v1/pii/{signal}", s.piiFindings)
-	h("DELETE /api/v1/pii/{signal}", s.resetPII)
-	h("POST /api/v1/pii/redact", s.autosaved(s.redactPII))
+	h("GET /api/v1/pii/{signal}", do("Get the PII findings of a signal", s.piiFindings))
+	h("DELETE /api/v1/pii/{signal}", do("Remove the PII findings of a signal", s.resetPII))
+	h("POST /api/v1/pii/redact", withBody[pii.Target](
+		do("Add a transform step that redacts one finding", autosaved(s, s.redactPII))))
 }
 
-func (s *Server) piiFindings(r *http.Request) (any, error) {
+func (s *Server) piiFindings(r *http.Request) (pii.Report, error) {
 	sig, err := signalOf(r)
 	if err != nil {
-		return nil, err
+		return pii.Report{}, err
 	}
 	return s.P.PII[sig].Report(), nil
 }
 
-func (s *Server) resetPII(r *http.Request) (any, error) {
+func (s *Server) resetPII(r *http.Request) (okAnswer, error) {
 	sig, err := signalOf(r)
 	if err != nil {
-		return nil, err
+		return okAnswer{}, err
 	}
 	s.P.PII[sig].Reset()
-	return map[string]bool{"ok": true}, nil
+	return okResult, nil
 }
 
 // redactPII adds the OTTL step that redacts one finding to the end of the
 // transform chain. A step with the same name is not added again.
-func (s *Server) redactPII(r *http.Request) (any, error) {
+func (s *Server) redactPII(r *http.Request) (redactAnswer, error) {
 	var t pii.Target
 	if err := decode(r, &t); err != nil {
-		return nil, err
+		return redactAnswer{}, err
 	}
 	step, err := pii.Step(t)
 	if err != nil {
-		return nil, badRequest(err)
+		return redactAnswer{}, badRequest(err)
 	}
 	cur := s.P.Processors().Config()
 	added := !pii.HasStep(cur, step.Name)
 	if added {
 		if err := s.P.SetProcessors(append(append([]config.Processor{}, cur...), step)); err != nil {
-			return nil, badRequest(err)
+			return redactAnswer{}, badRequest(err)
 		}
 	}
-	return map[string]any{"step": step, "added": added, "processors": s.P.Processors().Status()}, nil
+	return redactAnswer{Step: step, Added: added, Processors: s.P.Processors().Status()}, nil
 }

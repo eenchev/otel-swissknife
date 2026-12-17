@@ -14,25 +14,31 @@ import (
 )
 
 func (s *Server) composeRoutes(h route) {
-	h("GET /api/v1/compose/templates", func(*http.Request) (any, error) { return compose.TemplateKinds, nil })
-	h("GET /api/v1/compose/template", s.template)
-	h("POST /api/v1/compose/from-capture", s.fromCapture)
-	h("POST /api/v1/compose/send", s.send)
-	h("GET /api/v1/compose/results", func(*http.Request) (any, error) {
-		return map[string]any{"results": s.Composer.Results()}, nil
-	})
+	h("GET /api/v1/compose/templates", do("List the Composer templates of each signal", templates))
+	h("GET /api/v1/compose/template", do("Get a Composer template as OTLP/JSON", s.template).withQuery("signal", "kind"))
+	h("POST /api/v1/compose/from-capture", withBody[fromCaptureBody](
+		do("Get captured items as OTLP/JSON to edit and send", s.fromCapture)))
+	h("POST /api/v1/compose/send", withBody[compose.SendRequest](
+		do("Send an OTLP/JSON request to a destination or through the proxy", s.send)))
+	h("GET /api/v1/compose/results", do("List the newest Composer sends", s.composeResults))
 }
 
-func (*Server) template(r *http.Request) (any, error) {
+func templates(*http.Request) (map[model.Signal][]string, error) { return compose.TemplateKinds, nil }
+
+func (s *Server) composeResults(*http.Request) (resultsAnswer, error) {
+	return resultsAnswer{Results: s.Composer.Results()}, nil
+}
+
+func (*Server) template(r *http.Request) (templateAnswer, error) {
 	sig, err := model.ParseSignal(r.URL.Query().Get("signal"))
 	if err != nil {
-		return nil, badRequest(err)
+		return templateAnswer{}, badRequest(err)
 	}
 	t, err := compose.Template(sig, r.URL.Query().Get("kind"))
 	if err != nil {
-		return nil, badRequest(err)
+		return templateAnswer{}, badRequest(err)
 	}
-	return map[string]any{"signal": sig, "otlp": t}, nil
+	return templateAnswer{Signal: sig, OTLP: t}, nil
 }
 
 type fromCaptureBody struct {
@@ -44,14 +50,14 @@ type fromCaptureBody struct {
 
 // fromCapture turns captured items back into an OTLP/JSON request that
 // can be edited and sent.
-func (s *Server) fromCapture(r *http.Request) (any, error) {
+func (s *Server) fromCapture(r *http.Request) (fromCaptureAnswer, error) {
 	var b fromCaptureBody
 	if err := decode(r, &b); err != nil {
-		return nil, err
+		return fromCaptureAnswer{}, err
 	}
 	sess, err := s.P.Captures.Session(b.Capture)
 	if err != nil {
-		return nil, err
+		return fromCaptureAnswer{}, err
 	}
 	var recs []*capture.Record
 	switch {
@@ -59,7 +65,7 @@ func (s *Server) fromCapture(r *http.Request) (any, error) {
 		for _, seq := range b.Seqs {
 			rec := sess.Get(seq)
 			if rec == nil {
-				return nil, httpError{http.StatusNotFound, fmt.Sprintf("item %d is no longer in the capture", seq)}
+				return fromCaptureAnswer{}, httpError{http.StatusNotFound, fmt.Sprintf("item %d is no longer in the capture", seq)}
 			}
 			recs = append(recs, rec)
 		}
@@ -68,10 +74,10 @@ func (s *Server) fromCapture(r *http.Request) (any, error) {
 	case b.All:
 		recs = sess.Find(capture.Query{Limit: 1000}).Items
 	default:
-		return nil, badRequest(errors.New("give seqs, trace_id or all"))
+		return fromCaptureAnswer{}, badRequest(errors.New("give seqs, trace_id or all"))
 	}
 	if len(recs) == 0 {
-		return nil, badRequest(errors.New("no items selected"))
+		return fromCaptureAnswer{}, badRequest(errors.New("no items selected"))
 	}
 	// Oldest first, as they arrived.
 	for i, j := 0, len(recs)-1; i < j; i, j = i+1, j-1 {
@@ -80,18 +86,18 @@ func (s *Server) fromCapture(r *http.Request) (any, error) {
 	sig := sess.Info().Signal
 	msg, err := capture.BuildRequest(sig, recs)
 	if err != nil {
-		return nil, badRequest(err)
+		return fromCaptureAnswer{}, badRequest(err)
 	}
 	raw, err := otlpjson.Marshal(msg)
 	if err != nil {
-		return nil, err
+		return fromCaptureAnswer{}, err
 	}
 	var pretty bytes.Buffer
 	_ = json.Indent(&pretty, raw, "", "  ")
-	return map[string]any{"signal": sig, "items": len(recs), "otlp": pretty.String()}, nil
+	return fromCaptureAnswer{Signal: sig, Items: len(recs), OTLP: pretty.String()}, nil
 }
 
-func (s *Server) send(r *http.Request) (any, error) {
+func (s *Server) send(r *http.Request) (*compose.Result, error) {
 	var req compose.SendRequest
 	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 32<<20))
 	dec.DisallowUnknownFields()
