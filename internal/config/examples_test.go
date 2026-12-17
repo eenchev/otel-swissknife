@@ -25,6 +25,7 @@ func TestExamplesLoad(t *testing.T) {
 		"../../examples/transforms/config.yaml",
 		"../../examples/ui-auth/config.yaml",
 		"../../examples/kafka/config.yaml",
+		"../../examples/arrow/config.yaml",
 		"../../examples/storage/config.yaml",
 		"../../examples/mcp/config.yaml",
 		"../../examples/load-test/config.yaml",

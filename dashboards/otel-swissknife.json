@@ -1937,6 +1937,155 @@
           }
         }
       ]
+    },
+    {
+      "type": "row",
+      "id": 60,
+      "title": "OTel Arrow (opt-in: receivers.arrow, type: arrow)",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 127
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Arrow and OTLP bytes",
+          "description": "Bytes of the OTel Arrow batches and of the same data as OTLP protobuf, for the Arrow receiver and the Arrow destinations. See docs/arrow.md.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (side, destination, encoding) (rate(otel_swissknife_arrow_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{side}} {{destination}} {{encoding}}"
+            }
+          ],
+          "id": 61,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 128
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Size ratio OTLP / Arrow",
+          "description": "How many times smaller the Arrow data is than the same data as OTLP protobuf. A higher value is better.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (side, destination, signal) (rate(otel_swissknife_arrow_bytes_total{job=~\"$job\", instance=~\"$instance\", encoding=\"otlp\"}[$__rate_interval])) / sum by (side, destination, signal) (rate(otel_swissknife_arrow_bytes_total{job=~\"$job\", instance=~\"$instance\", encoding=\"arrow\"}[$__rate_interval]))",
+              "legendFormat": "{{side}} {{destination}} {{signal}}"
+            }
+          ],
+          "id": 62,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 128
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Arrow batches",
+          "description": "OTel Arrow batches per second, by side, destination and signal.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (side, destination, signal) (rate(otel_swissknife_arrow_batches_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{side}} {{destination}} {{signal}}"
+            }
+          ],
+          "id": 63,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 128
+          }
+        }
+      ]
     }
   ],
   "templating": {

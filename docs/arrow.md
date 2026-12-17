@@ -1,0 +1,104 @@
+# OTel Arrow
+
+OpenTelemetry Protocol with Apache Arrow (OTel Arrow) sends telemetry as Arrow columns on a gRPC stream. It is usually smaller than OTLP. The `otelarrow` exporter and the `otelarrow` receiver of the OpenTelemetry Collector use it.
+
+The proxy has two optional parts for OTel Arrow:
+
+- An **Arrow receiver**. It accepts OTel Arrow streams from an `otelarrow` exporter.
+- An **Arrow destination** (`type: arrow`). It sends the data to an `otelarrow` receiver.
+
+Both parts are off by default. For each Arrow batch, the proxy counts the Arrow bytes and the bytes of the same data as plain OTLP. The UI shows the two sizes side by side.
+
+## How it works
+
+The proxy uses OTLP protobuf bytes in all its other parts. The Arrow code is only in the package `internal/arrow`. Only this package uses the Collector `pdata` types, because the OTel Arrow library needs them.
+
+- The receiver decodes each Arrow batch into OTLP export requests. Each request goes through the usual path: stats, checks, captures, transforms and the destinations. The Requests tab shows the transport `arrow`.
+- The destination changes each OTLP export request into one Arrow batch. It sends the batch on the stream of the signal and waits for the batch status.
+- Each stream has its own Arrow dictionaries. The first batches of a stream also carry the schemas and the dictionaries. Thus the size ratio gets better on a long stream.
+
+The data that the receiver decodes is encoded again as OTLP. The data is the same, but the bytes can be different from the bytes that the client had before Arrow.
+
+## Arrow receiver
+
+Set a listen address to start the receiver. The usual port is 4319.
+
+```yaml
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  arrow: { listen: 0.0.0.0:4319, max_request_mib: 16 }
+```
+
+- The receiver serves the OTel Arrow services of traces, metrics and logs. It also serves plain OTLP/gRPC. Thus an `otelarrow` exporter that falls back to OTLP still works.
+- The headers of each Arrow batch are added to the gRPC metadata of the stream. Destinations can forward them with `forward_headers`.
+- The answer of the primary destination goes back to the client in the batch status. An OTLP error code becomes the same Arrow status code. A code that OTel Arrow does not have becomes `INTERNAL`.
+- A batch that does not decode gets the status `INVALID_ARGUMENT`. The stream stays open.
+
+The listen address comes only from the configuration file. In the UI (**Settings**), you can enable and disable the receiver and change the maximum request size.
+
+The Helm chart does not open the Arrow port in its Service. To use the receiver in Kubernetes, add the port to your own Service.
+
+A Collector sends to the receiver with this exporter:
+
+```yaml
+exporters:
+  otelarrow:
+    endpoint: otel-swissknife:4319
+    tls: { insecure: true }
+```
+
+## Arrow destination
+
+```yaml
+destinations:
+  - name: arrow-backend
+    type: arrow
+    endpoint: collector:4317      # host:port, or https://host:port
+    tls: { insecure: true }
+    headers: { x-api-key: "${env:API_KEY}" }
+    forward_headers: [tenant]
+    compression: zstd             # gRPC compression of the stream; none by default
+    primary: true
+```
+
+- The endpoint is a gRPC address, as for a gRPC destination. Load balancing is not available for an Arrow destination.
+- The proxy opens one stream for each signal. The sends of one signal wait for each other, because a stream answers its batches in order.
+- `headers` are the metadata of each stream. The forwarded headers go in the headers of each batch.
+- When a stream fails, the send fails. The next send opens a new stream with new dictionaries. A backend that closes old streams (for example with `max_connection_age`) can thus make one send fail. Retries on a mirror destination send the data again.
+- If the backend does not have the OTel Arrow services, the send fails with `Unimplemented`.
+
+The endpoint, the TLS settings and the headers come only from the configuration file. In the UI, you can change the signals, the primary, the timeout, the queue, the retries, the compression, the batching, the forwarded headers and the fault injection. You cannot add an Arrow destination in the UI. The connection test and the Composer work with an Arrow destination. The Composer shows no command to reproduce a send, because no usual command-line tool speaks OTel Arrow.
+
+## Payload sizes
+
+Open a signal page and select the **OTel Arrow** tab. The table shows one row for the receiver and one row for each Arrow destination:
+
+| Column | Meaning |
+|---|---|
+| Batches | The number of Arrow batches |
+| OTLP bytes | The size of the same data as OTLP protobuf export requests |
+| Arrow bytes | The size of the Arrow batches (`BatchArrowRecords` messages) |
+| OTLP / Arrow | How many times smaller the Arrow data is |
+| Saved | The part of the OTLP bytes that Arrow does not send |
+
+The sizes are before the gRPC compression. The Arrow library compresses the Arrow records with zstd by default. Thus compare the Arrow bytes with the OTLP bytes after compression too, for example with the compression of the destinations. **Clear** sets all counts to zero.
+
+## Metrics
+
+| Metric | Labels | Meaning |
+|---|---|---|
+| `otel_swissknife_arrow_batches_total` | `side` (`receiver` or `destination`), `destination`, `signal` | Arrow batches |
+| `otel_swissknife_arrow_bytes_total` | `side`, `destination`, `signal`, `encoding` (`arrow` or `otlp`) | Arrow bytes, and the OTLP bytes of the same data |
+
+The Grafana dashboard has the row **OTel Arrow**. It shows the bytes, the ratio and the batches. See [Grafana dashboards](dashboards.md).
+
+## API and MCP
+
+- `GET /api/v1/arrow` gives the size rows. `?signal=traces` gives the rows of one signal.
+- `DELETE /api/v1/arrow` sets the counts to zero.
+
+The [MCP server](mcp.md) has the read tool `get_arrow_sizes` and the write tool `reset_arrow_sizes`.
+
+## Example
+
+[`examples/arrow/config.yaml`](../examples/arrow/config.yaml) receives OTel Arrow from a Collector, and sends a copy to a backend over OTel Arrow.

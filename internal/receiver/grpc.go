@@ -44,7 +44,12 @@ func (r *Receivers) grpcExport(ctx context.Context, sig model.Signal, dec func(a
 		r.p.Rejected(sig, "grpc")
 		return nil, status.Errorf(codes.InvalidArgument, "decode %s: %v", sig, err)
 	}
-	meta := pipeline.Meta{Transport: "grpc", Size: len(frame.Data)}
+	return r.handleGRPC(ctx, sig, msg, frame.Data, grpcMeta(ctx, "grpc", len(frame.Data)))
+}
+
+// grpcMeta reads the peer and the metadata of a gRPC request.
+func grpcMeta(ctx context.Context, transport string, size int) pipeline.Meta {
+	meta := pipeline.Meta{Transport: transport, Size: size}
 	if p, ok := peer.FromContext(ctx); ok {
 		meta.Peer = p.Addr.String()
 	}
@@ -57,10 +62,18 @@ func (r *Receivers) grpcExport(ctx context.Context, sig model.Signal, dec func(a
 			meta.UserAgent = ua[0]
 		}
 	}
+	return meta
+}
+
+// handleGRPC sends a decoded request into the pipeline and returns the
+// answer of the primary destination.
+func (r *Receivers) handleGRPC(
+	ctx context.Context, sig model.Signal, msg proto.Message, raw []byte, meta pipeline.Meta,
+) (proto.Message, error) {
 	marker, marked := meta.Headers[forwarder.MarkerHeader]
 	meta.NoCapture = marked
 	meta.SelfTelemetry = marked && len(marker) > 0 && marker[0] == "self"
-	_, reply := r.p.Handle(sig, msg, frame.Data, meta)
+	_, reply := r.p.Handle(sig, msg, raw, meta)
 	out, err := wait(ctx, reply)
 	if err != nil && !errors.Is(err, errNoPrimary) {
 		return nil, status.FromContextError(err).Err()

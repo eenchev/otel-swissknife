@@ -8,6 +8,7 @@ import { api } from "../lib/api";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { AttrStat, AttrStats, Count, HistoryPoint, Signal, SignalDetail } from "../lib/types";
+import { ArrowSizes } from "./arrowSizes";
 import { Captures } from "./captures";
 import { Cardinality } from "./cardinality";
 import { Checks } from "./checks";
@@ -26,7 +27,8 @@ type Tab =
   | "sampling"
   | "clock"
   | "duplicates"
-  | "pii";
+  | "pii"
+  | "arrow";
 const TABS: readonly (readonly [Tab, string])[] = [
   ["captures", "Captured items"],
   ["requests", "Requests & backend answers"],
@@ -35,6 +37,7 @@ const TABS: readonly (readonly [Tab, string])[] = [
   ["clock", "Clock skew"],
   ["duplicates", "Duplicates"],
   ["pii", "PII"],
+  ["arrow", "OTel Arrow"],
 ];
 const METRIC_TABS = [...TABS, ["cardinality", "Cardinality"] as const];
 const TRACE_TABS = [...TABS, ["sampling", "Tail sampling"] as const];
@@ -65,6 +68,22 @@ export function SignalPage(props: {
       <div class="spread">
         <Seg options={tabsFor(signal)} value={tab} onChange={setTab} />
       </div>
+      <TabBody tab={tab} signal={signal} query={query} live={live} detail={detail} />
+    </div>
+  );
+}
+
+// TabBody is the content of the chosen tab.
+function TabBody(props: {
+  tab: Tab;
+  signal: Signal;
+  query: URLSearchParams;
+  live: boolean;
+  detail: SignalDetail | null;
+}): JSX.Element {
+  const { tab, signal, query, live, detail } = props;
+  return (
+    <>
       {tab === "captures" && (
         <Captures
           signal={signal}
@@ -78,10 +97,11 @@ export function SignalPage(props: {
       {tab === "clock" && <ClockSkew signal={signal} live={live} />}
       {tab === "duplicates" && <Duplicates signal={signal} live={live} />}
       {tab === "pii" && <PII signal={signal} live={live} />}
+      {tab === "arrow" && <ArrowSizes signal={signal} live={live} />}
       {tab === "cardinality" && signal === "metrics" && <Cardinality live={live} />}
       {tab === "sampling" && signal === "traces" && <TailSampling />}
       {tab === "breakdown" && detail && <Breakdown signal={signal} d={detail} live={live} />}
-    </div>
+    </>
   );
 }
 

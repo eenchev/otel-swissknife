@@ -4,6 +4,8 @@
 
 The proxy uses one YAML file (`--config`). The proxy refuses unknown keys. It expands `${env:VAR}` to the value of an environment variable and `${file:/path}` to the content of a file. Use them for credentials. See [credentials](credentials.md). [`examples/config.yaml`](../examples/config.yaml) shows all sections.
 
+The Arrow receiver (`receivers.arrow`) has no flag. Set it in the file.
+
 Flags set the usual settings: `--grpc-listen`, `--http-listen`, `--ui-listen`, `--response-mode`, `--data-dir`, `--log-level`, `--log-format`, `--metrics-path`, and `--forward <url>`, which you can use more than one time. A flag is stronger than the file. `--version` shows the version.
 
 You can define captures in the file, or make them at runtime in the UI or the API. A capture that you make at runtime stays after a restart only when it has `persist: true` and a store is set. See [capture storage](storage.md).
@@ -12,13 +14,14 @@ You can define captures in the file, or make them at runtime in the UI or the AP
 
 You can change receivers and destinations in the UI while the proxy runs. The **identity** of a receiver or a destination comes only from the configuration file: the address (listen address, endpoint, protocol, load-balancing backends, Kafka brokers) and the credentials (TLS, headers, Kafka SASL). All other settings can change in the UI. To change an identity, edit the file and reload it (SIGHUP, the reload endpoint, or **Reload** in the UI). See [config reload and endpoint lock](config-reload.md).
 
-Receivers (gRPC, HTTP, the Jaeger UDP ports and Kafka):
+Receivers (gRPC, HTTP, [OTel Arrow](arrow.md), the Jaeger UDP ports and Kafka):
 
 - Enable or disable a receiver. Change the maximum request size, and the topics and the consumer group of the Kafka receiver.
 - When you disable a receiver, it stops accepting new connections. It waits up to 5 s for the requests in progress. Then it closes the listener.
 
 Destinations:
 
+- Destination types: OTLP (gRPC or HTTP, the default), `blackhole`, `kafka` (see [Kafka](kafka.md)) and `arrow` (see [OTel Arrow](arrow.md)).
 - Enable or disable a destination. Select the primary. Change the signals, the timeout, the queue, the retries, the compression, the batching, the forwarded headers, the load-balancing routing and the fault injection. Remove a destination. You can add only black hole destinations.
 - A disabled destination gets no data. When the primary is disabled, the clients get OK.
 - An edit makes a new sender and replaces the old sender. The old sender completes the sends in progress. When you remove a destination, the proxy drops its queue and counts the dropped data.
@@ -43,6 +46,7 @@ By default, the UI listens only on localhost (`127.0.0.1:8080`), because a perso
 
 - `GET /api/v1/receivers`, `PUT /api/v1/receivers/{kind}` (the address cannot change), `POST /api/v1/receivers/{kind}/{enable|disable}`
 - `GET /api/v1/destinations`, `POST /api/v1/destinations` (black hole only), `PUT` and `DELETE /api/v1/destinations/{name}` (the identity cannot change), `POST /api/v1/destinations/{name}/{enable|disable|test}`, `GET /api/v1/destinations/{name}/batches` (see [Compression and batching](batching.md))
+- `GET /api/v1/arrow`, `DELETE /api/v1/arrow`: the Arrow and the OTLP sizes of the OTel Arrow receiver and destinations (see [OTel Arrow](arrow.md))
 - `GET /api/v1/config/file`: the file status (path, writable or the reason why not, modified, diff against the file, autosave, last autosave error)
 - `POST /api/v1/config/save`, `POST /api/v1/config/reload`
 - `PUT /api/v1/config/autosave` (`{"enabled": true|false}`)

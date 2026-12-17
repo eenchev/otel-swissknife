@@ -97,6 +97,9 @@ type Receivers struct {
 	// (usually :6831 and :6832); off unless a listen address is set.
 	JaegerCompact Listener `yaml:"jaeger_compact,omitempty" json:"jaeger_compact"`
 	JaegerBinary  Listener `yaml:"jaeger_binary,omitempty" json:"jaeger_binary"`
+	// Arrow is the OTel Arrow gRPC receiver (it also serves plain
+	// OTLP/gRPC); off unless a listen address is set (usually :4319).
+	Arrow Listener `yaml:"arrow,omitempty" json:"arrow"`
 	// Kafka consumes OTLP from Kafka topics; off when nil.
 	Kafka *KafkaReceiver `yaml:"kafka,omitempty" json:"kafka,omitempty"`
 }
@@ -105,6 +108,7 @@ type Receivers struct {
 func (r *Receivers) Listeners() map[string]*Listener {
 	return map[string]*Listener{
 		"grpc": &r.GRPC, "http": &r.HTTP, "jaeger_compact": &r.JaegerCompact, "jaeger_binary": &r.JaegerBinary,
+		"arrow": &r.Arrow,
 	}
 }
 
@@ -278,6 +282,7 @@ func (c *Config) Validate() error {
 	}
 	orDefault(&c.Receivers.GRPC.MaxRequestMiB, 16)
 	orDefault(&c.Receivers.HTTP.MaxRequestMiB, 16)
+	orDefault(&c.Receivers.Arrow.MaxRequestMiB, 16)
 	orDefault(&c.Capture.TailSize, 1000)
 	orDefault(&c.Capture.RequestLogSize, 500)
 	orDefault(&c.Capture.SaveInterval, Duration(30*time.Second))
@@ -488,6 +493,8 @@ const (
 	TypeBlackhole = "blackhole"
 	// TypeKafka is a destination that produces to Kafka topics.
 	TypeKafka = "kafka"
+	// TypeArrow is a destination that sends over OTel Arrow streams.
+	TypeArrow = "arrow"
 )
 
 // Processor is one step of the transform and filter chain. It uses the

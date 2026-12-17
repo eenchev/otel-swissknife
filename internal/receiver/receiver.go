@@ -19,6 +19,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/eenchev/otel-swissknife/internal/arrow"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
@@ -35,10 +36,12 @@ const (
 	HTTP          = "http"
 	JaegerCompact = "jaeger_compact"
 	JaegerBinary  = "jaeger_binary"
+	// Arrow serves OTel Arrow streams and plain OTLP/gRPC.
+	Arrow = "arrow"
 )
 
 // Kinds lists every listener kind, in display order.
-var Kinds = []string{GRPC, HTTP, JaegerCompact, JaegerBinary}
+var Kinds = []string{GRPC, HTTP, Arrow, JaegerCompact, JaegerBinary}
 
 // Status is the JSON view of one listener.
 type Status struct {
@@ -89,7 +92,7 @@ func (r *Receivers) Apply(kind string, cfg config.Listener) error {
 	if _, ok := r.ls[kind]; !ok {
 		return fmt.Errorf("unknown receiver %q", kind)
 	}
-	if cfg.MaxRequestMiB <= 0 && (kind == GRPC || kind == HTTP) {
+	if cfg.MaxRequestMiB <= 0 && kind != JaegerCompact && kind != JaegerBinary {
 		cfg.MaxRequestMiB = 16
 	}
 	r.mu.Lock()
@@ -150,7 +153,11 @@ func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.C
 	for _, s := range model.AllSignals {
 		srv.RegisterService(r.serviceDesc(s), struct{}{})
 	}
-	srv.RegisterService(r.jaegerService(), struct{}{})
+	if kind == Arrow {
+		arrow.Register(srv, r.arrowExport)
+	} else {
+		srv.RegisterService(r.jaegerService(), struct{}{})
+	}
 	go r.serve(kind, func() error { return srv.Serve(ln) })
 	stop = func(ctx context.Context) error {
 		done := make(chan struct{})

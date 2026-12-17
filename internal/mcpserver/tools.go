@@ -60,6 +60,11 @@ func signalParam() param {
 	return param{name: argSignal, typ: tString, in: inPath, enum: signals, required: true, desc: "The signal."}
 }
 
+// signalQuery is an optional signal filter.
+func signalQuery() param {
+	return param{name: argSignal, typ: tString, in: inQuery, enum: signals, desc: "Only this signal."}
+}
+
 func idParam(desc string) param {
 	return param{name: "id", typ: tString, in: inPath, required: true, desc: desc}
 }
@@ -184,7 +189,7 @@ var readTools = []tool{
 		name: "get_clock_skew", title: "Clock skew", method: http.MethodGet, path: "/clockskew",
 		desc: "The services whose clocks do not agree with the proxy: items from the future (status ahead) or much " +
 			"older than their arrival (status late), with the offsets in milliseconds (receive time minus item time).",
-		params: []param{{name: argSignal, typ: tString, in: inQuery, enum: signals, desc: "Only this signal."}},
+		params: []param{signalQuery()},
 	},
 	{
 		name: "get_pipeline_map", title: "Pipeline map", method: http.MethodGet, path: "/map",
@@ -192,13 +197,19 @@ var readTools = []tool{
 			"which signal through which sender (peer host and user agent, for example a Collector) to which " +
 			"receiver, with items, requests and if the flow is active (an item in the last minute), and the " +
 			"destinations with their health and counters.",
-		params: []param{{name: argSignal, typ: tString, in: inQuery, enum: signals, desc: "Only this signal."}},
+		params: []param{signalQuery()},
 	},
 	{
 		name: "get_duplicates", title: "Duplicates", method: http.MethodGet, path: "/duplicates",
 		desc: "The services that send the same spans, log records or data points more than one time in the " +
 			"window (double exporters, retries, loops). same_request counts duplicates inside one request.",
-		params: []param{{name: argSignal, typ: tString, in: inQuery, enum: signals, desc: "Only this signal."}},
+		params: []param{signalQuery()},
+	},
+	{
+		name: "get_arrow_sizes", title: "OTel Arrow sizes", method: http.MethodGet, path: "/arrow",
+		desc: "The payload sizes of the OTel Arrow receiver and destinations: for each side, destination and " +
+			"signal, the Arrow bytes and the OTLP protobuf bytes of the same data, and the ratio OTLP / Arrow.",
+		params: []param{signalQuery()},
 	},
 	{
 		name: "get_pii_findings", title: "PII findings", method: http.MethodGet, path: "/pii/{signal}",
@@ -382,6 +393,11 @@ var writeTools = []tool{
 		name: "reset_duplicates", title: "Reset duplicates", write: true, destructive: true,
 		method: http.MethodDelete, path: "/duplicates",
 		desc: "Forget the remembered items and the duplicate rows of all signals.",
+	},
+	{
+		name: "reset_arrow_sizes", title: "Reset OTel Arrow sizes", write: true, destructive: true,
+		method: http.MethodDelete, path: "/arrow",
+		desc: "Set the OTel Arrow size stats of the receiver and of all destinations to zero.",
 	},
 	{
 		name: "redact_pii", title: "Redact PII", write: true, destructive: true,

@@ -103,7 +103,7 @@ type target struct {
 }
 
 func otlpTarget(cfg config.Destination) (target, error) {
-	if cfg.Protocol == config.ProtocolGRPC {
+	if cfg.Protocol == config.ProtocolGRPC || cfg.Protocol == config.TypeArrow {
 		// As the gRPC sender: an http(s):// URL gives the host and the TLS.
 		ep, useTLS := strings.TrimPrefix(strings.TrimPrefix(cfg.Endpoint, "dns:///"), "dns:"), !cfg.TLS.Insecure
 		if u, err := url.Parse(ep); err == nil && u.Host != "" && (u.Scheme == "http" || u.Scheme == schemeHTTPS) {

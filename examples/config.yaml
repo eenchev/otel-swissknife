@@ -2,6 +2,8 @@
 receivers:
   grpc: { listen: 0.0.0.0:4317 }
   http: { listen: 0.0.0.0:4318, max_request_mib: 16 }
+  # Optional OTel Arrow receiver (also takes OTLP/gRPC). See docs/arrow.md.
+  # arrow: { listen: 0.0.0.0:4319 }
   # Optional Kafka consumer of OTLP messages. See docs/kafka.md.
   # kafka: { brokers: [kafka:9092], encoding: otlp_proto }
 ui:

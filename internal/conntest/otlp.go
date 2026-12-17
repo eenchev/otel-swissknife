@@ -25,7 +25,7 @@ func testOTLP(ctx context.Context, cfg config.Destination) []Step {
 		return steps
 	}
 	alpn := []string{"h2", "http/1.1"}
-	if cfg.Protocol == config.ProtocolGRPC {
+	if cfg.Protocol == config.ProtocolGRPC || cfg.Protocol == config.TypeArrow {
 		alpn = []string{"h2"}
 	}
 	st := tlsStep(ctx, tg, cfg.TLS, alpn)

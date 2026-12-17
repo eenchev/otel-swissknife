@@ -94,6 +94,16 @@ type grpcSender struct {
 }
 
 func newGRPCSender(cfg config.Destination) (*grpcSender, error) {
+	conn, err := dialGRPC(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return &grpcSender{cfg: cfg, conn: conn}, nil
+}
+
+// dialGRPC connects to a gRPC destination. An http:// or https:// scheme
+// in the endpoint chooses plaintext or TLS.
+func dialGRPC(cfg config.Destination) (*grpc.ClientConn, error) {
 	target := cfg.Endpoint
 	useTLS := !cfg.TLS.Insecure
 	if u, err := url.Parse(target); err == nil && u.Host != "" && (u.Scheme == "http" || u.Scheme == "https") {
@@ -110,13 +120,17 @@ func newGRPCSender(cfg config.Destination) (*grpcSender, error) {
 	} else {
 		creds = insecure.NewCredentials()
 	}
-	conn, err := grpc.NewClient(target,
+	return grpc.NewClient(target,
 		grpc.WithTransportCredentials(creds),
 		grpc.WithDefaultCallOptions(grpc.ForceCodec(otlpgrpc.Codec{})))
-	if err != nil {
-		return nil, err
+}
+
+// compressOpts are the call options of the destination's compression.
+func compressOpts(cfg config.Destination) []grpc.CallOption {
+	if c := cfg.Compression; c != "" && c != compression.None {
+		return []grpc.CallOption{grpc.UseCompressor(c)}
 	}
-	return &grpcSender{cfg: cfg, conn: conn}, nil
+	return nil
 }
 
 func (g *grpcSender) send(ctx context.Context, p *Payload) Outcome {
@@ -125,10 +139,7 @@ func (g *grpcSender) send(ctx context.Context, p *Payload) Outcome {
 		md[k] = v
 	}
 	ctx = metadata.NewOutgoingContext(ctx, md)
-	var opts []grpc.CallOption
-	if c := g.cfg.Compression; c != "" && c != compression.None {
-		opts = append(opts, grpc.UseCompressor(c))
-	}
+	opts := compressOpts(g.cfg)
 	var req any = p.Msg
 	if p.Raw != nil {
 		req = &otlpgrpc.Frame{Data: p.Raw}
@@ -140,6 +151,11 @@ func (g *grpcSender) send(ctx context.Context, p *Payload) Outcome {
 		out.GRPCCode = int(codes.OK)
 		return out
 	}
+	return grpcFailure(err)
+}
+
+// grpcFailure is the outcome of a failed gRPC call.
+func grpcFailure(err error) Outcome {
 	st, _ := status.FromError(err)
 	out := Outcome{
 		Result:       flow.Result{State: flow.StateError, Error: st.Message(), Code: st.Code().String()},

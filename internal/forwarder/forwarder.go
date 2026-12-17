@@ -130,6 +130,8 @@ func baseSender(ctx context.Context, cfg config.Destination) (sender, error) {
 		return blackhole{}, nil
 	case cfg.Type == config.TypeKafka:
 		return newKafkaSender(cfg)
+	case cfg.Type == config.TypeArrow:
+		return newArrowSender(cfg)
 	case cfg.LoadBalance != nil:
 		return newLBSender(ctx, cfg)
 	case cfg.Protocol == "grpc":

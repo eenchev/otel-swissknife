@@ -1,4 +1,4 @@
-// Adding and editing a destination: an OTLP backend, a black hole or Kafka.
+// Adding and editing a destination: an OTLP backend, OTel Arrow, a black hole or Kafka.
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
@@ -220,6 +220,7 @@ function NameType({ f, set, editing }: { f: DestConfig; set: Set; editing: boole
           <option value="">OTLP backend</option>
           <option value="blackhole">black hole (send nothing, always answer OK)</option>
           <option value="kafka">Kafka (produce to topics)</option>
+          <option value="arrow">OTel Arrow (gRPC stream)</option>
         </select>
       </label>
     </div>

@@ -12,6 +12,24 @@
           "error"
         ]
       },
+      "api.arrowReport": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/arrow.SizeRow"
+            }
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "additionalProperties": false
+      },
       "api.autosaveBody": {
         "type": "object",
         "properties": {
@@ -1075,6 +1093,45 @@
         "required": [
           "trace_id",
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "arrow.SizeRow": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "batches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "arrow_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "otlp_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ratio": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "side",
+          "name",
+          "signal",
+          "batches",
+          "arrow_bytes",
+          "otlp_bytes",
+          "ratio"
         ],
         "additionalProperties": false
       },
@@ -3905,6 +3962,69 @@
           }
         },
         "summary": "Read the config file again (config.reload)"
+      }
+    },
+    "/api/v1/arrow": {
+      "delete": {
+        "operationId": "deleteArrow",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Reset the OTel Arrow size stats"
+      },
+      "get": {
+        "operationId": "getArrow",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "signal",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.arrowReport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the Arrow and the OTLP payload sizes of the OTel Arrow receiver and destinations"
       }
     },
     "/api/v1/captures": {

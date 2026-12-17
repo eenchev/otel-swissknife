@@ -319,6 +319,7 @@ function HTTPPaths(): JSX.Element {
 const RECEIVERS: Record<string, { title: string; placeholder: string }> = {
   grpc: { title: "OTLP/gRPC receiver (also Jaeger gRPC)", placeholder: "0.0.0.0:4317" },
   http: { title: "OTLP/HTTP receiver", placeholder: "0.0.0.0:4318" },
+  arrow: { title: "OTel Arrow receiver (also OTLP/gRPC)", placeholder: "0.0.0.0:4319" },
   jaeger_compact: { title: "Jaeger agent UDP, compact Thrift", placeholder: "0.0.0.0:6831" },
   jaeger_binary: { title: "Jaeger agent UDP, binary Thrift", placeholder: "0.0.0.0:6832" },
 };

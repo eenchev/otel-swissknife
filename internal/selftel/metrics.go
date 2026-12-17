@@ -17,6 +17,7 @@ import (
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
+	"github.com/eenchev/otel-swissknife/internal/arrow"
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
@@ -152,6 +153,7 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	}
 
 	out = append(out, samplingFamilies(p)...)
+	out = append(out, arrowFamilies()...)
 	if p.Forward.ExportHistograms() {
 		out = append(out, destHistograms(dests)...)
 	}
@@ -208,6 +210,26 @@ func findingFamilies(p *pipeline.Pipeline) []*Family {
 		}
 	}
 	return []*Family{piiF, skew, dup, svcs, lim}
+}
+
+// arrowFamilies compare the Arrow and the OTLP bytes of the OTel Arrow
+// receiver and destinations.
+func arrowFamilies() []*Family {
+	batches := &Family{
+		Name: "otel_swissknife_arrow_batches_total", Counter: true,
+		Help: "OTel Arrow batches, by side (receiver or destination), destination and signal.",
+	}
+	bytes := &Family{
+		Name: "otel_swissknife_arrow_bytes_total", Counter: true,
+		Help: "Bytes of the OTel Arrow batches (encoding arrow) and of the same data as OTLP protobuf (encoding otlp).",
+	}
+	for _, r := range arrow.Sizes.Rows("") {
+		l := []string{"side", r.Side, "destination", r.Name, "signal", string(r.Signal)}
+		batches.add(float64(r.Batches), l...)
+		bytes.add(float64(r.ArrowBytes), append(l, "encoding", "arrow")...)
+		bytes.add(float64(r.OTLPBytes), append(l, "encoding", "otlp")...)
+	}
+	return []*Family{batches, bytes}
 }
 
 // samplingFamilies are the counters of the head and tail sampler.
