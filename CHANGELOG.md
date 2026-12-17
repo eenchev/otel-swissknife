@@ -9,6 +9,25 @@ follow when they have lines.
 
 ## Unreleased
 
+## chart 0.0.3
+
+### What changed for you
+
+- The chart deploys otel-swissknife 0.0.3 and the MCP server 0.0.3.
+  The new options below are off by default, so you can upgrade without changes.
+
+### New
+
+- `opamp.enabled` (off by default) starts the OpAMP server on
+  `ports.opamp` and adds the `opamp` Service port (`service.opampPort`,
+  4320).
+- `arrow.enabled` opens the OTel Arrow receiver on port 4319 of the
+  pod and of the Service (`ports.arrow`, `service.arrowPort`).
+- `arrow.maxStreams` (default 32, `-1`: no limit) limits the open OTel
+  Arrow streams.
+
+## app 0.0.3
+
 ### What changed for you
 
 - The receivers list has the new receiver `arrow`. It is off until you set
@@ -20,6 +39,10 @@ follow when they have lines.
 
 ### New
 
+- The MCP server 0.0.3 has the new tools `diff_captures`,
+  `get_collector_config`, `preview_span_metrics`, `get_config_file_redacted`,
+  `get_arrow_sizes`, `reset_arrow_sizes`, `get_profile_functions`,
+  `get_capture_bundle`, `import_capture_bundle` and the OpAMP tools.
 - Span-metrics preview: the new **Span metrics** tab of the traces page
   shows the RED metrics that the Collector `spanmetrics` connector makes
   from captured spans: one row per series with calls, errors, error rate,
@@ -64,9 +87,6 @@ follow when they have lines.
   `restart_opamp_agent`, metrics `otel_swissknife_opamp_agents` and
   `otel_swissknife_opamp_messages_total`, and the dashboard row OpAMP
   agents. See [OpAMP agents](docs/opamp.md) and `examples/opamp`.
-- Chart: `opamp.enabled` (off by default) starts the OpAMP server on
-  `ports.opamp` and adds the `opamp` Service port (`service.opampPort`,
-  4320).
 - OTel Arrow: an optional OTel Arrow receiver (`receivers.arrow`, also takes
   plain OTLP/gRPC) and an optional Arrow destination (`type: arrow`). The
   OTel Arrow tab of each signal shows the Arrow bytes and the OTLP bytes of
@@ -95,8 +115,6 @@ follow when they have lines.
   `otel_swissknife_arrow_bytes_total` has the new encoding `otlp_zstd`.
 - The flag `--arrow-listen` sets the listen address of the OTel Arrow
   receiver.
-- Chart: `arrow.enabled` opens the OTel Arrow receiver on port 4319 of the
-  pod and of the Service (`ports.arrow`, `service.arrowPort`).
 
 ### Fixed
 
@@ -114,7 +132,6 @@ follow when they have lines.
 - The OpAMP supervisor example in the docs had the key
   `reports_remote_config`, which the supervisor 0.167.0 refuses. The new
   `examples/opamp/supervisor.yaml` is tested.
-
 - UI: a signal tab follows the link and the back button. On a signal that
   does not have the tab (for example Tail sampling on Logs), the page shows
   Captured items, not an empty page.
