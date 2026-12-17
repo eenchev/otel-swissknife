@@ -6,6 +6,7 @@ import { ErrorBanner, Headers, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtBytes, fmtNum, fmtTime } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
+import type { BatchInfo } from "../lib/batchTypes";
 import type { DestAnswer, RequestInfo, Signal } from "../lib/types";
 
 export function StatusSelect(props: {
@@ -150,9 +151,35 @@ function AnswerRow({ d }: { d: DestAnswer }): JSX.Element {
         {d.latency_ms ? d.latency_ms.toFixed(1) + " ms" : ""}
         {d.attempts > 1 ? ` · ${String(d.attempts)} attempts` : ""}
         {d.rejected ? <div>{d.rejected} items rejected</div> : null}
+        {d.batch && <BatchLine b={d.batch} />}
         {d.error && <div style={{ color: "var(--bad)", wordBreak: "break-word" }}>{d.error}</div>}
       </td>
     </tr>
+  );
+}
+
+// BatchLine says which batch the answer is for.
+export function BatchLine({ b }: { b: BatchInfo }): JSX.Element {
+  return (
+    <div class="hint">
+      answer to batch #{b.id}: {b.requests} requests, {b.items} items, {fmtBytes(b.bytes)}
+    </div>
+  );
+}
+
+// DestAnswers lists what each destination answered for a request.
+export function DestAnswers({ r }: { r: RequestInfo }): JSX.Element {
+  if (r.destinations.length === 0) {
+    return <div class="hint">Not forwarded (no destination wants {r.signal}).</div>;
+  }
+  return (
+    <table>
+      <tbody>
+        {r.destinations.map((d) => (
+          <AnswerRow key={d.destination} d={d} />
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -175,17 +202,7 @@ export function RequestDetail({ r }: { r: RequestInfo }): JSX.Element {
         <span>{fmtBytes(r.bytes)}</span>
       </div>
       <div class="section-title">Destinations</div>
-      {r.destinations.length === 0 ? (
-        <div class="hint">Not forwarded (no destination wants {r.signal}).</div>
-      ) : (
-        <table>
-          <tbody>
-            {r.destinations.map((d) => (
-              <AnswerRow key={d.destination} d={d} />
-            ))}
-          </tbody>
-        </table>
-      )}
+      <DestAnswers r={r} />
       {r.headers && (
         <>
           <div class="section-title">Inbound headers</div>

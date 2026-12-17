@@ -24,6 +24,24 @@
         ],
         "additionalProperties": false
       },
+      "api.batchesAnswer": {
+        "type": "object",
+        "properties": {
+          "batches": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/forwarder.BatchRecord"
+            }
+          }
+        },
+        "required": [
+          "batches"
+        ],
+        "additionalProperties": false
+      },
       "api.capturesAnswer": {
         "type": "object",
         "properties": {
@@ -1830,6 +1848,29 @@
         },
         "additionalProperties": false
       },
+      "config.Batch": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "max_items": {
+            "type": "integer"
+          },
+          "max_bytes": {
+            "type": "string",
+            "description": "a size, for example 512KiB or 16MiB"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
       "config.ClockSkew": {
         "type": "object",
         "properties": {
@@ -1921,6 +1962,16 @@
           },
           "retry": {
             "$ref": "#/components/schemas/config.Retry"
+          },
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.Batch"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "faults": {
             "anyOf": [
@@ -2554,6 +2605,34 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "batch": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "requests": {
+                "type": "integer"
+              },
+              "items": {
+                "type": "integer"
+              },
+              "bytes": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "requests",
+              "items",
+              "bytes"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -2628,6 +2707,106 @@
           "items",
           "status",
           "destinations"
+        ],
+        "additionalProperties": false
+      },
+      "forwarder.BatchRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "request_ids": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string"
+              },
+              "error": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "rejected": {
+                "type": "integer"
+              },
+              "attempts": {
+                "type": "integer"
+              },
+              "latency_ms": {
+                "type": "number"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "batch": {
+                "type": [
+                  "null",
+                  "object"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "requests": {
+                    "type": "integer"
+                  },
+                  "items": {
+                    "type": "integer"
+                  },
+                  "bytes": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id",
+                  "requests",
+                  "items",
+                  "bytes"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "requests",
+          "items",
+          "bytes",
+          "signal",
+          "request_ids",
+          "result"
         ],
         "additionalProperties": false
       },
@@ -2744,6 +2923,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "batches": {
+            "type": "integer",
+            "minimum": 0
+          },
           "avg_latency_ms": {
             "type": "number"
           },
@@ -2799,6 +2982,7 @@
           "sent_items",
           "failed_items",
           "rejected_items",
+          "batches",
           "avg_latency_ms",
           "health"
         ],
@@ -5024,6 +5208,44 @@
           }
         },
         "summary": "Change a destination (not its address or credentials)"
+      }
+    },
+    "/api/v1/destinations/{name}/batches": {
+      "get": {
+        "operationId": "getDestinationsNameBatches",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.batchesAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the recent batches of a destination with the backend's answer, newest first"
       }
     },
     "/api/v1/destinations/{name}/test": {

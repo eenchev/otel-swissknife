@@ -113,6 +113,13 @@ var readTools = []tool{
 		desc: "The destinations, their settings (secrets are redacted), state, counters and the answer mode.",
 	},
 	{
+		name: "get_destination_batches", title: "Destination batches", method: http.MethodGet,
+		path: "/destinations/{name}/batches",
+		desc: "The recent batches of a destination that batches, newest first: the request ids in each batch, " +
+			"its size and the backend's answer to it. Each request record also shows its batch.",
+		params: []param{nameParam()},
+	},
+	{
 		name: "list_captures", title: "Captures", method: http.MethodGet, path: "/captures",
 		desc: "The capture sessions: the live tail of each signal and the capture filters, with their counts.",
 		params: []param{{
@@ -300,7 +307,7 @@ var writeTools = []tool{
 	{
 		name: "update_destination", title: "Change a destination", write: true,
 		method: http.MethodPut, path: "/destinations/{name}",
-		desc: "Change the settings of a destination: signals, timeout, queue, retries, compression, faults. " +
+		desc: "Change the settings of a destination: signals, timeout, queue, retries, compression, batch, faults. " +
 			"The endpoint and the credentials cannot change. Use list_destinations for the current config.",
 		params: []param{nameParam(), {
 			name: argBody, typ: tObject, in: inWhole, required: true,

@@ -141,6 +141,8 @@ function Transport({ f, set, lbOn }: { f: DestConfig; set: Set; lbOn: boolean })
         >
           <option>none</option>
           <option>gzip</option>
+          <option>zstd</option>
+          <option>snappy</option>
         </select>
       </label>
       <label class="field">

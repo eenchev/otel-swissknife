@@ -10,6 +10,7 @@ import { inputValue } from "../lib/hooks";
 import type { DestConfig, LoadBalance } from "../lib/types";
 import { SIGNALS } from "../lib/types";
 import type { LBForm } from "./otlpFields";
+import { BatchFields, cleanBatch } from "./batchFields";
 import { FaultFields, cleanFaults } from "./faultFields";
 import { KafkaFields, blankKafka, cleanKafka } from "./kafkaFields";
 import { OTLPFields, PrimaryCheck, QueueRetry } from "./otlpFields";
@@ -74,6 +75,7 @@ export function toBody(
       headers: parseHeaders(headers),
       kafka,
       faults: cleanFaults(f.faults),
+      batch: cleanBatch(f.batch),
     } as DestConfig;
   }
   if (f.type === "blackhole") {
@@ -83,9 +85,15 @@ export function toBody(
       signals: f.signals,
       primary: f.primary,
       faults: cleanFaults(f.faults),
+      batch: cleanBatch(f.batch),
     } as DestConfig;
   }
-  const body: DestConfig = { ...f, headers: parseHeaders(headers), faults: cleanFaults(f.faults) };
+  const body: DestConfig = {
+    ...f,
+    headers: parseHeaders(headers),
+    faults: cleanFaults(f.faults),
+    batch: cleanBatch(f.batch),
+  };
   delete body.loadbalance;
   if (typeof body.forward_headers === "string") {
     body.forward_headers = splitList(body.forward_headers, ",");
@@ -163,12 +171,7 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
             setHeaders={setHeaders}
           />
         )}
-        <FaultFields
-          faults={f.faults}
-          onChange={(faults) => {
-            set({ faults });
-          }}
-        />
+        <SendFields f={f} set={set} />
         {spec && (
           <div class="hint">Saving restarts the destination; queued requests are dropped.</div>
         )}
@@ -261,6 +264,26 @@ function KafkaDestFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
       <div class="inline">
         <PrimaryCheck f={f} set={set} />
       </div>
+    </>
+  );
+}
+
+// SendFields are the batching and the fault injection, for every type.
+function SendFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
+  return (
+    <>
+      <BatchFields
+        batch={f.batch}
+        onChange={(batch) => {
+          set({ batch });
+        }}
+      />
+      <FaultFields
+        faults={f.faults}
+        onChange={(faults) => {
+          set({ faults });
+        }}
+      />
     </>
   );
 }

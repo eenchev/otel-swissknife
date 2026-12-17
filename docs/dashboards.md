@@ -17,7 +17,7 @@ Each feature area has its own row. You can collapse a row, or remove it, as one 
 |---|---|---|
 | Overview | Version, received items, rejected, failed and dropped requests | Open |
 | Receivers | Requests by signal and transport, items, bytes, error items, rejected requests, requests not inspected. Kafka and the protocol bridges show as transports. | Open |
-| Destinations | Sent, failed and dropped requests, retries, items, queue depth, average latency | Open |
+| Destinations | Sent, failed and dropped requests, retries, items, queue depth, average latency, batches sent | Open |
 | Destination stats | p50, p95 and p99 of the send latency, the payload size and the items for each request | Collapsed. Needs `destination_stats.histograms: true` and `export: true` (see [Destination stats](destination-stats.md)). |
 | Captures | Matched items and buffered items for each capture | Collapsed |
 | Sampling | Spans kept and dropped by the head and tail samplers, tail-sampled traces, traces that wait for a decision | Collapsed. Needs the `sampling` section (see [Sampling](sampling.md)). |

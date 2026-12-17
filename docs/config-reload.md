@@ -15,7 +15,7 @@ You can change all other settings in the UI and the API while the proxy runs:
 |---|---|
 | Receiver | Enable or disable, maximum message size |
 | Kafka receiver | Enable or disable, topics, encoding, consumer group, initial offset |
-| Destination | Enable or disable, remove, primary, signals, timeout, queue, retries, compression, forwarded headers, load-balancing routing, fault injection |
+| Destination | Enable or disable, remove, primary, signals, timeout, queue, retries, compression, batching, forwarded headers, load-balancing routing, fault injection |
 | Kafka destination | The destination settings, topics, encoding |
 | Black hole | All settings. You can also add black holes |
 

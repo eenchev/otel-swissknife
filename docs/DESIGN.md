@@ -41,6 +41,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [UI sign-in](ui-auth.md) | optional basic auth and OpenID Connect sign-in for the UI and the API |
 | [Security](security.md) | localhost default, browser guards (DNS rebinding, CSRF, security headers), sign-in, endpoint lock, secrets, input limits, MCP server |
 | [Destination stats](destination-stats.md) | optional latency, payload and batch-size histograms for each destination |
+| [Compression and batching](batching.md) | optional gzip, zstd and snappy compression, and optional batching, for each destination, with the answer of each backend for each batch |
 | [Fault injection](fault-injection.md) | latency, errors, timeouts and partial success for each destination |
 | [Edit, resend and compose](resend-and-composer.md) | edit and resend captured data, the Composer for custom OTLP requests |
 | [Web UI and API](ui-and-api.md) | tabs, Preact, theme, REST API |

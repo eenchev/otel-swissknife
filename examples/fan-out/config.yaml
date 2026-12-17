@@ -35,6 +35,10 @@ destinations:
       # otel-swissknife reads this value from the environment at start.
       api-key: ${env:VENDOR_API_KEY}
     retry: { initial: 1s, max: 30s, max_elapsed: 5m }
+    # Optional: compress the requests and send them in batches, to use
+    # less network to the vendor. Both are off by default.
+    compression: zstd       # none | gzip | zstd | snappy
+    batch: { enabled: true, max_items: 8192, max_bytes: 4MiB, timeout: 200ms }
 
   - name: staging-collector
     endpoint: http://staging-collector:4318

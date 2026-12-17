@@ -8,6 +8,7 @@ import { ErrorBanner, Loading, Seg } from "../components/ui";
 import { api, message } from "../lib/api";
 import { usePoll } from "../lib/hooks";
 import type { DestConfig, DestStatus } from "../lib/types";
+import { DestBatches } from "./destBatches";
 import { DestForm } from "./destForm";
 import { UnsavedBanner } from "./settings";
 
@@ -27,6 +28,7 @@ function Actions(props: {
   run: (fn: () => Promise<unknown>) => void;
   onEdit: () => void;
   onTest: () => void;
+  onBatches: () => void;
 }): JSX.Element {
   const name = props.d.config.name;
   const toggle = props.d.config.disabled ? "enable" : "disable";
@@ -42,6 +44,14 @@ function Actions(props: {
       <button onClick={props.onTest} title="Check DNS, TCP, TLS and the OTLP or Kafka credentials">
         Test
       </button>
+      {props.d.config.batch?.enabled && (
+        <button
+          onClick={props.onBatches}
+          title="The recent batches and the backend's answer to each"
+        >
+          Batches
+        </button>
+      )}
       <button onClick={props.onEdit}>Edit</button>
       <button
         class="danger"
@@ -77,6 +87,24 @@ function ModeCard({
   );
 }
 
+function DestCard(props: {
+  dests: DestStatus[];
+  onAdd: () => void;
+  actions: (d: DestStatus) => JSX.Element;
+}): JSX.Element {
+  return (
+    <div class="card flush">
+      <div class="head">
+        <h2>Destinations</h2>
+        <button class="primary" onClick={props.onAdd}>
+          + Add black hole
+        </button>
+      </div>
+      <DestTable dests={props.dests} actions={props.actions} />
+    </div>
+  );
+}
+
 export function Destinations({ live }: { live: boolean }): JSX.Element {
   const [data, err, reload] = usePoll(
     () => api<{ mode: "primary" | "async"; destinations: DestStatus[] }>("/destinations"),
@@ -86,6 +114,7 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
   );
   const [editing, setEditing] = useState<null | "new" | DestConfig>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [batches, setBatches] = useState<string | null>(null);
   const conn = useConnTest();
   const run = (fn: () => Promise<unknown>): void => {
     setMsg(null);
@@ -107,36 +136,37 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
           run(() => api("/settings", { method: "PUT", body: { response_mode: m } }));
         }}
       />
-      <div class="card flush">
-        <div class="head">
-          <h2>Destinations</h2>
-          <button
-            class="primary"
-            onClick={() => {
-              setEditing("new");
+      <DestCard
+        dests={data.destinations}
+        onAdd={() => {
+          setEditing("new");
+        }}
+        actions={(d) => (
+          <Actions
+            d={d}
+            run={run}
+            onEdit={() => {
+              setEditing(d.config);
             }}
-          >
-            + Add black hole
-          </button>
-        </div>
-        <DestTable
-          dests={data.destinations}
-          actions={(d) => (
-            <Actions
-              d={d}
-              run={run}
-              onEdit={() => {
-                setEditing(d.config);
-              }}
-              onTest={() => {
-                conn.test(d.config.name);
-              }}
-            />
-          )}
-        />
-      </div>
+            onTest={() => {
+              conn.test(d.config.name);
+            }}
+            onBatches={() => {
+              setBatches(d.config.name);
+            }}
+          />
+        )}
+      />
       <ErrorBanner text={conn.error} />
       {conn.report && <ConnTestResult report={conn.report} onClose={conn.clear} />}
+      {batches && (
+        <DestBatches
+          name={batches}
+          onClose={() => {
+            setBatches(null);
+          }}
+        />
+      )}
       <DestHistTable dests={data.destinations} />
       {editing && (
         <DestForm
