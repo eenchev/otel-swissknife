@@ -1,6 +1,6 @@
 # Collector config lint
 
-The **Collector lint** tab checks an OpenTelemetry Collector configuration while you type. Paste the config in the editor. The editor underlines each problem:
+The **Lint** tab checks an OpenTelemetry Collector configuration while you type. Paste the config in the editor. The editor underlines each problem:
 
 - **Red** (error): the Collector refuses the config, or the config is wrong.
 - **Yellow** (warning): the syntax is deprecated or removed, or it is a likely mistake.
@@ -35,7 +35,7 @@ The OTTL check uses the same OTTL parser as the Transforms and filters of the pr
 
 ## Transforms editor
 
-The editor of **Transforms & filters** uses the same underlines. Each line that does not parse in the selected signal and context has a red underline, before you save the step.
+The editor of the **Transforms** tab uses the same underlines. Each line that does not parse in the selected signal and context has a red underline, before you save the step.
 
 ## API
 

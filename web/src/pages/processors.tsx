@@ -218,7 +218,13 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
         }}
       />
       <ErrorBanner text={msg} />
-      {draft.length === 0 && <div class="empty">No steps. Everything is forwarded unchanged.</div>}
+      {draft.length === 0 && (
+        <div class="empty">
+          No steps: the proxy forwards everything unchanged. Add a filter to drop data (for example
+          health checks) or a transform to change it (for example to remove an attribute). Then test
+          the draft on captured items before you apply it.
+        </div>
+      )}
       {draft.map((p, i) => (
         <StepCard
           key={i}

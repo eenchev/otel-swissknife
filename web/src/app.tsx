@@ -15,15 +15,22 @@ import { Settings } from "./pages/settings";
 import { SignalPage } from "./pages/signal";
 import { TracePage } from "./pages/trace";
 
-const TABS: [string, string][] = [
-  ["overview", "Overview"],
-  ["map", "Map"],
-  ...SIGNALS.map((s): [string, string] => [s, SIGNAL_TITLES[s]]),
-  ["composer", "Composer"],
-  ["processors", "Transforms & filters"],
-  ["lint", "Collector lint"],
-  ["destinations", "Destinations"],
-  ["settings", "Receivers & settings"],
+// The tabs, in groups: see, inspect each signal, tools, configure.
+const TABS: [string, string][][] = [
+  [
+    ["overview", "Overview"],
+    ["map", "Map"],
+  ],
+  SIGNALS.map((s): [string, string] => [s, SIGNAL_TITLES[s]]),
+  [
+    ["composer", "Composer"],
+    ["processors", "Transforms"],
+    ["lint", "Lint"],
+  ],
+  [
+    ["destinations", "Destinations"],
+    ["settings", "Settings"],
+  ],
 ];
 
 function Page(props: { page: string; query: URLSearchParams; live: boolean }): JSX.Element {
@@ -63,10 +70,14 @@ export function App(): JSX.Element {
           OTEL swissknife<span>OTLP troubleshooter</span>
         </div>
         <nav class="tabs">
-          {TABS.map(([k, l]) => (
-            <a key={k} href={"#/" + k} class={page === k ? "active" : ""}>
-              {l}
-            </a>
+          {TABS.map((group, i) => (
+            <div class="tab-group" key={i}>
+              {group.map(([k, l]) => (
+                <a key={k} href={"#/" + k} class={page === k ? "active" : ""}>
+                  {l}
+                </a>
+              ))}
+            </div>
           ))}
         </nav>
         <div class="top-controls">
