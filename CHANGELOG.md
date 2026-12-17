@@ -34,6 +34,12 @@ follow when they have lines.
   values per key and of series per metric. API `POST /api/v1/captures/diff`,
   MCP tool `diff_captures`. See [docs/capture-diff.md](docs/capture-diff.md)
   and `examples/capture-diff`.
+- Collector config generator: the **Collector** tab, `GET
+  /api/v1/collector-config` and the MCP tool `get_collector_config` turn the
+  live settings into an OpenTelemetry Collector (contrib) config, with notes
+  on what has no Collector equivalent and the lint findings. Secrets become
+  `${env:...}` placeholders. See
+  [docs/collector-config-generator.md](docs/collector-config-generator.md).
 - Code editors: the Composer, Transforms, Lint, tail-sampling and Agents
   editors color the syntax (JSON, YAML, OTTL) and have a **Format** button
   (Shift+Alt+F). See [docs/code-editors.md](docs/code-editors.md).

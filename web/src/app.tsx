@@ -6,6 +6,7 @@ import { ThemeToggle } from "./components/ui";
 import { useHash } from "./lib/hooks";
 import { SIGNALS, SIGNAL_TITLES, isSignal } from "./lib/types";
 import { Agents } from "./pages/agents";
+import { CollectorConfigPage } from "./pages/collectorConfig";
 import { CollectorLint } from "./pages/collectorLint";
 import { Composer } from "./pages/composer";
 import { Destinations } from "./pages/destinations";
@@ -27,6 +28,7 @@ const TABS: [string, string][][] = [
     ["composer", "Composer"],
     ["processors", "Transforms"],
     ["lint", "Lint"],
+    ["collector", "Collector"],
   ],
   [
     ["destinations", "Destinations"],
@@ -51,6 +53,8 @@ function Page(props: { page: string; query: URLSearchParams; live: boolean }): J
       return <Processors live={live} />;
     case "lint":
       return <CollectorLint />;
+    case "collector":
+      return <CollectorConfigPage />;
     case "destinations":
       return <Destinations live={live} />;
     case "agents":

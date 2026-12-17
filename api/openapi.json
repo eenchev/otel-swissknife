@@ -2394,6 +2394,38 @@
         ],
         "additionalProperties": false
       },
+      "colgen.Result": {
+        "type": "object",
+        "properties": {
+          "yaml": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "diagnostics": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/lint.Diagnostic"
+            }
+          }
+        },
+        "required": [
+          "yaml",
+          "notes",
+          "diagnostics"
+        ],
+        "additionalProperties": false
+      },
       "compose.Attempt": {
         "type": "object",
         "properties": {
@@ -5811,6 +5843,34 @@
           }
         },
         "summary": "Set the clock-skew thresholds"
+      }
+    },
+    "/api/v1/collector-config": {
+      "get": {
+        "operationId": "getCollectorConfig",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/colgen.Result"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Make an OpenTelemetry Collector config from the live settings, with notes and lint findings"
       }
     },
     "/api/v1/compose/from-capture": {
