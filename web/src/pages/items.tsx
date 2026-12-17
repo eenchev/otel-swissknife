@@ -3,6 +3,7 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { useDetailWidth } from "../components/resizer";
+import { DetailPane } from "../components/detailPane";
 import { Check, ErrorBanner } from "../components/ui";
 import { api } from "../lib/api";
 import { hashQuery, inputValue, replaceQuery, useDebounced, usePoll } from "../lib/hooks";
@@ -98,9 +99,10 @@ function DetailCard(props: {
   sel: CapturedItem | null;
   capture: CaptureInfo;
   onTrace: (traceId: string) => void;
+  onClose: () => void;
 }): JSX.Element {
   return (
-    <div class="card detail">
+    <DetailPane open={props.sel !== null} onClose={props.onClose} label="Item detail">
       {props.sel ? (
         <ItemDetail r={props.sel} capture={props.capture} onTrace={props.onTrace} />
       ) : (
@@ -108,7 +110,7 @@ function DetailCard(props: {
           Select an item to see its attributes, resource, request and what each backend answered.
         </div>
       )}
-    </div>
+    </DetailPane>
   );
 }
 
@@ -317,6 +319,9 @@ export function ItemBrowser(props: {
         capture={capture}
         onTrace={(traceId) => {
           set({ traceId });
+        }}
+        onClose={() => {
+          setOpen(null);
         }}
       />
     </div>

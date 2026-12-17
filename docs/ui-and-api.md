@@ -29,6 +29,8 @@ The item detail has chips at the top with the service and the main fields (for s
 
 Shareable links: the URL keeps the view, the capture, the search (`q`, `status`, `errors`, `trace`) and the open item (`item`). Copy the URL, or use **Copy link to this item** in the **⋯** menu of the item, to send a link to an exact span, log record or data point. The item opens when it is still in the capture.
 
+Phones and tablets: the UI fits screens from 375 px wide. Up to 900 px, the ☰ button opens the sidebar and the top bar has two rows. Up to 1000 px, the item list and the detail are in one column: an item or a request that you open covers the screen, and **← Back to the list** closes it. On a phone, the top bar scrolls away with the page, and the Insights lenses are in one row that you can scroll. On a touch screen, buttons, links and fields are at least 40 px high. Wide tables scroll sideways in their card.
+
 Keyboard and screen readers: you can use all of the UI with the keyboard only. See [Accessibility and keyboard](accessibility.md) for the keys, the focus rules and the contrast tests.
 
 Command palette: press **⌘K** on a Mac, or **Ctrl+K** on Linux and Windows. Type some words to find a page, a view of a signal, an Insights lens or an action (pause, theme). Paste a trace id (32 hex characters) to open the trace. Use the arrow keys and Enter, or click. Esc closes the palette.
