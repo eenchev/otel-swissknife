@@ -62,7 +62,9 @@ function DestRow({
         )}
       </td>
       <Endpoint d={d} />
-      <td class="small">{d.config.signals.join(", ")}</td>
+      <td class="small" title={d.config.signals.join(", ")}>
+        {d.config.signals.length === 3 ? "all" : d.config.signals.join(", ")}
+      </td>
       <td>
         <Pill state={d.health}>{d.health}</Pill>
         {d.last_error && (

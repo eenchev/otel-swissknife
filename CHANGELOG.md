@@ -11,6 +11,9 @@ follow when they have lines.
 
 ### What changed for you
 
+- UI, Destinations: the row buttons are smaller and wrap, so the table fits
+  without a scroll bar. A destination for all three signals shows "all". The
+  Overview shows the Kafka receiver as "consuming".
 - UI: the logo is in the header. All seven stat tiles of a signal fit in one
   row. The fields that come only from the config file look disabled. The
   Composer editor does not wrap long lines. A long attribute list in the item

@@ -84,12 +84,13 @@ export function QueueRetry({ f, set }: { f: DestConfig; set: Set }): JSX.Element
       <label class="field">
         Proxy retries
         <select
+          title="By default, the proxy retries for all destinations except the primary"
           value={retryValue(f.retry.enabled)}
           onChange={(e) => {
             set({ retry: { ...f.retry, enabled: retryEnabled(inputValue(e)) } });
           }}
         >
-          <option value="default">default (off for primary, on for others)</option>
+          <option value="default">default (off if primary)</option>
           <option value="on">on</option>
           <option value="off">off</option>
         </select>

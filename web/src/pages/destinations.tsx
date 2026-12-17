@@ -33,7 +33,7 @@ function Actions(props: {
   const name = props.d.config.name;
   const toggle = props.d.config.disabled ? "enable" : "disable";
   return (
-    <div class="inline" style={{ flexWrap: "nowrap" }}>
+    <div class="inline actions">
       <button
         onClick={() => {
           props.run(() => api(`/destinations/${name}/${toggle}`, { method: "POST" }));

@@ -892,3 +892,14 @@ details.more > summary {
 details.more[open] > summary {
   margin-bottom: 6px;
 }
+
+/* Row actions of the destinations table: at most two rows of buttons. */
+.inline.actions {
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 230px;
+}
+.inline.actions button {
+  padding: 3px 8px;
+  font-size: 12px;
+}
