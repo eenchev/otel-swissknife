@@ -9,6 +9,41 @@ follow when they have lines.
 
 ## Unreleased
 
+## chart 0.0.2
+
+### What changed for you
+
+- The proxy and the MCP server images default to the `appVersion` tag
+  of the chart, never `latest`. CI checks this.
+- The chart always runs one replica, because otel-swissknife is a tool
+  for troubleshooting, not a distributed component. `replicaCount` is removed.
+  If you set it, the chart stops with an error.
+- `values.schema.json` checks all values. An unknown value or a wrong
+  type stops the install with an error.
+
+### New
+
+- The chart deploys otel-swissknife 0.0.2 and, with `mcp.enabled`, the MCP
+  server 0.0.2 as a sidecar.
+- `mcp.enabled` adds the MCP server as a sidecar, with the `mcp`
+  Service port (8090), bearer tokens from a Secret, optional basic auth and
+  TLS to the proxy, HTTPS for the MCP clients and ServiceMonitor metrics.
+- With `ui.tls` in `config`, the UI probes use HTTPS, or TCP when the
+  clients need a certificate. `serviceMonitor.tlsConfig` is new.
+- Artifact Hub shows the changelog of each new chart version.
+- The logo of the project as the chart icon on Artifact Hub.
+- `mountFiles` mounts files from a Secret or a ConfigMap that exists,
+  as a directory or as one file (`subPath`). `inlineFiles` writes files from
+  the values (or from `--set-file`) to a Secret and mounts them. `env` sets
+  plain environment variables. The chart README tells how to give
+  credentials as environment variables or files.
+- Artifact Hub metadata, so that Artifact Hub shows the chart as from a
+  verified publisher.
+- Separate `startupProbe` (`/livez`), `livenessProbe` (`/livez`) and
+  `readinessProbe` (`/readyz`), each configurable or removable with `null`.
+
+## app 0.0.2
+
 ### What changed for you
 
 - UI, Destinations: the row buttons are smaller and wrap, so the table fits
@@ -27,15 +62,8 @@ follow when they have lines.
 - `GET /api/v1/captures/{id}/traces/{traceId}` is removed. Use
   `GET /api/v1/traces/{traceId}`: it finds the trace in the live tails and in
   all captures.
-- Chart: the proxy and the MCP server images default to the `appVersion` tag
-  of the chart, never `latest`. CI checks this.
 - The container image now uses the distroless Debian 13 base image
   (`gcr.io/distroless/static-debian13:nonroot`). The user stays UID 65532.
-- Chart: the chart always runs one replica, because otel-swissknife is a tool
-  for troubleshooting, not a distributed component. `replicaCount` is removed.
-  If you set it, the chart stops with an error.
-- Chart: `values.schema.json` checks all values. An unknown value or a wrong
-  type stops the install with an error.
 - The UI and the API refuse a browser request from another web page that
   changes data (403). When the UI listens on a loopback address, a `Host`
   header that is not `localhost` or a loopback address gets 403. Use
@@ -111,27 +139,11 @@ follow when they have lines.
 - The MCP server is released with the proxy, with the same version: the image
   `ghcr.io/eenchev/otel-swissknife-mcp` and the archives
   `otel-swissknife-mcp-<version>-<os>-<arch>`.
-- Chart: `mcp.enabled` adds the MCP server as a sidecar, with the `mcp`
-  Service port (8090), bearer tokens from a Secret, optional basic auth and
-  TLS to the proxy, HTTPS for the MCP clients and ServiceMonitor metrics.
-- Chart: with `ui.tls` in `config`, the UI probes use HTTPS, or TCP when the
-  clients need a certificate. `serviceMonitor.tlsConfig` is new.
-- Chart: Artifact Hub shows the changelog of each new chart version.
-- Chart: the logo of the project as the chart icon on Artifact Hub.
-- Chart: `mountFiles` mounts files from a Secret or a ConfigMap that exists,
-  as a directory or as one file (`subPath`). `inlineFiles` writes files from
-  the values (or from `--set-file`) to a Secret and mounts them. `env` sets
-  plain environment variables. The chart README tells how to give
-  credentials as environment variables or files.
-- Chart: Artifact Hub metadata, so that Artifact Hub shows the chart as from a
-  verified publisher.
 - Built with Go 1.27. All Go modules, UI packages and GitHub Actions are at
   their latest versions.
 - `/livez` and `/readyz` health endpoints on the UI port. `/readyz` answers
   503 until every enabled OTLP receiver listens, and while shutting down.
   `/healthz` stays as an alias of `/livez`.
-- Chart: separate `startupProbe` (`/livez`), `livenessProbe` (`/livez`) and
-  `readinessProbe` (`/readyz`), each configurable or removable with `null`.
 
 ### Fixed
 
