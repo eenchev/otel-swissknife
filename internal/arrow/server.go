@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"time"
 
 	arrowpb "github.com/open-telemetry/otel-arrow/go/api/experimental/arrow/v1"
 	"github.com/open-telemetry/otel-arrow/go/pkg/otel/arrow_record"
@@ -58,6 +59,16 @@ func (s *server) ArrowLogs(st arrowpb.ArrowLogsService_ArrowLogsServer) error {
 // serve answers each batch of a stream in order. The consumer and the
 // HPACK table belong to the stream.
 func (s *server) serve(sig model.Signal, st batchServer) error {
+	if err := Streams.acquire(); err != nil {
+		// The otelarrow exporter opens a new stream at once; the wait
+		// keeps a refused client from a busy loop.
+		select {
+		case <-time.After(refuseDelay):
+		case <-st.Context().Done():
+		}
+		return err
+	}
+	defer Streams.release()
 	c := arrow_record.NewConsumer()
 	defer func() { _ = c.Close() }()
 	dec := hpack.NewDecoder(4096, nil)

@@ -25,7 +25,7 @@ Each feature area has its own row. You can collapse a row, or remove it, as one 
 | PII | PII findings by signal and kind | Collapsed |
 | Duplicates | Duplicate items and the duplicate ratio, by signal | Collapsed |
 | Pipeline map | Active services, by signal | Collapsed |
-| OTel Arrow (opt-in: receivers.arrow, type: arrow) | Arrow bytes and OTLP bytes (plain and zstd), the size ratios and the Arrow batches, by side and destination | Collapsed |
+| OTel Arrow (opt-in: receivers.arrow, type: arrow) | Arrow bytes and OTLP bytes (plain and zstd), the size ratios and the Arrow batches, by side and destination, and the open and refused receiver streams | Collapsed |
 | Profiles | Export requests of profiles by transport, profile bytes | Collapsed |
 | OpAMP agents (opt-in: opamp.listen) | Connected and disconnected agents, and the OpAMP messages | Collapsed |
 | Backend limits | Limit violations by rule and by signal | Collapsed. Needs the `limits` section (see [Backend limits](limits.md)). |

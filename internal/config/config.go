@@ -119,6 +119,9 @@ type Listener struct {
 	Disabled      bool   `yaml:"disabled" json:"disabled"`
 	Listen        string `yaml:"listen" json:"listen"`
 	MaxRequestMiB int    `yaml:"max_request_mib" json:"max_request_mib"`
+	// MaxStreams limits the open streams of the Arrow receiver (only
+	// there); -1 is no limit.
+	MaxStreams int `yaml:"max_streams,omitempty" json:"max_streams,omitempty"`
 }
 
 // FileSettings is about the config file itself.
@@ -273,6 +276,16 @@ func (c *Config) AddForward(raw string) error {
 	return c.Validate()
 }
 
+// defaults sets the request size limits and the Arrow stream limit.
+func (r *Receivers) defaults() {
+	orDefault(&r.GRPC.MaxRequestMiB, 16)
+	orDefault(&r.HTTP.MaxRequestMiB, 16)
+	orDefault(&r.Arrow.MaxRequestMiB, 16)
+	if r.Arrow.MaxStreams == 0 {
+		r.Arrow.MaxStreams = 32 // arrow.DefaultMaxStreams; -1 is no limit
+	}
+}
+
 // Validate applies defaults and validates.
 func (c *Config) Validate() error {
 	switch c.ResponseMode {
@@ -282,9 +295,7 @@ func (c *Config) Validate() error {
 	default:
 		return fmt.Errorf("response_mode must be async or primary, got %q", c.ResponseMode)
 	}
-	orDefault(&c.Receivers.GRPC.MaxRequestMiB, 16)
-	orDefault(&c.Receivers.HTTP.MaxRequestMiB, 16)
-	orDefault(&c.Receivers.Arrow.MaxRequestMiB, 16)
+	c.Receivers.defaults()
 	orDefault(&c.Capture.TailSize, 1000)
 	orDefault(&c.Capture.RequestLogSize, 500)
 	orDefault(&c.Capture.SaveInterval, Duration(30*time.Second))

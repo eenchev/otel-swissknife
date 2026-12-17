@@ -237,7 +237,8 @@ var readTools = []tool{
 	{
 		name: "get_arrow_sizes", title: "OTel Arrow sizes", method: http.MethodGet, path: "/arrow",
 		desc: "The payload sizes of the OTel Arrow receiver and destinations: for each side, destination and " +
-			"signal, the Arrow bytes and the OTLP protobuf bytes of the same data, and the ratio OTLP / Arrow.",
+			"signal, the Arrow bytes and the OTLP protobuf bytes of the same data, and the ratio OTLP / Arrow. " +
+			"Also the open receiver streams, their limit and the streams refused at the limit.",
 		params: []param{signalQuery()},
 	},
 	{

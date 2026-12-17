@@ -96,6 +96,9 @@ func (r *Receivers) Apply(kind string, cfg config.Listener) error {
 	if cfg.MaxRequestMiB <= 0 && kind != JaegerCompact && kind != JaegerBinary {
 		cfg.MaxRequestMiB = 16
 	}
+	if kind == Arrow && cfg.MaxStreams == 0 {
+		cfg.MaxStreams = arrow.DefaultMaxStreams
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	l := r.ls[kind]
@@ -156,6 +159,7 @@ func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.C
 		srv.RegisterService(r.serviceDesc(s), struct{}{})
 	}
 	if kind == Arrow {
+		arrow.Streams.SetMax(cfg.MaxStreams)
 		arrow.Register(srv, r.arrowExport)
 	} else {
 		srv.RegisterService(r.jaegerService(), struct{}{})

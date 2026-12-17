@@ -6,6 +6,7 @@ config:
       endpoint: collector.prod:4317
 arrow:
   enabled: true
+  maxStreams: 16
 extraArgs:
   - --log-level=debug
 env:

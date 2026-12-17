@@ -4,7 +4,14 @@ Each release's GitHub Release description is its section here
 ([docs/RELEASING.md](docs/RELEASING.md#release-notes)). The application's
 sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 `## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased`. Every
-section begins with `### What changed for you`; `### New` and `### Fixed`
+section begins with `### What changed for you`; `### New` and `- OTel Arrow receiver: `receivers.arrow.max_streams` (default 32, `-1`: no
+  limit, flag `--arrow-max-streams`, chart `arrow.maxStreams`) limits the
+  open streams. Each stream can use up to 70 MiB. A stream over the limit
+  gets `RESOURCE_EXHAUSTED`. Metrics `otel_swissknife_arrow_streams` and
+  `otel_swissknife_arrow_streams_refused_total`, a dashboard panel, a
+  field in Settings, and `streams` in `GET /api/v1/arrow`.
+
+### Fixed`
 follow when they have lines.
 
 ## Unreleased

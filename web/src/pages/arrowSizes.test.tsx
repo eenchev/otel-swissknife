@@ -29,6 +29,7 @@ const report: ArrowReport = {
     },
     row,
   ],
+  streams: { open: 2, max: 32, refused: 3 },
 };
 
 describe("ArrowSizes", () => {
@@ -47,6 +48,11 @@ describe("ArrowSizes", () => {
     expect(screen.getByText("4.00×")).toBeTruthy();
     expect(screen.getByText("2.00×")).toBeTruthy();
     expect(screen.getByText("50.0%")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Receiver streams: 2 open of at most 32 · 3 refused because the limit was reached.",
+      ),
+    ).toBeTruthy();
     expect(calls[0]?.url).toContain("/arrow?signal=traces");
     fireEvent.click(screen.getByText("Clear"));
     await vi.waitFor(() => {
@@ -57,10 +63,15 @@ describe("ArrowSizes", () => {
   it("explains how to turn Arrow on", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ rows: [] })))),
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ rows: [], streams: { open: 0, max: 0, refused: 0 } })),
+        ),
+      ),
     );
     render(<ArrowSizes signal="logs" live={false} />);
     expect(await screen.findByText(/No Arrow data yet/)).toBeTruthy();
+    expect(screen.getByText("Receiver streams: 0 open (no limit).")).toBeTruthy();
   });
 
   it("shows an error", async () => {

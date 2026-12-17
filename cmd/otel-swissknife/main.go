@@ -58,6 +58,7 @@ type flags struct {
 	config, grpcListen, httpListen, arrowListen, uiListen, mode string
 	dataDir, logLevel, logFormat, metricsPath, opampListen      string
 	version                                                     bool
+	arrowMaxStreams                                             int
 	forwards                                                    multiFlag
 }
 
@@ -69,6 +70,8 @@ func parseFlags() *flags {
 	flag.StringVar(&f.httpListen, "http-listen", "", "OTLP/HTTP listen address (default 0.0.0.0:4318)")
 	flag.StringVar(&f.arrowListen, "arrow-listen", "",
 		"OTel Arrow gRPC listen address (off by default), for example 0.0.0.0:4319")
+	flag.IntVar(&f.arrowMaxStreams, "arrow-max-streams", 0,
+		"limit of open OTel Arrow streams (default 32; -1 is no limit)")
 	flag.StringVar(&f.uiListen, "ui-listen", "", "web UI, API and /metrics listen address (default 127.0.0.1:8080)")
 	flag.StringVar(&f.opampListen, "opamp-listen", "", "OpAMP server listen address, such as 0.0.0.0:4320 (default off)")
 	flag.StringVar(&f.mode, "response-mode", "", "primary (pass the primary backend's answer back to clients) or async")
@@ -98,6 +101,9 @@ func loadConfig(f *flags) (*config.Config, error) {
 	override(&cfg.Receivers.GRPC.Listen, f.grpcListen)
 	override(&cfg.Receivers.HTTP.Listen, f.httpListen)
 	override(&cfg.Receivers.Arrow.Listen, f.arrowListen)
+	if f.arrowMaxStreams != 0 {
+		cfg.Receivers.Arrow.MaxStreams = f.arrowMaxStreams
+	}
 	override(&cfg.UI.Listen, f.uiListen)
 	override(&cfg.OpAMP.Listen, f.opampListen)
 	override(&cfg.ResponseMode, f.mode)

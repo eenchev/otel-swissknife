@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
 
 import type { ConfigFile } from "../lib/types";
-import { ConfigFileCard } from "./settings";
+import { ConfigFileCard, Settings } from "./settings";
 
 function file(p: Partial<ConfigFile>): ConfigFile {
   return {
@@ -91,5 +91,46 @@ describe("ConfigFileCard", () => {
     });
     render(<ConfigFileCard live={false} onReloaded={() => undefined} />);
     await screen.findByText(/The last autosave failed: the config file changed on disk/);
+  });
+});
+
+describe("Settings", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sends the stream limit of the Arrow receiver", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const receivers = {
+      receivers: [
+        {
+          kind: "arrow",
+          config: { listen: "0.0.0.0:4319", max_request_mib: 16, max_streams: 32 },
+          running: true,
+          address: "[::]:4319",
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          bodies.push(JSON.parse(init.body as string) as Record<string, unknown>);
+        }
+        const body = url.endsWith("/receivers")
+          ? receivers
+          : url.endsWith("/config/file")
+            ? file({ modified: false, diff: [] })
+            : { enabled: false, agents: [] };
+        return Promise.resolve(new Response(JSON.stringify(body)));
+      }),
+    );
+    render(<Settings live={false} />);
+    const input = await screen.findByDisplayValue("32");
+    fireEvent.input(input, { target: { value: "8" } });
+    fireEvent.click(screen.getByText("Apply & restart"));
+    await waitFor(() => {
+      expect(bodies[0]).toMatchObject({ max_streams: 8, max_request_mib: 16 });
+    });
   });
 });

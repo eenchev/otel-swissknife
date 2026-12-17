@@ -74,7 +74,7 @@ The Arrow library (arrow-go v18.9) reads the vector lengths in the metadata of a
 
 A batch that fails the check gets the status `INVALID_ARGUMENT`. A test changes each 4-byte place of good batches to a large value. Without the check, one such batch of about 2 KB allocated 22 GiB. With the check, no batch allocates more than 64 MiB.
 
-Each stream can use up to 70 MiB, and the number of streams has no limit. If many clients that you do not trust can connect, put a limit in front of the port (for example a network policy, or a connection limit in your load balancer).
+Each stream can use up to 70 MiB. Thus the receiver opens at most `receivers.arrow.max_streams` streams at the same time (default 32, about 2.2 GiB). A new stream over the limit gets the status `RESOURCE_EXHAUSTED`. The metric `otel_swissknife_arrow_streams_refused_total` counts these streams. Set the limit to match the memory of the proxy. `-1` removes the limit.
 
 ## OpAMP server
 

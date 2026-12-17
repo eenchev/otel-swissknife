@@ -56,7 +56,8 @@
       "additionalProperties": false,
       "description": "Opens the OTel Arrow receiver on ports.arrow and service.arrowPort.",
       "properties": {
-        "enabled": { "type": "boolean" }
+        "enabled": { "type": "boolean" },
+        "maxStreams": { "type": "integer", "minimum": -1, "not": { "const": 0 } }
       }
     },
     "config": {

@@ -262,3 +262,14 @@ func TestArrow(t *testing.T) {
 		t.Errorf("receiver: %v %+v", err, c.Receivers.Arrow)
 	}
 }
+
+func TestArrowMaxStreams(t *testing.T) {
+	c := Default()
+	if err := c.Validate(); err != nil || c.Receivers.Arrow.MaxStreams != 32 {
+		t.Errorf("default: %d %v", c.Receivers.Arrow.MaxStreams, err)
+	}
+	c.Receivers.Arrow.MaxStreams = -1
+	if err := c.Validate(); err != nil || c.Receivers.Arrow.MaxStreams != -1 {
+		t.Errorf("no limit: %d %v", c.Receivers.Arrow.MaxStreams, err)
+	}
+}

@@ -232,7 +232,15 @@ func arrowFamilies() []*Family {
 		bytes.add(float64(r.OTLPBytes), append(l, "encoding", "otlp")...)
 		bytes.add(float64(r.OTLPZstdBytes), append(l, "encoding", "otlp_zstd")...)
 	}
-	return []*Family{batches, bytes}
+	st := arrow.Streams.Report()
+	open := &Family{Name: "otel_swissknife_arrow_streams", Help: "Open streams of the OTel Arrow receiver."}
+	open.add(float64(st.Open))
+	refused := &Family{
+		Name: "otel_swissknife_arrow_streams_refused_total", Counter: true,
+		Help: "Streams that the OTel Arrow receiver refused because receivers.arrow.max_streams were open.",
+	}
+	refused.add(float64(st.Refused))
+	return []*Family{batches, bytes, open, refused}
 }
 
 // OpAMPFamilies are the agents and the messages of the OpAMP server; zero
