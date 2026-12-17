@@ -129,7 +129,7 @@ func scrubSpec(spec *capture.Spec, keys map[string]bool) (int, error) {
 // encode writes a record as the store keeps it. With redact, it masks
 // the OTLP data and the request, and makes the item fields again from the
 // masked OTLP data.
-func encode(r *capture.Record, redact bool, keys map[string]bool) (json.RawMessage, int, error) {
+func encode(r *capture.Record, redact bool, keys map[string]bool) (out json.RawMessage, masked int, err error) {
 	raw, err := r.Saved()
 	if err != nil || !redact {
 		return raw, 0, err
@@ -160,7 +160,7 @@ func encode(r *capture.Record, redact bool, keys map[string]bool) (json.RawMessa
 		m["request"], c = pii.ScrubJSON(req, keys)
 		n += c
 	}
-	out, err := json.Marshal(m)
+	out, err = json.Marshal(m)
 	return out, n, err
 }
 
