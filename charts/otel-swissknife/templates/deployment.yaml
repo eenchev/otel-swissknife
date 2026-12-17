@@ -66,6 +66,7 @@ spec:
             - --http-listen=0.0.0.0:{{ .Values.ports.otlpHttp }}
             {{- if .Values.arrow.enabled }}
             - --arrow-listen=0.0.0.0:{{ .Values.ports.arrow }}
+            - --arrow-max-streams={{ .Values.arrow.maxStreams }}
             {{- end }}
             - --ui-listen=0.0.0.0:{{ .Values.ports.ui }}
             {{- if .Values.opamp.enabled }}

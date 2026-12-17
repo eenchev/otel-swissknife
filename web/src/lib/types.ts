@@ -65,6 +65,8 @@ export interface AttrStats {
 interface Listener {
   listen: string;
   max_request_mib: number;
+  // max_streams is the limit of open OTel Arrow streams (Arrow only; -1 is no limit).
+  max_streams?: number;
   disabled?: boolean;
 }
 

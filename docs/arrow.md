@@ -26,7 +26,7 @@ Set a listen address to start the receiver. The usual port is 4319.
 ```yaml
 receivers:
   grpc: { listen: 0.0.0.0:4317 }
-  arrow: { listen: 0.0.0.0:4319, max_request_mib: 16 }
+  arrow: { listen: 0.0.0.0:4319, max_request_mib: 16, max_streams: 32 }
 ```
 
 - The receiver serves the OTel Arrow services of traces, metrics and logs. It also serves plain OTLP/gRPC. Thus an `otelarrow` exporter that falls back to OTLP still works.
@@ -34,10 +34,11 @@ receivers:
 - The headers of each Arrow batch are added to the gRPC metadata of the stream. Destinations can forward them with `forward_headers`.
 - The answer of the primary destination goes back to the client in the batch status. An OTLP error code becomes the same Arrow status code. A code that OTel Arrow does not have becomes `INTERNAL`.
 - A batch that does not decode gets the status `INVALID_ARGUMENT`. The stream stays open.
+- `max_streams` is the limit of open streams of all signals (default 32, `-1`: no limit). Each stream can use up to 70 MiB of memory. A new stream over the limit gets the status `RESOURCE_EXHAUSTED` after 1 second. The wait stops a client that tries again at once from a busy loop. A Collector opens `arrow.num_streams` streams for each signal of its `otelarrow` exporter. Set `max_streams` to at least the sum of the streams of all your clients. Over the limit, the exporter retries its exports, and a signal can get no stream for some time.
 
-The listen address comes from the configuration file or from the flag `--arrow-listen`. In the UI (**Settings**), you can enable and disable the receiver and change the maximum request size.
+The listen address comes from the configuration file or from the flag `--arrow-listen`. The flag `--arrow-max-streams` sets `max_streams`. In the UI (**Settings**), you can enable and disable the receiver and change the maximum request size and the stream limit. The OTel Arrow tab shows the open streams, the limit and the refused streams.
 
-In Kubernetes, set `arrow.enabled: true` in the values of the Helm chart. The chart then opens port 4319 in the pod and in the Service (`ports.arrow`, `service.arrowPort`).
+In Kubernetes, set `arrow.enabled: true` in the values of the Helm chart (and `arrow.maxStreams` for the stream limit). The chart then opens port 4319 in the pod and in the Service (`ports.arrow`, `service.arrowPort`).
 
 A Collector sends to the receiver with this exporter:
 
@@ -93,13 +94,15 @@ The sizes are before the gRPC compression of the stream. The Arrow library compr
 |---|---|---|
 | `otel_swissknife_arrow_batches_total` | `side` (`receiver` or `destination`), `destination`, `signal` | Arrow batches |
 | `otel_swissknife_arrow_bytes_total` | `side`, `destination`, `signal`, `encoding` (`arrow`, `otlp` or `otlp_zstd`) | Arrow bytes, and the OTLP bytes of the same data, plain and with zstd |
+| `otel_swissknife_arrow_streams` | | Open streams of the receiver |
+| `otel_swissknife_arrow_streams_refused_total` | | Streams that the receiver refused at the limit |
 
-The Grafana dashboard has the row **OTel Arrow**. It shows the bytes, the ratio and the batches. See [Grafana dashboards](dashboards.md).
+The Grafana dashboard has the row **OTel Arrow**. It shows the bytes, the ratio, the batches and the receiver streams. See [Grafana dashboards](dashboards.md).
 
 ## API and MCP
 
-- `GET /api/v1/arrow` gives the size rows. `?signal=traces` gives the rows of one signal.
-- `DELETE /api/v1/arrow` sets the counts to zero.
+- `GET /api/v1/arrow` gives the size rows and `streams` (`open`, `max`, `refused`; `max` 0 is no limit). `?signal=traces` gives the rows of one signal.
+- `DELETE /api/v1/arrow` sets the counts and the refused streams to zero.
 
 The [MCP server](mcp.md) has the read tool `get_arrow_sizes` and the write tool `reset_arrow_sizes`.
 

@@ -13,6 +13,14 @@ export interface ArrowSizeRow {
   ratio_zstd: number;
 }
 
+// ArrowStreams are the open and the refused streams of the receiver.
+export interface ArrowStreams {
+  open: number;
+  max: number; // 0: no limit
+  refused: number;
+}
+
 export interface ArrowReport {
   rows: ArrowSizeRow[];
+  streams: ArrowStreams;
 }

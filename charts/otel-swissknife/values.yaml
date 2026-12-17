@@ -39,6 +39,9 @@ ports:
 # <release>-otel-swissknife.<namespace>:4319.
 arrow:
   enabled: false
+  # Limit of open Arrow streams. Each stream can use up to 70 MiB of
+  # memory, thus 32 streams use at most about 2.2 GiB. -1 is no limit.
+  maxStreams: 32
 
 # The application's YAML configuration (docs/DESIGN.md, Configuration),
 # written to a ConfigMap and passed with --config. Empty, no file is passed

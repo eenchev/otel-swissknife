@@ -3,7 +3,7 @@ import type { JSX } from "preact";
 
 import { ErrorBanner, Loading } from "../components/ui";
 import { api } from "../lib/api";
-import type { ArrowReport, ArrowSizeRow } from "../lib/arrowTypes";
+import type { ArrowReport, ArrowSizeRow, ArrowStreams } from "../lib/arrowTypes";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
@@ -15,6 +15,14 @@ export function saved(r: ArrowSizeRow): string {
     return "–";
   }
   return ((100 * (r.otlp_zstd_bytes - r.arrow_bytes)) / r.otlp_zstd_bytes).toFixed(1) + "%";
+}
+
+// streamsText tells the open and the refused streams of the receiver.
+export function streamsText(s: ArrowStreams): string {
+  const limit = s.max > 0 ? ` of at most ${String(s.max)}` : " (no limit)";
+  const refused =
+    s.refused > 0 ? ` · ${fmtNum(s.refused)} refused because the limit was reached` : "";
+  return `Receiver streams: ${String(s.open)} open${limit}${refused}.`;
 }
 
 function ratio(v: number): string {
@@ -92,6 +100,9 @@ export function ArrowSizes(props: { signal: Signal; live: boolean }): JSX.Elemen
           </tbody>
         </table>
       )}
+      <div class="hint" style={{ padding: "8px 12px 0" }}>
+        {streamsText(rep.streams)}
+      </div>
       <div class="hint" style={{ padding: "8px 12px" }}>
         Sizes before gRPC compression. The Arrow library compresses its records with zstd, so
         compare Arrow with OTLP zstd: that is the fair ratio, and Saved uses it. The first batches

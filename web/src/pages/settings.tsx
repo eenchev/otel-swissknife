@@ -6,8 +6,8 @@ import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
 import { APIError, api, message } from "../lib/api";
 import { inputValue, usePoll } from "../lib/hooks";
 import { OpAMPCard } from "./agents";
-import { FROM_FILE, KafkaReceiverCard } from "./kafkaFields";
-import { HTTPPaths, RECEIVERS } from "./receiverInfo";
+import { KafkaReceiverCard } from "./kafkaFields";
+import { ReceiverCard } from "./receiverInfo";
 import type { ConfigFile, ReceiverStatus } from "../lib/types";
 
 export function Settings({ live }: { live: boolean }): JSX.Element {
@@ -305,97 +305,5 @@ export function ConfigFileCard(props: { live: boolean; onReloaded: () => void })
         {showDiff && <Diff st={st} />}
       </div>
     </div>
-  );
-}
-
-function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }): JSX.Element {
-  const [max, setMax] = useState(String(r.config.max_request_mib));
-  const [error, setError] = useState<string | null>(null);
-  const apply = (disabled: boolean): void => {
-    setError(null);
-    const body = { listen: r.config.listen, max_request_mib: Number(max), disabled };
-    api(`/receivers/${r.kind}`, { method: "PUT", body }).then(onDone, (e: unknown) => {
-      setError(message(e));
-      onDone();
-    });
-  };
-  const udp = r.kind.startsWith("jaeger_");
-  const info = RECEIVERS[r.kind] ?? { title: r.kind, placeholder: "" };
-  return (
-    <div class="card">
-      <div class="head">
-        <h3>{info.title}</h3>
-        {r.running ? (
-          <Pill state="ok">listening on {r.address}</Pill>
-        ) : (
-          <Pill state={r.error ? "error" : "disabled"}>{r.error ? "error" : "off"}</Pill>
-        )}
-      </div>
-      {!r.config.listen ? (
-        <div class="empty">
-          Not in the config file. To use it, set <code>receivers.{r.kind}.listen</code> (for example{" "}
-          <code>{info.placeholder}</code>) and reload the config.
-        </div>
-      ) : (
-        <ReceiverForm r={r} udp={udp} max={max} setMax={setMax} error={error} apply={apply} />
-      )}
-      {r.kind === "http" && <HTTPPaths />}
-    </div>
-  );
-}
-
-function ReceiverForm(props: {
-  r: ReceiverStatus;
-  udp: boolean;
-  max: string;
-  setMax: (v: string) => void;
-  error: string | null;
-  apply: (disabled: boolean) => void;
-}): JSX.Element {
-  const { r, udp, max, setMax, error, apply } = props;
-  return (
-    <>
-      <div class="form-grid">
-        <label class="field">
-          Listen address
-          <input class="mono" value={r.config.listen} disabled title={FROM_FILE} />
-        </label>
-        <label class="field" hidden={udp}>
-          Max request (MiB)
-          <input
-            type="number"
-            value={max}
-            onInput={(e) => {
-              setMax(inputValue(e));
-            }}
-          />
-        </label>
-      </div>
-      <div class="hint">{FROM_FILE}</div>
-      {(error ?? r.error) && (
-        <div class="banner error" style={{ marginTop: "10px" }}>
-          {error ?? r.error}
-        </div>
-      )}
-      <div class="inline" style={{ marginTop: "12px" }}>
-        <button
-          class="primary"
-          onClick={() => {
-            apply(false);
-          }}
-        >
-          {r.running ? "Apply & restart" : "Start"}
-        </button>
-        {r.running && (
-          <button
-            onClick={() => {
-              apply(true);
-            }}
-          >
-            Stop
-          </button>
-        )}
-      </div>
-    </>
   );
 }
