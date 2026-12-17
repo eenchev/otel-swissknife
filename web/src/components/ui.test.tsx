@@ -8,15 +8,17 @@ describe("ThemeToggle", () => {
     delete document.documentElement.dataset.theme;
   });
 
-  it("switches between auto, light and dark", () => {
+  it("cycles auto, light and dark", () => {
     render(<ThemeToggle />);
-    expect(screen.getByText("auto").className).toBe("on");
-    fireEvent.click(screen.getByText("dark"));
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(localStorage.getItem("osk-theme")).toBe("dark");
-    fireEvent.click(screen.getByText("light"));
+    const button = screen.getByRole("button");
+    expect(button.title).toBe("Theme: auto (as the system). Click for light.");
+    fireEvent.click(button);
     expect(document.documentElement.dataset.theme).toBe("light");
-    fireEvent.click(screen.getByText("auto"));
+    expect(localStorage.getItem("osk-theme")).toBe("light");
+    fireEvent.click(button);
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(button.title).toBe("Theme: dark. Click for auto.");
+    fireEvent.click(button);
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(localStorage.getItem("osk-theme")).toBeNull();
   });
@@ -24,7 +26,7 @@ describe("ThemeToggle", () => {
   it("starts from the saved theme", () => {
     localStorage.setItem("osk-theme", "dark");
     render(<ThemeToggle />);
-    expect(screen.getByText("dark").className).toBe("on");
+    expect(screen.getByRole("button").title).toContain("Theme: dark");
   });
 });
 

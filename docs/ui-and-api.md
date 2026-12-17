@@ -17,7 +17,7 @@ The menu button on the top bar shows the current page. Click it to see all pages
 
 The sub-tabs of each signal page:
 
-- **Captured items**: the live tail and the captures, a search, and the item detail with its request and the answer of each destination. From an item, you can open the [trace view](trace-view.md), edit and resend it, or [replay](replay.md) the capture.
+- **Captured items**: the **Capture filters** card (the live tail and each capture, with its rules and how many items it keeps), a search, and the item detail with its request and the answer of each destination. From an item, you can open the [trace view](trace-view.md), edit and resend it, or [replay](replay.md) the capture.
 - **Requests & backend answers**: the request records with headers, sizes and the answer of each destination.
 - **Breakdown**: the top services and names.
 - **Checks** (with the backend limits), **Clock skew**, **Duplicates**, **PII**: see [checks](checks.md), [backend limits](limits.md), [clock-skew detector](clock-skew.md), [duplicate detector](duplicates.md) and [PII scanner](pii.md).
@@ -33,7 +33,7 @@ While the pointer is on the item list, the list does not refresh. Thus a click o
 
 Technology: Preact and TypeScript in `web/`. Vite builds the UI into `web/dist`, and `go:embed` puts it in the binary. Thus the result is one binary. `web/dist` is in git, and CI fails when it is not the build of `web/src`.
 
-Theme: **dark, light or auto**. Auto follows `prefers-color-scheme`. A control in the header changes the theme, and `localStorage` keeps the selection. Each theme has its colors in CSS custom properties. The charts use the same variables.
+Theme: **dark, light or auto**. Auto follows `prefers-color-scheme`. A button in the header changes the theme: auto, then light, then dark. Its icon shows the current theme, and its tooltip tells the next one. `localStorage` keeps the selection. Each theme has its colors in CSS custom properties. The charts use the same variables.
 
 **Pause** in the header stops the polling of all pages. The pages read the API again every few seconds.
 

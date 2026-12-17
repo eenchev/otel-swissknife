@@ -138,8 +138,8 @@ export function ReceiverCard({
         error={error}
         apply={apply}
         streams={r.kind === "arrow" ? { value: streams, set: setStreams } : undefined}
+        extra={r.kind === "http" ? <HTTPPaths /> : undefined}
       />
-      {r.kind === "http" && <HTTPPaths />}
     </div>
   );
 }
@@ -152,6 +152,7 @@ function ReceiverForm(props: {
   error: string | null;
   apply: (disabled: boolean) => void;
   streams?: { value: string; set: (v: string) => void };
+  extra?: JSX.Element;
 }): JSX.Element {
   const { r, udp, max, setMax, error, apply, streams } = props;
   return (
@@ -190,7 +191,8 @@ function ReceiverForm(props: {
           {error ?? r.error}
         </div>
       )}
-      <div class="inline" style={{ marginTop: "12px" }}>
+      {props.extra}
+      <div class="inline card-actions">
         <button
           class="primary"
           onClick={() => {

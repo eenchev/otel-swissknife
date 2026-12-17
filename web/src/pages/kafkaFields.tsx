@@ -126,7 +126,7 @@ export function KafkaReceiverCard({
         <div class="hint">The config file has no Kafka receiver (receivers.kafka).</div>
       )}
       {k && (
-        <div class="stack">
+        <div class="stack card-actions">
           <ErrorBanner text={error ?? r.error} />
           <div class="inline">
             <button

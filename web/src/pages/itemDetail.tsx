@@ -1,6 +1,6 @@
 // One captured item: its fields, attributes, resource, trace and request.
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "preact/hooks";
 
 import { Code } from "../components/code";
 import { KV, Seg } from "../components/ui";
@@ -10,6 +10,7 @@ import { itemFields } from "../lib/itemFields";
 import type { Attrs, CaptureInfo, CapturedItem, ComposeLoad } from "../lib/types";
 import { RequestDetail } from "./requests";
 import { signalHref, traceHref } from "./trace";
+import { TraceInline } from "./traceInline";
 
 const KIND_TITLE = {
   traces: "Span",
@@ -68,7 +69,11 @@ export function Exemplars({ list }: { list: unknown }): JSX.Element | null {
   );
 }
 
-function Fields(props: { r: CapturedItem; onTrace: (t: string) => void }): JSX.Element {
+function Fields(props: {
+  r: CapturedItem;
+  onTrace: (t: string) => void;
+  onTraceView: () => void;
+}): JSX.Element {
   const { r } = props;
   const { attributes, events, links, exemplars, ...rest } = r.item;
   const evs = Array.isArray(events) ? (events as Event[]) : [];
@@ -86,22 +91,15 @@ function Fields(props: { r: CapturedItem; onTrace: (t: string) => void }): JSX.E
       </div>
       {r.trace_id && (
         <div class="inline" style={{ marginTop: "8px" }}>
+          <button onClick={props.onTraceView}>Trace view</button>
           <button
-            onClick={() => {
-              location.hash = traceHref(r.trace_id ?? "");
-            }}
-          >
-            Open trace view
-          </button>
-          <button
-            class="ghost"
             onClick={() => {
               props.onTrace(r.trace_id ?? "");
             }}
           >
             Filter list by trace
           </button>
-          <a href={signalHref(r.signal === "logs" ? "traces" : "logs", r.trace_id)}>
+          <a class="btn" href={signalHref(r.signal === "logs" ? "traces" : "logs", r.trace_id)}>
             {r.signal === "logs" ? "Spans of this trace" : "Logs of this trace"}
           </a>
         </div>
@@ -150,10 +148,17 @@ function useSnapshots(r: CapturedItem, capture: string): [ComposeLoad | null, Co
   return [snap, traceSnap];
 }
 
-const VIEWS = [
+type View = "fields" | "json" | "trace";
+
+const VIEWS: readonly (readonly [View, string])[] = [
   ["fields", "fields"],
   ["json", "JSON"],
-] as const;
+];
+const TRACE_VIEWS: readonly (readonly [View, string])[] = [...VIEWS, ["trace", "trace"]];
+
+function str(v: unknown): string | undefined {
+  return typeof v === "string" && v !== "" ? v : undefined;
+}
 
 export function ItemDetail(props: {
   r: CapturedItem;
@@ -161,7 +166,13 @@ export function ItemDetail(props: {
   onTrace: (t: string) => void;
 }): JSX.Element {
   const { r, capture } = props;
-  const [view, setView] = useState<"fields" | "json">("fields");
+  // The view stays when another item is selected, so you can go through
+  // the items in the trace view.
+  const [chosen, setView] = useState<View>("fields");
+  const view = chosen === "trace" && !r.trace_id ? "fields" : chosen;
+  const back = useCallback(() => {
+    setView("fields");
+  }, []);
   const [snap, traceSnap] = useSnapshots(r, capture.id);
   const traceLabel = traceSnap?.items ? ` (${String(traceSnap.items)})` : "";
   return (
@@ -185,14 +196,28 @@ export function ItemDetail(props: {
       </div>
       <div class="spread">
         <h3 style={{ wordBreak: "break-all" }}>{r.name || "(no name)"}</h3>
-        <Seg options={VIEWS} value={view} onChange={setView} />
+        <Seg options={r.trace_id ? TRACE_VIEWS : VIEWS} value={view} onChange={setView} />
       </div>
-      {view === "json" ? (
+      {view === "json" && (
         <div style={{ marginTop: "10px" }}>
           <Code lang="json" text={JSON.stringify(r, null, 2)} />
         </div>
-      ) : (
-        <Fields r={r} onTrace={props.onTrace} />
+      )}
+      {view === "trace" && r.trace_id && (
+        <TraceInline
+          traceId={r.trace_id}
+          spanId={r.signal === "traces" ? str(r.item.span_id) : undefined}
+          onBack={back}
+        />
+      )}
+      {view === "fields" && (
+        <Fields
+          r={r}
+          onTrace={props.onTrace}
+          onTraceView={() => {
+            setView("trace");
+          }}
+        />
       )}
     </div>
   );
