@@ -23,6 +23,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pii"
+	"github.com/eenchev/otel-swissknife/internal/pipemap"
 	"github.com/eenchev/otel-swissknife/internal/sampling"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 	"github.com/eenchev/otel-swissknife/internal/transform"
@@ -60,6 +61,8 @@ type Pipeline struct {
 	Clock *clockskew.Tracker
 	// Dups finds items that the proxy receives more than one time.
 	Dups *duplicates.Detector
+	// Map is the live map of the flows into the proxy.
+	Map *pipemap.Map
 
 	procs   atomic.Pointer[transform.Chain]
 	sampler atomic.Pointer[sampling.Sampler]
@@ -84,7 +87,7 @@ func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, request
 		Stats: st, Captures: cm, Forward: fm,
 		Requests: map[model.Signal]*flow.Log{}, Checks: map[model.Signal]*checks.Checker{},
 		PII:         map[model.Signal]*pii.Scanner{},
-		Cardinality: cardinality.New(), Clock: clockskew.New(), Dups: duplicates.New(),
+		Cardinality: cardinality.New(), Clock: clockskew.New(), Dups: duplicates.New(), Map: pipemap.New(),
 		jobs: make(chan job, 4096),
 	}
 	for _, s := range model.AllSignals {
@@ -208,12 +211,16 @@ func (p *Pipeline) inspect(j job) {
 	card := p.Cardinality.Begin()
 	scan := p.PII[j.sig].Begin()
 	dup := p.Dups.Begin(j.req.Received)
+	flows := p.Map.Begin(pipemap.Request{
+		Signal: j.sig, Transport: j.req.Transport, Peer: j.req.Peer, UserAgent: j.req.UserAgent, Received: j.req.Received,
+	})
 	fn := func(v *model.View) {
 		rec.Item(v)
 		chk.Item(v)
 		card.Item(v)
 		scan.Item(v)
 		dup.Item(v)
+		flows.Item(v)
 		p.Clock.Observe(v, j.req.Received)
 		if !j.noCapture {
 			p.Captures.Offer(v, j.req)
@@ -231,6 +238,7 @@ func (p *Pipeline) inspect(j job) {
 	chk.Done()
 	scan.Done()
 	dup.Done()
+	flows.Done()
 }
 
 // Close stops the inspection workers after draining the queue.

@@ -1833,6 +1833,65 @@
           }
         }
       ]
+    },
+    {
+      "type": "row",
+      "id": 47,
+      "title": "Pipeline map",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 118
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Active services",
+          "description": "Services that sent items in the last minute. A drop shows a service that stopped to send. See the Map page.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (signal) (otel_swissknife_active_services{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{signal}}"
+            }
+          ],
+          "id": 48,
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 119
+          }
+        }
+      ]
     }
   ],
   "templating": {

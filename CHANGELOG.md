@@ -23,6 +23,13 @@ follow when they have lines.
 
 ### New
 
+- Pipeline map: the new Map page shows a live graph of the data flows, from
+  the services (`service.name`, `service.namespace`, SDK language), through
+  the senders (user agent and peer host, for example a Collector), to the
+  receivers and the destinations, with a table of the flows and their rates.
+  New self-metric `otel_swissknife_active_services` and a dashboard row. MCP
+  tools `get_pipeline_map` and `reset_pipeline_map`. See
+  [docs/pipeline-map.md](docs/pipeline-map.md).
 - Duplicate detector: the Duplicates tab of each signal page shows the
   services that send the same spans (trace and span ID), log records or data
   points (same content and resource) more than one time in a window, and if

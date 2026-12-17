@@ -42,6 +42,7 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **Sampling**: Optional head sampling (a percentage of traces) and tail sampling (Collector `tail_sampling` policies) of the forwarded traces. See [Sampling](docs/sampling.md).
 - **Tail-sampling simulator**: Run the policies of the Collector `tail_sampling` processor on captured traces. See which traces the Collector would keep, and why. See [Tail-sampling simulator](docs/tail-sampling.md).
 - **Clock-skew detector**: Find the services that send data with a time in the future, or much older than its arrival. See [Clock-skew detector](docs/clock-skew.md).
+- **Pipeline map**: See a live map of which services send what, through which sender, to which receiver and destination. See [Pipeline map](docs/pipeline-map.md).
 - **Duplicate detector**: Find the services that send the same spans, logs or data points more than one time, for example from two exporters or retries. See [Duplicate detector](docs/duplicates.md).
 - **PII scanner**: Find e-mail addresses, card numbers, tokens, keys and other secrets in the data, and add a redact step with one click. See [PII scanner](docs/pii.md).
 - **Cardinality explorer**: Find the metric attributes that cause too many series, and see their top values. See [Cardinality explorer](docs/cardinality.md).

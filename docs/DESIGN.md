@@ -20,6 +20,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Sampling](sampling.md) | opt-in head and tail sampling of the forwarded traces |
 | [Tail-sampling simulator](tail-sampling.md) | Collector tail_sampling policies run on captured traces |
 | [Clock-skew detector](clock-skew.md) | services whose clocks do not agree with the proxy |
+| [Pipeline map](pipeline-map.md) | live map of services, senders, receivers and destinations |
 | [Duplicate detector](duplicates.md) | items that the proxy receives more than one time |
 | [PII scanner](pii.md) | personal data and secrets in the data, and the redact steps |
 | [Backend limits](limits.md) | data over the limits of a backend: request size, attribute length, label count |

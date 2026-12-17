@@ -9,6 +9,7 @@ import { CollectorLint } from "./pages/collectorLint";
 import { Composer } from "./pages/composer";
 import { Destinations } from "./pages/destinations";
 import { Overview } from "./pages/overview";
+import { PipelineMap } from "./pages/pipelineMap";
 import { Processors } from "./pages/processors";
 import { Settings } from "./pages/settings";
 import { SignalPage } from "./pages/signal";
@@ -16,6 +17,7 @@ import { TracePage } from "./pages/trace";
 
 const TABS: [string, string][] = [
   ["overview", "Overview"],
+  ["map", "Map"],
   ...SIGNALS.map((s): [string, string] => [s, SIGNAL_TITLES[s]]),
   ["composer", "Composer"],
   ["processors", "Transforms & filters"],
@@ -32,6 +34,8 @@ function Page(props: { page: string; query: URLSearchParams; live: boolean }): J
   switch (page) {
     case "trace":
       return <TracePage query={query} live={live} />;
+    case "map":
+      return <PipelineMap live={live} />;
     case "composer":
       return <Composer live={live} />;
     case "processors":
