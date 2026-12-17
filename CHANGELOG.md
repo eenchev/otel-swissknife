@@ -22,6 +22,12 @@ follow when they have lines.
   boxes.
 - A sender with no known agent shows its address; the load generator is
   "synthetic data (load generator)".
+- The item detail looks like the span detail of the Grafana trace explorer,
+  for all signals: chips with the service and the main fields, sections that
+  you can close with a count, and striped key and value rows that align.
+- The rules of a capture filter show as code, apart from its name.
+- The Send editor formats the JSON of a template, a draft or a resend, so
+  long lines are not cut.
 - Pipeline, Agents and Settings are buttons on the top bar, next to Pause.
   The sidebar keeps the settings of one signal (Tail sampling for traces).
 - The "any" and "all" options of the drop-downs start with a capital letter,
