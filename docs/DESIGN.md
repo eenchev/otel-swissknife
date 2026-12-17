@@ -44,6 +44,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Fault injection](fault-injection.md) | latency, errors, timeouts and partial success for each destination |
 | [Edit, resend and compose](resend-and-composer.md) | edit and resend captured data, the Composer for custom OTLP requests |
 | [Web UI and API](ui-and-api.md) | tabs, Preact, theme, REST API |
+| [OpenAPI schema](openapi.md) | the OpenAPI 3.1 document of the REST API, how it is made and tested |
 | [Configuration](configuration.md) | configuration file and flags, runtime control of receivers and destinations, save to the file |
 | [Operations](operations.md) | installation on a laptop, Docker and Kubernetes, logs and metrics of the proxy |
 | [Grafana dashboards](dashboards.md) | dashboards for the self-metrics, one row for each feature area, and their tests |

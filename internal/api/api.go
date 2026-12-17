@@ -19,6 +19,9 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/cardinality"
+	"github.com/eenchev/otel-swissknife/internal/checks"
+	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/conntest"
@@ -28,6 +31,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/replay"
+	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
 // Server is the HTTP API + UI.
@@ -51,15 +55,25 @@ type Server struct {
 	UI             fs.FS
 	started        time.Time
 	health         health
+	// endpoints and raw are the routes, for the OpenAPI document.
+	endpoints []namedEndpoint
+	raw       []rawRoute
+}
+
+type namedEndpoint struct {
+	pattern string
+	endpoint
 }
 
 // Handler returns the HTTP handler.
 func (s *Server) Handler() http.Handler {
 	s.started = time.Now()
+	s.endpoints, s.raw = nil, nil
 	mux := http.NewServeMux()
-	h := func(pattern string, fn func(*http.Request) (any, error)) {
+	h := func(pattern string, e endpoint) {
+		s.endpoints = append(s.endpoints, namedEndpoint{pattern, e})
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			v, err := fn(r)
+			v, err := e.fn(r)
 			if err != nil {
 				writeErr(w, err)
 				return
@@ -74,10 +88,21 @@ func (s *Server) Handler() http.Handler {
 	} {
 		add(h)
 	}
-	mux.HandleFunc("GET /api/v1/captures/{id}/export", s.exportCapture)
-	mux.HandleFunc("GET /api/v1/config", s.exportConfig)
-	s.extraRoutes(mux)
-	s.healthRoutes(mux)
+	raw := func(r rawRoute, fn http.HandlerFunc) {
+		s.raw = append(s.raw, r)
+		mux.HandleFunc(r.pattern, fn)
+	}
+	raw(rawRoute{
+		"GET /api/v1/captures/{id}/export", "Download the items of a capture as JSON lines", "application/x-ndjson", nil,
+	},
+		s.exportCapture)
+	raw(rawRoute{
+		"GET /api/v1/config", "Get the live config as YAML, with secrets redacted", "application/yaml",
+		[]string{"download"},
+	}, s.exportConfig)
+	raw(rawRoute{"GET /api/v1/openapi.json", "Get this OpenAPI document", mimeJSON, nil}, s.openAPI)
+	s.extraRoutes(raw)
+	s.healthRoutes(raw)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeErr(w, httpError{http.StatusNotFound, "no such API endpoint"})
 	})
@@ -88,62 +113,77 @@ func (s *Server) Handler() http.Handler {
 }
 
 // route adds a JSON API route.
-type route func(pattern string, fn func(*http.Request) (any, error))
+type route func(pattern string, e endpoint)
 
 func (s *Server) statsRoutes(h route) {
-	h("GET /api/v1/stats/overview", s.overview)
-	h("GET /api/v1/stats/{signal}", s.signalStats)
-	h("GET /api/v1/stats/{signal}/attributes", s.attributes)
-	h("POST /api/v1/stats/{signal}/reset", s.resetStats)
-	h("GET /api/v1/requests/{signal}", s.requests)
-	h("DELETE /api/v1/requests/{signal}", s.clearRequests)
-	h("GET /api/v1/meta/{signal}", s.meta)
+	h("GET /api/v1/stats/overview",
+		do("Get the totals of all signals, the destinations, the receivers and the captures", s.overview))
+	h("GET /api/v1/stats/{signal}", do("Get the stats and the history of one signal", s.signalStats).withQuery("top"))
+	h("GET /api/v1/stats/{signal}/attributes", do("Get the attribute keys and their top values", s.attributes))
+	h("POST /api/v1/stats/{signal}/reset", do("Set the stats of one signal to zero", s.resetStats))
+	h("GET /api/v1/requests/{signal}", do("List the newest request records", s.requests).withQuery("limit", "status"))
+	h("DELETE /api/v1/requests/{signal}", do("Remove the request records", s.clearRequests))
+	h("GET /api/v1/meta/{signal}", do("Get the filter fields, operators and item types of a signal", s.meta))
 }
 
 func (s *Server) captureRoutes(h route) {
-	h("GET /api/v1/captures", s.listCaptures)
-	h("POST /api/v1/captures", s.createCapture)
-	h("GET /api/v1/captures/{id}", s.getCapture)
-	h("PUT /api/v1/captures/{id}", s.updateCapture)
-	h("DELETE /api/v1/captures/{id}", s.deleteCapture)
-	h("POST /api/v1/captures/{id}/{action}", s.captureAction)
-	h("GET /api/v1/captures/{id}/items", s.items)
-	h("GET /api/v1/captures/{id}/items/{seq}", s.item)
-	h("GET /api/v1/traces/{traceId}", s.traceAll)
+	h("GET /api/v1/captures", do("List the captures and the live tails", s.listCaptures).withQuery("signal"))
+	h("POST /api/v1/captures", withBody[capture.Spec](do("Make a capture", s.createCapture)))
+	h("GET /api/v1/captures/{id}", do("Get a capture", s.getCapture))
+	h("PUT /api/v1/captures/{id}", withBody[capture.Spec](do("Change a capture", s.updateCapture)))
+	h("DELETE /api/v1/captures/{id}", do("Remove a capture", s.deleteCapture))
+	h("POST /api/v1/captures/{id}/{action}",
+		do("Pause, resume or clear a capture (action: pause, resume, clear)", s.captureAction))
+	h("GET /api/v1/captures/{id}/items",
+		do("Find captured items, newest first", s.items).withQuery("limit", "before", "q", "trace_id", "status", "errors"))
+	h("GET /api/v1/captures/{id}/items/{seq}", do("Get one captured item with its request", s.item))
+	h("GET /api/v1/traces/{traceId}", do("Get the items of a trace from the live tails and all captures", s.traceAll))
 }
 
 func (s *Server) destinationRoutes(h route) {
-	h("GET /api/v1/destinations", s.listDestinations)
-	h("POST /api/v1/destinations", s.autosaved(s.createDestination))
-	h("PUT /api/v1/destinations/{name}", s.autosaved(s.updateDestination))
-	h("DELETE /api/v1/destinations/{name}", s.autosaved(s.deleteDestination))
-	h("POST /api/v1/destinations/{name}/{action}", s.autosaved(s.destinationAction))
+	h("GET /api/v1/destinations", do("List the destinations and the answer mode", s.listDestinations))
+	h("POST /api/v1/destinations", withBody[config.Destination](
+		do("Add a black hole destination", autosaved(s, s.createDestination))))
+	h("PUT /api/v1/destinations/{name}", withBody[config.Destination](
+		do("Change a destination (not its address or credentials)", autosaved(s, s.updateDestination))))
+	h("DELETE /api/v1/destinations/{name}", do("Remove a destination", autosaved(s, s.deleteDestination)))
+	h("POST /api/v1/destinations/{name}/test", do("Test the connection to a destination, step by step", s.testDestination))
+	h("POST /api/v1/destinations/{name}/{action}",
+		do("Enable or disable a destination (action: enable, disable)", autosaved(s, s.destinationAction)))
 }
 
 func (s *Server) processorRoutes(h route) {
-	h("GET /api/v1/processors", s.listProcessors)
-	h("PUT /api/v1/processors", s.autosaved(s.updateProcessors))
-	h("POST /api/v1/processors/preview", s.previewProcessors)
-	h("POST /api/v1/sampling/simulate", s.simulateSampling)
-	h("GET /api/v1/sampling", s.getSampling)
-	h("PUT /api/v1/sampling", s.autosaved(s.updateSampling))
+	h("GET /api/v1/processors", do("List the transform and filter steps", s.listProcessors))
+	h("PUT /api/v1/processors", withBody[processorsBody](
+		do("Set the transform and filter steps", autosaved(s, s.updateProcessors))))
+	h("POST /api/v1/processors/preview", withBody[previewBody](
+		do("Test transform and filter steps on captured items", s.previewProcessors)))
+	h("POST /api/v1/sampling/simulate", withBody[simulateBody](
+		do("Run tail-sampling policies on captured traces", s.simulateSampling)))
+	h("GET /api/v1/sampling", do("Get the sampling of the forwarded traces", s.getSampling))
+	h("PUT /api/v1/sampling", withBody[samplingBody](
+		do("Set the sampling of the forwarded traces", autosaved(s, s.updateSampling))))
 }
 
 func (s *Server) receiverRoutes(h route) {
-	h("GET /api/v1/receivers", s.listReceivers)
-	h("PUT /api/v1/receivers/{kind}", s.autosaved(s.updateReceiver))
-	h("POST /api/v1/receivers/{kind}/{action}", s.autosaved(s.receiverAction))
-	h("GET /api/v1/settings", s.settings)
-	h("PUT /api/v1/settings", s.autosaved(s.updateSettings))
+	h("GET /api/v1/receivers", do("List the receivers", s.listReceivers))
+	h("PUT /api/v1/receivers/{kind}", withBody[config.Listener](
+		do("Change a receiver, not its address (Kafka: a config.KafkaReceiver body)", autosaved(s, s.updateReceiver))))
+	h("POST /api/v1/receivers/{kind}/{action}",
+		do("Enable or disable a receiver (action: enable, disable)", autosaved(s, s.receiverAction)))
+	h("GET /api/v1/settings", do("Get the answer mode", s.settings))
+	h("PUT /api/v1/settings", withBody[settingsBody](do("Set the answer mode", autosaved(s, s.updateSettings))))
 }
 
 // extraRoutes adds the metrics and the reload endpoints, when set.
-func (s *Server) extraRoutes(mux *http.ServeMux) {
+func (s *Server) extraRoutes(raw func(rawRoute, http.HandlerFunc)) {
 	if s.MetricsPath != "" {
-		mux.HandleFunc("GET "+s.MetricsPath, s.metrics)
+		raw(rawRoute{"GET " + s.MetricsPath, "Get the self-metrics in the Prometheus text format", "text/plain", nil},
+			s.metrics)
 	}
 	if e := s.ReloadEndpoint; e != nil {
-		mux.HandleFunc(e.Method+" "+e.Path, s.reloadEndpoint)
+		raw(rawRoute{e.Method + " " + e.Path, "Read the config file again (config.reload)", mimeJSON, nil},
+			s.reloadEndpoint)
 	}
 }
 
@@ -183,7 +223,7 @@ func writeErr(w http.ResponseWriter, err error) {
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", mimeJSON)
 	w.WriteHeader(code)
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
@@ -218,8 +258,8 @@ func intParam(r *http.Request, name string, def int) int {
 
 // --- stats ---
 
-func (s *Server) overview(*http.Request) (any, error) {
-	sigs := make([]any, 0, len(model.AllSignals))
+func (s *Server) overview(*http.Request) (overviewAnswer, error) {
+	sigs := make([]stats.Detail, 0, len(model.AllSignals))
 	for _, sig := range model.AllSignals {
 		d := s.P.Stats.Get(sig).Detail(5)
 		// Only the last 60 s of history for sparklines.
@@ -227,142 +267,137 @@ func (s *Server) overview(*http.Request) (any, error) {
 		sigs = append(sigs, d)
 	}
 	depth, capacity := s.P.InspectionQueue()
-	return map[string]any{
-		"version":      s.Version,
-		"revision":     s.Revision,
-		"started":      s.started,
-		"signals":      sigs,
-		"destinations": s.P.Forward.List(),
-		"receivers":    s.Receivers.Status(),
-		"mode":         s.P.Forward.Mode(),
-		"captures":     s.P.Captures.List(""),
-		"inspection": map[string]any{
-			"dropped":        s.P.InspectionDropped(),
-			"queue_depth":    depth,
-			"queue_capacity": capacity,
-		},
+	return overviewAnswer{
+		Version: s.Version, Revision: s.Revision, Started: s.started, Signals: sigs,
+		Destinations: s.P.Forward.List(), Receivers: s.Receivers.Status(), Mode: s.P.Forward.Mode(),
+		Captures:   s.P.Captures.List(""),
+		Inspection: inspection{Dropped: s.P.InspectionDropped(), QueueDepth: depth, QueueCapacity: capacity},
 	}, nil
 }
 
-func (s *Server) signalStats(r *http.Request) (any, error) {
+func (s *Server) signalStats(r *http.Request) (stats.Detail, error) {
 	sig, err := signalOf(r)
 	if err != nil {
-		return nil, err
+		return stats.Detail{}, err
 	}
 	return s.P.Stats.Get(sig).Detail(intParam(r, "top", 20)), nil
 }
 
-func (s *Server) attributes(r *http.Request) (any, error) {
+func (s *Server) attributes(r *http.Request) (stats.Attributes, error) {
 	sig, err := signalOf(r)
 	if err != nil {
-		return nil, err
+		return stats.Attributes{}, err
 	}
 	return s.P.Stats.Get(sig).Attributes(), nil
 }
 
-func (s *Server) checks(r *http.Request) (any, error) {
+func (s *Server) checks(r *http.Request) (checks.Report, error) {
 	sig, err := signalOf(r)
 	if err != nil {
-		return nil, err
+		return checks.Report{}, err
 	}
 	return s.P.Checks[sig].Report(), nil
 }
 
-func (s *Server) resetChecks(r *http.Request) (any, error) {
+func (s *Server) resetChecks(r *http.Request) (okAnswer, error) {
 	sig, err := signalOf(r)
 	if err != nil {
-		return nil, err
+		return okAnswer{}, err
 	}
 	s.P.Checks[sig].Reset()
-	return map[string]bool{"ok": true}, nil
+	return okResult, nil
 }
 
 // checkRoutes are the checks, backend limits, cardinality and clock-skew
 // routes.
 func (s *Server) checkRoutes(h route) {
-	h("GET /api/v1/checks/{signal}", s.checks)
-	h("DELETE /api/v1/checks/{signal}", s.resetChecks)
-	h("GET /api/v1/limits", s.limits)
-	h("PUT /api/v1/limits", s.autosaved(s.updateLimits))
-	h("GET /api/v1/cardinality", s.cardinality)
-	h("GET /api/v1/cardinality/metric", s.cardinalityMetric)
-	h("DELETE /api/v1/cardinality", s.resetCardinality)
-	h("GET /api/v1/clockskew", s.clockSkew)
-	h("DELETE /api/v1/clockskew", s.resetClockSkew)
-	h("PUT /api/v1/clockskew/settings", s.autosaved(s.updateClockSkew))
+	h("GET /api/v1/checks/{signal}", do("Get the check findings of a signal", s.checks))
+	h("DELETE /api/v1/checks/{signal}", do("Remove the check findings of a signal", s.resetChecks))
+	h("GET /api/v1/limits", do("Get the backend limits", s.limits))
+	h("PUT /api/v1/limits", withBody[config.Limits](do("Set the backend limits", autosaved(s, s.updateLimits))))
+	h("GET /api/v1/cardinality", do("List the metrics by series count", s.cardinality))
+	h("GET /api/v1/cardinality/metric",
+		do("Get the attributes and top values of one metric", s.cardinalityMetric).withQuery("name"))
+	h("DELETE /api/v1/cardinality", do("Remove the cardinality data", s.resetCardinality))
+	h("GET /api/v1/clockskew", do("Get the services with a clock skew", s.clockSkew).withQuery("signal"))
+	h("DELETE /api/v1/clockskew", do("Remove the clock-skew findings", s.resetClockSkew))
+	h("PUT /api/v1/clockskew/settings", withBody[config.ClockSkew](
+		do("Set the clock-skew thresholds", autosaved(s, s.updateClockSkew))))
 }
 
 // clockSkew takes an optional ?signal=.
-func (s *Server) clockSkew(r *http.Request) (any, error) {
+func (s *Server) clockSkew(r *http.Request) (clockskew.Report, error) {
 	var sig model.Signal
 	if q := r.URL.Query().Get("signal"); q != "" {
 		var err error
 		if sig, err = model.ParseSignal(q); err != nil {
-			return nil, badRequest(err)
+			return clockskew.Report{}, badRequest(err)
 		}
 	}
 	return s.P.Clock.Report(sig), nil
 }
 
-func (s *Server) resetClockSkew(*http.Request) (any, error) {
+func (s *Server) resetClockSkew(*http.Request) (okAnswer, error) {
 	s.P.Clock.Reset()
-	return map[string]bool{"ok": true}, nil
+	return okResult, nil
 }
 
-func (s *Server) updateClockSkew(r *http.Request) (any, error) {
+func (s *Server) updateClockSkew(r *http.Request) (config.ClockSkew, error) {
 	var c config.ClockSkew
 	if err := decode(r, &c); err != nil {
-		return nil, err
+		return config.ClockSkew{}, err
 	}
 	if err := s.P.Clock.SetSettings(c); err != nil {
-		return nil, badRequest(err)
+		return config.ClockSkew{}, badRequest(err)
 	}
 	return s.P.Clock.Settings(), nil
 }
 
-func (s *Server) limits(*http.Request) (any, error) { return s.P.Limits(), nil }
+func (s *Server) limits(*http.Request) (config.Limits, error) { return s.P.Limits(), nil }
 
-func (s *Server) updateLimits(r *http.Request) (any, error) {
+func (s *Server) updateLimits(r *http.Request) (config.Limits, error) {
 	var l config.Limits
 	if err := decode(r, &l); err != nil {
-		return nil, err
+		return config.Limits{}, err
 	}
 	if err := s.P.SetLimits(l); err != nil {
-		return nil, badRequest(err)
+		return config.Limits{}, badRequest(err)
 	}
 	return s.P.Limits(), nil
 }
 
-func (s *Server) cardinality(*http.Request) (any, error) { return s.P.Cardinality.Overview(), nil }
+func (s *Server) cardinality(*http.Request) (cardinality.Overview, error) {
+	return s.P.Cardinality.Overview(), nil
+}
 
 // cardinalityMetric takes the metric in ?name=, as names may hold "/".
-func (s *Server) cardinalityMetric(r *http.Request) (any, error) {
+func (s *Server) cardinalityMetric(r *http.Request) (cardinality.Detail, error) {
 	name := r.URL.Query().Get("name")
 	d, ok := s.P.Cardinality.Detail(name)
 	if !ok {
-		return nil, httpError{http.StatusNotFound, fmt.Sprintf("metric %q not seen", name)}
+		return cardinality.Detail{}, httpError{http.StatusNotFound, fmt.Sprintf("metric %q not seen", name)}
 	}
 	return d, nil
 }
 
-func (s *Server) resetCardinality(*http.Request) (any, error) {
+func (s *Server) resetCardinality(*http.Request) (okAnswer, error) {
 	s.P.Cardinality.Reset()
-	return map[string]bool{"ok": true}, nil
+	return okResult, nil
 }
 
-func (s *Server) resetStats(r *http.Request) (any, error) {
+func (s *Server) resetStats(r *http.Request) (okAnswer, error) {
 	sig, err := signalOf(r)
 	if err != nil {
-		return nil, err
+		return okAnswer{}, err
 	}
 	s.P.Stats.Get(sig).Reset()
-	return map[string]bool{"ok": true}, nil
+	return okResult, nil
 }
 
-func (s *Server) requests(r *http.Request) (any, error) {
+func (s *Server) requests(r *http.Request) (requestsAnswer, error) {
 	sig, err := signalOf(r)
 	if err != nil {
-		return nil, err
+		return requestsAnswer{}, err
 	}
 	reqs := s.P.Requests[sig].Recent(intParam(r, "limit", 100))
 	if st := r.URL.Query().Get("status"); st != "" {
@@ -374,53 +409,49 @@ func (s *Server) requests(r *http.Request) (any, error) {
 		}
 		reqs = filtered
 	}
-	return map[string]any{"requests": reqs}, nil
+	return requestsAnswer{Requests: reqs}, nil
 }
 
-func (s *Server) clearRequests(r *http.Request) (any, error) {
+func (s *Server) clearRequests(r *http.Request) (okAnswer, error) {
 	sig, err := signalOf(r)
 	if err != nil {
-		return nil, err
+		return okAnswer{}, err
 	}
 	s.P.Requests[sig].Clear()
-	return map[string]bool{"ok": true}, nil
+	return okResult, nil
 }
 
-func (*Server) meta(r *http.Request) (any, error) {
+func (*Server) meta(r *http.Request) (metaAnswer, error) {
 	sig, err := signalOf(r)
 	if err != nil {
-		return nil, err
+		return metaAnswer{}, err
 	}
-	return map[string]any{
-		"signal":    sig,
-		"item_noun": sig.ItemNoun(),
-		"fields":    capture.Fields(sig),
-		"ops":       capture.Ops,
-		"types":     sig.Types(),
+	return metaAnswer{
+		Signal: sig, ItemNoun: sig.ItemNoun(), Fields: capture.Fields(sig), Ops: capture.Ops, Types: sig.Types(),
 	}, nil
 }
 
 // --- captures ---
 
-func (s *Server) listCaptures(r *http.Request) (any, error) {
+func (s *Server) listCaptures(r *http.Request) (capturesAnswer, error) {
 	var sig model.Signal
 	if v := r.URL.Query().Get("signal"); v != "" {
 		var err error
 		if sig, err = model.ParseSignal(v); err != nil {
-			return nil, badRequest(err)
+			return capturesAnswer{}, badRequest(err)
 		}
 	}
-	return map[string]any{"captures": s.P.Captures.List(sig)}, nil
+	return capturesAnswer{Captures: s.P.Captures.List(sig)}, nil
 }
 
-func (s *Server) createCapture(r *http.Request) (any, error) {
+func (s *Server) createCapture(r *http.Request) (capture.Info, error) {
 	var spec capture.Spec
 	if err := decode(r, &spec); err != nil {
-		return nil, err
+		return capture.Info{}, err
 	}
 	info, err := s.P.Captures.Create(spec)
 	if err != nil {
-		return nil, badRequest(err)
+		return capture.Info{}, badRequest(err)
 	}
 	return info, nil
 }
@@ -429,31 +460,31 @@ func (s *Server) session(r *http.Request) (*capture.Session, error) {
 	return s.P.Captures.Session(r.PathValue("id"))
 }
 
-func (s *Server) getCapture(r *http.Request) (any, error) {
+func (s *Server) getCapture(r *http.Request) (capture.Info, error) {
 	sess, err := s.session(r)
 	if err != nil {
-		return nil, err
+		return capture.Info{}, err
 	}
 	return sess.Info(), nil
 }
 
-func (s *Server) updateCapture(r *http.Request) (any, error) {
+func (s *Server) updateCapture(r *http.Request) (capture.Info, error) {
 	var spec capture.Spec
 	if err := decode(r, &spec); err != nil {
-		return nil, err
+		return capture.Info{}, err
 	}
 	info, err := s.P.Captures.Update(r.PathValue("id"), spec)
 	if err != nil && !errors.Is(err, capture.ErrNotFound) {
-		return nil, badRequest(err)
+		return capture.Info{}, badRequest(err)
 	}
 	return info, err
 }
 
-func (s *Server) deleteCapture(r *http.Request) (any, error) {
-	return map[string]bool{"ok": true}, s.P.Captures.Delete(r.PathValue("id"))
+func (s *Server) deleteCapture(r *http.Request) (okAnswer, error) {
+	return okResult, s.P.Captures.Delete(r.PathValue("id"))
 }
 
-func (s *Server) captureAction(r *http.Request) (any, error) {
+func (s *Server) captureAction(r *http.Request) (capture.Info, error) {
 	id := r.PathValue("id")
 	var err error
 	switch r.PathValue("action") {
@@ -464,22 +495,22 @@ func (s *Server) captureAction(r *http.Request) (any, error) {
 	case "clear":
 		err = s.P.Captures.Clear(id)
 	default:
-		return nil, httpError{http.StatusNotFound, "unknown action (pause, resume, clear)"}
+		return capture.Info{}, httpError{http.StatusNotFound, "unknown action (pause, resume, clear)"}
 	}
 	if err != nil {
-		return nil, err
+		return capture.Info{}, err
 	}
 	sess, err := s.P.Captures.Session(id)
 	if err != nil {
-		return nil, err
+		return capture.Info{}, err
 	}
 	return sess.Info(), nil
 }
 
-func (s *Server) items(r *http.Request) (any, error) {
+func (s *Server) items(r *http.Request) (capture.Page, error) {
 	sess, err := s.session(r)
 	if err != nil {
-		return nil, err
+		return capture.Page{}, err
 	}
 	q := r.URL.Query()
 	before, _ := strconv.ParseUint(q.Get("before"), 10, 64)
@@ -493,7 +524,7 @@ func (s *Server) items(r *http.Request) (any, error) {
 	}), nil
 }
 
-func (s *Server) item(r *http.Request) (any, error) {
+func (s *Server) item(r *http.Request) (*capture.Record, error) {
 	sess, err := s.session(r)
 	if err != nil {
 		return nil, err
@@ -511,9 +542,9 @@ func (s *Server) item(r *http.Request) (any, error) {
 
 // traceAll returns a trace's items from every capture: spans, logs and
 // metric data points whose exemplars point to it.
-func (s *Server) traceAll(r *http.Request) (any, error) {
+func (s *Server) traceAll(r *http.Request) (traceAnswer, error) {
 	id := r.PathValue("traceId")
-	return map[string]any{"trace_id": id, "items": s.P.Captures.FindTrace(id, 1000)}, nil
+	return traceAnswer{TraceID: id, Items: s.P.Captures.FindTrace(id, 1000)}, nil
 }
 
 // exportCapture downloads the buffered records as JSON lines.
@@ -544,8 +575,8 @@ func (s *Server) exportCapture(w http.ResponseWriter, r *http.Request) {
 
 // --- destinations ---
 
-func (s *Server) listDestinations(*http.Request) (any, error) {
-	return map[string]any{"destinations": s.P.Forward.List(), "mode": s.P.Forward.Mode()}, nil
+func (s *Server) listDestinations(*http.Request) (destinationsAnswer, error) {
+	return destinationsAnswer{Destinations: s.P.Forward.List(), Mode: s.P.Forward.Mode()}, nil
 }
 
 // errLocked is the answer to a change of an endpoint: endpoints come only
@@ -555,38 +586,38 @@ var errLocked = httpError{http.StatusForbidden, "endpoints come from the config 
 
 // createDestination adds a black hole destination; other destinations come
 // only from the config file.
-func (s *Server) createDestination(r *http.Request) (any, error) {
+func (s *Server) createDestination(r *http.Request) (forwarder.Status, error) {
 	var d config.Destination
 	if err := decode(r, &d); err != nil {
-		return nil, err
+		return forwarder.Status{}, err
 	}
 	if d.Type != config.TypeBlackhole {
-		return nil, errLocked
+		return forwarder.Status{}, errLocked
 	}
 	st, err := s.P.Forward.Add(d)
 	if err != nil {
-		return nil, badRequest(err)
+		return forwarder.Status{}, badRequest(err)
 	}
 	return st, nil
 }
 
-func (s *Server) updateDestination(r *http.Request) (any, error) {
+func (s *Server) updateDestination(r *http.Request) (forwarder.Status, error) {
 	name := r.PathValue("name")
 	var d config.Destination
 	if err := decode(r, &d); err != nil {
-		return nil, err
+		return forwarder.Status{}, err
 	}
 	s.keepSecrets(name, &d)
 	cur, ok := s.P.Forward.Config(name)
 	if !ok {
-		return nil, forwarder.ErrNotFound
+		return forwarder.Status{}, forwarder.ErrNotFound
 	}
 	if d.Type != config.TypeBlackhole && !sameEndpoint(cur, d) {
-		return nil, errLocked
+		return forwarder.Status{}, errLocked
 	}
 	st, err := s.P.Forward.Update(name, d)
 	if err != nil && !errors.Is(err, forwarder.ErrNotFound) {
-		return nil, badRequest(err)
+		return forwarder.Status{}, badRequest(err)
 	}
 	return st, err
 }
@@ -656,46 +687,44 @@ func (s *Server) keepSecrets(name string, d *config.Destination) {
 
 // testDestination checks the connection to a configured destination,
 // step by step.
-func (s *Server) testDestination(r *http.Request) (any, error) {
+func (s *Server) testDestination(r *http.Request) (conntest.Report, error) {
 	d, ok := s.P.Forward.Config(r.PathValue("name"))
 	if !ok {
-		return nil, forwarder.ErrNotFound
+		return conntest.Report{}, forwarder.ErrNotFound
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), testTimeout)
 	defer cancel()
 	return conntest.Run(ctx, d), nil
 }
 
-func (s *Server) deleteDestination(r *http.Request) (any, error) {
-	return map[string]bool{"ok": true}, s.P.Forward.Remove(r.PathValue("name"))
+func (s *Server) deleteDestination(r *http.Request) (okAnswer, error) {
+	return okResult, s.P.Forward.Remove(r.PathValue("name"))
 }
 
-func (s *Server) destinationAction(r *http.Request) (any, error) {
+func (s *Server) destinationAction(r *http.Request) (okAnswer, error) {
 	name := r.PathValue("name")
 	switch r.PathValue("action") {
 	case "enable":
-		return map[string]bool{"ok": true}, s.P.Forward.SetDisabled(name, false)
+		return okResult, s.P.Forward.SetDisabled(name, false)
 	case "disable":
-		return map[string]bool{"ok": true}, s.P.Forward.SetDisabled(name, true)
-	case "test":
-		return s.testDestination(r)
+		return okResult, s.P.Forward.SetDisabled(name, true)
 	}
-	return nil, httpError{http.StatusNotFound, "unknown action (enable, disable, test)"}
+	return okAnswer{}, httpError{http.StatusNotFound, "unknown action (enable, disable)"}
 }
 
 // --- receivers & settings ---
 
-func (s *Server) receiverList() map[string]any {
-	return map[string]any{"receivers": s.Receivers.Status()}
+func (s *Server) receiverList() receiversAnswer {
+	return receiversAnswer{Receivers: s.Receivers.Status()}
 }
 
-func (s *Server) listReceivers(*http.Request) (any, error) {
+func (s *Server) listReceivers(*http.Request) (receiversAnswer, error) {
 	return s.receiverList(), nil
 }
 
 // receiverAction enables or disables a receiver of the config file. The
 // addresses come only from the config file.
-func (s *Server) receiverAction(r *http.Request) (any, error) {
+func (s *Server) receiverAction(r *http.Request) (receiversAnswer, error) {
 	kind := r.PathValue("kind")
 	var disabled bool
 	switch r.PathValue("action") {
@@ -703,26 +732,26 @@ func (s *Server) receiverAction(r *http.Request) (any, error) {
 	case "disable":
 		disabled = true
 	default:
-		return nil, httpError{http.StatusNotFound, "unknown action (enable, disable)"}
+		return receiversAnswer{}, httpError{http.StatusNotFound, "unknown action (enable, disable)"}
 	}
 	if kind == receiver.Kafka {
 		k := s.Receivers.KafkaConfig()
 		if k == nil {
-			return nil, httpError{http.StatusNotFound, "the config file has no Kafka receiver"}
+			return receiversAnswer{}, httpError{http.StatusNotFound, "the config file has no Kafka receiver"}
 		}
 		k.Disabled = disabled
 		if err := s.Receivers.ApplyKafka(k); err != nil {
-			return nil, badRequest(err)
+			return receiversAnswer{}, badRequest(err)
 		}
 		return s.receiverList(), nil
 	}
 	if !slices.Contains(receiver.Kinds, kind) {
-		return nil, httpError{http.StatusNotFound, fmt.Sprintf("receiver must be one of %v", receiver.Kinds)}
+		return receiversAnswer{}, httpError{http.StatusNotFound, fmt.Sprintf("receiver must be one of %v", receiver.Kinds)}
 	}
 	l := s.Receivers.Config(kind)
 	l.Disabled = disabled
 	if err := s.Receivers.Apply(kind, l); err != nil {
-		return nil, badRequest(err)
+		return receiversAnswer{}, badRequest(err)
 	}
 	return s.receiverList(), nil
 }
@@ -730,23 +759,23 @@ func (s *Server) receiverAction(r *http.Request) (any, error) {
 // updateReceiver changes the settings of a receiver of the config file,
 // except its address (and for Kafka the brokers, TLS and SASL), which come
 // from the config file.
-func (s *Server) updateReceiver(r *http.Request) (any, error) {
+func (s *Server) updateReceiver(r *http.Request) (receiversAnswer, error) {
 	kind := r.PathValue("kind")
 	if kind == receiver.Kafka {
 		return s.updateKafkaReceiver(r)
 	}
 	if !slices.Contains(receiver.Kinds, kind) {
-		return nil, httpError{http.StatusNotFound, fmt.Sprintf("receiver must be one of %v", receiver.Kinds)}
+		return receiversAnswer{}, httpError{http.StatusNotFound, fmt.Sprintf("receiver must be one of %v", receiver.Kinds)}
 	}
 	var l config.Listener
 	if err := decode(r, &l); err != nil {
-		return nil, err
+		return receiversAnswer{}, err
 	}
 	if l.Listen != s.Receivers.Config(kind).Listen {
-		return nil, errLocked
+		return receiversAnswer{}, errLocked
 	}
 	if err := s.Receivers.Apply(kind, l); err != nil {
-		return nil, badRequest(err)
+		return receiversAnswer{}, badRequest(err)
 	}
 	return s.receiverList(), nil
 }
@@ -754,24 +783,24 @@ func (s *Server) updateReceiver(r *http.Request) (any, error) {
 // updateKafkaReceiver changes the topics, the encoding and the consumer
 // group of the Kafka receiver of the config file. A SASL password shown as
 // <redacted> keeps its current value.
-func (s *Server) updateKafkaReceiver(r *http.Request) (any, error) {
+func (s *Server) updateKafkaReceiver(r *http.Request) (receiversAnswer, error) {
 	cur := s.Receivers.KafkaConfig()
 	if cur == nil {
-		return nil, httpError{http.StatusNotFound, "the config file has no Kafka receiver"}
+		return receiversAnswer{}, httpError{http.StatusNotFound, "the config file has no Kafka receiver"}
 	}
 	var k config.KafkaReceiver
 	if err := decode(r, &k); err != nil {
-		return nil, err
+		return receiversAnswer{}, err
 	}
 	keepKafkaPassword(&k.Kafka, &cur.Kafka)
 	if err := (&config.Config{Receivers: config.Receivers{Kafka: &k}}).Validate(); err != nil {
-		return nil, badRequest(err)
+		return receiversAnswer{}, badRequest(err)
 	}
 	if !reflect.DeepEqual(kafkaIdentity(&k.Kafka), kafkaIdentity(&cur.Kafka)) {
-		return nil, errLocked
+		return receiversAnswer{}, errLocked
 	}
 	if err := s.Receivers.ApplyKafka(&k); err != nil {
-		return nil, badRequest(err)
+		return receiversAnswer{}, badRequest(err)
 	}
 	return s.receiverList(), nil
 }
@@ -788,17 +817,17 @@ type settingsBody struct {
 	ResponseMode string `json:"response_mode"`
 }
 
-func (s *Server) settings(*http.Request) (any, error) {
+func (s *Server) settings(*http.Request) (settingsBody, error) {
 	return settingsBody{ResponseMode: s.P.Forward.Mode()}, nil
 }
 
-func (s *Server) updateSettings(r *http.Request) (any, error) {
+func (s *Server) updateSettings(r *http.Request) (settingsBody, error) {
 	var b settingsBody
 	if err := decode(r, &b); err != nil {
-		return nil, err
+		return settingsBody{}, err
 	}
 	if err := s.P.Forward.SetMode(b.ResponseMode); err != nil {
-		return nil, badRequest(err)
+		return settingsBody{}, badRequest(err)
 	}
 	return b, nil
 }

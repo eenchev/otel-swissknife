@@ -1,0 +1,35 @@
+# OpenAPI schema
+
+The proxy describes its REST API in an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) document. Use it to make an API client, to examine the API in a tool (for example Swagger UI or Postman), or to check the answers in your own tests.
+
+## Get the document
+
+- From a running proxy: `GET /api/v1/openapi.json`. The `info.version` field is the version of the proxy. When `ui.auth` is set, this path needs the same sign-in as the API.
+- From the repository: [`api/openapi.json`](../api/openapi.json). Its `info.version` is `dev`.
+
+```bash
+curl -s http://127.0.0.1:8080/api/v1/openapi.json -o openapi.json
+```
+
+## Contents
+
+- Each JSON route of `/api/v1` has a summary, its path and query parameters, its request body and its answer. All routes give errors as `{"error": "..."}` (the `Error` schema).
+- The schemas are in `components.schemas`, with the name `package.Type`, for example `capture.Record` or `forwarder.Status`.
+- The routes that do not answer JSON are also in the document: the capture download, the YAML config export, `/livez`, `/readyz`, the metrics path and the reload endpoint. The document shows the metrics path and the reload endpoint with their default values (`/metrics` and `POST /-/reload`).
+
+## How the document stays correct
+
+The proxy makes the document from its own list of routes. Each route names the Go type of its request body, and the handler of the route returns a Go type. The schemas come from these Go types. Thus a change to the API changes the document.
+
+Tests make sure of this:
+
+- `TestOpenAPIUpToDate` fails when `api/openapi.json` is not the document that the code makes.
+- `TestOpenAPIDocument` fails when a route is not in the document, has no summary, or when a reference has no schema.
+- `TestAnswersMatchOpenAPI` sends traffic through a proxy and validates the real answers of the API against the schemas.
+- `TestToolsMatchOpenAPI` fails when a tool of the [MCP server](mcp.md) calls a path that is not in the document.
+
+After you change the API, write the file again and commit it:
+
+```bash
+make openapi
+```

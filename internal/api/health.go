@@ -24,10 +24,11 @@ type readiness struct {
 	Receivers []receiver.Status `json:"receivers,omitempty"`
 }
 
-func (s *Server) healthRoutes(mux *http.ServeMux) {
+func (s *Server) healthRoutes(raw func(rawRoute, http.HandlerFunc)) {
 	live := func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) }
-	mux.HandleFunc("GET /livez", live)
-	mux.HandleFunc("GET /readyz", s.readyz)
+	raw(rawRoute{"GET /livez", "Liveness: the process serves HTTP", "text/plain", nil}, live)
+	raw(rawRoute{"GET /readyz", "Readiness: every enabled receiver listens (503 when not ready)", mimeJSON, nil},
+		s.readyz)
 }
 
 // readyz answers 200 when the process accepts OTLP: the config is loaded

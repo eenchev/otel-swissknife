@@ -40,6 +40,10 @@ follow when they have lines.
 
 ### New
 
+- OpenAPI schema: `GET /api/v1/openapi.json` gives an OpenAPI 3.1 document of
+  the REST API, with a schema for each request and answer. The proxy makes it
+  from its routes and Go types. `api/openapi.json` is in the repository, and
+  CI fails when it is not up to date. See [docs/openapi.md](docs/openapi.md).
 - Pipeline map: the new Map page shows a live graph of the data flows, from
   the services (`service.name`, `service.namespace`, SDK language), through
   the senders (user agent and peer host, for example a Collector), to the

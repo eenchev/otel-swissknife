@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -261,5 +262,34 @@ func TestCrossOrigin(t *testing.T) {
 	s.Handler().ServeHTTP(rec, r)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("cross-site POST: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// Each tool calls an API route of the proxy's OpenAPI document.
+func TestToolsMatchOpenAPI(t *testing.T) {
+	raw, err := os.ReadFile("../../api/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Paths map[string]map[string]any `json:"paths"`
+	}
+	if err := json.Unmarshal(raw, &spec); err != nil {
+		t.Fatal(err)
+	}
+	param := regexp.MustCompile(`\{[^}]+\}`)
+	for _, tl := range append(append([]tool{}, readTools...), writeTools...) {
+		found := false
+		for path, ops := range spec.Paths {
+			quoted := regexp.QuoteMeta(param.ReplaceAllString(path, "PARAM"))
+			re := regexp.MustCompile("^" + strings.ReplaceAll(quoted, "PARAM", `[^/]+`) + "$")
+			if _, ok := ops[strings.ToLower(tl.method)]; ok && re.MatchString("/api/v1"+param.ReplaceAllString(tl.path, "x")) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("tool %s: %s %s is not in api/openapi.json", tl.name, tl.method, tl.path)
+		}
 	}
 }

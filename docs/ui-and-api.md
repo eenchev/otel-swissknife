@@ -36,7 +36,7 @@ You can set the UI listen address (`ui.listen` or `--ui-listen`). By default it 
 
 ## API
 
-The REST API is in `/api/v1`, with JSON. The UI uses only this API. Errors have the form `{"error": "..."}` with an HTTP status code. The main routes:
+The REST API is in `/api/v1`, with JSON. The UI uses only this API. `GET /api/v1/openapi.json` gives the full [OpenAPI schema](openapi.md). Errors have the form `{"error": "..."}` with an HTTP status code. The main routes:
 
 - Stats: `GET /stats/overview`, `GET /stats/{signal}`, `GET /stats/{signal}/attributes`, `POST /stats/{signal}/reset`, `GET /meta/{signal}`
 - Request records: `GET` and `DELETE /requests/{signal}`

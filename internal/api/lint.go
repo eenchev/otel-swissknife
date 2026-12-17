@@ -9,29 +9,27 @@ import (
 )
 
 func lintRoutes(h route) {
-	h("POST /api/v1/lint/collector", lintCollector)
-	h("POST /api/v1/lint/ottl", lintOTTL)
+	h("POST /api/v1/lint/collector", withBody[lintCollectorBody](do("Check a Collector config", lintCollector)))
+	h("POST /api/v1/lint/ottl", withBody[lintOTTLBody](do("Check OTTL statements or conditions", lintOTTL)))
 }
 
 const maxLintSize = 1 << 20
 
 var errTooLarge = errors.New("the input is too large")
 
-func lintCollector(r *http.Request) (any, error) {
-	var req struct {
-		Config string `json:"config"`
-	}
+func lintCollector(r *http.Request) (lintAnswer, error) {
+	var req lintCollectorBody
 	if err := decode(r, &req); err != nil {
-		return nil, err
+		return lintAnswer{}, err
 	}
 	if len(req.Config) > maxLintSize {
-		return nil, badRequest(errTooLarge)
+		return lintAnswer{}, badRequest(errTooLarge)
 	}
 	ds := lint.Lint(req.Config)
 	if ds == nil {
 		ds = []lint.Diagnostic{}
 	}
-	return map[string]any{"diagnostics": ds}, nil
+	return lintAnswer{Diagnostics: ds}, nil
 }
 
 // exprDiag is a finding for one statement or condition, by its index.
@@ -43,18 +41,13 @@ type exprDiag struct {
 
 // lintOTTL checks each statement or condition of a draft step, as the
 // Transforms editor shows them.
-func lintOTTL(r *http.Request) (any, error) {
-	var req struct {
-		Type    string   `json:"type"`
-		Signal  string   `json:"signal"`
-		Context string   `json:"context"`
-		Exprs   []string `json:"exprs"`
-	}
+func lintOTTL(r *http.Request) (ottlLintAnswer, error) {
+	var req lintOTTLBody
 	if err := decode(r, &req); err != nil {
-		return nil, err
+		return ottlLintAnswer{}, err
 	}
 	if len(req.Exprs) > 1000 {
-		return nil, badRequest(errTooLarge)
+		return ottlLintAnswer{}, badRequest(errTooLarge)
 	}
 	out := []exprDiag{}
 	for i, e := range req.Exprs {
@@ -65,5 +58,5 @@ func lintOTTL(r *http.Request) (any, error) {
 			out = append(out, exprDiag{Index: i, Severity: lint.Error, Message: err.Error()})
 		}
 	}
-	return map[string]any{"diagnostics": out}, nil
+	return ottlLintAnswer{Diagnostics: out}, nil
 }
