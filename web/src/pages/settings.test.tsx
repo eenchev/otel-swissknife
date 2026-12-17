@@ -50,6 +50,13 @@ describe("ConfigFileCard", () => {
     expect(calls).toContain("POST /api/v1/config/save");
   });
 
+  it("links the download with the secrets redacted", async () => {
+    mockFetch({ "/api/v1/config/file": { body: file({}) } });
+    render(<ConfigFileCard live={false} onReloaded={() => undefined} />);
+    const a = await screen.findByText("Download (secrets redacted)");
+    expect(a.getAttribute("href")).toBe("/api/v1/config/file/download");
+  });
+
   it("offers overwrite on a conflict", async () => {
     mockFetch({
       "/api/v1/config/file": { body: file({ changed_on_disk: true }) },

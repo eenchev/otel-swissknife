@@ -277,6 +277,12 @@ var readTools = []tool{
 			"and the file.",
 	},
 	{
+		name: "get_config_file_redacted", title: "Config file, secrets redacted", method: http.MethodGet,
+		path: "/config/file/download",
+		desc: "The config file as save_config would write it (with the UI changes, comments and ${env:} " +
+			"references), with the secret values replaced by <redacted>. The answer has the YAML text.",
+	},
+	{
 		name: "list_replays", title: "Replays", method: http.MethodGet, path: "/replays",
 		desc: "The replays of captures, newest first, with their progress.",
 	},

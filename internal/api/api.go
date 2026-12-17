@@ -106,6 +106,7 @@ func (s *Server) Handler() http.Handler {
 	}, s.exportConfig)
 	raw(rawRoute{"GET /api/v1/openapi.json", "Get this OpenAPI document", mimeJSON, nil}, s.openAPI)
 	s.bundleRaw(raw)
+	s.configFileRaw(raw)
 	s.extraRoutes(raw)
 	s.healthRoutes(raw)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {

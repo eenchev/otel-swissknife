@@ -14,7 +14,7 @@ The tabs are in four groups:
 | | **Lint** | Collector configuration and OTTL checks. See [collector config lint](collector-lint.md). |
 | Setup | **Destinations** | The answer mode, the destinations, their health and stats, the connection test and fault injection |
 | | **Agents** | The OpAMP agents: health, attributes, effective config, remote config and restart. See [OpAMP agents](opamp.md). |
-| | **Settings** | The receivers, the state of the OpAMP server, and the config file (diff, save, reload, autosave, Download YAML) |
+| | **Settings** | The receivers, the state of the OpAMP server, and the config file (diff, save, reload, autosave, download with the secrets redacted) |
 
 The sub-tabs of each signal page:
 

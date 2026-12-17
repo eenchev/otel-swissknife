@@ -80,12 +80,12 @@ func expandNode(n *yaml.Node) error {
 // with YAML syntax in it, a string.
 func retag(v string) string {
 	if strings.Contains(v, "\n") || v == "" {
-		return "!!str"
+		return strTag
 	}
 	var x yaml.Node
 	if err := yaml.Unmarshal([]byte(v), &x); err != nil || len(x.Content) == 0 ||
 		x.Content[0].Kind != yaml.ScalarNode || x.Content[0].Value != v {
-		return "!!str"
+		return strTag
 	}
 	return x.Content[0].Tag
 }

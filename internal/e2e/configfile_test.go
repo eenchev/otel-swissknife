@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -161,5 +162,55 @@ func TestAutosave(t *testing.T) {
 	getJSON(t, base+"/config/file", &st)
 	if st.Modified {
 		t.Errorf("still modified after autosave: %+v", st.Diff)
+	}
+}
+
+func TestDownloadConfigFileRedactsSecrets(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "osk.yaml")
+	src := "# my proxy\nreceivers:\n  grpc: {listen: 127.0.0.1:0}\n  http: {listen: 127.0.0.1:0}\n" +
+		"destinations:\n  - name: hole\n    type: blackhole\n" +
+		"  - name: main\n    endpoint: http://127.0.0.1:1\n    protocol: http/protobuf\n" +
+		"    headers: {authorization: Bearer top-secret}\n"
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := start(t, cfg.ResponseMode, cfg.Destinations...)
+	srv := httptest.NewServer((&api.Server{
+		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p}, File: config.NewFile(path),
+	}).Handler())
+	t.Cleanup(srv.Close)
+	base := srv.URL + "/api/v1"
+	if code, out := postJSON(t, base+"/destinations", mirror); code != http.StatusOK {
+		t.Fatalf("add destination: %d %s", code, out)
+	}
+
+	resp, err := http.Get(base + "/config/file/download")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Disposition") != `attachment; filename="osk.yaml"` {
+		t.Fatalf("download: %d %q", resp.StatusCode, resp.Header.Get("Content-Disposition"))
+	}
+	got := string(body)
+	if strings.Contains(got, "top-secret") || !strings.Contains(got, "authorization: <redacted>") ||
+		!strings.Contains(got, "# my proxy") || !strings.Contains(got, "name: mirror") {
+		t.Errorf("download:\n%s", got)
+	}
+	var st fileState
+	getJSON(t, base+"/config/file", &st)
+	for _, l := range st.Diff {
+		if strings.Contains(l.Text, "top-secret") {
+			t.Errorf("diff shows a secret: %q", l.Text)
+		}
+	}
+	saved, _ := os.ReadFile(path)
+	if !strings.Contains(string(saved), "top-secret") {
+		t.Error("the file on disk must keep the secret")
 	}
 }

@@ -152,6 +152,7 @@ Read tools (always available):
 | `get_limits` | The backend limits that the checks use (see [Backend limits](limits.md)). |
 | `get_processors`, `preview_processors` | The OTTL transforms and filters, and a test of draft steps on captured items. |
 | `get_settings`, `get_config_file`, `list_replays` | Settings, config file status and replays. |
+| `get_config_file_redacted` | The config file as `save_config` writes it, with the secrets redacted. |
 | `lint_collector_config`, `lint_ottl` | Check a Collector config or OTTL (see [Collector config lint](collector-lint.md)). |
 | `test_destination` | Check the connection to a destination (see [Connection test](connection-test.md)). |
 

@@ -35,7 +35,8 @@ At start, the proxy loads the configuration file. You can then edit the settings
 - Save writes the YAML atomically (a temporary file, then a rename). It keeps the previous version as `<config>.bak`. It edits the YAML node tree. Thus comments, the sequence of keys and `${env:VAR}` references do not change. The proxy never writes expanded secret values into the file.
 - **Autosave** (off by default): Use the checkbox in the UI or `config: { autosave: true }` in the file. Then the proxy saves each change immediately after it applies the change. When you change the autosave setting, the proxy saves immediately, thus the file keeps the setting. Autosave never writes over edits that a person made to the file on disk. If this conflict occurs, autosave stops and the UI shows the reason until you save or reload. When an autosave fails, the live change stays.
 - If the file changed on disk after the proxy loaded it, Save shows the conflict. You can then write over the file or reload it.
-- Read-only file (for example a Kubernetes ConfigMap): Save is not available, and the UI shows the reason. **Download YAML** gives you the edited configuration. Apply it yourself, for example to the Helm values. Until then, the changes stay only until a restart.
+- **Download (secrets redacted)** gives you the file as Save writes it, with the UI changes, the comments and the `${env:VAR}` references. The download replaces each secret value with `<redacted>`: header values, passwords, password hashes, client and session secrets, tokens and the S3 secret key. A `${env:VAR}` or `${file:/path}` reference is not a secret, thus it stays. Save always keeps the secrets in the file on disk. The diff on the Settings page also shows `<redacted>` in place of the secrets.
+- Read-only file (for example a Kubernetes ConfigMap): Save is not available, and the UI shows the reason. **Download (secrets redacted)** gives you the edited configuration. Put the secrets back, or use `${env:VAR}` references. Apply it yourself, for example to the Helm values. Until then, the changes stay only until a restart.
 - Without `--config` (only flags), Save writes a new file at the path that you give. The name must end with `.yaml` or `.yml`, and the file must not exist.
 
 ## Safety
@@ -48,6 +49,7 @@ By default, the UI listens only on localhost (`127.0.0.1:8080`), because a perso
 - `GET /api/v1/destinations`, `POST /api/v1/destinations` (black hole only), `PUT` and `DELETE /api/v1/destinations/{name}` (the identity cannot change), `POST /api/v1/destinations/{name}/{enable|disable|test}`, `GET /api/v1/destinations/{name}/batches` (see [Compression and batching](batching.md))
 - `GET /api/v1/arrow`, `DELETE /api/v1/arrow`: the Arrow and the OTLP sizes of the OTel Arrow receiver and destinations (see [OTel Arrow](arrow.md))
 - `GET /api/v1/opamp/agents`, `GET /api/v1/opamp/agents/{id}`, `PUT /api/v1/opamp/agents/{id}/config`, `POST /api/v1/opamp/agents/{id}/restart`: the OpAMP agents, a remote config and a restart (see [OpAMP agents](opamp.md))
+- `GET /api/v1/config/file/download`: the file as Save writes it, with the UI changes and with the secrets redacted
 - `GET /api/v1/config/file`: the file status (path, writable or the reason why not, modified, diff against the file, autosave, last autosave error)
 - `POST /api/v1/config/save`, `POST /api/v1/config/reload`
 - `PUT /api/v1/config/autosave` (`{"enabled": true|false}`)
