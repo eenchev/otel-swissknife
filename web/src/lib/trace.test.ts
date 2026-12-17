@@ -1,4 +1,4 @@
-import { buildTrace } from "./trace";
+import { buildTrace, mergeItems } from "./trace";
 import type { CapturedItem } from "./types";
 
 function span(id: string, parent: string, startMs: number, durMs: number): CapturedItem {
@@ -44,5 +44,12 @@ describe("buildTrace", () => {
     expect(t.total).toBe(100);
     expect(t.rows[1]?.logs).toEqual([30]);
     expect(t.logs).toHaveLength(1);
+  });
+  it("merges the items of polls", () => {
+    const a = { seq: 1, signal: "traces", captured: "t1" } as CapturedItem;
+    const b = { seq: 2, signal: "traces", captured: "t2" } as CapturedItem;
+    const b2 = { ...b, name: "new" };
+    expect(mergeItems([a, b], [b2])).toEqual([b2, a]);
+    expect(mergeItems([], [])).toEqual([]);
   });
 });

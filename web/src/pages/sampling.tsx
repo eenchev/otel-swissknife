@@ -90,7 +90,7 @@ export function SamplingForm(props: {
   return (
     <div>
       <div class="section-title">
-        Sampling (applied after the filter; forwarding and stats always see 100%)
+        Applied after the filter. Forwarding and stats always see 100%.
       </div>
       <div class="form-grid">
         <Probabilistic signal={signal} {...f} />

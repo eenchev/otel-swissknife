@@ -6,6 +6,10 @@ The trace view (`#/trace?id=<trace id>`) shows the items of a trace from the liv
 - **Logs of this trace:** All log records with this trace ID. Click a log record to select its span.
 - **Metric data points with exemplars in this trace:** Data points that have exemplars with this trace ID. Each has a link to the span of the exemplar.
 
+The page reads the trace again every 5 seconds. It keeps the items that it found before, thus the trace stays on the page when the live tail drops its items. To keep all of a trace for a long time, make a capture filter on its `trace_id`.
+
+The item detail shows the most important fields first: the name, the kind, the status and the duration. An error status is red, with its message. Counters that are 0, such as `dropped_attributes_count`, are not shown.
+
 ## Move between signals
 
 | From | To |

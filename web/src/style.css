@@ -892,3 +892,15 @@ b.bad {
 .check-line.bad {
   color: var(--bad);
 }
+.bad-text {
+  color: var(--bad);
+  font-weight: 500;
+}
+details.more > summary {
+  cursor: pointer;
+  font-weight: 500;
+  padding: 4px 0;
+}
+details.more[open] > summary {
+  margin-bottom: 6px;
+}

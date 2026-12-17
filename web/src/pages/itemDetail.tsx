@@ -5,15 +5,12 @@ import { useEffect, useState } from "preact/hooks";
 import { KV, Seg } from "../components/ui";
 import { fromCapture, openInComposer } from "../lib/compose";
 import { orDash, show } from "../lib/format";
+import { itemFields } from "../lib/itemFields";
 import type { Attrs, CaptureInfo, CapturedItem, ComposeLoad } from "../lib/types";
 import { RequestDetail } from "./requests";
 import { signalHref, traceHref } from "./trace";
 
 const KIND_TITLE = { traces: "Span", metrics: "Data point", logs: "Log record" };
-
-function filled(v: unknown): boolean {
-  return v !== "" && v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0);
-}
 
 interface Event {
   name: string;
@@ -74,9 +71,12 @@ function Fields(props: { r: CapturedItem; onTrace: (t: string) => void }): JSX.E
     <>
       <div class="section-title">{KIND_TITLE[r.signal]}</div>
       <div class="kv">
-        {Object.entries(rest)
-          .filter(([, v]) => filled(v))
-          .map(([k, v]) => [<span key={k}>{k}</span>, <span key={k + "="}>{show(v)}</span>])}
+        {itemFields(rest).map((f) => [
+          <span key={f.key}>{f.key}</span>,
+          <span key={f.key + "="} class={f.bad ? "bad-text" : undefined}>
+            {f.text}
+          </span>,
+        ])}
       </div>
       {r.trace_id && (
         <div class="inline" style={{ marginTop: "8px" }}>
