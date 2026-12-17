@@ -4,10 +4,17 @@ name: release
 # and their images to GHCR, once CI has passed on that commit. The proxy and the
 # MCP server have the same version. The chart is released separately (release-chart.yml).
 # See docs/RELEASING.md.
+#
+# The archives and the images are built in parallel with the wait for CI.
+# Only the publish job pushes, signs and releases, after all of them passed.
+# A pull request that changes this file runs the same builds as a dry run.
 on:
   push:
     tags:
       - 'v*'
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
 
 permissions:
   contents: read
@@ -15,15 +22,36 @@ permissions:
 env:
   IMAGE_NAME: ghcr.io/${{ github.repository }}
   MCP_IMAGE_NAME: ghcr.io/${{ github.repository }}-mcp
+  # The images job writes this BuildKit cache, the publish job reads it: the
+  # push rebuilds nothing.
+  CACHE_SCOPE: release-${{ github.ref_name }}
 
 jobs:
   preflight:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # CI ran the tests on this commit: the release does not run them again.
+      - name: Wait for CI to pass on the tagged commit
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/ci-passed.py --repository "$GITHUB_REPOSITORY" --sha "$(git rev-parse HEAD)"
+
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      major_minor: ${{ steps.version.outputs.major_minor }}
+      latest: ${{ steps.version.outputs.latest }}
+      newest_in_line: ${{ steps.version.outputs.newest_in_line }}
+    steps:
       - name: Validate the release tag
+        if: github.event_name == 'push'
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -34,28 +62,14 @@ jobs:
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Wait for CI to pass on the tagged commit
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/ci-passed.py --repository "$GITHUB_REPOSITORY" --sha "$(git rev-parse HEAD)"
-
-  release:
-    needs: preflight
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write # the GitHub Release
-      packages: write # the image on GHCR
-      id-token: write # keyless cosign signatures
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Resolve the version
         id: version
         env:
-          TAG: ${{ github.ref_name }}
+          # A dry run builds the version 0.0.0.
+          TAG: ${{ github.event_name == 'push' && github.ref_name || 'v0.0.0' }}
         run: |
           set -eu
           version="${TAG#v}"
@@ -70,50 +84,73 @@ jobs:
 
       # Before anything is built: a release whose notes are missing stops here.
       - name: Read the release notes
+        if: github.event_name == 'push'
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: sh tools/release-notes.sh app "$VERSION" > "$RUNNER_TEMP/release-notes.md"
+        run: sh tools/release-notes.sh app "$VERSION"
 
+  # One job for each platform, in parallel.
+  archives:
+    needs: version
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-go
-      - run: go test -count=1 ./...
 
       - name: Build the release archives
+        id: build
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
           REVISION: ${{ github.sha }}
+          TARGET: ${{ matrix.target }}
         run: |
           set -eu
+          os="${TARGET%/*}"
+          arch="${TARGET#*/}"
+          echo "name=${os}-${arch}" >> "$GITHUB_OUTPUT"
           mkdir -p dist
           for app in otel-swissknife otel-swissknife-mcp; do
-            for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
-              os="${target%/*}"
-              arch="${target#*/}"
-              name="${app}-${VERSION}-${os}-${arch}"
-              bin="$app"
-              [ "$os" = windows ] && bin="${app}.exe"
-              mkdir -p "dist/$name"
-              CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
-                -ldflags="-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" \
-                -o "dist/$name/$bin" "./cmd/$app"
-              cp LICENSE README.md "dist/$name/"
-              if [ "$os" = windows ]; then
-                (cd dist && zip -qr "$name.zip" "$name")
-              else
-                tar -czf "dist/$name.tar.gz" -C dist "$name"
-              fi
-              rm -rf "dist/$name"
-            done
+            name="${app}-${VERSION}-${os}-${arch}"
+            bin="$app"
+            [ "$os" = windows ] && bin="${app}.exe"
+            mkdir -p "dist/$name"
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -ldflags="-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" \
+              -o "dist/$name/$bin" "./cmd/$app"
+            cp LICENSE README.md "dist/$name/"
+            if [ "$os" = windows ]; then
+              (cd dist && zip -qr "$name.zip" "$name")
+            else
+              tar -czf "dist/$name.tar.gz" -C dist "$name"
+            fi
+            rm -rf "dist/$name"
           done
-          (cd dist && sha256sum otel-swissknife-* > "otel-swissknife-${VERSION}-sha256sums.txt" \
-            && sha256sum -c "otel-swissknife-${VERSION}-sha256sums.txt")
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archives-${{ steps.build.outputs.name }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Builds both images without pushing, so a broken image fails the release
+  # before anything is published. It starts from the cache of the CI image
+  # job on main and leaves its own cache for the publish job.
+  images:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=${{ steps.version.outputs.version }}
+            type=raw,value=${{ needs.version.outputs.version }}
 
       - name: Extract Docker metadata of the MCP server
         id: mcp_meta
@@ -123,14 +160,13 @@ jobs:
           labels: |
             org.opencontainers.image.title=otel-swissknife-mcp
           tags: |
-            type=raw,value=${{ steps.version.outputs.version }}
+            type=raw,value=${{ needs.version.outputs.version }}
 
       # Docker Hub pulls can fail on the runners (rate limits, broken
-      # credentials). Thus QEMU, BuildKit and the docker.io base images of the
-      # Dockerfile come from mirror.gcr.io, Google's mirror of Docker Hub.
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        with:
-          image: mirror.gcr.io/tonistiigi/binfmt:latest
+      # credentials). Thus BuildKit and the docker.io base images of the
+      # Dockerfile come from mirror.gcr.io, Google's mirror of Docker Hub. The
+      # Go build stage runs on the runner's platform and cross-compiles, and
+      # the final stages only copy files, so no QEMU is needed.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
@@ -138,8 +174,6 @@ jobs:
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
 
-      # Built first without pushing, so a broken image fails the release
-      # before anything is published.
       - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -149,8 +183,12 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            VERSION=${{ steps.version.outputs.version }}
+            VERSION=${{ needs.version.outputs.version }}
             REVISION=${{ github.sha }}
+          cache-from: |
+            type=gha
+            type=gha,scope=${{ env.CACHE_SCOPE }}
+          cache-to: type=gha,mode=max,scope=${{ env.CACHE_SCOPE }}
 
       - name: Build the MCP server image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -162,8 +200,73 @@ jobs:
           tags: ${{ steps.mcp_meta.outputs.tags }}
           labels: ${{ steps.mcp_meta.outputs.labels }}
           build-args: |
-            VERSION=${{ steps.version.outputs.version }}
+            VERSION=${{ needs.version.outputs.version }}
             REVISION=${{ github.sha }}
+          cache-from: |
+            type=gha
+            type=gha,scope=${{ env.CACHE_SCOPE }}-mcp
+          cache-to: type=gha,mode=max,scope=${{ env.CACHE_SCOPE }}-mcp
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [preflight, version, archives, images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the GitHub Release
+      packages: write # the image on GHCR
+      id-token: write # keyless cosign signatures
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read the release notes
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: sh tools/release-notes.sh app "$VERSION" > "$RUNNER_TEMP/release-notes.md"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: archives-*
+          path: dist
+          merge-multiple: true
+
+      - name: Write the checksums
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -eu
+          cd dist
+          sha256sum otel-swissknife-* > "otel-swissknife-${VERSION}-sha256sums.txt"
+          sha256sum -c "otel-swissknife-${VERSION}-sha256sums.txt"
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=${{ needs.version.outputs.version }}
+
+      - name: Extract Docker metadata of the MCP server
+        id: mcp_meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.MCP_IMAGE_NAME }}
+          labels: |
+            org.opencontainers.image.title=otel-swissknife-mcp
+          tags: |
+            type=raw,value=${{ needs.version.outputs.version }}
+
+      # Docker Hub pulls can fail on the runners (rate limits, broken
+      # credentials). Thus BuildKit and the docker.io base images of the
+      # Dockerfile come from mirror.gcr.io, Google's mirror of Docker Hub. The
+      # Go build stage runs on the runner's platform and cross-compiles, and
+      # the final stages only copy files, so no QEMU is needed.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
@@ -186,8 +289,9 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            VERSION=${{ steps.version.outputs.version }}
+            VERSION=${{ needs.version.outputs.version }}
             REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=${{ env.CACHE_SCOPE }}
 
       - name: Push the MCP server image
         id: mcp_image
@@ -202,8 +306,9 @@ jobs:
           tags: ${{ steps.mcp_meta.outputs.tags }}
           labels: ${{ steps.mcp_meta.outputs.labels }}
           build-args: |
-            VERSION=${{ steps.version.outputs.version }}
+            VERSION=${{ needs.version.outputs.version }}
             REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=${{ env.CACHE_SCOPE }}-mcp
 
       # By digest, not tag: a tag could move between the push and the signature.
       - name: Sign the images
@@ -221,7 +326,7 @@ jobs:
 
       - name: Sign the checksums
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -eu
           sums="dist/otel-swissknife-${VERSION}-sha256sums.txt"
@@ -237,7 +342,7 @@ jobs:
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -eu
           if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
@@ -253,9 +358,9 @@ jobs:
         env:
           DIGEST: ${{ steps.image.outputs.digest }}
           MCP_DIGEST: ${{ steps.mcp_image.outputs.digest }}
-          MAJOR_MINOR: ${{ steps.version.outputs.major_minor }}
-          NEWEST_IN_LINE: ${{ steps.version.outputs.newest_in_line }}
-          LATEST: ${{ steps.version.outputs.latest }}
+          MAJOR_MINOR: ${{ needs.version.outputs.major_minor }}
+          NEWEST_IN_LINE: ${{ needs.version.outputs.newest_in_line }}
+          LATEST: ${{ needs.version.outputs.latest }}
         run: |
           set -eu
           move() {
