@@ -34,8 +34,10 @@ function Chip(props: { c: CaptureInfo; active: boolean; onPick: () => void }): J
           </>
         )}
       </span>
+      <span class="rules">{c.tail ? "no filter: everything" : describeFilter(c)}</span>
       <span class="meta">
-        {c.tail ? "everything" : fmtNum(c.matched) + " matched"} · {c.buffered}/{c.capacity} kept
+        {c.tail ? "" : fmtNum(c.matched) + " matched · "}
+        {c.buffered}/{c.capacity} kept
       </span>
     </div>
   );
@@ -142,7 +144,19 @@ function CaptureList(props: {
   onNew: () => void;
 }): JSX.Element {
   return (
-    <div class="spread">
+    <div class="card">
+      <div class="head">
+        <h3>Capture filters ({props.list.length})</h3>
+        <div class="inline">
+          <ImportBundle signal={props.signal} onImported={props.onImported} />
+          <button class="primary" onClick={props.onNew}>
+            + New capture filter
+          </button>
+        </div>
+      </div>
+      <div class="hint">
+        Each filter keeps the items that match its rules. Click a filter to see its items below.
+      </div>
       <div class="capture-list">
         {props.list.map((c) => (
           <Chip
@@ -154,12 +168,6 @@ function CaptureList(props: {
             }}
           />
         ))}
-      </div>
-      <div class="inline">
-        <ImportBundle signal={props.signal} onImported={props.onImported} />
-        <button class="primary" onClick={props.onNew}>
-          + New capture filter
-        </button>
       </div>
     </div>
   );

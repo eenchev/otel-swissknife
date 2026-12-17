@@ -9,6 +9,17 @@ follow when they have lines.
 
 ## Unreleased
 
+### What changed for you
+
+- The item detail has a **trace** view: the waterfall of the trace in the
+  panel, with the span of the item selected. You do not go to a new page.
+  Escape goes back to the fields.
+- The capture filters are in a **Capture filters** card that shows the rules
+  of each filter.
+- The theme control is one icon button: auto, light, dark.
+- The receiver cards on the Settings page have the same height, and their
+  buttons are on one line.
+
 ## chart 0.0.4
 
 ### What changed for you

@@ -25,7 +25,12 @@ export function signalHref(signal: string, id: string): string {
   return "#/" + signal + "?tab=captures&trace=" + encodeURIComponent(id);
 }
 
-function Row(props: { s: SpanRow; total: number; open: boolean; onOpen: () => void }): JSX.Element {
+export function Row(props: {
+  s: SpanRow;
+  total: number;
+  open: boolean;
+  onOpen: () => void;
+}): JSX.Element {
   const { s, total } = props;
   const pct = (v: number): string => String((v / total) * 100) + "%";
   return (
@@ -64,7 +69,7 @@ function SpanLogs({ logs }: { logs: CapturedItem[] }): JSX.Element | null {
   );
 }
 
-function SpanDetail({ r, logs }: { r: CapturedItem; logs: CapturedItem[] }): JSX.Element {
+export function SpanDetail({ r, logs }: { r: CapturedItem; logs: CapturedItem[] }): JSX.Element {
   const st = r.item.status as { code?: string; message?: string } | undefined;
   return (
     <div class="card">

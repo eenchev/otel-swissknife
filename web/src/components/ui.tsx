@@ -101,24 +101,63 @@ function savedTheme(): Theme {
   return t === "light" || t === "dark" ? t : "auto";
 }
 
-const THEMES = [
-  ["auto", "auto"],
-  ["light", "light"],
-  ["dark", "dark"],
-] as const;
+// The theme button cycles auto → light → dark. Its icon shows the theme now.
+const NEXT: Record<Theme, Theme> = { auto: "light", light: "dark", dark: "auto" };
+const THEME_HINT: Record<Theme, string> = {
+  auto: "Theme: auto (as the system)",
+  light: "Theme: light",
+  dark: "Theme: dark",
+};
+
+function ThemeIcon({ theme }: { theme: Theme }): JSX.Element {
+  const common = {
+    width: 16,
+    height: 16,
+    viewBox: "0 0 16 16",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": 1.5,
+    "aria-hidden": true,
+  } as const;
+  if (theme === "light") {
+    return (
+      <svg {...common}>
+        <circle cx="8" cy="8" r="3" />
+        <path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1" />
+      </svg>
+    );
+  }
+  if (theme === "dark") {
+    return (
+      <svg {...common}>
+        <path d="M13.5 9.5A5.5 5.5 0 1 1 6.5 2.5a4.5 4.5 0 0 0 7 7z" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" />
+    </svg>
+  );
+}
 
 export function ThemeToggle(): JSX.Element {
   const [theme, setTheme] = useState<Theme>(savedTheme);
+  const hint = `${THEME_HINT[theme]}. Click for ${NEXT[theme]}.`;
   return (
-    <Seg
-      label="Theme"
-      options={THEMES}
-      value={theme}
-      onChange={(t) => {
+    <button
+      class="icon-btn"
+      title={hint}
+      aria-label={hint}
+      onClick={() => {
+        const t = NEXT[theme];
         setTheme(t);
         applyTheme(t);
       }}
-    />
+    >
+      <ThemeIcon theme={theme} />
+    </button>
   );
 }
 
