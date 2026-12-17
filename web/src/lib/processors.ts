@@ -105,3 +105,79 @@ export function changed(it: PreviewItem): string[] {
   }
   return out;
 }
+
+// AttrChange is one attribute that a draft adds, changes or removes.
+export interface AttrChange {
+  key: string; // "resource.<key>" for a resource attribute
+  before?: unknown;
+  after?: unknown;
+}
+
+function attrsOf(a: Attrs | undefined): Record<string, unknown> {
+  const v = a?.attributes;
+  return v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+}
+
+// attrChanges lists the attributes of the item and of its resource that
+// the draft changed.
+export function attrChanges(it: PreviewItem): AttrChange[] {
+  if (!it.after) {
+    return [];
+  }
+  const out: AttrChange[] = [];
+  for (const part of ["resource", "item"] as const) {
+    const a = attrsOf(it.before[part]);
+    const b = attrsOf(it.after[part]);
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) {
+        out.push({ key: part === "item" ? key : `resource.${key}`, before: a[key], after: b[key] });
+      }
+    }
+  }
+  return out;
+}
+
+// summary counts the results of a preview.
+export function summary(
+  items: PreviewItem[],
+): Record<"changed" | "dropped" | "unchanged" | "errors", number> {
+  const s = { changed: 0, dropped: 0, unchanged: 0, errors: 0 };
+  for (const it of items) {
+    if (it.error) {
+      s.errors++;
+    } else if (it.dropped) {
+      s.dropped++;
+    } else if (changed(it).length > 0) {
+      s.changed++;
+    } else {
+      s.unchanged++;
+    }
+  }
+  return s;
+}
+
+// EXAMPLES are lines that the step editor can add, by step type.
+export const EXAMPLES: Record<StepType, { label: string; line: string }[]> = {
+  transform: [
+    { label: "set an attribute", line: 'set(attributes["env"], "prod")' },
+    {
+      label: "remove an attribute",
+      line: 'delete_key(attributes, "http.request.header.authorization")',
+    },
+    { label: "mask a value", line: 'replace_pattern(attributes["user.email"], "^.*@", "***@")' },
+    {
+      label: "set a resource attribute",
+      line: 'set(resource.attributes["deployment.environment"], "prod")',
+    },
+    {
+      label: "keep only some keys",
+      line: 'keep_keys(attributes, ["http.route", "http.response.status_code"])',
+    },
+  ],
+  filter: [
+    { label: "drop health checks", line: 'attributes["http.route"] == "/health"' },
+    { label: "drop a service", line: 'resource.attributes["service.name"] == "noisy"' },
+    { label: "drop debug logs", line: "severity_number < SEVERITY_NUMBER_INFO" },
+    { label: "drop by name pattern", line: 'IsMatch(name, "^GET /static/.*")' },
+  ],
+};

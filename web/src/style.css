@@ -852,3 +852,43 @@ pre.diff .del {
 .map-hint {
   padding: 4px 12px 8px;
 }
+
+/* Transform test: the attribute changes of a draft. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.chip.add {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.chip.mod {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.chip.del {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+b.bad {
+  color: var(--bad);
+}
+.preview-summary {
+  padding: 4px 12px 8px;
+}
+.check-line {
+  margin-top: 6px;
+}
+.check-line.ok {
+  color: var(--good);
+}
+.check-line.bad {
+  color: var(--bad);
+}

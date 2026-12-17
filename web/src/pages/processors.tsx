@@ -10,7 +10,7 @@ import { fmtNum } from "../lib/format";
 import { inputChecked, inputValue, usePoll } from "../lib/hooks";
 import { useOTTLLint } from "../lib/ottlLint";
 import type { Processor, ProcessorList, StepStatus, StepType } from "../lib/processors";
-import { clean, move, newStep, toConfig } from "../lib/processors";
+import { EXAMPLES, clean, move, newStep, toConfig } from "../lib/processors";
 import { SIGNALS, SIGNAL_TITLES, type Signal } from "../lib/types";
 import { Preview } from "./processorPreview";
 
@@ -78,6 +78,29 @@ function StepHead(props: StepProps): JSX.Element {
   );
 }
 
+// Examples adds an example line to a step.
+function Examples(props: { type: StepType; add: (line: string) => void }): JSX.Element {
+  return (
+    <select
+      aria-label="Add an example"
+      value=""
+      onChange={(e) => {
+        const ex = EXAMPLES[props.type].find((x) => x.label === inputValue(e));
+        if (ex) {
+          props.add(ex.line);
+        }
+      }}
+    >
+      <option value="">add an example line…</option>
+      {EXAMPLES[props.type].map((x) => (
+        <option key={x.label} value={x.label}>
+          {x.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function StepCard(props: StepProps): JSX.Element {
   const { p, status: st, contexts, onChange } = props;
   const filter = p.type === "filter";
@@ -122,12 +145,20 @@ function StepCard(props: StepProps): JSX.Element {
           rows={Math.max(3, text.length + 1)}
           value={text.join("\n")}
           marks={marks}
+          placeholder={EXAMPLES[p.type][0]?.line ?? ""}
           onInput={(v) => {
             const l = v.split("\n");
             onChange(filter ? { ...p, conditions: l } : { ...p, statements: l });
           }}
         />
       </label>
+      <Examples
+        type={p.type}
+        add={(line) => {
+          const l = [...text.filter((x) => x.trim() !== ""), line];
+          onChange(filter ? { ...p, conditions: l } : { ...p, statements: l });
+        }}
+      />
       {st?.last_error && <div class="hint">Last error: {st.last_error}</div>}
     </div>
   );
