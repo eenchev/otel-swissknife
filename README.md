@@ -1,6 +1,6 @@
-<img src="docs/logo.svg" alt="otel-swissknife" width="104">
+<img src="docs/logo.svg" alt="OTEL SwissKnife" width="104">
 
-# otel-swissknife
+# OTEL SwissKnife
 
 [![CI](https://img.shields.io/github/actions/workflow/status/eenchev/otel-swissknife/ci.yml?branch=main&label=CI&logo=github)](https://github.com/eenchev/otel-swissknife/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/eenchev/otel-swissknife?filter=v*&label=release&color=fe7d37)](https://github.com/eenchev/otel-swissknife/releases)
@@ -73,7 +73,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 
 **Run it safely**
 
-- [Security](docs/security.md): localhost by default, secrets redacted, [UI sign-in](docs/ui-auth.md), [HTTPS and mTLS](docs/mcp.md#mcp-server-to-the-proxy)
+- [Security](docs/security.md): localhost by default, secrets redacted, [UI sign-in](docs/ui-auth.md), [receiver tokens, TLS and CORS](docs/receiver-auth.md), [HTTPS and mTLS](docs/mcp.md#mcp-server-to-the-proxy)
 - [Config reload](docs/config-reload.md), [credentials from variables and files](docs/credentials.md)
 - [MCP server](docs/mcp.md) for AI agents, [OpenAPI schema](docs/openapi.md), [Grafana dashboards](docs/dashboards.md)
 - [One binary, Docker or Kubernetes](docs/operations.md)

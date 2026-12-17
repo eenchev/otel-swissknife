@@ -91,9 +91,9 @@ func OpenAPI(version string) ([]byte, error) {
 	doc := map[string]any{
 		"openapi": "3.1.0",
 		"info": map[string]any{
-			"title":       "OTEL swissknife API",
+			"title":       "OTEL SwissKnife API",
 			"version":     version,
-			"description": "The REST API of the OTEL swissknife UI. Errors have the form {\"error\": \"...\"}.",
+			"description": "The REST API of the OTEL SwissKnife UI. Errors have the form {\"error\": \"...\"}.",
 		},
 		"paths":      b.paths,
 		"components": map[string]any{"schemas": b.schemas},

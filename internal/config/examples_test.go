@@ -15,6 +15,7 @@ import (
 func TestExamplesLoad(t *testing.T) {
 	t.Setenv("VENDOR_API_KEY", "test")
 	t.Setenv("OPAMP_TOKEN", "test")
+	t.Setenv("OTLP_TOKEN", "test")
 	t.Setenv("OSK_ADMIN_PASSWORD", "test")
 	t.Setenv("OSK_SESSION_SECRET", "0123456789abcdef0123456789abcdef")
 	files := []string{
@@ -25,6 +26,7 @@ func TestExamplesLoad(t *testing.T) {
 		"../../examples/blackhole/config.yaml",
 		"../../examples/transforms/config.yaml",
 		"../../examples/ui-auth/config.yaml",
+		"../../examples/receiver-auth/config.yaml",
 		"../../examples/kafka/config.yaml",
 		"../../examples/arrow/config.yaml",
 		"../../examples/opamp/config.yaml",

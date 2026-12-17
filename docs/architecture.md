@@ -2,7 +2,7 @@
 
 ## Purpose
 
-OTEL swissknife is one Go binary. You put it in the middle of an OTLP flow. Exporters (SDKs, Collectors, agents) send to the proxy, not to their real backend. The proxy does these tasks:
+OTEL SwissKnife is one Go binary. You put it in the middle of an OTLP flow. Exporters (SDKs, Collectors, agents) send to the proxy, not to their real backend. The proxy does these tasks:
 
 1. It receives OTLP traces, metrics and logs over gRPC and HTTP, and also Zipkin, Jaeger, Prometheus remote write and Kafka (see [protocol bridges](protocol-bridges.md) and [Kafka](kafka.md)).
 2. It sends each request to one or more destinations (fan-out). See [forwarding](forwarding.md).

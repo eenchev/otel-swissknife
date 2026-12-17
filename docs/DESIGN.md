@@ -1,8 +1,8 @@
-# OTEL swissknife documentation
+# OTEL SwissKnife documentation
 
-These documents tell how OTEL swissknife operates. They agree with the code. Tests load the configuration examples in the documents and in `examples/`.
+These documents tell how OTEL SwissKnife operates. They agree with the code. Tests load the configuration examples in the documents and in `examples/`.
 
-**Scope:** OTEL swissknife is a tool for tests and troubleshooting only. It is not a distributed tool, and it is not for permanent production pipelines. It runs as one instance (one replica). Its captures, stats and UI are in the memory of that instance. Do not run more than one replica. Use the tool for a limited time to examine or test a flow, then remove it.
+**Scope:** OTEL SwissKnife is a tool for tests and troubleshooting only. It is not a distributed tool, and it is not for permanent production pipelines. It runs as one instance (one replica). Its captures, stats and UI are in the memory of that instance. Do not run more than one replica. Use the tool for a limited time to examine or test a flow, then remove it.
 
 All documents use ASD-STE100 Simplified Technical English. When you add or change a feature, update these items in the same change:
 
@@ -46,6 +46,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Kafka](kafka.md) | Kafka receiver and Kafka destination for OTLP messages |
 | [OpAMP agents](opamp.md) | optional OpAMP server: the agent list, health, effective config, remote config and restart |
 | [OTel Arrow](arrow.md) | optional OTel Arrow receiver and Arrow destination, Arrow and OTLP sizes side by side |
+| [Receiver authentication](receiver-auth.md) | bearer tokens, TLS and mTLS on the receivers, CORS on OTLP/HTTP |
 | [UI sign-in](ui-auth.md) | optional basic auth and OpenID Connect sign-in for the UI and the API |
 | [Security](security.md) | localhost default, browser guards (DNS rebinding, CSRF, security headers), sign-in, endpoint lock, secrets, input limits, MCP server |
 | [Destination stats](destination-stats.md) | optional latency, payload and batch-size histograms for each destination |

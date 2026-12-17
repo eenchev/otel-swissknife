@@ -1,0 +1,24 @@
+# Receivers with bearer tokens, TLS (mTLS on gRPC) and CORS on OTLP/HTTP.
+# See docs/receiver-auth.md. Set OTLP_TOKEN before you start the proxy.
+receivers:
+  grpc:
+    listen: 0.0.0.0:4317
+    tokens: ["${env:OTLP_TOKEN}"]
+    tls:
+      cert_file: /certs/tls.crt
+      key_file: /certs/tls.key
+      client_ca_file: /certs/ca.crt
+  http:
+    listen: 0.0.0.0:4318
+    tokens: ["${env:OTLP_TOKEN}"]
+    tls: { cert_file: /certs/tls.crt, key_file: /certs/tls.key }
+    cors:
+      allowed_origins: ["https://app.example.com"]
+      allowed_headers: [X-Tenant]
+      max_age: 600
+ui:
+  listen: 127.0.0.1:8080
+destinations:
+  - name: backend
+    protocol: grpc
+    endpoint: backend:4317

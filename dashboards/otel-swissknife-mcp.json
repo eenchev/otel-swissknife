@@ -1,6 +1,6 @@
 {
   "uid": "otel-swissknife-mcp",
-  "title": "OTEL swissknife: MCP server",
+  "title": "OTEL SwissKnife: MCP server",
   "description": "Self-metrics of the otel-swissknife MCP server: tool calls, errors, durations and refused requests. See docs/dashboards.md and docs/mcp.md.",
   "tags": [
     "otel-swissknife",

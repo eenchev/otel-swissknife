@@ -34,7 +34,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 FROM gcr.io/distroless/static-debian13:nonroot AS mcp
 
 LABEL org.opencontainers.image.source="https://github.com/eenchev/otel-swissknife"
-LABEL org.opencontainers.image.description="OTEL swissknife MCP server: tools for AI agents to examine and change a running otel-swissknife proxy"
+LABEL org.opencontainers.image.description="OTEL SwissKnife MCP server: tools for AI agents to examine and change a running otel-swissknife proxy"
 LABEL org.opencontainers.image.licenses="Apache-2.0"
 
 COPY --from=build /out/otel-swissknife-mcp /bin/otel-swissknife-mcp
@@ -58,7 +58,7 @@ CMD ["--listen=0.0.0.0:8090"]
 FROM gcr.io/distroless/static-debian13:nonroot AS proxy
 
 LABEL org.opencontainers.image.source="https://github.com/eenchev/otel-swissknife"
-LABEL org.opencontainers.image.description="OTEL swissknife: an OTLP proxy with a web UI to inspect and capture the flow"
+LABEL org.opencontainers.image.description="OTEL SwissKnife: an OTLP proxy with a web UI to inspect and capture the flow"
 LABEL org.opencontainers.image.licenses="Apache-2.0"
 
 COPY --from=build /out/otel-swissknife /bin/otel-swissknife

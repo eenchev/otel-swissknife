@@ -43,7 +43,7 @@ func loadExample(t *testing.T, path string) *config.Config {
 func TestExamplesGenerateCleanConfigs(t *testing.T) {
 	for k, v := range map[string]string{
 		"VENDOR_API_KEY": "s3cret-vendor", "OPAMP_TOKEN": "s3cret-opamp", "OSK_ADMIN_PASSWORD": "s3cret-admin",
-		"OSK_SESSION_SECRET": "0123456789abcdef0123456789abcdef", "KAFKA_PASSWORD": "s3cret-kafka",
+		"OSK_SESSION_SECRET": "0123456789abcdef0123456789abcdef", "KAFKA_PASSWORD": "s3cret-kafka", "OTLP_TOKEN": "s3cret-otlp",
 	} {
 		t.Setenv(k, v)
 	}

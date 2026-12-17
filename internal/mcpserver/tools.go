@@ -439,6 +439,17 @@ var writeTools = []tool{
 		params: []param{nameParam()},
 	},
 	{
+		name: "update_receiver", title: "Change a receiver", write: true, destructive: true,
+		method: http.MethodPut, path: "/receivers/{kind}",
+		desc: "Change the settings of a receiver: max_request_mib, max_streams (arrow) and cors (http). " +
+			"The listen address, the TLS and the tokens come from the config file and do not change.",
+		params: []param{
+			{name: "kind", typ: tString, in: inPath, required: true, desc: "The receiver kind, such as grpc, http or arrow."},
+			bodyParam("The receiver: {\"listen\": \"<current address>\", \"max_request_mib\": 16, " +
+				"\"cors\": {\"allowed_origins\": [\"*\"]}}."),
+		},
+	},
+	{
 		name: "receiver_action", title: "Enable or disable a receiver", write: true, destructive: true,
 		method: http.MethodPost, path: "/receivers/{kind}/{action}",
 		desc: "Enable or disable a receiver.",
