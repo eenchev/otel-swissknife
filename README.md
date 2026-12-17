@@ -11,9 +11,9 @@
 [![Demo](https://img.shields.io/badge/demo-live-f5b83d)](https://otel-swissknife.evgeni.dev)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-### See and test the OTLP telemetry that goes from your applications to your backends.
+### See and test the OTLP telemetry that goes from your applications to your backends. Or ask your AI assistant about it through the built-in MCP server.
 
-otel-swissknife is a proxy for OTLP troubleshooting. Set your exporters to send data to the proxy. The proxy sends all data, with no changes, to one or more backends. A web UI shows the data that goes through the proxy and the answers from the backends.
+OTEL SwissKnife is a proxy for OTLP troubleshooting. Set your exporters to send data to the proxy. The proxy sends all data, with no changes, to one or more backends. A web UI shows the data that goes through the proxy and the answers from the backends.
 
 otel-swissknife is for tests and troubleshooting only. It always runs as one instance. It is not a distributed tool or a permanent production component.
 
