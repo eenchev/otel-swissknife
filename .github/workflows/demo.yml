@@ -1,0 +1,76 @@
+name: demo
+# Records the newest stable release and deploys it as the demo Worker on
+# Cloudflare (docs/demo.md). A tag demo-* (for example demo-2026-12-17)
+# or a manual run deploys. A pull request that changes the demo records
+# and builds the Worker, and does not deploy.
+#
+# A deploy is a new version of the Worker. Cloudflare moves the traffic to
+# it at one time, so there is no downtime.
+on:
+  push:
+    tags:
+      - 'demo-*'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - demo/**
+      - .github/workflows/demo.yml
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: false
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The newest stable release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a stable tag: $tag"; exit 1; }
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+      - name: Start the release with the demo config
+        run: |
+          docker run -d --name osk -p 127.0.0.1:8080:8080 \
+            -v "$PWD/demo/config.yaml:/demo.yaml:ro" \
+            "ghcr.io/${GITHUB_REPOSITORY}:${{ steps.release.outputs.version }}" --config=/demo.yaml
+          for _ in $(seq 30); do curl -fsS http://127.0.0.1:8080/readyz && exit 0; sleep 1; done
+          docker logs osk; exit 1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: demo/package-lock.json
+      - name: Install dependencies
+        working-directory: demo
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Record the demo
+        working-directory: demo
+        env:
+          OSK_URL: http://127.0.0.1:8080
+          # A pull request records a short demo.
+          WARMUP_S: ${{ github.event_name == 'pull_request' && '20' || '90' }}
+          FRAMES: ${{ github.event_name == 'pull_request' && '3' || '30' }}
+        run: npm run record
+      - name: Build the Worker
+        if: github.event_name == 'pull_request'
+        working-directory: demo
+        run: npx wrangler deploy --dry-run --outdir build
+      - name: Deploy the Worker
+        if: github.event_name != 'pull_request'
+        working-directory: demo
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --message "otel-swissknife ${{ steps.release.outputs.version }}"

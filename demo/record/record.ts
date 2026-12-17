@@ -1,0 +1,246 @@
+// Records the demo (docs/demo.md). It needs a running otel-swissknife with
+// demo/config.yaml at OSK_URL. It starts the synthetic load, clicks through
+// each page and tab of the UI in a headless browser to learn the API
+// requests of the UI, then records the answers of these requests for FRAMES
+// frames. It writes the UI files, the answers and snap/manifest.json to OUT.
+//
+//   OSK_URL=http://127.0.0.1:8080 OUT=dist npx tsx record/record.ts
+
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { chromium, type Page } from "playwright";
+import { MANIFEST_PATH, assetHeaders } from "../src/handler";
+import { SEED_LOADS } from "../src/seed";
+import { FRAME_MS, type Manifest, encode, requestKey, sha256, tokenize } from "../src/snapshot";
+
+const BASE = process.env.OSK_URL ?? "http://127.0.0.1:8080";
+const OUT = process.env.OUT ?? "dist";
+const WARMUP_S = Number(process.env.WARMUP_S ?? "90");
+const FRAMES = Number(process.env.FRAMES ?? "30");
+
+// Buttons that only read or compute: the crawler clicks them to learn
+// their requests. Nothing that deletes, resets or saves.
+const ACTIONS = ["Compare", "Preview", "Regenerate", "Simulate", "Run simulation", "Run the draft"];
+
+interface Req {
+  method: string;
+  path: string;
+  body: string;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function write(path: string, data: string | Uint8Array): Promise<void> {
+  const file = join(OUT, path);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, data);
+}
+
+async function seed(): Promise<void> {
+  for (const spec of SEED_LOADS) {
+    const res = await fetch(BASE + "/api/v1/loads", { method: "POST", body: JSON.stringify(spec) });
+    if (!res.ok) {
+      throw new Error(`seed ${spec.signal}: ${res.status} ${await res.text()}`);
+    }
+  }
+}
+
+// The writes that only compute an answer. The crawler blocks every other
+// write, so the recording never changes the proxy.
+const COMPUTE = [
+  "/api/v1/captures/diff",
+  "/api/v1/traces/spanmetrics",
+  "/api/v1/lint/collector",
+  "/api/v1/lint/ottl",
+  "/api/v1/sampling/simulate",
+  "/api/v1/processors/preview",
+];
+
+const isRecorded = (method: string, path: string): boolean =>
+  method === "GET" || (method === "POST" && COMPUTE.includes(path));
+
+/** Picks the first choice in each empty select, so the actions have input. */
+async function fillSelects(page: Page): Promise<void> {
+  const selects = page.locator(".card select");
+  const n = await selects.count();
+  for (let i = 0; i < n; i++) {
+    const s = selects.nth(i);
+    if ((await s.isVisible()) && (await s.inputValue()) === "") {
+      const values = await s.locator("option").evaluateAll((os) => os.map((o) => (o as unknown as { value: string }).value));
+      const first = values.find((v) => v !== "");
+      if (first !== undefined) {
+        await s.selectOption(first);
+      }
+    }
+  }
+}
+
+async function clickActions(page: Page, done: Set<string>, route: string): Promise<void> {
+  await fillSelects(page);
+  for (const action of ACTIONS) {
+    const b = page.locator(`.card button:text-is("${action}")`).first();
+    const label = `action ${action} ${route} ${page.url()}`;
+    if (done.has(label) || (await b.count()) === 0 || !(await b.isVisible()) || !(await b.isEnabled())) {
+      continue;
+    }
+    done.add(label);
+    await b.click();
+    await sleep(1500);
+  }
+}
+
+/** Clicks each segment button of the page once, and the actions of each view. */
+async function clickTabs(page: Page, route: string): Promise<void> {
+  const done = new Set<string>();
+  await clickActions(page, done, route);
+  for (let i = 0; i < 80; i++) {
+    const buttons = page.locator(".seg button");
+    const n = await buttons.count();
+    let clicked = false;
+    for (let j = 0; j < n && !clicked; j++) {
+      const b = buttons.nth(j);
+      const label = `${route} ${(await b.innerText()).trim()}`;
+      if (done.has(label) || !(await b.isVisible()) || !(await b.isEnabled())) {
+        continue;
+      }
+      done.add(label);
+      await b.click();
+      await sleep(1500);
+      await clickActions(page, done, route);
+      clicked = true;
+    }
+    if (!clicked) {
+      return;
+    }
+  }
+}
+
+/** Clicks through the UI and returns the API requests it made, and the files. */
+async function crawl(): Promise<{ reqs: Map<string, Req>; files: Set<string>; csp: string }> {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const reqs = new Map<string, Req>();
+  const files = new Set<string>(["/index.html", "/logo.svg"]);
+  await page.route("**/*", (route) => {
+    const r = route.request();
+    const url = new URL(r.url());
+    if (url.pathname.startsWith("/api/") && !isRecorded(r.method(), url.pathname)) {
+      return route.abort();
+    }
+    return route.continue();
+  });
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.origin !== new URL(BASE).origin) {
+      return;
+    }
+    if (url.pathname.startsWith("/api/")) {
+      if (isRecorded(r.method(), url.pathname)) {
+        const req = { method: r.method(), path: url.pathname + url.search, body: r.postData() ?? "" };
+        reqs.set(`${req.method} ${req.path} ${req.body}`, req);
+      }
+    } else if (url.pathname !== "/" && !url.pathname.startsWith("/auth/")) {
+      files.add(url.pathname);
+    }
+  });
+  const first = await page.goto(BASE + "/");
+  const csp = (await first?.allHeaders())?.["content-security-policy"] ?? "";
+  await sleep(2000);
+  const routes = await page.locator("nav.tabs a").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+  for (const route of routes) {
+    await page.goto(BASE + "/" + route);
+    await sleep(2500);
+    await clickTabs(page, route);
+  }
+  await browser.close();
+  return { reqs, files, csp };
+}
+
+/** Saves the UI files, and the chunks that the scripts load later. */
+async function saveFiles(files: Set<string>): Promise<void> {
+  const todo = [...files];
+  const seen = new Set(todo);
+  while (todo.length > 0) {
+    const path = todo.pop()!;
+    const res = await fetch(BASE + (path === "/index.html" ? "/" : path));
+    if (!res.ok) {
+      throw new Error(`file ${path}: ${res.status}`);
+    }
+    const data = new Uint8Array(await res.arrayBuffer());
+    await write(path, data);
+    if (path.endsWith(".js") || path.endsWith(".html")) {
+      for (const m of new TextDecoder().decode(data).matchAll(/assets\/[A-Za-z0-9._-]+\.(?:js|css)/g)) {
+        const p = "/" + m[0];
+        if (!seen.has(p)) {
+          seen.add(p);
+          todo.push(p);
+        }
+      }
+    }
+  }
+}
+
+class Recorder {
+  readonly routes: Record<string, string[]> = {};
+  private readonly written = new Set<string>();
+
+  /** Records the answer of one request at the time t. */
+  async record(req: Req, t: number): Promise<unknown> {
+    const res = await fetch(BASE + req.path, {
+      method: req.method,
+      body: req.body === "" ? undefined : req.body,
+      headers: req.body === "" ? {} : { "Content-Type": "application/json" },
+    });
+    if (!res.ok) {
+      return undefined;
+    }
+    const value: unknown = await res.json();
+    const text = encode(tokenize(value, t));
+    const file = (await sha256(text)).slice(0, 20) + ".json";
+    if (!this.written.has(file)) {
+      this.written.add(file);
+      await write("/snap/" + file, text);
+    }
+    const key = await requestKey(req.method, new URL(BASE + req.path), req.body);
+    (this.routes[key] ??= []).push(file);
+    return value;
+  }
+}
+
+/** The trace ids in an answer of a traces item list. */
+function traceIds(value: unknown): string[] {
+  const items = (value as { items?: { trace_id?: string; traceId?: string }[] } | undefined)?.items ?? [];
+  return items.map((i) => i.trace_id ?? i.traceId ?? "").filter((id) => /^[0-9a-f]{32}$/.test(id));
+}
+
+async function main(): Promise<void> {
+  await seed();
+  console.log(`seeded; warming up ${WARMUP_S} s`);
+  await sleep(WARMUP_S * 1000);
+  const { reqs, files, csp } = await crawl();
+  console.log(`crawled: ${reqs.size} API requests, ${files.size} files`);
+  await saveFiles(files);
+  const rec = new Recorder();
+  const traces = new Set<string>();
+  for (let f = 0; f < FRAMES; f++) {
+    const t = Date.now();
+    for (const req of reqs.values()) {
+      const value = await rec.record(req, t);
+      if (req.path.startsWith("/api/v1/captures/tail-traces/items") || req.path.startsWith("/api/v1/captures/tail-logs/items")) {
+        for (const id of traceIds(value)) {
+          if (!traces.has(id)) {
+            traces.add(id);
+            await rec.record({ method: "GET", path: "/api/v1/traces/" + id, body: "" }, t);
+          }
+        }
+      }
+    }
+    await sleep(Math.max(0, t + FRAME_MS - Date.now()));
+  }
+  const manifest: Manifest = { csp, routes: rec.routes };
+  await write(MANIFEST_PATH, JSON.stringify(manifest));
+  await write("/_headers", assetHeaders());
+  console.log(`recorded ${FRAMES} frames, ${Object.keys(rec.routes).length} requests, ${traces.size} traces`);
+}
+
+await main();

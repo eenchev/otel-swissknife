@@ -1,0 +1,142 @@
+# Demo
+
+The demo shows the UI of otel-swissknife with synthetic data. Visitors can
+open each page and each tab, and select items and traces. The demo cannot
+change data and it does not receive data.
+
+The demo runs at <https://otel-swissknife.evgeni.dev> on Cloudflare Workers,
+on the free plan.
+
+## How the demo works
+
+The demo is a recording of the newest stable release. It has no backend.
+
+```text
+  CI (demo.yml)                                   Cloudflare
+  ┌──────────────────────────────────────┐        ┌───────────────────────────┐
+  │ release image + demo/config.yaml     │        │ static assets (free)      │
+  │   ▲ synthetic load (demo/src/seed.ts)│ deploy │   UI files, recorded      │
+  │   │                                  │ ─────► │   answers, manifest       │
+  │ recorder (demo/record/record.ts)     │        │ Worker (demo/src)         │
+  │   headless browser, API answers      │        │   page + demo bar, API    │
+  └──────────────────────────────────────┘        └───────────────────────────┘
+```
+
+1. CI starts the image of the release with `demo/config.yaml`. The config
+   has two `blackhole` destinations with faults, a filter, a transform and a
+   capture. The receivers listen on localhost only.
+2. The recorder starts synthetic loads for traces, logs and metrics
+   (`demo/src/seed.ts`), and waits for the data.
+3. The recorder opens the UI in a headless browser. It opens each page and
+   each tab, and clicks the buttons that only calculate a result (for
+   example Compare and Preview). It records the API requests of the UI.
+   It blocks all other writes, so the recording does not change the proxy.
+4. The recorder gets the answer of each request 30 times, one time each
+   2 seconds (a frame). It also gets each trace that the lists show.
+   It replaces the times in the answers with tokens relative to the
+   recording time (`demo/src/snapshot.ts`).
+5. The recorder saves the UI files of the release, the answers and
+   `snap/manifest.json`. The manifest has the request keys, the answer
+   files of each key, and the Content-Security-Policy of the app.
+6. CI deploys the Worker and the files with `wrangler deploy`.
+
+The demo uses the UI files of the release without changes. The `demo/`
+folder has only the demo parts.
+
+## The Worker
+
+The Worker (`demo/src/handler.ts`) runs only for the page, the API and the
+demo bar. Cloudflare serves the other files as static assets, without the
+Worker.
+
+| Request | Answer |
+|---|---|
+| `/`, `/index.html` | The page of the app with the demo bar on top, and the CSP of the app. |
+| `/api/...` that is in the recording | The recorded answer of the frame that plays now. The times move to now, so the data looks live. |
+| `GET` that is not in the recording | 404. |
+| `POST`, `PUT` or `DELETE` that is not in the recording | 403, with the message that the demo cannot do this. |
+| `/auth/me` | 204, as the app with sign-in off. |
+| A body over 64 KiB | 413. |
+| Other methods | 405. |
+
+The frames of each request play in a loop, so the counters and the lists
+change.
+
+## Security
+
+- The demo has no backend, no storage and no secrets. A visitor can only
+  get the recorded files.
+- The data is synthetic. The demo does not receive data.
+- All answers have a strict Content-Security-Policy, HSTS,
+  `X-Frame-Options: DENY`, `nosniff`, `no-referrer` and the
+  cross-origin isolation headers. The static assets get the same headers
+  from `_headers`.
+- The page gets the CSP of the app: scripts only from the same origin and
+  the hash of the inline script.
+- The Worker removes `Set-Cookie`. The API answers have
+  `Cache-Control: no-store`.
+- The Workers free plan has a limit of 100,000 Worker requests each day.
+  When a visitor uses all of them, the page and the API stop until the
+  next day. The static files continue. To protect the demo from such a
+  visitor, you can add a rate limit rule in the Cloudflare dashboard
+  (Security, WAF, Rate limiting rules).
+
+## Deploy
+
+### One-time setup
+
+1. In the Cloudflare dashboard, create an API token from the template
+   **Edit Cloudflare Workers**. Set **Account resources** to your account
+   and **Zone resources** to the zone of the demo domain.
+2. Add the token and the account ID as secrets of the GitHub repository:
+
+   ```bash
+   gh secret set CLOUDFLARE_API_TOKEN
+   gh secret set CLOUDFLARE_ACCOUNT_ID
+   ```
+
+The Worker name, the domain and the routes are in `demo/wrangler.jsonc`.
+The first deploy makes the DNS record and the certificate of the custom
+domain.
+
+### Deploy the newest release
+
+Push a tag `demo-*`, or start the `demo` workflow by hand:
+
+```bash
+git tag demo-2026-12-17 && git push origin demo-2026-12-17
+```
+
+The workflow records the newest stable release (`vMAJOR.MINOR.PATCH`,
+not a pre-release) and deploys it. A deploy makes a new version of the
+Worker. Cloudflare moves all traffic to the new version at one time, so
+there is no downtime. A page that was open before the deploy can get one
+answer from the new version.
+
+A pull request that changes `demo/` records a short demo and builds the
+Worker. It does not deploy.
+
+## Run the demo on your computer
+
+```bash
+docker run -d --name osk -p 127.0.0.1:8080:8080 \
+  -v "$PWD/demo/config.yaml:/demo.yaml:ro" \
+  ghcr.io/eenchev/otel-swissknife:latest --config=/demo.yaml
+cd demo && npm ci && npx playwright install chromium
+OSK_URL=http://127.0.0.1:8080 WARMUP_S=20 FRAMES=5 npm run record
+npx wrangler dev
+```
+
+Then open <http://localhost:8787>.
+
+## Change the demo
+
+- Data: `demo/src/seed.ts` (the synthetic loads) and `demo/config.yaml`
+  (destinations, faults, filters, captures).
+- The demo bar: `demo/src/banner.ts`.
+- What the recorder clicks: `ACTIONS` and `COMPUTE` in
+  `demo/record/record.ts`. Add a button to `ACTIONS` only when it does
+  not change the proxy. Add a write to `COMPUTE` only when it only
+  calculates a result.
+
+Run the tests with `npm test` in `demo/` (coverage at least 80%).

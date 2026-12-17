@@ -1,0 +1,18 @@
+// The demo Worker (docs/demo.md). CI deploys it: .github/workflows/demo.yml.
+// dist/ is the output of record/record.ts: the UI of a release and the
+// recorded API answers.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "otel-swissknife-demo",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": false,
+  "routes": [{ "pattern": "otel-swissknife.evgeni.dev", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // The Worker runs only for the page (to add the demo bar) and the API.
+    // The other files are served without it, free and unlimited.
+    "run_worker_first": ["/", "/index.html", "/api/*", "/__demo/*", "/auth/*", "/livez", "/readyz", "/metrics"]
+  }
+}

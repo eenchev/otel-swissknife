@@ -1,0 +1,46 @@
+# The config of the public demo (docs/demo.md). The demo Worker starts
+# synthetic load through the proxy pipeline. No real data comes in:
+#   - the receivers listen only on 127.0.0.1 inside the container;
+#   - all destinations are black holes;
+#   - the container has no internet access.
+# The Worker is the only way in: it lets through only the UI and the API
+# calls of demo/src/policy.ts.
+
+receivers:
+  grpc: { listen: 127.0.0.1:4317 }
+  http: { listen: 127.0.0.1:4318 }
+ui:
+  listen: 0.0.0.0:8080
+response_mode: primary
+
+destinations:
+  # The primary: a backend that is a little slow.
+  - name: backend
+    type: blackhole
+    primary: true
+    faults: { latency: 15ms, jitter: 10ms }
+  # A second backend that fails some sends, to show retries and errors.
+  - name: vendor
+    type: blackhole
+    faults: { error_percent: 5, error_code: unavailable, partial_percent: 5, partial_rejected: 1 }
+
+processors:
+  - name: drop-health-checks
+    type: filter
+    signal: traces
+    context: span
+    conditions:
+      - 'span.attributes["url.path"] == "/healthz"'
+  - name: tag-environment
+    type: transform
+    signal: traces
+    context: resource
+    statements:
+      - 'set(resource.attributes["deployment.environment.name"], "demo")'
+
+captures:
+  - name: error spans
+    signal: traces
+    match:
+      - { field: error, op: eq, value: "true" }
+    limits: { max_items: 500 }

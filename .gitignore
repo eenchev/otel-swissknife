@@ -32,3 +32,9 @@ node_modules/
 *.tgz
 
 __pycache__/
+
+# The demo recording and its coverage (docs/demo.md)
+/demo/dist/
+/demo/coverage/
+/demo/.wrangler/
+/demo/build/

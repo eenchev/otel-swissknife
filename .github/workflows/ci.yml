@@ -206,11 +206,31 @@ jobs:
       - name: The Artifact Hub changelog script
         run: python3 tools/test_chart_changes.py
 
+  # The demo Worker and its recorder (docs/demo.md): type check and tests.
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: demo/package-lock.json
+      - name: Install dependencies
+        working-directory: demo
+        run: npm ci
+      - name: Type check
+        working-directory: demo
+        run: npm run typecheck
+      - name: Test the demo Worker
+        working-directory: demo
+        run: npm test
+
   # One required check for branch protection: it passes only when every job
   # above did.
   ci-passed:
     if: always()
-    needs: [test, lint, web-lint, build, image, chart, docs, release-tooling]
+    needs: [test, lint, web-lint, build, image, chart, docs, release-tooling, demo]
     runs-on: ubuntu-latest
     steps:
       - name: Every CI job passed
