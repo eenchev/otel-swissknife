@@ -1,0 +1,167 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { BANNER_CSS, BANNER_PATH } from "../src/banner";
+import { type Deps, MANIFEST_PATH, MAX_BODY, RECORDED, assetHeaders, handle, resetManifest } from "../src/handler";
+import { type Manifest, requestKey } from "../src/snapshot";
+
+const ORIGIN = "https://demo.example.com";
+const NOW = Date.parse("2026-12-17T10:00:00.000Z");
+const CSP = "default-src 'self'";
+
+async function manifest(): Promise<Manifest> {
+  return {
+    csp: CSP,
+    routes: {
+      [await requestKey("GET", new URL(ORIGIN + "/api/v1/stats/traces?a=1&b=2"), "")]: ["one.json", "two.json"],
+      [await requestKey("POST", new URL(ORIGIN + "/api/v1/captures/diff"), '{"a":1}')]: ["diff.json"],
+      [await requestKey("GET", new URL(ORIGIN + "/api/v1/lost"), "")]: ["lost.json"],
+    },
+  };
+}
+
+function deps(files: Record<string, Response | (() => Response)>, seen: string[] = []): Deps {
+  return {
+    asset: (path) => {
+      seen.push(path);
+      const f = files[path];
+      return Promise.resolve(f === undefined ? new Response("no", { status: 404 }) : typeof f === "function" ? f() : f);
+    },
+    addBanner: (r) => new Response("BANNER", r),
+    now: () => NOW,
+  };
+}
+
+async function site(seen: string[] = []): Promise<Deps> {
+  const m = JSON.stringify(await manifest());
+  return deps(
+    {
+      [MANIFEST_PATH]: () => new Response(m),
+      "/snap/one.json": () => new Response('{"at":"@@T-1000@@","n":@@M0@@}'),
+      "/snap/two.json": () => new Response('{"frame":2}'),
+      "/snap/diff.json": () => new Response('{"diff":true}'),
+      "/index.html": () => new Response("<html>", { headers: { "Content-Type": "text/html" } }),
+      "/assets/app.js": () =>
+        new Response("js", { headers: { "Content-Type": "text/javascript", "Set-Cookie": "x=1" } }),
+    },
+    seen,
+  );
+}
+
+function req(method: string, path: string, init: RequestInit = {}): Request {
+  return new Request(ORIGIN + path, { method, ...init });
+}
+
+beforeEach(() => {
+  resetManifest();
+});
+
+describe("api", () => {
+  it("answers a recorded GET with its times moved to now", async () => {
+    const res = await handle(req("GET", "/api/v1/stats/traces?b=2&a=1"), await site());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ at: "2026-12-17T09:59:59.000Z", n: NOW });
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(res.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(res.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+  });
+
+  it("plays the next frame later", async () => {
+    const d = await site();
+    const res = await handle(req("GET", "/api/v1/stats/traces?a=1&b=2"), { ...d, now: () => NOW + 2000 });
+    expect(await res.json()).toEqual({ frame: 2 });
+  });
+
+  it("answers a recorded POST and a HEAD", async () => {
+    const d = await site();
+    const res = await handle(req("POST", "/api/v1/captures/diff", { body: '{"a":1}' }), d);
+    expect(await res.json()).toEqual({ diff: true });
+    const head = await handle(req("HEAD", "/api/v1/stats/traces?a=1&b=2"), d);
+    expect(head.status).toBe(200);
+  });
+
+  it("refuses what was not recorded", async () => {
+    const d = await site();
+    expect((await handle(req("GET", "/api/v1/other"), d)).status).toBe(404);
+    expect((await handle(req("GET", "/livez"), d)).status).toBe(404);
+    for (const method of ["POST", "PUT", "DELETE"]) {
+      const res = await handle(req(method, "/api/v1/settings", { body: "{}" }), d);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: RECORDED });
+    }
+  });
+
+  it("gives 404 when the answer file is missing", async () => {
+    expect((await handle(req("GET", "/api/v1/lost"), await site())).status).toBe(404);
+  });
+
+  it("refuses a large body", async () => {
+    const d = await site();
+    const big = "x".repeat(MAX_BODY + 1);
+    expect((await handle(req("POST", "/api/v1/captures/diff", { body: big }), d)).status).toBe(413);
+    const lying = req("POST", "/api/v1/captures/diff", { body: "{}", headers: { "Content-Length": "999999" } });
+    expect((await handle(lying, d)).status).toBe(413);
+  });
+
+  it("loads the manifest once, and again after an error", async () => {
+    const seen: string[] = [];
+    const d = await site(seen);
+    await handle(req("GET", "/api/v1/stats/traces?a=1&b=2"), d);
+    await handle(req("GET", "/api/v1/stats/traces?a=1&b=2"), d);
+    expect(seen.filter((p) => p === MANIFEST_PATH)).toHaveLength(1);
+
+    resetManifest();
+    const broken = deps({});
+    await expect(handle(req("GET", "/api/v1/x"), broken)).rejects.toThrow("no manifest");
+    const res = await handle(req("GET", "/api/v1/stats/traces?a=1&b=2"), d);
+    expect(res.status).toBe(200);
+  });
+});
+
+describe("pages", () => {
+  it("adds the demo bar and the app's CSP to the page", async () => {
+    const d = await site();
+    for (const path of ["/", "/index.html"]) {
+      const res = await handle(req("GET", path), d);
+      expect(await res.text()).toBe("BANNER");
+      expect(res.headers.get("Content-Security-Policy")).toBe(CSP);
+      expect(res.headers.get("Strict-Transport-Security")).toContain("max-age");
+    }
+  });
+
+  it("uses the strict CSP when there is no manifest", async () => {
+    const d = deps({ "/index.html": new Response("<html>", { headers: { "Content-Type": "text/html" } }) });
+    const res = await handle(req("GET", "/"), d);
+    expect(res.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+  });
+
+  it("serves other files without cookies", async () => {
+    const res = await handle(req("GET", "/assets/app.js"), await site());
+    expect(await res.text()).toBe("js");
+    expect(res.headers.get("Set-Cookie")).toBeNull();
+    expect(res.headers.get("Cache-Control")).toBeNull();
+  });
+
+  it("serves the demo bar style", async () => {
+    const res = await handle(req("GET", BANNER_PATH), await site());
+    expect(await res.text()).toBe(BANNER_CSS);
+    expect(res.headers.get("Content-Type")).toContain("text/css");
+  });
+
+  it("answers /auth/me with no user", async () => {
+    expect((await handle(req("GET", "/auth/me"), await site())).status).toBe(204);
+  });
+
+  it("refuses other methods", async () => {
+    const d = await site();
+    expect((await handle(req("PATCH", "/api/v1/x", { body: "{}" }), d)).status).toBe(405);
+    expect((await handle(req("POST", "/index.html", { body: "{}" }), d)).status).toBe(405);
+  });
+});
+
+describe("assetHeaders", () => {
+  it("gives the security headers to every file", () => {
+    const h = assetHeaders();
+    expect(h.startsWith("/*\n")).toBe(true);
+    expect(h).toContain("  X-Content-Type-Options: nosniff");
+    expect(h).toContain("  Content-Security-Policy: default-src 'none'");
+  });
+});

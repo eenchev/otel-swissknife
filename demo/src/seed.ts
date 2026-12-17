@@ -1,0 +1,233 @@
+// The synthetic load of the demo. The Worker starts one load-generator run
+// per signal through the proxy pipeline (route "proxy"), with new ids and
+// timestamps in each request. All values are made up.
+
+const T0 = 1_700_000_000_000_000_000n;
+const ms = (n: number): string => (T0 + BigInt(n) * 1_000_000n).toString();
+const str = (key: string, value: string) => ({ key, value: { stringValue: value } });
+const int = (key: string, value: number) => ({ key, value: { intValue: String(value) } });
+
+const TRACE = "5b8efff798038103d269b633813fc60c";
+
+function resource(service: string, version: string) {
+  return {
+    attributes: [
+      str("service.name", service),
+      str("service.version", version),
+      str("k8s.namespace.name", "shop"),
+      str("k8s.pod.name", `${service}-7d9f8b6c5-x2x7q`),
+    ],
+  };
+}
+
+interface SpanArgs {
+  id: string;
+  parent?: string;
+  name: string;
+  kind: number;
+  start: number;
+  end: number;
+  attrs: object[];
+  error?: string;
+}
+
+function span(a: SpanArgs) {
+  return {
+    traceId: TRACE,
+    spanId: a.id,
+    ...(a.parent ? { parentSpanId: a.parent } : {}),
+    name: a.name,
+    kind: a.kind,
+    startTimeUnixNano: ms(a.start),
+    endTimeUnixNano: ms(a.end),
+    attributes: a.attrs,
+    status: a.error ? { code: 2, message: a.error } : { code: 1 },
+  };
+}
+
+function scopeSpans(service: string, version: string, spans: object[]) {
+  return {
+    resource: resource(service, version),
+    scopeSpans: [{ scope: { name: "io.opentelemetry.http", version: "1.31.0" }, spans }],
+  };
+}
+
+const traces = {
+  resourceSpans: [
+    scopeSpans("frontend", "2.4.1", [
+      span({
+        id: "eee19b7ec3c1b174",
+        name: "POST /api/checkout",
+        kind: 2,
+        start: 0,
+        end: 182,
+        attrs: [str("http.request.method", "POST"), str("http.route", "/api/checkout"), int("http.response.status_code", 200)],
+      }),
+      span({
+        id: "eee19b7ec3c1b175",
+        name: "GET /healthz",
+        kind: 2,
+        start: 3,
+        end: 4,
+        attrs: [str("http.request.method", "GET"), str("url.path", "/healthz"), int("http.response.status_code", 200)],
+      }),
+    ]),
+    scopeSpans("checkout", "1.9.0", [
+      span({
+        id: "aaa19b7ec3c1b100",
+        parent: "eee19b7ec3c1b174",
+        name: "PlaceOrder",
+        kind: 2,
+        start: 5,
+        end: 170,
+        attrs: [str("rpc.system", "grpc"), str("rpc.service", "CheckoutService"), str("app.user.tier", "gold")],
+      }),
+      span({
+        id: "aaa19b7ec3c1b101",
+        parent: "aaa19b7ec3c1b100",
+        name: "SELECT orders",
+        kind: 3,
+        start: 10,
+        end: 42,
+        attrs: [str("db.system.name", "postgresql"), str("db.operation.name", "SELECT"), str("db.collection.name", "orders")],
+      }),
+    ]),
+    scopeSpans("payment", "0.12.3", [
+      span({
+        id: "bbb19b7ec3c1b200",
+        parent: "aaa19b7ec3c1b100",
+        name: "Charge",
+        kind: 2,
+        start: 50,
+        end: 160,
+        attrs: [str("rpc.system", "grpc"), str("rpc.service", "PaymentService"), str("app.payment.provider", "demo-pay")],
+      }),
+      span({
+        id: "bbb19b7ec3c1b201",
+        parent: "bbb19b7ec3c1b200",
+        name: "POST /v1/charges",
+        kind: 3,
+        start: 60,
+        end: 150,
+        attrs: [str("http.request.method", "POST"), str("server.address", "pay.example.invalid"), int("http.response.status_code", 502)],
+        error: "upstream returned 502",
+      }),
+    ]),
+  ],
+};
+
+function log(service: string, severity: [number, string], body: string, spanId: string, at: number) {
+  return {
+    resource: resource(service, "1.0.0"),
+    scopeLogs: [
+      {
+        scope: { name: "app.logger" },
+        logRecords: [
+          {
+            timeUnixNano: ms(at),
+            severityNumber: severity[0],
+            severityText: severity[1],
+            body: { stringValue: body },
+            traceId: TRACE,
+            spanId,
+            attributes: [str("code.function.name", "handle")],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+const logs = {
+  resourceLogs: [
+    log("frontend", [9, "INFO"], "checkout started", "eee19b7ec3c1b174", 1),
+    log("checkout", [9, "INFO"], "order 4711 saved", "aaa19b7ec3c1b101", 40),
+    log("payment", [13, "WARN"], "retrying charge, attempt 2", "bbb19b7ec3c1b201", 100),
+    log("payment", [17, "ERROR"], "charge failed: upstream returned 502", "bbb19b7ec3c1b201", 150),
+  ],
+};
+
+function point(value: number, attrs: object[]) {
+  return { timeUnixNano: ms(0), asDouble: value, attributes: attrs };
+}
+
+const metrics = {
+  resourceMetrics: [
+    {
+      resource: resource("checkout", "1.9.0"),
+      scopeMetrics: [
+        {
+          scope: { name: "app.metrics" },
+          metrics: [
+            {
+              name: "http.server.request.duration",
+              unit: "s",
+              histogram: {
+                aggregationTemporality: 2,
+                dataPoints: [
+                  {
+                    startTimeUnixNano: ms(-60_000),
+                    timeUnixNano: ms(0),
+                    count: "12",
+                    sum: 1.9,
+                    bucketCounts: ["2", "6", "3", "1", "0"],
+                    explicitBounds: [0.05, 0.1, 0.25, 0.5],
+                    attributes: [str("http.route", "/api/checkout"), str("http.request.method", "POST")],
+                  },
+                ],
+              },
+            },
+            {
+              name: "orders.placed",
+              unit: "{order}",
+              sum: {
+                aggregationTemporality: 2,
+                isMonotonic: true,
+                dataPoints: [
+                  { startTimeUnixNano: ms(-60_000), timeUnixNano: ms(0), asInt: "4711", attributes: [str("app.user.tier", "gold")] },
+                  { startTimeUnixNano: ms(-60_000), timeUnixNano: ms(0), asInt: "815", attributes: [str("app.user.tier", "free")] },
+                ],
+              },
+            },
+            {
+              name: "process.memory.usage",
+              unit: "By",
+              gauge: { dataPoints: [point(48_000_000, [])] },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+export interface LoadSpec {
+  signal: "traces" | "metrics" | "logs";
+  otlp: string;
+  route: "proxy";
+  capture: true;
+  rate: number;
+  duration_s: number;
+  workers: number;
+  edits: { new_ids: boolean; shift_to_now: boolean };
+}
+
+function load(signal: LoadSpec["signal"], body: object, rate: number): LoadSpec {
+  return {
+    signal,
+    otlp: JSON.stringify(body),
+    route: "proxy",
+    capture: true,
+    rate,
+    duration_s: 6 * 3600,
+    workers: 1,
+    edits: { new_ids: true, shift_to_now: true },
+  };
+}
+
+/** The load-generator runs that the Worker keeps running. */
+export const SEED_LOADS: LoadSpec[] = [
+  load("traces", traces, 3),
+  load("logs", logs, 2),
+  load("metrics", metrics, 1),
+];

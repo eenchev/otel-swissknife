@@ -35,6 +35,7 @@ func TestExamplesLoad(t *testing.T) {
 		"../../examples/tail-sampling/config.yaml",
 		"../../examples/profiles/config.yaml",
 		"../../examples/docker-compose/otel-swissknife.yaml",
+		"../../demo/config.yaml",
 	}
 	for _, f := range files {
 		t.Run(f, func(t *testing.T) {

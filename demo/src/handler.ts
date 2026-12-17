@@ -1,0 +1,153 @@
+// The request handling of the demo Worker, without the Cloudflare runtime
+// parts (worker.ts gives them as Deps), so the tests run in Node.
+//
+// The demo has no backend. The UI files are static assets. An API request
+// gets the recorded answer of the same request (snapshot.ts), with its times
+// moved to now. A request that was not recorded gets an error.
+
+import { BANNER_CSS, BANNER_PATH } from "./banner";
+import { type Manifest, detokenize, frameAt, requestKey } from "./snapshot";
+
+export interface Deps {
+  /** Gets a static asset of the demo by its path. */
+  asset(path: string): Promise<Response>;
+  /** Adds the demo bar to an HTML page. */
+  addBanner(response: Response): Response;
+  /** The time now, in Unix milliseconds. */
+  now(): number;
+}
+
+export const MANIFEST_PATH = "/snap/manifest.json";
+export const MAX_BODY = 64 * 1024;
+
+export const RECORDED =
+  "This is a recorded demo: it shows recorded answers, and it cannot do this. " +
+  "To try it, run otel-swissknife yourself (see the README).";
+
+export const SECURITY_HEADERS: Record<string, string> = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+};
+
+// Used when the manifest cannot be read: no scripts at all.
+const STRICT_CSP = "default-src 'none'; frame-ancestors 'none'";
+
+// The API paths of the app that are not under /api/.
+const API_PATHS = new Set(["/livez", "/readyz", "/metrics"]);
+
+let manifest: Promise<Manifest> | undefined;
+
+/** Forgets the cached manifest (for the tests). */
+export function resetManifest(): void {
+  manifest = undefined;
+}
+
+function loadManifest(deps: Deps): Promise<Manifest> {
+  manifest ??= deps.asset(MANIFEST_PATH).then(async (r) => {
+    if (!r.ok) {
+      throw new Error(`no manifest: ${r.status}`);
+    }
+    return (await r.json()) as Manifest;
+  });
+  manifest.catch(() => {
+    manifest = undefined;
+  });
+  return manifest;
+}
+
+function json(status: number, error: string): Response {
+  return new Response(JSON.stringify({ error }), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+function secured(response: Response, store: boolean, csp = STRICT_CSP): Response {
+  const out = new Response(response.body, response);
+  out.headers.set("Content-Security-Policy", csp);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    out.headers.set(k, v);
+  }
+  out.headers.delete("Set-Cookie");
+  if (store) {
+    out.headers.set("Cache-Control", "no-store");
+  }
+  return out;
+}
+
+async function readBody(request: Request): Promise<string | null> {
+  if (request.method === "GET" || request.method === "HEAD") {
+    return "";
+  }
+  if (!(Number(request.headers.get("Content-Length") ?? "0") <= MAX_BODY)) {
+    return null;
+  }
+  const body = await request.arrayBuffer();
+  return body.byteLength > MAX_BODY ? null : new TextDecoder().decode(body);
+}
+
+async function api(request: Request, url: URL, deps: Deps): Promise<Response> {
+  const body = await readBody(request);
+  if (body === null) {
+    return json(413, "The body is too large for the demo.");
+  }
+  const method = request.method === "HEAD" ? "GET" : request.method;
+  const files = (await loadManifest(deps)).routes[await requestKey(method, url, body)];
+  const file = files && frameAt(files, deps.now());
+  if (file === undefined) {
+    return method === "GET" ? json(404, "This view is not in the demo recording.") : json(403, RECORDED);
+  }
+  const res = await deps.asset("/snap/" + file);
+  if (!res.ok) {
+    return json(404, "This view is not in the demo recording.");
+  }
+  return new Response(detokenize(await res.text(), deps.now()), {
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+/**
+ * The _headers file of the static assets. Cloudflare serves the assets
+ * without the Worker, and adds these headers.
+ */
+export function assetHeaders(): string {
+  const lines = Object.entries(SECURITY_HEADERS).map(([k, v]) => `  ${k}: ${v}`);
+  return ["/*", ...lines, `  Content-Security-Policy: ${STRICT_CSP}`, ""].join("\n");
+}
+
+/** Handles one request of a visitor. */
+export async function handle(request: Request, deps: Deps): Promise<Response> {
+  const url = new URL(request.url);
+  if (!["GET", "HEAD", "POST", "PUT", "DELETE"].includes(request.method)) {
+    return secured(json(405, "This method is not allowed in the demo."), true);
+  }
+  if (url.pathname === BANNER_PATH) {
+    return secured(new Response(BANNER_CSS, { headers: { "Content-Type": "text/css; charset=utf-8" } }), false);
+  }
+  if (url.pathname === "/auth/me") {
+    // Like the app with auth off: no user.
+    return secured(new Response(null, { status: 204 }), true);
+  }
+  if (url.pathname.startsWith("/api/") || API_PATHS.has(url.pathname)) {
+    return secured(await api(request, url, deps), true);
+  }
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return secured(json(405, "This method is not allowed in the demo."), true);
+  }
+  const res = await deps.asset(url.pathname === "/" ? "/index.html" : url.pathname);
+  const html = (res.headers.get("Content-Type") ?? "").startsWith("text/html");
+  if (!html) {
+    return secured(res, false);
+  }
+  // The page gets the app's own Content-Security-Policy.
+  const csp = await loadManifest(deps).then(
+    (m) => m.csp,
+    () => STRICT_CSP,
+  );
+  return secured(deps.addBanner(res), true, csp);
+}
