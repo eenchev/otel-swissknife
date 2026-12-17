@@ -8,10 +8,7 @@
 
 receivers:
   grpc: { listen: 127.0.0.1:4317 }
-  http:
-    listen: 127.0.0.1:4318
-    # Browser apps of these origins can send OTLP/HTTP (docs/receiver-auth.md).
-    cors: { allowed_origins: ["https://otel-swissknife.evgeni.dev"], max_age: 600 }
+  http: { listen: 127.0.0.1:4318 }
 ui:
   listen: 0.0.0.0:8080
 response_mode: primary
