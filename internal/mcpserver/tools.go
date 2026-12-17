@@ -10,9 +10,11 @@ import (
 
 // Common argument names.
 const (
-	argBody   = "body"
-	argAction = "action"
-	argSignal = "signal"
+	argBody    = "body"
+	argAction  = "action"
+	argSignal  = "signal"
+	argLimit   = "limit"
+	argCapture = "capture"
 )
 
 // Where an argument goes.
@@ -82,7 +84,7 @@ func bodyParam(desc string) param {
 }
 
 func limitParam() param {
-	return param{name: "limit", typ: tInt, in: inQuery, desc: "The maximum number of entries (default 100)."}
+	return param{name: argLimit, typ: tInt, in: inQuery, desc: "The maximum number of entries (default 100)."}
 }
 
 // diffSideDesc describes one side of diff_captures.
@@ -167,7 +169,7 @@ var readTools = []tool{
 			idParam("The capture id."),
 			{name: "redact", typ: tBool, in: inQuery, desc: "false keeps the values as they are (default true)."},
 			{name: "keys", typ: tString, in: inQuery, desc: "More attribute keys to mask, comma-separated."},
-			{name: "limit", typ: tInt, in: inQuery, desc: "Only the newest items (default all)."},
+			{name: argLimit, typ: tInt, in: inQuery, desc: "Only the newest items (default all)."},
 		},
 	},
 	{
@@ -183,7 +185,7 @@ var readTools = []tool{
 			"value of the samples where the function is the leaf frame, total the value of the samples with the " +
 			"function anywhere in the stack. Use it to find the hot functions.",
 		params: []param{
-			{name: "capture", typ: tString, in: inQuery, desc: "The capture id; empty means tail-profiles."},
+			{name: argCapture, typ: tString, in: inQuery, desc: "The capture id; empty means tail-profiles."},
 			{
 				name: "sample_type", typ: tString, in: inQuery,
 				desc: "The sample type and unit, for example cpu/nanoseconds. Empty: the most common one.",
@@ -209,9 +211,27 @@ var readTools = []tool{
 			"processor or a list of policies. rate_limiting, bytes_limiting and composite are not simulated.",
 		params: []param{
 			{name: "policies", typ: tString, in: inBody, required: true, desc: "The policies as YAML."},
-			{name: "capture", typ: tString, in: inBody, desc: "The capture id; empty means tail-traces."},
+			{name: argCapture, typ: tString, in: inBody, desc: "The capture id; empty means tail-traces."},
 			{name: "only", typ: tString, in: inBody, enum: []string{"sampled", "not_sampled"}, desc: "List only these."},
-			{name: "limit", typ: tInt, in: inBody, desc: "The most traces to list (default 200)."},
+			{name: argLimit, typ: tInt, in: inBody, desc: "The most traces to list (default 200)."},
+		},
+	},
+	{
+		name: "preview_span_metrics", title: "Preview span metrics", method: http.MethodPost,
+		path: "/traces/spanmetrics",
+		desc: "Preview the RED metrics that the Collector spanmetrics connector derives from captured spans: " +
+			"one row per series (service.name, span.name, span.kind, status.code and extra dimensions) with " +
+			"calls, errors, error rate, p50/p95/p99 from the histogram buckets, the series count and the " +
+			"connector YAML for the settings.",
+		params: []param{
+			{name: argCapture, typ: tString, in: inBody, desc: "The traces capture id; empty means tail-traces."},
+			{name: "source", typ: tString, in: inBody, enum: []string{"memory", "store"}, desc: "Default memory."},
+			{name: "from", typ: tString, in: inBody, desc: "Only spans captured at or after this RFC 3339 time."},
+			{name: "to", typ: tString, in: inBody, desc: "Only spans captured before this RFC 3339 time."},
+			{name: "settings", typ: tObject, in: inBody, desc: "The connector settings: namespace, dimensions " +
+				"[{name, default}], exclude_dimensions, histogram {type: explicit|exponential, unit: ms|s, buckets " +
+				"(numbers in the unit), max_size}, resource_metrics_key_attributes. Empty is the defaults."},
+			{name: argLimit, typ: tInt, in: inBody, desc: "The most series rows (default 200)."},
 		},
 	},
 	{
@@ -535,7 +555,7 @@ var writeTools = []tool{
 		desc: "Send the items of a capture again, to a configured destination or through the pipeline, at a " +
 			"speed or rate, with time shift, new ids and loops.",
 		params: []param{
-			{name: "capture", typ: tString, in: inBody, required: true, desc: "The capture id."},
+			{name: argCapture, typ: tString, in: inBody, required: true, desc: "The capture id."},
 			{name: "source", typ: tString, in: inBody, enum: []string{"memory", "store"}, desc: "Where the items come from."},
 			{name: "destination", typ: tString, in: inBody, desc: "A configured destination. Empty: the pipeline."},
 			{name: "speed", typ: "number", in: inBody, desc: "1 is real time, 0 is as fast as possible."},

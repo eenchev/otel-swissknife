@@ -27,6 +27,13 @@ follow when they have lines.
 
 ### New
 
+- Span-metrics preview: the new **Span metrics** tab of the traces page
+  shows the RED metrics that the Collector `spanmetrics` connector makes
+  from captured spans: one row per series with calls, errors, error rate,
+  p50/p95/p99 from the buckets, the series count with a cardinality
+  warning, and the connector YAML. API `POST /api/v1/traces/spanmetrics`,
+  MCP tool `preview_span_metrics`. See [docs/span-metrics.md](docs/span-metrics.md)
+  and `examples/span-metrics`.
 - Capture diff: the new **Compare** tab of each signal page compares two
   captures, or two time windows (for example before and after a deploy).
   It shows the attribute keys (resource, scope, item), the names and the

@@ -143,6 +143,7 @@ Read tools (always available):
 | `get_profile_functions` | The functions of the captured profiles of one sample type, with the self and total values (see [Profiles](profiles.md)). |
 | `get_cardinality`, `get_checks` | Metric cardinality, and the problems that the schema and limit checks found. |
 | `simulate_tail_sampling` | Run Collector tail_sampling policies on captured traces (see [Tail-sampling simulator](tail-sampling.md)). |
+| `preview_span_metrics` | The calls, errors and duration percentiles that the Collector spanmetrics connector makes from captured spans, with the series count and the connector YAML (see [Span-metrics preview](span-metrics.md)). |
 | `get_sampling` | The head and tail sampling of the forwarded traces (see [Sampling](sampling.md)). |
 | `get_clock_skew` | The services whose clocks do not agree with the proxy (see [Clock-skew detector](clock-skew.md)). |
 | `get_pipeline_map` | The live map of the flows from the services, through the senders, to the receivers and destinations (see [Pipeline map](pipeline-map.md)). |

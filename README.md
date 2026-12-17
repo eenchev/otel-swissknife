@@ -44,6 +44,7 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **Backend limits**: Set the limits of your backend (request size, attribute length, attribute and label count, log body size). The proxy shows the data over a limit before the backend rejects it. See [Backend limits](docs/limits.md).
 - **Sampling**: Optional head sampling (a percentage of traces) and tail sampling (Collector `tail_sampling` policies) of the forwarded traces. See [Sampling](docs/sampling.md).
 - **Tail-sampling simulator**: Run the policies of the Collector `tail_sampling` processor on captured traces. See which traces the Collector would keep, and why. See [Tail-sampling simulator](docs/tail-sampling.md).
+- **Span-metrics preview**: See the calls, errors and durations that the Collector `spanmetrics` connector makes from captured spans, the series count and the connector YAML. See [Span-metrics preview](docs/span-metrics.md).
 - **Clock-skew detector**: Find the services that send data with a time in the future, or much older than its arrival. See [Clock-skew detector](docs/clock-skew.md).
 - **Pipeline map**: See a live map of which services send what, through which sender, to which receiver and destination. See [Pipeline map](docs/pipeline-map.md).
 - **Duplicate detector**: Find the services that send the same spans, logs or data points more than one time, for example from two exporters or retries. See [Duplicate detector](docs/duplicates.md).

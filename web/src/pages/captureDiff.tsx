@@ -44,18 +44,19 @@ function ChangePill({ c }: { c: DiffChange }): JSX.Element {
   return <Pill state={CHANGE_STATE[c]}>{CHANGE_TEXT[c]}</Pill>;
 }
 
-interface WindowForm {
+export interface WindowForm {
   capture: string;
   from: string;
   to: string;
 }
 
-function toWindow(w: WindowForm): DiffWindow {
+export function toWindow(w: WindowForm): DiffWindow {
   return { capture: w.capture, from: isoTime(w.from), to: isoTime(w.to) };
 }
 
-function WindowPicker(props: {
-  side: "A" | "B";
+// WindowPicker picks a capture and an optional time window.
+export function WindowPicker(props: {
+  side: string;
   captures: CaptureInfo[];
   value: WindowForm;
   onChange: (w: WindowForm) => void;
@@ -216,7 +217,7 @@ function Names(props: { title: string; rows: DiffName[]; series: boolean }): JSX
   );
 }
 
-function useCaptures(signal: Signal): CaptureInfo[] {
+export function useCaptures(signal: Signal): CaptureInfo[] {
   const [captures, setCaptures] = useState<CaptureInfo[]>([]);
   useEffect(() => {
     api<{ captures: CaptureInfo[] }>(`/captures?signal=${signal}`).then(
