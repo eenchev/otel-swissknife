@@ -148,11 +148,28 @@ func (r *Request) MarshalJSON() ([]byte, error) {
 	})
 }
 
-// secretHeaders are shown as "<redacted>" in the UI. [guess: default list]
+// secretHeaders are shown as "<redacted>" in the UI, with each header
+// whose name has one of secretParts.
 var secretHeaders = map[string]bool{
-	"authorization": true, "proxy-authorization": true, "cookie": true,
-	"x-api-key": true, "api-key": true, "x-honeycomb-team": true,
-	"dd-api-key": true, "x-sf-token": true, "signoz-access-token": true,
+	"authorization": true, "proxy-authorization": true, "cookie": true, "set-cookie": true,
+	"x-honeycomb-team": true, "x-sf-token": true,
+}
+
+var secretParts = []string{"token", "secret", "key", "auth", "password", "session", "credential", "signature"}
+
+func secretHeader(lk string) bool {
+	if secretHeaders[lk] {
+		return true
+	}
+	if lk == ":authority" { // the host name
+		return false
+	}
+	for _, p := range secretParts {
+		if strings.Contains(lk, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // Redact returns a copy of headers with secret values hidden. Keys are
@@ -164,7 +181,7 @@ func Redact(h map[string][]string) map[string]string {
 	out := make(map[string]string, len(h))
 	for k, vs := range h {
 		lk := strings.ToLower(k)
-		if secretHeaders[lk] || strings.Contains(lk, "token") || strings.Contains(lk, "secret") {
+		if secretHeader(lk) {
 			out[lk] = "<redacted>"
 			continue
 		}

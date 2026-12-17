@@ -39,6 +39,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Connection test](connection-test.md) | step-by-step check of DNS, TCP, TLS, mTLS and credentials for a destination |
 | [Kafka](kafka.md) | Kafka receiver and Kafka destination for OTLP messages |
 | [UI sign-in](ui-auth.md) | optional basic auth and OpenID Connect sign-in for the UI and the API |
+| [Security](security.md) | localhost default, browser guards (DNS rebinding, CSRF, security headers), sign-in, endpoint lock, secrets, input limits, MCP server |
 | [Destination stats](destination-stats.md) | optional latency, payload and batch-size histograms for each destination |
 | [Fault injection](fault-injection.md) | latency, errors, timeouts and partial success for each destination |
 | [Edit, resend and compose](resend-and-composer.md) | edit and resend captured data, the Composer for custom OTLP requests |

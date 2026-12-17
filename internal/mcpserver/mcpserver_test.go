@@ -245,3 +245,21 @@ func TestExampleConfig(t *testing.T) {
 		t.Errorf("example: %+v", cfg)
 	}
 }
+
+// A web page in a browser must not call the MCP server.
+func TestCrossOrigin(t *testing.T) {
+	s, err := New(DefaultConfig(), "v")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Accept", "application/json, text/event-stream")
+	r.Header.Set("Sec-Fetch-Site", "cross-site")
+	r.Header.Set("Origin", "https://evil.example")
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, r)
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("cross-site POST: %d %s", rec.Code, rec.Body)
+	}
+}

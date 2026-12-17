@@ -102,7 +102,7 @@ func (a *Auth) deny(w http.ResponseWriter, r *http.Request) {
 // user returns the signed-in user, or nil.
 func (a *Auth) user(r *http.Request) *User {
 	if c, err := r.Cookie(sessionCookie); err == nil {
-		if name, ok := a.verify(c.Value); ok {
+		if name, ok := a.verify(sessionCookie, c.Value); ok {
 			return &User{Name: name, Method: "oidc"}
 		}
 	}
@@ -149,22 +149,24 @@ func logout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
-// sign makes "payload.mac"; verify checks it and the expiry inside.
-func (a *Auth) sign(value string, ttl time.Duration) string {
+// sign makes "payload.mac" for the cookie named purpose; verify checks
+// it and the expiry inside. The MAC covers purpose, thus a token made
+// for one cookie (the sign-in state) is not valid as another (the session).
+func (a *Auth) sign(purpose, value string, ttl time.Duration) string {
 	payload := base64.RawURLEncoding.EncodeToString([]byte(
 		strconv.FormatInt(a.now().Add(ttl).Unix(), 10) + "|" + value))
-	return payload + "." + a.mac(payload)
+	return payload + "." + a.mac(purpose, payload)
 }
 
-func (a *Auth) mac(payload string) string {
+func (a *Auth) mac(purpose, payload string) string {
 	m := hmac.New(sha256.New, a.secret)
-	m.Write([]byte(payload))
+	m.Write([]byte(purpose + "\x00" + payload))
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
-func (a *Auth) verify(token string) (string, bool) {
+func (a *Auth) verify(purpose, token string) (string, bool) {
 	payload, sig, ok := strings.Cut(token, ".")
-	if !ok || !hmac.Equal([]byte(sig), []byte(a.mac(payload))) {
+	if !ok || !hmac.Equal([]byte(sig), []byte(a.mac(purpose, payload))) {
 		return "", false
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(payload)

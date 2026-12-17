@@ -82,25 +82,25 @@ func TestSessionToken(t *testing.T) {
 	a := basicAuth(t)
 	now := time.Unix(1000, 0)
 	a.now = func() time.Time { return now }
-	tok := a.sign("me@example.com", time.Minute)
-	if v, ok := a.verify(tok); !ok || v != "me@example.com" {
+	tok := a.sign(sessionCookie, "me@example.com", time.Minute)
+	if v, ok := a.verify(sessionCookie, tok); !ok || v != "me@example.com" {
 		t.Fatalf("verify %q %v", v, ok)
 	}
 	h := a.Wrap(okHandler)
 	if w := do(h, "/", func(r *http.Request) { r.AddCookie(&http.Cookie{Name: sessionCookie, Value: tok}) }); w.Code != 200 {
 		t.Errorf("session cookie: %d", w.Code)
 	}
-	for _, bad := range []string{"", "x", tok + "x", "Zm9v." + a.mac("Zm9v"), "!!." + a.mac("!!")} {
-		if _, ok := a.verify(bad); ok {
+	for _, bad := range []string{"", "x", tok + "x", "Zm9v." + a.mac(sessionCookie, "Zm9v"), "!!." + a.mac(sessionCookie, "!!")} {
+		if _, ok := a.verify(sessionCookie, bad); ok {
 			t.Errorf("accepted %q", bad)
 		}
 	}
 	now = now.Add(2 * time.Minute)
-	if _, ok := a.verify(tok); ok {
+	if _, ok := a.verify(sessionCookie, tok); ok {
 		t.Error("accepted an expired token")
 	}
 	other, _ := New(config.UIAuth{SessionSecret: strings.Repeat("s", 32)})
-	if _, ok := other.verify(tok); ok {
+	if _, ok := other.verify(sessionCookie, tok); ok {
 		t.Error("accepted another secret")
 	}
 }

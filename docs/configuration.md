@@ -33,11 +33,11 @@ At start, the proxy loads the configuration file. You can then edit the settings
 - **Autosave** (off by default): Use the checkbox in the UI or `config: { autosave: true }` in the file. Then the proxy saves each change immediately after it applies the change. When you change the autosave setting, the proxy saves immediately, thus the file keeps the setting. Autosave never writes over edits that a person made to the file on disk. If this conflict occurs, autosave stops and the UI shows the reason until you save or reload. When an autosave fails, the live change stays.
 - If the file changed on disk after the proxy loaded it, Save shows the conflict. You can then write over the file or reload it.
 - Read-only file (for example a Kubernetes ConfigMap): Save is not available, and the UI shows the reason. **Download YAML** gives you the edited configuration. Apply it yourself, for example to the Helm values. Until then, the changes stay only until a restart.
-- Without `--config` (only flags), Save writes a new file at the path that you give.
+- Without `--config` (only flags), Save writes a new file at the path that you give. The name must end with `.yaml` or `.yml`, and the file must not exist.
 
 ## Safety
 
-By default, the UI listens only on localhost (`127.0.0.1:8080`), because a person with UI access can see the captured data and change the flow. To open the UI on the network, set [UI sign-in](ui-auth.md) and, if necessary, `ui.tls`.
+By default, the UI listens only on localhost (`127.0.0.1:8080`), because a person with UI access can see the captured data and change the flow. To open the UI on the network, set [UI sign-in](ui-auth.md) and, if necessary, `ui.tls`. See [security](security.md).
 
 ## API
 

@@ -134,6 +134,18 @@ func TestOIDCSignIn(t *testing.T) {
 	}
 }
 
+// The sign-in state cookie is signed with the same secret as the session,
+// but it must not work as a session.
+func TestOIDCLoginCookieIsNoSession(t *testing.T) {
+	p := newProvider(t)
+	h := oidcAuth(t, p)
+	login := do(h, "/auth/login", nil).Result().Cookies()[0]
+	forged := &http.Cookie{Name: sessionCookie, Value: login.Value}
+	if w := do(h, "/api/v1/stats", func(r *http.Request) { r.AddCookie(forged) }); w.Code != http.StatusUnauthorized {
+		t.Fatalf("a login cookie used as the session: %d", w.Code)
+	}
+}
+
 func TestOIDCFailures(t *testing.T) {
 	p := newProvider(t)
 	h := oidcAuth(t, p)

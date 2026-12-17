@@ -1,0 +1,65 @@
+# Security
+
+This document tells how the proxy and the MCP server protect the UI, the API and the data. A person who can use the UI or the API can see the captured data and change the flow. Thus, protect the UI as you protect the backends.
+
+## Default: localhost only
+
+By default, the UI and the API listen on `127.0.0.1:8080`, without sign-in. Use the default only on your own computer, or with `kubectl port-forward`.
+
+To open the UI on a network, set [UI sign-in](ui-auth.md) (`ui.auth`) and TLS (`ui.tls`, or a TLS proxy in front of the UI).
+
+## Browser guards
+
+The proxy applies these guards to all UI and API requests. They do not change clients that are not browsers, for example `curl`, scripts and the MCP server.
+
+| Guard | What it stops |
+|---|---|
+| **DNS rebinding**: When the UI listens on a loopback address, the `Host` header must be `localhost`, a name that ends with `.localhost`, or a loopback address. Other names get 403. | A web page on another domain that changes its DNS to `127.0.0.1` and then reads or changes the proxy. |
+| **Cross-site requests**: A browser request from another origin with `POST`, `PUT`, `PATCH` or `DELETE` gets 403. The proxy uses the `Sec-Fetch-Site` and `Origin` headers. | A web page that sends a form or a `fetch` to the proxy with your sign-in (CSRF). This guard also applies without sign-in, because a web page can send requests to `localhost`. |
+| **Security headers**: `Content-Security-Policy` (only the scripts of the UI), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. | Scripts from other places in the UI, and the UI in a frame of another page. |
+
+If you open the UI through a name that points to `127.0.0.1` (for example an `/etc/hosts` entry), use `localhost` or `127.0.0.1` in the address instead. If the proxy listens on all interfaces (`0.0.0.0`, as in a container), the DNS-rebinding guard does not apply. Then set `ui.auth`.
+
+The [reload endpoint](config-reload.md) can use `GET`. A cross-site `GET` is not stopped. A reload only reads the file again, thus this is safe, but use `POST` (the default).
+
+## Sign-in
+
+- Basic auth compares the user name and the password in constant time. A password can be a bcrypt hash (`password_hash`).
+- The OIDC sign-in uses the authorization code flow with PKCE, a state value and a nonce. Only verified e-mail addresses in `allowed_emails` or `allowed_domains` can sign in.
+- The session cookie is signed (HMAC-SHA256) and has an expiry. It is `HttpOnly`, `SameSite=Lax`, and `Secure` on HTTPS. The signature covers the name of the cookie, thus the short sign-in cookie cannot be used as a session.
+- Set `ui.auth.session_secret` to keep sessions after a restart. Without it, the proxy makes a random secret at each start.
+
+## Endpoint lock
+
+The UI, the API and the MCP server cannot send data to an address that is not in the configuration file. Resend, the Composer, replay, the load generator and the connection test use only configured destinations and black holes. An edit cannot change the address or the credentials of a destination or a receiver. See [config reload and endpoint lock](config-reload.md).
+
+A destination endpoint must not contain a user name or a password (`https://user:pass@host`), because the UI shows endpoints. Put credentials in `headers`, from `${env:VAR}` or `${file:/path}`. See [credentials](credentials.md).
+
+## Secrets
+
+- The UI, the API and `GET /api/v1/config` show destination headers, the Kafka password, the S3 secret key and the sign-in secrets as `<redacted>`.
+- Request records and the Composer show a header as `<redacted>` when its name is `Authorization`, `Proxy-Authorization`, `Cookie` or `Set-Cookie`, or when the name contains `token`, `secret`, `key`, `auth`, `password`, `session`, `credential` or `signature`.
+- Save to file keeps the `${env:VAR}` and `${file:/path}` references. It never writes the values.
+- The captured data can contain personal data. Use the [PII scanner](pii.md) to find it, and a transform to remove it.
+
+## Config file writes
+
+The proxy writes only the `--config` file (and `<config>.bak`), with mode 0600. When the proxy started without `--config`, **Save** writes a new file: the name must end with `.yaml` or `.yml`, and the file must not exist.
+
+## Input limits
+
+- OTLP/HTTP and the HTTP bridges: at most `receivers.http.max_request_mib` (default 16 MiB), also after gzip decompression.
+- OTLP/gRPC: at most `receivers.grpc.max_request_mib` (default 16 MiB) after decompression.
+- API request bodies: at most 1 MiB, or 32 MiB for the Composer.
+
+## MCP server
+
+- On a non-loopback address, the MCP server needs `auth.tokens` (at least 16 characters each), or `auth.no_auth: true`.
+- On a loopback address, the MCP server refuses a `Host` that is not a loopback name (DNS rebinding).
+- Browser requests from other web pages get 403.
+- `read_only: true` removes the tools that change the proxy.
+- The MCP server can use basic auth and mTLS to the proxy. See [MCP server](mcp.md).
+
+## Checks in CI
+
+The `govulncheck` workflow checks the Go code and its dependencies for known vulnerabilities on each pull request and each week. The tests cover the sign-in, the browser guards, the endpoint lock, the redaction and the config file writes.

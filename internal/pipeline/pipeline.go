@@ -67,6 +67,10 @@ type Pipeline struct {
 	procs   atomic.Pointer[transform.Chain]
 	sampler atomic.Pointer[sampling.Sampler]
 	jobs    chan job
+	// closeMu guards jobs: Handle sends under the read lock, Close closes
+	// it under the write lock, thus a late request cannot panic.
+	closeMu sync.RWMutex
+	closed  bool
 	dropped atomic.Uint64
 	wg      sync.WaitGroup
 }
@@ -133,6 +137,11 @@ func (p *Pipeline) Handle(
 		reply = p.Forward.Dispatch(&forwarder.Payload{
 			Signal: sig, Msg: fwdMsg, Raw: fwdRaw, Headers: meta.Headers, Items: model.CountItems(fwdMsg), Request: req,
 		})
+	}
+	p.closeMu.RLock()
+	defer p.closeMu.RUnlock()
+	if p.closed {
+		return req, reply
 	}
 	select {
 	case p.jobs <- job{sig: sig, msg: msg, req: req, noCapture: meta.NoCapture}:
@@ -243,7 +252,14 @@ func (p *Pipeline) inspect(j job) {
 
 // Close stops the inspection workers after draining the queue.
 func (p *Pipeline) Close() {
+	p.closeMu.Lock()
+	if p.closed {
+		p.closeMu.Unlock()
+		return
+	}
+	p.closed = true
 	close(p.jobs)
+	p.closeMu.Unlock()
 	p.wg.Wait()
 	if s := p.sampler.Load(); s != nil {
 		s.Close() // forwards the traces that it keeps
