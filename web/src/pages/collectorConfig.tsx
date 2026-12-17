@@ -26,7 +26,7 @@ function Actions(props: { text: string; onRegenerate: () => void }): JSX.Element
   const { text } = props;
   const [copied, setCopied] = useState(false);
   return (
-    <div class="row">
+    <div class="inline">
       <button onClick={props.onRegenerate}>Regenerate</button>
       <button
         onClick={() => {

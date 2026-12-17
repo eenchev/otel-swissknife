@@ -192,3 +192,15 @@ func cookie(r *http.Request, name, value string, maxAge int) *http.Cookie {
 }
 
 var errDenied = errors.New("this account may not use otel-swissknife")
+
+// Off answers GET /auth/me with 204 No Content when UI auth is off, so the
+// UI sees "no user" without a 404 in the browser console.
+func Off(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == pathPrefix+"me" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

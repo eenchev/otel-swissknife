@@ -110,7 +110,9 @@ function Attributes({ rows }: { rows: DiffAttribute[] }): JSX.Element {
   return (
     <div class="card flush">
       <div class="head">
-        <h3>Attributes · {fmtNum(rows.length)} differences</h3>
+        <h3>
+          Attributes · {fmtNum(rows.length)} {rows.length === 1 ? "difference" : "differences"}
+        </h3>
       </div>
       {rows.length === 0 ? (
         <div class="empty">The attribute keys and their cardinality are the same.</div>
@@ -170,7 +172,7 @@ function Names(props: { title: string; rows: DiffName[]; series: boolean }): JSX
     <div class="card flush">
       <div class="head">
         <h3>
-          {title} · {fmtNum(rows.length)} differences
+          {title} · {fmtNum(rows.length)} {rows.length === 1 ? "difference" : "differences"}
         </h3>
       </div>
       {rows.length === 0 ? (

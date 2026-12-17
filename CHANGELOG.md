@@ -4,14 +4,7 @@ Each release's GitHub Release description is its section here
 ([docs/RELEASING.md](docs/RELEASING.md#release-notes)). The application's
 sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 `## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased`. Every
-section begins with `### What changed for you`; `### New` and `- OTel Arrow receiver: `receivers.arrow.max_streams` (default 32, `-1`: no
-  limit, flag `--arrow-max-streams`, chart `arrow.maxStreams`) limits the
-  open streams. Each stream can use up to 70 MiB. A stream over the limit
-  gets `RESOURCE_EXHAUSTED`. Metrics `otel_swissknife_arrow_streams` and
-  `otel_swissknife_arrow_streams_refused_total`, a dashboard panel, a
-  field in Settings, and `streams` in `GET /api/v1/arrow`.
-
-### Fixed`
+section begins with `### What changed for you`; `### New` and `### Fixed`
 follow when they have lines.
 
 ## Unreleased
@@ -34,6 +27,12 @@ follow when they have lines.
   warning, and the connector YAML. API `POST /api/v1/traces/spanmetrics`,
   MCP tool `preview_span_metrics`. See [docs/span-metrics.md](docs/span-metrics.md)
   and `examples/span-metrics`.
+- OTel Arrow receiver: `receivers.arrow.max_streams` (default 32, `-1`: no
+  limit, flag `--arrow-max-streams`, chart `arrow.maxStreams`) limits the
+  open streams. Each stream can use up to 70 MiB. A stream over the limit
+  gets `RESOURCE_EXHAUSTED`. Metrics `otel_swissknife_arrow_streams` and
+  `otel_swissknife_arrow_streams_refused_total`, a dashboard panel, a
+  field in Settings, and `streams` in `GET /api/v1/arrow`.
 - Capture diff: the new **Compare** tab of each signal page compares two
   captures, or two time windows (for example before and after a deploy).
   It shows the attribute keys (resource, scope, item), the names and the
@@ -101,6 +100,14 @@ follow when they have lines.
 
 ### Fixed
 
+- `examples/load-test/start.sh` did not start a load: it read the
+  template from the wrong place of the answer.
+- On a screen narrower than 1400 px, the last tabs of the top bar
+  (Agents, Settings) were hidden. The tabs now go to a second line.
+- Without UI auth, each page load gave a 404 for `/auth/me` in the
+  browser console. The answer is now 204 No Content.
+- The buttons of the Collector tab were in a column; they are now in one
+  row. A list with one difference says "1 difference".
 - OTel Arrow from a real Collector: the receiver now accepts the gRPC
   compression names of the `otelarrow` exporter (`zstdarrow1` to
   `zstdarrow10`). Before, the exporter fell back to plain OTLP.
