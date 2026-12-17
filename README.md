@@ -59,9 +59,9 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **MCP server**: `otel-swissknife-mcp` gives an AI agent tools to examine and change the proxy: stats, captures, traces, lint, replay, the OpenAPI schema and more. It has a read-only mode, bearer tokens, and optional basic auth and mTLS to the proxy. It runs as a sidecar. See [MCP server](docs/mcp.md).
 - **HTTPS and mTLS for the UI and the API**: Set `ui.tls` to serve the UI and the API over HTTPS. Clients can need a certificate. See [MCP server](docs/mcp.md#mcp-server-to-the-proxy).
 - **Credentials from variables and files**: Every value of the config can come from `${env:VAR}` or `${file:/path}`, for example tokens, passwords and TLS. The saved config keeps the references. See [Credentials](docs/credentials.md).
-- **Code editors**: The editors of the Composer, Transforms, Lint, tail sampling and Agents color the syntax (JSON, YAML, OTTL) and have a Format button. See [Code editors](docs/code-editors.md).
+- **Code editors**: The editors of the Composer, Transforms, Collector, tail sampling and Agents color the syntax (JSON, YAML, OTTL) and have a Format button. See [Code editors](docs/code-editors.md).
 - **Collector config generator**: Turn the live settings into a ready Collector config, with notes and lint findings. See [Collector config generator](docs/collector-config-generator.md).
-- **Collector config lint**: Paste a Collector config and see errors (red) and deprecated syntax (yellow) as you type, with OTTL checks. See [Collector lint](docs/collector-lint.md).
+- **Collector config lint**: Paste a Collector config on the Collector page and see errors (red) and deprecated syntax (yellow) as you type, with OTTL checks. See [Collector lint](docs/collector-lint.md).
 - **Load generator**: Send a composed request again and again at a set rate, with workers, for a duration or a number of requests, to a destination or through the proxy. See [Load generator](docs/load-generator.md).
 - **Record and replay**: Send a capture again, from memory or from the store, at a set speed or rate, with new timestamps and ids, and in a loop. See [Replay](docs/replay.md).
 - **Config reload and endpoint lock**: Addresses and credentials come only from the config file. Reload it with SIGHUP or an optional HTTP endpoint. See [Config reload](docs/config-reload.md).

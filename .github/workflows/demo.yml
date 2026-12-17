@@ -52,15 +52,18 @@ jobs:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: demo/package-lock.json
+      # The runner has Google Chrome: the recorder uses it (PW_CHANNEL), so
+      # there is no browser download.
       - name: Install dependencies
         working-directory: demo
-        run: npm ci && npx playwright install --with-deps chromium
+        run: npm ci
       - name: Record the demo
         working-directory: demo
         env:
           OSK_URL: http://127.0.0.1:8080
+          PW_CHANNEL: chrome
           # A pull request records a short demo.
-          WARMUP_S: ${{ github.event_name == 'pull_request' && '20' || '90' }}
+          WARMUP_S: ${{ github.event_name == 'pull_request' && '20' || '60' }}
           FRAMES: ${{ github.event_name == 'pull_request' && '3' || '30' }}
         run: npm run record
       - name: Build the Worker

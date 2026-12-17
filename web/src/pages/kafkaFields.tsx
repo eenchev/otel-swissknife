@@ -113,7 +113,9 @@ export function KafkaReceiverCard({
       <div class="head">
         <h3>Kafka consumer</h3>
         {r.running ? (
-          <Pill state={r.error ? "warn" : "ok"}>consuming from {r.address}</Pill>
+          <Pill state={r.error ? "warn" : "ok"} title={r.address}>
+            consuming
+          </Pill>
         ) : (
           <Pill state="disabled">off</Pill>
         )}

@@ -354,34 +354,23 @@ export function Agents(props: { live: boolean }): JSX.Element {
   );
 }
 
-// OpAMPCard is the state of the OpAMP server on the Settings page.
-export function OpAMPCard(props: { live: boolean }): JSX.Element | null {
-  const [rep] = usePoll(() => api<OpAMPAgents>("/opamp/agents"), [], 5000, props.live);
-  if (!rep) {
-    return null;
-  }
+// OpAMPCard is the state of a running OpAMP server on the Settings page. The
+// Settings page lists a server that is off with the other receivers that are
+// off.
+export function OpAMPCard({ rep }: { rep: OpAMPAgents }): JSX.Element {
   const up = rep.agents.filter((a) => a.connected).length;
   return (
     <div class="card">
       <div class="head">
         <h3>OpAMP server</h3>
-        {rep.enabled ? (
-          <Pill state="ok">listening on {rep.address}</Pill>
-        ) : (
-          <Pill state="disabled">off</Pill>
-        )}
+        <Pill state="ok" title={rep.address}>
+          listening
+        </Pill>
       </div>
-      {rep.enabled ? (
-        <div class="hint">
-          {up} agents connected. The address, the tokens and TLS come only from the config file.{" "}
-          <a href="#/agents">Open the agents</a>
-        </div>
-      ) : (
-        <div class="empty">
-          Not in the config file. To use it, set <code>opamp.listen</code> (for example{" "}
-          <code>0.0.0.0:4320</code>) and restart the proxy.
-        </div>
-      )}
+      <div class="hint">
+        Listening on <span class="mono">{rep.address}</span>. {up} agents connected. The address,
+        the tokens and TLS come only from the config file. <a href="#/agents">Open the agents</a>
+      </div>
     </div>
   );
 }

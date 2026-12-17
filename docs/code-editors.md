@@ -6,7 +6,7 @@ The code editors of the UI color the syntax and have a **Format** button. The ed
 | --- | --- |
 | **Composer** (OTLP request) | JSON |
 | **Transforms** (statements and conditions of a step) | OTTL |
-| **Lint** (Collector config) | YAML |
+| **Collector** (Collector config) | YAML |
 | **Traces > Tail sampling** (policies) | YAML |
 | **Agents** (remote config) | YAML |
 

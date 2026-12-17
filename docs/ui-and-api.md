@@ -10,8 +10,7 @@ The menu button on the top bar shows the current page. Click it to see all pages
 | Signals | **Traces**, **Metrics**, **Logs**, **Profiles** | Rate cards, a chart of the last 5 minutes, and the sub-tabs below |
 | Tools | **Composer** | Make and send custom OTLP requests, and the [load generator](load-generator.md). See [edit, resend and compose](resend-and-composer.md). |
 | | **Transforms** | OTTL transforms and filters, with a test on captured items. See [transforms and filters](transforms-and-filters.md). |
-| | **Lint** | Collector configuration and OTTL checks. See [collector config lint](collector-lint.md). |
-| | **Collector** | The live settings as a Collector config, with notes, copy and download. See [Collector config generator](collector-config-generator.md). |
+| | **Collector** | The live settings as a Collector config, with notes, copy and download. The editor checks the text while you type, also a config that you paste. See [Collector config generator](collector-config-generator.md) and [collector config lint](collector-lint.md). |
 | Configure | **Destinations** | The answer mode, the destinations, their health and stats, the connection test and fault injection |
 | | **Agents** | The OpAMP agents: health, attributes, effective config, remote config and restart. See [OpAMP agents](opamp.md). |
 | | **Settings** | The receivers, the state of the OpAMP server, and the config file (diff, save, reload, autosave, download with the secrets redacted) |

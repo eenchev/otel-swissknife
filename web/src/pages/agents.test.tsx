@@ -48,17 +48,11 @@ function stub(
 }
 
 describe("OpAMPCard", () => {
-  it("shows the server and the connected agents", async () => {
-    stub(() => ({ enabled: true, address: "[::]:4320", agents: [agent] }));
-    render(<OpAMPCard live={false} />);
-    expect(await screen.findByText("listening on [::]:4320")).toBeTruthy();
+  it("shows the server and the connected agents", () => {
+    render(<OpAMPCard rep={{ enabled: true, address: "[::]:4320", agents: [agent] }} />);
+    expect(screen.getByText("listening")).toBeTruthy();
+    expect(screen.getByText("[::]:4320")).toBeTruthy();
     expect(screen.getByText(/1 agents connected/)).toBeTruthy();
-  });
-
-  it("tells how to turn it on", async () => {
-    stub(() => ({ enabled: false, agents: [] }));
-    render(<OpAMPCard live={false} />);
-    expect(await screen.findByText("off")).toBeTruthy();
   });
 });
 

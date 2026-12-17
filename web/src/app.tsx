@@ -8,7 +8,6 @@ import { useHash } from "./lib/hooks";
 import { SIGNALS, SIGNAL_TITLES, isSignal } from "./lib/types";
 import { Agents } from "./pages/agents";
 import { CollectorConfigPage } from "./pages/collectorConfig";
-import { CollectorLint } from "./pages/collectorLint";
 import { Composer } from "./pages/composer";
 import { Destinations } from "./pages/destinations";
 import { Overview } from "./pages/overview";
@@ -30,7 +29,6 @@ const PAGES: NavGroup[] = [
     pages: [
       ["composer", "Composer"],
       ["processors", "Transforms"],
-      ["lint", "Lint"],
       ["collector", "Collector"],
     ],
   },
@@ -56,8 +54,6 @@ function Page(props: { page: string; query: URLSearchParams; live: boolean }): J
       return <Composer live={live} />;
     case "processors":
       return <Processors live={live} />;
-    case "lint":
-      return <CollectorLint />;
     case "collector":
       return <CollectorConfigPage />;
     case "destinations":
@@ -76,14 +72,15 @@ export function App(): JSX.Element {
   const [live, setLive] = useState(true);
   const [path = "", qs = ""] = hash.split("?");
   const name = path.replace(/^\//, "");
-  // The old Map page is now part of the Overview page.
-  const page = name === "" || name === "map" ? "overview" : name;
+  // The old Map page is part of the Overview page, and the Collector page
+  // lints, as the old Lint page did.
+  const page = name === "" || name === "map" ? "overview" : name === "lint" ? "collector" : name;
   return (
     <>
       <header class="top">
         <div class="brand">
           <img src="/logo.svg" alt="" width="25" height="20" />
-          OTEL swissknife<span>OTLP troubleshooter</span>
+          OTEL swissknife
         </div>
         <NavMenu groups={PAGES} page={page} />
         <div class="top-controls">

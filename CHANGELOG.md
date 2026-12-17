@@ -16,6 +16,12 @@ follow when they have lines.
 - The pipeline map is now the **Data flow** card of the Overview page, with
   the signal filter and the flow table. The Map page is gone: `#/map` opens
   the Overview page.
+- The Lint page is gone: the editor of the Collector page checks the text
+  while you type, also a config that you paste. `#/lint` opens the
+  Collector page.
+- The Settings page shows the receivers that are on as cards of the same
+  size, and lists the others in one table with the setting to add.
+- The top bar no longer shows the "OTLP troubleshooter" subtitle.
 
 ## chart 0.0.3
 
