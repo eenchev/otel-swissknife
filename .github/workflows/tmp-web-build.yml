@@ -1,0 +1,40 @@
+# Temporary: builds the UI on this branch while local Docker is down.
+# Removed before merge.
+name: tmp-web-build
+on:
+  push:
+    branches: [claude/project-thread-3554el]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - working-directory: web
+        run: npm ci
+      - working-directory: web
+        run: npx prettier --write src
+      - working-directory: web
+        continue-on-error: true
+        run: npm run lint 2>&1 | tee lint.txt
+      - working-directory: web
+        continue-on-error: true
+        run: npm run typecheck 2>&1 | tee typecheck.txt
+      - working-directory: web
+        continue-on-error: true
+        run: npm test 2>&1 | tee test.txt
+      - working-directory: web
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: |
+            web/src
+            web/dist
+            web/*.txt

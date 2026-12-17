@@ -6,7 +6,15 @@ import { Check, ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
 import { cleanRules, cleanSampling, needsValue } from "../lib/filters";
 import { inputValue } from "../lib/hooks";
-import type { AttrStats, CaptureInfo, CaptureSpec, Meta, Rule, Signal } from "../lib/types";
+import type {
+  AttrStats,
+  CaptureInfo,
+  CaptureSpec,
+  Meta,
+  Rule,
+  Sampling,
+  Signal,
+} from "../lib/types";
 import { SamplingForm } from "./sampling";
 
 type Group = "match" | "any";
@@ -178,6 +186,20 @@ interface FormProps {
   onSaved: (info: CaptureInfo) => void;
 }
 
+// SamplingMore hides the sampling fields until you open them.
+function SamplingMore(props: {
+  signal: Signal;
+  s: Sampling | undefined;
+  onChange: (s: Sampling) => void;
+}): JSX.Element {
+  return (
+    <details class="more" open={Object.keys(cleanSampling(props.s) ?? {}).length > 0}>
+      <summary>Sampling (optional): keep only some of the matching items</summary>
+      <SamplingForm signal={props.signal} s={props.s ?? {}} onChange={props.onChange} />
+    </details>
+  );
+}
+
 export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.Element {
   const [meta, attrs] = useFormData(signal);
   const [form, setForm] = useState<CaptureSpec>(() => (spec ? toSpec(spec) : blank(signal)));
@@ -233,16 +255,13 @@ export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.
           <div class="section-title">…and at least one of these (optional)</div>
           {rules("any")}
         </div>
-        <details class="more" open={Object.keys(cleanSampling(form.sampling) ?? {}).length > 0}>
-          <summary>Sampling (optional): keep only some of the matching items</summary>
-          <SamplingForm
-            signal={signal}
-            s={form.sampling ?? {}}
-            onChange={(sampling) => {
-              set({ sampling });
-            }}
-          />
-        </details>
+        <SamplingMore
+          signal={signal}
+          s={form.sampling}
+          onChange={(sampling) => {
+            set({ sampling });
+          }}
+        />
         <div class="hint">
           Fields: {meta ? meta.fields.join(", ") : ""}, resource.&lt;key&gt;,
           attributes.&lt;key&gt;, scope.attributes.&lt;key&gt;. Leave all conditions empty to
