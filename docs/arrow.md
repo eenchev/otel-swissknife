@@ -34,9 +34,9 @@ receivers:
 - The answer of the primary destination goes back to the client in the batch status. An OTLP error code becomes the same Arrow status code. A code that OTel Arrow does not have becomes `INTERNAL`.
 - A batch that does not decode gets the status `INVALID_ARGUMENT`. The stream stays open.
 
-The listen address comes only from the configuration file. In the UI (**Settings**), you can enable and disable the receiver and change the maximum request size.
+The listen address comes from the configuration file or from the flag `--arrow-listen`. In the UI (**Settings**), you can enable and disable the receiver and change the maximum request size.
 
-The Helm chart does not open the Arrow port in its Service. To use the receiver in Kubernetes, add the port to your own Service.
+In Kubernetes, set `arrow.enabled: true` in the values of the Helm chart. The chart then opens port 4319 in the pod and in the Service (`ports.arrow`, `service.arrowPort`).
 
 A Collector sends to the receiver with this exporter:
 
@@ -77,18 +77,20 @@ Open a signal page and select the **OTel Arrow** tab. The table shows one row fo
 |---|---|
 | Batches | The number of Arrow batches |
 | OTLP bytes | The size of the same data as OTLP protobuf export requests |
+| OTLP zstd | The size of the same OTLP requests after zstd compression |
 | Arrow bytes | The size of the Arrow batches (`BatchArrowRecords` messages) |
-| OTLP / Arrow | How many times smaller the Arrow data is |
-| Saved | The part of the OTLP bytes that Arrow does not send |
+| OTLP / Arrow | How many times smaller the Arrow data is than plain OTLP |
+| zstd / Arrow | How many times smaller the Arrow data is than OTLP with zstd |
+| Saved | The part of the OTLP zstd bytes that Arrow does not send |
 
-The sizes are before the gRPC compression. The Arrow library compresses the Arrow records with zstd by default. Thus compare the Arrow bytes with the OTLP bytes after compression too, for example with the compression of the destinations. **Clear** sets all counts to zero.
+The sizes are before the gRPC compression of the stream. The Arrow library compresses the Arrow records with zstd by default. Thus the fair comparison is Arrow against OTLP with zstd: **zstd / Arrow** and **Saved** use it. The proxy compresses each OTLP request alone, as an OTLP exporter with `compression: zstd` does. **Clear** sets all counts to zero.
 
 ## Metrics
 
 | Metric | Labels | Meaning |
 |---|---|---|
 | `otel_swissknife_arrow_batches_total` | `side` (`receiver` or `destination`), `destination`, `signal` | Arrow batches |
-| `otel_swissknife_arrow_bytes_total` | `side`, `destination`, `signal`, `encoding` (`arrow` or `otlp`) | Arrow bytes, and the OTLP bytes of the same data |
+| `otel_swissknife_arrow_bytes_total` | `side`, `destination`, `signal`, `encoding` (`arrow`, `otlp` or `otlp_zstd`) | Arrow bytes, and the OTLP bytes of the same data, plain and with zstd |
 
 The Grafana dashboard has the row **OTel Arrow**. It shows the bytes, the ratio and the batches. See [Grafana dashboards](dashboards.md).
 

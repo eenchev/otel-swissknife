@@ -1,6 +1,7 @@
 package arrow
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net"
@@ -145,7 +146,7 @@ func TestRoundTrip(t *testing.T) {
 	rows := Sizes.Rows(model.Traces)
 	var recv, dest bool
 	for _, r := range rows {
-		recv = recv || (r.Side == SideReceiver && r.Batches >= 2 && r.ArrowBytes > 0 && r.OTLPBytes > 0)
+		recv = recv || (r.Side == SideReceiver && r.Batches >= 2 && r.ArrowBytes > 0 && r.OTLPBytes > 0 && r.OTLPZstdBytes > 0)
 		dest = dest || (r.Side == SideDestination && r.Name == "t-roundtrip" && r.Batches == 2 && r.Ratio > 0)
 		if r.Signal != model.Traces {
 			t.Errorf("row of %s", r.Signal)
@@ -340,14 +341,18 @@ func TestHeaders(t *testing.T) {
 
 func TestSizeStats(t *testing.T) {
 	s := &SizeStats{}
-	s.Add(SideDestination, "b", model.Logs, 10, 40)
-	s.Add(SideDestination, "a", model.Logs, 10, 20)
-	s.Add(SideDestination, "a", model.Traces, 0, 20)
-	s.Add(SideReceiver, "", model.Logs, -1, 5)
+	big := bytes.Repeat([]byte("a"), 1000)
+	s.Add(SideDestination, "b", model.Logs, 10, make([]byte, 40))
+	s.Add(SideDestination, "a", model.Logs, 10, make([]byte, 10), make([]byte, 10))
+	s.Add(SideDestination, "a", model.Traces, 0, big)
+	s.Add(SideReceiver, "", model.Logs, -1, make([]byte, 5))
 	rows := s.Rows("")
 	if len(rows) != 4 || rows[0].Side != SideReceiver || rows[1].Name != "a" || rows[1].Signal != model.Traces ||
 		rows[2].Ratio != 2 || rows[1].Ratio != 0 || rows[0].ArrowBytes != 0 {
 		t.Errorf("rows: %+v", rows)
+	}
+	if z := rows[1].OTLPZstdBytes; z == 0 || z >= 1000 || rows[2].RatioZstd <= 0 {
+		t.Errorf("zstd: %+v", rows)
 	}
 	if len(s.Rows(model.Logs)) != 3 {
 		t.Error("signal filter")

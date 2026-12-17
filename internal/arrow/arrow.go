@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/eenchev/otel-swissknife/internal/compression"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -35,8 +36,14 @@ type SizeRow struct {
 	// OTLPBytes is the size of the same data as OTLP protobuf export
 	// requests.
 	OTLPBytes uint64 `json:"otlp_bytes"`
+	// OTLPZstdBytes is the size of the same OTLP requests after zstd
+	// compression. The Arrow library compresses its records with zstd, thus
+	// this is the fair comparison.
+	OTLPZstdBytes uint64 `json:"otlp_zstd_bytes"`
 	// Ratio is OTLPBytes / ArrowBytes (0 without Arrow bytes).
 	Ratio float64 `json:"ratio"`
+	// RatioZstd is OTLPZstdBytes / ArrowBytes (0 without Arrow bytes).
+	RatioZstd float64 `json:"ratio_zstd"`
 }
 
 type sizeKey struct {
@@ -44,7 +51,7 @@ type sizeKey struct {
 	sig        model.Signal
 }
 
-type sizeCounts struct{ batches, arrow, otlp uint64 }
+type sizeCounts struct{ batches, arrow, otlp, otlpZstd uint64 }
 
 // SizeStats counts the Arrow and the OTLP bytes of each side, destination
 // and signal. It is safe for concurrent use.
@@ -56,8 +63,15 @@ type SizeStats struct {
 // Sizes are the size stats of the whole process.
 var Sizes = &SizeStats{}
 
-// Add counts one Arrow batch.
-func (s *SizeStats) Add(side, name string, sig model.Signal, arrowBytes, otlpBytes int) {
+// Add counts one Arrow batch and the OTLP requests that it holds. It
+// compresses each request with zstd to count the compressed size too.
+func (s *SizeStats) Add(side, name string, sig model.Signal, arrowBytes int, otlp ...[]byte) {
+	var plain, packed uint64
+	for _, b := range otlp {
+		z, _ := compression.Encode(compression.Zstd, b)
+		plain += uint64(len(b))
+		packed += uint64(len(z))
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.m == nil {
@@ -71,7 +85,8 @@ func (s *SizeStats) Add(side, name string, sig model.Signal, arrowBytes, otlpByt
 	}
 	c.batches++
 	c.arrow += uint64(max(arrowBytes, 0))
-	c.otlp += uint64(max(otlpBytes, 0))
+	c.otlp += plain
+	c.otlpZstd += packed
 }
 
 // Rows returns the stats, sorted by side, name and signal. An empty sig
@@ -85,9 +100,11 @@ func (s *SizeStats) Rows(sig model.Signal) []SizeRow {
 		}
 		r := SizeRow{
 			Side: k.side, Name: k.name, Signal: k.sig, Batches: c.batches, ArrowBytes: c.arrow, OTLPBytes: c.otlp,
+			OTLPZstdBytes: c.otlpZstd,
 		}
 		if c.arrow > 0 {
 			r.Ratio = float64(c.otlp) / float64(c.arrow)
+			r.RatioZstd = float64(c.otlpZstd) / float64(c.arrow)
 		}
 		out = append(out, r)
 	}

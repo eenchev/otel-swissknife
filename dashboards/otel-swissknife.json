@@ -1953,7 +1953,7 @@
         {
           "type": "timeseries",
           "title": "Arrow and OTLP bytes",
-          "description": "Bytes of the OTel Arrow batches and of the same data as OTLP protobuf, for the Arrow receiver and the Arrow destinations. See docs/arrow.md.",
+          "description": "Bytes of the OTel Arrow batches (arrow), of the same data as OTLP protobuf (otlp) and as OTLP with zstd (otlp_zstd), for the Arrow receiver and the Arrow destinations. See docs/arrow.md.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -1998,7 +1998,7 @@
         {
           "type": "timeseries",
           "title": "Size ratio OTLP / Arrow",
-          "description": "How many times smaller the Arrow data is than the same data as OTLP protobuf. A higher value is better.",
+          "description": "How many times smaller the Arrow data is than the same data as OTLP protobuf, plain and with zstd. Arrow compresses its records with zstd, thus the zstd ratio is the fair one. A higher value is better.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -2029,7 +2029,16 @@
                 "uid": "${datasource}"
               },
               "expr": "sum by (side, destination, signal) (rate(otel_swissknife_arrow_bytes_total{job=~\"$job\", instance=~\"$instance\", encoding=\"otlp\"}[$__rate_interval])) / sum by (side, destination, signal) (rate(otel_swissknife_arrow_bytes_total{job=~\"$job\", instance=~\"$instance\", encoding=\"arrow\"}[$__rate_interval]))",
-              "legendFormat": "{{side}} {{destination}} {{signal}}"
+              "legendFormat": "{{side}} {{destination}} {{signal}} plain"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (side, destination, signal) (rate(otel_swissknife_arrow_bytes_total{job=~\"$job\", instance=~\"$instance\", encoding=\"otlp_zstd\"}[$__rate_interval])) / sum by (side, destination, signal) (rate(otel_swissknife_arrow_bytes_total{job=~\"$job\", instance=~\"$instance\", encoding=\"arrow\"}[$__rate_interval]))",
+              "legendFormat": "{{side}} {{destination}} {{signal}} zstd"
             }
           ],
           "id": 62,

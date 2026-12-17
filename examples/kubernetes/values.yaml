@@ -9,6 +9,11 @@
 # To open the UI:
 #   kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 
+# Set enabled to true to also take OTel Arrow on port 4319
+# (otel-swissknife.observability:4319). See docs/arrow.md.
+arrow:
+  enabled: false
+
 # The application configuration. It uses the same format as the other
 # examples. The chart sets the listen addresses.
 config:

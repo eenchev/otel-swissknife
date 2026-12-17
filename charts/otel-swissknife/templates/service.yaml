@@ -23,6 +23,13 @@ spec:
       targetPort: otlp-http
       protocol: TCP
       appProtocol: http
+    {{- if .Values.arrow.enabled }}
+    - name: arrow
+      port: {{ .Values.service.arrowPort }}
+      targetPort: arrow
+      protocol: TCP
+      appProtocol: grpc
+    {{- end }}
     - name: ui
       port: {{ .Values.service.uiPort }}
       targetPort: ui

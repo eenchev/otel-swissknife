@@ -8,7 +8,9 @@ export interface ArrowSizeRow {
   batches: number;
   arrow_bytes: number;
   otlp_bytes: number;
+  otlp_zstd_bytes: number;
   ratio: number;
+  ratio_zstd: number;
 }
 
 export interface ArrowReport {

@@ -54,10 +54,10 @@ func main() {
 
 // flags are the command-line overrides; an empty value keeps the config's.
 type flags struct {
-	config, grpcListen, httpListen, uiListen, mode, dataDir string
-	logLevel, logFormat, metricsPath                        string
-	version                                                 bool
-	forwards                                                multiFlag
+	config, grpcListen, httpListen, arrowListen, uiListen, mode string
+	dataDir, logLevel, logFormat, metricsPath                   string
+	version                                                     bool
+	forwards                                                    multiFlag
 }
 
 func parseFlags() *flags {
@@ -66,6 +66,8 @@ func parseFlags() *flags {
 	flag.StringVar(&f.grpcListen, "grpc-listen", "",
 		"OTLP/gRPC listen address (default 0.0.0.0:4317; empty string in config disables)")
 	flag.StringVar(&f.httpListen, "http-listen", "", "OTLP/HTTP listen address (default 0.0.0.0:4318)")
+	flag.StringVar(&f.arrowListen, "arrow-listen", "",
+		"OTel Arrow gRPC listen address (off by default), for example 0.0.0.0:4319")
 	flag.StringVar(&f.uiListen, "ui-listen", "", "web UI, API and /metrics listen address (default 127.0.0.1:8080)")
 	flag.StringVar(&f.mode, "response-mode", "", "primary (pass the primary backend's answer back to clients) or async")
 	flag.StringVar(&f.dataDir, "data-dir", "", "directory for persisted captures")
@@ -93,6 +95,7 @@ func loadConfig(f *flags) (*config.Config, error) {
 	}
 	override(&cfg.Receivers.GRPC.Listen, f.grpcListen)
 	override(&cfg.Receivers.HTTP.Listen, f.httpListen)
+	override(&cfg.Receivers.Arrow.Listen, f.arrowListen)
 	override(&cfg.UI.Listen, f.uiListen)
 	override(&cfg.ResponseMode, f.mode)
 	override(&cfg.Capture.DataDir, f.dataDir)

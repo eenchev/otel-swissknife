@@ -97,6 +97,9 @@ helm-test:
 	! helm template test $(CHART) --set ports.ui=0 > /dev/null 2>&1
 	! helm template test $(CHART) --set-json 'extraVolumeMounts=[{"name":"x"}]' > /dev/null 2>&1
 	! helm template test $(CHART) --set-json 'mountFiles=[{"name":"x","mountPath":"/x","secret":"a","configMap":"b"}]' > /dev/null 2>&1
+	@# The Arrow port opens only on request.
+	! helm template test $(CHART) | grep -q 'arrow-listen'
+	helm template test $(CHART) --set arrow.enabled=true | grep -q 'arrow-listen=0.0.0.0:4319'
 	@# The MCP sidecar needs tokens or noAuth.
 	! helm template test $(CHART) --set mcp.enabled=true > /dev/null 2>&1
 	helm template test $(CHART) --set mcp.enabled=true --set mcp.noAuth=true > /dev/null

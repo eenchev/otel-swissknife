@@ -10,11 +10,25 @@ const row: ArrowSizeRow = {
   batches: 3,
   arrow_bytes: 250,
   otlp_bytes: 1000,
+  otlp_zstd_bytes: 500,
   ratio: 4,
+  ratio_zstd: 2,
 };
 
 const report: ArrowReport = {
-  rows: [{ ...row, side: "receiver", name: "", ratio: 0, otlp_bytes: 0, arrow_bytes: 0 }, row],
+  rows: [
+    {
+      ...row,
+      side: "receiver",
+      name: "",
+      ratio: 0,
+      ratio_zstd: 0,
+      otlp_bytes: 0,
+      otlp_zstd_bytes: 0,
+      arrow_bytes: 0,
+    },
+    row,
+  ],
 };
 
 describe("ArrowSizes", () => {
@@ -31,7 +45,8 @@ describe("ArrowSizes", () => {
     await screen.findByText("arrow-out");
     expect(screen.getByText("Arrow receiver")).toBeTruthy();
     expect(screen.getByText("4.00×")).toBeTruthy();
-    expect(screen.getByText("75.0%")).toBeTruthy();
+    expect(screen.getByText("2.00×")).toBeTruthy();
+    expect(screen.getByText("50.0%")).toBeTruthy();
     expect(calls[0]?.url).toContain("/arrow?signal=traces");
     fireEvent.click(screen.getByText("Clear"));
     await vi.waitFor(() => {
@@ -60,7 +75,7 @@ describe("ArrowSizes", () => {
   });
 
   it("computes the saved part", () => {
-    expect(saved(row)).toBe("75.0%");
-    expect(saved({ ...row, otlp_bytes: 0 })).toBe("–");
+    expect(saved(row)).toBe("50.0%");
+    expect(saved({ ...row, otlp_zstd_bytes: 0 })).toBe("–");
   });
 });

@@ -79,7 +79,7 @@ func (e *Exporter) Send(ctx context.Context, sig model.Signal, otlp []byte, head
 	}
 	s.next++
 	bar.BatchId = s.next
-	Sizes.Add(SideDestination, e.name, sig, proto.Size(bar), len(otlp))
+	Sizes.Add(SideDestination, e.name, sig, proto.Size(bar), otlp)
 	st, err := s.roundTrip(ctx, bar)
 	if err != nil {
 		s.reset()
