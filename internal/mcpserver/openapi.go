@@ -103,7 +103,7 @@ func pickAPISchema(raw json.RawMessage, args map[string]any) (json.RawMessage, e
 
 func (s *Server) readAPISchema(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
 	t0 := time.Now()
-	out, err := s.api.do(ctx, http.MethodGet, apiSchemaPath, nil, nil)
+	out, err := s.api.do(ctx, http.MethodGet, apiSchemaPath, nil)
 	s.metrics.observe("resource:openapi", err, time.Since(t0))
 	if err != nil {
 		return nil, err

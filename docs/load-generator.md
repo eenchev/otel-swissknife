@@ -55,4 +55,4 @@ curl -X POST localhost:8080/api/v1/loads -d '{
 
 ## MCP
 
-The MCP server has the tools `start_load`, `list_loads` and `stop_load` (see [MCP server](mcp.md)). `start_load` is a write tool. A read-only MCP server does not have it.
+The MCP server has the tools `start_load`, `list_loads`, `get_load` and `stop_load` (see [MCP server](mcp.md)). `start_load` is a write tool. A read-only MCP server does not have it.

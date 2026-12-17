@@ -11,6 +11,14 @@ follow when they have lines.
 
 ### What changed for you
 
+- MCP: new tools for the Composer (`list_compose_templates`,
+  `get_compose_template`, `compose_from_capture`, `list_compose_results`), the
+  filter fields of a signal (`get_signal_meta`), one metric's cardinality
+  (`get_cardinality_metric`), one run (`get_load`, `get_replay`), the live
+  config (`get_live_config`), readiness (`get_readiness`), autosave
+  (`set_config_autosave`) and resets (`reset_cardinality`, `reset_checks`,
+  `reset_requests`). `update_destination` tells about the retry times and the
+  load-balancing settings.
 - A sidebar on the left has all pages and the views of the signal. Chips on
   the top bar select the signal.
 - **Insights** has the analyses (checks, clock skew, duplicates, PII,

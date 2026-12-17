@@ -15,7 +15,10 @@ const (
 	argSignal  = "signal"
 	argLimit   = "limit"
 	argCapture = "capture"
+	argKind    = "kind"
 )
+
+const descSignal = "The signal."
 
 // Where an argument goes.
 const (
@@ -49,9 +52,12 @@ type tool struct {
 	destructive bool
 	// network marks a tool that connects to systems outside the proxy.
 	network bool
-	method  string
-	path    string // with {name} for path arguments
-	params  []param
+	// root marks a path outside /api/v1, such as /readyz. Its JSON answer
+	// is the result also with an error status.
+	root   bool
+	method string
+	path   string // with {name} for path arguments
+	params []param
 	// pick, when set, makes the tool's answer from the API's answer.
 	pick func(answer json.RawMessage, args map[string]any) (json.RawMessage, error)
 }
@@ -62,7 +68,7 @@ var signals = []string{"traces", "metrics", "logs", "profiles"}
 var ottlSignals = []string{"traces", "metrics", "logs"}
 
 func signalParam() param {
-	return param{name: argSignal, typ: tString, in: inPath, enum: signals, required: true, desc: "The signal."}
+	return param{name: argSignal, typ: tString, in: inPath, enum: signals, required: true, desc: descSignal}
 }
 
 // signalQuery is an optional signal filter.
@@ -335,7 +341,7 @@ var readTools = []tool{
 				name: "type", typ: tString, in: inBody, enum: []string{"transform", "filter"}, required: true,
 				desc: "The step type.",
 			},
-			{name: argSignal, typ: tString, in: inBody, enum: ottlSignals, required: true, desc: "The signal."},
+			{name: argSignal, typ: tString, in: inBody, enum: ottlSignals, required: true, desc: descSignal},
 			{name: "context", typ: tString, in: inBody, desc: "The OTTL context, such as span or datapoint. Empty: any."},
 			{name: "exprs", typ: tArray, in: inBody, required: true, desc: "The statements or conditions."},
 		},
@@ -416,8 +422,10 @@ var writeTools = []tool{
 	{
 		name: "update_destination", title: "Change a destination", write: true,
 		method: http.MethodPut, path: "/destinations/{name}",
-		desc: "Change the settings of a destination: signals, timeout, queue, retries, compression, batch, faults. " +
-			"The endpoint and the credentials cannot change. Use list_destinations for the current config.",
+		desc: "Change the settings of a destination: signals, timeout, queue, retry (enabled, initial, max, " +
+			"max_elapsed), compression, batch, faults, and loadbalance.routing and loadbalance.dns_interval. " +
+			"The endpoint, the backend list, the DNS name and the credentials cannot change. Send the whole " +
+			"config: get it first with list_destinations.",
 		params: []param{nameParam(), {
 			name: argBody, typ: tObject, in: inWhole, required: true,
 			desc: "The whole destination config.",
@@ -444,7 +452,7 @@ var writeTools = []tool{
 		desc: "Change the settings of a receiver: max_request_mib, max_streams (arrow) and cors (http). " +
 			"The listen address, the TLS and the tokens come from the config file and do not change.",
 		params: []param{
-			{name: "kind", typ: tString, in: inPath, required: true, desc: "The receiver kind, such as grpc, http or arrow."},
+			{name: argKind, typ: tString, in: inPath, required: true, desc: "The receiver kind, such as grpc, http or arrow."},
 			bodyParam("The receiver: {\"listen\": \"<current address>\", \"max_request_mib\": 16, " +
 				"\"cors\": {\"allowed_origins\": [\"*\"]}}."),
 		},
@@ -454,7 +462,7 @@ var writeTools = []tool{
 		method: http.MethodPost, path: "/receivers/{kind}/{action}",
 		desc: "Enable or disable a receiver.",
 		params: []param{
-			{name: "kind", typ: tString, in: inPath, required: true, desc: "The receiver kind, such as grpc, http or kafka."},
+			{name: argKind, typ: tString, in: inPath, required: true, desc: "The receiver kind, such as grpc, http or kafka."},
 			{
 				name: argAction, typ: tString, in: inPath, required: true,
 				enum: []string{"enable", "disable"}, desc: "The action.",
@@ -531,10 +539,10 @@ var writeTools = []tool{
 		desc: "Add an OTTL step to the transform chain that replaces the values of one PII finding with *** in " +
 			"the forwarded data. Give the signal, where, key and kind of a row of get_pii_findings.",
 		params: []param{
-			{name: argSignal, typ: tString, in: inBody, enum: ottlSignals, required: true, desc: "The signal."},
+			{name: argSignal, typ: tString, in: inBody, enum: ottlSignals, required: true, desc: descSignal},
 			{name: "where", typ: tString, in: inBody, required: true, desc: "The where of the finding."},
 			{name: "key", typ: tString, in: inBody, desc: "The key of the finding (empty for the log body)."},
-			{name: "kind", typ: tString, in: inBody, required: true, desc: "The kind of the finding."},
+			{name: argKind, typ: tString, in: inBody, required: true, desc: "The kind of the finding."},
 		},
 	},
 	{

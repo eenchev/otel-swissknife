@@ -124,7 +124,7 @@ func TestBuild(t *testing.T) {
 // fill its path.
 func TestToolTable(t *testing.T) {
 	seen := map[string]bool{}
-	for _, tl := range append(append([]tool{}, readTools...), writeTools...) {
+	for _, tl := range allTools() {
 		if seen[tl.name] || tl.desc == "" || tl.title == "" || len(tl.desc) > 400 {
 			t.Errorf("%s: duplicate name, or description missing or too long", tl.name)
 		}
@@ -162,17 +162,17 @@ func TestClientErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if raw, err := c.do(ctx, http.MethodGet, "/text", nil, nil); err != nil || !strings.Contains(string(raw), "plain") {
+	if raw, err := c.do(ctx, http.MethodGet, "/text", nil); err != nil || !strings.Contains(string(raw), "plain") {
 		t.Errorf("text: %v %s", err, raw)
 	}
-	if _, err := c.do(ctx, http.MethodGet, "/big", nil, nil); err == nil {
+	if _, err := c.do(ctx, http.MethodGet, "/big", nil); err == nil {
 		t.Error("a large answer is accepted")
 	}
-	_, err = c.do(ctx, http.MethodGet, "/boom", nil, nil)
+	_, err = c.do(ctx, http.MethodGet, "/boom", nil)
 	if result(err) != resultProxy || !strings.Contains(err.Error(), "Bad Gateway") {
 		t.Errorf("502: %v", err)
 	}
-	_, err = c.do(ctx, http.MethodPost, "/other", nil, map[string]any{})
+	_, err = c.do(ctx, http.MethodPost, "/other", map[string]any{})
 	if result(err) != resultRejected || !strings.Contains(err.Error(), "nope") {
 		t.Errorf("409: %v", err)
 	}
@@ -191,7 +191,7 @@ func TestReadOnlyTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Tools()) != len(readTools) || !strings.Contains(instructions(true), "read-only") {
+	if len(s.Tools()) != len(readTools)+len(moreReadTools) || !strings.Contains(instructions(true), "read-only") {
 		t.Errorf("read-only tools: %v", s.Tools())
 	}
 	rec := httptest.NewRecorder()
@@ -278,12 +278,12 @@ func TestToolsMatchOpenAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	param := regexp.MustCompile(`\{[^}]+\}`)
-	for _, tl := range append(append([]tool{}, readTools...), writeTools...) {
+	for _, tl := range allTools() {
 		found := false
 		for path, ops := range spec.Paths {
 			quoted := regexp.QuoteMeta(param.ReplaceAllString(path, "PARAM"))
 			re := regexp.MustCompile("^" + strings.ReplaceAll(quoted, "PARAM", `[^/]+`) + "$")
-			if _, ok := ops[strings.ToLower(tl.method)]; ok && re.MatchString("/api/v1"+param.ReplaceAllString(tl.path, "x")) {
+			if _, ok := ops[strings.ToLower(tl.method)]; ok && re.MatchString(apiPath(tl)) {
 				found = true
 				break
 			}
@@ -291,5 +291,45 @@ func TestToolsMatchOpenAPI(t *testing.T) {
 		if !found {
 			t.Errorf("tool %s: %s %s is not in api/openapi.json", tl.name, tl.method, tl.path)
 		}
+	}
+}
+
+// apiPath is the path of a tool's call, with x for the path arguments.
+func apiPath(tl tool) string {
+	p := regexp.MustCompile(`\{[^}]+\}`).ReplaceAllString(tl.path, "x")
+	if tl.root {
+		return p
+	}
+	return "/api/v1" + p
+}
+
+func TestRootToolAnyStatus(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/readyz" {
+			http.NotFound(w, r)
+			return
+		}
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"ready":false,"reason":"shutting down"}`))
+	}))
+	defer api.Close()
+	cfg := DefaultConfig()
+	cfg.Proxy.URL = api.URL
+	s, err := New(cfg, "v")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ready tool
+	for _, tl := range allTools() {
+		if tl.name == "get_readiness" {
+			ready = tl
+		}
+	}
+	out, err := s.call(context.Background(), ready, nil)
+	if err != nil || !strings.Contains(string(out), "shutting down") {
+		t.Errorf("readiness: %v %s", err, out)
+	}
+	if _, err := s.call(context.Background(), tool{method: http.MethodGet, path: "/x"}, nil); err == nil {
+		t.Error("a 404 of an API tool is no error")
 	}
 }
