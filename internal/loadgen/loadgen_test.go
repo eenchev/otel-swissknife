@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/compose"
+	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -55,5 +56,21 @@ func TestManagerClose(t *testing.T) {
 	m.Close()
 	if ctx.Err() == nil {
 		t.Error("Close does not stop the runs")
+	}
+}
+
+// Custom steps need the direct route, and a chain that drops every item
+// stops the run before it starts.
+func TestNormalizeSteps(t *testing.T) {
+	dropAll := []config.Processor{{Type: "filter", Signal: "logs", Conditions: []string{"1 == 1"}}}
+	s := Spec{SendRequest: compose.SendRequest{
+		Signal: model.Logs, OTLP: logsJSON, Route: "proxy", Processors: dropAll,
+	}, Rate: 5}
+	if err := s.normalize(); err == nil {
+		t.Error("custom steps accepted on the proxy route")
+	}
+	s.Route, s.Target = "direct", compose.Target{Destination: "x"}
+	if err := s.normalize(); !errors.Is(err, compose.ErrAllDropped) {
+		t.Errorf("drop all: %v", err)
 	}
 }

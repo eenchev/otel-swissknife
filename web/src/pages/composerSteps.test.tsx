@@ -1,0 +1,73 @@
+import { fireEvent, render, screen } from "@testing-library/preact";
+
+import type { Processor, ProcessorList } from "../lib/processors";
+import { ComposerSteps } from "./composerSteps";
+
+const live: ProcessorList = {
+  processors: [
+    {
+      name: "drop-health",
+      type: "filter",
+      signal: "traces",
+      context: "span",
+      conditions: ['attributes["http.route"] == "/health"'],
+      items: 5,
+      dropped: 1,
+      errors: 0,
+    },
+  ],
+  contexts: { traces: ["span"], metrics: ["datapoint"], logs: ["log"], profiles: [] },
+};
+
+describe("ComposerSteps", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(live)))),
+    );
+  });
+
+  it("adds steps and copies the live steps", async () => {
+    const set = vi.fn<(s: Processor[]) => void>();
+    render(<ComposerSteps steps={[]} setSteps={set} signal="logs" direct={true} />);
+    const copy = await screen.findByText("Copy the live steps");
+    await vi.waitFor(() => {
+      expect(copy).not.toHaveProperty("disabled", true);
+    });
+    fireEvent.click(copy);
+    expect(set).toHaveBeenLastCalledWith([expect.objectContaining({ name: "drop-health" })]);
+    fireEvent.click(screen.getByText("+ Transform"));
+    expect(set).toHaveBeenLastCalledWith([
+      { name: "transform-1", type: "transform", signal: "logs", statements: [] },
+    ]);
+  });
+
+  it("edits, moves and removes steps", async () => {
+    const steps: Processor[] = [
+      { name: "a", type: "filter", signal: "traces", conditions: ["1 == 1"] },
+      { name: "b", type: "transform", signal: "traces", statements: [] },
+    ];
+    const set = vi.fn<(s: Processor[]) => void>();
+    render(<ComposerSteps steps={steps} setSteps={set} signal="traces" direct={true} />);
+    await screen.findByDisplayValue("a");
+    const [down] = screen.getAllByTitle("Move down");
+    const removes = screen.getAllByText("Remove");
+    if (!down || removes.length < 2) {
+      throw new Error("missing step buttons");
+    }
+    fireEvent.click(down);
+    expect(set).toHaveBeenLastCalledWith([steps[1], steps[0]]);
+    fireEvent.click(removes[1] ?? down);
+    expect(set).toHaveBeenLastCalledWith([steps[0]]);
+    fireEvent.input(screen.getByDisplayValue("a"), { target: { value: "c" } });
+    expect(set).toHaveBeenLastCalledWith([{ ...steps[0], name: "c" }, steps[1]]);
+    fireEvent.click(screen.getByText("Remove all"));
+    expect(set).toHaveBeenLastCalledWith([]);
+  });
+
+  it("tells that the proxy route uses the live steps", () => {
+    render(<ComposerSteps steps={[]} setSteps={vi.fn()} signal="traces" direct={false} />);
+    expect(screen.getByText(/proxy route uses the live steps/)).toBeTruthy();
+    expect(screen.queryByDisplayValue("a")).toBeNull();
+  });
+});

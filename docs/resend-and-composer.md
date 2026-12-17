@@ -22,6 +22,22 @@ The **Composer** makes an OTLP request, sends it to a backend and shows exactly 
   - **service.name**: sets `service.name` on each resource.
 - You can send incorrect data on purpose, for example to test how a backend handles bad input.
 
+## Custom steps
+
+You can send a request through a custom pipeline of filters and transforms. The custom steps are for one send only. The live steps of the pipeline do not change. See [transforms and filters](transforms-and-filters.md) for the OTTL syntax.
+
+1. In the **Custom steps for this send** card, click **+ Filter** or **+ Transform**. To start from the live pipeline, click **Copy the live steps**.
+2. Write the conditions or the statements. The editor shows OTTL errors while you type.
+3. Set the route to `direct` and select a target. Click **Send**.
+
+The proxy runs the steps on the request after the edits and before the send. Thus the body in the result is the request after the steps. The steps of other signals do nothing.
+
+- If the steps drop all items, the proxy sends nothing. The attempt has the state `dropped`.
+- The route `through the proxy` does not accept custom steps. That route uses the live steps.
+- The [load generator](load-generator.md) runs the same custom steps on each request.
+
+The result of the send shows the item count before and after the steps, and the counters of each step: items, dropped items and errors.
+
 ## Send
 
 - **Target**: one configured destination or black hole. Ad-hoc endpoints are not available. See [config reload and endpoint lock](config-reload.md).
@@ -41,5 +57,6 @@ The **Sends** list keeps the newest sends. Each send shows:
 
 - `GET /api/v1/compose/templates`, `GET /api/v1/compose/template?signal=&kind=`
 - `POST /api/v1/compose/from-capture` (`{capture, seqs | trace_id | all}`): the captured items as OTLP/JSON
-- `POST /api/v1/compose/send` (`{signal, otlp, edits, target: {destination}, route, repeat}`)
+- `POST /api/v1/compose/send` (`{signal, otlp, edits, target: {destination}, route, repeat, processors}`). `processors` has the custom steps, in the format of `PUT /api/v1/processors`. The result has `items_in` (the items before the steps) and `steps` (the counters of each step).
+- MCP: the tool `send_otlp` accepts the same `processors`. The example [composer-steps](../examples/composer-steps/send.sh) sends a template through a filter and a transform.
 - `GET /api/v1/compose/results`: the newest sends

@@ -2577,6 +2577,18 @@
           },
           "reproduce": {
             "type": "string"
+          },
+          "items_in": {
+            "type": "integer"
+          },
+          "steps": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/transform.StepStatus"
+            }
           }
         },
         "required": [
@@ -3803,6 +3815,56 @@
           },
           "origin": {
             "type": "string"
+          },
+          "processors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "signal": {
+                  "type": "string"
+                },
+                "context": {
+                  "type": "string"
+                },
+                "statements": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "conditions": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "disabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "type",
+                "signal"
+              ],
+              "additionalProperties": false
+            }
           },
           "rate": {
             "type": "number"
@@ -6275,6 +6337,56 @@
                   },
                   "origin": {
                     "type": "string"
+                  },
+                  "processors": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "signal": {
+                          "type": "string"
+                        },
+                        "context": {
+                          "type": "string"
+                        },
+                        "statements": {
+                          "type": [
+                            "null",
+                            "array"
+                          ],
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "conditions": {
+                          "type": [
+                            "null",
+                            "array"
+                          ],
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "disabled": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "type",
+                        "signal"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [

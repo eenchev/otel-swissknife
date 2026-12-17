@@ -65,7 +65,13 @@ func outcomeErr(o forwarder.Outcome) error {
 }
 
 // Build makes request number seq of a composed request: it resolves the
-// placeholders and applies the edits.
+// placeholders, applies the edits and runs the custom steps. Call
+// Prepare first, or the custom steps are compiled for each call.
 func Build(req SendRequest, seq int) (msg proto.Message, raw []byte, err error) {
+	if req.chain == nil && len(req.Processors) > 0 {
+		if err := req.Prepare(); err != nil {
+			return nil, nil, err
+		}
+	}
 	return build(req, seq)
 }

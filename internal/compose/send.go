@@ -22,6 +22,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/otlpgrpc"
 	"github.com/eenchev/otel-swissknife/internal/otlpjson"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
+	"github.com/eenchev/otel-swissknife/internal/transform"
 )
 
 // Target is where a composed request goes: a configured destination by
@@ -45,7 +46,16 @@ type SendRequest struct {
 	Repeat int    `json:"repeat"`
 	// Origin is "composer" or "resend" (for display).
 	Origin string `json:"origin"`
+	// Processors are transform and filter steps for this send only, in
+	// place of nothing (the live chain applies only to the proxy route).
+	// They need the direct route.
+	Processors []config.Processor `json:"processors,omitempty"`
+
+	chain *transform.Chain
 }
+
+// ErrAllDropped tells that the custom steps dropped every item.
+var ErrAllDropped = errors.New("the custom steps dropped every item: nothing to send")
 
 // Attempt is one send of the request.
 type Attempt struct {
@@ -79,6 +89,10 @@ type Result struct {
 	Body string `json:"body"`
 	// Reproduce is a curl or grpcurl command line for the same request.
 	Reproduce string `json:"reproduce,omitempty"`
+	// ItemsIn is the item count before the custom steps; Steps are the
+	// custom steps with their counters over all attempts.
+	ItemsIn int                    `json:"items_in,omitempty"`
+	Steps   []transform.StepStatus `json:"steps,omitempty"`
 }
 
 // Sender sends composed requests and remembers the last results.
@@ -119,28 +133,15 @@ func (s *Sender) Send(ctx context.Context, req SendRequest) (*Result, error) {
 	}
 	marker := map[string][]string{MarkerHeader: {strconv.FormatUint(res.ID, 10)}}
 	for i := 1; i <= req.Repeat && ctx.Err() == nil; i++ {
-		msg, raw, err := build(req, i)
+		a, err := s.once(ctx, &req, i, dest, res, marker)
 		if err != nil {
 			return nil, err
 		}
-		if i == 1 {
-			body, _ := otlpjson.Marshal(msg)
-			res.Body, res.Bytes, res.Items = string(body), len(raw), model.CountItems(msg)
-			if req.Route == "direct" {
-				res.URL, res.Headers, res.Reproduce = describe(dest, req.Signal, msg, marker)
-			}
-		}
-		var a Attempt
-		if req.Route == routeProxy {
-			a = s.viaProxy(ctx, req.Signal, msg, raw, marker)
-		} else {
-			a = attempt(forwarder.SendOnce(ctx, dest, &forwarder.Payload{
-				Signal: req.Signal, Msg: msg, Raw: raw, Headers: marker,
-				Items: res.Items, Request: flow.NewRequest(req.Signal, "composer", "", "", len(raw), res.Items),
-			}))
-		}
 		a.Seq = i
 		res.Attempts = append(res.Attempts, a)
+	}
+	if req.chain != nil {
+		res.Steps = req.chain.Status()
 	}
 	s.mu.Lock()
 	s.results = append(s.results, res)
@@ -149,6 +150,63 @@ func (s *Sender) Send(ctx context.Context, req SendRequest) (*Result, error) {
 	}
 	s.mu.Unlock()
 	return res, nil
+}
+
+// once builds and sends attempt number i. The first attempt fills in
+// the description of the request in res.
+func (s *Sender) once(
+	ctx context.Context, req *SendRequest, i int, dest config.Destination, res *Result, marker map[string][]string,
+) (Attempt, error) {
+	msg, err := edited(*req, i)
+	if err != nil {
+		return Attempt{}, err
+	}
+	in := model.CountItems(msg)
+	msg, raw, err := finish(*req, msg) //nolint:contextcheck // the OTTL chain takes no context
+	if errors.Is(err, ErrAllDropped) {
+		if i == 1 {
+			res.ItemsIn = in
+		}
+		return Attempt{Destination: res.Target, State: flow.StateDropped, Error: err.Error()}, nil
+	}
+	if err != nil {
+		return Attempt{}, err
+	}
+	items := model.CountItems(msg)
+	if i == 1 {
+		body, _ := otlpjson.Marshal(msg)
+		res.Body, res.Bytes, res.Items = string(body), len(raw), items
+		if req.chain != nil {
+			res.ItemsIn = in
+		}
+		if req.Route == "direct" {
+			res.URL, res.Headers, res.Reproduce = describe(dest, req.Signal, msg, marker)
+		}
+	}
+	if req.Route == routeProxy {
+		return s.viaProxy(ctx, req.Signal, msg, raw, marker), nil
+	}
+	return attempt(forwarder.SendOnce(ctx, dest, &forwarder.Payload{
+		Signal: req.Signal, Msg: msg, Raw: raw, Headers: marker,
+		Items: items, Request: flow.NewRequest(req.Signal, "composer", "", "", len(raw), items),
+	})), nil
+}
+
+// Prepare compiles the custom steps once. Call it after the route is set.
+func (req *SendRequest) Prepare() error {
+	if len(req.Processors) == 0 {
+		req.chain = nil
+		return nil
+	}
+	if req.Route == routeProxy {
+		return errors.New(`custom steps (processors) need route "direct"; the proxy route uses the live steps`)
+	}
+	ch, err := transform.Compile(req.Processors)
+	if err != nil {
+		return err
+	}
+	req.chain = ch
+	return nil
 }
 
 func (req *SendRequest) normalize() error {
@@ -170,7 +228,7 @@ func (req *SendRequest) normalize() error {
 	if req.Route != "direct" && req.Route != routeProxy {
 		return errors.New(`route must be "direct" or "proxy"`)
 	}
-	return nil
+	return req.Prepare()
 }
 
 // target resolves where a direct send goes; a proxy send has none.
@@ -193,19 +251,43 @@ func ResolveTarget(p *pipeline.Pipeline, t Target) (config.Destination, error) {
 	return d, nil
 }
 
-// build resolves the placeholders for send number i and applies the edits.
+// build resolves the placeholders for send number i, applies the edits
+// and runs the custom steps.
 func build(req SendRequest, i int) (msg proto.Message, raw []byte, err error) {
-	text, err := Resolve(req.OTLP, i, time.Now())
-	if err != nil {
+	if msg, err = edited(req, i); err != nil {
 		return nil, nil, err
 	}
-	msg = model.NewRequest(req.Signal)
+	return finish(req, msg)
+}
+
+// edited resolves the placeholders for send number i and applies the edits.
+func edited(req SendRequest, i int) (proto.Message, error) {
+	text, err := Resolve(req.OTLP, i, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	msg := model.NewRequest(req.Signal)
 	if err := otlpjson.Unmarshal([]byte(text), msg); err != nil {
-		return nil, nil, fmt.Errorf("request is not valid OTLP/JSON for %s: %w", req.Signal, err)
+		return nil, fmt.Errorf("request is not valid OTLP/JSON for %s: %w", req.Signal, err)
 	}
 	Apply(msg, req.Edits)
+	return msg, nil
+}
+
+// finish runs the custom steps (if any) and encodes the request.
+func finish(req SendRequest, msg proto.Message) (out proto.Message, raw []byte, err error) {
 	raw, err = proto.Marshal(msg)
-	return msg, raw, err
+	if err != nil || req.chain == nil || !req.chain.Active(req.Signal) {
+		return msg, raw, err
+	}
+	out, outRaw, err := req.chain.Apply(req.Signal, msg, raw)
+	if err != nil {
+		return nil, nil, fmt.Errorf("custom steps: %w", err)
+	}
+	if out == nil {
+		return nil, nil, ErrAllDropped
+	}
+	return out, outRaw, nil
 }
 
 func attempt(o forwarder.Outcome) Attempt {

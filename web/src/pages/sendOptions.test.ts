@@ -23,4 +23,19 @@ describe("send options", () => {
     expect(targetText(o)).toBe("the proxy pipeline (all destinations)");
     expect(sendBody(ed, o)).not.toHaveProperty("target");
   });
+
+  it("sends the custom steps only on the direct route", () => {
+    const steps = [
+      {
+        name: "f",
+        type: "filter" as const,
+        signal: "traces" as const,
+        conditions: ["1 == 1", " "],
+      },
+    ];
+    const o = { ...defaultOptions(false), dest: "prod", steps };
+    expect(sendBody(ed, o)).toMatchObject({ processors: [{ name: "f", conditions: ["1 == 1"] }] });
+    expect(sendBody(ed, { ...o, route: "proxy" })).not.toHaveProperty("processors");
+    expect(sendBody(ed, { ...o, steps: [] })).not.toHaveProperty("processors");
+  });
 });

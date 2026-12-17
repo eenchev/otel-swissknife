@@ -78,6 +78,8 @@ The proxy runs the draft steps of that signal on the 50 newest items, one item a
 
 A line above the table counts the results. The **Attribute changes** column shows each attribute of the item or of its resource that the draft added (+), changed (~) or removed (−). Point to a change to see the old value.
 
+To send one request through a draft chain to a backend, use the custom steps of the Composer. See [edit, resend and compose](resend-and-composer.md#custom-steps).
+
 ## Errors
 
 If a statement or condition fails on an item, the proxy keeps the item and counts the error. The proxy also shows the last error message. This is the same as `error_mode: ignore` in the Collector.

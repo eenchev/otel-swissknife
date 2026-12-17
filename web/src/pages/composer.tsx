@@ -12,6 +12,7 @@ import type { DestStatus, SendResult, Signal } from "../lib/types";
 import { SIGNALS, isSignal } from "../lib/types";
 import type { SendOptions } from "./sendOptions";
 import { SendOptionsCard, defaultOptions, sendBody, targetText } from "./sendOptions";
+import { ComposerSteps } from "./composerSteps";
 import { LoadCard } from "./load";
 import { Sends } from "./sends";
 
@@ -247,6 +248,14 @@ export function Composer({ live }: { live: boolean }): JSX.Element {
     <div class="split">
       <div class="stack">
         <EditorCard ed={ed} setEd={setEd} setError={setError} />
+        <ComposerSteps
+          steps={opts.steps}
+          setSteps={(steps) => {
+            setOpts({ ...opts, steps });
+          }}
+          signal={ed.signal}
+          direct={opts.route === "direct"}
+        />
         <SendOptionsCard opts={opts} setOpts={setOpts} dests={dests?.destinations ?? []}>
           <ErrorBanner text={error} />
           <div class="inline" style={{ marginTop: "12px" }}>

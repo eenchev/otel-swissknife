@@ -1,5 +1,6 @@
 // Shapes of the JSON the proxy's API returns (internal/api).
 import type { Batch, BatchInfo } from "./batchTypes";
+import type { StepStatus } from "./processors";
 
 export const SIGNALS = ["traces", "metrics", "logs", "profiles"] as const;
 export type Signal = (typeof SIGNALS)[number];
@@ -310,6 +311,8 @@ export interface SendResult {
   headers?: Record<string, string>;
   reproduce?: string;
   body: string;
+  items_in?: number; // before the custom steps
+  steps?: StepStatus[];
 }
 
 interface DiffLine {

@@ -15,6 +15,7 @@
 | [profiles](profiles/config.yaml) | Receives OTLP profiles, sends them to a backend that accepts profiles, and captures the profiles that have a frame of one function. |
 | [bundles](bundles/bundle.sh) | Exports a redacted capture bundle from one proxy and imports it into another proxy. |
 | [capture-diff](capture-diff/diff.sh) | Compares the live tail before and after a time, for example a deploy: missing and new attributes, and changed cardinality. |
+| [composer-steps](composer-steps/send.sh) | Sends a Composer template to one destination through a custom filter and transform, for this send only. |
 | [span-metrics](span-metrics/preview.sh) | Previews the metrics of the Collector spanmetrics connector on the traces live tail, with an extra dimension. |
 | [limits](limits/config.yaml) | Flags data over the limits of Grafana Mimir and Loki before they reject it. |
 | [storage](storage/config.yaml) | Keeps captures across restarts in an S3-compatible bucket, with retention caps. |

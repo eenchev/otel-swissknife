@@ -101,7 +101,7 @@ function Examples(props: { type: StepType; add: (line: string) => void }): JSX.E
   );
 }
 
-function StepCard(props: StepProps): JSX.Element {
+export function StepCard(props: StepProps): JSX.Element {
   const { p, status: st, contexts, onChange } = props;
   const filter = p.type === "filter";
   const text = (filter ? p.conditions : p.statements) ?? [];
