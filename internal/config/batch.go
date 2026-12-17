@@ -23,7 +23,7 @@ const (
 	BatchDefaultBytes = ByteSize(4 << 20)
 	BatchMinBytes     = ByteSize(1 << 10)
 	BatchMaxBytes     = ByteSize(64 << 20)
-	BatchDefaultWait  = Duration(200 * time.Millisecond)
+	BatchDefaultWait  = Duration(500 * time.Millisecond)
 	BatchMinWait      = Duration(time.Millisecond)
 	BatchMaxWait      = Duration(time.Minute)
 )
