@@ -22,6 +22,8 @@ follow when they have lines.
   boxes.
 - A sender with no known agent shows its address; the load generator is
   "synthetic data (load generator)".
+- Shareable links: the URL keeps the capture, the search and the open item.
+  "Copy link to this item" is in the "⋯" menu of the item.
 - Command palette: ⌘K (Mac) or Ctrl+K (Linux, Windows) finds a page, a view,
   a lens or an action, and opens a pasted trace id.
 - The Pause button is green while the pages refresh and red while they are

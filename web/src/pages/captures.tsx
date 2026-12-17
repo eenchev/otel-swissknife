@@ -8,7 +8,7 @@ import { api } from "../lib/api";
 import { openInComposer } from "../lib/compose";
 import { describeFilter, describeSampling } from "../lib/filters";
 import { fmtNum } from "../lib/format";
-import { usePoll } from "../lib/hooks";
+import { replaceQuery, usePoll } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
 import { ImportBundle, importedText } from "./bundle";
 import { CaptureForm } from "./captureForm";
@@ -195,6 +195,16 @@ function EditForm(props: {
   );
 }
 
+// useCaptureInURL keeps the chosen capture in the URL, for a shared link.
+function useCaptureInURL(cur: CaptureInfo | undefined, tail: string): void {
+  const id = cur?.id;
+  useEffect(() => {
+    if (id) {
+      replaceQuery({ capture: id === tail ? null : id });
+    }
+  }, [id, tail]);
+}
+
 export function Captures(props: {
   signal: Signal;
   initial: string | null;
@@ -216,6 +226,7 @@ export function Captures(props: {
   }, [initial, tail]);
   const list = caps?.captures ?? [];
   const cur = list.find((c) => c.id === sel) ?? list[0];
+  useCaptureInURL(cur, tail);
   return (
     <div class="stack">
       <ErrorBanner text={err} />

@@ -1,12 +1,12 @@
 // The item browser of a capture: search, a table and the selected item.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 
 import { useDetailWidth } from "../components/resizer";
 import { Check, ErrorBanner, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtNum, fmtTime, show } from "../lib/format";
-import { inputValue, useDebounced, usePoll } from "../lib/hooks";
+import { hashQuery, inputValue, replaceQuery, useDebounced, usePoll } from "../lib/hooks";
 import type { Attrs, CaptureInfo, CapturedItem, ItemPage, Signal } from "../lib/types";
 import { ItemDetail } from "./itemDetail";
 import { SelectionBar } from "./itemSelection";
@@ -300,6 +300,32 @@ function DetailCard(props: {
   );
 }
 
+// fromURL is the search of a shared link, or an empty search.
+function fromURL(trace?: string): Query {
+  const p = hashQuery();
+  return {
+    q: p.get("q") ?? "",
+    status: p.get("status") ?? "",
+    errorsOnly: p.get("errors") === "1",
+    traceId: trace ?? "",
+  };
+}
+
+// useShareable keeps the search and the open item in the URL, so that the
+// URL is a link to this exact item.
+function useShareable(f: Query, sel: CapturedItem | null): void {
+  const item = sel ? String(sel.seq) : null;
+  useEffect(() => {
+    replaceQuery({
+      q: f.q,
+      status: f.status,
+      errors: f.errorsOnly ? "1" : null,
+      trace: f.traceId,
+      item,
+    });
+  }, [f.q, f.status, f.errorsOnly, f.traceId, item]);
+}
+
 // usePicked holds the items picked with the checkboxes, by seq.
 function usePicked(): [Set<number>, (seqs: number[], on: boolean) => void, () => void] {
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -324,13 +350,10 @@ export function ItemBrowser(props: {
   live: boolean;
 }): JSX.Element {
   const { capture, signal, live } = props;
-  const [f, setF] = useState<Query>({
-    q: "",
-    status: "",
-    errorsOnly: false,
-    traceId: props.trace ?? "",
-  });
+  const [f, setF] = useState<Query>(() => fromURL(props.trace));
   const [open, setOpen] = useState<CapturedItem | null>(null);
+  // The item of a shared link: opened once the list has it.
+  const [wanted] = useState(() => Number(hashQuery().get("item")) || 0);
   const [follow, setFollow] = useState(true);
   const q = useDebounced(f.q, 300);
   const query = { ...f, q };
@@ -345,7 +368,10 @@ export function ItemBrowser(props: {
   };
   const [frozen, setFrozen] = useState<CapturedItem[] | null>(null);
   const items = frozen ?? page?.items ?? [];
-  const sel = open ? (items.find((r) => r.seq === open.seq) ?? open) : null;
+  const sel = open
+    ? (items.find((r) => r.seq === open.seq) ?? open)
+    : (items.find((r) => r.seq === wanted) ?? null);
+  useShareable(query, sel);
   const [picked, pick, clearPicked] = usePicked();
   const [split, handle] = useDetailWidth();
   return (
