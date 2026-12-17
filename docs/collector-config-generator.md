@@ -30,7 +30,7 @@ Set these variables before you start the Collector. A note lists the variables o
 | `receivers.grpc`, `receivers.http` | `otlp` receiver with the `grpc` and `http` protocols, and the same request size limit |
 | `receivers.arrow` | `otelarrow` receiver |
 | `receivers.jaeger_compact`, `receivers.jaeger_binary` | `jaeger` receiver with `thrift_compact` and `thrift_binary` |
-| `receivers.kafka` | `kafka` receiver with one topic and encoding for each signal |
+| `receivers.kafka` | `kafka` receiver with a `topics` list and an encoding for each signal |
 | `processors` with `type: transform` | `transform/<name>` processor, `error_mode: ignore`, with the context of the step |
 | `processors` with `type: filter` | `filter/<name>` processor, `error_mode: ignore` |
 | `sampling.head` | `probabilistic_sampler` processor |
@@ -38,7 +38,7 @@ Set these variables before you start the Collector. A note lists the variables o
 | destination `batch` | `batch/<destination>` processor |
 | OTLP/gRPC destination | `otlp/<name>` exporter |
 | OTLP/HTTP destination | `otlphttp/<name>` exporter (`encoding: json` for `http/json`) |
-| destination with `loadbalance` | `loadbalancing/<name>` exporter with a static or DNS resolver |
+| destination with `loadbalance` | `loadbalancing/<name>` exporter with a static or DNS resolver. Routing by trace ID has no `routing_key`: traces then go by trace ID, metrics and logs by service. |
 | `type: arrow` destination | `otelarrow/<name>` exporter |
 | `type: kafka` destination | `kafka/<name>` exporter |
 | `type: blackhole` destination | `nop/<name>` exporter |
@@ -63,6 +63,8 @@ When the destinations of a signal batch in different ways, the generator adds a 
 The `profiles` pipeline needs a feature gate. Start the Collector with `--feature-gates=service.profilesSupport`.
 
 When no destination is enabled, all pipelines send to the `debug` exporter.
+
+The configs of all examples in `examples/` pass `otelcol-contrib validate` of Collector contrib 0.167.0. Other Collector versions can have other settings. Run `otelcol-contrib validate --config=<file>` before you use the config.
 
 ## Notes
 

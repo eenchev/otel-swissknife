@@ -195,11 +195,10 @@ func (g *gen) loadBalancing(d *config.Destination) map[string]any {
 	case "service":
 		m["routing_key"] = "service"
 	case "round_robin":
-		m["routing_key"] = "traceID"
 		g.note("Destination %q spreads requests round robin: the loadbalancing exporter routes by trace ID.", d.Name)
-	default:
-		m["routing_key"] = "traceID"
 	}
+	// With no routing_key, traces route by trace ID and metrics and logs by
+	// service: the Collector refuses routing_key traceID for metrics.
 	if d.Protocol != config.ProtocolGRPC {
 		g.note("Destination %q load balances over HTTP: the loadbalancing exporter sends OTLP/gRPC.", d.Name)
 	}
