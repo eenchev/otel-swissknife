@@ -63,19 +63,20 @@ export function offItem(kind: string): OffItem {
   };
 }
 
-// OffReceivers lists, in one card, what the config file does not turn on.
+// OffReceivers lists what the config file does not turn on, in a closed
+// section: features that are off stay out of sight.
 export function OffReceivers({ kinds }: { kinds: string[] }): JSX.Element | null {
   if (kinds.length === 0) {
     return null;
   }
   return (
-    <div class="card flush">
-      <div class="head">
+    <details class="card flush off-list">
+      <summary class="head">
         <h3>
-          Not in the config file
+          Off in the config file ({kinds.length})
           <Help doc="configuration.md">To use one, add its setting to the config file.</Help>
         </h3>
-      </div>
+      </summary>
       <table>
         <tbody>
           {kinds.map((k) => {
@@ -95,7 +96,7 @@ export function OffReceivers({ kinds }: { kinds: string[] }): JSX.Element | null
           })}
         </tbody>
       </table>
-    </div>
+    </details>
   );
 }
 

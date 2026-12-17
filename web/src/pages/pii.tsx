@@ -107,7 +107,7 @@ export function PII(props: { signal: Signal; live: boolean }): JSX.Element {
       </div>
       {msg && (
         <div class={`banner ${msg.error ? "error" : ""}`}>
-          {msg.text} <a href="#/processors">Open Transforms</a>
+          {msg.text} <a href="#/pipeline?stage=transforms">Open Transforms</a>
         </div>
       )}
       {rep.findings.length === 0 ? (

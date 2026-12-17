@@ -22,6 +22,13 @@ follow when they have lines.
   boxes.
 - A sender with no known agent shows its address; the load generator is
   "synthetic data (load generator)".
+- One **Pipeline** page: receivers → transforms → sampling → destinations,
+  each with its state. Click a stage to edit it.
+- One **Send** tool with three modes: send once, resend, load generator.
+- Batching and fault injection of a destination are in an "Advanced"
+  section. The receivers that are off are in a closed section.
+- The cursor line of the charts is dotted, and shows at the same time on all
+  charts of the page.
 - Select items with checkboxes, then edit and resend them or export them as
   JSONL.
 - Drag the handle next to the item detail to change its width.

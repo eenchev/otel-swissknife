@@ -6,7 +6,7 @@ The test sends no telemetry. For an OTLP destination, it sends one **empty** exp
 
 ## Run a test
 
-- In **Destinations**, click **Test** on a destination.
+- In **Pipeline** → **Destinations**, click **Test** on a destination.
 - In the destination form, click **Test connection**.
 - With the API: `POST /api/v1/destinations/{name}/test`.
 

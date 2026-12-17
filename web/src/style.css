@@ -733,6 +733,7 @@ label.check {
 .chart .cross {
   stroke: var(--text-muted);
   stroke-width: 1;
+  stroke-dasharray: 2 3;
 }
 .chart .marker {
   fill: var(--series-1);
@@ -1336,4 +1337,55 @@ td.pick {
   from {
     opacity: 0;
   }
+}
+
+/* The Pipeline page: the stages as one flow, the chosen stage raised. */
+.pipeline-stages {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.pipeline-stages .stage {
+  flex: 1 1 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition:
+    border-color var(--motion),
+    background var(--motion);
+}
+.pipeline-stages .stage:hover {
+  border-color: var(--accent);
+}
+.pipeline-stages .stage.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.pipeline-stages .hint.bad {
+  color: var(--bad);
+}
+.stage-arrow {
+  align-self: center;
+  color: var(--text-muted);
+}
+
+/* A closed section of rarely used fields. */
+details.advanced {
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-2);
+}
+details.advanced > summary,
+details.off-list > summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+details.off-list > summary {
+  list-style: none;
 }

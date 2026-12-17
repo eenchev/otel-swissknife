@@ -1,6 +1,6 @@
 // Single-series line + area over time with a crosshair tooltip.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 
 import { fmtNum } from "../lib/format";
 import type { HistoryPoint } from "../lib/types";
@@ -110,10 +110,37 @@ function Axes({ g, h, span }: { g: Geometry; h: number; span: number }): JSX.Ele
   );
 }
 
+// The cursor of one chart shows on all charts of the page, at the same
+// time. Only the chart under the pointer shows the tooltip. A window event
+// carries the time (null when the pointer leaves).
+const CURSOR = "osk-chart-cursor";
+
+/** publishCursor tells the other charts the time under the pointer. */
+export function publishCursor(t: number | null): void {
+  window.dispatchEvent(new CustomEvent<number | null>(CURSOR, { detail: t }));
+}
+
+/** useSharedCursor is the time that a chart on the page has under the pointer. */
+export function useSharedCursor(): number | null {
+  const [t, setT] = useState<number | null>(null);
+  useEffect(() => {
+    const on = (e: Event): void => {
+      setT((e as CustomEvent<number | null>).detail);
+    };
+    window.addEventListener(CURSOR, on);
+    return () => {
+      window.removeEventListener(CURSOR, on);
+    };
+  }, []);
+  return t;
+}
+
 export function TimeChart(props: Props): JSX.Element {
   const { unit, height = 160, compact = false, label } = props;
   const [hover, setHover] = useState<number | null>(null);
+  const shared = useSharedCursor();
   const points = props.points.slice(0, -1); // the current second is still filling up
+  const si = shared === null ? -1 : points.findIndex((p) => p.t === shared);
   const vals = points.map(props.value);
   const g = geometry(vals, height, compact);
   const { line, area } = paths(vals, g);
@@ -121,7 +148,9 @@ export function TimeChart(props: Props): JSX.Element {
     const r = (e.currentTarget as SVGElement).getBoundingClientRect();
     const px = ((e.clientX - r.left) / r.width) * W;
     const i = Math.round(((px - g.padL) / (W - g.padL - g.padR)) * g.n);
-    setHover(Math.max(0, Math.min(vals.length - 1, i)));
+    const at = Math.max(0, Math.min(vals.length - 1, i));
+    setHover(at);
+    publishCursor(points[at]?.t ?? null);
   };
   const hv = hover === null ? undefined : vals[hover];
   const hp = hover === null ? undefined : points[hover];
@@ -132,11 +161,15 @@ export function TimeChart(props: Props): JSX.Element {
         onMouseMove={onMove}
         onMouseLeave={() => {
           setHover(null);
+          publishCursor(null);
         }}
       >
         {!compact && <Axes g={g} h={height} span={points.length} />}
         <path class="area" d={area} />
         <path class="line" d={line} />
+        {hover === null && si >= 0 && (
+          <line class="cross" x1={g.x(si)} x2={g.x(si)} y1={g.padT} y2={height - g.padB} />
+        )}
         {hover !== null && hv !== undefined && (
           <>
             <line class="cross" x1={g.x(hover)} x2={g.x(hover)} y1={g.padT} y2={height - g.padB} />

@@ -22,7 +22,7 @@ destination_stats:
 
 ## The UI
 
-Open **Destinations**. The **Latency, payload and batch size** table shows these values for each destination:
+Open **Pipeline** → **Destinations**. The **Latency, payload and batch size** table shows these values for each destination:
 
 - The p50, p95 and p99 percentiles.
 - The quantity of values.

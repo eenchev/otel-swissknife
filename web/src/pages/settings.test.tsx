@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
 
 import type { ConfigFile } from "../lib/types";
-import { ConfigFileCard, Settings } from "./settings";
+import { ConfigFileCard, Receivers } from "./settings";
 
 function file(p: Partial<ConfigFile>): ConfigFile {
   return {
@@ -132,7 +132,7 @@ describe("Settings", () => {
         return Promise.resolve(new Response(JSON.stringify(body)));
       }),
     );
-    render(<Settings live={false} />);
+    render(<Receivers live={false} />);
     const input = await screen.findByDisplayValue("32");
     fireEvent.input(input, { target: { value: "8" } });
     fireEvent.click(screen.getByText("Apply & restart"));

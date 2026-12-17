@@ -1,6 +1,6 @@
 # Edit, resend and compose
 
-The **Composer** makes an OTLP request, sends it to a backend and shows exactly what occurred. **Edit & resend** opens captured data in the Composer. The proxy never changes the captured data or the live flow. Each send is a new, separate request.
+The **Composer** (the **Send** page, modes **Send once** and **Resend**) makes an OTLP request, sends it to a backend and shows exactly what occurred. **Edit & resend** opens captured data in the Composer. The proxy never changes the captured data or the live flow. Each send is a new, separate request.
 
 ## Start points
 
