@@ -30,6 +30,10 @@ follow when they have lines.
   boxes.
 - A sender with no known agent shows its address; the load generator is
   "synthetic data (load generator)".
+- Performance: the item list renders only the rows near the view, and
+  "Load 200 older items" adds older pages. Send, Pipeline, Settings, Agents
+  and the Collector page load their code on first open (first load 140 KB
+  instead of 204 KB). A `bench` CI job runs the Go benchmarks (`make bench`).
 - Fix: a shared link to an item lost the item when the page loaded again.
   The page now loads the item from the capture, also when it is not on the
   first page of the list.

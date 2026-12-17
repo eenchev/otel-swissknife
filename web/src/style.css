@@ -1595,3 +1595,24 @@ a.btn.on {
   border-radius: var(--radius);
   padding: 6px 10px;
 }
+
+/* A long item list scrolls in its own box, so that only the rows near the
+   view render. The header stays on top. */
+.table-wrap.virtual {
+  max-height: calc(100vh - 260px);
+  min-height: 320px;
+  overflow: auto;
+}
+.table-wrap.virtual thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-1);
+}
+.table-wrap.virtual tbody td {
+  white-space: nowrap;
+}
+tr.spacer td {
+  padding: 0;
+  border: 0;
+}

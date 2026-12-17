@@ -3,14 +3,12 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { useDetailWidth } from "../components/resizer";
-import { Check, ErrorBanner, Pill } from "../components/ui";
+import { Check, ErrorBanner } from "../components/ui";
 import { api } from "../lib/api";
-import { fmtTime } from "../lib/format";
-import { rowKey } from "../lib/keys";
 import { hashQuery, inputValue, replaceQuery, useDebounced, usePoll } from "../lib/hooks";
 import type { CaptureInfo, CapturedItem, ItemPage, Signal } from "../lib/types";
-import { type Column, backend, columnsOf } from "./itemColumns";
 import { ItemDetail } from "./itemDetail";
+import { ItemTable } from "./itemTable";
 import { SelectionBar } from "./itemSelection";
 import { StatusSelect } from "./requests";
 
@@ -21,8 +19,11 @@ interface Query {
   traceId: string;
 }
 
-function itemsPath(id: string, f: Query): string {
+function itemsPath(id: string, f: Query, before = 0): string {
   const p = new URLSearchParams({ limit: "200" });
+  if (before) {
+    p.set("before", String(before));
+  }
   if (f.q) {
     p.set("q", f.q);
   }
@@ -36,133 +37,6 @@ function itemsPath(id: string, f: Query): string {
     p.set("trace_id", f.traceId);
   }
   return `/captures/${id}/items?${p.toString()}`;
-}
-
-function ItemRow(props: {
-  r: CapturedItem;
-  cols: readonly Column[];
-  selected: boolean;
-  picked: boolean;
-  onOpen: (r: CapturedItem) => void;
-  onPick: (seqs: number[], on: boolean) => void;
-}): JSX.Element {
-  const { r } = props;
-  const [state, text] = backend(r);
-  return (
-    <tr
-      class={props.selected ? "clickable selected" : "clickable"}
-      tabIndex={0}
-      aria-selected={props.selected}
-      onClick={() => {
-        props.onOpen(r);
-      }}
-      onKeyDown={(e) => {
-        rowKey(e, () => {
-          props.onOpen(r);
-        });
-      }}
-    >
-      <td
-        class="pick"
-        onClick={(e) => {
-          e.stopPropagation();
-        }}
-      >
-        <input
-          type="checkbox"
-          aria-label="Select"
-          checked={props.picked}
-          onChange={(e) => {
-            props.onPick([r.seq], (e.target as HTMLInputElement).checked);
-          }}
-        />
-      </td>
-      <td class="mono">{fmtTime(r.captured)}</td>
-      <td class="small trunc">{r.service ?? "–"}</td>
-      {props.cols.map(([l, f]) => {
-        const v = f(r);
-        return (
-          <td
-            key={l}
-            class={l === "Attributes" ? "small trunc attrs" : "small trunc"}
-            title={v}
-            style={r.error ? { color: "var(--bad)" } : undefined}
-          >
-            {v}
-          </td>
-        );
-      })}
-      <td>
-        <Pill state={state}>{text}</Pill>
-      </td>
-    </tr>
-  );
-}
-
-function ItemTable(props: {
-  items: CapturedItem[];
-  signal: Signal;
-  sel: number | undefined;
-  onOpen: (r: CapturedItem) => void;
-  picked: Set<number>;
-  onPick: (seqs: number[], on: boolean) => void;
-  // onHover lets the list stay still while the pointer is on it, so that
-  // a click opens the row that the user sees.
-  onHover: (inside: boolean) => void;
-}): JSX.Element {
-  const cols = columnsOf(props.signal);
-  return (
-    <div
-      class="table-wrap"
-      onMouseEnter={() => {
-        props.onHover(true);
-      }}
-      onMouseLeave={() => {
-        props.onHover(false);
-      }}
-    >
-      <table>
-        <thead>
-          <tr>
-            <th class="pick">
-              <input
-                type="checkbox"
-                aria-label="Select all shown"
-                checked={
-                  props.items.length > 0 && props.items.every((r) => props.picked.has(r.seq))
-                }
-                onChange={(e) => {
-                  props.onPick(
-                    props.items.map((r) => r.seq),
-                    (e.target as HTMLInputElement).checked,
-                  );
-                }}
-              />
-            </th>
-            <th>Received</th>
-            <th>Service</th>
-            {cols.map(([l]) => (
-              <th key={l}>{l}</th>
-            ))}
-            <th>Backend</th>
-          </tr>
-        </thead>
-        <tbody>
-          {props.items.map((r) => (
-            <ItemRow
-              key={r.seq}
-              r={r}
-              cols={cols}
-              selected={props.sel === r.seq}
-              picked={props.picked.has(r.seq)}
-              onOpen={props.onOpen}
-              onPick={props.onPick}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
 }
 
 function Toolbar(props: {
@@ -292,6 +166,58 @@ function useSharedItem(capture: string, open: (r: CapturedItem) => void): boolea
   return pending;
 }
 
+function OlderButton(props: {
+  older: ReturnType<typeof useOlder>;
+  shown: number;
+}): JSX.Element | null {
+  const { older } = props;
+  if (!older.next) {
+    return null;
+  }
+  return (
+    <div class="inline" style={{ padding: "10px 16px" }}>
+      <button class="ghost" disabled={older.busy} onClick={older.more}>
+        Load 200 older items
+      </button>
+      <span class="hint">{props.shown} shown</span>
+    </div>
+  );
+}
+
+/**
+ * useOlder adds older pages of items to the newest page, which the poll
+ * keeps current. A new capture or search starts again from the newest page.
+ */
+export function useOlder(
+  capture: string,
+  f: Query,
+  page: ItemPage | null,
+): { items: CapturedItem[]; next: number; busy: boolean; more: () => void } {
+  const key = [capture, f.q, f.status, f.errorsOnly, f.traceId].join("|");
+  const [state, setState] = useState<{ key: string; items: CapturedItem[]; next: number }>({
+    key,
+    items: [],
+    next: 0,
+  });
+  const [busy, setBusy] = useState(false);
+  const cur = state.key === key ? state : { key, items: [], next: 0 };
+  const newest = page?.items ?? [];
+  const last = newest.at(-1)?.seq ?? Infinity;
+  const items = [...newest, ...cur.items.filter((r) => r.seq < last)];
+  const next = cur.items.length ? cur.next : (page?.next_before ?? 0);
+  const more = (): void => {
+    setBusy(true);
+    void api<ItemPage>(itemsPath(capture, f, next))
+      .then((p) => {
+        setState({ key, items: [...cur.items, ...p.items], next: p.next_before ?? 0 });
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+  return { items, next, busy, more };
+}
+
 // usePicked holds the items picked with the checkboxes, by seq.
 function usePicked(): [Set<number>, (seqs: number[], on: boolean) => void, () => void] {
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -333,7 +259,8 @@ export function ItemBrowser(props: {
     setF({ ...f, ...p });
   };
   const [frozen, setFrozen] = useState<CapturedItem[] | null>(null);
-  const items = frozen ?? page?.items ?? [];
+  const older = useOlder(capture.id, query, page);
+  const items = frozen ?? older.items;
   const sel = open ? (items.find((r) => r.seq === open.seq) ?? open) : null;
   useShareable(query, sel, pending);
   const [picked, pick, clearPicked] = usePicked();
@@ -370,11 +297,7 @@ export function ItemBrowser(props: {
             }}
           />
         )}
-        {page?.next_before ? (
-          <div class="hint" style={{ padding: "10px 16px" }}>
-            Showing the newest 200. Narrow the search to see older items.
-          </div>
-        ) : null}
+        <OlderButton older={older} shown={items.length} />
       </div>
       {handle}
       <DetailCard
