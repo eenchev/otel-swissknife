@@ -45,7 +45,7 @@ By default, the UI listens only on localhost (`127.0.0.1:8080`), because a perso
 
 ## API
 
-- `GET /api/v1/receivers`, `PUT /api/v1/receivers/{kind}` (the address cannot change), `POST /api/v1/receivers/{kind}/{enable|disable}`
+- `GET /api/v1/receivers`, `PUT /api/v1/receivers/{kind}` (the address cannot change; a body without `listen` keeps it), `POST /api/v1/receivers/{kind}/{enable|disable}`
 - `GET /api/v1/destinations`, `POST /api/v1/destinations` (black hole only), `PUT` and `DELETE /api/v1/destinations/{name}` (the identity cannot change), `POST /api/v1/destinations/{name}/{enable|disable|test}`, `GET /api/v1/destinations/{name}/batches` (see [Compression and batching](batching.md))
 - `GET /api/v1/arrow`, `DELETE /api/v1/arrow`: the Arrow and the OTLP sizes of the OTel Arrow receiver and destinations (see [OTel Arrow](arrow.md))
 - `GET /api/v1/opamp/agents`, `GET /api/v1/opamp/agents/{id}`, `PUT /api/v1/opamp/agents/{id}/config`, `POST /api/v1/opamp/agents/{id}/restart`: the OpAMP agents, a remote config and a restart (see [OpAMP agents](opamp.md))

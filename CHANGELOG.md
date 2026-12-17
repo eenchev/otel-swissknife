@@ -135,6 +135,10 @@ follow when they have lines.
 
 ### Fixed
 
+- `PUT /api/v1/receivers/{kind}` (and the MCP tool `update_receiver`) without
+  `listen` keeps the address. Before, it failed with "endpoints come from the
+  config file".
+- A bad item number in `GET /captures/{id}/items/{seq}` gives a clear message.
 - "Load 200 older items" shows an error when the older page does not load.
 - The arrow of a drop-down list is inside its border, with space around it.
 
