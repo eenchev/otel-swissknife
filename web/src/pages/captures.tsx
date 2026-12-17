@@ -15,6 +15,7 @@ const ITEM_NOUN: Record<Signal, string> = {
   traces: "spans",
   metrics: "data points",
   logs: "log records",
+  profiles: "profiles",
 };
 import { ItemBrowser } from "./items";
 import { ReplayPanel } from "./replay";

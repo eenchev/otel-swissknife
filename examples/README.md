@@ -11,6 +11,7 @@
 | [kafka](kafka/config.yaml) | Reads OTLP from Kafka topics, forwards it to a backend and writes a copy to other Kafka topics. |
 | [arrow](arrow/config.yaml) | Receives OTel Arrow streams and sends a copy over OTel Arrow. The UI compares the Arrow size with the OTLP size of the same data. |
 | [tail-sampling](tail-sampling/config.yaml) | Forwards a part of the traces with head and tail sampling. [policies.yaml](tail-sampling/policies.yaml) has policies to test in the tail-sampling simulator. |
+| [profiles](profiles/config.yaml) | Receives OTLP profiles, sends them to a backend that accepts profiles, and captures the profiles that have a frame of one function. |
 | [limits](limits/config.yaml) | Flags data over the limits of Grafana Mimir and Loki before they reject it. |
 | [storage](storage/config.yaml) | Keeps captures across restarts in an S3-compatible bucket, with retention caps. |
 | [mcp](mcp/mcp.yaml) | The MCP server as a sidecar, with bearer tokens, basic auth and mTLS to the proxy. [config.yaml](mcp/config.yaml) is the proxy side, with HTTPS and mTLS on the UI. |

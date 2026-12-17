@@ -8,10 +8,12 @@ import (
 
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
+	colprofilespb "go.opentelemetry.io/proto/otlp/collector/profiles/v1development"
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+	profilespb "go.opentelemetry.io/proto/otlp/profiles/v1development"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
@@ -20,15 +22,18 @@ import (
 )
 
 // View is a flat, read-only look at one OTLP item: a span, one metric data
-// point, or one log record, together with its resource and scope.
+// point, one log record or one profile, together with its resource and
+// scope.
 type View struct {
 	Signal   Signal
 	Resource *resourcepb.Resource
 	Scope    *commonpb.InstrumentationScope
-	// Name is what the name filter matches: span name, metric name, or the
-	// log body (event name when the body is empty).
+	// Name is what the name filter matches: span name, metric name, the
+	// log body (event name when the body is empty), or the profile's
+	// sample type and unit (cpu/nanoseconds).
 	Name string
-	// Type is the span kind, metric type or log severity class.
+	// Type is the span kind, metric type, log severity class or profile
+	// sample type.
 	Type string
 	// Error is true for spans with status ERROR and logs with severity >= ERROR.
 	Error bool
@@ -39,6 +44,9 @@ type View struct {
 	metric *metricspb.Metric
 	dp     any
 	log    *logspb.LogRecord
+	// profile and the dictionary of its request.
+	profile *profilespb.Profile
+	dict    *profilespb.ProfilesDictionary
 }
 
 // Service returns the resource's service.name, or "" if missing.
@@ -263,6 +271,8 @@ func (v *View) Item() map[string]any {
 		return dataPointMap(v.metric, v.dp)
 	case v.log != nil:
 		return logMap(v.log)
+	case v.profile != nil:
+		return v.profileMap()
 	}
 	return nil
 }
@@ -272,7 +282,7 @@ func spanMap(sp *tracepb.Span) map[string]any {
 	for _, e := range sp.GetEvents() {
 		events = append(events, map[string]any{
 			"name":        e.GetName(),
-			"time":        ts(e.GetTimeUnixNano()),
+			keyTime:       ts(e.GetTimeUnixNano()),
 			keyAttributes: AttrsToMap(e.GetAttributes()),
 		})
 	}
@@ -408,7 +418,7 @@ func temporality(t metricspb.AggregationTemporality) string {
 
 func logMap(lr *logspb.LogRecord) map[string]any {
 	return map[string]any{
-		"time":            ts(lr.GetTimeUnixNano()),
+		keyTime:           ts(lr.GetTimeUnixNano()),
 		"observed_time":   ts(lr.GetObservedTimeUnixNano()),
 		"severity_number": int32(lr.GetSeverityNumber()),
 		"severity_text":   lr.GetSeverityText(),
@@ -437,6 +447,8 @@ func (v *View) Timestamp() uint64 {
 			return t
 		}
 		return v.log.GetObservedTimeUnixNano()
+	case v.profile != nil:
+		return v.profile.GetTimeUnixNano()
 	}
 	if p, ok := v.dp.(point); ok {
 		return p.GetTimeUnixNano()
@@ -485,6 +497,7 @@ func (v *View) NumberValue() (float64, bool) {
 }
 
 const (
+	keyTime    = "time"
 	keyTraceID = "trace_id"
 	keySpanID  = "span_id"
 )
@@ -493,7 +506,7 @@ func exemplarList(exs []*metricspb.Exemplar) []map[string]any {
 	out := make([]map[string]any, 0, len(exs))
 	for _, e := range exs {
 		m := map[string]any{
-			"time":        ts(e.GetTimeUnixNano()),
+			keyTime:       ts(e.GetTimeUnixNano()),
 			keyTraceID:    hexID(e.GetTraceId()),
 			keySpanID:     hexID(e.GetSpanId()),
 			keyAttributes: AttrsToMap(e.GetFilteredAttributes()),
@@ -542,6 +555,8 @@ func BuildRequest(sig Signal, views []*View) proto.Message {
 		return buildTraces(views)
 	case Metrics:
 		return buildMetrics(views)
+	case Profiles:
+		return buildProfiles(views)
 	default:
 		return buildLogs(views)
 	}
@@ -699,6 +714,8 @@ func NewRequest(sig Signal) proto.Message {
 		return &coltracepb.ExportTraceServiceRequest{}
 	case Metrics:
 		return &colmetricspb.ExportMetricsServiceRequest{}
+	case Profiles:
+		return &colprofilespb.ExportProfilesServiceRequest{}
 	default:
 		return &collogspb.ExportLogsServiceRequest{}
 	}
@@ -719,10 +736,15 @@ func Merge(dst, src proto.Message) {
 		if s, ok := src.(*collogspb.ExportLogsServiceRequest); ok {
 			d.ResourceLogs = append(d.ResourceLogs, s.GetResourceLogs()...)
 		}
+	case *colprofilespb.ExportProfilesServiceRequest:
+		if s, ok := src.(*colprofilespb.ExportProfilesServiceRequest); ok {
+			mergeProfiles(d, s)
+		}
 	}
 }
 
-// CountItems returns the number of spans, data points or log records.
+// CountItems returns the number of spans, data points, log records or
+// profiles.
 func CountItems(msg proto.Message) int {
 	switch m := msg.(type) {
 	case *coltracepb.ExportTraceServiceRequest:
@@ -731,6 +753,8 @@ func CountItems(msg proto.Message) int {
 		return CountMetrics(m)
 	case *collogspb.ExportLogsServiceRequest:
 		return CountLogs(m)
+	case *colprofilespb.ExportProfilesServiceRequest:
+		return CountProfiles(m)
 	}
 	return 0
 }
@@ -744,6 +768,8 @@ func Walk(msg proto.Message, fn func(*View)) {
 		WalkMetrics(m, fn)
 	case *collogspb.ExportLogsServiceRequest:
 		WalkLogs(m, fn)
+	case *colprofilespb.ExportProfilesServiceRequest:
+		WalkProfiles(m, fn)
 	}
 }
 

@@ -47,9 +47,10 @@ func (Codec) Unmarshal(data []byte, v any) error {
 // Service and method names of the OTLP collector services.
 var (
 	services = map[model.Signal]string{
-		model.Traces:  "opentelemetry.proto.collector.trace.v1.TraceService",
-		model.Metrics: "opentelemetry.proto.collector.metrics.v1.MetricsService",
-		model.Logs:    "opentelemetry.proto.collector.logs.v1.LogsService",
+		model.Traces:   "opentelemetry.proto.collector.trace.v1.TraceService",
+		model.Metrics:  "opentelemetry.proto.collector.metrics.v1.MetricsService",
+		model.Logs:     "opentelemetry.proto.collector.logs.v1.LogsService",
+		model.Profiles: "opentelemetry.proto.collector.profiles.v1development.ProfilesService",
 	}
 )
 

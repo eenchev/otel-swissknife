@@ -8,6 +8,7 @@ const KEY_HINT: Record<Signal, string> = {
   metrics: "metric.name",
   traces: "name",
   logs: "resource.service.name",
+  profiles: "sample_type",
 };
 
 type Set = (p: Partial<Sampling>) => void;
@@ -53,7 +54,7 @@ function Probabilistic({ signal, s, set }: { signal: Signal; s: Sampling; set: S
         >
           <option value="">keep all matches</option>
           <option value="percent">percent of items</option>
-          {signal !== "metrics" && (
+          {signal !== "metrics" && signal !== "profiles" && (
             <option value="trace">percent of traces (whole traces kept)</option>
           )}
         </select>

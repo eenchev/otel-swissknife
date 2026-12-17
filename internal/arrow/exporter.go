@@ -48,7 +48,7 @@ type stream struct {
 // stats; md is the metadata of each stream (the static headers).
 func NewExporter(conn grpc.ClientConnInterface, name string, md metadata.MD, opts ...grpc.CallOption) *Exporter {
 	e := &Exporter{conn: conn, name: name, md: md, opts: opts, streams: map[model.Signal]*stream{}}
-	for _, s := range model.AllSignals {
+	for _, s := range Signals {
 		e.streams[s] = &stream{}
 	}
 	return e

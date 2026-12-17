@@ -119,6 +119,7 @@ func (s *Session) Item(v *model.View) {
 			s.add(v, BadMetricName, "metric", v.Name,
 				"metric names start with a letter, then up to 254 letters, digits, _ . - /")
 		}
+	case model.Profiles: // a profile has no ids or name to check
 	}
 }
 
@@ -171,6 +172,8 @@ func itemWhere(s model.Signal) string {
 		return "data point"
 	case model.Logs:
 		return "log"
+	case model.Profiles:
+		return "profile"
 	default:
 		return "span"
 	}

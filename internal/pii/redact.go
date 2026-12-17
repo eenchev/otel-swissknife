@@ -64,6 +64,8 @@ func place(t Target) (ctx, path string, err error) {
 		return "", "", errors.New("the key is empty")
 	}
 	switch {
+	case t.Signal == model.Profiles:
+		return "", "", errors.New("processors do not support profiles: the proxy cannot redact them")
 	case t.Where == WhereResource:
 		return "resource", attr("resource"), nil
 	case t.Where == WhereSpan && t.Signal == model.Traces:

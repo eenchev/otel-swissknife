@@ -1,0 +1,98 @@
+# Profiles
+
+otel-swissknife receives, forwards and captures OTLP **profiles**. Profiles is the fourth OTLP signal. It is still in development. The protocol version is `v1development`.
+
+A profile is a set of samples of one sample type, for example `cpu` in `nanoseconds` or `alloc_space` in `bytes`. Each sample has a call stack and a value. The strings, functions, locations, stacks and attributes of all profiles of one request are in one shared **dictionary**.
+
+## Receive
+
+| Transport | Path |
+|---|---|
+| gRPC | `opentelemetry.proto.collector.profiles.v1development.ProfilesService/Export` |
+| OTLP/HTTP protobuf and JSON | `POST /v1development/profiles` |
+| Kafka | the `profiles` topic (default `otlp_profiles`), or `topics.all` |
+
+The receivers need no configuration for profiles. The gRPC and HTTP receivers always accept them.
+
+## Forward
+
+A destination sends profiles when its `signals` list has `profiles`. The default list has all four signals.
+
+```yaml
+destinations:
+  - name: profiles-backend
+    endpoint: collector:4317
+    protocol: grpc
+    signals: [profiles]
+```
+
+- The gRPC destination calls the `ProfilesService`. The HTTP destination posts to `<endpoint>/v1development/profiles`.
+- The proxy forwards the bytes of the request with no change.
+- **Batching** works for profiles. A batch has the profiles of many requests in one request. The proxy merges their dictionaries into one dictionary and moves the indices of each profile.
+- **Load balancing** routes profiles by `service.name`. Profiles have no trace ID.
+- If the backend does not accept profiles, it answers with an error (for example gRPC `Unimplemented` or HTTP 404). The request record shows this answer. Remove `profiles` from the `signals` of that destination.
+
+## Capture and filter
+
+The **Profiles** page has the same tabs as the other signals, and a **Functions** tab. The live tail has the id `tail-profiles`.
+
+A profile item has these filter fields, in addition to `service`, `type`, `scope.name`, `scope.version`, `resource.<key>`, `scope.attributes.<key>` and `attributes.<key>`:
+
+| Field | Value |
+|---|---|
+| `name` | The sample type and its unit, for example `cpu/nanoseconds`. |
+| `type`, `sample_type` | The sample type, for example `cpu`. |
+| `sample_unit` | The unit of the sample values, for example `nanoseconds`. |
+| `profile_id` | The profile ID, in hex. |
+| `function` | A function name in a stack of the profile. A rule matches if one of the functions matches. |
+| `samples` | The number of samples. |
+| `duration` | The duration of the profile, in milliseconds. |
+| `original_payload_format` | The format of the original payload, for example `pprof`. |
+
+Example: keep the profiles that have a frame of `json.Unmarshal`.
+
+```yaml
+captures:
+  - name: json parsing
+    signal: profiles
+    match:
+      - { field: function, op: eq, value: json.Unmarshal }
+```
+
+Capture sampling mode `trace` is not available for profiles. Use `percent`.
+
+The item detail shows the sample type, the period, the number of samples, the sum of the values and the ten leaf functions with the highest self value (`top_functions`).
+
+## Functions
+
+The **Functions** tab adds up the functions of the profiles in the live tail, for one sample type:
+
+- **Self** is the value of the samples where the function is the leaf frame.
+- **Total** is the value of the samples that have the function anywhere in the stack.
+
+The API is `GET /api/v1/profiles/functions`. The query parameters are `capture` (default `tail-profiles`), `sample_type` (default: the most common one) and `limit` (default 100).
+
+## Other features
+
+| Feature | Profiles |
+|---|---|
+| Stats, request records, Breakdown | Yes. Top names are the sample types. |
+| Checks and backend limits | Yes, for the resource and the profile attributes. |
+| PII scanner | Yes, for the attributes. The proxy cannot redact profiles. |
+| Clock-skew detector | Yes, with the time of the profile. |
+| Duplicate detector | Yes, by profile ID. Profiles without an ID are not checked. |
+| Pipeline map | Yes. |
+| Edit, resend, Composer, load generator, replay | Yes. The Composer has a `cpu` template. |
+| Transforms and filters (OTTL) | No. The proxy refuses a step for profiles. |
+| Forwarding sampling | No. It is for traces only. |
+| OTel Arrow | No. OTel Arrow has no profiles. An `arrow` destination refuses `profiles` in `signals`, and its default signals are traces, metrics and logs. |
+
+## MCP
+
+All MCP tools with a `signal` argument accept `profiles`. The tool `get_profile_functions` gives the function table of the captured profiles. See [MCP server](mcp.md).
+
+## Try it
+
+1. Start the proxy with [examples/profiles/config.yaml](../examples/profiles/config.yaml).
+2. Send synthetic profiles: `go run ./cmd/otlpgen -signals profiles`.
+3. Open the **Profiles** page and select **Functions**.

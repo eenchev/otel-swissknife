@@ -19,6 +19,8 @@ require (
 	go.opentelemetry.io/collector/component/componenttest v0.167.0
 	go.opentelemetry.io/collector/pdata v1.73.0
 	go.opentelemetry.io/proto/otlp v1.12.0
+	go.opentelemetry.io/proto/otlp/collector/profiles/v1development v0.5.0
+	go.opentelemetry.io/proto/otlp/profiles/v1development v0.5.0
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0

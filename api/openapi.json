@@ -1135,6 +1135,26 @@
         ],
         "additionalProperties": false
       },
+      "capture.FunctionStat": {
+        "type": "object",
+        "properties": {
+          "function": {
+            "type": "string"
+          },
+          "self": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "function",
+          "self",
+          "total"
+        ],
+        "additionalProperties": false
+      },
       "capture.Info": {
         "type": "object",
         "properties": {
@@ -1271,6 +1291,46 @@
         "required": [
           "items",
           "total"
+        ],
+        "additionalProperties": false
+      },
+      "capture.ProfileFunctions": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "type": "string"
+          },
+          "sample_type": {
+            "type": "string"
+          },
+          "sample_types": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "profiles": {
+            "type": "integer"
+          },
+          "functions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/capture.FunctionStat"
+            }
+          }
+        },
+        "required": [
+          "capture",
+          "sample_type",
+          "sample_types",
+          "profiles",
+          "functions"
         ],
         "additionalProperties": false
       },
@@ -2264,6 +2324,9 @@
             "type": "string"
           },
           "logs": {
+            "type": "string"
+          },
+          "profiles": {
             "type": "string"
           },
           "all": {
@@ -6160,6 +6223,57 @@
           }
         },
         "summary": "Test transform and filter steps on captured items"
+      }
+    },
+    "/api/v1/profiles/functions": {
+      "get": {
+        "operationId": "getProfilesFunctions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "capture",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sample_type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/capture.ProfileFunctions"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Add up the functions of the captured profiles of one sample type"
       }
     },
     "/api/v1/receivers": {

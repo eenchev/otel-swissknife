@@ -15,6 +15,9 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
+// Signals are the signals of OTel Arrow: it has no profiles.
+var Signals = []model.Signal{model.Traces, model.Metrics, model.Logs}
+
 // toArrow encodes one OTLP export request (protobuf) as an Arrow batch.
 // The producer keeps the dictionaries of its stream.
 func toArrow(p *arrow_record.Producer, sig model.Signal, otlp []byte) (*arrowpb.BatchArrowRecords, error) {
@@ -37,6 +40,7 @@ func toArrow(p *arrow_record.Producer, sig model.Signal, otlp []byte) (*arrowpb.
 			return nil, err
 		}
 		return p.BatchArrowRecordsFromLogs(ld)
+	case model.Profiles: // OTel Arrow has no profiles
 	}
 	return nil, fmt.Errorf("unknown signal %q", sig)
 }
@@ -54,6 +58,7 @@ func fromArrow(c *arrow_record.Consumer, sig model.Signal, bar *arrowpb.BatchArr
 	case model.Logs:
 		lds, err := c.LogsFrom(bar)
 		return marshalAll(lds, err, (&plog.ProtoMarshaler{}).MarshalLogs)
+	case model.Profiles: // OTel Arrow has no profiles
 	}
 	return nil, fmt.Errorf("unknown signal %q", sig)
 }

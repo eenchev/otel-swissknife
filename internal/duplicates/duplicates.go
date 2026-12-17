@@ -136,6 +136,8 @@ func (s *Session) Item(v *model.View) {
 		s.resource(h, v)
 		_, _ = h.Write([]byte(v.Name))
 		write(h, v.Point())
+	case len(v.Profile().GetProfileId()) > 0:
+		_, _ = h.Write(v.Profile().GetProfileId())
 	default:
 		return
 	}

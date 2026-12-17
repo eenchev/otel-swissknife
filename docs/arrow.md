@@ -67,7 +67,7 @@ destinations:
 - When a stream fails, the send fails. The next send opens a new stream with new dictionaries. A backend that closes old streams (for example with `max_connection_age`) can thus make one send fail. Retries on a mirror destination send the data again.
 - If the backend does not have the OTel Arrow services, the send fails with `Unimplemented`.
 
-The endpoint, the TLS settings and the headers come only from the configuration file. In the UI, you can change the signals, the primary, the timeout, the queue, the retries, the compression, the batching, the forwarded headers and the fault injection. You cannot add an Arrow destination in the UI. The connection test and the Composer work with an Arrow destination. The Composer shows no command to reproduce a send, because no usual command-line tool speaks OTel Arrow.
+OTel Arrow has no [profiles](profiles.md). The default signals of an Arrow destination are traces, metrics and logs. The proxy refuses `profiles` in its `signals`. The endpoint, the TLS settings and the headers come only from the configuration file. In the UI, you can change the signals, the primary, the timeout, the queue, the retries, the compression, the batching, the forwarded headers and the fault injection. You cannot add an Arrow destination in the UI. The connection test and the Composer work with an Arrow destination. The Composer shows no command to reproduce a send, because no usual command-line tool speaks OTel Arrow.
 
 ## Payload sizes
 

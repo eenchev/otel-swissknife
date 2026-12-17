@@ -66,6 +66,9 @@ func newStep(p config.Processor) (*step, error) {
 	if _, err := model.ParseSignal(p.Signal); err != nil {
 		return nil, err
 	}
+	if _, ok := Contexts[p.Signal]; !ok {
+		return nil, fmt.Errorf("processors do not support %s", p.Signal)
+	}
 	if p.Context == "" {
 		p.Context = Contexts[p.Signal][0]
 	}
@@ -86,6 +89,7 @@ func newStep(p config.Processor) (*step, error) {
 		s.metrics, err = metricsStep(p, s.c)
 	case model.Logs:
 		s.logs, err = logsStep(p, s.c)
+	case model.Profiles: // refused above: no OTTL contexts
 	}
 	return s, err
 }

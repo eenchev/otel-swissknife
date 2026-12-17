@@ -240,6 +240,10 @@ go.opentelemetry.io/otel/trace v1.48.0 h1:iHfNaHEbGEuR+KbEI9A53POz65oqZN4Et+QcRm
 go.opentelemetry.io/otel/trace v1.48.0/go.mod h1:bwi5DwkYvU0t4AhGnAkfZ4YJDQosiB0zKnba7+bxvTU=
 go.opentelemetry.io/proto/otlp v1.12.0 h1:QCPOHxzH43EdCgIvfayKyU2/2HFG9xgvE5dhI/YF1iM=
 go.opentelemetry.io/proto/otlp v1.12.0/go.mod h1:A3BYvmmDraYqR7B9xZBGvYyXw+fN4Rd7N2uoZLO2dLI=
+go.opentelemetry.io/proto/otlp/collector/profiles/v1development v0.5.0 h1:PtX96z90tgSAETveV2n3uTNowBlcUt1JYD6oiDboYac=
+go.opentelemetry.io/proto/otlp/collector/profiles/v1development v0.5.0/go.mod h1:+8q+C9XKX+nfRLPYVmKXASBERAGQqIsiwHvXpvmKrUM=
+go.opentelemetry.io/proto/otlp/profiles/v1development v0.5.0 h1:z28aYd+I5IQ4lTpkXVDiok2gtiXAtpVuvj9rWrXr9Sw=
+go.opentelemetry.io/proto/otlp/profiles/v1development v0.5.0/go.mod h1:HJ7qyc6oIYWZxJmRHYQVl3XUEYSTUqpg5rfi1WPtKyA=
 go.opentelemetry.io/proto/slim/otlp v1.11.1 h1:qf2OA3kQcIDXh3q7b6kc0IzRe8BFXlVIlH5uaOACrVQ=
 go.opentelemetry.io/proto/slim/otlp v1.11.1/go.mod h1:15pWfj6/rYjQzyrC3ZGQoZ0rNgLqI/Lk+jFgYgV4UIE=
 go.opentelemetry.io/proto/slim/otlp/collector/profiles/v1development v0.4.1 h1:pgPIbi29ViNY/gE//bHlHuLyqHE+PDhhw7jAhItWIaM=

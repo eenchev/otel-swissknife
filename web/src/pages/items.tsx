@@ -60,7 +60,19 @@ const COLUMNS: Record<Signal, Column[]> = {
     ["Body", (r) => r.name],
     ["Attributes", (r) => attrsShort(r.item.attributes)],
   ],
+  profiles: [
+    ["Sample type", (r) => r.name],
+    ["Samples", (r) => (typeof r.item.samples === "number" ? String(r.item.samples) : "")],
+    ["Top function", (r) => topFunction(r.item)],
+    ["Attributes", (r) => attrsShort(r.item.attributes)],
+  ],
 };
+
+// topFunction is the leaf function with the highest self value.
+function topFunction(it: Attrs): string {
+  const top = it.top_functions as { function: string }[] | undefined;
+  return top?.[0]?.function ?? "";
+}
 
 function backend(r: CapturedItem): [string, string] {
   if (!r.request) {

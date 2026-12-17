@@ -10,7 +10,12 @@ import type { Attrs, CaptureInfo, CapturedItem, ComposeLoad } from "../lib/types
 import { RequestDetail } from "./requests";
 import { signalHref, traceHref } from "./trace";
 
-const KIND_TITLE = { traces: "Span", metrics: "Data point", logs: "Log record" };
+const KIND_TITLE = {
+  traces: "Span",
+  metrics: "Data point",
+  logs: "Log record",
+  profiles: "Profile",
+};
 
 interface Event {
   name: string;

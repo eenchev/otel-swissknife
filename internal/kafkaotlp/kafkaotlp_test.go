@@ -15,6 +15,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
 func TestOptions(t *testing.T) {
@@ -76,6 +77,7 @@ func TestDetect(t *testing.T) {
 				TimeUnixNano: 1, SeverityNumber: logspb.SeverityNumber_SEVERITY_NUMBER_INFO, Body: str("hello"),
 			}}}},
 		}}},
+		model.Profiles: testutil.Profiles("svc", "cpu/nanoseconds", 1, testutil.Stack{Frames: []string{"main"}, Value: 1}),
 	}
 	for _, enc := range []string{config.EncodingProto, config.EncodingJSON} {
 		for want, msg := range reqs {

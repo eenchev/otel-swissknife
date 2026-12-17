@@ -32,13 +32,18 @@ func Fields(s model.Signal) []string {
 	case model.Traces:
 		return append([]string{
 			fieldName, "kind", "status.code", "status.message", fieldTraceID, fieldSpanID,
-			"parent_span_id", "duration", "event.name",
+			"parent_span_id", fieldDuration, "event.name",
 		}, common...)
 	case model.Metrics:
 		return append([]string{"metric.name", "metric.type", "metric.unit", "metric.temporality", "value"}, common...)
 	case model.Logs:
 		return append([]string{
 			"severity", "severity_number", "severity_text", "body", "event_name", fieldTraceID, fieldSpanID,
+		}, common...)
+	case model.Profiles:
+		return append([]string{
+			fieldName, "sample_type", "sample_unit", "profile_id", "function", "samples", fieldDuration,
+			"original_payload_format",
 		}, common...)
 	}
 	return common
@@ -67,7 +72,7 @@ func compileRule(sig model.Signal, r Rule) (*compiledRule, error) {
 	if err != nil {
 		return nil, err
 	}
-	cr := &compiledRule{rule: r, get: get, isDurMs: r.Field == "duration"}
+	cr := &compiledRule{rule: r, get: get, isDurMs: r.Field == fieldDuration}
 	switch r.Op {
 	case "eq", "neq", "prefix", "contains", "exists", "not_exists":
 	case "regex":
@@ -269,7 +274,7 @@ func signalFields(sig model.Signal) map[string]accessor {
 			fieldTraceID:     func(v *model.View) []any { return nonEmpty(hexID(v.Span().GetTraceId())) },
 			fieldSpanID:      func(v *model.View) []any { return nonEmpty(hexID(v.Span().GetSpanId())) },
 			"parent_span_id": func(v *model.View) []any { return nonEmpty(hexID(v.Span().GetParentSpanId())) },
-			"duration": func(v *model.View) []any {
+			fieldDuration: func(v *model.View) []any {
 				sp := v.Span()
 				if sp.GetEndTimeUnixNano() < sp.GetStartTimeUnixNano() {
 					return nil
@@ -309,6 +314,8 @@ func signalFields(sig model.Signal) map[string]accessor {
 			fieldTraceID:      func(v *model.View) []any { return nonEmpty(hexID(v.Log().GetTraceId())) },
 			fieldSpanID:       func(v *model.View) []any { return nonEmpty(hexID(v.Log().GetSpanId())) },
 		}
+	case model.Profiles:
+		return profileFields()
 	}
 	return nil
 }
@@ -361,11 +368,12 @@ func (f *Filter) Match(v *model.View) bool {
 
 // fieldName and the comparison operators, used in several places.
 const (
-	fieldName    = "name"
-	fieldSpanID  = "span_id"
-	fieldTraceID = "trace_id"
-	opGt         = "gt"
-	opGte        = "gte"
-	opLt         = "lt"
-	opLte        = "lte"
+	fieldName     = "name"
+	fieldDuration = "duration"
+	fieldSpanID   = "span_id"
+	fieldTraceID  = "trace_id"
+	opGt          = "gt"
+	opGte         = "gte"
+	opLt          = "lt"
+	opLte         = "lte"
 )

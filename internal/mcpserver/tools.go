@@ -54,7 +54,10 @@ type tool struct {
 	pick func(answer json.RawMessage, args map[string]any) (json.RawMessage, error)
 }
 
-var signals = []string{"traces", "metrics", "logs"}
+var signals = []string{"traces", "metrics", "logs", "profiles"}
+
+// ottlSignals are the signals that OTTL transforms and filters work on.
+var ottlSignals = []string{"traces", "metrics", "logs"}
 
 func signalParam() param {
 	return param{name: argSignal, typ: tString, in: inPath, enum: signals, required: true, desc: "The signal."}
@@ -133,7 +136,7 @@ var readTools = []tool{
 	},
 	{
 		name: "get_capture_items", title: "Captured items", method: http.MethodGet, path: "/captures/{id}/items",
-		desc: "Items (spans, metric data points or log records) of a capture, newest first. The id of the live " +
+		desc: "Items (spans, metric data points, log records or profiles) of a capture, newest first. The id of the live " +
 			"tail is tail-<signal>, for example tail-traces.",
 		params: []param{
 			idParam("The capture id."), limitParam(),
@@ -157,6 +160,20 @@ var readTools = []tool{
 		params: []param{{
 			name: "traceId", typ: tString, in: inPath, required: true, desc: "The trace id (32 hex characters).",
 		}},
+	},
+	{
+		name: "get_profile_functions", title: "Profile functions", method: http.MethodGet, path: "/profiles/functions",
+		desc: "The functions of the captured profiles of one sample type, highest self value first. self is the " +
+			"value of the samples where the function is the leaf frame, total the value of the samples with the " +
+			"function anywhere in the stack. Use it to find the hot functions.",
+		params: []param{
+			{name: "capture", typ: tString, in: inQuery, desc: "The capture id; empty means tail-profiles."},
+			{
+				name: "sample_type", typ: tString, in: inQuery,
+				desc: "The sample type and unit, for example cpu/nanoseconds. Empty: the most common one.",
+			},
+			limitParam(),
+		},
 	},
 	{
 		name: "get_cardinality", title: "Metric cardinality", method: http.MethodGet, path: "/cardinality",
@@ -256,7 +273,7 @@ var readTools = []tool{
 				name: "type", typ: tString, in: inBody, enum: []string{"transform", "filter"}, required: true,
 				desc: "The step type.",
 			},
-			{name: argSignal, typ: tString, in: inBody, enum: signals, required: true, desc: "The signal."},
+			{name: argSignal, typ: tString, in: inBody, enum: ottlSignals, required: true, desc: "The signal."},
 			{name: "context", typ: tString, in: inBody, desc: "The OTTL context, such as span or datapoint. Empty: any."},
 			{name: "exprs", typ: tArray, in: inBody, required: true, desc: "The statements or conditions."},
 		},
@@ -405,7 +422,7 @@ var writeTools = []tool{
 		desc: "Add an OTTL step to the transform chain that replaces the values of one PII finding with *** in " +
 			"the forwarded data. Give the signal, where, key and kind of a row of get_pii_findings.",
 		params: []param{
-			{name: argSignal, typ: tString, in: inBody, enum: signals, required: true, desc: "The signal."},
+			{name: argSignal, typ: tString, in: inBody, enum: ottlSignals, required: true, desc: "The signal."},
 			{name: "where", typ: tString, in: inBody, required: true, desc: "The where of the finding."},
 			{name: "key", typ: tString, in: inBody, desc: "The key of the finding (empty for the log body)."},
 			{name: "kind", typ: tString, in: inBody, required: true, desc: "The kind of the finding."},

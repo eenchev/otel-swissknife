@@ -75,8 +75,8 @@ func (s *Sampling) validate(sig model.Signal) error {
 		if s.Percent < 0 || s.Percent > 100 {
 			return errors.New("sampling.percent must be between 0 and 100")
 		}
-		if s.Mode == "trace" && sig == model.Metrics {
-			return errors.New("sampling mode trace is not available for metrics; use percent")
+		if s.Mode == "trace" && (sig == model.Metrics || sig == model.Profiles) {
+			return fmt.Errorf("sampling mode trace is not available for %s; use percent", sig)
 		}
 	default:
 		return errors.New("sampling.mode must be percent or trace")

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
 func TestLoad(t *testing.T) {
@@ -49,7 +51,7 @@ captures:
 func checkLoadedDestinations(t *testing.T, c *Config) {
 	t.Helper()
 	a, b := c.Destinations[0], c.Destinations[1]
-	if a.Headers["x-api-key"] != "secret" || !a.Primary || a.Protocol != "grpc" || len(a.Signals) != 3 {
+	if a.Headers["x-api-key"] != "secret" || !a.Primary || a.Protocol != "grpc" || len(a.Signals) != 4 {
 		t.Errorf("destination a: %+v", a)
 	}
 	if b.Protocol != "http/protobuf" || b.Timeout.D() != 3*time.Second || b.Retry.On(false) {
@@ -104,7 +106,7 @@ func TestExampleConfig(t *testing.T) {
 	if err := c.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Destinations) != 5 || len(c.Captures) != 2 || c.Destinations[1].Headers["authorization"] != "Bearer x" {
+	if len(c.Destinations) != 5 || len(c.Captures) != 3 || c.Destinations[1].Headers["authorization"] != "Bearer x" {
 		t.Fatalf("unexpected config: %+v", c)
 	}
 }
@@ -115,7 +117,7 @@ func TestBlackhole(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := c.Destinations[0]
-	if d.Type != TypeBlackhole || d.Protocol != TypeBlackhole || !d.Primary || len(d.Signals) != 3 {
+	if d.Type != TypeBlackhole || d.Protocol != TypeBlackhole || !d.Primary || len(d.Signals) != 4 {
 		t.Errorf("black hole destination %+v", d)
 	}
 	bad := Destination{Name: "x", Type: "nope"}
@@ -247,6 +249,7 @@ func TestArrow(t *testing.T) {
 	bad := []Destination{
 		{Name: "a", Type: TypeArrow},
 		{Name: "a", Type: TypeArrow, Endpoint: "c:4317", Compression: "lz4"},
+		{Name: "a", Type: TypeArrow, Endpoint: "c:4317", Signals: []model.Signal{model.Profiles}},
 		{Name: "a", Type: TypeArrow, Endpoint: "c:4317", LoadBalance: &LoadBalance{Endpoints: []string{"x:1"}}},
 	}
 	for _, b := range bad {

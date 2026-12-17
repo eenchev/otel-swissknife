@@ -142,7 +142,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
           inspection queue was full.
         </Banner>
       )}
-      <div class="row">
+      <div class="signal-row">
         {data.signals.map((s) => (
           <SignalCard key={s.signal} s={s} />
         ))}

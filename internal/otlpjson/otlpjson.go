@@ -15,6 +15,7 @@ import (
 var idKeys = map[string]bool{
 	"traceId": true, "spanId": true, "parentSpanId": true,
 	"trace_id": true, "span_id": true, "parent_span_id": true,
+	"profileId": true, "profile_id": true,
 }
 
 // Unmarshal decodes OTLP/JSON into msg.
