@@ -27,6 +27,8 @@ Charts: when the pointer is on a chart, all charts of the page show a dotted lin
 
 The item detail has chips at the top with the service and the main fields (for spans: kind, duration and status). Below are sections that you can close, each with a count: the fields, the attributes, the events, the links, the resource attributes, the scope, and the request with the backend answers.
 
+Command palette: press **⌘K** on a Mac, or **Ctrl+K** on Linux and Windows. Type some words to find a page, a view of a signal, an Insights lens or an action (pause, theme). Paste a trace id (32 hex characters) to open the trace. Use the arrow keys and Enter, or click. Esc closes the palette.
+
 A panel has one primary action. The other actions are in its **⋯** menu, for example Pause, Clear, Export JSONL, Export bundle, Edit & resend all, Replay and Delete of a capture.
 
 The UI uses hash routes (for example `/#/traces?tab=insights&lens=checks`). Thus you can share a link to a page, and the back button goes to the last view. The old tab links, such as `?tab=pii`, open their lens. When the next signal does not have the view, the UI shows **Items**.

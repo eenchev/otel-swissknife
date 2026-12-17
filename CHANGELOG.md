@@ -22,6 +22,8 @@ follow when they have lines.
   boxes.
 - A sender with no known agent shows its address; the load generator is
   "synthetic data (load generator)".
+- Command palette: ⌘K (Mac) or Ctrl+K (Linux, Windows) finds a page, a view,
+  a lens or an action, and opens a pasted trace id.
 - The Pause button is green while the pages refresh and red while they are
   paused.
 - The demo bar is thinner, with soft stripes.

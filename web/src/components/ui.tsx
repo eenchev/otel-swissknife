@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 
 import { show } from "../lib/format";
 import type { Attrs } from "../lib/types";
@@ -97,7 +97,14 @@ export function Headers({ headers }: { headers: Record<string, string> }): JSX.E
   );
 }
 
-type Theme = "auto" | "light" | "dark";
+export type Theme = "auto" | "light" | "dark";
+const THEME_EVENT = "osk-theme";
+
+/** setTheme changes the theme from anywhere, for example the command palette. */
+export function setTheme(t: Theme): void {
+  applyTheme(t);
+  window.dispatchEvent(new CustomEvent<Theme>(THEME_EVENT, { detail: t }));
+}
 
 function applyTheme(t: Theme): void {
   if (t === "auto") {
@@ -156,7 +163,16 @@ function ThemeIcon({ theme }: { theme: Theme }): JSX.Element {
 }
 
 export function ThemeToggle(): JSX.Element {
-  const [theme, setTheme] = useState<Theme>(savedTheme);
+  const [theme, setLocal] = useState<Theme>(savedTheme);
+  useEffect(() => {
+    const on = (e: Event): void => {
+      setLocal((e as CustomEvent<Theme>).detail);
+    };
+    window.addEventListener(THEME_EVENT, on);
+    return () => {
+      window.removeEventListener(THEME_EVENT, on);
+    };
+  }, []);
   const hint = `${THEME_HINT[theme]}. Click for ${NEXT[theme]}.`;
   return (
     <button
@@ -164,9 +180,7 @@ export function ThemeToggle(): JSX.Element {
       title={hint}
       aria-label={hint}
       onClick={() => {
-        const t = NEXT[theme];
-        setTheme(t);
-        applyTheme(t);
+        setTheme(NEXT[theme]);
       }}
     >
       <ThemeIcon theme={theme} />

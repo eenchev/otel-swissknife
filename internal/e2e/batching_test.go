@@ -72,7 +72,21 @@ func TestCompressionAndBatching(t *testing.T) {
 	}
 	eventually(t, "the batch answers on the captured items", func() bool {
 		getJSON(t, proxy.api.URL+"/api/v1/captures/tail-traces/items", &page)
-		return len(page.Items) == 4 && len(page.Items[0].Request.Destinations) == 6
+		if len(page.Items) != 4 {
+			return false
+		}
+		// The answers come in after the backend got the batches: wait for all.
+		for _, it := range page.Items {
+			if len(it.Request.Destinations) != 6 {
+				return false
+			}
+			for _, d := range it.Request.Destinations {
+				if d.State == "pending" {
+					return false
+				}
+			}
+		}
+		return true
 	})
 	for _, it := range page.Items {
 		for _, d := range it.Request.Destinations {

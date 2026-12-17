@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { Palette } from "./components/palette";
 import { ConfigLinks, Sidebar, SignalChips } from "./components/sidebar";
 import { SignedIn } from "./components/signedIn";
 import { ThemeToggle } from "./components/ui";
@@ -126,9 +127,14 @@ export function App(): JSX.Element {
             <SignedIn />
           </div>
         </header>
-        <main>
+        <main id="main" tabIndex={-1}>
           <Page page={page} query={query} live={live} />
         </main>
+        <Palette
+          toggleLive={() => {
+            setLive((l) => !l);
+          }}
+        />
       </div>
     </div>
   );
