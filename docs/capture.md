@@ -41,7 +41,7 @@ This small rule language is used, not OTTL, because it is easy to show as a UI f
 
 ## 3a. Capture sampling (decided)
 
-A filter can match too much data, for example all spans of a busy service. Thus each capture has an optional `sampling` block. The proxy applies it after the filter matches. Sampling changes only the **captured** data. Forwarding and stats always see 100% of the data.
+A filter can match too much data, for example all spans of a busy service. Thus each capture has an optional `sampling` block. The proxy applies it after the filter matches. Sampling changes only the **captured** data. Forwarding and stats always see 100% of the data. In the capture form, the sampling fields are below the conditions, in **Sampling (optional)**. Click it to show them.
 
 | Mode | Configuration | Behavior |
 |---|---|---|

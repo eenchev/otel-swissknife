@@ -67,7 +67,7 @@ export function buildTrace(items: CapturedItem[]): Trace {
   };
   walk("", 0);
   const total = Math.max(1, ...rows.map((r) => r.start + r.dur));
-  const services = [...new Set(items.map((r) => r.service ?? "").filter(Boolean))];
+  const services = [...new Set(items.map((r) => r.service ?? "").filter(Boolean))].sort();
   return { rows, logs, metrics, total, services, errors: spans.filter((s) => s.error).length };
 }
 
