@@ -27,7 +27,7 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | Value | Default | Description |
 |---|---|---|
 | `mcp.*` | off | The MCP server sidecar. See [MCP server sidecar](#mcp-server-sidecar). |
-| `opamp.enabled` | `false` | Starts the OpAMP server ([docs/opamp.md](../../docs/opamp.md)) on `ports.opamp` (4320) and adds the `opamp` Service port (`service.opampPort`, 4320). Collectors connect to `ws://<release>-otel-swissknife.<namespace>:4320/v1/opamp`. Put agent tokens and TLS in `config.opamp`. The image must be newer than 0.0.2. |
+| `opamp.enabled` | `false` | Starts the OpAMP server ([docs/opamp.md](../../docs/opamp.md)) on `ports.opamp` (4320) and adds the `opamp` Service port (`service.opampPort`, 4320). Collectors connect to `ws://<release>-otel-swissknife.<namespace>:4320/v1/opamp`. Put agent tokens and TLS in `config.opamp`. It needs image 0.0.3 or newer. |
 | `config` | `{}` | The YAML configuration of the application. The chart writes it to a ConfigMap and gives it with `--config`. |
 | `existingConfigMap` | `""` | Your own ConfigMap with `config.yaml`, to use in place of `config`. |
 | `extraArgs` | `[]` | More flags. |
@@ -188,7 +188,7 @@ When `config` has `ui.tls` with `cert_file`, the chart changes the UI probes to 
 Each chart release is signed with keyless cosign by digest. To verify a release, use:
 
 ```sh
-cosign verify ghcr.io/eenchev/charts/otel-swissknife:0.0.2 \
+cosign verify ghcr.io/eenchev/charts/otel-swissknife:0.0.3 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github\.com/eenchev/otel-swissknife/\.github/workflows/release-chart\.yml@refs/tags/chart/otel-swissknife-'
 ```
