@@ -52,9 +52,9 @@ type functionsPage struct {
 // function table.
 func TestProfiles(t *testing.T) {
 	backend := start(t, "async")
-	h := httpDest("http-backend", "http://"+backend.httpAddr)
+	h := withProfiles(httpDest("http-backend", "http://"+backend.httpAddr))
 	h.Batch = &config.Batch{Enabled: true, MaxItems: 2, Timeout: config.Duration(time.Minute)}
-	proxy := start(t, "primary", grpcDest("grpc-backend", backend.grpcAddr), h)
+	proxy := start(t, "primary", withProfiles(grpcDest("grpc-backend", backend.grpcAddr)), h)
 
 	if err := exportProfiles(t, proxy.grpcAddr, sampleProfiles("api", 1)); err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func testProfilesMCP(t *testing.T, proxy *node) {
 // template goes through the proxy.
 func TestComposeProfiles(t *testing.T) {
 	backend := start(t, "async")
-	proxy := start(t, "primary", httpDest("http-backend", "http://"+backend.httpAddr))
+	proxy := start(t, "primary", withProfiles(httpDest("http-backend", "http://"+backend.httpAddr)))
 	base := proxy.api.URL + "/api/v1"
 	if err := exportProfiles(t, proxy.grpcAddr, sampleProfiles("api", 1)); err != nil {
 		t.Fatal(err)
@@ -224,4 +224,11 @@ func TestComposeProfiles(t *testing.T) {
 	eventually(t, "the template at the backend", func() bool {
 		return backend.p.Stats.Get(model.Profiles).Summary().Items == 3
 	})
+}
+
+// withProfiles makes a destination send all signals: by default, a
+// destination does not send profiles.
+func withProfiles(d config.Destination) config.Destination {
+	d.Signals = model.AllSignals
+	return d
 }

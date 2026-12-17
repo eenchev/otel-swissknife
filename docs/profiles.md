@@ -16,7 +16,7 @@ The receivers need no configuration for profiles. The gRPC and HTTP receivers al
 
 ## Forward
 
-A destination sends profiles when its `signals` list has `profiles`. The default list has all four signals.
+A destination sends profiles only when its `signals` list has `profiles`. The default list of a destination has traces, metrics and logs, because most backends refuse profiles. A Collector accepts profiles only with the feature gate `service.profilesSupport`. A black hole takes all four signals.
 
 ```yaml
 destinations:

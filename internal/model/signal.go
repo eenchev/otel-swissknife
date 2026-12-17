@@ -20,6 +20,11 @@ const (
 // AllSignals lists the signals in display order.
 var AllSignals = []Signal{Traces, Metrics, Logs, Profiles}
 
+// StableSignals are the signals without the development profiles. Most
+// backends and Collectors (without the profiles feature gate) refuse
+// profiles, thus a destination sends these by default.
+var StableSignals = []Signal{Traces, Metrics, Logs}
+
 // ParseSignal validates a signal name.
 func ParseSignal(s string) (Signal, error) {
 	switch Signal(s) {

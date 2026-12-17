@@ -77,8 +77,8 @@ capabilities:
   accepts_remote_config: true
   accepts_restart_command: true
   reports_effective_config: true
-  reports_remote_config: true
   reports_health: true
+  reports_available_components: true
 
 agent:
   executable: /otelcol-contrib
@@ -88,6 +88,18 @@ storage:
 ```
 
 The remote config is the full Collector config. The supervisor merges it with its own settings (for example the `opamp` extension of the Collector). Then it restarts the Collector with the new config.
+
+When the Collector does not start with the new config, the agent shows the remote config status `failed` and the error of the supervisor. Send a good config to recover.
+
+The supervisor image (`otel/opentelemetry-collector-opampsupervisor`) does not contain a Collector. Copy one into your image:
+
+```dockerfile
+FROM otel/opentelemetry-collector-contrib:0.167.0 AS col
+FROM otel/opentelemetry-collector-opampsupervisor:0.167.0
+COPY --from=col /otelcol-contrib /otelcol-contrib
+```
+
+The example `examples/opamp/supervisor.yaml` is a full supervisor config. We tested it with the supervisor and the Collector 0.167.0: health, effective config, a remote config, a config that fails, and a restart.
 
 ## Use the Agents page
 

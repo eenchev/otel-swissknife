@@ -155,7 +155,12 @@ func (d *Destination) Normalize() error {
 		return err
 	}
 	if len(d.Signals) == 0 {
-		d.Signals = model.AllSignals
+		// A black hole takes everything; a backend gets no profiles unless
+		// the list names them.
+		d.Signals = model.StableSignals
+		if d.Type == TypeBlackhole {
+			d.Signals = model.AllSignals
+		}
 	}
 	for _, s := range d.Signals {
 		if _, err := model.ParseSignal(string(s)); err != nil {

@@ -9,7 +9,7 @@ destinations:
   - name: prod-collector
     endpoint: collector.prod:4317
     protocol: grpc          # grpc | http/protobuf | http/json
-    signals: [traces, metrics, logs]   # empty: all signals
+    signals: [traces, metrics, logs]   # empty: traces, metrics and logs (add profiles to send them)
     primary: true
     tls: { insecure: false, ca_file: "", cert_file: "", key_file: "", insecure_skip_verify: false }
     headers: { "x-api-key": "${env:API_KEY}" }
