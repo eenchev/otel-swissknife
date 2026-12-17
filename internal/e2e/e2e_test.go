@@ -245,7 +245,10 @@ func TestForwardAndCapture(t *testing.T) {
 			Error   bool   `json:"error"`
 		} `json:"items"`
 	}
-	getJSON(t, proxy.api.URL+"/api/v1/captures/tail-logs/items?errors=1", &logs)
+	eventually(t, "the error log in the tail", func() bool {
+		getJSON(t, proxy.api.URL+"/api/v1/captures/tail-logs/items?errors=1", &logs)
+		return len(logs.Items) > 0
+	})
 	if len(logs.Items) != 1 || logs.Items[0].TraceID != "0102030405060708090a0b0c0d0e0f10" {
 		t.Errorf("captured log %+v", logs.Items)
 	}
