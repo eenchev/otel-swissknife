@@ -14,7 +14,7 @@ The tabs are in four groups:
 | | **Lint** | Collector configuration and OTTL checks. See [collector config lint](collector-lint.md). |
 | Setup | **Destinations** | The answer mode, the destinations, their health and stats, the connection test and fault injection |
 | | **Agents** | The OpAMP agents: health, attributes, effective config, remote config and restart. See [OpAMP agents](opamp.md). |
-| | **Settings** | The receivers and the config file (diff, save, reload, autosave, Download YAML) |
+| | **Settings** | The receivers, the state of the OpAMP server, and the config file (diff, save, reload, autosave, Download YAML) |
 
 The sub-tabs of each signal page:
 
@@ -26,7 +26,9 @@ The sub-tabs of each signal page:
 - Profiles only: **Functions**, the hot functions of the captured profiles. See [profiles](profiles.md).
 - Traces only: **Tail sampling**, with the simulator and the sampling of the forwarded traces. See [tail-sampling simulator](tail-sampling.md) and [sampling](sampling.md).
 
-The UI uses hash routes (for example `/#/traces?tab=checks`). Thus you can share a link to a page.
+The UI uses hash routes (for example `/#/traces?tab=checks`). Thus you can share a link to a page, and the back button goes to the last tab. When the next signal does not have the tab, the UI shows **Captured items**.
+
+While the pointer is on the item list, the list does not refresh. Thus a click opens the row that you see.
 
 Technology: Preact and TypeScript in `web/`. Vite builds the UI into `web/dist`, and `go:embed` puts it in the binary. Thus the result is one binary. `web/dist` is in git, and CI fails when it is not the build of `web/src`.
 

@@ -5,7 +5,9 @@ import { useState } from "preact/hooks";
 import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
 import { APIError, api, message } from "../lib/api";
 import { inputValue, usePoll } from "../lib/hooks";
+import { OpAMPCard } from "./agents";
 import { FROM_FILE, KafkaReceiverCard } from "./kafkaFields";
+import { HTTPPaths, RECEIVERS } from "./receiverInfo";
 import type { ConfigFile, ReceiverStatus } from "../lib/types";
 
 export function Settings({ live }: { live: boolean }): JSX.Element {
@@ -29,6 +31,7 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
             <ReceiverCard key={r.kind} r={r} onDone={reload} />
           ),
         )}
+        <OpAMPCard live={live} />
       </div>
       <ConfigFileCard live={live} onReloaded={reload} />
     </div>
@@ -304,25 +307,6 @@ export function ConfigFileCard(props: { live: boolean; onReloaded: () => void })
     </div>
   );
 }
-
-function HTTPPaths(): JSX.Element {
-  return (
-    <div class="hint" style={{ marginTop: "8px" }}>
-      Paths: /v1/traces, /v1/metrics, /v1/logs · protobuf or JSON · gzip
-      <br />
-      Bridges to OTLP: Zipkin v2 JSON /api/v2/spans · Jaeger Thrift /api/traces · Prometheus remote
-      write /api/v1/write
-    </div>
-  );
-}
-
-const RECEIVERS: Record<string, { title: string; placeholder: string }> = {
-  grpc: { title: "OTLP/gRPC receiver (also Jaeger gRPC)", placeholder: "0.0.0.0:4317" },
-  http: { title: "OTLP/HTTP receiver", placeholder: "0.0.0.0:4318" },
-  arrow: { title: "OTel Arrow receiver (also OTLP/gRPC)", placeholder: "0.0.0.0:4319" },
-  jaeger_compact: { title: "Jaeger agent UDP, compact Thrift", placeholder: "0.0.0.0:6831" },
-  jaeger_binary: { title: "Jaeger agent UDP, binary Thrift", placeholder: "0.0.0.0:6832" },
-};
 
 function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }): JSX.Element {
   const [max, setMax] = useState(String(r.config.max_request_mib));

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { OpAMPAgent } from "../lib/opampTypes";
-import { Agents, healthPill, remoteText } from "./agents";
+import { Agents, OpAMPCard, healthPill, remoteText } from "./agents";
 
 const agent: OpAMPAgent = {
   id: "01930000-0000-0000-0000-000000000042",
@@ -47,6 +47,21 @@ function stub(
   return calls;
 }
 
+describe("OpAMPCard", () => {
+  it("shows the server and the connected agents", async () => {
+    stub(() => ({ enabled: true, address: "[::]:4320", agents: [agent] }));
+    render(<OpAMPCard live={false} />);
+    expect(await screen.findByText("listening on [::]:4320")).toBeTruthy();
+    expect(screen.getByText(/1 agents connected/)).toBeTruthy();
+  });
+
+  it("tells how to turn it on", async () => {
+    stub(() => ({ enabled: false, agents: [] }));
+    render(<OpAMPCard live={false} />);
+    expect(await screen.findByText("off")).toBeTruthy();
+  });
+});
+
 describe("Agents", () => {
   it("lists the agents, shows one and applies a config and a restart", async () => {
     vi.stubGlobal("confirm", () => true);
@@ -62,6 +77,7 @@ describe("Agents", () => {
     render(<Agents live={false} />);
     fireEvent.click(await screen.findByText("otelcol-contrib"));
     await screen.findByText("pipeline:traces/exporter:otlp");
+    expect(screen.getByText(/1 components, 1 with an error/)).toBeTruthy();
     expect(screen.getByLabelText("Effective config").textContent).toContain("debug");
     expect(screen.getByText(/1 connected/)).toBeTruthy();
     fireEvent.click(screen.getByText("Apply"));

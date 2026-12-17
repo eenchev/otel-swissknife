@@ -110,10 +110,21 @@ function ItemTable(props: {
   signal: Signal;
   sel: number | undefined;
   onOpen: (r: CapturedItem) => void;
+  // onHover lets the list stay still while the pointer is on it, so that
+  // a click opens the row that the user sees.
+  onHover: (inside: boolean) => void;
 }): JSX.Element {
   const cols = COLUMNS[props.signal];
   return (
-    <div class="table-wrap">
+    <div
+      class="table-wrap"
+      onMouseEnter={() => {
+        props.onHover(true);
+      }}
+      onMouseLeave={() => {
+        props.onHover(false);
+      }}
+    >
       <table>
         <thead>
           <tr>
@@ -218,6 +229,24 @@ function emptyText(c: CaptureInfo): string {
     : "Nothing captured yet. Items that pass the filter show up here.";
 }
 
+function DetailCard(props: {
+  sel: CapturedItem | null;
+  capture: CaptureInfo;
+  onTrace: (traceId: string) => void;
+}): JSX.Element {
+  return (
+    <div class="card detail">
+      {props.sel ? (
+        <ItemDetail r={props.sel} capture={props.capture} onTrace={props.onTrace} />
+      ) : (
+        <div class="empty">
+          Select an item to see its attributes, resource, request and what each backend answered.
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ItemBrowser(props: {
   capture: CaptureInfo;
   signal: Signal;
@@ -244,7 +273,8 @@ export function ItemBrowser(props: {
   const set = (p: Partial<Query>): void => {
     setF({ ...f, ...p });
   };
-  const items = page?.items ?? [];
+  const [frozen, setFrozen] = useState<CapturedItem[] | null>(null);
+  const items = frozen ?? page?.items ?? [];
   const sel = open ? (items.find((r) => r.seq === open.seq) ?? open) : null;
   return (
     <div class="split">
@@ -254,6 +284,7 @@ export function ItemBrowser(props: {
           <div class="inline">
             <span class="hint">
               {page ? `${String(items.length)} shown of ${String(page.total)} kept` : ""}
+              {frozen ? " · paused while the pointer is on the list" : ""}
             </span>
             <Check checked={follow} onChange={setFollow}>
               auto-refresh
@@ -264,7 +295,15 @@ export function ItemBrowser(props: {
         {items.length === 0 ? (
           <div class="empty">{emptyText(capture)}</div>
         ) : (
-          <ItemTable items={items} signal={signal} sel={sel?.seq} onOpen={setOpen} />
+          <ItemTable
+            items={items}
+            signal={signal}
+            sel={sel?.seq}
+            onOpen={setOpen}
+            onHover={(inside) => {
+              setFrozen(inside && follow ? items : null);
+            }}
+          />
         )}
         {page?.next_before ? (
           <div class="hint" style={{ padding: "10px 16px" }}>
@@ -272,21 +311,13 @@ export function ItemBrowser(props: {
           </div>
         ) : null}
       </div>
-      <div class="card detail">
-        {sel ? (
-          <ItemDetail
-            r={sel}
-            capture={capture}
-            onTrace={(traceId) => {
-              set({ traceId });
-            }}
-          />
-        ) : (
-          <div class="empty">
-            Select an item to see its attributes, resource, request and what each backend answered.
-          </div>
-        )}
-      </div>
+      <DetailCard
+        sel={sel}
+        capture={capture}
+        onTrace={(traceId) => {
+          set({ traceId });
+        }}
+      />
     </div>
   );
 }

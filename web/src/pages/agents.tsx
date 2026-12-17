@@ -101,7 +101,9 @@ function AgentTable(props: {
 }
 
 function Health({ a }: { a: OpAMPAgent }): JSX.Element {
-  const comps = a.components ?? [];
+  // Components with an error first; a long list starts closed.
+  const comps = [...(a.components ?? [])].sort((x, y) => Number(x.healthy) - Number(y.healthy));
+  const bad = comps.filter((c) => !c.healthy).length;
   return (
     <>
       <div class="section-title">Health</div>
@@ -118,21 +120,26 @@ function Health({ a }: { a: OpAMPAgent }): JSX.Element {
         <div class="hint">The agent does not report its health.</div>
       )}
       {comps.length > 0 && (
-        <table class="small">
-          <tbody>
-            {comps.map((c) => (
-              <tr key={c.name}>
-                <td>
-                  <Pill state={c.healthy ? "ok" : "error"}>{c.healthy ? "ok" : "error"}</Pill>
-                </td>
-                <td>
-                  <span class="mono">{c.name}</span>
-                  <div class="hint">{c.last_error ?? c.status}</div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <details open={comps.length <= 8 || bad > 0}>
+          <summary class="hint">
+            {comps.length} components{bad > 0 ? `, ${String(bad)} with an error` : ", all ok"}
+          </summary>
+          <table class="small">
+            <tbody>
+              {comps.map((c) => (
+                <tr key={c.name}>
+                  <td>
+                    <Pill state={c.healthy ? "ok" : "error"}>{c.healthy ? "ok" : "error"}</Pill>
+                  </td>
+                  <td>
+                    <span class="mono">{c.name}</span>
+                    <div class="hint">{c.last_error ?? c.status}</div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
       )}
     </>
   );
@@ -279,7 +286,7 @@ export function AgentDetail(props: { id: string; live: boolean }): JSX.Element {
         files.map((f) => (
           <div key={f.name}>
             {files.length > 1 && <div class="hint mono">{f.name || "(main)"}</div>}
-            <pre class="json" aria-label="Effective config">
+            <pre class="json tall" aria-label="Effective config">
               {f.body}
             </pre>
           </div>
@@ -344,6 +351,38 @@ export function Agents(props: { live: boolean }): JSX.Element {
     <div class="split">
       {list}
       <AgentDetail key={sel} id={sel} live={props.live} />
+    </div>
+  );
+}
+
+// OpAMPCard is the state of the OpAMP server on the Settings page.
+export function OpAMPCard(props: { live: boolean }): JSX.Element | null {
+  const [rep] = usePoll(() => api<OpAMPAgents>("/opamp/agents"), [], 5000, props.live);
+  if (!rep) {
+    return null;
+  }
+  const up = rep.agents.filter((a) => a.connected).length;
+  return (
+    <div class="card">
+      <div class="head">
+        <h3>OpAMP server</h3>
+        {rep.enabled ? (
+          <Pill state="ok">listening on {rep.address}</Pill>
+        ) : (
+          <Pill state="disabled">off</Pill>
+        )}
+      </div>
+      {rep.enabled ? (
+        <div class="hint">
+          {up} agents connected. The address, the tokens and TLS come only from the config file.{" "}
+          <a href="#/agents">Open the agents</a>
+        </div>
+      ) : (
+        <div class="empty">
+          Not in the config file. To use it, set <code>opamp.listen</code> (for example{" "}
+          <code>0.0.0.0:4320</code>) and restart the proxy.
+        </div>
+      )}
     </div>
   );
 }
