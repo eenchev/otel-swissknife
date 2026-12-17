@@ -66,7 +66,15 @@ The decoders of Jaeger, Zipkin, Prometheus remote write and OTLP profiles have f
 
 The OTel Arrow receiver is off by default. A bad Arrow batch gets the status `INVALID_ARGUMENT`. When the Arrow library panics on a bad batch, the proxy also sends `INVALID_ARGUMENT`, and the stream continues.
 
-**Known problem:** The Arrow library (arrow-go v18.9) can try to allocate many GiB of memory for a small, crafted batch. The memory limit of the Arrow decoder (70 MiB for each stream) does not stop this. Thus, open the Arrow port only to clients that you trust, for example with a network policy.
+The Arrow library (arrow-go v18.9) reads the vector lengths in the metadata of a batch and allocates memory for them before it checks them. Thus a small, crafted batch can ask for many GiB. The memory limit of the Arrow decoder (70 MiB for each stream) does not stop this. Before the library reads a batch, the proxy checks the metadata of each Arrow IPC message:
+
+- Each message and each body must fit in the payload.
+- Each vector and each string must fit in its message.
+- The field tree has at most 64 levels and 65,536 tables.
+
+A batch that fails the check gets the status `INVALID_ARGUMENT`. A test changes each 4-byte place of good batches to a large value. Without the check, one such batch of about 2 KB allocated 22 GiB. With the check, no batch allocates more than 64 MiB.
+
+Each stream can use up to 70 MiB, and the number of streams has no limit. If many clients that you do not trust can connect, put a limit in front of the port (for example a network policy, or a connection limit in your load balancer).
 
 ## OpAMP server
 

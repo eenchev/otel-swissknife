@@ -59,6 +59,9 @@ func fromArrow(c *arrow_record.Consumer, sig model.Signal, bar *arrowpb.BatchArr
 			err = panicErr(r)
 		}
 	}()
+	if err := checkBatch(bar); err != nil {
+		return nil, err
+	}
 	switch sig {
 	case model.Traces:
 		tds, err := c.TracesFrom(bar)
