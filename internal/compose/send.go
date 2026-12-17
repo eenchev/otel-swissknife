@@ -307,8 +307,8 @@ func describe(
 			u = "https://" + u
 		}
 	}
-	if !strings.HasSuffix(strings.TrimSuffix(u, "/"), "/v1/"+string(sig)) {
-		u = strings.TrimSuffix(u, "/") + "/v1/" + string(sig)
+	if !strings.HasSuffix(strings.TrimSuffix(u, "/"), sig.HTTPPath()) {
+		u = strings.TrimSuffix(u, "/") + sig.HTTPPath()
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "curl -sS -X POST '%s' -H 'Content-Type: application/json'", u)

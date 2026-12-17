@@ -8,7 +8,7 @@ The tabs are in four groups:
 |---|---|---|
 | Flow | **Overview** | A card for each signal (rates, totals, errors), the data-flow diagram, the destinations and the receivers |
 | | **Map** | A live graph of the services, senders, receivers and destinations, and a table of the flows. See [pipeline map](pipeline-map.md). |
-| Signals | **Traces**, **Metrics**, **Logs** | Rate cards, a chart of the last 5 minutes, and the sub-tabs below |
+| Signals | **Traces**, **Metrics**, **Logs**, **Profiles** | Rate cards, a chart of the last 5 minutes, and the sub-tabs below |
 | Tools | **Composer** | Make and send custom OTLP requests, and the [load generator](load-generator.md). See [edit, resend and compose](resend-and-composer.md). |
 | | **Transforms** | OTTL transforms and filters, with a test on captured items. See [transforms and filters](transforms-and-filters.md). |
 | | **Lint** | Collector configuration and OTTL checks. See [collector config lint](collector-lint.md). |
@@ -22,6 +22,7 @@ The sub-tabs of each signal page:
 - **Breakdown**: the top services and names.
 - **Checks** (with the backend limits), **Clock skew**, **Duplicates**, **PII**: see [checks](checks.md), [backend limits](limits.md), [clock-skew detector](clock-skew.md), [duplicate detector](duplicates.md) and [PII scanner](pii.md).
 - Metrics only: **Cardinality**. See [cardinality explorer](cardinality.md).
+- Profiles only: **Functions**, the hot functions of the captured profiles. See [profiles](profiles.md).
 - Traces only: **Tail sampling**, with the simulator and the sampling of the forwarded traces. See [tail-sampling simulator](tail-sampling.md) and [sampling](sampling.md).
 
 The UI uses hash routes (for example `/#/traces?tab=checks`). Thus you can share a link to a page.
@@ -42,6 +43,7 @@ The REST API is in `/api/v1`, with JSON. The UI uses only this API. `GET /api/v1
 - Request records: `GET` and `DELETE /requests/{signal}`
 - Captures: `GET` and `POST /captures`, `GET`, `PUT` and `DELETE /captures/{id}`, `POST /captures/{id}/{pause|resume|clear}`, `GET /captures/{id}/items`, `GET /captures/{id}/items/{seq}`, `GET /captures/{id}/export` (JSON lines)
 - Traces: `GET /traces/{traceId}` (the items of a trace from the live tails and all captures)
+- Profiles: `GET /profiles/functions` (the function table of the captured profiles)
 - Receivers, destinations and the config file: see [configuration](configuration.md#api)
 - Transforms and sampling: `GET` and `PUT /processors`, `POST /processors/preview`, `GET` and `PUT /sampling`, `POST /sampling/simulate`
 - Checks and detectors: `GET` and `DELETE /checks/{signal}`, `GET` and `PUT /limits`, `GET` and `DELETE /cardinality`, `GET /cardinality/metric`, `GET` and `DELETE /clockskew`, `PUT /clockskew/settings`, `GET` and `DELETE /map`, `GET` and `DELETE /duplicates`, `PUT /duplicates/settings`, `GET` and `DELETE /pii/{signal}`, `POST /pii/redact`

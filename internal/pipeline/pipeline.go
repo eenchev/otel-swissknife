@@ -8,9 +8,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
-	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
-	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
@@ -235,14 +232,7 @@ func (p *Pipeline) inspect(j job) {
 			p.Captures.Offer(v, j.req)
 		}
 	}
-	switch m := j.msg.(type) {
-	case *coltracepb.ExportTraceServiceRequest:
-		model.WalkTraces(m, fn)
-	case *colmetricspb.ExportMetricsServiceRequest:
-		model.WalkMetrics(m, fn)
-	case *collogspb.ExportLogsServiceRequest:
-		model.WalkLogs(m, fn)
-	}
+	model.Walk(j.msg, fn)
 	rec.Done()
 	chk.Done()
 	scan.Done()

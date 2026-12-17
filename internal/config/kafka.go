@@ -17,7 +17,9 @@ const (
 )
 
 // DefaultKafkaTopics are the Collector's default topic names.
-var DefaultKafkaTopics = KafkaTopics{Traces: "otlp_spans", Metrics: "otlp_metrics", Logs: "otlp_logs"}
+var DefaultKafkaTopics = KafkaTopics{
+	Traces: "otlp_spans", Metrics: "otlp_metrics", Logs: "otlp_logs", Profiles: "otlp_profiles",
+}
 
 // Kafka is a Kafka client: the brokers, the topics, the message encoding,
 // and optional TLS and SASL.
@@ -38,6 +40,8 @@ type KafkaTopics struct {
 	Traces  string `yaml:"traces,omitempty" json:"traces,omitempty"`
 	Metrics string `yaml:"metrics,omitempty" json:"metrics,omitempty"`
 	Logs    string `yaml:"logs,omitempty" json:"logs,omitempty"`
+	// Profiles is the topic of the development profiles signal.
+	Profiles string `yaml:"profiles,omitempty" json:"profiles,omitempty"`
 	// All (receiver only) is read for every signal: the receiver finds the
 	// signal of each message from its content.
 	All string `yaml:"all,omitempty" json:"all,omitempty"`
@@ -50,12 +54,15 @@ func (t KafkaTopics) For(s model.Signal) string {
 		return t.Traces
 	case model.Metrics:
 		return t.Metrics
-	default:
+	case model.Logs:
 		return t.Logs
+	case model.Profiles:
+		return t.Profiles
 	}
+	return ""
 }
 
-func (t KafkaTopics) list() []string { return []string{t.Traces, t.Metrics, t.Logs, t.All} }
+func (t KafkaTopics) list() []string { return []string{t.Traces, t.Metrics, t.Logs, t.Profiles, t.All} }
 
 // hasRegex reports whether a topic is a regex (starts with ^).
 func (t KafkaTopics) hasRegex() bool {

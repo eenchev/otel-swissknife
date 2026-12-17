@@ -1,12 +1,13 @@
 // Shapes of the JSON the proxy's API returns (internal/api).
 import type { Batch, BatchInfo } from "./batchTypes";
 
-export const SIGNALS = ["traces", "metrics", "logs"] as const;
+export const SIGNALS = ["traces", "metrics", "logs", "profiles"] as const;
 export type Signal = (typeof SIGNALS)[number];
 export const SIGNAL_TITLES: Record<Signal, string> = {
   traces: "Traces",
   metrics: "Metrics",
   logs: "Logs",
+  profiles: "Profiles",
 };
 
 export function isSignal(s: string): s is Signal {
@@ -78,7 +79,7 @@ export interface ReceiverStatus {
 
 export interface Kafka {
   brokers: string[];
-  topics: { traces?: string; metrics?: string; logs?: string; all?: string };
+  topics: { traces?: string; metrics?: string; logs?: string; profiles?: string; all?: string };
   encoding: string;
   client_id?: string;
   tls?: object;

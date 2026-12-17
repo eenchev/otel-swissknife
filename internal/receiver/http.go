@@ -24,7 +24,7 @@ func (r *Receivers) httpHandler(maxBytes int64) http.Handler {
 	mux := http.NewServeMux()
 	for _, s := range model.AllSignals {
 		sig := s
-		mux.HandleFunc("/v1/"+string(sig), func(w http.ResponseWriter, req *http.Request) {
+		mux.HandleFunc(sig.HTTPPath(), func(w http.ResponseWriter, req *http.Request) {
 			r.httpExport(w, req, sig, maxBytes)
 		})
 	}
@@ -34,7 +34,8 @@ func (r *Receivers) httpHandler(maxBytes int64) http.Handler {
 		})
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "otel-swissknife OTLP/HTTP receiver: POST to /v1/traces, /v1/metrics or /v1/logs, "+
+		http.Error(w, "otel-swissknife OTLP/HTTP receiver: POST to /v1/traces, /v1/metrics, /v1/logs or "+
+			"/v1development/profiles, "+
 			"or Zipkin /api/v2/spans, Jaeger /api/traces, Prometheus remote write /api/v1/write", http.StatusNotFound)
 	})
 	return mux

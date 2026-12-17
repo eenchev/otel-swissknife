@@ -13,6 +13,9 @@ follow when they have lines.
 
 - The receivers list has the new receiver `arrow`. It is off until you set
   `receivers.arrow.listen`.
+- A destination with no `signals` list now also sends profiles. If your
+  backend does not accept profiles, set `signals: [traces, metrics, logs]`.
+- The default Kafka topics now also have `otlp_profiles`.
 
 ### New
 
@@ -24,6 +27,12 @@ follow when they have lines.
   `otel_swissknife_arrow_batches_total` and
   `otel_swissknife_arrow_bytes_total`, and the dashboard row OTel Arrow.
   See [OTel Arrow](docs/arrow.md) and `examples/arrow`.
+- The proxy receives, forwards and captures the development OTLP
+  profiles signal, on gRPC and on OTLP/HTTP at `/v1development/profiles`.
+  A new **Profiles** page has a **Functions** tab with the hot functions.
+  Capture filters have `function`, `sample_type` and other profile fields.
+  The API has `GET /api/v1/profiles/functions` and the MCP server has
+  `get_profile_functions`. See [docs/profiles.md](docs/profiles.md).
 
 ## chart 0.0.2
 

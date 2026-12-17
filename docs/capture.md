@@ -34,7 +34,7 @@ The rules are a small language, not OTTL, because a UI form can show them and th
 
 ## Live tail
 
-A **live tail** for each signal always runs, in addition to the named captures. It keeps the newest items (`capture.tail_size`, default 1000) with no filter. Thus the signal pages show data immediately. The live tail drops the oldest items first. To keep data for a longer time, make a capture. The ids `tail-traces`, `tail-metrics` and `tail-logs` are for the live tails only. A capture cannot use them.
+A **live tail** for each signal always runs, in addition to the named captures. It keeps the newest items (`capture.tail_size`, default 1000) with no filter. Thus the signal pages show data immediately. The live tail drops the oldest items first. To keep data for a longer time, make a capture. The ids `tail-traces`, `tail-metrics`, `tail-logs` and `tail-profiles` are for the live tails only. A capture cannot use them.
 
 ## Sampling
 

@@ -14,6 +14,7 @@ import (
 
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
+	colprofilespb "go.opentelemetry.io/proto/otlp/collector/profiles/v1development"
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	spb "google.golang.org/genproto/googleapis/rpc/status"
 	"google.golang.org/grpc"
@@ -38,6 +39,8 @@ func newResponse(s model.Signal) proto.Message {
 		return &coltracepb.ExportTraceServiceResponse{}
 	case model.Metrics:
 		return &colmetricspb.ExportMetricsServiceResponse{}
+	case model.Profiles:
+		return &colprofilespb.ExportProfilesServiceResponse{}
 	default:
 		return &collogspb.ExportLogsServiceResponse{}
 	}
@@ -52,6 +55,8 @@ func partial(m proto.Message) (rejected int64, message string) {
 		return r.GetPartialSuccess().GetRejectedDataPoints(), r.GetPartialSuccess().GetErrorMessage()
 	case *collogspb.ExportLogsServiceResponse:
 		return r.GetPartialSuccess().GetRejectedLogRecords(), r.GetPartialSuccess().GetErrorMessage()
+	case *colprofilespb.ExportProfilesServiceResponse:
+		return r.GetPartialSuccess().GetRejectedProfiles(), r.GetPartialSuccess().GetErrorMessage()
 	}
 	return 0, ""
 }
@@ -208,12 +213,12 @@ func newHTTPSender(cfg config.Destination) (*httpSender, error) {
 	return &httpSender{cfg: cfg, base: u, client: &http.Client{Transport: tr}}, nil
 }
 
-// urlFor appends /v1/<signal> to the base path, like
-// OTEL_EXPORTER_OTLP_ENDPOINT. A base that already ends in /v1/<signal>
-// is used as-is.
+// urlFor appends the signal path (/v1/<signal>, /v1development/profiles)
+// to the base path, like OTEL_EXPORTER_OTLP_ENDPOINT. A base that already
+// ends in that path is used as-is.
 func (h *httpSender) urlFor(s model.Signal) string {
 	u := *h.base
-	suffix := "/v1/" + string(s)
+	suffix := s.HTTPPath()
 	if !strings.HasSuffix(u.Path, suffix) {
 		u.Path = strings.TrimSuffix(u.Path, "/") + suffix
 	}

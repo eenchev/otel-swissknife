@@ -1,0 +1,46 @@
+# Profiles: otel-swissknife receives OTLP profiles (the development
+# signal) and sends them to a backend that accepts profiles.
+#
+#   profilers ──> otel-swissknife ──> backend (for example a Collector with
+#                                      the profiles feature gate)
+#
+# Use this configuration for these tasks:
+#   - Examine the profiles that an eBPF profiler or an SDK sends.
+#   - Find the hot functions in the Profiles > Functions tab.
+#   - Keep only the profiles that have a frame of one function.
+#
+# To start:
+#   otel-swissknife --config examples/profiles/config.yaml
+#
+# To send synthetic profiles:
+#   go run ./cmd/otlpgen -signals profiles
+#
+# The proxy receives profiles on gRPC (ProfilesService) and on
+# OTLP/HTTP at /v1development/profiles.
+
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+ui:
+  listen: 127.0.0.1:8080
+
+destinations:
+  # Only profiles go to this backend. Remove "signals" to send all signals.
+  - name: profiles-backend
+    endpoint: localhost:14317
+    protocol: grpc
+    tls: { insecure: true }
+    signals: [profiles]
+
+captures:
+  - name: json parsing
+    signal: profiles
+    match:
+      - { field: function, op: eq, value: json.Unmarshal }
+    limits: { max_items: 500 }
+  - name: cpu profiles of checkout
+    signal: profiles
+    match:
+      - { field: sample_type, op: eq, value: cpu }
+      - { field: service, op: eq, value: checkout }
+    limits: { max_items: 500 }

@@ -116,7 +116,7 @@ func TestRoundTrip(t *testing.T) {
 	defer exp.Close()
 	want := requests()
 	for range 2 { // the second batch uses the dictionaries of the first
-		for _, sig := range model.AllSignals {
+		for _, sig := range Signals {
 			raw, err := proto.Marshal(want[sig])
 			if err != nil {
 				t.Fatal(err)

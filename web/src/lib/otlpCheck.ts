@@ -7,6 +7,7 @@ const PATHS: Record<Signal, [string, string, string, string]> = {
   traces: ["resourceSpans", "scopeSpans", "spans", "spans"],
   metrics: ["resourceMetrics", "scopeMetrics", "metrics", "metrics"],
   logs: ["resourceLogs", "scopeLogs", "logRecords", "log records"],
+  profiles: ["resourceProfiles", "scopeProfiles", "profiles", "profiles"],
 };
 
 interface OTLPCheck {

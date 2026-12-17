@@ -14,6 +14,7 @@ import (
 
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
+	colprofilespb "go.opentelemetry.io/proto/otlp/collector/profiles/v1development"
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -242,6 +243,12 @@ func newResponse(s model.Signal, o *forwarder.Outcome) proto.Message {
 		r := &colmetricspb.ExportMetricsServiceResponse{}
 		if partial {
 			r.PartialSuccess = &colmetricspb.ExportMetricsPartialSuccess{RejectedDataPoints: rej, ErrorMessage: msg}
+		}
+		return r
+	case model.Profiles:
+		r := &colprofilespb.ExportProfilesServiceResponse{}
+		if partial {
+			r.PartialSuccess = &colprofilespb.ExportProfilesPartialSuccess{RejectedProfiles: rej, ErrorMessage: msg}
 		}
 		return r
 	default:

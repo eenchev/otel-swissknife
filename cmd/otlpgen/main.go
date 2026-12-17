@@ -1,4 +1,5 @@
-// Command otlpgen sends synthetic OTLP traces, metrics and logs, to try
+// Command otlpgen sends synthetic OTLP traces, metrics, logs and profiles
+// (-signals traces,metrics,logs,profiles), to try
 // otel-swissknife without a real application.
 package main
 
@@ -19,6 +20,7 @@ import (
 
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
+	colprofilespb "go.opentelemetry.io/proto/otlp/collector/profiles/v1development"
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
@@ -109,9 +111,11 @@ func httpSend(base string) sendFunc {
 	return func(ctx context.Context, path string, req, _ proto.Message) error {
 		b, _ := proto.Marshal(req)
 		p := "/v1/traces"
-		for k, v := range map[string]string{"trace": "traces", "metrics": "metrics", "logs": "logs"} {
+		for k, v := range map[string]string{
+			"trace": "/v1/traces", "metrics": "/v1/metrics", "logs": "/v1/logs", "profiles": "/v1development/profiles",
+		} {
 			if strings.Contains(strings.ToLower(path), "."+k+".") {
-				p = "/v1/" + v
+				p = v
 			}
 		}
 		hr, err := http.NewRequestWithContext(ctx, http.MethodPost, base+p, bytes.NewReader(b))
@@ -171,6 +175,9 @@ func (g *gen) send(ctx context.Context, send sendFunc, sig string) error {
 	case "logs":
 		return send(ctx, "/opentelemetry.proto.collector.logs.v1.LogsService/Export",
 			g.logs(), &collogspb.ExportLogsServiceResponse{})
+	case "profiles":
+		return send(ctx, colprofilespb.ProfilesService_Export_FullMethodName,
+			g.profiles(), &colprofilespb.ExportProfilesServiceResponse{})
 	}
 	return fmt.Errorf("unknown signal %q", sig)
 }

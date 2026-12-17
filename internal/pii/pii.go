@@ -29,6 +29,7 @@ const (
 	WhereDataPoint = "data point"
 	WhereLog       = "log"
 	WhereLogBody   = "log body"
+	WhereProfile   = "profile"
 )
 
 // Finding is one row: a kind of data found in one key.
@@ -98,6 +99,8 @@ func (ss *Session) Item(v *model.View) {
 		if b, ok := v.Log().GetBody().GetValue().(*commonpb.AnyValue_StringValue); ok {
 			ss.value(v, WhereLogBody, "", b.StringValue)
 		}
+	case model.Profiles:
+		ss.attrs(v, WhereProfile, v.Attrs)
 	}
 }
 

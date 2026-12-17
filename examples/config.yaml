@@ -38,6 +38,9 @@ destinations:
     primary: true
     tls: { insecure: true }
     timeout: 10s
+    # The signals to send (default: all). profiles is the development
+    # OTLP profiles signal; see docs/profiles.md.
+    signals: [traces, metrics, logs, profiles]
   - name: mirror
     endpoint: http://mirror:4318
     protocol: http/protobuf
@@ -116,6 +119,10 @@ captures:
     match:
       - { field: metric.name, op: prefix, value: http. }
     sampling: { key: metric.name, max_per_key: 10, window: 1m }
+  - name: hot json parsing
+    signal: profiles
+    match:
+      - { field: function, op: eq, value: json.Unmarshal }
 
 telemetry:
   logs: { level: info, format: json }

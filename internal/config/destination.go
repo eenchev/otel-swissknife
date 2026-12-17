@@ -274,6 +274,13 @@ func (d *Destination) normalizeArrow() error {
 		return err
 	}
 	d.Protocol = TypeArrow
+	// OTel Arrow has no profiles: the default is the other three signals.
+	if len(d.Signals) == 0 {
+		d.Signals = []model.Signal{model.Traces, model.Metrics, model.Logs}
+	}
+	if slices.Contains(d.Signals, model.Profiles) {
+		return fmt.Errorf("destination %q: an arrow destination cannot send profiles", d.Name)
+	}
 	return d.normalizeCompression()
 }
 

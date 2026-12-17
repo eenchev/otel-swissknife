@@ -9,7 +9,7 @@ Each Kafka message contains one OTLP export request. The message format is the s
 | `otlp_proto` (default) | The export request as protobuf |
 | `otlp_json` | The export request as OTLP/JSON |
 
-The default topics are the topics of the Collector: `otlp_spans`, `otlp_metrics` and `otlp_logs`. If you set `topics`, a signal without a topic is not read or written.
+The default topics are the topics of the Collector: `otlp_spans`, `otlp_metrics`, `otlp_logs` and `otlp_profiles`. If you set `topics`, a signal without a topic is not read or written.
 
 ## Kafka receiver
 

@@ -97,7 +97,7 @@ func Detect(encoding string, value []byte) (model.Signal, proto.Message, error) 
 	return "", nil, errNotOTLP
 }
 
-var errNotOTLP = errors.New("the message is not an OTLP traces, metrics or logs export request")
+var errNotOTLP = errors.New("the message is not an OTLP traces, metrics, logs or profiles export request")
 
 func jsonSignal(value []byte) (model.Signal, error) {
 	var top map[string]json.RawMessage
@@ -108,6 +108,7 @@ func jsonSignal(value []byte) (model.Signal, error) {
 		"resourceSpans": model.Traces, "resource_spans": model.Traces,
 		"resourceMetrics": model.Metrics, "resource_metrics": model.Metrics,
 		"resourceLogs": model.Logs, "resource_logs": model.Logs,
+		"resourceProfiles": model.Profiles, "resource_profiles": model.Profiles,
 	} {
 		if _, ok := top[key]; ok {
 			return sig, nil

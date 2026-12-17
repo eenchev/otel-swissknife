@@ -34,7 +34,8 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 ## Features
 
 - **Transparent**: The client gets the real answer from the primary backend. Forwarding does not wait for the UI or for capture. See [Forwarding](docs/forwarding.md).
-- **Debug screens for each signal**: The traces, metrics and logs screens show the live throughput and the result of each request. See [Architecture](docs/architecture.md).
+- **Debug screens for each signal**: The traces, metrics, logs and profiles screens show the live throughput and the result of each request. See [Architecture](docs/architecture.md).
+- **Profiles**: Receive, forward and capture the development OTLP profiles signal. Filter by function, and see the hot functions. See [Profiles](docs/profiles.md).
 - **Capture**: Filters select data by type and by attribute. Sampling decreases the quantity of data. You can examine the captured data in the UI. See [Capture](docs/capture.md).
 - **Edit, resend and compose**: Change captured data, or make a custom OTLP request, and send it to a backend. See [Edit, resend and compose](docs/resend-and-composer.md).
 - **Checks**: The proxy finds a missing `service.name`, incorrect attribute types, and deprecated or non-standard names in the live data. See [Checks](docs/checks.md).

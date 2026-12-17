@@ -15,6 +15,7 @@ import { Checks } from "./checks";
 import { ClockSkew } from "./clockSkew";
 import { Duplicates } from "./duplicates";
 import { PII } from "./pii";
+import { ProfileFunctions } from "./profileFunctions";
 import { Requests } from "./requests";
 import { TailSampling } from "./tailSampling";
 
@@ -28,7 +29,8 @@ type Tab =
   | "clock"
   | "duplicates"
   | "pii"
-  | "arrow";
+  | "arrow"
+  | "functions";
 const TABS: readonly (readonly [Tab, string])[] = [
   ["captures", "Captured items"],
   ["requests", "Requests & backend answers"],
@@ -41,16 +43,34 @@ const TABS: readonly (readonly [Tab, string])[] = [
 ];
 const METRIC_TABS = [...TABS, ["cardinality", "Cardinality"] as const];
 const TRACE_TABS = [...TABS, ["sampling", "Tail sampling"] as const];
+const PROFILE_TABS = [...TABS, ["functions", "Functions"] as const];
+const SIGNAL_TABS: Partial<Record<Signal, readonly (readonly [Tab, string])[]>> = {
+  metrics: METRIC_TABS,
+  traces: TRACE_TABS,
+  profiles: PROFILE_TABS,
+};
 
 function tabsFor(s: Signal): readonly (readonly [Tab, string])[] {
-  if (s === "metrics") {
-    return METRIC_TABS;
-  }
-  return s === "traces" ? TRACE_TABS : TABS;
+  return SIGNAL_TABS[s] ?? TABS;
 }
 
 function isTab(s: string | null): s is Tab {
-  return [...METRIC_TABS, ...TRACE_TABS].some(([k]) => k === s);
+  return [...METRIC_TABS, ...TRACE_TABS, ...PROFILE_TABS].some(([k]) => k === s);
+}
+
+// SignalTab shows the tabs that only one signal has.
+function SignalTab(props: { signal: Signal; tab: Tab; live: boolean }): JSX.Element | null {
+  const { signal, tab, live } = props;
+  if (tab === "cardinality" && signal === "metrics") {
+    return <Cardinality live={live} />;
+  }
+  if (tab === "sampling" && signal === "traces") {
+    return <TailSampling />;
+  }
+  if (tab === "functions" && signal === "profiles") {
+    return <ProfileFunctions live={live} />;
+  }
+  return null;
 }
 
 export function SignalPage(props: {
@@ -98,8 +118,7 @@ function TabBody(props: {
       {tab === "duplicates" && <Duplicates signal={signal} live={live} />}
       {tab === "pii" && <PII signal={signal} live={live} />}
       {tab === "arrow" && <ArrowSizes signal={signal} live={live} />}
-      {tab === "cardinality" && signal === "metrics" && <Cardinality live={live} />}
-      {tab === "sampling" && signal === "traces" && <TailSampling />}
+      <SignalTab signal={signal} tab={tab} live={live} />
       {tab === "breakdown" && detail && <Breakdown signal={signal} d={detail} live={live} />}
     </>
   );
@@ -110,6 +129,7 @@ const ERROR_NOTE: Record<Signal, string> = {
   metrics: "n/a for metrics",
   traces: "status ERROR",
   logs: "severity ≥ ERROR",
+  profiles: "n/a for profiles",
 };
 
 function Tile(props: { label: string; value: string; sub: JSX.Element | string }): JSX.Element {
@@ -241,11 +261,13 @@ const NAME_TITLE: Record<Signal, string> = {
   traces: "Top span names",
   metrics: "Top metric names",
   logs: "Severities",
+  profiles: "Top sample types",
 };
 const TYPE_TITLE: Record<Signal, string> = {
   traces: "Span kinds",
   metrics: "Metric types",
   logs: "Severity classes",
+  profiles: "Sample types",
 };
 
 function Breakdown(props: { signal: Signal; d: SignalDetail; live: boolean }): JSX.Element {

@@ -13,6 +13,7 @@ import (
 
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
+	colprofilespb "go.opentelemetry.io/proto/otlp/collector/profiles/v1development"
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
@@ -151,6 +152,8 @@ func timestamps(msg proto.Message, fn func(*uint64)) {
 				}
 			}
 		}
+	case *colprofilespb.ExportProfilesServiceRequest:
+		profileTimestamps(m, fn)
 	}
 }
 
@@ -285,9 +288,10 @@ func setResource(msg proto.Message, attrs map[string]string) {
 
 // TemplateKinds lists the templates per signal.
 var TemplateKinds = map[model.Signal][]string{
-	model.Traces:  {"span", "trace"},
-	model.Metrics: {"gauge", "sum", "histogram", "exponential_histogram", "summary"},
-	model.Logs:    {"log"},
+	model.Traces:   {"span", "trace"},
+	model.Metrics:  {"gauge", "sum", "histogram", "exponential_histogram", "summary"},
+	model.Logs:     {"log"},
+	model.Profiles: {"cpu"},
 }
 
 const resourceJSON = `"resource": {"attributes": [
@@ -306,6 +310,8 @@ func Template(sig model.Signal, kind string) (string, error) {
 		return metricsTemplate(kind)
 	case model.Logs:
 		return logsTemplate(kind)
+	case model.Profiles:
+		return profilesTemplate(kind)
 	}
 	return "", fmt.Errorf("unknown signal %q", sig)
 }
@@ -430,6 +436,10 @@ func forEachResource(msg proto.Message, fn func(*resourcepb.Resource)) {
 	case *collogspb.ExportLogsServiceRequest:
 		for _, rl := range m.GetResourceLogs() {
 			rl.Resource = get(rl.Resource)
+		}
+	case *colprofilespb.ExportProfilesServiceRequest:
+		for _, rp := range m.GetResourceProfiles() {
+			rp.Resource = get(rp.Resource)
 		}
 	}
 }

@@ -84,7 +84,7 @@
     {
       "type": "stat",
       "title": "Received items/s",
-      "description": "Spans, data points and log records received each second, all signals.",
+      "description": "Spans, data points, log records and profiles received each second, all signals.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -367,7 +367,7 @@
     {
       "type": "timeseries",
       "title": "Items by signal",
-      "description": "Spans, data points and log records received.",
+      "description": "Spans, data points, log records and profiles received.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2083,6 +2083,110 @@
             "w": 8,
             "x": 16,
             "y": 128
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 64,
+      "title": "Profiles",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 136
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Profile requests",
+          "description": "Export requests of the development OTLP profiles signal received each second, by transport.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqps",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (transport) (rate(otel_swissknife_received_requests_total{signal=\"profiles\", job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{transport}}"
+            }
+          ],
+          "id": 65,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 137
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Profile bytes",
+          "description": "Bytes of profile requests received each second. Profiles are large: compare with the other signals.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(rate(otel_swissknife_received_bytes_total{signal=\"profiles\", job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "bytes"
+            }
+          ],
+          "id": 66,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 137
           }
         }
       ]
