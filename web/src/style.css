@@ -167,7 +167,7 @@ header.top .brand {
   align-items: center;
   gap: 8px;
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   header.top {
     flex-wrap: wrap;
     height: auto;
@@ -1615,4 +1615,81 @@ a.btn.on {
 tr.spacer td {
   padding: 0;
   border: 0;
+}
+
+/* Phones: less padding, a top bar that scrolls away and the lenses in one
+   row that scrolls. */
+.detail-back {
+  display: none;
+}
+@media (max-width: 760px) {
+  main {
+    padding: var(--sp-3);
+  }
+  /* The top bar is two rows here: it scrolls away, so the page has room. */
+  header.top {
+    position: static;
+  }
+  .lens-list {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: var(--sp-1);
+    padding-bottom: var(--sp-1);
+  }
+  .lens-list a {
+    flex: none;
+    white-space: nowrap;
+  }
+  .lens-list a.active {
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+}
+/* One column (see .split): the open detail covers the screen. */
+@media (max-width: 1000px) {
+  .split > .detail:not(.open) {
+    display: none;
+  }
+  .detail.open {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    max-height: none;
+    border-radius: 0;
+    border: 0;
+    overflow: auto;
+  }
+  .detail-back {
+    display: inline-flex;
+    margin-bottom: var(--sp-3);
+  }
+}
+/* Touch screens: controls at least 40 px high, so a finger hits them. */
+@media (pointer: coarse) {
+  button,
+  select,
+  input:not([type="checkbox"], [type="radio"]),
+  a.btn,
+  .sidebar a,
+  .lens-list a,
+  .signal-chips a,
+  .card > .head a,
+  header.top .brand {
+    min-height: 40px;
+  }
+  a.btn,
+  .card > .head a {
+    display: inline-flex;
+    align-items: center;
+  }
+  .signal-chips a,
+  .sidebar a,
+  .lens-list a {
+    display: inline-flex;
+    align-items: center;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 20px;
+    height: 20px;
+  }
 }
