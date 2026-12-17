@@ -447,6 +447,20 @@ func testReceiverSwitch(t *testing.T, base string, proxy *node) {
 		proxy.recv.Config("http").MaxRequestMiB != 3 {
 		t.Errorf("max request size: %d %s", code, out)
 	}
+	// A bad item seq has a clear message.
+	r, err := http.Get(base + "/captures/tail-logs/items/abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg, _ := io.ReadAll(r.Body)
+	r.Body.Close()
+	if r.StatusCode != http.StatusBadRequest || !strings.Contains(string(msg), "positive number") {
+		t.Errorf("bad seq: %d %s", r.StatusCode, msg)
+	}
+	// A body without the address keeps the address.
+	if code, out := putJSON(t, base+"/receivers/http", map[string]any{"max_request_mib": 3}); code != http.StatusOK {
+		t.Errorf("no listen in the body: %d %s", code, out)
+	}
 	// CORS can change; a bad CORS is refused.
 	cors := map[string]any{"listen": "127.0.0.1:0", "max_request_mib": 3, "cors": map[string]any{"allowed_origins": []string{"*"}}}
 	if code, out := putJSON(t, base+"/receivers/http", cors); code != http.StatusOK || proxy.recv.Config("http").CORS == nil {

@@ -546,7 +546,7 @@ func (s *Server) item(r *http.Request) (*capture.Record, error) {
 	}
 	seq, err := strconv.ParseUint(r.PathValue("seq"), 10, 64)
 	if err != nil {
-		return nil, badRequest(err)
+		return nil, httpError{http.StatusBadRequest, "the item seq must be a positive number"}
 	}
 	rec := sess.Get(seq)
 	if rec == nil {
@@ -792,6 +792,10 @@ func (s *Server) updateReceiver(r *http.Request) (receiversAnswer, error) {
 		return receiversAnswer{}, err
 	}
 	cur := s.Receivers.Config(kind)
+	// A body without the address keeps it: the address cannot change.
+	if l.Listen == "" {
+		l.Listen = cur.Listen
+	}
 	if l.Listen != cur.Listen {
 		return receiversAnswer{}, errLocked
 	}
