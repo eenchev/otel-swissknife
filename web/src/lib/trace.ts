@@ -70,3 +70,13 @@ export function buildTrace(items: CapturedItem[]): Trace {
   const services = [...new Set(items.map((r) => r.service ?? "").filter(Boolean))];
   return { rows, logs, metrics, total, services, errors: spans.filter((s) => s.error).length };
 }
+
+const KEEP = 3000;
+
+// mergeItems adds the items of a new poll to the items seen before, so the
+// trace stays on the screen when the live tail drops its items.
+export function mergeItems(prev: CapturedItem[], next: CapturedItem[]): CapturedItem[] {
+  const key = (r: CapturedItem): string => `${r.signal}|${String(r.seq)}|${r.captured}`;
+  const seen = new Set(next.map(key));
+  return [...next, ...prev.filter((r) => !seen.has(key(r)))].slice(0, KEEP);
+}

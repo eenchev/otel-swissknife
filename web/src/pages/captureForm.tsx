@@ -225,13 +225,6 @@ export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.
       </datalist>
       <div class="stack">
         <FormTop form={form} set={set} />
-        <SamplingForm
-          signal={signal}
-          s={form.sampling ?? {}}
-          onChange={(sampling) => {
-            set({ sampling });
-          }}
-        />
         <div>
           <div class="section-title">All of these must match</div>
           {rules("match")}
@@ -240,6 +233,16 @@ export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.
           <div class="section-title">…and at least one of these (optional)</div>
           {rules("any")}
         </div>
+        <details class="more" open={Object.keys(cleanSampling(form.sampling) ?? {}).length > 0}>
+          <summary>Sampling (optional): keep only some of the matching items</summary>
+          <SamplingForm
+            signal={signal}
+            s={form.sampling ?? {}}
+            onChange={(sampling) => {
+              set({ sampling });
+            }}
+          />
+        </details>
         <div class="hint">
           Fields: {meta ? meta.fields.join(", ") : ""}, resource.&lt;key&gt;,
           attributes.&lt;key&gt;, scope.attributes.&lt;key&gt;. Leave all conditions empty to

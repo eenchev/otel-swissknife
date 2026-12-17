@@ -1,13 +1,13 @@
 // Trace view: a trace's spans as a waterfall, with its logs and the metric
 // data points whose exemplars point to it, from every capture.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 
 import { ErrorBanner, KV, Loading, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtMs, fmtTime, show } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
-import { buildTrace, type SpanRow, type Trace } from "../lib/trace";
+import { buildTrace, mergeItems, type SpanRow, type Trace } from "../lib/trace";
 import type { Attrs, CapturedItem } from "../lib/types";
 
 function str(v: unknown): string {
@@ -173,12 +173,18 @@ function TraceBody({ t, span }: { t: Trace; span: string | null }): JSX.Element 
       <div class="card">
         <div class="head">
           <h3>
-            {t.rows.length} spans · {fmtMs(t.total)} · {t.services.join(", ")}
+            {t.rows.length === 0
+              ? "No spans"
+              : `${String(t.rows.length)} ${t.rows.length === 1 ? "span" : "spans"} · ${fmtMs(t.total)}`}
+            {t.services.length > 0 && " · " + t.services.join(", ")}
           </h3>
           {t.errors > 0 && <Pill state="error">{String(t.errors)} errors</Pill>}
         </div>
         {t.rows.length === 0 ? (
-          <div class="empty">No spans of this trace are captured.</div>
+          <div class="empty">
+            No spans of this trace are captured. The live tail keeps only the newest items. To keep
+            all of a trace, add a capture filter on its <code>trace_id</code>.
+          </div>
         ) : (
           <div class="waterfall">
             {t.rows.map((s) => (
@@ -202,9 +208,25 @@ function TraceBody({ t, span }: { t: Trace; span: string | null }): JSX.Element 
   );
 }
 
+// keep adds the items of a poll to the items seen before for the same
+// trace, so that the trace does not go away when the live tail drops them.
+function keep(
+  k: { id: string; items: CapturedItem[] },
+  id: string,
+  items: CapturedItem[],
+): CapturedItem[] {
+  if (k.id !== id) {
+    k.id = id;
+    k.items = [];
+  }
+  k.items = mergeItems(k.items, items);
+  return k.items;
+}
+
 export function TracePage(props: { query: URLSearchParams; live: boolean }): JSX.Element {
   const id = props.query.get("id") ?? "";
   const [text, setText] = useState(id);
+  const kept = useRef<{ id: string; items: CapturedItem[] }>({ id: "", items: [] });
   const [data, err] = usePoll(
     () =>
       id
@@ -245,7 +267,12 @@ export function TracePage(props: { query: URLSearchParams; live: boolean }): JSX
       <ErrorBanner text={err} />
       {!id && <div class="empty">Enter a trace id, or open one from a span, log or exemplar.</div>}
       {id && !data && !err && <Loading />}
-      {id && data && <TraceBody t={buildTrace(data.items)} span={props.query.get("span")} />}
+      {id && data && (
+        <TraceBody
+          t={buildTrace(keep(kept.current, id, data.items))}
+          span={props.query.get("span")}
+        />
+      )}
     </div>
   );
 }
