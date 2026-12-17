@@ -824,3 +824,31 @@ pre.diff .del {
   color: var(--text-secondary);
   font-family: var(--mono);
 }
+
+/* Pipeline map: moving dots on the lines of live flows. */
+.map-flow {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 18;
+  animation: map-flow 1.2s linear infinite;
+}
+@keyframes map-flow {
+  to {
+    stroke-dashoffset: -19;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-flow {
+    animation: none;
+  }
+}
+.map-node.clickable {
+  cursor: pointer;
+}
+.map-node.clickable:hover rect {
+  fill: var(--surface-2);
+}
+.map-hint {
+  padding: 4px 12px 8px;
+}

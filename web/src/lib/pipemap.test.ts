@@ -1,4 +1,4 @@
-import { buildGraph, type MapFlow, type MapReport, senderOf, serviceOf } from "./pipemap";
+import { buildGraph, matches, type MapFlow, type MapReport, senderOf, serviceOf } from "./pipemap";
 
 const flow: MapFlow = {
   signal: "traces",
@@ -73,8 +73,18 @@ describe("pipemap", () => {
       active: true,
     });
     const toTempo = g.edges.filter((e) => e.to === "d:tempo");
-    expect(toTempo).toEqual([{ from: "r:grpc", to: "d:tempo", items: 14, active: true }]);
+    expect(toTempo).toEqual([{ from: "r:grpc", to: "d:tempo", items: 14, rate: 1, active: true }]);
     expect(g.edges.some((e) => e.to === "d:off")).toBe(false);
-    expect(g.columns[3]?.[1]).toMatchObject({ active: false, health: "disabled" });
+    expect(g.columns[3]?.[1]).toMatchObject({ active: false, health: "disabled", rate: 0 });
+  });
+
+  it("matches the flows of a box", () => {
+    expect(matches(flow, "s:shop/checkout", rep)).toBe(true);
+    expect(matches(flow, "s:cart", rep)).toBe(false);
+    expect(matches(flow, "p:otelcol/0.110.0 @ 10.0.0.5", rep)).toBe(true);
+    expect(matches(flow, "r:grpc", rep)).toBe(true);
+    expect(matches(flow, "d:tempo", rep)).toBe(true);
+    expect(matches(flow, "d:off", rep)).toBe(false);
+    expect(matches(flow, "d:none", rep)).toBe(false);
   });
 });

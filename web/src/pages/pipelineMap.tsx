@@ -10,7 +10,9 @@ import { inputValue, usePoll } from "../lib/hooks";
 import {
   buildGraph,
   flowKey,
+  matches,
   type MapEdge,
+  type MapFlow,
   type MapGraph,
   type MapNode,
   type MapReport,
@@ -27,35 +29,56 @@ const TITLES = ["Services", "Senders", "Receivers", "Destinations"];
 
 const y = (i: number): number => 24 + i * (NODE_H + GAP);
 
-function nodeStroke(n: MapNode): string {
+function nodeStroke(n: MapNode, selected: boolean): string {
   if (n.health === "failing") {
     return "var(--bad)";
+  }
+  if (selected) {
+    return "var(--text-primary)";
   }
   return n.active ? "var(--accent)" : "var(--border)";
 }
 
-function Node(props: { n: MapNode; x: number; i: number }): JSX.Element {
-  const { n, x, i } = props;
+function nodeHint(n: MapNode): string {
+  const rate = n.active && n.rate > 0 ? `${fmtNum(n.rate)}/s` : "";
+  return [n.hint, `${fmtNum(n.items)} items`, rate].filter(Boolean).join(" · ");
+}
+
+function Node(props: {
+  n: MapNode;
+  x: number;
+  i: number;
+  selected: boolean;
+  onSelect?: (id: string) => void;
+}): JSX.Element {
+  const { n, x, i, selected, onSelect } = props;
   const label = n.label.length > 28 ? n.label.slice(0, 27) + "…" : n.label;
+  const failing = n.health === "failing" ? " (failing)" : "";
   return (
-    <g>
-      <title>{`${n.label}: ${fmtNum(n.items)} items${n.active ? "" : " (no items in the last minute)"}`}</title>
+    <g
+      class={onSelect ? "map-node clickable" : "map-node"}
+      onClick={() => onSelect?.(n.id)}
+      role={onSelect ? "button" : undefined}
+      aria-pressed={onSelect ? selected : undefined}
+      aria-label={onSelect ? `${n.label}${failing}` : undefined}
+    >
+      <title>{`${n.label}${failing}: ${nodeHint(n)}${n.active ? "" : " (no items in the last minute)"}`}</title>
       <rect
         x={x}
         y={y(i)}
         width={NODE_W}
         height={NODE_H}
         rx={6}
-        fill="var(--surface-1)"
-        stroke={nodeStroke(n)}
-        stroke-width={n.active ? 1.5 : 1}
+        fill={selected ? "var(--surface-2)" : "var(--surface-1)"}
+        stroke={nodeStroke(n, selected)}
+        stroke-width={n.active || selected ? 1.5 : 1}
         stroke-dasharray={n.active ? undefined : "4 3"}
       />
       <text x={x + 8} y={y(i) + 15} font-size="12" fill="var(--text-primary)">
         {label}
       </text>
       <text x={x + 8} y={y(i) + 28} font-size="10" fill="var(--text-muted)">
-        {[n.hint, `${fmtNum(n.items)} items`].filter(Boolean).join(" · ")}
+        {nodeHint(n)}
       </text>
     </g>
   );
@@ -65,8 +88,9 @@ function Edge(props: {
   e: MapEdge;
   pos: Map<string, [number, number]>;
   max: number;
+  dim: boolean;
 }): JSX.Element | null {
-  const { e, pos, max } = props;
+  const { e, pos, max, dim } = props;
   const a = pos.get(e.from);
   const b = pos.get(e.to);
   if (!a || !b) {
@@ -75,24 +99,39 @@ function Edge(props: {
   const [x1, y1] = [a[0] + NODE_W, a[1] + NODE_H / 2];
   const [x2, y2] = [b[0], b[1] + NODE_H / 2];
   const mid = (x1 + x2) / 2;
+  const d = `M${String(x1)},${String(y1)} C${String(mid)},${String(y1)} ${String(mid)},${String(y2)} ${String(x2)},${String(y2)}`;
   return (
-    <path
-      d={`M${String(x1)},${String(y1)} C${String(mid)},${String(y1)} ${String(mid)},${String(y2)} ${String(x2)},${String(y2)}`}
-      fill="none"
-      stroke={e.active ? "var(--accent)" : "var(--text-muted)"}
-      stroke-opacity={e.active ? 0.6 : 0.4}
-      stroke-width={1 + (5 * e.items) / Math.max(1, max)}
-      stroke-dasharray={e.active ? undefined : "4 3"}
-    />
+    <g opacity={dim ? 0.15 : 1}>
+      <path
+        d={d}
+        fill="none"
+        stroke={e.active ? "var(--accent)" : "var(--text-muted)"}
+        stroke-opacity={e.active ? 0.6 : 0.4}
+        stroke-width={1 + (5 * e.items) / Math.max(1, max)}
+        stroke-dasharray={e.active ? undefined : "4 3"}
+      />
+      {e.active && <path d={d} class="map-flow" fill="none" />}
+    </g>
   );
 }
 
-export function Graph({ g }: { g: MapGraph }): JSX.Element {
+// Graph draws the columns. maxRows cuts long columns (with a "+N more"
+// line); onSelect makes the boxes buttons, and selected dims the lines
+// that do not touch the selected box.
+export function Graph(props: {
+  g: MapGraph;
+  maxRows?: number;
+  selected?: string;
+  onSelect?: (id: string) => void;
+}): JSX.Element {
+  const { g, maxRows = Infinity, selected, onSelect } = props;
+  const cols = g.columns.map((c) => c.slice(0, maxRows));
   const pos = new Map<string, [number, number]>();
-  g.columns.forEach((col, c) => {
+  cols.forEach((col, c) => {
     col.forEach((n, i) => pos.set(n.id, [COL_X[c] ?? 0, y(i)]));
   });
-  const rows = Math.max(1, ...g.columns.map((c) => c.length));
+  const more = g.columns.map((c) => c.length - Math.min(c.length, maxRows));
+  const rows = Math.max(1, ...cols.map((c) => c.length)) + (more.some((m) => m > 0) ? 1 : 0);
   const max = Math.max(1, ...g.edges.map((e) => e.items));
   return (
     <svg viewBox={`0 0 1000 ${String(y(rows))}`} width="100%" role="img" aria-label="Pipeline map">
@@ -102,16 +141,44 @@ export function Graph({ g }: { g: MapGraph }): JSX.Element {
         </text>
       ))}
       {g.edges.map((e) => (
-        <Edge key={e.from + e.to} e={e} pos={pos} max={max} />
+        <Edge
+          key={e.from + e.to}
+          e={e}
+          pos={pos}
+          max={max}
+          dim={!!selected && e.from !== selected && e.to !== selected}
+        />
       ))}
-      {g.columns.map((col, c) =>
-        col.map((n, i) => <Node key={n.id} n={n} x={COL_X[c] ?? 0} i={i} />),
+      {cols.map((col, c) =>
+        col.map((n, i) => (
+          <Node
+            key={n.id}
+            n={n}
+            x={COL_X[c] ?? 0}
+            i={i}
+            selected={n.id === selected}
+            onSelect={onSelect}
+          />
+        )),
+      )}
+      {more.map((m, c) =>
+        m > 0 ? (
+          <text
+            key={c}
+            x={COL_X[c]}
+            y={y(cols[c]?.length ?? 0) + 14}
+            font-size="11"
+            fill="var(--text-muted)"
+          >
+            +{m} more
+          </text>
+        ) : null,
       )}
     </svg>
   );
 }
 
-function Flows(props: { rep: MapReport }): JSX.Element {
+function Flows(props: { rep: MapReport; flows: MapFlow[] }): JSX.Element {
   return (
     <table>
       <thead>
@@ -127,7 +194,7 @@ function Flows(props: { rep: MapReport }): JSX.Element {
         </tr>
       </thead>
       <tbody>
-        {props.rep.flows.map((f) => (
+        {props.flows.map((f) => (
           <tr key={flowKey(f)}>
             <td>
               <Pill state={f.active ? "ok" : "disabled"}>{f.signal}</Pill>
@@ -146,8 +213,23 @@ function Flows(props: { rep: MapReport }): JSX.Element {
   );
 }
 
+function FlowsHead(props: { selected?: string; clear: () => void }): JSX.Element {
+  if (!props.selected) {
+    return <div class="hint map-hint">Click a box to see only its flows.</div>;
+  }
+  return (
+    <div class="hint map-hint">
+      Only the flows through <b>{props.selected.slice(2)}</b>.{" "}
+      <button class="ghost small" onClick={props.clear}>
+        Show all
+      </button>
+    </div>
+  );
+}
+
 export function PipelineMap(props: { live: boolean }): JSX.Element {
   const [signal, setSignal] = useState("");
+  const [selected, setSelected] = useState<string | undefined>();
   const [rep, err, reload] = usePoll(
     () => api<MapReport>(signal ? `/map?signal=${signal}` : "/map"),
     [signal],
@@ -191,9 +273,24 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
       ) : (
         <>
           <div style={{ padding: "8px 12px" }}>
-            <Graph g={buildGraph(rep)} />
+            <Graph
+              g={buildGraph(rep)}
+              selected={selected}
+              onSelect={(id) => {
+                setSelected(id === selected ? undefined : id);
+              }}
+            />
           </div>
-          <Flows rep={rep} />
+          <FlowsHead
+            selected={selected}
+            clear={() => {
+              setSelected(undefined);
+            }}
+          />
+          <Flows
+            rep={rep}
+            flows={selected ? rep.flows.filter((f) => matches(f, selected, rep)) : rep.flows}
+          />
         </>
       )}
     </div>

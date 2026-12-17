@@ -28,7 +28,9 @@ The edges from the receivers to the destinations show the items that came in for
 
 ## UI
 
-Open the **Map** page. The graph has four columns: services, senders, receivers and destinations. A thick line has more items. A dashed box or line had no items in the last minute. A red box is a failing destination. Point to a box to see its number of items. Select a signal to show only its flows.
+Open the **Map** page. The graph has four columns: services, senders, receivers and destinations. A thick line has more items. A dashed box or line had no items in the last minute. A red box is a failing destination. Moving dots show the live flows (not when the system asks for reduced motion). Each box shows its items, and its items per second when it is live. Select a signal to show only its flows. Click a box to show only the flows through it: the table shows only these flows, and the other lines fade. Click the box again, or **Show all**, to show all flows.
+
+The **Overview** page shows the same graph, with the five biggest boxes of each column, under **Data flow**.
 
 The table below the graph lists the flows, with the items per second over the last 30 to 60 seconds. Click **Clear** to forget the flows.
 
