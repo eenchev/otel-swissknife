@@ -5,6 +5,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { Help } from "../components/popover";
 import { LintEditor, type Mark } from "../components/lintEditor";
 import { ErrorBanner, Loading } from "../components/ui";
 import { api, message } from "../lib/api";
@@ -100,13 +101,15 @@ export function CollectorConfigPage(): JSX.Element {
     <div class="card stack">
       <div class="spread">
         <div>
-          <h3>Collector config</h3>
-          <div class="hint">
-            The live settings of the proxy as an OpenTelemetry Collector (contrib) config. Header
-            values and passwords are ${"{env:...}"} placeholders: set the environment variables.
-            Change the text, or paste your own config, to lint it as you type. Red: the Collector
-            refuses it, or it is wrong. Yellow: deprecated syntax or a likely mistake.
-          </div>
+          <h3>
+            Collector config
+            <Help doc="collector-config-generator.md">
+              The live settings of the proxy as an OpenTelemetry Collector (contrib) config. Header
+              values and passwords are ${"{env:...}"} placeholders: set the environment variables.
+              Change the text, or paste your own config, to lint it as you type. Red: the Collector
+              refuses it, or it is wrong. Yellow: deprecated syntax or a likely mistake.
+            </Help>
+          </h3>
         </div>
         <Actions
           text={text}

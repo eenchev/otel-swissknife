@@ -3,6 +3,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { Help, Lock } from "../components/popover";
 import { Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { inputValue } from "../lib/hooks";
@@ -11,12 +12,15 @@ import { FROM_FILE } from "./kafkaFields";
 
 export function HTTPPaths(): JSX.Element {
   return (
-    <div class="hint" style={{ marginTop: "8px" }}>
-      Paths: /v1/traces, /v1/metrics, /v1/logs, /v1development/profiles · protobuf or JSON · gzip
-      <br />
-      Bridges to OTLP: Zipkin v2 JSON /api/v2/spans · Jaeger Thrift /api/traces · Prometheus remote
-      write /api/v1/write
-    </div>
+    <details class="info">
+      <summary>Paths and bridges</summary>
+      <div>
+        Paths: /v1/traces, /v1/metrics, /v1/logs, /v1development/profiles · protobuf or JSON · gzip
+        <br />
+        Bridges to OTLP: Zipkin v2 JSON /api/v2/spans · Jaeger Thrift /api/traces · Prometheus
+        remote write /api/v1/write
+      </div>
+    </details>
   );
 }
 
@@ -67,8 +71,10 @@ export function OffReceivers({ kinds }: { kinds: string[] }): JSX.Element | null
   return (
     <div class="card flush">
       <div class="head">
-        <h3>Not in the config file</h3>
-        <span class="hint">To use one, add its setting to the config file.</span>
+        <h3>
+          Not in the config file
+          <Help doc="configuration.md">To use one, add its setting to the config file.</Help>
+        </h3>
       </div>
       <table>
         <tbody>
@@ -159,7 +165,10 @@ function ReceiverForm(props: {
     <>
       <div class="form-grid">
         <label class="field">
-          Listen address
+          <span>
+            Listen address
+            <Lock />
+          </span>
           <input class="mono" value={r.config.listen} disabled title={FROM_FILE} />
         </label>
         <label class="field" hidden={udp}>
@@ -185,7 +194,6 @@ function ReceiverForm(props: {
           </label>
         )}
       </div>
-      <div class="hint">{FROM_FILE}</div>
       {(error ?? r.error) && (
         <div class="banner error" style={{ marginTop: "10px" }}>
           {error ?? r.error}

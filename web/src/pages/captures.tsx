@@ -2,6 +2,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { Help } from "../components/popover";
 import { ErrorBanner, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { openInComposer } from "../lib/compose";
@@ -146,16 +147,18 @@ function CaptureList(props: {
   return (
     <div class="card">
       <div class="head">
-        <h3>Capture filters ({props.list.length})</h3>
+        <h3>
+          Capture filters ({props.list.length})
+          <Help doc="capture.md">
+            Each filter keeps the items that match its rules. Click a filter to see its items below.
+          </Help>
+        </h3>
         <div class="inline">
           <ImportBundle signal={props.signal} onImported={props.onImported} />
           <button class="primary" onClick={props.onNew}>
             + New capture filter
           </button>
         </div>
-      </div>
-      <div class="hint">
-        Each filter keeps the items that match its rules. Click a filter to see its items below.
       </div>
       <div class="capture-list">
         {props.list.map((c) => (

@@ -9,6 +9,15 @@ follow when they have lines.
 
 ## Unreleased
 
+### What changed for you
+
+- Less text on the pages: the explanations are in a ⓘ button next to the
+  card title, with a link to the doc. A lock icon marks a field from the config
+  file. The paths of a receiver are in a closed Details section.
+- One spacing scale, one corner radius and two text sizes for all pages.
+  Empty states are one short sentence.
+- In the demo, the message about writes links the README on GitHub.
+
 ### Fixed
 
 - The arrow of a drop-down list is inside its border, with space around it.

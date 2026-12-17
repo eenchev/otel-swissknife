@@ -4,6 +4,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { Help, Lock } from "../components/popover";
 import { Code } from "../components/code";
 import { LintEditor, type Mark } from "../components/lintEditor";
 import { ErrorBanner, Loading, Pill } from "../components/ui";
@@ -201,9 +202,12 @@ function RemoteConfig(props: { a: OpAMPAgent; reload: () => void }): JSX.Element
           </div>
         </>
       ) : (
-        <div class="hint">
-          The agent does not accept remote configs (no AcceptsRemoteConfig capability). Run the
-          Collector under the OpAMP supervisor to manage its config.
+        <div class="empty">
+          The agent does not accept remote configs.
+          <Help doc="opamp.md">
+            It has no AcceptsRemoteConfig capability. Run the Collector under the OpAMP supervisor
+            to manage its config.
+          </Help>
         </div>
       )}
     </>
@@ -299,12 +303,15 @@ export function AgentDetail(props: { id: string; live: boolean }): JSX.Element {
 function Off(): JSX.Element {
   return (
     <div class="card stack">
-      <h3>Agents (OpAMP)</h3>
-      <div class="hint">
-        The OpAMP server is off. Set <span class="mono">opamp.listen</span> (for example :4320) in
-        the config file, then point the opamp extension of a Collector, or the OpAMP supervisor, to
-        ws://&lt;proxy&gt;:4320/v1/opamp. See docs/opamp.md.
-      </div>
+      <h3>
+        Agents (OpAMP)
+        <Help doc="opamp.md">
+          Set <span class="mono">opamp.listen</span> (for example :4320) in the config file, then
+          point the opamp extension of a Collector, or the OpAMP supervisor, to
+          ws://&lt;proxy&gt;:4320/v1/opamp.
+        </Help>
+      </h3>
+      <div class="empty">The OpAMP server is off.</div>
     </div>
   );
 }
@@ -362,14 +369,17 @@ export function OpAMPCard({ rep }: { rep: OpAMPAgents }): JSX.Element {
   return (
     <div class="card">
       <div class="head">
-        <h3>OpAMP server</h3>
+        <h3>
+          OpAMP server
+          <Lock />
+        </h3>
         <Pill state="ok" title={rep.address}>
           listening
         </Pill>
       </div>
-      <div class="hint">
-        Listening on <span class="mono">{rep.address}</span>. {up} agents connected. The address,
-        the tokens and TLS come only from the config file. <a href="#/agents">Open the agents</a>
+      <div class="small">
+        <span class="mono">{rep.address}</span> · {up} agents connected ·{" "}
+        <a href="#/agents">Open the agents</a>
       </div>
     </div>
   );

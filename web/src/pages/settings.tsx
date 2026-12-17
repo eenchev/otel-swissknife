@@ -2,6 +2,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { Help } from "../components/popover";
 import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
 import { APIError, api, message } from "../lib/api";
 import { inputValue, usePoll } from "../lib/hooks";
@@ -270,15 +271,17 @@ export function ConfigFileCard(props: { live: boolean; onReloaded: () => void })
   return (
     <div class="card">
       <div class="head">
-        <h3>Configuration file</h3>
+        <h3>
+          Configuration file
+          <Help doc="config-reload.md">
+            Receivers, the response mode and destinations load from the file and can be edited in
+            the UI. Saving writes them back, keeping comments and {"${env:VAR}"} references, and
+            keeps the previous file as .bak. Captures and other settings are not changed.
+          </Help>
+        </h3>
         {st.path && <FileState st={st} />}
       </div>
       <div class="stack">
-        <div class="hint">
-          Receivers, the response mode and destinations load from the file and can be edited in the
-          UI. Saving writes them back, keeping comments and {"${env:VAR}"} references, and keeps the
-          previous file as .bak. Captures and other settings are not changed.
-        </div>
         {st.path ? (
           <>
             <div>

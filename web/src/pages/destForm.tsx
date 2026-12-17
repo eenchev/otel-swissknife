@@ -2,6 +2,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { Help } from "../components/popover";
 import { ConnTestResult, useConnTest } from "../components/connTest";
 import { ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
@@ -231,8 +232,10 @@ function BlackholeFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
   return (
     <>
       <div class="hint">
-        A black hole accepts everything and sends nothing. As primary, exporters always get OK; data
-        is still counted and captured.
+        Accepts everything, sends nothing.
+        <Help doc="forwarding.md">
+          As primary, exporters always get OK. The data is still counted and captured.
+        </Help>
       </div>
       <div class="inline">
         <PrimaryCheck f={f} set={set} />

@@ -4,6 +4,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { Lock } from "../components/popover";
 import { ErrorBanner, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { splitList } from "../lib/format";
@@ -37,7 +38,10 @@ export function KafkaFields({ k, set }: { k: Kafka; set: (k: Kafka) => void }): 
     <>
       <div class="form-grid">
         <label class="field">
-          Brokers (comma-separated)
+          <span>
+            Brokers (comma-separated)
+            <Lock />
+          </span>
           <input
             class="mono"
             value={k.brokers.join(", ")}
@@ -76,11 +80,14 @@ export function KafkaFields({ k, set }: { k: Kafka; set: (k: Kafka) => void }): 
           </label>
         ))}
       </div>
-      <div class="hint">
-        One OTLP export request per message, as the Collector&apos;s Kafka exporter and receiver
-        use. An empty topic turns that signal off. On the receiver, a topic that starts with ^ is a
-        regex, and it reads every topic that matches. {FROM_FILE}
-      </div>
+      <details class="info">
+        <summary>Details</summary>
+        <div>
+          One OTLP export request per message, as the Collector&apos;s Kafka exporter and receiver
+          use. An empty topic turns that signal off. On the receiver, a topic that starts with ^ is
+          a regex, and it reads every topic that matches.
+        </div>
+      </details>
     </>
   );
 }

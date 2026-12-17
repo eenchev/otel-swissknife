@@ -22,7 +22,7 @@ export const MAX_BODY = 64 * 1024;
 
 export const RECORDED =
   "This is a recorded demo: it shows recorded answers, and it cannot do this. " +
-  "To try it, run otel-swissknife yourself (see the README).";
+  "To try it, run otel-swissknife yourself: https://github.com/eenchev/otel-swissknife#readme";
 
 export const SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",

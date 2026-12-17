@@ -1,6 +1,7 @@
 // The same data as OTel Arrow and as plain OTLP: the bytes side by side.
 import type { JSX } from "preact";
 
+import { Help } from "../components/popover";
 import { ErrorBanner, Loading } from "../components/ui";
 import { api } from "../lib/api";
 import type { ArrowReport, ArrowSizeRow, ArrowStreams } from "../lib/arrowTypes";
@@ -67,7 +68,15 @@ export function ArrowSizes(props: { signal: Signal; live: boolean }): JSX.Elemen
   return (
     <div class="card flush">
       <div class="head">
-        <h3>OTel Arrow · Arrow bytes and OTLP bytes of the same data</h3>
+        <h3>
+          OTel Arrow · Arrow bytes and OTLP bytes of the same data
+          <Help doc="arrow.md">
+            Sizes before gRPC compression. The Arrow library compresses its records with zstd, so
+            compare Arrow with OTLP zstd: that is the fair ratio, and Saved uses it. The first
+            batches of a stream also carry the Arrow schemas and dictionaries, so the ratio grows on
+            long streams.
+          </Help>
+        </h3>
         <button class="ghost small" onClick={() => void clear()}>
           Clear
         </button>
@@ -102,12 +111,6 @@ export function ArrowSizes(props: { signal: Signal; live: boolean }): JSX.Elemen
       )}
       <div class="hint" style={{ padding: "8px 12px 0" }}>
         {streamsText(rep.streams)}
-      </div>
-      <div class="hint" style={{ padding: "8px 12px" }}>
-        Sizes before gRPC compression. The Arrow library compresses its records with zstd, so
-        compare Arrow with OTLP zstd: that is the fair ratio, and Saved uses it. The first batches
-        of a stream also carry the Arrow schemas and dictionaries, so the ratio grows on long
-        streams.
       </div>
     </div>
   );
