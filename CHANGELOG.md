@@ -9,6 +9,10 @@ follow when they have lines.
 
 ## Unreleased
 
+### Fixed
+
+- The arrow of a drop-down list is inside its border, with space around it.
+
 ## chart 0.0.5
 
 ### What changed for you
