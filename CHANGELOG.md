@@ -22,6 +22,9 @@ follow when they have lines.
   boxes.
 - A sender with no known agent shows its address; the load generator is
   "synthetic data (load generator)".
+- The Pause button is green while the pages refresh and red while they are
+  paused.
+- The demo bar is thinner, with soft stripes.
 - The item detail looks like the span detail of the Grafana trace explorer,
   for all signals: chips with the service and the main fields, sections that
   you can close with a count, and striped key and value rows that align.
@@ -45,7 +48,7 @@ follow when they have lines.
 - Denser table rows. Tabs show the selected tab raised in a track, and quiet
   buttons have the accent color, so both look clickable. "Loading" shows only
   after 300 ms, so a fast tab change does not flicker.
-- The demo bar says DEMO in upper case, with hazard stripes at both ends.
+- The demo bar says DEMO in upper case, with stripes at both ends.
 
 - Less text on the pages: the explanations are in a ⓘ button next to the
   card title, with a link to the doc. A lock icon marks a field from the config

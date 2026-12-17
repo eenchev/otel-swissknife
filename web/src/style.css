@@ -1463,3 +1463,15 @@ a.btn.on {
   border-color: var(--accent);
   background: var(--surface-2);
 }
+
+/* Pause: green while the pages refresh, red while they are paused. */
+.live-btn.on {
+  color: var(--good);
+  border-color: var(--good);
+  background: var(--good-bg);
+}
+.live-btn.off {
+  color: var(--bad);
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}

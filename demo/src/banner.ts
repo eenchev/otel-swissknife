@@ -9,25 +9,25 @@ export const BANNER_HTML =
 
 export const BANNER_LINK = `<link rel="stylesheet" href="${BANNER_PATH}">`;
 
-// The bar is 28 px high and stays on top. The top bar of the app moves
+// The bar is 22 px high and stays on top. The top bar of the app moves
 // down by the same height.
-// The bar is orange, with hazard stripes at both ends and plain orange
-// behind the text.
-const STRIPES = "repeating-linear-gradient(-45deg, #1f1300 0 8px, #f5b83d 8px 16px)";
+// The bar is a soft orange, with faint stripes at both ends and plain
+// orange behind the text.
+const STRIPES = "repeating-linear-gradient(-45deg, #e8b25a 0 6px, #f2c57a 6px 12px)";
 
 export const BANNER_CSS = `.osk-demo-bar {
   position: sticky;
   top: 0;
   z-index: 60;
-  height: 28px;
+  height: 22px;
   display: flex;
   align-items: center;
   gap: 16px;
   overflow: hidden;
   white-space: nowrap;
-  font: 500 13px/28px system-ui, sans-serif;
-  color: #1f1300;
-  background: #f5b83d;
+  font: 500 12px/22px system-ui, sans-serif;
+  color: #4a3206;
+  background: #f2c57a;
 }
 .osk-demo-bar::before,
 .osk-demo-bar::after {
@@ -44,14 +44,14 @@ export const BANNER_CSS = `.osk-demo-bar {
   text-overflow: ellipsis;
 }
 .osk-demo-text b {
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.06em;
 }
 header.top {
-  top: 28px;
+  top: 22px;
 }
 .sidebar {
-  top: 28px;
-  height: calc(100vh - 28px);
+  top: 22px;
+  height: calc(100vh - 22px);
 }
 `;
