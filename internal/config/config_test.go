@@ -238,3 +238,24 @@ func TestDuplicatesValidate(t *testing.T) {
 		t.Errorf("want a duplicates error, got %v", err)
 	}
 }
+
+func TestArrow(t *testing.T) {
+	d := Destination{Name: "a", Type: TypeArrow, Endpoint: "collector:4317", Compression: "zstd"}
+	if err := d.Normalize(); err != nil || d.Protocol != TypeArrow || len(d.Signals) != 3 {
+		t.Fatalf("%v %+v", err, d)
+	}
+	bad := []Destination{
+		{Name: "a", Type: TypeArrow},
+		{Name: "a", Type: TypeArrow, Endpoint: "c:4317", Compression: "lz4"},
+		{Name: "a", Type: TypeArrow, Endpoint: "c:4317", LoadBalance: &LoadBalance{Endpoints: []string{"x:1"}}},
+	}
+	for _, b := range bad {
+		if err := b.Normalize(); err == nil {
+			t.Errorf("no error for %+v", b)
+		}
+	}
+	c, err := parse([]byte("receivers:\n  arrow: {listen: 127.0.0.1:4319}\n"))
+	if err != nil || c.Receivers.Arrow.Listen != "127.0.0.1:4319" || c.Receivers.Arrow.MaxRequestMiB != 16 {
+		t.Errorf("receiver: %v %+v", err, c.Receivers.Arrow)
+	}
+}

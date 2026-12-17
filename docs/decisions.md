@@ -13,6 +13,7 @@
 | Compression | standard library `compress/gzip`, `klauspost/compress` |
 | OTTL transforms and filters, Collector config lint | `opentelemetry-collector-contrib/pkg/ottl` and `go.opentelemetry.io/collector/pdata` |
 | Kafka | `twmb/franz-go` (`kfake` in tests) |
+| OTel Arrow receiver and destination | `open-telemetry/otel-arrow/go` and `go.opentelemetry.io/collector/pdata`, only in `internal/arrow` |
 | Capture storage | `modernc.org/sqlite` (no CGO), `minio/minio-go` (`gofakes3` in tests) |
 | UI sign-in | `coreos/go-oidc`, `golang.org/x/oauth2`, `golang.org/x/crypto` (bcrypt) |
 | MCP server | `modelcontextprotocol/go-sdk`, `google/jsonschema-go` |
@@ -29,7 +30,7 @@ Options that were examined for the data path:
 | Collector `pdata`, `otlpreceiver` and `otlpexporter` | Retry and queue logic that is already tested | Many dependencies, encodes each request again, hides the raw bytes and headers |
 | Collector processor | Runs in existing Collectors | Needs a custom build; the UI and the store are not a good fit |
 
-`pdata` is used only where OTTL needs it: in the transforms and filters, and in their test on captured items. The forward path keeps the raw protos.
+`pdata` is used only where OTTL needs it: in the transforms and filters, and in their test on captured items. The OTel Arrow library also needs it: `internal/arrow` changes Arrow batches to OTLP bytes and back. The forward path keeps the raw protos.
 
 ## Decisions
 

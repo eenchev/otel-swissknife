@@ -278,6 +278,9 @@ func describe(
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
+	if d.Type == config.TypeArrow { // no command line speaks OTel Arrow
+		return d.Endpoint, shown, ""
+	}
 	if d.Protocol == "grpc" {
 		target := d.Endpoint
 		if u, err := url.Parse(target); err == nil && u.Host != "" {

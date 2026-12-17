@@ -144,6 +144,7 @@ Read tools (always available):
 | `get_clock_skew` | The services whose clocks do not agree with the proxy (see [Clock-skew detector](clock-skew.md)). |
 | `get_pipeline_map` | The live map of the flows from the services, through the senders, to the receivers and destinations (see [Pipeline map](pipeline-map.md)). |
 | `get_duplicates` | The services that send the same items more than one time (see [Duplicate detector](duplicates.md)). |
+| `get_arrow_sizes` | The Arrow bytes and the OTLP bytes of the same data, for the OTel Arrow receiver and destinations (see [OTel Arrow](arrow.md)). |
 | `get_pii_findings` | The personal data and secrets that the scanner found (see [PII scanner](pii.md)). |
 | `get_limits` | The backend limits that the checks use (see [Backend limits](limits.md)). |
 | `get_processors`, `preview_processors` | The OTTL transforms and filters, and a test of draft steps on captured items. |
@@ -163,6 +164,7 @@ Write tools (not available when `read_only: true`):
 | `set_clock_skew_settings`, `reset_clock_skew` | Set the clock-skew thresholds, and forget the clock-skew rows. |
 | `reset_pipeline_map` | Forget the flows of the pipeline map. |
 | `set_duplicate_settings`, `reset_duplicates` | Set the duplicate window, and forget the duplicate rows. |
+| `reset_arrow_sizes` | Set the OTel Arrow size counts to zero. |
 | `redact_pii`, `reset_pii` | Add a redact step for a PII finding, and forget the PII rows. |
 | `set_limits` | Replace the backend limits (see [Backend limits](limits.md)). |
 | `update_settings`, `reset_stats` | Change the settings, and set the counters of a signal to zero. |

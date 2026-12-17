@@ -9,6 +9,22 @@ follow when they have lines.
 
 ## Unreleased
 
+### What changed for you
+
+- The receivers list has the new receiver `arrow`. It is off until you set
+  `receivers.arrow.listen`.
+
+### New
+
+- OTel Arrow: an optional OTel Arrow receiver (`receivers.arrow`, also takes
+  plain OTLP/gRPC) and an optional Arrow destination (`type: arrow`). The
+  OTel Arrow tab of each signal shows the Arrow bytes and the OTLP bytes of
+  the same data side by side. API `GET` and `DELETE /api/v1/arrow`, MCP
+  tools `get_arrow_sizes` and `reset_arrow_sizes`, metrics
+  `otel_swissknife_arrow_batches_total` and
+  `otel_swissknife_arrow_bytes_total`, and the dashboard row OTel Arrow.
+  See [OTel Arrow](docs/arrow.md) and `examples/arrow`.
+
 ## chart 0.0.2
 
 ### What changed for you

@@ -334,7 +334,7 @@ func destinationDefaults(ds []Destination) *yaml.Node {
 		// Identity is always written; a load-balanced or Kafka endpoint is
 		// derived.
 		keep := []string{"name", "type", "loadbalance", "kafka"}
-		if d.LoadBalance == nil && d.Type == "" && d.Endpoint != "" {
+		if d.LoadBalance == nil && (d.Type == "" || d.Type == TypeArrow) && d.Endpoint != "" {
 			keep = append(keep, "endpoint")
 		}
 		dropKeys(n, keep...)

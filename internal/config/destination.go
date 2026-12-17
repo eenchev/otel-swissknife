@@ -14,8 +14,8 @@ import (
 // Destination is one place received data is forwarded to.
 type Destination struct {
 	Name string `yaml:"name" json:"name"`
-	// Type is empty for an OTLP backend, or "blackhole": send nothing and
-	// always answer OK.
+	// Type is empty for an OTLP backend, "blackhole" (send nothing and
+	// always answer OK), "kafka" or "arrow" (OTel Arrow over gRPC).
 	Type string `yaml:"type,omitempty" json:"type,omitempty"`
 	// Disabled destinations get nothing; they can be switched on from the UI.
 	Disabled bool   `yaml:"disabled" json:"disabled"`
@@ -151,6 +151,22 @@ func (d *Destination) Normalize() error {
 	if d.Name == "" {
 		return errors.New("destination name is required")
 	}
+	if err := d.normalizeType(); err != nil {
+		return err
+	}
+	if len(d.Signals) == 0 {
+		d.Signals = model.AllSignals
+	}
+	for _, s := range d.Signals {
+		if _, err := model.ParseSignal(string(s)); err != nil {
+			return fmt.Errorf("destination %q: %w", d.Name, err)
+		}
+	}
+	return d.normalizeSending()
+}
+
+// normalizeType checks the fields of the destination's type.
+func (d *Destination) normalizeType() error {
 	switch d.Type {
 	case "":
 		if err := d.normalizeEndpoint(); err != nil {
@@ -161,6 +177,8 @@ func (d *Destination) Normalize() error {
 		}
 	case TypeBlackhole:
 		d.Protocol, d.Endpoint, d.LoadBalance = TypeBlackhole, "", nil
+	case TypeArrow:
+		return d.normalizeArrow()
 	case TypeKafka:
 		if err := d.Kafka.normalize("destination " + strconv.Quote(d.Name)); err != nil {
 			return err
@@ -173,17 +191,9 @@ func (d *Destination) Normalize() error {
 			d.Signals = d.Kafka.Topics.Signals()
 		}
 	default:
-		return fmt.Errorf("destination %q: type must be empty, blackhole or kafka", d.Name)
+		return fmt.Errorf("destination %q: type must be empty, blackhole, kafka or arrow", d.Name)
 	}
-	if len(d.Signals) == 0 {
-		d.Signals = model.AllSignals
-	}
-	for _, s := range d.Signals {
-		if _, err := model.ParseSignal(string(s)); err != nil {
-			return fmt.Errorf("destination %q: %w", d.Name, err)
-		}
-	}
-	return d.normalizeSending()
+	return nil
 }
 
 // normalizeSending applies the defaults of the timeout, the queue, the
@@ -251,6 +261,23 @@ func (d *Destination) normalizeProtocol() error {
 	default:
 		return fmt.Errorf("destination %q: protocol must be grpc, http/protobuf or http/json", d.Name)
 	}
+	return d.normalizeCompression()
+}
+
+// normalizeArrow checks an OTel Arrow destination: one gRPC endpoint, no
+// load balancing.
+func (d *Destination) normalizeArrow() error {
+	if d.LoadBalance != nil {
+		return fmt.Errorf("destination %q: an arrow destination cannot load balance", d.Name)
+	}
+	if err := d.normalizeEndpoint(); err != nil {
+		return err
+	}
+	d.Protocol = TypeArrow
+	return d.normalizeCompression()
+}
+
+func (d *Destination) normalizeCompression() error {
 	switch d.Compression {
 	case "", "none", "gzip", "zstd", "snappy":
 	default:

@@ -115,6 +115,7 @@ function Transport({ f, set, lbOn }: { f: DestConfig; set: Set; lbOn: boolean })
           <option>grpc</option>
           <option>http/protobuf</option>
           <option>http/json</option>
+          {f.type === "arrow" && <option>arrow</option>}
         </select>
       </label>
       {!lbOn && (
@@ -243,7 +244,7 @@ export function OTLPFields({ f, set, lb, setLb, headers, setHeaders }: Props): J
           skip TLS verify
         </Check>
       </div>
-      <Balance lb={lb} setLb={setLb} />
+      {f.type !== "arrow" && <Balance lb={lb} setLb={setLb} />}
       <div class="hint">{FROM_FILE}</div>
       <div class="form-grid">
         <label class="field" style={{ gridColumn: "span 2" }}>

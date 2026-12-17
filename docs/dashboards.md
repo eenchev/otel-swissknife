@@ -25,6 +25,7 @@ Each feature area has its own row. You can collapse a row, or remove it, as one 
 | PII | PII findings by signal and kind | Collapsed |
 | Duplicates | Duplicate items and the duplicate ratio, by signal | Collapsed |
 | Pipeline map | Active services, by signal | Collapsed |
+| OTel Arrow (opt-in: receivers.arrow, type: arrow) | Arrow bytes and OTLP bytes, the size ratio and the Arrow batches, by side and destination | Collapsed |
 | Backend limits | Limit violations by rule and by signal | Collapsed. Needs the `limits` section (see [Backend limits](limits.md)). |
 
 To hide a row that you do not use, collapse it and save the dashboard. To remove a row, open the row menu and select **Remove**.

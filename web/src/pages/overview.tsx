@@ -59,6 +59,7 @@ function SignalCard({ s }: { s: SignalSummary }): JSX.Element {
 const RECEIVER_NAMES: Record<string, string> = {
   grpc: "OTLP/gRPC",
   http: "OTLP/HTTP",
+  arrow: "OTel Arrow",
   jaeger_compact: "Jaeger UDP compact",
   jaeger_binary: "Jaeger UDP binary",
   kafka: "Kafka",
