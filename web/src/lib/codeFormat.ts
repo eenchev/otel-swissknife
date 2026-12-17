@@ -71,6 +71,12 @@ function splitPlain(text: string): Token[] {
     .map((s) => ({ text: s }));
 }
 
+/** prettyJSON formats JSON text, or gives it back as it is when it is not JSON. */
+export function prettyJSON(text: string): string {
+  const r = formatJSON(text);
+  return "text" in r ? r.text : text;
+}
+
 function formatOTTL(text: string): FormatResult {
   return { text: text.split("\n").map(formatOTTLLine).join("\n") };
 }

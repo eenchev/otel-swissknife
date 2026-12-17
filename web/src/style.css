@@ -804,18 +804,69 @@ pre.json {
   border-radius: var(--radius);
   padding: 10px;
 }
+/* Key and value rows, as in the Grafana trace explorer: one key column of
+   the same width in all sections, and stripes on every other row. */
 .kv {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 3px 12px;
+  grid-template-columns: minmax(120px, 38%) 1fr;
   font-size: var(--fs-sm);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.kv > * {
+  padding: 3px var(--sp-2);
+}
+.kv > :nth-child(4n + 1),
+.kv > :nth-child(4n + 2) {
+  background: var(--surface-2);
 }
 .kv > :nth-child(odd) {
   color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 .kv > :nth-child(even) {
   font-family: var(--mono);
   word-break: break-all;
+}
+
+/* Sections of the item detail that the user can close. */
+details.sec {
+  margin-top: var(--sp-3);
+}
+details.sec > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: var(--sp-1);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+details.sec > summary .count {
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 0 8px;
+}
+.detail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+.chip {
+  font-size: var(--fs-sm);
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.chip.bad {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+.event {
+  margin-bottom: var(--sp-2);
 }
 .section-title {
   font-size: var(--fs-sm);
@@ -850,10 +901,17 @@ pre.json {
 .capture-chip .name {
   font-weight: 600;
 }
+/* The rules of a filter look like code, so they stand apart from the name. */
 .capture-chip .rules {
+  font-family: var(--mono);
   font-size: var(--fs-sm);
   max-width: 360px;
   overflow-wrap: anywhere;
+  background: var(--surface-2);
+  border-radius: calc(var(--radius) - 2px);
+  padding: 2px 6px;
+  margin: 2px 0;
+  align-self: flex-start;
 }
 .capture-chip .meta {
   font-size: var(--fs-sm);

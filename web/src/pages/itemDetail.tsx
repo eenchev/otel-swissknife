@@ -1,5 +1,5 @@
 // One captured item: its fields, attributes, resource, trace and request.
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
 
 import { Code } from "../components/code";
@@ -70,46 +70,111 @@ export function Exemplars({ list }: { list: unknown }): JSX.Element | null {
   );
 }
 
+// Section is a part of the detail that the user can close, as in the span
+// detail of the Grafana trace explorer. It shows how many rows it has.
+function Section(props: {
+  title: string;
+  count?: number;
+  children: ComponentChildren;
+}): JSX.Element {
+  return (
+    <details class="sec" open>
+      <summary>
+        {props.title}
+        {props.count !== undefined && <span class="count">{props.count}</span>}
+      </summary>
+      {props.children}
+    </details>
+  );
+}
+
+// SUMMARY are the fields in the chips at the top of the detail.
+const SUMMARY: Record<string, string[]> = {
+  traces: ["kind", "duration", "status"],
+  metrics: ["type", "unit", "value"],
+  logs: ["severity_text", "event_name"],
+  profiles: [],
+};
+
+/** summaryOf is the chips of an item: its service, then the main fields. */
+export function summaryOf(r: CapturedItem, fields: ReturnType<typeof itemFields>): Field[] {
+  const pick = SUMMARY[r.signal] ?? [];
+  const main = fields.filter((f) => pick.includes(f.key));
+  return [{ key: "service", text: r.service ?? "unknown" }, ...main];
+}
+type Field = ReturnType<typeof itemFields>[number];
+
+function Chips({ list }: { list: Field[] }): JSX.Element {
+  return (
+    <div class="detail-chips">
+      {list.map((f) => (
+        <span key={f.key} class={f.bad ? "chip bad" : "chip"}>
+          <span class="muted">{f.key.replace(/_/g, " ")}</span> {f.text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function count(obj: unknown): number {
+  return typeof obj === "object" && obj !== null ? Object.keys(obj).length : 0;
+}
+
 function Fields(props: { r: CapturedItem }): JSX.Element {
   const { r } = props;
   const { attributes, events, links, exemplars, ...rest } = r.item;
   const evs = Array.isArray(events) ? (events as Event[]) : [];
   const lks = Array.isArray(links) ? links : [];
+  const fields = itemFields(rest);
   return (
     <>
-      <div class="section-title">{KIND_TITLE[r.signal]}</div>
-      <div class="kv">
-        {itemFields(rest).map((f) => [
-          <span key={f.key}>{f.key}</span>,
-          <span key={f.key + "="} class={f.bad ? "bad-text" : undefined}>
-            {f.text}
-          </span>,
-        ])}
-      </div>
-      <Exemplars list={exemplars} />
-      <div class="section-title">Attributes</div>
-      <KV obj={attributes as Attrs | undefined} />
-      {evs.length > 0 && <div class="section-title">Events ({evs.length})</div>}
-      {evs.map((e, i) => (
-        <div key={i} class="small">
-          <b>{e.name}</b> <span class="hint">{e.time}</span>
-          <KV obj={e.attributes} />
+      <Chips list={summaryOf(r, fields)} />
+      <Section title={KIND_TITLE[r.signal]} count={fields.length}>
+        <div class="kv">
+          {fields.map((f) => [
+            <span key={f.key}>{f.key}</span>,
+            <span key={f.key + "="} class={f.bad ? "bad-text" : undefined}>
+              {f.text}
+            </span>,
+          ])}
         </div>
-      ))}
-      {lks.length > 0 && <div class="section-title">Links ({lks.length})</div>}
-      {lks.length > 0 && <pre class="json">{JSON.stringify(lks, null, 2)}</pre>}
-      <div class="section-title">Resource</div>
-      <KV obj={r.resource} />
-      <div class="section-title">Scope</div>
-      <div class="kv">
-        <span>name</span>
-        <span>{orDash(r.scope.name)}</span>
-        <span>version</span>
-        <span>{orDash(r.scope.version)}</span>
-      </div>
-      <KV obj={r.scope.attributes} />
-      {r.request && <div class="section-title">Request & backend answers</div>}
-      {r.request && <RequestDetail r={r.request} />}
+      </Section>
+      <Exemplars list={exemplars} />
+      <Section title={KIND_TITLE[r.signal] + " attributes"} count={count(attributes)}>
+        <KV obj={attributes as Attrs | undefined} />
+      </Section>
+      {evs.length > 0 && (
+        <Section title="Events" count={evs.length}>
+          {evs.map((e, i) => (
+            <div key={i} class="small event">
+              <b>{e.name}</b> <span class="hint">{e.time}</span>
+              <KV obj={e.attributes} />
+            </div>
+          ))}
+        </Section>
+      )}
+      {lks.length > 0 && (
+        <Section title="Links" count={lks.length}>
+          <pre class="json">{JSON.stringify(lks, null, 2)}</pre>
+        </Section>
+      )}
+      <Section title="Resource attributes" count={count(r.resource)}>
+        <KV obj={r.resource} />
+      </Section>
+      <Section title="Scope">
+        <div class="kv">
+          <span>name</span>
+          <span>{orDash(r.scope.name)}</span>
+          <span>version</span>
+          <span>{orDash(r.scope.version)}</span>
+        </div>
+        {count(r.scope.attributes) > 0 && <KV obj={r.scope.attributes} />}
+      </Section>
+      {r.request && (
+        <Section title="Request & backend answers">
+          <RequestDetail r={r.request} />
+        </Section>
+      )}
     </>
   );
 }

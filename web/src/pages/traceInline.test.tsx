@@ -55,7 +55,7 @@ describe("trace view in the detail panel", () => {
     fireEvent.click(screen.getByTitle("span a"));
     expect(screen.getByText("svc · span a")).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.getByText("Attributes")).toBeTruthy();
+    expect(screen.getByText("Span attributes")).toBeTruthy();
     expect(screen.queryByText("Full trace page")).toBeNull();
   });
 

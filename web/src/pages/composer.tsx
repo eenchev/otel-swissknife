@@ -1,4 +1,5 @@
 // Compose a custom OTLP request, or edit captured data, and send it.
+import { prettyJSON } from "../lib/codeFormat";
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
@@ -177,7 +178,7 @@ function EditorCard(props: {
   const load = (signal: Signal, kind: string): void => {
     template(signal, kind).then(
       (text) => {
-        setEd({ signal, kind, text, origin: "composer" });
+        setEd({ signal, kind, text: prettyJSON(text), origin: "composer" });
       },
       (e: unknown) => {
         setError(message(e));
@@ -209,7 +210,7 @@ function EditorCard(props: {
           <DraftPicker
             drafts={drafts}
             onLoad={(d) => {
-              setEd({ ...ed, signal: d.signal, text: d.otlp });
+              setEd({ ...ed, signal: d.signal, text: prettyJSON(d.otlp) });
             }}
           />
         </div>
@@ -234,7 +235,7 @@ export function Composer({ live }: { live: boolean }): JSX.Element {
   const [ed, setEd] = useState<Editor>({
     signal: loaded?.signal ?? "traces",
     kind: "",
-    text: loaded?.otlp ?? "",
+    text: prettyJSON(loaded?.otlp ?? ""),
     origin: loaded ? "resend" : "composer",
   });
   const [opts, setOpts] = useState<SendOptions>(() => defaultOptions(!!loaded));
