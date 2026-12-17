@@ -47,3 +47,9 @@ captures:
     match:
       - { field: error, op: eq, value: "true" }
     limits: { max_items: 500 }
+
+# Show the destination histograms on the Destinations page. The demo CI
+# runs the released image, so keys newer than the release wait for it
+# (Settings > Self-metrics shows the self-metric groups).
+destination_stats:
+  histograms: true

@@ -199,9 +199,10 @@ func (p *Pipeline) process(
 	return out, outRaw
 }
 
-// Rejected counts a request that could not be decoded.
-func (p *Pipeline) Rejected(sig model.Signal, transport string) {
-	p.Stats.Get(sig).Rejected(transport)
+// Rejected counts a request that the proxy refused, with the reason (see
+// stats.RejectReasons).
+func (p *Pipeline) Rejected(sig model.Signal, transport, reason string) {
+	p.Stats.Get(sig).Rejected(transport, reason)
 }
 
 func (p *Pipeline) worker() {

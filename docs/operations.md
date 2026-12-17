@@ -42,6 +42,7 @@ Metrics:
 - The Prometheus endpoint is on the UI listener, at `telemetry.metrics.prometheus.path` (or the flag `--metrics-path`). It does not need a sign-in. The optional OTLP export pushes the same metrics each `interval`.
 - All metric names start with `otel_swissknife_`. They count the received requests, items and bytes by signal and transport; the forwarded requests and items, the failures, retries and drops by destination; the queue depth; the captures; and the results of the checks and detectors.
 - The attributes have a limit, for example signal, transport, destination name and result. There are no client or service names.
+- The metrics are in groups that you can turn on and off. See [Self-metrics](self-metrics.md).
 - The Grafana dashboards in `dashboards/` show these metrics. See [Grafana dashboards](dashboards.md).
 
 Feedback loop:

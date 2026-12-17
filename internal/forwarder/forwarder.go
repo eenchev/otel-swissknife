@@ -372,6 +372,8 @@ type Status struct {
 	Backends []string `json:"backends,omitempty"`
 	// Histograms are set when destination stats are on.
 	Histograms *DestHistograms `json:"histograms,omitempty"`
+	// Faults counts the injected faults (nil without fault injection).
+	Faults *FaultCounts `json:"injected_faults,omitempty"`
 }
 
 func (d *Destination) status() Status {
@@ -421,6 +423,10 @@ func (d *Destination) status() Status {
 	if lb, ok := d.sender.(interface{ Backends() []string }); ok {
 		s.Backends = lb.Backends()
 	}
+	if fs, ok := d.sender.(*faultSender); ok {
+		c := fs.counts()
+		s.Faults = &c
+	}
 	return s
 }
 
@@ -442,26 +448,18 @@ type Manager struct {
 	order []string
 	mode  string // primary | async
 	hists bool   // destination histograms on
-	// export puts the histograms in the self-metrics.
-	export atomic.Bool
 }
 
 // SetHistograms turns the latency, payload and batch histograms of every
-// destination on or off, and their export in the self-metrics. Turning
-// them on starts them empty.
-func (m *Manager) SetHistograms(on, export bool) {
+// destination on or off. Turning them on starts them empty.
+func (m *Manager) SetHistograms(on bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.hists = on
-	m.export.Store(on && export)
 	for _, d := range m.dests {
 		d.setHists(on)
 	}
 }
-
-// ExportHistograms reports whether the self-metrics include the
-// destination histograms.
-func (m *Manager) ExportHistograms() bool { return m.export.Load() }
 
 func (d *Destination) setHists(on bool) {
 	if !on {

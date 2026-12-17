@@ -7,28 +7,28 @@ The folder [`dashboards/`](../dashboards/) contains Grafana dashboards for the s
 | File | Contents |
 |---|---|
 | [`otel-swissknife.json`](../dashboards/otel-swissknife.json) | The self-metrics of the proxy, with one row for each feature area. |
-| [`otel-swissknife-mcp.json`](../dashboards/otel-swissknife-mcp.json) | The self-metrics of the MCP server: tool calls by tool and result, call durations and refused requests (see [MCP server](mcp.md)). |
+| [`otel-swissknife-mcp.json`](../dashboards/otel-swissknife-mcp.json) | The self-metrics of the MCP server: tool calls by tool and result, call duration percentiles and refused requests (see [MCP server](mcp.md)). |
 
 ## Rows
 
-Each feature area has its own row. You can collapse a row, or remove it, as one unit. Rows for opt-in features are collapsed by default.
+Each row is one self-metric group (see [Self-metrics](self-metrics.md)). The title of a row starts with the name of its group. If you turn off a group, collapse its row or remove it. The `core` and `destinations` rows are open. The other rows are collapsed.
 
-| Row | Metrics | Default |
-|---|---|---|
-| Overview | Version, received items, rejected, failed and dropped requests | Open |
-| Receivers | Requests by signal and transport, items, bytes, error items, rejected requests, requests not inspected. Kafka and the protocol bridges show as transports. | Open |
-| Destinations | Sent, failed and dropped requests, retries, items, queue depth, average latency, batches sent | Open |
-| Destination stats | p50, p95 and p99 of the send latency, the payload size and the items for each request | Collapsed. Needs `destination_stats.histograms: true` and `export: true` (see [Destination stats](destination-stats.md)). |
-| Captures | Matched items and buffered items for each capture | Collapsed |
-| Sampling | Spans kept and dropped by the head and tail samplers, tail-sampled traces, traces that wait for a decision | Collapsed. Needs the `sampling` section (see [Sampling](sampling.md)). |
-| Clock skew | Items ahead of the proxy clock, and late items, by signal | Collapsed |
-| PII | PII findings by signal and kind | Collapsed |
-| Duplicates | Duplicate items and the duplicate ratio, by signal | Collapsed |
-| Pipeline map | Active services, by signal | Collapsed |
-| OTel Arrow (opt-in: receivers.arrow, type: arrow) | Arrow bytes and OTLP bytes (plain and zstd), the size ratios and the Arrow batches, by side and destination, and the open and refused receiver streams | Collapsed |
-| Profiles | Export requests of profiles by transport, profile bytes | Collapsed |
-| OpAMP agents (opt-in: opamp.listen) | Connected and disconnected agents, and the OpAMP messages | Collapsed |
-| Backend limits | Limit violations by rule and by signal | Collapsed. Needs the `limits` section (see [Backend limits](limits.md)). |
+| Row | Panels |
+|---|---|
+| `core` (always on) | Version, received items, rejected requests by reason, requests not inspected, requests by transport, items, bytes and error items by signal, profile requests and bytes |
+| `runtime` | Goroutines, memory, CPU, allocations and GC cycles, uptime |
+| `destinations` | Failed and dropped requests, sent requests, retries, sent, failed and rejected items, queue depth, average latency, batches, destination health, injected faults |
+| `destination_histograms` (off by default) | p50, p95 and p99 of the send latency, the payload size and the items for each request. Needs `destination_stats.histograms: true` (see [Destination stats](destination-stats.md)). |
+| `transforms` | Items, dropped items and errors of each transform and filter step |
+| `captures` | Matched items and buffered items for each capture |
+| `sampling` | Spans kept and dropped by the head and tail samplers, tail-sampled traces, traces that wait for a decision. Needs the `sampling` section (see [Sampling](sampling.md)). |
+| `limits` | Limit violations by rule and by signal. Needs the `limits` section (see [Backend limits](limits.md)). |
+| `clock_skew` | Items ahead of the proxy clock, and late items, by signal |
+| `pii` | PII findings by signal and kind |
+| `duplicates` | Duplicate items and the duplicate ratio, by signal |
+| `pipeline_map` | Active services, by signal |
+| `arrow` | Arrow bytes and OTLP bytes, the size ratios, the Arrow batches and the receiver streams. Needs `receivers.arrow` or a destination of type `arrow`. |
+| `opamp` | Connected and disconnected agents, and the OpAMP messages. Needs `opamp.listen`. |
 
 To hide a row that you do not use, collapse it and save the dashboard. To remove a row, open the row menu and select **Remove**.
 
@@ -59,6 +59,7 @@ The dashboards use the Prometheus names. If you export the self-metrics over OTL
 - Each panel has a known type, a position in the 24-column grid and a unique ID. Each query uses `${datasource}` and `[$__rate_interval]`.
 - Each metric name in a query exists in the code. The test turns on all opt-in metrics. The MCP dashboard uses only the metrics of the MCP server, and the other dashboards use only the metrics of the proxy.
 - Each metric that the code exports is in a dashboard.
+- Each row of the proxy dashboard has the title `<group>: ...`. Its panels use only the metrics of that group and of `core`. Each group has a row.
 
 Thus a new metric fails the test until a dashboard shows it.
 
@@ -66,7 +67,7 @@ Thus a new metric fails the test until a dashboard shows it.
 
 When a change adds, removes or renames a self-metric, update the dashboards in the same pull request:
 
-1. Add the panels to the row of the feature. If the feature is new, add a new row. If the feature is opt-in, collapse the row and write the configuration key in the row title.
+1. Add the panels to the row of the group of the metric. For a new group, add a new row, collapsed, with the title `<group>: ...` (see [Self-metrics](self-metrics.md#add-a-metric)).
 2. Put the metrics of the MCP server in `otel-swissknife-mcp.json`.
 3. Update the table of rows in this document.
 4. Run `go test ./internal/selftel/`.

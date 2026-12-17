@@ -22,8 +22,10 @@ captures:
       - { field: resource.service.name, op: eq, value: checkout }
     limits: { max_items: 1000 }
 
-# Export the destination histograms in /metrics. The Grafana dashboard shows
-# them in the row "Destination stats".
+# Keep the destination histograms, and put them in /metrics. The Grafana
+# dashboard shows them in the row "destination_histograms".
 destination_stats:
   histograms: true
-  export: true
+self_metrics:
+  groups:
+    destination_histograms: true

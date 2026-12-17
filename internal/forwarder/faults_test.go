@@ -39,6 +39,9 @@ func TestFaultPercentages(t *testing.T) {
 	if errs != 1 || next.n != 2 {
 		t.Errorf("errors %d, real sends %d; want 1 and 2", errs, next.n)
 	}
+	if c := s.counts(); c.Errors != 1 || c.Timeouts != 0 || c.Partials != 0 {
+		t.Errorf("counts %+v", c)
+	}
 }
 
 func TestNoFaultsNoWrapper(t *testing.T) {

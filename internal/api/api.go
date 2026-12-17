@@ -32,6 +32,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/replay"
+	"github.com/eenchev/otel-swissknife/internal/selftel"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
@@ -53,6 +54,8 @@ type Server struct {
 	OpAMP *opamp.Server
 	// MetricsPath serves Prometheus metrics there; empty disables it.
 	MetricsPath string
+	// SelfMetrics are the self-metric groups that are on; nil has the defaults.
+	SelfMetrics *selftel.Groups
 	// Reload serves a config reload endpoint; nil disables it.
 	ReloadEndpoint *config.ReloadEndpoint
 	UI             fs.FS
@@ -72,6 +75,9 @@ type namedEndpoint struct {
 func (s *Server) Handler() http.Handler {
 	s.started = time.Now()
 	s.endpoints, s.raw = nil, nil
+	if s.SelfMetrics == nil {
+		s.SelfMetrics = selftel.NewGroups(config.SelfMetrics{})
+	}
 	mux := http.NewServeMux()
 	h := func(pattern string, e endpoint) {
 		s.endpoints = append(s.endpoints, namedEndpoint{pattern, e})
@@ -130,6 +136,7 @@ func (s *Server) statsRoutes(h route) {
 	h("GET /api/v1/requests/{signal}", do("List the newest request records", s.requests).withQuery("limit", "status"))
 	h("DELETE /api/v1/requests/{signal}", do("Remove the request records", s.clearRequests))
 	h("GET /api/v1/meta/{signal}", do("Get the filter fields, operators and item types of a signal", s.meta))
+	s.selfMetricRoutes(h)
 }
 
 func (s *Server) captureRoutes(h route) {

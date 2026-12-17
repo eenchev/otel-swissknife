@@ -18,6 +18,21 @@ follow when they have lines.
   shows the tools and their groups.
 - Chart: `mcp.tools.allow` and `mcp.tools.deny` choose the tools of the MCP
   sidecar.
+- Self-metrics are in groups (`core`, `runtime`, `destinations`,
+  `destination_histograms`, `transforms` and more). Turn each group on or off
+  in `self_metrics.groups`, in **Settings**, in the API
+  (`/api/v1/self-metrics`) or with the MCP tools `get_self_metric_groups` and
+  `set_self_metric_groups`. `destination_stats.export` still works, as the
+  group `destination_histograms` (see [docs/self-metrics.md](docs/self-metrics.md)).
+- The proxy dashboard has one row for each group.
+- New self-metrics: Go runtime and process metrics, destination health,
+  injected faults, transform and filter step counters. Rejected requests have
+  a `reason` label (`decode`, `too_large`, `unauthenticated`).
+- Requests that a receiver refuses for a bad or missing token are counted.
+- Fixed: the OTLP/gRPC and Jaeger gRPC receivers did not check the receiver
+  tokens.
+- The MCP server's call duration is a histogram. Its dashboard shows p50 and
+  p95 by tool.
 - MCP: new tools for the Composer (`list_compose_templates`,
   `get_compose_template`, `compose_from_capture`, `list_compose_results`), the
   filter fields of a signal (`get_signal_meta`), one metric's cardinality

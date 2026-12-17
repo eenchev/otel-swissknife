@@ -15,10 +15,12 @@ The histograms are off by default. When they are on, the proxy adds a small quan
 ```yaml
 destination_stats:
   histograms: true   # keep the histograms, and show them in the UI and the API
-  export: true       # also put them in the self-metrics (/metrics and OTLP)
+self_metrics:
+  groups:
+    destination_histograms: true   # also put them in the self-metrics (/metrics and OTLP)
 ```
 
-`export` has no effect if `histograms` is `false`. The proxy reads these settings when it starts. When you add or edit a destination, its histograms start empty.
+The group `destination_histograms` has no effect if `histograms` is `false`. See [Self-metrics](self-metrics.md). The proxy reads these settings when it starts. When you add or edit a destination, its histograms start empty.
 
 ## The UI
 
@@ -42,7 +44,7 @@ The percentiles are estimates. The proxy calculates them from the buckets with l
 
 ## Self-metrics
 
-When `export` is `true`, the self-metrics have three histograms with the labels `destination` and `protocol`:
+When the group `destination_histograms` is on, the self-metrics have three histograms with the labels `destination` and `protocol`:
 
 | Prometheus name | OTLP name |
 |---|---|

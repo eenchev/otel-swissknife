@@ -16,7 +16,7 @@ import (
 // TestPanicsAreRecovered: a panic in a request gives an error; the proxy
 // does not stop.
 func TestPanicsAreRecovered(t *testing.T) {
-	h := safeUnary(func(context.Context, func(any) error) (any, error) { panic("boom") })
+	h := safeUnary("/x/Export", func(context.Context, func(any) error) (any, error) { panic("boom") })
 	if _, err := h(nil, t.Context(), nil, nil); status.Code(err) != codes.Internal {
 		t.Errorf("unary: %v", err)
 	}

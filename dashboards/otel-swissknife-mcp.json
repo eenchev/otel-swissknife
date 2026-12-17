@@ -295,8 +295,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Mean call duration by tool",
-      "description": "The mean duration of a tool call. Most of it is the call to the proxy API.",
+      "title": "Call duration p95 by tool",
+      "description": "The 95th percentile of the duration of a tool call, from the histogram. Most of it is the call to the proxy API.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -326,8 +326,26 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (tool) (rate(otel_swissknife_mcp_tool_call_duration_seconds_sum{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) / sum by (tool) (rate(otel_swissknife_mcp_tool_call_duration_seconds_count{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-          "legendFormat": "{{tool}}"
+          "expr": "histogram_quantile(0.95, sum by (tool, le) (rate(otel_swissknife_mcp_tool_call_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+          "legendFormat": "{{tool}} p95"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(otel_swissknife_mcp_tool_call_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+          "legendFormat": "all tools p50"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(otel_swissknife_mcp_tool_call_duration_seconds_sum{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) / sum(rate(otel_swissknife_mcp_tool_call_duration_seconds_count{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "all tools mean"
         }
       ],
       "id": 8,

@@ -3,6 +3,7 @@ package forwarder
 import (
 	"context"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -19,6 +20,19 @@ type faultSender struct {
 	f    config.Faults
 	// roll returns a number in [0, 100); tests replace it.
 	roll func() float64
+	// The injected faults, by kind.
+	errors, timeouts, partials atomic.Uint64
+}
+
+// FaultCounts are the faults that a destination injected, by kind.
+type FaultCounts struct {
+	Errors   uint64 `json:"errors"`
+	Timeouts uint64 `json:"timeouts"`
+	Partials uint64 `json:"partials"`
+}
+
+func (s *faultSender) counts() FaultCounts {
+	return FaultCounts{Errors: s.errors.Load(), Timeouts: s.timeouts.Load(), Partials: s.partials.Load()}
 }
 
 var faultCodes = map[string]struct {
@@ -49,19 +63,23 @@ func (s *faultSender) send(ctx context.Context, p *Payload) Outcome {
 		select {
 		case <-time.After(wait):
 		case <-ctx.Done():
+			s.timeouts.Add(1)
 			return injected(faultCodes["deadline_exceeded"].grpc, 0, "timed out during injected latency")
 		}
 	}
 	if s.chance(s.f.TimeoutPercent) {
+		s.timeouts.Add(1)
 		<-ctx.Done()
 		return injected(codes.DeadlineExceeded, 0, "injected timeout")
 	}
 	if s.chance(s.f.ErrorPercent) {
 		c := faultCodes[s.f.ErrorCode]
+		s.errors.Add(1)
 		return injected(c.grpc, c.http, "injected error: "+s.f.ErrorCode)
 	}
 	out := s.next.send(ctx, p)
 	if out.State == flow.StateOK && s.chance(s.f.PartialPercent) {
+		s.partials.Add(1)
 		out.State = flow.StatePartial
 		out.Rejected = min(max(s.f.PartialRejected, 1), int64(max(p.Items, 1)))
 		out.ErrorMessage = "injected partial success"

@@ -59,7 +59,7 @@ func TestHTTPSecurity(t *testing.T) {
 	cfg := config.Listener{Tokens: []string{"t"}, CORS: &config.CORS{
 		AllowedOrigins: []string{"https://app.example"}, AllowedHeaders: []string{"X-Tenant"}, MaxAge: 600,
 	}}
-	h := httpSecurity(ok, cfg)
+	h := httpSecurity(ok, cfg, nil)
 	do := func(method, origin, auth string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, "/v1/traces", http.NoBody)
 		if origin != "" {

@@ -24,9 +24,12 @@ const (
 func MetricNames() []string {
 	return []string{
 		metricBuild, metricCalls, metricUnauthorized,
-		metricDuration + "_sum", metricDuration + "_count",
+		metricDuration + "_bucket", metricDuration + "_sum", metricDuration + "_count",
 	}
 }
+
+// durationBounds are the upper bounds (seconds) of the duration histogram.
+var durationBounds = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30}
 
 // Results of a tool call.
 const (
@@ -41,6 +44,8 @@ type callKey struct{ tool, result string }
 type callStat struct {
 	n     uint64
 	durNs uint64
+	// buckets counts the calls by duration bucket; the last is above all bounds.
+	buckets []uint64
 }
 
 type metrics struct {
@@ -74,11 +79,13 @@ func (m *metrics) observe(tool string, err error, d time.Duration) {
 	defer m.mu.Unlock()
 	st := m.calls[k]
 	if st == nil {
-		st = &callStat{}
+		st = &callStat{buckets: make([]uint64, len(durationBounds)+1)}
 		m.calls[k] = st
 	}
 	st.n++
 	st.durNs += uint64(d.Nanoseconds()) //nolint:gosec // a duration is not negative
+	i, _ := slices.BinarySearch(durationBounds, d.Seconds())
+	st.buckets[i]++
 }
 
 func (m *metrics) serve(w http.ResponseWriter, _ *http.Request) {
@@ -95,9 +102,15 @@ func (m *metrics) serve(w http.ResponseWriter, _ *http.Request) {
 	for _, k := range keys {
 		fmt.Fprintf(&b, "%s{tool=%q,result=%q} %d\n", metricCalls, k.tool, k.result, m.calls[k].n)
 	}
-	fmt.Fprintf(&b, "# HELP %s Duration of tool calls.\n# TYPE %s summary\n", metricDuration, metricDuration)
+	fmt.Fprintf(&b, "# HELP %s Duration of tool calls.\n# TYPE %s histogram\n", metricDuration, metricDuration)
 	for _, k := range keys {
 		st := m.calls[k]
+		cum := uint64(0)
+		for i, le := range durationBounds {
+			cum += st.buckets[i]
+			fmt.Fprintf(&b, "%s_bucket{tool=%q,result=%q,le=\"%g\"} %d\n", metricDuration, k.tool, k.result, le, cum)
+		}
+		fmt.Fprintf(&b, "%s_bucket{tool=%q,result=%q,le=\"+Inf\"} %d\n", metricDuration, k.tool, k.result, st.n)
 		fmt.Fprintf(&b, "%s_sum{tool=%q,result=%q} %g\n", metricDuration, k.tool, k.result, float64(st.durNs)/1e9)
 		fmt.Fprintf(&b, "%s_count{tool=%q,result=%q} %d\n", metricDuration, k.tool, k.result, st.n)
 	}

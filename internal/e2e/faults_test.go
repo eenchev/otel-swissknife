@@ -3,6 +3,7 @@ package e2e
 import (
 	"bytes"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,6 +41,15 @@ func TestFaultInjection(t *testing.T) {
 	}
 	if code := httpExport(t, proxy.httpAddr); code != http.StatusTooManyRequests {
 		t.Errorf("HTTP client got %d, want 429", code)
+	}
+	body := metricsBody(t, proxy.api.URL)
+	for _, want := range []string{
+		`otel_swissknife_destination_injected_faults_total{destination="hole",protocol="blackhole",kind="error"} 2`,
+		`otel_swissknife_destination_health{destination="hole",protocol="blackhole",state="failing"} 1`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("metrics lack %s", want)
+		}
 	}
 
 	update := func(f config.Faults) {

@@ -43,6 +43,8 @@ type Config struct {
 	Telemetry  Telemetry       `yaml:"telemetry" json:"telemetry"`
 	// DestinationStats turns on the per-destination histograms.
 	DestinationStats DestinationStats `yaml:"destination_stats,omitempty" json:"destination_stats"`
+	// SelfMetrics switches the groups of the self-metrics on and off.
+	SelfMetrics SelfMetrics `yaml:"self_metrics,omitempty" json:"self_metrics"`
 	// Limits are the backend limits that the checks look for.
 	Limits Limits `yaml:"limits,omitempty" json:"limits"`
 	// Sampling is the opt-in head and tail sampling of forwarded traces.
@@ -58,10 +60,12 @@ type Config struct {
 // DestinationStats are opt-in histograms of each destination's send
 // latency, payload size and batch size (items per request), with p50, p95
 // and p99.
+// The self-metric group destination_histograms puts them in the self-metrics.
 type DestinationStats struct {
 	Histograms bool `yaml:"histograms,omitempty" json:"histograms,omitempty"`
-	// Export also puts them in the self-metrics (/metrics and OTLP).
-	Export bool `yaml:"export,omitempty" json:"export,omitempty"`
+	// Export is the old switch of the self-metric group
+	// destination_histograms. The decoder moves it to that group.
+	Export bool `yaml:"export,omitempty" json:"-"`
 }
 
 // Telemetry configures the troubleshooter's own logs and metrics.
@@ -251,6 +255,7 @@ func decodeStrict(raw []byte, cfg *Config) error {
 	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
 		return err
 	}
+	cfg.SelfMetrics.takeOldExport(&cfg.DestinationStats)
 	return nil
 }
 
@@ -327,7 +332,7 @@ func (c *Config) Validate() error {
 		}
 	}
 	if err := errors.Join(c.Receivers.validate(), c.Limits.Validate(), c.Sampling.Validate(), c.ClockSkew.Validate(),
-		c.Duplicates.Validate(), c.OpAMP.Validate()); err != nil {
+		c.Duplicates.Validate(), c.OpAMP.Validate(), c.SelfMetrics.Validate()); err != nil {
 		return err
 	}
 	if err := c.Telemetry.validate(); err != nil {

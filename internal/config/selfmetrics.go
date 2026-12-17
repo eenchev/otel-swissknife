@@ -1,0 +1,100 @@
+package config
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+)
+
+// SelfMetrics switches groups of the self-metrics on and off, on /metrics
+// and over OTLP alike. A group that is not set keeps its default.
+type SelfMetrics struct {
+	Groups map[string]bool `yaml:"groups,omitempty" json:"groups,omitempty"`
+}
+
+// MetricGroup is one group of self-metric families.
+type MetricGroup struct {
+	Name    string `json:"name"`
+	Default bool   `json:"default"`
+	// Always means the group cannot be switched off.
+	Always bool   `json:"always,omitempty"`
+	Help   string `json:"help"`
+}
+
+// GroupCore is the group that is always on.
+const GroupCore = "core"
+
+// MetricGroups are all groups, in the order of the dashboard rows.
+var MetricGroups = []MetricGroup{
+	{GroupCore, true, true, "Build info, received requests, items, bytes and error items, rejected requests " +
+		"by reason, requests not inspected."},
+	{"runtime", true, false, "Go runtime and process: goroutines, memory, GC cycles, CPU, start time."},
+	{"destinations", true, false, "Sent, failed and dropped requests and items, retries, queue, latency, " +
+		"batches, health and injected faults of each destination."},
+	{"destination_histograms", false, false, "Latency, payload and batch histograms of each destination. " +
+		"Needs destination_stats.histograms."},
+	{"transforms", true, false, "Items, dropped items and errors of each transform and filter step."},
+	{"captures", true, false, "Matched and buffered items of each capture."},
+	{"sampling", true, false, "Spans and traces that the head and tail samplers kept or dropped."},
+	{"limits", true, false, "Items and requests over a backend limit."},
+	{"clock_skew", true, false, "Items ahead of the proxy clock, or late."},
+	{"pii", true, false, "Values that look like personal data or secrets."},
+	{"duplicates", true, false, "Items received again in the duplicate window."},
+	{"pipeline_map", true, false, "Services that sent items in the last minute."},
+	{"arrow", true, false, "OTel Arrow bytes, batches and receiver streams."},
+	{"opamp", true, false, "OpAMP agents and messages."},
+}
+
+// Validate refuses an unknown group and core: false.
+func (s SelfMetrics) Validate() error {
+	for _, name := range slices.Sorted(maps.Keys(s.Groups)) {
+		i := slices.IndexFunc(MetricGroups, func(g MetricGroup) bool { return g.Name == name })
+		if i < 0 {
+			return fmt.Errorf("self_metrics.groups: unknown group %q", name)
+		}
+		if MetricGroups[i].Always && !s.Groups[name] {
+			return fmt.Errorf("self_metrics.groups: the %s group is always on", name)
+		}
+	}
+	return nil
+}
+
+// Enabled tells if a group is on: its setting, else its default.
+func (s SelfMetrics) Enabled(group string) bool {
+	for _, g := range MetricGroups {
+		if g.Name != group {
+			continue
+		}
+		if v, ok := s.Groups[group]; ok && !g.Always {
+			return v
+		}
+		return g.Default
+	}
+	return false
+}
+
+// Resolved gives every group with its value.
+func (s SelfMetrics) Resolved() map[string]bool {
+	out := make(map[string]bool, len(MetricGroups))
+	for _, g := range MetricGroups {
+		out[g.Name] = s.Enabled(g.Name)
+	}
+	return out
+}
+
+// takeOldExport moves destination_stats.export (before 0.0.6) to the group
+// destination_histograms, if that group is not set.
+func (s *SelfMetrics) takeOldExport(d *DestinationStats) {
+	if !d.Export {
+		return
+	}
+	d.Export = false
+	const group = "destination_histograms"
+	if _, set := s.Groups[group]; set {
+		return
+	}
+	if s.Groups == nil {
+		s.Groups = map[string]bool{}
+	}
+	s.Groups[group] = true
+}

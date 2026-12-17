@@ -82,13 +82,17 @@ func withTLS(ln net.Listener, t *config.ServerTLS, proto string) (net.Listener, 
 }
 
 // httpSecurity adds the bearer-token check and CORS to an OTLP/HTTP
-// handler. A CORS preflight needs no token.
-func httpSecurity(h http.Handler, cfg config.Listener) http.Handler {
+// handler. A CORS preflight needs no token. denied (when set) gets the
+// path of a request without a valid token.
+func httpSecurity(h http.Handler, cfg config.Listener, denied func(path string)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if cors(w, req, cfg.CORS) {
 			return
 		}
 		if !authorized(req.Header.Get("Authorization"), cfg.Tokens) {
+			if denied != nil {
+				denied(req.URL.Path)
+			}
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			http.Error(w, "unauthenticated: send Authorization: Bearer <token>", http.StatusUnauthorized)
 			return
@@ -129,17 +133,24 @@ func grpcToken(ctx context.Context, tokens []string) error {
 	return status.Error(codes.Unauthenticated, "send the authorization: Bearer <token> metadata")
 }
 
-// grpcAuth returns the interceptors that check the bearer token.
-func grpcAuth(tokens []string) []grpc.ServerOption {
-	check := func(ctx context.Context) error { return grpcToken(ctx, tokens) }
-	unary := func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, h grpc.UnaryHandler) (any, error) {
-		if err := check(ctx); err != nil {
+// grpcAuth returns the interceptors that check the bearer token. denied
+// (when set) gets the method of a call without a valid token.
+func grpcAuth(tokens []string, denied func(method string)) []grpc.ServerOption {
+	check := func(ctx context.Context, method string) error {
+		err := grpcToken(ctx, tokens)
+		if err != nil && denied != nil {
+			denied(method)
+		}
+		return err
+	}
+	unary := func(ctx context.Context, req any, info *grpc.UnaryServerInfo, h grpc.UnaryHandler) (any, error) {
+		if err := check(ctx, info.FullMethod); err != nil {
 			return nil, err
 		}
 		return h(ctx, req)
 	}
-	stream := func(srv any, ss grpc.ServerStream, _ *grpc.StreamServerInfo, h grpc.StreamHandler) error {
-		if err := check(ss.Context()); err != nil {
+	stream := func(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, h grpc.StreamHandler) error {
+		if err := check(ss.Context(), info.FullMethod); err != nil {
 			return err
 		}
 		return h(srv, ss)

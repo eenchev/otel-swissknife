@@ -9,6 +9,7 @@ import { inputValue, usePoll } from "../lib/hooks";
 import { OpAMPCard } from "./agents";
 import { KafkaReceiverCard } from "./kafkaFields";
 import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
+import { SelfMetricsCard } from "./selfMetrics";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { ConfigFile, ReceiverStatus } from "../lib/types";
 
@@ -42,13 +43,14 @@ export function Receivers({ live }: { live: boolean }): JSX.Element {
   );
 }
 
-// Settings are the OpAMP server and the config file. The receivers are on
+// Settings are the OpAMP server, the self-metric groups and the config file. The receivers are on
 // the Pipeline page.
 export function Settings({ live }: { live: boolean }): JSX.Element {
   const [opamp] = usePoll(() => api<OpAMPAgents>("/opamp/agents"), [], 5000, live);
   return (
     <div class="stack">
       {opamp?.enabled ? <OpAMPCard rep={opamp} /> : <OffReceivers kinds={opamp ? ["opamp"] : []} />}
+      <SelfMetricsCard live={live} />
       <ConfigFileCard
         live={live}
         onReloaded={() => {

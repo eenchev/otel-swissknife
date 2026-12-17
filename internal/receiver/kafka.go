@@ -18,6 +18,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/kafkaotlp"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
+	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
 // Kafka is the kind of the Kafka consumer in Status.
@@ -195,7 +196,7 @@ func (r *Receivers) handleKafka(c *kafkaConsumer, rec *kgo.Record) {
 		if sig == "" {
 			sig = model.Traces // counted somewhere: the stats are per signal
 		}
-		r.p.Rejected(sig, Kafka)
+		r.p.Rejected(sig, Kafka, stats.ReasonDecode)
 		slog.Debug("bad Kafka message", "topic", rec.Topic, "offset", rec.Offset, "err", err)
 		return
 	}

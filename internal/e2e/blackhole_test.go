@@ -73,7 +73,7 @@ func TestNoDestinationsAnswersOK(t *testing.T) {
 // Opt-in destination histograms show in the status and, when exported, in /metrics.
 func TestDestinationHistograms(t *testing.T) {
 	proxy := start(t, "primary", config.Destination{Name: "hole", Type: config.TypeBlackhole})
-	proxy.p.Forward.SetHistograms(true, true)
+	proxy.p.Forward.SetHistograms(true)
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
 		t.Fatal(err)
 	}
@@ -88,13 +88,27 @@ func TestDestinationHistograms(t *testing.T) {
 	if h.Latency.Count != 1 || h.Batch.P50 == 0 || h.Payload.Count != 1 {
 		t.Fatalf("histograms %+v", h)
 	}
-	res, err := http.Get(proxy.api.URL + "/metrics")
+	// The histograms are a self-metric group that is off by default.
+	if body := metricsBody(t, proxy.api.URL); strings.Contains(body, "otel_swissknife_destination_batch_items") {
+		t.Fatal("histograms exported with the group off")
+	}
+	on := config.SelfMetrics{Groups: map[string]bool{"destination_histograms": true}}
+	if code, out := putJSON(t, proxy.api.URL+"/api/v1/self-metrics", on); code != http.StatusOK {
+		t.Fatalf("set groups: %d %s", code, out)
+	}
+	body := metricsBody(t, proxy.api.URL)
+	if !strings.Contains(body, `otel_swissknife_destination_batch_items_bucket{destination="hole",protocol="blackhole",le="2"} 1`) {
+		t.Errorf("metrics:\n%s", body)
+	}
+}
+
+func metricsBody(t *testing.T, base string) string {
+	t.Helper()
+	res, err := http.Get(base + "/metrics")
 	if err != nil {
 		t.Fatal(err)
 	}
 	body, _ := io.ReadAll(res.Body)
 	res.Body.Close()
-	if !strings.Contains(string(body), `otel_swissknife_destination_batch_items_bucket{destination="hole",protocol="blackhole",le="2"} 1`) {
-		t.Errorf("metrics:\n%s", body)
-	}
+	return string(body)
 }

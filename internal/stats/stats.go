@@ -4,6 +4,7 @@
 package stats
 
 import (
+	"maps"
 	"sort"
 	"sync"
 	"time"
@@ -54,7 +55,8 @@ type Signal struct {
 	items     uint64
 	bytes     uint64
 	errItems  uint64 // items flagged as errors (span status / log severity)
-	rejected  uint64 // requests we failed to decode
+	rejected  uint64 // requests we refused
+	byReason  map[string]uint64
 	byTrans   map[string]uint64
 	lastSeen  time.Time
 	history   [historySeconds]bucket
@@ -79,6 +81,7 @@ func newSignal(s model.Signal) *Signal {
 func (s *Signal) resetLocked() {
 	s.requests, s.items, s.bytes, s.errItems, s.rejected = 0, 0, 0, 0, 0
 	s.byTrans = map[string]uint64{}
+	s.byReason = map[string]uint64{}
 	s.lastSeen = time.Time{}
 	s.history = [historySeconds]bucket{}
 	s.names = map[string]uint64{}
@@ -95,11 +98,22 @@ func (s *Signal) Reset() {
 	s.resetLocked()
 }
 
-// Rejected counts a request that could not be decoded.
-func (s *Signal) Rejected(transport string) {
+// The reasons of a refused request.
+const (
+	ReasonDecode          = "decode"          // the request could not be read or decoded
+	ReasonTooLarge        = "too_large"       // over the size limit of the receiver
+	ReasonUnauthenticated = "unauthenticated" // no valid bearer token
+)
+
+// RejectReasons are all reasons, in a fixed order.
+var RejectReasons = []string{ReasonDecode, ReasonTooLarge, ReasonUnauthenticated}
+
+// Rejected counts a request that the proxy refused, with the reason.
+func (s *Signal) Rejected(transport, reason string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rejected++
+	s.byReason[reason]++
 	s.byTrans[transport+" (rejected)"]++
 }
 
@@ -217,13 +231,15 @@ type Count struct {
 
 // Summary is the JSON-friendly snapshot of a signal's counters.
 type Summary struct {
-	Signal      model.Signal      `json:"signal"`
-	ItemNoun    string            `json:"item_noun"`
-	Requests    uint64            `json:"requests"`
-	Items       uint64            `json:"items"`
-	Bytes       uint64            `json:"bytes"`
-	ErrorItems  uint64            `json:"error_items"`
-	Rejected    uint64            `json:"rejected"`
+	Signal     model.Signal `json:"signal"`
+	ItemNoun   string       `json:"item_noun"`
+	Requests   uint64       `json:"requests"`
+	Items      uint64       `json:"items"`
+	Bytes      uint64       `json:"bytes"`
+	ErrorItems uint64       `json:"error_items"`
+	Rejected   uint64       `json:"rejected"`
+	// RejectedBy counts the refused requests by reason.
+	RejectedBy  map[string]uint64 `json:"rejected_by_reason"`
 	ByTransport map[string]uint64 `json:"by_transport"`
 	LastSeen    *time.Time        `json:"last_seen,omitempty"`
 	// Rates over the last 10 seconds.
@@ -270,6 +286,7 @@ func (s *Signal) summaryLocked() Summary {
 		Bytes:       s.bytes,
 		ErrorItems:  s.errItems,
 		Rejected:    s.rejected,
+		RejectedBy:  maps.Clone(s.byReason),
 		ByTransport: map[string]uint64{},
 	}
 	for k, v := range s.byTrans {

@@ -59,6 +59,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [OpenAPI schema](openapi.md) | the OpenAPI 3.1 document of the REST API, how it is made and tested |
 | [Configuration](configuration.md) | configuration file and flags, runtime control of receivers and destinations, save to the file |
 | [Operations](operations.md) | installation on a laptop, Docker and Kubernetes, logs and metrics of the proxy |
-| [Grafana dashboards](dashboards.md) | dashboards for the self-metrics, one row for each feature area, and their tests |
+| [Self-metrics](self-metrics.md) | the groups of the own metrics, how to turn them on and off, the new metrics |
+| [Grafana dashboards](dashboards.md) | dashboards for the self-metrics, one row for each self-metric group, and their tests |
 | [Decisions](decisions.md) | libraries, decisions |
 | [Code quality](CODE-QUALITY.md), [Dependencies](DEPENDENCIES.md), [Releasing](RELEASING.md) | rules for code, dependency updates and releases |

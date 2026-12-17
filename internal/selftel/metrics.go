@@ -26,6 +26,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/pii"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/sampling"
+	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
 // Family is one metric with its samples.
@@ -124,7 +125,8 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	bytes := fam("otel_swissknife_received_bytes_total", true, "Payload bytes received (uncompressed).")
 	errs := fam("otel_swissknife_received_error_items_total", true,
 		"Received spans with status ERROR and logs with severity >= ERROR.")
-	rej := fam("otel_swissknife_rejected_requests_total", true, "Requests that could not be decoded.")
+	rej := fam("otel_swissknife_rejected_requests_total", true,
+		"Requests that the proxy refused, by signal and reason (decode, too_large, unauthenticated).")
 	for _, sig := range model.AllSignals {
 		sum := p.Stats.Get(sig).Summary()
 		keys := make([]string, 0, len(sum.ByTransport))
@@ -141,7 +143,9 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 		items.add(float64(sum.Items), "signal", s)
 		bytes.add(float64(sum.Bytes), "signal", s)
 		errs.add(float64(sum.ErrorItems), "signal", s)
-		rej.add(float64(sum.Rejected), "signal", s)
+		for _, reason := range stats.RejectReasons {
+			rej.add(float64(sum.RejectedBy[reason]), "signal", s, "reason", reason)
+		}
 	}
 	out = append(out, findingFamilies(p)...)
 
@@ -152,12 +156,12 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 			f.add(d.get(x), "destination", x.Config.Name, "protocol", x.Config.Protocol)
 		}
 	}
-
+	out = append(out, destHealthFamilies(dests)...)
+	out = append(out, processorFamilies(p)...)
 	out = append(out, samplingFamilies(p)...)
 	out = append(out, arrowFamilies()...)
-	if p.Forward.ExportHistograms() {
-		out = append(out, destHistograms(dests)...)
-	}
+	out = append(out, destHistograms(dests)...)
+	out = append(out, runtimeFamilies()...)
 
 	caps := p.Captures.List("")
 	matched := fam("otel_swissknife_capture_matched_total", true, "Items that matched a capture's filter.")
@@ -288,6 +292,9 @@ func samplingFamilies(p *pipeline.Pipeline) []*Family {
 
 // destHistograms are the opt-in latency, payload and batch histograms.
 func destHistograms(dests []forwarder.Status) []*Family {
+	if !slices.ContainsFunc(dests, func(d forwarder.Status) bool { return d.Histograms != nil }) {
+		return nil
+	}
 	lat := &Family{Name: "otel_swissknife_destination_send_latency_seconds", Help: "Send latency of each attempt."}
 	pay := &Family{Name: "otel_swissknife_destination_payload_bytes", Help: "Protobuf size of each request sent."}
 	bat := &Family{Name: "otel_swissknife_destination_batch_items", Help: "Items in each request sent."}
@@ -440,4 +447,59 @@ func otlpHistogram(hs []HistSample, start, now time.Time) *metricspb.Histogram {
 
 func strKV(k, v string) *commonpb.KeyValue {
 	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
+}
+
+// destHealthStates are the states of destination_health.
+var destHealthStates = []string{"ok", "failing", "idle", "disabled"}
+
+// destHealthFamilies are the health of each destination (1 for its state,
+// 0 for the others) and the faults it injected.
+func destHealthFamilies(dests []forwarder.Status) []*Family {
+	health := &Family{
+		Name: "otel_swissknife_destination_health",
+		Help: "Health of a destination: 1 for its state (ok, failing, idle or disabled), 0 for the other states.",
+	}
+	faults := &Family{
+		Name: "otel_swissknife_destination_injected_faults_total", Counter: true,
+		Help: "Faults that fault injection added, by kind (error, timeout, partial).",
+	}
+	for _, d := range dests {
+		l := []string{"destination", d.Config.Name, "protocol", d.Config.Protocol}
+		for _, st := range destHealthStates {
+			v := 0.0
+			if d.Health == st {
+				v = 1
+			}
+			health.add(v, append(l, "state", st)...)
+		}
+		if f := d.Faults; f != nil {
+			faults.add(float64(f.Errors), append(l, "kind", "error")...)
+			faults.add(float64(f.Timeouts), append(l, "kind", "timeout")...)
+			faults.add(float64(f.Partials), append(l, "kind", "partial")...)
+		}
+	}
+	return []*Family{health, faults}
+}
+
+// processorFamilies are the counters of each transform and filter step.
+func processorFamilies(p *pipeline.Pipeline) []*Family {
+	items := &Family{
+		Name: "otel_swissknife_processor_items_total", Counter: true,
+		Help: "Items that a transform or filter step saw.",
+	}
+	dropped := &Family{
+		Name: "otel_swissknife_processor_dropped_items_total", Counter: true,
+		Help: "Items that a filter step dropped from the forwarded data.",
+	}
+	errs := &Family{
+		Name: "otel_swissknife_processor_errors_total", Counter: true,
+		Help: "Statement or condition errors of a transform or filter step.",
+	}
+	for _, st := range p.Processors().Status() {
+		l := []string{"processor", st.Name, "type", st.Type, "signal", st.Signal}
+		items.add(float64(st.Items), l...)
+		dropped.add(float64(st.Dropped), l...)
+		errs.add(float64(st.Errors), l...)
+	}
+	return []*Family{items, dropped, errs}
 }

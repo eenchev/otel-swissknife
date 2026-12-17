@@ -13,6 +13,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
+	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
 // A bridge accepts another protocol on the OTLP/HTTP receiver's port and
@@ -67,14 +68,14 @@ func (r *Receivers) bridgeExport(w http.ResponseWriter, req *http.Request, b bri
 	// Remote write is snappy-compressed itself, not via Content-Encoding.
 	data, code, err := readBody(w, req, maxBytes)
 	if err != nil {
-		r.p.Rejected(b.signal, b.transport)
+		r.p.Rejected(b.signal, b.transport, bodyReason(code))
 		http.Error(w, err.Error(), code)
 		return
 	}
 	ok := http.Header{}
 	msg, err := b.convert(data, maxBytes, req, ok)
 	if err != nil {
-		r.p.Rejected(b.signal, b.transport)
+		r.p.Rejected(b.signal, b.transport, stats.ReasonDecode)
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

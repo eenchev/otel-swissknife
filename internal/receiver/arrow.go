@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
 // arrowExport takes one OTLP request that the Arrow receiver decoded. The
@@ -16,7 +17,7 @@ import (
 func (r *Receivers) arrowExport(ctx context.Context, sig model.Signal, otlp []byte, h map[string][]string) error {
 	msg := model.NewRequest(sig)
 	if err := proto.Unmarshal(otlp, msg); err != nil {
-		r.p.Rejected(sig, Arrow)
+		r.p.Rejected(sig, Arrow, stats.ReasonDecode)
 		return status.Errorf(codes.InvalidArgument, "decode %s: %v", sig, err)
 	}
 	meta := grpcMeta(ctx, Arrow, len(otlp))

@@ -37,7 +37,7 @@ func TestDestinationHistograms(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.Close()
-	m.SetHistograms(true, true)
+	m.SetHistograms(true)
 	if _, err := m.Add(config.Destination{Name: "hole", Type: config.TypeBlackhole}); err != nil {
 		t.Fatal(err)
 	}
@@ -45,11 +45,11 @@ func TestDestinationHistograms(t *testing.T) {
 	p := &Payload{Raw: make([]byte, 300), Items: 7}
 	d.record(p, d.sendOnce(p, 1))
 	h := d.status().Histograms
-	if h == nil || h.Latency.Count != 1 || h.Batch.Counts[3] != 1 || h.Payload.Counts[1] != 1 || !m.ExportHistograms() {
+	if h == nil || h.Latency.Count != 1 || h.Batch.Counts[3] != 1 || h.Payload.Counts[1] != 1 {
 		t.Fatalf("histograms %+v", h)
 	}
-	m.SetHistograms(false, true)
-	if d.status().Histograms != nil || m.ExportHistograms() {
+	m.SetHistograms(false)
+	if d.status().Histograms != nil {
 		t.Error("still on")
 	}
 }
