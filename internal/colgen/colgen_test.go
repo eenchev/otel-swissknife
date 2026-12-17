@@ -256,7 +256,7 @@ destinations:
 	if got := at(m, "receivers", "kafka", "auth", "sasl", "password"); got != "${env:KAFKA_RECEIVER_PASSWORD}" {
 		t.Errorf("password %v", got)
 	}
-	if got := at(m, "receivers", "kafka", "metrics", "topic"); got != "^otlp.*" {
+	if got := at(m, "receivers", "kafka", "metrics", "topics"); !equal(got, []any{"^otlp.*"}) {
 		t.Errorf("topic %v", got)
 	}
 	if got := at(m, "exporters", "kafka/k", "logs", "topic"); got != "out_logs" {
@@ -328,5 +328,18 @@ func TestHelpers(t *testing.T) {
 	m := kafkaExporter(d)
 	if !equal(m["brokers"], []any{"a:1", "b:2"}) {
 		t.Errorf("brokers %v", m["brokers"])
+	}
+}
+
+// TestLoadBalancingTraceIDHasNoRoutingKey checks that trace ID routing
+// leaves routing_key out, because the Collector refuses traceID for metrics.
+func TestLoadBalancingTraceIDHasNoRoutingKey(t *testing.T) {
+	_, m := genFrom(t, `
+destinations:
+  - name: lb
+    loadbalance: {endpoints: ["a:4317", "b:4317"]}
+`)
+	if got := at(m, "exporters", "loadbalancing/lb", "routing_key"); got != nil {
+		t.Errorf("routing_key %v", got)
 	}
 }

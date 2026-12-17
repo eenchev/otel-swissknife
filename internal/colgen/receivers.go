@@ -71,7 +71,7 @@ func (g *gen) kafkaReceiver(k *config.KafkaReceiver) {
 		if topic == "" {
 			continue
 		}
-		m[string(sig)] = map[string]any{"topic": topic, "encoding": k.Encoding}
+		m[string(sig)] = map[string]any{"topics": []string{topic}, "encoding": k.Encoding}
 		sigs = append(sigs, sig)
 	}
 	if hasRegex(k.Topics) {
