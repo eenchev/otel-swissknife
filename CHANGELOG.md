@@ -22,6 +22,8 @@ follow when they have lines.
   boxes.
 - A sender with no known agent shows its address; the load generator is
   "synthetic data (load generator)".
+- Destination form: the retry back-off times (first retry, longest wait,
+  give up after) and the DNS re-resolve interval of load balancing.
 - Receiver authentication: bearer `tokens` and `tls` (with mTLS) on the
   gRPC, HTTP and Arrow receivers, from the config file. The receiver card
   shows them in grey, or an "Unauthenticated" warning. CORS on OTLP/HTTP,

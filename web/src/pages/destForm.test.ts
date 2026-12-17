@@ -1,5 +1,5 @@
 import type { DestConfig } from "../lib/types";
-import { toBody } from "./destForm";
+import { cleanRetry, toBody } from "./destForm";
 import type { LBForm } from "./otlpFields";
 
 const base: DestConfig = {
@@ -16,7 +16,13 @@ const base: DestConfig = {
   queue: { size: 1000, workers: 4 },
   retry: { enabled: null },
 };
-const noLB: LBForm = { on: false, routing: "trace_id", dns: "", endpointsText: "" };
+const noLB: LBForm = {
+  on: false,
+  routing: "trace_id",
+  dns: "",
+  dnsInterval: "",
+  endpointsText: "",
+};
 
 describe("toBody", () => {
   it("sends only identity for a black hole", () => {
@@ -62,5 +68,18 @@ describe("toBody", () => {
     expect(b.loadbalance).toEqual({ routing: "trace_id", endpoints: ["a:4317", "b:4317"] });
     const d = toBody(base, { ...on, dns: "svc:4317" }, "", null) as DestConfig;
     expect(d.loadbalance).toEqual({ routing: "trace_id", dns: "svc:4317" });
+    const i = toBody(base, { ...on, dns: "svc:4317", dnsInterval: "10s" }, "", null) as DestConfig;
+    expect(i.loadbalance?.dns_interval).toBe("10s");
+  });
+});
+
+describe("cleanRetry", () => {
+  it("drops empty back-off times", () => {
+    expect(cleanRetry({ enabled: true, initial: " 2s ", max: "", max_elapsed: undefined })).toEqual(
+      {
+        enabled: true,
+        initial: "2s",
+      },
+    );
   });
 });
