@@ -48,7 +48,7 @@ export function ErrorBanner({ text }: { text: string | null | undefined }): JSX.
 }
 
 export function Loading(): JSX.Element {
-  return <div class="empty">Loading…</div>;
+  return <div class="empty loading">Loading…</div>;
 }
 
 // Seg is a segmented control.

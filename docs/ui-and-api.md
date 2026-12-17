@@ -20,6 +20,8 @@ The **sidebar** on the left has all pages. On a narrow screen, the ☰ button op
 | | **Agents** | Only when the OpAMP server is on. See [OpAMP agents](opamp.md). |
 | | **Settings** | The receivers, the state of the OpAMP server, and the config file (diff, save, reload, autosave, download with the secrets redacted) |
 
+In **Items**, select items with the checkboxes. A bar shows the actions on the selected items: **Edit & resend** and **Export JSONL**. Drag the handle between the list and the item detail to change the width of the detail. The arrow keys also change it, and a double-click sets the default width. The browser keeps the width.
+
 A panel has one primary action. The other actions are in its **⋯** menu, for example Pause, Clear, Export JSONL, Export bundle, Edit & resend all, Replay and Delete of a capture.
 
 The UI uses hash routes (for example `/#/traces?tab=insights&lens=checks`). Thus you can share a link to a page, and the back button goes to the last view. The old tab links, such as `?tab=pii`, open their lens. When the next signal does not have the view, the UI shows **Items**.

@@ -228,6 +228,10 @@ header.top .brand {
   background: var(--surface-2);
   color: var(--text-primary);
 }
+.sidebar a.active,
+.lens-list a.active {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
 .sidebar a.active {
   background: var(--surface-2);
   color: var(--text-primary);
@@ -465,7 +469,7 @@ table {
 th,
 td {
   text-align: left;
-  padding: 7px 10px;
+  padding: 5px 10px;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
@@ -558,9 +562,14 @@ button.primary:hover {
 button.danger {
   color: var(--bad);
 }
+/* A ghost button is a quiet action: accent text, a background on hover. */
 button.ghost {
   border-color: transparent;
   background: transparent;
+  color: var(--accent);
+}
+button.ghost:hover {
+  background: var(--surface-2);
 }
 button:disabled {
   opacity: 0.5;
@@ -573,20 +582,30 @@ textarea:disabled {
   color: var(--text-muted);
   cursor: not-allowed;
 }
+/* A segmented control: a sunken track, the chosen segment raised. */
 .seg {
   display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  overflow: hidden;
 }
 .seg button {
   border: 0;
-  border-radius: 0;
-  padding: 4px 10px;
+  border-radius: calc(var(--radius) - 2px);
+  padding: 3px 10px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.seg button:hover {
+  background: transparent;
+  color: var(--text-primary);
 }
 .seg button.on {
-  background: var(--surface-2);
-  font-weight: 600;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
 }
 
 input,
@@ -737,15 +756,30 @@ label.check {
   font-variant-numeric: tabular-nums;
 }
 
+/* The item list, a handle, and the detail pane. Drag the handle to resize. */
 .split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 42%);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 8px var(--detail-w, minmax(360px, 42%));
+  gap: var(--sp-1);
   align-items: start;
+}
+.resizer {
+  align-self: stretch;
+  cursor: col-resize;
+  border-radius: var(--radius);
+  touch-action: none;
+}
+.resizer:hover,
+.resizer:focus-visible {
+  background: var(--surface-2);
+  outline: none;
 }
 @media (max-width: 1000px) {
   .split {
     grid-template-columns: 1fr;
+  }
+  .resizer {
+    display: none;
   }
 }
 .detail {
@@ -1277,4 +1311,29 @@ details.info > div {
 }
 .map-node:active {
   cursor: grabbing;
+}
+
+/* Picked items: a checkbox column and a bar with the actions. */
+th.pick,
+td.pick {
+  width: 28px;
+  padding-right: 0;
+}
+.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
+/* "Loading" shows only after 300 ms, so a fast load does not flicker. */
+.loading {
+  animation: fade-in 150ms ease-out 300ms both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }

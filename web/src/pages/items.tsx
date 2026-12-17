@@ -2,12 +2,14 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { useDetailWidth } from "../components/resizer";
 import { Check, ErrorBanner, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtNum, fmtTime, show } from "../lib/format";
 import { inputValue, useDebounced, usePoll } from "../lib/hooks";
 import type { Attrs, CaptureInfo, CapturedItem, ItemPage, Signal } from "../lib/types";
 import { ItemDetail } from "./itemDetail";
+import { SelectionBar } from "./itemSelection";
 import { StatusSelect } from "./requests";
 
 type Column = readonly [string, (r: CapturedItem) => string];
@@ -105,11 +107,67 @@ function itemsPath(id: string, f: Query): string {
   return `/captures/${id}/items?${p.toString()}`;
 }
 
+function ItemRow(props: {
+  r: CapturedItem;
+  cols: readonly Column[];
+  selected: boolean;
+  picked: boolean;
+  onOpen: (r: CapturedItem) => void;
+  onPick: (seqs: number[], on: boolean) => void;
+}): JSX.Element {
+  const { r } = props;
+  const [state, text] = backend(r);
+  return (
+    <tr
+      class={props.selected ? "clickable selected" : "clickable"}
+      onClick={() => {
+        props.onOpen(r);
+      }}
+    >
+      <td
+        class="pick"
+        onClick={(e) => {
+          e.stopPropagation();
+        }}
+      >
+        <input
+          type="checkbox"
+          aria-label="Select"
+          checked={props.picked}
+          onChange={(e) => {
+            props.onPick([r.seq], (e.target as HTMLInputElement).checked);
+          }}
+        />
+      </td>
+      <td class="mono">{fmtTime(r.captured)}</td>
+      <td class="small trunc">{r.service ?? "–"}</td>
+      {props.cols.map(([l, f]) => {
+        const v = f(r);
+        return (
+          <td
+            key={l}
+            class={l === "Attributes" ? "small trunc attrs" : "small trunc"}
+            title={v}
+            style={r.error ? { color: "var(--bad)" } : undefined}
+          >
+            {v}
+          </td>
+        );
+      })}
+      <td>
+        <Pill state={state}>{text}</Pill>
+      </td>
+    </tr>
+  );
+}
+
 function ItemTable(props: {
   items: CapturedItem[];
   signal: Signal;
   sel: number | undefined;
   onOpen: (r: CapturedItem) => void;
+  picked: Set<number>;
+  onPick: (seqs: number[], on: boolean) => void;
   // onHover lets the list stay still while the pointer is on it, so that
   // a click opens the row that the user sees.
   onHover: (inside: boolean) => void;
@@ -128,6 +186,21 @@ function ItemTable(props: {
       <table>
         <thead>
           <tr>
+            <th class="pick">
+              <input
+                type="checkbox"
+                aria-label="Select all shown"
+                checked={
+                  props.items.length > 0 && props.items.every((r) => props.picked.has(r.seq))
+                }
+                onChange={(e) => {
+                  props.onPick(
+                    props.items.map((r) => r.seq),
+                    (e.target as HTMLInputElement).checked,
+                  );
+                }}
+              />
+            </th>
             <th>Received</th>
             <th>Service</th>
             {cols.map(([l]) => (
@@ -137,37 +210,17 @@ function ItemTable(props: {
           </tr>
         </thead>
         <tbody>
-          {props.items.map((r) => {
-            const [state, text] = backend(r);
-            return (
-              <tr
-                key={r.seq}
-                class={props.sel === r.seq ? "clickable selected" : "clickable"}
-                onClick={() => {
-                  props.onOpen(r);
-                }}
-              >
-                <td class="mono">{fmtTime(r.captured)}</td>
-                <td class="small trunc">{r.service ?? "–"}</td>
-                {cols.map(([l, f]) => {
-                  const v = f(r);
-                  return (
-                    <td
-                      key={l}
-                      class={l === "Attributes" ? "small trunc attrs" : "small trunc"}
-                      title={v}
-                      style={r.error ? { color: "var(--bad)" } : undefined}
-                    >
-                      {v}
-                    </td>
-                  );
-                })}
-                <td>
-                  <Pill state={state}>{text}</Pill>
-                </td>
-              </tr>
-            );
-          })}
+          {props.items.map((r) => (
+            <ItemRow
+              key={r.seq}
+              r={r}
+              cols={cols}
+              selected={props.sel === r.seq}
+              picked={props.picked.has(r.seq)}
+              onOpen={props.onOpen}
+              onPick={props.onPick}
+            />
+          ))}
         </tbody>
       </table>
     </div>
@@ -247,6 +300,23 @@ function DetailCard(props: {
   );
 }
 
+// usePicked holds the items picked with the checkboxes, by seq.
+function usePicked(): [Set<number>, (seqs: number[], on: boolean) => void, () => void] {
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const pick = (seqs: number[], on: boolean): void => {
+    const next = new Set(picked);
+    seqs.forEach((q) => (on ? next.add(q) : next.delete(q)));
+    setPicked(next);
+  };
+  return [
+    picked,
+    pick,
+    () => {
+      setPicked(new Set());
+    },
+  ];
+}
+
 export function ItemBrowser(props: {
   capture: CaptureInfo;
   signal: Signal;
@@ -276,8 +346,10 @@ export function ItemBrowser(props: {
   const [frozen, setFrozen] = useState<CapturedItem[] | null>(null);
   const items = frozen ?? page?.items ?? [];
   const sel = open ? (items.find((r) => r.seq === open.seq) ?? open) : null;
+  const [picked, pick, clearPicked] = usePicked();
+  const [split, handle] = useDetailWidth();
   return (
-    <div class="split">
+    <div class="split" style={split}>
       <div class="card flush">
         <div class="head">
           <Toolbar signal={signal} f={f} set={set} />
@@ -291,6 +363,7 @@ export function ItemBrowser(props: {
             </Check>
           </div>
         </div>
+        <SelectionBar capture={capture} items={items} picked={picked} clear={clearPicked} />
         <ErrorBanner text={err} />
         {items.length === 0 ? (
           <div class="empty">{emptyText(capture)}</div>
@@ -300,6 +373,8 @@ export function ItemBrowser(props: {
             signal={signal}
             sel={sel?.seq}
             onOpen={setOpen}
+            picked={picked}
+            onPick={pick}
             onHover={(inside) => {
               setFrozen(inside && follow ? items : null);
             }}
@@ -311,6 +386,7 @@ export function ItemBrowser(props: {
           </div>
         ) : null}
       </div>
+      {handle}
       <DetailCard
         sel={sel}
         capture={capture}
