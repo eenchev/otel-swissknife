@@ -2,7 +2,7 @@
 
 This chart deploys [OTEL SwissKnife](https://github.com/eenchev/otel-swissknife). OTEL SwissKnife is an OTLP proxy with a web UI. Set your exporters to send to the proxy. The proxy forwards all data to your real destinations and shows the data that goes through it.
 
-**Demo:** See the UI with synthetic data at the [live demo](https://otel-swissknife.evgeni.dev).
+**Demo:** See the UI with synthetic data in the [live demo](https://otel-swissknife.evgeni.dev).
 
 ## One replica only
 

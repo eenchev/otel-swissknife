@@ -17,7 +17,7 @@ OTEL SwissKnife is a proxy for OTLP troubleshooting. Set your exporters to send 
 
 otel-swissknife is for tests and troubleshooting only. It always runs as one instance. It is not a distributed tool or a permanent production component.
 
-**Demo:** See the UI with synthetic data at the [live demo](https://otel-swissknife.evgeni.dev).
+**Demo:** See the UI with synthetic data in the [live demo](https://otel-swissknife.evgeni.dev).
 
 ## How it works
 
