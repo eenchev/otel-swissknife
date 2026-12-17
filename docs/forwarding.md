@@ -14,11 +14,14 @@ destinations:
     tls: { insecure: false, ca_file: "", cert_file: "", key_file: "", insecure_skip_verify: false }
     headers: { "x-api-key": "${env:API_KEY}" }
     forward_headers: [authorization]   # copy these inbound headers through
-    compression: gzip       # gzip | none
+    compression: none       # none (default) | gzip | zstd | snappy
     timeout: 10s
     queue: { size: 1000, workers: 4 }
     retry: { enabled: true, initial: 500ms, max: 30s, max_elapsed: 2m }
+    batch: { enabled: false, max_items: 8192, max_bytes: 4MiB, timeout: 200ms }
 ```
+
+- **Compression and batching**: Both are optional and off by default. See [Compression and batching](batching.md).
 
 - **Byte-exact forwarding**: The proxy sends the protobuf body as it received it. It encodes the request again only when it must: when a transform or a sampling step changed the request, when the protocol out is JSON, or when a load balancer splits the request.
 - Each destination has its own queue and workers. Thus a slow or stopped backend has no effect on the other destinations. When the queue is full, the proxy drops the request for that destination and counts it in `dropped_requests`.

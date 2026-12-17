@@ -19,7 +19,7 @@ Receivers (gRPC, HTTP, the Jaeger UDP ports and Kafka):
 
 Destinations:
 
-- Enable or disable a destination. Select the primary. Change the signals, the timeout, the queue, the retries, the compression, the forwarded headers, the load-balancing routing and the fault injection. Remove a destination. You can add only black hole destinations.
+- Enable or disable a destination. Select the primary. Change the signals, the timeout, the queue, the retries, the compression, the batching, the forwarded headers, the load-balancing routing and the fault injection. Remove a destination. You can add only black hole destinations.
 - A disabled destination gets no data. When the primary is disabled, the clients get OK.
 - An edit makes a new sender and replaces the old sender. The old sender completes the sends in progress. When you remove a destination, the proxy drops its queue and counts the dropped data.
 - **Test connection** checks a destination step by step. See [connection test](connection-test.md).
@@ -42,7 +42,7 @@ By default, the UI listens only on localhost (`127.0.0.1:8080`), because a perso
 ## API
 
 - `GET /api/v1/receivers`, `PUT /api/v1/receivers/{kind}` (the address cannot change), `POST /api/v1/receivers/{kind}/{enable|disable}`
-- `GET /api/v1/destinations`, `POST /api/v1/destinations` (black hole only), `PUT` and `DELETE /api/v1/destinations/{name}` (the identity cannot change), `POST /api/v1/destinations/{name}/{enable|disable|test}`
+- `GET /api/v1/destinations`, `POST /api/v1/destinations` (black hole only), `PUT` and `DELETE /api/v1/destinations/{name}` (the identity cannot change), `POST /api/v1/destinations/{name}/{enable|disable|test}`, `GET /api/v1/destinations/{name}/batches` (see [Compression and batching](batching.md))
 - `GET /api/v1/config/file`: the file status (path, writable or the reason why not, modified, diff against the file, autosave, last autosave error)
 - `POST /api/v1/config/save`, `POST /api/v1/config/reload`
 - `PUT /api/v1/config/autosave` (`{"enabled": true|false}`)

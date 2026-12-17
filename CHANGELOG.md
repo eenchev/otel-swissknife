@@ -46,6 +46,11 @@ follow when they have lines.
 
 ### New
 
+- Optional `zstd` and `snappy` compression for each destination, next to
+  `gzip` (default `none`). The receivers also accept zstd and snappy.
+- Optional batching for each destination (`batch`, off by default, editable
+  in the UI). Each request, captured item and trace span shows the answer of
+  each backend for its batch. See [Compression and batching](docs/batching.md).
 - MCP server: the resource `otel-swissknife://api/openapi.json` gives the
   OpenAPI schema of the proxy API. The tool `get_api_schema` gives an index of
   it, the operations of one path, or one schema. See [docs/mcp.md](docs/mcp.md).

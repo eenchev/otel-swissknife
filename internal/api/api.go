@@ -147,6 +147,8 @@ func (s *Server) destinationRoutes(h route) {
 	h("PUT /api/v1/destinations/{name}", withBody[config.Destination](
 		do("Change a destination (not its address or credentials)", autosaved(s, s.updateDestination))))
 	h("DELETE /api/v1/destinations/{name}", do("Remove a destination", autosaved(s, s.deleteDestination)))
+	h("GET /api/v1/destinations/{name}/batches",
+		do("List the recent batches of a destination with the backend's answer, newest first", s.destinationBatches))
 	h("POST /api/v1/destinations/{name}/test", do("Test the connection to a destination, step by step", s.testDestination))
 	h("POST /api/v1/destinations/{name}/{action}",
 		do("Enable or disable a destination (action: enable, disable)", autosaved(s, s.destinationAction)))
@@ -577,6 +579,11 @@ func (s *Server) exportCapture(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) listDestinations(*http.Request) (destinationsAnswer, error) {
 	return destinationsAnswer{Destinations: s.P.Forward.List(), Mode: s.P.Forward.Mode()}, nil
+}
+
+func (s *Server) destinationBatches(r *http.Request) (batchesAnswer, error) {
+	b, err := s.P.Forward.Batches(r.PathValue("name"))
+	return batchesAnswer{Batches: b}, err
 }
 
 // errLocked is the answer to a change of an endpoint: endpoints come only

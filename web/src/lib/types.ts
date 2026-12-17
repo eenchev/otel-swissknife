@@ -1,4 +1,5 @@
 // Shapes of the JSON the proxy's API returns (internal/api).
+import type { Batch, BatchInfo } from "./batchTypes";
 
 export const SIGNALS = ["traces", "metrics", "logs"] as const;
 export type Signal = (typeof SIGNALS)[number];
@@ -114,6 +115,7 @@ export interface DestConfig {
   loadbalance?: LoadBalance;
   faults?: Faults;
   kafka?: Kafka;
+  batch?: Batch;
 }
 
 export interface Faults {
@@ -142,6 +144,7 @@ export interface DestStatus {
   queue_depth: number;
   queue_capacity: number;
   avg_latency_ms: number;
+  batches?: number;
   histograms?: DestHistograms;
 }
 
@@ -217,6 +220,7 @@ export interface DestAnswer {
   attempts: number;
   rejected?: number;
   error?: string;
+  batch?: BatchInfo;
 }
 
 export interface RequestInfo {

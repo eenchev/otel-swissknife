@@ -37,6 +37,21 @@ type Payload struct {
 	Headers map[string][]string
 	Items   int
 	Request *flow.Request
+	// members are the payloads merged into this batch (nil when the
+	// destination does not batch).
+	members []*Payload
+}
+
+// setResult records res on the payload's request, or on the request of
+// each payload in the batch.
+func (p *Payload) setResult(dest string, res flow.Result) {
+	if p.members == nil {
+		p.Request.Set(dest, res)
+		return
+	}
+	for _, m := range p.members {
+		m.Request.Set(dest, res)
+	}
 }
 
 // Outcome is what a destination answered.
@@ -81,11 +96,15 @@ type Destination struct {
 	// hists are the opt-in latency, payload and batch histograms (nil
 	// when off).
 	hists atomic.Pointer[destHists]
+	// batcher is nil when the destination does not batch.
+	batcher  *batcher
+	batchLog batchLog
 }
 
 type destStats struct {
 	sentReqs, failedReqs, droppedReqs, retries atomic.Uint64
 	sentItems, failedItems, rejectedItems      atomic.Uint64
+	batches                                    atomic.Uint64
 	bytes                                      atomic.Uint64
 	inFlight                                   atomic.Int64
 	latencySumUs, latencyCount                 atomic.Uint64
@@ -131,6 +150,9 @@ func newDestination(cfg config.Destination) (*Destination, error) {
 	d := &Destination{cfg: cfg, sender: s, queue: make(chan *job, cfg.Queue.Size), ctx: ctx, cancel: cancel}
 	d.st.started = time.Now()
 	d.primary.Store(cfg.Primary)
+	if cfg.Batch.Active() {
+		d.batcher = newBatcher(cfg, ctx.Done(), d.drop)
+	}
 	for range cfg.Queue.Workers {
 		d.wg.Add(1)
 		go d.worker()
@@ -151,14 +173,12 @@ func (d *Destination) wants(s model.Signal) bool {
 }
 
 // enqueue adds a job; when the queue is full the job is dropped.
-func (d *Destination) enqueue(j *job) bool {
+func (d *Destination) enqueue(j *job) {
 	j.p.Request.Set(d.cfg.Name, flow.Result{State: flow.StatePending})
 	select {
 	case d.queue <- j:
-		return true
 	default:
 		d.drop(j, "queue full")
-		return false
 	}
 }
 
@@ -178,20 +198,48 @@ func (d *Destination) drop(j *job, why string) {
 
 func (d *Destination) worker() {
 	defer d.wg.Done()
+	var batches chan []*job // nil (never ready) without batching
+	if d.batcher != nil {
+		batches = d.batcher.out
+	}
 	for {
 		select {
 		case <-d.ctx.Done():
-			// Drain what is left so nobody waits forever.
-			for {
-				select {
-				case j := <-d.queue:
-					d.drop(j, "destination stopped")
-				default:
-					return
-				}
-			}
+			d.drainAll()
+			return
 		case j := <-d.queue:
-			d.process(j)
+			d.handle(j)
+		case b := <-batches:
+			d.processBatch(b)
+		}
+	}
+}
+
+// handle sends a job now, or adds it to its batch and sends the batches
+// that are full.
+func (d *Destination) handle(j *job) {
+	if d.batcher == nil {
+		d.process(j)
+		return
+	}
+	for _, b := range d.batcher.add(j) {
+		d.processBatch(b)
+	}
+}
+
+// drainAll drops what is left, so nobody waits forever.
+func (d *Destination) drainAll() {
+	if d.batcher != nil {
+		for _, j := range d.batcher.drain() {
+			d.drop(j, "destination stopped")
+		}
+	}
+	for {
+		select {
+		case j := <-d.queue:
+			d.drop(j, "destination stopped")
+		default:
+			return
 		}
 	}
 }
@@ -225,7 +273,7 @@ func (d *Destination) sendWithRetry(p *Payload) Outcome {
 		}
 		d.st.retries.Add(1)
 		d.setErr(out.Error + " (retrying)")
-		p.Request.Set(d.cfg.Name, flow.Result{
+		p.setResult(d.cfg.Name, flow.Result{
 			State: flow.StatePending, Error: "retrying: " + out.Error, Attempts: attempts, At: time.Now(),
 		})
 		select {
@@ -311,11 +359,13 @@ type Status struct {
 	SentItems     uint64             `json:"sent_items"`
 	FailedItems   uint64             `json:"failed_items"`
 	RejectedItems uint64             `json:"rejected_items"`
-	AvgLatencyMs  float64            `json:"avg_latency_ms"`
-	LastError     string             `json:"last_error,omitempty"`
-	LastErrorAt   *time.Time         `json:"last_error_at,omitempty"`
-	LastOKAt      *time.Time         `json:"last_ok_at,omitempty"`
-	Health        string             `json:"health"` // ok, failing, idle, disabled
+	// Batches is how many batches were sent (0 without batching).
+	Batches      uint64     `json:"batches"`
+	AvgLatencyMs float64    `json:"avg_latency_ms"`
+	LastError    string     `json:"last_error,omitempty"`
+	LastErrorAt  *time.Time `json:"last_error_at,omitempty"`
+	LastOKAt     *time.Time `json:"last_ok_at,omitempty"`
+	Health       string     `json:"health"` // ok, failing, idle, disabled
 	// Backends are the current endpoints of a load-balancing destination.
 	Backends []string `json:"backends,omitempty"`
 	// Histograms are set when destination stats are on.
@@ -335,6 +385,7 @@ func (d *Destination) status() Status {
 		SentItems:     d.st.sentItems.Load(),
 		FailedItems:   d.st.failedItems.Load(),
 		RejectedItems: d.st.rejectedItems.Load(),
+		Batches:       d.st.batches.Load(),
 	}
 	if h := d.hists.Load(); h != nil {
 		s.Histograms = h.snapshot()
@@ -672,6 +723,17 @@ func (m *Manager) Reorder(names []string) {
 		}
 	}
 	m.order = out
+}
+
+// Batches returns the recent batches of a destination, newest first.
+func (m *Manager) Batches(name string) ([]BatchRecord, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	d, ok := m.dests[name]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	return d.batchLog.recent(), nil
 }
 
 // Config returns the config of one destination.

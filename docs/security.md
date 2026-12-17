@@ -48,7 +48,7 @@ The proxy writes only the `--config` file (and `<config>.bak`), with mode 0600. 
 
 ## Input limits
 
-- OTLP/HTTP and the HTTP bridges: at most `receivers.http.max_request_mib` (default 16 MiB), also after gzip decompression.
+- OTLP/HTTP and the HTTP bridges: at most `receivers.http.max_request_mib` (default 16 MiB), also after decompression (gzip, zstd or snappy).
 - OTLP/gRPC: at most `receivers.grpc.max_request_mib` (default 16 MiB) after decompression.
 - API request bodies: at most 1 MiB, or 32 MiB for the Composer.
 

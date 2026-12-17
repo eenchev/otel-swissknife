@@ -1,10 +1,8 @@
 package receiver
 
 import (
-	"compress/gzip"
 	"errors"
 	"fmt"
-	"io"
 	"mime"
 	"net/http"
 	"strconv"
@@ -14,6 +12,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/eenchev/otel-swissknife/internal/compression"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -94,23 +93,14 @@ func (r *Receivers) httpExport(w http.ResponseWriter, req *http.Request, sig mod
 
 var errTooLarge = errors.New("request too large")
 
-// readBody reads the (possibly gzip) body, at most maxBytes after
+// readBody reads the body (plain, gzip, zstd or snappy), at most maxBytes after
 // decompression. On error it also returns the HTTP status to answer.
 func readBody(w http.ResponseWriter, req *http.Request, maxBytes int64) (data []byte, status int, err error) {
-	var body io.Reader = http.MaxBytesReader(w, req.Body, maxBytes)
-	switch strings.ToLower(req.Header.Get("Content-Encoding")) {
-	case "", "identity":
-	case "gzip":
-		zr, err := gzip.NewReader(body)
-		if err != nil {
-			return nil, http.StatusBadRequest, fmt.Errorf("bad gzip body: %w", err)
-		}
-		defer func() { _ = zr.Close() }()
-		body = io.LimitReader(zr, maxBytes+1)
-	default:
-		return nil, http.StatusUnsupportedMediaType, errors.New("unsupported content encoding")
+	body := http.MaxBytesReader(w, req.Body, maxBytes)
+	data, err = compression.Decode(strings.ToLower(req.Header.Get("Content-Encoding")), body, maxBytes)
+	if errors.Is(err, compression.ErrUnsupported) {
+		return nil, http.StatusUnsupportedMediaType, err
 	}
-	data, err = io.ReadAll(body)
 	if err == nil && int64(len(data)) > maxBytes {
 		err = errTooLarge
 	}

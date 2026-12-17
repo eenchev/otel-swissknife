@@ -9,6 +9,7 @@ import { fmtMs, fmtTime, show } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
 import { buildTrace, mergeItems, type SpanRow, type Trace } from "../lib/trace";
 import type { Attrs, CapturedItem } from "../lib/types";
+import { DestAnswers } from "./requests";
 
 function str(v: unknown): string {
   return typeof v === "string" ? v : "";
@@ -81,6 +82,12 @@ function SpanDetail({ r, logs }: { r: CapturedItem; logs: CapturedItem[] }): JSX
       </div>
       {st?.message && <div class="small">{st.message}</div>}
       <SpanLogs logs={logs} />
+      {r.request && (
+        <>
+          <div class="section-title">Backend answers (request #{r.request.id})</div>
+          <DestAnswers r={r.request} />
+        </>
+      )}
       <div class="section-title">Attributes</div>
       <KV obj={r.item.attributes as Attrs | undefined} />
       <div class="section-title">Resource</div>

@@ -66,6 +66,10 @@ type destinationsAnswer struct {
 	Mode         string             `json:"mode"`
 }
 
+type batchesAnswer struct {
+	Batches []forwarder.BatchRecord `json:"batches"`
+}
+
 type receiversAnswer struct {
 	Receivers []receiver.Status `json:"receivers"`
 }
