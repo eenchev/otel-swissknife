@@ -147,16 +147,12 @@ func (s *Server) extraRoutes(mux *http.ServeMux) {
 	}
 }
 
-// spa serves static files and falls back to index.html for client routes.
+// spa serves the UI files. The UI uses hash routes (/#/traces), thus an
+// unknown path is a 404, not the index page.
 func spa(root fs.FS) http.Handler {
 	files := http.FileServerFS(root)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
-		if p != "" {
-			if _, err := fs.Stat(root, p); err != nil {
-				r.URL.Path = "/"
-			}
-		}
 		if strings.HasSuffix(p, ".mjs") || strings.HasSuffix(p, ".js") {
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		}

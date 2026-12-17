@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"testing/fstest"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
 	"github.com/eenchev/otel-swissknife/internal/capture"
@@ -92,5 +93,27 @@ func TestHealthEndpoints(t *testing.T) {
 	}
 	if code, _ := probe(t, ts.URL+"/livez"); code != http.StatusOK {
 		t.Fatalf("/livez while draining = %d, want 200", code)
+	}
+}
+
+// TestUnknownPath checks that a path that is not a UI file or a route is a
+// 404: a probe on a wrong path must fail.
+func TestUnknownPath(t *testing.T) {
+	ui := fstest.MapFS{"index.html": {Data: []byte("<html></html>")}, "logo.svg": {Data: []byte("<svg/>")}}
+	ts := httptest.NewServer((&api.Server{Config: config.Default(), UI: ui}).Handler())
+	t.Cleanup(ts.Close)
+	for path, want := range map[string]int{"/": http.StatusOK, "/logo.svg": http.StatusOK, "/healthz": http.StatusNotFound} {
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, ts.URL+path, http.NoBody)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Errorf("%s: %d, want %d", path, resp.StatusCode, want)
+		}
 	}
 }

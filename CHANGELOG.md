@@ -13,6 +13,8 @@ follow when they have lines.
 
 - The proxy no longer answers `/healthz`. Use `/livez` for liveness probes
   (the chart already does). The MCP server keeps `/healthz`.
+- A path that is not a UI file or an API route now answers 404. Before, it
+  answered the UI page with 200, thus a probe on a wrong path did not fail.
 - `GET /api/v1/captures/{id}/traces/{traceId}` is removed. Use
   `GET /api/v1/traces/{traceId}`: it finds the trace in the live tails and in
   all captures.
