@@ -5,6 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import { ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
 import { takeComposerLoad } from "../lib/compose";
+import { otlpCheck } from "../lib/otlpCheck";
 import { inputValue, usePoll } from "../lib/hooks";
 import type { DestStatus, SendResult, Signal } from "../lib/types";
 import { SIGNALS, isSignal } from "../lib/types";
@@ -74,7 +75,8 @@ function TemplatePicker(props: {
         ))}
       </select>
       <select
-        value={ed.kind}
+        aria-label="Template"
+        value={ed.kind || props.kinds[0]}
         onChange={(e) => {
           load(ed.signal, inputValue(e));
         }}
@@ -100,6 +102,40 @@ function useTemplates(): [
   const template = async (sig: Signal, kind: string): Promise<string> =>
     (await api<{ otlp: string }>(`/compose/template?signal=${sig}&kind=${kind}`)).otlp;
   return [kinds, template];
+}
+
+// CheckLine says while you type if the text is an OTLP/JSON request.
+function CheckLine({ signal, text }: { signal: Signal; text: string }): JSX.Element | null {
+  if (!text.trim()) {
+    return null;
+  }
+  const c = otlpCheck(signal, text);
+  return (
+    <div class={"small check-line " + (c.ok ? "ok" : "bad")} role="status">
+      {c.ok ? "✓ " : "✗ "}
+      {c.text}
+    </div>
+  );
+}
+
+function EditorFooter(props: { format: () => void; saveDraft: () => void }): JSX.Element {
+  const { format, saveDraft } = props;
+  return (
+    <div class="spread" style={{ marginTop: "6px" }}>
+      <span class="hint">
+        OTLP/JSON (hex trace/span ids). Placeholders:{" "}
+        {"{{now}}, {{now-5s}}, {{trace_id}}, {{span_id}}, {{span_id:name}}, {{seq}}"}.
+      </span>
+      <span class="inline">
+        <button class="ghost" onClick={format}>
+          Format
+        </button>
+        <button class="ghost" onClick={saveDraft}>
+          Save draft
+        </button>
+      </span>
+    </div>
+  );
 }
 
 function EditorCard(props: {
@@ -166,20 +202,8 @@ function EditorCard(props: {
           setEd({ ...ed, text: inputValue(e) });
         }}
       />
-      <div class="spread" style={{ marginTop: "6px" }}>
-        <span class="hint">
-          OTLP/JSON (hex trace/span ids). Placeholders:{" "}
-          {"{{now}}, {{now-5s}}, {{trace_id}}, {{span_id}}, {{span_id:name}}, {{seq}}"}.
-        </span>
-        <span class="inline">
-          <button class="ghost" onClick={format}>
-            Format
-          </button>
-          <button class="ghost" onClick={saveDraft}>
-            Save draft
-          </button>
-        </span>
-      </div>
+      <CheckLine signal={ed.signal} text={ed.text} />
+      <EditorFooter format={format} saveDraft={saveDraft} />
     </div>
   );
 }

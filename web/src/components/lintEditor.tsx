@@ -113,6 +113,7 @@ export function LintEditor(props: {
   marks: Mark[];
   rows?: number;
   list?: boolean;
+  placeholder?: string;
 }): JSX.Element {
   const ta = useRef<HTMLTextAreaElement>(null);
   const [scroll, setScroll] = useState({ top: 0, left: 0 });
@@ -155,6 +156,7 @@ export function LintEditor(props: {
           class="mono"
           wrap="off"
           spellcheck={false}
+          placeholder={props.placeholder}
           rows={props.rows ?? Math.max(4, props.value.split("\n").length + 1)}
           value={props.value}
           onInput={(e) => {

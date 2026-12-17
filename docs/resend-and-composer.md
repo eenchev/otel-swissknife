@@ -36,6 +36,7 @@ Make the request:
 - Select a signal and a template: span or small trace (N spans with parent links), gauge, sum (delta or cumulative), histogram, exponential histogram, summary, log record. Templates fill in correct default values (IDs, timestamps, a `service.name`).
 - Edit with the **form editor** (resource, scope, items, attributes of all types, also arrays and maps) or with the **raw editor** (OTLP JSON with schema validation and autocomplete from the schema view). The two editors always show the same data.
 - The proxy replaces placeholders when it sends: `{{now}}`, `{{now-5s}}`, `{{trace_id}}`, `{{span_id}}`, `{{uuid}}`, `{{seq}}`. Thus you can send a saved request many times with new IDs and timestamps.
+- While you type, a line under the editor tells if the text is OTLP/JSON of the selected signal, and the number of resources and items. A green line is correct. A red line tells what is wrong, for example JSON that does not parse.
 - Other start points: "open in composer" on a captured item or request, or import of an OTLP JSON or protobuf file.
 - Saved requests: Each has a name. The proxy keeps them in `storage.dir`, or in a `composer` section of the configuration file when you save it there (6a). Thus they stay after a restart. You can export and import them as JSON.
 - You can send incorrect data on purpose (the raw mode can skip validation). Use this to test how a backend handles bad input, for example missing IDs or incorrect types. The UI shows a warning but sends the data.

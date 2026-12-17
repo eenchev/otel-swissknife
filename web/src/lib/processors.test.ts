@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { changed, clean, lines, move, newStep, toConfig } from "./processors";
+import {
+  EXAMPLES,
+  type PreviewItem,
+  attrChanges,
+  changed,
+  clean,
+  lines,
+  move,
+  newStep,
+  summary,
+  toConfig,
+} from "./processors";
 
 describe("processors", () => {
   it("splits lines", () => {
@@ -40,5 +51,32 @@ describe("processors", () => {
       errors: 0,
     });
     expect(c).toEqual({ name: "a", type: "filter", signal: "logs" });
+  });
+  it("lists attribute changes and counts results", () => {
+    const it0: PreviewItem = {
+      seq: 1,
+      before: {
+        resource: { attributes: { a: 1 } },
+        scope: {},
+        item: { attributes: { k: "v", gone: 1 } },
+      },
+      after: {
+        resource: { attributes: { a: 2 } },
+        scope: {},
+        item: { attributes: { k: "v", env: "prod" } },
+      },
+      dropped: false,
+    };
+    expect(attrChanges(it0)).toEqual([
+      { key: "resource.a", before: 1, after: 2 },
+      { key: "gone", before: 1, after: undefined },
+      { key: "env", before: undefined, after: "prod" },
+    ]);
+    expect(attrChanges({ ...it0, after: undefined })).toEqual([]);
+    const same: PreviewItem = { ...it0, after: it0.before };
+    expect(
+      summary([it0, same, { ...it0, dropped: true, after: undefined }, { ...it0, error: "x" }]),
+    ).toEqual({ changed: 1, dropped: 1, unchanged: 1, errors: 1 });
+    expect(EXAMPLES.filter.length).toBeGreaterThan(0);
   });
 });
