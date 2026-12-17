@@ -138,6 +138,25 @@ func (f *File) Render(live *Config) (current, proposed []byte, err error) {
 	return current, proposed, nil
 }
 
+// Download returns the file as Save would write it for live, with the
+// secrets redacted (see RedactYAML), and a file name for it.
+func (f *File) Download(live *Config) (name string, data []byte, err error) {
+	_, proposed, err := f.Render(live)
+	if err != nil {
+		return "", nil, err
+	}
+	if data, err = RedactYAML(proposed); err != nil {
+		return "", nil, err
+	}
+	f.mu.Lock()
+	path := f.path
+	f.mu.Unlock()
+	if path == "" {
+		return "otel-swissknife.yaml", data, nil
+	}
+	return filepath.Base(path), data, nil
+}
+
 // Save writes live into the file atomically, keeping the previous
 // version as <path>.bak. path is used when the proxy started without
 // --config. Unless force is set, a file changed on disk is ErrConflict.
@@ -305,7 +324,7 @@ func setSection(root *yaml.Node, key string, value, def any) error {
 	if pruned == nil || (dv != nil && sameNode(pruned, dv)) || isEmpty(pruned) {
 		return nil
 	}
-	root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}, pruned)
+	root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: strTag, Value: key}, pruned)
 	return nil
 }
 

@@ -230,8 +230,12 @@ function FileButtons(props: ButtonsProps): JSX.Element {
       >
         {showDiff ? "Hide" : "Show"} changes ({changes})
       </button>
-      <a class="btn" href="/api/v1/config?download=1">
-        Download YAML
+      <a
+        class="btn"
+        href="/api/v1/config/file/download"
+        title="The file as Save writes it, with the UI changes. Secret values are replaced by <redacted>."
+      >
+        Download (secrets redacted)
       </a>
       <a class="btn" href="/metrics" target="_blank">
         Prometheus /metrics

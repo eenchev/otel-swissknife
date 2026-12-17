@@ -5872,6 +5872,20 @@
         "summary": "Get the config file status and the diff against the live config"
       }
     },
+    "/api/v1/config/file/download": {
+      "get": {
+        "operationId": "getConfigFileDownload",
+        "responses": {
+          "200": {
+            "content": {
+              "application/yaml": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Download the config file with the UI changes, as Save would write it, with secrets redacted"
+      }
+    },
     "/api/v1/config/reload": {
       "post": {
         "operationId": "postConfigReload",

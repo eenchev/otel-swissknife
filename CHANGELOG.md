@@ -30,6 +30,11 @@ follow when they have lines.
 - Code editors: the Composer, Transforms, Lint, tail-sampling and Agents
   editors color the syntax (JSON, YAML, OTTL) and have a **Format** button
   (Shift+Alt+F). See [docs/code-editors.md](docs/code-editors.md).
+- Config download: **Settings > Download (secrets redacted)** gives the
+  config file as Save writes it, with the UI changes, and with each secret
+  value replaced by `<redacted>` (`${env:}` and `${file:}` references
+  stay). API `GET /api/v1/config/file/download`, MCP tool
+  `get_config_file_redacted`. The Settings diff also hides the secrets.
 - OpAMP: an optional OpAMP server (`opamp.listen` or `--opamp-listen`,
   usually port 4320, WebSocket and plain HTTP at `/v1/opamp`, optional
   bearer `tokens` and `tls`). The new **Agents** page lists the Collectors

@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"reflect"
@@ -111,6 +112,13 @@ func (s *Server) configFile(*http.Request) (configFileBody, error) {
 	if err != nil {
 		return configFileBody{}, err
 	}
+	// The diff shows no secrets: both sides are redacted.
+	if c, rerr := config.RedactYAML(current); rerr == nil && len(current) > 0 {
+		current = c
+	}
+	if p, rerr := config.RedactYAML(proposed); rerr == nil {
+		proposed = p
+	}
 	d := lineDiff(string(current), string(proposed))
 	b := configFileBody{FileStatus: f.Status(), Diff: d}
 	for _, l := range d {
@@ -143,6 +151,32 @@ func (s *Server) saveConfig(r *http.Request) (configFileBody, error) {
 		return configFileBody{}, badRequest(err)
 	}
 	return s.configFile(r)
+}
+
+func (s *Server) configFileRaw(raw func(rawRoute, http.HandlerFunc)) {
+	raw(rawRoute{
+		"GET /api/v1/config/file/download",
+		"Download the config file with the UI changes, as Save would write it, with secrets redacted",
+		"application/yaml", nil,
+	}, s.downloadConfig)
+}
+
+// downloadConfig sends the config file as Save would write it, with the
+// UI changes and with the secrets redacted.
+func (s *Server) downloadConfig(w http.ResponseWriter, _ *http.Request) {
+	f, err := s.file()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	name, data, err := f.Download(s.liveConfig())
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/yaml")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
+	_, _ = w.Write(data)
 }
 
 // reloadConfig discards the UI changes: receivers, response mode and
