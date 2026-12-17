@@ -38,7 +38,7 @@ Distinct values change with the number of items. A longer window usually has mor
 ## UI
 
 1. Open a signal page.
-2. Click the **Compare** tab.
+2. Open **Insights** and select the **Compare** lens.
 3. For **A**, select a capture or the live tail. Optionally, set **From** and **To**.
 4. For **B**, do the same.
 5. Click **Compare**.

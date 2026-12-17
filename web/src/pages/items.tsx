@@ -180,6 +180,11 @@ function OlderButton(props: {
         Load 200 older items
       </button>
       <span class="hint">{props.shown} shown</span>
+      {older.err && (
+        <span class="hint" role="alert" style={{ color: "var(--bad)" }}>
+          Could not load older items: {older.err}
+        </span>
+      )}
     </div>
   );
 }
@@ -192,7 +197,7 @@ export function useOlder(
   capture: string,
   f: Query,
   page: ItemPage | null,
-): { items: CapturedItem[]; next: number; busy: boolean; more: () => void } {
+): { items: CapturedItem[]; next: number; busy: boolean; err: string; more: () => void } {
   const key = [capture, f.q, f.status, f.errorsOnly, f.traceId].join("|");
   const [state, setState] = useState<{ key: string; items: CapturedItem[]; next: number }>({
     key,
@@ -200,6 +205,7 @@ export function useOlder(
     next: 0,
   });
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const cur = state.key === key ? state : { key, items: [], next: 0 };
   const newest = page?.items ?? [];
   const last = newest.at(-1)?.seq ?? Infinity;
@@ -207,15 +213,21 @@ export function useOlder(
   const next = cur.items.length ? cur.next : (page?.next_before ?? 0);
   const more = (): void => {
     setBusy(true);
+    setErr("");
     void api<ItemPage>(itemsPath(capture, f, next))
-      .then((p) => {
-        setState({ key, items: [...cur.items, ...p.items], next: p.next_before ?? 0 });
-      })
+      .then(
+        (p) => {
+          setState({ key, items: [...cur.items, ...p.items], next: p.next_before ?? 0 });
+        },
+        (e: unknown) => {
+          setErr(e instanceof Error ? e.message : String(e));
+        },
+      )
       .finally(() => {
         setBusy(false);
       });
   };
-  return { items, next, busy, more };
+  return { items, next, busy, err, more };
 }
 
 // usePicked holds the items picked with the checkboxes, by seq.

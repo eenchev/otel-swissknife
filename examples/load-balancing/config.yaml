@@ -1,4 +1,4 @@
-# Load balancing: otel-swissknife sends data to a pool of collectors.
+# Load balancing: OTEL SwissKnife sends data to a pool of collectors.
 #
 #                                  ┌──> collector-0:4317
 #   exporters ──> otel-swissknife ─┼──> collector-1:4317

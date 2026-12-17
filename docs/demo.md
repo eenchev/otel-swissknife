@@ -1,6 +1,6 @@
 # Demo
 
-The demo shows the UI of otel-swissknife with synthetic data. Visitors can
+The demo shows the UI of OTEL SwissKnife with synthetic data. Visitors can
 open each page and each tab, and select items and traces. The demo cannot
 change data and it does not receive data.
 

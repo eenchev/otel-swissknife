@@ -16,7 +16,7 @@ You can change receivers and destinations in the UI while the proxy runs. The **
 
 Receivers (gRPC, HTTP, [OTel Arrow](arrow.md), the Jaeger UDP ports and Kafka):
 
-- Enable or disable a receiver. Change the maximum request size, and the topics and the consumer group of the Kafka receiver.
+- Enable or disable a receiver. Change the maximum request size, CORS of the OTLP/HTTP receiver, and the topics and the consumer group of the Kafka receiver. The tokens and TLS of a receiver come only from the file (see [receiver authentication](receiver-auth.md)).
 - When you disable a receiver, it stops accepting new connections. It waits up to 5 s for the requests in progress. Then it closes the listener.
 
 Destinations:

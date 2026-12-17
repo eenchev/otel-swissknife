@@ -15,7 +15,7 @@
 
 OTEL SwissKnife is a proxy for OTLP troubleshooting. Set your exporters to send data to the proxy. The proxy sends all data, with no changes, to one or more backends. A web UI shows the data that goes through the proxy and the answers from the backends.
 
-otel-swissknife is for tests and troubleshooting only. It always runs as one instance. It is not a distributed tool or a permanent production component.
+OTEL SwissKnife is for tests and troubleshooting only. It always runs as one instance. It is not a distributed tool or a permanent production component.
 
 See the UI with synthetic data in the [live demo](https://otel-swissknife.evgeni.dev).
 
@@ -28,8 +28,8 @@ flowchart LR
   S --> U[Web UI:<br/>see, capture, test]
 ```
 
-1. Your exporters send OTLP to otel-swissknife, not directly to the backend.
-2. otel-swissknife sends the same data to your backends and gives their answers back to the exporters.
+1. Your exporters send OTLP to OTEL SwissKnife, not directly to the backend.
+2. OTEL SwissKnife sends the same data to your backends and gives their answers back to the exporters.
 3. While the data goes through, the web UI shows it. You can capture data, examine it, change it and send it again.
 
 For the detailed component diagram, see [Architecture](docs/architecture.md).

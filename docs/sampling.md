@@ -20,7 +20,7 @@ Sampling applies only to traces. Metrics and logs go through with no change.
 ## Tail sampling
 
 - The client gets OK when the proxy holds the spans. The answer of the backend for these spans is not sent to the client.
-- After `decision_wait`, the proxy sends the kept traces as a new request. The **Requests** tab shows these requests with the transport `tail_sampling`. These requests do not have the headers of the client.
+- After `decision_wait`, the proxy sends the kept traces as a new request. The **Requests** view shows these requests with the transport `tail_sampling`. These requests do not have the headers of the client.
 - A span that comes after the decision gets the decision of its trace. The proxy keeps a maximum of 100000 decisions.
 - When the proxy holds `num_traces` traces, it decides the oldest trace at once.
 - When you change the sampling or stop the proxy, the proxy decides all waiting traces first.

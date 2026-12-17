@@ -32,7 +32,7 @@ The proxy keeps one row for each signal, kind, place and key, with the services 
 
 ## UI
 
-Open the **PII** tab of a signal page. The table shows the kind, the place (`resource`, `span`, `data point`, `log` or `log body`), the key, a masked example, the services and the count. Click **Clear** to forget the rows.
+Open **Insights** on a signal page and select the **PII** lens. The table shows the kind, the place (`resource`, `span`, `data point`, `log` or `log body`), the key, a masked example, the services and the count. Click **Clear** to forget the rows.
 
 Click **Redact** on a row to add a transform step to [Transforms & filters](transforms-and-filters.md). The step changes the data before the proxy forwards it:
 

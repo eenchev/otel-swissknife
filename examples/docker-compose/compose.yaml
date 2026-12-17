@@ -1,5 +1,5 @@
 # Full demonstration: telemetrygen sends traces, metrics and logs through
-# otel-swissknife to an OpenTelemetry Collector. The collector shows the data
+# OTEL SwissKnife to an OpenTelemetry Collector. The collector shows the data
 # that it gets in its log.
 #
 #   telemetrygen ──OTLP──> otel-swissknife ──OTLP──> collector (debug output)

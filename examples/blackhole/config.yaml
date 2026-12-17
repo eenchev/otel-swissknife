@@ -1,11 +1,11 @@
-# Black hole: otel-swissknife accepts all data, sends no data and answers OK.
+# Black hole: OTEL SwissKnife accepts all data, sends no data and answers OK.
 #
 #   exporters ──> otel-swissknife ──X
 #
 # Use this configuration for these tasks:
 #   - Examine the data that an SDK or a collector sends, before you have a backend.
 #   - Stop data to a backend while you examine the data.
-# otel-swissknife counts each request. You can capture the data and examine
+# OTEL SwissKnife counts each request. You can capture the data and examine
 # it in the UI.
 #
 # To start:

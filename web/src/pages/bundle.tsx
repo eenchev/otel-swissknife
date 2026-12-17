@@ -16,7 +16,7 @@ export interface ImportAnswer {
 
 // importedText tells where an imported capture comes from.
 export function importedText(i: Imported): string {
-  const from = i.from ? ` by otel-swissknife ${i.from}` : "";
+  const from = i.from ? ` by OTEL SwissKnife ${i.from}` : "";
   const masked = i.redacted ? `, ${String(i.masked)} values masked` : ", not redacted";
   return `Imported from a bundle made ${fmtTime(i.bundled)}${from}${masked}.`;
 }

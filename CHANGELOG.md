@@ -99,8 +99,17 @@ follow when they have lines.
   Empty states are one short sentence.
 - In the demo, the message about writes links the README on GitHub.
 
+- Chart: the README has a **Receiver authentication** section (tokens from a
+  Secret, TLS from mounted files, CORS). The install notes warn when the OTLP
+  receivers have no tokens and no mTLS, and show `https` for an HTTP receiver
+  with TLS.
+
+- Docs: the pages name the Insights lenses, the sidebar views and the Pipeline
+  stages in place of the old tabs. The examples README lists receiver-auth.
+
 ### Fixed
 
+- "Load 200 older items" shows an error when the older page does not load.
 - The arrow of a drop-down list is inside its border, with space around it.
 
 ## chart 0.0.5

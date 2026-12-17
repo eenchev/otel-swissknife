@@ -64,7 +64,7 @@ The decoders of Jaeger, Zipkin, Prometheus remote write and OTLP profiles have f
 
 ## Receiver authentication
 
-The receivers have no authentication by default. Set `tokens` (bearer tokens) or `tls.client_ca_file` (mTLS) on each receiver that is on a network. The Settings page shows a warning on each receiver without them. See [Receiver authentication, TLS and CORS](receiver-auth.md).
+The receivers have no authentication by default. Set `tokens` (bearer tokens) or `tls.client_ca_file` (mTLS) on each receiver that is on a network. The **Receivers** stage of the **Pipeline** page shows a warning on each receiver without them. See [Receiver authentication, TLS and CORS](receiver-auth.md).
 
 ## OTel Arrow receiver
 

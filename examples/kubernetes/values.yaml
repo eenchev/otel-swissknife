@@ -1,4 +1,4 @@
-# Helm values: otel-swissknife is a gateway in front of a collector.
+# Helm values: OTEL SwissKnife is a gateway in front of a collector.
 #
 # To install:
 #   helm install otel-swissknife oci://ghcr.io/eenchev/charts/otel-swissknife \

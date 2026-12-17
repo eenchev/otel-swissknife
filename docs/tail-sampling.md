@@ -8,7 +8,7 @@ Tail-sampling policies are difficult to test. A wrong policy can drop the traces
 
 ## How to use it
 
-1. Open the **Traces** page and select the **Tail sampling** tab.
+1. Open the **Traces** page and select **Tail sampling** in the sidebar.
 2. Paste the policies. You can paste a full Collector config, the body of a `tail_sampling` processor, or a list of policies. For a full config, the simulator uses the first `tail_sampling` processor.
 3. Select a capture of traces, or the live tail.
 4. Click **Simulate**.

@@ -1,6 +1,13 @@
 # Values that switch on every optional template, rendered and linted by
 # `make helm-test` in CI.
 config:
+  receivers:
+    grpc:
+      tokens: ["${env:OTLP_TOKEN}"]
+      tls: { cert_file: /secrets/tls/tls.crt, key_file: /secrets/tls/tls.key, client_ca_file: /secrets/ca.crt }
+    http:
+      tokens: ["${env:OTLP_TOKEN}"]
+      cors: { allowed_origins: ["https://app.example.com"], max_age: 600 }
   destinations:
     - name: prod-collector
       endpoint: collector.prod:4317

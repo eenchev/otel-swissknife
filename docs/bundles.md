@@ -1,13 +1,13 @@
 # Capture bundles
 
-A capture bundle is one JSON file with the items of a capture. Attach it to a bug report. Another otel-swissknife imports the file and shows the items again.
+A capture bundle is one JSON file with the items of a capture. Attach it to a bug report. Another OTEL SwissKnife imports the file and shows the items again.
 
 ## Contents of a bundle
 
 | Field | Contents |
 |---|---|
 | `format`, `version` | `otel-swissknife-bundle` and the version of the file format (1) |
-| `created`, `from` | When the proxy made the bundle, and the version of otel-swissknife |
+| `created`, `from` | When the proxy made the bundle, and the version of OTEL SwissKnife |
 | `redaction` | `enabled`, the extra `keys` and the number of `masked` values |
 | `capture` | The filter of the capture: signal, match rules, sampling, limits |
 | `counts` | The matched, stored and skipped counts of the capture, and when it started |
@@ -45,7 +45,7 @@ In profiles, an attribute key is in the string table. Thus the proxy does not ma
 - API: `POST /api/v1/captures/import` with the bundle as the body (at most 64 MiB and 1,000,000 items). The answer has the new capture and the `stats` of the bundle.
 - MCP: the write tool `import_capture_bundle`.
 
-The new capture is paused. Its name starts with `Imported:`. The capture header shows when the bundle was made, the version of otel-swissknife that made it, and the number of masked values. The items get new sequence numbers. All capture functions work on the items: search, the item detail, the trace view, edit and resend, and replay.
+The new capture is paused. Its name starts with `Imported:`. The capture header shows when the bundle was made, the version of OTEL SwissKnife that made it, and the number of masked values. The items get new sequence numbers. All capture functions work on the items: search, the item detail, the trace view, edit and resend, and replay.
 
 A bundle of a newer file format, of an unknown signal, or with an item that has no OTLP data, is refused.
 

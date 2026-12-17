@@ -1,5 +1,5 @@
 # OpenTelemetry Collector configuration for the Docker Compose demonstration.
-# The collector gets the data from otel-swissknife and writes one log line
+# The collector gets the data from OTEL SwissKnife and writes one log line
 # for each batch.
 
 receivers:

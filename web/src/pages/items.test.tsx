@@ -67,3 +67,41 @@ describe("shared item link", () => {
     location.hash = "";
   });
 });
+
+describe("older items", () => {
+  const newest: ItemPage = { items: [item], total: 2, next_before: 7 };
+  const older = { ...item, seq: 3, service: "billing" };
+  it("adds the older page under the newest one", async () => {
+    location.hash = "#/logs";
+    const fetcher = vi.fn((url: string) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(url.includes("before=7") ? { items: [older], total: 2 } : newest),
+        ),
+      ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    render(<ItemBrowser capture={capture} signal="logs" live={false} />);
+    fireEvent.click(await screen.findByText("Load 200 older items"));
+    expect(await screen.findByText("billing")).toBeTruthy();
+    expect(screen.getByText("cart")).toBeTruthy();
+    expect(screen.queryByText("Load 200 older items")).toBeNull();
+  });
+  it("says when the older page does not load", async () => {
+    location.hash = "#/logs";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url.includes("before=7")
+            ? new Response(JSON.stringify({ error: "not in the recording" }), { status: 404 })
+            : new Response(JSON.stringify(newest)),
+        ),
+      ),
+    );
+    render(<ItemBrowser capture={capture} signal="logs" live={false} />);
+    fireEvent.click(await screen.findByText("Load 200 older items"));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByText("Load 200 older items")).toBeTruthy();
+  });
+});
