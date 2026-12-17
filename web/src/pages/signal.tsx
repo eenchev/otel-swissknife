@@ -54,8 +54,9 @@ function tabsFor(s: Signal): readonly (readonly [Tab, string])[] {
   return SIGNAL_TABS[s] ?? TABS;
 }
 
-function isTab(s: string | null): s is Tab {
-  return [...METRIC_TABS, ...TRACE_TABS, ...PROFILE_TABS].some(([k]) => k === s);
+// tabOf is the tab in the URL, when the signal has it.
+export function tabOf(s: Signal, q: string | null): Tab {
+  return tabsFor(s).find(([k]) => k === q)?.[0] ?? "captures";
 }
 
 // SignalTab shows the tabs that only one signal has.
@@ -79,8 +80,12 @@ export function SignalPage(props: {
   live: boolean;
 }): JSX.Element {
   const { signal, query, live } = props;
-  const q = query.get("tab");
-  const [tab, setTab] = useState<Tab>(isTab(q) ? q : "captures");
+  // The tab is in the URL: links and the back button work, and a tab
+  // that the next signal does not have falls back to the captures.
+  const tab = tabOf(signal, query.get("tab"));
+  const setTab = (t: Tab): void => {
+    location.hash = `#/${signal}?tab=${t}`;
+  };
   const [detail] = usePoll(() => api<SignalDetail>(`/stats/${signal}`), [signal], 2000, live);
   return (
     <div class="stack">
@@ -125,11 +130,10 @@ function TabBody(props: {
 }
 
 type Metric = "items" | "requests" | "bytes" | "errors";
-const ERROR_NOTE: Record<Signal, string> = {
-  metrics: "n/a for metrics",
+// ERROR_NOTE tells what an error item is; metrics and profiles have none.
+const ERROR_NOTE: Partial<Record<Signal, string>> = {
   traces: "status ERROR",
   logs: "severity ≥ ERROR",
-  profiles: "n/a for profiles",
 };
 
 function Tile(props: { label: string; value: string; sub: JSX.Element | string }): JSX.Element {
@@ -158,8 +162,10 @@ function Tiles({ signal, d }: { signal: Signal; d: SignalDetail }): JSX.Element 
         value={fmtNum(d.items)}
         sub={fmtNum(d.requests) + " requests"}
       />
-      <Tile label={"error " + noun} value={fmtNum(d.error_items)} sub={ERROR_NOTE[signal]} />
-      <Tile label="rejected requests" value={fmtNum(d.rejected)} sub="could not be decoded" />
+      {ERROR_NOTE[signal] && (
+        <Tile label={"error " + noun} value={fmtNum(d.error_items)} sub={ERROR_NOTE[signal]} />
+      )}
+      <Tile label="rejected" value={fmtNum(d.rejected)} sub="requests not decoded" />
       <div class="tile">
         <div class="label">by transport</div>
         <div class="sub" style={{ marginTop: "4px" }}>
@@ -186,7 +192,9 @@ function SignalStats({ signal, d }: { signal: Signal; d: SignalDetail | null }):
     bytes: "bytes/s",
     errors: "error items/s",
   };
-  const metrics = (Object.keys(units) as Metric[]).map((k) => [k, k] as const);
+  const metrics = (Object.keys(units) as Metric[])
+    .filter((k) => k !== "errors" || ERROR_NOTE[signal])
+    .map((k) => [k, k] as const);
   const reset = async (): Promise<void> => {
     if (confirm("Reset all counters for " + signal + "?")) {
       await api(`/stats/${signal}/reset`, { method: "POST" });

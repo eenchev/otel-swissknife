@@ -35,7 +35,9 @@ function SignalCard({ s }: { s: SignalSummary }): JSX.Element {
           <div style={big}>{fmtNum(s.requests_per_sec)}</div>
         </div>
         <div>
-          <div class="muted small">total {s.item_noun}</div>
+          <div class="muted small" title={"total " + s.item_noun}>
+            total
+          </div>
           <div style={big}>{fmtNum(s.items)}</div>
         </div>
       </div>

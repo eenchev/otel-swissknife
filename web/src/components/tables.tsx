@@ -3,7 +3,13 @@ import type { JSX } from "preact";
 
 import { describeFilter } from "../lib/filters";
 import { ago, fmtMs, fmtNum } from "../lib/format";
-import type { CaptureInfo, DestConfig, DestStatus, Faults } from "../lib/types";
+import {
+  SIGNALS,
+  type CaptureInfo,
+  type DestConfig,
+  type DestStatus,
+  type Faults,
+} from "../lib/types";
 import { Pill } from "./ui";
 
 function faultsOn(f: Faults | undefined): boolean {
@@ -63,7 +69,7 @@ function DestRow({
       </td>
       <Endpoint d={d} />
       <td class="small" title={d.config.signals.join(", ")}>
-        {d.config.signals.length === 3 ? "all" : d.config.signals.join(", ")}
+        {d.config.signals.length === SIGNALS.length ? "all" : d.config.signals.join(", ")}
       </td>
       <td>
         <Pill state={d.health}>{d.health}</Pill>

@@ -63,6 +63,20 @@ follow when they have lines.
 - Chart: `arrow.enabled` opens the OTel Arrow receiver on port 4319 of the
   pod and of the Service (`ports.arrow`, `service.arrowPort`).
 
+### Fixed
+
+- UI: a signal tab follows the link and the back button. On a signal that
+  does not have the tab (for example Tail sampling on Logs), the page shows
+  Captured items, not an empty page.
+- UI: a destination for all four signals shows "all".
+- UI: the item list does not refresh while the pointer is on it, so a click
+  opens the row that you see.
+- UI: metrics and profiles do not show an error tile or an errors chart,
+  because they have no error items. Long tile labels do not wrap.
+- UI: Settings shows the OpAMP server. The OTLP/HTTP paths include
+  `/v1development/profiles`. The component health of an agent with many
+  components starts closed, errors first, and the effective config scrolls.
+
 ## chart 0.0.2
 
 ### What changed for you
