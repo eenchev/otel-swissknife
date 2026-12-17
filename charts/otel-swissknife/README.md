@@ -2,6 +2,8 @@
 
 This chart deploys [otel-swissknife](https://github.com/eenchev/otel-swissknife). otel-swissknife is an OTLP proxy with a web UI. Set your exporters to send to the proxy. The proxy forwards all data to your real destinations and shows the data that goes through it.
 
+**Demo:** See the UI with synthetic data at <https://otel-swissknife.evgeni.dev>.
+
 ## One replica only
 
 otel-swissknife is a tool for tests and troubleshooting. It is not a distributed production component. The chart always runs one replica, and you cannot change this. Each replica has its own captures, stats and UI, and the replicas do not share data. If you set `replicaCount`, the chart stops with an error.

@@ -146,7 +146,7 @@ async function crawl(): Promise<{ reqs: Map<string, Req>; files: Set<string>; cs
   const first = await page.goto(BASE + "/");
   const csp = (await first?.allHeaders())?.["content-security-policy"] ?? "";
   await sleep(2000);
-  const routes = await page.locator("nav.tabs a").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+  const routes = await page.locator("nav.tabs a, #nav-pages a").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
   for (const route of routes) {
     await page.goto(BASE + "/" + route);
     await sleep(2500);

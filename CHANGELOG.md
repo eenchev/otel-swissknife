@@ -9,6 +9,14 @@ follow when they have lines.
 
 ## Unreleased
 
+### What changed for you
+
+- The top bar has one menu button for all pages, in groups (Home, Signals,
+  Tools, Configure), in place of a long row of tabs.
+- The pipeline map is now the **Data flow** card of the Overview page, with
+  the signal filter and the flow table. The Map page is gone: `#/map` opens
+  the Overview page.
+
 ## chart 0.0.3
 
 ### What changed for you

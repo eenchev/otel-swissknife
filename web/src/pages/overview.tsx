@@ -8,8 +8,7 @@ import { ago, fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { Overview as OverviewData, ReceiverStatus, SignalSummary } from "../lib/types";
 import { SIGNAL_TITLES } from "../lib/types";
-import { buildGraph, type MapReport } from "../lib/pipemap";
-import { Graph } from "./pipelineMap";
+import { PipelineMap } from "./pipelineMap";
 
 const big = { fontSize: "20px", fontWeight: 600 };
 
@@ -105,23 +104,6 @@ function Receivers({ receivers }: { receivers: ReceiverStatus[] }): JSX.Element 
   );
 }
 
-// FlowCard shows the pipeline map, cut to the biggest boxes.
-function FlowCard({ live }: { live: boolean }): JSX.Element | null {
-  const [rep] = usePoll(() => api<MapReport>("/map"), [], 3000, live);
-  if (!rep || rep.flows.length === 0) {
-    return null;
-  }
-  return (
-    <div class="card">
-      <div class="head">
-        <h2>Data flow</h2>
-        <a href="#/map">Open the map</a>
-      </div>
-      <Graph g={buildGraph(rep)} maxRows={5} />
-    </div>
-  );
-}
-
 export function Overview({ live }: { live: boolean }): JSX.Element {
   const [data, err] = usePoll(() => api<OverviewData>("/stats/overview"), [], 2000, live);
   if (err) {
@@ -149,7 +131,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
           <SignalCard key={s.signal} s={s} />
         ))}
       </div>
-      <FlowCard live={live} />
+      <PipelineMap live={live} />
       <div class="row">
         <div class="card flush" style={{ flex: "2 1 500px" }}>
           <div class="head">

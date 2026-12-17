@@ -158,51 +158,88 @@ header.top .brand span {
   margin-left: -2px;
   font-size: 12px;
 }
-nav.tabs {
-  display: flex;
-  gap: 2px;
-  flex: 1;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-nav.tabs .tab-group {
-  display: flex;
-  gap: 2px;
-}
-nav.tabs .tab-group + .tab-group {
-  border-left: 1px solid var(--border);
-  margin-left: 6px;
-  padding-left: 6px;
-}
-@media (max-width: 1500px) {
+@media (max-width: 1100px) {
   header.top .brand span {
     display: none;
   }
 }
-@media (max-width: 1400px) {
+.nav-menu {
+  position: relative;
+}
+.nav-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.nav-toggle .burger {
+  font-size: 15px;
+  line-height: 1;
+}
+.nav-pages {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(130px, auto));
+  gap: 4px 16px;
+  padding: 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+.nav-pages[hidden] {
+  display: none;
+}
+@media (max-width: 760px) {
   header.top {
     flex-wrap: wrap;
     height: auto;
-    padding: 8px 20px;
-    row-gap: 6px;
-  }
-  nav.tabs {
-    order: 3;
-    flex-basis: 100%;
+    padding: 8px 12px;
+    gap: 6px 12px;
   }
 }
-nav.tabs a {
+@media (max-width: 640px) {
+  /* The menu takes the width of the top bar. */
+  .nav-menu {
+    position: static;
+  }
+  .nav-pages {
+    top: 100%;
+    left: 12px;
+    right: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-group h4 {
+  margin: 0 0 4px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.nav-group a {
   padding: 6px 10px;
   border-radius: 6px;
   color: var(--text-secondary);
   white-space: nowrap;
 }
-nav.tabs a.active {
+.nav-group a.active {
   background: var(--surface-2);
   color: var(--text-primary);
 }
-nav.tabs a:hover {
+.nav-group a:hover {
   text-decoration: none;
+  background: var(--surface-2);
   color: var(--text-primary);
 }
 .top-controls {

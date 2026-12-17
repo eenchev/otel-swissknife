@@ -246,10 +246,11 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
   return (
     <div class="card flush">
       <div class="head">
-        <h3>
-          Pipeline map · {rep.flows.length} flows · dashed: no items in the last minute
+        <h2>Data flow</h2>
+        <span class="hint" style={{ flex: 1 }}>
+          {rep.flows.length} flows · dashed: no items in the last minute
           {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} items of flows not listed`}
-        </h3>
+        </span>
         <select
           aria-label="Signal"
           value={signal}
