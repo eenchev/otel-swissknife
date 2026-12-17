@@ -6,7 +6,6 @@ package replay
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 	"sync"
 	"time"
@@ -15,8 +14,6 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/compose"
-	"github.com/eenchev/otel-swissknife/internal/flow"
-	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 )
@@ -111,7 +108,7 @@ func (m *Manager) Start(spec Spec) (Status, error) {
 	if len(recs) == 0 {
 		return Status{}, errors.New("the capture has no items in this range")
 	}
-	send, closeFn, err := m.sender(spec.Destination, sig)
+	send, closeFn, err := compose.NewSendFunc(m.P, spec.Destination, sig, "replay", false)
 	if err != nil {
 		return Status{}, err
 	}
@@ -133,62 +130,6 @@ func (m *Manager) Start(spec Spec) (Status, error) {
 		r.play(ctx, sig, batches, send)
 	}()
 	return r.status(), nil
-}
-
-// sendFunc sends one request and returns the error of a failed send.
-type sendFunc func(ctx context.Context, msg proto.Message, items int) error
-
-// marker keeps replayed requests out of the captures of other proxies.
-var marker = map[string][]string{compose.MarkerHeader: {"replay"}}
-
-func (m *Manager) sender(dest string, sig model.Signal) (sendFunc, func(), error) {
-	if dest == "" {
-		return func(ctx context.Context, msg proto.Message, _ int) error {
-			raw, err := proto.Marshal(msg)
-			if err != nil {
-				return err
-			}
-			_, reply := m.P.Handle(sig, msg, raw, pipeline.Meta{
-				Transport: "replay", Peer: "replay", Headers: marker, Size: len(raw), NoCapture: true,
-			})
-			if reply != nil {
-				select {
-				case o := <-reply:
-					return outcomeErr(o)
-				case <-ctx.Done():
-				}
-			}
-			return nil
-		}, func() {}, nil
-	}
-	cfg, err := compose.ResolveTarget(m.P, compose.Target{Destination: dest})
-	if err != nil {
-		return nil, nil, err
-	}
-	c, err := forwarder.NewClient(context.Background(), cfg)
-	if err != nil {
-		return nil, nil, err
-	}
-	return func(ctx context.Context, msg proto.Message, items int) error {
-		raw, err := proto.Marshal(msg)
-		if err != nil {
-			return err
-		}
-		return outcomeErr(c.Send(ctx, &forwarder.Payload{
-			Signal: sig, Msg: msg, Raw: raw, Headers: marker, Items: items,
-			Request: flow.NewRequest(sig, "replay", "", "", len(raw), items),
-		}))
-	}, func() { _ = c.Close() }, nil
-}
-
-func outcomeErr(o forwarder.Outcome) error {
-	if o.State == flow.StateOK {
-		return nil
-	}
-	if o.Error != "" {
-		return fmt.Errorf("%s: %s", o.Destination, o.Error)
-	}
-	return fmt.Errorf("%s: %s", o.Destination, o.State)
 }
 
 // group puts records (oldest first) that came in the same export request
@@ -221,7 +162,7 @@ func (r *run) update(fn func(*Status)) {
 }
 
 // play sends the passes, then sets the final state.
-func (r *run) play(ctx context.Context, sig model.Signal, batches []batch, send sendFunc) {
+func (r *run) play(ctx context.Context, sig model.Signal, batches []batch, send compose.SendFunc) {
 	spec := r.st.Spec
 	err := error(nil)
 	for pass := 1; (spec.Loops == 0 || pass <= spec.Loops) && err == nil && ctx.Err() == nil; pass++ {
@@ -244,7 +185,7 @@ func (r *run) play(ctx context.Context, sig model.Signal, batches []batch, send 
 // pass sends every batch once, at its time. A send error is counted; an
 // error that stops the replay (a request that cannot be built) is
 // returned.
-func (r *run) pass(ctx context.Context, sig model.Signal, batches []batch, send sendFunc) error {
+func (r *run) pass(ctx context.Context, sig model.Signal, batches []batch, send compose.SendFunc) error {
 	spec := r.st.Spec
 	start, first := time.Now(), batches[0].at
 	var ids *compose.IDMap
@@ -278,7 +219,11 @@ func (r *run) pass(ctx context.Context, sig model.Signal, batches []batch, send 
 			ids.Apply(msg)
 		}
 		items := model.CountItems(msg)
-		sendErr := send(ctx, msg, items)
+		raw, err := proto.Marshal(msg)
+		if err != nil {
+			return err
+		}
+		sendErr := send(ctx, msg, raw, items)
 		r.update(func(s *Status) {
 			s.Requests++
 			s.Items += items

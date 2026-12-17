@@ -27,6 +27,7 @@ func TestExamplesLoad(t *testing.T) {
 		"../../examples/kafka/config.yaml",
 		"../../examples/storage/config.yaml",
 		"../../examples/mcp/config.yaml",
+		"../../examples/load-test/config.yaml",
 		"../../examples/limits/config.yaml",
 		"../../examples/tail-sampling/config.yaml",
 		"../../examples/docker-compose/otel-swissknife.yaml",

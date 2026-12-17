@@ -159,7 +159,7 @@ func (req *SendRequest) normalize() error {
 		req.Repeat = 1
 	}
 	if req.Repeat > 100 {
-		return errors.New("repeat must be at most 100 (this is not a load generator)")
+		return errors.New("repeat must be at most 100 (for more, use the load generator)")
 	}
 	if req.Origin == "" {
 		req.Origin = "composer"

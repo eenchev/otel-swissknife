@@ -162,6 +162,7 @@ Write tools (not available when `read_only: true`):
 | `redact_pii`, `reset_pii` | Add a redact step for a PII finding, and forget the PII rows. |
 | `set_limits` | Replace the backend limits (see [Backend limits](limits.md)). |
 | `update_settings`, `reset_stats` | Change the settings, and set the counters of a signal to zero. |
+| `start_load`, `stop_load` | Start and stop a load test of a composed request (see [Load generator](load-generator.md)). `list_loads` (a read tool) shows the runs. |
 | `start_replay`, `stop_replay` | Replay a capture to a configured destination (see [Record and replay](replay.md)). |
 | `send_otlp` | Send a composed OTLP request to a configured destination. |
 | `reload_config`, `save_config` | Reload or save the config file. |

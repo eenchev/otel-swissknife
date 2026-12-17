@@ -10,7 +10,6 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/flow"
-	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
@@ -39,7 +38,7 @@ func records(t *testing.T, n int, dt time.Duration) []*capture.Record {
 func TestSpeedAndShift(t *testing.T) {
 	recs := records(t, 3, time.Second)
 	var sent []time.Time
-	send := func(context.Context, proto.Message, int) error {
+	send := func(context.Context, proto.Message, []byte, int) error {
 		sent = append(sent, time.Now())
 		return errors.New("refused")
 	}
@@ -68,11 +67,8 @@ func TestGroupAndStop(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	r := &run{st: Status{Spec: Spec{Speed: 1}}}
-	r.play(ctx, model.Traces, group(recs), func(context.Context, proto.Message, int) error { return nil })
+	r.play(ctx, model.Traces, group(recs), func(context.Context, proto.Message, []byte, int) error { return nil })
 	if st := r.status(); st.State != StateStopped {
 		t.Errorf("state %s", st.State)
-	}
-	if outcomeErr(forwarder.Outcome{Destination: "d", Result: flow.Result{State: flow.StateError}}) == nil {
-		t.Error("an error outcome is no error")
 	}
 }

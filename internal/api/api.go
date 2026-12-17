@@ -23,6 +23,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/conntest"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
@@ -41,6 +42,8 @@ type Server struct {
 	Composer *compose.Sender
 	// Replays runs replays of captures; nil disables them.
 	Replays *replay.Manager
+	// Loads runs the load generator; nil disables it.
+	Loads *loadgen.Manager
 	// MetricsPath serves Prometheus metrics there; empty disables it.
 	MetricsPath string
 	// Reload serves a config reload endpoint; nil disables it.

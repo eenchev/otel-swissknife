@@ -43,7 +43,7 @@ Make the request:
 Send:
 - Target: The rule is the same as for resend (3b). By default, there is one backend. Select it from the configured destinations (or one endpoint of a load-balanced destination). Ad-hoc endpoints are not available. Many targets are possible only when you select them explicitly.
 - Route **direct** (default: only to the selected target) or **through the proxy**. Through the proxy, the request goes into the normal pipeline. The proxy counts it, captures it and sends it to all destinations, as for live traffic. The dialog tells you this.
-- Repeat N times at a rate, with new placeholder values each time. Use this for small reproductions. The Composer is not a load generator.
+- Repeat N times at a rate, with new placeholder values each time. Use this for small reproductions (at most 100 times). For more, use the [load generator](load-generator.md).
 
 Troubleshooting view of each send (kept as a request record with the origin `composer`):
 - The exact request: headers or gRPC metadata, encoded size, compression, decoded body.
