@@ -40,6 +40,9 @@ follow when they have lines.
 
 ### New
 
+- MCP server: the resource `otel-swissknife://api/openapi.json` gives the
+  OpenAPI schema of the proxy API. The tool `get_api_schema` gives an index of
+  it, the operations of one path, or one schema. See [docs/mcp.md](docs/mcp.md).
 - OpenAPI schema: `GET /api/v1/openapi.json` gives an OpenAPI 3.1 document of
   the REST API, with a schema for each request and answer. The proxy makes it
   from its routes and Go types. `api/openapi.json` is in the repository, and
