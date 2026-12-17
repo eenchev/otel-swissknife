@@ -2637,6 +2637,36 @@
         ],
         "additionalProperties": false
       },
+      "config.CORS": {
+        "type": "object",
+        "properties": {
+          "allowed_origins": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowed_headers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "max_age": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "allowed_origins"
+        ],
+        "additionalProperties": false
+      },
       "config.ClockSkew": {
         "type": "object",
         "properties": {
@@ -3024,6 +3054,26 @@
           },
           "max_streams": {
             "type": "integer"
+          },
+          "tls": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.ServerTLS"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cors": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.CORS"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3101,6 +3151,28 @@
           "initial",
           "max",
           "max_elapsed"
+        ],
+        "additionalProperties": false
+      },
+      "config.ServerTLS": {
+        "type": "object",
+        "properties": {
+          "cert_file": {
+            "type": "string"
+          },
+          "key_file": {
+            "type": "string"
+          },
+          "client_ca_file": {
+            "type": "string"
+          },
+          "client_cert": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cert_file",
+          "key_file"
         ],
         "additionalProperties": false
       },
@@ -4363,6 +4435,26 @@
         ],
         "additionalProperties": false
       },
+      "receiver.Security": {
+        "type": "object",
+        "properties": {
+          "tls": {
+            "type": "boolean"
+          },
+          "mtls": {
+            "type": "boolean"
+          },
+          "tokens": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tls",
+          "mtls",
+          "tokens"
+        ],
+        "additionalProperties": false
+      },
       "receiver.Status": {
         "type": "object",
         "properties": {
@@ -4388,6 +4480,9 @@
             ],
             "format": "date-time"
           },
+          "security": {
+            "$ref": "#/components/schemas/receiver.Security"
+          },
           "kafka": {
             "anyOf": [
               {
@@ -4402,7 +4497,8 @@
         "required": [
           "kind",
           "config",
-          "running"
+          "running",
+          "security"
         ],
         "additionalProperties": false
       },

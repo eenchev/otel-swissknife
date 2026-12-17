@@ -1,6 +1,7 @@
 // Shapes of the JSON the proxy's API returns (internal/api).
 import type { Batch, BatchInfo } from "./batchTypes";
 import type { StepStatus } from "./processors";
+import type { CORS, ReceiverSecurity } from "./receiverTypes";
 
 export const SIGNALS = ["traces", "metrics", "logs", "profiles"] as const;
 export type Signal = (typeof SIGNALS)[number];
@@ -69,6 +70,7 @@ interface Listener {
   // max_streams is the limit of open OTel Arrow streams (Arrow only; -1 is no limit).
   max_streams?: number;
   disabled?: boolean;
+  cors?: CORS;
 }
 
 export interface ReceiverStatus {
@@ -77,6 +79,7 @@ export interface ReceiverStatus {
   address?: string;
   error?: string;
   config: Listener;
+  security?: ReceiverSecurity;
   kafka?: KafkaReceiver;
 }
 

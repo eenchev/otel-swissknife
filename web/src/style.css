@@ -1559,3 +1559,23 @@ a.btn.on {
   padding: var(--sp-2) var(--sp-4);
   border-top: 1px solid var(--border);
 }
+
+/* The authentication of a receiver: grey when set, a warning when not. */
+.receiver-security {
+  font-size: var(--fs-sm);
+  margin-bottom: var(--sp-3);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.receiver-security.set {
+  color: var(--text-secondary);
+}
+.receiver-security.open {
+  display: block;
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+}

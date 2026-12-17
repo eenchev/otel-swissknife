@@ -62,6 +62,10 @@ A panic in a gRPC request, in a Jaeger UDP datagram or in a Kafka message does n
 
 The decoders of Jaeger, Zipkin, Prometheus remote write and OTLP profiles have fuzz tests.
 
+## Receiver authentication
+
+The receivers have no authentication by default. Set `tokens` (bearer tokens) or `tls.client_ca_file` (mTLS) on each receiver that is on a network. The Settings page shows a warning on each receiver without them. See [Receiver authentication, TLS and CORS](receiver-auth.md).
+
 ## OTel Arrow receiver
 
 The OTel Arrow receiver is off by default. A bad Arrow batch gets the status `INVALID_ARGUMENT`. When the Arrow library panics on a bad batch, the proxy also sends `INVALID_ARGUMENT`, and the stream continues.

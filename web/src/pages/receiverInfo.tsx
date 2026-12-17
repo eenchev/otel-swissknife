@@ -9,6 +9,7 @@ import { api, message } from "../lib/api";
 import { inputValue } from "../lib/hooks";
 import type { ReceiverStatus } from "../lib/types";
 import { FROM_FILE } from "./kafkaFields";
+import { SecurityLine, useCORS } from "./receiverSecurity";
 
 export function HTTPPaths(): JSX.Element {
   return (
@@ -110,12 +111,14 @@ export function ReceiverCard({
   const [max, setMax] = useState(String(r.config.max_request_mib));
   const [streams, setStreams] = useState(String(r.config.max_streams ?? ""));
   const [error, setError] = useState<string | null>(null);
+  const cors = useCORS(r.config.cors);
   const apply = (disabled: boolean): void => {
     setError(null);
     const body = {
       listen: r.config.listen,
       max_request_mib: Number(max),
       max_streams: r.kind === "arrow" ? Number(streams) : undefined,
+      cors: r.kind === "http" ? cors.body() : undefined,
       disabled,
     };
     api(`/receivers/${r.kind}`, { method: "PUT", body }).then(onDone, (e: unknown) => {
@@ -145,7 +148,14 @@ export function ReceiverCard({
         error={error}
         apply={apply}
         streams={r.kind === "arrow" ? { value: streams, set: setStreams } : undefined}
-        extra={r.kind === "http" ? <HTTPPaths /> : undefined}
+        extra={
+          r.kind === "http" ? (
+            <>
+              {cors.fields}
+              <HTTPPaths />
+            </>
+          ) : undefined
+        }
       />
     </div>
   );
@@ -164,6 +174,7 @@ function ReceiverForm(props: {
   const { r, udp, max, setMax, error, apply, streams } = props;
   return (
     <>
+      <SecurityLine r={r} udp={udp} />
       <div class="form-grid">
         <label class="field">
           <span>

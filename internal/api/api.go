@@ -784,13 +784,27 @@ func (s *Server) updateReceiver(r *http.Request) (receiversAnswer, error) {
 	if err := decode(r, &l); err != nil {
 		return receiversAnswer{}, err
 	}
-	if l.Listen != s.Receivers.Config(kind).Listen {
+	cur := s.Receivers.Config(kind)
+	if l.Listen != cur.Listen {
 		return receiversAnswer{}, errLocked
+	}
+	// TLS and tokens are identity: they come from the config file only.
+	l.TLS, l.Tokens = cur.TLS, cur.Tokens
+	if err := (&config.Config{Receivers: receiversWith(kind, l)}).Validate(); err != nil {
+		return receiversAnswer{}, badRequest(err)
 	}
 	if err := s.Receivers.Apply(kind, l); err != nil {
 		return receiversAnswer{}, badRequest(err)
 	}
 	return s.receiverList(), nil
+}
+
+// receiversWith is a Receivers with only the listener of kind set, to
+// validate it.
+func receiversWith(kind string, l config.Listener) config.Receivers {
+	var r config.Receivers
+	*r.Listeners()[kind] = l
+	return r
 }
 
 // updateKafkaReceiver changes the topics, the encoding and the consumer

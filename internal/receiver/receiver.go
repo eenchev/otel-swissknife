@@ -52,6 +52,8 @@ type Status struct {
 	Address string          `json:"address,omitempty"` // actual bound address
 	Error   string          `json:"error,omitempty"`
 	Since   *time.Time      `json:"since,omitempty"`
+	// Security tells if TLS, mTLS or bearer tokens protect the receiver.
+	Security Security `json:"security"`
 	// Kafka is the consumer config (kind kafka only).
 	Kafka *config.KafkaReceiver `json:"kafka,omitempty"`
 }
@@ -140,21 +142,26 @@ func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.C
 	if kind == JaegerCompact || kind == JaegerBinary {
 		return r.startUDP(kind, cfg.Listen)
 	}
-	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", cfg.Listen)
+	alpn := "h2"
+	if kind == HTTP {
+		alpn = "http/1.1"
+	}
+	ln, err := listenTCP(cfg, alpn)
 	if err != nil {
 		return nil, "", err
 	}
 	maxBytes := cfg.MaxRequestMiB << 20
 	if kind == HTTP {
-		srv := &http.Server{Handler: r.httpHandler(int64(maxBytes)), ReadHeaderTimeout: 10 * time.Second}
+		srv := &http.Server{Handler: httpSecurity(r.httpHandler(int64(maxBytes)), cfg), ReadHeaderTimeout: 10 * time.Second}
 		go r.serve(kind, func() error { return srv.Serve(ln) })
 		// Close ln too: Shutdown does not close a listener Serve has not
 		// picked up yet.
 		return func(ctx context.Context) error { err := srv.Shutdown(ctx); _ = ln.Close(); return err },
 			ln.Addr().String(), nil
 	}
-	srv := grpc.NewServer(grpc.ForceServerCodec(otlpgrpc.Codec{}), grpc.MaxRecvMsgSize(maxBytes),
-		grpc.ChainStreamInterceptor(recoverStream))
+	opts := append([]grpc.ServerOption{grpc.ForceServerCodec(otlpgrpc.Codec{}), grpc.MaxRecvMsgSize(maxBytes)},
+		grpcAuth(cfg.Tokens)...)
+	srv := grpc.NewServer(opts...)
 	for _, s := range model.AllSignals {
 		srv.RegisterService(r.serviceDesc(s), struct{}{})
 	}
@@ -179,6 +186,20 @@ func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.C
 	return stop, ln.Addr().String(), nil
 }
 
+// listenTCP binds the address, with TLS when the listener has it.
+func listenTCP(cfg config.Listener, alpn string) (net.Listener, error) {
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", cfg.Listen)
+	if err != nil {
+		return nil, err
+	}
+	tl, err := withTLS(ln, cfg.TLS, alpn)
+	if err != nil {
+		_ = ln.Close()
+		return nil, err
+	}
+	return tl, nil
+}
+
 func (r *Receivers) serve(kind string, fn func() error) {
 	err := fn()
 	if err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, grpc.ErrServerStopped) {
@@ -197,7 +218,10 @@ func (r *Receivers) Status() []Status {
 	out := make([]Status, 0, len(Kinds))
 	for _, k := range Kinds {
 		l := r.ls[k]
-		s := Status{Kind: k, Config: l.cfg, Running: l.running, Address: l.addr, Error: l.err}
+		s := Status{
+			Kind: k, Config: l.cfg, Running: l.running, Address: l.addr, Error: l.err,
+			Security: securityOf(l.cfg),
+		}
 		if l.running {
 			t := l.since
 			s.Since = &t

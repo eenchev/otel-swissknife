@@ -73,7 +73,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 
 **Run it safely**
 
-- [Security](docs/security.md): localhost by default, secrets redacted, [UI sign-in](docs/ui-auth.md), [HTTPS and mTLS](docs/mcp.md#mcp-server-to-the-proxy)
+- [Security](docs/security.md): localhost by default, secrets redacted, [UI sign-in](docs/ui-auth.md), [receiver tokens, TLS and CORS](docs/receiver-auth.md), [HTTPS and mTLS](docs/mcp.md#mcp-server-to-the-proxy)
 - [Config reload](docs/config-reload.md), [credentials from variables and files](docs/credentials.md)
 - [MCP server](docs/mcp.md) for AI agents, [OpenAPI schema](docs/openapi.md), [Grafana dashboards](docs/dashboards.md)
 - [One binary, Docker or Kubernetes](docs/operations.md)

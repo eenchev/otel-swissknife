@@ -447,6 +447,18 @@ func testReceiverSwitch(t *testing.T, base string, proxy *node) {
 		proxy.recv.Config("http").MaxRequestMiB != 3 {
 		t.Errorf("max request size: %d %s", code, out)
 	}
+	// CORS can change; a bad CORS is refused.
+	cors := map[string]any{"listen": "127.0.0.1:0", "max_request_mib": 3, "cors": map[string]any{"allowed_origins": []string{"*"}}}
+	if code, out := putJSON(t, base+"/receivers/http", cors); code != http.StatusOK || proxy.recv.Config("http").CORS == nil {
+		t.Errorf("cors: %d %s", code, out)
+	}
+	bad := map[string]any{"listen": "127.0.0.1:0", "cors": map[string]any{"allowed_origins": []string{}}}
+	if code, _ := putJSON(t, base+"/receivers/http", bad); code != http.StatusBadRequest {
+		t.Errorf("empty cors origins: %d", code)
+	}
+	if code, _ := putJSON(t, base+"/receivers/http", map[string]any{"listen": "127.0.0.1:0", "max_request_mib": 3}); code != http.StatusOK {
+		t.Errorf("remove cors: %d", code)
+	}
 	b, _ := proto.Marshal(testutil.Logs("svc", logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "hi"))
 	post := func() error {
 		r, err := http.Post("http://"+proxy.recv.Status()[1].Address+"/v1/logs", "application/x-protobuf", bytes.NewReader(b))

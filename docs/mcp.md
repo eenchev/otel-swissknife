@@ -166,6 +166,7 @@ Write tools (not available when `read_only: true`):
 | `create_capture`, `update_capture`, `capture_action`, `delete_capture` | Make, change, pause, resume, clear and delete captures. |
 | `import_capture_bundle` | Add a capture bundle as a new paused capture. |
 | `add_blackhole`, `update_destination`, `destination_action`, `delete_destination` | Add a black hole, change the settings of a destination, enable, disable or remove it. The endpoint and the credentials cannot change (see [Config reload](config-reload.md)). |
+| `update_receiver` | Change the settings of a receiver (request size, Arrow streams, CORS). |
 | `receiver_action` | Enable or disable a receiver. |
 | `set_processors` | Replace the OTTL transforms and filters. |
 | `set_sampling` | Replace the head and tail sampling of the forwarded traces. |

@@ -109,7 +109,7 @@ type Receivers struct {
 // Listeners maps receiver kinds to their config.
 func (r *Receivers) Listeners() map[string]*Listener {
 	return map[string]*Listener{
-		"grpc": &r.GRPC, "http": &r.HTTP, "jaeger_compact": &r.JaegerCompact, "jaeger_binary": &r.JaegerBinary,
+		"grpc": &r.GRPC, kindHTTP: &r.HTTP, "jaeger_compact": &r.JaegerCompact, "jaeger_binary": &r.JaegerBinary,
 		"arrow": &r.Arrow,
 	}
 }
@@ -122,6 +122,14 @@ type Listener struct {
 	// MaxStreams limits the open streams of the Arrow receiver (only
 	// there); -1 is no limit.
 	MaxStreams int `yaml:"max_streams,omitempty" json:"max_streams,omitempty"`
+	// TLS serves the receiver over TLS, with optional mTLS (gRPC, OTLP/HTTP
+	// and Arrow). It comes from the config file only.
+	TLS *ServerTLS `yaml:"tls,omitempty" json:"tls,omitempty"`
+	// Tokens, when set, are the bearer tokens that the senders must send
+	// (Authorization: Bearer <token>). They come from the config file only.
+	Tokens []string `yaml:"tokens,omitempty" json:"-"`
+	// CORS lets browser apps send to the OTLP/HTTP receiver (only there).
+	CORS *CORS `yaml:"cors,omitempty" json:"cors,omitempty"`
 }
 
 // FileSettings is about the config file itself.
@@ -318,7 +326,7 @@ func (c *Config) Validate() error {
 			return err
 		}
 	}
-	if err := errors.Join(c.Limits.Validate(), c.Sampling.Validate(), c.ClockSkew.Validate(),
+	if err := errors.Join(c.Receivers.validate(), c.Limits.Validate(), c.Sampling.Validate(), c.ClockSkew.Validate(),
 		c.Duplicates.Validate(), c.OpAMP.Validate()); err != nil {
 		return err
 	}
