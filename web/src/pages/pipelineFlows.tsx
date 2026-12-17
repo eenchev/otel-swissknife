@@ -114,7 +114,7 @@ export function ColumnFilter(props: {
           set(col, inputValue(e));
         }}
       >
-        <option value="">any</option>
+        <option value="">Any</option>
         {columnValues(props.flows, col).map((v) => (
           <option key={v} value={v}>
             {v || "(none)"}

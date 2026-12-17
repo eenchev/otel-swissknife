@@ -257,7 +257,7 @@ function Toolbar(props: {
       )}
       <StatusSelect
         value={f.status}
-        any="any backend answer"
+        any="Any backend answer"
         onChange={(status) => {
           set({ status });
         }}

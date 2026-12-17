@@ -19,15 +19,16 @@ const COMMON: View[] = [
   { key: "insights", label: "Insights" },
 ];
 const EXTRA: Partial<Record<Signal, View[]>> = {
-  traces: [
-    { key: "sampling", label: "Tail sampling" },
-    { key: "spanmetrics", label: "Span metrics" },
-  ],
+  traces: [{ key: "spanmetrics", label: "Span metrics" }],
   profiles: [{ key: "functions", label: "Functions" }],
+};
+// The settings of one signal. The settings of all signals are in the top bar.
+const SIGNAL_CONFIG: Partial<Record<Signal, View[]>> = {
+  traces: [{ key: "sampling", label: "Tail sampling" }],
 };
 
 export function viewsOf(s: Signal): View[] {
-  return [...COMMON, ...(EXTRA[s] ?? [])];
+  return [...COMMON, ...(EXTRA[s] ?? []), ...(SIGNAL_CONFIG[s] ?? [])];
 }
 
 const TOOLS: View[] = [
@@ -35,6 +36,7 @@ const TOOLS: View[] = [
   { key: "collector", label: "Collector" },
 ];
 
+// configure is the settings of all signals, as buttons in the top bar.
 function configure(f: Features): View[] {
   return [
     { key: "pipeline", label: "Pipeline" },
@@ -70,7 +72,7 @@ export function Sidebar(props: {
       <nav id="nav-pages" aria-label="Pages" onClick={props.onPick}>
         <Link href="#/overview" active={page === "overview"} label="Overview" />
         <h4>{SIGNAL_TITLES[signal]}</h4>
-        {viewsOf(signal).map((v) => (
+        {[...COMMON, ...(EXTRA[signal] ?? [])].map((v) => (
           <Link
             key={v.key}
             href={`#/${signal}?tab=${v.key}`}
@@ -83,12 +85,48 @@ export function Sidebar(props: {
         {TOOLS.map((v) => (
           <Link key={v.key} href={"#/" + v.key} active={page === v.key} label={v.label} />
         ))}
-        <h4>Configure</h4>
-        {configure(props.features).map((v) => (
-          <Link key={v.key} href={"#/" + v.key} active={page === v.key} label={v.label} />
-        ))}
+        <SignalConfig signal={signal} tab={onSignal ? tab : ""} />
       </nav>
     </aside>
+  );
+}
+
+function SignalConfig(props: { signal: Signal; tab: string }): JSX.Element | null {
+  const views = SIGNAL_CONFIG[props.signal];
+  if (!views) {
+    return null;
+  }
+  return (
+    <>
+      <h4>Configure {SIGNAL_TITLES[props.signal].toLowerCase()}</h4>
+      {views.map((v) => (
+        <Link
+          key={v.key}
+          href={`#/${props.signal}?tab=${v.key}`}
+          active={props.tab === v.key}
+          label={v.label}
+          sub
+        />
+      ))}
+    </>
+  );
+}
+
+/** ConfigLinks are the settings of all signals, next to Pause in the top bar. */
+export function ConfigLinks(props: { page: string; features: Features }): JSX.Element {
+  return (
+    <nav class="top-config" aria-label="Configure">
+      {configure(props.features).map((v) => (
+        <a
+          key={v.key}
+          href={"#/" + v.key}
+          class={props.page === v.key ? "btn on" : "btn"}
+          aria-current={props.page === v.key ? "page" : undefined}
+        >
+          {v.label}
+        </a>
+      ))}
+    </nav>
   );
 }
 
