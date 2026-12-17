@@ -112,7 +112,10 @@ export function App(): JSX.Element {
           <div class="top-controls">
             <ConfigLinks page={page} features={features} />
             <button
-              title="Pause or resume auto-refresh"
+              class={live ? "live-btn on" : "live-btn off"}
+              title={
+                live ? "Live: the pages refresh. Click to pause." : "Paused. Click to go live."
+              }
               onClick={() => {
                 setLive(!live);
               }}

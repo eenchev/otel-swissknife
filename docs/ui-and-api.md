@@ -39,7 +39,7 @@ Help: a card shows only its title, its state, its fields and its actions. The â“
 
 Theme: **dark, light or auto**. Auto follows `prefers-color-scheme`. A button in the header changes the theme: auto, then light, then dark. Its icon shows the current theme, and its tooltip tells the next one. `localStorage` keeps the selection. Each theme has its colors in CSS custom properties. The charts use the same variables.
 
-**Pause** in the header stops the polling of all pages. The pages read the API again every few seconds.
+**Pause** in the header stops the polling of all pages. It is green while the pages refresh and red while they are paused. The pages read the API again every few seconds.
 
 You can set the UI listen address (`ui.listen` or `--ui-listen`). By default it is `127.0.0.1:8080`, because captured data can contain sensitive attributes. For remote access, set [UI sign-in](ui-auth.md).
 
