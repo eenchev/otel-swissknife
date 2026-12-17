@@ -41,7 +41,7 @@ The REST API is in `/api/v1`, with JSON. The UI uses only this API. `GET /api/v1
 
 - Stats: `GET /stats/overview`, `GET /stats/{signal}`, `GET /stats/{signal}/attributes`, `POST /stats/{signal}/reset`, `GET /meta/{signal}`
 - Request records: `GET` and `DELETE /requests/{signal}`
-- Captures: `GET` and `POST /captures`, `GET`, `PUT` and `DELETE /captures/{id}`, `POST /captures/{id}/{pause|resume|clear}`, `GET /captures/{id}/items`, `GET /captures/{id}/items/{seq}`, `GET /captures/{id}/export` (JSON lines)
+- Captures: `GET` and `POST /captures`, `GET`, `PUT` and `DELETE /captures/{id}`, `POST /captures/{id}/{pause|resume|clear}`, `GET /captures/{id}/items`, `GET /captures/{id}/items/{seq}`, `GET /captures/{id}/export` (JSON lines), `GET /captures/{id}/bundle` and `POST /captures/import` ([capture bundles](bundles.md))
 - Traces: `GET /traces/{traceId}` (the items of a trace from the live tails and all captures)
 - Profiles: `GET /profiles/functions` (the function table of the captured profiles)
 - Receivers, destinations and the config file: see [configuration](configuration.md#api)

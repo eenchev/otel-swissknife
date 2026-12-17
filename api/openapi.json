@@ -228,6 +228,22 @@
         ],
         "additionalProperties": false
       },
+      "api.importAnswer": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "$ref": "#/components/schemas/capture.Info"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/bundle.Stats"
+          }
+        },
+        "required": [
+          "capture",
+          "stats"
+        ],
+        "additionalProperties": false
+      },
       "api.inspection": {
         "type": "object",
         "properties": {
@@ -1144,6 +1160,242 @@
         ],
         "additionalProperties": false
       },
+      "bundle.Bundle": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "type": "string"
+          },
+          "redaction": {
+            "$ref": "#/components/schemas/bundle.Redaction"
+          },
+          "capture": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "signal": {
+                "type": "string"
+              },
+              "match": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "$ref": "#/components/schemas/capture.Rule"
+                }
+              },
+              "any": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "$ref": "#/components/schemas/capture.Rule"
+                }
+              },
+              "limits": {
+                "$ref": "#/components/schemas/capture.Limits"
+              },
+              "sampling": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/capture.Sampling"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "paused": {
+                "type": "boolean"
+              },
+              "persist": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "signal",
+              "limits"
+            ],
+            "additionalProperties": false
+          },
+          "counts": {
+            "$ref": "#/components/schemas/capture.Counts"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/bundle.Stats"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": true
+          }
+        },
+        "required": [
+          "format",
+          "version",
+          "created",
+          "redaction",
+          "capture",
+          "counts",
+          "stats",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "bundle.Count": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "bundle.Redaction": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "keys": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "masked": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "masked"
+        ],
+        "additionalProperties": false
+      },
+      "bundle.Stats": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "integer"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "first": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "last": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "services": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/bundle.Count"
+            }
+          },
+          "types": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/bundle.Count"
+            }
+          },
+          "statuses": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/bundle.Count"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "errors",
+          "requests",
+          "services",
+          "types",
+          "statuses"
+        ],
+        "additionalProperties": false
+      },
+      "capture.Counts": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "matched": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stored": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "created",
+          "matched",
+          "stored",
+          "skipped"
+        ],
+        "additionalProperties": false
+      },
       "capture.FunctionStat": {
         "type": "object",
         "properties": {
@@ -1161,6 +1413,30 @@
           "function",
           "self",
           "total"
+        ],
+        "additionalProperties": false
+      },
+      "capture.Imported": {
+        "type": "object",
+        "properties": {
+          "bundled": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "type": "string"
+          },
+          "redacted": {
+            "type": "boolean"
+          },
+          "masked": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bundled",
+          "redacted",
+          "masked"
         ],
         "additionalProperties": false
       },
@@ -1240,6 +1516,16 @@
           },
           "kept_ratio": {
             "type": "number"
+          },
+          "imported": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/capture.Imported"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -4227,6 +4513,44 @@
         "summary": "Make a capture"
       }
     },
+    "/api/v1/captures/import": {
+      "post": {
+        "operationId": "postCapturesImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/bundle.Bundle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.importAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Import a capture bundle as a new paused capture"
+      }
+    },
     "/api/v1/captures/{id}": {
       "delete": {
         "operationId": "deleteCapturesId",
@@ -4400,6 +4724,58 @@
           }
         },
         "summary": "Change a capture"
+      }
+    },
+    "/api/v1/captures/{id}/bundle": {
+      "get": {
+        "operationId": "getCapturesIdBundle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "redact",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keys",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "download",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get a capture bundle: the items, the filter, the counters and stats, with sensitive values masked"
       }
     },
     "/api/v1/captures/{id}/export": {

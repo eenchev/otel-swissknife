@@ -84,7 +84,7 @@ func (s *Server) Handler() http.Handler {
 	for _, add := range []func(route){
 		s.statsRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
 		s.checkRoutes, s.piiRoutes, s.duplicateRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
-		s.loadRoutes, lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes,
+		s.loadRoutes, lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
 	} {
 		add(h)
 	}
@@ -101,6 +101,7 @@ func (s *Server) Handler() http.Handler {
 		[]string{"download"},
 	}, s.exportConfig)
 	raw(rawRoute{"GET /api/v1/openapi.json", "Get this OpenAPI document", mimeJSON, nil}, s.openAPI)
+	s.bundleRaw(raw)
 	s.extraRoutes(raw)
 	s.healthRoutes(raw)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {

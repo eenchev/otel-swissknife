@@ -58,4 +58,5 @@ A filter can match too much data, for example all spans of a busy service. Thus 
 - A captured item is one span, data point or log record, with its resource, its scope and a link to its request record. Thus the item shows what each destination answered.
 - A capture with `persist: true` stays after a restart. See [capture storage](storage.md) and [retention](retention.md).
 - **Export JSONL** downloads the items of a capture as JSON lines (`GET /api/v1/captures/{id}/export`).
+- **Export bundle** downloads one file with the items, the filter and stats, with sensitive values masked. **Import bundle** shows the items of such a file again. See [Capture bundles](bundles.md).
 - To send captured items again, use **Edit & resend** or [replay](replay.md). See [edit, resend and compose](resend-and-composer.md).

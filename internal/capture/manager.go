@@ -126,6 +126,7 @@ func (m *Manager) Update(id string, spec Spec) (Info, error) {
 		s.load(old.records())
 		s.mu.Lock()
 		s.matched, s.stored, s.skipped, s.created = old.matched, old.stored, old.skipped, old.created
+		s.imported = old.imported
 		s.mu.Unlock()
 	}
 	m.sessions[id] = s

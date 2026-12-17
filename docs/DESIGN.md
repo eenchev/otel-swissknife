@@ -16,6 +16,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Requirements](requirements.md) | simplicity (KISS), speed, tests |
 | [Forwarding](forwarding.md) | fan-out, the answer to the client, retries, black hole, load balancing |
 | [Capture](capture.md) | filters, the live tail, capture sampling, buffers |
+| [Capture bundles](bundles.md) | one redacted file with the items and stats of a capture, export and import |
 | [Profiles](profiles.md) | the development OTLP profiles signal: receive, forward, filter by function, the function table |
 | [Checks](checks.md) | schema and semantic-convention checks on the live data |
 | [Sampling](sampling.md) | opt-in head and tail sampling of the forwarded traces |

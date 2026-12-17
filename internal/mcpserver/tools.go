@@ -155,6 +155,18 @@ var readTools = []tool{
 		},
 	},
 	{
+		name: "get_capture_bundle", title: "Capture bundle", method: http.MethodGet, path: "/captures/{id}/bundle",
+		desc: "A capture bundle: the items of a capture with their requests, the filter, the counters and summary " +
+			"stats, as one JSON document for a bug report. Sensitive values are masked by default. Another proxy " +
+			"shows it again with import_capture_bundle.",
+		params: []param{
+			idParam("The capture id."),
+			{name: "redact", typ: tBool, in: inQuery, desc: "false keeps the values as they are (default true)."},
+			{name: "keys", typ: tString, in: inQuery, desc: "More attribute keys to mask, comma-separated."},
+			{name: "limit", typ: tInt, in: inQuery, desc: "Only the newest items (default all)."},
+		},
+	},
+	{
 		name: "get_trace", title: "Trace", method: http.MethodGet, path: "/traces/{traceId}",
 		desc: "All captured spans of one trace, with the related logs.",
 		params: []param{{
@@ -322,6 +334,13 @@ var writeTools = []tool{
 		method: http.MethodDelete, path: "/captures/{id}",
 		desc:   "Delete a capture filter and its items (also from the store).",
 		params: []param{idParam("The capture id.")},
+	},
+	{
+		name: "import_capture_bundle", title: "Import a capture bundle", write: true,
+		method: http.MethodPost, path: "/captures/import",
+		desc: "Add a capture bundle (from get_capture_bundle or the UI) as a new paused capture, to see its items " +
+			"again. The answer has the new capture and the stats of the bundle.",
+		params: []param{bodyParam("The bundle, as get_capture_bundle returns it.")},
 	},
 	{
 		name: "add_blackhole", title: "Add a black hole", write: true, method: http.MethodPost, path: "/destinations",

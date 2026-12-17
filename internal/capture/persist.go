@@ -32,6 +32,8 @@ type savedSession struct {
 	Matched uint64    `json:"matched"`
 	Stored  uint64    `json:"stored"`
 	Skipped uint64    `json:"skipped"`
+	// Imported is set for a capture made from a bundle.
+	Imported *Imported `json:"imported,omitempty"`
 }
 
 // savedState is what a save wrote: when it is the same, the save is
@@ -100,6 +102,7 @@ func encodeSession(s *Session, maxAge time.Duration) (storage.Capture, error) {
 	info := s.Info()
 	meta, err := json.Marshal(savedSession{
 		Spec: info.Spec, Created: info.Created, Matched: info.Matched, Stored: info.Stored, Skipped: info.Skipped,
+		Imported: info.Imported,
 	})
 	if err != nil {
 		return storage.Capture{}, err
@@ -213,6 +216,7 @@ func (m *Manager) restore(c storage.Capture) {
 	s.load(recs)
 	s.mu.Lock()
 	s.matched, s.stored, s.skipped, s.created = saved.Matched, saved.Stored, saved.Skipped, saved.Created
+	s.imported = saved.Imported
 	s.mu.Unlock()
 }
 
