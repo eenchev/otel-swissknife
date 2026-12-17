@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/preact";
 import { ALL_ON, featuresOf } from "../lib/features";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { Overview } from "../lib/types";
-import { Sidebar, SignalChips, viewsOf } from "./sidebar";
+import { ConfigLinks, Sidebar, SignalChips, viewsOf } from "./sidebar";
 
 describe("Sidebar", () => {
   it("lists the views of the signal and hides the features that are off", () => {
@@ -23,7 +23,7 @@ describe("Sidebar", () => {
     expect(screen.getByText("Send").getAttribute("href")).toBe("#/composer");
   });
 
-  it("shows Agents when OpAMP is on", () => {
+  it("shows the views of the signal", () => {
     render(
       <Sidebar
         page="overview"
@@ -34,7 +34,7 @@ describe("Sidebar", () => {
         onPick={() => undefined}
       />,
     );
-    expect(screen.getByText("Agents")).toBeTruthy();
+    expect(screen.getByText("Items")).toBeTruthy();
     expect(screen.queryByText("Span metrics")).toBeNull();
     expect(viewsOf("profiles").map((v) => v.key)).toContain("functions");
   });
@@ -59,5 +59,30 @@ describe("featuresOf", () => {
     const op = { enabled: false, agents: [] } as OpAMPAgents;
     expect(featuresOf(ov, op)).toEqual({ arrow: true, opamp: false });
     expect(featuresOf({ ...ov, destinations: [] }, op).arrow).toBe(false);
+  });
+});
+
+describe("ConfigLinks", () => {
+  it("puts the settings of all signals in the top bar", () => {
+    render(<ConfigLinks page="settings" features={{ arrow: false, opamp: true }} />);
+    expect(screen.getByText("Pipeline").getAttribute("href")).toBe("#/pipeline");
+    expect(screen.getByText("Agents")).toBeTruthy();
+    expect(screen.getByText("Settings").getAttribute("aria-current")).toBe("page");
+  });
+
+  it("keeps the settings of one signal in the sidebar", () => {
+    render(
+      <Sidebar
+        page="traces"
+        tab="sampling"
+        signal="traces"
+        features={ALL_ON}
+        open={false}
+        onPick={() => undefined}
+      />,
+    );
+    expect(screen.getByText("Configure traces")).toBeTruthy();
+    expect(screen.getByText("Tail sampling").getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByText("Settings")).toBeNull();
   });
 });

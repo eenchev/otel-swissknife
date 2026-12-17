@@ -1,7 +1,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { Sidebar, SignalChips } from "./components/sidebar";
+import { ConfigLinks, Sidebar, SignalChips } from "./components/sidebar";
 import { SignedIn } from "./components/signedIn";
 import { ThemeToggle } from "./components/ui";
 import { useFeatures } from "./lib/features";
@@ -110,6 +110,7 @@ export function App(): JSX.Element {
           </a>
           <SignalChips signal={signal} tab={tab} active={isSignal(page)} />
           <div class="top-controls">
+            <ConfigLinks page={page} features={features} />
             <button
               title="Pause or resume auto-refresh"
               onClick={() => {

@@ -22,6 +22,10 @@ follow when they have lines.
   boxes.
 - A sender with no known agent shows its address; the load generator is
   "synthetic data (load generator)".
+- Pipeline, Agents and Settings are buttons on the top bar, next to Pause.
+  The sidebar keeps the settings of one signal (Tail sampling for traces).
+- The "any" and "all" options of the drop-downs start with a capital letter,
+  and the signal cards say "last: just now".
 - One **Pipeline** page: receivers → transforms → sampling → destinations,
   each with its state. Click a stage to edit it.
 - One **Send** tool with three modes: send once, resend, load generator.

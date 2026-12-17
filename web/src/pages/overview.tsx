@@ -22,7 +22,7 @@ function SignalCard({ s }: { s: SignalSummary }): JSX.Element {
     <a class="card" href={"#/" + s.signal} style={{ color: "inherit", textDecoration: "none" }}>
       <div class="head">
         <h2>{SIGNAL_TITLES[s.signal]}</h2>
-        <span class="hint">{s.last_seen ? "last " + ago(s.last_seen) : "no data yet"}</span>
+        <span class="hint">{s.last_seen ? "last: " + ago(s.last_seen) : "no data yet"}</span>
       </div>
       <div class="tiles" style={{ gridTemplateColumns: "repeat(3,1fr)" }}>
         <div>

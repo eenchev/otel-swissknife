@@ -1389,3 +1389,19 @@ details.off-list > summary {
 details.off-list > summary {
   list-style: none;
 }
+
+/* The settings of all signals: links that look like the Pause button. */
+.top-config {
+  display: flex;
+  gap: var(--sp-2);
+}
+a.btn {
+  text-decoration: none;
+}
+a.btn:hover {
+  background: var(--surface-2);
+}
+a.btn.on {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}

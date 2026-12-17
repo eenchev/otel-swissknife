@@ -116,7 +116,7 @@ async function clickTabs(page: Page, route: string): Promise<void> {
 }
 
 // The links that lead to the pages and views to crawl.
-const LINKS = "#nav-pages a, .signal-chips a, .lens-list a, .pipeline-stages a";
+const LINKS = "#nav-pages a, .top-config a, .signal-chips a, .lens-list a, .pipeline-stages a";
 const CONCURRENCY = 6;
 
 /** Clicks through the UI and returns the API requests it made, and the files. */

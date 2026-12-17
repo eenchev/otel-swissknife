@@ -111,7 +111,7 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
         <div class="head">
           <h3>Recent export requests</h3>
           <div class="inline">
-            <StatusSelect value={status} onChange={setStatus} any="all" />
+            <StatusSelect value={status} onChange={setStatus} any="All" />
             <button class="ghost" onClick={() => void clear()}>
               Clear
             </button>

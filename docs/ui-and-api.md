@@ -2,7 +2,7 @@
 
 ## Web UI
 
-The **sidebar** on the left has all pages. On a narrow screen, the ☰ button opens it. The **signal chips** on the top bar (Traces, Metrics, Logs, Profiles) select the signal. The sidebar shows the views of that signal:
+The **sidebar** on the left has the pages and the views of the signal. The settings of all signals (**Pipeline**, **Agents** and **Settings**) are buttons on the top bar, next to **Pause**. The settings of one signal, such as **Tail sampling** for traces, are in the **Configure** group of the sidebar. On a narrow screen, the ☰ button opens it. The **signal chips** on the top bar (Traces, Metrics, Logs, Profiles) select the signal. The sidebar shows the views of that signal:
 
 | Group | Page or view | Contents |
 |---|---|---|
@@ -11,11 +11,11 @@ The **sidebar** on the left has all pages. On a narrow screen, the ☰ button op
 | | **Requests** | The request records with headers, sizes and the answer of each destination |
 | | **Breakdown** | The top services and names |
 | | **Insights** | The analyses as lenses: **Checks** (with the backend limits), **Clock skew**, **Duplicates**, **PII**, **Cardinality** (metrics), **OTel Arrow** (only when Arrow is in the config) and **Compare**. The lenses that found something are first, with a count. See [checks](checks.md), [backend limits](limits.md), [clock-skew detector](clock-skew.md), [duplicate detector](duplicates.md), [PII scanner](pii.md), [cardinality explorer](cardinality.md), [OTel Arrow](arrow.md) and [capture diff](capture-diff.md). |
-| | **Tail sampling**, **Span metrics** (traces) | See [tail-sampling simulator](tail-sampling.md), [sampling](sampling.md) and [span-metrics preview](span-metrics.md). |
+| | **Span metrics** (traces), and **Tail sampling** (traces, in **Configure traces**) | See [tail-sampling simulator](tail-sampling.md), [sampling](sampling.md) and [span-metrics preview](span-metrics.md). |
 | | **Functions** (profiles) | The hot functions of the captured profiles. See [profiles](profiles.md). |
 | Tools | **Send** | One editor with three modes: **Send once**, **Resend** (a captured item) and **Load generator**. See [edit, resend and compose](resend-and-composer.md) and [load generator](load-generator.md). |
 | | **Collector** | The live settings as a Collector config. The editor checks the text while you type. See [Collector config generator](collector-config-generator.md) and [collector config lint](collector-lint.md). |
-| Configure | **Pipeline** | The flow of the data in four stages: **Receivers** → **Transforms** → **Sampling** → **Destinations**. Each stage shows its state. Click a stage to edit it. Sampling opens the tail-sampling view of traces. See [transforms and filters](transforms-and-filters.md) and [forwarding](forwarding.md). The old links `#/destinations` and `#/processors` open their stage. |
+| Top bar | **Pipeline** | The flow of the data in four stages: **Receivers** → **Transforms** → **Sampling** → **Destinations**. Each stage shows its state. Click a stage to edit it. Sampling opens the tail-sampling view of traces. See [transforms and filters](transforms-and-filters.md) and [forwarding](forwarding.md). The old links `#/destinations` and `#/processors` open their stage. |
 | | **Agents** | Only when the OpAMP server is on. See [OpAMP agents](opamp.md). |
 | | **Settings** | The state of the OpAMP server, and the config file (diff, save, reload, autosave, download with the secrets redacted) |
 
