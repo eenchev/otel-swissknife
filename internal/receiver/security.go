@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"crypto/tls"
+	"log/slog"
 	"net"
 	"net/http"
 	"slices"
@@ -33,6 +34,19 @@ func securityOf(c config.Listener) Security {
 		s.MTLS = c.TLS.ClientCAFile != "" && c.TLS.ClientCert != config.ClientCertOptional
 	}
 	return s
+}
+
+// warnOpen logs a warning for a receiver on a non-loopback address
+// without tokens or mTLS: anyone on the network can send to it.
+func warnOpen(kind string, cfg config.Listener, addr string) bool {
+	s := securityOf(cfg)
+	host, _, _ := net.SplitHostPort(addr)
+	ip := net.ParseIP(host)
+	if s.MTLS || s.Tokens > 0 || (ip != nil && ip.IsLoopback()) {
+		return false
+	}
+	slog.Warn("receiver has no authentication: set tokens or tls.client_ca_file", "kind", kind, "address", addr)
+	return true
 }
 
 // authorized reports whether an Authorization header has one of the

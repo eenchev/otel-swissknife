@@ -123,6 +123,7 @@ func (r *Receivers) Apply(kind string, cfg config.Listener) error {
 	l.cfg, l.err, l.addr, l.stop = cfg, "", addr, stop
 	l.since, l.running = time.Now(), true
 	slog.Info("receiver listening", "kind", kind, "address", addr)
+	warnOpen(kind, cfg, addr)
 	return nil
 }
 
@@ -152,7 +153,10 @@ func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.C
 	}
 	maxBytes := cfg.MaxRequestMiB << 20
 	if kind == HTTP {
-		srv := &http.Server{Handler: httpSecurity(r.httpHandler(int64(maxBytes)), cfg), ReadHeaderTimeout: 10 * time.Second}
+		srv := &http.Server{
+			Handler: httpSecurity(r.httpHandler(int64(maxBytes)), cfg), ReadHeaderTimeout: 10 * time.Second,
+			IdleTimeout: 90 * time.Second,
+		}
 		go r.serve(kind, func() error { return srv.Serve(ln) })
 		// Close ln too: Shutdown does not close a listener Serve has not
 		// picked up yet.

@@ -160,3 +160,15 @@ func TestSecurityOf(t *testing.T) {
 		t.Errorf("optional client cert is not mTLS: %+v", o)
 	}
 }
+
+func TestWarnOpen(t *testing.T) {
+	if warnOpen("http", config.Listener{}, "127.0.0.1:4318") {
+		t.Error("warned on loopback")
+	}
+	if !warnOpen("http", config.Listener{}, "0.0.0.0:4318") {
+		t.Error("no warning on an open address")
+	}
+	if warnOpen("grpc", config.Listener{Tokens: []string{"t"}}, "[::]:4317") {
+		t.Error("warned with a token")
+	}
+}

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 import type { ReceiverStatus } from "../lib/types";
 import { ReceiverCard } from "./receiverInfo";
-import { securityText } from "./receiverSecurity";
+import { loopback, securityText } from "./receiverSecurity";
 
 const api = vi.fn((..._a: unknown[]) => Promise.resolve({}));
 vi.mock("../lib/api", () => ({
@@ -30,6 +30,13 @@ describe("receiver security", () => {
     );
     expect(securityText(recv("grpc", { tls: true, mtls: false, tokens: 0 }))).toBe("TLS");
     expect(securityText(recv("grpc"))).toBe("");
+  });
+
+  it("knows loopback addresses", () => {
+    expect(loopback("127.0.0.1:4317")).toBe(true);
+    expect(loopback("[::1]:4317")).toBe(true);
+    expect(loopback("0.0.0.0:4317")).toBe(false);
+    expect(loopback("[::]:4317")).toBe(false);
   });
 
   it("is grey when set and a warning when not", () => {

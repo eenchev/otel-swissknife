@@ -27,5 +27,6 @@ describe("pipeline", () => {
     expect(page).toBe("pipeline");
     expect(q.get("stage")).toBe("destinations");
     expect(route("map", new URLSearchParams())[0]).toBe("overview");
+    expect(route("send", new URLSearchParams())[0]).toBe("composer");
   });
 });

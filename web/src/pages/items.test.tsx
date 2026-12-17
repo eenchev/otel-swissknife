@@ -44,3 +44,26 @@ describe("ItemBrowser", () => {
     expect(await screen.findAllByText("request handled")).toBeTruthy();
   });
 });
+
+describe("shared item link", () => {
+  it("loads and opens the item of the URL, also when the list does not have it", async () => {
+    location.hash = "#/logs?item=99";
+    const fetcher = vi.fn((url: string) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            url.includes("/items/99")
+              ? { ...item, seq: 99, name: "shared one" }
+              : { items: [item], total: 1 },
+          ),
+        ),
+      ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    render(<ItemBrowser capture={capture} signal="logs" live={false} />);
+    expect(await screen.findAllByText("shared one")).toBeTruthy();
+    expect(fetcher.mock.calls.some(([u]) => u.includes("/captures/tail-logs/items/99"))).toBe(true);
+    expect(location.hash).toContain("item=99");
+    location.hash = "";
+  });
+});
