@@ -8,7 +8,7 @@ import { ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
 import { useDebounced } from "../lib/hooks";
 
-const KEY = "osk.collector-lint";
+export const KEY = "osk.collector-lint";
 
 export const EXAMPLE = `receivers:
   otlp:

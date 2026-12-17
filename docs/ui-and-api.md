@@ -12,6 +12,7 @@ The tabs are in four groups:
 | Tools | **Composer** | Make and send custom OTLP requests, and the [load generator](load-generator.md). See [edit, resend and compose](resend-and-composer.md). |
 | | **Transforms** | OTTL transforms and filters, with a test on captured items. See [transforms and filters](transforms-and-filters.md). |
 | | **Lint** | Collector configuration and OTTL checks. See [collector config lint](collector-lint.md). |
+| | **Collector** | The live settings as a Collector config, with notes, copy and download. See [Collector config generator](collector-config-generator.md). |
 | Setup | **Destinations** | The answer mode, the destinations, their health and stats, the connection test and fault injection |
 | | **Agents** | The OpAMP agents: health, attributes, effective config, remote config and restart. See [OpAMP agents](opamp.md). |
 | | **Settings** | The receivers, the state of the OpAMP server, and the config file (diff, save, reload, autosave, download with the secrets redacted) |
@@ -53,6 +54,7 @@ The REST API is in `/api/v1`, with JSON. The UI uses only this API. `GET /api/v1
 - Checks and detectors: `GET` and `DELETE /checks/{signal}`, `GET` and `PUT /limits`, `GET` and `DELETE /cardinality`, `GET /cardinality/metric`, `GET` and `DELETE /clockskew`, `PUT /clockskew/settings`, `GET` and `DELETE /map`, `GET` and `DELETE /duplicates`, `PUT /duplicates/settings`, `GET` and `DELETE /pii/{signal}`, `POST /pii/redact`
 - Send tools: `GET /compose/templates`, `GET /compose/template`, `POST /compose/from-capture`, `POST /compose/send`, `GET /compose/results`, `GET` and `POST /replays`, `GET /replays/{id}`, `POST /replays/{id}/stop`, `GET` and `POST /loads`, `GET /loads/{id}`, `POST /loads/{id}/stop`
 - Lint: `POST /lint/collector`, `POST /lint/ottl`
+- Collector config: `GET /collector-config`
 - OpAMP: `GET /opamp/agents`, `GET /opamp/agents/{id}`, `PUT /opamp/agents/{id}/config`, `POST /opamp/agents/{id}/restart`. See [OpAMP agents](opamp.md).
 - Settings: `GET` and `PUT /settings`, `GET /config`
 

@@ -287,6 +287,13 @@ var readTools = []tool{
 			"references), with the secret values replaced by <redacted>. The answer has the YAML text.",
 	},
 	{
+		name: "get_collector_config", title: "Collector config", method: http.MethodGet, path: "/collector-config",
+		desc: "An OpenTelemetry Collector (contrib) config made from the live settings of the proxy: receivers, " +
+			"OTTL transforms and filters, sampling, batching, exporters and one pipeline per signal. The answer " +
+			"has the YAML, notes on settings without a Collector equivalent, and the lint findings. Header values " +
+			"and passwords are ${env:NAME} placeholders.",
+	},
+	{
 		name: "list_replays", title: "Replays", method: http.MethodGet, path: "/replays",
 		desc: "The replays of captures, newest first, with their progress.",
 	},
