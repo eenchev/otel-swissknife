@@ -23,7 +23,7 @@ function metricValue(it: Attrs): string {
   return "–";
 }
 
-export function attrsShort(a: unknown): string {
+function attrsShort(a: unknown): string {
   if (typeof a !== "object" || a === null) {
     return "";
   }

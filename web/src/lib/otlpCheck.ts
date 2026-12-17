@@ -9,7 +9,7 @@ const PATHS: Record<Signal, [string, string, string, string]> = {
   logs: ["resourceLogs", "scopeLogs", "logRecords", "log records"],
 };
 
-export interface OTLPCheck {
+interface OTLPCheck {
   ok: boolean;
   text: string;
 }

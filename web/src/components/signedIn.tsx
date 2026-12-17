@@ -7,7 +7,7 @@ interface Me {
   method: string;
 }
 
-export async function fetchMe(): Promise<Me | null> {
+async function fetchMe(): Promise<Me | null> {
   const res = await fetch("/auth/me");
   if (!res.ok || !res.headers.get("Content-Type")?.includes("json")) {
     return null;

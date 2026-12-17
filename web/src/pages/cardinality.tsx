@@ -9,7 +9,7 @@ import { inputValue, usePoll } from "../lib/hooks";
 import type { CardAttribute, CardDetail, CardMetric, CardOverview } from "../lib/types";
 
 // An attribute with this many values is likely to blow up series counts.
-export const HIGH = 100;
+const HIGH = 100;
 
 export function count(n: number, capped: boolean): string {
   return fmtNum(n) + (capped ? "+" : "");

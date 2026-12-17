@@ -18,7 +18,7 @@ export interface MapFlow {
   active: boolean;
 }
 
-export interface MapDest {
+interface MapDest {
   name: string;
   protocol: string;
   signals: Signal[];

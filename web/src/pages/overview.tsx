@@ -64,7 +64,7 @@ const RECEIVER_NAMES: Record<string, string> = {
   kafka: "Kafka",
 };
 
-export function ReceiverPill({ r }: { r: ReceiverStatus }): JSX.Element {
+function ReceiverPill({ r }: { r: ReceiverStatus }): JSX.Element {
   if (r.running) {
     return <Pill state="ok">listening</Pill>;
   }

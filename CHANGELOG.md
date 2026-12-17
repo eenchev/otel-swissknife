@@ -11,6 +11,11 @@ follow when they have lines.
 
 ### What changed for you
 
+- The proxy no longer answers `/healthz`. Use `/livez` for liveness probes
+  (the chart already does). The MCP server keeps `/healthz`.
+- `GET /api/v1/captures/{id}/traces/{traceId}` is removed. Use
+  `GET /api/v1/traces/{traceId}`: it finds the trace in the live tails and in
+  all captures.
 - Chart: the proxy and the MCP server images default to the `appVersion` tag
   of the chart, never `latest`. CI checks this.
 - The container image now uses the distroless Debian 13 base image

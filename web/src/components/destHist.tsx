@@ -13,7 +13,7 @@ const ROWS: [keyof NonNullable<DestStatus["histograms"]>, string, Fmt][] = [
 ];
 
 // Bars draws the share of each bucket; the title gives its range.
-export function Bars({ h, fmt }: { h: Histogram; fmt: Fmt }): JSX.Element {
+function Bars({ h, fmt }: { h: Histogram; fmt: Fmt }): JSX.Element {
   const max = Math.max(1, ...h.counts);
   return (
     <span class="bars">

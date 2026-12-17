@@ -7,7 +7,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
 )
 
-func (s *Server) loadRoutes(h func(string, func(*http.Request) (any, error))) {
+func (s *Server) loadRoutes(h route) {
 	h("GET /api/v1/loads", s.listLoads)
 	h("POST /api/v1/loads", s.startLoad)
 	h("GET /api/v1/loads/{id}", s.getLoad)

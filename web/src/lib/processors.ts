@@ -107,7 +107,7 @@ export function changed(it: PreviewItem): string[] {
 }
 
 // AttrChange is one attribute that a draft adds, changes or removes.
-export interface AttrChange {
+interface AttrChange {
   key: string; // "resource.<key>" for a resource attribute
   before?: unknown;
   after?: unknown;

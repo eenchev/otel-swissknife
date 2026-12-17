@@ -1,7 +1,7 @@
 # UI sign-in: protect the UI and the API when you open them outside localhost.
 #
 # Browsers sign in with OpenID Connect. Scripts and curl use basic auth.
-# The health endpoints (/livez, /healthz, /readyz) and /metrics stay open.
+# The health endpoints (/livez, /readyz) and /metrics stay open.
 #
 # To start:
 #   export OSK_ADMIN_PASSWORD=change-me OSK_SESSION_SECRET=$(openssl rand -hex 32) OIDC_CLIENT_SECRET=...

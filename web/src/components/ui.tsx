@@ -78,9 +78,9 @@ export function Headers({ headers }: { headers: Record<string, string> }): JSX.E
   );
 }
 
-export type Theme = "auto" | "light" | "dark";
+type Theme = "auto" | "light" | "dark";
 
-export function applyTheme(t: Theme): void {
+function applyTheme(t: Theme): void {
   if (t === "auto") {
     localStorage.removeItem("osk-theme");
     delete document.documentElement.dataset.theme;

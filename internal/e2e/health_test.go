@@ -64,7 +64,7 @@ func TestHealthEndpoints(t *testing.T) {
 		fwd.Close()
 	})
 
-	for _, path := range []string{"/livez", "/healthz"} {
+	for _, path := range []string{"/livez"} {
 		if code, _ := probe(t, ts.URL+path); code != http.StatusOK {
 			t.Fatalf("%s = %d, want 200", path, code)
 		}

@@ -62,7 +62,7 @@ const FIXED_VALUES: Record<string, string[]> = {
 const TYPE_FIELDS = ["type", "kind", "metric.type", "severity"];
 
 // valuesFor suggests values for a rule's field from what has been seen.
-export function valuesFor(field: string, meta: Meta | null, attrs: AttrStats | null): string[] {
+function valuesFor(field: string, meta: Meta | null, attrs: AttrStats | null): string[] {
   if (!attrs || !meta) {
     return [];
   }

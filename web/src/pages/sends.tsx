@@ -6,7 +6,7 @@ import { Headers, Pill } from "../components/ui";
 import { fmtBytes, fmtTime, prettyJSON } from "../lib/format";
 import type { Attempt, SendResult } from "../lib/types";
 
-export function summaryPills(attempts: Attempt[]): JSX.Element[] {
+function summaryPills(attempts: Attempt[]): JSX.Element[] {
   const counts: Record<string, number> = {};
   for (const a of attempts) {
     counts[a.state] = (counts[a.state] ?? 0) + 1;
@@ -119,7 +119,7 @@ function Reproduce({ cmd }: { cmd: string }): JSX.Element {
   );
 }
 
-export function SendDetail({ r }: { r: SendResult }): JSX.Element {
+function SendDetail({ r }: { r: SendResult }): JSX.Element {
   const [showBody, setShowBody] = useState(false);
   return (
     <div>

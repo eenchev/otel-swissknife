@@ -60,7 +60,7 @@ export interface AttrStats {
   item: AttrStat[];
 }
 
-export interface Listener {
+interface Listener {
   listen: string;
   max_request_mib: number;
   disabled?: boolean;
@@ -155,7 +155,7 @@ export interface Histogram {
   p99: number;
 }
 
-export interface DestHistograms {
+interface DestHistograms {
   latency_seconds: Histogram;
   payload_bytes: Histogram;
   batch_items: Histogram;
@@ -296,7 +296,7 @@ export interface SendResult {
   body: string;
 }
 
-export interface DiffLine {
+interface DiffLine {
   op: " " | "+" | "-";
   text: string;
 }

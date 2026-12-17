@@ -8,7 +8,7 @@ import (
 )
 
 // duplicateRoutes are the routes of the duplicate detector.
-func (s *Server) duplicateRoutes(h func(string, func(*http.Request) (any, error))) {
+func (s *Server) duplicateRoutes(h route) {
 	h("GET /api/v1/duplicates", s.duplicates)
 	h("DELETE /api/v1/duplicates", s.resetDuplicates)
 	h("PUT /api/v1/duplicates/settings", s.autosaved(s.updateDuplicates))

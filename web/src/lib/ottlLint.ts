@@ -5,7 +5,7 @@ import type { Mark } from "../components/lintEditor";
 import { api } from "./api";
 import { useDebounced } from "./hooks";
 
-export interface ExprDiag {
+interface ExprDiag {
   index: number;
   severity: "error" | "warning";
   message: string;

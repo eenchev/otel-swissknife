@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 
 import { message } from "./api";
 
-export type Poll<T> = [data: T | null, error: string | null, reload: () => void];
+type Poll<T> = [data: T | null, error: string | null, reload: () => void];
 
 // usePoll calls fn now and every `ms` while `active`; deps restart it.
 export function usePoll<T>(

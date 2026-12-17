@@ -2,7 +2,7 @@
 import type { Signal } from "./types";
 
 // A load run of the load generator (POST /api/v1/loads).
-export interface LoadSpec {
+interface LoadSpec {
   signal: Signal;
   route: "direct" | "proxy";
   target?: { destination: string };

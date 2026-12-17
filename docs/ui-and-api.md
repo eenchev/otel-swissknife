@@ -29,7 +29,7 @@ REST API in `/api/v1`, with JSON:
 - `GET /stats/overview`, `GET /stats/{signal}?window=5m` (time series), `GET /stats/destinations`
 - `GET/POST/DELETE /captures`, `POST /captures/{id}/pause|resume|clear`
 - `GET /captures/{id}/items?cursor=&q=&limit=`, `GET /captures/{id}/items/{itemId}`
-- `GET /captures/{id}/traces/{traceId}` (the assembled trace)
+- `GET /traces/{traceId}` (the items of a trace from the live tails and all captures)
 - `GET /captures/{id}/export` (OTLP JSON)
 - `GET /tail/{signal}` (SSE stream of live items), `GET /stats/stream` (SSE of stats each second)
 - `GET /config` (the effective configuration, with secrets hidden)

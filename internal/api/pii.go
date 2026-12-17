@@ -7,7 +7,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/pii"
 )
 
-func (s *Server) piiRoutes(h func(string, func(*http.Request) (any, error))) {
+func (s *Server) piiRoutes(h route) {
 	h("GET /api/v1/pii/{signal}", s.piiFindings)
 	h("DELETE /api/v1/pii/{signal}", s.resetPII)
 	h("POST /api/v1/pii/redact", s.autosaved(s.redactPII))

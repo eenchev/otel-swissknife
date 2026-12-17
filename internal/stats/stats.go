@@ -23,12 +23,11 @@ const (
 // Registry holds the statistics of every signal.
 type Registry struct {
 	signals map[model.Signal]*Signal
-	started time.Time
 }
 
 // NewRegistry creates an empty registry.
 func NewRegistry() *Registry {
-	r := &Registry{signals: map[model.Signal]*Signal{}, started: time.Now()}
+	r := &Registry{signals: map[model.Signal]*Signal{}}
 	for _, s := range model.AllSignals {
 		r.signals[s] = newSignal(s)
 	}
@@ -37,9 +36,6 @@ func NewRegistry() *Registry {
 
 // Get returns the statistics of one signal.
 func (r *Registry) Get(s model.Signal) *Signal { return r.signals[s] }
-
-// Started is when the registry was created (or last reset).
-func (r *Registry) Started() time.Time { return r.started }
 
 type bucket struct {
 	sec      int64

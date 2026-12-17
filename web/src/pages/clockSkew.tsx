@@ -9,7 +9,7 @@ import { ago, fmtNum } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
 
-export interface SkewSource {
+interface SkewSource {
   signal: Signal;
   service: string;
   status: "ok" | "ahead" | "late";

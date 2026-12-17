@@ -26,9 +26,7 @@ type readiness struct {
 
 func (s *Server) healthRoutes(mux *http.ServeMux) {
 	live := func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) }
-	// /healthz is kept as an alias of /livez for existing probes.
 	mux.HandleFunc("GET /livez", live)
-	mux.HandleFunc("GET /healthz", live)
 	mux.HandleFunc("GET /readyz", s.readyz)
 }
 

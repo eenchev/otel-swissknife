@@ -13,7 +13,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/otlpjson"
 )
 
-func (s *Server) composeRoutes(h func(string, func(*http.Request) (any, error))) {
+func (s *Server) composeRoutes(h route) {
 	h("GET /api/v1/compose/templates", func(*http.Request) (any, error) { return compose.TemplateKinds, nil })
 	h("GET /api/v1/compose/template", s.template)
 	h("POST /api/v1/compose/from-capture", s.fromCapture)
