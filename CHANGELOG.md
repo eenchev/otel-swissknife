@@ -99,6 +99,10 @@ follow when they have lines.
   Empty states are one short sentence.
 - In the demo, the message about writes links the README on GitHub.
 
+- Phones and tablets: an open item or request covers the screen, with
+  **← Back to the list**. The top bar wraps up to 900 px wide and scrolls away
+  on a phone. The Insights lenses are one row that scrolls. On touch screens,
+  the controls are at least 40 px high. No page scrolls sideways at 375 px.
 - Chart: the README has a **Receiver authentication** section (tokens from a
   Secret, TLS from mounted files, CORS). The install notes warn when the OTLP
   receivers have no tokens and no mTLS, and show `https` for an HTTP receiver

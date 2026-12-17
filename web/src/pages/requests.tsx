@@ -2,6 +2,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { DetailPane } from "../components/detailPane";
 import { ErrorBanner, Headers, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtBytes, fmtNum, fmtTime } from "../lib/format";
@@ -130,7 +131,13 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
         <ErrorBanner text={err} />
         <RequestTable reqs={reqs} open={open} setOpen={setOpen} />
       </div>
-      <div class="card detail" tabIndex={0} role="region" aria-label="Request detail">
+      <DetailPane
+        open={sel !== undefined}
+        onClose={() => {
+          setOpen(null);
+        }}
+        label="Request detail"
+      >
         {sel ? (
           <RequestDetail r={sel} />
         ) : (
@@ -138,7 +145,7 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
             Select a request to see its headers and what every destination answered.
           </div>
         )}
-      </div>
+      </DetailPane>
     </div>
   );
 }
