@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,17 +32,15 @@ func New(cfg Config, version string) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{cfg: cfg, api: api, metrics: newMetrics(version)}
+	tools, err := selectTools(allTools(), cfg.Tools, cfg.ReadOnly)
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{cfg: cfg, api: api, metrics: newMetrics(version), tools: tools}
 	s.mcp = mcp.NewServer(&mcp.Implementation{
 		Name: "otel-swissknife", Title: "OTEL SwissKnife", Version: version,
 		Description: "Inspect and troubleshoot the OTLP traffic of an otel-swissknife proxy.",
-	}, &mcp.ServerOptions{Instructions: instructions(cfg.ReadOnly)})
-	s.tools = append(s.tools, readTools...)
-	s.tools = append(s.tools, moreReadTools...)
-	if !cfg.ReadOnly {
-		s.tools = append(s.tools, writeTools...)
-		s.tools = append(s.tools, moreWriteTools...)
-	}
+	}, &mcp.ServerOptions{Instructions: instructions(!slices.ContainsFunc(tools, func(t tool) bool { return t.write }))})
 	for _, t := range s.tools {
 		mcp.AddTool(s.mcp, mcpTool(t), s.handler(t))
 	}

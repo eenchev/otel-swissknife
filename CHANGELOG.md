@@ -11,6 +11,13 @@ follow when they have lines.
 
 ### What changed for you
 
+- MCP: choose the tools at the start with `tools.allow` and `tools.deny`
+  (tool names or groups such as `read`, `write`, `destructive`, `capture`,
+  `config`), the flags `--tools-allow` and `--tools-deny`, or the environment
+  variables `OSK_MCP_TOOLS_ALLOW` and `OSK_MCP_TOOLS_DENY`. `--list-tools`
+  shows the tools and their groups.
+- Chart: `mcp.tools.allow` and `mcp.tools.deny` choose the tools of the MCP
+  sidecar.
 - MCP: new tools for the Composer (`list_compose_templates`,
   `get_compose_template`, `compose_from_capture`, `list_compose_results`), the
   filter fields of a signal (`get_signal_meta`), one metric's cardinality

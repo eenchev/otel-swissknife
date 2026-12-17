@@ -133,6 +133,9 @@ kubectl create secret generic mcp-tokens --from-literal=token="$(openssl rand -h
 mcp:
   enabled: true
   readOnly: true            # false: also the tools that change the proxy
+  tools:                    # optional: only some tools
+    allow: [capture, stats]
+    deny: [destructive]
   tokensSecret:
     name: mcp-tokens
     keys: [token]
@@ -145,6 +148,7 @@ The chart writes the MCP config to the ConfigMap `<release>-otel-swissknife-mcp`
 | `mcp.enabled` | `false` | Adds the MCP server container and the `mcp` Service port. |
 | `mcp.image.*` | `ghcr.io/eenchev/otel-swissknife-mcp`, chart `appVersion` | |
 | `mcp.readOnly` | `true` | Only the tools that read. |
+| `mcp.tools.allow`, `.deny` | `[]` | Tool names or groups to keep and to remove (see [Choose the tools](../../docs/mcp.md#choose-the-tools)). Empty `allow`: all tools. |
 | `mcp.tokensSecret.name`, `.keys` | `""`, `[token]` | The Secret with the bearer tokens of the MCP clients. It is mounted in `/secrets/mcp-tokens`. |
 | `mcp.proxyAuth.username`, `.passwordSecret` | `""` | Basic auth to the proxy. The password Secret is mounted in `/secrets/mcp-proxy-auth`. |
 | `mcp.proxyTLS.*` | off | TLS and mTLS to the proxy: a Secret with `ca.crt`, `tls.crt` and `tls.key`, mounted in `/secrets/mcp-proxy-tls`. |

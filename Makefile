@@ -107,6 +107,10 @@ helm-test:
 	@# The MCP sidecar needs tokens or noAuth.
 	! helm template test $(CHART) --set mcp.enabled=true > /dev/null 2>&1
 	helm template test $(CHART) --set mcp.enabled=true --set mcp.noAuth=true > /dev/null
+	@# mcp.tools goes to the MCP config only when set.
+	! helm template test $(CHART) --set mcp.enabled=true --set mcp.noAuth=true | grep -q 'allow:'
+	helm template test $(CHART) --set mcp.enabled=true --set mcp.noAuth=true \
+		--set 'mcp.tools.allow={capture,stats}' | grep -q -- '- capture'
 	@# ui.tls with client certificates: TCP probes.
 	helm template test $(CHART) --set config.ui.tls.cert_file=/c --set config.ui.tls.key_file=/k \
 		--set config.ui.tls.client_ca_file=/ca | grep -q 'tcpSocket'

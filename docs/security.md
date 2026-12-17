@@ -94,6 +94,7 @@ Each stream can use up to 70 MiB. Thus the receiver opens at most `receivers.arr
 - On a loopback address, the MCP server refuses a `Host` that is not a loopback name (DNS rebinding).
 - Browser requests from other web pages get 403.
 - `read_only: true` removes the tools that change the proxy.
+- `tools.allow` and `tools.deny` keep only the tools that an agent needs, for example `deny: [destructive, network]`. See [Choose the tools](mcp.md#choose-the-tools).
 - The MCP server can use basic auth and mTLS to the proxy. See [MCP server](mcp.md).
 
 ## Checks in CI
