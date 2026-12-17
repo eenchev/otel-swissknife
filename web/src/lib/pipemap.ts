@@ -7,7 +7,7 @@ export interface MapFlow {
   service: string;
   namespace?: string;
   sdk?: string;
-  agent?: string;
+  agent?: string | undefined;
   peer?: string;
   transport: string;
   items: number;
@@ -61,8 +61,7 @@ export function serviceOf(f: MapFlow): string {
 }
 
 export function senderOf(f: MapFlow): string {
-  const agent = f.agent ? f.agent : "unknown agent";
-  return [agent, f.peer].filter(Boolean).join(" @ ");
+  return [f.agent ?? "unknown agent", f.peer].filter(Boolean).join(" @ ");
 }
 
 type NodeRef = Pick<MapNode, "id" | "label" | "hint">;

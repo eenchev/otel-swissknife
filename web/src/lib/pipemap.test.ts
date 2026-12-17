@@ -25,7 +25,7 @@ const rep: MapReport = {
       ...flow,
       signal: "logs",
       service: "",
-      agent: "",
+      agent: undefined,
       peer: "",
       transport: "http/protobuf",
       items: 1,
@@ -60,7 +60,7 @@ describe("pipemap", () => {
     expect(serviceOf(flow)).toBe("shop/checkout");
     expect(serviceOf({ ...flow, namespace: "", service: "" })).toBe("(no service.name)");
     expect(senderOf(flow)).toBe("otelcol/0.110.0 @ 10.0.0.5");
-    expect(senderOf({ ...flow, agent: "", peer: "" })).toBe("unknown agent");
+    expect(senderOf({ ...flow, agent: undefined, peer: "" })).toBe("unknown agent");
   });
 
   it("builds the columns and edges", () => {
