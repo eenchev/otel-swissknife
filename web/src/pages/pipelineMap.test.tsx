@@ -51,6 +51,13 @@ describe("PipelineMap", () => {
     expect(screen.getByText("tempo")).toBeTruthy();
     expect(screen.getByText("3.30")).toBeTruthy();
     expect(screen.getByText(/3 items of flows not listed/)).toBeTruthy();
+    // A click on a box shows only its flows; a second click shows all.
+    fireEvent.click(screen.getByRole("button", { name: "tempo (failing)" }));
+    expect(screen.getByText(/Only the flows through/)).toBeTruthy();
+    expect(screen.getByText("3.30")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "checkout" }));
+    fireEvent.click(screen.getByRole("button", { name: "checkout" }));
+    expect(screen.getByText(/Click a box/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Signal"), { target: { value: "traces" } });
     await vi.waitFor(() => {
       expect(calls.some((c) => c.url.includes("/map?signal=traces"))).toBe(true);
