@@ -141,7 +141,8 @@ Read tools (always available):
 | `get_capture_bundle` | A capture as one bundle, with stats and with sensitive values masked (see [Capture bundles](bundles.md)). |
 | `get_trace` | All spans of one trace, with the related logs. |
 | `get_profile_functions` | The functions of the captured profiles of one sample type, with the self and total values (see [Profiles](profiles.md)). |
-| `get_cardinality`, `get_checks` | Metric cardinality, and the problems that the schema and limit checks found. |
+| `get_cardinality`, `get_cardinality_metric`, `get_checks` | Metric cardinality, the attributes and top values of one metric, and the problems that the schema and limit checks found. |
+| `get_signal_meta` | The fields, operators and item types that a capture filter of a signal can use. Read it before `create_capture`. |
 | `simulate_tail_sampling` | Run Collector tail_sampling policies on captured traces (see [Tail-sampling simulator](tail-sampling.md)). |
 | `preview_span_metrics` | The calls, errors and duration percentiles that the Collector spanmetrics connector makes from captured spans, with the series count and the connector YAML (see [Span-metrics preview](span-metrics.md)). |
 | `get_sampling` | The head and tail sampling of the forwarded traces (see [Sampling](sampling.md)). |
@@ -153,7 +154,10 @@ Read tools (always available):
 | `get_pii_findings` | The personal data and secrets that the scanner found (see [PII scanner](pii.md)). |
 | `get_limits` | The backend limits that the checks use (see [Backend limits](limits.md)). |
 | `get_processors`, `preview_processors` | The OTTL transforms and filters, and a test of draft steps on captured items. |
-| `get_settings`, `get_config_file`, `list_replays` | Settings, config file status and replays. |
+| `get_settings`, `get_config_file`, `get_live_config` | Settings, config file status, and the config that runs now (YAML, secrets redacted). |
+| `list_replays`, `get_replay`, `list_loads`, `get_load` | The replays and the load tests, and the state of one run. |
+| `list_compose_templates`, `get_compose_template`, `compose_from_capture`, `list_compose_results` | The Composer: OTLP/JSON from a template or from captured items, to change and give to `send_otlp`, and the results of the newest sends (see [Resend and composer](resend-and-composer.md)). |
+| `get_readiness` | If the proxy accepts OTLP (`/readyz`): `ready`, the reason, and the state of each receiver. |
 | `get_config_file_redacted` | The config file as `save_config` writes it, with the secrets redacted. |
 | `get_collector_config` | An OpenTelemetry Collector config made from the live settings, with notes and lint findings (see [Collector config generator](collector-config-generator.md)). |
 | `lint_collector_config`, `lint_ottl` | Check a Collector config or OTTL (see [Collector config lint](collector-lint.md)). |
@@ -165,7 +169,7 @@ Write tools (not available when `read_only: true`):
 |---|---|
 | `create_capture`, `update_capture`, `capture_action`, `delete_capture` | Make, change, pause, resume, clear and delete captures. |
 | `import_capture_bundle` | Add a capture bundle as a new paused capture. |
-| `add_blackhole`, `update_destination`, `destination_action`, `delete_destination` | Add a black hole, change the settings of a destination, enable, disable or remove it. The endpoint and the credentials cannot change (see [Config reload](config-reload.md)). |
+| `add_blackhole`, `update_destination`, `destination_action`, `delete_destination` | Add a black hole, change the settings of a destination (for example the retry times, or the routing and the DNS interval of a load-balancing destination), enable, disable or remove it. The endpoint and the credentials cannot change (see [Config reload](config-reload.md)). |
 | `update_receiver` | Change the settings of a receiver (request size, Arrow streams, CORS). |
 | `receiver_action` | Enable or disable a receiver. |
 | `set_processors` | Replace the OTTL transforms and filters. |
@@ -178,10 +182,11 @@ Write tools (not available when `read_only: true`):
 | `redact_pii`, `reset_pii` | Add a redact step for a PII finding, and forget the PII rows. |
 | `set_limits` | Replace the backend limits (see [Backend limits](limits.md)). |
 | `update_settings`, `reset_stats` | Change the settings, and set the counters of a signal to zero. |
-| `start_load`, `stop_load` | Start and stop a load test of a composed request (see [Load generator](load-generator.md)). `list_loads` (a read tool) shows the runs. |
+| `start_load`, `stop_load` | Start and stop a load test of a composed request (see [Load generator](load-generator.md)). |
 | `start_replay`, `stop_replay` | Replay a capture to a configured destination (see [Record and replay](replay.md)). |
 | `send_otlp` | Send a composed OTLP request to a configured destination. |
-| `reload_config`, `save_config` | Reload or save the config file. |
+| `reload_config`, `save_config`, `set_config_autosave` | Reload or save the config file, and turn `config.autosave` on or off. |
+| `reset_cardinality`, `reset_checks`, `reset_requests` | Forget the cardinality data, the check findings of a signal, and the request records of a signal. |
 
 The tools have MCP annotations. Read tools are `readOnlyHint`. Tools that remove data or stop a flow are `destructiveHint`. Tools that connect to systems outside the proxy are `openWorldHint`. A client can ask the user before it calls such a tool.
 

@@ -42,8 +42,13 @@ type apiError struct {
 func (e *apiError) Error() string { return fmt.Sprintf("the proxy answered %d: %s", e.Status, e.Msg) }
 
 // do calls the API at path (below /api/v1) and returns the JSON answer.
-func (c *client) do(ctx context.Context, method, path string, q url.Values, body any) (json.RawMessage, error) {
-	u := c.base + "/api/v1" + path
+func (c *client) do(ctx context.Context, method, path string, body any) (json.RawMessage, error) {
+	return c.send(ctx, method, "/api/v1"+path, nil, body, false)
+}
+
+// newRequest makes the request, with the JSON body and the proxy's credentials.
+func (c *client) newRequest(ctx context.Context, method, path string, q url.Values, body any) (*http.Request, error) {
+	u := c.base + path
 	if len(q) > 0 {
 		u += "?" + q.Encode()
 	}
@@ -65,6 +70,18 @@ func (c *client) do(ctx context.Context, method, path string, q url.Values, body
 	if c.user != "" {
 		req.SetBasicAuth(c.user, c.pass)
 	}
+	return req, nil
+}
+
+// send calls path (from the root of the proxy). With anyStatus, a JSON
+// answer with an error status is the answer, not an error.
+func (c *client) send(
+	ctx context.Context, method, path string, q url.Values, body any, anyStatus bool,
+) (json.RawMessage, error) {
+	req, err := c.newRequest(ctx, method, path, q, body)
+	if err != nil {
+		return nil, err
+	}
 	res, err := c.http.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("the proxy at %s does not answer: %w", c.base, err)
@@ -77,7 +94,7 @@ func (c *client) do(ctx context.Context, method, path string, q url.Values, body
 	if len(raw) > maxResponse {
 		return nil, fmt.Errorf("the answer is larger than %d MiB: use a smaller limit or a filter", maxResponse>>20)
 	}
-	if res.StatusCode >= http.StatusBadRequest {
+	if res.StatusCode >= http.StatusBadRequest && (!anyStatus || !json.Valid(raw)) {
 		var e struct {
 			Error string `json:"error"`
 		}

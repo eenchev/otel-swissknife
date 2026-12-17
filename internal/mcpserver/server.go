@@ -37,8 +37,10 @@ func New(cfg Config, version string) (*Server, error) {
 		Description: "Inspect and troubleshoot the OTLP traffic of an otel-swissknife proxy.",
 	}, &mcp.ServerOptions{Instructions: instructions(cfg.ReadOnly)})
 	s.tools = append(s.tools, readTools...)
+	s.tools = append(s.tools, moreReadTools...)
 	if !cfg.ReadOnly {
 		s.tools = append(s.tools, writeTools...)
+		s.tools = append(s.tools, moreWriteTools...)
 	}
 	for _, t := range s.tools {
 		mcp.AddTool(s.mcp, mcpTool(t), s.handler(t))
@@ -111,7 +113,10 @@ func (s *Server) call(ctx context.Context, t tool, args map[string]any) (json.Ra
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.api.do(ctx, t.method, path, q, body)
+	if !t.root {
+		path = "/api/v1" + path
+	}
+	out, err := s.api.send(ctx, t.method, path, q, body, t.root)
 	if err != nil || t.pick == nil {
 		return out, err
 	}

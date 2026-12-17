@@ -1,0 +1,105 @@
+package mcpserver
+
+import "net/http"
+
+// More tools: the Composer helpers, the filter fields of a signal, run
+// status, the live config, readiness and the resets of the analyses.
+
+// allTools are the read and the write tools.
+func allTools() []tool {
+	out := append([]tool{}, readTools...)
+	out = append(out, moreReadTools...)
+	out = append(out, writeTools...)
+	return append(out, moreWriteTools...)
+}
+
+var moreReadTools = []tool{
+	{
+		name: "get_signal_meta", title: "Filter fields of a signal", method: http.MethodGet, path: "/meta/{signal}",
+		desc: "The fields, the operators and the item types that a capture filter of a signal can use. Read it " +
+			"before create_capture, to write match rules that the proxy accepts.",
+		params: []param{signalParam()},
+	},
+	{
+		name: "get_cardinality_metric", title: "Cardinality of one metric", method: http.MethodGet,
+		path: "/cardinality/metric",
+		desc: "The attributes of one metric, with the distinct values and the top values of each. Use it after " +
+			"get_cardinality to find the label that makes the most series.",
+		params: []param{{name: "name", typ: tString, in: inQuery, required: true, desc: "The metric name."}},
+	},
+	{
+		name: "list_compose_templates", title: "Composer templates", method: http.MethodGet,
+		path: "/compose/templates",
+		desc: "The OTLP templates of each signal that get_compose_template gives, by kind.",
+	},
+	{
+		name: "get_compose_template", title: "Composer template", method: http.MethodGet, path: "/compose/template",
+		desc: "An OTLP/JSON request from a template, ready to change and give to send_otlp or start_load.",
+		params: []param{
+			{name: argSignal, typ: tString, in: inQuery, enum: signals, required: true, desc: descSignal},
+			{name: argKind, typ: tString, in: inQuery, desc: "The template kind, from list_compose_templates."},
+		},
+	},
+	{
+		name: "compose_from_capture", title: "OTLP from captured items", method: http.MethodPost,
+		path: "/compose/from-capture",
+		desc: "Captured items as one OTLP/JSON request, ready to change and give to send_otlp. Give seqs, a " +
+			"trace_id, or all.",
+		params: []param{
+			{name: argCapture, typ: tString, in: inBody, required: true, desc: "The capture id, such as tail-traces."},
+			{name: "seqs", typ: tArray, in: inBody, desc: "The sequence numbers of the items."},
+			{name: "trace_id", typ: tString, in: inBody, desc: "All captured items of this trace."},
+			{name: "all", typ: tBool, in: inBody, desc: "All items of the capture."},
+		},
+	},
+	{
+		name: "list_compose_results", title: "Composer results", method: http.MethodGet, path: "/compose/results",
+		desc: "The newest sends of send_otlp and of the UI Composer, with the answer of the destination and the " +
+			"counters of the custom steps.",
+	},
+	{
+		name: "get_load", title: "Load test", method: http.MethodGet, path: "/loads/{id}",
+		desc:   "One load test: state, sent requests, errors, actual rate and latency.",
+		params: []param{idParam("The load run id, from start_load or list_loads.")},
+	},
+	{
+		name: "get_replay", title: "Replay", method: http.MethodGet, path: "/replays/{id}",
+		desc:   "One replay: state, pass, sent items and errors.",
+		params: []param{idParam("The replay id, from start_replay or list_replays.")},
+	},
+	{
+		name: "get_live_config", title: "Live config", method: http.MethodGet, path: "/config",
+		desc: "The config that runs now, with the UI changes, as YAML. Secret values are redacted. Compare " +
+			"with get_config_file_redacted to see what the file has.",
+	},
+	{
+		name: "get_readiness", title: "Readiness", method: http.MethodGet, path: "/readyz", root: true,
+		desc: "If the proxy accepts OTLP: ready is true when every enabled receiver listens. reason tells what " +
+			"is wrong, and receivers gives the state of each receiver.",
+	},
+}
+
+var moreWriteTools = []tool{
+	{
+		name: "set_config_autosave", title: "Turn autosave on or off", write: true,
+		method: http.MethodPut, path: "/config/autosave",
+		desc: "Turn config.autosave on or off. When on, each change in the UI or by a tool is written to the " +
+			"config file at once.",
+		params: []param{{name: "enabled", typ: tBool, in: inBody, required: true, desc: "true turns autosave on."}},
+	},
+	{
+		name: "reset_cardinality", title: "Reset cardinality", write: true, destructive: true,
+		method: http.MethodDelete, path: "/cardinality",
+		desc: "Forget the series and the attribute values that the cardinality explorer counted.",
+	},
+	{
+		name: "reset_checks", title: "Reset check findings", write: true, destructive: true,
+		method: http.MethodDelete, path: "/checks/{signal}",
+		desc: "Forget the schema and limit findings of a signal.", params: []param{signalParam()},
+	},
+	{
+		name: "reset_requests", title: "Reset request records", write: true, destructive: true,
+		method: http.MethodDelete, path: "/requests/{signal}",
+		desc: "Forget the recent export requests of a signal.", params: []param{signalParam()},
+	},
+}
