@@ -12,22 +12,19 @@ import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { ConfigFile, ReceiverStatus } from "../lib/types";
 
-export function Settings({ live }: { live: boolean }): JSX.Element {
+// Receivers are the receiver cards, and the receivers that are off.
+export function Receivers({ live }: { live: boolean }): JSX.Element {
   const [data, err, reload] = usePoll(
     () => api<{ receivers: ReceiverStatus[] }>("/receivers"),
     [],
     3000,
     live,
   );
-  const [opamp] = usePoll(() => api<OpAMPAgents>("/opamp/agents"), [], 5000, live);
   if (!data) {
     return <Loading />;
   }
   const on = data.receivers.filter(configured);
   const off = data.receivers.filter((r) => !configured(r)).map((r) => r.kind);
-  if (opamp && !opamp.enabled) {
-    off.push("opamp");
-  }
   return (
     <div class="stack">
       <ErrorBanner text={err} />
@@ -39,10 +36,25 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
             <ReceiverCard key={r.kind} r={r} onDone={reload} />
           ),
         )}
-        {opamp?.enabled && <OpAMPCard rep={opamp} />}
       </div>
       <OffReceivers kinds={off} />
-      <ConfigFileCard live={live} onReloaded={reload} />
+    </div>
+  );
+}
+
+// Settings are the OpAMP server and the config file. The receivers are on
+// the Pipeline page.
+export function Settings({ live }: { live: boolean }): JSX.Element {
+  const [opamp] = usePoll(() => api<OpAMPAgents>("/opamp/agents"), [], 5000, live);
+  return (
+    <div class="stack">
+      {opamp?.enabled ? <OpAMPCard rep={opamp} /> : <OffReceivers kinds={opamp ? ["opamp"] : []} />}
+      <ConfigFileCard
+        live={live}
+        onReloaded={() => {
+          location.reload();
+        }}
+      />
     </div>
   );
 }

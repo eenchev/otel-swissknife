@@ -273,9 +273,12 @@ function KafkaDestFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
 }
 
 // SendFields are the batching and the fault injection, for every type.
+// They are rarely used, so they are in a closed Advanced section, open when
+// one of them is set.
 function SendFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
   return (
-    <>
+    <details class="advanced" open={Boolean(f.batch ?? f.faults)}>
+      <summary>Advanced: batching and fault injection</summary>
       <BatchFields
         batch={f.batch}
         onChange={(batch) => {
@@ -288,6 +291,6 @@ function SendFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
           set({ faults });
         }}
       />
-    </>
+    </details>
   );
 }

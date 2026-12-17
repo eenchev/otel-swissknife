@@ -37,7 +37,7 @@ describe("offItem", () => {
 describe("OffReceivers", () => {
   it("lists what is off in one card", () => {
     render(<OffReceivers kinds={["jaeger_binary", "opamp"]} />);
-    expect(screen.getByText("Not in the config file")).toBeTruthy();
+    expect(screen.getByText("Off in the config file (2)")).toBeTruthy();
     expect(screen.getByText("receivers.jaeger_binary.listen: 0.0.0.0:6832")).toBeTruthy();
     expect(screen.getByText("OpAMP server")).toBeTruthy();
     expect(screen.getAllByText("off")).toHaveLength(2);

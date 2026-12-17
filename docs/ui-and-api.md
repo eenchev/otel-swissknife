@@ -13,14 +13,17 @@ The **sidebar** on the left has all pages. On a narrow screen, the ☰ button op
 | | **Insights** | The analyses as lenses: **Checks** (with the backend limits), **Clock skew**, **Duplicates**, **PII**, **Cardinality** (metrics), **OTel Arrow** (only when Arrow is in the config) and **Compare**. The lenses that found something are first, with a count. See [checks](checks.md), [backend limits](limits.md), [clock-skew detector](clock-skew.md), [duplicate detector](duplicates.md), [PII scanner](pii.md), [cardinality explorer](cardinality.md), [OTel Arrow](arrow.md) and [capture diff](capture-diff.md). |
 | | **Tail sampling**, **Span metrics** (traces) | See [tail-sampling simulator](tail-sampling.md), [sampling](sampling.md) and [span-metrics preview](span-metrics.md). |
 | | **Functions** (profiles) | The hot functions of the captured profiles. See [profiles](profiles.md). |
-| Tools | **Send** | Make and send custom OTLP requests, and the [load generator](load-generator.md). See [edit, resend and compose](resend-and-composer.md). |
-| | **Transforms** | OTTL transforms and filters, with a test on captured items. See [transforms and filters](transforms-and-filters.md). |
+| Tools | **Send** | One editor with three modes: **Send once**, **Resend** (a captured item) and **Load generator**. See [edit, resend and compose](resend-and-composer.md) and [load generator](load-generator.md). |
 | | **Collector** | The live settings as a Collector config. The editor checks the text while you type. See [Collector config generator](collector-config-generator.md) and [collector config lint](collector-lint.md). |
-| Configure | **Destinations** | The answer mode, the destinations, their health and stats, the connection test and fault injection |
+| Configure | **Pipeline** | The flow of the data in four stages: **Receivers** → **Transforms** → **Sampling** → **Destinations**. Each stage shows its state. Click a stage to edit it. Sampling opens the tail-sampling view of traces. See [transforms and filters](transforms-and-filters.md) and [forwarding](forwarding.md). The old links `#/destinations` and `#/processors` open their stage. |
 | | **Agents** | Only when the OpAMP server is on. See [OpAMP agents](opamp.md). |
-| | **Settings** | The receivers, the state of the OpAMP server, and the config file (diff, save, reload, autosave, download with the secrets redacted) |
+| | **Settings** | The state of the OpAMP server, and the config file (diff, save, reload, autosave, download with the secrets redacted) |
 
 In **Items**, select items with the checkboxes. A bar shows the actions on the selected items: **Edit & resend** and **Export JSONL**. Drag the handle between the list and the item detail to change the width of the detail. The arrow keys also change it, and a double-click sets the default width. The browser keeps the width.
+
+The features that the config file does not turn on are in a closed section, **Off in the config file**. The rarely used fields of a destination (batching and fault injection) are in a closed **Advanced** section. The section is open when one of the fields has a value.
+
+Charts: when the pointer is on a chart, all charts of the page show a dotted line at the same time. Only the chart under the pointer shows the value.
 
 A panel has one primary action. The other actions are in its **⋯** menu, for example Pause, Clear, Export JSONL, Export bundle, Edit & resend all, Replay and Delete of a capture.
 

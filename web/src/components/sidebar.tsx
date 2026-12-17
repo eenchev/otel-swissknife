@@ -32,13 +32,12 @@ export function viewsOf(s: Signal): View[] {
 
 const TOOLS: View[] = [
   { key: "composer", label: "Send" },
-  { key: "processors", label: "Transforms" },
   { key: "collector", label: "Collector" },
 ];
 
 function configure(f: Features): View[] {
   return [
-    { key: "destinations", label: "Destinations" },
+    { key: "pipeline", label: "Pipeline" },
     ...(f.opamp ? [{ key: "agents", label: "Agents" }] : []),
     { key: "settings", label: "Settings" },
   ];

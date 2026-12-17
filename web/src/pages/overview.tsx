@@ -78,7 +78,7 @@ function Receivers({ receivers }: { receivers: ReceiverStatus[] }): JSX.Element 
     <div class="card flush">
       <div class="head">
         <h2>Receivers</h2>
-        <a href="#/settings">Manage</a>
+        <a href="#/pipeline?stage=receivers">Manage</a>
       </div>
       <table>
         <tbody>
@@ -117,7 +117,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
       {data.destinations.length === 0 && (
         <Banner>
           No destinations configured: received data is inspected and then dropped (sink mode).{" "}
-          <a href="#/destinations">Add a destination</a>.
+          <a href="#/pipeline?stage=destinations">Add a destination</a>.
         </Banner>
       )}
       {data.inspection.dropped > 0 && (
@@ -140,7 +140,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
               <span class="hint">
                 response mode: <b>{data.mode}</b>
               </span>
-              <a href="#/destinations">Manage</a>
+              <a href="#/pipeline?stage=destinations">Manage</a>
             </span>
           </div>
           <DestTable dests={data.destinations} />

@@ -10,9 +10,8 @@ import { type Signal, isSignal } from "./lib/types";
 import { Agents } from "./pages/agents";
 import { CollectorConfigPage } from "./pages/collectorConfig";
 import { Composer } from "./pages/composer";
-import { Destinations } from "./pages/destinations";
 import { Overview } from "./pages/overview";
-import { Processors } from "./pages/processors";
+import { Pipeline, stageOf } from "./pages/pipeline";
 import { Settings } from "./pages/settings";
 import { SignalPage, tabOf } from "./pages/signal";
 import { TracePage } from "./pages/trace";
@@ -27,12 +26,10 @@ function Page(props: { page: string; query: URLSearchParams; live: boolean }): J
       return <TracePage query={query} live={live} />;
     case "composer":
       return <Composer live={live} />;
-    case "processors":
-      return <Processors live={live} />;
+    case "pipeline":
+      return <Pipeline stage={stageOf(query.get("stage"))} live={live} />;
     case "collector":
       return <CollectorConfigPage />;
-    case "destinations":
-      return <Destinations live={live} />;
     case "agents":
       return <Agents live={live} />;
     case "settings":
@@ -40,6 +37,25 @@ function Page(props: { page: string; query: URLSearchParams; live: boolean }): J
     default:
       return <Overview live={live} />;
   }
+}
+
+// OLD maps the pages that moved: the Map page is on the Overview page, the
+// Collector page lints, and the Pipeline page has the destinations and the
+// transforms.
+const OLD: Record<string, [string, string?]> = {
+  "": ["overview"],
+  map: ["overview"],
+  lint: ["collector"],
+  destinations: ["pipeline", "destinations"],
+  processors: ["pipeline", "transforms"],
+};
+
+export function route(name: string, query: URLSearchParams): [string, URLSearchParams] {
+  const [page, stage] = OLD[name] ?? [name];
+  if (stage) {
+    query.set("stage", stage);
+  }
+  return [page, query];
 }
 
 // lastSignal is the signal of the sidebar on the pages of no signal.
@@ -61,8 +77,7 @@ export function App(): JSX.Element {
   const name = path.replace(/^\//, "");
   // The old Map page is part of the Overview page, and the Collector page
   // lints, as the old Lint page did.
-  const page = name === "" || name === "map" ? "overview" : name === "lint" ? "collector" : name;
-  const query = new URLSearchParams(qs);
+  const [page, query] = route(name, new URLSearchParams(qs));
   const signal = lastSignal(page);
   const tab = isSignal(page) ? tabOf(page, query.get("tab")) : "";
   return (
