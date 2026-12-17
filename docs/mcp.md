@@ -35,7 +35,7 @@ An example client configuration for stdio:
 }
 ```
 
-The flags `--listen`, `--proxy-url` and `--read-only` replace the values of the config file. `--version` shows the version.
+The flags `--listen`, `--proxy-url`, `--read-only`, `--tools-allow` and `--tools-deny` replace the values of the config file. `--list-tools` shows the tools that the configuration keeps, and their groups. `--version` shows the version.
 
 ## Configuration
 
@@ -45,6 +45,9 @@ All fields are optional. The values below are the defaults. Every value can be a
 listen: 127.0.0.1:8090     # the HTTP address
 path: /mcp                 # the MCP endpoint
 read_only: false           # true: no tools that change the proxy
+tools:                     # see "Choose the tools"
+  allow: []                # keep only these tools or groups (empty: all)
+  deny: []                 # then remove these tools or groups
 proxy:
   url: http://127.0.0.1:8080   # the UI and API address of the proxy
   username: ""                 # basic auth of the proxy (ui.auth.basic)
@@ -69,6 +72,49 @@ metrics:
 ```
 
 The example [`examples/mcp/mcp.yaml`](../examples/mcp/mcp.yaml) is a sidecar configuration.
+
+## Choose the tools
+
+The MCP server selects its tools at the start. An agent sees only these tools. Use this to give an agent only the tools for its task.
+
+- `tools.allow`: The server keeps only these tools. An empty list keeps all tools.
+- `tools.deny`: The server then removes these tools.
+- `read_only: true`: The server also removes the group `write`.
+
+Each entry is the name of a tool or the name of a group. Each tool is in one area group and in one or more kind groups.
+
+| Group | Tools |
+|---|---|
+| `read` | The tools that do not change the proxy. |
+| `write` | The tools that change the proxy. |
+| `destructive` | The write tools that remove data or stop a flow. |
+| `network` | The tools that connect to systems outside the proxy. |
+| `stats` | Statistics, request records, filter fields and readiness. |
+| `capture` | Captures, captured items, traces, profiles and span metrics. |
+| `pipeline` | Receivers, destinations and the pipeline map. |
+| `analysis` | Cardinality, checks, clock skew, duplicates, OTel Arrow sizes and PII. |
+| `processing` | Transforms and filters, forwarding sampling and backend limits. |
+| `config` | Settings, the config file, the Collector config, lint and the API schema. |
+| `send` | The Composer, replays and load tests. |
+| `opamp` | The OpAMP agents. |
+
+The server does not start when an entry is not a tool or a group, or when no tool is left.
+
+Example: only captures and statistics, without the tools that remove data:
+
+```yaml
+tools:
+  allow: [capture, stats]
+  deny: [destructive]
+```
+
+The flags `--tools-allow` and `--tools-deny` and the environment variables `OSK_MCP_TOOLS_ALLOW` and `OSK_MCP_TOOLS_DENY` replace the lists of the config file. They are comma-separated lists. A flag replaces its environment variable.
+
+```bash
+otel-swissknife-mcp --stdio --tools-allow capture,stats --tools-deny destructive --list-tools
+```
+
+To see all tools with their groups, run `otel-swissknife-mcp --list-tools` without a config file.
 
 ## Authentication
 
@@ -163,7 +209,7 @@ Read tools (always available):
 | `lint_collector_config`, `lint_ottl` | Check a Collector config or OTTL (see [Collector config lint](collector-lint.md)). |
 | `test_destination` | Check the connection to a destination (see [Connection test](connection-test.md)). |
 
-Write tools (not available when `read_only: true`):
+Write tools (not available when `read_only: true`, or when `tools.deny` contains `write`):
 
 | Tool | Function |
 |---|---|

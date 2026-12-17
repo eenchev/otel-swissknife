@@ -139,6 +139,9 @@ files that the chart mounts, never values.
 {{- $auth := dict "tokens" $tokens -}}
 {{- if $m.noAuth }}{{ $_ := set $auth "no_auth" true }}{{ end -}}
 {{- $cfg := dict "listen" (printf "0.0.0.0:%v" $m.port) "path" $m.path "read_only" $m.readOnly "proxy" $proxy "auth" $auth "metrics" (dict "path" $m.metrics.path "disabled" $m.metrics.disabled) -}}
+{{- if or $m.tools.allow $m.tools.deny -}}
+{{- $_ := set $cfg "tools" (dict "allow" $m.tools.allow "deny" $m.tools.deny) -}}
+{{- end -}}
 {{- with $m.tls.secret -}}
 {{- $stls := dict "cert_file" (printf "/secrets/mcp-tls/%s" $m.tls.certKey) "key_file" (printf "/secrets/mcp-tls/%s" $m.tls.keyKey) -}}
 {{- if $m.tls.clientCAKey -}}

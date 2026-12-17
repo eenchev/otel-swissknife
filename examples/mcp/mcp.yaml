@@ -4,6 +4,11 @@ listen: 0.0.0.0:8090
 path: /mcp
 # true: only the read tools (no changes to the proxy).
 read_only: false
+# Choose the tools by name or group (docs/mcp.md, "Choose the tools").
+# Empty allow: all tools. Deny removes tools after allow.
+tools:
+  allow: [capture, stats, pipeline, get_overview]
+  deny: [destructive]
 proxy:
   # In a pod, the containers share 127.0.0.1.
   url: https://127.0.0.1:8080

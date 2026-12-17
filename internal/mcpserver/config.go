@@ -29,6 +29,8 @@ type Config struct {
 	Proxy Proxy `yaml:"proxy"`
 	// ReadOnly removes every tool that changes the proxy.
 	ReadOnly bool `yaml:"read_only"`
+	// Tools chooses the tools by name or group, with allow and deny lists.
+	Tools Tools `yaml:"tools"`
 	// Auth is the authentication of MCP clients.
 	Auth Auth `yaml:"auth"`
 	// Metrics is the Prometheus endpoint of the MCP server's own metrics.
@@ -121,6 +123,9 @@ func (c *Config) Validate(stdio bool) error {
 	}
 	if t := c.Proxy.TLS; (t.CertFile == "") != (t.KeyFile == "") {
 		return errors.New("proxy.tls: give both cert_file and key_file, or neither")
+	}
+	if _, err := selectTools(allTools(), c.Tools, c.ReadOnly); err != nil {
+		return err
 	}
 	if stdio {
 		return nil

@@ -256,6 +256,14 @@ mcp:
   # true: only the tools that read. false: also the tools that change the
   # proxy (captures, destinations, processors, replays).
   readOnly: true
+  # Choose the tools by name or by group (docs/mcp.md, "Choose the tools").
+  # Groups: read, write, destructive, network, stats, capture, pipeline,
+  # analysis, processing, config, send, opamp. allow: keep only these
+  # (empty: all). deny: then remove these. Example: allow [capture, stats],
+  # deny [destructive].
+  tools:
+    allow: []
+    deny: []
   # Bearer tokens of the MCP clients: an existing Secret, one token (16 or
   # more characters) in each key that `keys` names. Make it with, for example:
   #   kubectl create secret generic mcp-tokens --from-literal=token=$(openssl rand -hex 24)

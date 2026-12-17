@@ -22,6 +22,12 @@ import (
 
 var version = "dev"
 
+// The environment variables of the tool lists. The flags replace them.
+const (
+	envAllow = "OSK_MCP_TOOLS_ALLOW"
+	envDeny  = "OSK_MCP_TOOLS_DENY"
+)
+
 func main() {
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "otel-swissknife-mcp:", err)
@@ -36,6 +42,10 @@ func run(args []string) error {
 	listen := fs.String("listen", "", "HTTP listen address (default "+mcpserver.DefaultListen+")")
 	proxy := fs.String("proxy-url", "", "the otel-swissknife UI address (default "+mcpserver.DefaultProxy+")")
 	readOnly := fs.Bool("read-only", false, "remove the tools that change the proxy")
+	allow := fs.String("tools-allow", os.Getenv(envAllow),
+		"keep only these tools or groups, comma-separated (env "+envAllow+")")
+	deny := fs.String("tools-deny", os.Getenv(envDeny), "remove these tools or groups, comma-separated (env "+envDeny+")")
+	listTools := fs.Bool("list-tools", false, "print the tools that the config keeps, with their groups, and stop")
 	showVersion := fs.Bool("version", false, "print the version")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -55,6 +65,15 @@ func run(args []string) error {
 		cfg.Proxy.URL = *proxy
 	}
 	cfg.ReadOnly = cfg.ReadOnly || *readOnly
+	if l := mcpserver.SplitList(*allow); l != nil {
+		cfg.Tools.Allow = l
+	}
+	if l := mcpserver.SplitList(*deny); l != nil {
+		cfg.Tools.Deny = l
+	}
+	if *listTools {
+		return printTools(cfg)
+	}
 	if err := cfg.Validate(*stdio); err != nil {
 		return err
 	}
@@ -70,6 +89,17 @@ func run(args []string) error {
 		return srv.RunStdio(ctx)
 	}
 	return serve(ctx, cfg, srv)
+}
+
+func printTools(cfg mcpserver.Config) error {
+	lines, err := mcpserver.ToolList(cfg)
+	if err != nil {
+		return err
+	}
+	for _, l := range lines {
+		fmt.Println(l)
+	}
+	return nil
 }
 
 func serve(ctx context.Context, cfg mcpserver.Config, srv *mcpserver.Server) error {

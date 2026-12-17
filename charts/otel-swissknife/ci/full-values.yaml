@@ -74,6 +74,9 @@ opamp:
 mcp:
   enabled: true
   readOnly: false
+  tools:
+    allow: [capture, stats, get_overview]
+    deny: [destructive]
   tokensSecret:
     name: mcp-tokens
     keys: [token]
