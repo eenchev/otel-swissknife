@@ -115,3 +115,15 @@ func TestCookieSecure(t *testing.T) {
 		t.Errorf("cookie %+v", c)
 	}
 }
+
+func TestOffAnswersMeWithNoContent(t *testing.T) {
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
+	h := Off(next)
+	for path, want := range map[string]int{"/auth/me": http.StatusNoContent, "/api/v1/stats": http.StatusTeapot} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
+		if rec.Code != want {
+			t.Errorf("%s: got %d, want %d", path, rec.Code, want)
+		}
+	}
+}

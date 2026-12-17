@@ -272,6 +272,8 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 			return err
 		}
 		handler = guard.Wrap(handler)
+	} else {
+		handler = auth.Off(handler)
 	}
 	handler = api.Protect(handler, srv.UI)
 	a.ui = &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}

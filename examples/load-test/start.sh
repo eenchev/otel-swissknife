@@ -3,7 +3,7 @@
 # destination, with new trace and span ids in each request.
 set -eu
 UI=${UI:-http://127.0.0.1:8080}
-otlp=$(curl -fsS "$UI/api/v1/compose/template?signal=traces" | sed 's/^{"otlp":\(.*\)}$/\1/')
+otlp=$(curl -fsS "$UI/api/v1/compose/template?signal=traces" | sed -E 's/.*"otlp":("([^"\\]|\\.)*").*/\1/')
 curl -fsS -X POST "$UI/api/v1/loads" -H 'Content-Type: application/json' -d "{
   \"signal\": \"traces\", \"otlp\": $otlp,
   \"route\": \"direct\", \"target\": {\"destination\": \"collector\"},
