@@ -24,7 +24,7 @@ The proxy examines each item on the inspection workers. The check does not slow 
 
 The detector remembers the hashes for `window`. An item with a hash that is in memory is a **duplicate**. The detector keeps the first time of a hash: a duplicate does not make the time longer.
 
-The detector remembers a maximum of `max_items` hashes. When the memory is full, it forgets the oldest hashes before their window ends. The tab then shows the number of hashes that it forgot early. Each hash uses approximately 60 bytes, so 200000 hashes use approximately 12 MiB.
+The detector remembers a maximum of `max_items` hashes. When the memory is full, it forgets the oldest hashes before their window ends. The lens then shows the number of hashes that it forgot early. Each hash uses approximately 60 bytes, so 200000 hashes use approximately 12 MiB.
 
 The proxy keeps one row for each signal and service, with the number of items and duplicates. **Same request** counts the duplicates that were in the same request as the first item: this usually is an SDK or batch problem. Duplicates in a later request usually come from retries or from two exporters. Each signal keeps a maximum of 500 rows.
 
@@ -32,7 +32,7 @@ A metric that has the same value at the same time from the same resource is a du
 
 ## UI
 
-Open the **Duplicates** tab of a signal page. The table shows the services with the most duplicates first, with the ratio of duplicates to items and an example name. Change the window and the maximum of items, and click **Apply**. Click **Clear** to forget the hashes and the rows. To keep the settings after a restart, save the config file in **Settings**.
+Open **Insights** on a signal page and select the **Duplicates** lens. The table shows the services with the most duplicates first, with the ratio of duplicates to items and an example name. Change the window and the maximum of items, and click **Apply**. Click **Clear** to forget the hashes and the rows. To keep the settings after a restart, save the config file in **Settings**.
 
 ## Configuration
 

@@ -33,7 +33,7 @@ At most 4 runs can run at the same time. The proxy keeps the last 20 runs.
 - **A configured destination** (route `direct`): The load generator sends to the destination directly, with its address and credentials. You cannot give an address that is not in the configuration file (see [Config reload and endpoint lock](config-reload.md)).
 - **The proxy pipeline** (route `proxy`): The requests go through the pipeline like received data. The proxy counts them, applies the transforms and the sampling, and sends them to all destinations. The receiver statistics show them with the transport `loadgen`.
 
-Each request has the header `x-otel-swissknife-resend: loadgen`. Thus another otel-swissknife does not capture the load.
+Each request has the header `x-otel-swissknife-resend: loadgen`. Thus another OTEL SwissKnife does not capture the load.
 
 ## API
 

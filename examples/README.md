@@ -20,8 +20,9 @@
 | [limits](limits/config.yaml) | Flags data over the limits of Grafana Mimir and Loki before they reject it. |
 | [storage](storage/config.yaml) | Keeps captures across restarts in an S3-compatible bucket, with retention caps. |
 | [mcp](mcp/mcp.yaml) | The MCP server as a sidecar, with bearer tokens, basic auth and mTLS to the proxy. [config.yaml](mcp/config.yaml) is the proxy side, with HTTPS and mTLS on the UI. |
+| [receiver-auth](receiver-auth/config.yaml) | Requires a bearer token, TLS and mTLS on the OTLP receivers, and allows browser apps of one origin (CORS). |
 | [ui-auth](ui-auth/config.yaml) | Protects the UI and the API with OpenID Connect sign-in and basic auth. |
-| [docker-compose](docker-compose/compose.yaml) | Full demonstration: telemetrygen sends data through otel-swissknife to an OpenTelemetry Collector. Prometheus and Grafana show the self-metrics dashboards. |
+| [docker-compose](docker-compose/compose.yaml) | Full demonstration: telemetrygen sends data through OTEL SwissKnife to an OpenTelemetry Collector. Prometheus and Grafana show the self-metrics dashboards. |
 | [kubernetes](kubernetes/values.yaml) | Helm values for one instance in front of a collector, for a troubleshooting session. Uses a Secret and a persistent volume. |
 | [config.yaml](config.yaml) | All configuration sections in one file. Use it as a reference. |
 

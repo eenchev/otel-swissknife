@@ -1,5 +1,5 @@
 # OpAMP supervisor config: the supervisor starts the Collector and connects
-# to otel-swissknife for it. Then the Agents page can send a remote config
+# to OTEL SwissKnife for it. Then the Agents page can send a remote config
 # and a restart. Tested with opampsupervisor 0.167.0. See docs/opamp.md.
 #
 # The supervisor image has no Collector. Build one with both:

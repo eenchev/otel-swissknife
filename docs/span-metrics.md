@@ -61,7 +61,7 @@ Below the table is the connector YAML. It has only the settings that are not the
 ## UI
 
 1. Open **Traces**.
-2. Click the **Span metrics** tab.
+2. Click **Span metrics** in the sidebar.
 3. Select a capture or the live tail. Optionally, set **From** and **To**.
 4. Change the settings.
 5. Click **Preview**.

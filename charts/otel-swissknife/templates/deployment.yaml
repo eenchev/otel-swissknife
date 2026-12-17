@@ -11,7 +11,7 @@ spec:
   {{- if hasKey .Values "replicaCount" }}
   {{- fail "replicaCount is not supported: otel-swissknife always runs one replica (see the chart README)" }}
   {{- end }}
-  # One replica only: otel-swissknife is a troubleshooting tool, not a
+  # One replica only: OTEL SwissKnife is a troubleshooting tool, not a
   # distributed component. Each replica would have its own captures and stats.
   replicas: 1
   {{- if .Values.persistence.enabled }}

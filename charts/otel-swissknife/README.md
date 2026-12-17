@@ -6,9 +6,9 @@ See the UI with synthetic data in the [live demo](https://otel-swissknife.evgeni
 
 ## One replica only
 
-otel-swissknife is a tool for tests and troubleshooting. It is not a distributed production component. The chart always runs one replica, and you cannot change this. Each replica has its own captures, stats and UI, and the replicas do not share data. If you set `replicaCount`, the chart stops with an error.
+OTEL SwissKnife is a tool for tests and troubleshooting. It is not a distributed production component. The chart always runs one replica, and you cannot change this. Each replica has its own captures, stats and UI, and the replicas do not share data. If you set `replicaCount`, the chart stops with an error.
 
-Do not put otel-swissknife in the production path of your telemetry for a long time. Put it in the flow while you troubleshoot, then remove it.
+Do not put OTEL SwissKnife in the production path of your telemetry for a long time. Put it in the flow while you troubleshoot, then remove it.
 
 ## Install
 
@@ -118,6 +118,30 @@ config:
 ```
 
 All files are read-only. Do not mount files below `/etc/otel-swissknife`, because the configuration is there. For other volume types, use `extraVolumes` and `extraVolumeMounts`.
+
+## Receiver authentication
+
+By default, every pod that can reach the Service can send OTLP data. To require a bearer token, TLS or mTLS on the OTLP receivers, put them in `config.receivers` ([docs/receiver-auth.md](../../docs/receiver-auth.md)). Keep the token in a Secret, and the certificates in a mounted Secret. The chart sets only the listen addresses, so these settings stay.
+
+```yaml
+config:
+  receivers:
+    grpc:
+      tokens: ["${env:OTLP_TOKEN}"]
+      tls: { cert_file: /secrets/otlp-tls/tls.crt, key_file: /secrets/otlp-tls/tls.key }
+    http:
+      tokens: ["${env:OTLP_TOKEN}"]
+      tls: { cert_file: /secrets/otlp-tls/tls.crt, key_file: /secrets/otlp-tls/tls.key }
+      cors: { allowed_origins: ["https://app.example.com"] }
+extraEnv:
+  - name: OTLP_TOKEN
+    valueFrom:
+      secretKeyRef: { name: otlp-token, key: token }
+mountFiles:
+  - { name: otlp-tls, secret: otlp-tls, mountPath: /secrets/otlp-tls }
+```
+
+The exporters then send `Authorization: Bearer <token>`. The probes use the UI port, thus they do not change. You can change CORS later in the UI. The tokens and TLS come only from the config.
 
 ## MCP server sidecar
 

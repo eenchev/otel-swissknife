@@ -1,4 +1,4 @@
-# otel-swissknife configuration for the Docker Compose demonstration (compose.yaml).
+# OTEL SwissKnife configuration for the Docker Compose demonstration (compose.yaml).
 
 receivers:
   grpc: { listen: 0.0.0.0:4317 }

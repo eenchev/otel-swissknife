@@ -1,9 +1,19 @@
-otel-swissknife is running as {{ include "otel-swissknife.fullname" . }} in {{ .Release.Namespace }}.
+{{- $r := .Values.config.receivers | default dict }}
+{{- $g := $r.grpc | default dict }}
+{{- $h := $r.http | default dict }}
+OTEL SwissKnife is running as {{ include "otel-swissknife.fullname" . }} in {{ .Release.Namespace }}.
 
 Point your OTLP exporters at it instead of their backend:
 
   gRPC: {{ include "otel-swissknife.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.otlpGrpcPort }}
-  HTTP: http://{{ include "otel-swissknife.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.otlpHttpPort }}
+  HTTP: http{{ if $h.tls }}s{{ end }}://{{ include "otel-swissknife.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.otlpHttpPort }}
+
+{{- if not (or $g.tokens $h.tokens ($g.tls | default dict).client_ca_file ($h.tls | default dict).client_ca_file) }}
+
+The OTLP receivers have no authentication: every pod that can reach the
+Service can send data. To add bearer tokens or mTLS, see "Receiver
+authentication" in the chart README.
+{{- end }}
 
 Open the web UI:
 {{- if .Values.ingress.enabled }}

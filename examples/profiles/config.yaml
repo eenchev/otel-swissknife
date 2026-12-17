@@ -1,4 +1,4 @@
-# Profiles: otel-swissknife receives OTLP profiles (the development
+# Profiles: OTEL SwissKnife receives OTLP profiles (the development
 # signal) and sends them to a backend that accepts profiles.
 #
 #   profilers ──> otel-swissknife ──> backend (for example a Collector with

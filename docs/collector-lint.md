@@ -35,7 +35,7 @@ The OTTL check uses the same OTTL parser as the Transforms and filters of the pr
 
 ## Transforms editor
 
-The editor of the **Transforms** tab uses the same underlines. Each line that does not parse in the selected signal and context has a red underline, before you save the step.
+The editor of the **Transforms** stage of the **Pipeline** page uses the same underlines. Each line that does not parse in the selected signal and context has a red underline, before you save the step.
 
 ## API
 

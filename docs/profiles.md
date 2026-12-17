@@ -1,6 +1,6 @@
 # Profiles
 
-otel-swissknife receives, forwards and captures OTLP **profiles**. Profiles is the fourth OTLP signal. It is still in development. The protocol version is `v1development`.
+OTEL SwissKnife receives, forwards and captures OTLP **profiles**. Profiles is the fourth OTLP signal. It is still in development. The protocol version is `v1development`.
 
 A profile is a set of samples of one sample type, for example `cpu` in `nanoseconds` or `alloc_space` in `bytes`. Each sample has a call stack and a value. The strings, functions, locations, stacks and attributes of all profiles of one request are in one shared **dictionary**.
 
@@ -34,7 +34,7 @@ destinations:
 
 ## Capture and filter
 
-The **Profiles** page has the same tabs as the other signals, and a **Functions** tab. The live tail has the id `tail-profiles`.
+The **Profiles** page has the same views as the other signals, and a **Functions** view. The live tail has the id `tail-profiles`.
 
 A profile item has these filter fields, in addition to `service`, `type`, `scope.name`, `scope.version`, `resource.<key>`, `scope.attributes.<key>` and `attributes.<key>`:
 
@@ -65,7 +65,7 @@ The item detail shows the sample type, the period, the number of samples, the su
 
 ## Functions
 
-The **Functions** tab adds up the functions of the profiles in the live tail, for one sample type:
+The **Functions** view adds up the functions of the profiles in the live tail, for one sample type:
 
 - **Self** is the value of the samples where the function is the leaf frame.
 - **Total** is the value of the samples that have the function anywhere in the stack.

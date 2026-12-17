@@ -26,7 +26,7 @@ Each signal keeps a maximum of 500 rows. The proxy only counts the items of more
 
 ## UI
 
-Open the **Clock skew** tab of a signal page. The table shows the most suspect services first. The newest, average and oldest offsets show "ahead" for a time in the future and "old" for a time in the past. Change the thresholds and click **Apply**. Click **Clear** to forget the rows. To keep the thresholds after a restart, save the config file in **Settings**.
+Open **Insights** on a signal page and select the **Clock skew** lens. The table shows the most suspect services first. The newest, average and oldest offsets show "ahead" for a time in the future and "old" for a time in the past. Change the thresholds and click **Apply**. Click **Clear** to forget the rows. To keep the thresholds after a restart, save the config file in **Settings**.
 
 ## Configuration
 

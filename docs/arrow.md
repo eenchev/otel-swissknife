@@ -13,7 +13,7 @@ Both parts are off by default. For each Arrow batch, the proxy counts the Arrow 
 
 The proxy uses OTLP protobuf bytes in all its other parts. The Arrow code is only in the package `internal/arrow`. Only this package uses the Collector `pdata` types, because the OTel Arrow library needs them.
 
-- The receiver decodes each Arrow batch into OTLP export requests. Each request goes through the usual path: stats, checks, captures, transforms and the destinations. The Requests tab shows the transport `arrow`.
+- The receiver decodes each Arrow batch into OTLP export requests. Each request goes through the usual path: stats, checks, captures, transforms and the destinations. The **Requests** view shows the transport `arrow`.
 - The destination changes each OTLP export request into one Arrow batch. It sends the batch on the stream of the signal and waits for the batch status.
 - Each stream has its own Arrow dictionaries. The first batches of a stream also carry the schemas and the dictionaries. Thus the size ratio gets better on a long stream.
 
@@ -36,7 +36,7 @@ receivers:
 - A batch that does not decode gets the status `INVALID_ARGUMENT`. The stream stays open.
 - `max_streams` is the limit of open streams of all signals (default 32, `-1`: no limit). Each stream can use up to 70 MiB of memory. A new stream over the limit gets the status `RESOURCE_EXHAUSTED` after 1 second. The wait stops a client that tries again at once from a busy loop. A Collector opens `arrow.num_streams` streams for each signal of its `otelarrow` exporter. Set `max_streams` to at least the sum of the streams of all your clients. Over the limit, the exporter retries its exports, and a signal can get no stream for some time.
 
-The listen address comes from the configuration file or from the flag `--arrow-listen`. The flag `--arrow-max-streams` sets `max_streams`. In the UI (**Settings**), you can enable and disable the receiver and change the maximum request size and the stream limit. The OTel Arrow tab shows the open streams, the limit and the refused streams.
+The listen address comes from the configuration file or from the flag `--arrow-listen`. The flag `--arrow-max-streams` sets `max_streams`. In the UI (**Pipeline**, **Receivers** stage), you can enable and disable the receiver and change the maximum request size and the stream limit. The OTel Arrow tab shows the open streams, the limit and the refused streams.
 
 In Kubernetes, set `arrow.enabled: true` in the values of the Helm chart (and `arrow.maxStreams` for the stream limit). The chart then opens port 4319 in the pod and in the Service (`ports.arrow`, `service.arrowPort`).
 
@@ -74,7 +74,7 @@ OTel Arrow has no [profiles](profiles.md). The default signals of an Arrow desti
 
 ## Payload sizes
 
-Open a signal page and select the **OTel Arrow** tab. The table shows one row for the receiver and one row for each Arrow destination:
+Open **Insights** on a signal page and select the **OTel Arrow** lens. The table shows one row for the receiver and one row for each Arrow destination:
 
 | Column | Meaning |
 |---|---|

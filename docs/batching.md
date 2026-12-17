@@ -52,7 +52,7 @@ In `primary` mode, the client waits for the answer of the primary destination. W
 
 The proxy keeps the answer of each backend for the batch that each request went into:
 
-- **Request records** (the Requests tab of each signal, `GET /api/v1/requests/{signal}`, MCP `list_requests`): The answer of each destination has a `batch` field with the batch ID, the number of requests, the items and the bytes of the batch.
+- **Request records** (the **Requests** view of each signal, `GET /api/v1/requests/{signal}`, MCP `list_requests`): The answer of each destination has a `batch` field with the batch ID, the number of requests, the items and the bytes of the batch.
 - **Captured items** (item details, `GET /api/v1/captures/{id}/items`, MCP `get_capture_items`): Each item has its request, with the answer of each destination and its batch.
 - **Trace view** (`#/trace`, `GET /api/v1/traces/{traceId}`, MCP `get_trace`): Select a span to see the answer of each backend and the batch of its request.
 - **Recent batches** (Destinations > Batches, `GET /api/v1/destinations/{name}/batches`, MCP `get_destination_batches`): The last 100 batches of a destination, newest first. Each batch shows its ID, the signal, the number of requests and items, the bytes, the IDs of the requests in it, and the answer of the backend.

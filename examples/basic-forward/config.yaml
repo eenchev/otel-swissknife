@@ -1,4 +1,4 @@
-# Basic forward: otel-swissknife is between your exporters and one backend.
+# Basic forward: OTEL SwissKnife is between your exporters and one backend.
 #
 #   exporters ──OTLP──> otel-swissknife ──OTLP──> collector:4317
 #

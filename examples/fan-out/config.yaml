@@ -1,4 +1,4 @@
-# Fan-out: otel-swissknife sends the same data to a primary backend and to mirrors.
+# Fan-out: OTEL SwissKnife sends the same data to a primary backend and to mirrors.
 #
 #                                  ┌──> prod-collector:4317   (primary)
 #   exporters ──> otel-swissknife ─┼──> https://vendor/otlp   (mirror)
@@ -32,7 +32,7 @@ destinations:
     endpoint: https://otlp.vendor.example.com/otlp
     protocol: http/protobuf
     headers:
-      # otel-swissknife reads this value from the environment at start.
+      # OTEL SwissKnife reads this value from the environment at start.
       api-key: ${env:VENDOR_API_KEY}
     retry: { initial: 1s, max: 30s, max_elapsed: 5m }
     # Optional: compress the requests and send them in batches, to use

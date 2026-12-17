@@ -10,7 +10,7 @@ Backends reject data that is too large. For example, a backend can reject a requ
 
 1. You set the limits of your backend in the `limits` section of the config, or in the UI.
 2. The proxy examines each request and each item on the inspection workers. The check does not slow down the forwarding.
-3. The proxy shows each problem in the **Checks** tab of each signal page, with the level **limit**. The row shows the largest size or count that the proxy saw.
+3. The proxy shows each problem in the **Checks** lens of **Insights** on each signal page, with the level **limit**. The row shows the largest size or count that the proxy saw.
 4. The self-metric `otel_swissknife_limit_violations_total{signal, rule}` counts the problems.
 
 The proxy does not change or drop the data. It only shows the problems. To remove or shorten the data, use [Transforms and filters](transforms-and-filters.md).
@@ -60,7 +60,7 @@ limits:
 
 ## UI
 
-The **Checks** tab of each signal page has a **Backend limits** form. Type a value and click **Apply**. The proxy uses the new limits for the next data. To keep the limits after a restart, save the config file in **Settings**, or turn on `config.autosave`. A reload of the config file (SIGHUP or the reload endpoint) sets the limits of the file again.
+The **Checks** lens of **Insights** on each signal page has a **Backend limits** form. Type a value and click **Apply**. The proxy uses the new limits for the next data. To keep the limits after a restart, save the config file in **Settings**, or turn on `config.autosave`. A reload of the config file (SIGHUP or the reload endpoint) sets the limits of the file again.
 
 ## API
 

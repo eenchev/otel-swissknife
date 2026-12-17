@@ -1,4 +1,4 @@
-# Example otel-swissknife config. Every field is optional; see docs/configuration.md.
+# Example OTEL SwissKnife config. Every field is optional; see docs/configuration.md.
 receivers:
   grpc: { listen: 0.0.0.0:4317 }
   http: { listen: 0.0.0.0:4318, max_request_mib: 16 }

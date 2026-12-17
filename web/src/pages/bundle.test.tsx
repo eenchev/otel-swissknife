@@ -25,7 +25,7 @@ describe("bundles", () => {
       redacted: true,
       masked: 4,
     });
-    expect(t).toContain("otel-swissknife 0.0.3");
+    expect(t).toContain("OTEL SwissKnife 0.0.3");
     expect(t).toContain("4 values masked");
     expect(importedText({ bundled: "2026-12-17T10:00:00Z", redacted: false, masked: 0 })).toContain(
       "not redacted",

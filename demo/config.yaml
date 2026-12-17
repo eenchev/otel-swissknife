@@ -3,8 +3,8 @@
 #   - the receivers listen only on 127.0.0.1 inside the container;
 #   - all destinations are black holes;
 #   - the container has no internet access.
-# The Worker is the only way in: it lets through only the UI and the API
-# calls of demo/src/policy.ts.
+# The public demo is a recording of this proxy (docs/demo.md): visitors
+# never reach the proxy.
 
 receivers:
   grpc: { listen: 127.0.0.1:4317 }
@@ -22,6 +22,9 @@ destinations:
   # A second backend that fails some sends, to show retries and errors.
   - name: vendor
     type: blackhole
+    retry: { initial: 1s, max: 10s, max_elapsed: 1m }
+    compression: gzip
+    batch: { enabled: true, timeout: 500ms }
     faults: { error_percent: 5, error_code: unavailable, partial_percent: 5, partial_rejected: 1 }
 
 processors:

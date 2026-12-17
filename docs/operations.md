@@ -46,4 +46,4 @@ Metrics:
 
 Feedback loop:
 
-- The OTLP export of the own logs and metrics has the header `x-otel-swissknife-resend: self`. An otel-swissknife that receives this header only counts the request. It does not forward or capture it. Thus you can send the own telemetry to the proxy itself, and there is no loop.
+- The OTLP export of the own logs and metrics has the header `x-otel-swissknife-resend: self`. An OTEL SwissKnife that receives this header only counts the request. It does not forward or capture it. Thus you can send the own telemetry to the proxy itself, and there is no loop.
