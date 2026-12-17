@@ -9,6 +9,7 @@ import { describeFilter, describeSampling } from "../lib/filters";
 import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
+import { ExportBundle, ImportBundle, importedText } from "./bundle";
 import { CaptureForm } from "./captureForm";
 
 const ITEM_NOUN: Record<Signal, string> = {
@@ -52,12 +53,15 @@ function summary(c: CaptureInfo, signal: Signal): string {
 interface HeaderProps {
   cur: CaptureInfo;
   signal: Signal;
-  act: (action: string) => void;
+  reload: () => void;
   onEdit: () => void;
   onDeleted: () => void;
 }
 
-function CaptureHeader({ cur, signal, act, onEdit, onDeleted }: HeaderProps): JSX.Element {
+function CaptureHeader({ cur, signal, reload, onEdit, onDeleted }: HeaderProps): JSX.Element {
+  const act = (action: string): void => {
+    void api(`/captures/${cur.id}/${action}`, { method: "POST" }).then(reload);
+  };
   const [replaying, setReplaying] = useState(false);
   const remove = async (): Promise<void> => {
     if (confirm("Delete capture " + cur.name + "?")) {
@@ -72,6 +76,7 @@ function CaptureHeader({ cur, signal, act, onEdit, onDeleted }: HeaderProps): JS
           <div>
             <h3>{cur.name}</h3>
             <div class="hint">{summary(cur, signal)}</div>
+            {cur.imported && <div class="hint">{importedText(cur.imported)}</div>}
           </div>
           <div class="inline">
             <button
@@ -91,6 +96,7 @@ function CaptureHeader({ cur, signal, act, onEdit, onDeleted }: HeaderProps): JS
             <a class="btn" href={`/api/v1/captures/${cur.id}/export`}>
               Export JSONL
             </a>
+            <ExportBundle id={cur.id} />
             <button
               title="Newest 1000 items as one request"
               onClick={() => void openInComposer({ capture: cur.id, all: true })}
@@ -128,9 +134,11 @@ function CaptureHeader({ cur, signal, act, onEdit, onDeleted }: HeaderProps): JS
 }
 
 function CaptureList(props: {
+  signal: Signal;
   list: CaptureInfo[];
   cur: CaptureInfo | undefined;
   onPick: (id: string) => void;
+  onImported: (id: string) => void;
   onNew: () => void;
 }): JSX.Element {
   return (
@@ -147,9 +155,12 @@ function CaptureList(props: {
           />
         ))}
       </div>
-      <button class="primary" onClick={props.onNew}>
-        + New capture filter
-      </button>
+      <div class="inline">
+        <ImportBundle signal={props.signal} onImported={props.onImported} />
+        <button class="primary" onClick={props.onNew}>
+          + New capture filter
+        </button>
+      </div>
     </div>
   );
 }
@@ -195,18 +206,18 @@ export function Captures(props: {
   }, [initial, tail]);
   const list = caps?.captures ?? [];
   const cur = list.find((c) => c.id === sel) ?? list[0];
-  const act = (action: string): void => {
-    if (cur) {
-      void api(`/captures/${cur.id}/${action}`, { method: "POST" }).then(reload);
-    }
-  };
   return (
     <div class="stack">
       <ErrorBanner text={err} />
       <CaptureList
+        signal={signal}
         list={list}
         cur={cur}
         onPick={setSel}
+        onImported={(id) => {
+          setSel(id);
+          reload();
+        }}
         onNew={() => {
           setEditing("new");
         }}
@@ -229,7 +240,7 @@ export function Captures(props: {
         <CaptureHeader
           cur={cur}
           signal={signal}
-          act={act}
+          reload={reload}
           onEdit={() => {
             setEditing(cur);
           }}

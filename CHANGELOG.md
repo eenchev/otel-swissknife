@@ -33,6 +33,14 @@ follow when they have lines.
   Capture filters have `function`, `sample_type` and other profile fields.
   The API has `GET /api/v1/profiles/functions` and the MCP server has
   `get_profile_functions`. See [docs/profiles.md](docs/profiles.md).
+- Capture bundles: **Export bundle** downloads one JSON file with the
+  items of a capture, its filter, its counters and stats, with sensitive
+  values masked (secret keys, e-mails, tokens, IP addresses and more).
+  **Import bundle** shows the items of a bundle again as a new paused
+  capture. API `GET /api/v1/captures/{id}/bundle` and
+  `POST /api/v1/captures/import`, MCP tools `get_capture_bundle` and
+  `import_capture_bundle`. See [Capture bundles](docs/bundles.md) and
+  `examples/bundles`.
 - The OTel Arrow tab also shows the OTLP bytes after zstd compression and
   the ratio to them. The Arrow library compresses its records with zstd, so
   this is the fair comparison. **Saved** now uses it. The metric

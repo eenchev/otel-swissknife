@@ -194,8 +194,17 @@ export interface CaptureSpec {
   persist?: boolean;
 }
 
+// Imported tells where the items of an imported capture come from.
+export interface Imported {
+  bundled: string;
+  from?: string;
+  redacted: boolean;
+  masked: number;
+}
+
 export interface CaptureInfo extends CaptureSpec {
   id: string;
+  imported?: Imported;
   tail: boolean;
   paused: boolean;
   matched: number;

@@ -223,6 +223,8 @@ type Session struct {
 	matched uint64
 	stored  uint64
 	skipped uint64 // matched but not kept (sampling, paused or full)
+	// imported is set for a capture made from a bundle.
+	imported *Imported
 }
 
 func newSession(spec Spec) (*Session, error) {
@@ -294,6 +296,8 @@ type Info struct {
 	Skipped  uint64    `json:"skipped"`
 	// KeptRatio is stored / matched since the capture started.
 	KeptRatio float64 `json:"kept_ratio"`
+	// Imported is set for a capture made from a bundle.
+	Imported *Imported `json:"imported,omitempty"`
 }
 
 // Info returns the session's definition and counters.
@@ -302,7 +306,7 @@ func (s *Session) Info() Info {
 	defer s.mu.Unlock()
 	info := Info{
 		Spec: s.spec, Tail: s.tail, Created: s.created, Buffered: s.size, Capacity: len(s.ring),
-		Matched: s.matched, Stored: s.stored, Skipped: s.skipped, KeptRatio: 1,
+		Matched: s.matched, Stored: s.stored, Skipped: s.skipped, KeptRatio: 1, Imported: s.imported,
 	}
 	if s.matched > 0 {
 		info.KeptRatio = float64(s.stored) / float64(s.matched)
