@@ -26,6 +26,7 @@ follow when they have lines.
   The page now loads the item from the capture, also when it is not on the
   first page of the list.
 - `#/send` opens the Send page.
+- The destination table shows a black hole on one line, without a protocol.
 - A receiver without tokens or mTLS on a non-loopback address logs a
   warning. The OTLP/HTTP receiver closes idle connections after 90 s.
 - Destination form: the retry back-off times (first retry, longest wait,

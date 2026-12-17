@@ -33,11 +33,13 @@ function Endpoint({ d }: { d: DestStatus }): JSX.Element {
   const backends = d.backends ?? [];
   return (
     <td>
-      <span class="mono">{endpointText(d.config)}</span>
-      <div class="hint">
-        {d.config.protocol}
-        {lb && ` · by ${lb.routing} · ${String(backends.length)} backends`}
-      </div>
+      <span class="mono nowrap">{endpointText(d.config)}</span>
+      {d.config.type !== "blackhole" && (
+        <div class="hint">
+          {d.config.protocol}
+          {lb && ` · by ${lb.routing} · ${String(backends.length)} backends`}
+        </div>
+      )}
       {d.backends && <div class="hint mono">{d.backends.join(", ")}</div>}
     </td>
   );
