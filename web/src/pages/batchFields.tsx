@@ -69,7 +69,7 @@ export function BatchFields(props: {
             Timeout
             <input
               value={b.timeout ?? ""}
-              placeholder="200ms"
+              placeholder="500ms"
               onInput={(e) => {
                 set({ timeout: inputValue(e) });
               }}

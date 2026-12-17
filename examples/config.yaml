@@ -43,7 +43,7 @@ destinations:
       authorization: Bearer ${env:MIRROR_TOKEN}
     retry: { initial: 1s, max: 30s, max_elapsed: 5m } # mirrors retry by default
     compression: zstd # optional: none (default), gzip, zstd or snappy
-    batch: { enabled: true, timeout: 200ms } # optional; see docs/batching.md
+    batch: { enabled: true, timeout: 500ms } # optional; see docs/batching.md
   - name: drain
     type: blackhole # sends nothing, always answers OK; make it primary to test an exporter without a backend
     disabled: true
