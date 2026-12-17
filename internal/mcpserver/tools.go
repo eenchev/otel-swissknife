@@ -200,6 +200,10 @@ var readTools = []tool{
 		desc: "The replays of captures, newest first, with their progress.",
 	},
 	{
+		name: "list_loads", title: "Load tests", method: http.MethodGet, path: "/loads",
+		desc: "The load tests, newest first: sent requests, errors, actual rate and latency.",
+	},
+	{
 		name: "lint_collector_config", title: "Lint a Collector config", method: http.MethodPost, path: "/lint/collector",
 		desc: "Check an OpenTelemetry Collector config (YAML). Gives errors (the Collector refuses it, or the " +
 			"OTTL does not parse) and warnings (deprecated or removed syntax), each with a line and a column.",
@@ -388,6 +392,20 @@ var writeTools = []tool{
 			{name: "time_shift", typ: tBool, in: inBody, desc: "Move the timestamps to the send time."},
 			{name: "new_ids", typ: tBool, in: inBody, desc: "New trace and span ids for each pass."},
 		},
+	},
+	{
+		name: "start_load", title: "Start a load test", write: true, network: true,
+		method: http.MethodPost, path: "/loads",
+		desc: "Send a composed OTLP request again and again at a rate (requests/s), with workers, for a duration " +
+			"or a number of requests. Placeholders such as {{trace_id}} and {{now}} make each request new.",
+		params: []param{bodyParam("signal, otlp (OTLP JSON), route (direct or proxy), target {destination}, " +
+			"rate, duration_s, requests, workers, capture, edits.")},
+	},
+	{
+		name: "stop_load", title: "Stop a load test", write: true,
+		method: http.MethodPost, path: "/loads/{id}/stop",
+		desc:   "Stop a running load test.",
+		params: []param{idParam("The load run id.")},
 	},
 	{
 		name: "stop_replay", title: "Stop a replay", write: true, method: http.MethodPost, path: "/replays/{id}/stop",

@@ -1,0 +1,31 @@
+# Load test: send load from the Composer to a collector, and through the
+# proxy pipeline. See docs/load-generator.md.
+#
+#   Composer load generator ──> collector        (route direct)
+#   Composer load generator ──> pipeline ──> collector and drain
+#
+# To start:
+#   otel-swissknife --config examples/load-test/config.yaml
+# Then open the Composer tab, select a template and click Start load, or
+# run examples/load-test/start.sh.
+
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+ui:
+  listen: 127.0.0.1:8080
+# The exporters (and the load) get OK at once: the proxy does not wait for
+# a slow collector.
+response_mode: async
+
+destinations:
+  # The system under test.
+  - name: collector
+    endpoint: localhost:14317
+    tls: { insecure: true }
+    queue: { size: 5000, workers: 8 }
+  # A black hole that answers like a slow backend, to see the effect of
+  # latency on the load.
+  - name: drain
+    type: blackhole
+    faults: { latency: 20ms }

@@ -29,6 +29,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [MCP server](mcp.md) | `otel-swissknife-mcp`: read and write tools for AI agents, tokens, mTLS to the proxy, metrics |
 | [Credentials](credentials.md) | `${env:VAR}` and `${file:/path}` references for secrets |
 | [Collector config lint](collector-lint.md) | Collector config and OTTL checks with underlines in the editor |
+| [Load generator](load-generator.md) | send a composed request at a set rate, with workers, to a destination or the pipeline |
 | [Record and replay](replay.md) | replay captures with speed, rate, time shift and loops |
 | [Config reload and endpoint lock](config-reload.md) | identity from the file only, reload by SIGHUP or HTTP |
 | [Capture storage](storage.md) | file, SQLite and S3-compatible stores for persisted captures |

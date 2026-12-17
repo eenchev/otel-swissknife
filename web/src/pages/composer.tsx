@@ -10,6 +10,7 @@ import type { DestStatus, SendResult, Signal } from "../lib/types";
 import { SIGNALS, isSignal } from "../lib/types";
 import type { SendOptions } from "./sendOptions";
 import { SendOptionsCard, defaultOptions, sendBody, targetText } from "./sendOptions";
+import { LoadCard } from "./load";
 import { Sends } from "./sends";
 
 type Drafts = Record<string, { signal: Signal; otlp: string }>;
@@ -243,6 +244,7 @@ export function Composer({ live }: { live: boolean }): JSX.Element {
             </span>
           </div>
         </SendOptionsCard>
+        <LoadCard body={() => sendBody(ed, opts)} target={target} live={live} />
       </div>
       <Sends list={results?.results ?? []} open={open} setOpen={setOpen} />
     </div>

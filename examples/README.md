@@ -4,6 +4,7 @@
 |---|---|
 | [basic-forward](basic-forward/config.yaml) | Sends all data to one backend. The exporters get the answer of the backend. |
 | [fan-out](fan-out/config.yaml) | Sends all data to a primary backend and to mirrors. Reads a header value from the environment. |
+| [load-test](load-test/config.yaml) | Sends load from the Composer load generator to a collector and through the proxy. [start.sh](load-test/start.sh) starts a run with the API. |
 | [load-balancing](load-balancing/config.yaml) | Sends data to a pool of collectors. Gets the pool from a list or from DNS. Routes by trace ID. |
 | [blackhole](blackhole/config.yaml) | Accepts all data and keeps it for inspection. Sends no data to a backend. |
 | [transforms](transforms/config.yaml) | Changes and filters data with OTTL before the proxy forwards it. |

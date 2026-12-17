@@ -28,6 +28,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
@@ -63,7 +64,7 @@ func start(tb testing.TB, mode string, dests ...config.Destination) *node {
 	st := r.Status()
 	srv := &api.Server{
 		P: p, Receivers: r, Config: config.Default(), Version: "test", Composer: &compose.Sender{P: p},
-		Replays: &replay.Manager{P: p, Caps: caps}, MetricsPath: "/metrics",
+		Replays: &replay.Manager{P: p, Caps: caps}, Loads: &loadgen.Manager{P: p}, MetricsPath: "/metrics",
 	}
 	n := &node{p: p, recv: r, grpcAddr: st[0].Address, httpAddr: st[1].Address, api: httptest.NewServer(srv.Handler())}
 	t.Cleanup(func() {

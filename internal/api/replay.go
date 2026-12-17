@@ -14,6 +14,7 @@ func (s *Server) replayRoutes(h func(string, func(*http.Request) (any, error))) 
 	h("GET /api/v1/replays/{id}", s.getReplay)
 	h("POST /api/v1/replays/{id}/stop", s.stopReplay)
 	lintRoutes(h) // here to keep Handler short
+	s.loadRoutes(h)
 }
 
 func (s *Server) replays() (*replay.Manager, error) {
