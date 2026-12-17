@@ -20,7 +20,7 @@ function blank(): DestConfig {
     name: "",
     endpoint: "",
     protocol: "grpc",
-    signals: [...SIGNALS],
+    signals: SIGNALS.filter((s) => s !== "profiles"),
     primary: false,
     tls: { insecure: true },
     headers: {},

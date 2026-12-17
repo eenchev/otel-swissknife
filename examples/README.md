@@ -9,7 +9,7 @@
 | [blackhole](blackhole/config.yaml) | Accepts all data and keeps it for inspection. Sends no data to a backend. |
 | [transforms](transforms/config.yaml) | Changes and filters data with OTTL before the proxy forwards it. |
 | [kafka](kafka/config.yaml) | Reads OTLP from Kafka topics, forwards it to a backend and writes a copy to other Kafka topics. |
-| [opamp](opamp/config.yaml) | Runs the OpAMP server. The Agents page shows the Collectors and SDKs that connect, and sends remote configs and restarts. |
+| [opamp](opamp/config.yaml) | Runs the OpAMP server. The Agents page shows the Collectors and SDKs that connect, and sends remote configs and restarts. [supervisor.yaml](opamp/supervisor.yaml) is a supervisor config for it. |
 | [arrow](arrow/config.yaml) | Receives OTel Arrow streams and sends a copy over OTel Arrow. The UI compares the Arrow size with the OTLP size of the same data. |
 | [tail-sampling](tail-sampling/config.yaml) | Forwards a part of the traces with head and tail sampling. [policies.yaml](tail-sampling/policies.yaml) has policies to test in the tail-sampling simulator. |
 | [profiles](profiles/config.yaml) | Receives OTLP profiles, sends them to a backend that accepts profiles, and captures the profiles that have a frame of one function. |

@@ -53,7 +53,7 @@ func TestBadInput(t *testing.T) {
 }
 
 func TestGRPCCompressors(t *testing.T) {
-	for _, name := range []string{Gzip, Zstd, Snappy} {
+	for _, name := range []string{Gzip, Zstd, Snappy, ArrowZstdPrefix + "1", ArrowZstdPrefix + "10"} {
 		c := encoding.GetCompressor(name)
 		if c == nil {
 			t.Fatalf("%s not registered", name)

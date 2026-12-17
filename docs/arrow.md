@@ -30,6 +30,7 @@ receivers:
 ```
 
 - The receiver serves the OTel Arrow services of traces, metrics and logs. It also serves plain OTLP/gRPC. Thus an `otelarrow` exporter that falls back to OTLP still works.
+- The receiver accepts the gRPC compression of the `otelarrow` exporter of the Collector: `zstdarrow1` to `zstdarrow10` (zstd at the levels 1 to 10), and also `zstd`, `gzip` and `snappy`. We tested it with the Collector 0.167.0.
 - The headers of each Arrow batch are added to the gRPC metadata of the stream. Destinations can forward them with `forward_headers`.
 - The answer of the primary destination goes back to the client in the batch status. An OTLP error code becomes the same Arrow status code. A code that OTel Arrow does not have becomes `INTERNAL`.
 - A batch that does not decode gets the status `INVALID_ARGUMENT`. The stream stays open.
@@ -66,6 +67,7 @@ destinations:
 - `headers` are the metadata of each stream. The forwarded headers go in the headers of each batch.
 - When a stream fails, the send fails. The next send opens a new stream with new dictionaries. A backend that closes old streams (for example with `max_connection_age`) can thus make one send fail. Retries on a mirror destination send the data again.
 - If the backend does not have the OTel Arrow services, the send fails with `Unimplemented`.
+- We tested the destination with the `otelarrow` receiver of the Collector 0.167.0, with and without zstd.
 
 OTel Arrow has no [profiles](profiles.md). The default signals of an Arrow destination are traces, metrics and logs. The proxy refuses `profiles` in its `signals`. The endpoint, the TLS settings and the headers come only from the configuration file. In the UI, you can change the signals, the primary, the timeout, the queue, the retries, the compression, the batching, the forwarded headers and the fault injection. You cannot add an Arrow destination in the UI. The connection test and the Composer work with an Arrow destination. The Composer shows no command to reproduce a send, because no usual command-line tool speaks OTel Arrow.
 

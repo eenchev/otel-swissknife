@@ -51,7 +51,7 @@ captures:
 func checkLoadedDestinations(t *testing.T, c *Config) {
 	t.Helper()
 	a, b := c.Destinations[0], c.Destinations[1]
-	if a.Headers["x-api-key"] != "secret" || !a.Primary || a.Protocol != "grpc" || len(a.Signals) != 4 {
+	if a.Headers["x-api-key"] != "secret" || !a.Primary || a.Protocol != "grpc" || len(a.Signals) != 3 {
 		t.Errorf("destination a: %+v", a)
 	}
 	if b.Protocol != "http/protobuf" || b.Timeout.D() != 3*time.Second || b.Retry.On(false) {

@@ -13,8 +13,9 @@ follow when they have lines.
 
 - The receivers list has the new receiver `arrow`. It is off until you set
   `receivers.arrow.listen`.
-- A destination with no `signals` list now also sends profiles. If your
-  backend does not accept profiles, set `signals: [traces, metrics, logs]`.
+- A destination with no `signals` list sends traces, metrics and logs. To
+  send profiles, add `profiles` to its `signals`. A black hole takes all
+  four signals.
 - The default Kafka topics now also have `otlp_profiles`.
 
 ### New
@@ -64,6 +65,13 @@ follow when they have lines.
   pod and of the Service (`ports.arrow`, `service.arrowPort`).
 
 ### Fixed
+
+- OTel Arrow from a real Collector: the receiver now accepts the gRPC
+  compression names of the `otelarrow` exporter (`zstdarrow1` to
+  `zstdarrow10`). Before, the exporter fell back to plain OTLP.
+- The OpAMP supervisor example in the docs had the key
+  `reports_remote_config`, which the supervisor 0.167.0 refuses. The new
+  `examples/opamp/supervisor.yaml` is tested.
 
 - UI: a signal tab follows the link and the back button. On a signal that
   does not have the tab (for example Tail sampling on Logs), the page shows

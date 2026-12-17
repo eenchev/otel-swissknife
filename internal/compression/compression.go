@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 
 	"github.com/klauspost/compress/s2"
 	"github.com/klauspost/compress/zstd"
@@ -107,10 +108,28 @@ func decodeSnappyBlock(r io.Reader, limit int64) ([]byte, error) {
 	return out, nil
 }
 
+// ArrowZstdPrefix starts the gRPC compressor names of the OTel Arrow
+// exporter of the Collector: zstdarrow1 to zstdarrow10 are zstd at the
+// levels 1 to 10. Without them, the exporter cannot open an Arrow stream to
+// the proxy and falls back to OTLP.
+const ArrowZstdPrefix = "zstdarrow"
+
 func init() {
 	encoding.RegisterCompressor(grpcZstd{})
 	encoding.RegisterCompressor(grpcSnappy{})
+	for level := 1; level <= 10; level++ {
+		encoding.RegisterCompressor(namedZstd{name: ArrowZstdPrefix + strconv.Itoa(level)})
+	}
 }
+
+// namedZstd is zstd under another gRPC name. It answers with the default
+// level: the decoder of the peer reads every level.
+type namedZstd struct {
+	grpcZstd
+	name string
+}
+
+func (n namedZstd) Name() string { return n.name }
 
 // grpcZstd is the zstd gRPC compressor.
 type grpcZstd struct{}

@@ -1,0 +1,29 @@
+# OpAMP supervisor config: the supervisor starts the Collector and connects
+# to otel-swissknife for it. Then the Agents page can send a remote config
+# and a restart. Tested with opampsupervisor 0.167.0. See docs/opamp.md.
+#
+# The supervisor image has no Collector. Build one with both:
+#   FROM otel/opentelemetry-collector-contrib:0.167.0 AS col
+#   FROM otel/opentelemetry-collector-opampsupervisor:0.167.0
+#   COPY --from=col /otelcol-contrib /otelcol-contrib
+#
+# To start:
+#   docker run -e OPAMP_TOKEN -v $PWD/supervisor.yaml:/etc/supervisor.yaml <image> --config /etc/supervisor.yaml
+
+server:
+  endpoint: ws://otel-swissknife:4320/v1/opamp
+  headers:
+    Authorization: "Bearer ${env:OPAMP_TOKEN}"
+
+capabilities:
+  accepts_remote_config: true
+  accepts_restart_command: true
+  reports_effective_config: true
+  reports_health: true
+  reports_available_components: true
+
+agent:
+  executable: /otelcol-contrib
+
+storage:
+  directory: /tmp/supervisor

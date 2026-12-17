@@ -16,7 +16,7 @@ import (
 )
 
 // Signals are the signals of OTel Arrow: it has no profiles.
-var Signals = []model.Signal{model.Traces, model.Metrics, model.Logs}
+var Signals = model.StableSignals
 
 // toArrow encodes one OTLP export request (protobuf) as an Arrow batch.
 // The producer keeps the dictionaries of its stream.
