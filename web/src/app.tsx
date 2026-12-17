@@ -43,11 +43,12 @@ function Page(props: { page: string; query: URLSearchParams; live: boolean }): J
 
 // OLD maps the pages that moved: the Map page is on the Overview page, the
 // Collector page lints, and the Pipeline page has the destinations and the
-// transforms.
+// transforms. "send" is the name of the Send page in the sidebar.
 const OLD: Record<string, [string, string?]> = {
   "": ["overview"],
   map: ["overview"],
   lint: ["collector"],
+  send: ["composer"],
   destinations: ["pipeline", "destinations"],
   processors: ["pipeline", "transforms"],
 };

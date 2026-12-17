@@ -251,8 +251,9 @@ function fromURL(trace?: string): Query {
 
 // useShareable keeps the search and the open item in the URL, so that the
 // URL is a link to this exact item.
-function useShareable(f: Query, sel: CapturedItem | null): void {
-  const item = sel ? String(sel.seq) : null;
+function useShareable(f: Query, sel: CapturedItem | null, pending: boolean): void {
+  // While the shared item loads, the URL keeps it.
+  const item = sel ? String(sel.seq) : pending ? hashQuery().get("item") : null;
   useEffect(() => {
     replaceQuery({
       q: f.q,
@@ -262,6 +263,33 @@ function useShareable(f: Query, sel: CapturedItem | null): void {
       item,
     });
   }, [f.q, f.status, f.errorsOnly, f.traceId, item]);
+}
+
+/**
+ * useSharedItem opens the item of a shared link (?item=<seq>). It loads the
+ * item from the capture, so it opens also when it is not on the first page.
+ * It returns true while the item loads.
+ */
+function useSharedItem(capture: string, open: (r: CapturedItem) => void): boolean {
+  const [seq] = useState(() => Number(hashQuery().get("item")) || 0);
+  const [pending, setPending] = useState(seq > 0);
+  useEffect(() => {
+    if (!seq) {
+      return;
+    }
+    api<CapturedItem>(`/captures/${encodeURIComponent(capture)}/items/${String(seq)}`).then(
+      (r) => {
+        open(r);
+        setPending(false);
+      },
+      () => {
+        setPending(false);
+      },
+    );
+    // Only the first capture: a later switch is not a shared link.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return pending;
 }
 
 // usePicked holds the items picked with the checkboxes, by seq.
@@ -290,8 +318,8 @@ export function ItemBrowser(props: {
   const { capture, signal, live } = props;
   const [f, setF] = useState<Query>(() => fromURL(props.trace));
   const [open, setOpen] = useState<CapturedItem | null>(null);
-  // The item of a shared link: opened once the list has it.
-  const [wanted] = useState(() => Number(hashQuery().get("item")) || 0);
+  // The item of a shared link, loaded from the capture.
+  const pending = useSharedItem(capture.id, setOpen);
   const [follow, setFollow] = useState(true);
   const q = useDebounced(f.q, 300);
   const query = { ...f, q };
@@ -306,10 +334,8 @@ export function ItemBrowser(props: {
   };
   const [frozen, setFrozen] = useState<CapturedItem[] | null>(null);
   const items = frozen ?? page?.items ?? [];
-  const sel = open
-    ? (items.find((r) => r.seq === open.seq) ?? open)
-    : (items.find((r) => r.seq === wanted) ?? null);
-  useShareable(query, sel);
+  const sel = open ? (items.find((r) => r.seq === open.seq) ?? open) : null;
+  useShareable(query, sel, pending);
   const [picked, pick, clearPicked] = usePicked();
   const [split, handle] = useDetailWidth();
   return (

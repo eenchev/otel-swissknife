@@ -22,6 +22,12 @@ follow when they have lines.
   boxes.
 - A sender with no known agent shows its address; the load generator is
   "synthetic data (load generator)".
+- Fix: a shared link to an item lost the item when the page loaded again.
+  The page now loads the item from the capture, also when it is not on the
+  first page of the list.
+- `#/send` opens the Send page.
+- A receiver without tokens or mTLS on a non-loopback address logs a
+  warning. The OTLP/HTTP receiver closes idle connections after 90 s.
 - Destination form: the retry back-off times (first retry, longest wait,
   give up after) and the DNS re-resolve interval of load balancing.
 - Receiver authentication: bearer `tokens` and `tls` (with mTLS) on the

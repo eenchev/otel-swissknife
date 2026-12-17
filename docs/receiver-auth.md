@@ -1,6 +1,6 @@
 # Receiver authentication, TLS and CORS
 
-By default, the receivers have no authentication. Anyone who can reach a receiver port can send data. The Settings page shows this as a yellow **Unauthenticated** warning on the receiver card.
+By default, the receivers have no authentication. Anyone who can reach a receiver port can send data. The receiver card shows this as a yellow **Unauthenticated** warning. On a loopback address, only programs on the same computer can send. On another address, the proxy also logs a warning at start.
 
 ## Bearer tokens
 
