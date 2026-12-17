@@ -100,8 +100,10 @@ follow when they have lines.
   attribute (for example `attributes.db.password`). The bundle now masks it.
 - Security: the import of a bundle with more than 1,000,000 small items
   decoded all items before the check. The proxy now checks the count first.
-- Known problem: the Arrow library can allocate a lot of memory for a
-  crafted batch. Open the Arrow port only to clients that you trust.
+- Security: the Arrow library could allocate many GiB for a small,
+  crafted Arrow batch. The proxy now checks the metadata of each Arrow
+  message before the library reads it, and refuses the batch with
+  `INVALID_ARGUMENT`.
 
 ## chart 0.0.2
 
