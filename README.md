@@ -61,6 +61,7 @@ For the detailed component diagram, see [Architecture](docs/architecture.md).
 - **Connection test**: Check DNS, TCP, TLS and mTLS, and the bearer token or API key of a destination, with an explanation of each failure. See [Connection test](docs/connection-test.md).
 - **Kafka**: Read OTLP from Kafka topics and write OTLP to Kafka topics, in the format of the Collector (`otlp_proto` or `otlp_json`). See [Kafka](docs/kafka.md).
 - **UI sign-in**: Optional basic auth and OpenID Connect sign-in for the UI and the API. See [UI sign-in](docs/ui-auth.md).
+- **Security**: Localhost by default, guards against DNS rebinding and cross-site requests, a strict Content-Security-Policy, secrets redacted everywhere. See [Security](docs/security.md).
 - **Destination stats**: Optional p50, p95 and p99 of the send latency, the payload size and the items per request for each destination. You can also export them in the self-metrics. See [Destination stats](docs/destination-stats.md).
 - **Grafana dashboards**: Dashboards for the self-metrics, with one row for each feature area. See [Grafana dashboards](docs/dashboards.md).
 - **Fault injection**: Add latency, errors, timeouts or partial success to a destination. Use this to test the retries of an exporter. See [Fault injection](docs/fault-injection.md).

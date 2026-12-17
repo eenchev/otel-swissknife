@@ -178,7 +178,11 @@ func (s *Server) Serve(ctx context.Context, t mcp.Transport) error {
 // the bearer token, the metrics and a health check.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s.mcp }, nil)
+	// The SDK refuses a non-loopback Host on a loopback listener (DNS
+	// rebinding). Cross-origin protection also refuses browser requests
+	// from other web pages.
+	h := http.NewCrossOriginProtection().Handler(
+		mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s.mcp }, nil))
 	mux.Handle(s.cfg.Path, s.auth(h))
 	if !s.cfg.Metrics.Disabled {
 		mux.HandleFunc("GET "+s.cfg.Metrics.Path, s.metrics.serve)

@@ -235,6 +235,7 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 		}
 		handler = guard.Wrap(handler)
 	}
+	handler = api.Protect(handler, srv.UI)
 	a.ui = &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", cfg.UI.Listen)
 	if err != nil {
@@ -316,10 +317,11 @@ func (a *app) shutdown() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	// The UI stops first: its Composer sends go through the pipeline.
+	_ = a.ui.Shutdown(ctx)
 	a.recv.Close(ctx)
 	a.pipe.Close()
 	a.fwd.Close()
-	_ = a.ui.Shutdown(ctx)
 	a.save()
 	if st := a.caps.Store(); st != nil {
 		_ = st.Close()

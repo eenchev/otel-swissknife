@@ -27,6 +27,16 @@ follow when they have lines.
   If you set it, the chart stops with an error.
 - Chart: `values.schema.json` checks all values. An unknown value or a wrong
   type stops the install with an error.
+- The UI and the API refuse a browser request from another web page that
+  changes data (403). When the UI listens on a loopback address, a `Host`
+  header that is not `localhost` or a loopback address gets 403. Use
+  `localhost` or `127.0.0.1` in the address. See
+  [docs/security.md](docs/security.md).
+- A destination endpoint with a user name or password in the URL is an
+  error. Put credentials in `headers`.
+- Without `--config`, Save to file writes only a new `.yaml` or `.yml` file.
+- More request headers show as `<redacted>`: all names that contain `token`,
+  `secret`, `key`, `auth`, `password`, `session`, `credential` or `signature`.
 
 ### New
 
@@ -101,6 +111,17 @@ follow when they have lines.
   `/healthz` stays as an alias of `/livez`.
 - Chart: separate `startupProbe` (`/livez`), `livenessProbe` (`/livez`) and
   `readinessProbe` (`/readyz`), each configurable or removable with `null`.
+
+### Fixed
+
+- Security: the OIDC sign-in state cookie could be used as a session
+  cookie, thus a person without an account could get past the OIDC sign-in.
+  The cookie signature now covers the cookie name.
+- Security: the UI and the API had no protection against cross-site requests
+  (CSRF) and DNS rebinding, and no Content-Security-Policy. The MCP server
+  had no cross-origin protection.
+- Shutdown: a load-generator run, a replay or a Composer send that was in
+  progress at shutdown could crash the proxy.
 
 ## chart 0.0.1
 

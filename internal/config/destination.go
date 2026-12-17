@@ -190,6 +190,17 @@ func (d *Destination) Normalize() error {
 }
 
 func (d *Destination) normalizeEndpoint() error {
+	eps := []string{d.Endpoint}
+	if d.LoadBalance != nil {
+		eps = append(eps, d.LoadBalance.Endpoints...)
+	}
+	for _, e := range eps {
+		// The UI and the API show endpoints as they are: a password in
+		// the URL would be shown. Credentials go in headers.
+		if _, rest, ok := strings.Cut(e, "://"); ok && strings.Contains(strings.SplitN(rest, "/", 2)[0], "@") {
+			return fmt.Errorf("destination %q: the endpoint must not contain a user name or password; use headers", d.Name)
+		}
+	}
 	lb := d.LoadBalance
 	if lb == nil {
 		if d.Endpoint == "" {

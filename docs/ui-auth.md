@@ -13,6 +13,8 @@ These paths are always open, because probes and scrapers use them: `/livez`, `/r
 
 **Warning:** Without TLS, basic auth and session cookies are not encrypted. Set `ui.tls`, or put a TLS proxy (for example an ingress) in front of the UI.
 
+The browser guards (DNS rebinding, cross-site requests, security headers) apply also without sign-in. See [security](security.md).
+
 ## HTTPS and mTLS
 
 ```yaml

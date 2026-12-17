@@ -68,7 +68,7 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state, nonce, verifier := randomString(), randomString(), oauth2.GenerateVerifier()
-	http.SetCookie(w, cookie(r, loginCookie, a.sign(state+" "+nonce+" "+verifier, 10*time.Minute), 600))
+	http.SetCookie(w, cookie(r, loginCookie, a.sign(loginCookie, state+" "+nonce+" "+verifier, 10*time.Minute), 600))
 	http.Redirect(w, r, oc.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
 }
 
@@ -82,7 +82,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.InfoContext(r.Context(), "signed in", "user", email)
 	ttl := a.cfg.SessionTTL.D()
-	http.SetCookie(w, cookie(r, sessionCookie, a.sign(email, ttl), int(ttl.Seconds())))
+	http.SetCookie(w, cookie(r, sessionCookie, a.sign(sessionCookie, email, ttl), int(ttl.Seconds())))
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
@@ -91,7 +91,7 @@ func (a *Auth) finishLogin(r *http.Request) (string, error) {
 	if err != nil {
 		return "", errors.New("no sign-in in progress")
 	}
-	v, ok := a.verify(c.Value)
+	v, ok := a.verify(loginCookie, c.Value)
 	parts := strings.Fields(v)
 	if !ok || len(parts) != 3 || r.URL.Query().Get("state") != parts[0] {
 		return "", errors.New("the sign-in state does not match")

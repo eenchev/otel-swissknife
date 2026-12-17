@@ -159,7 +159,20 @@ func TestSaveWithoutConfigFile(t *testing.T) {
 	if err := f.Save(live, "", false); err == nil {
 		t.Error("saved without a path")
 	}
-	path := filepath.Join(t.TempDir(), "new.yaml")
+	dir := t.TempDir()
+	taken := filepath.Join(dir, "taken.yaml")
+	if err := os.WriteFile(taken, []byte("x: 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{filepath.Join(dir, "profile"), filepath.Join(dir, "a.sh"), taken} {
+		if err := f.Save(live, bad, true); err == nil {
+			t.Errorf("saved to %s", bad)
+		}
+	}
+	if st := f.Status(); st.Path != "" {
+		t.Errorf("a failed save kept the path %q", st.Path)
+	}
+	path := filepath.Join(dir, "new.yaml")
 	if err := f.Save(live, path, false); err != nil {
 		t.Fatal(err)
 	}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	"go.yaml.in/yaml/v3"
@@ -143,13 +144,14 @@ func (f *File) Render(live *Config) (current, proposed []byte, err error) {
 func (f *File) Save(live *Config, path string, force bool) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.path == "" {
-		if path == "" {
-			return errors.New("no config file: give a path")
+	target := f.path
+	if target == "" {
+		if err := newConfigPath(path); err != nil {
+			return err
 		}
-		f.path = path
+		target = path
 	}
-	current, err := os.ReadFile(f.path)
+	current, err := os.ReadFile(target)
 	exists := err == nil
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -166,14 +168,30 @@ func (f *File) Save(live *Config, path string, force bool) error {
 	}
 	if exists {
 		// The path is the --config file or one the UI user chose to save to.
-		if err := os.WriteFile(f.path+".bak", current, 0o600); err != nil { //nolint:gosec // G703: operator-chosen path
+		if err := os.WriteFile(target+".bak", current, 0o600); err != nil { //nolint:gosec // G703: operator-chosen path
 			return fmt.Errorf("backup: %w", err)
 		}
 	}
-	if err := writeAtomic(f.path, out); err != nil {
+	if err := writeAtomic(target, out); err != nil {
 		return err
 	}
-	f.sum = sha256.Sum256(out)
+	f.path, f.sum = target, sha256.Sum256(out)
+	return nil
+}
+
+// newConfigPath checks the path that a UI user gives when the proxy
+// started without --config: it must be a new .yaml or .yml file. Thus
+// the API cannot write over other files.
+func newConfigPath(path string) error {
+	if path == "" {
+		return errors.New("no config file: give a path")
+	}
+	if ext := strings.ToLower(filepath.Ext(path)); ext != ".yaml" && ext != ".yml" {
+		return errors.New("the config file name must end with .yaml or .yml")
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("%s already exists: start the proxy with --config %s to edit it", path, path)
+	}
 	return nil
 }
 

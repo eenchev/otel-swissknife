@@ -68,6 +68,8 @@ func TestBadConfig(t *testing.T) {
 		"destinations: [{name: a, endpoint: x, protocol: smtp}]",
 		"destinations: [{name: a, endpoint: x}, {name: a, endpoint: y}]",
 		"destinations: [{name: a, endpoint: x, primary: true}, {name: b, endpoint: y, primary: true}]",
+		"destinations: [{name: a, endpoint: 'https://user:pass@collector:4318', protocol: http}]",
+		"destinations: [{name: a, loadbalance: {endpoints: ['http://u:p@c1:4318']}, protocol: http}]",
 	} {
 		path := filepath.Join(t.TempDir(), "c.yaml")
 		_ = os.WriteFile(path, []byte(y), 0o600)
