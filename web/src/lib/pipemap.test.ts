@@ -1,11 +1,4 @@
-import {
-  buildGraph,
-  flowKey,
-  type MapFlow,
-  type MapReport,
-    senderOf,
-  serviceOf,
-} from "./pipemap";
+import { buildGraph, type MapFlow, type MapReport, senderOf, serviceOf } from "./pipemap";
 
 const flow: MapFlow = {
   signal: "traces",
