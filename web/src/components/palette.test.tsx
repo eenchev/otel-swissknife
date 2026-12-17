@@ -58,4 +58,27 @@ describe("palette", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(toggle).toHaveBeenCalled();
   });
+
+  it("keeps the focus inside and gives it back on close", () => {
+    render(
+      <>
+        <button>before</button>
+        <Palette toggleLive={() => undefined} />
+      </>,
+    );
+    const before = screen.getByText("before");
+    before.focus();
+    void act(() => {
+      fireEvent.keyDown(window, { key: "k", ctrlKey: !isMac(), metaKey: isMac() });
+    });
+    const input = screen.getByRole("combobox");
+    expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: "Tab" });
+    expect(document.activeElement).toBe(input);
+    void act(() => {
+      fireEvent.keyDown(input, { key: "Escape" });
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(before);
+  });
 });

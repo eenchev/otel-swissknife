@@ -69,6 +69,7 @@ function DraftPicker(props: {
   }
   return (
     <select
+      aria-label="Load a draft"
       value=""
       onChange={(e) => {
         const d = props.drafts[inputValue(e)];
@@ -94,6 +95,7 @@ function TemplatePicker(props: {
   return (
     <>
       <select
+        aria-label="Signal"
         value={ed.signal}
         onChange={(e) => {
           const s = inputValue(e);

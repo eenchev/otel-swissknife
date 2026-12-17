@@ -151,3 +151,22 @@ export function SignalChips(props: { signal: Signal; tab: string; active: boolea
     </nav>
   );
 }
+
+const TITLES: Record<string, string> = {
+  overview: "Overview",
+  trace: "Trace",
+  pipeline: "Pipeline",
+  agents: "Agents",
+  settings: "Settings",
+  ...Object.fromEntries(TOOLS.map((v) => [v.key, v.label])),
+};
+
+/** pageTitle is the name of the page, for the browser tab and the screen reader. */
+export function pageTitle(page: string, tab: string): string {
+  const s = SIGNALS.find((x) => x === page);
+  if (s) {
+    const view = viewsOf(s).find((v) => v.key === tab);
+    return SIGNAL_TITLES[s] + (view ? ": " + view.label : "");
+  }
+  return TITLES[page] ?? "Overview";
+}

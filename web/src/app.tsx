@@ -2,10 +2,11 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { Palette } from "./components/palette";
-import { ConfigLinks, Sidebar, SignalChips } from "./components/sidebar";
+import { ConfigLinks, Sidebar, SignalChips, pageTitle } from "./components/sidebar";
 import { SignedIn } from "./components/signedIn";
 import { ThemeToggle } from "./components/ui";
 import { useFeatures } from "./lib/features";
+import { overlayOpen } from "./lib/focus";
 import { useHash } from "./lib/hooks";
 import { type Signal, isSignal } from "./lib/types";
 import { Agents } from "./pages/agents";
@@ -76,7 +77,7 @@ function useEscape(on: boolean, close: () => void): void {
       return;
     }
     const key = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !overlayOpen()) {
         close();
       }
     };
@@ -108,6 +109,10 @@ export function App(): JSX.Element {
   const [page, query] = route(name, new URLSearchParams(qs));
   const signal = lastSignal(page);
   const tab = isSignal(page) ? tabOf(page, query.get("tab")) : "";
+  const title = pageTitle(page, tab);
+  useEffect(() => {
+    document.title = title + " · OTEL SwissKnife";
+  }, [title]);
   return (
     <div class="layout">
       <a class="skip-link" href="#main" onClick={skipToMain}>
@@ -158,6 +163,7 @@ export function App(): JSX.Element {
           </div>
         </header>
         <main id="main" tabIndex={-1}>
+          <h1 class="sr-only">{title}</h1>
           <Page page={page} query={query} live={live} />
         </main>
         <Palette

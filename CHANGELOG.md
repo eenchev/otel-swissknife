@@ -35,6 +35,12 @@ follow when they have lines.
 - Keyboard and contrast: focus rings, a skip link, keyboard rows in the item
   list, capture cards and Data flow boxes as buttons. The light theme text
   and accent are darker, for a contrast of 4.5:1 or more.
+- Accessibility and keyboard review: the palette keeps the focus inside and
+  gives it back when it closes. The "⋯" menus move with the arrow keys. The
+  request rows and the trace spans open with Enter. All controls have a name,
+  and each page has a title and a heading. The text of the primary buttons in
+  the dark theme has a contrast of 4.5:1 or more. See
+  [docs/accessibility.md](docs/accessibility.md).
 - Shareable links: the URL keeps the capture, the search and the open item.
   "Copy link to this item" is in the "⋯" menu of the item.
 - Command palette: ⌘K (Mac) or Ctrl+K (Linux, Windows) finds a page, a view,

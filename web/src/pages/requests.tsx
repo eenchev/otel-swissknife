@@ -6,6 +6,7 @@ import { ErrorBanner, Headers, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtBytes, fmtNum, fmtTime } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
+import { rowKey } from "../lib/keys";
 import type { BatchInfo } from "../lib/batchTypes";
 import type { DestAnswer, RequestInfo, Signal } from "../lib/types";
 
@@ -17,6 +18,7 @@ export function StatusSelect(props: {
   return (
     <select
       value={props.value}
+      aria-label="Backend answer"
       title="Backend answer for the request"
       onChange={(e) => {
         props.onChange(inputValue(e));
@@ -35,7 +37,15 @@ export function StatusSelect(props: {
 function RequestRow(props: { r: RequestInfo; selected: boolean; onOpen: () => void }): JSX.Element {
   const { r } = props;
   return (
-    <tr class={props.selected ? "clickable selected" : "clickable"} onClick={props.onOpen}>
+    <tr
+      class={props.selected ? "clickable selected" : "clickable"}
+      tabIndex={0}
+      aria-selected={props.selected}
+      onClick={props.onOpen}
+      onKeyDown={(e) => {
+        rowKey(e, props.onOpen);
+      }}
+    >
       <td class="mono">{fmtTime(r.received)}</td>
       <td class="small">{r.transport}</td>
       <td class="small trunc">
@@ -120,7 +130,7 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
         <ErrorBanner text={err} />
         <RequestTable reqs={reqs} open={open} setOpen={setOpen} />
       </div>
-      <div class="card detail">
+      <div class="card detail" tabIndex={0} role="region" aria-label="Request detail">
         {sel ? (
           <RequestDetail r={sel} />
         ) : (

@@ -122,7 +122,11 @@ export function DestTable(props: {
                 {c}
               </th>
             ))}
-            {props.actions && <th />}
+            {props.actions && (
+              <th>
+                <span class="sr-only">Actions</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>

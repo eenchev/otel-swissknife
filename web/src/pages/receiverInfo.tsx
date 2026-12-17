@@ -3,7 +3,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { Help, Lock } from "../components/popover";
+import { Lock } from "../components/popover";
 import { Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { inputValue } from "../lib/hooks";
@@ -73,11 +73,9 @@ export function OffReceivers({ kinds }: { kinds: string[] }): JSX.Element | null
   return (
     <details class="card flush off-list">
       <summary class="head">
-        <h3>
-          Off in the config file ({kinds.length})
-          <Help doc="configuration.md">To use one, add its setting to the config file.</Help>
-        </h3>
+        <h3>Off in the config file ({kinds.length})</h3>
       </summary>
+      <p class="hint">To use one, add its setting to the config file.</p>
       <table>
         <tbody>
           {kinds.map((k) => {

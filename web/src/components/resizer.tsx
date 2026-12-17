@@ -27,6 +27,9 @@ export function useDetailWidth(): [Record<string, string>, JSX.Element] {
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize the detail pane"
+      aria-valuemin={0}
+      aria-valuenow={width}
+      aria-valuetext={width ? String(width) + " pixels" : "default width"}
       tabIndex={0}
       title="Drag to resize. Double-click for the default width."
       onDblClick={() => {

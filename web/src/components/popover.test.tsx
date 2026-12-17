@@ -12,6 +12,7 @@ describe("Help", () => {
     expect(screen.getByText("Docs").getAttribute("href")).toContain("docs/capture.md");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByText("Each filter keeps items.")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText("Help"));
   });
 
   it("closes on a click outside", () => {
@@ -33,6 +34,32 @@ describe("More", () => {
     fireEvent.click(screen.getByText("Clear"));
     expect(fn).toHaveBeenCalled();
     expect(screen.queryByText("Export")).toBeNull();
+  });
+});
+
+describe("More with the keyboard", () => {
+  it("focuses the first item, moves with the arrows and gives the focus back", async () => {
+    render(
+      <More
+        actions={[
+          { label: "Clear", onClick: vi.fn() },
+          { label: "Export", href: "/x" },
+        ]}
+      />,
+    );
+    const btn = screen.getByLabelText("More actions");
+    fireEvent.click(btn);
+    await vi.waitFor(() => {
+      expect(document.activeElement?.textContent).toBe("Clear");
+    });
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowDown" });
+    expect(document.activeElement?.textContent).toBe("Export");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(btn);
+    fireEvent.click(btn);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Tab" });
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });
 

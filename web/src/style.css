@@ -35,9 +35,10 @@
   --tk-num: #a15c00;
   --tk-kw: #7b3fd1;
   --tk-fn: #b4235a;
-  --tk-com: #6e6e6e;
+  --tk-com: #666666;
   --tk-op: #6b6b6b;
-  --tk-var: #00838f;
+  --tk-var: #00737d;
+  --on-accent: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) {
@@ -68,6 +69,7 @@
     --tk-com: #8c8c8c;
     --tk-op: #9c9c9c;
     --tk-var: #56d4dd;
+    --on-accent: #111111;
   }
 }
 :root[data-theme="dark"] {
@@ -98,6 +100,7 @@
   --tk-com: #8c8c8c;
   --tk-op: #9c9c9c;
   --tk-var: #56d4dd;
+  --on-accent: #111111;
 }
 
 * {
@@ -553,7 +556,7 @@ tr.clickable td {
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 button.primary:hover {
   filter: brightness(1.08);
@@ -649,6 +652,15 @@ textarea:focus {
 }
 tr.clickable:focus-visible {
   outline-offset: -2px;
+}
+/* sr-only text is for screen readers: it takes no space on the screen. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .skip-link {
   position: absolute;
@@ -1476,6 +1488,10 @@ details.off-list > summary {
 }
 details.off-list > summary {
   list-style: none;
+}
+details.off-list > p {
+  margin: 0;
+  padding: 0 16px 8px;
 }
 
 /* The settings of all signals: links that look like the Pause button. */

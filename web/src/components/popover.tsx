@@ -1,10 +1,13 @@
 // Small popovers: a help (ⓘ) button next to a title, a lock mark for
 // settings from the config file, and a "⋯" menu for the less used actions.
 // A popover opens on click (or Enter/Space), and closes on Escape and on a
-// click outside it.
+// click outside it. Escape puts the focus back on the button. A menu takes
+// the focus on its first item, and the arrow keys move in it.
 
 import type { ComponentChildren, JSX, RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+
+import { menuKey } from "../lib/focus";
 
 const DOCS = "https://github.com/eenchev/otel-swissknife/blob/main/docs/";
 
@@ -23,6 +26,7 @@ export function usePopover<T extends HTMLElement>(): [
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === "Escape") {
         setOpen(false);
+        root.current?.querySelector("button")?.focus();
       }
     };
     const onClick = (e: MouseEvent): void => {
@@ -120,6 +124,12 @@ export function More(props: {
 }): JSX.Element | null {
   const [open, setOpen, root] = usePopover<HTMLSpanElement>();
   const [pos, setPos] = useState<Record<string, string>>({});
+  const menu = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (open) {
+      menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    }
+  }, [open]);
   const acts = props.actions.filter((a): a is MenuAction => !!a);
   if (acts.length === 0) {
     return null;
@@ -139,7 +149,19 @@ export function More(props: {
         ⋯
       </button>
       {open && (
-        <span class="popover menu" role="menu" style={pos}>
+        <span
+          class="popover menu"
+          role="menu"
+          ref={menu}
+          style={pos}
+          onKeyDown={(e) => {
+            if (e.key === "Tab") {
+              setOpen(false);
+            } else if (menu.current) {
+              menuKey(e, menu.current);
+            }
+          }}
+        >
           {acts.map((a) =>
             a.href ? (
               <a key={a.label} role="menuitem" href={a.href} title={a.title}>
@@ -153,6 +175,7 @@ export function More(props: {
                 title={a.title}
                 onClick={() => {
                   setOpen(false);
+                  root.current?.querySelector("button")?.focus();
                   a.onClick?.();
                 }}
               >
