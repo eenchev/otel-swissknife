@@ -1,5 +1,5 @@
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 
 import { Palette } from "./components/palette";
 import { ConfigLinks, Sidebar, SignalChips } from "./components/sidebar";
@@ -69,11 +69,38 @@ function lastSignal(page: string): Signal {
   return isSignal(s) ? s : "traces";
 }
 
+// useEscape calls close when Esc is pressed while on is true.
+function useEscape(on: boolean, close: () => void): void {
+  useEffect(() => {
+    if (!on) {
+      return;
+    }
+    const key = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") {
+        close();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+    };
+  }, [on, close]);
+}
+
+// skipToMain moves the focus to the content without a change of the hash route.
+function skipToMain(e: MouseEvent): void {
+  e.preventDefault();
+  document.getElementById("main")?.focus();
+}
+
 export function App(): JSX.Element {
   const hash = useHash();
   const [live, setLive] = useState(true);
   const [menu, setMenu] = useState(false);
   const features = useFeatures();
+  useEscape(menu, () => {
+    setMenu(false);
+  });
   const [path = "", qs = ""] = hash.split("?");
   const name = path.replace(/^\//, "");
   // The old Map page is part of the Overview page, and the Collector page
@@ -83,6 +110,9 @@ export function App(): JSX.Element {
   const tab = isSignal(page) ? tabOf(page, query.get("tab")) : "";
   return (
     <div class="layout">
+      <a class="skip-link" href="#main" onClick={skipToMain}>
+        Skip to the content
+      </a>
       <Sidebar
         page={page}
         tab={tab}

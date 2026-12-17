@@ -22,6 +22,9 @@ follow when they have lines.
   boxes.
 - A sender with no known agent shows its address; the load generator is
   "synthetic data (load generator)".
+- Keyboard and contrast: focus rings, a skip link, keyboard rows in the item
+  list, capture cards and Data flow boxes as buttons. The light theme text
+  and accent are darker, for a contrast of 4.5:1 or more.
 - Shareable links: the URL keeps the capture, the search and the open item.
   "Copy link to this item" is in the "⋯" menu of the item.
 - Command palette: ⌘K (Mac) or Ctrl+K (Linux, Windows) finds a page, a view,

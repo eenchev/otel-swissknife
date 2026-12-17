@@ -1,0 +1,38 @@
+// The text colors of both themes must meet WCAG AA (4.5:1) on the surfaces.
+import css from "../style.css?raw";
+
+function block(selector: string): Record<string, string> {
+  const start = css.indexOf(selector + " {");
+  const body = css.slice(start, css.indexOf("}", start));
+  const out: Record<string, string> = {};
+  for (const m of body.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)) {
+    out[m[1] ?? ""] = m[2] ?? "";
+  }
+  return out;
+}
+
+function lum(hex: string): number {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const [r, g, b] = c.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+}
+
+function ratio(a: string, b: string): number {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+}
+
+const TEXT = ["text-primary", "text-secondary", "text-muted", "accent", "good", "warn", "bad"];
+const SURFACES = ["bg", "surface-1", "surface-2"];
+
+describe.each([
+  ["light", ":root"],
+  ["dark", ':root[data-theme="dark"]'],
+])("contrast of the %s theme", (_name, selector) => {
+  const t = block(selector);
+  it.each(TEXT)("%s is readable on all surfaces", (fg) => {
+    for (const bg of SURFACES) {
+      expect(ratio(t[fg] ?? "", t[bg] ?? "")).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
