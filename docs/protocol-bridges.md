@@ -19,7 +19,7 @@ The proxy changes these protocols to OTLP. Thus the proxy counts, checks, captur
 
 In primary answer mode, when the primary fails, the client gets an HTTP error with the status of the backend, as for OTLP/HTTP. For Jaeger gRPC, the client gets a gRPC status. UDP has no answer. Thus agent datagrams never wait for the primary.
 
-The UDP receivers are off by default. Turn them on in the configuration file or in **Receivers & settings**:
+The UDP receivers are off by default. Turn them on in the configuration file, then reload it. In **Settings**, you can then stop and start them:
 
 ```yaml
 receivers:

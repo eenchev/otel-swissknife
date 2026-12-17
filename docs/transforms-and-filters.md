@@ -50,7 +50,7 @@ The proxy reads the chain when it starts. An incorrect statement or condition st
 
 ## The UI
 
-Open **Transforms & filters**:
+Open the **Transforms** tab:
 
 1. Click **+ Filter** or **+ Transform** to add a step.
 2. Set the signal and the context.

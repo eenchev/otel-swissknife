@@ -136,6 +136,33 @@ nav.tabs {
   gap: 2px;
   flex: 1;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+nav.tabs .tab-group {
+  display: flex;
+  gap: 2px;
+}
+nav.tabs .tab-group + .tab-group {
+  border-left: 1px solid var(--border);
+  margin-left: 6px;
+  padding-left: 6px;
+}
+@media (max-width: 1500px) {
+  header.top .brand span {
+    display: none;
+  }
+}
+@media (max-width: 1150px) {
+  header.top {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 8px 20px;
+    row-gap: 6px;
+  }
+  nav.tabs {
+    order: 3;
+    flex-basis: 100%;
+  }
 }
 nav.tabs a {
   padding: 6px 12px;

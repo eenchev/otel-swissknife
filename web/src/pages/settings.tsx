@@ -346,6 +346,30 @@ function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }):
           <Pill state={r.error ? "error" : "disabled"}>{r.error ? "error" : "off"}</Pill>
         )}
       </div>
+      {!r.config.listen ? (
+        <div class="empty">
+          Not in the config file. To use it, set <code>receivers.{r.kind}.listen</code> (for example{" "}
+          <code>{info.placeholder}</code>) and reload the config.
+        </div>
+      ) : (
+        <ReceiverForm r={r} udp={udp} max={max} setMax={setMax} error={error} apply={apply} />
+      )}
+      {r.kind === "http" && <HTTPPaths />}
+    </div>
+  );
+}
+
+function ReceiverForm(props: {
+  r: ReceiverStatus;
+  udp: boolean;
+  max: string;
+  setMax: (v: string) => void;
+  error: string | null;
+  apply: (disabled: boolean) => void;
+}): JSX.Element {
+  const { r, udp, max, setMax, error, apply } = props;
+  return (
+    <>
       <div class="form-grid">
         <label class="field">
           Listen address
@@ -387,7 +411,6 @@ function ReceiverCard({ r, onDone }: { r: ReceiverStatus; onDone: () => void }):
           </button>
         )}
       </div>
-      {r.kind === "http" && <HTTPPaths />}
-    </div>
+    </>
   );
 }
