@@ -23,6 +23,13 @@ follow when they have lines.
   size, and lists the others in one table with the setting to add.
 - The top bar no longer shows the "OTLP troubleshooter" subtitle.
 
+### New
+
+- Composer: send a request through custom filter and transform steps,
+  for that send only. The live pipeline does not change. The result shows
+  the counters of each step. The load generator and the MCP tool
+  `send_otlp` accept the same steps.
+
 ## chart 0.0.3
 
 ### What changed for you

@@ -107,6 +107,18 @@ func (s *Spec) normalize() error {
 	if s.DurationS == 0 && s.Requests == 0 {
 		s.DurationS = defaultSeconds
 	}
+	if err := s.route(); err != nil {
+		return err
+	}
+	s.Repeat, s.Origin = 0, "loadgen"
+	if err := s.Prepare(); err != nil {
+		return err
+	}
+	_, _, err := compose.Build(s.SendRequest, 1) // check the request once
+	return err
+}
+
+func (s *Spec) route() error {
 	switch s.Route {
 	case "", "direct":
 		s.Route = "direct"
@@ -118,9 +130,7 @@ func (s *Spec) normalize() error {
 	default:
 		return errors.New(`route must be "direct" or "proxy"`)
 	}
-	s.Repeat, s.Origin = 0, "loadgen"
-	_, _, err := compose.Build(s.SendRequest, 1) // check the request once
-	return err
+	return nil
 }
 
 // Start checks the spec and starts the run.
@@ -224,7 +234,7 @@ func pace(ctx context.Context, spec Spec, seqs chan<- int, failed <-chan error) 
 // one builds and sends request number seq. A send error is counted; an
 // error that stops the run (a request that cannot be built) is returned.
 func (r *run) one(ctx context.Context, spec Spec, seq int, send compose.SendFunc) error {
-	msg, raw, err := compose.Build(spec.SendRequest, seq)
+	msg, raw, err := compose.Build(spec.SendRequest, seq) //nolint:contextcheck // the OTTL chain takes no context
 	if err != nil {
 		return err
 	}

@@ -39,7 +39,7 @@ Each request has the header `x-otel-swissknife-resend: loadgen`. Thus another ot
 
 | Method and path | Function |
 |---|---|
-| `POST /api/v1/loads` | Start a run. The body is the composer request (`signal`, `otlp`, `edits`, `route`, `target`) and the settings above. |
+| `POST /api/v1/loads` | Start a run. The body is the composer request (`signal`, `otlp`, `edits`, `route`, `target`, `processors`) and the settings above. Custom steps (`processors`) need the route `direct`. |
 | `GET /api/v1/loads` | The runs, newest first. |
 | `GET /api/v1/loads/{id}` | One run. |
 | `POST /api/v1/loads/{id}/stop` | Stop a run. |

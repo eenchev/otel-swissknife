@@ -20,7 +20,7 @@ const FRAMES = Number(process.env.FRAMES ?? "30");
 
 // Buttons that only read or compute: the crawler clicks them to learn
 // their requests. Nothing that deletes, resets or saves.
-const ACTIONS = ["Compare", "Preview", "Regenerate", "Simulate", "Run simulation", "Run the draft"];
+const ACTIONS = ["Compare", "Preview", "Regenerate", "Simulate", "Run simulation", "Run the draft", "Copy the live steps"];
 
 interface Req {
   method: string;

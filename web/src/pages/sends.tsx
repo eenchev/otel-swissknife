@@ -4,6 +4,7 @@ import { useState } from "preact/hooks";
 
 import { Headers, Pill } from "../components/ui";
 import { fmtBytes, fmtTime, prettyJSON } from "../lib/format";
+import type { StepStatus } from "../lib/processors";
 import type { Attempt, SendResult } from "../lib/types";
 
 function summaryPills(attempts: Attempt[]): JSX.Element[] {
@@ -119,6 +120,32 @@ function Reproduce({ cmd }: { cmd: string }): JSX.Element {
   );
 }
 
+// StepsTable shows what each custom step did over all attempts.
+function StepsTable({ steps }: { steps: StepStatus[] }): JSX.Element {
+  return (
+    <>
+      <div class="section-title">Custom steps</div>
+      <table>
+        <tbody>
+          {steps.map((st) => (
+            <tr key={st.name}>
+              <td class="small">
+                {st.name} <span class="hint">({st.type})</span>
+              </td>
+              <td class="small">
+                {st.disabled
+                  ? "disabled"
+                  : `${String(st.items)} items · ${String(st.dropped)} dropped · ${String(st.errors)} errors`}
+                {st.last_error && <div style={{ color: "var(--bad)" }}>{st.last_error}</div>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
 function SendDetail({ r }: { r: SendResult }): JSX.Element {
   const [showBody, setShowBody] = useState(false);
   return (
@@ -135,10 +162,14 @@ function SendDetail({ r }: { r: SendResult }): JSX.Element {
         {r.url && <span>url</span>}
         {r.url && <span>{r.url}</span>}
         <span>items</span>
-        <span>{r.items}</span>
+        <span>
+          {r.items}
+          {r.items_in !== undefined && ` (${String(r.items_in)} before the custom steps)`}
+        </span>
         <span>size</span>
         <span>{fmtBytes(r.bytes)} (protobuf)</span>
       </div>
+      {r.steps && <StepsTable steps={r.steps} />}
       <div class="section-title">Backend answers</div>
       <table>
         <tbody>

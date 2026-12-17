@@ -3,6 +3,8 @@ import type { ComponentChildren, JSX } from "preact";
 
 import { Check } from "../components/ui";
 import { inputValue } from "../lib/hooks";
+import type { Processor } from "../lib/processors";
+import { clean } from "../lib/processors";
 import type { DestStatus, Signal } from "../lib/types";
 
 export interface SendOptions {
@@ -12,6 +14,7 @@ export interface SendOptions {
   shiftToNow: boolean;
   newIds: boolean;
   service: string;
+  steps: Processor[]; // custom transform and filter steps (direct route)
 }
 
 export function defaultOptions(resend: boolean): SendOptions {
@@ -22,6 +25,7 @@ export function defaultOptions(resend: boolean): SendOptions {
     shiftToNow: resend,
     newIds: false,
     service: "",
+    steps: [],
   };
 }
 
@@ -49,6 +53,7 @@ export function sendBody(
       ...(o.service ? { set_resource: { "service.name": o.service } } : {}),
     },
     ...(o.route === "direct" ? { target: { destination: o.dest } } : {}),
+    ...(o.route === "direct" && o.steps.length ? { processors: clean(o.steps) } : {}),
   };
 }
 

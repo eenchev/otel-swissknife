@@ -15,6 +15,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/otlpjson"
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
 
@@ -131,3 +132,48 @@ func TestProcessorsConfigFile(t *testing.T) {
 }
 
 func captureAll() capture.Query { return capture.Query{Limit: 100} }
+
+// The Composer runs its own steps on a direct send; the live chain is
+// not used.
+func TestComposeCustomSteps(t *testing.T) {
+	backend := start(t, "async")
+	proxy := start(t, "primary", grpcDest("main", backend.grpcAddr))
+	raw, err := otlpjson.Marshal(sampleTraces())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tag := config.Processor{
+		Name: "tag", Type: "transform", Signal: "traces", Statements: []string{`set(span.attributes["env"], "dev")`},
+	}
+	send := func(route string, steps ...config.Processor) (int, []byte) {
+		return postJSON(t, proxy.api.URL+"/api/v1/compose/send", compose.SendRequest{
+			Signal: model.Traces, OTLP: string(raw), Route: route, Target: compose.Target{Destination: "main"},
+			Processors: steps,
+		})
+	}
+	code, out := send("direct", dropSelect, tag)
+	var res compose.Result
+	_ = json.Unmarshal(out, &res)
+	if code != 200 || res.ItemsIn != 2 || res.Items != 1 || len(res.Steps) != 2 || res.Steps[0].Dropped != 1 ||
+		!strings.Contains(res.Body, `"env"`) || res.Attempts[0].State != flow.StateOK {
+		t.Fatalf("send: %d %s", code, out)
+	}
+	eventually(t, "backend got the kept span", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 1 })
+	// A chain that drops every item sends nothing.
+	dropAll := config.Processor{Type: "filter", Signal: "traces", Conditions: []string{"1 == 1"}}
+	code, out = send("direct", dropAll)
+	res = compose.Result{}
+	_ = json.Unmarshal(out, &res)
+	if code != 200 || res.ItemsIn != 2 || res.Attempts[0].State != flow.StateDropped {
+		t.Errorf("drop all: %d %s", code, out)
+	}
+	if code, out := send("proxy", tag); code != 400 || !strings.Contains(string(out), "direct") {
+		t.Errorf("proxy route with steps: %d %s", code, out)
+	}
+	if code, _ := send("direct", config.Processor{Type: "filter", Signal: "traces"}); code != 400 {
+		t.Errorf("bad step accepted: %d", code)
+	}
+	if n := backend.p.Stats.Get(model.Traces).Summary().Items; n != 1 {
+		t.Errorf("backend items %d", n)
+	}
+}

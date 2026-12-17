@@ -571,7 +571,7 @@ var writeTools = []tool{
 		desc: "Send a composed OTLP request again and again at a rate (requests/s), with workers, for a duration " +
 			"or a number of requests. Placeholders such as {{trace_id}} and {{now}} make each request new.",
 		params: []param{bodyParam("signal, otlp (OTLP JSON), route (direct or proxy), target {destination}, " +
-			"rate, duration_s, requests, workers, capture, edits.")},
+			"rate, duration_s, requests, workers, capture, edits, processors (custom steps, route direct only).")},
 	},
 	{
 		name: "stop_load", title: "Stop a load test", write: true,
@@ -588,10 +588,13 @@ var writeTools = []tool{
 		name: "send_otlp", title: "Send an OTLP request", write: true, network: true,
 		method: http.MethodPost, path: "/compose/send",
 		desc: "Send a composed OTLP request (JSON) to a configured destination or through the pipeline. Use " +
-			"get_capture_item or the compose templates as a start.",
+			"get_capture_item or the compose templates as a start. Custom processors change the request before " +
+			"a direct send, and the result shows each step's counters.",
 		params: []param{{
 			name: argBody, typ: tObject, in: inWhole, required: true,
-			desc: "The send request: signal, otlp (OTLP JSON), route (direct or proxy), target {destination}.",
+			desc: "The send request: signal, otlp (OTLP JSON), route (direct or proxy), target {destination}, " +
+				"processors (optional transform and filter steps for this send only, as for set_processors; " +
+				"route direct only).",
 		}},
 	},
 	{
