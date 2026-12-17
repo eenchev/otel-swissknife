@@ -69,6 +69,8 @@ describe("trace view in the detail panel", () => {
       />,
     );
     expect(screen.queryByText("trace")).toBeNull();
-    expect(screen.queryByLabelText("More actions")).toBeNull();
+    fireEvent.click(screen.getByLabelText("More actions"));
+    expect(screen.getByText("Copy link to this item")).toBeTruthy();
+    expect(screen.queryByText("Filter list by trace")).toBeNull();
   });
 });

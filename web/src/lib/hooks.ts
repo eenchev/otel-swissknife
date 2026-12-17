@@ -43,6 +43,31 @@ export function usePoll<T>(
   return [data, error, load];
 }
 
+/** hashQuery is the query of the hash route, for example tab=captures&item=4. */
+export function hashQuery(): URLSearchParams {
+  return new URLSearchParams(location.hash.split("?")[1] ?? "");
+}
+
+/**
+ * replaceQuery puts values in the query of the hash route, so that the URL
+ * is a link to the view as it is now. An empty value removes the key. It
+ * changes the history entry and fires no hashchange: the page does not load
+ * again.
+ */
+export function replaceQuery(values: Record<string, string | null | undefined>): void {
+  const [path = "", qs = ""] = location.hash.slice(1).split("?");
+  const q = new URLSearchParams(qs);
+  for (const [k, v] of Object.entries(values)) {
+    if (v) {
+      q.set(k, v);
+    } else {
+      q.delete(k);
+    }
+  }
+  const s = q.toString();
+  history.replaceState(history.state, "", "#" + path + (s ? "?" + s : ""));
+}
+
 function currentHash(): string {
   return location.hash.slice(1) || "/";
 }

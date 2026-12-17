@@ -208,6 +208,12 @@ function str(v: unknown): string | undefined {
 }
 
 // traceActions are the "⋯" actions of an item with a trace.
+// The URL of the page is a link to the open item (see useShareable).
+const COPY_LINK: MenuAction = {
+  label: "Copy link to this item",
+  onClick: () => void navigator.clipboard.writeText(location.href),
+};
+
 function traceActions(
   r: CapturedItem,
   capture: CaptureInfo,
@@ -264,7 +270,7 @@ export function ItemDetail(props: {
           >
             Edit & resend
           </button>
-          <More actions={traceActions(r, capture, traceSnap, props.onTrace)} />
+          <More actions={[COPY_LINK, ...traceActions(r, capture, traceSnap, props.onTrace)]} />
         </div>
       </div>
       {view === "json" && (
