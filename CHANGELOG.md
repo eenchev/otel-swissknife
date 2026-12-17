@@ -11,6 +11,8 @@ follow when they have lines.
 
 ### What changed for you
 
+- New logo: the grey line on the left is removed. The orange tools, the handle
+  and the arrow stay. It is the README image, the tab icon and the chart icon.
 - The proxy no longer answers `/healthz`. Use `/livez` for liveness probes
   (the chart already does). The MCP server keeps `/healthz`.
 - A path that is not a UI file or an API route now answers 404. Before, it
