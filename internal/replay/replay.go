@@ -77,6 +77,7 @@ type Manager struct {
 	mu   sync.Mutex
 	runs []*run
 	next int
+	wg   sync.WaitGroup // the running runs
 }
 
 type run struct {
@@ -125,10 +126,10 @@ func (m *Manager) Start(spec Spec) (Status, error) {
 		m.runs = m.runs[1:]
 	}
 	m.mu.Unlock()
-	go func() {
+	m.wg.Go(func() {
 		defer closeFn()
 		r.play(ctx, sig, batches, send)
-	}()
+	})
 	return r.status(), nil
 }
 
@@ -295,11 +296,12 @@ func (m *Manager) Stop(id string) error {
 	return ErrNotFound
 }
 
-// Close stops every replay.
+// Close stops every replay and waits until the replays end.
 func (m *Manager) Close() {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	for _, r := range m.runs {
 		r.cancel()
 	}
+	m.mu.Unlock()
+	m.wg.Wait()
 }
