@@ -23,6 +23,14 @@ follow when they have lines.
 
 ### New
 
+- Duplicate detector: the Duplicates tab of each signal page shows the
+  services that send the same spans (trace and span ID), log records or data
+  points (same content and resource) more than one time in a window, and if
+  the duplicates were in one request or in later requests. Set `duplicates`
+  in the config or in the tab. New self-metric
+  `otel_swissknife_duplicate_items_total` and a dashboard row. MCP tools
+  `get_duplicates`, `set_duplicate_settings` and `reset_duplicates`. See
+  [docs/duplicates.md](docs/duplicates.md).
 - PII scanner: the PII tab of each signal page shows the keys whose values
   look like personal data or secrets (e-mail, card number, US SSN, IBAN, JWT,
   bearer token, API key, IP address, secret keys), with a masked example and

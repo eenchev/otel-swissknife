@@ -90,6 +90,11 @@ clock_skew:
   future_tolerance: 2s
   max_delay: 5m
 
+# Window of the duplicate detector. See docs/duplicates.md.
+duplicates:
+  window: 1m
+  max_items: 200000
+
 # Opt-in sampling of the forwarded traces. See docs/sampling.md.
 sampling:
   head: {sampling_percentage: 50}

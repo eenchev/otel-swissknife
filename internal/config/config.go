@@ -51,6 +51,8 @@ type Config struct {
 	Sampling Sampling `yaml:"sampling,omitempty" json:"sampling"`
 	// ClockSkew sets the thresholds of the clock-skew detector.
 	ClockSkew ClockSkew `yaml:"clock_skew,omitempty" json:"clock_skew"`
+	// Duplicates sets the window of the duplicate detector.
+	Duplicates Duplicates `yaml:"duplicates,omitempty" json:"duplicates"`
 }
 
 // DestinationStats are opt-in histograms of each destination's send
@@ -524,7 +526,8 @@ func (c *Config) Validate() error {
 			return err
 		}
 	}
-	if err := errors.Join(c.Limits.Validate(), c.Sampling.Validate(), c.ClockSkew.Validate()); err != nil {
+	if err := errors.Join(c.Limits.Validate(), c.Sampling.Validate(), c.ClockSkew.Validate(),
+		c.Duplicates.Validate()); err != nil {
 		return err
 	}
 	if err := c.Telemetry.validate(); err != nil {

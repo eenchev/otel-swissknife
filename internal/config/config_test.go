@@ -225,3 +225,14 @@ func TestClockSkewValidate(t *testing.T) {
 		t.Errorf("want a clock_skew error, got %v", err)
 	}
 }
+
+func TestDuplicatesValidate(t *testing.T) {
+	c := Default()
+	if err := c.Validate(); err != nil || c.Duplicates != DefaultDuplicates() {
+		t.Fatalf("defaults %+v %v", c.Duplicates, err)
+	}
+	c.Duplicates.MaxItems = -1
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "duplicates") {
+		t.Errorf("want a duplicates error, got %v", err)
+	}
+}

@@ -33,6 +33,6 @@ REST API in `/api/v1`, with JSON:
 - `GET /tail/{signal}` (SSE stream of live items), `GET /stats/stream` (SSE of stats each second)
 - `GET /config` (the effective configuration, with secrets hidden)
 - `POST /sampling/simulate` (see [Tail-sampling simulator](tail-sampling.md)), `GET/PUT /sampling` (see [Sampling](sampling.md))
-- `GET/DELETE /checks/{signal}`, `GET/PUT /limits` (see [Checks](checks.md) and [Backend limits](limits.md)), `GET/DELETE /clockskew`, `PUT /clockskew/settings` (see [Clock-skew detector](clock-skew.md)), `GET/DELETE /pii/{signal}`, `POST /pii/redact` (see [PII scanner](pii.md))
+- `GET/DELETE /checks/{signal}`, `GET/PUT /limits` (see [Checks](checks.md) and [Backend limits](limits.md)), `GET/DELETE /clockskew`, `PUT /clockskew/settings` (see [Clock-skew detector](clock-skew.md)), `GET/DELETE /duplicates`, `PUT /duplicates/settings` (see [Duplicate detector](duplicates.md)), `GET/DELETE /pii/{signal}`, `POST /pii/redact` (see [PII scanner](pii.md))
 
 Router: Go 1.22+ `net/http` `ServeMux` patterns. A framework is not necessary. SSE uses plain HTTP.

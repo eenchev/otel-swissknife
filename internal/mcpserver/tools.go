@@ -173,6 +173,12 @@ var readTools = []tool{
 		params: []param{{name: argSignal, typ: tString, in: inQuery, enum: signals, desc: "Only this signal."}},
 	},
 	{
+		name: "get_duplicates", title: "Duplicates", method: http.MethodGet, path: "/duplicates",
+		desc: "The services that send the same spans, log records or data points more than one time in the " +
+			"window (double exporters, retries, loops). same_request counts duplicates inside one request.",
+		params: []param{{name: argSignal, typ: tString, in: inQuery, enum: signals, desc: "Only this signal."}},
+	},
+	{
 		name: "get_pii_findings", title: "PII findings", method: http.MethodGet, path: "/pii/{signal}",
 		desc: "Values that look like personal data or secrets in a signal (e-mail, card number, token, " +
 			"a key such as password with a value), with masked examples. Redact one with redact_pii.",
@@ -337,6 +343,17 @@ var writeTools = []tool{
 		name: "reset_clock_skew", title: "Reset clock skew", write: true, destructive: true,
 		method: http.MethodDelete, path: "/clockskew",
 		desc: "Forget the clock-skew rows of all signals.",
+	},
+	{
+		name: "set_duplicate_settings", title: "Set duplicate window", write: true,
+		method: http.MethodPut, path: "/duplicates/settings",
+		desc:   "Set the window of the duplicate detector (default 1m) and max_items it remembers (default 200000).",
+		params: []param{bodyParam("The settings, for example {\"window\": \"5m\", \"max_items\": 500000}.")},
+	},
+	{
+		name: "reset_duplicates", title: "Reset duplicates", write: true, destructive: true,
+		method: http.MethodDelete, path: "/duplicates",
+		desc: "Forget the remembered items and the duplicate rows of all signals.",
 	},
 	{
 		name: "redact_pii", title: "Redact PII", write: true, destructive: true,
