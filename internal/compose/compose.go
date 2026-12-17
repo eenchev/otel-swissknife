@@ -292,7 +292,7 @@ var TemplateKinds = map[model.Signal][]string{
 
 const resourceJSON = `"resource": {"attributes": [
         {"key": "service.name", "value": {"stringValue": "otel-swissknife-composer"}},
-        {"key": "service.version", "value": {"stringValue": "0.0.1"}}
+        {"key": "service.version", "value": {"stringValue": "1.0.0"}}
       ]}`
 
 const scopeJSON = `"scope": {"name": "otel-swissknife/composer", "version": "1"}`

@@ -21,7 +21,7 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
   return (
     <div class="stack">
       <ErrorBanner text={err} />
-      <div class="row">
+      <div class="row top">
         {data.receivers.map((r) =>
           r.kind === "kafka" ? (
             <KafkaReceiverCard key={r.kind} r={r} onDone={reload} />

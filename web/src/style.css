@@ -124,11 +124,14 @@ header.top .brand {
   font-weight: 700;
   font-size: 15px;
   white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 header.top .brand span {
   color: var(--text-muted);
   font-weight: 400;
-  margin-left: 6px;
+  margin-left: -2px;
   font-size: 12px;
 }
 nav.tabs {
@@ -203,6 +206,9 @@ main {
   flex: 1 1 300px;
   min-width: 0;
 }
+.row.top {
+  align-items: flex-start;
+}
 .spread {
   display: flex;
   justify-content: space-between;
@@ -252,7 +258,7 @@ main {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
   gap: 12px;
 }
 .tile {
@@ -310,6 +316,9 @@ tr.clickable:hover td {
 }
 tr.selected td {
   background: var(--surface-2);
+}
+td.trunc.attrs {
+  max-width: 200px;
 }
 td.trunc {
   max-width: 360px;
@@ -373,6 +382,13 @@ button.ghost {
 button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  cursor: not-allowed;
 }
 .seg {
   display: inline-flex;

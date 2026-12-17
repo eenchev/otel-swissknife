@@ -196,6 +196,7 @@ function EditorCard(props: {
       </div>
       <textarea
         rows={26}
+        wrap="off"
         spellcheck={false}
         value={ed.text}
         onInput={(e) => {

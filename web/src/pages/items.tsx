@@ -126,15 +126,19 @@ function ItemTable(props: {
               >
                 <td class="mono">{fmtTime(r.captured)}</td>
                 <td class="small trunc">{r.service ?? "–"}</td>
-                {cols.map(([l, f]) => (
-                  <td
-                    key={l}
-                    class="small trunc"
-                    style={r.error ? { color: "var(--bad)" } : undefined}
-                  >
-                    {f(r)}
-                  </td>
-                ))}
+                {cols.map(([l, f]) => {
+                  const v = f(r);
+                  return (
+                    <td
+                      key={l}
+                      class={l === "Attributes" ? "small trunc attrs" : "small trunc"}
+                      title={v}
+                      style={r.error ? { color: "var(--bad)" } : undefined}
+                    >
+                      {v}
+                    </td>
+                  );
+                })}
                 <td>
                   <Pill state={state}>{text}</Pill>
                 </td>
