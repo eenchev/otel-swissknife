@@ -22,6 +22,10 @@ follow when they have lines.
   boxes.
 - A sender with no known agent shows its address; the load generator is
   "synthetic data (load generator)".
+- The content uses the full width of the window. Send, Requests and Agents
+  give the right column 42% of a wide screen.
+- The name is "OTEL SwissKnife" in the README, the browser tab, the header,
+  the API schema, the MCP server and the dashboards.
 - Keyboard and contrast: focus rings, a skip link, keyboard rows in the item
   list, capture cards and Data flow boxes as buttons. The light theme text
   and accent are darker, for a contrast of 4.5:1 or more.

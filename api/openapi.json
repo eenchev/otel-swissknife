@@ -5231,8 +5231,8 @@
     }
   },
   "info": {
-    "description": "The REST API of the OTEL swissknife UI. Errors have the form {\"error\": \"...\"}.",
-    "title": "OTEL swissknife API",
+    "description": "The REST API of the OTEL SwissKnife UI. Errors have the form {\"error\": \"...\"}.",
+    "title": "OTEL SwissKnife API",
     "version": "dev"
   },
   "openapi": "3.1.0",

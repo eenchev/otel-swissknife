@@ -1,6 +1,6 @@
 {
   "uid": "otel-swissknife",
-  "title": "OTEL swissknife",
+  "title": "OTEL SwissKnife",
   "description": "Self-metrics of otel-swissknife from /metrics. Each feature area has its own row. See docs/dashboards.md.",
   "tags": [
     "otel-swissknife"

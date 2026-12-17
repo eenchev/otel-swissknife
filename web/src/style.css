@@ -319,10 +319,9 @@ header.top .brand {
   color: var(--warn);
 }
 
+/* The content uses all the width of the window: wide screens show more. */
 main {
   padding: var(--sp-5);
-  max-width: 1500px;
-  margin: 0 auto;
 }
 .stack {
   display: flex;
@@ -785,6 +784,11 @@ label.check {
   gap: var(--sp-1);
   align-items: start;
 }
+/* A split with no handle (Send, Requests, Agents) has two columns only. */
+.split:not(:has(> .resizer)) {
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 42%);
+  gap: var(--sp-4);
+}
 .resizer {
   align-self: stretch;
   cursor: col-resize;
@@ -797,7 +801,8 @@ label.check {
   outline: none;
 }
 @media (max-width: 1000px) {
-  .split {
+  .split,
+  .split:not(:has(> .resizer)) {
     grid-template-columns: 1fr;
   }
   .resizer {

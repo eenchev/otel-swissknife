@@ -33,7 +33,7 @@ func New(cfg Config, version string) (*Server, error) {
 	}
 	s := &Server{cfg: cfg, api: api, metrics: newMetrics(version)}
 	s.mcp = mcp.NewServer(&mcp.Implementation{
-		Name: "otel-swissknife", Title: "OTEL swissknife", Version: version,
+		Name: "otel-swissknife", Title: "OTEL SwissKnife", Version: version,
 		Description: "Inspect and troubleshoot the OTLP traffic of an otel-swissknife proxy.",
 	}, &mcp.ServerOptions{Instructions: instructions(cfg.ReadOnly)})
 	s.tools = append(s.tools, readTools...)
