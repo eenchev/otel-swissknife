@@ -3,6 +3,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { Help } from "../components/popover";
 import { LintEditor } from "../components/lintEditor";
 import { Pill, Seg } from "../components/ui";
 import { api } from "../lib/api";
@@ -193,11 +194,14 @@ export function TailSampling(): JSX.Element {
     <div class="stack">
       <div class="card">
         <div class="head">
-          <h3>Tail-sampling simulator</h3>
-        </div>
-        <div class="hint" style={{ marginBottom: "8px" }}>
-          Paste a Collector config, a tail_sampling processor or a list of policies. The simulator
-          runs the policies on the captured traces and shows which traces the Collector would keep.
+          <h3>
+            Tail-sampling simulator
+            <Help doc="tail-sampling.md">
+              Paste a Collector config, a tail_sampling processor or a list of policies. The
+              simulator runs the policies on the captured traces and shows which traces the
+              Collector would keep.
+            </Help>
+          </h3>
         </div>
         <LintEditor lang="yaml" rows={12} label="Policies" value={policies} onInput={setPolicies} />
         <div class="inline" style={{ marginTop: "12px" }}>

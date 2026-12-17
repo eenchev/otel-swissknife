@@ -1,6 +1,7 @@
 // Where a composed request goes and how it is changed before sending.
 import type { ComponentChildren, JSX } from "preact";
 
+import { Help } from "../components/popover";
 import { Check } from "../components/ui";
 import { inputValue } from "../lib/hooks";
 import type { Processor } from "../lib/processors";
@@ -123,8 +124,10 @@ export function SendOptionsCard(props: {
       <Route o={o} set={set} dests={props.dests} />
       {o.route === "direct" && (
         <div class="hint" style={{ marginTop: "8px" }}>
-          Only the destinations of the config file (and black holes) are targets. To send to another
-          endpoint, add it to the config file and reload.
+          Only destinations of the config file, and black holes.
+          <Help doc="resend-and-composer.md">
+            To send to another endpoint, add it to the config file and reload.
+          </Help>
         </div>
       )}
       <div class="inline" style={{ marginTop: "12px" }}>

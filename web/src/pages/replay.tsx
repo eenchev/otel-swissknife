@@ -3,6 +3,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { Help } from "../components/popover";
 import { Check, ErrorBanner, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
@@ -186,12 +187,14 @@ export function ReplayPanel({
   return (
     <div class="card stack">
       <div class="spread">
-        <h3>Replay {capture.name}</h3>
+        <h3>
+          Replay {capture.name}
+          <Help doc="replay.md">
+            Sends the captured items again in their original order and timing. Replayed requests are
+            not captured again.
+          </Help>
+        </h3>
         <button onClick={onClose}>Close</button>
-      </div>
-      <div class="hint">
-        Sends the captured items again in their original order and timing. Replayed requests are not
-        captured again.
       </div>
       <SpecFields s={s} set={set} dests={dests?.destinations ?? []} stored={!!capture.persist} />
       <ErrorBanner text={err} />

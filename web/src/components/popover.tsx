@@ -1,0 +1,162 @@
+// Small popovers: a help (ⓘ) button next to a title, a lock mark for
+// settings from the config file, and a "⋯" menu for the less used actions.
+// A popover opens on click (or Enter/Space), and closes on Escape and on a
+// click outside it.
+
+import type { ComponentChildren, JSX, RefObject } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+
+const DOCS = "https://github.com/eenchev/otel-swissknife/blob/main/docs/";
+
+/** usePopover gives the open state of a popover that closes on Escape and on a click outside root. */
+export function usePopover<T extends HTMLElement>(): [
+  boolean,
+  (v: boolean) => void,
+  RefObject<T | null>,
+] {
+  const [open, setOpen] = useState(false);
+  const root = useRef<T>(null);
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") {
+        setOpen(false);
+      }
+    };
+    const onClick = (e: MouseEvent): void => {
+      if (root.current && !root.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    // A fixed popover does not move with the page, so a scroll closes it.
+    const onScroll = (e: Event): void => {
+      if (!(e.target instanceof Node && root.current?.contains(e.target))) {
+        setOpen(false);
+      }
+    };
+    addEventListener("keydown", onKey);
+    addEventListener("mousedown", onClick);
+    addEventListener("scroll", onScroll, true);
+    return () => {
+      removeEventListener("keydown", onKey);
+      removeEventListener("mousedown", onClick);
+      removeEventListener("scroll", onScroll, true);
+    };
+  }, [open]);
+  return [open, setOpen, root];
+}
+
+/** Help is a ⓘ button that opens a short explanation, with a link to a doc in docs/. */
+// fixedBelow places a popover under its button with fixed coordinates, so a
+// card that clips its content (overflow: hidden) does not cut it.
+function fixedBelow(el: Element, alignRight: boolean): Record<string, string> {
+  const r = el.getBoundingClientRect();
+  const top = String(r.bottom + 4) + "px";
+  return alignRight
+    ? { position: "fixed", top, right: String(innerWidth - r.right) + "px", left: "auto" }
+    : { position: "fixed", top, left: String(Math.min(r.left, innerWidth - 336)) + "px" };
+}
+
+export function Help(props: { children: ComponentChildren; doc?: string }): JSX.Element {
+  const [open, setOpen, root] = usePopover<HTMLSpanElement>();
+  const [pos, setPos] = useState<Record<string, string>>({});
+  return (
+    <span class="help" ref={root}>
+      <button
+        class="help-btn"
+        aria-label="Help"
+        aria-expanded={open}
+        onClick={(e) => {
+          setPos(fixedBelow(e.currentTarget, false));
+          setOpen(!open);
+        }}
+      >
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3" />
+          <path d="M8 7.2v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          <circle cx="8" cy="4.9" r="0.9" fill="currentColor" />
+        </svg>
+      </button>
+      {open && (
+        <span class="popover" role="dialog" style={pos}>
+          {props.children}
+          {props.doc && (
+            <a class="popover-doc" href={DOCS + props.doc} target="_blank" rel="noreferrer">
+              Docs
+            </a>
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Lock marks a value that comes from the config file and cannot change here. */
+export function Lock(): JSX.Element {
+  const text = "Set in the config file. Edit the file and reload the config to change it.";
+  return (
+    <span class="lock" title={text} aria-label={text} role="img">
+      <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
+        <path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.5" />
+      </svg>
+    </span>
+  );
+}
+
+export interface MenuAction {
+  label: string;
+  onClick?: () => void;
+  href?: string;
+  danger?: boolean;
+  title?: string;
+}
+
+/** More is a "⋯" button with a menu of actions. */
+export function More(props: { actions: (MenuAction | false | undefined)[] }): JSX.Element {
+  const [open, setOpen, root] = usePopover<HTMLSpanElement>();
+  const [pos, setPos] = useState<Record<string, string>>({});
+  const acts = props.actions.filter((a): a is MenuAction => !!a);
+  return (
+    <span class="more-menu" ref={root}>
+      <button
+        class="icon-btn"
+        aria-label="More actions"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => {
+          setPos(fixedBelow(e.currentTarget, true));
+          setOpen(!open);
+        }}
+      >
+        ⋯
+      </button>
+      {open && (
+        <span class="popover menu" role="menu" style={pos}>
+          {acts.map((a) =>
+            a.href ? (
+              <a key={a.label} role="menuitem" href={a.href} title={a.title}>
+                {a.label}
+              </a>
+            ) : (
+              <button
+                key={a.label}
+                role="menuitem"
+                class={a.danger ? "danger" : ""}
+                title={a.title}
+                onClick={() => {
+                  setOpen(false);
+                  a.onClick?.();
+                }}
+              >
+                {a.label}
+              </button>
+            ),
+          )}
+        </span>
+      )}
+    </span>
+  );
+}

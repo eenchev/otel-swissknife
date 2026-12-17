@@ -1,6 +1,7 @@
 // The fields of an OTLP backend destination.
 import type { JSX } from "preact";
 
+import { Lock } from "../components/popover";
 import { Check, SignalChecks } from "../components/ui";
 import { inputValue } from "../lib/hooks";
 import type { DestConfig } from "../lib/types";
@@ -103,7 +104,10 @@ function Transport({ f, set, lbOn }: { f: DestConfig; set: Set; lbOn: boolean })
   return (
     <div class="form-grid">
       <label class="field">
-        Protocol
+        <span>
+          Protocol
+          <Lock />
+        </span>
         <select
           value={f.protocol}
           disabled
@@ -120,7 +124,10 @@ function Transport({ f, set, lbOn }: { f: DestConfig; set: Set; lbOn: boolean })
       </label>
       {!lbOn && (
         <label class="field" style={{ gridColumn: "span 2" }}>
-          Endpoint
+          <span>
+            Endpoint
+            <Lock />
+          </span>
           <input
             class="mono"
             value={f.endpoint}
@@ -245,10 +252,12 @@ export function OTLPFields({ f, set, lb, setLb, headers, setHeaders }: Props): J
         </Check>
       </div>
       {f.type !== "arrow" && <Balance lb={lb} setLb={setLb} />}
-      <div class="hint">{FROM_FILE}</div>
       <div class="form-grid">
         <label class="field" style={{ gridColumn: "span 2" }}>
-          Headers (one "key: value" per line)
+          <span>
+            Headers (one &quot;key: value&quot; per line)
+            <Lock />
+          </span>
           <textarea
             rows={3}
             value={headers}

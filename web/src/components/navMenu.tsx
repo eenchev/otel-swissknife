@@ -3,7 +3,8 @@
 // click outside it.
 
 import type { JSX } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+
+import { usePopover } from "./popover";
 
 export interface NavGroup {
   title: string;
@@ -23,29 +24,7 @@ export function pageTitle(groups: NavGroup[], page: string): string {
 
 export function NavMenu(props: { groups: NavGroup[]; page: string }): JSX.Element {
   const { groups, page } = props;
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") {
-        setOpen(false);
-      }
-    };
-    const onClick = (e: MouseEvent): void => {
-      if (root.current && !root.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    addEventListener("keydown", onKey);
-    addEventListener("mousedown", onClick);
-    return () => {
-      removeEventListener("keydown", onKey);
-      removeEventListener("mousedown", onClick);
-    };
-  }, [open]);
+  const [open, setOpen, root] = usePopover<HTMLDivElement>();
   return (
     <div class="nav-menu" ref={root}>
       <button

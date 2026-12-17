@@ -4,6 +4,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { Help } from "../components/popover";
 import { ErrorBanner, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import type { DiffAttribute, DiffChange, DiffName, DiffResult, DiffWindow } from "../lib/diffTypes";
@@ -272,11 +273,13 @@ export function CaptureDiff({ signal }: { signal: Signal }): JSX.Element {
     <div class="stack">
       <div class="card">
         <div class="head">
-          <h3>Compare captures</h3>
-        </div>
-        <div class="hint" style={{ marginBottom: "8px" }}>
-          A is the baseline. Pick two captures, or one capture with two time windows. An empty time
-          is no limit.
+          <h3>
+            Compare captures
+            <Help doc="capture-diff.md">
+              A is the baseline. Pick two captures, or one capture with two time windows. An empty
+              time is no limit.
+            </Help>
+          </h3>
         </div>
         <div class="stack">
           <WindowPicker side="A" captures={captures} value={a} onChange={setA} />

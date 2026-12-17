@@ -30,8 +30,21 @@ export function Banner({
   return <div class={error ? "banner error" : "banner"}>{children}</div>;
 }
 
+// linkify makes the https links of a text clickable.
+export function linkify(text: string): ComponentChildren {
+  return text.split(/(https:\/\/[^\s)]+)/).map((part, i) =>
+    i % 2 ? (
+      <a key={i} href={part} target="_blank" rel="noreferrer">
+        {part}
+      </a>
+    ) : (
+      part
+    ),
+  );
+}
+
 export function ErrorBanner({ text }: { text: string | null | undefined }): JSX.Element | null {
-  return text ? <Banner error>{text}</Banner> : null;
+  return text ? <Banner error>{linkify(text)}</Banner> : null;
 }
 
 export function Loading(): JSX.Element {

@@ -3,6 +3,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { Help } from "../components/popover";
 import { ErrorBanner, Loading, Pill } from "../components/ui";
 import { LintEditor } from "../components/lintEditor";
 import { api, message } from "../lib/api";
@@ -174,6 +175,10 @@ function Toolbar(props: {
   return (
     <div class="spread">
       <span class="inline">
+        <Help doc="transforms-and-filters.md">
+          Steps run in order on every request the proxy forwards, with OpenTelemetry Transformation
+          Language (OTTL). Stats and captures show the data as received.
+        </Help>
         <button
           onClick={() => {
             props.add("filter");
@@ -234,10 +239,6 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
   };
   return (
     <section>
-      <p class="hint">
-        Steps run in order on every request the proxy forwards, with OpenTelemetry Transformation
-        Language (OTTL). Stats and captures show the data as received.
-      </p>
       <Toolbar
         dirty={dirty}
         add={(t) => {

@@ -3,6 +3,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { Help } from "../components/popover";
 import { Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
@@ -74,7 +75,13 @@ export function ForwardSampling(props: { policies: string }): JSX.Element {
   return (
     <div class="card">
       <div class="head">
-        <h3>Sampling of the forwarded traces</h3>
+        <h3>
+          Sampling of the forwarded traces
+          <Help doc="sampling.md">
+            The proxy drops the traces that the sampling does not keep. Tail sampling holds the
+            spans for the decision wait. Save the config file in Settings to keep the sampling.
+          </Help>
+        </h3>
         <Pill state={on ? "ok" : "disabled"}>{on ? "on" : "off"}</Pill>
       </div>
       <div class="form-grid">
@@ -107,10 +114,6 @@ export function ForwardSampling(props: { policies: string }): JSX.Element {
           />
           Tail sampling with the policies above
         </label>
-      </div>
-      <div class="hint">
-        The proxy drops the traces that the sampling does not keep. Tail sampling holds the spans
-        for the decision wait. Save the config file in Settings to keep the sampling.
       </div>
       {cur && <StatsLine s={cur} />}
       {msg && (

@@ -2,6 +2,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { Help } from "../components/popover";
 import { LintEditor } from "../components/lintEditor";
 import { ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
@@ -263,8 +264,11 @@ export function Composer({ live }: { live: boolean }): JSX.Element {
               {busy ? "Sending…" : "Send"}
             </button>
             <span class="hint">
-              to {target}. Requests carry the header x-otel-swissknife-resend, so the proxy never
-              captures its own replays.
+              to {target}
+              <Help doc="resend-and-composer.md">
+                Requests carry the header x-otel-swissknife-resend, so the proxy never captures its
+                own replays.
+              </Help>
             </span>
           </div>
         </SendOptionsCard>

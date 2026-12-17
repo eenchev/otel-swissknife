@@ -4,6 +4,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { Help } from "../components/popover";
 import { Check, ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
 import { fmtNum, splitList } from "../lib/format";
@@ -318,11 +319,13 @@ export function SpanMetrics(): JSX.Element {
     <div class="stack">
       <div class="card">
         <div class="head">
-          <h3>Span metrics preview</h3>
-        </div>
-        <div class="hint" style={{ marginBottom: "8px" }}>
-          See the calls, errors and durations that the Collector spanmetrics connector makes from
-          these spans. An empty time is no limit.
+          <h3>
+            Span metrics preview
+            <Help doc="span-metrics.md">
+              See the calls, errors and durations that the Collector spanmetrics connector makes
+              from these spans. An empty time is no limit.
+            </Help>
+          </h3>
         </div>
         <div class="stack">
           <WindowPicker side="Spans" captures={captures} value={win} onChange={setWin} />
