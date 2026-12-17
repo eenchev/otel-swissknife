@@ -286,6 +286,7 @@ func render(src []byte, live *Config) ([]byte, error) {
 		{"limits", live.Limits, Limits{}},
 		{"sampling", live.Sampling, Sampling{}},
 		{"clock_skew", live.ClockSkew, DefaultClockSkew()},
+		{"self_metrics", live.SelfMetrics, SelfMetrics{}},
 	}
 	for _, s := range sections {
 		if err := setSection(root, s.key, s.live, s.def); err != nil {

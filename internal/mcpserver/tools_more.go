@@ -73,6 +73,11 @@ var moreReadTools = []tool{
 			"with get_config_file_redacted to see what the file has.",
 	},
 	{
+		name: "get_self_metric_groups", title: "Self-metric groups", method: http.MethodGet, path: "/self-metrics",
+		desc: "The groups of the proxy's own metrics (/metrics and OTLP): name, default, if it is on, and what it " +
+			"has. core is always on. Each group is one row of the Grafana dashboard.",
+	},
+	{
 		name: "get_readiness", title: "Readiness", method: http.MethodGet, path: "/readyz", root: true,
 		desc: "If the proxy accepts OTLP: ready is true when every enabled receiver listens. reason tells what " +
 			"is wrong, and receivers gives the state of each receiver.",
@@ -80,6 +85,16 @@ var moreReadTools = []tool{
 }
 
 var moreWriteTools = []tool{
+	{
+		name: "set_self_metric_groups", title: "Turn self-metric groups on or off", write: true,
+		method: http.MethodPut, path: "/self-metrics",
+		desc: "Replace the settings of the self-metric groups. A group that is not given goes back to its " +
+			"default. core cannot be off. See get_self_metric_groups for the names.",
+		params: []param{{
+			name: "groups", typ: tObject, in: inBody, required: true,
+			desc: "Group name to true or false, for example {\"destination_histograms\": true, \"pii\": false}.",
+		}},
+	},
 	{
 		name: "set_config_autosave", title: "Turn autosave on or off", write: true,
 		method: http.MethodPut, path: "/config/autosave",

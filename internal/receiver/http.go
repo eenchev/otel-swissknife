@@ -18,6 +18,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/otlpjson"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
+	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
 func (r *Receivers) httpHandler(maxBytes int64) http.Handler {
@@ -59,7 +60,7 @@ func (r *Receivers) httpExport(w http.ResponseWriter, req *http.Request, sig mod
 	}
 	data, code, err := readBody(w, req, maxBytes)
 	if err != nil {
-		r.p.Rejected(sig, transport)
+		r.p.Rejected(sig, transport, bodyReason(code))
 		writeStatus(w, isJSON, code, err.Error())
 		return
 	}
@@ -72,7 +73,7 @@ func (r *Receivers) httpExport(w http.ResponseWriter, req *http.Request, sig mod
 		raw = data
 	}
 	if err != nil {
-		r.p.Rejected(sig, transport)
+		r.p.Rejected(sig, transport, stats.ReasonDecode)
 		writeStatus(w, isJSON, http.StatusBadRequest, fmt.Sprintf("decode %s: %v", sig, err))
 		return
 	}

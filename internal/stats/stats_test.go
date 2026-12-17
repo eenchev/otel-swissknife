@@ -18,7 +18,7 @@ func TestCounts(t *testing.T) {
 	rec := s.Begin("grpc", 123)
 	model.WalkTraces(req, rec.Item)
 	rec.Done()
-	s.Rejected("http/json")
+	s.Rejected("http/json", ReasonDecode)
 	d := s.Detail(10)
 	if d.Requests != 1 || d.Items != 2 || d.Bytes != 123 || d.ErrorItems != 1 || d.Rejected != 1 {
 		t.Errorf("summary %+v", d.Summary)

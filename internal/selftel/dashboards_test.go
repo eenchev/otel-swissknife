@@ -56,7 +56,7 @@ type dashboard struct {
 
 const mcpDashboard = "otel-swissknife-mcp.json"
 
-var metricName = regexp.MustCompile(`otel_swissknife_[a-z0-9_]+`)
+var metricName = regexp.MustCompile(`\b(?:otel_swissknife|go|process)_[a-z0-9_]+`)
 
 // selfMetricNames are the series names that /metrics can show, with every
 // opt-in family turned on.
@@ -66,7 +66,7 @@ func selfMetricNames(t *testing.T) map[string]bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fwd.SetHistograms(true, true)
+	fwd.SetHistograms(true)
 	p := pipeline.New(stats.NewRegistry(), capture.NewManager(10, ""), fwd, 10, 1)
 	t.Cleanup(func() { p.Close(); fwd.Close() })
 	names := map[string]bool{}
@@ -78,6 +78,9 @@ func selfMetricNames(t *testing.T) map[string]bool {
 		for _, s := range []string{"_bucket", "_sum", "_count"} {
 			names[f.Name+s] = true
 		}
+	}
+	for _, n := range OnlyOnLinux {
+		names[n] = true
 	}
 	return names
 }
@@ -251,6 +254,43 @@ func checkPanel(t *testing.T, file string, p dashPanel) {
 		}
 		if strings.Contains(tg.Expr, "rate(") && !strings.Contains(tg.Expr, "[$__rate_interval]") {
 			t.Errorf("%s: panel %q: use [$__rate_interval] in %q", file, p.Title, tg.Expr)
+		}
+	}
+}
+
+// TestDashboardRowsAreGroups checks that each row of the proxy dashboard is
+// one self-metric group: its title starts with "<group>:", and its panels
+// use only the metrics of that group. Each group has a row.
+func TestDashboardRowsAreGroups(t *testing.T) {
+	d := loadDashboards(t)["otel-swissknife.json"]
+	seen := map[string]bool{}
+	var group string
+	check := func(p dashPanel) {
+		for _, tg := range p.Targets {
+			for _, m := range metricName.FindAllString(tg.Expr, -1) {
+				if g := GroupOf(m); g != group && g != config.GroupCore {
+					t.Errorf("row %s: panel %q uses %s of the group %s", group, p.Title, m, g)
+				}
+			}
+		}
+	}
+	for _, p := range d.Panels {
+		if p.Type != "row" {
+			check(p)
+			continue
+		}
+		group, _, _ = strings.Cut(p.Title, ":")
+		if !slices.ContainsFunc(config.MetricGroups, func(g config.MetricGroup) bool { return g.Name == group }) {
+			t.Errorf("row %q: the title must start with a group name and a colon", p.Title)
+		}
+		seen[group] = true
+		for _, c := range p.Panels {
+			check(c)
+		}
+	}
+	for _, g := range config.MetricGroups {
+		if !seen[g.Name] {
+			t.Errorf("no row for the group %s", g.Name)
 		}
 	}
 }

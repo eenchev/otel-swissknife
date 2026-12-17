@@ -151,6 +151,8 @@ func TestMCP(t *testing.T) {
 		`otel_swissknife_mcp_tool_calls_total{tool="create_capture",result="ok"} 1`,
 		`otel_swissknife_mcp_tool_calls_total{tool="get_capture_items",result="rejected"} 1`,
 		`otel_swissknife_mcp_build_info{version="test"} 1`,
+		`otel_swissknife_mcp_tool_call_duration_seconds_bucket{tool="create_capture",result="ok",le="+Inf"} 1`,
+		`otel_swissknife_mcp_tool_call_duration_seconds_count{tool="create_capture",result="ok"} 1`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("metrics lack %q:\n%s", want, body)

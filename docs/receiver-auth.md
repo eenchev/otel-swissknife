@@ -9,6 +9,8 @@ Set `tokens` on a receiver. A sender must then send one of the tokens:
 - OTLP/HTTP: the header `Authorization: Bearer <token>`. Without it, the receiver answers `401`.
 - OTLP/gRPC and OTel Arrow: the metadata `authorization: Bearer <token>`. Without it, the receiver answers `UNAUTHENTICATED`.
 
+The proxy counts each refused request in `otel_swissknife_rejected_requests_total` with `reason="unauthenticated"` (see [Self-metrics](self-metrics.md)). The `core` row of the dashboard shows it in **Rejected requests by reason**.
+
 The proxy compares the tokens in constant time. Use `${env:NAME}` or `${file:/path}` for each token. A save from the UI keeps these references in the file.
 
 ## TLS and mTLS

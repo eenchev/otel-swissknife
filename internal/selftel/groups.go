@@ -1,0 +1,82 @@
+package selftel
+
+import (
+	"strings"
+	"sync/atomic"
+
+	"github.com/eenchev/otel-swissknife/internal/config"
+)
+
+// Groups holds the self-metric groups that are on. The UI, the API and a
+// config reload change them while the proxy runs.
+type Groups struct {
+	v atomic.Pointer[config.SelfMetrics]
+}
+
+// NewGroups starts with the groups of the config.
+func NewGroups(c config.SelfMetrics) *Groups {
+	g := &Groups{}
+	g.v.Store(&c)
+	return g
+}
+
+// Get gives the settings; a nil Groups has the defaults.
+func (g *Groups) Get() config.SelfMetrics {
+	if g == nil {
+		return config.SelfMetrics{}
+	}
+	return *g.v.Load()
+}
+
+// Set replaces the settings after a check.
+func (g *Groups) Set(c config.SelfMetrics) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	g.v.Store(&c)
+	return nil
+}
+
+// groupPrefixes give the group of a family by the start of its name; the
+// first match wins. A family that matches none is in the core group.
+var groupPrefixes = []struct{ prefix, group string }{
+	{"go_", "runtime"},
+	{"process_", "runtime"},
+	{"otel_swissknife_destination_send_latency_seconds", "destination_histograms"},
+	{"otel_swissknife_destination_payload_bytes", "destination_histograms"},
+	{"otel_swissknife_destination_batch_items", "destination_histograms"},
+	{"otel_swissknife_destination_", "destinations"},
+	{"otel_swissknife_processor_", "transforms"},
+	{"otel_swissknife_capture_", "captures"},
+	{"otel_swissknife_sampling_", "sampling"},
+	{"otel_swissknife_tail_sampling_", "sampling"},
+	{"otel_swissknife_limit_", "limits"},
+	{"otel_swissknife_clock_skew_", "clock_skew"},
+	{"otel_swissknife_pii_", "pii"},
+	{"otel_swissknife_duplicate_", "duplicates"},
+	{"otel_swissknife_active_services", "pipeline_map"},
+	{"otel_swissknife_arrow_", "arrow"},
+	{"otel_swissknife_opamp_", "opamp"},
+}
+
+// GroupOf gives the group of a metric family.
+func GroupOf(name string) string {
+	for _, p := range groupPrefixes {
+		if strings.HasPrefix(name, p.prefix) {
+			return p.group
+		}
+	}
+	return config.GroupCore
+}
+
+// Filter keeps the families of the groups that are on.
+func Filter(fams []*Family, c config.SelfMetrics) []*Family {
+	on := c.Resolved()
+	out := fams[:0:0]
+	for _, f := range fams {
+		if on[GroupOf(f.Name)] {
+			out = append(out, f)
+		}
+	}
+	return out
+}

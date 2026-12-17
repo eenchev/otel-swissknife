@@ -16,6 +16,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/otlpgrpc"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
+	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
 // jaegerService is Jaeger's gRPC collector API (jaeger.api_v2), served on
@@ -26,7 +27,7 @@ func (r *Receivers) jaegerService() *grpc.ServiceDesc {
 		HandlerType: (*any)(nil),
 		Methods: []grpc.MethodDesc{{
 			MethodName: "PostSpans",
-			Handler:    safeUnary(r.jaegerPostSpans),
+			Handler:    safeUnary("/jaeger.api_v2.CollectorService/PostSpans", r.jaegerPostSpans),
 		}},
 	}
 }
@@ -35,12 +36,12 @@ func (r *Receivers) jaegerPostSpans(ctx context.Context, dec func(any) error) (a
 	const transport = "jaeger-grpc"
 	frame := &otlpgrpc.Frame{}
 	if err := dec(frame); err != nil {
-		r.p.Rejected(model.Traces, transport)
+		r.p.Rejected(model.Traces, transport, decodeReason(err))
 		return nil, err
 	}
 	msg, err := bridge.JaegerProto(frame.Data)
 	if err != nil {
-		r.p.Rejected(model.Traces, transport)
+		r.p.Rejected(model.Traces, transport, stats.ReasonDecode)
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	meta := pipeline.Meta{Transport: transport, Size: len(frame.Data)}
@@ -82,7 +83,7 @@ func (r *Receivers) datagram(transport string, b []byte, addr net.Addr, compact 
 	defer logPanic("a Jaeger datagram", addr)
 	msg, err := bridge.JaegerAgent(b, compact)
 	if err != nil {
-		r.p.Rejected(model.Traces, transport)
+		r.p.Rejected(model.Traces, transport, stats.ReasonDecode)
 		slog.Debug("bad Jaeger agent datagram", "from", addr, "err", err)
 		return
 	}

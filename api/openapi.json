@@ -484,6 +484,33 @@
         ],
         "additionalProperties": false
       },
+      "api.metricGroup": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "default": {
+            "type": "boolean"
+          },
+          "always": {
+            "type": "boolean"
+          },
+          "help": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "default",
+          "help",
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
       "api.okAnswer": {
         "type": "object",
         "properties": {
@@ -1090,6 +1117,24 @@
         "required": [
           "path",
           "force"
+        ],
+        "additionalProperties": false
+      },
+      "api.selfMetricsBody": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/api.metricGroup"
+            }
+          }
+        },
+        "required": [
+          "groups"
         ],
         "additionalProperties": false
       },
@@ -3154,6 +3199,21 @@
         ],
         "additionalProperties": false
       },
+      "config.SelfMetrics": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "config.ServerTLS": {
         "type": "object",
         "properties": {
@@ -3674,6 +3734,29 @@
         ],
         "additionalProperties": false
       },
+      "forwarder.FaultCounts": {
+        "type": "object",
+        "properties": {
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "timeouts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "partials": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "errors",
+          "timeouts",
+          "partials"
+        ],
+        "additionalProperties": false
+      },
       "forwarder.Histogram": {
         "type": "object",
         "properties": {
@@ -3807,6 +3890,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/forwarder.DestHistograms"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "injected_faults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/forwarder.FaultCounts"
               },
               {
                 "type": "null"
@@ -5148,6 +5241,16 @@
             "type": "integer",
             "minimum": 0
           },
+          "rejected_by_reason": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
           "by_transport": {
             "type": [
               "null",
@@ -5219,6 +5322,7 @@
           "bytes",
           "error_items",
           "rejected",
+          "rejected_by_reason",
           "by_transport",
           "requests_per_sec",
           "items_per_sec",
@@ -8425,6 +8529,70 @@
           }
         },
         "summary": "Run tail-sampling policies on captured traces"
+      }
+    },
+    "/api/v1/self-metrics": {
+      "get": {
+        "operationId": "getSelfMetrics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.selfMetricsBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the self-metric groups and if they are on"
+      },
+      "put": {
+        "operationId": "putSelfMetrics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/config.SelfMetrics"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.selfMetricsBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Turn self-metric groups on or off"
       }
     },
     "/api/v1/settings": {

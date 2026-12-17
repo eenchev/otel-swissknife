@@ -191,7 +191,7 @@ func start(cfg *config.Config, configPath string) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	fwd.SetHistograms(cfg.DestinationStats.Histograms, cfg.DestinationStats.Export)
+	fwd.SetHistograms(cfg.DestinationStats.Histograms)
 	a := &app{caps: caps, fwd: fwd}
 	a.pipe = pipeline.New(stats.NewRegistry(), caps, fwd, cfg.Capture.RequestLogSize, 0)
 	if err := a.pipe.SetProcessors(cfg.Processors); err != nil {
@@ -255,7 +255,7 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 		P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
 		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
 		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp,
-		File: file, ReloadEndpoint: cfg.File.Reload,
+		File: file, ReloadEndpoint: cfg.File.Reload, SelfMetrics: selftel.NewGroups(cfg.SelfMetrics),
 	}
 	if !cfg.Telemetry.Metrics.Prometheus.Disabled {
 		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path
@@ -308,9 +308,7 @@ func (a *app) serve(ctx context.Context, cfg *config.Config) {
 		go func() {
 			defer close(exportDone)
 			selftel.ExportMetrics(ctx, *m, cfg.Telemetry.Metrics.Interval.D(),
-				func() []*selftel.Family {
-					return append(selftel.Collect(a.pipe, version, revision), selftel.OpAMPFamilies(a.opamp)...)
-				}, version)
+				a.api.SelfMetricFamilies, version)
 		}()
 	} else {
 		close(exportDone)

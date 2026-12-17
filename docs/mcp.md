@@ -94,7 +94,7 @@ Each entry is the name of a tool or the name of a group. Each tool is in one are
 | `pipeline` | Receivers, destinations and the pipeline map. |
 | `analysis` | Cardinality, checks, clock skew, duplicates, OTel Arrow sizes and PII. |
 | `processing` | Transforms and filters, forwarding sampling and backend limits. |
-| `config` | Settings, the config file, the Collector config, lint and the API schema. |
+| `config` | Settings, the self-metric groups, the config file, the Collector config, lint and the API schema. |
 | `send` | The Composer, replays and load tests. |
 | `opamp` | The OpAMP agents. |
 
@@ -203,6 +203,7 @@ Read tools (always available):
 | `get_settings`, `get_config_file`, `get_live_config` | Settings, config file status, and the config that runs now (YAML, secrets redacted). |
 | `list_replays`, `get_replay`, `list_loads`, `get_load` | The replays and the load tests, and the state of one run. |
 | `list_compose_templates`, `get_compose_template`, `compose_from_capture`, `list_compose_results` | The Composer: OTLP/JSON from a template or from captured items, to change and give to `send_otlp`, and the results of the newest sends (see [Resend and composer](resend-and-composer.md)). |
+| `get_self_metric_groups` | The self-metric groups, and if each group is on (see [Self-metrics](self-metrics.md)). |
 | `get_readiness` | If the proxy accepts OTLP (`/readyz`): `ready`, the reason, and the state of each receiver. |
 | `get_config_file_redacted` | The config file as `save_config` writes it, with the secrets redacted. |
 | `get_collector_config` | An OpenTelemetry Collector config made from the live settings, with notes and lint findings (see [Collector config generator](collector-config-generator.md)). |
@@ -232,6 +233,7 @@ Write tools (not available when `read_only: true`, or when `tools.deny` contains
 | `start_replay`, `stop_replay` | Replay a capture to a configured destination (see [Record and replay](replay.md)). |
 | `send_otlp` | Send a composed OTLP request to a configured destination. |
 | `reload_config`, `save_config`, `set_config_autosave` | Reload or save the config file, and turn `config.autosave` on or off. |
+| `set_self_metric_groups` | Turn self-metric groups on or off. A group that is not in `groups` goes back to its default. |
 | `reset_cardinality`, `reset_checks`, `reset_requests` | Forget the cardinality data, the check findings of a signal, and the request records of a signal. |
 
 The tools have MCP annotations. Read tools are `readOnlyHint`. Tools that remove data or stop a flow are `destructiveHint`. Tools that connect to systems outside the proxy are `openWorldHint`. A client can ask the user before it calls such a tool.
@@ -250,7 +252,7 @@ The MCP server shows Prometheus metrics on `/metrics`. The dashboard [`otel-swis
 |---|---|---|
 | `otel_swissknife_mcp_build_info` | `version` | Always 1. |
 | `otel_swissknife_mcp_tool_calls_total` | `tool`, `result` | Tool calls. A read of the OpenAPI resource has `tool="resource:openapi"`. `result` is `ok`, `rejected` (the proxy answered 4xx), `proxy_err` (5xx) or `error` (no answer, or bad arguments). |
-| `otel_swissknife_mcp_tool_call_duration_seconds` | `tool`, `result` | A summary (`_sum` and `_count`) of the call durations. |
+| `otel_swissknife_mcp_tool_call_duration_seconds` | `tool`, `result` | A histogram of the call durations (`_bucket`, `_sum` and `_count`). The bounds are 5 ms, 10 ms, 25 ms, 50 ms, 100 ms, 250 ms, 500 ms, 1 s, 2.5 s, 5 s, 10 s and 30 s. |
 | `otel_swissknife_mcp_unauthorized_requests_total` | | Requests without a valid bearer token. |
 
 ## Container and sidecar

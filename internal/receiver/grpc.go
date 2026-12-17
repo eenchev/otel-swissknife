@@ -20,35 +20,44 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/otlpgrpc"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
+	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
 func (r *Receivers) serviceDesc(sig model.Signal) *grpc.ServiceDesc {
+	method := "/" + otlpgrpc.ServiceName(sig) + "/Export"
 	return &grpc.ServiceDesc{
 		ServiceName: otlpgrpc.ServiceName(sig),
 		HandlerType: (*any)(nil),
 		Methods: []grpc.MethodDesc{{
 			MethodName: "Export",
-			Handler: safeUnary(func(ctx context.Context, dec func(any) error) (any, error) {
+			Handler: safeUnary(method, func(ctx context.Context, dec func(any) error) (any, error) {
 				return r.grpcExport(ctx, sig, dec)
 			}),
 		}},
 	}
 }
 
-// unaryHandler is the handler of a gRPC method that has no interceptor.
+// unaryHandler is the handler of a gRPC method.
 type unaryHandler = func(any, context.Context, func(any) error, grpc.UnaryServerInterceptor) (any, error)
 
-// safeUnary makes a gRPC method handler that turns a panic into an
-// Internal error, as net/http does for an HTTP request: gRPC does not
-// recover a panic, and one bad request would stop the proxy.
-func safeUnary(h func(context.Context, func(any) error) (any, error)) unaryHandler {
-	return func(_ any, ctx context.Context, dec func(any) error, _ grpc.UnaryServerInterceptor) (out any, err error) {
+// safeUnary makes the gRPC handler of the method fullMethod. It runs the
+// server interceptors (the token check) first: a hand-written handler
+// must call them itself. It turns a panic into an Internal error, as
+// net/http does for an HTTP request: gRPC does not recover a panic, and
+// one bad request would stop the proxy.
+func safeUnary(fullMethod string, h func(context.Context, func(any) error) (any, error)) unaryHandler {
+	return func(srv any, ctx context.Context, dec func(any) error, ic grpc.UnaryServerInterceptor) (out any, err error) {
 		defer func() {
 			if p := recover(); p != nil {
 				err = panicErr(p)
 			}
 		}()
-		return h(ctx, dec)
+		if ic == nil {
+			return h(ctx, dec)
+		}
+		// The request is decoded in h, after the interceptors.
+		info := &grpc.UnaryServerInfo{Server: srv, FullMethod: fullMethod}
+		return ic(ctx, nil, info, func(ctx context.Context, _ any) (any, error) { return h(ctx, dec) })
 	}
 }
 
@@ -81,12 +90,12 @@ func logPanic(what string, from any) {
 func (r *Receivers) grpcExport(ctx context.Context, sig model.Signal, dec func(any) error) (any, error) {
 	frame := &otlpgrpc.Frame{}
 	if err := dec(frame); err != nil {
-		r.p.Rejected(sig, "grpc")
+		r.p.Rejected(sig, "grpc", decodeReason(err))
 		return nil, err
 	}
 	msg := model.NewRequest(sig)
 	if err := proto.Unmarshal(frame.Data, msg); err != nil {
-		r.p.Rejected(sig, "grpc")
+		r.p.Rejected(sig, "grpc", stats.ReasonDecode)
 		return nil, status.Errorf(codes.InvalidArgument, "decode %s: %v", sig, err)
 	}
 	return r.handleGRPC(ctx, sig, msg, frame.Data, grpcMeta(ctx, "grpc", len(frame.Data)))

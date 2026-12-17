@@ -1,0 +1,75 @@
+package selftel
+
+import (
+	"os"
+	"runtime"
+	"runtime/metrics"
+	"strconv"
+	"strings"
+	"time"
+)
+
+var processStart = time.Now()
+
+// OnlyOnLinux are the runtime families that only Linux has.
+var OnlyOnLinux = []string{"process_resident_memory_bytes"}
+
+// runtimeFamilies are the Go runtime and process metrics, with the names
+// that the Prometheus Go client uses.
+func runtimeFamilies() []*Family {
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	gauge := func(name, help string, v float64) *Family {
+		f := &Family{Name: name, Help: help}
+		f.add(v)
+		return f
+	}
+	counter := func(name, help string, v float64) *Family {
+		f := gauge(name, help, v)
+		f.Counter = true
+		return f
+	}
+	out := []*Family{
+		gauge("go_goroutines", "Goroutines that exist now.", float64(runtime.NumGoroutine())),
+		gauge("go_memstats_heap_alloc_bytes", "Heap bytes allocated and still in use.", float64(ms.HeapAlloc)),
+		gauge("go_memstats_heap_inuse_bytes", "Heap bytes in in-use spans.", float64(ms.HeapInuse)),
+		gauge("go_memstats_sys_bytes", "Bytes obtained from the system.", float64(ms.Sys)),
+		counter("go_memstats_alloc_bytes_total", "Heap bytes allocated, also when freed.", float64(ms.TotalAlloc)),
+		counter("go_gc_cycles_total", "Completed GC cycles.", float64(ms.NumGC)),
+		gauge("process_start_time_seconds", "Start time of the process (Unix seconds).",
+			float64(processStart.UnixNano())/1e9),
+		counter("process_cpu_seconds_total", "CPU time that the Go runtime used (an estimate).", cpuSeconds()),
+	}
+	if rss, ok := residentBytes(); ok {
+		out = append(out, gauge("process_resident_memory_bytes", "Resident memory size.", rss))
+	}
+	return out
+}
+
+// cpuSeconds is the CPU time of the process that the Go runtime estimates:
+// all CPU time minus the idle time.
+func cpuSeconds() float64 {
+	s := []metrics.Sample{{Name: "/cpu/classes/total:cpu-seconds"}, {Name: "/cpu/classes/idle:cpu-seconds"}}
+	metrics.Read(s)
+	if s[0].Value.Kind() != metrics.KindFloat64 || s[1].Value.Kind() != metrics.KindFloat64 {
+		return 0
+	}
+	return max(s[0].Value.Float64()-s[1].Value.Float64(), 0)
+}
+
+// residentBytes reads the resident memory from /proc (Linux only).
+func residentBytes() (float64, bool) {
+	raw, err := os.ReadFile("/proc/self/statm")
+	if err != nil {
+		return 0, false
+	}
+	f := strings.Fields(string(raw))
+	if len(f) < 2 {
+		return 0, false
+	}
+	pages, err := strconv.ParseFloat(f[1], 64)
+	if err != nil {
+		return 0, false
+	}
+	return pages * float64(os.Getpagesize()), true
+}

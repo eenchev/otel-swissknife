@@ -1,0 +1,57 @@
+package selftel
+
+import (
+	"testing"
+
+	"github.com/eenchev/otel-swissknife/internal/config"
+)
+
+func TestGroupOf(t *testing.T) {
+	for name, want := range map[string]string{
+		"go_goroutines":                                "runtime",
+		"process_cpu_seconds_total":                    "runtime",
+		"otel_swissknife_destination_batch_items":      "destination_histograms",
+		"otel_swissknife_destination_sent_items_total": "destinations",
+		"otel_swissknife_processor_items_total":        "transforms",
+		"otel_swissknife_tail_sampling_traces_total":   "sampling",
+		"otel_swissknife_received_items_total":         config.GroupCore,
+	} {
+		if got := GroupOf(name); got != want {
+			t.Errorf("%s: %s, want %s", name, got, want)
+		}
+	}
+}
+
+func TestGroupsFilter(t *testing.T) {
+	var none *Groups
+	if len(none.Get().Groups) != 0 {
+		t.Error("a nil Groups is not the default")
+	}
+	g := NewGroups(config.SelfMetrics{})
+	if err := g.Set(config.SelfMetrics{Groups: map[string]bool{"nope": true}}); err == nil {
+		t.Error("unknown group taken")
+	}
+	if err := g.Set(config.SelfMetrics{Groups: map[string]bool{"runtime": false}}); err != nil {
+		t.Fatal(err)
+	}
+	fams := []*Family{{Name: "go_goroutines"}, {Name: "otel_swissknife_build_info"}}
+	got := Filter(fams, g.Get())
+	if len(got) != 1 || got[0].Name != "otel_swissknife_build_info" {
+		t.Errorf("filter %v", got)
+	}
+}
+
+func TestRuntimeFamilies(t *testing.T) {
+	seen := map[string]bool{}
+	for _, f := range runtimeFamilies() {
+		seen[f.Name] = true
+		if GroupOf(f.Name) != "runtime" {
+			t.Errorf("%s not in the runtime group", f.Name)
+		}
+	}
+	for _, n := range []string{"go_goroutines", "go_gc_cycles_total", "process_start_time_seconds"} {
+		if !seen[n] {
+			t.Errorf("%s missing", n)
+		}
+	}
+}

@@ -153,8 +153,9 @@ func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.C
 	}
 	maxBytes := cfg.MaxRequestMiB << 20
 	if kind == HTTP {
+		deny := func(path string) { r.denied(kind, path) }
 		srv := &http.Server{
-			Handler: httpSecurity(r.httpHandler(int64(maxBytes)), cfg), ReadHeaderTimeout: 10 * time.Second,
+			Handler: httpSecurity(r.httpHandler(int64(maxBytes)), cfg, deny), ReadHeaderTimeout: 10 * time.Second,
 			IdleTimeout: 90 * time.Second,
 		}
 		go r.serve(kind, func() error { return srv.Serve(ln) })
@@ -164,7 +165,7 @@ func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.C
 			ln.Addr().String(), nil
 	}
 	opts := append([]grpc.ServerOption{grpc.ForceServerCodec(otlpgrpc.Codec{}), grpc.MaxRecvMsgSize(maxBytes)},
-		grpcAuth(cfg.Tokens)...)
+		grpcAuth(cfg.Tokens, func(m string) { r.denied(kind, m) })...)
 	srv := grpc.NewServer(opts...)
 	for _, s := range model.AllSignals {
 		srv.RegisterService(r.serviceDesc(s), struct{}{})

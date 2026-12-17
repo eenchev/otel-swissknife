@@ -79,7 +79,14 @@ capture:
 # See docs/destination-stats.md.
 destination_stats:
   histograms: true
-  export: true
+
+# Groups of the self-metrics (/metrics and OTLP). A group that is not set
+# keeps its default. See docs/self-metrics.md.
+self_metrics:
+  groups:
+    destination_histograms: true   # the histograms above, off by default
+    runtime: true                  # go_ and process_ metrics
+    pii: false                     # no PII finding counters
 
 # OTTL steps that run on the forwarded data, in sequence.
 # See docs/transforms-and-filters.md and examples/transforms/.
