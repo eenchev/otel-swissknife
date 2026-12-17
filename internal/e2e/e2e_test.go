@@ -69,6 +69,8 @@ func start(tb testing.TB, mode string, dests ...config.Destination) *node {
 	n := &node{p: p, recv: r, grpcAddr: st[0].Address, httpAddr: st[1].Address, api: httptest.NewServer(srv.Handler())}
 	t.Cleanup(func() {
 		n.api.Close()
+		srv.Loads.Close()
+		srv.Replays.Close()
 		r.Close(context.Background())
 		p.Close()
 		fwd.Close()

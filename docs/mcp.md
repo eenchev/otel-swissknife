@@ -1,6 +1,6 @@
 # MCP server
 
-This document is part of the [OTEL swissknife design](DESIGN.md). `otel-swissknife-mcp` is a Model Context Protocol (MCP) server. It gives an AI agent (for example Claude) tools to examine the OTLP flow of a running proxy, and to change the proxy.
+`otel-swissknife-mcp` is a Model Context Protocol (MCP) server. It gives an AI agent (for example Claude) tools to examine the OTLP flow of a running proxy, and to change the proxy.
 
 The MCP server is a separate program. It calls the HTTP API of the proxy. Thus you can run it on your computer, or as a sidecar container next to the proxy.
 

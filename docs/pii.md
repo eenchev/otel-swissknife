@@ -1,6 +1,6 @@
 # PII scanner
 
-This document is part of the [OTEL swissknife design](DESIGN.md). It tells how the proxy finds personal data and secrets in the data that it forwards, and how to remove them with one click.
+This document tells how the proxy finds personal data and secrets in the data that it forwards, and how to remove them with one click.
 
 ## Purpose
 

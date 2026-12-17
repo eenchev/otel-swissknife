@@ -276,7 +276,7 @@ func (c *Config) Validate() error {
 	default:
 		return fmt.Errorf("response_mode must be async or primary, got %q", c.ResponseMode)
 	}
-	orDefault(&c.Receivers.GRPC.MaxRequestMiB, 16) // [guess]
+	orDefault(&c.Receivers.GRPC.MaxRequestMiB, 16)
 	orDefault(&c.Receivers.HTTP.MaxRequestMiB, 16)
 	orDefault(&c.Capture.TailSize, 1000)
 	orDefault(&c.Capture.RequestLogSize, 500)

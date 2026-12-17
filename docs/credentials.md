@@ -30,11 +30,16 @@ ui:
       users:
         - { username: admin, password: "${file:/secrets/ui/admin}" }
     oidc:
+      issuer: https://accounts.example.com
+      client_id: otel-swissknife
       client_secret: ${file:/secrets/oidc/client-secret}
+      redirect_url: https://osk.example.com/auth/callback
+      allowed_domains: [example.com]
 capture:
   storage:
     type: s3
     s3:
+      bucket: otel-swissknife
       access_key: ${env:S3_ACCESS_KEY}
       secret_key: ${file:/secrets/s3/secret-key}
 ```

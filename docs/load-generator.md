@@ -1,6 +1,6 @@
 # Load generator
 
-This document is part of the [OTEL swissknife design](DESIGN.md). The load generator sends a composed OTLP request again and again, at a set rate. Use it to test a destination, a collector or the proxy itself.
+The load generator sends a composed OTLP request again and again, at a set rate. Use it to test a destination, a collector or the proxy itself.
 
 ## Use the load generator
 

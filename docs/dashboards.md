@@ -1,6 +1,6 @@
 # Grafana dashboards
 
-This document is part of the [OTEL swissknife design](DESIGN.md). The folder [`dashboards/`](../dashboards/) contains Grafana dashboards for the self-metrics of the proxy. The proxy shows these metrics on `/metrics` (see [Operations](operations.md)).
+The folder [`dashboards/`](../dashboards/) contains Grafana dashboards for the self-metrics of the proxy. The proxy shows these metrics on `/metrics` (see [Operations](operations.md)).
 
 ## Dashboards
 

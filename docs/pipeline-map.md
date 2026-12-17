@@ -1,6 +1,6 @@
 # Pipeline map
 
-This document is part of the [OTEL swissknife design](DESIGN.md). It tells how the proxy shows a live map of the data that goes through it.
+This document tells how the proxy shows a live map of the data that goes through it.
 
 ## Purpose
 
