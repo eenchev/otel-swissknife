@@ -1,76 +1,77 @@
 # Forwarding, fan-out and load balancing
 
-This document is part of the [OTEL swissknife design](DESIGN.md). The section numbers agree with the design index. The mark **[guess]** shows an assumption that is not yet confirmed.
+The proxy sends each received request to all destinations that accept its signal (fan-out).
 
-### 2.3 Fan-out forwarding
-
-Configuration of one destination:
+## Destination
 
 ```yaml
 destinations:
   - name: prod-collector
     endpoint: collector.prod:4317
     protocol: grpc          # grpc | http/protobuf | http/json
-    signals: [traces, metrics, logs]
+    signals: [traces, metrics, logs]   # empty: all signals
+    primary: true
     tls: { insecure: false, ca_file: "", cert_file: "", key_file: "", insecure_skip_verify: false }
     headers: { "x-api-key": "${env:API_KEY}" }
     forward_headers: [authorization]   # copy these inbound headers through
-    compression: gzip
+    compression: gzip       # gzip | none
     timeout: 10s
-    queue: { size: 1000, on_full: drop }   # drop | block
+    queue: { size: 1000, workers: 4 }
     retry: { enabled: true, initial: 500ms, max: 30s, max_elapsed: 2m }
 ```
 
-- **Byte-exact forwarding**: The proxy sends the original request body as it received it. When possible, it uses the same compression. The proxy encodes the request again only when the protocol out is different from the protocol in (gRPC in and HTTP out, or protobuf in and JSON out). It does this one time.
-- Each destination has its own queue and workers. Thus a slow or stopped backend has no effect on the other destinations.
-- The proxy does a retry for codes that permit a retry: gRPC `UNAVAILABLE`, `RESOURCE_EXHAUSTED` with `RetryInfo`, and HTTP 429, 502, 503 and 504. It obeys `Retry-After`.
-- Answer policy for the client (decided: transparent by default, thus the client sees the answer of the backend):
-  - `passthrough` (default): The proxy waits for the **primary** destination (`primary: true`, or the only or first destination). It gives the exact answer to the client: success, partial success (`rejected_*` count and message), gRPC status or HTTP code, and `Retry-After`.
-    - You can set the retry of the primary for each destination (decided). With `primary_retry: client` (default), the proxy gives the answer of the backend directly to the client, and the exporter of the client does the retries. Thus each attempt and each error is visible, and there is no duplicate data.
-    - With `primary_retry: proxy`, the proxy does the retries in the deadline of the client (the gRPC deadline, or a configured time, default 5 s). Then it gives the last answer to the client. The UI shows each attempt of the proxy in the request record. Caution: in this mode, a client timeout can cause duplicate data.
-    - The other destinations get their copies in the background, with their own queue and retries.
-  - `async`: The proxy answers when the request is in the queue of all destinations. Use this mode when the proxy must never add latency.
-  - When the primary has a timeout, the client gets `UNAVAILABLE` or 503, and the request record shows this.
-- **Black hole destination (decided)**: This is a built-in destination type. It sends no data and always answers OK (gRPC `OK` or HTTP 200 with an empty export answer, with no partial success).
-  ```yaml
-  destinations:
-    - name: blackhole
-      type: blackhole        # no endpoint, protocol, TLS or queue settings
-      primary: true
-      signals: [traces, metrics, logs]
-  ```
-  - It can be the primary. Then exporters always get OK. Use this to test or debug an exporter without a backend, or to drain a flow. It can also be a mirror. Then it has no effect, and the proxy only counts the data.
-  - The data goes through stats, request records and capture, as for all other destinations. Thus all data is visible in the UI. Its stats show the accepted items and zero latency.
-  - You can add it, remove it or make it the primary in the UI (6a). You can select it as the target for resend and the Composer (3b, 3c).
-  - When no destination is configured, the proxy operates as with one black hole primary. The UI shows "black hole (implicit)".
+- **Byte-exact forwarding**: The proxy sends the protobuf body as it received it. It encodes the request again only when it must: when a transform or a sampling step changed the request, when the protocol out is JSON, or when a load balancer splits the request.
+- Each destination has its own queue and workers. Thus a slow or stopped backend has no effect on the other destinations. When the queue is full, the proxy drops the request for that destination and counts it in `dropped_requests`.
+- The proxy retries failures that permit a retry: gRPC `UNAVAILABLE`, `RESOURCE_EXHAUSTED`, `DEADLINE_EXCEEDED`, `ABORTED`, `CANCELLED`, `OUT_OF_RANGE` and `DATA_LOSS`, and HTTP 429, 502, 503 and 504. It obeys `Retry-After`. The back-off starts at `initial`, increases to `max`, and stops after `max_elapsed`.
+- When you do not set `retry.enabled`, the proxy does not retry the primary destination, and it retries the other destinations. The client gets the answer of the primary and does its own retries. Thus each attempt and each error is visible, and there is no duplicate data.
+- Health of each destination: `ok`, `failing`, `idle` (nothing sent yet) or `disabled`, with the sent, failed and dropped counts, the retries, the queue depth and the last error. See also [destination stats](destination-stats.md) and the [connection test](connection-test.md).
 
-#### Load balancing (decided; the behavior is a copy of the `loadbalancing` exporter of the Collector **[assumption]**)
+## Answer to the client
 
-A destination can have more than one endpoint. The proxy divides the requests between the endpoints. When necessary, it sends related data to the same backend instance. For example, a tail sampling collector must see the full trace.
+`response_mode` sets the answer that the client gets:
+
+- `primary` (default): The proxy waits for the **primary** destination (`primary: true`, or the first destination when no destination has `primary: true`). It gives the answer of the backend to the client: success, partial success (the rejected count and the message), the gRPC status or the HTTP code, and `Retry-After`. The other destinations get their copies in the background.
+- `async`: The proxy answers OK when the request is in the queue of all destinations. Use this mode when the proxy must not add latency.
+
+When no destination accepts the signal, the proxy answers OK and forwards nothing.
+
+## Black hole destination
+
+A black hole destination sends no data and always answers OK.
+
+```yaml
+destinations:
+  - name: blackhole
+    type: blackhole        # no endpoint, protocol, TLS or queue settings
+    primary: true
+    signals: [traces, metrics, logs]
+```
+
+- As the primary, it makes exporters always get OK. Use it to test or debug an exporter without a backend, or to drain a flow.
+- The data goes through the stats, the request records and the captures, as for all other destinations.
+- You can add a black hole destination in the UI. It is the only destination that you can add at runtime. See [config reload and endpoint lock](config-reload.md). You can select it as the target of a resend or of the Composer.
+
+## Load balancing
+
+A destination can have more than one endpoint. The proxy divides the data between the endpoints, as the `loadbalancing` exporter of the Collector does. Related data goes to the same endpoint. For example, a tail sampling Collector must see all spans of a trace.
 
 ```yaml
 destinations:
   - name: tail-samplers
     protocol: grpc
-    loadbalancing:
-      resolver:
-        static: { endpoints: [sampler-0:4317, sampler-1:4317, sampler-2:4317] }
-        # or dns: { hostname: samplers-headless.observability.svc, port: 4317, interval: 5s }
-        # or k8s: { service: samplers.observability, ports: [4317] }   # [later, needs k8s API access]
-      routing_key: traceID     # traceID | service | resource | metric | streamID | roundrobin
+    loadbalance:
+      endpoints: [sampler-0:4317, sampler-1:4317, sampler-2:4317]
+      # or: dns: samplers-headless.observability.svc:4317
+      dns_interval: 30s     # how often the proxy resolves the DNS name again
+      routing: trace_id     # trace_id | service | round_robin
 ```
 
-- **Resolvers**: `static` is a list. `dns` resolves the A and AAAA records again at an interval, for example for a Kubernetes headless Service. A `k8s` endpoint watch is for a later version.
-- **Routing keys**:
-  - `traceID` (default for traces, and for logs that have a trace ID): All spans of a trace go to the same endpoint.
+- **Endpoints**: a static list (`endpoints`), or a DNS name (`dns`, as `host:port`) that the proxy resolves again each `dns_interval`, for example a Kubernetes headless Service.
+- **Routing**:
+  - `trace_id` (default): All spans of a trace, and the logs with that trace ID, go to the same endpoint. Metrics and items with no trace ID use `service.name`.
   - `service`: The key is `service.name`, for all signals.
-  - `resource`: The key is a hash of all resource attributes.
-  - `metric`: The key is the metric name.
-  - `streamID`: The key is the metric name, the resource and the data point attributes. This keeps a series on one backend. Cumulative-to-delta and similar functions need this.
-  - `roundrobin`: Full requests go to the endpoints in turn. The proxy does not split them.
-- **Consistent hashing** (a hash ring with virtual nodes): When you add or remove an endpoint, only a small part of the keys move.
-- **Splitting**: With a key other than `roundrobin`, the proxy can split one request into one sub-request for each endpoint. The proxy encodes split requests again. Byte-exact forwarding applies only to requests that are not split. When all items go to one endpoint, the proxy sends the original bytes. Splitting runs on the goroutine of the request, uses little memory allocation, and has benchmarks.
-- **Health**: When an endpoint fails many times, the proxy removes it for a back-off period. Its keys move to the next member of the ring. When a probe is successful, the endpoint comes back. Each endpoint has its own queue, retries and stats. The UI shows them below the destination.
-- **As primary**: The answer to the client is the combined result of the sub-requests. It is success if all sub-requests are successful. If not, it is the worst status, with a partial-success count that is the sum of the rejected items. The request record shows the answer of each endpoint.
-- **Runtime**: You can change the endpoints and the routing key in the UI, as for all destination settings (6a).
-- Stats for each destination: sent, failed, retried, dropped, queue depth, latency histogram, last error.
+  - `round_robin`: Full requests go to the endpoints in turn. The proxy does not split them.
+- **Hashing**: The proxy uses rendezvous hashing. When you add or remove an endpoint, only the keys of that endpoint move.
+- **Splitting**: With `trace_id` or `service`, the proxy can split one request into one sub-request for each endpoint, and sends them at the same time. When all items go to one endpoint, the proxy sends the original bytes.
+- **As primary**: The answer to the client combines the answers of the sub-requests. A failure of one sub-request fails the request. Rejected items make it a partial success.
+- You can change the routing in the UI. The endpoints come only from the configuration file.
