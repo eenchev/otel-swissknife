@@ -11,7 +11,7 @@ import { inputValue } from "../lib/hooks";
 import type { Kafka, KafkaReceiver, ReceiverStatus } from "../lib/types";
 import { SIGNALS } from "../lib/types";
 
-export const DEFAULT_TOPICS = { traces: "otlp_spans", metrics: "otlp_metrics", logs: "otlp_logs" };
+const DEFAULT_TOPICS = { traces: "otlp_spans", metrics: "otlp_metrics", logs: "otlp_logs" };
 
 export function blankKafka(): Kafka {
   return { brokers: [], topics: { ...DEFAULT_TOPICS }, encoding: "otlp_proto" };

@@ -8,7 +8,7 @@ This document is part of the [OTEL swissknife design](DESIGN.md). The section nu
 - **Docker**: The image is small and static (distroless or scratch) and does not run as root. It is multi-architecture (amd64 and arm64). Ports: 4317, 4318 and 8080. Use a volume for `storage.dir`. *(The Dockerfile exists.)*
 - **Kubernetes sidecar**: Add the container to the pod. Set `OTEL_EXPORTER_OTLP_ENDPOINT` of the application to `localhost:4317`. Set the proxy to forward to the real collector. Use low resource requests (for example 50m CPU and 64 MiB). The configuration sets the memory limits. To open the UI, use `kubectl port-forward`.
 - **Kubernetes Deployment**: Put a Service in front of ports 4317 and 4318. Supply the configuration with a ConfigMap and the secrets with environment variables. Use the Helm chart. The chart always deploys exactly one replica. The proxy is a tool for tests and troubleshooting. It is not a distributed tool, thus there is no setting for more replicas. Remove the Deployment when the troubleshooting is complete.
-- Health endpoints on the UI port: `/livez` (also `/healthz`) answers 200 while the process operates. `/readyz` answers 200 when the configuration is loaded and all enabled OTLP receivers listen. In other conditions, and during shutdown, it answers 503 with a JSON reason. A graceful shutdown completes the requests in progress and empties the forward queues in a time limit.
+- Health endpoints on the UI port: `/livez` answers 200 while the process operates. `/readyz` answers 200 when the configuration is loaded and all enabled OTLP receivers listen. In other conditions, and during shutdown, it answers 503 with a JSON reason. A graceful shutdown completes the requests in progress and empties the forward queues in a time limit.
 - Memory safety is most important in Kubernetes, as a sidecar or as a Deployment. Use the global limit, the limits for each capture and the request-record ring with a limit. The proxy drops and counts data. It does not block.
 
 ## 7b. Self-observability (decided)
@@ -59,4 +59,4 @@ Feedback-loop guard
 - If the OTLP endpoint for self-telemetry is one of the receivers of the proxy, the proxy does not start and shows a clear error. To permit this, set `self.allow_loopback: true`.
 - When loopback is permitted, the proxy forwards its own telemetry. By default, it does not put this telemetry into captures, the live tail or UI stats. It finds this telemetry by `service.name=otel-swissknife` and a mark header.
 
-The health endpoints `/healthz` and `/readyz` are on the UI listener. When a separate metrics listener is set, they are also on that listener.
+The health endpoints `/livez` and `/readyz` and the metrics path are on the UI listener.

@@ -5,7 +5,7 @@ import { Check } from "../components/ui";
 import { inputValue } from "../lib/hooks";
 import type { Faults } from "../lib/types";
 
-export const FAULT_CODES = [
+const FAULT_CODES = [
   "unavailable",
   "resource_exhausted",
   "internal",

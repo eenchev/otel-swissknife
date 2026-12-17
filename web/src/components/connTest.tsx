@@ -10,7 +10,7 @@ import type { ConnReport, ConnStep, TLSInfo } from "../lib/types";
 import { Pill } from "./ui";
 
 // testConnection tests a configured destination.
-export function testConnection(name: string): Promise<ConnReport> {
+function testConnection(name: string): Promise<ConnReport> {
   return api<ConnReport>(`/destinations/${encodeURIComponent(name)}/test`, { method: "POST" });
 }
 

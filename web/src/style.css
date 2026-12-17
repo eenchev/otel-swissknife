@@ -472,26 +472,6 @@ label.check {
   background: var(--surface-2);
   color: var(--text-muted);
 }
-.dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--text-muted);
-  margin-right: 6px;
-}
-.dot.ok {
-  background: var(--good);
-}
-.dot.error,
-.dot.failing {
-  background: var(--bad);
-}
-.dot.idle,
-.dot.partial {
-  background: var(--warn);
-}
-
 .chart {
   position: relative;
 }
@@ -691,14 +671,6 @@ pre.json {
   padding: 24px;
   text-align: center;
 }
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-}
-
 pre.diff {
   max-height: 360px;
   overflow: auto;

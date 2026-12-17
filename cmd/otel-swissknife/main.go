@@ -225,7 +225,7 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 	a.api = srv
 	handler := srv.Handler()
 	if cfg.UI.Auth != nil {
-		open := []string{"/livez", "/healthz", "/readyz", srv.MetricsPath}
+		open := []string{"/livez", "/readyz", srv.MetricsPath}
 		if r := cfg.File.Reload; r != nil && r.NoAuth {
 			open = append(open, r.Path)
 		}

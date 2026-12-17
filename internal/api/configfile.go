@@ -10,7 +10,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 )
 
-func (s *Server) configFileRoutes(h func(string, func(*http.Request) (any, error))) {
+func (s *Server) configFileRoutes(h route) {
 	h("GET /api/v1/config/file", s.configFile)
 	h("POST /api/v1/config/save", s.saveConfig)
 	h("POST /api/v1/config/reload", s.reloadConfig)

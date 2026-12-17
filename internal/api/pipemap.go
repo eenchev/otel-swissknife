@@ -26,10 +26,8 @@ type pipelineMap struct {
 	Destinations []mapDest `json:"destinations"`
 }
 
-// inspectRoutes are the PII, duplicate and pipeline map routes.
-func (s *Server) inspectRoutes(h func(string, func(*http.Request) (any, error))) {
-	s.piiRoutes(h)
-	s.duplicateRoutes(h)
+// mapRoutes are the pipeline map routes.
+func (s *Server) mapRoutes(h route) {
 	h("GET /api/v1/map", s.pipelineMap)
 	h("DELETE /api/v1/map", s.resetPipelineMap)
 }

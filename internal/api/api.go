@@ -67,51 +67,15 @@ func (s *Server) Handler() http.Handler {
 			writeJSON(w, http.StatusOK, v)
 		})
 	}
-	h("GET /api/v1/stats/overview", s.overview)
-	h("GET /api/v1/stats/{signal}", s.signalStats)
-	h("GET /api/v1/stats/{signal}/attributes", s.attributes)
-	h("POST /api/v1/stats/{signal}/reset", s.resetStats)
-	h("GET /api/v1/requests/{signal}", s.requests)
-	h("DELETE /api/v1/requests/{signal}", s.clearRequests)
-	h("GET /api/v1/meta/{signal}", s.meta)
-	s.checkRoutes(h)
-	s.inspectRoutes(h)
-
-	h("GET /api/v1/captures", s.listCaptures)
-	h("POST /api/v1/captures", s.createCapture)
-	h("GET /api/v1/captures/{id}", s.getCapture)
-	h("PUT /api/v1/captures/{id}", s.updateCapture)
-	h("DELETE /api/v1/captures/{id}", s.deleteCapture)
-	h("POST /api/v1/captures/{id}/{action}", s.captureAction)
-	h("GET /api/v1/captures/{id}/items", s.items)
-	h("GET /api/v1/captures/{id}/items/{seq}", s.item)
-	h("GET /api/v1/captures/{id}/traces/{traceId}", s.trace)
-	h("GET /api/v1/traces/{traceId}", s.traceAll)
+	for _, add := range []func(route){
+		s.statsRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
+		s.checkRoutes, s.piiRoutes, s.duplicateRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
+		s.loadRoutes, lintRoutes, s.configFileRoutes,
+	} {
+		add(h)
+	}
 	mux.HandleFunc("GET /api/v1/captures/{id}/export", s.exportCapture)
-
-	h("GET /api/v1/destinations", s.listDestinations)
-	h("POST /api/v1/destinations", s.autosaved(s.createDestination))
-	h("PUT /api/v1/destinations/{name}", s.autosaved(s.updateDestination))
-	h("DELETE /api/v1/destinations/{name}", s.autosaved(s.deleteDestination))
-	h("POST /api/v1/destinations/{name}/{action}", s.autosaved(s.destinationAction))
-
-	h("GET /api/v1/processors", s.listProcessors)
-	h("PUT /api/v1/processors", s.autosaved(s.updateProcessors))
-	h("POST /api/v1/processors/preview", s.previewProcessors)
-	h("POST /api/v1/sampling/simulate", s.simulateSampling)
-	h("GET /api/v1/sampling", s.getSampling)
-	h("PUT /api/v1/sampling", s.autosaved(s.updateSampling))
-
-	h("GET /api/v1/receivers", s.listReceivers)
-	h("PUT /api/v1/receivers/{kind}", s.autosaved(s.updateReceiver))
-	h("POST /api/v1/receivers/{kind}/{action}", s.autosaved(s.receiverAction))
-	h("GET /api/v1/settings", s.settings)
-	h("PUT /api/v1/settings", s.autosaved(s.updateSettings))
 	mux.HandleFunc("GET /api/v1/config", s.exportConfig)
-	s.composeRoutes(h)
-	s.replayRoutes(h)
-	s.configFileRoutes(h)
-
 	s.extraRoutes(mux)
 	s.healthRoutes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
@@ -121,6 +85,56 @@ func (s *Server) Handler() http.Handler {
 		mux.Handle("/", spa(s.UI))
 	}
 	return mux
+}
+
+// route adds a JSON API route.
+type route func(pattern string, fn func(*http.Request) (any, error))
+
+func (s *Server) statsRoutes(h route) {
+	h("GET /api/v1/stats/overview", s.overview)
+	h("GET /api/v1/stats/{signal}", s.signalStats)
+	h("GET /api/v1/stats/{signal}/attributes", s.attributes)
+	h("POST /api/v1/stats/{signal}/reset", s.resetStats)
+	h("GET /api/v1/requests/{signal}", s.requests)
+	h("DELETE /api/v1/requests/{signal}", s.clearRequests)
+	h("GET /api/v1/meta/{signal}", s.meta)
+}
+
+func (s *Server) captureRoutes(h route) {
+	h("GET /api/v1/captures", s.listCaptures)
+	h("POST /api/v1/captures", s.createCapture)
+	h("GET /api/v1/captures/{id}", s.getCapture)
+	h("PUT /api/v1/captures/{id}", s.updateCapture)
+	h("DELETE /api/v1/captures/{id}", s.deleteCapture)
+	h("POST /api/v1/captures/{id}/{action}", s.captureAction)
+	h("GET /api/v1/captures/{id}/items", s.items)
+	h("GET /api/v1/captures/{id}/items/{seq}", s.item)
+	h("GET /api/v1/traces/{traceId}", s.traceAll)
+}
+
+func (s *Server) destinationRoutes(h route) {
+	h("GET /api/v1/destinations", s.listDestinations)
+	h("POST /api/v1/destinations", s.autosaved(s.createDestination))
+	h("PUT /api/v1/destinations/{name}", s.autosaved(s.updateDestination))
+	h("DELETE /api/v1/destinations/{name}", s.autosaved(s.deleteDestination))
+	h("POST /api/v1/destinations/{name}/{action}", s.autosaved(s.destinationAction))
+}
+
+func (s *Server) processorRoutes(h route) {
+	h("GET /api/v1/processors", s.listProcessors)
+	h("PUT /api/v1/processors", s.autosaved(s.updateProcessors))
+	h("POST /api/v1/processors/preview", s.previewProcessors)
+	h("POST /api/v1/sampling/simulate", s.simulateSampling)
+	h("GET /api/v1/sampling", s.getSampling)
+	h("PUT /api/v1/sampling", s.autosaved(s.updateSampling))
+}
+
+func (s *Server) receiverRoutes(h route) {
+	h("GET /api/v1/receivers", s.listReceivers)
+	h("PUT /api/v1/receivers/{kind}", s.autosaved(s.updateReceiver))
+	h("POST /api/v1/receivers/{kind}/{action}", s.autosaved(s.receiverAction))
+	h("GET /api/v1/settings", s.settings)
+	h("PUT /api/v1/settings", s.autosaved(s.updateSettings))
 }
 
 // extraRoutes adds the metrics and the reload endpoints, when set.
@@ -133,16 +147,12 @@ func (s *Server) extraRoutes(mux *http.ServeMux) {
 	}
 }
 
-// spa serves static files and falls back to index.html for client routes.
+// spa serves the UI files. The UI uses hash routes (/#/traces), thus an
+// unknown path is a 404, not the index page.
 func spa(root fs.FS) http.Handler {
 	files := http.FileServerFS(root)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
-		if p != "" {
-			if _, err := fs.Stat(root, p); err != nil {
-				r.URL.Path = "/"
-			}
-		}
 		if strings.HasSuffix(p, ".mjs") || strings.HasSuffix(p, ".js") {
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		}
@@ -269,7 +279,7 @@ func (s *Server) resetChecks(r *http.Request) (any, error) {
 
 // checkRoutes are the checks, backend limits, cardinality and clock-skew
 // routes.
-func (s *Server) checkRoutes(h func(string, func(*http.Request) (any, error))) {
+func (s *Server) checkRoutes(h route) {
 	h("GET /api/v1/checks/{signal}", s.checks)
 	h("DELETE /api/v1/checks/{signal}", s.resetChecks)
 	h("GET /api/v1/limits", s.limits)
@@ -497,15 +507,6 @@ func (s *Server) item(r *http.Request) (any, error) {
 		return nil, httpError{http.StatusNotFound, "item not in buffer (evicted?)"}
 	}
 	return rec, nil
-}
-
-func (s *Server) trace(r *http.Request) (any, error) {
-	sess, err := s.session(r)
-	if err != nil {
-		return nil, err
-	}
-	page := sess.Find(capture.Query{TraceID: r.PathValue("traceId"), Limit: 1000})
-	return map[string]any{"trace_id": r.PathValue("traceId"), "items": page.Items}, nil
 }
 
 // traceAll returns a trace's items from every capture: spans, logs and

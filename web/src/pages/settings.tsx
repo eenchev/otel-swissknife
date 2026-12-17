@@ -73,7 +73,7 @@ function FileState({ st }: { st: ConfigFile }): JSX.Element {
 }
 
 // AutosaveToggle turns autosave on or off; the file keeps the setting.
-export function AutosaveToggle(props: { st: ConfigFile; onDone: () => void }): JSX.Element {
+function AutosaveToggle(props: { st: ConfigFile; onDone: () => void }): JSX.Element {
   const { st } = props;
   const [error, setError] = useState<string | null>(null);
   const toggle = (enabled: boolean): void => {

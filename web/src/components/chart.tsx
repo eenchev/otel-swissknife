@@ -5,7 +5,7 @@ import { useState } from "preact/hooks";
 import { fmtNum } from "../lib/format";
 import type { HistoryPoint } from "../lib/types";
 
-export function niceMax(v: number): number {
+function niceMax(v: number): number {
   if (v <= 0) {
     return 1;
   }

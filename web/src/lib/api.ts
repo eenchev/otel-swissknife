@@ -9,7 +9,7 @@ export class APIError extends Error {
   }
 }
 
-export interface APIOptions {
+interface APIOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
 }

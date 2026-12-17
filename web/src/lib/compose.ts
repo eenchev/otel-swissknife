@@ -3,7 +3,7 @@ import type { ComposeLoad, Signal } from "./types";
 
 const LOAD_KEY = "osk-composer-load";
 
-export interface FromCapture {
+interface FromCapture {
   capture: string;
   seqs?: number[];
   trace_id?: string;

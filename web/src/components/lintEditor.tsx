@@ -11,7 +11,7 @@ export interface Mark {
   end_col: number; // after the last character
 }
 
-export interface Piece {
+interface Piece {
   text: string;
   mark?: number; // index in marks
 }
@@ -86,7 +86,7 @@ function Overlay(props: { text: string; marks: Mark[]; top: number; left: number
   );
 }
 
-export function LintList(props: { marks: Mark[]; onPick: (m: Mark) => void }): JSX.Element | null {
+function LintList(props: { marks: Mark[]; onPick: (m: Mark) => void }): JSX.Element | null {
   if (props.marks.length === 0) {
     return null;
   }

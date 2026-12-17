@@ -86,7 +86,7 @@ const pills: Record<LoadStatus["state"], string> = {
   failed: "error",
 };
 
-export function LoadRow({ r, onStop }: { r: LoadStatus; onStop: () => void }): JSX.Element {
+function LoadRow({ r, onStop }: { r: LoadStatus; onStop: () => void }): JSX.Element {
   const to = r.spec.route === "proxy" ? "the proxy pipeline" : (r.spec.target?.destination ?? "");
   return (
     <tr>

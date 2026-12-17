@@ -47,13 +47,6 @@ func NewFile(path string) *File {
 	return f
 }
 
-// Path returns the file's path, or "" when there is none yet.
-func (f *File) Path() string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.path
-}
-
 // Status reports whether the file can be saved and whether it changed on
 // disk since it was loaded.
 func (f *File) Status() FileStatus {

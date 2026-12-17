@@ -9,7 +9,7 @@ import { ago, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
 
-export interface PIIFinding {
+interface PIIFinding {
   kind: string;
   level: "high" | "medium" | "low";
   where: string;

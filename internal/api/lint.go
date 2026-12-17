@@ -8,7 +8,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
 
-func lintRoutes(h func(string, func(*http.Request) (any, error))) {
+func lintRoutes(h route) {
 	h("POST /api/v1/lint/collector", lintCollector)
 	h("POST /api/v1/lint/ottl", lintOTTL)
 }

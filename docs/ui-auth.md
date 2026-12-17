@@ -9,7 +9,7 @@ To open the UI outside localhost, turn on sign-in with `ui.auth`. You can use on
 
 When you set the two methods, browsers go to the OIDC sign-in, and the API also accepts basic auth.
 
-These paths are always open, because probes and scrapers use them: `/livez`, `/healthz`, `/readyz` and the metrics path (default `/metrics`). The OTLP receivers are not related to this setting.
+These paths are always open, because probes and scrapers use them: `/livez`, `/readyz` and the metrics path (default `/metrics`). The OTLP receivers are not related to this setting.
 
 **Warning:** Without TLS, basic auth and session cookies are not encrypted. Set `ui.tls`, or put a TLS proxy (for example an ingress) in front of the UI.
 
