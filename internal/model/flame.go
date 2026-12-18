@@ -53,6 +53,14 @@ func (n *FlameNode) child(name string) *FlameNode {
 	return c
 }
 
+// MaxFlameDepth is the deepest frame of a flame graph. A deeper stack
+// ends in a TruncatedFrame. The limit keeps the recursive walks of the
+// tree safe from a sender that sends a stack with millions of frames.
+const MaxFlameDepth = 1024
+
+// TruncatedFrame is the last frame of a stack over MaxFlameDepth.
+const TruncatedFrame = "(truncated)"
+
 // AddStacks adds the samples of a profile to the flame graph: each
 // sample goes from root (the outermost frame) to its leaf.
 func (v *View) AddStacks(root *FlameNode) {
@@ -61,8 +69,13 @@ func (v *View) AddStacks(root *FlameNode) {
 		root.Total += val
 		n := root
 		frames := v.frames(s)
-		for i := len(frames) - 1; i >= 0; i-- {
-			n = n.child(frames[i])
+		for i, depth := len(frames)-1, 1; i >= 0; i, depth = i-1, depth+1 {
+			name := frames[i]
+			if depth == MaxFlameDepth && i > 0 {
+				name = TruncatedFrame
+				i = 0
+			}
+			n = n.child(name)
 			n.Total += val
 		}
 		if n != root {
