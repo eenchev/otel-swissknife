@@ -222,3 +222,43 @@ func TestAutoSave(t *testing.T) {
 		t.Error("autosave overwrote a file changed on disk")
 	}
 }
+
+// A value from the UI or the API is saved as text: a reload must not read
+// the variable or the file that it names.
+func TestSaveEscapesNewReferences(t *testing.T) {
+	path := writeConfig(t)
+	secret := filepath.Join(t.TempDir(), "secret")
+	if err := os.WriteFile(secret, []byte("file-secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	live, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hole := Destination{Name: "${env:OSK_FILE_KEY}", Type: TypeBlackhole}
+	if err := hole.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	live.Destinations = append(live.Destinations, hole)
+	stmt := `set(attributes["x"], "${file:` + secret + `}")`
+	live.Processors = []Processor{{Name: "leak", Type: "transform", Signal: "traces", Statements: []string{stmt}}}
+
+	f := NewFile(path)
+	if err := f.Save(live, "", false); err != nil {
+		t.Fatal(err)
+	}
+	back, err := f.Reload()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := back.Destinations[len(back.Destinations)-1].Name; got != "${env:OSK_FILE_KEY}" {
+		t.Errorf("black hole name after reload: %q", got)
+	}
+	if got := back.Processors[0].Statements[0]; got != stmt {
+		t.Errorf("statement after reload: %q", got)
+	}
+	// The reference of the file itself still expands.
+	if back.Destinations[0].Headers["x-api-key"] != "s3cret" {
+		t.Errorf("file reference: %+v", back.Destinations[0].Headers)
+	}
+}

@@ -51,6 +51,7 @@ The proxy expands a reference in a value after it reads the YAML. Thus a value w
 - The UI and the API show `<redacted>` for header values, passwords, the session secret, the OIDC client secret and the S3 secret key.
 - When the proxy saves the configuration file (Save, or autosave), it keeps the references, such as `${file:/secrets/vendor/token}`. It does not write the values into the file.
 - A file that a reference reads is not available in the UI or the API.
+- A value that you type in the UI, the API or the MCP server cannot read a variable or a file. When the proxy saves it, it writes `${` as `$${`, so the value stays text after a reload. See [security](security.md#user-input-cannot-read-variables-or-files).
 
 ## Kubernetes
 

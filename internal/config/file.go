@@ -393,7 +393,19 @@ func merge(old, nv, def *yaml.Node) *yaml.Node {
 	if old != nil {
 		nv.HeadComment, nv.LineComment, nv.FootComment = old.HeadComment, old.LineComment, old.FootComment
 	}
+	escapeRefs(nv)
 	return nv
+}
+
+// escapeRefs writes a new value from the UI or the API as text: "${" is
+// saved as "$${", so a reload does not read a variable or a file that the
+// value names (for example a black hole named ${file:/etc/passwd}, or an
+// OTTL statement with ${env:TOKEN}). Only the file's own text can have
+// references.
+func escapeRefs(n *yaml.Node) {
+	if n.Kind == yaml.ScalarNode && strings.Contains(n.Value, "${") {
+		n.Value = strings.ReplaceAll(n.Value, "${", "$${")
+	}
 }
 
 func mergeMapping(old, nv, def *yaml.Node) *yaml.Node {
@@ -414,6 +426,7 @@ func mergeMapping(old, nv, def *yaml.Node) *yaml.Node {
 		}
 		d := lookup(def, k.Value)
 		m := merge(nil, v, d)
+		escapeRefs(k)
 		if (d != nil && sameNode(m, d)) || isEmpty(m) {
 			continue
 		}
