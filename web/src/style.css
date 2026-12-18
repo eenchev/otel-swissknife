@@ -1001,6 +1001,10 @@ label.check {
 .tooltip b {
   font-variant-numeric: tabular-nums;
 }
+/* The time on the same line as the value has a gap before it. */
+.tooltip > b + .tip-time {
+  margin-left: var(--sp-2);
+}
 
 /* The item list, a handle, and the detail pane. Drag the handle to resize. */
 .split {
