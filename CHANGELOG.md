@@ -18,6 +18,10 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 - The item list does not flicker or move when you pick a From or To time.
   The list loads only the last time that you pick, it ignores late answers
   to an older search, and it keeps its height when fewer items match.
+- The payload size percentiles of a destination show whole bytes
+  (`950 B`). Before, a small size showed all its decimals.
+- The links in a sentence (the banners and the small hints) are
+  underlined, so you can see them without their colour.
 
 ## chart 0.0.10
 
