@@ -56,7 +56,7 @@ export function SignalPage(props: {
   const [detail] = usePoll(() => api<SignalDetail>(`/stats/${signal}`), [signal], 2000, live);
   return (
     <div class="stack">
-      <SignalStats signal={signal} d={detail} />
+      <SignalStats signal={signal} d={detail} view={tab} />
       <TabBody tab={tab} lens={lens} signal={signal} query={query} live={live} detail={detail} />
     </div>
   );
@@ -134,14 +134,15 @@ function Tiles({ signal, d }: { signal: Signal; d: SignalDetail }): JSX.Element 
   );
 }
 
-function SignalStats({ signal, d }: { signal: Signal; d: SignalDetail | null }): JSX.Element {
+function SignalStats(props: { signal: Signal; d: SignalDetail | null; view: string }): JSX.Element {
+  const { signal, d, view } = props;
   if (!d) {
     return <Loading />;
   }
   return (
     <div class="stack">
       <Tiles signal={signal} d={d} />
-      <RateChart signal={signal} d={d} />
+      <RateChart signal={signal} d={d} view={view} />
     </div>
   );
 }
