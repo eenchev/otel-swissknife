@@ -80,3 +80,59 @@ export function mergeItems(prev: CapturedItem[], next: CapturedItem[]): Captured
   const seen = new Set(next.map(key));
   return [...next, ...prev.filter((r) => !seen.has(key(r)))].slice(0, KEEP);
 }
+
+export interface ServiceNode {
+  name: string;
+  spans: number;
+  errors: number;
+  layer: number; // the fewest service hops from a root span
+}
+
+export interface ServiceEdge {
+  from: string;
+  to: string;
+  calls: number; // child spans in "to" with a parent span in "from"
+  errors: number;
+  dur: number; // the sum of the durations of those child spans, ms
+}
+
+export interface ServiceGraph {
+  nodes: ServiceNode[];
+  edges: ServiceEdge[];
+}
+
+function svcOf(r: SpanRow): string {
+  const s = r.r.service ?? "";
+  return s === "" ? "(no service)" : s;
+}
+
+// serviceGraph makes the service map of one trace: a node per service and
+// an edge where a span of one service has a parent span in another service.
+// The rows must come from buildTrace, so a parent comes before its children.
+export function serviceGraph(rows: SpanRow[]): ServiceGraph {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const hops = new Map<string, number>();
+  const nodes = new Map<string, ServiceNode>();
+  const edges = new Map<string, ServiceEdge>();
+  for (const r of rows) {
+    const svc = svcOf(r);
+    const parent = byId.get(str(r.r.item.parent_span_id));
+    const psvc = parent ? svcOf(parent) : "";
+    const h = parent ? (hops.get(parent.id) ?? 0) + (psvc === svc ? 0 : 1) : 0;
+    hops.set(r.id, h);
+    const n = nodes.get(svc) ?? { name: svc, spans: 0, errors: 0, layer: h };
+    n.spans++;
+    n.errors += r.r.error ? 1 : 0;
+    n.layer = Math.min(n.layer, h);
+    nodes.set(svc, n);
+    if (parent && psvc !== svc) {
+      const k = psvc + "\u0000" + svc;
+      const e = edges.get(k) ?? { from: psvc, to: svc, calls: 0, errors: 0, dur: 0 };
+      e.calls++;
+      e.errors += r.r.error ? 1 : 0;
+      e.dur += r.dur;
+      edges.set(k, e);
+    }
+  }
+  return { nodes: [...nodes.values()], edges: [...edges.values()] };
+}

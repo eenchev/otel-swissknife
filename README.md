@@ -43,7 +43,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 - [Live screens](docs/ui-and-api.md) for traces, metrics, logs and [profiles](docs/profiles.md)
 - [Pipeline map](docs/pipeline-map.md): which service sends what, through which sender and receiver, to which destination
 - [Capture](docs/capture.md) by type and attribute, with [storage](docs/storage.md) and [retention](docs/retention.md)
-- [Trace view](docs/trace-view.md) with the related logs and exemplars
+- [Trace view](docs/trace-view.md) with a service map, the related logs and exemplars
 
 **Find problems**
 

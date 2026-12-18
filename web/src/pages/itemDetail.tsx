@@ -12,7 +12,7 @@ import { itemFields } from "../lib/itemFields";
 import type { Attrs, CaptureInfo, CapturedItem, ComposeLoad } from "../lib/types";
 import { RequestDetail } from "./requests";
 import { signalHref, traceHref } from "./trace";
-import { TraceInline } from "./traceInline";
+import { TraceInline, TraceLogs } from "./traceInline";
 
 const KIND_TITLE = {
   traces: "Span",
@@ -196,7 +196,7 @@ function useSnapshots(r: CapturedItem, capture: string): [ComposeLoad | null, Co
   return [snap, traceSnap];
 }
 
-type View = "fields" | "json" | "trace";
+type View = "fields" | "json" | "trace" | "logs";
 
 const VIEWS: readonly (readonly [View, string])[] = [
   ["fields", "Fields"],
@@ -237,7 +237,11 @@ function paren(n: number | undefined): string {
 }
 
 function traceViews(counts: TraceCounts | null): readonly (readonly [View, string])[] {
-  return [...VIEWS, ["trace", "Trace" + paren(counts?.spans)]];
+  return [
+    ...VIEWS,
+    ["trace", "Trace" + paren(counts?.spans)],
+    ["logs", "Logs" + paren(counts?.logs)],
+  ];
 }
 
 function str(v: unknown): string | undefined {
@@ -263,8 +267,7 @@ function traceActions(
     return [];
   }
   const n = traceSnap?.items ? ` (${String(traceSnap.items)})` : "";
-  const other = r.signal === "logs" ? "traces" : "logs";
-  return [
+  const actions: MenuAction[] = [
     {
       label: "Edit & resend whole trace" + n,
       onClick: () => void openInComposer(traceSnap ?? { capture: capture.id, trace_id: id }),
@@ -275,14 +278,15 @@ function traceActions(
         onTrace(id);
       },
     },
-    {
-      label:
-        other === "logs"
-          ? "Logs of this trace" + paren(counts?.logs)
-          : "Spans of this trace" + paren(counts?.spans),
-      href: signalHref(other, id),
-    },
   ];
+  // The logs of the trace have their own tab. A log links to the spans.
+  if (r.signal === "logs") {
+    actions.push({
+      label: "Spans of this trace" + paren(counts?.spans),
+      href: signalHref("traces", id),
+    });
+  }
+  return actions;
 }
 
 export function ItemDetail(props: {
@@ -294,7 +298,12 @@ export function ItemDetail(props: {
   // The view stays when another item is selected, so you can go through
   // the items in the trace view.
   const [chosen, setView] = useState<View>("fields");
-  const view = chosen === "trace" && !r.trace_id ? "fields" : chosen;
+  const view = (chosen === "trace" || chosen === "logs") && !r.trace_id ? "fields" : chosen;
+  // focus is the span to open in the trace view, from a click in the logs.
+  const [focus, setFocus] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    setFocus(undefined);
+  }, [r.seq]);
   const back = useCallback(() => {
     setView("fields");
   }, []);
@@ -325,8 +334,17 @@ export function ItemDetail(props: {
       {view === "trace" && r.trace_id && (
         <TraceInline
           traceId={r.trace_id}
-          spanId={r.signal === "traces" ? str(r.item.span_id) : undefined}
+          spanId={focus ?? (r.signal === "traces" ? str(r.item.span_id) : undefined)}
           onBack={back}
+        />
+      )}
+      {view === "logs" && r.trace_id && (
+        <TraceLogs
+          traceId={r.trace_id}
+          onSpan={(id) => {
+            setFocus(id);
+            setView("trace");
+          }}
         />
       )}
       {view === "fields" && <Fields r={r} />}
