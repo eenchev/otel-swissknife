@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/preact";
+import { fireEvent, render, screen } from "@testing-library/preact";
 
 import { ALL_ON, featuresOf } from "../lib/features";
 import type { OpAMPAgents } from "../lib/opampTypes";
@@ -6,6 +6,37 @@ import type { Overview } from "../lib/types";
 import { ConfigLinks, Sidebar, SignalChips, pageTitle, viewsOf } from "./sidebar";
 
 describe("Sidebar", () => {
+  it("closes on a tap outside the open sidebar", () => {
+    const onPick = vi.fn();
+    const { container, rerender } = render(
+      <Sidebar
+        page="traces"
+        tab=""
+        signal="traces"
+        features={ALL_ON}
+        open={true}
+        onPick={onPick}
+      />,
+    );
+    const backdrop = container.querySelector(".sidebar-backdrop");
+    if (!backdrop) {
+      throw new Error("no backdrop");
+    }
+    fireEvent.click(backdrop);
+    expect(onPick).toHaveBeenCalledTimes(1);
+    rerender(
+      <Sidebar
+        page="traces"
+        tab=""
+        signal="traces"
+        features={ALL_ON}
+        open={false}
+        onPick={onPick}
+      />,
+    );
+    expect(container.querySelector(".sidebar-backdrop")).toBeNull();
+  });
+
   it("lists the views of the signal and hides the features that are off", () => {
     render(
       <Sidebar
