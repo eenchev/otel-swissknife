@@ -90,7 +90,9 @@ function AgentTable(props: {
                 {a.name || a.id}
               </td>
               <td class="small narrow-hide">{orDash(a.version)}</td>
-              <td class="small trunc narrow-hide">{orDash(a.host)}</td>
+              <td class="small trunc host narrow-hide" title={a.host}>
+                {orDash(a.host)}
+              </td>
               <td class="small hint">{ago(a.last_seen)}</td>
               <td
                 class={a.connected ? "small narrow-hide" : "small narrow-hide hint"}

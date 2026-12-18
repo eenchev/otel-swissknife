@@ -897,12 +897,19 @@ label.check {
 .pill.cap {
   border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
 }
+/* The text mixes the accent with the text colour: lighter in dark, darker
+   in light, for a 4.5:1 contrast on the tinted background. */
 .pill.cap.config {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: color-mix(in srgb, var(--accent) 80%, var(--text-primary));
 }
 .inline.caps {
   gap: 4px;
+  flex-wrap: nowrap;
+}
+/* A short host cell keeps the capability pills on one line. */
+td.trunc.host {
+  max-width: 120px;
 }
 .warn-text {
   color: var(--warn);
