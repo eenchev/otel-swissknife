@@ -335,7 +335,8 @@ var readTools = []tool{
 	},
 	{
 		name: "lint_ottl", title: "Check OTTL", method: http.MethodPost, path: "/lint/ottl",
-		desc: "Check OTTL statements (type transform) or conditions (type filter) for a signal and context.",
+		desc: "Check OTTL statements (type transform) or conditions (type filter) for a signal and context. " +
+			"Gives errors and warnings by line index.",
 		params: []param{
 			{
 				name: "type", typ: tString, in: inBody, enum: []string{"transform", "filter"}, required: true,

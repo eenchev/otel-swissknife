@@ -1,7 +1,9 @@
 // A small line-based syntax highlighter for the code editors: JSON (the
 // Composer), YAML (Collector configs, sampling policies) and OTTL (the
-// Transforms steps). Each rule is a sticky regular expression; the first
-// rule that matches at a position gives the class of the token.
+// Transforms steps). In OTTL, paths such as span.attributes are keys and
+// enums such as SEVERITY_NUMBER_INFO are numbers. Each rule is a sticky
+// regular expression; the first rule that matches at a position gives the
+// class of the token.
 
 export type Lang = "json" | "yaml" | "ottl";
 
@@ -49,6 +51,8 @@ const OTTL_RULES: Rule[] = [
   [NUM, "num"],
   [/\b(?:where|and|or|not|true|false|nil)\b/y, "kw"],
   [/[A-Za-z_][\w]*(?=\s*\()/y, "fn"],
+  [/\b[A-Z][A-Z0-9]*_[A-Z0-9_]*\b/y, "num"],
+  [/[A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*/y, "key"],
   [/==|!=|>=|<=|[<>+\-*/=]/y, "op"],
 ];
 

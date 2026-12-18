@@ -35,9 +35,17 @@ The OTTL check uses the same OTTL parser as the Transforms and filters of the pr
 
 ## Transforms editor
 
-The editor of the **Transforms** stage of the **Pipeline** page uses the same underlines. Each line that does not parse in the selected signal and context has a red underline, before you save the step.
+The editor of the **Transforms** stage of the **Pipeline** page uses the same underlines. The steps of the **Composer** use them too. The editor checks the text while you type, before you save the step.
+
+| Finding | Severity |
+| --- | --- |
+| The line does not parse in the selected signal and context | error (red) |
+| A filter condition is `true`: the step drops every item | warning (yellow) |
+| The line is the same as an earlier line of the step | warning (yellow) |
+
+If the check cannot run, a note under the editor tells why. For example, the recorded demo cannot check new text.
 
 ## API
 
 - `POST /api/v1/lint/collector` with `{"config": "<YAML>"}` gives `{"diagnostics": [...]}`. Each diagnostic has `severity` (`error` or `warning`), `message`, `line`, `col`, `end_line` and `end_col`. Lines and columns start at 1. `end_col` is after the last character. The maximum input is 1 MiB.
-- `POST /api/v1/lint/ottl` with `{"type": "transform"|"filter", "signal": "traces", "context": "span", "exprs": ["..."]}` gives `{"diagnostics": [{"index": 0, "severity": "error", "message": "..."}]}`. An empty `context` tries all contexts of the signal.
+- `POST /api/v1/lint/ottl` with `{"type": "transform"|"filter", "signal": "traces", "context": "span", "exprs": ["..."]}` gives `{"diagnostics": [{"index": 0, "severity": "error", "message": "..."}]}`. The `severity` is `error` or `warning`. An empty `context` tries all contexts of the signal.

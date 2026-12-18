@@ -1,8 +1,10 @@
-// useOTTLLint checks each line of a draft transform or filter step.
+// useOTTLLint checks each line of a draft transform or filter step. It
+// also gives the error of a check that could not run, for example in the
+// recorded demo.
 import { useEffect, useState } from "preact/hooks";
 
 import type { Mark } from "../components/lintEditor";
-import { api } from "./api";
+import { api, message } from "./api";
 import { useDebounced } from "./hooks";
 
 interface ExprDiag {
@@ -31,9 +33,10 @@ export function useOTTLLint(
   signal: string,
   context: string,
   lines: string[],
-): Mark[] {
+): [Mark[], string] {
   const key = useDebounced(JSON.stringify([type, signal, context, lines]), 300);
   const [marks, setMarks] = useState<Mark[]>([]);
+  const [err, setErr] = useState("");
   useEffect(() => {
     const [t, s, c, exprs] = JSON.parse(key) as [string, string, string, string[]];
     let stale = false;
@@ -44,14 +47,18 @@ export function useOTTLLint(
       .then((r) => {
         if (!stale) {
           setMarks(toMarks(exprs, r.diagnostics));
+          setErr("");
         }
       })
-      .catch(() => {
-        // The step's own error shows on save.
+      .catch((e: unknown) => {
+        if (!stale) {
+          setMarks([]);
+          setErr(message(e));
+        }
       });
     return () => {
       stale = true;
     };
   }, [key]);
-  return marks;
+  return [marks, err];
 }
