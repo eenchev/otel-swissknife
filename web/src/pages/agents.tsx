@@ -28,10 +28,17 @@ export function healthPill(a: OpAMPAgent): [string, string] {
   return a.health.healthy ? ["ok", "healthy"] : ["error", "unhealthy"];
 }
 
-// caps is the short list of what the proxy can send to the agent.
-export function caps(a: OpAMPAgent): string {
-  const out = [a.accepts_remote_config && "config", a.accepts_restart && "restart"].filter(Boolean);
-  return out.length > 0 ? out.join(", ") : "reports only";
+// caps is what the proxy can send to the agent, as [pill class, label]
+// pairs: one colour per value.
+export function caps(a: OpAMPAgent): [string, string][] {
+  const out: [string, string][] = [];
+  if (a.accepts_remote_config) {
+    out.push(["cap config", "config"]);
+  }
+  if (a.accepts_restart) {
+    out.push(["cap warn", "restart"]);
+  }
+  return out.length > 0 ? out : [["cap disabled", "reports"]];
 }
 
 function Attrs({ list }: { list: OpAMPAttribute[] }): JSX.Element {
@@ -89,7 +96,13 @@ function AgentTable(props: {
                 class={a.connected ? "small nowrap narrow-hide" : "small nowrap narrow-hide hint"}
                 title={a.capabilities.join(", ")}
               >
-                {caps(a)}
+                <span class="inline caps">
+                  {caps(a).map(([cls, label]) => (
+                    <Pill key={label} state={cls}>
+                      {label}
+                    </Pill>
+                  ))}
+                </span>
               </td>
             </tr>
           );

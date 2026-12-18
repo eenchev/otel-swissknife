@@ -153,10 +153,13 @@ describe("Agents", () => {
         capabilities: [...agent.capabilities, "ReportsHealth"],
       }),
     ).toEqual(["idle", "no health yet"]);
-    expect(caps(agent)).toBe("config, restart");
-    expect(caps({ ...agent, accepts_remote_config: false, accepts_restart: false })).toBe(
-      "reports only",
-    );
+    expect(caps(agent)).toEqual([
+      ["cap config", "config"],
+      ["cap warn", "restart"],
+    ]);
+    expect(caps({ ...agent, accepts_remote_config: false, accepts_restart: false })).toEqual([
+      ["cap disabled", "reports"],
+    ]);
     expect(remoteState(agent)).toBe("disabled");
     expect(
       remoteState({ ...agent, remote_config_status: { status: "failed", current: true } }),

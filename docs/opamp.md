@@ -104,7 +104,7 @@ The example `examples/opamp/supervisor.yaml` is a full supervisor config. We tes
 
 ## Use the Agents page
 
-1. Open **Agents**. The list shows each agent with a health pill, the name, the version, the host, the last message time and the capabilities of the agent (`config`, `restart` or `reports only`). The Capabilities column shows the full list when you hover on it. On a phone, the list shows only the health, the name and the last message time.
+1. Open **Agents**. The list shows each agent with a health pill, the name, the version, the host, the last message time and the capabilities of the agent. The Capabilities column shows one pill for each thing that the agent can take: `config` (blue) and `restart` (yellow). An agent that can take neither shows a grey `reports` pill. The full capability list shows when you hover on the column. On a phone, the list shows only the health, the name and the last message time.
 2. Click an agent to open its details. On a narrow screen, the details cover the list. Click **Back to the list** to close them.
 3. To change the config, edit the text in **Remote config**. The editor underlines Collector config problems, as on the **Collector** page (see [collector config lint](collector-lint.md)).
 4. Click **Apply**. The status changes to `applying`, then to `applied` or `failed`. For `failed`, a red box shows the error of the agent.
