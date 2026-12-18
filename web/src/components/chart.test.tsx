@@ -88,3 +88,15 @@ describe("TimeChart overlays and events", () => {
     expect(tip).not.toContain("outside the window");
   });
 });
+
+describe("TimeChart width", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("uses fewer units on a phone, so the text stays readable", () => {
+    expect(chart().querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 800 160");
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width") }));
+    expect(chart().querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 400 160");
+  });
+});

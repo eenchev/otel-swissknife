@@ -52,7 +52,7 @@ function Toolbar(props: {
         type="search"
         placeholder="Search text in items…"
         value={f.q}
-        style={{ width: "240px" }}
+        style={{ flex: "1 1 160px", minWidth: "120px" }}
         onInput={(e) => {
           set({ q: inputValue(e) });
         }}
@@ -62,7 +62,7 @@ function Toolbar(props: {
           placeholder="trace id"
           class="mono"
           value={f.traceId}
-          style={{ width: "150px" }}
+          style={{ width: "130px" }}
           onInput={(e) => {
             set({ traceId: inputValue(e).trim() });
           }}

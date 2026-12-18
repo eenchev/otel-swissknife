@@ -33,10 +33,18 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
   the health badge.
 - The Overview does not show the receivers that are off.
 - The section headings of the sidebar are bold.
+- The number tiles of a signal page fill the row, so long values such as
+  `11.9 KiB/s` show in full.
+- On a phone, the rate chart is taller and its text is larger, the pipeline
+  map keeps a readable size and scrolls to the side, and the capture filter
+  cards use the full width.
+- The items toolbar keeps **errors only** on the same line as the search.
 
 ### Fixed
 
 - The Overview fits a phone screen.
+- On a phone, the Insights tab and the pages with wide tables were wider
+  than the screen.
 - The Pipeline page showed destinations that sent nothing yet (idle) as
   failing.
 - **Send** and **Start load** are off until you choose a destination for a

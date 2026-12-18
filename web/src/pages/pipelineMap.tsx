@@ -319,7 +319,7 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
         <div class="empty">No data yet. Point an exporter to a receiver of the proxy.</div>
       ) : (
         <>
-          <div style={{ padding: "8px 12px" }}>
+          <div class="map-scroll">
             <Graph
               g={buildGraph(shown)}
               selected={selected}
