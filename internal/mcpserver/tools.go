@@ -106,7 +106,9 @@ var readTools = []tool{
 	},
 	{
 		name: "get_signal_stats", title: "Signal statistics", method: http.MethodGet, path: "/stats/{signal}",
-		desc:   "Statistics of one signal: rates, sizes, errors, by transport and by service.",
+		desc: "Statistics of one signal: rates, sizes, errors, by transport and by service, a 5-minute " +
+			"per-second history (items, errors, failed, rejected), the p95 send latency and events " +
+			"(config reloads, faults on or off, destinations down or up).",
 		params: []param{signalParam()},
 	},
 	{

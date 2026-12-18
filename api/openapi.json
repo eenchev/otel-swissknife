@@ -5312,6 +5312,21 @@
             "items": {
               "$ref": "#/components/schemas/stats.Count"
             }
+          },
+          "events": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/stats.Event"
+            }
+          },
+          "latency_p95_ms": {
+            "type": [
+              "null",
+              "number"
+            ]
           }
         },
         "required": [
@@ -5330,7 +5345,28 @@
           "history",
           "top_names",
           "top_services",
-          "types"
+          "types",
+          "events"
+        ],
+        "additionalProperties": false
+      },
+      "stats.Event": {
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "t",
+          "kind",
+          "text"
         ],
         "additionalProperties": false
       },
@@ -5355,6 +5391,14 @@
           "errors": {
             "type": "integer",
             "minimum": 0
+          },
+          "rejected": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -5362,7 +5406,9 @@
           "requests",
           "items",
           "bytes",
-          "errors"
+          "errors",
+          "rejected",
+          "failed"
         ],
         "additionalProperties": false
       },
