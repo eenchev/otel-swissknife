@@ -265,6 +265,19 @@ func TestForwardAndCapture(t *testing.T) {
 	if len(logs.Items) != 1 || logs.Items[0].TraceID != "0102030405060708090a0b0c0d0e0f10" {
 		t.Errorf("captured log %+v", logs.Items)
 	}
+	// A time window after now finds nothing; a bad time is a bad request.
+	getJSON(t, proxy.api.URL+"/api/v1/captures/tail-logs/items?from=2999-01-01T00:00:00Z", &logs)
+	if len(logs.Items) != 0 {
+		t.Errorf("from in the future: %d items", len(logs.Items))
+	}
+	bad, err := http.Get(proxy.api.URL + "/api/v1/captures/tail-logs/items?to=yesterday")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad.Body.Close()
+	if bad.StatusCode != http.StatusBadRequest {
+		t.Errorf("bad to: status %d, want 400", bad.StatusCode)
+	}
 }
 
 // In primary mode the client gets the primary backend's answer.

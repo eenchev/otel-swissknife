@@ -182,7 +182,7 @@ Read tools (always available):
 | `list_requests` | The recent export requests of a signal, with the answers of the destinations. |
 | `list_receivers`, `list_destinations` | The receivers and destinations, with state and counters. The secrets are redacted. |
 | `get_destination_batches` | The recent batches of a destination, with the backend's answer to each batch (see [Compression and batching](batching.md)). |
-| `list_captures`, `get_capture_items`, `get_capture_item` | The captures and their items. The live tail of a signal is `tail-traces`, `tail-metrics` or `tail-logs`. Filter by text, trace ID or errors. |
+| `list_captures`, `get_capture_items`, `get_capture_item` | The captures and their items. The live tail of a signal is `tail-traces`, `tail-metrics` or `tail-logs`. Filter by text, trace ID, errors or a time window (`from`, `to`). |
 | `diff_captures` | Compare two captures or time windows: missing and new attributes and names, and changed cardinality (see [Capture diff](capture-diff.md)). |
 | `get_capture_bundle` | A capture as one bundle, with stats and with sensitive values masked (see [Capture bundles](bundles.md)). |
 | `get_trace` | All spans of one trace, with the related logs. |

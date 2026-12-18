@@ -1,9 +1,10 @@
 // The item browser of a capture: search, a table and the selected item.
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { useDetailWidth } from "../components/resizer";
 import { DetailPane } from "../components/detailPane";
+import { fromTime, TimeRange, toTime } from "../components/timeRange";
 import { Check, ErrorBanner } from "../components/ui";
 import { api } from "../lib/api";
 import { hashQuery, inputValue, replaceQuery, useDebounced, usePoll } from "../lib/hooks";
@@ -18,6 +19,9 @@ interface Query {
   status: string;
   errorsOnly: boolean;
   traceId: string;
+  // from and to are datetime-local values; empty is no limit.
+  from: string;
+  to: string;
 }
 
 function itemsPath(id: string, f: Query, before = 0): string {
@@ -37,6 +41,14 @@ function itemsPath(id: string, f: Query, before = 0): string {
   if (f.traceId) {
     p.set("trace_id", f.traceId);
   }
+  const from = fromTime(f.from);
+  if (from) {
+    p.set("from", from);
+  }
+  const to = toTime(f.to);
+  if (to) {
+    p.set("to", to);
+  }
   return `/captures/${id}/items?${p.toString()}`;
 }
 
@@ -47,7 +59,7 @@ function Toolbar(props: {
 }): JSX.Element {
   const { signal, f, set } = props;
   return (
-    <div class="inline">
+    <div class="inline item-toolbar">
       <input
         type="search"
         placeholder="Search text in items…"
@@ -89,6 +101,55 @@ function Toolbar(props: {
   );
 }
 
+// ListHead is the search of the list: the filters, then the time range
+// with the children (the list state).
+function ListHead(props: {
+  signal: Signal;
+  f: Query;
+  set: (p: Partial<Query>) => void;
+  children: ComponentChildren;
+}): JSX.Element {
+  const { f, set } = props;
+  return (
+    <div class="head item-head">
+      <Toolbar signal={props.signal} f={f} set={set} />
+      <div class="spread">
+        <TimeRange
+          value={{ from: f.from, to: f.to }}
+          onChange={(r) => {
+            set(r);
+          }}
+        />
+        {props.children}
+      </div>
+    </div>
+  );
+}
+
+// ListState shows the counts of the list and the auto-refresh switch.
+function ListState(props: {
+  shown: number;
+  total?: number;
+  follow: boolean;
+  setFollow: (on: boolean) => void;
+  paused: boolean;
+}): JSX.Element {
+  return (
+    <div class="inline">
+      <span class="hint">
+        {props.total === undefined
+          ? ""
+          : `${String(props.shown)} shown of ${String(props.total)} kept`}
+      </span>
+      <Check checked={props.follow} onChange={props.setFollow}>
+        auto-refresh
+      </Check>
+      {/* After the checkbox, so the checkbox does not move when it shows. */}
+      {props.paused && <span class="hint">paused while the pointer is on the list</span>}
+    </div>
+  );
+}
+
 function emptyText(c: CaptureInfo): string {
   return c.matched || c.buffered
     ? "Nothing matches the search."
@@ -122,6 +183,8 @@ function fromURL(trace?: string): Query {
     status: p.get("status") ?? "",
     errorsOnly: p.get("errors") === "1",
     traceId: trace ?? "",
+    from: p.get("from") ?? "",
+    to: p.get("to") ?? "",
   };
 }
 
@@ -136,9 +199,11 @@ function useShareable(f: Query, sel: CapturedItem | null, pending: boolean): voi
       status: f.status,
       errors: f.errorsOnly ? "1" : null,
       trace: f.traceId,
+      from: f.from,
+      to: f.to,
       item,
     });
-  }, [f.q, f.status, f.errorsOnly, f.traceId, item]);
+  }, [f.q, f.status, f.errorsOnly, f.traceId, f.from, f.to, item]);
 }
 
 /**
@@ -200,7 +265,7 @@ export function useOlder(
   f: Query,
   page: ItemPage | null,
 ): { items: CapturedItem[]; next: number; busy: boolean; err: string; more: () => void } {
-  const key = [capture, f.q, f.status, f.errorsOnly, f.traceId].join("|");
+  const key = [capture, f.q, f.status, f.errorsOnly, f.traceId, f.from, f.to].join("|");
   const [state, setState] = useState<{ key: string; items: CapturedItem[]; next: number }>({
     key,
     items: [],
@@ -265,7 +330,7 @@ export function ItemBrowser(props: {
   const query = { ...f, q };
   const [page, err] = usePoll(
     () => api<ItemPage>(itemsPath(capture.id, query)),
-    [capture.id, q, f.status, f.errorsOnly, f.traceId],
+    [capture.id, q, f.status, f.errorsOnly, f.traceId, f.from, f.to],
     2000,
     live && follow,
   );
@@ -282,19 +347,15 @@ export function ItemBrowser(props: {
   return (
     <div class="split" style={split}>
       <div class="card flush">
-        <div class="head">
-          <Toolbar signal={signal} f={f} set={set} />
-          <div class="inline">
-            <span class="hint">
-              {page ? `${String(items.length)} shown of ${String(page.total)} kept` : ""}
-            </span>
-            <Check checked={follow} onChange={setFollow}>
-              auto-refresh
-            </Check>
-            {/* After the checkbox, so the checkbox does not move when it shows. */}
-            {frozen && <span class="hint">paused while the pointer is on the list</span>}
-          </div>
-        </div>
+        <ListHead signal={signal} f={f} set={set}>
+          <ListState
+            shown={items.length}
+            total={page?.total}
+            follow={follow}
+            setFollow={setFollow}
+            paused={frozen !== null}
+          />
+        </ListHead>
         <SelectionBar capture={capture} items={items} picked={picked} clear={clearPicked} />
         <ErrorBanner text={err} />
         {items.length === 0 ? (

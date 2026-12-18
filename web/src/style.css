@@ -2095,3 +2095,51 @@ tr.spacer td {
     padding-left: 22px;
   }
 }
+
+/* The search of an item list: the filters on one row, the From and To
+   pickers with the counts on the next. In a narrow list (a phone, or beside
+   the detail pane) each control takes a full row, and the pickers stand one
+   under the other. */
+.card.flush > .head.item-head {
+  flex-direction: column;
+  align-items: stretch;
+  container-type: inline-size;
+}
+.time-range {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.time-field {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+.time-field input {
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 560px) {
+  .item-toolbar > input,
+  .item-toolbar > select,
+  .time-range {
+    flex: 1 1 100%;
+  }
+  /* The pickers one under the other, aligned, the clear button beside them. */
+  .time-range {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .time-range > button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .time-field span {
+    width: 36px;
+  }
+  .time-field input {
+    flex: 1;
+  }
+}

@@ -29,7 +29,7 @@ Charts: when the pointer is on a chart, all charts of the page show a dotted lin
 
 The item detail has chips at the top with the service and the main fields (for spans: kind, duration and status). Below are sections that you can close, each with a count: the fields, the attributes, the events, the links, the resource attributes, the scope, and the request with the backend answers.
 
-Shareable links: the URL keeps the view, the capture, the search (`q`, `status`, `errors`, `trace`) and the open item (`item`). Copy the URL, or use **Copy link to this item** in the **⋯** menu of the item, to send a link to an exact span, log record or data point. The item opens when it is still in the capture.
+Shareable links: the URL keeps the view, the capture, the search (`q`, `status`, `errors`, `trace`, `from`, `to`) and the open item (`item`). Copy the URL, or use **Copy link to this item** in the **⋯** menu of the item, to send a link to an exact span, log record or data point. The item opens when it is still in the capture.
 
 Phones and tablets: the UI fits screens from 375 px wide. Up to 900 px, the ☰ button opens the sidebar and the top bar has two rows. A tap outside the open sidebar closes it. Up to 1000 px, the item list and the detail are in one column: an item or a request that you open covers the screen, and **← Back to the list** closes it. On a phone, the top bar scrolls away with the page, and the Insights lenses are in one row that you can scroll. On a touch screen, buttons, links and fields are at least 40 px high. Wide tables scroll sideways in their card.
 
@@ -44,6 +44,8 @@ The actions in the top-right corner of a panel, for example Reset, Clear, Manage
 The UI uses hash routes (for example `/#/traces?tab=insights&lens=checks`). Thus you can share a link to a page, and the back button goes to the last view. The old tab links, such as `?tab=pii`, open their lens. When the next signal does not have the view, the UI shows **Items**.
 
 While the pointer is on the item list, the list does not refresh. Thus a click opens the row that you see.
+
+Use **From** and **To** above the item list to show only the items that the proxy received in a time window. The times are in your local time. An empty field is no limit. **To** includes the full second (or minute) that it shows. The **✕** button clears the two fields. On a narrow screen, the two fields are one under the other.
 
 The item list shows the newest 200 items. **Load 200 older items** adds older items. A long list renders only the rows near the view, thus it stays fast. See [Performance](performance.md).
 
@@ -63,7 +65,7 @@ The REST API is in `/api/v1`, with JSON. The UI uses only this API. `GET /api/v1
 
 - Stats: `GET /stats/overview`, `GET /stats/{signal}`, `GET /stats/{signal}/attributes`, `POST /stats/{signal}/reset`, `GET /meta/{signal}`
 - Request records: `GET` and `DELETE /requests/{signal}`
-- Captures: `GET` and `POST /captures`, `GET`, `PUT` and `DELETE /captures/{id}`, `POST /captures/{id}/{pause|resume|clear}`, `GET /captures/{id}/items`, `GET /captures/{id}/items/{seq}`, `GET /captures/{id}/export` (JSON lines), `GET /captures/{id}/bundle` and `POST /captures/import` ([capture bundles](bundles.md)), `POST /captures/diff` ([capture diff](capture-diff.md))
+- Captures: `GET` and `POST /captures`, `GET`, `PUT` and `DELETE /captures/{id}`, `POST /captures/{id}/{pause|resume|clear}`, `GET /captures/{id}/items` (filters: `q`, `trace_id`, `status`, `errors`, and `from` and `to` as RFC 3339 times of capture), `GET /captures/{id}/items/{seq}`, `GET /captures/{id}/export` (JSON lines), `GET /captures/{id}/bundle` and `POST /captures/import` ([capture bundles](bundles.md)), `POST /captures/diff` ([capture diff](capture-diff.md))
 - Traces: `GET /traces/{traceId}` (the items of a trace from the live tails and all captures)
 - Span metrics: `POST /traces/spanmetrics` ([span-metrics preview](span-metrics.md))
 - Profiles: `GET /profiles/functions` (the function table of the captured profiles), `GET /profiles/flame` (the flame graph, of all items or of one item)

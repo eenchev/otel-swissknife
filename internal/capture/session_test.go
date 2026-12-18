@@ -2,7 +2,9 @@ package capture
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
+	"time"
 
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
@@ -55,6 +57,39 @@ func TestCaptureRingAndQuery(t *testing.T) {
 	}
 	if p := s.Find(Query{Status: "ok"}); len(p.Items) != 0 {
 		t.Errorf("status filter: got %d items", len(p.Items))
+	}
+}
+
+func TestQueryTimeWindow(t *testing.T) {
+	m := NewManager(10, "")
+	offerTraces(m, flow.NewRequest(model.Traces, "grpc", "", "", 0, 2),
+		testutil.Span(1, 1, 0, "old", tracepb.Span_SPAN_KIND_SERVER, 1, false),
+		testutil.Span(1, 2, 0, "new", tracepb.Span_SPAN_KIND_SERVER, 1, false),
+	)
+	s := m.Tail(model.Traces)
+	items := s.Find(Query{}).Items
+	t0 := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	items[0].Captured = t0                 // new
+	items[1].Captured = t0.Add(-time.Hour) // old
+	cases := []struct {
+		name     string
+		from, to time.Time
+		want     []string
+	}{
+		{"no limit", time.Time{}, time.Time{}, []string{"new", "old"}},
+		{"from", t0.Add(-time.Minute), time.Time{}, []string{"new"}},
+		{"to", time.Time{}, t0.Add(-time.Minute), []string{"old"}},
+		{"inclusive", t0.Add(-time.Hour), t0.Add(-time.Hour), []string{"old"}},
+		{"empty window", t0.Add(-30 * time.Minute), t0.Add(-20 * time.Minute), nil},
+	}
+	for _, c := range cases {
+		var got []string
+		for _, r := range s.Find(Query{From: c.from, To: c.to}).Items {
+			got = append(got, r.Name)
+		}
+		if strings.Join(got, ",") != strings.Join(c.want, ",") {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
 	}
 }
 

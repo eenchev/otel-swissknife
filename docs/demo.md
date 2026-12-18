@@ -63,6 +63,7 @@ Worker.
 |---|---|
 | `/`, `/index.html` | The page of the app with the demo bar on top, and the CSP of the app. The bar shows the palette key of the system of the visitor (⌘K on macOS, Ctrl+K on other systems), from the User-Agent. It does not show the key on touch devices. On a phone it shows a short text, so the text is not cut. |
 | `/api/...` that is in the recording | The recorded answer of the frame that plays now. The times move to now, so the data looks live. |
+| `GET /api/v1/captures/{id}/items` with `from` or `to` | The recorded list without the time window, cut to the items in the window. The times change on each visit, so the recording cannot have them. |
 | `GET` that is not in the recording | 404. |
 | `POST`, `PUT` or `DELETE` that is not in the recording | 403, with the message that the demo cannot do this. The UI shows this message, for example under the rate chart after **Reset**. |
 | `/auth/me` | 204, as the app with sign-in off. |

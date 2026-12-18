@@ -9,6 +9,10 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ### What changed for you
 
+- The item list of each signal has **From** and **To** time fields. They
+  show only the items that the proxy received in that time window. The
+  API (`GET /api/v1/captures/{id}/items?from=…&to=…`) and the MCP tool
+  `get_capture_items` have the same filter.
 - The **Span metrics** view of traces has its own chart: the span duration
   (p50, p95, p99) of each second. It does not show the spans of the
   **Insights** chart again.
