@@ -29,7 +29,8 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [PII scanner](pii.md) | personal data and secrets in the data, and the redact steps |
 | [Backend limits](limits.md) | data over the limits of a backend: request size, attribute length, label count |
 | [Cardinality explorer](cardinality.md) | series for each metric and the attributes that cause them |
-| [Trace view](trace-view.md) | waterfall, log and trace correlation, exemplars |
+| [Trace view](trace-view.md) | waterfall, service map of a trace, log and trace correlation, exemplars |
+| [Rate chart](rate-chart.md) | items, errors and drops per second, event marks and key numbers of each signal |
 | [Protocol bridges](protocol-bridges.md) | Zipkin, Jaeger and Prometheus remote write changed to OTLP |
 | [Transforms and filters](transforms-and-filters.md) | OTTL steps that change and filter the forwarded data, with a test on captured items |
 | [MCP server](mcp.md) | `otel-swissknife-mcp`: read and write tools for AI agents, tokens, mTLS to the proxy, metrics |
