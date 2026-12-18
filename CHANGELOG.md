@@ -7,6 +7,15 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ## Unreleased
 
+## chart 0.0.9
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.0.9 and the MCP server 0.0.9. The
+  values do not change, so you can upgrade without changes.
+
+## app 0.0.9
+
 ### What changed for you
 
 - Security: a value that you type in the UI, the API or the MCP server can
