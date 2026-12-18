@@ -42,10 +42,18 @@ describe("Sidebar", () => {
 
 describe("SignalChips", () => {
   it("keeps the view when the next signal has it", () => {
-    render(<SignalChips signal="traces" tab="spanmetrics" active />);
+    render(<SignalChips page="traces" signal="traces" tab="spanmetrics" />);
     expect(screen.getByText("Traces").getAttribute("aria-current")).toBe("page");
     expect(screen.getByText("Logs").getAttribute("href")).toBe("#/logs?tab=captures");
     expect(screen.getByText("Traces").getAttribute("href")).toBe("#/traces?tab=spanmetrics");
+  });
+
+  it("puts Overview first and marks it on the overview page", () => {
+    render(<SignalChips page="overview" signal="logs" tab="" />);
+    const links = screen.getAllByRole("link");
+    expect(links[0]?.textContent).toBe("Overview");
+    expect(links[0]?.getAttribute("aria-current")).toBe("page");
+    expect(screen.getByText("Logs").getAttribute("aria-current")).toBeNull();
   });
 });
 
