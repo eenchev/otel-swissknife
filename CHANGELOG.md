@@ -7,6 +7,14 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ## Unreleased
 
+## chart 0.0.8
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.0.8 and the MCP server 0.0.8. The
+  values do not change, so you can upgrade without changes.
+- The chart icon on Artifact Hub is the new logo.
+
 ## app 0.0.8
 
 ### What changed for you
