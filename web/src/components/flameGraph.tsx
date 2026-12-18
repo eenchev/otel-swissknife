@@ -37,6 +37,23 @@ export function describe(n: FlameNode, sum: number, fmt: (v: number) => string):
   return `${n.name} · total ${fmt(n.total)} (${pct(n.total, sum)}) · self ${fmt(n.self)} (${pct(n.self, sum)})`;
 }
 
+// hint is the text below the graph: the frame under the pointer, else the
+// zoomed frame and how to zoom out, else how to zoom.
+function hint(
+  hover: Bar | null,
+  zoomed: Bar | undefined,
+  sum: number,
+  fmt: (v: number) => string,
+): string {
+  if (hover) {
+    return describe(hover.node, sum, fmt);
+  }
+  if (zoomed) {
+    return `Zoomed on ${zoomed.node.name}. Click it again or Reset zoom to zoom out.`;
+  }
+  return "Click a frame to zoom on it.";
+}
+
 function FrameBar(props: {
   b: Bar;
   top: number;
@@ -94,6 +111,7 @@ export function FlameGraph(props: {
   const bars = layout(root, focus);
   const depth = bars.reduce((m, b) => Math.max(m, b.depth), 0) + 1;
   const topOf = (d: number): number => (invert ? depth - 1 - d : d) * ROW;
+  const zoomed = bars.find((b) => b.key === focus);
   return (
     <div class="stack">
       <div class="flame" style={{ height: `${String(depth * ROW)}px` }}>
@@ -115,9 +133,7 @@ export function FlameGraph(props: {
         ))}
       </div>
       <div class="spread hint">
-        <span class="trunc mono">
-          {hover ? describe(hover.node, root.total, fmt) : "Click a frame to zoom on it."}
-        </span>
+        <span class="trunc mono">{hint(hover, zoomed, root.total, fmt)}</span>
         {focus !== "" && (
           <button
             class="ghost"
