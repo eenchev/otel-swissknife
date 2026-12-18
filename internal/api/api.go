@@ -148,7 +148,8 @@ func (s *Server) captureRoutes(h route) {
 	h("POST /api/v1/captures/{id}/{action}",
 		do("Pause, resume or clear a capture (action: pause, resume, clear)", s.captureAction))
 	h("GET /api/v1/captures/{id}/items",
-		do("Find captured items, newest first", s.items).withQuery("limit", "before", "q", "trace_id", "status", "errors", "from", "to"))
+		do("Find captured items, newest first", s.items).
+			withQuery("limit", "before", "q", "trace_id", "status", "errors", "from", "to"))
 	h("GET /api/v1/captures/{id}/items/{seq}", do("Get one captured item with its request", s.item))
 	h("GET /api/v1/traces/{traceId}", do("Get the items of a trace from the live tails and all captures", s.traceAll))
 }
