@@ -7,7 +7,7 @@ The generator uses the settings as they are now, with the changes that you made 
 ## Use the UI
 
 1. Open the **Collector** page.
-2. Read the notes above the editor. Each note tells about a setting that the Collector does not do in the same way.
+2. Read the notes in the comments at the top of the YAML. Each note tells about a setting that the Collector does not do in the same way.
 3. Read the lint findings. The generator checks the config with the [Collector config lint](collector-lint.md).
 4. Click **Copy** to get the YAML.
 
@@ -80,7 +80,7 @@ Some settings have no Collector equivalent. The generator does not put them in t
 - The protocol bridges on the OTLP/HTTP port (Zipkin, Jaeger Thrift/HTTP, Prometheus remote write). Add the `zipkin`, `jaeger` and `prometheusremotewrite` receivers on their own ports if clients send these formats.
 - The head sampler. The `probabilistic_sampler` keeps the same percentage of traces, but it can keep other traces than the proxy.
 
-The notes are also comments at the top of the YAML.
+The notes are comments at the top of the YAML. Destinations with the same note share one line, for example `Destinations "backend", "vendor": fault injection.` The API and the MCP tool also give the notes as a list.
 
 ## API
 
@@ -89,7 +89,7 @@ The notes are also comments at the top of the YAML.
 ```json
 {
   "yaml": "receivers:\n  otlp:\n ...",
-  "notes": ["Destination \"vendor\" sends headers: set the environment variables ${env:VENDOR_API_KEY}."],
+  "notes": ["Destination \"vendor\": sends headers. Set the environment variables ${env:VENDOR_API_KEY}."],
   "diagnostics": [{"severity": "warning", "message": "...", "line": 12, "col": 3, "end_line": 12, "end_col": 9}]
 }
 ```

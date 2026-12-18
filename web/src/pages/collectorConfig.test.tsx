@@ -6,7 +6,7 @@ import { CollectorConfigPage } from "./collectorConfig";
 
 const answer: CollectorConfig = {
   yaml: "receivers:\n  otlp: {}\n",
-  notes: ['Destination "x" injects faults: the Collector has no equivalent.'],
+  notes: ['Destination "x": fault injection. The Collector has no equivalent.'],
   diagnostics: [{ severity: "warning", message: "unused", line: 2, col: 3, end_col: 7 }],
 };
 
@@ -34,12 +34,12 @@ afterEach(() => {
 });
 
 describe("CollectorConfigPage", () => {
-  it("shows the config, the notes and the findings", async () => {
+  it("shows the config and the findings, with the notes only in the YAML", async () => {
     stub(answer);
     render(<CollectorConfigPage />);
     const editor = await screen.findByLabelText<HTMLTextAreaElement>("Collector config");
     expect(editor.value).toBe(answer.yaml);
-    screen.getByText(/injects faults/);
+    expect(screen.queryByText(/fault injection/)).toBeNull(); // only in the YAML
     screen.getByText("0 errors, 1 warning.");
     expect(screen.queryByText("Download")).toBeNull();
     fireEvent.input(editor, { target: { value: "edited: true\n" } });

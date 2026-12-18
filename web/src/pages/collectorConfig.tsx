@@ -1,5 +1,6 @@
 // Collector config: the proxy's live settings as an OpenTelemetry
-// Collector config, with notes on what has no Collector equivalent. The
+// Collector config. Notes on what has no Collector equivalent are comments
+// at the top of the YAML. The
 // editor also lints any Collector config: change or paste the text, and the
 // findings follow as you type.
 import type { JSX } from "preact";
@@ -100,13 +101,6 @@ export function CollectorConfigPage(): JSX.Element {
         />
       </div>
       <ErrorBanner text={err} />
-      {cfg.notes.length > 0 && (
-        <ul class="hint">
-          {cfg.notes.map((n, i) => (
-            <li key={i}>{n}</li>
-          ))}
-        </ul>
-      )}
       <div class="hint">{counts(marks)}</div>
       <LintEditor
         lang="yaml"
