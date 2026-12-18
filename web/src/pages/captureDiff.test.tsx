@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { DiffResult } from "../lib/diffTypes";
-import { CaptureDiff, delta, isoTime, plural } from "./captureDiff";
+import { CaptureDiff, delta, plural, toWindow } from "./captureDiff";
 import { pick } from "../testPick";
 
 const result: DiffResult = {
@@ -139,8 +139,9 @@ describe("helpers", () => {
     expect(delta(-2)).toBe("-2");
     expect(plural("span name")).toBe("Span names");
     expect(plural("severity")).toBe("Severities");
-    expect(isoTime("")).toBeUndefined();
-    expect(isoTime("nonsense")).toBeUndefined();
-    expect(isoTime("2026-12-17T10:00:00")).toMatch(/Z$/);
+    expect(toWindow({ capture: "c", from: "", to: "nonsense" })).toEqual({ capture: "c" });
+    // To is the end of its second: the API window is [from, to).
+    const w = toWindow({ capture: "c", from: "2026-12-17T10:00:00", to: "2026-12-17T10:00:05" });
+    expect(Date.parse(w.to ?? "") - Date.parse(w.from ?? "")).toBe(5999);
   });
 });
