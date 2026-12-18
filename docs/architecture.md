@@ -37,6 +37,7 @@ flowchart LR
 | `cmd/otel-swissknife` | The proxy: loads the configuration, connects the components, handles signals (SIGHUP reloads the configuration), stops gracefully |
 | `cmd/otel-swissknife-mcp` | The [MCP server](mcp.md), a separate binary |
 | `cmd/otlpgen` | A small traffic generator for tests and demos |
+| `cmd/demofeed` | The Kafka broker with made-up messages and the fake OpAMP agents of the demo (docs/demo.md) |
 | `internal/config` | YAML configuration, flags, `${env:}` and `${file:}` references, validation |
 | `internal/receiver`, `internal/bridge`, `internal/kafkaotlp` | OTLP gRPC and HTTP listeners, protocol bridges, Kafka |
 | `internal/model` | Signals, a `View` of each item in the OTLP protobuf structs, functions that walk and count items |

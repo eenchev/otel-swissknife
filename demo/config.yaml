@@ -1,8 +1,9 @@
-# The config of the public demo (docs/demo.md). The demo Worker starts
-# synthetic load through the proxy pipeline. No real data comes in:
-#   - the receivers listen only on 127.0.0.1 inside the container;
-#   - all destinations are black holes;
-#   - the container has no internet access.
+# The config of the public demo (docs/demo.md). The recorder starts
+# synthetic load through the proxy pipeline, and demofeed (cmd/demofeed)
+# sends made-up Kafka messages and OpAMP agents. No real data comes in:
+#   - the receivers, the Kafka broker and the OpAMP server use only
+#     127.0.0.1 of the CI runner;
+#   - all destinations are black holes.
 # The public demo is a recording of this proxy (docs/demo.md): visitors
 # never reach the proxy.
 
@@ -12,8 +13,18 @@ receivers:
     listen: 127.0.0.1:4318
     # Browser apps of this origin can send OTLP/HTTP (docs/receiver-auth.md).
     cors: { allowed_origins: ["https://otel-swissknife.evgeni.dev"], max_age: 600 }
+  # The in-process broker of demofeed, with made-up order events of an
+  # "inventory" service (docs/kafka.md).
+  kafka:
+    brokers: [127.0.0.1:9092]
+    group_id: otel-swissknife-demo
+    initial_offset: earliest
+    topics: { traces: otlp_spans, logs: otlp_logs }
 ui:
-  listen: 0.0.0.0:8080
+  listen: 127.0.0.1:8080
+# The fake agents of demofeed connect here (docs/opamp.md).
+opamp:
+  listen: 127.0.0.1:4320
 response_mode: primary
 
 destinations:

@@ -96,6 +96,11 @@ describe("api", () => {
       expect(res.status).toBe(403);
       expect(await res.json()).toEqual({ error: RECORDED });
     }
+    // The OpAMP agents and the Kafka receiver cannot be changed.
+    for (const path of ["/api/v1/opamp/agents/a/restart", "/api/v1/opamp/agents/a/config", "/api/v1/receivers/kafka"]) {
+      expect((await handle(req("POST", path, { body: "{}" }), d)).status).toBe(403);
+      expect((await handle(req("PUT", path, { body: "{}" }), d)).status).toBe(403);
+    }
   });
 
   it("gives 404 when the answer file is missing", async () => {
