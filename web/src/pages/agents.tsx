@@ -28,10 +28,17 @@ export function healthPill(a: OpAMPAgent): [string, string] {
   return a.health.healthy ? ["ok", "healthy"] : ["error", "unhealthy"];
 }
 
-// caps is the short list of what the proxy can send to the agent.
-export function caps(a: OpAMPAgent): string {
-  const out = [a.accepts_remote_config && "config", a.accepts_restart && "restart"].filter(Boolean);
-  return out.length > 0 ? out.join(", ") : "reports only";
+// caps is what the proxy can send to the agent, as [pill class, label]
+// pairs: one colour per value.
+export function caps(a: OpAMPAgent): [string, string][] {
+  const out: [string, string][] = [];
+  if (a.accepts_remote_config) {
+    out.push(["cap config", "config"]);
+  }
+  if (a.accepts_restart) {
+    out.push(["cap warn", "restart"]);
+  }
+  return out.length > 0 ? out : [["cap disabled", "reports"]];
 }
 
 function Attrs({ list }: { list: OpAMPAttribute[] }): JSX.Element {
@@ -62,7 +69,7 @@ function AgentTable(props: {
           <th class="narrow-hide">Version</th>
           <th class="narrow-hide">Host</th>
           <th>Last seen</th>
-          <th class="narrow-hide">Can take</th>
+          <th class="narrow-hide">Capabilities</th>
         </tr>
       </thead>
       <tbody>
@@ -86,10 +93,16 @@ function AgentTable(props: {
               <td class="small trunc narrow-hide">{orDash(a.host)}</td>
               <td class="small hint">{ago(a.last_seen)}</td>
               <td
-                class={a.connected ? "small nowrap narrow-hide" : "small nowrap narrow-hide hint"}
+                class={a.connected ? "small narrow-hide" : "small narrow-hide hint"}
                 title={a.capabilities.join(", ")}
               >
-                {caps(a)}
+                <span class="inline caps">
+                  {caps(a).map(([cls, label]) => (
+                    <Pill key={label} state={cls}>
+                      {label}
+                    </Pill>
+                  ))}
+                </span>
               </td>
             </tr>
           );
@@ -144,13 +157,23 @@ function Health({ a }: { a: OpAMPAgent }): JSX.Element {
   );
 }
 
-function Restart(props: { a: OpAMPAgent; reload: () => void }): JSX.Element | null {
+function restartNote(a: OpAMPAgent, sent: string | null): string | null {
+  if (!a.connected) {
+    return OFFLINE;
+  }
+  if (a.restart_pending) {
+    return "The restart waits for the next poll of the agent.";
+  }
+  return sent ? `Restart sent at ${sent}.` : null;
+}
+
+// AgentHead shows the name, the health pill and the Restart button in one row,
+// with the restart note and error below it.
+function AgentHead(props: { a: OpAMPAgent; reload: () => void }): JSX.Element {
   const { a, reload } = props;
   const [err, setErr] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
-  if (!a.accepts_restart) {
-    return null;
-  }
+  const [state, text] = healthPill(a);
   const restart = async (): Promise<void> => {
     if (!confirm(`Restart ${a.name || a.id}?`)) {
       return;
@@ -166,22 +189,25 @@ function Restart(props: { a: OpAMPAgent; reload: () => void }): JSX.Element | nu
       setErr(message(e));
     }
   };
-  let note: string | null = null;
-  if (!a.connected) {
-    note = OFFLINE;
-  } else if (a.restart_pending) {
-    note = "The restart waits for the next poll of the agent.";
-  } else if (sent) {
-    note = `Restart sent at ${sent}.`;
-  }
+  const note = a.accepts_restart ? restartNote(a, sent) : null;
   return (
-    <div class="inline">
-      <button class="danger" disabled={!a.connected} onClick={() => void restart()}>
-        Restart
-      </button>
-      {note && <span class="hint">{note}</span>}
+    <>
+      <div class="head">
+        <h2>
+          {a.name || "agent"} {a.version}
+        </h2>
+        <div class="inline">
+          <Pill state={state}>{text}</Pill>
+          {a.accepts_restart && (
+            <button class="danger" disabled={!a.connected} onClick={() => void restart()}>
+              Restart
+            </button>
+          )}
+        </div>
+      </div>
+      {note && <div class="hint">{note}</div>}
       <ErrorBanner text={err} />
-    </div>
+    </>
   );
 }
 
@@ -204,16 +230,10 @@ export function AgentDetail(props: {
       </DetailPane>
     );
   }
-  const [state, text] = healthPill(a);
   const files = a.effective_config ?? [];
   return (
     <DetailPane open onClose={onClose} label="Agent detail">
-      <div class="head">
-        <h2>
-          {a.name || "agent"} {a.version}
-        </h2>
-        <Pill state={state}>{text}</Pill>
-      </div>
+      <AgentHead a={a} reload={reload} />
       <div class="kv">
         <span>Instance id</span>
         <span>{a.id}</span>
@@ -228,7 +248,6 @@ export function AgentDetail(props: {
         <span>Capabilities</span>
         <span style={{ wordBreak: "normal" }}>{a.capabilities.join(", ")}</span>
       </div>
-      <Restart a={a} reload={reload} />
       <div class="section-title">Identifying attributes</div>
       <Attrs list={a.identifying_attributes} />
       <div class="section-title">Other attributes</div>

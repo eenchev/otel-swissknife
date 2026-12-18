@@ -105,7 +105,9 @@ describe("Agents", () => {
     });
     render(<Agents live={false} />);
     fireEvent.click(await screen.findByText("otelcol-contrib"));
-    fireEvent.click(await screen.findByText("Restart"));
+    const btn = await screen.findByText("Restart");
+    expect(btn.closest(".head")).toBeTruthy();
+    fireEvent.click(btn);
     expect(await screen.findByText(/Restart sent at/)).toBeTruthy();
     expect(screen.getByRole("region", { name: "Agent detail" }).className).toContain("open");
     fireEvent.click(screen.getByText(/Back to the list/));
@@ -170,10 +172,13 @@ describe("Agents", () => {
         capabilities: [...agent.capabilities, "ReportsHealth"],
       }),
     ).toEqual(["idle", "no health yet"]);
-    expect(caps(agent)).toBe("config, restart");
-    expect(caps({ ...agent, accepts_remote_config: false, accepts_restart: false })).toBe(
-      "reports only",
-    );
+    expect(caps(agent)).toEqual([
+      ["cap config", "config"],
+      ["cap warn", "restart"],
+    ]);
+    expect(caps({ ...agent, accepts_remote_config: false, accepts_restart: false })).toEqual([
+      ["cap disabled", "reports"],
+    ]);
     expect(remoteState(agent)).toBe("disabled");
     expect(
       remoteState({ ...agent, remote_config_status: { status: "failed", current: true } }),
