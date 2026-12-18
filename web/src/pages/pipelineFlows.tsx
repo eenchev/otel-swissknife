@@ -112,11 +112,12 @@ export function ColumnFilter(props: {
         aria-label="Filter value"
         value={value}
         disabled={!col}
+        title={col ? undefined : "Pick a role first"}
         onChange={(e) => {
           set(col, inputValue(e));
         }}
       >
-        <option value="">Any</option>
+        <option value="">{col ? "Any" : "Value"}</option>
         {columnValues(props.flows, col).map((v) => (
           <option key={v} value={v}>
             {v || "(none)"}

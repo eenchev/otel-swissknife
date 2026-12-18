@@ -597,7 +597,7 @@ button:disabled {
 input:disabled,
 select:disabled,
 textarea:disabled {
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   color: var(--text-muted);
   cursor: not-allowed;
 }
@@ -1822,6 +1822,16 @@ tr.spacer td {
 .map-filters {
   display: flex;
   gap: var(--sp-2);
+}
+/* Fixed widths, so the bar does not move when a choice changes. */
+.map-filters select {
+  width: 128px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-filters select[aria-label="Filter value"] {
+  width: 200px;
 }
 /* Phones: title and Clear on row 1, the filters share row 2, the hint is
    on row 3. A wide table scrolls in its card. */
