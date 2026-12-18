@@ -1,15 +1,17 @@
-# <img src="docs/logo.svg" alt="" width="44" align="top"> OTEL SwissKnife
+<h1 align="center">OTEL SwissKnife <img src="docs/logo.svg" alt="" width="44" align="top"></h1>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/eenchev/otel-swissknife/ci.yml?branch=main&label=CI&logo=github)](https://github.com/eenchev/otel-swissknife/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/eenchev/otel-swissknife?filter=v*&label=release&color=fe7d37)](https://github.com/eenchev/otel-swissknife/releases)
-[![Docker image](https://img.shields.io/github/v/release/eenchev/otel-swissknife?filter=v*&label=docker%20image&color=2496ed&logo=docker&logoColor=white)](https://github.com/eenchev/otel-swissknife/pkgs/container/otel-swissknife)
-[![Helm chart](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Feenchev%2Fotel-swissknife%2Fmain%2Fcharts%2Fotel-swissknife%2FChart.yaml&query=%24.version&prefix=v&label=helm%20chart&color=0f1689&logo=helm&logoColor=white)](https://github.com/eenchev/otel-swissknife/pkgs/container/charts%2Fotel-swissknife)
-[![Go](https://img.shields.io/github/go-mod/go-version/eenchev/otel-swissknife?logo=go&logoColor=white)](go.mod)
-[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/otel-swissknife)](https://artifacthub.io/packages/search?repo=otel-swissknife)
-[![Demo](https://img.shields.io/badge/demo-live-f5b83d)](https://otel-swissknife.evgeni.dev)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+<p align="center">
+  <a href="https://github.com/eenchev/otel-swissknife/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/eenchev/otel-swissknife/ci.yml?branch=main&label=CI&logo=github"></a>
+  <a href="https://github.com/eenchev/otel-swissknife/releases"><img alt="Release" src="https://img.shields.io/github/v/release/eenchev/otel-swissknife?filter=v*&label=release&color=fe7d37"></a>
+  <a href="https://github.com/eenchev/otel-swissknife/pkgs/container/otel-swissknife"><img alt="Docker image" src="https://img.shields.io/github/v/release/eenchev/otel-swissknife?filter=v*&label=docker%20image&color=2496ed&logo=docker&logoColor=white"></a>
+  <a href="https://github.com/eenchev/otel-swissknife/pkgs/container/charts%2Fotel-swissknife"><img alt="Helm chart" src="https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Feenchev%2Fotel-swissknife%2Fmain%2Fcharts%2Fotel-swissknife%2FChart.yaml&query=%24.version&prefix=v&label=helm%20chart&color=0f1689&logo=helm&logoColor=white"></a>
+  <a href="go.mod"><img alt="Go" src="https://img.shields.io/github/go-mod/go-version/eenchev/otel-swissknife?logo=go&logoColor=white"></a>
+  <a href="https://artifacthub.io/packages/search?repo=otel-swissknife"><img alt="Artifact Hub" src="https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/otel-swissknife"></a>
+  <a href="https://otel-swissknife.evgeni.dev"><img alt="Demo" src="https://img.shields.io/badge/demo-live-f5b83d"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
+</p>
 
-### See and test the OTLP telemetry that goes from your applications to your backends. Or ask your AI assistant about it through the built-in MCP server.
+<h3 align="center">See and test the OTLP telemetry that goes from your applications to your backends.<br>Or ask your AI assistant about it through the built-in MCP server.</h3>
 
 ![OTEL SwissKnife showcase: overview, traces, logs, metrics, profiles, insights, transforms, destinations, Composer and MCP](docs/showcase.gif)
 

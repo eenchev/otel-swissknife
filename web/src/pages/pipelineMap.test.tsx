@@ -128,7 +128,9 @@ describe("PipelineMap", () => {
     expect(box.getAttribute("transform")).not.toBe("translate(0,0)");
     expect(screen.getByText(/Click a box/)).toBeTruthy();
     expect(screen.getByLabelText<HTMLSelectElement>("Filter value").disabled).toBe(true);
+    expect(screen.getByRole("option", { name: "Value" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Role"), { target: { value: "receiver" } });
+    expect(screen.getByRole("option", { name: "Any" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "grpc" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Filter value"), { target: { value: "grpc" } });
     expect(screen.getByText("3.30")).toBeTruthy();
