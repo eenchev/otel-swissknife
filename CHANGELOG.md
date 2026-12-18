@@ -47,7 +47,7 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 - The demo bar shows ⌘K on macOS and Ctrl+K on other systems, and no key
   hint on touch screens.
 
-### Fixes
+### Fixed
 
 - Security: the flame graph stops a stack at 1024 frames. The frames of
   a deeper stack end in one `(truncated)` frame. Before, one sample with
