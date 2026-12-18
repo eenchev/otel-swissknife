@@ -111,6 +111,27 @@ func pipe(exp string) string {
 		"service:\n  pipelines:\n    traces:\n      receivers: [otlp]\n      exporters: [" + exp + "]\n"
 }
 
+// remoteEnv sends a config with env refs while the proxy has the same
+// variables set: the agent gets the refs as they are, for its own env.
+func remoteEnv(t *testing.T, base, id string, col *collector) {
+	t.Helper()
+	t.Setenv("BACKEND", "proxy-value.invalid:4317")
+	t.Setenv("TOKEN", "proxy-secret")
+	cfg := strings.Replace(pipe("otlp"), "  otlp: {}\n",
+		"  otlp:\n    endpoint: ${env:BACKEND}\n    headers: { authorization: \"Bearer ${TOKEN}\" }\n", 1)
+	if code, body := putJSON(t, base+"/"+id+"/config", map[string]string{"config": cfg}); code != http.StatusOK {
+		t.Fatalf("PUT a config with env refs: %d %s", code, body)
+	}
+	eventually(t, "the agent gets the env refs", func() bool {
+		col.mu.Lock()
+		defer col.mu.Unlock()
+		return col.config == cfg
+	})
+	if a := getAgent(t, base+"/"+id); a.RemoteConfig != cfg {
+		t.Errorf("stored remote config: %q", a.RemoteConfig)
+	}
+}
+
 // A Collector connects over OpAMP; the API and MCP show it, send it a
 // remote config and restart it.
 func TestOpAMP(t *testing.T) {
@@ -155,6 +176,7 @@ func TestOpAMP(t *testing.T) {
 		st := a.RemoteConfigStatus
 		return st != nil && st.Current && st.Status == "applied" && strings.Contains(a.EffectiveConfig[0].Body, "nop")
 	})
+	remoteEnv(t, base, id, col)
 	if code, body := postJSON(t, base+"/"+id+"/restart", nil); code != http.StatusOK {
 		t.Fatalf("restart: %d %s", code, body)
 	}
@@ -182,7 +204,7 @@ func TestOpAMP(t *testing.T) {
 		t.Errorf("list_opamp_agents: %v %s", isErr, text)
 	}
 	if text, isErr := callText(t, cs, "get_opamp_agent", map[string]any{"id": id}); isErr ||
-		!strings.Contains(text, "nop") {
+		!strings.Contains(text, "${env:BACKEND}") || strings.Contains(text, "proxy-secret") {
 		t.Errorf("get_opamp_agent: %v %s", isErr, text)
 	}
 	if text, isErr := callText(t, cs, "set_opamp_remote_config",

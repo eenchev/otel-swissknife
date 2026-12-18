@@ -170,3 +170,28 @@ func TestBroken(t *testing.T) {
 		}
 	}
 }
+
+// Env refs are for the Collector that runs the config: the lint does not
+// expand them or ask if they are set.
+func TestLintEnvRefsOfTheCollector(t *testing.T) {
+	src := `receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: ${env:OTLP_LISTEN}
+exporters:
+  otlp:
+    endpoint: ${env:BACKEND}
+    headers: { authorization: "Bearer ${env:TOKEN}" }
+  otlphttp:
+    endpoint: ${BACKEND_HTTP:-http://localhost:4318}
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [otlp, otlphttp]
+`
+	if ds := Lint(src); len(ds) != 0 {
+		t.Errorf("env refs give findings: %+v", ds)
+	}
+}
