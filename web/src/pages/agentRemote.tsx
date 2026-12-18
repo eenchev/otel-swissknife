@@ -126,14 +126,21 @@ export function RemoteConfig(props: { a: OpAMPAgent; reload: () => void }): JSX.
       {a.accepts_remote_config ? (
         <>
           <div class="hint">The agent replaces its config with this text. {counts(lint.marks)}</div>
-          <LintEditor lang="yaml" value={text} onInput={setText} marks={lint.marks} />
-          <div class="inline">
-            <button class="primary" disabled={block !== null} onClick={() => void apply()}>
-              Apply
-            </button>
-            {block && <span class="hint">{block}</span>}
-            <ErrorBanner text={err} />
-          </div>
+          <LintEditor
+            lang="yaml"
+            value={text}
+            onInput={setText}
+            marks={lint.marks}
+            actions={
+              <>
+                {block && <span class="hint">{block}</span>}
+                <button class="primary" disabled={block !== null} onClick={() => void apply()}>
+                  Apply
+                </button>
+              </>
+            }
+          />
+          <ErrorBanner text={err} />
         </>
       ) : (
         <div class="empty">
