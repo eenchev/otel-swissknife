@@ -8,9 +8,10 @@ import { api } from "../lib/api";
 import { fmtMs, fmtTime, show } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
 import { rowKey } from "../lib/keys";
-import { buildTrace, mergeItems, type SpanRow, type Trace } from "../lib/trace";
+import { buildTrace, mergeItems, serviceGraph, type SpanRow, type Trace } from "../lib/trace";
 import type { Attrs, CapturedItem } from "../lib/types";
 import { DestAnswers } from "./requests";
+import { ServiceMap } from "./serviceMap";
 
 function str(v: unknown): string {
   return typeof v === "string" ? v : "";
@@ -112,7 +113,7 @@ export function SpanDetail({ r, logs }: { r: CapturedItem; logs: CapturedItem[] 
   );
 }
 
-function Logs(props: { t: Trace; select: (id: string) => void }): JSX.Element {
+export function Logs(props: { t: Trace; select: (id: string) => void }): JSX.Element {
   const name = (id: unknown): string => props.t.rows.find((s) => s.id === id)?.r.name ?? str(id);
   return (
     <div class="card flush">
@@ -225,6 +226,14 @@ function TraceBody({ t, span }: { t: Trace; span: string | null }): JSX.Element 
         )}
       </div>
       {sel && <SpanDetail r={sel.r} logs={t.logs.filter((l) => str(l.item.span_id) === sel.id)} />}
+      {t.rows.length > 0 && (
+        <div class="card">
+          <div class="head">
+            <h3>Service map</h3>
+          </div>
+          <ServiceMap g={serviceGraph(t.rows)} selected={sel?.r.service} />
+        </div>
+      )}
       {t.logs.length > 0 && <Logs t={t} select={setOpen} />}
       {t.metrics.length > 0 && <Metrics t={t} select={setOpen} />}
     </div>

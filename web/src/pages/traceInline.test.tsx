@@ -72,16 +72,16 @@ describe("trace view in the detail panel", () => {
     expect(screen.getByText("Spans of this trace (0)")).toBeTruthy();
   });
 
-  it("shows the count of logs on a span", async () => {
+  it("shows the count of logs on a span in its own tab", async () => {
     const log: CapturedItem = { ...CHILD, seq: 99, signal: "logs", item: { span_id: "b" } };
     vi.stubGlobal(
       "fetch",
       vi.fn(() => Promise.resolve(new Response(JSON.stringify({ items: [ROOT, CHILD, log] })))),
     );
     render(<ItemDetail r={CHILD} capture={CAPTURE} onTrace={() => undefined} />);
-    await screen.findByText("Trace (2)");
+    expect(await screen.findByText("Logs (1)")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("More actions"));
-    expect(screen.getByText("Logs of this trace (1)")).toBeTruthy();
+    expect(screen.queryByText(/Logs of this trace/)).toBeNull();
   });
 
   it("has no trace view for an item without a trace", () => {
@@ -97,5 +97,55 @@ describe("trace view in the detail panel", () => {
     fireEvent.click(screen.getByLabelText("More actions"));
     expect(screen.getByText("Copy link to this item")).toBeTruthy();
     expect(screen.queryByText("Filter list by trace")).toBeNull();
+  });
+});
+
+describe("service map and logs in the detail panel", () => {
+  const PAY: CapturedItem = { ...span("c", "b", 30, 10), service: "payment", error: true };
+  const LOG: CapturedItem = {
+    ...CHILD,
+    seq: 99,
+    signal: "logs",
+    name: "card declined",
+    item: { span_id: "c" },
+  };
+
+  function stubAll(): void {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ items: [ROOT, CHILD, PAY, LOG] }))),
+      ),
+    );
+  }
+
+  it("draws the service map of the trace", async () => {
+    stubAll();
+    render(<ItemDetail r={CHILD} capture={CAPTURE} onTrace={() => undefined} />);
+    fireEvent.click(await screen.findByText("Trace (3)"));
+    fireEvent.click(await screen.findByText("Service map"));
+    expect(screen.getByLabelText("Service map of this trace")).toBeTruthy();
+    expect(screen.getByText("svc → payment: 1 call · 10.0 ms, 1 error")).toBeTruthy();
+    expect(screen.getByText("1 span · 1 error")).toBeTruthy();
+    fireEvent.click(screen.getByText("Waterfall"));
+    expect(screen.getByTitle("span a")).toBeTruthy();
+  });
+
+  it("has a Logs tab that opens the span of a log", async () => {
+    stubAll();
+    render(<ItemDetail r={CHILD} capture={CAPTURE} onTrace={() => undefined} />);
+    fireEvent.click(await screen.findByText("Logs (1)"));
+    expect((await screen.findByText("Open in Logs")).getAttribute("href")).toBe(
+      "#/logs?tab=captures&trace=t1",
+    );
+    fireEvent.click(await screen.findByText("card declined"));
+    expect(await screen.findByText("payment · span c")).toBeTruthy();
+  });
+
+  it("shows an empty Logs tab", async () => {
+    stub();
+    render(<ItemDetail r={CHILD} capture={CAPTURE} onTrace={() => undefined} />);
+    fireEvent.click(await screen.findByText("Logs (0)"));
+    expect(await screen.findByText("No logs of this trace are captured.")).toBeTruthy();
   });
 });
