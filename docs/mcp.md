@@ -187,6 +187,7 @@ Read tools (always available):
 | `get_capture_bundle` | A capture as one bundle, with stats and with sensitive values masked (see [Capture bundles](bundles.md)). |
 | `get_trace` | All spans of one trace, with the related logs. |
 | `get_profile_functions` | The functions of the captured profiles of one sample type, with the self and total values (see [Profiles](profiles.md)). |
+| `get_profile_flame` | The stacks of the captured profiles of one sample type, merged into a flame graph, of all items or of one item (see [Profiles](profiles.md)). |
 | `get_cardinality`, `get_cardinality_metric`, `get_checks` | Metric cardinality, the attributes and top values of one metric, and the problems that the schema and limit checks found. |
 | `get_signal_meta` | The fields, operators and item types that a capture filter of a signal can use. Read it before `create_capture`. |
 | `simulate_tail_sampling` | Run Collector tail_sampling policies on captured traces (see [Tail-sampling simulator](tail-sampling.md)). |

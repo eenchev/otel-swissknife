@@ -203,6 +203,19 @@ var readTools = []tool{
 		},
 	},
 	{
+		name: "get_profile_flame", title: "Profile flame graph", method: http.MethodGet, path: "/profiles/flame",
+		desc: "The stacks of the captured profiles of one sample type, merged into a tree from the root to the " +
+			"leaf frames (a flame graph). Each node has its self and total value. Use it to find the hot call paths.",
+		params: []param{
+			{name: argCapture, typ: tString, in: inQuery, desc: "The capture id; empty means tail-profiles."},
+			{
+				name: "sample_type", typ: tString, in: inQuery,
+				desc: "The sample type and unit, for example cpu/nanoseconds. Empty: the most common one.",
+			},
+			{name: "seq", typ: tInt, in: inQuery, desc: "The seq of one captured item; empty means all items."},
+		},
+	},
+	{
 		name: "get_cardinality", title: "Metric cardinality", method: http.MethodGet, path: "/cardinality",
 		desc: "The metrics with the most time series, and the labels that make them.",
 	},

@@ -6,7 +6,7 @@
 #
 # Use this configuration for these tasks:
 #   - Examine the profiles that an eBPF profiler or an SDK sends.
-#   - Find the hot functions in the Profiles > Functions tab.
+#   - Find the hot functions in the Profiles > Flame graph tab.
 #   - Keep only the profiles that have a frame of one function.
 #
 # To start:
@@ -36,7 +36,7 @@ captures:
   - name: json parsing
     signal: profiles
     match:
-      - { field: function, op: eq, value: json.Unmarshal }
+      - { field: function, op: eq, value: encoding/json.Unmarshal }
     limits: { max_items: 500 }
   - name: cpu profiles of checkout
     signal: profiles

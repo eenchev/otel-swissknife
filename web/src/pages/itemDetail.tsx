@@ -12,6 +12,7 @@ import { itemFields } from "../lib/itemFields";
 import type { Attrs, CaptureInfo, CapturedItem, ComposeLoad } from "../lib/types";
 import { RequestDetail } from "./requests";
 import { signalHref, traceHref } from "./trace";
+import { ItemFlame } from "./profileFlame";
 import { TraceInline, TraceLogs } from "./traceInline";
 
 const KIND_TITLE = {
@@ -196,7 +197,7 @@ function useSnapshots(r: CapturedItem, capture: string): [ComposeLoad | null, Co
   return [snap, traceSnap];
 }
 
-type View = "fields" | "json" | "trace" | "logs";
+type View = "fields" | "json" | "flame" | "trace" | "logs";
 
 const VIEWS: readonly (readonly [View, string])[] = [
   ["fields", "Fields"],
@@ -236,12 +237,28 @@ function paren(n: number | undefined): string {
   return n === undefined ? "" : ` (${String(n)})`;
 }
 
-function traceViews(counts: TraceCounts | null): readonly (readonly [View, string])[] {
-  return [
-    ...VIEWS,
-    ["trace", "Trace" + paren(counts?.spans)],
-    ["logs", "Logs" + paren(counts?.logs)],
-  ];
+// viewsOf are the views of an item: a profile has a flame graph, an item
+// with a trace has its trace and logs.
+function viewsOf(
+  r: CapturedItem,
+  counts: TraceCounts | null,
+): readonly (readonly [View, string])[] {
+  const out: (readonly [View, string])[] = [...VIEWS];
+  if (r.signal === "profiles") {
+    out.push(["flame", "Flame graph"]);
+  }
+  if (r.trace_id) {
+    out.push(["trace", "Trace" + paren(counts?.spans)], ["logs", "Logs" + paren(counts?.logs)]);
+  }
+  return out;
+}
+
+// viewFor is the chosen view when the item has it, else the fields.
+function viewFor(chosen: View, r: CapturedItem): View {
+  if ((chosen === "trace" || chosen === "logs") && !r.trace_id) {
+    return "fields";
+  }
+  return chosen === "flame" && r.signal !== "profiles" ? "fields" : chosen;
 }
 
 function str(v: unknown): string | undefined {
@@ -298,7 +315,7 @@ export function ItemDetail(props: {
   // The view stays when another item is selected, so you can go through
   // the items in the trace view.
   const [chosen, setView] = useState<View>("fields");
-  const view = (chosen === "trace" || chosen === "logs") && !r.trace_id ? "fields" : chosen;
+  const view = viewFor(chosen, r);
   // focus is the span to open in the trace view, from a click in the logs.
   const [focus, setFocus] = useState<string | undefined>(undefined);
   useEffect(() => {
@@ -314,7 +331,7 @@ export function ItemDetail(props: {
       <div class="spread">
         <h3 style={{ wordBreak: "break-all" }}>{r.name || "(no name)"}</h3>
         <div class="inline">
-          <Seg options={r.trace_id ? traceViews(counts) : VIEWS} value={view} onChange={setView} />
+          <Seg options={viewsOf(r, counts)} value={view} onChange={setView} />
           <button
             class="primary"
             onClick={() => void openInComposer(snap ?? { capture: capture.id, seqs: [r.seq] })}
@@ -331,6 +348,7 @@ export function ItemDetail(props: {
           <Code lang="json" text={JSON.stringify(r, null, 2)} />
         </div>
       )}
+      {view === "flame" && <ItemFlame capture={capture.id} seq={r.seq} />}
       {view === "trace" && r.trace_id && (
         <TraceInline
           traceId={r.trace_id}

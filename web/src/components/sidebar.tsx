@@ -20,7 +20,7 @@ const COMMON: View[] = [
 ];
 const EXTRA: Partial<Record<Signal, View[]>> = {
   traces: [{ key: "spanmetrics", label: "Span metrics" }],
-  profiles: [{ key: "functions", label: "Functions" }],
+  profiles: [{ key: "functions", label: "Flame graph" }],
 };
 // The settings of one signal. The settings of all signals are in the top bar.
 const SIGNAL_CONFIG: Partial<Record<Signal, View[]>> = {

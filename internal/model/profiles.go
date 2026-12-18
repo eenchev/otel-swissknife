@@ -120,28 +120,19 @@ const UnknownFunction = "(unknown)"
 // can be nil.
 func (v *View) AddFunctionValues(self, total map[string]int64) {
 	for _, s := range v.profile.GetSamples() {
-		locs := at(v.dict.GetStackTable(), s.GetStackIndex()).GetLocationIndices()
 		val := sampleValue(s)
+		frames := v.frames(s)
+		if len(frames) > 0 {
+			self[frames[0]] += val
+		}
+		if total == nil {
+			continue
+		}
 		seen := map[string]bool{}
-		for i, li := range locs {
-			lines := at(v.dict.GetLocationTable(), li).GetLines()
-			if len(lines) == 0 {
-				lines = []*profilespb.Line{{}}
-			}
-			// location_indices[0] is the leaf; lines[0] is its innermost
-			// (inlined) frame.
-			for j, ln := range lines {
-				name := v.funcName(ln.GetFunctionIndex())
-				if name == "" {
-					name = UnknownFunction
-				}
-				if i == 0 && j == 0 {
-					self[name] += val
-				}
-				if total != nil && !seen[name] {
-					seen[name] = true
-					total[name] += val
-				}
+		for _, name := range frames {
+			if !seen[name] {
+				seen[name] = true
+				total[name] += val
 			}
 		}
 	}

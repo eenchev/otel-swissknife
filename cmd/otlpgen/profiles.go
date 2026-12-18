@@ -11,10 +11,13 @@ import (
 
 // stacks are the call stacks of the synthetic CPU profiles, leaf first.
 var stacks = [][]string{
-	{"json.Unmarshal", "handleCheckout", "http.serve", "main"},
-	{"sql.Query", "handleCheckout", "http.serve", "main"},
-	{"crypto/tls.Read", "http.serve", "main"},
-	{"runtime.gcBgMarkWorker"},
+	{"encoding/json.(*decodeState).object", "encoding/json.Unmarshal", "shop.handleCheckout", "net/http.HandlerFunc.ServeHTTP", "net/http.(*conn).serve", "runtime.goexit"},
+	{"runtime.mallocgc", "encoding/json.Marshal", "shop.handleCheckout", "net/http.HandlerFunc.ServeHTTP", "net/http.(*conn).serve", "runtime.goexit"},
+	{"syscall.Syscall", "database/sql.(*DB).QueryContext", "shop.loadCart", "shop.handleCheckout", "net/http.HandlerFunc.ServeHTTP", "net/http.(*conn).serve", "runtime.goexit"},
+	{"database/sql.(*Rows).Next", "shop.loadCart", "shop.handleCheckout", "net/http.HandlerFunc.ServeHTTP", "net/http.(*conn).serve", "runtime.goexit"},
+	{"crypto/aes.encryptBlock", "crypto/tls.(*Conn).Write", "net/http.(*response).Write", "shop.handleProducts", "net/http.HandlerFunc.ServeHTTP", "net/http.(*conn).serve", "runtime.goexit"},
+	{"crypto/tls.(*Conn).Read", "net/http.(*conn).readRequest", "net/http.(*conn).serve", "runtime.goexit"},
+	{"runtime.scanobject", "runtime.gcDrain", "runtime.gcBgMarkWorker", "runtime.goexit"},
 }
 
 // profiles makes one CPU profile with a random value for each stack.
