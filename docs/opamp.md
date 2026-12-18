@@ -104,15 +104,17 @@ The example `examples/opamp/supervisor.yaml` is a full supervisor config. We tes
 
 ## Use the Agents page
 
-1. Open **Agents**. The list shows each agent with a health pill, the name, the version, the host, the last message time and the management capabilities (`config`, `restart`).
-2. Click an agent to open its details.
+1. Open **Agents**. The list shows each agent with a health pill, the name, the version, the host, the last message time and what the agent can take (`config`, `restart` or `reports only`). On a phone, the list shows only the health, the name and the last message time.
+2. Click an agent to open its details. On a narrow screen, the details cover the list. Click **Back to the list** to close them.
 3. To change the config, edit the text in **Remote config**. The editor underlines Collector config problems, as on the **Collector** page (see [collector config lint](collector-lint.md)).
-4. Click **Apply**. The status changes to `applying`, then to `applied` or `failed`.
-5. To restart the agent, click **Restart**.
+4. Click **Apply**. The status changes to `applying`, then to `applied` or `failed`. For `failed`, a red box shows the error of the agent.
+5. To restart the agent, click **Restart**. The page shows the time when it sent the restart, or that the restart waits for the next poll.
+
+**Apply** and **Restart** are off while the agent is offline.
 
 The first text of the editor is the last remote config that the proxy sent, or else the effective config of the agent.
 
-The health pill is `healthy`, `unhealthy`, `no health` (the agent does not report its health) or `offline`. A WebSocket agent is offline when its connection closes. A plain HTTP agent is offline when it sends no message for 90 s.
+The health pill is `healthy`, `unhealthy`, `no health yet` (the agent has the capability `ReportsHealth`, but sent no health), `no health data` (grey: the agent does not report its health) or `offline`. A WebSocket agent is offline when its connection closes. A plain HTTP agent is offline when it sends no message for 90 s. **Connected** is the start of the connection: for a plain HTTP agent, the first poll after it was offline.
 
 ## How it works
 

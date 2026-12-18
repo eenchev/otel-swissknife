@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { OpAMPAgent } from "../lib/opampTypes";
-import { Agents, OpAMPCard, healthPill, remoteText } from "./agents";
+import { remoteState, remoteText } from "./agentRemote";
+import { Agents, OpAMPCard, caps, healthPill } from "./agents";
 
 const agent: OpAMPAgent = {
   id: "01930000-0000-0000-0000-000000000042",
@@ -86,6 +87,53 @@ describe("Agents", () => {
     });
   });
 
+  it("says that a restart is sent, and closes the detail with Back", async () => {
+    vi.stubGlobal("confirm", () => true);
+    stub((url) => {
+      if (url.endsWith("/opamp/agents")) {
+        return { enabled: true, address: "[::]:4320", agents: [agent] };
+      }
+      if (url.includes("/lint/")) {
+        return { diagnostics: [] };
+      }
+      return agent;
+    });
+    render(<Agents live={false} />);
+    fireEvent.click(await screen.findByText("otelcol-contrib"));
+    fireEvent.click(await screen.findByText("Restart"));
+    expect(await screen.findByText(/Restart sent at/)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Agent detail" }).className).toContain("open");
+    fireEvent.click(screen.getByText(/Back to the list/));
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("region", { name: "Agent detail" })).toBeNull();
+    });
+  });
+
+  it("turns the actions off for an offline agent and shows a failed config", async () => {
+    const off: OpAMPAgent = {
+      ...agent,
+      connected: false,
+      remote_config: "a: 1",
+      remote_config_status: { status: "failed", error: "bad exporter", current: true },
+    };
+    stub((url) => {
+      if (url.endsWith("/opamp/agents")) {
+        return { enabled: true, address: "[::]:4320", agents: [off] };
+      }
+      if (url.includes("/lint/")) {
+        return { diagnostics: [] };
+      }
+      return off;
+    });
+    render(<Agents live={false} />);
+    fireEvent.click(await screen.findByText("otelcol-contrib"));
+    const restart = await screen.findByText<HTMLButtonElement>("Restart");
+    expect(restart.disabled).toBe(true);
+    expect(screen.getByText<HTMLButtonElement>("Apply").disabled).toBe(true);
+    expect(screen.getByText(/did not apply the config: bad exporter/)).toBeTruthy();
+    expect(screen.getAllByText(/The agent is offline/).length).toBe(2);
+  });
+
   it("explains how to turn the server on", async () => {
     stub(() => ({ enabled: false, agents: [] }));
     render(<Agents live={false} />);
@@ -95,7 +143,25 @@ describe("Agents", () => {
   it("names the health and the remote config status", () => {
     expect(healthPill(agent)).toEqual(["ok", "healthy"]);
     expect(healthPill({ ...agent, connected: false })).toEqual(["disabled", "offline"]);
-    expect(healthPill({ ...agent, health: undefined })).toEqual(["idle", "no health"]);
+    expect(healthPill({ ...agent, health: undefined })).toEqual(["disabled", "no health data"]);
+    expect(
+      healthPill({
+        ...agent,
+        health: undefined,
+        capabilities: [...agent.capabilities, "ReportsHealth"],
+      }),
+    ).toEqual(["idle", "no health yet"]);
+    expect(caps(agent)).toBe("config, restart");
+    expect(caps({ ...agent, accepts_remote_config: false, accepts_restart: false })).toBe(
+      "reports only",
+    );
+    expect(remoteState(agent)).toBe("disabled");
+    expect(
+      remoteState({ ...agent, remote_config_status: { status: "failed", current: true } }),
+    ).toBe("error");
+    expect(
+      remoteState({ ...agent, remote_config_status: { status: "applied", current: true } }),
+    ).toBe("ok");
     expect(healthPill({ ...agent, health: { healthy: false, status: "x" } })).toEqual([
       "error",
       "unhealthy",

@@ -1,7 +1,7 @@
 // Kafka settings: the shared fields of the Kafka destination and the Kafka
 // receiver, and the receiver's card. TLS and SASL come from the config
 // file and are kept when you save.
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { Lock } from "../components/popover";
@@ -34,7 +34,17 @@ export function cleanKafka<T extends Kafka>(k: T): T {
 export const FROM_FILE =
   "The address and the credentials come from the config file. To change them, edit the file and reload the config.";
 
-export function KafkaFields({ k, set }: { k: Kafka; set: (k: Kafka) => void }): JSX.Element {
+// KafkaFields are the shared fields; children are more fields, above the
+// Details.
+export function KafkaFields({
+  k,
+  set,
+  children,
+}: {
+  k: Kafka;
+  set: (k: Kafka) => void;
+  children?: ComponentChildren;
+}): JSX.Element {
   return (
     <>
       <div class="form-grid">
@@ -82,6 +92,7 @@ export function KafkaFields({ k, set }: { k: Kafka; set: (k: Kafka) => void }): 
           </label>
         ))}
       </div>
+      {children}
       <details class="info">
         <summary>Details</summary>
         <div>
@@ -176,8 +187,9 @@ function KafkaReceiverForm({
         set={(x) => {
           setK({ ...k, ...x });
         }}
-      />
-      <GroupFields k={k} set={setK} />
+      >
+        <GroupFields k={k} set={setK} />
+      </KafkaFields>
     </div>
   );
 }

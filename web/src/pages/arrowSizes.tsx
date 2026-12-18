@@ -10,12 +10,19 @@ import { usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
 
 // saved is the part of the OTLP zstd bytes that Arrow does not send. Arrow
-// compresses its records with zstd, thus this is the fair comparison.
+// compresses its records with zstd, thus this is the fair comparison. When
+// Arrow sends more bytes, the text says how much more.
 export function saved(r: ArrowSizeRow): string {
   if (r.otlp_zstd_bytes === 0) {
     return "–";
   }
-  return ((100 * (r.otlp_zstd_bytes - r.arrow_bytes)) / r.otlp_zstd_bytes).toFixed(1) + "%";
+  const pct = (100 * (r.otlp_zstd_bytes - r.arrow_bytes)) / r.otlp_zstd_bytes;
+  return pct >= 0 ? pct.toFixed(1) + "%" : `${(-pct).toFixed(1)}% more`;
+}
+
+// larger is true when Arrow sends more bytes than OTLP zstd.
+export function larger(r: ArrowSizeRow): boolean {
+  return r.otlp_zstd_bytes > 0 && r.arrow_bytes > r.otlp_zstd_bytes;
 }
 
 // streamsText tells the open and the refused streams of the receiver.
@@ -31,21 +38,23 @@ function ratio(v: number): string {
 }
 
 function Row({ r }: { r: ArrowSizeRow }): JSX.Element {
-  const width = r.otlp_bytes > 0 ? Math.min(100, (100 * r.arrow_bytes) / r.otlp_bytes) : 0;
+  // The bar is the Arrow bytes as a part of the larger of the two sizes.
+  const max = Math.max(r.otlp_bytes, r.arrow_bytes);
+  const width = max > 0 ? (100 * r.arrow_bytes) / max : 0;
   return (
     <tr>
       <td>{r.side === "receiver" ? "Arrow receiver" : "destination"}</td>
       <td class="mono trunc">{r.name || "–"}</td>
-      <td class="num">{fmtNum(r.batches)}</td>
-      <td class="num">{fmtBytes(r.otlp_bytes)}</td>
-      <td class="num">{fmtBytes(r.otlp_zstd_bytes)}</td>
-      <td class="bar-cell num" title="Arrow bytes as a part of the OTLP bytes">
+      <td class="num narrow-hide">{fmtNum(r.batches)}</td>
+      <td class="num narrow-hide">{fmtBytes(r.otlp_bytes)}</td>
+      <td class="num narrow-hide">{fmtBytes(r.otlp_zstd_bytes)}</td>
+      <td class="bar-cell num" title="Arrow bytes as a part of the larger size">
         <div class="bar" style={{ width: String(width) + "%" }} />
         <span>{fmtBytes(r.arrow_bytes)}</span>
       </td>
-      <td class="num">{ratio(r.ratio)}</td>
-      <td class="num">{ratio(r.ratio_zstd)}</td>
-      <td class="num">{saved(r)}</td>
+      <td class="num narrow-hide">{ratio(r.ratio)}</td>
+      <td class="num narrow-hide">{ratio(r.ratio_zstd)}</td>
+      <td class={larger(r) ? "num warn-text" : "num"}>{saved(r)}</td>
     </tr>
   );
 }
@@ -88,13 +97,13 @@ export function ArrowSizes(props: { signal: Signal; live: boolean }): JSX.Elemen
           <thead>
             <tr>
               <th>Side</th>
-              <th>Destination</th>
-              <th class="num">Batches</th>
-              <th class="num">OTLP bytes</th>
-              <th class="num">OTLP zstd</th>
+              <th>Name</th>
+              <th class="num narrow-hide">Batches</th>
+              <th class="num narrow-hide">OTLP bytes</th>
+              <th class="num narrow-hide">OTLP zstd</th>
               <th class="num">Arrow bytes</th>
-              <th class="num">OTLP / Arrow</th>
-              <th class="num">zstd / Arrow</th>
+              <th class="num narrow-hide">OTLP / Arrow</th>
+              <th class="num narrow-hide">zstd / Arrow</th>
               <th class="num" title="Saved against OTLP zstd">
                 Saved
               </th>
@@ -108,6 +117,8 @@ export function ArrowSizes(props: { signal: Signal; live: boolean }): JSX.Elemen
         </table>
       )}
       <div class="hint" style={{ padding: "8px 12px 0" }}>
+        {rep.rows.some(larger) &&
+          "Arrow is larger than OTLP zstd here. Small batches and short streams send the Arrow schemas and dictionaries again and again: send larger batches over long streams. "}
         {streamsText(rep.streams)}
       </div>
     </div>

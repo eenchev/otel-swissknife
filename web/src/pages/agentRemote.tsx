@@ -1,0 +1,123 @@
+// The remote config of an OpAMP agent: its status and an editor that sends
+// a new config.
+import type { JSX } from "preact";
+import { useEffect, useState } from "preact/hooks";
+
+import { Help } from "../components/popover";
+import { LintEditor, type Mark } from "../components/lintEditor";
+import { ErrorBanner, Pill } from "../components/ui";
+import { api, message } from "../lib/api";
+import { useDebounced } from "../lib/hooks";
+import type { OpAMPAgent } from "../lib/opampTypes";
+import { counts } from "./collectorLint";
+
+// remoteState is the pill state of the remote config status.
+const STATES: Record<string, string> = { applied: "ok", applying: "idle", failed: "error" };
+
+export function remoteState(a: OpAMPAgent): string {
+  return STATES[a.remote_config_status?.status ?? ""] ?? "disabled";
+}
+
+// remoteText is the remote config status as one line.
+export function remoteText(a: OpAMPAgent): string {
+  const st = a.remote_config_status;
+  const sent = Boolean(a.remote_config);
+  if (!st || (!sent && st.status === "unset")) {
+    return sent ? "sent, no status yet" : "none sent";
+  }
+  const which = sent && !st.current ? " (of an older config)" : "";
+  return st.status + which + (st.error ? ": " + st.error : "");
+}
+
+// useLint gets the Collector lint marks of a config, as you type.
+function useLint(text: string): Mark[] {
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const src = useDebounced(text, 300);
+  useEffect(() => {
+    let stale = false;
+    api<{ diagnostics: Mark[] }>("/lint/collector", { method: "POST", body: { config: src } })
+      .then((r) => {
+        if (!stale) {
+          setMarks(r.diagnostics);
+        }
+      })
+      .catch(() => {
+        // The lint is a help only: no lint, no marks.
+      });
+    return () => {
+      stale = true;
+    };
+  }, [src]);
+  return marks;
+}
+
+// OFFLINE tells why the agent actions are off.
+export const OFFLINE = "The agent is offline. It must connect again to take a config or a restart.";
+
+function RemoteStatus({ a }: { a: OpAMPAgent }): JSX.Element {
+  const st = a.remote_config_status;
+  if (st?.status === "failed") {
+    const which = a.remote_config && !st.current ? " (of an older config)" : "";
+    return (
+      <>
+        <div class="hint">
+          Status: <Pill state="error">failed{which}</Pill>
+        </div>
+        <ErrorBanner
+          text={"The agent did not apply the config: " + (st.error ?? "no reason given")}
+        />
+      </>
+    );
+  }
+  return (
+    <div class="hint">
+      Status: <Pill state={remoteState(a)}>{remoteText(a)}</Pill>
+    </div>
+  );
+}
+
+export function RemoteConfig(props: { a: OpAMPAgent; reload: () => void }): JSX.Element {
+  const { a, reload } = props;
+  const [text, setText] = useState(() => a.remote_config ?? a.effective_config?.[0]?.body ?? "");
+  const [err, setErr] = useState<string | null>(null);
+  const marks = useLint(text);
+  const apply = async (): Promise<void> => {
+    try {
+      await api(`/opamp/agents/${encodeURIComponent(a.id)}/config`, {
+        method: "PUT",
+        body: { config: text },
+      });
+      setErr(null);
+      reload();
+    } catch (e) {
+      setErr(message(e));
+    }
+  };
+  return (
+    <>
+      <div class="section-title">Remote config</div>
+      <RemoteStatus a={a} />
+      {a.accepts_remote_config ? (
+        <>
+          <div class="hint">The agent replaces its config with this text. {counts(marks)}</div>
+          <LintEditor lang="yaml" value={text} onInput={setText} marks={marks} />
+          <div class="inline">
+            <button class="primary" disabled={!a.connected} onClick={() => void apply()}>
+              Apply
+            </button>
+            {!a.connected && <span class="hint">{OFFLINE}</span>}
+            <ErrorBanner text={err} />
+          </div>
+        </>
+      ) : (
+        <div class="empty">
+          The agent does not accept remote configs.
+          <Help doc="opamp.md">
+            It has no AcceptsRemoteConfig capability. Run the Collector under the OpAMP supervisor
+            to manage its config.
+          </Help>
+        </div>
+      )}
+    </>
+  );
+}

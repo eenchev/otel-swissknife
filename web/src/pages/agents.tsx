@@ -2,38 +2,36 @@
 // proxy's OpAMP server, with their health and config, a remote-config
 // editor and a restart button.
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 
 import { Help, Lock } from "../components/popover";
 import { Code } from "../components/code";
-import { LintEditor, type Mark } from "../components/lintEditor";
+import { DetailPane } from "../components/detailPane";
 import { ErrorBanner, Loading, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { ago, fmtNum, fmtTime, orDash } from "../lib/format";
-import { useDebounced, usePoll } from "../lib/hooks";
+import { usePoll } from "../lib/hooks";
 import type { OpAMPAgent, OpAMPAgents, OpAMPAttribute } from "../lib/opampTypes";
-import { counts } from "./collectorLint";
+import { OFFLINE, RemoteConfig } from "./agentRemote";
 
-// healthPill is the state and the text of an agent's health pill.
+// healthPill is the state and the text of an agent's health pill. An agent
+// without the ReportsHealth capability is not a problem: its pill is grey.
 export function healthPill(a: OpAMPAgent): [string, string] {
   if (!a.connected) {
     return ["disabled", "offline"];
   }
   if (!a.health) {
-    return ["idle", "no health"];
+    return a.capabilities.includes("ReportsHealth")
+      ? ["idle", "no health yet"]
+      : ["disabled", "no health data"];
   }
   return a.health.healthy ? ["ok", "healthy"] : ["error", "unhealthy"];
 }
 
-// remoteText is the remote config status as one line.
-export function remoteText(a: OpAMPAgent): string {
-  const st = a.remote_config_status;
-  const sent = Boolean(a.remote_config);
-  if (!st || (!sent && st.status === "unset")) {
-    return sent ? "sent, no status yet" : "none sent";
-  }
-  const which = sent && !st.current ? " (of an older config)" : "";
-  return st.status + which + (st.error ? ": " + st.error : "");
+// caps is the short list of what the proxy can send to the agent.
+export function caps(a: OpAMPAgent): string {
+  const out = [a.accepts_remote_config && "config", a.accepts_restart && "restart"].filter(Boolean);
+  return out.length > 0 ? out.join(", ") : "reports only";
 }
 
 function Attrs({ list }: { list: OpAMPAttribute[] }): JSX.Element {
@@ -61,10 +59,10 @@ function AgentTable(props: {
         <tr>
           <th>Health</th>
           <th>Name</th>
-          <th>Version</th>
-          <th>Host</th>
+          <th class="narrow-hide">Version</th>
+          <th class="narrow-hide">Host</th>
           <th>Last seen</th>
-          <th>Capabilities</th>
+          <th class="narrow-hide">Can take</th>
         </tr>
       </thead>
       <tbody>
@@ -84,15 +82,14 @@ function AgentTable(props: {
               <td class="mono trunc" title={a.id}>
                 {a.name || a.id}
               </td>
-              <td class="small">{orDash(a.version)}</td>
-              <td class="small trunc">{orDash(a.host)}</td>
+              <td class="small narrow-hide">{orDash(a.version)}</td>
+              <td class="small trunc narrow-hide">{orDash(a.host)}</td>
               <td class="small hint">{ago(a.last_seen)}</td>
-              <td class="small nowrap" title={a.capabilities.join(", ")}>
-                {a.accepts_remote_config && <Pill state="ok">config</Pill>}{" "}
-                {a.accepts_restart && <Pill state="ok">restart</Pill>}
-                {!a.accepts_remote_config && !a.accepts_restart && (
-                  <span class="hint">reports only</span>
-                )}
+              <td
+                class={a.connected ? "small nowrap narrow-hide" : "small nowrap narrow-hide hint"}
+                title={a.capabilities.join(", ")}
+              >
+                {caps(a)}
               </td>
             </tr>
           );
@@ -147,76 +144,10 @@ function Health({ a }: { a: OpAMPAgent }): JSX.Element {
   );
 }
 
-// useLint gets the Collector lint marks of a config, as you type.
-function useLint(text: string): Mark[] {
-  const [marks, setMarks] = useState<Mark[]>([]);
-  const src = useDebounced(text, 300);
-  useEffect(() => {
-    let stale = false;
-    api<{ diagnostics: Mark[] }>("/lint/collector", { method: "POST", body: { config: src } })
-      .then((r) => {
-        if (!stale) {
-          setMarks(r.diagnostics);
-        }
-      })
-      .catch(() => {
-        // The lint is a help only: no lint, no marks.
-      });
-    return () => {
-      stale = true;
-    };
-  }, [src]);
-  return marks;
-}
-
-function RemoteConfig(props: { a: OpAMPAgent; reload: () => void }): JSX.Element {
-  const { a, reload } = props;
-  const [text, setText] = useState(() => a.remote_config ?? a.effective_config?.[0]?.body ?? "");
-  const [err, setErr] = useState<string | null>(null);
-  const marks = useLint(text);
-  const apply = async (): Promise<void> => {
-    try {
-      await api(`/opamp/agents/${encodeURIComponent(a.id)}/config`, {
-        method: "PUT",
-        body: { config: text },
-      });
-      setErr(null);
-      reload();
-    } catch (e) {
-      setErr(message(e));
-    }
-  };
-  return (
-    <>
-      <div class="section-title">Remote config</div>
-      <div class="hint">Status: {remoteText(a)}</div>
-      {a.accepts_remote_config ? (
-        <>
-          <div class="hint">The agent replaces its config with this text. {counts(marks)}</div>
-          <LintEditor lang="yaml" value={text} onInput={setText} marks={marks} />
-          <div class="inline">
-            <button class="primary" onClick={() => void apply()}>
-              Apply
-            </button>
-            <ErrorBanner text={err} />
-          </div>
-        </>
-      ) : (
-        <div class="empty">
-          The agent does not accept remote configs.
-          <Help doc="opamp.md">
-            It has no AcceptsRemoteConfig capability. Run the Collector under the OpAMP supervisor
-            to manage its config.
-          </Help>
-        </div>
-      )}
-    </>
-  );
-}
-
 function Restart(props: { a: OpAMPAgent; reload: () => void }): JSX.Element | null {
   const { a, reload } = props;
   const [err, setErr] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
   if (!a.accepts_restart) {
     return null;
   }
@@ -225,26 +156,41 @@ function Restart(props: { a: OpAMPAgent; reload: () => void }): JSX.Element | nu
       return;
     }
     try {
-      await api(`/opamp/agents/${encodeURIComponent(a.id)}/restart`, { method: "POST" });
+      const r = await api<OpAMPAgent>(`/opamp/agents/${encodeURIComponent(a.id)}/restart`, {
+        method: "POST",
+      });
       setErr(null);
+      setSent(r.restart_pending ? null : fmtTime(new Date().toISOString()));
       reload();
     } catch (e) {
       setErr(message(e));
     }
   };
+  let note: string | null = null;
+  if (!a.connected) {
+    note = OFFLINE;
+  } else if (a.restart_pending) {
+    note = "The restart waits for the next poll of the agent.";
+  } else if (sent) {
+    note = `Restart sent at ${sent}.`;
+  }
   return (
     <div class="inline">
-      <button class="danger" onClick={() => void restart()}>
+      <button class="danger" disabled={!a.connected} onClick={() => void restart()}>
         Restart
       </button>
-      {a.restart_pending && <span class="hint">Restart waits for the next poll of the agent.</span>}
+      {note && <span class="hint">{note}</span>}
       <ErrorBanner text={err} />
     </div>
   );
 }
 
-export function AgentDetail(props: { id: string; live: boolean }): JSX.Element {
-  const { id, live } = props;
+export function AgentDetail(props: {
+  id: string;
+  live: boolean;
+  onClose: () => void;
+}): JSX.Element {
+  const { id, live, onClose } = props;
   const [a, err, reload] = usePoll(
     () => api<OpAMPAgent>(`/opamp/agents/${encodeURIComponent(id)}`),
     [id],
@@ -252,12 +198,16 @@ export function AgentDetail(props: { id: string; live: boolean }): JSX.Element {
     live,
   );
   if (!a) {
-    return err ? <ErrorBanner text={err} /> : <Loading />;
+    return (
+      <DetailPane open onClose={onClose} label="Agent detail">
+        {err ? <ErrorBanner text={err} /> : <Loading />}
+      </DetailPane>
+    );
   }
   const [state, text] = healthPill(a);
   const files = a.effective_config ?? [];
   return (
-    <div class="card detail">
+    <DetailPane open onClose={onClose} label="Agent detail">
       <div class="head">
         <h2>
           {a.name || "agent"} {a.version}
@@ -296,7 +246,7 @@ export function AgentDetail(props: { id: string; live: boolean }): JSX.Element {
         ))
       )}
       <RemoteConfig key={a.id} a={a} reload={reload} />
-    </div>
+    </DetailPane>
   );
 }
 
@@ -356,7 +306,14 @@ export function Agents(props: { live: boolean }): JSX.Element {
   return (
     <div class="split">
       {list}
-      <AgentDetail key={sel} id={sel} live={props.live} />
+      <AgentDetail
+        key={sel}
+        id={sel}
+        live={props.live}
+        onClose={() => {
+          setSel(undefined);
+        }}
+      />
     </div>
   );
 }

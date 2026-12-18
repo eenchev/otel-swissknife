@@ -39,6 +39,27 @@ describe("KafkaReceiverCard", () => {
     expect(body.disabled).toBe(false);
   });
 
+  it("puts the Details below all the fields", () => {
+    const r: ReceiverStatus = {
+      kind: "kafka",
+      running: true,
+      config: { listen: "", max_request_mib: 0 },
+      kafka: {
+        brokers: ["k:9092"],
+        topics: {},
+        encoding: "otlp_proto",
+        group_id: "g",
+        initial_offset: "latest",
+      },
+    };
+    const { container } = render(<KafkaReceiverCard r={r} onDone={vi.fn()} />);
+    const details = container.querySelector("details");
+    const group = screen.getByDisplayValue("g");
+    expect(
+      details && group.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("says when the config file has no Kafka receiver", () => {
     const r: ReceiverStatus = {
       kind: "kafka",
