@@ -21,6 +21,10 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 - The API has `GET /api/v1/profiles/flame` and the MCP server has
   `get_profile_flame`. See [docs/profiles.md](docs/profiles.md).
 - `otlpgen -signals profiles` sends deeper, more real stacks.
+- The rate chart of a signal page fits the view below it: items, errors
+  and drops for Items, requests and rejects for Requests, bytes for
+  Breakdown, and profiles for the Flame graph. See
+  [docs/rate-chart.md](docs/rate-chart.md).
 - **Overview** is the first top tab, before the signals. The tab of the
   selected signal has the accent color and a line under it.
 - The Send page sends the signal of the sidebar. The signal dropdown is
