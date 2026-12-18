@@ -27,6 +27,15 @@ const TITLES = ["Services", "Senders", "Receivers", "Destinations"];
 
 const y = (i: number): number => 24 + i * (NODE_H + GAP);
 
+/**
+ * slot is the row of box i of a column with n boxes, in a map with tall rows.
+ * One box sits in the middle; more boxes spread evenly over all rows, so the
+ * default map is symmetrical.
+ */
+export function slot(i: number, n: number, tall: number): number {
+  return n <= 1 ? (tall - 1) / 2 : (i * (tall - 1)) / (n - 1);
+}
+
 // useDrag moves boxes of the map with the pointer. It keeps the offset of
 // each moved box, in SVG units, until the page reloads.
 interface Grab {
@@ -77,13 +86,14 @@ function useDrag(): {
 // positions are the top-left corners of the boxes, with their drag offsets.
 function positions(
   cols: MapNode[][],
+  tall: number,
   offset: (id: string) => [number, number],
 ): Map<string, [number, number]> {
   const pos = new Map<string, [number, number]>();
   cols.forEach((col, c) => {
     col.forEach((n, i) => {
       const [dx, dy] = offset(n.id);
-      pos.set(n.id, [(COL_X[c] ?? 0) + dx, y(i) + dy]);
+      pos.set(n.id, [(COL_X[c] ?? 0) + dx, y(slot(i, col.length, tall)) + dy]);
     });
   });
   return pos;
@@ -107,6 +117,7 @@ function nodeHint(n: MapNode): string {
 function Node(props: {
   n: MapNode;
   x: number;
+  /** i is the row of the box; it can be between two rows. */
   i: number;
   offset: [number, number];
   selected: boolean;
@@ -211,9 +222,10 @@ export function Graph(props: {
       }
     : undefined;
   const cols = g.columns.map((c) => c.slice(0, maxRows));
-  const pos = positions(cols, drag.offset);
+  const tall = Math.max(1, ...cols.map((c) => c.length));
+  const pos = positions(cols, tall, drag.offset);
   const more = g.columns.map((c) => c.length - Math.min(c.length, maxRows));
-  const rows = Math.max(1, ...cols.map((c) => c.length)) + (more.some((m) => m > 0) ? 1 : 0);
+  const rows = tall + (more.some((m) => m > 0) ? 1 : 0);
   const max = Math.max(1, ...g.edges.map((e) => e.items));
   return (
     <svg
@@ -246,7 +258,7 @@ export function Graph(props: {
             key={n.id}
             n={n}
             x={COL_X[c] ?? 0}
-            i={i}
+            i={slot(i, col.length, tall)}
             offset={drag.offset(n.id)}
             selected={n.id === selected}
             onSelect={onSelect}

@@ -81,4 +81,20 @@ describe("palette", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(before);
   });
+
+  it("closes only itself on Esc, not the page below it", () => {
+    render(<Palette toggleLive={() => undefined} />);
+    const below = vi.fn();
+    window.addEventListener("keydown", below);
+    void act(() => {
+      fireEvent.keyDown(window, { key: "k", ctrlKey: !isMac(), metaKey: isMac() });
+    });
+    below.mockClear();
+    void act(() => {
+      fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+    });
+    window.removeEventListener("keydown", below);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(below).not.toHaveBeenCalled();
+  });
 });

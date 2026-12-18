@@ -1,4 +1,5 @@
-import { render } from "@testing-library/preact";
+import { fireEvent, render, screen } from "@testing-library/preact";
+import { afterEach, vi } from "vitest";
 
 import type { HistoryPoint, SignalDetail } from "../lib/types";
 import { RateChart, failedPct, overlaysOf, rateStats } from "./signalChart";
@@ -91,5 +92,45 @@ describe("RateChart", () => {
     expect(stats).toContain("failed %25%");
     const rows = [...c.querySelectorAll(".dest-failed li")].map((li) => li.textContent);
     expect(rows).toEqual(["backend0%", "vendor50%"]);
+  });
+
+  describe("Reset counters", () => {
+    const d = {
+      item_noun: "spans",
+      items_per_sec: 0,
+      history: [],
+      events: [],
+    } as unknown as SignalDetail;
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("tells when the reset does not work, for example in the demo", async () => {
+      vi.stubGlobal("confirm", () => true);
+      const fetch = vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ error: "This is a recorded demo" }), { status: 403 }),
+        ),
+      );
+      vi.stubGlobal("fetch", fetch);
+      render(<RateChart signal="traces" d={d} />);
+      fireEvent.click(screen.getByText("Reset counters"));
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toBe("Reset counters did not work: This is a recorded demo");
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/v1/stats/traces/reset",
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
+
+    it("sends nothing when the user cancels", () => {
+      vi.stubGlobal("confirm", () => false);
+      const fetch = vi.fn();
+      vi.stubGlobal("fetch", fetch);
+      render(<RateChart signal="traces" d={d} />);
+      fireEvent.click(screen.getByText("Reset counters"));
+      expect(fetch).not.toHaveBeenCalled();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
   });
 });

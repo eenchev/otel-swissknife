@@ -22,10 +22,14 @@ See the UI with synthetic data in the [live demo](https://otel-swissknife.evgeni
 ## How it works
 
 ```mermaid
+%%{init: {"theme": "base", "look": "classic", "themeVariables": {"fontFamily": "-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#76839014", "primaryTextColor": "#768390", "primaryBorderColor": "#768390", "lineColor": "#768390", "textColor": "#768390", "edgeLabelBackground": "#00000000"}, "themeCSS": ".labelBkg, .edgeLabel, .edgeLabel p { background-color: transparent !important; } .edgeLabel p { color: #768390 !important; font-size: 13px; } .edgeLabels foreignObject { overflow: visible; } .edgeLabels .labelBkg { transform: translateY(-12px); }", "flowchart": {"curve": "basis", "nodeSpacing": 36, "rankSpacing": 64, "padding": 14}}}%%
 flowchart LR
-  A[Your applications<br/>and collectors] -->|OTLP| S[otel-swissknife]
-  S -->|same data, no changes| B[Your backends]
-  S --> U[Web UI:<br/>see, capture, test]
+  A("Your applications<br/>and collectors") -- "OTLP" --> S("otel-swissknife")
+  S -- "same data, no changes" --> B("Your backends")
+  S --> U("Web UI<br/>see, capture, test")
+  classDef core fill:#e0823d,stroke:#e0823d,color:#ffffff,font-weight:600
+  class S core
+  linkStyle default stroke-width:1.25px
 ```
 
 1. Your exporters send OTLP to OTEL SwissKnife, not directly to the backend.

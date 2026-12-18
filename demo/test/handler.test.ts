@@ -25,7 +25,7 @@ function deps(files: Record<string, Response | (() => Response)>, seen: string[]
       const f = files[path];
       return Promise.resolve(f === undefined ? new Response("no", { status: 404 }) : typeof f === "function" ? f() : f);
     },
-    addBanner: (r) => new Response("BANNER", r),
+    addBanner: (r, ua) => new Response(ua ? "BANNER " + ua : "BANNER", r),
     now: () => NOW,
   };
 }
@@ -125,6 +125,11 @@ describe("pages", () => {
       expect(res.headers.get("Content-Security-Policy")).toBe(CSP);
       expect(res.headers.get("Strict-Transport-Security")).toContain("max-age");
     }
+  });
+
+  it("gives the User-Agent of the visitor to the demo bar", async () => {
+    const res = await handle(req("GET", "/", { headers: { "User-Agent": "Macintosh" } }), await site());
+    expect(await res.text()).toBe("BANNER Macintosh");
   });
 
   it("uses the strict CSP when there is no manifest", async () => {

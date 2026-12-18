@@ -221,6 +221,9 @@ export function Palette(props: { toggleLive: () => void }): JSX.Element | null {
             } else if (e.key === "Enter" && list[at]) {
               pick(list[at]);
             } else if (e.key === "Escape") {
+              // Esc closes only the palette, not also the open item or
+              // trace below it (that re-render made the screen flicker).
+              e.stopPropagation();
               setOpen(false);
             }
           }}
