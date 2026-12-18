@@ -1423,6 +1423,62 @@
       "id": 32
     },
     {
+      "type": "timeseries",
+      "title": "Failed items %",
+      "description": "The share of the items sent to each destination that it failed or rejected, and the total of all sends. Each destination counts its own sends, so the total is never over 100%. The rate chart of each signal page shows the same numbers.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum by (destination) (rate(otel_swissknife_destination_failed_items_total{job=~\"$job\", instance=~\"$instance\", destination=~\"$destination\"}[$__rate_interval])) + sum by (destination) (rate(otel_swissknife_destination_rejected_items_total{job=~\"$job\", instance=~\"$instance\", destination=~\"$destination\"}[$__rate_interval]))) / (sum by (destination) (rate(otel_swissknife_destination_sent_items_total{job=~\"$job\", instance=~\"$instance\", destination=~\"$destination\"}[$__rate_interval])) + sum by (destination) (rate(otel_swissknife_destination_failed_items_total{job=~\"$job\", instance=~\"$instance\", destination=~\"$destination\"}[$__rate_interval])))",
+          "legendFormat": "{{destination}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum(rate(otel_swissknife_destination_failed_items_total{job=~\"$job\", instance=~\"$instance\", destination=~\"$destination\"}[$__rate_interval])) + sum(rate(otel_swissknife_destination_rejected_items_total{job=~\"$job\", instance=~\"$instance\", destination=~\"$destination\"}[$__rate_interval]))) / (sum(rate(otel_swissknife_destination_sent_items_total{job=~\"$job\", instance=~\"$instance\", destination=~\"$destination\"}[$__rate_interval])) + sum(rate(otel_swissknife_destination_failed_items_total{job=~\"$job\", instance=~\"$instance\", destination=~\"$destination\"}[$__rate_interval])))",
+          "legendFormat": "total"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 8,
+        "y": 83
+      },
+      "id": 71
+    },
+    {
       "type": "row",
       "id": 33,
       "title": "destination_histograms: latency, payload and batch size (off by default)",

@@ -69,6 +69,7 @@ type Signal struct {
 	resAttrs  map[string]*attrStat
 	itemAttrs map[string]*attrStat
 	events    []Event
+	dests     map[string]*destWindow // sends per destination, by name
 }
 
 type attrStat struct {
@@ -94,6 +95,7 @@ func (s *Signal) resetLocked() {
 	s.resAttrs = map[string]*attrStat{}
 	s.itemAttrs = map[string]*attrStat{}
 	s.events = nil
+	s.dests = map[string]*destWindow{}
 }
 
 // Reset clears all counters of the signal.
@@ -270,6 +272,9 @@ type Detail struct {
 	// LatencyP95Ms is the p95 send latency to destinations over the
 	// history window; absent when nothing was sent.
 	LatencyP95Ms *float64 `json:"latency_p95_ms,omitempty"`
+	// Destinations are the items sent to each destination and the items
+	// it failed or refused, over the history window.
+	Destinations []DestFailed `json:"destinations"`
 }
 
 // AttrKey describes one attribute key seen in traffic.

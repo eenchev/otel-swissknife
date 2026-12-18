@@ -8,7 +8,7 @@ Each signal page has one rate chart of the last 5 minutes. The chart shows the f
 |---|---|---|
 | Items per second | Blue, with area | The spans, data points, log records or samples that the proxy received |
 | `errors/s` | Red | The error items: spans with status ERROR, or log records with severity ERROR or higher. Only traces and logs have this line. |
-| `dropped/s` | Orange | The items that a destination failed or rejected (also partial success), plus the requests that the proxy refused. Each destination counts its own items: when two destinations fail the same item, the item counts two times. |
+| `dropped/s` | Orange | The items that a destination failed or rejected (also partial success), plus the requests that the proxy refused. Each destination counts its own items: when two destinations fail the same item, the item counts two times. The **failed %** number divides by the sends, so it stays at 100% or less. |
 
 All lines use the same scale. Move the pointer on the chart to see all values of one second.
 
@@ -32,7 +32,8 @@ The column on the right of the chart shows:
 - **now**: the items per second, as an average of the last 10 seconds.
 - **peak/s**: the highest second of the window, with its time.
 - **p95 latency**: the 95th percentile of the send latency to all destinations in the window. The value is an estimate from latency buckets.
-- **error %** (traces and logs): the error items as a percentage of all items in the window. **failed %** (metrics and profiles): the failed items as a percentage.
+- **error %** (traces and logs): the error items as a percentage of all items in the window.
+- **failed %**: the items that the destinations failed or rejected, as a percentage of all items sent to the destinations in the window. Each destination counts its own sends, so the total is never more than 100%. When the signal goes to two or more destinations, a line for each destination shows its own failed %. Move the pointer on a line to see the item counts.
 
 On a narrow screen, the numbers go below the chart.
 
@@ -43,5 +44,8 @@ On a narrow screen, the numbers go below the chart.
 - Each `history` point has `rejected` (requests) and `failed` (items), with `items`, `errors`, `requests` and `bytes`.
 - `events` has the marks of the window: `t` (Unix seconds), `kind` and `text`.
 - `latency_p95_ms` is the p95 send latency. It is not there when the proxy sent nothing in the window.
+- `destinations` has one entry for each destination that got items in the window: `name`, `items` (sent to it) and `failed` (failed or rejected). The failed % of a destination is `failed / items`. The total is the sum of `failed` divided by the sum of `items`.
 
 The MCP tool `get_signal_stats` gives the same data.
+
+The Grafana dashboard has the same numbers in the **Failed items %** panel of the destinations row (see [dashboards](dashboards.md)).

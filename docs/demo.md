@@ -25,7 +25,7 @@ The demo is a recording of the newest stable release. It has no backend.
 1. CI starts the image of the release with `demo/config.yaml`. The config
    has two `blackhole` destinations with faults, a filter, a transform and a
    capture. The receivers listen on localhost only.
-2. The recorder starts synthetic loads for traces, logs and metrics
+2. The recorder starts synthetic loads for traces, logs, metrics and profiles
    (`demo/src/seed.ts`). The data comes in while the recorder clicks
    through the UI. Then it waits until 60 seconds of data are there.
 3. The recorder opens the UI in a headless browser (in CI, the Chrome of

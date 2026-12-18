@@ -5,7 +5,7 @@ import type { JSX } from "preact";
 import { TimeChart, type Overlay } from "../components/chart";
 import { api } from "../lib/api";
 import { fmtMs, fmtNum } from "../lib/format";
-import type { HistoryPoint, Signal, SignalDetail } from "../lib/types";
+import type { DestFailed, HistoryPoint, Signal, SignalDetail } from "../lib/types";
 
 // ERROR_NOTE tells what an error item is; metrics and profiles have none.
 export const ERROR_NOTE: Partial<Record<Signal, string>> = {
@@ -29,28 +29,67 @@ export function overlaysOf(signal: Signal): Overlay[] {
 export interface RateStats {
   peak: number;
   peakAt: number | null;
-  errorPct: number | null;
+  errorPct: number | null; // error items of all items; null for signals with no error items
 }
 
-/**
- * rateStats is the peak of the complete seconds and the error share of the
- * window: error items for traces and logs, failed items for the others.
- */
+/** rateStats is the peak of the complete seconds and the error share of the window. */
 export function rateStats(signal: Signal, history: HistoryPoint[]): RateStats {
   const done = history.slice(0, -1); // the current second is still filling up
   let peak = 0;
   let peakAt: number | null = null;
   let items = 0;
-  let bad = 0;
+  let errors = 0;
   for (const p of done) {
     if (p.items > peak) {
       peak = p.items;
       peakAt = p.t;
     }
     items += p.items;
-    bad += ERROR_NOTE[signal] ? p.errors : p.failed;
+    errors += p.errors;
   }
-  return { peak, peakAt, errorPct: items ? (bad / items) * 100 : null };
+  const errorPct = ERROR_NOTE[signal] && items ? (errors / items) * 100 : null;
+  return { peak, peakAt, errorPct };
+}
+
+const pctOf = (failed: number, items: number): number | null =>
+  items ? (Math.min(failed, items) / items) * 100 : null;
+
+/**
+ * failedPct is the share of the sends that failed: the items that the
+ * destinations failed of all items sent to them. Each destination counts its
+ * own sends, so the total is never over 100%.
+ */
+export function failedPct(dests: DestFailed[]): number | null {
+  let items = 0;
+  let failed = 0;
+  for (const d of dests) {
+    items += d.items;
+    failed += Math.min(d.failed, d.items);
+  }
+  return pctOf(failed, items);
+}
+
+const fmtPct = (v: number | null): string => (v === null ? "–" : fmtNum(v, 2) + "%");
+
+// FailedStat is the total failed share, with one line for each destination.
+function FailedStat({ dests }: { dests: DestFailed[] }): JSX.Element {
+  return (
+    <div class="stat">
+      <div class="label">failed %</div>
+      <div class="value">{fmtPct(failedPct(dests))}</div>
+      <div class="sub">{dests.length ? "of sends, all destinations" : "nothing sent"}</div>
+      {dests.length > 1 && (
+        <ul class="dest-failed" aria-label="failed % per destination">
+          {dests.map((d) => (
+            <li key={d.name} title={`${fmtNum(d.failed)} of ${fmtNum(d.items)} items failed`}>
+              <span class="trunc">{d.name}</span>
+              <span class={d.failed ? "bad" : ""}>{fmtPct(pctOf(d.failed, d.items))}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 function Stat(props: { label: string; value: string; sub: string }): JSX.Element {
@@ -89,7 +128,6 @@ export function RateChart({ signal, d }: { signal: Signal; d: SignalDetail }): J
       await api(`/stats/${signal}/reset`, { method: "POST" });
     }
   };
-  const pct = st.errorPct === null ? "–" : fmtNum(st.errorPct, 2) + "%";
   return (
     <div class="card">
       <div class="head">
@@ -114,11 +152,10 @@ export function RateChart({ signal, d }: { signal: Signal; d: SignalDetail }): J
           <Stat label={noun + "/s now"} value={fmtNum(d.items_per_sec)} sub="10 s average" />
           <Stat label="peak/s" value={fmtNum(st.peak)} sub={clock(st.peakAt)} />
           <Stat label="p95 latency" value={fmtMs(d.latency_p95_ms)} sub="send to destinations" />
-          <Stat
-            label={ERROR_NOTE[signal] ? "error %" : "failed %"}
-            value={pct}
-            sub={ERROR_NOTE[signal] ?? "at destinations"}
-          />
+          {ERROR_NOTE[signal] && (
+            <Stat label="error %" value={fmtPct(st.errorPct)} sub={ERROR_NOTE[signal]} />
+          )}
+          <FailedStat dests={d.destinations ?? []} />
         </div>
       </div>
     </div>

@@ -17,7 +17,7 @@ Each row is one self-metric group (see [Self-metrics](self-metrics.md)). The tit
 |---|---|
 | `core` (always on) | Version, received items, rejected requests by reason, requests not inspected, requests by transport, items, bytes and error items by signal, profile requests and bytes |
 | `runtime` | Goroutines, memory, CPU, allocations and GC cycles, uptime |
-| `destinations` | Failed and dropped requests, sent requests, retries, sent, failed and rejected items, queue depth, average latency, batches, destination health, injected faults |
+| `destinations` | Failed and dropped requests, sent requests, retries, sent, failed and rejected items, failed items % per destination and in total, queue depth, average latency, batches, destination health, injected faults |
 | `destination_histograms` (off by default) | p50, p95 and p99 of the send latency, the payload size and the items for each request. Needs `destination_stats.histograms: true` (see [Destination stats](destination-stats.md)). |
 | `transforms` | Items, dropped items and errors of each transform and filter step |
 | `captures` | Matched items and buffered items for each capture |

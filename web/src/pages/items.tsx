@@ -75,7 +75,7 @@ function Toolbar(props: {
           set({ status });
         }}
       />
-      {signal !== "metrics" && (
+      {(signal === "traces" || signal === "logs") && (
         <Check
           checked={f.errorsOnly}
           onChange={(errorsOnly) => {
