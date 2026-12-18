@@ -136,8 +136,7 @@ describe("flame graph in the detail panel", () => {
     );
     render(<ItemFlame capture="tail-profiles" seq={7} />);
     const banner = await screen.findByText(/not recorded/);
-    const wrap = banner.closest("[style]") as HTMLElement;
-    expect(wrap.style.marginTop).toBe("10px");
+    expect(banner.closest("[style]")?.getAttribute("style")).toContain("margin-top: 10px");
   });
 });
 
