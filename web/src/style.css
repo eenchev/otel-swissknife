@@ -661,7 +661,7 @@ button:disabled {
   cursor: default;
 }
 input:disabled,
-select:disabled,
+button.select:disabled,
 textarea:disabled {
   background-color: var(--surface-2);
   color: var(--text-muted);
@@ -694,7 +694,7 @@ textarea:disabled {
 }
 
 input,
-select,
+button.select,
 textarea {
   font: inherit;
   font-size: var(--fs);
@@ -710,20 +710,79 @@ textarea {
   font-size: var(--fs-sm);
   width: 100%;
 }
-/* Our own chevron, with space inside the border: the native one touches it. */
-select {
-  appearance: none;
+/* Select (components/select.tsx): a button in the input style, with our
+   own chevron. The list opens in a popover in the ⋯ menu style. */
+.select-wrap {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+button.select {
+  display: inline-flex;
+  justify-content: flex-start;
+  width: 100%;
   padding-right: 28px;
+  text-align: left;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8f98' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
 }
-select[multiple] {
-  padding-right: 8px;
-  background-image: none;
+button.select:hover:not(:disabled) {
+  border-color: var(--text-muted);
+  background-color: var(--surface-1);
+}
+/* All labels in one grid cell: the widest one sets the width. */
+.select-sizer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.select-sizer > span {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.select-sizer > .hide {
+  visibility: hidden;
+}
+.popover.listbox {
+  padding: var(--sp-1);
+  gap: 0;
+  max-width: min(480px, calc(100vw - 8px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.listbox [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px 10px 6px 8px;
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: var(--fs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.listbox [role="option"].active {
+  background: var(--surface-2);
+}
+.listbox [role="option"][aria-selected="true"] {
+  font-weight: 500;
+}
+.listbox [role="option"][aria-disabled="true"] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+.listbox .check {
+  width: 12px;
+  flex: none;
+  color: var(--accent);
+  font-size: var(--fs-sm);
 }
 input:focus,
-select:focus,
+button.select[aria-expanded="true"],
 textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
@@ -1894,13 +1953,10 @@ tr.spacer td {
   gap: var(--sp-2);
 }
 /* Fixed widths, so the bar does not move when a choice changes. */
-.map-filters select {
+.map-filters .select-wrap {
   width: 128px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.map-filters select[aria-label="Filter value"] {
+.map-filters .select-wrap.wide {
   width: 200px;
 }
 /* Phones: title and Clear on row 1, the filters share row 2, the hint is
@@ -1912,8 +1968,9 @@ tr.spacer td {
   .map-filters {
     order: 2;
     flex-basis: 100%;
+    min-width: 0;
   }
-  .map-filters select {
+  .map-filters .select-wrap {
     flex: 1 1 0;
     min-width: 0;
   }
@@ -1950,7 +2007,7 @@ tr.spacer td {
 /* Touch screens: controls at least 40 px high, so a finger hits them. */
 @media (pointer: coarse) {
   button,
-  select,
+  .listbox [role="option"],
   input:not([type="checkbox"], [type="radio"]),
   a.btn,
   .sidebar a,

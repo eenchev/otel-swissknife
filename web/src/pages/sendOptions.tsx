@@ -7,6 +7,7 @@ import { inputValue } from "../lib/hooks";
 import type { Processor } from "../lib/processors";
 import { clean } from "../lib/processors";
 import type { DestStatus, Signal } from "../lib/types";
+import { Select } from "../components/select";
 
 export interface SendOptions {
   route: "direct" | "proxy";
@@ -65,32 +66,33 @@ function Route({ o, set, dests }: { o: SendOptions; set: Set; dests: DestStatus[
     <div class="form-grid">
       <label class="field">
         Route
-        <select
+        <Select
           value={o.route}
-          onChange={(e) => {
-            set({ route: inputValue(e) === "proxy" ? "proxy" : "direct" });
+          options={[
+            { value: "direct", label: "direct to one target" },
+            { value: "proxy", label: "through the proxy (counted, captured, fanned out)" },
+          ]}
+          onChange={(v) => {
+            set({ route: v === "proxy" ? "proxy" : "direct" });
           }}
-        >
-          <option value="direct">direct to one target</option>
-          <option value="proxy">through the proxy (counted, captured, fanned out)</option>
-        </select>
+        />
       </label>
       {o.route === "direct" && (
         <label class="field">
           Target
-          <select
+          <Select
             value={o.dest}
-            onChange={(e) => {
-              set({ dest: inputValue(e) });
+            options={[
+              { value: "", label: "choose a destination…" },
+              ...dests.map((d) => ({
+                value: d.config.name,
+                label: `${d.config.name} (${d.config.protocol} ${d.config.endpoint})`,
+              })),
+            ]}
+            onChange={(v) => {
+              set({ dest: v });
             }}
-          >
-            <option value="">choose a destination…</option>
-            {dests.map((d) => (
-              <option key={d.config.name} value={d.config.name}>
-                {d.config.name} ({d.config.protocol} {d.config.endpoint})
-              </option>
-            ))}
-          </select>
+          />
         </label>
       )}
       <label class="field">

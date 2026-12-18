@@ -51,7 +51,10 @@ describe("ComposerSteps", () => {
     expect(screen.getByText("Copy the live steps")).toHaveProperty("disabled", true);
     const steps: Processor[] = [{ name: "a", type: "filter", signal: "logs", conditions: [] }];
     rerender(<ComposerSteps steps={steps} setSteps={set} signal="logs" direct={true} />);
-    expect(await screen.findByDisplayValue("Logs")).toHaveProperty("disabled", true);
+    const signal = (await screen.findAllByRole("combobox")).find((b) =>
+      b.textContent.includes("Logs"),
+    );
+    expect(signal).toHaveProperty("disabled", true);
   });
 
   it("has no steps for profiles", async () => {

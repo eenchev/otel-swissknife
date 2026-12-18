@@ -16,6 +16,7 @@ import type {
   SpanMetricsSettings,
 } from "../lib/spanMetricsTypes";
 import { toWindow, useCaptures, WindowPicker, type WindowForm } from "./captureDiff";
+import { Select } from "../components/select";
 
 export const DEFAULT_DIMENSIONS = ["service.name", "span.name", "span.kind", "status.code"];
 
@@ -114,29 +115,31 @@ function HistogramFields(props: {
     <>
       <label class="field">
         Histogram
-        <select
+        <Select
           aria-label="Histogram"
           value={f.type}
-          onChange={(e) => {
-            set({ type: inputValue(e) === "exponential" ? "exponential" : "explicit" });
+          options={[
+            { value: "explicit", label: "explicit" },
+            { value: "exponential", label: "exponential" },
+          ]}
+          onChange={(v) => {
+            set({ type: v === "exponential" ? "exponential" : "explicit" });
           }}
-        >
-          <option value="explicit">explicit</option>
-          <option value="exponential">exponential</option>
-        </select>
+        />
       </label>
       <label class="field">
         Unit
-        <select
+        <Select
           aria-label="Unit"
           value={f.unit}
-          onChange={(e) => {
-            set({ unit: inputValue(e) === "s" ? "s" : "ms" });
+          options={[
+            { value: "ms", label: "ms" },
+            { value: "s", label: "s" },
+          ]}
+          onChange={(v) => {
+            set({ unit: v === "s" ? "s" : "ms" });
           }}
-        >
-          <option value="ms">ms</option>
-          <option value="s">s</option>
-        </select>
+        />
       </label>
       {f.type === "explicit" ? (
         <Field

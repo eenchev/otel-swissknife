@@ -11,6 +11,7 @@ import type { DiffAttribute, DiffChange, DiffName, DiffResult, DiffWindow } from
 import { fmtNum } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
+import { Select } from "../components/select";
 
 const CHANGE_STATE: Record<DiffChange, string> = { missing: "error", new: "ok", changed: "warn" };
 const CHANGE_TEXT: Record<DiffChange, string> = {
@@ -68,19 +69,17 @@ export function WindowPicker(props: {
     <div class="form-grid">
       <label class="field">
         {props.label ?? `Capture ${side}`}
-        <select
+        <Select
           aria-label={`Capture ${side}`}
           value={value.capture}
-          onChange={(e) => {
-            onChange({ ...value, capture: inputValue(e) });
+          options={captures.map((c) => ({
+            value: c.id,
+            label: c.tail ? "Live tail" : c.name || c.id,
+          }))}
+          onChange={(v) => {
+            onChange({ ...value, capture: v });
           }}
-        >
-          {captures.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.tail ? "Live tail" : c.name || c.id}
-            </option>
-          ))}
-        </select>
+        />
       </label>
       <label class="field">
         From

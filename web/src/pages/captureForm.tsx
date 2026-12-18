@@ -16,6 +16,7 @@ import type {
   Signal,
 } from "../lib/types";
 import { SamplingForm } from "./sampling";
+import { Select } from "../components/select";
 
 type Group = "match" | "any";
 
@@ -108,16 +109,13 @@ function RuleRow(props: RulesProps & { r: Rule; i: number }): JSX.Element {
           setRule({ field: inputValue(e) });
         }}
       />
-      <select
+      <Select
         value={r.op}
-        onChange={(e) => {
-          setRule({ op: inputValue(e) });
+        options={props.ops.map((o) => ({ value: o, label: o }))}
+        onChange={(v) => {
+          setRule({ op: v });
         }}
-      >
-        {props.ops.map((o) => (
-          <option key={o}>{o}</option>
-        ))}
-      </select>
+      />
       {needsValue(r.op) ? (
         <input
           list={list}

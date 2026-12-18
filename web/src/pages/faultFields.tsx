@@ -4,6 +4,7 @@ import type { JSX } from "preact";
 import { Check } from "../components/ui";
 import { inputValue } from "../lib/hooks";
 import type { Faults } from "../lib/types";
+import { Select } from "../components/select";
 
 const FAULT_CODES = [
   "unavailable",
@@ -105,16 +106,13 @@ export function FaultFields(props: {
         <Num label="Errors (% of sends)" k="error_percent" {...c} />
         <label class="field">
           Error
-          <select
-            value={f.error_code ?? FAULT_CODES[0]}
-            onChange={(e) => {
-              set({ error_code: inputValue(e) });
+          <Select
+            value={f.error_code ?? FAULT_CODES[0] ?? ""}
+            options={FAULT_CODES.map((code) => ({ value: code, label: code }))}
+            onChange={(v) => {
+              set({ error_code: v });
             }}
-          >
-            {FAULT_CODES.map((code) => (
-              <option key={code}>{code}</option>
-            ))}
-          </select>
+          />
         </label>
         <Num label="Timeouts (% of sends)" k="timeout_percent" {...c} />
         <Num label="Partial success (% of sends)" k="partial_percent" {...c} />

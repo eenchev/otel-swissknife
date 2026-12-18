@@ -9,13 +9,14 @@ import { ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
 import { takeComposerLoad } from "../lib/compose";
 import { otlpCheck } from "../lib/otlpCheck";
-import { inputValue, usePoll } from "../lib/hooks";
+import { usePoll } from "../lib/hooks";
 import type { DestStatus, SendResult, Signal } from "../lib/types";
 import type { SendOptions } from "./sendOptions";
 import { SendOptionsCard, defaultOptions, sendBody, targetText } from "./sendOptions";
 import { ComposerSteps } from "./composerSteps";
 import { LoadCard } from "./load";
 import { Sends } from "./sends";
+import { Select } from "../components/select";
 
 type Drafts = Record<string, { signal: Signal; otlp: string }>;
 
@@ -45,21 +46,17 @@ function DraftPicker(props: {
     return null;
   }
   return (
-    <select
+    <Select
       aria-label="Load a draft"
       value=""
-      onChange={(e) => {
-        const d = props.drafts[inputValue(e)];
+      options={[{ value: "", label: "load draft…" }, ...names.map((n) => ({ value: n, label: n }))]}
+      onChange={(v) => {
+        const d = props.drafts[v];
         if (d) {
           props.onLoad(d);
         }
       }}
-    >
-      <option value="">load draft…</option>
-      {names.map((n) => (
-        <option key={n}>{n}</option>
-      ))}
-    </select>
+    />
   );
 }
 
@@ -70,19 +67,14 @@ function TemplatePicker(props: {
 }): JSX.Element {
   const { ed, load } = props;
   return (
-    <select
+    <Select
       aria-label="Template"
-      value={ed.kind || props.kinds[0]}
-      onChange={(e) => {
-        load(ed.signal, inputValue(e));
+      value={ed.kind || (props.kinds[0] ?? "")}
+      options={props.kinds.map((k) => ({ value: k, label: "template: " + k }))}
+      onChange={(v) => {
+        load(ed.signal, v);
       }}
-    >
-      {props.kinds.map((k) => (
-        <option key={k} value={k}>
-          template: {k}
-        </option>
-      ))}
-    </select>
+    />
   );
 }
 

@@ -16,7 +16,11 @@ The modifier key is **⌘** on a Mac. On Linux and Windows, it is **Ctrl**.
 | ↑, ↓ | item list, request list, trace spans | Moves the focus to the row above or below. |
 | Enter or Space | "⋯" button, ⓘ button | Opens the menu or the help. |
 | ↑, ↓, Home, End | "⋯" menu | Moves to the next, the previous, the first or the last action. |
-| Esc | menu, help, palette | Closes it. The focus goes back to its button. |
+| ↓, ↑, Home, End, Enter, Space | dropdown | Opens the list. |
+| ↓, ↑, Home, End | open dropdown list | Moves to the next, the previous, the first or the last choice. Disabled choices are skipped. |
+| Enter, Space, Tab | open dropdown list | Selects the choice and closes the list. |
+| A letter | dropdown | Goes to the next choice that starts with the letters that you typed. |
+| Esc | menu, help, dropdown list, palette | Closes it. The focus goes back to its button. |
 | Esc | trace in the item detail | Goes back to the item. |
 | Esc | sidebar on a narrow screen | Closes the sidebar. A tap outside it also closes it. |
 | ←, → | handle of the detail pane | Makes the pane wider or narrower. |
@@ -30,12 +34,14 @@ Esc closes only the top item. For example, when a menu is open over the trace in
 - The command palette is a modal dialog. Tab stays in the palette. When the palette closes, the focus goes back to the control that had it before.
 - A "⋯" menu puts the focus on its first action. Tab closes the menu.
 - After a menu action, the focus goes back to the "⋯" button.
+- A dropdown keeps the focus on its button while the list is open. `aria-activedescendant` tells a screen reader which choice is active.
 
 ## Names and structure
 
 - Each page has one `h1` heading for screen readers. The browser tab shows the same title, for example "Traces: Requests · OTEL SwissKnife".
 - The sidebar, the signal chips and the settings links are `nav` landmarks. The current page has `aria-current="page"`.
-- Each input, select and text area has a label or an `aria-label`.
+- Each input, dropdown and text area has a label or an `aria-label`.
+- The dropdowns are not the native browser `select`. They use the app style on all browsers and on phones. Each one is a `button` with `role="combobox"` and a `listbox` of `option` items (the WAI-ARIA select-only combobox pattern). The code is in `web/src/components/select.tsx`.
 - Help (ⓘ) buttons are not inside a `summary`, because a control inside a control is not clear to a screen reader.
 
 ## Contrast
@@ -51,7 +57,7 @@ The test also makes sure that the auto dark theme and the dark theme have the sa
 
 ## Check the UI
 
-The unit tests check the focus helpers (`web/src/lib/focus.ts`), the row keys, the menus and the palette. To do a full check in a browser:
+The unit tests check the focus helpers (`web/src/lib/focus.ts`), the row keys, the menus, the dropdowns and the palette. To do a full check in a browser:
 
 1. Start the proxy with traffic, for example with `demo/config.yaml` and `otlpgen`.
 2. Run [axe-core](https://github.com/dequelabs/axe-core) on each page, in the light theme and in the dark theme.

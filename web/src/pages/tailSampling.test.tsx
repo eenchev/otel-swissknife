@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { SamplingReport } from "../lib/samplingTypes";
 import { TailSampling } from "./tailSampling";
+import { pick } from "../testPick";
 
 const report: SamplingReport = {
   traces: 2,
@@ -54,8 +55,8 @@ describe("TailSampling", () => {
       }),
     );
     render(<TailSampling />);
-    await screen.findByRole("option", { name: "errors" });
-    fireEvent.change(screen.getByLabelText("Capture"), { target: { value: "c1" } });
+    await screen.findByText("errors", { selector: ".select-sizer span" });
+    pick(screen.getByLabelText("Capture"), "c1");
     fireEvent.click(screen.getByText("Simulate"));
     await screen.findByText(/Kept 1 of 2 traces/);
     expect(screen.getByText("GET /pay").getAttribute("href")).toBe("#/trace?id=abc");
