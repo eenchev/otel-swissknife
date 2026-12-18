@@ -147,6 +147,11 @@ func TestReplayFromStore(t *testing.T) {
 	if err := proxy.p.Captures.Save(); err != nil {
 		t.Fatal(err)
 	}
+	// The proxy forwards in the background: wait for both exports at the
+	// backend, else a late copy counts as a replayed span.
+	eventually(t, "the forwarded spans at the backend", func() bool {
+		return backend.p.Stats.Get(model.Traces).Summary().Items == 4
+	})
 	before := backend.p.Stats.Get(model.Traces).Summary().Items
 	code, st := startReplay(t, base, replay.Spec{Capture: "rec2", Source: "store", Destination: "b", Loops: 1})
 	if code != http.StatusOK {
