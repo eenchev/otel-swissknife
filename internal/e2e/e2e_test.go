@@ -59,7 +59,9 @@ func startWith(tb testing.TB, mode string, mut func(*api.Server), dests ...confi
 		t.Fatal(err)
 	}
 	caps := capture.NewManager(100, "")
-	p := pipeline.New(stats.NewRegistry(), caps, fwd, 100, 1)
+	reg := stats.NewRegistry()
+	fwd.SetStats(reg)
+	p := pipeline.New(reg, caps, fwd, 100, 1)
 	r := receiver.New(p)
 	if err := r.Apply(receiver.GRPC, config.Listener{Listen: "127.0.0.1:0"}); err != nil {
 		t.Fatal(err)

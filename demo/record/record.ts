@@ -43,6 +43,11 @@ async function seed(): Promise<void> {
       throw new Error(`seed ${spec.signal}: ${res.status} ${await res.text()}`);
     }
   }
+  // A reload puts an event mark on the rate chart of every signal.
+  const res = await fetch(BASE + "/api/v1/config/reload", { method: "POST" });
+  if (!res.ok) {
+    throw new Error(`reload: ${res.status} ${await res.text()}`);
+  }
 }
 
 // The writes that only compute an answer. The crawler blocks every other

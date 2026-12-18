@@ -84,6 +84,13 @@ func TestSaveAndReloadConfigFile(t *testing.T) {
 	if _, ok := n.p.Forward.Config("hole"); !ok {
 		t.Error("reload lost the file's destination")
 	}
+	var logs struct {
+		Events []struct{ Kind, Text string } `json:"events"`
+	}
+	getJSON(t, base+"/stats/logs", &logs)
+	if len(logs.Events) != 1 || logs.Events[0].Kind != "reload" {
+		t.Errorf("the chart does not mark the reload: %+v", logs.Events)
+	}
 	// The reload endpoint applies a new destination of the file.
 	src = strings.Replace(src, "  - name: hole\n", "  - name: added\n    endpoint: http://127.0.0.1:1\n  - name: hole\n", 1)
 	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
