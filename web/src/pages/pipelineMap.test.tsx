@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { MapReport } from "../lib/pipemap";
-import { PipelineMap } from "./pipelineMap";
+import { PipelineMap, slot } from "./pipelineMap";
 
 const report: MapReport = {
   overflow: 3,
@@ -34,6 +34,15 @@ const report: MapReport = {
     },
   ],
 };
+
+describe("slot", () => {
+  it("centers one box and spreads more boxes over all rows", () => {
+    expect(slot(0, 1, 3)).toBe(1);
+    expect(slot(0, 1, 1)).toBe(0);
+    expect([slot(0, 2, 3), slot(1, 2, 3)]).toEqual([0, 2]);
+    expect([0, 1, 2].map((i) => slot(i, 3, 3))).toEqual([0, 1, 2]);
+  });
+});
 
 describe("PipelineMap", () => {
   it("draws the map and the flows", async () => {
