@@ -9,7 +9,7 @@ The **Composer** (the **Send** page) makes an OTLP request, sends it to a backen
 
 ## Edit
 
-- The editor shows the request as OTLP/JSON, with hex trace and span IDs. The editor colors the JSON. **Format** (or **Shift+Alt+F**) formats the text; see [Code editors](code-editors.md). **Save draft** keeps the text in the browser.
+- The editor shows the request as OTLP/JSON, with hex trace and span IDs. The editor colors the JSON. **Format** (or **Shift+Alt+F**) formats the text; see [Code editors](code-editors.md). **Copy** copies the text to the clipboard. **Save draft** keeps the text in the browser.
 - While you type, a line under the editor tells if the text is OTLP/JSON of the selected signal, and the number of resources and items. A green line is correct. A red line tells what is wrong, for example JSON that does not parse.
 - The proxy replaces placeholders for each send:
   - `{{now}}`, `{{now-5s}}`: the time in Unix nanoseconds.

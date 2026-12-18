@@ -119,7 +119,7 @@ func (g *gen) batch(d *config.Destination) string {
 	}
 	g.Processors[id] = m
 	if d.Batch.MaxBytes > 0 {
-		g.note("Destination %q limits batches to %s: the batch processor has no byte limit.", d.Name, d.Batch.MaxBytes)
+		g.destNote(d.Name, "batch limit of %s. The batch processor has no byte limit.", d.Batch.MaxBytes)
 	}
 	return id
 }
