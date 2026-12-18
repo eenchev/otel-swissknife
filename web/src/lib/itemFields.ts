@@ -30,6 +30,12 @@ const ORDER = [
   "event_name",
   "body",
   "observed_time",
+  // profiles
+  "sample_type",
+  "samples",
+  "total",
+  "period_type",
+  "period",
   // ids last
   "trace_id",
   "span_id",
@@ -37,7 +43,16 @@ const ORDER = [
 ];
 
 // Hidden when 0: they only matter when the sender dropped something.
-const ZERO_HIDDEN = new Set(["dropped_attributes_count", "flags", "zero_count"]);
+const ZERO_HIDDEN = new Set([
+  "dropped_attributes_count",
+  "flags",
+  "zero_count",
+  "period",
+  "original_payload_bytes",
+]);
+
+// Not in the fields: the Flame graph view of a profile shows them better.
+const HIDDEN = new Set(["top_functions"]);
 
 export interface Field {
   key: string;
@@ -64,6 +79,15 @@ function status(v: unknown): Field | null {
   return { key: "status", text: s.message ? `${code}: ${s.message}` : code, bad: code === "ERROR" };
 }
 
+// valueType shows a profile value type {type, unit} as "type/unit".
+function valueType(v: unknown): string | null {
+  if (!v || typeof v !== "object" || Array.isArray(v) || !("type" in v)) {
+    return null;
+  }
+  const t = v as { type?: string; unit?: string };
+  return [t.type, t.unit].filter(Boolean).join("/");
+}
+
 function rank(k: string): number {
   const i = ORDER.indexOf(k);
   return i < 0 ? ORDER.length : i;
@@ -74,10 +98,15 @@ export function itemFields(item: Record<string, unknown>): Field[] {
   const keys = Object.keys(item).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   for (const k of keys) {
     const v = item[k];
-    if (empty(v) || (ZERO_HIDDEN.has(k) && v === 0)) {
+    if (empty(v) || HIDDEN.has(k) || (ZERO_HIDDEN.has(k) && v === 0)) {
       continue;
     }
-    if (k === "status") {
+    const vt = k === "sample_type" || k === "period_type" ? valueType(v) : null;
+    if (vt !== null) {
+      if (vt) {
+        out.push({ key: k, text: vt });
+      }
+    } else if (k === "status") {
       const s = status(v);
       if (s) {
         out.push(s);

@@ -61,7 +61,7 @@ captures:
 
 Capture sampling mode `trace` is not available for profiles. Use `percent`.
 
-The item detail shows the sample type, the period, the number of samples, the sum of the values and the ten leaf functions with the highest self value (`top_functions`).
+The item detail shows the sample type (for example `cpu/nanoseconds`), the period, the number of samples and the sum of the values. The **Flame graph** view of the item shows its functions. The API answer of the item also has the ten leaf functions with the highest self value (`top_functions`).
 
 ## Flame graph
 
