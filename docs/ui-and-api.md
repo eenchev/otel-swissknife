@@ -23,6 +23,8 @@ In **Items**, select items with the checkboxes. A bar shows the actions on the s
 
 The features that the config file does not turn on are in a closed section, **Off in the config file**. The rarely used fields of a destination (batching and fault injection) are in a closed **Advanced** section. The section is open when one of the fields has a value.
 
+Each signal page has a [rate chart](rate-chart.md): the items, the errors and the drops on one chart, with marks for reloads, faults and destinations down or up, and the key numbers next to it.
+
 Charts: when the pointer is on a chart, all charts of the page show a dotted line at the same time. Only the chart under the pointer shows the value.
 
 The item detail has chips at the top with the service and the main fields (for spans: kind, duration and status). Below are sections that you can close, each with a count: the fields, the attributes, the events, the links, the resource attributes, the scope, and the request with the backend answers.

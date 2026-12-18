@@ -106,7 +106,9 @@ var readTools = []tool{
 	},
 	{
 		name: "get_signal_stats", title: "Signal statistics", method: http.MethodGet, path: "/stats/{signal}",
-		desc:   "Statistics of one signal: rates, sizes, errors, by transport and by service.",
+		desc: "Statistics of one signal: rates, sizes, errors, by transport and by service, a 5-minute " +
+			"per-second history (items, errors, failed, rejected), the p95 send latency and events " +
+			"(config reloads, faults on or off, destinations down or up).",
 		params: []param{signalParam()},
 	},
 	{
@@ -335,7 +337,8 @@ var readTools = []tool{
 	},
 	{
 		name: "lint_ottl", title: "Check OTTL", method: http.MethodPost, path: "/lint/ottl",
-		desc: "Check OTTL statements (type transform) or conditions (type filter) for a signal and context.",
+		desc: "Check OTTL statements (type transform) or conditions (type filter) for a signal and context. " +
+			"Gives errors and warnings by line index.",
 		params: []param{
 			{
 				name: "type", typ: tString, in: inBody, enum: []string{"transform", "filter"}, required: true,

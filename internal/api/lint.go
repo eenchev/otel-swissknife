@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/eenchev/otel-swissknife/internal/lint"
@@ -50,13 +51,31 @@ func lintOTTL(r *http.Request) (ottlLintAnswer, error) {
 		return ottlLintAnswer{}, badRequest(errTooLarge)
 	}
 	out := []exprDiag{}
+	seen := map[string]int{}
 	for i, e := range req.Exprs {
 		if e == "" {
 			continue
 		}
 		if err := transform.CheckExpr(req.Type, req.Signal, req.Context, e); err != nil {
 			out = append(out, exprDiag{Index: i, Severity: lint.Error, Message: err.Error()})
+		} else if msg := ottlWarning(req.Type, e, seen); msg != "" {
+			out = append(out, exprDiag{Index: i, Severity: lint.Warning, Message: msg})
+		}
+		if _, ok := seen[e]; !ok {
+			seen[e] = i
 		}
 	}
 	return ottlLintAnswer{Diagnostics: out}, nil
+}
+
+// ottlWarning finds a likely mistake in a line that parses: a filter
+// condition that drops every item, or a line that an earlier line repeats.
+func ottlWarning(typ, e string, seen map[string]int) string {
+	if typ == transform.Filter && e == "true" {
+		return "this condition is always true: the step drops every item"
+	}
+	if j, ok := seen[e]; ok {
+		return fmt.Sprintf("this line is the same as line %d", j+1)
+	}
+	return ""
 }

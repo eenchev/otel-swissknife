@@ -192,8 +192,10 @@ func start(cfg *config.Config, configPath string) (*app, error) {
 		return nil, err
 	}
 	fwd.SetHistograms(cfg.DestinationStats.Histograms)
+	st := stats.NewRegistry()
+	fwd.SetStats(st)
 	a := &app{caps: caps, fwd: fwd}
-	a.pipe = pipeline.New(stats.NewRegistry(), caps, fwd, cfg.Capture.RequestLogSize, 0)
+	a.pipe = pipeline.New(st, caps, fwd, cfg.Capture.RequestLogSize, 0)
 	if err := a.pipe.SetProcessors(cfg.Processors); err != nil {
 		return nil, err
 	}
