@@ -62,7 +62,7 @@ function AgentTable(props: {
           <th class="narrow-hide">Version</th>
           <th class="narrow-hide">Host</th>
           <th>Last seen</th>
-          <th class="narrow-hide">Can take</th>
+          <th class="narrow-hide">Capabilities</th>
         </tr>
       </thead>
       <tbody>
@@ -144,13 +144,23 @@ function Health({ a }: { a: OpAMPAgent }): JSX.Element {
   );
 }
 
-function Restart(props: { a: OpAMPAgent; reload: () => void }): JSX.Element | null {
+function restartNote(a: OpAMPAgent, sent: string | null): string | null {
+  if (!a.connected) {
+    return OFFLINE;
+  }
+  if (a.restart_pending) {
+    return "The restart waits for the next poll of the agent.";
+  }
+  return sent ? `Restart sent at ${sent}.` : null;
+}
+
+// AgentHead shows the name, the health pill and the Restart button in one row,
+// with the restart note and error below it.
+function AgentHead(props: { a: OpAMPAgent; reload: () => void }): JSX.Element {
   const { a, reload } = props;
   const [err, setErr] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
-  if (!a.accepts_restart) {
-    return null;
-  }
+  const [state, text] = healthPill(a);
   const restart = async (): Promise<void> => {
     if (!confirm(`Restart ${a.name || a.id}?`)) {
       return;
@@ -166,22 +176,25 @@ function Restart(props: { a: OpAMPAgent; reload: () => void }): JSX.Element | nu
       setErr(message(e));
     }
   };
-  let note: string | null = null;
-  if (!a.connected) {
-    note = OFFLINE;
-  } else if (a.restart_pending) {
-    note = "The restart waits for the next poll of the agent.";
-  } else if (sent) {
-    note = `Restart sent at ${sent}.`;
-  }
+  const note = a.accepts_restart ? restartNote(a, sent) : null;
   return (
-    <div class="inline">
-      <button class="danger" disabled={!a.connected} onClick={() => void restart()}>
-        Restart
-      </button>
-      {note && <span class="hint">{note}</span>}
+    <>
+      <div class="head">
+        <h2>
+          {a.name || "agent"} {a.version}
+        </h2>
+        <div class="inline">
+          <Pill state={state}>{text}</Pill>
+          {a.accepts_restart && (
+            <button class="danger" disabled={!a.connected} onClick={() => void restart()}>
+              Restart
+            </button>
+          )}
+        </div>
+      </div>
+      {note && <div class="hint">{note}</div>}
       <ErrorBanner text={err} />
-    </div>
+    </>
   );
 }
 
@@ -204,16 +217,10 @@ export function AgentDetail(props: {
       </DetailPane>
     );
   }
-  const [state, text] = healthPill(a);
   const files = a.effective_config ?? [];
   return (
     <DetailPane open onClose={onClose} label="Agent detail">
-      <div class="head">
-        <h2>
-          {a.name || "agent"} {a.version}
-        </h2>
-        <Pill state={state}>{text}</Pill>
-      </div>
+      <AgentHead a={a} reload={reload} />
       <div class="kv">
         <span>Instance id</span>
         <span>{a.id}</span>
@@ -228,7 +235,6 @@ export function AgentDetail(props: {
         <span>Capabilities</span>
         <span style={{ wordBreak: "normal" }}>{a.capabilities.join(", ")}</span>
       </div>
-      <Restart a={a} reload={reload} />
       <div class="section-title">Identifying attributes</div>
       <Attrs list={a.identifying_attributes} />
       <div class="section-title">Other attributes</div>

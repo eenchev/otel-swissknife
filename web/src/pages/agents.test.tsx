@@ -100,7 +100,9 @@ describe("Agents", () => {
     });
     render(<Agents live={false} />);
     fireEvent.click(await screen.findByText("otelcol-contrib"));
-    fireEvent.click(await screen.findByText("Restart"));
+    const btn = await screen.findByText("Restart");
+    expect(btn.closest(".head")).toBeTruthy();
+    fireEvent.click(btn);
     expect(await screen.findByText(/Restart sent at/)).toBeTruthy();
     expect(screen.getByRole("region", { name: "Agent detail" }).className).toContain("open");
     fireEvent.click(screen.getByText(/Back to the list/));
