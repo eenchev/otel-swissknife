@@ -12,13 +12,13 @@ The item detail shows the most important fields first: the name, the kind, the s
 
 ## Trace in the item detail
 
-The item detail has three views: **fields**, **JSON** and **trace**. The **trace** view (or the **Trace view** button) shows the waterfall of the trace in the panel, without a new page. The span of the item is selected, with its fields below the waterfall. Click a span to see its fields. When you select a different item in the list, the panel stays in the trace view. Push **Escape** to go back to the fields. **Full trace page** opens the trace view page, with its logs and metric data points.
+The item detail has three views: **Fields**, **JSON** and **Trace**. The **Trace** tab shows the number of captured spans of the trace, for example **Trace (3)**. Thus you can see before a click if the spans are captured. The **Trace** view (or the **Trace view** button) shows the waterfall of the trace in the panel, without a new page. The span of the item is selected, with its fields below the waterfall. Click a span to see its fields. When you select a different item in the list, the panel stays in the trace view. Push **Escape** to go back to the fields. **Full trace page** opens the trace view page, with its logs and metric data points.
 
 ## Move between signals
 
 | From | To |
 |---|---|
-| A span or a log (item detail) | **Trace view**, **Filter list by trace**, and **Logs of this trace** or **Spans of this trace**. The last two open the live tail of the other signal, filtered to the trace. |
+| A span or a log (item detail) | **Trace view**, **Filter list by trace**, and **Logs of this trace** or **Spans of this trace**. The last two open the live tail of the other signal, filtered to the trace. They show the number of captured items of the other signal, for example **Logs of this trace (2)**. |
 | The trace view | **spans in Traces** and **logs in Logs**, with the same filter. |
 | A metric data point (item detail) | Its **Exemplars** table: time, value, trace ID (opens the trace view with the span of the exemplar selected), span ID and filtered attributes. |
 

@@ -47,7 +47,8 @@ describe("trace view in the detail panel", () => {
   it("shows the trace, selects the item's span and goes back with Escape", async () => {
     stub();
     render(<ItemDetail r={CHILD} capture={CAPTURE} onTrace={() => undefined} />);
-    fireEvent.click(screen.getByText("trace"));
+    // The tab shows the count of captured spans before a click.
+    fireEvent.click(await screen.findByText("Trace (2)"));
     await screen.findByText(/2 spans/);
     // The item's span is open below the waterfall.
     expect(screen.getByText("svc · span b")).toBeTruthy();
@@ -59,6 +60,30 @@ describe("trace view in the detail panel", () => {
     expect(screen.queryByText("Full trace page")).toBeNull();
   });
 
+  it("shows the counts of the other signal before a click", async () => {
+    const log: CapturedItem = { ...CHILD, seq: 99, signal: "logs", item: { span_id: "b" } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ items: [log] })))),
+    );
+    render(<ItemDetail r={log} capture={CAPTURE} onTrace={() => undefined} />);
+    expect(await screen.findByText("Trace (0)")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("More actions"));
+    expect(screen.getByText("Spans of this trace (0)")).toBeTruthy();
+  });
+
+  it("shows the count of logs on a span", async () => {
+    const log: CapturedItem = { ...CHILD, seq: 99, signal: "logs", item: { span_id: "b" } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ items: [ROOT, CHILD, log] })))),
+    );
+    render(<ItemDetail r={CHILD} capture={CAPTURE} onTrace={() => undefined} />);
+    await screen.findByText("Trace (2)");
+    fireEvent.click(screen.getByLabelText("More actions"));
+    expect(screen.getByText("Logs of this trace (1)")).toBeTruthy();
+  });
+
   it("has no trace view for an item without a trace", () => {
     stub();
     render(
@@ -68,7 +93,7 @@ describe("trace view in the detail panel", () => {
         onTrace={() => undefined}
       />,
     );
-    expect(screen.queryByText("trace")).toBeNull();
+    expect(screen.queryByText(/^Trace/)).toBeNull();
     fireEvent.click(screen.getByLabelText("More actions"));
     expect(screen.getByText("Copy link to this item")).toBeTruthy();
     expect(screen.queryByText("Filter list by trace")).toBeNull();

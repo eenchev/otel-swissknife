@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
 func (s *Server) configFileRoutes(h route) {
@@ -191,8 +192,19 @@ func (s *Server) reloadConfig(r *http.Request) (configFileBody, error) {
 
 // Reload reads the config file again and applies its receivers, response
 // mode, destinations, processors, limits, sampling, clock-skew and duplicate
-// settings and the self-metric groups. SIGHUP and the reload endpoint call it.
+// settings and the self-metric groups. SIGHUP and the reload endpoint call
+// it. The chart of every signal marks the reload.
 func (s *Server) Reload() error {
+	err := s.reload()
+	text := "config reloaded"
+	if err != nil {
+		text = "config reload failed: " + err.Error()
+	}
+	s.P.Stats.Event(stats.EventReload, text)
+	return err
+}
+
+func (s *Server) reload() error {
 	f, err := s.file()
 	if err != nil {
 		return err

@@ -57,4 +57,6 @@ There are three ways to reload:
 
 When the new file is not valid, the reload fails and the running configuration does not change. The proxy writes the error to its log, and the endpoint answers with the error.
 
+Each reload, also a failed reload, puts a mark on the [rate chart](rate-chart.md) of each signal.
+
 In Kubernetes, change the ConfigMap, wait until the kubelet updates the mounted file, and then call the reload endpoint (for example from a sidecar or a CI job).

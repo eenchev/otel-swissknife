@@ -44,6 +44,9 @@ type bucket struct {
 	items    uint64
 	bytes    uint64
 	errors   uint64
+	rejected uint64 // requests refused
+	failed   uint64 // items that destinations failed or refused
+	latency  [latencyBuckets]uint32
 }
 
 // Signal holds the statistics of one signal type.
@@ -65,6 +68,7 @@ type Signal struct {
 	types     map[string]uint64
 	resAttrs  map[string]*attrStat
 	itemAttrs map[string]*attrStat
+	events    []Event
 }
 
 type attrStat struct {
@@ -89,6 +93,7 @@ func (s *Signal) resetLocked() {
 	s.types = map[string]uint64{}
 	s.resAttrs = map[string]*attrStat{}
 	s.itemAttrs = map[string]*attrStat{}
+	s.events = nil
 }
 
 // Reset clears all counters of the signal.
@@ -113,6 +118,7 @@ func (s *Signal) Rejected(transport, reason string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rejected++
+	s.bucketLocked(time.Now()).rejected++
 	s.byReason[reason]++
 	s.byTrans[transport+" (rejected)"]++
 }
@@ -221,6 +227,10 @@ type Point struct {
 	Items    uint64 `json:"items"`
 	Bytes    uint64 `json:"bytes"`
 	Errors   uint64 `json:"errors"`
+	// Rejected counts the requests that the proxy refused.
+	Rejected uint64 `json:"rejected"`
+	// Failed counts the items that destinations failed or refused.
+	Failed uint64 `json:"failed"`
 }
 
 // Count is a key with a counter.
@@ -255,6 +265,11 @@ type Detail struct {
 	Names    []Count `json:"top_names"`
 	Services []Count `json:"top_services"`
 	Types    []Count `json:"types"`
+	// Events are the marks of the history window, oldest first.
+	Events []Event `json:"events"`
+	// LatencyP95Ms is the p95 send latency to destinations over the
+	// history window; absent when nothing was sent.
+	LatencyP95Ms *float64 `json:"latency_p95_ms,omitempty"`
 }
 
 // AttrKey describes one attribute key seen in traffic.
@@ -326,9 +341,11 @@ func (s *Signal) Detail(top int) Detail {
 		p := Point{Time: sec}
 		if bk.sec == sec {
 			p.Requests, p.Items, p.Bytes, p.Errors = bk.requests, bk.items, bk.bytes, bk.errors
+			p.Rejected, p.Failed = bk.rejected, bk.failed
 		}
 		d.History = append(d.History, p)
 	}
+	s.timelineLocked(&d, now-historySeconds+1)
 	d.Names = topN(s.names, top)
 	d.Services = topN(s.services, top)
 	d.Types = topN(s.types, 0)

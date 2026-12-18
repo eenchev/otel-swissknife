@@ -35,3 +35,5 @@ The proxy applies the faults in this sequence:
 | `unauthenticated` | UNAUTHENTICATED | 401 | no |
 
 On the primary destination, clients get these answers as from a real backend. On other destinations, the faults test the retries of the proxy, and the request list shows each result. Faults also apply to Composer sends to the destination. In the destinations table, a destination with active faults shows a **faults** tag.
+
+When you turn faults on or off on a running destination, the [rate chart](rate-chart.md) of its signals shows a mark. When a send fails after a success, the chart shows a `down` mark. The next success shows an `up` mark.

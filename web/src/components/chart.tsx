@@ -1,9 +1,10 @@
-// Single-series line + area over time with a crosshair tooltip.
+// A line + area over time, with optional overlay lines (errors, drops) and
+// event marks, and a crosshair tooltip.
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { fmtNum } from "../lib/format";
-import type { HistoryPoint } from "../lib/types";
+import type { ChartEvent, HistoryPoint } from "../lib/types";
 
 function niceMax(v: number): number {
   if (v <= 0) {
@@ -18,6 +19,13 @@ function niceMax(v: number): number {
   return 10 * p;
 }
 
+/** Overlay is one more line on the chart, on the same scale. */
+export interface Overlay {
+  name: string;
+  value: (p: HistoryPoint) => number;
+  cls: "bad" | "warn";
+}
+
 interface Props {
   points: HistoryPoint[];
   value: (p: HistoryPoint) => number;
@@ -25,7 +33,21 @@ interface Props {
   height?: number;
   compact?: boolean;
   label?: string;
+  overlays?: Overlay[];
+  events?: ChartEvent[];
 }
+
+// The color class of each event kind.
+const EVENT_CLS: Record<string, string> = {
+  reload: "info",
+  fault_on: "warn",
+  fault_off: "warn",
+  down: "bad",
+  up: "good",
+};
+
+// EVENT_NEAR is how many seconds from the cursor an event shows in the tooltip.
+const EVENT_NEAR = 3;
 
 const W = 800;
 
@@ -40,13 +62,14 @@ interface Geometry {
   max: number;
 }
 
-function geometry(vals: number[], h: number, compact: boolean): Geometry {
+// geometry maps n values, the highest being peak, onto the chart.
+function geometry(count: number, peak: number, h: number, compact: boolean): Geometry {
   const padL = compact ? 0 : 44;
   const padR = 8;
   const padT = 8;
   const padB = compact ? 2 : 20;
-  const max = niceMax(Math.max(...vals, 0));
-  const n = Math.max(vals.length - 1, 1);
+  const max = niceMax(peak);
+  const n = Math.max(count - 1, 1);
   return {
     x: (i) => padL + (i / n) * (W - padL - padR),
     y: (v) => padT + (1 - v / max) * (h - padT - padB),
@@ -59,10 +82,12 @@ function geometry(vals: number[], h: number, compact: boolean): Geometry {
   };
 }
 
+function linePath(vals: number[], g: Geometry): string {
+  return vals.map((v, i) => `${i ? "L" : "M"}${g.x(i).toFixed(1)},${g.y(v).toFixed(1)}`).join("");
+}
+
 function paths(vals: number[], g: Geometry): { line: string; area: string } {
-  const line = vals
-    .map((v, i) => `${i ? "L" : "M"}${g.x(i).toFixed(1)},${g.y(v).toFixed(1)}`)
-    .join("");
+  const line = linePath(vals, g);
   const end = g.x(vals.length - 1).toFixed(1);
   const base = g.y(0).toFixed(1);
   return { line, area: `${line}L${end},${base}L${g.x(0).toFixed(1)},${base}Z` };
@@ -110,6 +135,81 @@ function Axes({ g, h, span }: { g: Geometry; h: number; span: number }): JSX.Ele
   );
 }
 
+// Marks draws a dashed line with a dot on top for each event in the window.
+function Marks(props: {
+  g: Geometry;
+  h: number;
+  points: HistoryPoint[];
+  events: ChartEvent[];
+}): JSX.Element {
+  const { g, h, points, events } = props;
+  const t0 = points[0]?.t ?? 0;
+  return (
+    <>
+      {events
+        .filter((e) => e.t >= t0 && e.t - t0 < points.length)
+        .map((e, i) => {
+          const x = g.x(e.t - t0);
+          const cls = "ev " + (EVENT_CLS[e.kind] ?? "info");
+          return (
+            <g key={String(e.t) + String(i)} class={cls}>
+              <title>{e.text}</title>
+              <line x1={x} x2={x} y1={g.padT} y2={h - g.padB} />
+              <circle cx={x} cy={g.padT} r="3.5" />
+            </g>
+          );
+        })}
+    </>
+  );
+}
+
+// Hit is the point under the pointer.
+interface Hit {
+  i: number;
+  v: number;
+  p: HistoryPoint;
+}
+
+function hitAt(i: number | null, vals: number[], points: HistoryPoint[]): Hit | null {
+  const v = i === null ? undefined : vals[i];
+  const p = i === null ? undefined : points[i];
+  return i === null || v === undefined || p === undefined ? null : { i, v, p };
+}
+
+// Tip is the tooltip: every series at the point and the events near it.
+function Tip(props: {
+  hit: Hit;
+  g: Geometry;
+  h: number;
+  unit: string;
+  overlays: Overlay[];
+  events: ChartEvent[];
+}): JSX.Element {
+  const { hit, g, h, unit, overlays, events } = props;
+  const { p } = hit;
+  const near = events.filter((e) => Math.abs(e.t - p.t) <= EVENT_NEAR);
+  const style = {
+    left: String((g.x(hit.i) / W) * 100) + "%",
+    top: String((g.y(hit.v) / h) * 100) + "%",
+  };
+  return (
+    <div class="tooltip" style={style}>
+      <b>{fmtNum(hit.v, 2)}</b> {unit}
+      {overlays.map((o) => (
+        <div key={o.name} class={"tip-" + o.cls}>
+          <b>{fmtNum(o.value(p), 2)}</b> {o.name}
+        </div>
+      ))}
+      {near.map((e, i) => (
+        <div key={i} class={"tip-" + (EVENT_CLS[e.kind] ?? "info")}>
+          {e.text}
+        </div>
+      ))}
+      <span class="muted">{new Date(p.t * 1000).toLocaleTimeString([], { hour12: false })}</span>
+    </div>
+  );
+}
+
 // The cursor of one chart shows on all charts of the page, at the same
 // time. Only the chart under the pointer shows the tooltip. A window event
 // carries the time (null when the pointer leaves).
@@ -136,13 +236,14 @@ export function useSharedCursor(): number | null {
 }
 
 export function TimeChart(props: Props): JSX.Element {
-  const { unit, height = 160, compact = false, label } = props;
+  const { unit, height = 160, compact = false, label, overlays = [], events = [] } = props;
   const [hover, setHover] = useState<number | null>(null);
   const shared = useSharedCursor();
   const points = props.points.slice(0, -1); // the current second is still filling up
   const si = shared === null ? -1 : points.findIndex((p) => p.t === shared);
   const vals = points.map(props.value);
-  const g = geometry(vals, height, compact);
+  const extra = overlays.map((o) => points.map(o.value));
+  const g = geometry(vals.length, Math.max(0, ...vals, ...extra.flat()), height, compact);
   const { line, area } = paths(vals, g);
   const onMove = (e: MouseEvent): void => {
     const r = (e.currentTarget as SVGElement).getBoundingClientRect();
@@ -152,8 +253,7 @@ export function TimeChart(props: Props): JSX.Element {
     setHover(at);
     publishCursor(points[at]?.t ?? null);
   };
-  const hv = hover === null ? undefined : vals[hover];
-  const hp = hover === null ? undefined : points[hover];
+  const hit = hitAt(hover, vals, points);
   return (
     <div class="chart" role="img" aria-label={label ?? "time series"}>
       <svg
@@ -167,32 +267,22 @@ export function TimeChart(props: Props): JSX.Element {
         {!compact && <Axes g={g} h={height} span={points.length} />}
         <path class="area" d={area} />
         <path class="line" d={line} />
+        {overlays.map((o, k) => (
+          <path key={o.name} class={"line overlay " + o.cls} d={linePath(extra[k] ?? [], g)} />
+        ))}
+        <Marks g={g} h={height} points={points} events={events} />
         {hover === null && si >= 0 && (
           <line class="cross" x1={g.x(si)} x2={g.x(si)} y1={g.padT} y2={height - g.padB} />
         )}
-        {hover !== null && hv !== undefined && (
+        {hit && (
           <>
-            <line class="cross" x1={g.x(hover)} x2={g.x(hover)} y1={g.padT} y2={height - g.padB} />
-            <circle class="marker" cx={g.x(hover)} cy={g.y(hv)} r="4" />
+            <line class="cross" x1={g.x(hit.i)} x2={g.x(hit.i)} y1={g.padT} y2={height - g.padB} />
+            <circle class="marker" cx={g.x(hit.i)} cy={g.y(hit.v)} r="4" />
           </>
         )}
         <rect x="0" y="0" width={W} height={height} fill="transparent" />
       </svg>
-      {hover !== null && hv !== undefined && hp && (
-        <div
-          class="tooltip"
-          style={{
-            left: String((g.x(hover) / W) * 100) + "%",
-            top: String((g.y(hv) / height) * 100) + "%",
-          }}
-        >
-          <b>{fmtNum(hv, 2)}</b> {unit}
-          <br />
-          <span class="muted">
-            {new Date(hp.t * 1000).toLocaleTimeString([], { hour12: false })}
-          </span>
-        </div>
-      )}
+      {hit && <Tip hit={hit} g={g} h={height} unit={unit} overlays={overlays} events={events} />}
     </div>
   );
 }

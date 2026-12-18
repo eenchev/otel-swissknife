@@ -218,7 +218,7 @@ header.top .brand {
   margin: var(--sp-4) 0 var(--sp-1);
   padding: 0 10px;
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-muted);
 }
 .sidebar a {
@@ -771,6 +771,113 @@ label.check {
   fill: var(--series-1);
   stroke: var(--surface-1);
   stroke-width: 2;
+}
+/* Overlay lines and event marks of the rate chart. */
+.chart .line.overlay {
+  stroke-width: 1.5;
+}
+.chart .line.bad {
+  stroke: var(--bad);
+}
+.chart .line.warn {
+  stroke: var(--warn);
+}
+.chart .ev line {
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.chart .ev circle {
+  stroke: var(--surface-1);
+  stroke-width: 1.5;
+}
+.chart .ev.info line {
+  stroke: var(--text-muted);
+}
+.chart .ev.info circle {
+  fill: var(--text-muted);
+}
+.chart .ev.warn line {
+  stroke: var(--warn);
+}
+.chart .ev.warn circle {
+  fill: var(--warn);
+}
+.chart .ev.bad line {
+  stroke: var(--bad);
+}
+.chart .ev.bad circle {
+  fill: var(--bad);
+}
+.chart .ev.good line {
+  stroke: var(--good);
+}
+.chart .ev.good circle {
+  fill: var(--good);
+}
+.tip-bad {
+  color: var(--bad);
+}
+.tip-warn {
+  color: var(--warn);
+}
+.tip-good {
+  color: var(--good);
+}
+.tip-info {
+  color: var(--text-secondary);
+}
+.legend {
+  display: flex;
+  gap: var(--sp-3);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+.legend .key::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 2px;
+  margin-right: var(--sp-1);
+  vertical-align: middle;
+  background: var(--series-1);
+}
+.legend .key.bad::before {
+  background: var(--bad);
+}
+.legend .key.warn::before {
+  background: var(--warn);
+}
+/* The chart with its key numbers in a column on the right. */
+.rate-chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  gap: var(--sp-4);
+  align-items: center;
+}
+.rate-chart .stats {
+  display: grid;
+  gap: var(--sp-3);
+}
+.stat .label,
+.stat .sub {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stat .value {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .rate-chart {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rate-chart .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .tooltip {
   position: absolute;

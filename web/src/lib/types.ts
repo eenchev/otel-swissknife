@@ -2,7 +2,9 @@
 import type { Batch, BatchInfo } from "./batchTypes";
 import type { StepStatus } from "./processors";
 import type { CORS, ReceiverSecurity } from "./receiverTypes";
+import type { ChartEvent, HistoryPoint } from "./chartTypes";
 import type { LoadBalance } from "./destTypes";
+export type { ChartEvent, HistoryPoint } from "./chartTypes";
 export type { LoadBalance } from "./destTypes";
 
 export const SIGNALS = ["traces", "metrics", "logs", "profiles"] as const;
@@ -19,14 +21,6 @@ export function isSignal(s: string): s is Signal {
 }
 
 export type Attrs = Record<string, unknown>;
-
-export interface HistoryPoint {
-  t: number;
-  items: number;
-  requests: number;
-  bytes: number;
-  errors: number;
-}
 
 export interface SignalSummary {
   signal: Signal;
@@ -53,6 +47,8 @@ export interface SignalDetail extends SignalSummary {
   top_names: Count[];
   top_services: Count[];
   types: Count[];
+  events: ChartEvent[];
+  latency_p95_ms?: number; // p95 send latency to destinations, last 5 minutes
 }
 
 export interface AttrStat {
