@@ -85,7 +85,7 @@ The item detail of a profile has a **Flame graph** view too. It shows the stacks
 
 The proxy leaves out the frames under 0.05% of the total value, so a large profile stays small. The function table of the view comes from these frames.
 
-The API is `GET /api/v1/profiles/flame`. The query parameters are `capture` (default `tail-profiles`), `sample_type` (default: the most common one) and `seq` (one captured item; default: all items). The answer has `frames` in depth-first order. Each frame has `name`, `depth`, `self` and `total`. The parent of a frame is the last frame before it with a smaller depth. The root frame (`total`, depth 0) has the sum of all samples.
+The API is `GET /api/v1/profiles/flame`. The query parameters are `capture` (default `tail-profiles`), `sample_type` (default: the most common one) and `seq` (one captured item; default: all items). The answer has `frames` in depth-first order. Each frame has `name`, `depth`, `self` and `total`. The parent of a frame is the last frame before it with a smaller depth. The root frame (`total`, depth 0) has the sum of all samples. A stack can have 1024 frames at most: the frames of a deeper stack end in one `(truncated)` frame.
 
 `GET /api/v1/profiles/functions` gives the function table of all frames. The query parameters are `capture`, `sample_type` and `limit` (default 100).
 
