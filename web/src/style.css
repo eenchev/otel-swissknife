@@ -866,6 +866,13 @@ label.check {
   color: var(--pending);
   white-space: nowrap;
 }
+/* A name and its badges: badges wrap as rows with a gap, never overlap. */
+.name-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
 .pill.ok {
   background: var(--good-bg);
   color: var(--good);
