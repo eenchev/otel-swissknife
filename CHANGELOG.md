@@ -7,6 +7,27 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ## Unreleased
 
+## chart 0.1.1
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.1.1 and the MCP server 0.1.1. The
+  values do not change, so you can upgrade without changes.
+
+## app 0.1.1
+
+### What changed for you
+
+- Nothing; you can upgrade without changes.
+
+### Fixed
+
+- On a narrow screen, **← Back to the list** is a thin row at the top of
+  an open agent, item or request. It uses less space, and it stays on top
+  while the detail scrolls.
+- The demo bar stays visible when an agent, item or request is open on a
+  narrow screen.
+
 ## chart 0.1.0
 
 ### What changed for you
