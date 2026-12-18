@@ -33,3 +33,15 @@ describe("DestTable health", () => {
     expect(lastError(dest())).toBeUndefined();
   });
 });
+
+describe("DestTable name badges", () => {
+  it("keeps the name and badges in one wrapping group", () => {
+    const d = dest();
+    d.config.primary = true;
+    d.config.faults = { latency: "50ms" };
+    render(<DestTable dests={[d]} />);
+    const group = screen.getByText("vendor").closest(".name-badges");
+    expect(group).not.toBeNull();
+    expect(group?.textContent).toBe("vendorprimaryfaults");
+  });
+});
