@@ -20,6 +20,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/numutil"
+	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
 // MarkerHeader marks requests made by the composer or by resend. A
@@ -99,6 +100,10 @@ type Destination struct {
 	// batcher is nil when the destination does not batch.
 	batcher  *batcher
 	batchLog batchLog
+	// stats gets the answers and events (nil when not set).
+	stats atomic.Pointer[stats.Registry]
+	// down is true after a failure, until the next success.
+	down atomic.Bool
 }
 
 type destStats struct {
@@ -308,6 +313,7 @@ func (d *Destination) sendOnce(p *Payload, attempt int) Outcome {
 // record updates the destination's counters and status with the final
 // outcome of one payload.
 func (d *Destination) record(p *Payload, out Outcome) {
+	d.report(p, out)
 	switch out.State {
 	case flow.StateOK, flow.StatePartial:
 		d.st.sentReqs.Add(1)
@@ -448,6 +454,7 @@ type Manager struct {
 	order []string
 	mode  string // primary | async
 	hists bool   // destination histograms on
+	stats *stats.Registry
 }
 
 // SetHistograms turns the latency, payload and batch histograms of every
@@ -516,7 +523,7 @@ func (m *Manager) Add(cfg config.Destination) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	d.setHists(m.hists)
+	m.attachLocked(d, nil)
 	if cfg.Primary {
 		m.clearPrimaryLocked(cfg.Name)
 	}
@@ -552,7 +559,7 @@ func (m *Manager) Update(name string, cfg config.Destination) (Status, error) {
 		d.stop()
 		return Status{}, ErrNotFound
 	}
-	d.setHists(m.hists)
+	m.attachLocked(d, old)
 	if cfg.Primary {
 		m.clearPrimaryLocked(name)
 	}

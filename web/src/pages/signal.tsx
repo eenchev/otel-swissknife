@@ -1,18 +1,17 @@
 // A signal's page: stats, then captured items, requests or a breakdown.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
 
-import { TimeChart } from "../components/chart";
 import { viewsOf } from "../components/sidebar";
-import { Loading, Seg } from "../components/ui";
+import { Loading } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
-import type { AttrStat, AttrStats, Count, HistoryPoint, Signal, SignalDetail } from "../lib/types";
+import type { AttrStat, AttrStats, Count, Signal, SignalDetail } from "../lib/types";
 import { Captures } from "./captures";
 import { Insights } from "./insights";
 import { ProfileFunctions } from "./profileFunctions";
 import { Requests } from "./requests";
+import { ERROR_NOTE, RateChart } from "./signalChart";
 import { SpanMetrics } from "./spanMetrics";
 import { TailSampling } from "./tailSampling";
 
@@ -91,13 +90,6 @@ function TabBody(props: {
   );
 }
 
-type Metric = "items" | "requests" | "bytes" | "errors";
-// ERROR_NOTE tells what an error item is; metrics and profiles have none.
-const ERROR_NOTE: Partial<Record<Signal, string>> = {
-  traces: "status ERROR",
-  logs: "severity ≥ ERROR",
-};
-
 function Tile(props: { label: string; value: string; sub: JSX.Element | string }): JSX.Element {
   return (
     <div class="tile">
@@ -116,7 +108,6 @@ function Tiles({ signal, d }: { signal: Signal; d: SignalDetail }): JSX.Element 
   const transports = Object.entries(d.by_transport);
   return (
     <div class="tiles">
-      <Tile label={noun + "/s"} value={fmtNum(d.items_per_sec)} sub="10 s average" />
       <Tile label="requests/s" value={fmtNum(d.requests_per_sec)} sub={perRequest} />
       <Tile label="throughput" value={fmtBytes(d.bytes_per_sec) + "/s"} sub="uncompressed" />
       <Tile
@@ -144,44 +135,13 @@ function Tiles({ signal, d }: { signal: Signal; d: SignalDetail }): JSX.Element 
 }
 
 function SignalStats({ signal, d }: { signal: Signal; d: SignalDetail | null }): JSX.Element {
-  const [metric, setMetric] = useState<Metric>("items");
   if (!d) {
     return <Loading />;
   }
-  const units: Record<Metric, string> = {
-    items: d.item_noun + "/s",
-    requests: "requests/s",
-    bytes: "bytes/s",
-    errors: "error items/s",
-  };
-  const metrics = (Object.keys(units) as Metric[])
-    .filter((k) => k !== "errors" || ERROR_NOTE[signal])
-    .map((k) => [k, k] as const);
-  const reset = async (): Promise<void> => {
-    if (confirm("Reset all counters for " + signal + "?")) {
-      await api(`/stats/${signal}/reset`, { method: "POST" });
-    }
-  };
   return (
     <div class="stack">
       <Tiles signal={signal} d={d} />
-      <div class="card">
-        <div class="head">
-          <h3>Last 5 minutes · {units[metric]}</h3>
-          <div class="inline">
-            <Seg options={metrics} value={metric} onChange={setMetric} />
-            <button class="ghost small" onClick={() => void reset()}>
-              Reset counters
-            </button>
-          </div>
-        </div>
-        <TimeChart
-          points={d.history}
-          value={(p: HistoryPoint) => p[metric]}
-          unit={units[metric]}
-          label={units[metric] + " over the last 5 minutes"}
-        />
-      </div>
+      <RateChart signal={signal} d={d} />
     </div>
   );
 }

@@ -39,3 +39,52 @@ describe("TimeChart cursor", () => {
     expect(b.querySelector(".cross")).toBeNull();
   });
 });
+
+describe("TimeChart overlays and events", () => {
+  const full = [1, 2, 3, 4, 5].map(
+    (t) => ({ t, items: t, errors: 1, failed: 0, rejected: 2 }) as unknown as HistoryPoint,
+  );
+  const overlays = [
+    { name: "errors/s", value: (p: HistoryPoint) => p.errors, cls: "bad" as const },
+    { name: "dropped/s", value: (p: HistoryPoint) => p.rejected, cls: "warn" as const },
+  ];
+  const events = [
+    { t: 2, kind: "down", text: "main down: boom" },
+    { t: 99, kind: "reload", text: "outside the window" },
+  ];
+
+  it("draws one line per overlay and a mark per event in the window", () => {
+    const c = render(
+      <TimeChart
+        points={full}
+        value={(p) => p.items}
+        unit="x"
+        overlays={overlays}
+        events={events}
+      />,
+    ).container;
+    expect(c.querySelectorAll(".line.overlay")).toHaveLength(2);
+    expect(c.querySelectorAll(".ev")).toHaveLength(1);
+    expect(c.querySelector(".ev.bad title")?.textContent).toBe("main down: boom");
+  });
+
+  it("lists every series and the near events in the tooltip", () => {
+    const c = render(
+      <TimeChart
+        points={full}
+        value={(p) => p.items}
+        unit="x"
+        overlays={overlays}
+        events={events}
+      />,
+    ).container;
+    const svg = c.querySelector("svg") as SVGElement;
+    svg.getBoundingClientRect = () => ({ left: 0, width: 800 }) as DOMRect;
+    fireEvent.mouseMove(svg, { clientX: 0 });
+    const tip = c.querySelector(".tooltip")?.textContent ?? "";
+    expect(tip).toContain("errors/s");
+    expect(tip).toContain("dropped/s");
+    expect(tip).toContain("main down: boom");
+    expect(tip).not.toContain("outside the window");
+  });
+});

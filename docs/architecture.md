@@ -81,7 +81,8 @@ Each export call that the proxy receives becomes a **request record** with an ID
 ## Stats
 
 - For each signal: requests, items, bytes, error items (for example spans with status ERROR) and rejected requests (requests that the proxy could not decode), in total and by transport.
-- A per-second history of the last 5 minutes, for the charts.
+- A per-second history of the last 5 minutes, for the charts: also the requests that the proxy refused, the items that destinations failed, and the send latency in buckets.
+- The events of the [rate chart](rate-chart.md): config reloads, faults on or off, and destinations down or up.
 - The top span, metric and log names, and the top services. After 2000 different keys, the other keys go into `(other)`.
 - The attribute keys that the proxy saw, with sample values, for the filter form. See also the [cardinality explorer](cardinality.md).
 
