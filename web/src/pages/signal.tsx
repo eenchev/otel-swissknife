@@ -9,7 +9,7 @@ import { usePoll } from "../lib/hooks";
 import type { AttrStat, AttrStats, Count, Signal, SignalDetail } from "../lib/types";
 import { Captures } from "./captures";
 import { Insights } from "./insights";
-import { ProfileFunctions } from "./profileFunctions";
+import { ProfileFlame } from "./profileFlame";
 import { Requests } from "./requests";
 import { ERROR_NOTE, RateChart } from "./signalChart";
 import { SpanMetrics } from "./spanMetrics";
@@ -37,7 +37,7 @@ function SignalTab(props: { signal: Signal; tab: string; live: boolean }): JSX.E
     return <SpanMetrics />;
   }
   if (tab === "functions" && signal === "profiles") {
-    return <ProfileFunctions live={live} />;
+    return <ProfileFlame live={live} />;
   }
   return null;
 }

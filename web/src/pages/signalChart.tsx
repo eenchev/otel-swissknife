@@ -1,6 +1,6 @@
 // The rate chart of a signal, made for the view under it: items with
 // errors and drops (Items), requests with refusals (Requests), bytes
-// (Breakdown) or profiles (Functions). Each has event marks and the key
+// (Breakdown) or profiles (Flame graph). Each has event marks and the key
 // numbers of its view next to it.
 import type { JSX } from "preact";
 

@@ -9,7 +9,7 @@ Each signal page has one rate chart of the last 5 minutes. The chart shows the f
 | **Items**, **Insights** and the views of one signal | Items per second | `errors/s` (traces and logs), `dropped/s` | now, peak/s, error %, failed % |
 | **Requests** | `requests/s` | `rejected/s`: the requests that the proxy refused | requests/s now, peak/s, items per request, p95 latency, failed % |
 | **Breakdown** | `bytes/s` (uncompressed) | None | throughput now, peak/s, size per item, size per request |
-| **Functions** (profiles) | `profiles/s` | None | profiles/s now, peak/s, profiles received, requests |
+| **Flame graph** (profiles) | `profiles/s` | None | profiles/s now, peak/s, profiles received, requests |
 
 The title of the chart tells what the chart shows, for example **Requests, last 5 minutes**.
 

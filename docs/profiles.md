@@ -49,28 +49,45 @@ A profile item has these filter fields, in addition to `service`, `type`, `scope
 | `duration` | The duration of the profile, in milliseconds. |
 | `original_payload_format` | The format of the original payload, for example `pprof`. |
 
-Example: keep the profiles that have a frame of `json.Unmarshal`.
+Example: keep the profiles that have a frame of `encoding/json.Unmarshal`.
 
 ```yaml
 captures:
   - name: json parsing
     signal: profiles
     match:
-      - { field: function, op: eq, value: json.Unmarshal }
+      - { field: function, op: eq, value: encoding/json.Unmarshal }
 ```
 
 Capture sampling mode `trace` is not available for profiles. Use `percent`.
 
 The item detail shows the sample type, the period, the number of samples, the sum of the values and the ten leaf functions with the highest self value (`top_functions`).
 
-## Functions
+## Flame graph
 
-The **Functions** view adds up the functions of the profiles in the live tail, for one sample type:
+The **Flame graph** view merges the stacks of the profiles in the live tail, for one sample type. It has four modes, as in the Grafana profiles explorer:
 
-- **Self** is the value of the samples where the function is the leaf frame.
-- **Total** is the value of the samples that have the function anywhere in the stack.
+- **Top table**: the functions, highest self value first.
+  - **Self** is the value of the samples where the function is the leaf frame.
+  - **Total** is the value of the samples that have the function anywhere in the stack. A recursive function counts one time for each stack.
+- **Flame graph**: one row for each stack depth, with the root at the top. The width of a frame is its part of the total. The functions of one package have the same color.
+- **Both**: the table and the flame graph side by side. This is the default.
+- **Sandwich**: the callers of one function above it, and its callees below it.
 
-The API is `GET /api/v1/profiles/functions`. The query parameters are `capture` (default `tail-profiles`), `sample_type` (default: the most common one) and `limit` (default 100).
+To examine the graph:
+
+1. Move the pointer on a frame to see its total and self value.
+2. Click a frame to zoom on it. Click an ancestor or **Reset zoom** to zoom out.
+3. Type in **Search functions** to highlight the frames that match. The table shows only the functions that match.
+4. Click a function in the table or a frame in the graph to choose it. The other frames fade. Select **Sandwich** to see its callers and callees.
+
+The item detail of a profile has a **Flame graph** view too. It shows the stacks of only that profile.
+
+The proxy leaves out the frames under 0.05% of the total value, so a large profile stays small. The function table of the view comes from these frames.
+
+The API is `GET /api/v1/profiles/flame`. The query parameters are `capture` (default `tail-profiles`), `sample_type` (default: the most common one) and `seq` (one captured item; default: all items). The answer has `frames` in depth-first order. Each frame has `name`, `depth`, `self` and `total`. The parent of a frame is the last frame before it with a smaller depth. The root frame (`total`, depth 0) has the sum of all samples.
+
+`GET /api/v1/profiles/functions` gives the function table of all frames. The query parameters are `capture`, `sample_type` and `limit` (default 100).
 
 ## Other features
 
@@ -89,10 +106,10 @@ The API is `GET /api/v1/profiles/functions`. The query parameters are `capture` 
 
 ## MCP
 
-All MCP tools with a `signal` argument accept `profiles`. The tool `get_profile_functions` gives the function table of the captured profiles. See [MCP server](mcp.md).
+All MCP tools with a `signal` argument accept `profiles`. The tool `get_profile_functions` gives the function table of the captured profiles. The tool `get_profile_flame` gives the flame graph, of all items or of one item. See [MCP server](mcp.md).
 
 ## Try it
 
 1. Start the proxy with [examples/profiles/config.yaml](../examples/profiles/config.yaml).
 2. Send synthetic profiles: `go run ./cmd/otlpgen -signals profiles`.
-3. Open the **Profiles** page and select **Functions**.
+3. Open the **Profiles** page and select **Flame graph**.

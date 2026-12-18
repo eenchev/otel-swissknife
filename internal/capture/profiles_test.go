@@ -1,6 +1,8 @@
 package capture
 
 import (
+	"errors"
+	"slices"
 	"testing"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -72,5 +74,69 @@ func TestProfileFunctionsOfLoadedRecords(t *testing.T) {
 	r.otlp = nil
 	if _, err := s.ProfileFunctions("", 0); err == nil {
 		t.Error("a record with no data gives no error")
+	}
+}
+
+// The flame graph merges the stacks from root to leaf, of one sample
+// type, of all items or of one item.
+func TestProfileFlame(t *testing.T) {
+	s, err := newSession(Spec{ID: "p", Signal: model.Profiles})
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(sampleType string, stacks ...testutil.Stack) *Record {
+		var r *Record
+		model.Walk(testutil.Profiles("api", sampleType, 1, stacks...), func(v *model.View) { r = newRecord(v, nil) })
+		s.load([]*Record{r})
+		return r
+	}
+	first := add("cpu/nanoseconds",
+		testutil.Stack{Frames: []string{"parse", "handle", "main"}, Value: 3},
+		testutil.Stack{Frames: []string{"handle", "main"}, Value: 1})
+	add("cpu/nanoseconds", testutil.Stack{Frames: []string{"write", "main"}, Value: 6})
+	add("alloc/bytes", testutil.Stack{Frames: []string{"malloc"}, Value: 9})
+
+	out, err := s.ProfileFlame("", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.SampleType != "cpu/nanoseconds" || out.Profiles != 2 || len(out.SampleTypes) != 2 {
+		t.Fatalf("flame %+v", out)
+	}
+	want := []model.FlameFrame{
+		{Name: "total", Depth: 0, Total: 10},
+		{Name: "main", Depth: 1, Total: 10},
+		{Name: "handle", Depth: 2, Self: 1, Total: 4},
+		{Name: "parse", Depth: 3, Self: 3, Total: 3},
+		{Name: "write", Depth: 2, Self: 6, Total: 6},
+	}
+	if !slices.Equal(out.Frames, want) {
+		t.Errorf("frames %+v", out.Frames)
+	}
+
+	one, err := s.ProfileFlame("", first.Seq)
+	if err != nil || one.Profiles != 1 || one.Frames[0].Total != 4 {
+		t.Errorf("one item %+v, %v", one, err)
+	}
+	if _, err := s.ProfileFlame("", 999999); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a missing item: %v", err)
+	}
+	if out, _ := s.ProfileFlame("alloc/bytes", 0); out.Frames[1].Name != "malloc" {
+		t.Errorf("alloc %+v", out.Frames)
+	}
+	tr, _ := newSession(Spec{ID: "t", Signal: model.Traces})
+	if _, err := tr.ProfileFlame("", 0); err == nil {
+		t.Error("a traces capture gives no error")
+	}
+}
+
+// Prune leaves out the small frames.
+func TestFlamePrune(t *testing.T) {
+	root := &model.FlameNode{Total: 100, Children: []*model.FlameNode{
+		{Name: "b", Total: 99}, {Name: "a", Total: 1, Children: []*model.FlameNode{{Name: "x", Total: 1}}},
+	}}
+	root.Prune(2)
+	if len(root.Children) != 1 || root.Children[0].Name != "b" {
+		t.Errorf("pruned %+v", root.Children)
 	}
 }

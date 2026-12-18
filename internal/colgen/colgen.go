@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -53,11 +54,51 @@ type gen struct {
 	recvSignals map[string][]model.Signal
 	// procs are the processor ids of each signal, in order.
 	procs map[model.Signal][]string
-	notes []string
+	notes []note
+}
+
+// note is one note of the config. A destination note lists all the
+// destinations that have the same text.
+type note struct {
+	dests []string
+	text  string
+}
+
+func (n note) String() string {
+	switch len(n.dests) {
+	case 0:
+		return n.text
+	case 1:
+		return "Destination " + n.dests[0] + ": " + n.text
+	}
+	return "Destinations " + strings.Join(n.dests, ", ") + ": " + n.text
 }
 
 func (g *gen) note(format string, args ...any) {
-	g.notes = append(g.notes, fmt.Sprintf(format, args...))
+	g.notes = append(g.notes, note{text: fmt.Sprintf(format, args...)})
+}
+
+// destNote adds a note about a destination. Destinations with the same
+// text share one note.
+func (g *gen) destNote(dest, format string, args ...any) {
+	text := fmt.Sprintf(format, args...)
+	name := strconv.Quote(dest)
+	for i := range g.notes {
+		if n := &g.notes[i]; n.dests != nil && n.text == text {
+			n.dests = append(n.dests, name)
+			return
+		}
+	}
+	g.notes = append(g.notes, note{dests: []string{name}, text: text})
+}
+
+// noteTexts gives the notes as text, in the order they were added.
+func (g *gen) noteTexts() []string {
+	out := make([]string, 0, len(g.notes))
+	for _, n := range g.notes {
+		out = append(out, strings.ReplaceAll(n.String(), "\n", " "))
+	}
+	return out
 }
 
 // Generate makes a Collector config from the proxy's config. The input is
@@ -80,23 +121,42 @@ func Generate(cfg *config.Config) Result {
 	if ds == nil {
 		ds = []lint.Diagnostic{}
 	}
-	if g.notes == nil {
-		g.notes = []string{}
-	}
-	return Result{YAML: out, Notes: g.notes, Diagnostics: ds}
+	return Result{YAML: out, Notes: g.noteTexts(), Diagnostics: ds}
 }
 
 // render writes the YAML, with the notes as comments on top.
 func (g *gen) render() string {
 	var b bytes.Buffer
 	b.WriteString("# OpenTelemetry Collector (contrib) config, made by otel-swissknife from its settings.\n")
-	for _, n := range g.notes {
-		b.WriteString("# - " + strings.ReplaceAll(n, "\n", " ") + "\n")
+	notes := g.noteTexts()
+	if len(notes) > 0 {
+		b.WriteString("#\n# Notes: settings that the Collector does not do in the same way.\n")
+	}
+	for _, n := range notes {
+		b.WriteString(comment(n))
 	}
 	enc := yaml.NewEncoder(&b)
 	enc.SetIndent(2)
 	_ = enc.Encode(g.doc) // maps of plain values always encode
 	_ = enc.Close()
+	return b.String()
+}
+
+// commentWidth is the line width of the note comments.
+const commentWidth = 100
+
+// comment gives a note as a YAML comment list item, wrapped at commentWidth.
+func comment(text string) string {
+	var b strings.Builder
+	line := "# -"
+	for _, w := range strings.Fields(text) {
+		if len(line)+1+len(w) > commentWidth && len(line) > 4 {
+			b.WriteString(line + "\n")
+			line = "#  "
+		}
+		line += " " + w
+	}
+	b.WriteString(line + "\n")
 	return b.String()
 }
 
@@ -106,7 +166,7 @@ func (g *gen) pipelines(cfg *config.Config) {
 	for i := range cfg.Destinations {
 		d := &cfg.Destinations[i]
 		if d.Disabled {
-			g.note("Destination %q is disabled: the config does not include it.", d.Name)
+			g.destNote(d.Name, "disabled, thus not in the config.")
 			continue
 		}
 		ids[d.Name] = g.exporter(d, cfg.ResponseMode)
@@ -198,11 +258,11 @@ func (g *gen) otherNotes(cfg *config.Config) {
 	for i := range cfg.Destinations {
 		d := &cfg.Destinations[i]
 		if d.Faults.Active() {
-			g.note("Destination %q injects faults: the Collector has no equivalent.", d.Name)
+			g.destNote(d.Name, "fault injection. The Collector has no equivalent.")
 		}
 		if len(d.ForwardHeaders) > 0 {
-			g.note("Destination %q forwards the inbound headers %s: use the headers_setter extension with "+
-				"include_metadata: true on the receiver.", d.Name, strings.Join(d.ForwardHeaders, ", "))
+			g.destNote(d.Name, "forwards the inbound headers %s. Use the headers_setter extension with "+
+				"include_metadata: true on the receiver.", strings.Join(d.ForwardHeaders, ", "))
 		}
 	}
 }

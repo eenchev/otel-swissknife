@@ -1,5 +1,6 @@
 // Collector config: the proxy's live settings as an OpenTelemetry
-// Collector config, with notes on what has no Collector equivalent. The
+// Collector config. Notes on what has no Collector equivalent are comments
+// at the top of the YAML. The
 // editor also lints any Collector config: change or paste the text, and the
 // findings follow as you type.
 import type { JSX } from "preact";
@@ -7,37 +8,18 @@ import { useEffect, useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
 import { LintEditor, type Mark } from "../components/lintEditor";
-import { ErrorBanner, Loading } from "../components/ui";
+import { CopyButton, ErrorBanner, Loading } from "../components/ui";
 import { api, message } from "../lib/api";
 import type { CollectorConfig } from "../lib/colgenTypes";
 import { useDebounced } from "../lib/hooks";
 import { counts } from "./collectorLint";
 
-export const FILE_NAME = "otelcol-config.yaml";
-
-export function downloadHref(text: string): string {
-  return "data:application/yaml;charset=utf-8," + encodeURIComponent(text);
-}
-
 // Actions are the buttons above the editor.
 function Actions(props: { text: string; onRegenerate: () => void }): JSX.Element {
-  const { text } = props;
-  const [copied, setCopied] = useState(false);
   return (
     <div class="inline">
       <button onClick={props.onRegenerate}>Regenerate</button>
-      <button
-        onClick={() => {
-          void navigator.clipboard.writeText(text).then(() => {
-            setCopied(true);
-          });
-        }}
-      >
-        {copied ? "Copied" : "Copy"}
-      </button>
-      <a class="btn" href={downloadHref(text)} download={FILE_NAME}>
-        Download
-      </a>
+      <CopyButton text={props.text} />
     </div>
   );
 }
@@ -119,13 +101,6 @@ export function CollectorConfigPage(): JSX.Element {
         />
       </div>
       <ErrorBanner text={err} />
-      {cfg.notes.length > 0 && (
-        <ul class="hint">
-          {cfg.notes.map((n, i) => (
-            <li key={i}>{n}</li>
-          ))}
-        </ul>
-      )}
       <div class="hint">{counts(marks)}</div>
       <LintEditor
         lang="yaml"

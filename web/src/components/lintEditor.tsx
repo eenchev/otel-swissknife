@@ -6,6 +6,7 @@ import { useRef, useState } from "preact/hooks";
 import { formatCode } from "../lib/codeFormat";
 import type { Lang } from "../lib/highlight";
 import { CodeLines } from "./code";
+import { CopyButton } from "./ui";
 
 export interface Mark {
   severity: "error" | "warning";
@@ -132,41 +133,44 @@ function tipAt(e: MouseEvent, marks: Mark[]): Tip | null {
   return null;
 }
 
-// useFormat formats the text of lang; it keeps the error of a failed format.
+// useFormat formats the text of lang. It keeps the error of a failed
+// format until the text changes.
 function useFormat(
   lang: Lang | undefined,
   value: string,
   onInput: (v: string) => void,
 ): [string, () => void] {
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState({ value: "", text: "" });
   const format = async (): Promise<void> => {
     if (!lang) {
       return;
     }
     const r = await formatCode(lang, value);
     if ("error" in r) {
-      setErr(r.error);
+      setErr({ value, text: r.error });
       return;
     }
-    setErr("");
+    setErr({ value: "", text: "" });
     onInput(r.text);
   };
   return [
-    err,
+    err.value === value ? err.text : "",
     () => {
       void format();
     },
   ];
 }
 
-// FormatBar has the Format button and the error of the last format.
-function FormatBar(props: { onFormat: () => void; error: string }): JSX.Element {
+// FormatBar has the Format button, an optional Copy button and the error of
+// the last format.
+function FormatBar(props: { onFormat: () => void; error: string; copy?: string }): JSX.Element {
   return (
     <div class="inline code-tools">
       <button title="Shift+Alt+F" onClick={props.onFormat}>
         Format
       </button>
       <span class="hint">Shift+Alt+F</span>
+      {props.copy !== undefined && <CopyButton text={props.copy} />}
       {props.error && <span class="bad-text">{props.error}</span>}
     </div>
   );
@@ -181,6 +185,7 @@ export function LintEditor(props: {
   list?: boolean;
   placeholder?: string;
   label?: string;
+  copy?: boolean; // shows a Copy button next to Format
 }): JSX.Element {
   const marks = props.marks ?? [];
   const { lang } = props;
@@ -239,7 +244,9 @@ export function LintEditor(props: {
           </div>
         )}
       </div>
-      {lang && <FormatBar onFormat={format} error={fmtErr} />}
+      {lang && (
+        <FormatBar onFormat={format} error={fmtErr} copy={props.copy ? props.value : undefined} />
+      )}
       {props.list !== false && <LintList marks={marks} onPick={pick} />}
     </div>
   );

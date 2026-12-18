@@ -213,7 +213,7 @@ export interface CaptureInfo extends CaptureSpec {
 }
 
 export interface Overview {
-  mode: string;
+  mode: "primary" | "async";
   inspection: { dropped: number };
   signals: SignalSummary[];
   destinations: DestStatus[];
