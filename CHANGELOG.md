@@ -7,6 +7,27 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ## Unreleased
 
+## chart 0.1.0
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.1.0 and the MCP server 0.1.0. The
+  values do not change, so you can upgrade without changes.
+
+## app 0.1.0
+
+### What changed for you
+
+- The proxy lints an OpAMP remote config before it sends it to an agent.
+  A config with lint errors gets HTTP 422 with the errors, and the proxy
+  does not send it. In the UI, **Apply** is off while the config has lint
+  errors. Warnings do not stop the send. This applies to the UI, the API
+  and the MCP tool `set_opamp_remote_config` ([docs/opamp.md](docs/opamp.md)).
+- Env refs in an OpAMP remote config (`${env:VAR}`, `${VAR}`,
+  `${VAR:-default}`) are for the remote Collector. The proxy sends them as
+  they are: it does not expand them from its own environment, and the lint
+  does not check if they are set.
+
 ### Added
 
 - The demo shows the Kafka receiver and the **Agents** (OpAMP) page. A new
@@ -22,6 +43,11 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
   (`950 B`). Before, a small size showed all its decimals.
 - The links in a sentence (the banners and the small hints) are
   underlined, so you can see them without their colour.
+- **Agents**: **Restart** is in the header of the agent detail, next to
+  the health pill. The column "Can take" is now **Capabilities**. Its pills
+  stay on one line, and the `config` pill has enough contrast.
+- The `primary` and `faults` badges of a destination do not overlap in a
+  narrow Name column.
 
 ## chart 0.0.10
 

@@ -66,4 +66,4 @@ The unit tests check the focus helpers (`web/src/lib/focus.ts`), the row keys, t
 2. Run [axe-core](https://github.com/dequelabs/axe-core) on each page, in the light theme and in the dark theme, at a desktop width (1440 px) and a phone width (390 px). Also run it with an item detail and an open dropdown.
 3. Push Tab on each page. Make sure that each stop shows the focus ring.
 
-The last review (after 0.0.8) ran axe-core 4 on 18 pages, the item detail and an open dropdown, at both widths and in both themes. It found no problems, also no best-practice problems. A keyboard test of the dropdowns found no problems: ↓ opens, ↓ moves, Enter selects, Space opens, Esc closes, Tab goes to the next control.
+The last review (before 0.1.0) ran axe-core 4 on 18 pages, the Agents page with an open agent, at 1440 px in the dark theme and at 390 px in the light theme. Earlier reviews also covered the item detail and an open dropdown in both themes. It found no problems, also no best-practice problems. A keyboard test of the dropdowns found no problems: ↓ opens, ↓ moves, Enter selects, Space opens, Esc closes, Tab goes to the next control.
