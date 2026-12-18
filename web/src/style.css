@@ -2071,9 +2071,23 @@ tr.spacer td {
     border: 0;
     overflow: auto;
   }
-  .detail-back {
-    display: inline-flex;
-    margin-bottom: var(--sp-3);
+  /* The open detail starts with a thin back row that stays on top while the
+     detail scrolls. It takes the place of the card padding above it. */
+  .detail.open {
+    padding-top: 0;
+  }
+  .detail.open > .detail-back {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    width: calc(100% + 2 * var(--sp-4));
+    margin: 0 calc(-1 * var(--sp-4)) var(--sp-2);
+    padding: var(--sp-2) var(--sp-4);
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--surface-1);
   }
 }
 /* Touch screens: controls at least 40 px high, so a finger hits them. */

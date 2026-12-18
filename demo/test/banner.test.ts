@@ -30,4 +30,8 @@ describe("demo bar", () => {
     expect(bannerHTML(LINUX)).toContain('<span class="osk-demo-more">Changes are not possible here. </span>');
     expect(BANNER_CSS).toMatch(/@media \(max-width: 600px\) \{\s*\.osk-demo-more \{\s*display: none;/);
   });
+
+  it("keeps the bar above the open detail on a narrow screen", () => {
+    expect(BANNER_CSS).toMatch(/@media \(max-width: 1000px\) \{\s*\.detail\.open \{\s*top: 22px;/);
+  });
 });

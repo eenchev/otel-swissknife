@@ -82,4 +82,10 @@ header.top {
   top: 22px;
   height: calc(100vh - 22px);
 }
+/* On a narrow screen the open detail covers the page, but not the bar. */
+@media (max-width: 1000px) {
+  .detail.open {
+    top: 22px;
+  }
+}
 `;

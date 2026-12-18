@@ -32,7 +32,9 @@ describe("responsive layout", () => {
     const m = media("(max-width: 1000px)");
     expect(m).toMatch(/\.split,[^{]*\{[^}]*grid-template-columns: 1fr/);
     expect(m).toMatch(/\.detail\.open \{[^}]*position: fixed;[^}]*inset: 0/);
-    expect(m).toMatch(/\.detail-back \{[^}]*display: inline-flex/);
+    expect(m).toMatch(
+      /\.detail\.open > \.detail-back \{[^}]*display: flex;[^}]*position: sticky;[^}]*top: 0/,
+    );
   });
   it("lets the top bar scroll away and the lenses scroll sideways on phones", () => {
     const m = media("(max-width: 760px)");
