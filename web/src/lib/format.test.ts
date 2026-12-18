@@ -23,6 +23,7 @@ describe("format", () => {
   it("formats sizes in binary units", () => {
     expect(fmtBytes(0)).toBe("0 B");
     expect(fmtBytes(512)).toBe("512 B");
+    expect(fmtBytes(949.825)).toBe("950 B");
     expect(fmtBytes(1536)).toBe("1.5 KiB");
     expect(fmtBytes(5 * 1024 * 1024)).toBe("5.0 MiB");
   });
