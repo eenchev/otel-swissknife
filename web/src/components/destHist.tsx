@@ -9,7 +9,7 @@ type Fmt = (v: number) => string;
 const ROWS: [keyof NonNullable<DestStatus["histograms"]>, string, Fmt][] = [
   ["latency_seconds", "Send latency", (v) => fmtMs(v * 1000)],
   ["payload_bytes", "Payload size", (v) => fmtBytes(v)],
-  ["batch_items", "Items per request", (v) => fmtNum(v)],
+  ["batch_items", "Items per request", (v) => fmtNum(Math.round(v))],
 ];
 
 // Bars draws the share of each bucket; the title gives its range.

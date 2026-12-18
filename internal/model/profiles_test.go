@@ -3,6 +3,7 @@ package model_test
 import (
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 
 	colprofilespb "go.opentelemetry.io/proto/otlp/collector/profiles/v1development"
@@ -144,4 +145,28 @@ func TestProfileBadIndices(t *testing.T) {
 		t.Errorf("self %v", self)
 	}
 	_ = v.Item()
+}
+
+// A stack deeper than MaxFlameDepth ends in one truncated frame, so the
+// walks of the tree stay shallow.
+func TestFlameDepthLimit(t *testing.T) {
+	frames := make([]string, 3*model.MaxFlameDepth)
+	for i := range frames {
+		frames[i] = "f" + strconv.Itoa(i)
+	}
+	req := testutil.Profiles("api", "cpu/nanoseconds", 1, testutil.Stack{Frames: frames, Value: 5})
+	root := &model.FlameNode{Name: "total"}
+	model.WalkProfiles(req, func(v *model.View) { v.AddStacks(root) })
+	out := root.Flatten()
+	if len(out) != model.MaxFlameDepth+1 {
+		t.Fatalf("%d frames, want %d", len(out), model.MaxFlameDepth+1)
+	}
+	last := out[len(out)-1]
+	if last.Name != model.TruncatedFrame || last.Self != 5 || last.Depth != model.MaxFlameDepth {
+		t.Errorf("last frame %+v", last)
+	}
+	// The outermost frame is the last of the leaf-first list.
+	if out[1].Name != frames[len(frames)-1] {
+		t.Errorf("first frame %q", out[1].Name)
+	}
 }

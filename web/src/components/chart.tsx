@@ -3,7 +3,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import { fmtNum } from "../lib/format";
+import { fmtAxis, fmtNum } from "../lib/format";
 import type { ChartEvent, HistoryPoint } from "../lib/types";
 
 function niceMax(v: number): number {
@@ -139,7 +139,7 @@ function Axes(props: {
   fmt: ((v: number) => string) | undefined;
 }): JSX.Element {
   const { g, h, span } = props;
-  const fmt = props.fmt ?? ((v: number) => fmtNum(v));
+  const fmt = props.fmt ?? fmtAxis;
   return (
     <>
       {[0, 0.5, 1].map((f) => {

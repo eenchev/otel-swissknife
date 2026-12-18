@@ -216,7 +216,7 @@ function bytesView(d: SignalDetail): ChartView {
     stats: (
       <>
         <Stat label="throughput now" value={fmtBytes(d.bytes_per_sec) + "/s"} sub="uncompressed" />
-        <Stat label="peak/s" value={fmtBytes(st.peak)} sub={clock(st.peakAt)} />
+        <Stat label="peak" value={fmtBytes(st.peak) + "/s"} sub={clock(st.peakAt)} />
         <Stat
           label={"size per " + singular(d.item_noun)}
           value={size(per(t.bytes, t.items))}

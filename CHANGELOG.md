@@ -50,6 +50,17 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 - The demo bar shows ⌘K on macOS and Ctrl+K on other systems, and no key
   hint on touch screens.
 
+### Fixed
+
+- Security: the flame graph stops a stack at 1024 frames. The frames of
+  a deeper stack end in one `(truncated)` frame. Before, one sample with
+  a very deep stack could stop the proxy or the browser.
+- `GET /api/v1/profiles/flame?seq=` of an item that is not in the buffer
+  answers 404 with `item not in buffer (evicted?)`.
+- The axis of a rate chart shows `2.5`, not `2.50`. A latency under
+  0.1 ms shows as `< 0.1 ms`, not `0.0 ms`. The items per request of a
+  destination are whole numbers. The Breakdown peak shows its unit (`/s`).
+
 ## chart 0.0.7
 
 ### What changed for you
