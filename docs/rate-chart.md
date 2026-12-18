@@ -6,10 +6,13 @@ Each signal page has one rate chart of the last 5 minutes. The chart shows the f
 
 | View | Main line | Other lines | Key numbers |
 |---|---|---|---|
-| **Items**, **Insights** and the views of one signal | Items per second | `errors/s` (traces and logs), `dropped/s` | now, peak/s, error %, failed % |
+| **Items**, **Insights**, **Tail sampling** | Items per second | `errors/s` (traces and logs), `dropped/s` | now, peak/s, error %, failed % |
 | **Requests** | `requests/s` | `rejected/s`: the requests that the proxy refused | requests/s now, peak/s, items per request, p95 latency, failed % |
 | **Breakdown** | `bytes/s` (uncompressed) | None | throughput now, peak/s, size per item, size per request |
-| **Flame graph** (profiles) | `profiles/s` | None | profiles/s now, peak/s, profiles received, requests |
+| **Span metrics** (traces) | `p50`: the median span duration of each second | `p95`, `p99` | p50, p95 and p99 of all spans of the window, slowest second (highest p99) |
+| **Flame graph** (profiles) | `samples/s`: the samples in the profiles | None | samples/s now, peak/s, samples per profile, samples in the window |
+
+The **Span metrics** and **Flame graph** charts do not show the items again, because the **Insights** chart shows them. The span duration is the "D" of the RED metrics: **Insights** shows the calls and the errors. The samples tell how much stack data the flame graph gets: one profile can have one sample or thousands.
 
 The title of the chart tells what the chart shows, for example **Requests, last 5 minutes**.
 
@@ -55,6 +58,8 @@ On a narrow screen, the numbers go below the chart.
 
 - Each `history` point has `rejected` (requests) and `failed` (items), with `items`, `errors`, `requests` and `bytes`.
 - `events` has the marks of the window: `t` (Unix seconds), `kind` and `text`.
+- Traces: each `history` point has `duration_p50_ms`, `duration_p95_ms` and `duration_p99_ms`, the span duration percentiles of that second. `span_duration` has `p50_ms`, `p95_ms` and `p99_ms` of all spans of the window. The values are estimates from duration buckets (0.5 ms to 60 s). They are not there when there are no spans.
+- Profiles: each `history` point has `samples`, the samples in the profiles of that second.
 - `latency_p95_ms` is the p95 send latency. It is not there when the proxy sent nothing in the window.
 - `destinations` has one entry for each destination that got items in the window: `name`, `items` (sent to it) and `failed` (failed or rejected). The failed % of a destination is `failed / items`. The total is the sum of `failed` divided by the sum of `items`.
 
