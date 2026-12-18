@@ -148,7 +148,7 @@ export function App(): JSX.Element {
             ☰
           </button>
           <a class="brand" href="#/overview">
-            <img src="/logo.svg" alt="" width="25" height="20" />
+            <img src="/logo.svg" alt="" width="24" height="24" />
             OTEL SwissKnife
           </a>
           <SignalChips signal={signal} tab={tab} active={isSignal(page)} />

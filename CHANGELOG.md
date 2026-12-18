@@ -9,6 +9,9 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ### What changed for you
 
+- A new logo: a pocket knife with a blade, a screwdriver and an awl open
+  from one end. It is in the browser tab, the UI header, the README and
+  the Helm chart icon.
 - The Profiles page has a **Flame graph** view, as in the Grafana profiles
   explorer: a top functions table, a flame graph, both side by side, and a
   sandwich view of the callers and callees of one function. Click a frame
