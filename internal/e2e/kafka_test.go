@@ -261,7 +261,9 @@ func TestKafkaTopicAll(t *testing.T) {
 	if err := consumer.recv.ApplyKafka(rc); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "spans, the metric and the rejected message", func() bool {
+	// A topic that is not in the first metadata answer is found at the
+	// next refresh, so wait longer than one refresh.
+	eventuallyWithin(t, 2*regexRefreshForTest, "spans, the metric and the rejected message", func() bool {
 		return consumer.p.Stats.Get(model.Traces).Summary().Items == 2 &&
 			consumer.p.Stats.Get(model.Metrics).Summary().Items == 1 &&
 			consumer.p.Stats.Get(model.Traces).Summary().Rejected == 1
