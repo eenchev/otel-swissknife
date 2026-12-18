@@ -21,6 +21,17 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 - `GET /api/v1/stats/{signal}` and the MCP tool `get_signal_stats` have the
   new values: `duration_p*_ms` and `samples` on each history point, and
   `span_duration` for the window.
+- The dropdowns of the UI are styled menus, in the theme of the UI, in
+  place of the menus of the browser. The arrow keys, Home, End, Enter and
+  Esc operate them ([docs/accessibility.md](docs/accessibility.md)).
+- The ⓘ help popup has a **Docs** bar at the bottom that opens its doc.
+- The corner actions of the panels are grey icon and label buttons.
+- Small UI fixes: bold labels on the stat tiles, a grey line under the
+  sidebar section titles, a steady filter bar in **Data flow**, an aligned
+  **Span metrics** form, aligned Overview signal cards on narrow screens,
+  and a zoom hint and a narrow **Both** layout in the flame graph.
+- The demo shows the flame graph of each profile in the item detail, and
+  its traffic comes in waves.
 
 ## chart 0.0.8
 
