@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { BANNER_CSS, bannerHTML, isMacAgent } from "../src/banner";
+
+const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15";
+const WIN = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36";
+const LINUX = "Mozilla/5.0 (X11; Linux x86_64) Chrome/140.0 Safari/537.36";
+
+describe("demo bar", () => {
+  it("tells if the visitor is on macOS", () => {
+    expect(isMacAgent(MAC)).toBe(true);
+    expect(isMacAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBe(true);
+    expect(isMacAgent(WIN)).toBe(false);
+    expect(isMacAgent(LINUX)).toBe(false);
+    expect(isMacAgent("")).toBe(false);
+  });
+
+  it("shows only the shortcut of the system of the visitor", () => {
+    expect(bannerHTML(MAC)).toContain("Push ⌘K to find a page.");
+    expect(bannerHTML(MAC)).not.toContain("Ctrl");
+    expect(bannerHTML(WIN)).toContain("Push Ctrl+K to find a page.");
+    expect(bannerHTML(WIN)).not.toContain("⌘");
+  });
+
+  it("hides the shortcut on touch devices", () => {
+    expect(bannerHTML(LINUX)).toContain('<span class="osk-demo-key">');
+    expect(BANNER_CSS).toMatch(/@media \(hover: none\) and \(pointer: coarse\) \{\s*\.osk-demo-key \{\s*display: none;/);
+  });
+});

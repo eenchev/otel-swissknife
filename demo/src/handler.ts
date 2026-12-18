@@ -11,8 +11,8 @@ import { type Manifest, detokenize, frameAt, requestKey } from "./snapshot";
 export interface Deps {
   /** Gets a static asset of the demo by its path. */
   asset(path: string): Promise<Response>;
-  /** Adds the demo bar to an HTML page. */
-  addBanner(response: Response): Response;
+  /** Adds the demo bar to an HTML page, for the User-Agent of the visitor. */
+  addBanner(response: Response, userAgent: string): Response;
   /** The time now, in Unix milliseconds. */
   now(): number;
 }
@@ -149,5 +149,5 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     (m) => m.csp,
     () => STRICT_CSP,
   );
-  return secured(deps.addBanner(res), true, csp);
+  return secured(deps.addBanner(res, request.headers.get("User-Agent") ?? ""), true, csp);
 }
