@@ -21,6 +21,8 @@ The editor shows these parts in different colors:
 - Numbers and durations, for example `10s`.
 - Keywords: `true`, `false`, `null`, and the OTTL words `where`, `and`, `or`, `not` and `nil`.
 - OTTL function names, for example `set` and `IsMatch`.
+- OTTL paths, for example `span.name` and `attributes`. They have the key color.
+- OTTL enums, for example `SEVERITY_NUMBER_INFO`. They have the number color.
 - Operators and punctuation.
 - Comments (`# ...`).
 - References: `${env:NAME}` and `${file:/path}` in YAML, and Composer placeholders such as `{{trace_id}}`.

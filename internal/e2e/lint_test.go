@@ -39,6 +39,17 @@ func TestLintAPI(t *testing.T) {
 	if len(out.Diagnostics) != 1 || out.Diagnostics[0].Index != 2 || strings.Contains(out.Diagnostics[0].Message, "unable to parse") {
 		t.Errorf("ottl %+v", out)
 	}
+	code, body = postJSON(t, base+"/lint/ottl", map[string]any{
+		"type": "filter", "signal": "traces", "context": "span", "exprs": []string{"true", `name == "a"`, `name == "a"`},
+	})
+	out.Diagnostics = nil
+	if err := json.Unmarshal(body, &out); err != nil || code != http.StatusOK {
+		t.Fatalf("ottl warnings: %d %s", code, body)
+	}
+	if len(out.Diagnostics) != 2 || out.Diagnostics[0].Severity != "warning" || out.Diagnostics[1].Index != 2 ||
+		!strings.Contains(out.Diagnostics[1].Message, "line 2") {
+		t.Errorf("ottl warnings %+v", out)
+	}
 	if code, _ := postJSON(t, base+"/lint/ottl", map[string]any{"exprs": make([]string, 1001)}); code != http.StatusBadRequest {
 		t.Errorf("many: %d", code)
 	}

@@ -54,11 +54,26 @@ describe("tokenize", () => {
   it("colors OTTL functions, keywords, strings and operators", () => {
     expect(kinds("ottl", 'set(span.name, "x") where span.status.code == 2')).toEqual([
       "fn:set",
+      "key:span.name",
       'str:"x"',
       "kw:where",
+      "key:span.status.code",
       "op:==",
       "num:2",
     ]);
+    expect(
+      kinds("ottl", 'attributes["k"] != nil and severity_number < SEVERITY_NUMBER_INFO'),
+    ).toEqual([
+      "key:attributes",
+      'str:"k"',
+      "op:!=",
+      "kw:nil",
+      "kw:and",
+      "key:severity_number",
+      "op:<",
+      "num:SEVERITY_NUMBER_INFO",
+    ]);
+    expect(kinds("ottl", "nothing")).toEqual(["key:nothing"]);
     expect(kinds("ottl", "# note")).toEqual(["com:# note"]);
   });
   it("keeps all the text of a line", () => {
