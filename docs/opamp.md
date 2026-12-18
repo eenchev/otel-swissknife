@@ -17,7 +17,9 @@ The proxy can also manage an agent:
 
 The proxy refuses the two calls for an agent without the capability (HTTP 409). For an agent without `AcceptsRemoteConfig`, the page shows no config editor and no **Apply**.
 
-Before the proxy sends a config, it lints it with the [Collector config lint](collector-lint.md). If the lint finds an error, the proxy does not send the config (HTTP 422, with the errors). Warnings do not stop the send. This applies to the UI, the API and the MCP tool `set_opamp_remote_config`. The OpAMP server uses the `server` package of [opamp-go](https://github.com/open-telemetry/opamp-go).
+Before the proxy sends a config, it lints it with the [Collector config lint](collector-lint.md). If the lint finds an error, the proxy does not send the config (HTTP 422, with the errors). Warnings do not stop the send. This applies to the UI, the API and the MCP tool `set_opamp_remote_config`.
+
+Env refs such as `${env:BACKEND}` or `${BACKEND}` are for the agent: the agent reads them from its own environment when it loads the config. The proxy sends them as they are. It does not expand them from its own environment, and the lint does not check if they are set. The proxy cannot know the environment of the agent. The OpAMP server uses the `server` package of [opamp-go](https://github.com/open-telemetry/opamp-go).
 
 ## Turn on the server
 

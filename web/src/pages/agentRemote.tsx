@@ -125,7 +125,11 @@ export function RemoteConfig(props: { a: OpAMPAgent; reload: () => void }): JSX.
       <RemoteStatus a={a} />
       {a.accepts_remote_config ? (
         <>
-          <div class="hint">The agent replaces its config with this text. {counts(lint.marks)}</div>
+          <div class="hint">
+            The agent replaces its config with this text. Env refs such as{" "}
+            <span class="mono">{"${env:VAR}"}</span> stay as they are: the agent reads them from its
+            own environment. {counts(lint.marks)}
+          </div>
           <LintEditor
             lang="yaml"
             value={text}

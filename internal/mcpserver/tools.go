@@ -538,10 +538,9 @@ var writeTools = []tool{
 	{
 		name: "set_opamp_remote_config", title: "Send a remote config to an OpAMP agent", write: true,
 		destructive: true, network: true, method: http.MethodPut, path: "/opamp/agents/{id}/config",
-		desc: "Send a config (YAML) to an OpAMP agent. The agent replaces its config with it, thus a bad " +
-			"config can stop its pipelines. Only for agents with accepts_remote_config. The agent reports the " +
-			"status (applying, applied or failed) in remote_config_status. The proxy lints the config first " +
-			"(as lint_collector_config does) and refuses a config with lint errors; warnings do not stop it.",
+		desc: "Send a config (YAML) to an OpAMP agent with accepts_remote_config. The agent replaces its " +
+			"config with it. The proxy refuses a config with lint errors (see lint_collector_config). Env refs " +
+			"such as ${env:VAR} go to the agent as they are. The status is in remote_config_status.",
 		params: []param{
 			idParam("The instance id of the agent."),
 			{name: "config", typ: tString, in: inBody, required: true, desc: "The full config (YAML)."},
