@@ -374,6 +374,45 @@ main {
     grid-template-columns: 1fr;
   }
 }
+/* The stats of one signal card: each label stays on one line, so all values align.
+   The columns take the width of their content. A narrow card uses smaller text. */
+.signal-card {
+  container-type: inline-size;
+}
+.signal-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, auto));
+  justify-content: space-between;
+  column-gap: 8px;
+}
+.signal-stats .label {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.signal-stats .value {
+  font-size: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@container (max-width: 260px) {
+  .signal-stats .label {
+    font-size: 11px;
+  }
+  .signal-stats .value {
+    font-size: 17px;
+  }
+}
+@container (max-width: 200px) {
+  .signal-stats .label {
+    font-size: 10px;
+  }
+  .signal-stats .value {
+    font-size: 15px;
+  }
+}
 /* Cards of the same width and height, in rows. The title and the state stay on one
    line: a long title wraps, the state stays at the top right. */
 .card-grid {
@@ -964,6 +1003,10 @@ label.check {
 }
 .tooltip b {
   font-variant-numeric: tabular-nums;
+}
+/* The time on the same line as the value has a gap before it. */
+.tooltip > b + .tip-time {
+  margin-left: var(--sp-2);
 }
 
 /* The item list, a handle, and the detail pane. Drag the handle to resize. */
