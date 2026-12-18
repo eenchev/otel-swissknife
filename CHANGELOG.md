@@ -5,6 +5,21 @@ Each release's GitHub Release description is its section here
 sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 `## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased
 
+## Unreleased
+
+### New
+
+- The OTTL editors of the Transforms and the Composer steps color paths
+  (`span.name`) and enums (`SEVERITY_NUMBER_INFO`).
+- The OTTL check gives yellow warnings: a filter condition `true` (it drops
+  every item), and a line that repeats an earlier line.
+
+### Fixed
+
+- When the OTTL check cannot run, for example in the recorded demo, a note
+  under the editor tells why. Before, the editor showed no underlines and no
+  reason.
+
 ## chart 0.0.6
 
 ### What changed for you

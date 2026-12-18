@@ -107,7 +107,7 @@ export function StepCard(props: StepProps): JSX.Element {
   const { p, status: st, contexts, onChange } = props;
   const filter = p.type === "filter";
   const text = (filter ? p.conditions : p.statements) ?? [];
-  const marks = useOTTLLint(p.type, p.signal, p.context ?? contexts[0] ?? "", text);
+  const [marks, lintErr] = useOTTLLint(p.type, p.signal, p.context ?? contexts[0] ?? "", text);
   return (
     <div class="card">
       <StepHead {...props} />
@@ -155,6 +155,7 @@ export function StepCard(props: StepProps): JSX.Element {
           }}
         />
       </label>
+      {lintErr && <div class="hint">The OTTL check did not run: {lintErr}</div>}
       <Examples
         type={p.type}
         add={(line) => {

@@ -65,6 +65,24 @@ describe("ComposerSteps", () => {
     expect(set).toHaveBeenLastCalledWith([]);
   });
 
+  it("tells when the OTTL check cannot run", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url.includes("/lint/ottl")
+            ? new Response(JSON.stringify({ error: "recorded demo" }), { status: 403 })
+            : new Response(JSON.stringify(live)),
+        ),
+      ),
+    );
+    const steps: Processor[] = [{ name: "a", type: "filter", signal: "traces", conditions: ["x"] }];
+    render(<ComposerSteps steps={steps} setSteps={vi.fn()} signal="traces" direct={true} />);
+    expect(
+      await screen.findByText(/The OTTL check did not run: recorded demo/, {}, { timeout: 2000 }),
+    ).toBeTruthy();
+  });
+
   it("tells that the proxy route uses the live steps", () => {
     render(<ComposerSteps steps={[]} setSteps={vi.fn()} signal="traces" direct={false} />);
     expect(screen.getByText(/proxy route uses the live steps/)).toBeTruthy();
