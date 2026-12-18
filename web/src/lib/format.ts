@@ -39,7 +39,8 @@ export function fmtBytes(bytes: number | undefined): string {
     n /= 1024;
     i++;
   }
-  return (i === 0 ? String(n) : n.toFixed(1)) + " " + (units[i] ?? "");
+  // Whole bytes: an estimated percentile can be a fraction of a byte.
+  return (i === 0 ? String(Math.round(n)) : n.toFixed(1)) + " " + (units[i] ?? "");
 }
 
 export function fmtTime(t: string | undefined): string {

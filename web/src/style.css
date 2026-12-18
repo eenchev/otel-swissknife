@@ -1332,6 +1332,14 @@ details.sec > summary .count {
   color: var(--warn);
   font-size: var(--fs);
 }
+/* A link in a sentence is underlined, so it does not need colour alone. */
+.banner a {
+  color: inherit;
+  text-decoration: underline;
+}
+.small > a {
+  text-decoration: underline;
+}
 .banner.error {
   background: var(--bad-bg);
   color: var(--bad);
