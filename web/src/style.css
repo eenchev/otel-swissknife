@@ -274,10 +274,12 @@ header.top .brand {
   background: var(--surface-2);
   color: var(--text-primary);
 }
+/* The chosen signal: accent text and an accent line under it, as the sidebar marks its page. */
 .chip-link.on {
   background: var(--surface-2);
-  color: var(--text-primary);
+  color: var(--accent);
   font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 /* Insights: the lenses on the left, the chosen lens on the right. */
 .insights {
@@ -679,7 +681,8 @@ tr.clickable:focus-visible {
 .skip-link:focus {
   top: var(--sp-2);
 }
-label.field {
+label.field,
+.check-field {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -691,6 +694,12 @@ label.check {
   gap: 6px;
   align-items: center;
   font-size: var(--fs);
+}
+/* A checkbox in a form grid: a label on top, the box at the height of an input. */
+.check-field > label.check {
+  flex: 1;
+  max-height: 34px;
+  color: var(--text-primary);
 }
 .form-grid {
   display: grid;
