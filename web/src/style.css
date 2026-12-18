@@ -1644,6 +1644,39 @@ tr.spacer td {
     box-shadow: inset 0 -2px 0 var(--accent);
   }
 }
+/* Data flow card: the hint fills the free space next to the title. */
+.map-head .hint {
+  flex: 1;
+}
+.map-filters {
+  display: flex;
+  gap: var(--sp-2);
+}
+/* Phones: title and Clear on row 1, the filters share row 2, the hint is
+   on row 3. A wide table scrolls in its card. */
+@media (max-width: 760px) {
+  .map-head h2 {
+    flex: 1;
+  }
+  .map-filters {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .map-filters select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .map-head .hint {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .card.flush {
+    overflow-x: auto;
+  }
+  .card.flush .pill {
+    white-space: nowrap;
+  }
+}
 /* One column (see .split): the open detail covers the screen. */
 @media (max-width: 1000px) {
   .split > .detail:not(.open) {
