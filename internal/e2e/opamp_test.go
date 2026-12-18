@@ -104,6 +104,13 @@ func getAgent(t *testing.T, url string) opamp.Agent {
 	return a
 }
 
+// pipe is a valid Collector config with one traces pipeline from the otlp
+// receiver to the exporter exp.
+func pipe(exp string) string {
+	return "receivers:\n  otlp:\n    protocols:\n      grpc: {}\nexporters:\n  " + exp + ": {}\n" +
+		"service:\n  pipelines:\n    traces:\n      receivers: [otlp]\n      exporters: [" + exp + "]\n"
+}
+
 // A Collector connects over OpAMP; the API and MCP show it, send it a
 // remote config and restart it.
 func TestOpAMP(t *testing.T) {
@@ -134,7 +141,12 @@ func TestOpAMP(t *testing.T) {
 		return len(a.EffectiveConfig) == 1 && strings.Contains(a.EffectiveConfig[0].Body, "debug")
 	})
 
+	// A config with lint errors does not leave the proxy.
 	code, body := putJSON(t, base+"/"+id+"/config", map[string]string{"config": "exporters:\n  nop: {}\n"})
+	if code != http.StatusUnprocessableEntity || !strings.Contains(string(body), "no service section") {
+		t.Fatalf("PUT a bad config: %d %s", code, body)
+	}
+	code, body = putJSON(t, base+"/"+id+"/config", map[string]string{"config": pipe("nop")})
 	if code != http.StatusOK {
 		t.Fatalf("PUT config: %d %s", code, body)
 	}
@@ -173,14 +185,18 @@ func TestOpAMP(t *testing.T) {
 		!strings.Contains(text, "nop") {
 		t.Errorf("get_opamp_agent: %v %s", isErr, text)
 	}
+	if text, isErr := callText(t, cs, "set_opamp_remote_config",
+		map[string]any{"id": id, "config": "exporters:\n  otlp: {}\n"}); !isErr || !strings.Contains(text, "lint") {
+		t.Errorf("set_opamp_remote_config with lint errors: %v %s", isErr, text)
+	}
 	if _, isErr := callText(t, cs, "set_opamp_remote_config",
-		map[string]any{"id": id, "config": "exporters:\n  otlp: {}\n"}); isErr {
+		map[string]any{"id": id, "config": pipe("debug")}); isErr {
 		t.Error("set_opamp_remote_config")
 	}
 	eventually(t, "the MCP config arrives", func() bool {
 		col.mu.Lock()
 		defer col.mu.Unlock()
-		return strings.Contains(col.config, "otlp")
+		return strings.Contains(col.config, "[debug]")
 	})
 	if _, isErr := callText(t, cs, "restart_opamp_agent", map[string]any{"id": id}); isErr {
 		t.Error("restart_opamp_agent")

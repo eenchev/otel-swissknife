@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { OpAMPAgent } from "../lib/opampTypes";
-import { remoteState, remoteText } from "./agentRemote";
+import type { Mark } from "../components/lintEditor";
+import { applyBlock, remoteState, remoteText } from "./agentRemote";
 import { Agents, OpAMPCard, caps, healthPill } from "./agents";
 
 const agent: OpAMPAgent = {
@@ -75,7 +76,11 @@ describe("Agents", () => {
     expect(screen.getByText(/1 components, 1 with an error/)).toBeTruthy();
     expect(screen.getByLabelText("Effective config").textContent).toContain("debug");
     expect(screen.getByText(/1 connected/)).toBeTruthy();
-    fireEvent.click(screen.getByText("Apply"));
+    const apply = screen.getByText<HTMLButtonElement>("Apply");
+    await vi.waitFor(() => {
+      expect(apply.disabled).toBe(false);
+    });
+    fireEvent.click(apply);
     fireEvent.click(screen.getByText("Restart"));
     await vi.waitFor(() => {
       expect(calls.some((c) => c.url.endsWith("/restart") && c.init?.method === "POST")).toBe(true);
@@ -140,6 +145,20 @@ describe("Agents", () => {
     stub(() => ({ enabled: false, agents: [] }));
     render(<Agents live={false} />);
     expect(await screen.findByText(/The OpAMP server is off/)).toBeTruthy();
+  });
+
+  it("turns Apply off while the lint runs and while it has errors", () => {
+    const err: Mark = { severity: "error", message: "x", line: 1, col: 1, end_col: 2 };
+    const warn: Mark = { ...err, severity: "warning" };
+    expect(applyBlock(agent, "a", { marks: [], of: null })).toBe("Checking the config…");
+    expect(applyBlock(agent, "a", { marks: [], of: "b" })).toBe("Checking the config…");
+    expect(applyBlock(agent, "a", { marks: [err, warn], of: "a" })).toContain(
+      "Fix the lint errors",
+    );
+    expect(applyBlock(agent, "a", { marks: [warn], of: "a" })).toBeNull();
+    expect(applyBlock({ ...agent, connected: false }, "a", { marks: [], of: "a" })).toContain(
+      "offline",
+    );
   });
 
   it("names the health and the remote config status", () => {

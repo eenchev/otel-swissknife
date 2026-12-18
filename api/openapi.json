@@ -7951,7 +7951,7 @@
             "description": "An error"
           }
         },
-        "summary": "Send a remote config (YAML) to an OpAMP agent that accepts it"
+        "summary": "Send a remote config (YAML) to an OpAMP agent that accepts it. A config with Collector lint errors gets 422"
       }
     },
     "/api/v1/opamp/agents/{id}/restart": {

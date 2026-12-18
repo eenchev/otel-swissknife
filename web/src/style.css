@@ -1493,6 +1493,11 @@ pre.diff .del {
 .code-tools {
   margin-top: -4px;
 }
+/* The page actions in the Format row: on the right, also when they wrap. */
+.code-actions {
+  margin-left: auto;
+  justify-content: flex-end;
+}
 .tk-key {
   color: var(--tk-key);
 }

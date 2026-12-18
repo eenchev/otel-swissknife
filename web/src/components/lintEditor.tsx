@@ -1,7 +1,7 @@
 // A code textarea that underlines findings: red for errors, yellow for
 // deprecated syntax, with the message on hover and a list below. With a
 // lang it also colors the syntax and has a Format button (Shift+Alt+F).
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { formatCode } from "../lib/codeFormat";
 import type { Lang } from "../lib/highlight";
@@ -161,9 +161,14 @@ function useFormat(
   ];
 }
 
-// FormatBar has the Format button, an optional Copy button and the error of
-// the last format.
-function FormatBar(props: { onFormat: () => void; error: string; copy?: string }): JSX.Element {
+// FormatBar has the Format button, an optional Copy button, the error of
+// the last format and, on the right, the actions of the page (such as Apply).
+function FormatBar(props: {
+  onFormat: () => void;
+  error: string;
+  copy?: string;
+  actions?: ComponentChildren;
+}): JSX.Element {
   return (
     <div class="inline code-tools">
       <button title="Shift+Alt+F" onClick={props.onFormat}>
@@ -172,6 +177,19 @@ function FormatBar(props: { onFormat: () => void; error: string; copy?: string }
       <span class="hint">Shift+Alt+F</span>
       {props.copy !== undefined && <CopyButton text={props.copy} />}
       {props.error && <span class="bad-text">{props.error}</span>}
+      {props.actions && <span class="inline code-actions">{props.actions}</span>}
+    </div>
+  );
+}
+
+// TipBox is the message of the mark under the mouse.
+function TipBox({ tip }: { tip: Tip }): JSX.Element {
+  return (
+    <div
+      class={"lint-tip " + tip.m.severity}
+      style={{ left: `${String(tip.x + 12)}px`, top: `${String(tip.y + 16)}px` }}
+    >
+      {tip.m.message}
     </div>
   );
 }
@@ -186,6 +204,7 @@ export function LintEditor(props: {
   placeholder?: string;
   label?: string;
   copy?: boolean; // shows a Copy button next to Format
+  actions?: ComponentChildren; // in the Format row, on the right
 }): JSX.Element {
   const marks = props.marks ?? [];
   const { lang } = props;
@@ -235,17 +254,15 @@ export function LintEditor(props: {
           }}
         />
         <Overlay text={props.value} marks={marks} top={scroll.top} left={scroll.left} />
-        {tip && (
-          <div
-            class={"lint-tip " + tip.m.severity}
-            style={{ left: `${String(tip.x + 12)}px`, top: `${String(tip.y + 16)}px` }}
-          >
-            {tip.m.message}
-          </div>
-        )}
+        {tip && <TipBox tip={tip} />}
       </div>
       {lang && (
-        <FormatBar onFormat={format} error={fmtErr} copy={props.copy ? props.value : undefined} />
+        <FormatBar
+          onFormat={format}
+          error={fmtErr}
+          copy={props.copy ? props.value : undefined}
+          actions={props.actions}
+        />
       )}
       {props.list !== false && <LintList marks={marks} onPick={pick} />}
     </div>

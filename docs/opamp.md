@@ -15,7 +15,9 @@ The proxy can also manage an agent:
 - **Apply** sends a new config (YAML) to the agent. The agent must have the capability `AcceptsRemoteConfig`.
 - **Restart** tells the agent to restart. The agent must have the capability `AcceptsRestartCommand`.
 
-The proxy refuses the two calls for an agent without the capability (HTTP 409). The OpAMP server uses the `server` package of [opamp-go](https://github.com/open-telemetry/opamp-go).
+The proxy refuses the two calls for an agent without the capability (HTTP 409). For an agent without `AcceptsRemoteConfig`, the page shows no config editor and no **Apply**.
+
+Before the proxy sends a config, it lints it with the [Collector config lint](collector-lint.md). If the lint finds an error, the proxy does not send the config (HTTP 422, with the errors). Warnings do not stop the send. This applies to the UI, the API and the MCP tool `set_opamp_remote_config`. The OpAMP server uses the `server` package of [opamp-go](https://github.com/open-telemetry/opamp-go).
 
 ## Turn on the server
 
@@ -107,7 +109,7 @@ The example `examples/opamp/supervisor.yaml` is a full supervisor config. We tes
 1. Open **Agents**. The list shows each agent with a health pill, the name, the version, the host, the last message time and the capabilities of the agent. The Capabilities column shows one pill for each thing that the agent can take: `config` (blue) and `restart` (yellow). An agent that can take neither shows a grey `reports` pill. The full capability list shows when you hover on the column. On a phone, the list shows only the health, the name and the last message time.
 2. Click an agent to open its details. On a narrow screen, the details cover the list. Click **Back to the list** to close them.
 3. To change the config, edit the text in **Remote config**. The editor underlines Collector config problems, as on the **Collector** page (see [collector config lint](collector-lint.md)).
-4. Click **Apply**. The status changes to `applying`, then to `applied` or `failed`. For `failed`, a red box shows the error of the agent.
+4. Click **Apply**. **Apply** is off while the lint runs and while the config has lint errors. The hint next to it tells why. The status changes to `applying`, then to `applied` or `failed`. For `failed`, a red box shows the error of the agent.
 5. To restart the agent, click **Restart** next to the health pill at the top of the detail. The page shows the time when it sent the restart, or that the restart waits for the next poll.
 
 **Apply** and **Restart** are off while the agent is offline.
