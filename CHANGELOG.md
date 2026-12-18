@@ -3,9 +3,21 @@
 Each release's GitHub Release description is its section here
 ([docs/RELEASING.md](docs/RELEASING.md#release-notes)). The application's
 sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
-`## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased
+`## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased`.
 
 ## Unreleased
+
+### What changed for you
+
+- The Profiles page has a **Flame graph** view, as in the Grafana profiles
+  explorer: a top functions table, a flame graph, both side by side, and a
+  sandwich view of the callers and callees of one function. Click a frame
+  to zoom, and search to highlight functions. The item detail of a profile
+  has a **Flame graph** view of only that profile. The view replaces the
+  **Functions** view.
+- The API has `GET /api/v1/profiles/flame` and the MCP server has
+  `get_profile_flame`. See [docs/profiles.md](docs/profiles.md).
+- `otlpgen -signals profiles` sends deeper, more real stacks.
 
 ## chart 0.0.7
 

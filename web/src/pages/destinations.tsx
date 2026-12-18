@@ -5,24 +5,14 @@ import { ConnTestResult, useConnTest } from "../components/connTest";
 import { DestHistTable } from "../components/destHist";
 import { More } from "../components/popover";
 import { DestTable } from "../components/tables";
-import { ErrorBanner, Loading, Seg } from "../components/ui";
+import { ErrorBanner, Loading } from "../components/ui";
 import { api, message } from "../lib/api";
 import { usePoll } from "../lib/hooks";
 import type { DestConfig, DestStatus } from "../lib/types";
 import { DestBatches } from "./destBatches";
 import { DestForm } from "./destForm";
+import { type Mode, ResponseMode } from "./responseMode";
 import { UnsavedBanner } from "./settings";
-
-const MODES = [
-  ["primary", "primary"],
-  ["async", "async"],
-] as const;
-
-const MODE_HINT: Record<string, string> = {
-  primary:
-    "Clients wait for the primary destination and get its answer (errors, partial success, back-pressure). Other destinations get a copy in the background.",
-  async: "Clients get OK as soon as the request is queued. Backend errors are only visible here.",
-};
 
 // Actions are the row actions of a destination: Edit, and a "⋯" menu for
 // the rest, so that the row never wraps.
@@ -71,28 +61,10 @@ export function Actions(props: {
   );
 }
 
-function ModeCard({
-  mode,
-  onChange,
-}: {
-  mode: string;
-  onChange: (m: string) => void;
-}): JSX.Element {
-  return (
-    <div class="card">
-      <div class="spread">
-        <div>
-          <h3>Response to clients</h3>
-          <div class="hint">{MODE_HINT[mode]}</div>
-        </div>
-        <Seg options={MODES} value={mode} onChange={onChange} />
-      </div>
-    </div>
-  );
-}
-
 function DestCard(props: {
   dests: DestStatus[];
+  mode: Mode;
+  onMode: (m: Mode) => void;
   onAdd: () => void;
   actions: (d: DestStatus) => JSX.Element;
 }): JSX.Element {
@@ -100,9 +72,12 @@ function DestCard(props: {
     <div class="card flush">
       <div class="head">
         <h2>Destinations</h2>
-        <button class="primary" onClick={props.onAdd}>
-          + Add black hole
-        </button>
+        <span class="inline">
+          <ResponseMode mode={props.mode} onChange={props.onMode} />
+          <button class="primary" onClick={props.onAdd}>
+            + Add black hole
+          </button>
+        </span>
       </div>
       <DestTable dests={props.dests} actions={props.actions} />
     </div>
@@ -134,14 +109,12 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
       <ErrorBanner text={err} />
       <ErrorBanner text={msg} />
       <UnsavedBanner live={live} />
-      <ModeCard
-        mode={data.mode}
-        onChange={(m) => {
-          run(() => api("/settings", { method: "PUT", body: { response_mode: m } }));
-        }}
-      />
       <DestCard
         dests={data.destinations}
+        mode={data.mode}
+        onMode={(m) => {
+          run(() => api("/settings", { method: "PUT", body: { response_mode: m } }));
+        }}
         onAdd={() => {
           setEditing("new");
         }}

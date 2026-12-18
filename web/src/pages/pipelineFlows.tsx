@@ -84,23 +84,24 @@ export function SignalSelect(props: { value: string; set: (s: string) => void })
   );
 }
 
-// ColumnFilter picks a column and one of its values, to filter the flows.
+// ColumnFilter picks a role (a column) and one of its values, to filter the flows.
 export function ColumnFilter(props: {
   flows: MapFlow[];
-  col: FlowColumn;
+  col: FlowColumn | "";
   value: string;
-  set: (col: FlowColumn, value: string) => void;
+  set: (col: FlowColumn | "", value: string) => void;
 }): JSX.Element {
   const { col, value, set } = props;
   return (
     <>
       <select
-        aria-label="Filter column"
+        aria-label="Role"
         value={col}
         onChange={(e) => {
-          set(inputValue(e) as FlowColumn, "");
+          set(inputValue(e) as FlowColumn | "", "");
         }}
       >
+        <option value="">Role</option>
         {Object.entries(FLOW_COLUMNS).map(([k, c]) => (
           <option key={k} value={k}>
             {c.label}
@@ -110,6 +111,7 @@ export function ColumnFilter(props: {
       <select
         aria-label="Filter value"
         value={value}
+        disabled={!col}
         onChange={(e) => {
           set(col, inputValue(e));
         }}

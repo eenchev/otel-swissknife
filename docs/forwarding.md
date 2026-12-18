@@ -38,6 +38,8 @@ destinations:
 
 When no destination accepts the signal, the proxy answers OK and forwards nothing.
 
+To change the mode in the UI, use the **Response** switch in the header of the **Destinations** card. The card is on the **Overview** page and on the **Destinations** stage of the **Pipeline** page. Click the ⓘ button to see what each mode does. The change applies at once. To keep it, save the config file.
+
 ## Black hole destination
 
 A black hole destination sends no data and always answers OK.

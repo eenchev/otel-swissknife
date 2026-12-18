@@ -273,8 +273,8 @@ export function Graph(props: {
 
 export function PipelineMap(props: { live: boolean }): JSX.Element {
   const [signal, setSignal] = useState("");
-  const [filter, setFilter] = useState<{ col: FlowColumn; value: string }>({
-    col: "service",
+  const [filter, setFilter] = useState<{ col: FlowColumn | ""; value: string }>({
+    col: "",
     value: "",
   });
   const [selected, setSelected] = useState<string | undefined>();
