@@ -56,10 +56,10 @@ Worker.
 
 | Request | Answer |
 |---|---|
-| `/`, `/index.html` | The page of the app with the demo bar on top, and the CSP of the app. |
+| `/`, `/index.html` | The page of the app with the demo bar on top, and the CSP of the app. The bar shows the palette key of the system of the visitor (⌘K on macOS, Ctrl+K on other systems), from the User-Agent. It does not show the key on touch devices. |
 | `/api/...` that is in the recording | The recorded answer of the frame that plays now. The times move to now, so the data looks live. |
 | `GET` that is not in the recording | 404. |
-| `POST`, `PUT` or `DELETE` that is not in the recording | 403, with the message that the demo cannot do this. |
+| `POST`, `PUT` or `DELETE` that is not in the recording | 403, with the message that the demo cannot do this. The UI shows this message, for example under the rate chart after **Reset counters**. |
 | `/auth/me` | 204, as the app with sign-in off. |
 | A body over 64 KiB | 413. |
 | Other methods | 405. |
