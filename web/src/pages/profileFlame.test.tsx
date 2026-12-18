@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/preact";
 import type { ProfileFlame as Answer } from "../lib/flame";
 import type { CaptureInfo, CapturedItem } from "../lib/types";
 import { ItemDetail } from "./itemDetail";
-import { flameURL, ProfileFlame } from "./profileFlame";
+import { flameURL, ItemFlame, ProfileFlame } from "./profileFlame";
 import { fmtValue } from "./profileView";
 
 const answer: Answer = {
@@ -125,6 +125,18 @@ describe("flame graph in the detail panel", () => {
     fireEvent.click(screen.getByText("Flame graph"));
     await screen.findByLabelText(/^parseJSON ·/);
     expect(urls).toContain("/api/v1" + flameURL("", "tail-profiles", 7));
+  });
+
+  it("keeps a gap above an error", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ error: "not recorded" }), { status: 404 })),
+      ),
+    );
+    render(<ItemFlame capture="tail-profiles" seq={7} />);
+    const banner = await screen.findByText(/not recorded/);
+    expect(banner.closest("[style]")?.getAttribute("style")).toContain("margin-top: 10px");
   });
 });
 

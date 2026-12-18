@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { FRAME_MS, detokenize, encode, frameAt, requestKey, sha256, tokenize } from "../src/snapshot";
+import {
+  FRAME_MS,
+  detokenize,
+  encode,
+  flamePath,
+  frameAt,
+  itemSeqs,
+  requestKey,
+  sha256,
+  tokenize,
+} from "../src/snapshot";
 
 const AT = Date.parse("2026-12-17T10:00:00.000Z");
 
@@ -60,5 +70,18 @@ describe("tokens", () => {
     expect(back.fsecs).toBe(now / 1000 - 0.5);
     expect(back.ms).toBe(now - 2000);
     expect(back.text).toBe("hello");
+  });
+});
+
+describe("profile flame graphs", () => {
+  it("finds the item seqs of a list", () => {
+    expect(itemSeqs({ items: [{ seq: 3 }, { seq: 0 }, { seq: "x" }, {}, { seq: 9 }] })).toEqual([3, 9]);
+    expect(itemSeqs(undefined)).toEqual([]);
+  });
+
+  it("gives the key that the item detail asks for", async () => {
+    const ui = new URL("http://x/api/v1/profiles/flame?" + new URLSearchParams({ sample_type: "", capture: "tail-profiles", seq: "7" }).toString());
+    const rec = new URL("http://x" + flamePath(7));
+    expect(await requestKey("GET", rec, "")).toBe(await requestKey("GET", ui, ""));
   });
 });

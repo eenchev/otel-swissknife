@@ -87,9 +87,10 @@ function geometry(
   const padR = 8;
   const padT = 8;
   const padB = compact ? 2 : 20;
-  // A sparkline keeps room above its line: a steady rate is a line, not a
-  // filled bar.
-  const max = niceMax(compact ? peak * 1.6 : peak);
+  // A sparkline keeps some room above its line: a steady rate is a line,
+  // not a filled bar. It has no axis, so it needs no round maximum, and
+  // its changes use the full height.
+  const max = compact ? peak * 1.25 || 1 : niceMax(peak);
   const n = Math.max(count - 1, 1);
   return {
     x: (i) => padL + (i / n) * (w - padL - padR),
