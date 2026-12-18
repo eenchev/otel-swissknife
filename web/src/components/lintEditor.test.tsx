@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { counts } from "../pages/collectorLint";
 import { toMarks } from "../lib/ottlLint";
@@ -102,6 +102,18 @@ describe("LintEditor with a lang", () => {
     rerender(<LintEditor lang="json" value="{" onInput={() => undefined} />);
     fireEvent.click(screen.getByText("Format"));
     expect(await screen.findByText(/Not valid JSON/)).toBeTruthy();
+    rerender(<LintEditor lang="json" value="{}" onInput={() => undefined} />);
+    expect(screen.queryByText(/Not valid JSON/)).toBeNull();
+  });
+  it("has a Copy button only when asked", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const { rerender } = render(<LintEditor lang="json" value="{}" onInput={() => undefined} />);
+    expect(screen.queryByText("Copy")).toBeNull();
+    rerender(<LintEditor lang="json" copy value='{"a": 1}' onInput={() => undefined} />);
+    fireEvent.click(screen.getByText("Copy"));
+    await screen.findByText("Copied");
+    expect(writeText).toHaveBeenCalledWith('{"a": 1}');
   });
   it("has no Format button without a lang", () => {
     render(<LintEditor value="x" onInput={() => undefined} />);

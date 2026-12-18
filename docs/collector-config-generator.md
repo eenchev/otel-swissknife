@@ -9,7 +9,7 @@ The generator uses the settings as they are now, with the changes that you made 
 1. Open the **Collector** page.
 2. Read the notes above the editor. Each note tells about a setting that the Collector does not do in the same way.
 3. Read the lint findings. The generator checks the config with the [Collector config lint](collector-lint.md).
-4. Click **Copy** or **Download** to get the YAML.
+4. Click **Copy** to get the YAML.
 
 You can change the YAML in the editor, or paste your own config. The editor checks the changed text while you type ([Collector config lint](collector-lint.md)). Click **Regenerate** to get the config again from the live settings.
 
