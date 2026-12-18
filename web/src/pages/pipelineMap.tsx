@@ -294,21 +294,23 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
   const shown = { ...rep, flows: filterFlows(rep.flows, filter.col, filter.value) };
   return (
     <div class="card flush">
-      <div class="head">
+      <div class="head map-head">
         <h2>Data flow</h2>
-        <span class="hint" style={{ flex: 1 }}>
+        <span class="hint">
           {rep.flows.length} flows · dashed: no items in the last minute
           {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} items of flows not listed`}
         </span>
-        <SignalSelect value={signal} set={setSignal} />
-        <ColumnFilter
-          flows={rep.flows}
-          col={filter.col}
-          value={filter.value}
-          set={(col, value) => {
-            setFilter({ col, value });
-          }}
-        />
+        <span class="map-filters">
+          <SignalSelect value={signal} set={setSignal} />
+          <ColumnFilter
+            flows={rep.flows}
+            col={filter.col}
+            value={filter.value}
+            set={(col, value) => {
+              setFilter({ col, value });
+            }}
+          />
+        </span>
         <button class="ghost small" onClick={() => void clear()}>
           Clear
         </button>

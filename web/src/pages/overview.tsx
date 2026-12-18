@@ -73,16 +73,23 @@ function ReceiverPill({ r }: { r: ReceiverStatus }): JSX.Element {
   return r.error ? <Pill state="error">error</Pill> : <Pill state="disabled">off</Pill>;
 }
 
-function Receivers({ receivers }: { receivers: ReceiverStatus[] }): JSX.Element {
+// enabled tells if a receiver is on: it runs, or it tried to start and failed.
+export function enabled(r: ReceiverStatus): boolean {
+  return r.running || !!r.error;
+}
+
+export function Receivers({ receivers }: { receivers: ReceiverStatus[] }): JSX.Element {
+  const shown = receivers.filter(enabled);
   return (
     <div class="card flush">
       <div class="head">
         <h2>Receivers</h2>
         <a href="#/pipeline?stage=receivers">Manage</a>
       </div>
+      {shown.length === 0 && <div class="empty">No receiver is on.</div>}
       <table>
         <tbody>
-          {receivers.map((r) => [
+          {shown.map((r) => [
             <tr key={r.kind}>
               <td>{RECEIVER_NAMES[r.kind] ?? r.kind}</td>
               <td class="mono">{r.address ?? (r.config.listen || "–")}</td>

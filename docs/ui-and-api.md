@@ -6,7 +6,7 @@ The **sidebar** on the left has the pages and the views of the signal. The setti
 
 | Group | Page or view | Contents |
 |---|---|---|
-| | **Overview** | A card for each signal (rates, totals, errors), the live [pipeline map](pipeline-map.md) with a table of the flows, the destinations, the receivers and the captures |
+| | **Overview** | A card for each signal (rates, totals, errors), the live [pipeline map](pipeline-map.md) with a table of the flows, the destinations, the receivers that are on (running or failed; the **Pipeline** page shows all receivers) and the captures |
 | Signal | **Items** | The **Capture filters** card (the live tail and each capture, with its rules and how many items it keeps), a search, and the item detail with its request and the answer of each destination. From an item, you can open the [trace view](trace-view.md), edit and resend it, or [replay](replay.md) the capture. |
 | | **Requests** | The request records with headers, sizes and the answer of each destination |
 | | **Breakdown** | The top services and names |
