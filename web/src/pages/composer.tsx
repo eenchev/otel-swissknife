@@ -198,6 +198,7 @@ function EditorCard(props: {
         lang="json"
         rows={26}
         label="OTLP/JSON request"
+        copy
         value={ed.text}
         onInput={(text) => {
           setEd({ ...ed, text });

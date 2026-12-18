@@ -231,3 +231,19 @@ export function SignalChecks<S extends string>(props: {
     </>
   );
 }
+
+// CopyButton copies text to the clipboard and then says "Copied".
+export function CopyButton({ text }: { text: string }): JSX.Element {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      onClick={() => {
+        void navigator.clipboard.writeText(text).then(() => {
+          setCopied(true);
+        });
+      }}
+    >
+      {copied ? "Copied" : "Copy"}
+    </button>
+  );
+}
