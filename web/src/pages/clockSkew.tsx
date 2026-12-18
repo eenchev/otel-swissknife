@@ -3,7 +3,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { ErrorBanner, Loading, Pill } from "../components/ui";
+import { ErrorBanner, HeadAction, Loading, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { ago, fmtNum } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
@@ -131,9 +131,7 @@ export function ClockSkew(props: { signal: Signal; live: boolean }): JSX.Element
           Clock skew by service · offset = receive time − item time
           {rep.no_time > 0 && ` · ${fmtNum(rep.no_time)} items without a time`}
         </h3>
-        <button class="ghost small" onClick={() => void clear()}>
-          Clear
-        </button>
+        <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
       </div>
       <Settings rep={rep} reload={reload} />
       {rep.sources.length === 0 ? (

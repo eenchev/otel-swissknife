@@ -3,7 +3,7 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { Help, More } from "../components/popover";
-import { ErrorBanner, Pill } from "../components/ui";
+import { ErrorBanner, HeadAction, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { openInComposer } from "../lib/compose";
 import { describeFilter, describeSampling } from "../lib/filters";
@@ -159,9 +159,7 @@ function CaptureList(props: {
         </h3>
         <div class="inline">
           <ImportBundle signal={props.signal} onImported={props.onImported} />
-          <button class="primary" onClick={props.onNew}>
-            + New capture filter
-          </button>
+          <HeadAction icon="add" label="New capture filter" onClick={props.onNew} />
         </div>
       </div>
       <div class="capture-list">

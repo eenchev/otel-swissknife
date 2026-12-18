@@ -2,7 +2,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { ErrorBanner, Loading, Pill } from "../components/ui";
+import { ErrorBanner, HeadAction, Loading, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { ago, fmtNum, fmtTime } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
@@ -154,9 +154,7 @@ export function Cardinality(props: { live: boolean }): JSX.Element {
                 setQ(inputValue(e));
               }}
             />
-            <button class="ghost small" onClick={() => void reset()}>
-              Reset
-            </button>
+            <HeadAction icon="reset" label="Reset" onClick={() => void reset()} />
           </div>
         </div>
         <MetricTable metrics={shown} open={open} setOpen={setOpen} />

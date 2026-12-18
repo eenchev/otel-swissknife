@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
-import { KV, ThemeToggle } from "./ui";
+import { CloseButton, HeadAction, KV, ThemeToggle } from "./ui";
 
 describe("ThemeToggle", () => {
   beforeEach(() => {
@@ -34,5 +34,30 @@ describe("KV", () => {
   it("lists sorted keys and JSON for objects", () => {
     const { container } = render(<KV obj={{ b: { x: 1 }, a: "one" }} />);
     expect(container.textContent).toBe('aoneb{"x":1}');
+  });
+});
+
+describe("HeadAction", () => {
+  it("is a button with an icon and a label", () => {
+    const fn = vi.fn();
+    render(<HeadAction icon="clear" label="Clear" onClick={fn} />);
+    const b = screen.getByRole("button", { name: "Clear" });
+    expect(b.querySelector("svg")).not.toBeNull();
+    fireEvent.click(b);
+    expect(fn).toHaveBeenCalledOnce();
+  });
+
+  it("is a link when it has an href", () => {
+    render(<HeadAction icon="manage" label="Manage" href="#/pipeline" />);
+    expect(screen.getByRole("link", { name: "Manage" }).getAttribute("href")).toBe("#/pipeline");
+  });
+});
+
+describe("CloseButton", () => {
+  it("is an icon button named Close", () => {
+    const fn = vi.fn();
+    render(<CloseButton onClick={fn} />);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(fn).toHaveBeenCalledOnce();
   });
 });

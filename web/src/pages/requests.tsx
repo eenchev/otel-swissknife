@@ -3,7 +3,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { DetailPane } from "../components/detailPane";
-import { ErrorBanner, Headers, Pill } from "../components/ui";
+import { ErrorBanner, HeadAction, Headers, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtBytes, fmtNum, fmtTime } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
@@ -123,9 +123,7 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
           <h3>Recent export requests</h3>
           <div class="inline">
             <StatusSelect value={status} onChange={setStatus} any="All" />
-            <button class="ghost" onClick={() => void clear()}>
-              Clear
-            </button>
+            <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
           </div>
         </div>
         <ErrorBanner text={err} />

@@ -5,7 +5,7 @@ import { ConnTestResult, useConnTest } from "../components/connTest";
 import { DestHistTable } from "../components/destHist";
 import { More } from "../components/popover";
 import { DestTable } from "../components/tables";
-import { ErrorBanner, Loading } from "../components/ui";
+import { ErrorBanner, HeadAction, Loading } from "../components/ui";
 import { api, message } from "../lib/api";
 import { usePoll } from "../lib/hooks";
 import type { DestConfig, DestStatus } from "../lib/types";
@@ -74,9 +74,7 @@ function DestCard(props: {
         <h2>Destinations</h2>
         <span class="inline">
           <ResponseMode mode={props.mode} onChange={props.onMode} />
-          <button class="primary" onClick={props.onAdd}>
-            + Add black hole
-          </button>
+          <HeadAction icon="add" label="Add black hole" onClick={props.onAdd} />
         </span>
       </div>
       <DestTable dests={props.dests} actions={props.actions} />
