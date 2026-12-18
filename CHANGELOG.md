@@ -9,6 +9,12 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ### What changed for you
 
+- Security: a value that you type in the UI, the API or the MCP server can
+  no longer read an environment variable or a file after a save and a
+  reload. Save writes `${` in such a value as `$${`. Before, for example a
+  black hole named `${file:/etc/passwd}` got the content of the file after
+  a reload. Only the text of the config file can have `${env:...}` and
+  `${file:...}` references ([docs/security.md](docs/security.md)).
 - The item list of each signal has **From** and **To** time fields. They
   show only the items that the proxy received in that time window. The
   API (`GET /api/v1/captures/{id}/items?from=…&to=…`) and the MCP tool

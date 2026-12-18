@@ -47,6 +47,17 @@ A destination endpoint must not contain a user name or a password (`https://user
 
 The proxy writes only the `--config` file (and `<config>.bak`), with mode 0600. When the proxy started without `--config`, **Save** writes a new file: the name must end with `.yaml` or `.yml`, and the file must not exist.
 
+## User input cannot read variables or files
+
+Only the text of the configuration file can read an environment variable or a file, with `${env:VAR}` and `${file:/path}`. Values that come from the UI, the API or the MCP server cannot:
+
+- **Save** and autosave write `${` in a new or changed value as `$${`. A reload reads `$${...}` as the text `${...}`. Thus a black hole named `${file:/etc/passwd}`, or an OTTL statement with `${env:TOKEN}`, stays that text after a reload. A test (`TestSaveEscapesNewReferences`) makes sure of this.
+- The OTTL transforms and filters use only the standard OTTL functions and converters. None of them reads an environment variable or a file, or connects to the network.
+- The Composer placeholders (`{{now}}`, `{{trace_id}}` and the other ones) make times, ids and sequence numbers only.
+- The Collector config lint and the Collector config generator do not expand references. The generator writes header values as new `${env:...}` names, never as values.
+- An edit cannot set a TLS file (`ca_file`, `cert_file`, `key_file`) or a header, because these are part of the endpoint lock.
+- An error message about a reference gives the file path or the variable name, never the value.
+
 ## Input limits
 
 - OTLP/HTTP and the HTTP bridges: at most `receivers.http.max_request_mib` (default 16 MiB), also after decompression (gzip, zstd or snappy).
