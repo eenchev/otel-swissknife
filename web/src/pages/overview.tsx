@@ -12,34 +12,38 @@ import { SIGNAL_TITLES } from "../lib/types";
 import { PipelineMap } from "./pipelineMap";
 import { ResponseMode } from "./responseMode";
 
-const big = { fontSize: "20px", fontWeight: 600 };
-
-function SignalCard({ s }: { s: SignalSummary }): JSX.Element {
+export function SignalCard({ s }: { s: SignalSummary }): JSX.Element {
   const footer = [
     s.error_items ? fmtNum(s.error_items) + " error items" : "",
     s.rejected ? fmtNum(s.rejected) + " rejected requests" : "",
     fmtBytes(s.bytes) + " received",
   ].filter(Boolean);
   return (
-    <a class="card" href={"#/" + s.signal} style={{ color: "inherit", textDecoration: "none" }}>
+    <a
+      class="card signal-card"
+      href={"#/" + s.signal}
+      style={{ color: "inherit", textDecoration: "none" }}
+    >
       <div class="head">
         <h2>{SIGNAL_TITLES[s.signal]}</h2>
         <span class="hint">{s.last_seen ? "last: " + ago(s.last_seen) : "no data yet"}</span>
       </div>
-      <div class="tiles" style={{ gridTemplateColumns: "repeat(3,1fr)" }}>
+      <div class="signal-stats">
         <div>
-          <div class="muted small">{s.item_noun}/s</div>
-          <div style={big}>{fmtNum(s.items_per_sec)}</div>
+          <div class="label" title={s.item_noun + " per second"}>
+            {s.item_noun}/s
+          </div>
+          <div class="value">{fmtNum(s.items_per_sec)}</div>
         </div>
         <div>
-          <div class="muted small">requests/s</div>
-          <div style={big}>{fmtNum(s.requests_per_sec)}</div>
+          <div class="label">requests/s</div>
+          <div class="value">{fmtNum(s.requests_per_sec)}</div>
         </div>
         <div>
-          <div class="muted small" title={"total " + s.item_noun}>
+          <div class="label" title={"total " + s.item_noun}>
             total
           </div>
-          <div style={big}>{fmtNum(s.items)}</div>
+          <div class="value">{fmtNum(s.items)}</div>
         </div>
       </div>
       <div style={{ marginTop: "10px" }}>
