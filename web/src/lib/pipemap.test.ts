@@ -81,6 +81,8 @@ describe("pipemap", () => {
     expect(columnValues(flows, "receiver")).toEqual(["grpc", "http"]);
     expect(filterFlows(flows, "service", "cart")).toHaveLength(1);
     expect(filterFlows(flows, "service", "")).toHaveLength(2);
+    expect(filterFlows(flows, "", "cart")).toHaveLength(2);
+    expect(columnValues(flows, "")).toEqual([]);
   });
 
   it("builds the columns and edges", () => {
