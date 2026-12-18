@@ -27,7 +27,7 @@ destinations:
 - Each destination has its own queue and workers. Thus a slow or stopped backend has no effect on the other destinations. When the queue is full, the proxy drops the request for that destination and counts it in `dropped_requests`.
 - The proxy retries failures that permit a retry: gRPC `UNAVAILABLE`, `RESOURCE_EXHAUSTED`, `DEADLINE_EXCEEDED`, `ABORTED`, `CANCELLED`, `OUT_OF_RANGE` and `DATA_LOSS`, and HTTP 429, 502, 503 and 504. It obeys `Retry-After`. The back-off starts at `initial`, increases to `max`, and stops after `max_elapsed`. You can change these times on the destination form in the UI.
 - When you do not set `retry.enabled`, the proxy does not retry the primary destination, and it retries the other destinations. The client gets the answer of the primary and does its own retries. Thus each attempt and each error is visible, and there is no duplicate data.
-- Health of each destination: `ok`, `failing`, `idle` (nothing sent yet) or `disabled`, with the sent, failed and dropped counts, the retries, the queue depth and the last error. See also [destination stats](destination-stats.md) and the [connection test](connection-test.md).
+- Health of each destination: `ok`, `failing`, `idle` (nothing sent yet) or `disabled`, with the sent, failed and dropped counts, the retries, the queue depth and the last error. To see the last error, put the pointer on the health badge. See also [destination stats](destination-stats.md) and the [connection test](connection-test.md).
 
 ## Answer to the client
 

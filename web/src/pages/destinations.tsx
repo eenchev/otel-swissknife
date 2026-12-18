@@ -3,6 +3,7 @@ import { useState } from "preact/hooks";
 
 import { ConnTestResult, useConnTest } from "../components/connTest";
 import { DestHistTable } from "../components/destHist";
+import { More } from "../components/popover";
 import { DestTable } from "../components/tables";
 import { ErrorBanner, Loading, Seg } from "../components/ui";
 import { api, message } from "../lib/api";
@@ -23,7 +24,9 @@ const MODE_HINT: Record<string, string> = {
   async: "Clients get OK as soon as the request is queued. Backend errors are only visible here.",
 };
 
-function Actions(props: {
+// Actions are the row actions of a destination: Edit, and a "⋯" menu for
+// the rest, so that the row never wraps.
+export function Actions(props: {
   d: DestStatus;
   run: (fn: () => Promise<unknown>) => void;
   onEdit: () => void;
@@ -34,35 +37,36 @@ function Actions(props: {
   const toggle = props.d.config.disabled ? "enable" : "disable";
   return (
     <div class="inline actions">
-      <button
-        onClick={() => {
-          props.run(() => api(`/destinations/${name}/${toggle}`, { method: "POST" }));
-        }}
-      >
-        {props.d.config.disabled ? "Enable" : "Disable"}
-      </button>
-      <button onClick={props.onTest} title="Check DNS, TCP, TLS and the OTLP or Kafka credentials">
-        Test
-      </button>
-      {props.d.config.batch?.enabled && (
-        <button
-          onClick={props.onBatches}
-          title="The recent batches and the backend's answer to each"
-        >
-          Batches
-        </button>
-      )}
       <button onClick={props.onEdit}>Edit</button>
-      <button
-        class="danger"
-        onClick={() => {
-          if (confirm("Remove destination " + name + "?")) {
-            props.run(() => api(`/destinations/${name}`, { method: "DELETE" }));
-          }
-        }}
-      >
-        Remove
-      </button>
+      <More
+        actions={[
+          {
+            label: props.d.config.disabled ? "Enable" : "Disable",
+            onClick: () => {
+              props.run(() => api(`/destinations/${name}/${toggle}`, { method: "POST" }));
+            },
+          },
+          {
+            label: "Test",
+            title: "Check DNS, TCP, TLS and the OTLP or Kafka credentials",
+            onClick: props.onTest,
+          },
+          props.d.config.batch?.enabled && {
+            label: "Batches",
+            title: "The recent batches and the backend's answer to each",
+            onClick: props.onBatches,
+          },
+          {
+            label: "Remove",
+            danger: true,
+            onClick: () => {
+              if (confirm("Remove destination " + name + "?")) {
+                props.run(() => api(`/destinations/${name}`, { method: "DELETE" }));
+              }
+            },
+          },
+        ]}
+      />
     </div>
   );
 }
