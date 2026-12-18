@@ -1,14 +1,16 @@
 import type { JSX } from "preact";
+import { useState } from "preact/hooks";
 
 import { TimeChart } from "../components/chart";
 import { CaptureTable, DestTable } from "../components/tables";
 import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
-import { api } from "../lib/api";
+import { api, message } from "../lib/api";
 import { ago, fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { Overview as OverviewData, ReceiverStatus, SignalSummary } from "../lib/types";
 import { SIGNAL_TITLES } from "../lib/types";
 import { PipelineMap } from "./pipelineMap";
+import { ResponseMode } from "./responseMode";
 
 const big = { fontSize: "20px", fontWeight: 600 };
 
@@ -112,7 +114,8 @@ export function Receivers({ receivers }: { receivers: ReceiverStatus[] }): JSX.E
 }
 
 export function Overview({ live }: { live: boolean }): JSX.Element {
-  const [data, err] = usePoll(() => api<OverviewData>("/stats/overview"), [], 2000, live);
+  const [data, err, reload] = usePoll(() => api<OverviewData>("/stats/overview"), [], 2000, live);
+  const [msg, setMsg] = useState<string | null>(null);
   if (err) {
     return <ErrorBanner text={err} />;
   }
@@ -121,6 +124,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
   }
   return (
     <div class="stack">
+      <ErrorBanner text={msg} />
       {data.destinations.length === 0 && (
         <Banner>
           No destinations configured: received data is inspected and then dropped (sink mode).{" "}
@@ -144,9 +148,18 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
           <div class="head">
             <h2>Destinations</h2>
             <span class="inline">
-              <span class="hint">
-                response mode: <b>{data.mode}</b>
-              </span>
+              <ResponseMode
+                mode={data.mode}
+                onChange={(m) => {
+                  setMsg(null);
+                  api("/settings", { method: "PUT", body: { response_mode: m } }).then(
+                    reload,
+                    (e: unknown) => {
+                      setMsg(message(e));
+                    },
+                  );
+                }}
+              />
               <a href="#/pipeline?stage=destinations">Manage</a>
             </span>
           </div>
