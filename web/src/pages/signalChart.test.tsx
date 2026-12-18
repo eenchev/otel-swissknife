@@ -123,7 +123,7 @@ describe("RateChart", () => {
       );
       vi.stubGlobal("fetch", fetch);
       render(<RateChart signal="traces" d={d} />);
-      fireEvent.click(screen.getByText("Reset counters"));
+      fireEvent.click(screen.getByText("Reset"));
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toBe("Reset counters did not work: This is a recorded demo");
       expect(fetch).toHaveBeenCalledWith(
@@ -137,7 +137,7 @@ describe("RateChart", () => {
       const fetch = vi.fn();
       vi.stubGlobal("fetch", fetch);
       render(<RateChart signal="traces" d={d} />);
-      fireEvent.click(screen.getByText("Reset counters"));
+      fireEvent.click(screen.getByText("Reset"));
       expect(fetch).not.toHaveBeenCalled();
       expect(screen.queryByRole("alert")).toBeNull();
     });
