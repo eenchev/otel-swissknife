@@ -61,19 +61,11 @@ function DestRow({
   return (
     <tr>
       <td>
-        <b>{d.config.name}</b>
-        {d.config.primary && (
-          <>
-            {" "}
-            <Pill state="ok">primary</Pill>
-          </>
-        )}
-        {faultsOn(d.config.faults) && (
-          <>
-            {" "}
-            <Pill state="warn">faults</Pill>
-          </>
-        )}
+        <span class="name-badges">
+          <b>{d.config.name}</b>
+          {d.config.primary && <Pill state="ok">primary</Pill>}
+          {faultsOn(d.config.faults) && <Pill state="warn">faults</Pill>}
+        </span>
       </td>
       <Endpoint d={d} />
       <td class="small" title={d.config.signals.join(", ")}>
