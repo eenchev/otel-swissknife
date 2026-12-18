@@ -111,7 +111,7 @@ function HistogramFields(props: {
 }): JSX.Element {
   const { f, set } = props;
   return (
-    <div class="inline">
+    <>
       <label class="field">
         Histogram
         <select
@@ -157,7 +157,7 @@ function HistogramFields(props: {
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -168,7 +168,7 @@ function SettingsFields(props: {
   const { f, set } = props;
   return (
     <div class="stack">
-      <div class="inline">
+      <div class="form-grid">
         <Field
           label="Namespace"
           value={f.namespace}
@@ -186,20 +186,24 @@ function SettingsFields(props: {
           }}
         />
       </div>
-      <HistogramFields f={f} set={set} />
-      <div class="inline">
-        <span class="small">Default dimensions:</span>
-        {DEFAULT_DIMENSIONS.map((d) => (
-          <Check
-            key={d}
-            checked={!f.exclude.includes(d)}
-            onChange={(on) => {
-              set({ exclude: on ? f.exclude.filter((x) => x !== d) : [...f.exclude, d] });
-            }}
-          >
-            {d}
-          </Check>
-        ))}
+      <div class="form-grid">
+        <HistogramFields f={f} set={set} />
+      </div>
+      <div class="check-field">
+        Default dimensions
+        <div class="inline">
+          {DEFAULT_DIMENSIONS.map((d) => (
+            <Check
+              key={d}
+              checked={!f.exclude.includes(d)}
+              onChange={(on) => {
+                set({ exclude: on ? f.exclude.filter((x) => x !== d) : [...f.exclude, d] });
+              }}
+            >
+              {d}
+            </Check>
+          ))}
+        </div>
       </div>
       <label class="field">
         Extra dimensions: one per line, name or name=default
@@ -328,7 +332,13 @@ export function SpanMetrics(): JSX.Element {
           </h3>
         </div>
         <div class="stack">
-          <WindowPicker side="Spans" captures={captures} value={win} onChange={setWin} />
+          <WindowPicker
+            side="Spans"
+            label="Spans"
+            captures={captures}
+            value={win}
+            onChange={setWin}
+          />
           <SettingsFields f={form} set={set} />
         </div>
         <div class="inline" style={{ marginTop: "12px" }}>
