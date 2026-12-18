@@ -9,14 +9,26 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
+// The outer frames that many stacks share, leaf first.
+var (
+	serve    = []string{"net/http.(*conn).serve", "runtime.goexit"}
+	handler  = append([]string{"net/http.HandlerFunc.ServeHTTP"}, serve...)
+	checkout = append([]string{"shop.handleCheckout"}, handler...)
+	cart     = append([]string{"shop.loadCart"}, checkout...)
+)
+
+// under puts leaf frames on top of the outer frames.
+func under(outer []string, leaf ...string) []string { return append(leaf, outer...) }
+
 // stacks are the call stacks of the synthetic CPU profiles, leaf first.
 var stacks = [][]string{
-	{"encoding/json.(*decodeState).object", "encoding/json.Unmarshal", "shop.handleCheckout", "net/http.HandlerFunc.ServeHTTP", "net/http.(*conn).serve", "runtime.goexit"},
-	{"runtime.mallocgc", "encoding/json.Marshal", "shop.handleCheckout", "net/http.HandlerFunc.ServeHTTP", "net/http.(*conn).serve", "runtime.goexit"},
-	{"syscall.Syscall", "database/sql.(*DB).QueryContext", "shop.loadCart", "shop.handleCheckout", "net/http.HandlerFunc.ServeHTTP", "net/http.(*conn).serve", "runtime.goexit"},
-	{"database/sql.(*Rows).Next", "shop.loadCart", "shop.handleCheckout", "net/http.HandlerFunc.ServeHTTP", "net/http.(*conn).serve", "runtime.goexit"},
-	{"crypto/aes.encryptBlock", "crypto/tls.(*Conn).Write", "net/http.(*response).Write", "shop.handleProducts", "net/http.HandlerFunc.ServeHTTP", "net/http.(*conn).serve", "runtime.goexit"},
-	{"crypto/tls.(*Conn).Read", "net/http.(*conn).readRequest", "net/http.(*conn).serve", "runtime.goexit"},
+	under(checkout, "encoding/json.(*decodeState).object", "encoding/json.Unmarshal"),
+	under(checkout, "runtime.mallocgc", "encoding/json.Marshal"),
+	under(cart, "syscall.Syscall", "database/sql.(*DB).QueryContext"),
+	under(cart, "database/sql.(*Rows).Next"),
+	under(handler, "crypto/aes.encryptBlock", "crypto/tls.(*Conn).Write", "net/http.(*response).Write",
+		"shop.handleProducts"),
+	under(serve, "crypto/tls.(*Conn).Read", "net/http.(*conn).readRequest"),
 	{"runtime.scanobject", "runtime.gcDrain", "runtime.gcBgMarkWorker", "runtime.goexit"},
 }
 
