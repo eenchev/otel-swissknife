@@ -55,30 +55,33 @@ export function toWindow(w: WindowForm): DiffWindow {
   return { capture: w.capture, from: isoTime(w.from), to: isoTime(w.to) };
 }
 
-// WindowPicker picks a capture and an optional time window.
+// WindowPicker picks a capture and an optional time window, in one form grid.
 export function WindowPicker(props: {
   side: string;
+  label?: string;
   captures: CaptureInfo[];
   value: WindowForm;
   onChange: (w: WindowForm) => void;
 }): JSX.Element {
   const { side, captures, value, onChange } = props;
   return (
-    <div class="inline">
-      <strong>{side}</strong>
-      <select
-        aria-label={`Capture ${side}`}
-        value={value.capture}
-        onChange={(e) => {
-          onChange({ ...value, capture: inputValue(e) });
-        }}
-      >
-        {captures.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.tail ? "Live tail" : c.name || c.id}
-          </option>
-        ))}
-      </select>
+    <div class="form-grid">
+      <label class="field">
+        {props.label ?? `Capture ${side}`}
+        <select
+          aria-label={`Capture ${side}`}
+          value={value.capture}
+          onChange={(e) => {
+            onChange({ ...value, capture: inputValue(e) });
+          }}
+        >
+          {captures.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.tail ? "Live tail" : c.name || c.id}
+            </option>
+          ))}
+        </select>
+      </label>
       <label class="field">
         From
         <input
