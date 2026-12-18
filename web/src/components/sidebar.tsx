@@ -1,5 +1,5 @@
-// The left sidebar: all pages, and the views of the chosen signal. The
-// signal itself is a chip in the top bar (SignalChips). On a narrow screen
+// The left sidebar: the views of the chosen signal and the tools. Overview
+// and the signal itself are tabs in the top bar (SignalChips). On a narrow screen
 // the sidebar opens over the page from the ☰ button.
 import type { JSX } from "preact";
 
@@ -70,7 +70,6 @@ export function Sidebar(props: {
   return (
     <aside class={props.open ? "sidebar open" : "sidebar"}>
       <nav id="nav-pages" aria-label="Pages" onClick={props.onPick}>
-        <Link href="#/overview" active={page === "overview"} label="Overview" />
         <h4>{SIGNAL_TITLES[signal]}</h4>
         {[...COMMON, ...(EXTRA[signal] ?? [])].map((v) => (
           <Link
@@ -130,13 +129,21 @@ export function ConfigLinks(props: { page: string; features: Features }): JSX.El
   );
 }
 
-/** SignalChips picks the signal; the view stays when the next signal has it. */
-export function SignalChips(props: { signal: Signal; tab: string; active: boolean }): JSX.Element {
+/** SignalChips are the top tabs: Overview, then the signals. The view stays when the next signal has it. */
+export function SignalChips(props: { page: string; signal: Signal; tab: string }): JSX.Element {
+  const overview = props.page === "overview";
   return (
     <nav class="signal-chips" aria-label="Signal">
+      <a
+        href="#/overview"
+        class={overview ? "chip-link on" : "chip-link"}
+        aria-current={overview ? "page" : undefined}
+      >
+        Overview
+      </a>
       {SIGNALS.map((s) => {
         const tab = viewsOf(s).some((v) => v.key === props.tab) ? props.tab : "captures";
-        const on = props.active && s === props.signal;
+        const on = props.page === s;
         return (
           <a
             key={s}
