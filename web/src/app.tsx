@@ -69,6 +69,11 @@ export function route(name: string, query: URLSearchParams): [string, URLSearchP
   if (stage) {
     query.set("stage", stage);
   }
+  // The sampling stage has no view on the Pipeline page: its stage card
+  // links to the tail-sampling view of traces.
+  if (page === "pipeline" && query.get("stage") === "sampling") {
+    return ["traces", new URLSearchParams("tab=sampling")];
+  }
   return [page, query];
 }
 

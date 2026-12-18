@@ -31,5 +31,7 @@ describe("pipeline", () => {
     expect(q.get("stage")).toBe("destinations");
     expect(route("map", new URLSearchParams())[0]).toBe("overview");
     expect(route("send", new URLSearchParams())[0]).toBe("composer");
+    const [sp, sq] = route("pipeline", new URLSearchParams("stage=sampling"));
+    expect([sp, sq.get("tab")]).toEqual(["traces", "sampling"]);
   });
 });
