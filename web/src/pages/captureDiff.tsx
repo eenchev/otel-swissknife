@@ -12,6 +12,7 @@ import { fmtNum } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
 import { Select } from "../components/select";
+import { fromTime, toTime } from "../components/timeRange";
 
 const CHANGE_STATE: Record<DiffChange, string> = { missing: "error", new: "ok", changed: "warn" };
 const CHANGE_TEXT: Record<DiffChange, string> = {
@@ -33,15 +34,6 @@ export function plural(kind: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-// isoTime makes an RFC 3339 time from a datetime-local value.
-export function isoTime(local: string): string | undefined {
-  if (!local) {
-    return undefined;
-  }
-  const d = new Date(local);
-  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
-}
-
 function ChangePill({ c }: { c: DiffChange }): JSX.Element {
   return <Pill state={CHANGE_STATE[c]}>{CHANGE_TEXT[c]}</Pill>;
 }
@@ -53,7 +45,7 @@ export interface WindowForm {
 }
 
 export function toWindow(w: WindowForm): DiffWindow {
-  return { capture: w.capture, from: isoTime(w.from), to: isoTime(w.to) };
+  return { capture: w.capture, from: fromTime(w.from), to: toTime(w.to) };
 }
 
 // WindowPicker picks a capture and an optional time window, in one form grid.
