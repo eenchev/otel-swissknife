@@ -97,7 +97,9 @@ async function api(request: Request, url: URL, deps: Deps): Promise<Response> {
     return json(413, "The body is too large for the demo.");
   }
   const method = request.method === "HEAD" ? "GET" : request.method;
-  const files = (await loadManifest(deps)).routes[await requestKey(method, url, body)];
+  const win = itemWindow(url);
+  const key = await requestKey(method, win ? win.url : url, body);
+  const files = (await loadManifest(deps)).routes[key];
   const file = files && frameAt(files, deps.now());
   if (file === undefined) {
     return method === "GET" ? json(404, "This view is not in the demo recording.") : json(403, RECORDED);
@@ -106,9 +108,43 @@ async function api(request: Request, url: URL, deps: Deps): Promise<Response> {
   if (!res.ok) {
     return json(404, "This view is not in the demo recording.");
   }
-  return new Response(detokenize(await res.text(), deps.now()), {
+  const text = detokenize(await res.text(), deps.now());
+  return new Response(win ? inWindow(text, win.from, win.to) : text, {
     headers: { "Content-Type": "application/json; charset=utf-8" },
   });
+}
+
+// The item list of a capture, which the UI asks for with a time window.
+const ITEMS = /^\/api\/v1\/captures\/[^/]+\/items$/;
+
+/**
+ * itemWindow gives the From and To times of an item list request, and the
+ * request without them. The times change with every visit, so the
+ * recording has the list without them, and the Worker cuts it to the window.
+ */
+export function itemWindow(url: URL): { url: URL; from: number; to: number } | undefined {
+  const from = url.searchParams.get("from");
+  const to = url.searchParams.get("to");
+  if (!ITEMS.test(url.pathname) || (from === null && to === null)) {
+    return undefined;
+  }
+  const bare = new URL(url);
+  bare.searchParams.delete("from");
+  bare.searchParams.delete("to");
+  const ms = (v: string | null, none: number): number => (v ? Date.parse(v) : none);
+  return { url: bare, from: ms(from, -Infinity), to: ms(to, Infinity) };
+}
+
+/** inWindow keeps the items of a page that were captured from..to. */
+export function inWindow(text: string, from: number, to: number): string {
+  const page = JSON.parse(text) as { items?: { captured?: string }[]; next_before?: number };
+  const items = page.items ?? [];
+  page.items = items.filter((i) => {
+    const at = Date.parse(i.captured ?? "");
+    return at >= from && at <= to;
+  });
+  delete page.next_before;
+  return JSON.stringify(page);
 }
 
 /**

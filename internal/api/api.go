@@ -148,7 +148,7 @@ func (s *Server) captureRoutes(h route) {
 	h("POST /api/v1/captures/{id}/{action}",
 		do("Pause, resume or clear a capture (action: pause, resume, clear)", s.captureAction))
 	h("GET /api/v1/captures/{id}/items",
-		do("Find captured items, newest first", s.items).withQuery("limit", "before", "q", "trace_id", "status", "errors"))
+		do("Find captured items, newest first", s.items).withQuery("limit", "before", "q", "trace_id", "status", "errors", "from", "to"))
 	h("GET /api/v1/captures/{id}/items/{seq}", do("Get one captured item with its request", s.item))
 	h("GET /api/v1/traces/{traceId}", do("Get the items of a trace from the live tails and all captures", s.traceAll))
 }
@@ -528,6 +528,14 @@ func (s *Server) items(r *http.Request) (capture.Page, error) {
 		return capture.Page{}, err
 	}
 	q := r.URL.Query()
+	from, err := timeParam(q.Get("from"))
+	if err != nil {
+		return capture.Page{}, badRequest(fmt.Errorf("from: %w", err))
+	}
+	to, err := timeParam(q.Get("to"))
+	if err != nil {
+		return capture.Page{}, badRequest(fmt.Errorf("to: %w", err))
+	}
 	before, _ := strconv.ParseUint(q.Get("before"), 10, 64)
 	return sess.Find(capture.Query{
 		Before:  before,
@@ -536,7 +544,17 @@ func (s *Server) items(r *http.Request) (capture.Page, error) {
 		TraceID: q.Get("trace_id"),
 		Status:  q.Get("status"),
 		Errors:  q.Get("errors") == "1" || q.Get("errors") == "true",
+		From:    from,
+		To:      to,
 	}), nil
+}
+
+// timeParam parses an RFC 3339 time; an empty value is the zero time.
+func timeParam(v string) (time.Time, error) {
+	if v == "" {
+		return time.Time{}, nil
+	}
+	return time.Parse(time.RFC3339Nano, v)
 }
 
 func (s *Server) item(r *http.Request) (*capture.Record, error) {

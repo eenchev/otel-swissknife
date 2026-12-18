@@ -7,6 +7,13 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ## Unreleased
 
+### What changed for you
+
+- The item list of each signal has **From** and **To** time fields. They
+  show only the items that the proxy received in that time window. The
+  API (`GET /api/v1/captures/{id}/items?from=…&to=…`) and the MCP tool
+  `get_capture_items` have the same filter.
+
 ## chart 0.0.8
 
 ### What changed for you

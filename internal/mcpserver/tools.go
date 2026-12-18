@@ -158,6 +158,8 @@ var readTools = []tool{
 			{name: "q", typ: tString, in: inQuery, desc: "Only items whose text contains this."},
 			{name: "trace_id", typ: tString, in: inQuery, desc: "Only items of this trace (hex)."},
 			{name: "errors", typ: tBool, in: inQuery, desc: "Only items with an error status."},
+			{name: "from", typ: tString, in: inQuery, desc: "Only items captured at or after this time (RFC 3339)."},
+			{name: "to", typ: tString, in: inQuery, desc: "Only items captured at or before this time (RFC 3339)."},
 			{name: "before", typ: tInt, in: inQuery, desc: "Only items with a sequence number below this (paging)."},
 		},
 	},
