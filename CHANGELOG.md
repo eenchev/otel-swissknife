@@ -7,30 +7,11 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ## Unreleased
 
-### New
+## app 0.0.7
 
-- The rate chart shows **failed %** for every signal: the failed share of
-  all sends, which is never over 100%, and a line for each destination when
-  there are two or more. `GET /api/v1/stats/{signal}` has a new
-  `destinations` list, and the Grafana dashboard has a **Failed items %**
-  panel.
-- The demo has profiles: CPU profiles of the `checkout` and `payment`
-  services.
-- Each signal page has one [rate chart](docs/rate-chart.md): items, errors
-  and drops per second on one scale, marks for config reloads, faults and
-  destinations down or up, and the key numbers (rate now, peak, p95 send
-  latency, error %). `GET /api/v1/stats/{signal}` and the MCP tool
-  `get_signal_stats` have the same data.
-- The trace view has a service map of the trace: a box for each service with
-  its span and error counts, and an arrow for each call between services.
-- The item detail has a **Logs (n)** tab next to **Trace (n)**. The two tabs
-  show their counts before you click them.
-- The OTTL editors of the Transforms and the Composer steps color paths
-  (`span.name`) and enums (`SEVERITY_NUMBER_INFO`).
-- The OTTL check gives yellow warnings: a filter condition `true` (it drops
-  every item), and a line that repeats an earlier line.
+### What changed for you
 
-### Changed
+You can upgrade without changes to the config. The UI changes are:
 
 - The Send page has one editor and one **Send** button, with no mode tabs.
   The load generator opens from a button next to **Send**. A resend starts
@@ -46,6 +27,29 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
   map keeps a readable size and scrolls to the side, and the capture filter
   cards use the full width.
 - The items toolbar keeps **errors only** on the same line as the search.
+
+### New
+
+- The demo has profiles: CPU profiles of the `checkout` and `payment`
+  services.
+- Each signal page has one [rate chart](docs/rate-chart.md): items, errors
+  and drops per second on one scale, marks for config reloads, faults and
+  destinations down or up, and the key numbers (rate now, peak, p95 send
+  latency, error %). `GET /api/v1/stats/{signal}` and the MCP tool
+  `get_signal_stats` have the same data.
+- The rate chart shows **failed %** for every signal: the failed share of
+  all sends, which is never over 100%, and a line for each destination when
+  there are two or more. `GET /api/v1/stats/{signal}` has a new
+  `destinations` list, and the Grafana dashboard has a **Failed items %**
+  panel.
+- The trace view has a service map of the trace: a box for each service with
+  its span and error counts, and an arrow for each call between services.
+- The item detail has a **Logs (n)** tab next to **Trace (n)**. The two tabs
+  show their counts before you click them.
+- The OTTL editors of the Transforms and the Composer steps color paths
+  (`span.name`) and enums (`SEVERITY_NUMBER_INFO`).
+- The OTTL check gives yellow warnings: a filter condition `true` (it drops
+  every item), and a line that repeats an earlier line.
 
 ### Fixed
 
