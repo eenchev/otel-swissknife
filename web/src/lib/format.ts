@@ -20,6 +20,14 @@ export function fmtNum(n: number | null | undefined, digits = 1): string {
   return n.toFixed(abs < 10 ? 2 : 1);
 }
 
+// fmtAxis writes a number for a chart axis, with no trailing zeros
+// (2.5, not 2.50).
+export function fmtAxis(n: number): string {
+  return fmtNum(n)
+    .replace(/(\.\d*?)0+(?=\D*$)/, "$1")
+    .replace(/\.(?=\D*$)/, "");
+}
+
 export function fmtBytes(bytes: number | undefined): string {
   if (!bytes) {
     return "0 B";
@@ -62,7 +70,11 @@ export function ago(t: string | undefined, now = Date.now()): string {
 }
 
 export function fmtMs(ms: number | undefined): string {
-  return ms ? ms.toFixed(1) + " ms" : "–";
+  if (!ms) {
+    return "–";
+  }
+  // A black hole answers in microseconds: "0.0 ms" looks like no data.
+  return ms < 0.05 ? "< 0.1 ms" : ms.toFixed(1) + " ms";
 }
 
 // show renders an attribute value: objects as JSON, the rest as text.

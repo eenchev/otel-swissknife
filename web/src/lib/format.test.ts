@@ -1,4 +1,14 @@
-import { ago, fmtBytes, fmtNum, orDash, parseHeaders, prettyJSON, splitList } from "./format";
+import {
+  ago,
+  fmtAxis,
+  fmtBytes,
+  fmtMs,
+  fmtNum,
+  orDash,
+  parseHeaders,
+  prettyJSON,
+  splitList,
+} from "./format";
 
 describe("format", () => {
   it("shortens large numbers", () => {
@@ -39,5 +49,25 @@ describe("format", () => {
     expect(prettyJSON("not json")).toBe("not json");
     expect(orDash("")).toBe("–");
     expect(orDash("x")).toBe("x");
+  });
+});
+
+describe("fmtAxis", () => {
+  it("drops trailing zeros", () => {
+    expect(fmtAxis(2.5)).toBe("2.5");
+    expect(fmtAxis(1.25)).toBe("1.25");
+    expect(fmtAxis(0)).toBe("0");
+    expect(fmtAxis(5)).toBe("5");
+    expect(fmtAxis(3e9)).toBe("3G");
+    expect(fmtAxis(12_345)).toBe("12.3k");
+    expect(fmtAxis(10.5)).toBe("10.5");
+  });
+});
+
+describe("fmtMs", () => {
+  it("shows a very short time as < 0.1 ms", () => {
+    expect(fmtMs(0.0016)).toBe("< 0.1 ms");
+    expect(fmtMs(20.63)).toBe("20.6 ms");
+    expect(fmtMs(0)).toBe("–");
   });
 });
