@@ -155,7 +155,7 @@ export function ProfileView(props: {
   );
   const graph = <FlameGraph root={root} fmt={fmt} highlight={highlight} onPick={pick} />;
   return (
-    <div class="stack">
+    <div class="stack profile-view">
       <div class="inline">
         <Seg options={MODES} value={mode} onChange={setMode} label="Profile view" />
         <input

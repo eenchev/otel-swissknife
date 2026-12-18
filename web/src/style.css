@@ -2034,7 +2034,13 @@ tr.spacer td {
   gap: 12px;
   align-items: start;
 }
-@media (max-width: 900px) {
+/* The view sizes to its own width, not the window, so the narrow item
+   detail panel puts the table above the graph and all columns stay on
+   screen. */
+.profile-view {
+  container-type: inline-size;
+}
+@container (max-width: 720px) {
   .flame-both {
     grid-template-columns: minmax(0, 1fr);
   }

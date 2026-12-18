@@ -72,8 +72,11 @@ describe("ProfileFlame", () => {
     expect(bar("main").classList.contains("dim")).toBe(true);
     expect(bar("parseJSON").classList.contains("dim")).toBe(false);
     expect(screen.queryByLabelText(/^runtime.mallocgc ·/)).toBeNull();
+    // The hint names the zoomed frame and how to zoom out.
+    expect(screen.getByText(/^Zoomed on parseJSON\. Click it again or Reset zoom/)).toBeTruthy();
     fireEvent.click(screen.getByText("Reset zoom"));
     expect(bar("runtime.mallocgc")).toBeTruthy();
+    expect(screen.getByText("Click a frame to zoom on it.")).toBeTruthy();
 
     fireEvent.click(screen.getByText("Sandwich"));
     expect(screen.getByText("Callers of parseJSON")).toBeTruthy();
