@@ -13,6 +13,12 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
   demo feed (`cmd/demofeed`) runs a Kafka broker with made-up messages and
   fake OpAMP agents while CI records the demo (docs/demo.md).
 
+### Fixed
+
+- The item list does not flicker or move when you pick a From or To time.
+  The list loads only the last time that you pick, it ignores late answers
+  to an older search, and it keeps its height when fewer items match.
+
 ## chart 0.0.10
 
 ### What changed for you

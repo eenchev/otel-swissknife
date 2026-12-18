@@ -14,22 +14,31 @@ export function usePoll<T>(
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fnRef = useRef(fn);
+  // genRef counts the deps changes. An answer to an older one comes too late:
+  // it is dropped, so the data does not jump back to an older search.
+  const genRef = useRef(0);
   // Keep the latest fn without restarting the poll; updated after render.
   useEffect(() => {
     fnRef.current = fn;
   });
   const load = useCallback(() => {
+    const g = genRef.current;
     fnRef.current().then(
       (v) => {
-        setData(v);
-        setError(null);
+        if (g === genRef.current) {
+          setData(v);
+          setError(null);
+        }
       },
       (e: unknown) => {
-        setError(message(e));
+        if (g === genRef.current) {
+          setError(message(e));
+        }
       },
     );
   }, []);
   useEffect(() => {
+    genRef.current++;
     load();
     if (!active) {
       return undefined;

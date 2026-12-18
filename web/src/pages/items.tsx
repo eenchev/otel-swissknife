@@ -327,10 +327,14 @@ export function ItemBrowser(props: {
   const pending = useSharedItem(capture.id, setOpen);
   const [follow, setFollow] = useState(true);
   const q = useDebounced(f.q, 300);
-  const query = { ...f, q };
+  // A click on each day of the calendar changes the time; only the last
+  // one loads the items.
+  const from = useDebounced(f.from, 400);
+  const to = useDebounced(f.to, 400);
+  const query = { ...f, q, from, to };
   const [page, err] = usePoll(
     () => api<ItemPage>(itemsPath(capture.id, query)),
-    [capture.id, q, f.status, f.errorsOnly, f.traceId, f.from, f.to],
+    [capture.id, q, f.status, f.errorsOnly, f.traceId, from, to],
     2000,
     live && follow,
   );
@@ -358,21 +362,24 @@ export function ItemBrowser(props: {
         </ListHead>
         <SelectionBar capture={capture} items={items} picked={picked} clear={clearPicked} />
         <ErrorBanner text={err} />
-        {items.length === 0 ? (
-          <div class="empty">{emptyText(capture)}</div>
-        ) : (
-          <ItemTable
-            items={items}
-            signal={signal}
-            sel={sel?.seq}
-            onOpen={setOpen}
-            picked={picked}
-            onPick={pick}
-            onHover={(inside) => {
-              setFrozen(inside && follow ? items : null);
-            }}
-          />
-        )}
+        {/* A fixed height, so the page does not move when a search finds less. */}
+        <div class="item-list">
+          {items.length === 0 ? (
+            <div class="empty">{emptyText(capture)}</div>
+          ) : (
+            <ItemTable
+              items={items}
+              signal={signal}
+              sel={sel?.seq}
+              onOpen={setOpen}
+              picked={picked}
+              onPick={pick}
+              onHover={(inside) => {
+                setFrozen(inside && follow ? items : null);
+              }}
+            />
+          )}
+        </div>
         <OlderButton older={older} shown={items.length} />
       </div>
       {handle}
