@@ -9,6 +9,13 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ### New
 
+- The rate chart shows **failed %** for every signal: the failed share of
+  all sends, which is never over 100%, and a line for each destination when
+  there are two or more. `GET /api/v1/stats/{signal}` has a new
+  `destinations` list, and the Grafana dashboard has a **Failed items %**
+  panel.
+- The demo has profiles: CPU profiles of the `checkout` and `payment`
+  services.
 - Each signal page has one [rate chart](docs/rate-chart.md): items, errors
   and drops per second on one scale, marks for config reloads, faults and
   destinations down or up, and the key numbers (rate now, peak, p95 send
@@ -42,6 +49,8 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ### Fixed
 
+- The items toolbar of metrics and profiles has no **errors only** box:
+  these signals have no error items.
 - The Overview fits a phone screen.
 - On a phone, the Insights tab and the pages with wide tables were wider
   than the screen.

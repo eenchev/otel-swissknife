@@ -201,8 +201,110 @@ const metrics = {
   ],
 };
 
+// The shared dictionary of the profiles: index 0 of each table is empty.
+const STRINGS = [
+  "",
+  "cpu",
+  "nanoseconds",
+  "main",
+  "net/http.(*conn).serve",
+  "checkout.PlaceOrder",
+  "encoding/json.Marshal",
+  "database/sql.(*DB).Query",
+  "payment.Charge",
+  "crypto/tls.(*Conn).Write",
+  "runtime.mallocgc",
+  "main.go",
+  "server.go",
+  "order.go",
+  "encode.go",
+  "sql.go",
+  "charge.go",
+  "conn.go",
+  "malloc.go",
+  "thread.name",
+];
+
+// fn is a function of STRINGS[name] in the file STRINGS[file].
+const fn = (name: number, file: number) => ({ nameStrindex: name, filenameStrindex: file });
+
+// The functions, by index: 1 main, 2 serve, 3 PlaceOrder, 4 Marshal,
+// 5 Query, 6 Charge, 7 tls Write, 8 mallocgc.
+const FUNCTIONS = [{}, fn(3, 11), fn(4, 12), fn(5, 13), fn(6, 14), fn(7, 15), fn(8, 16), fn(9, 17), fn(10, 18)];
+
+// Location i is line 10*i of function i.
+const LOCATIONS = [{}, ...FUNCTIONS.slice(1).map((_, i) => ({ lines: [{ functionIndex: i + 1, line: String(10 * (i + 1)) }] }))];
+
+// The stacks, leaf first.
+const STACKS = [
+  {},
+  { locationIndices: [3, 2, 1] }, // 1: PlaceOrder
+  { locationIndices: [4, 3, 2, 1] }, // 2: Marshal in PlaceOrder
+  { locationIndices: [5, 3, 2, 1] }, // 3: Query in PlaceOrder
+  { locationIndices: [8, 4, 3, 2, 1] }, // 4: mallocgc in Marshal
+  { locationIndices: [6, 2, 1] }, // 5: Charge
+  { locationIndices: [7, 6, 2, 1] }, // 6: TLS write in Charge
+];
+
+function cpuProfile(id: string, samples: [number, number][]) {
+  return {
+    profileId: id,
+    timeUnixNano: ms(-10_000),
+    durationNano: "10000000000",
+    sampleType: { typeStrindex: 1, unitStrindex: 2 },
+    periodType: { typeStrindex: 1, unitStrindex: 2 },
+    period: "10000000",
+    attributeIndices: [1],
+    samples: samples.map(([stack, ns]) => ({ stackIndex: stack, values: [String(ns)] })),
+  };
+}
+
+const profiles = {
+  resourceProfiles: [
+    {
+      resource: resource("checkout", "1.9.0"),
+      scopeProfiles: [
+        {
+          scope: { name: "go.opentelemetry.io/ebpf-profiler", version: "0.0.1" },
+          profiles: [
+            cpuProfile("6c6f8b4d0f1e2a3b4c5d6e7f80910a1b", [
+              [1, 40_000_000],
+              [2, 120_000_000],
+              [3, 260_000_000],
+              [4, 90_000_000],
+            ]),
+          ],
+        },
+      ],
+    },
+    {
+      resource: resource("payment", "0.12.3"),
+      scopeProfiles: [
+        {
+          scope: { name: "go.opentelemetry.io/ebpf-profiler", version: "0.0.1" },
+          profiles: [
+            cpuProfile("7d7f9c5e1a2b3c4d5e6f708192a3b4c5", [
+              [5, 70_000_000],
+              [6, 210_000_000],
+            ]),
+          ],
+        },
+      ],
+    },
+  ],
+  dictionary: {
+    stringTable: STRINGS,
+    functionTable: FUNCTIONS,
+    locationTable: LOCATIONS,
+    stackTable: STACKS,
+    attributeTable: [{}, { keyStrindex: 19, value: { stringValue: "worker-1" } }],
+    mappingTable: [{}],
+    linkTable: [{}],
+  },
+};
+
 export interface LoadSpec {
-  signal: "traces" | "metrics" | "logs";
+  signal: "traces" | "metrics" | "logs" | "profiles";
   otlp: string;
   route: "proxy";
   capture: true;
@@ -230,4 +332,5 @@ export const SEED_LOADS: LoadSpec[] = [
   load("traces", traces, 3),
   load("logs", logs, 2),
   load("metrics", metrics, 1),
+  load("profiles", profiles, 1),
 ];

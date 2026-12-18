@@ -875,6 +875,23 @@ label.check {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* The failed % of each destination, under the total. */
+.dest-failed {
+  list-style: none;
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+.dest-failed li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-variant-numeric: tabular-nums;
+}
+.dest-failed .bad {
+  color: var(--bad);
+}
 @media (max-width: 760px) {
   .rate-chart {
     grid-template-columns: minmax(0, 1fr);

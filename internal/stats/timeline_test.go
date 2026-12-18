@@ -1,6 +1,7 @@
 package stats
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -16,9 +17,9 @@ func TestTimeline(t *testing.T) {
 	r.Event(EventReload, "config reloaded")
 	r.Event(EventDown, "a down", model.Traces)
 	for range 19 {
-		s.Sent(0, 3*time.Millisecond) // (2.5, 5]
+		s.Sent("a", 1, 0, 3*time.Millisecond) // (2.5, 5]
 	}
-	s.Sent(4, 2*time.Second) // (1000, 2500]
+	s.Sent("b", 4, 4, 2*time.Second) // (1000, 2500]
 	s.Rejected("grpc", ReasonDecode)
 	d := s.Detail(1)
 	if len(d.Events) != 1 || d.Events[0].Kind != EventReload || d.Events[0].Text != "config reloaded" {
@@ -31,12 +32,16 @@ func TestTimeline(t *testing.T) {
 	if last.Failed != 4 || last.Rejected != 1 {
 		t.Errorf("history %+v", last)
 	}
+	want := []DestFailed{{Name: "a", Items: 19}, {Name: "b", Items: 4, Failed: 4}}
+	if !slices.Equal(d.Destinations, want) {
+		t.Errorf("destinations %+v, want %+v", d.Destinations, want)
+	}
 	// Rank 19 of 20 is the last of 19 values in (2.5, 5].
 	if d.LatencyP95Ms == nil || *d.LatencyP95Ms != 5 {
 		t.Errorf("p95 %v", d.LatencyP95Ms)
 	}
 	s.Reset()
-	if d := s.Detail(1); len(d.Events) != 0 || d.LatencyP95Ms != nil {
+	if d := s.Detail(1); len(d.Events) != 0 || d.LatencyP95Ms != nil || len(d.Destinations) != 0 {
 		t.Error("reset kept the timeline")
 	}
 }
@@ -64,5 +69,20 @@ func TestQuantile(t *testing.T) {
 	c[0] = 2
 	if q := quantile(c, 0.5); q == nil || *q != 0.25 {
 		t.Errorf("first bucket %v", q)
+	}
+}
+
+// A destination with no sends in the window leaves the list.
+func TestDestinationsAgeOut(t *testing.T) {
+	s := NewRegistry().Get(model.Metrics)
+	s.Sent("old", 2, 1, time.Millisecond)
+	for i := range s.dests["old"] { // far outside the window
+		s.dests["old"][i].sec = 1
+	}
+	if d := s.Detail(1); len(d.Destinations) != 0 {
+		t.Errorf("destinations %+v", d.Destinations)
+	}
+	if _, ok := s.dests["old"]; ok {
+		t.Error("old destination kept")
 	}
 }

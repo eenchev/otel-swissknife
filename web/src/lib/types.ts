@@ -49,6 +49,7 @@ export interface SignalDetail extends SignalSummary {
   types: Count[];
   events: ChartEvent[];
   latency_p95_ms?: number; // p95 send latency to destinations, last 5 minutes
+  destinations?: DestFailed[]; // sent and failed items per destination, last 5 minutes
 }
 
 export interface AttrStat {
@@ -440,4 +441,11 @@ export interface ReplayStatus {
   items: number;
   errors: number;
   error?: string;
+}
+
+/** DestFailed is the items sent to one destination and the items it failed, over the chart window. */
+export interface DestFailed {
+  name: string;
+  items: number;
+  failed: number;
 }

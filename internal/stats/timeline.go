@@ -1,6 +1,8 @@
 package stats
 
 import (
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -56,13 +58,44 @@ func (s *Signal) addEvent(e Event) {
 	}
 }
 
-// Sent records the final answer of one destination for a request of the
-// signal: the items it failed or refused and the send latency.
-func (s *Signal) Sent(failed int64, latency time.Duration) {
+// destSec counts the items that one destination got and failed in one second.
+type destSec struct {
+	sec    int64
+	items  uint64
+	failed uint64
+}
+
+// destWindow is the per-second history of one destination.
+type destWindow [historySeconds]destSec
+
+// DestFailed is the window total of one destination: the items sent to it
+// and the items it failed or refused.
+type DestFailed struct {
+	Name   string `json:"name"`
+	Items  uint64 `json:"items"`
+	Failed uint64 `json:"failed"`
+}
+
+// Sent records the final answer of destination dest for a payload of items
+// of the signal: the items it failed or refused and the send latency.
+func (s *Signal) Sent(dest string, items, failed int64, latency time.Duration) {
+	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	b := s.bucketLocked(time.Now())
+	b := s.bucketLocked(now)
 	b.failed += numutil.U64(failed)
+	w := s.dests[dest]
+	if w == nil {
+		w = &destWindow{}
+		s.dests[dest] = w
+	}
+	sec := now.Unix()
+	ds := &w[sec%historySeconds]
+	if ds.sec != sec {
+		*ds = destSec{sec: sec}
+	}
+	ds.items += numutil.U64(items)
+	ds.failed += numutil.U64(failed)
 	ms := float64(latency.Microseconds()) / 1000
 	i := 0
 	for i < len(latencyBoundsMs) && ms > latencyBoundsMs[i] {
@@ -90,6 +123,28 @@ func (s *Signal) timelineLocked(d *Detail, from int64) {
 		}
 	}
 	d.LatencyP95Ms = quantile(counts[:], 0.95)
+	s.destsLocked(d, from)
+}
+
+// destsLocked fills the per-destination totals of the window, sorted by
+// name. A destination with nothing in the window is removed.
+func (s *Signal) destsLocked(d *Detail, from int64) {
+	d.Destinations = []DestFailed{}
+	for name, w := range s.dests {
+		t := DestFailed{Name: name}
+		for i := range w {
+			if w[i].sec >= from {
+				t.Items += w[i].items
+				t.Failed += w[i].failed
+			}
+		}
+		if t.Items == 0 && t.Failed == 0 {
+			delete(s.dests, name)
+			continue
+		}
+		d.Destinations = append(d.Destinations, t)
+	}
+	slices.SortFunc(d.Destinations, func(a, b DestFailed) int { return strings.Compare(a.Name, b.Name) })
 }
 
 // quantile estimates the q-quantile of the bucket counts, with linear

@@ -1,7 +1,7 @@
 import { render } from "@testing-library/preact";
 
 import type { HistoryPoint, SignalDetail } from "../lib/types";
-import { RateChart, overlaysOf, rateStats } from "./signalChart";
+import { RateChart, failedPct, overlaysOf, rateStats } from "./signalChart";
 
 const pt = (t: number, items: number, errors: number, failed: number): HistoryPoint => ({
   t,
@@ -20,12 +20,30 @@ describe("rateStats", () => {
     expect(rateStats("traces", hist)).toEqual({ peak: 30, peakAt: 2, errorPct: 10 });
   });
 
-  it("uses the failed items for signals with no error items", () => {
-    expect(rateStats("metrics", hist).errorPct).toBe(5);
+  it("has no error share for signals with no error items", () => {
+    expect(rateStats("metrics", hist).errorPct).toBeNull();
   });
 
   it("has no peak time and no share with no traffic", () => {
     expect(rateStats("logs", [pt(1, 0, 0, 0)])).toEqual({ peak: 0, peakAt: null, errorPct: null });
+  });
+});
+
+describe("failedPct", () => {
+  it("is the failed share of all sends, never over 100%", () => {
+    const both = [
+      { name: "a", items: 10, failed: 10 },
+      { name: "b", items: 10, failed: 10 },
+    ];
+    expect(failedPct(both)).toBe(100);
+    expect(
+      failedPct([
+        { name: "a", items: 10, failed: 1 },
+        { name: "b", items: 30, failed: 3 },
+      ]),
+    ).toBe(10);
+    expect(failedPct([{ name: "a", items: 2, failed: 5 }])).toBe(100);
+    expect(failedPct([])).toBeNull();
   });
 });
 
@@ -53,5 +71,25 @@ describe("RateChart", () => {
     expect(stats).toContain("peak/s8");
     expect(stats).toContain("12.5 ms");
     expect(stats).toContain("16.7%");
+    expect(stats).toContain("nothing sent");
+  });
+
+  it("shows the failed % in total and for each destination", () => {
+    const d = {
+      item_noun: "data points",
+      items_per_sec: 1,
+      history: [pt(1, 4, 0, 0), pt(2, 0, 0, 0)],
+      events: [],
+      destinations: [
+        { name: "backend", items: 100, failed: 0 },
+        { name: "vendor", items: 100, failed: 50 },
+      ],
+    } as unknown as SignalDetail;
+    const c = render(<RateChart signal="metrics" d={d} />).container;
+    const stats = c.querySelector(".stats")?.textContent ?? "";
+    expect(stats).not.toContain("error %");
+    expect(stats).toContain("failed %25%");
+    const rows = [...c.querySelectorAll(".dest-failed li")].map((li) => li.textContent);
+    expect(rows).toEqual(["backend0%", "vendor50%"]);
   });
 });

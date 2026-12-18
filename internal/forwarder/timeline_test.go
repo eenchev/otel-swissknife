@@ -59,6 +59,9 @@ func TestTimelineEvents(t *testing.T) {
 	if f := h.History[len(h.History)-1].Failed; f != 7 || h.LatencyP95Ms == nil {
 		t.Errorf("failed %d, p95 %v", f, h.LatencyP95Ms)
 	}
+	if ds := h.Destinations; len(ds) != 1 || ds[0] != (stats.DestFailed{Name: "a", Items: 9, Failed: 7}) {
+		t.Errorf("destinations %+v", ds)
+	}
 }
 
 // A replacement keeps the down state, and a stopped destination reports

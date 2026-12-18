@@ -55,7 +55,7 @@ func (d *Destination) report(p *Payload, out Outcome) {
 	if !ok {
 		failed = int64(p.Items)
 	}
-	r.Get(p.Signal).Sent(failed, time.Duration(out.LatencyMs*float64(time.Millisecond)))
+	r.Get(p.Signal).Sent(d.cfg.Name, int64(p.Items), failed, time.Duration(out.LatencyMs*float64(time.Millisecond)))
 	switch {
 	case !ok && !d.down.Swap(true):
 		r.Event(stats.EventDown, d.cfg.Name+" down: "+out.Error, d.cfg.Signals...)
