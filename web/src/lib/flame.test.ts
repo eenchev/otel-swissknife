@@ -7,6 +7,7 @@ import {
   nodeAt,
   packageOf,
   sandwich,
+  SEP,
 } from "./flame";
 
 // main calls handle (which calls parse) and write; parse calls handle
@@ -36,9 +37,14 @@ describe("flame graph", () => {
     const bars = layout(root);
     expect(bars.length).toBe(6);
     const write = bars.find((b) => b.node.name === "write");
-    expect(write).toMatchObject({ key: "total;main;write", depth: 2, x: 0.4, w: 0.6 });
+    expect(write).toMatchObject({
+      key: ["total", "main", "write"].join(SEP),
+      depth: 2,
+      x: 0.4,
+      w: 0.6,
+    });
     // Zoomed on handle: the ancestors take the full width, handle too.
-    const zoomed = layout(root, "total;main;handle");
+    const zoomed = layout(root, ["total", "main", "handle"].join(SEP));
     expect(zoomed.filter((b) => b.w === 1).map((b) => b.node.name)).toEqual([
       "total",
       "main",
@@ -47,7 +53,17 @@ describe("flame graph", () => {
     expect(zoomed.find((b) => b.node.name === "parse")?.w).toBe(0.75);
     expect(zoomed.some((b) => b.node.name === "write")).toBe(false);
     // An unknown key stops at the last known frame.
-    expect(nodeAt(root, "total;main;nope").length).toBe(2);
+    expect(nodeAt(root, ["total", "main", "nope"].join(SEP)).length).toBe(2);
+  });
+
+  it("zooms on a function with a ; in its name", () => {
+    const root = buildTree([
+      { name: "total", depth: 0, self: 0, total: 2 },
+      { name: "f<a;b>", depth: 1, self: 1, total: 2 },
+      { name: "g", depth: 2, self: 1, total: 1 },
+    ]);
+    const zoomed = layout(root, ["total", "f<a;b>"].join(SEP));
+    expect(zoomed.find((b) => b.node.name === "g")?.w).toBe(0.5);
   });
 
   it("makes the sandwich of a function", () => {

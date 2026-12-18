@@ -5,7 +5,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import { type Bar, type FlameNode, colorOf, layout } from "../lib/flame";
+import { type Bar, type FlameNode, SEP, colorOf, layout } from "../lib/flame";
 
 const ROW = 20;
 
@@ -25,7 +25,7 @@ export function matches(name: string, h: Highlight): boolean {
 
 // inFocus is true for the zoomed frame and the frames below it.
 function inFocus(key: string, focus: string): boolean {
-  return focus !== "" && (key === focus || key.startsWith(focus + ";"));
+  return focus !== "" && (key === focus || key.startsWith(focus + SEP));
 }
 
 function pct(v: number, sum: number): string {
@@ -64,6 +64,12 @@ function FrameBar(props: {
       onMouseLeave={() => {
         props.onHover(null);
       }}
+      onFocus={() => {
+        props.onHover(b);
+      }}
+      onBlur={() => {
+        props.onHover(null);
+      }}
     >
       {b.node.name}
     </button>
@@ -100,6 +106,8 @@ export function FlameGraph(props: {
             label={describe(b.node, root.total, fmt)}
             onClick={() => {
               setFocus(b.key === focus ? "" : b.key);
+              // The bar under the pointer can go away with the zoom.
+              setHover(null);
               props.onPick?.(b.node.name);
             }}
             onHover={setHover}

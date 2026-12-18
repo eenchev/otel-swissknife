@@ -21,6 +21,9 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 - The API has `GET /api/v1/profiles/flame` and the MCP server has
   `get_profile_flame`. See [docs/profiles.md](docs/profiles.md).
 - `otlpgen -signals profiles` sends deeper, more real stacks.
+- The flame graph is faster on large profiles, keeps the numbers of the
+  table on screen on a phone, and shows the top function in the Sandwich
+  view when no function is chosen.
 - The rate chart of a signal page fits the view below it: items, errors
   and drops for Items, requests and rejects for Requests, bytes for
   Breakdown, and profiles for the Flame graph. See

@@ -1,7 +1,7 @@
 // The Flame graph view of the Profiles page: the stacks of the profiles in
 // the live tail, for one sample type, merged into one flame graph.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 
 import { ErrorBanner, Loading, Seg } from "../components/ui";
 import { api } from "../lib/api";
@@ -25,6 +25,7 @@ export function flameURL(sampleType: string, capture?: string, seq?: number): st
 export function ProfileFlame(props: { live: boolean }): JSX.Element {
   const [want, setWant] = useState("");
   const [ans, err] = usePoll(() => api<Answer>(flameURL(want)), [want], 5000, props.live);
+  const root = useMemo(() => buildTree(ans?.frames ?? []), [ans]);
   if (!ans) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
@@ -42,7 +43,7 @@ export function ProfileFlame(props: { live: boolean }): JSX.Element {
       {ans.profiles === 0 ? (
         <div class="empty">No profiles yet.</div>
       ) : (
-        <ProfileView root={buildTree(ans.frames)} sampleType={ans.sample_type} />
+        <ProfileView root={root} sampleType={ans.sample_type} />
       )}
     </div>
   );
@@ -57,16 +58,13 @@ export function ItemFlame(props: { capture: string; seq: number; initial?: Mode 
     5000,
     false,
   );
+  const root = useMemo(() => buildTree(ans?.frames ?? []), [ans]);
   if (!ans) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
   return (
     <div style={{ marginTop: "10px" }}>
-      <ProfileView
-        root={buildTree(ans.frames)}
-        sampleType={ans.sample_type}
-        initial={props.initial ?? "flame"}
-      />
+      <ProfileView root={root} sampleType={ans.sample_type} initial={props.initial ?? "flame"} />
     </div>
   );
 }

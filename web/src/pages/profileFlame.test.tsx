@@ -78,13 +78,18 @@ describe("ProfileFlame", () => {
     fireEvent.click(screen.getByText("Sandwich"));
     expect(screen.getByText("Callers of parseJSON")).toBeTruthy();
     fireEvent.click(screen.getByText("Clear parseJSON"));
-    expect(screen.getByText(/to see its callers and callees/)).toBeTruthy();
+    // With no chosen function, the sandwich shows the top function.
+    expect(screen.getByText(/Callers of parseJSON \(the top function/)).toBeTruthy();
     fireEvent.click(screen.getByText("Top table"));
     fireEvent.click(within(table()).getByText("main"));
     expect(screen.getByText("Clear main")).toBeTruthy();
     fireEvent.click(screen.getByText("Flame graph"));
     fireEvent.mouseEnter(bar("main"));
     expect(screen.getAllByText(/^main · total 40.0 ms/).length).toBe(1);
+    fireEvent.mouseLeave(bar("main"));
+    // The keyboard focus shows the frame too.
+    fireEvent.focus(bar("parseJSON"));
+    expect(screen.getAllByText(/^parseJSON · total 30.0 ms/).length).toBe(1);
   });
 
   it("says when there are no profiles", async () => {

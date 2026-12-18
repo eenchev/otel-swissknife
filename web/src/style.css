@@ -1936,3 +1936,15 @@ tr.spacer td {
   max-height: 520px;
   overflow: auto;
 }
+/* The function name takes the free width and is cut, so the numbers stay
+   on screen also on a phone. */
+.fn-table {
+  width: 100%;
+}
+.fn-table td.trunc {
+  max-width: 0;
+  width: 100%;
+}
+.fn-table td.num {
+  white-space: nowrap;
+}
