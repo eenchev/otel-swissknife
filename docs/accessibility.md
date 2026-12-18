@@ -18,7 +18,7 @@ The modifier key is **⌘** on a Mac. On Linux and Windows, it is **Ctrl**.
 | ↑, ↓, Home, End | "⋯" menu | Moves to the next, the previous, the first or the last action. |
 | Esc | menu, help, palette | Closes it. The focus goes back to its button. |
 | Esc | trace in the item detail | Goes back to the item. |
-| Esc | sidebar on a narrow screen | Closes the sidebar. |
+| Esc | sidebar on a narrow screen | Closes the sidebar. A tap outside it also closes it. |
 | ←, → | handle of the detail pane | Makes the pane wider or narrower. |
 | Shift+Alt+F | code editors | Formats the text. See [Code editors](code-editors.md). |
 

@@ -52,6 +52,7 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ### Fixed
 
+- On a phone or a tablet, a tap outside the open sidebar closes it.
 - Security: the flame graph stops a stack at 1024 frames. The frames of
   a deeper stack end in one `(truncated)` frame. Before, one sample with
   a very deep stack could stop the proxy or the browser.

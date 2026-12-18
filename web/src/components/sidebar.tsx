@@ -73,30 +73,34 @@ export function Sidebar(props: {
   const { page, tab, signal } = props;
   const onSignal = page === signal;
   return (
-    <aside class={props.open ? "sidebar open" : "sidebar"}>
-      <nav id="nav-pages" aria-label="Pages" onClick={props.onPick}>
-        <h4>{SIGNAL_TITLES[signal]}</h4>
-        {[...COMMON, ...(EXTRA[signal] ?? [])].map((v) => (
-          <Link
-            key={v.key}
-            href={`#/${signal}?tab=${v.key}`}
-            active={onSignal && tab === v.key}
-            label={v.label}
-            sub
-          />
-        ))}
-        <h4>Tools</h4>
-        {TOOLS.map((v) => (
-          <Link
-            key={v.key}
-            href={toolHref(v.key, signal)}
-            active={page === v.key}
-            label={v.label}
-          />
-        ))}
-        <SignalConfig signal={signal} tab={onSignal ? tab : ""} />
-      </nav>
-    </aside>
+    <>
+      {/* On narrow screens a tap outside the open sidebar closes it. */}
+      {props.open && <div class="sidebar-backdrop" aria-hidden="true" onClick={props.onPick} />}
+      <aside class={props.open ? "sidebar open" : "sidebar"}>
+        <nav id="nav-pages" aria-label="Pages" onClick={props.onPick}>
+          <h4>{SIGNAL_TITLES[signal]}</h4>
+          {[...COMMON, ...(EXTRA[signal] ?? [])].map((v) => (
+            <Link
+              key={v.key}
+              href={`#/${signal}?tab=${v.key}`}
+              active={onSignal && tab === v.key}
+              label={v.label}
+              sub
+            />
+          ))}
+          <h4>Tools</h4>
+          {TOOLS.map((v) => (
+            <Link
+              key={v.key}
+              href={toolHref(v.key, signal)}
+              active={page === v.key}
+              label={v.label}
+            />
+          ))}
+          <SignalConfig signal={signal} tab={onSignal ? tab : ""} />
+        </nav>
+      </aside>
+    </>
   );
 }
 
