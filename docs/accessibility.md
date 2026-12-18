@@ -44,7 +44,7 @@ Esc closes only the top item. For example, when a menu is open over the trace in
 - A box of the Data flow map is a `button`. Its SVG `title` gives its name and its tooltip, for example "cart: 853 items · 20.3/s".
 - The sidebar, the signal chips and the settings links are `nav` landmarks. The current page has `aria-current="page"`.
 - Each input, dropdown and text area has a label or an `aria-label`.
-- The dropdowns are not the native browser `select`. They use the app style on all browsers and on phones. Each one is a `button` with `role="combobox"` and a `listbox` of `option` items (the WAI-ARIA select-only combobox pattern). The code is in `web/src/components/select.tsx`.
+- The dropdowns are not the native browser `select`. They use the app style on all browsers and on phones. Each one is a `button` with `role="combobox"` and a `listbox` of `option` items (the WAI-ARIA select-only combobox pattern). The list opens below its button, or above it when there is not sufficient space below. The code is in `web/src/components/select.tsx`.
 - Help (ⓘ) buttons are not inside a `summary`, because a control inside a control is not clear to a screen reader.
 
 ## Contrast

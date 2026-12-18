@@ -7,6 +7,20 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ## Unreleased
 
+## chart 0.0.10
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.0.10 and the MCP server 0.0.10. The
+  values do not change, so you can upgrade without changes.
+
+## app 0.0.10
+
+### What changed for you
+
+- Nothing; you can upgrade without changes. This release has UI and OpAMP
+  fixes only.
+
 ### Fixed
 
 - A dropdown near the bottom of the window opens its list above it. Before,
