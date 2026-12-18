@@ -1,0 +1,43 @@
+import { fireEvent, render, screen } from "@testing-library/preact";
+
+import type { DestStatus } from "../lib/types";
+import { Actions } from "./destinations";
+
+function dest(batch: boolean): DestStatus {
+  return { config: { name: "vendor", batch: { enabled: batch } } } as unknown as DestStatus;
+}
+
+describe("destination row actions", () => {
+  it("shows only Edit and a menu with the other actions", () => {
+    const onTest = vi.fn();
+    const onBatches = vi.fn();
+    render(
+      <Actions
+        d={dest(true)}
+        run={vi.fn()}
+        onEdit={vi.fn()}
+        onTest={onTest}
+        onBatches={onBatches}
+      />,
+    );
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Edit", "⋯"]);
+    fireEvent.click(screen.getByLabelText("More actions"));
+    const items = screen.getAllByRole("menuitem").map((b) => b.textContent);
+    expect(items).toEqual(["Disable", "Test", "Batches", "Remove"]);
+    fireEvent.click(screen.getByText("Test"));
+    expect(onTest).toHaveBeenCalled();
+  });
+
+  it("hides Batches without batching and asks before Remove", () => {
+    const run = vi.fn();
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(
+      <Actions d={dest(false)} run={run} onEdit={vi.fn()} onTest={vi.fn()} onBatches={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByLabelText("More actions"));
+    expect(screen.queryByText("Batches")).toBeNull();
+    fireEvent.click(screen.getByText("Remove"));
+    expect(ask).toHaveBeenCalledWith("Remove destination vendor?");
+    expect(run).toHaveBeenCalled();
+  });
+});
