@@ -5,7 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
 import { LintEditor } from "../components/lintEditor";
-import { ErrorBanner, Seg } from "../components/ui";
+import { ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
 import { takeComposerLoad } from "../lib/compose";
 import { otlpCheck } from "../lib/otlpCheck";
@@ -20,32 +20,9 @@ import { Sends } from "./sends";
 
 type Drafts = Record<string, { signal: Signal; otlp: string }>;
 
-// The Send tool has three modes on one editor: send a request once, resend
-// a captured item (the item fills the editor), or run the load generator.
-type SendMode = "once" | "resend" | "load";
-const MODES: [SendMode, string][] = [
-  ["once", "Send once"],
-  ["resend", "Resend"],
-  ["load", "Load generator"],
-];
-const MODE_HINT: Record<SendMode, string> = {
-  once: "Make a request and send it.",
-  resend: "Edit a captured item and send it again. Open an item and click Edit & resend.",
-  load: "Send the request again and again, at a rate, for a time.",
-};
-
 function useDests(live: boolean): DestStatus[] {
   const [d] = usePoll(() => api<{ destinations: DestStatus[] }>("/destinations"), [], 5000, live);
   return d?.destinations ?? [];
-}
-
-function ModeBar(props: { mode: SendMode; setMode: (m: SendMode) => void }): JSX.Element {
-  return (
-    <div class="inline">
-      <Seg value={props.mode} options={MODES} onChange={props.setMode} label="Mode" />
-      <span class="hint">{MODE_HINT[props.mode]}</span>
-    </div>
-  );
 }
 
 function loadDrafts(): Drafts {
@@ -232,6 +209,39 @@ function EditorCard(props: {
   );
 }
 
+// SendRow holds the one primary action (Send) and opens the load generator.
+function SendRow(props: {
+  busy: boolean;
+  target: string;
+  send: () => void;
+  showLoad: boolean;
+  setShowLoad: (v: boolean) => void;
+}): JSX.Element {
+  return (
+    <div class="inline" style={{ marginTop: "12px" }}>
+      <button class="primary" disabled={props.busy} onClick={props.send}>
+        {props.busy ? "Sending…" : "Send"}
+      </button>
+      <span class="hint">
+        to {props.target}
+        <Help doc="resend-and-composer.md">
+          Requests carry the header x-otel-swissknife-resend, so the proxy never captures its own
+          replays.
+        </Help>
+      </span>
+      <button
+        class="ghost"
+        aria-expanded={props.showLoad}
+        onClick={() => {
+          props.setShowLoad(!props.showLoad);
+        }}
+      >
+        {props.showLoad ? "Hide load generator" : "Load generator…"}
+      </button>
+    </div>
+  );
+}
+
 export function Composer({ live }: { live: boolean }): JSX.Element {
   const [loaded] = useState(takeComposerLoad);
   const [ed, setEd] = useState<Editor>({
@@ -244,7 +254,7 @@ export function Composer({ live }: { live: boolean }): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
-  const [mode, setMode] = useState<SendMode>(loaded ? "resend" : "once");
+  const [showLoad, setShowLoad] = useState(false);
   const dests = useDests(live);
   const [results, , reloadResults] = usePoll(
     () => api<{ results: SendResult[] }>("/compose/results"),
@@ -275,7 +285,6 @@ export function Composer({ live }: { live: boolean }): JSX.Element {
   return (
     <div class="split">
       <div class="stack">
-        <ModeBar mode={mode} setMode={setMode} />
         <EditorCard ed={ed} setEd={setEd} setError={setError} />
         <ComposerSteps
           steps={opts.steps}
@@ -285,26 +294,17 @@ export function Composer({ live }: { live: boolean }): JSX.Element {
           signal={ed.signal}
           direct={opts.route === "direct"}
         />
-        {mode !== "load" && (
-          <SendOptionsCard opts={opts} setOpts={setOpts} dests={dests}>
-            <ErrorBanner text={error} />
-            <div class="inline" style={{ marginTop: "12px" }}>
-              <button class="primary" disabled={busy} onClick={() => void send()}>
-                {busy ? "Sending…" : "Send"}
-              </button>
-              <span class="hint">
-                to {target}
-                <Help doc="resend-and-composer.md">
-                  Requests carry the header x-otel-swissknife-resend, so the proxy never captures
-                  its own replays.
-                </Help>
-              </span>
-            </div>
-          </SendOptionsCard>
-        )}
-        {mode === "load" && (
-          <LoadCard body={() => sendBody(ed, opts)} target={target} live={live} />
-        )}
+        <SendOptionsCard opts={opts} setOpts={setOpts} dests={dests}>
+          <ErrorBanner text={error} />
+          <SendRow
+            busy={busy}
+            target={target}
+            send={() => void send()}
+            showLoad={showLoad}
+            setShowLoad={setShowLoad}
+          />
+        </SendOptionsCard>
+        {showLoad && <LoadCard body={() => sendBody(ed, opts)} target={target} live={live} />}
       </div>
       <Sends list={results?.results ?? []} open={open} setOpen={setOpen} />
     </div>
