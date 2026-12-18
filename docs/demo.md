@@ -26,8 +26,11 @@ The demo is a recording of the newest stable release. It has no backend.
    has two `blackhole` destinations with faults, a filter, a transform and a
    capture. The receivers listen on localhost only.
 2. The recorder starts synthetic loads for traces, logs, metrics and profiles
-   (`demo/src/seed.ts`). The data comes in while the recorder clicks
-   through the UI. Then it waits until 60 seconds of data are there.
+   (`demo/src/seed.ts`). Each 2 seconds, it starts a short run for each
+   signal. The rate of the runs follows a wave with bursts, thus the charts
+   move. The waves repeat each 60 seconds, the length of the demo loop. The
+   data comes in while the recorder clicks through the UI. Then it waits
+   until 60 seconds of data are there.
 3. The recorder opens the UI in a headless browser (in CI, the Chrome of
    the runner, so there is no browser download). It opens all pages at the
    same time, each in its own tab. On each page it opens each tab, and
@@ -37,7 +40,9 @@ The demo is a recording of the newest stable release. It has no backend.
    Composer templates of all signals, thus the **Send** page of each signal
    shows its templates.
 4. The recorder gets the answer of each request 30 times, one time each
-   2 seconds (a frame). It sends all requests of a frame at the same time. It also gets each trace that the lists show.
+   2 seconds (a frame). It sends all requests of a frame at the same time. It also gets each trace that the lists show,
+   and the flame graph of each profile that the lists show (the
+   **Flame graph** tab of the item detail).
    It replaces the times in the answers with tokens relative to the
    recording time (`demo/src/snapshot.ts`).
 5. The recorder saves the UI files of the release, the answers and

@@ -10,8 +10,18 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { chromium, type Page } from "playwright";
 import { MANIFEST_PATH, assetHeaders } from "../src/handler";
-import { SEED_LOADS } from "../src/seed";
-import { FRAME_MS, type Manifest, encode, requestKey, sha256, tokenize } from "../src/snapshot";
+import { WAVE_STEP_S, waveLoads } from "../src/seed";
+import {
+  FRAME_MS,
+  type Manifest,
+  PROFILES,
+  encode,
+  flamePath,
+  itemSeqs,
+  requestKey,
+  sha256,
+  tokenize,
+} from "../src/snapshot";
 
 const BASE = process.env.OSK_URL ?? "http://127.0.0.1:8080";
 const OUT = process.env.OUT ?? "dist";
@@ -36,18 +46,36 @@ async function write(path: string, data: string | Uint8Array): Promise<void> {
   await writeFile(file, data);
 }
 
-async function seed(): Promise<void> {
-  for (const spec of SEED_LOADS) {
+async function startLoads(step: number): Promise<void> {
+  for (const spec of waveLoads(step)) {
     const res = await fetch(BASE + "/api/v1/loads", { method: "POST", body: JSON.stringify(spec) });
     if (!res.ok) {
-      throw new Error(`seed ${spec.signal}: ${res.status} ${await res.text()}`);
+      throw new Error(`load ${spec.signal}: ${res.status} ${await res.text()}`);
     }
   }
+}
+
+let driving = true;
+
+/** Starts the runs of each step until the recording ends. */
+async function drive(): Promise<void> {
+  for (let step = 1; driving; step++) {
+    const t = Date.now();
+    await sleep(Math.max(0, t + WAVE_STEP_S * 1000 - Date.now()));
+    // A late step only loses a little data: keep going.
+    await startLoads(step).catch((e: unknown) => console.warn(String(e)));
+  }
+}
+
+async function seed(): Promise<Promise<void>> {
+  await startLoads(0);
+  const driver = drive();
   // A reload puts an event mark on the rate chart of every signal.
   const res = await fetch(BASE + "/api/v1/config/reload", { method: "POST" });
   if (!res.ok) {
     throw new Error(`reload: ${res.status} ${await res.text()}`);
   }
+  return driver;
 }
 
 // The writes that only compute an answer. The crawler blocks every other
@@ -273,8 +301,8 @@ function traceIds(value: unknown): string[] {
 }
 
 async function main(): Promise<void> {
-  await seed();
   const seeded = Date.now();
+  const driver = await seed();
   await sleep(5000);
   const { reqs, files, csp } = await crawl();
   await addTemplates(reqs);
@@ -286,6 +314,7 @@ async function main(): Promise<void> {
   await sleep(Math.max(0, left));
   const rec = new Recorder();
   const traces = new Set<string>();
+  const profiles = new Set<number>();
   const isList = (path: string): boolean =>
     path.startsWith("/api/v1/captures/tail-traces/items") || path.startsWith("/api/v1/captures/tail-logs/items");
   for (let f = 0; f < FRAMES; f++) {
@@ -297,13 +326,25 @@ async function main(): Promise<void> {
     for (const id of fresh) {
       traces.add(id);
     }
-    await Promise.all(fresh.map((id) => rec.record({ method: "GET", path: "/api/v1/traces/" + id, body: "" }, t)));
+    const seqs = values.flatMap(({ req, value }) =>
+      req.path.startsWith(`/api/v1/captures/${PROFILES}/items`) ? itemSeqs(value) : [],
+    );
+    const newSeqs = [...new Set(seqs)].filter((seq) => !profiles.has(seq));
+    for (const seq of newSeqs) {
+      profiles.add(seq);
+    }
+    await Promise.all([
+      ...fresh.map((id) => rec.record({ method: "GET", path: "/api/v1/traces/" + id, body: "" }, t)),
+      ...newSeqs.map((seq) => rec.record({ method: "GET", path: flamePath(seq), body: "" }, t)),
+    ]);
     await sleep(Math.max(0, t + FRAME_MS - Date.now()));
   }
+  driving = false;
+  await driver;
   const manifest: Manifest = { csp, routes: rec.routes };
   await write(MANIFEST_PATH, JSON.stringify(manifest));
   await write("/_headers", assetHeaders());
-  console.log(`recorded ${FRAMES} frames, ${Object.keys(rec.routes).length} requests, ${traces.size} traces`);
+  console.log(`recorded ${FRAMES} frames, ${Object.keys(rec.routes).length} requests, ${traces.size} traces, ${profiles.size} profile flame graphs`);
 }
 
 await main();
