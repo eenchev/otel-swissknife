@@ -207,10 +207,14 @@ func (d *Destination) processBatch(jobs []*job) {
 		if j.p.Request != nil {
 			rec.RequestIDs = append(rec.RequestIDs, j.p.Request.ID)
 		}
+	}
+	// Log the batch before the answers, so that a client that has its
+	// answer also finds the batch in the log.
+	d.batchLog.add(rec)
+	for _, j := range jobs {
 		j.p.Request.Set(d.cfg.Name, out.Result)
 		if j.reply != nil {
 			j.reply <- out
 		}
 	}
-	d.batchLog.add(rec)
 }
