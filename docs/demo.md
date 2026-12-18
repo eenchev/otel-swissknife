@@ -22,16 +22,25 @@ The demo is a recording of the newest stable release. It has no backend.
   └──────────────────────────────────────┘        └───────────────────────────┘
 ```
 
-1. CI starts the image of the release with `demo/config.yaml`. The config
-   has two `blackhole` destinations with faults, a filter, a transform and a
-   capture. The receivers listen on localhost only.
-2. The recorder starts synthetic loads for traces, logs, metrics and profiles
+1. CI starts the demo feed (`cmd/demofeed`) and the image of the release
+   with `demo/config.yaml`. The config has two `blackhole` destinations with
+   faults, a filter, a transform, a capture, a Kafka receiver and an OpAMP
+   server. The receivers, the Kafka broker and the OpAMP server use
+   127.0.0.1 of the CI runner only. Thus the container uses the host
+   network.
+2. The demo feed starts a Kafka broker in its process. It writes made-up
+   traces and logs of an `inventory` service to the topics `otlp_spans` and
+   `otlp_logs`. The Kafka receiver of the proxy reads them. The feed also
+   connects five fake OpAMP agents: a healthy gateway, a node agent with a
+   failing exporter, an agent on plain HTTP, an SDK and an agent that goes
+   offline.
+3. The recorder starts synthetic loads for traces, logs, metrics and profiles
    (`demo/src/seed.ts`). Each 2 seconds, it starts a short run for each
    signal. The rate of the runs follows a wave with bursts, thus the charts
    move. The waves repeat each 60 seconds, the length of the demo loop. The
    data comes in while the recorder clicks through the UI. Then it waits
    until 60 seconds of data are there.
-3. The recorder opens the UI in a headless browser (in CI, the Chrome of
+4. The recorder opens the UI in a headless browser (in CI, the Chrome of
    the runner, so there is no browser download). It opens all pages at the
    same time, each in its own tab. On each page it opens each tab, and
    clicks the buttons that only calculate a result (for example Compare
@@ -39,16 +48,18 @@ The demo is a recording of the newest stable release. It has no backend.
    writes, so the recording does not change the proxy. It also adds the
    Composer templates of all signals, thus the **Send** page of each signal
    shows its templates.
-4. The recorder gets the answer of each request 30 times, one time each
+5. The recorder gets the answer of each request 30 times, one time each
    2 seconds (a frame). It sends all requests of a frame at the same time. It also gets each trace that the lists show,
-   and the flame graph of each profile that the lists show (the
-   **Flame graph** tab of the item detail).
+   the flame graph of each profile that the lists show (the
+   **Flame graph** tab of the item detail), and the detail of each OpAMP
+   agent. Before the first frame, it makes sure that the agents are
+   connected and that Kafka data comes in. If not, the recording fails.
    It replaces the times in the answers with tokens relative to the
    recording time (`demo/src/snapshot.ts`).
-5. The recorder saves the UI files of the release, the answers and
+6. The recorder saves the UI files of the release, the answers and
    `snap/manifest.json`. The manifest has the request keys, the answer
    files of each key, and the Content-Security-Policy of the app.
-6. CI deploys the Worker and the files with `wrangler deploy`.
+7. CI deploys the Worker and the files with `wrangler deploy`.
 
 The demo uses the UI files of the release without changes. The `demo/`
 folder has only the demo parts.
@@ -78,6 +89,11 @@ change.
 - The demo has no backend, no storage and no secrets. A visitor can only
   get the recorded files.
 - The data is synthetic. The demo does not receive data.
+- The Kafka broker and the OpAMP agents are dummies. They run only in CI,
+  during the recording, on 127.0.0.1 of the runner. The deployed demo has
+  no broker and no OpAMP server. It has only the recorded answers. Thus the
+  **Restart** and **Apply** buttons of the agents get a 403, as all
+  other writes.
 - All answers have a strict Content-Security-Policy, HSTS,
   `X-Frame-Options: DENY`, `nosniff`, `no-referrer` and the
   cross-origin isolation headers. The static assets get the same headers
@@ -129,8 +145,14 @@ Worker. It does not deploy.
 
 ## Run the demo on your computer
 
+Start the demo feed first. On Linux, the container can use the host
+network, as in CI. On macOS, run the proxy from the source
+(`go run ./cmd/otel-swissknife --config=demo/config.yaml`) instead of
+the container.
+
 ```bash
-docker run -d --name osk -p 127.0.0.1:8080:8080 \
+go run ./cmd/demofeed &
+docker run -d --name osk --network host \
   -v "$PWD/demo/config.yaml:/demo.yaml:ro" \
   ghcr.io/eenchev/otel-swissknife:latest --config=/demo.yaml
 cd demo && npm ci && npx playwright install chromium
@@ -142,8 +164,9 @@ Then open <http://localhost:8787>.
 
 ## Change the demo
 
-- Data: `demo/src/seed.ts` (the synthetic loads) and `demo/config.yaml`
-  (destinations, faults, filters, captures).
+- Data: `demo/src/seed.ts` (the synthetic loads), `cmd/demofeed` (the
+  Kafka messages and the OpAMP agents) and `demo/config.yaml`
+  (destinations, faults, filters, captures, receivers).
 - The demo bar: `demo/src/banner.ts`.
 - What the recorder clicks: `ACTIONS` and `COMPUTE` in
   `demo/record/record.ts`. Add a button to `ACTIONS` only when it does

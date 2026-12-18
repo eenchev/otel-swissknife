@@ -7,6 +7,12 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ## Unreleased
 
+### Added
+
+- The demo shows the Kafka receiver and the **Agents** (OpAMP) page. A new
+  demo feed (`cmd/demofeed`) runs a Kafka broker with made-up messages and
+  fake OpAMP agents while CI records the demo (docs/demo.md).
+
 ## chart 0.0.10
 
 ### What changed for you

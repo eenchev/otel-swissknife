@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   FRAME_MS,
+  agentIds,
+  agentPath,
   detokenize,
   encode,
   flamePath,
@@ -83,5 +85,13 @@ describe("profile flame graphs", () => {
     const ui = new URL("http://x/api/v1/profiles/flame?" + new URLSearchParams({ sample_type: "", capture: "tail-profiles", seq: "7" }).toString());
     const rec = new URL("http://x" + flamePath(7));
     expect(await requestKey("GET", rec, "")).toBe(await requestKey("GET", ui, ""));
+  });
+});
+
+describe("agents", () => {
+  it("finds the agent ids and their detail requests", () => {
+    expect(agentIds({ agents: [{ id: "a-1" }, { id: "" }, {}, { id: 3 }, { id: "b/2" }] })).toEqual(["a-1", "b/2"]);
+    expect(agentIds(undefined)).toEqual([]);
+    expect(agentPath("b/2")).toBe("/api/v1/opamp/agents/b%2F2");
   });
 });

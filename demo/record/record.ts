@@ -12,7 +12,10 @@ import { chromium, type Page } from "playwright";
 import { MANIFEST_PATH, assetHeaders } from "../src/handler";
 import { WAVE_STEP_S, waveLoads } from "../src/seed";
 import {
+  AGENTS,
   FRAME_MS,
+  agentIds,
+  agentPath,
   type Manifest,
   PROFILES,
   encode,
@@ -301,6 +304,18 @@ class Recorder {
   }
 }
 
+/**
+ * Fails when the demo feed (cmd/demofeed) is not there: the OpAMP agents
+ * must be connected and the Kafka receiver must have data.
+ */
+async function checkFeed(): Promise<void> {
+  const agents = await (await fetch(BASE + AGENTS)).json();
+  const requests = await (await fetch(BASE + "/api/v1/requests/logs")).text();
+  if (agentIds(agents).length === 0 || !requests.includes('"kafka"')) {
+    throw new Error("no OpAMP agents or no Kafka data: is demofeed running?");
+  }
+}
+
 /** The trace ids in an answer of a traces item list. */
 function traceIds(value: unknown): string[] {
   const items = (value as { items?: { trace_id?: string; traceId?: string }[] } | undefined)?.items ?? [];
@@ -319,6 +334,7 @@ async function main(): Promise<void> {
   const left = seeded + WARMUP_S * 1000 - Date.now();
   console.log(`warming up ${Math.max(0, Math.round(left / 1000))} s more`);
   await sleep(Math.max(0, left));
+  await checkFeed();
   const rec = new Recorder();
   const traces = new Set<string>();
   const profiles = new Set<number>();
@@ -340,8 +356,11 @@ async function main(): Promise<void> {
     for (const seq of newSeqs) {
       profiles.add(seq);
     }
+    // The detail of each agent, in each frame: the agents change.
+    const agents = values.flatMap(({ req, value }) => (req.path === AGENTS ? agentIds(value) : []));
     await Promise.all([
       ...fresh.map((id) => rec.record({ method: "GET", path: "/api/v1/traces/" + id, body: "" }, t)),
+      ...agents.map((id) => rec.record({ method: "GET", path: agentPath(id), body: "" }, t)),
       ...newSeqs.map((seq) => rec.record({ method: "GET", path: flamePath(seq), body: "" }, t)),
     ]);
     await sleep(Math.max(0, t + FRAME_MS - Date.now()));
@@ -351,7 +370,9 @@ async function main(): Promise<void> {
   const manifest: Manifest = { csp, routes: rec.routes };
   await write(MANIFEST_PATH, JSON.stringify(manifest));
   await write("/_headers", assetHeaders());
-  console.log(`recorded ${FRAMES} frames, ${Object.keys(rec.routes).length} requests, ${traces.size} traces, ${profiles.size} profile flame graphs`);
+  console.log(
+    `recorded ${FRAMES} frames, ${Object.keys(rec.routes).length} requests, ${traces.size} traces, ${profiles.size} profile flame graphs`,
+  );
 }
 
 await main();

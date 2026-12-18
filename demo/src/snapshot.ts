@@ -123,3 +123,17 @@ export function itemSeqs(value: unknown): number[] {
 export function flamePath(seq: number): string {
   return `/api/v1/profiles/flame?sample_type=&capture=${PROFILES}&seq=${seq}`;
 }
+
+/** The OpAMP agent list. */
+export const AGENTS = "/api/v1/opamp/agents";
+
+/** The ids in an answer of the OpAMP agent list. */
+export function agentIds(value: unknown): string[] {
+  const agents = (value as { agents?: { id?: unknown }[] } | undefined)?.agents ?? [];
+  return agents.map((a) => a.id).filter((id): id is string => typeof id === "string" && id !== "");
+}
+
+/** The detail request of one agent, as the Agents page makes it (web/src/pages/agents.tsx). */
+export function agentPath(id: string): string {
+  return `${AGENTS}/${encodeURIComponent(id)}`;
+}
