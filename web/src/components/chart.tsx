@@ -49,7 +49,15 @@ const EVENT_CLS: Record<string, string> = {
 // EVENT_NEAR is how many seconds from the cursor an event shows in the tooltip.
 const EVENT_NEAR = 3;
 
+// The chart width in SVG units. A phone gets fewer units, so the same
+// pixels show larger text and a taller chart.
 const W = 800;
+const W_NARROW = 400;
+
+// narrow is true on a phone-width screen.
+function narrow(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches;
+}
 
 interface Geometry {
   x: (i: number) => number;
@@ -60,10 +68,17 @@ interface Geometry {
   padB: number;
   n: number;
   max: number;
+  w: number; // the width in SVG units
 }
 
 // geometry maps n values, the highest being peak, onto the chart.
-function geometry(count: number, peak: number, h: number, compact: boolean): Geometry {
+function geometry(
+  count: number,
+  peak: number,
+  size: { w: number; h: number },
+  compact: boolean,
+): Geometry {
+  const { w, h } = size;
   const padL = compact ? 0 : 44;
   const padR = 8;
   const padT = 8;
@@ -71,7 +86,7 @@ function geometry(count: number, peak: number, h: number, compact: boolean): Geo
   const max = niceMax(peak);
   const n = Math.max(count - 1, 1);
   return {
-    x: (i) => padL + (i / n) * (W - padL - padR),
+    x: (i) => padL + (i / n) * (w - padL - padR),
     y: (v) => padT + (1 - v / max) * (h - padT - padB),
     padL,
     padR,
@@ -79,6 +94,7 @@ function geometry(count: number, peak: number, h: number, compact: boolean): Geo
     padB,
     n,
     max,
+    w,
   };
 }
 
@@ -119,7 +135,7 @@ function Axes({ g, h, span }: { g: Geometry; h: number; span: number }): JSX.Ele
         const v = f * g.max;
         return (
           <g key={f}>
-            <line class="gridline" x1={g.padL} x2={W - g.padR} y1={g.y(v)} y2={g.y(v)} />
+            <line class="gridline" x1={g.padL} x2={g.w - g.padR} y1={g.y(v)} y2={g.y(v)} />
             <text class="axis-label" x={g.padL - 6} y={g.y(v) + 4} text-anchor="end">
               {fmtNum(v)}
             </text>
@@ -189,7 +205,7 @@ function Tip(props: {
   const { p } = hit;
   const near = events.filter((e) => Math.abs(e.t - p.t) <= EVENT_NEAR);
   const style = {
-    left: String((g.x(hit.i) / W) * 100) + "%",
+    left: String((g.x(hit.i) / g.w) * 100) + "%",
     top: String((g.y(hit.v) / h) * 100) + "%",
   };
   return (
@@ -243,12 +259,13 @@ export function TimeChart(props: Props): JSX.Element {
   const si = shared === null ? -1 : points.findIndex((p) => p.t === shared);
   const vals = points.map(props.value);
   const extra = overlays.map((o) => points.map(o.value));
-  const g = geometry(vals.length, Math.max(0, ...vals, ...extra.flat()), height, compact);
+  const w = !compact && narrow() ? W_NARROW : W;
+  const g = geometry(vals.length, Math.max(0, ...vals, ...extra.flat()), { w, h: height }, compact);
   const { line, area } = paths(vals, g);
   const onMove = (e: MouseEvent): void => {
     const r = (e.currentTarget as SVGElement).getBoundingClientRect();
-    const px = ((e.clientX - r.left) / r.width) * W;
-    const i = Math.round(((px - g.padL) / (W - g.padL - g.padR)) * g.n);
+    const px = ((e.clientX - r.left) / r.width) * g.w;
+    const i = Math.round(((px - g.padL) / (g.w - g.padL - g.padR)) * g.n);
     const at = Math.max(0, Math.min(vals.length - 1, i));
     setHover(at);
     publishCursor(points[at]?.t ?? null);
@@ -257,7 +274,7 @@ export function TimeChart(props: Props): JSX.Element {
   return (
     <div class="chart" role="img" aria-label={label ?? "time series"}>
       <svg
-        viewBox={`0 0 ${String(W)} ${String(height)}`}
+        viewBox={`0 0 ${String(g.w)} ${String(height)}`}
         onMouseMove={onMove}
         onMouseLeave={() => {
           setHover(null);
@@ -280,7 +297,7 @@ export function TimeChart(props: Props): JSX.Element {
             <circle class="marker" cx={g.x(hit.i)} cy={g.y(hit.v)} r="4" />
           </>
         )}
-        <rect x="0" y="0" width={W} height={height} fill="transparent" />
+        <rect x="0" y="0" width={g.w} height={height} fill="transparent" />
       </svg>
       {hit && <Tip hit={hit} g={g} h={height} unit={unit} overlays={overlays} events={events} />}
     </div>

@@ -287,8 +287,9 @@ header.top .brand {
   align-items: start;
 }
 @media (max-width: 760px) {
+  /* minmax(0, …): the row of lenses scrolls and does not widen the page. */
   .insights {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .lens-list {
@@ -430,9 +431,10 @@ main {
   font-size: var(--fs-sm);
 }
 
+/* The tiles fill the row, so a long value (11.9 KiB/s) has room. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
 }
 .tile {
@@ -656,6 +658,8 @@ tr.clickable:focus-visible {
 /* sr-only text is for screen readers: it takes no space on the screen. */
 .sr-only {
   position: absolute;
+  /* At the left edge, so that it does not make a scrolled table, or the page, wider. */
+  left: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -1042,6 +1046,11 @@ details.sec > summary .count {
   flex-direction: column;
   gap: 2px;
   min-width: 160px;
+}
+@media (max-width: 760px) {
+  .capture-chip {
+    width: 100%;
+  }
 }
 .capture-chip.active {
   border-color: var(--accent);
@@ -1513,6 +1522,17 @@ details.info > div {
   overflow: visible;
   touch-action: none;
   user-select: none;
+}
+.map-scroll {
+  padding: 8px 12px;
+  overflow-x: auto;
+}
+/* On a phone the map keeps a readable size; swipe to see all of it. */
+@media (max-width: 760px) {
+  .map-scroll .map-svg {
+    min-width: 720px;
+    touch-action: pan-x pan-y;
+  }
 }
 .map-node {
   cursor: grab;

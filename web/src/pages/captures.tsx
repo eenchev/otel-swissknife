@@ -51,7 +51,7 @@ function Chip(props: { c: CaptureInfo; active: boolean; onPick: () => void }): J
 
 function summary(c: CaptureInfo, signal: Signal): string {
   const base = c.tail
-    ? `Live tail: the last ${String(c.capacity)} ${ITEM_NOUN[signal]}, no filter.`
+    ? `The last ${String(c.capacity)} ${ITEM_NOUN[signal]}, no filter.`
     : describeFilter(c);
   const kept =
     c.matched && c.kept_ratio < 1 ? ` · kept ${(c.kept_ratio * 100).toFixed(1)}% of matches` : "";
