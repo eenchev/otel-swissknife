@@ -220,9 +220,11 @@ function Tip(props: {
   const fmt = props.fmt ?? tipNum;
   const { p } = hit;
   const near = events.filter((e) => Math.abs(e.t - p.t) <= EVENT_NEAR);
+  const x = g.x(hit.i) / g.w;
   const style = {
-    left: String((g.x(hit.i) / g.w) * 100) + "%",
+    left: String(x * 100) + "%",
     top: String((g.y(hit.v) / h) * 100) + "%",
+    transform: tipShift(x),
   };
   return (
     <div class="tooltip" style={style}>
@@ -237,9 +239,18 @@ function Tip(props: {
           {e.text}
         </div>
       ))}
-      <span class="muted">{new Date(p.t * 1000).toLocaleTimeString([], { hour12: false })}</span>
+      <span class="muted tip-time">
+        {new Date(p.t * 1000).toLocaleTimeString([], { hour12: false })}
+      </span>
     </div>
   );
+}
+
+// tipShift keeps the tooltip inside the chart: near an edge it opens toward the
+// middle, so a narrow card does not clip it.
+export function tipShift(x: number): string {
+  const dx = x < 0.25 ? "0%" : x > 0.75 ? "-100%" : "-50%";
+  return "translate(" + dx + ", -110%)";
 }
 
 // The cursor of one chart shows on all charts of the page, at the same
