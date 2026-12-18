@@ -110,6 +110,14 @@ func TestProfiles(t *testing.T) {
 		t.Errorf("functions %+v", fp.Functions)
 	}
 
+	var flame capture.ProfileFlame
+	getJSON(t, proxy.api.URL+"/api/v1/profiles/flame", &flame)
+	if flame.Profiles != 3 || flame.Frames[0].Total != 2*40+40_000_000 || flame.Frames[1].Name != "main" {
+		t.Errorf("flame %+v", flame)
+	}
+	if code, _ := sendJSON(t, http.MethodGet, proxy.api.URL+"/api/v1/profiles/flame?seq=999999", nil); code != 404 {
+		t.Errorf("flame of a missing item: %d", code)
+	}
 	testProfileCapture(t, proxy)
 	testProfilesMCP(t, proxy)
 }
@@ -169,6 +177,10 @@ func testProfilesMCP(t *testing.T, proxy *node) {
 	out, isErr := callText(t, cs, "get_profile_functions", map[string]any{"limit": 2})
 	if isErr || !strings.Contains(out, "parseJSON") {
 		t.Errorf("get_profile_functions: %v %s", isErr, out)
+	}
+	out, isErr = callText(t, cs, "get_profile_flame", map[string]any{})
+	if isErr || !strings.Contains(out, `"name":"parseJSON"`) {
+		t.Errorf("get_profile_flame: %v %s", isErr, out)
 	}
 	out, isErr = callText(t, cs, "get_signal_stats", map[string]any{"signal": "profiles"})
 	if isErr || !strings.Contains(out, `"item_noun":"profiles"`) {

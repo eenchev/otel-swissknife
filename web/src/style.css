@@ -1877,3 +1877,57 @@ tr.spacer td {
     height: 20px;
   }
 }
+
+/* Flame graph of profiles: one row per stack depth. */
+.flame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius, 4px);
+}
+.flame-bar {
+  position: absolute;
+  height: 19px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: inset -1px 0 0 var(--surface-1);
+  color: #1a1a1a;
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  line-height: 19px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: opacity 150ms;
+}
+.flame-bar:hover {
+  filter: brightness(1.1);
+}
+.flame-bar.dim {
+  opacity: 0.25;
+}
+.flame-both {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .flame-both {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.flame-bar.root {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+.flame-both td.num,
+.flame-both th.num {
+  white-space: nowrap;
+}
+.flame-side {
+  max-height: 520px;
+  overflow: auto;
+}

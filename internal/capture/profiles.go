@@ -67,14 +67,7 @@ func (s *Session) ProfileFunctions(sampleType string, limit int) (ProfileFunctio
 	if err != nil {
 		return out, err
 	}
-	counts := map[string]int{}
-	for _, v := range views {
-		if counts[v.Name] == 0 {
-			out.SampleTypes = append(out.SampleTypes, v.Name)
-		}
-		counts[v.Name]++
-	}
-	slices.SortFunc(out.SampleTypes, func(a, b string) int { return cmp.Or(counts[b]-counts[a], cmp.Compare(a, b)) })
+	out.SampleTypes = sampleTypes(views)
 	out.SampleType = sampleType
 	if sampleType == "" && len(out.SampleTypes) > 0 {
 		out.SampleType = out.SampleTypes[0]
@@ -104,15 +97,95 @@ func (s *Session) profileViews() ([]*model.View, error) {
 	recs := s.records()
 	views := make([]*model.View, 0, len(recs))
 	for _, r := range recs {
-		if r.view != nil {
-			views = append(views, r.view)
-			continue
-		}
-		m, err := r.OTLP()
+		vs, err := r.views()
 		if err != nil {
 			return nil, err
 		}
-		model.Walk(m, func(v *model.View) { views = append(views, v) })
+		views = append(views, vs...)
 	}
 	return views, nil
+}
+
+// views returns the item of a record as views: its own view, or the views
+// of its OTLP/JSON when it is loaded from disk.
+func (r *Record) views() ([]*model.View, error) {
+	if r.view != nil {
+		return []*model.View{r.view}, nil
+	}
+	m, err := r.OTLP()
+	if err != nil {
+		return nil, err
+	}
+	var out []*model.View
+	model.Walk(m, func(v *model.View) { out = append(out, v) })
+	return out, nil
+}
+
+// flameMinShare leaves out the frames under 1/flameMinShare of the total
+// value, so a large profile stays small to send and draw.
+const flameMinShare = 2000
+
+// ProfileFlame is the flame graph of the profiles of a capture.
+type ProfileFlame struct {
+	Capture     string             `json:"capture"`
+	SampleType  string             `json:"sample_type"`
+	SampleTypes []string           `json:"sample_types"`
+	Profiles    int                `json:"profiles"`
+	Frames      []model.FlameFrame `json:"frames"`
+}
+
+// ProfileFlame merges the stacks of the captured profiles of one sample
+// type (the most common one when sampleType is empty) into a flame graph.
+// A seq other than 0 selects the profile of one item.
+func (s *Session) ProfileFlame(sampleType string, seq uint64) (ProfileFlame, error) {
+	out := ProfileFlame{Capture: s.spec.ID, SampleTypes: []string{}, Frames: []model.FlameFrame{}}
+	if s.spec.Signal != model.Profiles {
+		return out, fmt.Errorf("capture %s is %s, not profiles", s.spec.ID, s.spec.Signal)
+	}
+	views, err := s.flameViews(seq)
+	if err != nil {
+		return out, err
+	}
+	out.SampleTypes = sampleTypes(views)
+	out.SampleType = sampleType
+	if sampleType == "" && len(out.SampleTypes) > 0 {
+		out.SampleType = out.SampleTypes[0]
+	}
+	root := &model.FlameNode{Name: "total"}
+	for _, v := range views {
+		if v.Name == out.SampleType {
+			out.Profiles++
+			v.AddStacks(root)
+		}
+	}
+	root.Prune(root.Total / flameMinShare)
+	out.Frames = root.Flatten()
+	return out, nil
+}
+
+// flameViews are the views of one item (seq), or of all items (seq 0).
+func (s *Session) flameViews(seq uint64) ([]*model.View, error) {
+	if seq == 0 {
+		return s.profileViews()
+	}
+	r := s.Get(seq)
+	if r == nil {
+		return nil, fmt.Errorf("%w: item %d in capture %s", ErrNotFound, seq, s.spec.ID)
+	}
+	return r.views()
+}
+
+// sampleTypes are the distinct sample types of the views, the most
+// common first.
+func sampleTypes(views []*model.View) []string {
+	out := []string{}
+	counts := map[string]int{}
+	for _, v := range views {
+		if counts[v.Name] == 0 {
+			out = append(out, v.Name)
+		}
+		counts[v.Name]++
+	}
+	slices.SortFunc(out, func(a, b string) int { return cmp.Or(counts[b]-counts[a], cmp.Compare(a, b)) })
+	return out
 }
