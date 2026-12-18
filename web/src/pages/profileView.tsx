@@ -3,7 +3,7 @@
 // one function (its callers above, its callees below). Click a function in
 // the table or the graph to choose it.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 
 import { FlameGraph, type Highlight } from "../components/flameGraph";
 import { Seg } from "../components/ui";
@@ -51,7 +51,7 @@ function TopTable(props: {
   const { rows, sum, fmt, fn, compact } = props;
   return (
     <div class="table-wrap">
-      <table>
+      <table class="fn-table">
         <thead>
           <tr>
             <th>Function</th>
@@ -98,6 +98,8 @@ function filterRows(rows: FunctionRow[], search: string): FunctionRow[] {
 function SandwichView(props: {
   root: FlameNode;
   fn: string;
+  // picked is false when fn is the top function, not a chosen one.
+  picked: boolean;
   fmt: (v: number) => string;
 }): JSX.Element {
   const { root, fn, fmt } = props;
@@ -112,7 +114,12 @@ function SandwichView(props: {
   const none: Highlight = { search: "", fn: "" };
   return (
     <div class="stack">
-      <span class="hint">Callers of {fn}</span>
+      <span class="hint">
+        Callers of {fn}
+        {props.picked
+          ? ""
+          : " (the top function: click a function in Top table or Flame graph to choose another)"}
+      </span>
       <FlameGraph root={s.callers} fmt={fmt} highlight={none} invert />
       <span class="hint">Callees of {fn}</span>
       <FlameGraph root={s.callees} fmt={fmt} highlight={none} />
@@ -130,6 +137,7 @@ export function ProfileView(props: {
   const [search, setSearch] = useState("");
   const [fn, setFn] = useState("");
   const fmt = (v: number): string => fmtValue(v, sampleType);
+  const rows = useMemo(() => functions(root), [root]);
   // A second click on the chosen function clears it.
   const pick = (name: string): void => {
     setFn(name === fn || name === root.name ? "" : name);
@@ -137,7 +145,7 @@ export function ProfileView(props: {
   const highlight: Highlight = { search, fn };
   const table = (compact: boolean): JSX.Element => (
     <TopTable
-      rows={filterRows(functions(root), search)}
+      rows={filterRows(rows, search)}
       sum={root.total}
       fmt={fmt}
       fn={fn}
@@ -180,7 +188,9 @@ export function ProfileView(props: {
           {graph}
         </div>
       )}
-      {root.total > 0 && mode === "sandwich" && <SandwichView root={root} fn={fn} fmt={fmt} />}
+      {root.total > 0 && mode === "sandwich" && (
+        <SandwichView root={root} fn={fn || (rows[0]?.name ?? "")} picked={fn !== ""} fmt={fmt} />
+      )}
     </div>
   );
 }

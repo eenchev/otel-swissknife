@@ -15,6 +15,8 @@ type FlameNode struct {
 	Self     int64
 	Total    int64
 	Children []*FlameNode
+	// index finds a child by name while the stacks are added.
+	index map[string]*FlameNode
 }
 
 // FlameFrame is one node of a flat flame graph. The frames are in
@@ -43,12 +45,14 @@ func (n *FlameNode) Flatten() []FlameFrame {
 
 // child returns the child with the name, and adds it when it is missing.
 func (n *FlameNode) child(name string) *FlameNode {
-	for _, c := range n.Children {
-		if c.Name == name {
-			return c
-		}
+	if c, ok := n.index[name]; ok {
+		return c
+	}
+	if n.index == nil {
+		n.index = map[string]*FlameNode{}
 	}
 	c := &FlameNode{Name: name}
+	n.index[name] = c
 	n.Children = append(n.Children, c)
 	return c
 }
@@ -94,6 +98,7 @@ func (v *View) frames(s *profilespb.Sample) []string {
 // Prune removes the frames with a total under min, and sorts the
 // children by name, so the graph has a stable order.
 func (n *FlameNode) Prune(minTotal int64) {
+	n.index = nil
 	n.Children = slices.DeleteFunc(n.Children, func(c *FlameNode) bool { return c.Total < minTotal })
 	slices.SortFunc(n.Children, func(a, b *FlameNode) int { return cmp.Compare(a.Name, b.Name) })
 	for _, c := range n.Children {

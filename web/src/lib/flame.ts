@@ -54,13 +54,18 @@ export interface Bar {
   w: number;
 }
 
+// SEP joins the names of a key. Function names do not have it (";" can be
+// in a name, for example in C++ templates).
+export const SEP = "\u001f";
+
 // MIN_WIDTH is the smallest bar to draw, as a part of the width.
 const MIN_WIDTH = 0.002;
 
-// nodeAt finds the node of a key (the names from the root, joined by ";").
+// nodeAt finds the path to the node of a key (the names from the root,
+// joined by SEP).
 export function nodeAt(root: FlameNode, key: string): FlameNode[] {
   const path = [root];
-  for (const name of key === "" ? [] : key.split(";").slice(1)) {
+  for (const name of key === "" ? [] : key.split(SEP).slice(1)) {
     const next = path[path.length - 1]?.children.find((c) => c.name === name);
     if (!next) {
       break;
@@ -77,7 +82,7 @@ export function layout(root: FlameNode, focus = ""): Bar[] {
   const out: Bar[] = [];
   let key = "";
   path.forEach((n, depth) => {
-    key = depth === 0 ? n.name : key + ";" + n.name;
+    key = depth === 0 ? n.name : key + SEP + n.name;
     out.push({ node: n, key, depth, x: 0, w: 1 });
   });
   const top = path[path.length - 1] ?? root;
@@ -86,7 +91,7 @@ export function layout(root: FlameNode, focus = ""): Bar[] {
     for (const c of n.children) {
       const w = top.total > 0 ? c.total / top.total : 0;
       if (w >= MIN_WIDTH) {
-        const ck = k + ";" + c.name;
+        const ck = k + SEP + c.name;
         out.push({ node: c, key: ck, depth, x: cx, w });
         add(c, ck, depth + 1, cx);
       }
@@ -144,9 +149,11 @@ export function sandwich(root: FlameNode, fn: string): Sandwich {
       c.self += n.total;
       return;
     }
+    up.push(n);
     for (const ch of n.children) {
-      walk(ch, [...up, n]);
+      walk(ch, up);
     }
+    up.pop();
   };
   walk(root, []);
   return { callers, callees };
@@ -163,24 +170,28 @@ export interface FunctionRow {
 // functions adds up the frames by function, highest self value first.
 export function functions(root: FlameNode): FunctionRow[] {
   const rows = new Map<string, FunctionRow>();
-  const walk = (n: FlameNode, inStack: Set<string>): void => {
+  // inStack counts the frames of each function on the current path.
+  const inStack = new Map<string, number>();
+  const walk = (n: FlameNode): void => {
     let row = rows.get(n.name);
     if (!row) {
       row = { name: n.name, self: 0, total: 0 };
       rows.set(n.name, row);
     }
     row.self += n.self;
+    const depth = inStack.get(n.name) ?? 0;
     // A recursive function counts once per stack.
-    if (!inStack.has(n.name)) {
+    if (depth === 0) {
       row.total += n.total;
     }
-    const next = new Set(inStack).add(n.name);
+    inStack.set(n.name, depth + 1);
     for (const c of n.children) {
-      walk(c, next);
+      walk(c);
     }
+    inStack.set(n.name, depth);
   };
   for (const c of root.children) {
-    walk(c, new Set());
+    walk(c);
   }
   return [...rows.values()].sort(
     (a, b) => b.self - a.self || b.total - a.total || a.name.localeCompare(b.name),
