@@ -78,7 +78,7 @@ export function Sidebar(props: {
       {props.open && <div class="sidebar-backdrop" aria-hidden="true" onClick={props.onPick} />}
       <aside class={props.open ? "sidebar open" : "sidebar"}>
         <nav id="nav-pages" aria-label="Pages" onClick={props.onPick}>
-          <h4>{SIGNAL_TITLES[signal]}</h4>
+          <h2>{SIGNAL_TITLES[signal]}</h2>
           {[...COMMON, ...(EXTRA[signal] ?? [])].map((v) => (
             <Link
               key={v.key}
@@ -88,7 +88,7 @@ export function Sidebar(props: {
               sub
             />
           ))}
-          <h4>Tools</h4>
+          <h2>Tools</h2>
           {TOOLS.map((v) => (
             <Link
               key={v.key}
@@ -111,7 +111,7 @@ function SignalConfig(props: { signal: Signal; tab: string }): JSX.Element | nul
   }
   return (
     <>
-      <h4>Configure {SIGNAL_TITLES[props.signal].toLowerCase()}</h4>
+      <h2>Configure {SIGNAL_TITLES[props.signal].toLowerCase()}</h2>
       {views.map((v) => (
         <Link
           key={v.key}

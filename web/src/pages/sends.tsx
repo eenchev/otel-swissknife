@@ -30,7 +30,7 @@ export function Sends(props: {
     <div class="stack detail">
       <div class="card flush">
         <div class="head">
-          <h3>Sends</h3>
+          <h2>Sends</h2>
         </div>
         {props.list.length === 0 ? (
           <div class="empty">Nothing sent yet.</div>
@@ -150,7 +150,7 @@ function SendDetail({ r }: { r: SendResult }): JSX.Element {
   const [showBody, setShowBody] = useState(false);
   return (
     <div>
-      <h3>Send #{r.id}</h3>
+      <h2>Send #{r.id}</h2>
       <div class="kv" style={{ marginTop: "10px" }}>
         <span>route</span>
         <span>{r.route}</span>

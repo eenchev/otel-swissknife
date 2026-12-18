@@ -100,10 +100,10 @@ export function ConnTestResult({
   return (
     <div class="card flush">
       <div class="head">
-        <h3>
+        <h2>
           Connection test · {report.destination}{" "}
           <Pill state={report.ok ? "ok" : "error"}>{report.ok ? "passed" : "failed"}</Pill>
-        </h3>
+        </h2>
         {onClose && <CloseButton onClick={onClose} />}
       </div>
       <table>

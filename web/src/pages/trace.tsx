@@ -99,9 +99,9 @@ export function SpanDetail({ r, logs }: { r: CapturedItem; logs: CapturedItem[] 
   return (
     <div class="card">
       <div class="head">
-        <h3>
+        <h2>
           {r.service} · {r.name}
-        </h3>
+        </h2>
         {st?.code && <Pill state={st.code === "ERROR" ? "error" : "ok"}>{st.code}</Pill>}
       </div>
       <div class="kv">
@@ -131,7 +131,7 @@ export function Logs(props: { t: Trace; select: (id: string) => void }): JSX.Ele
   return (
     <div class="card flush">
       <div class="head">
-        <h3>Logs of this trace ({props.t.logs.length})</h3>
+        <h2>Logs of this trace ({props.t.logs.length})</h2>
       </div>
       <table>
         <tbody>
@@ -169,7 +169,7 @@ function Metrics({ t, select }: { t: Trace; select: (id: string) => void }): JSX
   return (
     <div class="card flush">
       <div class="head">
-        <h3>Metric data points with exemplars in this trace ({t.metrics.length})</h3>
+        <h2>Metric data points with exemplars in this trace ({t.metrics.length})</h2>
       </div>
       <table>
         <tbody>
@@ -209,12 +209,12 @@ function TraceBody({ t, span }: { t: Trace; span: string | null }): JSX.Element 
     <div class="stack">
       <div class="card">
         <div class="head">
-          <h3>
+          <h2>
             {t.rows.length === 0
               ? "No spans"
               : `${String(t.rows.length)} ${t.rows.length === 1 ? "span" : "spans"} · ${fmtMs(t.total)}`}
             {t.services.length > 0 && " · " + t.services.join(", ")}
-          </h3>
+          </h2>
           {t.errors > 0 && <Pill state="error">{String(t.errors)} errors</Pill>}
         </div>
         {t.rows.length === 0 ? (
@@ -242,7 +242,7 @@ function TraceBody({ t, span }: { t: Trace; span: string | null }): JSX.Element 
       {t.rows.length > 0 && (
         <div class="card">
           <div class="head">
-            <h3>Service map</h3>
+            <h2>Service map</h2>
           </div>
           <ServiceMap g={serviceGraph(t.rows)} selected={sel?.r.service} />
         </div>

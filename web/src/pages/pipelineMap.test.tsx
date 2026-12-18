@@ -62,11 +62,11 @@ describe("PipelineMap", () => {
     expect(screen.getByText("3.30")).toBeTruthy();
     expect(screen.getByText(/3 items of flows not listed/)).toBeTruthy();
     // A click on a box shows only its flows; a second click shows all.
-    fireEvent.click(screen.getByRole("button", { name: "tempo (failing)" }));
+    fireEvent.click(screen.getByRole("button", { name: /^tempo \(failing\):/ }));
     expect(screen.getByText(/Only the flows through/)).toBeTruthy();
     expect(screen.getByText("3.30")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "checkout" }));
-    fireEvent.click(screen.getByRole("button", { name: "checkout" }));
+    fireEvent.click(screen.getByRole("button", { name: /^checkout:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^checkout:/ }));
     expect(screen.getByText(/Click a box/)).toBeTruthy();
     pick(screen.getByLabelText("Signal"), "traces");
     await vi.waitFor(() => {
@@ -85,7 +85,7 @@ describe("PipelineMap", () => {
     );
     render(<PipelineMap live={false} />);
     const svg = await screen.findByRole("img", { name: "Pipeline map" });
-    const box = screen.getByRole("button", { name: "checkout" });
+    const box = screen.getByRole("button", { name: /^checkout:/ });
     vi.useFakeTimers();
     try {
       // A swipe scrolls the page: the box stays.
@@ -121,7 +121,7 @@ describe("PipelineMap", () => {
     );
     render(<PipelineMap live={false} />);
     const svg = await screen.findByRole("img", { name: "Pipeline map" });
-    const box = screen.getByRole("button", { name: "checkout" });
+    const box = screen.getByRole("button", { name: /^checkout:/ });
     fireEvent.pointerDown(box, { clientX: 0, clientY: 0 });
     fireEvent.pointerMove(svg, { clientX: 30, clientY: 20 });
     fireEvent.pointerUp(svg);

@@ -97,10 +97,10 @@ export function PII(props: { signal: Signal; live: boolean }): JSX.Element {
   return (
     <div class="card flush">
       <div class="head">
-        <h3>
+        <h2>
           Personal data and secrets · {fmtNum(rep.scanned)} items scanned
           {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} more not listed`}
-        </h3>
+        </h2>
         <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
       </div>
       {msg && (

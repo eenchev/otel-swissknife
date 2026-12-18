@@ -3,7 +3,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { ErrorBanner, HeadAction, Loading } from "../components/ui";
+import { ErrorBanner, HeadAction, Loading, scrollRegion } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
@@ -205,12 +205,12 @@ function Node(props: {
         }
       }}
       aria-pressed={onSelect ? selected : undefined}
-      aria-label={onSelect ? `${n.label}${failing}` : undefined}
       transform={`translate(${String(props.offset[0])},${String(props.offset[1])})`}
       onPointerDown={(e) => {
         props.onGrab(n.id, e);
       }}
     >
+      {/* The title is the tooltip and, with no aria-label, the name of the button. */}
       <title>{`${n.label}${failing}: ${nodeHint(n)}${n.active ? "" : " (no items in the last minute)"}`}</title>
       <rect
         x={x}
@@ -375,7 +375,7 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
   return (
     <div class="card flush">
       <div class="head map-head">
-        <h2>Data flow</h2>
+        <h2 class="lead">Data flow</h2>
         <span class="hint">
           {rep.flows.length} flows · dashed: no items in the last minute
           {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} items of flows not listed`}
@@ -397,7 +397,7 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
         <div class="empty">No data yet. Point an exporter to a receiver of the proxy.</div>
       ) : (
         <>
-          <div class="map-scroll">
+          <div class="map-scroll" {...scrollRegion("Data flow map")}>
             <Graph
               g={buildGraph(shown)}
               selected={selected}

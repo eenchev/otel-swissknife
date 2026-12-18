@@ -231,9 +231,9 @@ export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.
   return (
     <div class="card">
       <div class="head">
-        <h3>
+        <h2>
           {spec ? "Edit capture" : "New capture filter"} · {signal}
-        </h3>
+        </h2>
         <CloseButton onClick={onClose} />
       </div>
       <datalist id="osk-fields">

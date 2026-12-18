@@ -73,7 +73,7 @@ export function LimitsForm(): JSX.Element {
   return (
     <div class="card">
       <div class="head">
-        <h3>Backend limits</h3>
+        <h2>Backend limits</h2>
       </div>
       <div class="form-grid">
         {FIELDS.map((f) => (

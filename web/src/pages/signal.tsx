@@ -2,7 +2,7 @@
 import type { JSX } from "preact";
 
 import { viewsOf } from "../components/sidebar";
-import { Loading } from "../components/ui";
+import { Loading, scrollRegion } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
@@ -160,7 +160,7 @@ function TopTable({
   return (
     <div class="card flush">
       <div class="head">
-        <h3>{title}</h3>
+        <h2>{title}</h2>
       </div>
       {rows.length === 0 ? (
         <div class="empty">No data yet.</div>
@@ -238,13 +238,17 @@ function AttrTable({
   return (
     <div class="card flush">
       <div class="head">
-        <h3>{title}</h3>
+        <h2>{title}</h2>
         <span class="hint">{rows.length} keys</span>
       </div>
       {rows.length === 0 ? (
         <div class="empty">No data yet.</div>
       ) : (
-        <div class="table-wrap" style={{ maxHeight: "420px", overflow: "auto" }}>
+        <div
+          class="table-wrap"
+          style={{ maxHeight: "420px", overflow: "auto" }}
+          {...scrollRegion(title)}
+        >
           <table>
             <thead>
               <tr>

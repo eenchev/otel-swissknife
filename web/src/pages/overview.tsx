@@ -25,7 +25,7 @@ export function SignalCard({ s }: { s: SignalSummary }): JSX.Element {
       style={{ color: "inherit", textDecoration: "none" }}
     >
       <div class="head">
-        <h2>{SIGNAL_TITLES[s.signal]}</h2>
+        <h2 class="lead">{SIGNAL_TITLES[s.signal]}</h2>
         <span class="hint">{s.last_seen ? "last: " + ago(s.last_seen) : "no data yet"}</span>
       </div>
       <div class="signal-stats">
@@ -89,7 +89,7 @@ export function Receivers({ receivers }: { receivers: ReceiverStatus[] }): JSX.E
   return (
     <div class="card flush">
       <div class="head">
-        <h2>Receivers</h2>
+        <h2 class="lead">Receivers</h2>
         <HeadAction icon="manage" label="Manage" href="#/pipeline?stage=receivers" />
       </div>
       {shown.length === 0 && <div class="empty">No receiver is on.</div>}
@@ -150,7 +150,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
       <div class="row">
         <div class="card flush" style={{ flex: "2 1 500px" }}>
           <div class="head">
-            <h2>Destinations</h2>
+            <h2 class="lead">Destinations</h2>
             <span class="inline">
               <ResponseMode
                 mode={data.mode}
@@ -173,7 +173,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
       </div>
       <div class="card flush">
         <div class="head">
-          <h2>Captures</h2>
+          <h2 class="lead">Captures</h2>
         </div>
         <CaptureTable caps={data.captures} />
       </div>

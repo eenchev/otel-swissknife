@@ -120,7 +120,7 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
     <div class="split">
       <div class="card flush">
         <div class="head">
-          <h3>Recent export requests</h3>
+          <h2>Recent export requests</h2>
           <div class="inline">
             <StatusSelect value={status} onChange={setStatus} any="All" />
             <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
@@ -201,7 +201,7 @@ export function DestAnswers({ r }: { r: RequestInfo }): JSX.Element {
 export function RequestDetail({ r }: { r: RequestInfo }): JSX.Element {
   return (
     <div>
-      <h3>Request #{r.id}</h3>
+      <h2>Request #{r.id}</h2>
       <div class="kv" style={{ marginTop: "10px" }}>
         <span>received</span>
         <span>{new Date(r.received).toISOString()}</span>

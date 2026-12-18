@@ -1,6 +1,8 @@
 // Opt-in latency, payload and batch-size histograms of the destinations.
 import type { JSX } from "preact";
 
+import { scrollRegion } from "./ui";
+
 import { fmtBytes, fmtMs, fmtNum } from "../lib/format";
 import type { DestStatus, Histogram } from "../lib/types";
 
@@ -61,9 +63,9 @@ export function DestHistTable({ dests }: { dests: DestStatus[] }): JSX.Element |
     return null;
   }
   return (
-    <div class="card flush">
+    <div class="card flush" {...scrollRegion("Latency, payload and batch size")}>
       <div class="head">
-        <h3>Latency, payload and batch size · estimated percentiles</h3>
+        <h2>Latency, payload and batch size · estimated percentiles</h2>
       </div>
       <table>
         <thead>

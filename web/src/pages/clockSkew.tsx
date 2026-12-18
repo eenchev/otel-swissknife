@@ -127,10 +127,10 @@ export function ClockSkew(props: { signal: Signal; live: boolean }): JSX.Element
   return (
     <div class="card flush">
       <div class="head">
-        <h3>
+        <h2>
           Clock skew by service · offset = receive time − item time
           {rep.no_time > 0 && ` · ${fmtNum(rep.no_time)} items without a time`}
-        </h3>
+        </h2>
         <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
       </div>
       <Settings rep={rep} reload={reload} />

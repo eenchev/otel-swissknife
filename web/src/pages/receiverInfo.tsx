@@ -73,7 +73,7 @@ export function OffReceivers({ kinds }: { kinds: string[] }): JSX.Element | null
   return (
     <details class="card flush off-list">
       <summary class="head">
-        <h3>Off in the config file ({kinds.length})</h3>
+        <h2>Off in the config file ({kinds.length})</h2>
       </summary>
       <p class="hint">To use one, add its setting to the config file.</p>
       <table>
@@ -129,7 +129,7 @@ export function ReceiverCard({
   return (
     <div class="card">
       <div class="head">
-        <h3>{info.title}</h3>
+        <h2>{info.title}</h2>
         {r.running ? (
           <Pill state="ok" title={r.address}>
             listening

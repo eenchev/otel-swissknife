@@ -33,9 +33,9 @@ export function ProfileFlame(props: { live: boolean }): JSX.Element {
   return (
     <div class="card">
       <div class="spread">
-        <h3>
+        <h2>
           {fmtNum(ans.profiles)} captured profiles (live tail) · {ans.sample_type || "no samples"}
-        </h3>
+        </h2>
         {options.length > 1 && (
           <Seg options={options} value={ans.sample_type} onChange={setWant} label="Sample type" />
         )}
