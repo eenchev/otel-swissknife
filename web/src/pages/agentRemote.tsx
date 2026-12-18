@@ -29,30 +29,55 @@ export function remoteText(a: OpAMPAgent): string {
   return st.status + which + (st.error ? ": " + st.error : "");
 }
 
+// OFFLINE tells why the agent actions are off.
+export const OFFLINE = "The agent is offline. It must connect again to take a config or a restart.";
+
+// Lint is the Collector lint of one config text: its marks, and the text
+// that they are for (null before the first answer).
+interface Lint {
+  marks: Mark[];
+  of: string | null;
+}
+
 // useLint gets the Collector lint marks of a config, as you type.
-function useLint(text: string): Mark[] {
-  const [marks, setMarks] = useState<Mark[]>([]);
+function useLint(text: string): Lint {
+  const [lint, setLint] = useState<Lint>({ marks: [], of: null });
   const src = useDebounced(text, 300);
   useEffect(() => {
     let stale = false;
     api<{ diagnostics: Mark[] }>("/lint/collector", { method: "POST", body: { config: src } })
       .then((r) => {
         if (!stale) {
-          setMarks(r.diagnostics);
+          setLint({ marks: r.diagnostics, of: src });
         }
       })
       .catch(() => {
-        // The lint is a help only: no lint, no marks.
+        // No lint, no marks: the proxy lints the config again when you apply it.
+        if (!stale) {
+          setLint({ marks: [], of: src });
+        }
       });
     return () => {
       stale = true;
     };
   }, [src]);
-  return marks;
+  return lint;
 }
 
-// OFFLINE tells why the agent actions are off.
-export const OFFLINE = "The agent is offline. It must connect again to take a config or a restart.";
+// applyBlock tells why Apply is off, or is null when the config can go.
+export function applyBlock(a: OpAMPAgent, text: string, lint: Lint): string | null {
+  if (!a.connected) {
+    return OFFLINE;
+  }
+  if (lint.of !== text) {
+    return "Checking the config…";
+  }
+  const errs = lint.marks.filter((m) => m.severity === "error").length;
+  if (errs > 0) {
+    return `Fix the lint errors to apply the config (${String(errs)}).`;
+  }
+  return null;
+}
 
 function RemoteStatus({ a }: { a: OpAMPAgent }): JSX.Element {
   const st = a.remote_config_status;
@@ -80,7 +105,8 @@ export function RemoteConfig(props: { a: OpAMPAgent; reload: () => void }): JSX.
   const { a, reload } = props;
   const [text, setText] = useState(() => a.remote_config ?? a.effective_config?.[0]?.body ?? "");
   const [err, setErr] = useState<string | null>(null);
-  const marks = useLint(text);
+  const lint = useLint(text);
+  const block = applyBlock(a, text, lint);
   const apply = async (): Promise<void> => {
     try {
       await api(`/opamp/agents/${encodeURIComponent(a.id)}/config`, {
@@ -99,13 +125,13 @@ export function RemoteConfig(props: { a: OpAMPAgent; reload: () => void }): JSX.
       <RemoteStatus a={a} />
       {a.accepts_remote_config ? (
         <>
-          <div class="hint">The agent replaces its config with this text. {counts(marks)}</div>
-          <LintEditor lang="yaml" value={text} onInput={setText} marks={marks} />
+          <div class="hint">The agent replaces its config with this text. {counts(lint.marks)}</div>
+          <LintEditor lang="yaml" value={text} onInput={setText} marks={lint.marks} />
           <div class="inline">
-            <button class="primary" disabled={!a.connected} onClick={() => void apply()}>
+            <button class="primary" disabled={block !== null} onClick={() => void apply()}>
               Apply
             </button>
-            {!a.connected && <span class="hint">{OFFLINE}</span>}
+            {block && <span class="hint">{block}</span>}
             <ErrorBanner text={err} />
           </div>
         </>
