@@ -32,6 +32,14 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
   and a zoom hint and a narrow **Both** layout in the flame graph.
 - The demo shows the flame graph of each profile in the item detail, and
   its traffic comes in waves.
+- The fields of a profile in the item detail show the sample type and the
+  period type in short (`cpu/nanoseconds`). The raw list of top functions
+  is gone from the fields: the **Flame graph** view shows them.
+- Accessibility: all headings below the page `h1` are `h2`, so the levels
+  do not skip. Wide tables and the Data flow map that scroll on a phone get
+  the keyboard focus. The boxes of the Data flow map have their full text
+  as their name. axe-core finds no problems on any page
+  ([docs/accessibility.md](docs/accessibility.md)).
 
 ## chart 0.0.8
 
