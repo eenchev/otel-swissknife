@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "preact/hooks";
 import { Code } from "../components/code";
 import { type MenuAction, More } from "../components/popover";
 import { KV, Seg } from "../components/ui";
+import { api } from "../lib/api";
 import { fromCapture, openInComposer } from "../lib/compose";
 import { orDash, show } from "../lib/format";
 import { itemFields } from "../lib/itemFields";
@@ -198,10 +199,46 @@ function useSnapshots(r: CapturedItem, capture: string): [ComposeLoad | null, Co
 type View = "fields" | "json" | "trace";
 
 const VIEWS: readonly (readonly [View, string])[] = [
-  ["fields", "fields"],
+  ["fields", "Fields"],
   ["json", "JSON"],
 ];
-const TRACE_VIEWS: readonly (readonly [View, string])[] = [...VIEWS, ["trace", "trace"]];
+
+// TraceCounts are the captured spans and logs of a trace, so the detail can
+// show before a click if the other signal has items.
+export interface TraceCounts {
+  spans: number;
+  logs: number;
+}
+
+function useTraceCounts(traceId: string | undefined): TraceCounts | null {
+  const [counts, setCounts] = useState<TraceCounts | null>(null);
+  useEffect(() => {
+    setCounts(null);
+    if (!traceId) {
+      return;
+    }
+    api<{ items?: CapturedItem[] }>("/traces/" + encodeURIComponent(traceId)).then(
+      (d) => {
+        const items = d.items ?? [];
+        setCounts({
+          spans: items.filter((i) => i.signal === "traces").length,
+          logs: items.filter((i) => i.signal === "logs").length,
+        });
+      },
+      () => undefined,
+    );
+  }, [traceId]);
+  return counts;
+}
+
+// paren is " (n)" when the count is known, else "".
+function paren(n: number | undefined): string {
+  return n === undefined ? "" : ` (${String(n)})`;
+}
+
+function traceViews(counts: TraceCounts | null): readonly (readonly [View, string])[] {
+  return [...VIEWS, ["trace", "Trace" + paren(counts?.spans)]];
+}
 
 function str(v: unknown): string | undefined {
   return typeof v === "string" && v !== "" ? v : undefined;
@@ -217,9 +254,10 @@ const COPY_LINK: MenuAction = {
 function traceActions(
   r: CapturedItem,
   capture: CaptureInfo,
-  traceSnap: ComposeLoad | null,
+  known: { traceSnap: ComposeLoad | null; counts: TraceCounts | null },
   onTrace: (t: string) => void,
 ): MenuAction[] {
+  const { traceSnap, counts } = known;
   const id = r.trace_id;
   if (!id) {
     return [];
@@ -238,7 +276,10 @@ function traceActions(
       },
     },
     {
-      label: other === "logs" ? "Logs of this trace" : "Spans of this trace",
+      label:
+        other === "logs"
+          ? "Logs of this trace" + paren(counts?.logs)
+          : "Spans of this trace" + paren(counts?.spans),
       href: signalHref(other, id),
     },
   ];
@@ -258,19 +299,22 @@ export function ItemDetail(props: {
     setView("fields");
   }, []);
   const [snap, traceSnap] = useSnapshots(r, capture.id);
+  const counts = useTraceCounts(r.trace_id);
   return (
     <div>
       <div class="spread">
         <h3 style={{ wordBreak: "break-all" }}>{r.name || "(no name)"}</h3>
         <div class="inline">
-          <Seg options={r.trace_id ? TRACE_VIEWS : VIEWS} value={view} onChange={setView} />
+          <Seg options={r.trace_id ? traceViews(counts) : VIEWS} value={view} onChange={setView} />
           <button
             class="primary"
             onClick={() => void openInComposer(snap ?? { capture: capture.id, seqs: [r.seq] })}
           >
             Edit & resend
           </button>
-          <More actions={[COPY_LINK, ...traceActions(r, capture, traceSnap, props.onTrace)]} />
+          <More
+            actions={[COPY_LINK, ...traceActions(r, capture, { traceSnap, counts }, props.onTrace)]}
+          />
         </div>
       </div>
       {view === "json" && (
