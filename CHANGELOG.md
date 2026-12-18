@@ -32,6 +32,9 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
   and a zoom hint and a narrow **Both** layout in the flame graph.
 - The demo shows the flame graph of each profile in the item detail, and
   its traffic comes in waves.
+- The fields of a profile in the item detail show the sample type and the
+  period type in short (`cpu/nanoseconds`). The raw list of top functions
+  is gone from the fields: the **Flame graph** view shows them.
 
 ## chart 0.0.8
 

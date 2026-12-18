@@ -33,4 +33,21 @@ describe("itemFields", () => {
       { key: "dropped_attributes_count", text: "2" },
     ]);
   });
+
+  it("shows profile value types in short and hides the top functions", () => {
+    const f = itemFields({
+      profile_id: "ab",
+      samples: 7,
+      sample_type: { type: "cpu", unit: "nanoseconds" },
+      period_type: { type: "", unit: "" },
+      period: 0,
+      original_payload_bytes: 0,
+      top_functions: [{ function: "main", self: 1 }],
+    });
+    expect(f).toEqual([
+      { key: "sample_type", text: "cpu/nanoseconds" },
+      { key: "samples", text: "7" },
+      { key: "profile_id", text: "ab" },
+    ]);
+  });
 });
