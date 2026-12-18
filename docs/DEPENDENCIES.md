@@ -19,6 +19,8 @@ The workflow does not change the `go` line of `go.mod`. This line is the oldest 
 
 `web/package.json` holds TypeScript at `~6.0.3`. Do not update TypeScript to 7 until `typescript-eslint` supports it. The peer range of `typescript-eslint` 8.76 is `<6.1.0`, and with TypeScript 7 the lint stops with an error.
 
+`web/package.json` has an `overrides` entry for `css-select` at `^7.0.0`. The build plugin `@preact/preset-vite` 2.10 gets `css-select` 5 through `vite-prerender-plugin` and `node-html-parser` 6. `css-select` 5 uses `css-what` 6, which has moderate advisories (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff). Version 7 uses the fixed `css-what` 8. The build output does not change. Remove the entry when `@preact/preset-vite` gets a fixed `node-html-parser`. `npm audit` must show 0 vulnerabilities in `web/` and `demo/`.
+
 To run the update on your computer, use:
 
 ```sh
