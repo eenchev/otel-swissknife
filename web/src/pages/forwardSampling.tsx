@@ -50,6 +50,46 @@ function StatsLine({ s }: { s: FS }): JSX.Element | null {
   );
 }
 
+function Fields(props: { draft: Draft; set: (d: Draft) => void }): JSX.Element {
+  return (
+    <div class="form-grid">
+      <label class="field">
+        Head sampling (% of traces)
+        <input
+          value={props.draft.head}
+          placeholder="off"
+          onInput={(e) => {
+            props.set({ ...props.draft, head: inputValue(e) });
+          }}
+        />
+      </label>
+      <label class="field">
+        Decision wait
+        <input
+          value={props.draft.wait}
+          onInput={(e) => {
+            props.set({ ...props.draft, wait: inputValue(e) });
+          }}
+        />
+      </label>
+      <div class="field check-field">
+        Tail sampling
+        <label class="check">
+          <input
+            type="checkbox"
+            aria-label="Tail sampling with the policies above"
+            checked={props.draft.tail}
+            onChange={(e) => {
+              props.set({ ...props.draft, tail: (e.target as HTMLInputElement).checked });
+            }}
+          />
+          with the policies above
+        </label>
+      </div>
+    </div>
+  );
+}
+
 export function ForwardSampling(props: { policies: string }): JSX.Element {
   const [cur, setCur] = useState<FS | null>(null);
   const [draft, setDraft] = useState<Draft>({ head: "", tail: false, wait: "10s" });
@@ -84,37 +124,7 @@ export function ForwardSampling(props: { policies: string }): JSX.Element {
         </h3>
         <Pill state={on ? "ok" : "disabled"}>{on ? "on" : "off"}</Pill>
       </div>
-      <div class="form-grid">
-        <label class="field">
-          Head sampling (% of traces)
-          <input
-            value={draft.head}
-            placeholder="off"
-            onInput={(e) => {
-              setDraft({ ...draft, head: inputValue(e) });
-            }}
-          />
-        </label>
-        <label class="field">
-          Decision wait
-          <input
-            value={draft.wait}
-            onInput={(e) => {
-              setDraft({ ...draft, wait: inputValue(e) });
-            }}
-          />
-        </label>
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={draft.tail}
-            onChange={(e) => {
-              setDraft({ ...draft, tail: (e.target as HTMLInputElement).checked });
-            }}
-          />
-          Tail sampling with the policies above
-        </label>
-      </div>
+      <Fields draft={draft} set={setDraft} />
       {cur && <StatsLine s={cur} />}
       {msg && (
         <div class={`banner ${msg.error ? "error" : ""}`} style={{ marginTop: "10px" }}>
