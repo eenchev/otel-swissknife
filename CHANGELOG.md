@@ -9,13 +9,34 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ### New
 
+- Each signal page has one [rate chart](docs/rate-chart.md): items, errors
+  and drops per second on one scale, marks for config reloads, faults and
+  destinations down or up, and the key numbers (rate now, peak, p95 send
+  latency, error %). `GET /api/v1/stats/{signal}` and the MCP tool
+  `get_signal_stats` have the same data.
+- The trace view has a service map of the trace: a box for each service with
+  its span and error counts, and an arrow for each call between services.
+- The item detail has a **Logs (n)** tab next to **Trace (n)**. The two tabs
+  show their counts before you click them.
 - The OTTL editors of the Transforms and the Composer steps color paths
   (`span.name`) and enums (`SEVERITY_NUMBER_INFO`).
 - The OTTL check gives yellow warnings: a filter condition `true` (it drops
   every item), and a line that repeats an earlier line.
 
+### Changed
+
+- The Send page has one editor and one **Send** button, with no mode tabs.
+  The load generator opens from a button next to **Send**. A resend starts
+  from **Edit & resend** on an item.
+- A destination row has **Edit** and a **⋯** menu for the other actions, so
+  the row does not wrap. The last error shows when you move the pointer on
+  the health badge.
+- The Overview does not show the receivers that are off.
+- The section headings of the sidebar are bold.
+
 ### Fixed
 
+- The Overview fits a phone screen.
 - When the OTTL check cannot run, for example in the recorded demo, a note
   under the editor tells why. Before, the editor showed no underlines and no
   reason.

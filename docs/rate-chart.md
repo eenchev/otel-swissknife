@@ -8,7 +8,7 @@ Each signal page has one rate chart of the last 5 minutes. The chart shows the f
 |---|---|---|
 | Items per second | Blue, with area | The spans, data points, log records or samples that the proxy received |
 | `errors/s` | Red | The error items: spans with status ERROR, or log records with severity ERROR or higher. Only traces and logs have this line. |
-| `dropped/s` | Orange | The items that a destination failed or rejected (also partial success), plus the requests that the proxy refused |
+| `dropped/s` | Orange | The items that a destination failed or rejected (also partial success), plus the requests that the proxy refused. Each destination counts its own items: when two destinations fail the same item, the item counts two times. |
 
 All lines use the same scale. Move the pointer on the chart to see all values of one second.
 
@@ -20,7 +20,7 @@ A dashed vertical line with a dot shows an event. Move the pointer on the dot to
 |---|---|---|
 | `reload` | Grey | The proxy read the config file again (SIGHUP, the reload endpoint or **Reload** in Settings). A failed reload also has a mark. See [config reload](config-reload.md). |
 | `fault_on`, `fault_off` | Orange | [Fault injection](fault-injection.md) started or stopped on a destination |
-| `down` | Red | A destination failed a send after it was OK. The text has the error. |
+| `down` | Red | A destination failed a send for the first time after the start or after an `up` mark. The text has the error. |
 | `up` | Green | A destination that was down answers OK again |
 
 The destination marks show on the charts of the signals of that destination. The proxy keeps the last 50 events of each signal. **Reset counters** also removes them.
