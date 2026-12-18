@@ -30,7 +30,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Backend limits](limits.md) | data over the limits of a backend: request size, attribute length, label count |
 | [Cardinality explorer](cardinality.md) | series for each metric and the attributes that cause them |
 | [Trace view](trace-view.md) | waterfall, service map of a trace, log and trace correlation, exemplars |
-| [Rate chart](rate-chart.md) | items, errors and drops per second, event marks and key numbers of each signal |
+| [Rate chart](rate-chart.md) | the chart of each signal view: items, requests, bytes, span duration or samples per second, event marks and key numbers |
 | [Protocol bridges](protocol-bridges.md) | Zipkin, Jaeger and Prometheus remote write changed to OTLP |
 | [Transforms and filters](transforms-and-filters.md) | OTTL steps that change and filter the forwarded data, with a test on captured items |
 | [MCP server](mcp.md) | `otel-swissknife-mcp`: read and write tools for AI agents, tokens, mTLS to the proxy, metrics |
@@ -48,6 +48,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Kafka](kafka.md) | Kafka receiver and Kafka destination for OTLP messages |
 | [OpAMP agents](opamp.md) | optional OpAMP server: the agent list, health, effective config, remote config and restart |
 | [OTel Arrow](arrow.md) | optional OTel Arrow receiver and Arrow destination, Arrow and OTLP sizes side by side |
+| [Public demo](demo.md) | the recorded demo on Cloudflare: how it is recorded, served and deployed |
 | [Performance](performance.md) | big item lists, pages that load on first open, benchmarks in CI |
 | [Receiver authentication](receiver-auth.md) | bearer tokens, TLS and mTLS on the receivers, CORS on OTLP/HTTP |
 | [UI sign-in](ui-auth.md) | optional basic auth and OpenID Connect sign-in for the UI and the API |
@@ -56,7 +57,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Compression and batching](batching.md) | optional gzip, zstd and snappy compression, and optional batching, for each destination, with the answer of each backend for each batch |
 | [Fault injection](fault-injection.md) | latency, errors, timeouts and partial success for each destination |
 | [Edit, resend and compose](resend-and-composer.md) | edit and resend captured data, the Composer for custom OTLP requests |
-| [Web UI and API](ui-and-api.md) | tabs, Preact, theme, REST API |
+| [Web UI and API](ui-and-api.md) | top tabs, sidebar, item lists with time filters, Preact, theme, REST API |
 | [OpenAPI schema](openapi.md) | the OpenAPI 3.1 document of the REST API, how it is made and tested |
 | [Configuration](configuration.md) | configuration file and flags, runtime control of receivers and destinations, save to the file |
 | [Operations](operations.md) | installation on a laptop, Docker and Kubernetes, logs and metrics of the proxy |
