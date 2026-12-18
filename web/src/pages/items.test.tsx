@@ -126,4 +126,27 @@ describe("time range", () => {
     expect(location.hash).toContain("from=2026-12-18T10");
     location.hash = "";
   });
+
+  it("loads only the last of quick From changes, as from calendar clicks", async () => {
+    location.hash = "#/logs";
+    const fetcher = vi.fn((_url: string) =>
+      Promise.resolve(new Response(JSON.stringify({ items: [item], total: 1 }))),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    render(<ItemBrowser capture={capture} signal="logs" live={false} />);
+    await screen.findByText("cart");
+    const day = (d: number): string => `2026-12-${String(d)}T10:00:00`;
+    for (const d of [10, 11, 12]) {
+      fireEvent.input(screen.getByLabelText("From"), { target: { value: day(d) } });
+    }
+    const has = (d: number): boolean =>
+      fetcher.mock.calls.some(([u]) =>
+        u.includes(`from=${encodeURIComponent(new Date(day(d)).toISOString())}`),
+      );
+    await vi.waitFor(() => {
+      expect(has(12)).toBe(true);
+    });
+    expect(has(10) || has(11)).toBe(false);
+    location.hash = "";
+  });
 });
