@@ -132,7 +132,7 @@ captures:
 	if p := at(m, "service", "pipelines", "traces", "receivers"); !equal(p, []any{"jaeger", "otelarrow", "otlp"}) {
 		t.Errorf("traces receivers %v", p)
 	}
-	for _, n := range []string{"VENDOR_API_KEY", "injects faults", "x-tenant", "Captures", "profilesSupport", "black hole"} {
+	for _, n := range []string{"VENDOR_API_KEY", "fault injection", "x-tenant", "Captures", "profilesSupport", "black hole"} {
 		if !hasNote(res, n) {
 			t.Errorf("no note about %s: %v", n, res.Notes)
 		}
@@ -291,7 +291,7 @@ destinations:
 	if got := at(m, "service", "pipelines", "logs", "exporters"); !equal(got, []any{"debug"}) {
 		t.Errorf("logs %v", got)
 	}
-	if !hasNote(res, "no enabled destination") || !hasNote(res, `"off" is disabled`) {
+	if !hasNote(res, "no enabled destination") || !hasNote(res, `"off": disabled`) {
 		t.Errorf("notes %v", res.Notes)
 	}
 }
@@ -341,5 +341,34 @@ destinations:
 `)
 	if got := at(m, "exporters", "loadbalancing/lb", "routing_key"); got != nil {
 		t.Errorf("routing_key %v", got)
+	}
+}
+
+func TestNotesShareText(t *testing.T) {
+	res, _ := genFrom(t, `
+receivers:
+  grpc: {listen: ":4317"}
+destinations:
+  - {name: a, endpoint: "a:4317", disabled: true}
+  - {name: b, endpoint: "b:4317", disabled: true}
+`)
+	if !hasNote(res, `Destinations "a", "b": disabled`) {
+		t.Errorf("notes %v", res.Notes)
+	}
+	if !strings.Contains(res.YAML, "# Notes:") {
+		t.Errorf("no notes header:\n%s", res.YAML)
+	}
+}
+
+func TestCommentWraps(t *testing.T) {
+	got := comment(strings.Repeat("word ", 30))
+	lines := strings.Split(strings.TrimSuffix(got, "\n"), "\n")
+	if len(lines) != 2 || !strings.HasPrefix(lines[0], "# - word") || !strings.HasPrefix(lines[1], "#   word") {
+		t.Errorf("comment %q", got)
+	}
+	for _, l := range lines {
+		if len(l) > commentWidth {
+			t.Errorf("line too long: %q", l)
+		}
 	}
 }

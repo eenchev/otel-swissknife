@@ -45,8 +45,7 @@ func (g *gen) exporter(d *config.Destination, mode string) string {
 	switch typ {
 	case "nop":
 		m = map[string]any{}
-		g.note("Destination %q is a black hole: it is the nop exporter. Use the debug exporter to see the data.",
-			d.Name)
+		g.destNote(d.Name, "black hole (the nop exporter). Use the debug exporter to see the data.")
 	case "kafka":
 		m = kafkaExporter(d)
 	case "loadbalancing":
@@ -56,7 +55,7 @@ func (g *gen) exporter(d *config.Destination, mode string) string {
 		g.sending(m, d, mode)
 	}
 	if slices.Contains(d.Signals, model.Profiles) && !slices.Contains(profileExporters, typ) {
-		g.note("Destination %q gets profiles: the %s exporter has no profiles.", d.Name, typ)
+		g.destNote(d.Name, "profiles are not sent. The %s exporter has no profiles.", typ)
 	}
 	g.Exporters[id] = m
 	return id
@@ -119,7 +118,7 @@ func (g *gen) headers(d *config.Destination) map[string]any {
 		names = append(names, ref)
 	}
 	sort.Strings(names)
-	g.note("Destination %q sends headers: set the environment variables %s.", d.Name, strings.Join(names, ", "))
+	g.destNote(d.Name, "sends headers. Set the environment variables %s.", strings.Join(names, ", "))
 	return h
 }
 
@@ -138,8 +137,7 @@ func (g *gen) sending(m map[string]any, d *config.Destination, mode string) {
 	m["retry_on_failure"] = retry
 	if mode == config.ModePrimary && d.Primary {
 		m["sending_queue"] = map[string]any{"enabled": false}
-		g.note("Destination %q is the primary: its exporter has no sending queue, thus clients get its answer.",
-			d.Name)
+		g.destNote(d.Name, "the primary. Its exporter has no sending queue, thus clients get its answer.")
 		return
 	}
 	q := map[string]any{"enabled": true}
@@ -195,12 +193,12 @@ func (g *gen) loadBalancing(d *config.Destination) map[string]any {
 	case "service":
 		m["routing_key"] = "service"
 	case "round_robin":
-		g.note("Destination %q spreads requests round robin: the loadbalancing exporter routes by trace ID.", d.Name)
+		g.destNote(d.Name, "round robin load balancing. The loadbalancing exporter routes by trace ID.")
 	}
 	// With no routing_key, traces route by trace ID and metrics and logs by
 	// service: the Collector refuses routing_key traceID for metrics.
 	if d.Protocol != config.ProtocolGRPC {
-		g.note("Destination %q load balances over HTTP: the loadbalancing exporter sends OTLP/gRPC.", d.Name)
+		g.destNote(d.Name, "load balancing over HTTP. The loadbalancing exporter sends OTLP/gRPC.")
 	}
 	return m
 }
