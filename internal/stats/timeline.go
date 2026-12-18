@@ -96,12 +96,44 @@ func (s *Signal) Sent(dest string, items, failed int64, latency time.Duration) {
 	}
 	ds.items += numutil.U64(items)
 	ds.failed += numutil.U64(failed)
-	ms := float64(latency.Microseconds()) / 1000
+	b.latency[bucketOf(float64(latency.Microseconds())/1000)]++
+}
+
+// bucketOf is the index of the latency bucket of ms.
+func bucketOf(ms float64) int {
 	i := 0
 	for i < len(latencyBoundsMs) && ms > latencyBoundsMs[i] {
 		i++
 	}
-	b.latency[i]++
+	return i
+}
+
+// Percentiles are estimates of a duration from buckets, in milliseconds.
+type Percentiles struct {
+	P50Ms float64 `json:"p50_ms"`
+	P95Ms float64 `json:"p95_ms"`
+	P99Ms float64 `json:"p99_ms"`
+}
+
+// percentiles are the p50, p95 and p99 of 32-bit bucket counts, or 0s
+// when there are no counts.
+func percentiles(c []uint32) (p50, p95, p99 float64) {
+	counts := make([]uint64, len(c))
+	for i, v := range c {
+		counts[i] = uint64(v)
+	}
+	if p := percentilesOf(counts); p != nil {
+		return p.P50Ms, p.P95Ms, p.P99Ms
+	}
+	return 0, 0, 0
+}
+
+func percentilesOf(counts []uint64) *Percentiles {
+	p50 := quantile(counts, 0.5)
+	if p50 == nil {
+		return nil
+	}
+	return &Percentiles{P50Ms: *p50, P95Ms: *quantile(counts, 0.95), P99Ms: *quantile(counts, 0.99)}
 }
 
 // timelineLocked fills the events and the send latency of the history
@@ -113,16 +145,18 @@ func (s *Signal) timelineLocked(d *Detail, from int64) {
 			d.Events = append(d.Events, e)
 		}
 	}
-	var counts [latencyBuckets]uint64
+	var counts, durs [latencyBuckets]uint64
 	for sec := from; sec < from+historySeconds; sec++ {
 		bk := &s.history[sec%historySeconds]
 		if bk.sec == sec {
-			for i, c := range bk.latency {
-				counts[i] += uint64(c)
+			for i := range bk.latency {
+				counts[i] += uint64(bk.latency[i])
+				durs[i] += uint64(bk.duration[i])
 			}
 		}
 	}
 	d.LatencyP95Ms = quantile(counts[:], 0.95)
+	d.SpanDuration = percentilesOf(durs[:])
 	s.destsLocked(d, from)
 }
 

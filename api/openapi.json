@@ -5414,6 +5414,16 @@
               "number"
             ]
           },
+          "span_duration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/stats.Percentiles"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "destinations": {
             "type": [
               "null",
@@ -5466,6 +5476,26 @@
         ],
         "additionalProperties": false
       },
+      "stats.Percentiles": {
+        "type": "object",
+        "properties": {
+          "p50_ms": {
+            "type": "number"
+          },
+          "p95_ms": {
+            "type": "number"
+          },
+          "p99_ms": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "p50_ms",
+          "p95_ms",
+          "p99_ms"
+        ],
+        "additionalProperties": false
+      },
       "stats.Point": {
         "type": "object",
         "properties": {
@@ -5495,6 +5525,19 @@
           "failed": {
             "type": "integer",
             "minimum": 0
+          },
+          "samples": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "duration_p50_ms": {
+            "type": "number"
+          },
+          "duration_p95_ms": {
+            "type": "number"
+          },
+          "duration_p99_ms": {
+            "type": "number"
           }
         },
         "required": [

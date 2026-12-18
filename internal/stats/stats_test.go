@@ -44,3 +44,41 @@ func checkHistoryAndAttributes(t *testing.T, s *Signal, d Detail) {
 		t.Errorf("attributes %+v", a)
 	}
 }
+
+func TestSpanDurationAndSamples(t *testing.T) {
+	r := NewRegistry()
+	s := r.Get(model.Traces)
+	if d := s.Detail(1); d.SpanDuration != nil {
+		t.Fatalf("no spans: %+v", d.SpanDuration)
+	}
+	spans := make([]*tracepb.Span, 0, 100)
+	for i := range 100 {
+		ms := 3 // 99 fast spans and one slow
+		if i == 99 {
+			ms = 2000
+		}
+		spans = append(spans, testutil.Span(1, byte(i+1), 0, "GET", tracepb.Span_SPAN_KIND_SERVER, ms, false))
+	}
+	rec := s.Begin("grpc", 1)
+	model.WalkTraces(testutil.Traces("a", spans...), rec.Item)
+	rec.Done()
+	d := s.Detail(1)
+	last := d.History[len(d.History)-1]
+	if last.DurationP50Ms <= 2.5 || last.DurationP50Ms > 5 || last.DurationP99Ms > 5 {
+		t.Errorf("second %+v", last)
+	}
+	if d.SpanDuration == nil || d.SpanDuration.P50Ms != last.DurationP50Ms {
+		t.Errorf("window %+v", d.SpanDuration)
+	}
+
+	p := r.Get(model.Profiles)
+	rec = p.Begin("grpc", 1)
+	model.WalkProfiles(testutil.Profiles("a", "cpu/nanoseconds", 1,
+		testutil.Stack{Frames: []string{"main"}, Value: 1},
+		testutil.Stack{Frames: []string{"main", "work"}, Value: 2}), rec.Item)
+	rec.Done()
+	pd := p.Detail(1)
+	if got := pd.History[len(pd.History)-1].Samples; got != 2 {
+		t.Errorf("samples %d", got)
+	}
+}

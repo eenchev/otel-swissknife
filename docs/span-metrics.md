@@ -8,6 +8,8 @@ The `spanmetrics` connector makes RED metrics from spans: the rate of calls, the
 
 The preview uses the captured spans. It shows the series, the counts and the duration percentiles. It also gives the connector YAML for your settings.
 
+The chart above the view shows the span duration (p50, p95, p99) of each second of the last 5 minutes, for all spans that the proxy received. See [rate chart](rate-chart.md).
+
 ## How it works
 
 The proxy reads the spans of a traces capture or of the traces live tail. You can set a time window. The proxy then does the same steps as the connector:
