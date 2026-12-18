@@ -1929,6 +1929,11 @@ a.btn.on {
   min-height: 320px;
   overflow: auto;
 }
+/* The item list keeps the height of a full list, also with few or no
+   items: a new search or time range does not move the page. */
+.item-list {
+  min-height: max(320px, calc(100vh - 260px));
+}
 .table-wrap.virtual thead th {
   position: sticky;
   top: 0;
@@ -2185,6 +2190,11 @@ tr.spacer td {
 }
 .time-field input {
   font-variant-numeric: tabular-nums;
+}
+/* The clear button keeps its place when hidden, so nothing moves. */
+.time-range > button[hidden] {
+  display: inline-flex;
+  visibility: hidden;
 }
 @container (max-width: 560px) {
   .item-toolbar > input,

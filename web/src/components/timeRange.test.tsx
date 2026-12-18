@@ -24,7 +24,7 @@ describe("TimeRange", () => {
       got = r;
     };
     const { rerender } = render(<TimeRange value={got} onChange={onChange} />);
-    expect(screen.queryByLabelText("Clear time range")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear time range" })).toBeNull();
     fireEvent.input(screen.getByLabelText("From"), { target: { value: "2026-12-18T10:00:30" } });
     expect(got).toEqual({ from: "2026-12-18T10:00:30", to: "" });
     rerender(<TimeRange value={got} onChange={onChange} />);

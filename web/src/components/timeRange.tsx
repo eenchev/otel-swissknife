@@ -57,18 +57,18 @@ export function TimeRange(props: { value: Range; onChange: (r: Range) => void })
     <div class="time-range" role="group" aria-label="Time range">
       {field("from", "From")}
       {field("to", "To")}
-      {(value.from || value.to) && (
-        <button
-          class="head-act icon"
-          aria-label="Clear time range"
-          title="Clear time range"
-          onClick={() => {
-            onChange({ from: "", to: "" });
-          }}
-        >
-          <ActIcon name="close" size={14} />
-        </button>
-      )}
+      {/* Always there, hidden when empty, so the layout does not move. */}
+      <button
+        class="head-act icon"
+        aria-label="Clear time range"
+        title="Clear time range"
+        hidden={!value.from && !value.to}
+        onClick={() => {
+          onChange({ from: "", to: "" });
+        }}
+      >
+        <ActIcon name="close" size={14} />
+      </button>
     </div>
   );
 }
