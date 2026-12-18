@@ -214,9 +214,11 @@ header.top .brand {
   flex-direction: column;
   gap: 1px;
 }
+/* A thin grey line under each section title divides the groups. */
 .sidebar h4 {
   margin: var(--sp-4) 0 var(--sp-1);
-  padding: 0 10px;
+  padding: 0 10px var(--sp-1);
+  border-bottom: 1px solid var(--border);
   font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--text-muted);
