@@ -1,6 +1,4 @@
-<img src="docs/logo.svg" alt="OTEL SwissKnife" width="96">
-
-# OTEL SwissKnife
+# <img src="docs/logo.svg" alt="" width="44" align="top"> OTEL SwissKnife
 
 [![CI](https://img.shields.io/github/actions/workflow/status/eenchev/otel-swissknife/ci.yml?branch=main&label=CI&logo=github)](https://github.com/eenchev/otel-swissknife/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/eenchev/otel-swissknife?filter=v*&label=release&color=fe7d37)](https://github.com/eenchev/otel-swissknife/releases)
