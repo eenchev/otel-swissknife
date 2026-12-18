@@ -65,19 +65,19 @@ The item detail shows the sample type, the period, the number of samples, the su
 
 ## Flame graph
 
-The **Flame graph** view merges the stacks of the profiles in the live tail, for one sample type. It has four modes, as in the Grafana profiles explorer:
+The **Flame graph** view merges the stacks of the profiles in the live tail, for one sample type. The chart above the view shows the samples per second of all profiles that the proxy received, and the samples per profile (see [rate chart](rate-chart.md)). The view has four modes, as in the Grafana profiles explorer:
 
 - **Top table**: the functions, highest self value first.
   - **Self** is the value of the samples where the function is the leaf frame.
   - **Total** is the value of the samples that have the function anywhere in the stack. A recursive function counts one time for each stack.
 - **Flame graph**: one row for each stack depth, with the root at the top. The width of a frame is its part of the total. The functions of one package have the same color.
-- **Both**: the table and the flame graph side by side. This is the default.
+- **Both**: the table and the flame graph side by side. This is the default. When the view is narrow (for example, in the item detail panel), the table is above the graph.
 - **Sandwich**: the callers of one function above it, and its callees below it. With no chosen function, it shows the top function of the table.
 
 To examine the graph:
 
 1. Move the pointer on a frame, or go to it with the Tab key, to see its full name, total and self value.
-2. Click a frame to zoom on it. Click an ancestor or **Reset zoom** to zoom out.
+2. Click a frame to zoom on it. The text below the graph then shows the name of the zoomed frame. Click the zoomed frame again, an ancestor, or **Reset zoom** to zoom out.
 3. Type in **Search functions** to highlight the frames that match. The table shows only the functions that match.
 4. Click a function in the table or a frame in the graph to choose it. The other frames fade. Select **Sandwich** to see its callers and callees.
 

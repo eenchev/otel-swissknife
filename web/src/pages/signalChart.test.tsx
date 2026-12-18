@@ -5,6 +5,7 @@ import type { HistoryPoint, SignalDetail } from "../lib/types";
 import {
   RateChart,
   chartView,
+  durFmt,
   failedPct,
   overlaysOf,
   peakOf,
@@ -186,10 +187,33 @@ describe("chartView", () => {
     expect(v.overlays).toEqual([]);
   });
 
-  it("shows profiles with no overlays on the functions view", () => {
+  it("shows samples, not profiles, on the flame graph view", () => {
     const v = chartView("functions", "profiles", { ...detail, item_noun: "profiles" });
-    expect(v.line).toBe("profiles/s");
+    expect(v.line).toBe("samples/s");
+    expect(v.value({ ...full(1, 2, 1, 0), samples: 40 })).toBe(40);
+    expect(v.value(full(1, 2, 1, 0))).toBe(0);
     expect(v.overlays).toEqual([]);
+  });
+
+  it("shows the span duration percentiles on the span metrics view", () => {
+    const v = chartView("spanmetrics", "traces", detail);
+    const p = { ...full(1, 2, 1, 0), duration_p50_ms: 3, duration_p95_ms: 8, duration_p99_ms: 20 };
+    expect(v.line).toBe("p50");
+    expect(v.value(p)).toBe(3);
+    expect(v.overlays.map((o) => [o.name, o.value(p)])).toEqual([
+      ["p95", 8],
+      ["p99", 20],
+    ]);
+    expect(v.fmt?.(12.5)).toBe("13 ms");
+    expect([0, 4.25, 1500].map(durFmt)).toEqual(["0", "4.3 ms", "1.5 s"]);
+  });
+
+  it("is not the insights chart on the span metrics and flame graph views", () => {
+    const insights = chartView("insights", "traces", detail).line;
+    expect(chartView("spanmetrics", "traces", detail).line).not.toBe(insights);
+    expect(chartView("functions", "profiles", detail).line).not.toBe(
+      chartView("insights", "profiles", detail).line,
+    );
   });
 });
 
@@ -225,10 +249,39 @@ describe("RateChart views", () => {
     expect(s).toContain("size per request667 B");
   });
 
-  it("has the counts of the window on the functions view", () => {
-    const s = stats("functions", "profiles");
-    expect(s).toContain("spans received40");
-    expect(s).toContain("requests6");
+  it("has the samples of the window on the functions view", () => {
+    const d = {
+      ...detail,
+      item_noun: "profiles",
+      history: detail.history.map((p, i) => ({ ...p, samples: (i + 1) * 100 })),
+    } as SignalDetail;
+    const s =
+      render(<RateChart signal="profiles" d={d} view="functions" />).container.querySelector(
+        ".stats",
+      )?.textContent ?? "";
+    expect(s).toContain("samples/s now30");
+    expect(s).toContain("peak/s200");
+    expect(s).toContain("samples per profile7.5");
+    expect(s).toContain("samples300");
+  });
+
+  it("has the window percentiles and the slowest second on the span metrics view", () => {
+    const d = {
+      ...detail,
+      span_duration: { p50_ms: 4, p95_ms: 9, p99_ms: 31 },
+      history: [
+        { ...full(1, 1, 1, 0), duration_p99_ms: 50 },
+        { ...full(2, 1, 1, 0), duration_p99_ms: 20 },
+        full(3, 1, 1, 0),
+      ],
+    } as SignalDetail;
+    const s =
+      render(<RateChart signal="traces" d={d} view="spanmetrics" />).container.querySelector(
+        ".stats",
+      )?.textContent ?? "";
+    expect(s).toContain("p504.0 ms");
+    expect(s).toContain("p9931.0 ms");
+    expect(s).toContain("slowest second50.0 ms");
   });
 
   it("names the view in the title", () => {
