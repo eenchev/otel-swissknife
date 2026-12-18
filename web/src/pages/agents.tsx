@@ -93,7 +93,7 @@ function AgentTable(props: {
               <td class="small trunc narrow-hide">{orDash(a.host)}</td>
               <td class="small hint">{ago(a.last_seen)}</td>
               <td
-                class={a.connected ? "small nowrap narrow-hide" : "small nowrap narrow-hide hint"}
+                class={a.connected ? "small narrow-hide" : "small narrow-hide hint"}
                 title={a.capabilities.join(", ")}
               >
                 <span class="inline caps">

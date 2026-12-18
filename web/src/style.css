@@ -896,7 +896,6 @@ label.check {
 }
 .inline.caps {
   gap: 4px;
-  flex-wrap: nowrap;
 }
 .warn-text {
   color: var(--warn);
