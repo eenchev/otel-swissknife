@@ -19,6 +19,9 @@ describe("pipeline", () => {
       "2 destinations · 1 failing",
       true,
     ]);
+    // A destination that sent nothing yet is idle, not failing.
+    const idle = [{ health: "idle" }, { health: "disabled" }] as DestStatus[];
+    expect(summaryOf("destinations", { destinations: idle })).toEqual(["2 destinations", false]);
   });
 
   it("keeps the old links", () => {

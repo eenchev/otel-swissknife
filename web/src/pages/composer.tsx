@@ -213,13 +213,14 @@ function EditorCard(props: {
 function SendRow(props: {
   busy: boolean;
   target: string;
+  noTarget: boolean; // direct route with no destination chosen
   send: () => void;
   showLoad: boolean;
   setShowLoad: (v: boolean) => void;
 }): JSX.Element {
   return (
     <div class="inline" style={{ marginTop: "12px" }}>
-      <button class="primary" disabled={props.busy} onClick={props.send}>
+      <button class="primary" disabled={props.busy || props.noTarget} onClick={props.send}>
         {props.busy ? "Sending…" : "Send"}
       </button>
       <span class="hint">
@@ -263,6 +264,7 @@ export function Composer({ live }: { live: boolean }): JSX.Element {
     live,
   );
   const target = targetText(opts);
+  const noTarget = opts.route === "direct" && !opts.dest;
   const send = async (): Promise<void> => {
     setError(null);
     const times = opts.repeat > 1 ? String(opts.repeat) + " times " : "";
@@ -299,12 +301,20 @@ export function Composer({ live }: { live: boolean }): JSX.Element {
           <SendRow
             busy={busy}
             target={target}
+            noTarget={noTarget}
             send={() => void send()}
             showLoad={showLoad}
             setShowLoad={setShowLoad}
           />
         </SendOptionsCard>
-        {showLoad && <LoadCard body={() => sendBody(ed, opts)} target={target} live={live} />}
+        {showLoad && (
+          <LoadCard
+            body={() => sendBody(ed, opts)}
+            target={target}
+            noTarget={noTarget}
+            live={live}
+          />
+        )}
       </div>
       <Sends list={results?.results ?? []} open={open} setOpen={setOpen} />
     </div>

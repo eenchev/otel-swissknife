@@ -115,10 +115,12 @@ function LoadRow({ r, onStop }: { r: LoadStatus; onStop: () => void }): JSX.Elem
 export function LoadCard({
   body,
   target,
+  noTarget = false,
   live,
 }: {
   body: () => unknown;
   target: string;
+  noTarget?: boolean; // true: a direct route with no destination chosen
   live: boolean;
 }): JSX.Element {
   const [l, setL] = useState<Load>(defaultLoad);
@@ -155,7 +157,7 @@ export function LoadCard({
       />
       <ErrorBanner text={err} />
       <div class="inline">
-        <button class="primary" onClick={() => void start()}>
+        <button class="primary" disabled={noTarget} onClick={() => void start()}>
           Start load
         </button>
         <span class="hint">

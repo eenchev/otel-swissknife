@@ -37,6 +37,14 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 ### Fixed
 
 - The Overview fits a phone screen.
+- The Pipeline page showed destinations that sent nothing yet (idle) as
+  failing.
+- **Send** and **Start load** are off until you choose a destination for a
+  direct send. Before, they asked to send to "no destination" and failed.
+- In the trace waterfall, a log record after the end of the trace put its
+  mark on the duration text. The mark now stays at the end of the track.
+- Log records in the trace view have the color of their severity: grey for
+  info, yellow for warnings, red for errors. Before, info was yellow.
 - When the OTTL check cannot run, for example in the recorded demo, a note
   under the editor tells why. Before, the editor showed no underlines and no
   reason.

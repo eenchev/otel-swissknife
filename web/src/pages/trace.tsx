@@ -27,6 +27,19 @@ export function signalHref(signal: string, id: string): string {
   return "#/" + signal + "?tab=captures&trace=" + encodeURIComponent(id);
 }
 
+// sevState is the pill color of a log record: red for errors, yellow for
+// warnings, grey for the others.
+export function sevState(l: CapturedItem): string {
+  if (l.error) {
+    return "error";
+  }
+  return /^warn/i.test(l.type) ? "warn" : "disabled";
+}
+
+// clamp keeps a time in the trace; a log record after the last span stays
+// at the end of the track.
+const clamp = (v: number, total: number): number => Math.min(Math.max(v, 0), total);
+
 export function Row(props: {
   s: SpanRow;
   total: number;
@@ -56,7 +69,7 @@ export function Row(props: {
           style={{ left: pct(s.start), width: pct(s.dur) }}
         />
         {s.logs.map((t, i) => (
-          <div key={i} class="wf-log" style={{ left: pct(t) }} title="log record" />
+          <div key={i} class="wf-log" style={{ left: pct(clamp(t, total)) }} title="log record" />
         ))}
       </div>
       <span class="wf-dur">{fmtMs(s.dur)}</span>
@@ -74,7 +87,7 @@ function SpanLogs({ logs }: { logs: CapturedItem[] }): JSX.Element | null {
       {logs.map((l) => (
         <div key={l.seq} class="small">
           <span class="mono hint">{fmtTime(str(l.item.time) || l.captured)}</span>{" "}
-          <Pill state={l.error ? "error" : "idle"}>{l.type}</Pill> {l.name}
+          <Pill state={sevState(l)}>{l.type}</Pill> {l.name}
         </div>
       ))}
     </>
@@ -132,7 +145,7 @@ export function Logs(props: { t: Trace; select: (id: string) => void }): JSX.Ele
             >
               <td class="mono small">{fmtTime(str(l.item.time) || l.captured)}</td>
               <td>
-                <Pill state={l.error ? "error" : "idle"}>{l.type}</Pill>
+                <Pill state={sevState(l)}>{l.type}</Pill>
               </td>
               <td class="small">{l.service}</td>
               <td class="trunc">{l.name}</td>

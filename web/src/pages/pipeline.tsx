@@ -48,7 +48,7 @@ function samplingOf(d: Data): [string, boolean] {
 
 function destinationsOf(d: Data): [string, boolean] {
   const ds = d.destinations ?? [];
-  const bad = ds.filter((x) => x.health !== "ok" && x.health !== "disabled").length;
+  const bad = ds.filter((x) => x.health === "failing").length;
   const text = ds.length ? plural(ds.length, "destination") : "none: inspect and drop";
   return [text + (bad ? ` · ${String(bad)} failing` : ""), bad > 0];
 }

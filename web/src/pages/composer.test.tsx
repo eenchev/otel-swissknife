@@ -37,6 +37,18 @@ describe("Composer", () => {
     expect(screen.queryByText("Start load")).toBeNull();
   });
 
+  it("does not send to a direct route with no destination", async () => {
+    stubFetch();
+    render(<Composer live={false} />);
+    await screen.findByText("Compose a custom OTLP request");
+    const send = screen.getByRole("button", { name: "Send" });
+    expect((send as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/no destination \(choose one\)/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Load generator…"));
+    const start = screen.getByRole("button", { name: "Start load" });
+    expect((start as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("opens captured data from Edit & resend", async () => {
     stubFetch();
     sessionStorage.setItem(
