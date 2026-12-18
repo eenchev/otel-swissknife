@@ -24,6 +24,31 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 - The flame graph is faster on large profiles, keeps the numbers of the
   table on screen on a phone, and shows the top function in the Sandwich
   view when no function is chosen.
+- The rate chart of a signal page fits the view below it: items, errors
+  and drops for Items, requests and rejects for Requests, bytes for
+  Breakdown, and profiles for the Flame graph. See
+  [docs/rate-chart.md](docs/rate-chart.md).
+- **Overview** is the first top tab, before the signals. The tab of the
+  selected signal has the accent color and a line under it.
+- The Send page sends the signal of the sidebar. The signal dropdown is
+  gone, and the URL names the signal (`#/composer?signal=logs`). Only the
+  templates, drafts and custom steps of that signal show. The OTLP/JSON
+  editor has a **Copy** button next to **Format**.
+- The Collector config page has **Regenerate** and **Copy**. **Download**
+  is gone. The notes are one comment block at the top of the YAML.
+- The Overview and the Destinations card of the Pipeline page have a
+  **primary** / **async** switch for the response mode. Its help opens
+  from the ⓘ button.
+- The Data flow card centers the boxes of each column. Its first filter
+  shows **Role** until you select Service, Sender, Receiver or SDK.
+- The **Tail sampling** checkbox has a label above it, as the other fields.
+- The item list shows the "paused" hint after the **auto-refresh**
+  checkbox, so the checkbox does not move.
+- If **Reset counters** fails, the rate chart shows the error under its
+  title. In the demo, it shows the demo message.
+- **Esc** closes only the command palette, not also the open item below it.
+- The demo bar shows ⌘K on macOS and Ctrl+K on other systems, and no key
+  hint on touch screens.
 
 ## chart 0.0.7
 

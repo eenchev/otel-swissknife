@@ -34,7 +34,7 @@ destinations:
 
 ## Capture and filter
 
-The **Profiles** page has the same views as the other signals, and a **Functions** view. The live tail has the id `tail-profiles`.
+The **Profiles** page has the same views as the other signals, and a **Flame graph** view (see [Flame graph](#flame-graph)). The live tail has the id `tail-profiles`.
 
 A profile item has these filter fields, in addition to `service`, `type`, `scope.name`, `scope.version`, `resource.<key>`, `scope.attributes.<key>` and `attributes.<key>`:
 
