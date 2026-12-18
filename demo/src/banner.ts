@@ -17,8 +17,10 @@ export function bannerHTML(userAgent: string): string {
   const key = isMacAgent(userAgent) ? "⌘K" : "Ctrl+K";
   return (
     '<div class="osk-demo-bar" role="status"><span class="osk-demo-text"><b>DEMO</b> ' +
-    "Shows a recording of synthetic data. Changes are not possible here. " +
-    `<span class="osk-demo-key">Push ${key} to find a page. </span><b>DEMO</b></span></div>`
+    "Shows a recording of synthetic data. " +
+    '<span class="osk-demo-more">Changes are not possible here. </span>' +
+    `<span class="osk-demo-key">Push ${key} to find a page. </span>` +
+    '<b class="osk-demo-more">DEMO</b></span></div>'
   );
 }
 
@@ -61,6 +63,12 @@ export const BANNER_CSS = `.osk-demo-bar {
 .osk-demo-text b {
   font-weight: 700;
   letter-spacing: 0.06em;
+}
+/* A phone shows the short text, so it is not cut. */
+@media (max-width: 600px) {
+  .osk-demo-more {
+    display: none;
+  }
 }
 @media (hover: none) and (pointer: coarse) {
   .osk-demo-key {

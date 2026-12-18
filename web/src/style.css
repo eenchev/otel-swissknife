@@ -1556,11 +1556,17 @@ details.info > div {
   color: var(--text-secondary);
   font-size: var(--fs-sm);
 }
-/* The boxes of the map can be dragged. */
+/* The boxes of the map can be dragged. On a touch screen a swipe scrolls
+   the page, and a long press on a box starts the drag. */
 .map-svg {
   overflow: visible;
-  touch-action: none;
+  touch-action: pan-x pan-y;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.map-svg.dragging .map-node {
+  cursor: grabbing;
 }
 .map-scroll {
   padding: 8px 12px;
@@ -1570,7 +1576,6 @@ details.info > div {
 @media (max-width: 760px) {
   .map-scroll .map-svg {
     min-width: 720px;
-    touch-action: pan-x pan-y;
   }
 }
 .map-node {
@@ -1957,4 +1962,35 @@ tr.spacer td {
 }
 .fn-table td.num {
   white-space: nowrap;
+}
+
+/* Phones: no half-empty rows and no odd wraps. */
+@media (max-width: 600px) {
+  /* The pipeline stages in two columns, with no arrows. */
+  .pipeline-stages {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .stage-arrow {
+    display: none;
+  }
+  /* The last tile of an odd count fills its row. */
+  .tiles > .tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  /* A link button that wraps below a card title starts at its left edge. */
+  .card > .head .ghost.small,
+  .card > .head > .ghost {
+    padding-left: 0;
+  }
+  /* The help of a self-metric group goes below its name. */
+  label.group-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+  label.group-row .hint {
+    flex-basis: 100%;
+    padding-left: 22px;
+  }
 }

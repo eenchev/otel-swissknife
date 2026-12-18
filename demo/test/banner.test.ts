@@ -25,4 +25,9 @@ describe("demo bar", () => {
     expect(bannerHTML(LINUX)).toContain('<span class="osk-demo-key">');
     expect(BANNER_CSS).toMatch(/@media \(hover: none\) and \(pointer: coarse\) \{\s*\.osk-demo-key \{\s*display: none;/);
   });
+
+  it("shows the short text on a phone, so it is not cut", () => {
+    expect(bannerHTML(LINUX)).toContain('<span class="osk-demo-more">Changes are not possible here. </span>');
+    expect(BANNER_CSS).toMatch(/@media \(max-width: 600px\) \{\s*\.osk-demo-more \{\s*display: none;/);
+  });
 });

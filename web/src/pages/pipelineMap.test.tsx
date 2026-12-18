@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/preact";
+import { act, fireEvent, render, screen } from "@testing-library/preact";
 
 import type { MapReport } from "../lib/pipemap";
-import { PipelineMap, slot } from "./pipelineMap";
+import { HOLD_MS, PipelineMap, slot } from "./pipelineMap";
 
 const report: MapReport = {
   overflow: 3,
@@ -75,6 +75,42 @@ describe("PipelineMap", () => {
     await vi.waitFor(() => {
       expect(calls.some((c) => c.init?.method === "DELETE")).toBe(true);
     });
+  });
+
+  it("on a touch screen, moves a box only after a long press", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(report)))),
+    );
+    render(<PipelineMap live={false} />);
+    const svg = await screen.findByRole("img", { name: "Pipeline map" });
+    const box = screen.getByRole("button", { name: "checkout" });
+    vi.useFakeTimers();
+    try {
+      // A swipe scrolls the page: the box stays.
+      fireEvent.pointerDown(box, { clientX: 0, clientY: 0, pointerType: "touch" });
+      fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerType: "touch" });
+      await act(() => {
+        vi.advanceTimersByTime(HOLD_MS + 50);
+      });
+      fireEvent.pointerMove(svg, { clientX: 60, clientY: 40, pointerType: "touch" });
+      fireEvent.pointerUp(svg);
+      expect(box.getAttribute("transform")).toBe("translate(0,0)");
+      // A long press, then a move: the box follows the finger, and the page does not scroll.
+      fireEvent.pointerDown(box, { clientX: 0, clientY: 0, pointerType: "touch" });
+      await act(() => {
+        vi.advanceTimersByTime(HOLD_MS + 50);
+      });
+      expect(svg.getAttribute("class")).toContain("dragging");
+      const touch = new Event("touchmove", { cancelable: true });
+      svg.dispatchEvent(touch);
+      expect(touch.defaultPrevented).toBe(true);
+      fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerType: "touch" });
+      fireEvent.pointerUp(svg);
+      expect(box.getAttribute("transform")).not.toBe("translate(0,0)");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("drags a box without selecting it, and filters by a column", async () => {
