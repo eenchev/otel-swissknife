@@ -6,6 +6,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { TimeChart, type Overlay } from "../components/chart";
+import { HeadAction } from "../components/ui";
 import { api, message } from "../lib/api";
 import { fmtBytes, fmtMs, fmtNum } from "../lib/format";
 import type { DestFailed, HistoryPoint, Signal, SignalDetail } from "../lib/types";
@@ -309,9 +310,12 @@ export function RateChart(props: { signal: Signal; d: SignalDetail; view?: strin
         <h3>{capital(v.title)}, last 5 minutes</h3>
         <div class="inline">
           <Legend line={v.line} overlays={v.overlays} />
-          <button class="ghost small" onClick={() => void reset()}>
-            Reset counters
-          </button>
+          <HeadAction
+            icon="reset"
+            label="Reset"
+            title="Reset counters"
+            onClick={() => void reset()}
+          />
         </div>
       </div>
       {err && (

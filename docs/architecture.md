@@ -86,4 +86,4 @@ Each export call that the proxy receives becomes a **request record** with an ID
 - The top span, metric and log names, and the top services. After 2000 different keys, the other keys go into `(other)`.
 - The attribute keys that the proxy saw, with sample values, for the filter form. See also the [cardinality explorer](cardinality.md).
 
-**Reset counters** on a signal page sets the stats of that signal to zero.
+**Reset** on the rate chart of a signal page sets the stats of that signal to zero.
