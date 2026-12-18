@@ -84,9 +84,11 @@ Open **Insights** on a signal page and select the **OTel Arrow** lens. The table
 | Arrow bytes | The size of the Arrow batches (`BatchArrowRecords` messages) |
 | OTLP / Arrow | How many times smaller the Arrow data is than plain OTLP |
 | zstd / Arrow | How many times smaller the Arrow data is than OTLP with zstd |
-| Saved | The part of the OTLP zstd bytes that Arrow does not send |
+| Saved | The part of the OTLP zstd bytes that Arrow does not send. When Arrow sends more bytes, the cell is orange and shows how much more (for example `150.0% more`) |
 
 The sizes are before the gRPC compression of the stream. The Arrow library compresses the Arrow records with zstd by default. Thus the fair comparison is Arrow against OTLP with zstd: **zstd / Arrow** and **Saved** use it. The proxy compresses each OTLP request alone, as an OTLP exporter with `compression: zstd` does. **Clear** sets all counts to zero.
+
+Small batches and short streams can make Arrow larger than OTLP zstd: each stream sends the Arrow schemas and dictionaries first. The table then shows a note. On a phone, the table shows only the side, the name, Arrow bytes and Saved.
 
 ## Metrics
 

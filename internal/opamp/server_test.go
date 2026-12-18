@@ -430,3 +430,31 @@ func TestWebSocketOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestHTTPAgentKeepsConnectedTime(t *testing.T) {
+	s := New(Settings{})
+	now := time.Unix(1_700_000_000, 0)
+	s.now = func() time.Time { return now }
+	s.onMessage(&conn{}, msg(1, 0))
+	start := now
+	for i := uint64(1); i <= 3; i++ {
+		now = now.Add(30 * time.Second)
+		s.onMessage(&conn{}, msg(1, i))
+	}
+	a := s.Agents()[0]
+	if !a.ConnectedAt.Equal(start) || !a.LastSeen.Equal(now) {
+		t.Fatalf("connected %v, last seen %v: want %v, %v", a.ConnectedAt, a.LastSeen, start, now)
+	}
+	// After a gap longer than httpIdle, the next poll starts a new connection.
+	now = now.Add(httpIdle + time.Second)
+	s.onMessage(&conn{}, msg(1, 4))
+	if a := s.Agents()[0]; !a.ConnectedAt.Equal(now) {
+		t.Fatalf("connected %v after a gap, want %v", a.ConnectedAt, now)
+	}
+	// A new WebSocket connection starts a new connected time.
+	now = now.Add(time.Second)
+	s.onMessage(&conn{ws: true}, msg(1, 5))
+	if a := s.Agents()[0]; !a.ConnectedAt.Equal(now) {
+		t.Fatalf("connected %v on a new WebSocket, want %v", a.ConnectedAt, now)
+	}
+}

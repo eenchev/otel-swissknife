@@ -256,7 +256,9 @@ func (s *Server) onMessage(c *conn, m *protobufs.AgentToServer) *protobufs.Serve
 		e = &entry{Agent: Agent{ID: id}}
 		s.agents[id] = e
 	}
-	if !e.Connected || e.conn != c {
+	// A new connection starts the connected time. A plain HTTP agent makes
+	// a new request for each poll: its connection goes on while it polls.
+	if !e.connected(now) || (c.ws && e.conn != c) {
 		e.ConnectedAt = now
 	}
 	e.Connected, e.LastSeen, e.RemoteAddress = true, now, c.remote

@@ -12,6 +12,18 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 - A dropdown near the bottom of the window opens its list above it. Before,
   the list was off screen (for example the backend answer filter of the
   item lists).
+- The agent details on the **Agents** page open on phones and tablets.
+  Before, a click on an agent did nothing on a screen of 1000 px or less.
+- **Connected** of a plain HTTP OpAMP agent is the start of its
+  connection. Before, it changed on each poll.
+- **Agents**: an agent that does not report its health has a grey
+  `no health data` pill, not an orange one. **Apply** and **Restart** are
+  off while the agent is offline. **Restart** tells when it sent the
+  command. A remote config that fails shows the error in a red box.
+- **OTel Arrow**: when Arrow is larger than OTLP zstd, **Saved** shows
+  `N% more` in orange and a note tells why. The second column is **Name**.
+- On phones, the agent and Arrow tables show only their main columns.
+- The **Details** of the Kafka consumer are below all its fields.
 
 ## chart 0.0.9
 

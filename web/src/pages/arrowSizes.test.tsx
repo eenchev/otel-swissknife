@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { ArrowReport, ArrowSizeRow } from "../lib/arrowTypes";
-import { ArrowSizes, saved } from "./arrowSizes";
+import { ArrowSizes, larger, saved } from "./arrowSizes";
 
 const row: ArrowSizeRow = {
   side: "destination",
@@ -88,5 +88,22 @@ describe("ArrowSizes", () => {
   it("computes the saved part", () => {
     expect(saved(row)).toBe("50.0%");
     expect(saved({ ...row, otlp_zstd_bytes: 0 })).toBe("–");
+    expect(saved({ ...row, arrow_bytes: 1250 })).toBe("150.0% more");
+    expect(larger(row)).toBe(false);
+    expect(larger({ ...row, arrow_bytes: 1250 })).toBe(true);
+  });
+
+  it("explains when Arrow is larger than OTLP zstd", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ ...report, rows: [{ ...row, arrow_bytes: 1250 }] })),
+        ),
+      ),
+    );
+    render(<ArrowSizes signal="traces" live={false} />);
+    expect(await screen.findByText("150.0% more")).toBeTruthy();
+    expect(screen.getByText(/Arrow is larger than OTLP zstd here/)).toBeTruthy();
   });
 });

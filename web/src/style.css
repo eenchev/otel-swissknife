@@ -886,6 +886,9 @@ label.check {
   background: var(--surface-2);
   color: var(--text-muted);
 }
+.warn-text {
+  color: var(--warn);
+}
 .chart {
   position: relative;
 }
@@ -2006,6 +2009,10 @@ tr.spacer td {
   }
   .card.flush .pill {
     white-space: nowrap;
+  }
+  /* Columns that a phone leaves out, so the main columns fit. */
+  .narrow-hide {
+    display: none;
   }
 }
 /* One column (see .split): the open detail covers the screen. */
