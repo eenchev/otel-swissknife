@@ -2,14 +2,14 @@
 // assets with the demo bar, and the recorded API answers with their times
 // moved to now. It has no backend.
 
-import { BANNER_HTML, BANNER_LINK } from "./banner";
+import { BANNER_LINK, bannerHTML } from "./banner";
 import { handle } from "./handler";
 
 interface Env {
   ASSETS: Fetcher;
 }
 
-function addBanner(response: Response): Response {
+function addBanner(response: Response, userAgent: string): Response {
   return new HTMLRewriter()
     .on("head", {
       element: (e) => {
@@ -18,7 +18,7 @@ function addBanner(response: Response): Response {
     })
     .on("body", {
       element: (e) => {
-        e.prepend(BANNER_HTML, { html: true });
+        e.prepend(bannerHTML(userAgent), { html: true });
       },
     })
     .transform(response);
