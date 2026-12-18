@@ -67,7 +67,9 @@ async function drive(): Promise<void> {
   }
 }
 
-async function seed(): Promise<Promise<void>> {
+/** Starts the loads. It gives the driver back in an object: an async
+ * function would wait for a promise that it returns. */
+async function seed(): Promise<{ driver: Promise<void> }> {
   await startLoads(0);
   const driver = drive();
   // A reload puts an event mark on the rate chart of every signal.
@@ -75,7 +77,7 @@ async function seed(): Promise<Promise<void>> {
   if (!res.ok) {
     throw new Error(`reload: ${res.status} ${await res.text()}`);
   }
-  return driver;
+  return { driver };
 }
 
 // The writes that only compute an answer. The crawler blocks every other
@@ -302,7 +304,7 @@ function traceIds(value: unknown): string[] {
 
 async function main(): Promise<void> {
   const seeded = Date.now();
-  const driver = await seed();
+  const { driver } = await seed();
   await sleep(5000);
   const { reqs, files, csp } = await crawl();
   await addTemplates(reqs);
