@@ -105,3 +105,25 @@ describe("older items", () => {
     expect(screen.getByText("Load 200 older items")).toBeTruthy();
   });
 });
+
+describe("time range", () => {
+  it("sends From and To to the API and keeps them in the URL", async () => {
+    location.hash = "#/logs";
+    const fetcher = vi.fn((_url: string) =>
+      Promise.resolve(new Response(JSON.stringify({ items: [item], total: 1 }))),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    render(<ItemBrowser capture={capture} signal="logs" live={false} />);
+    await screen.findByText("cart");
+    fireEvent.input(screen.getByLabelText("From"), { target: { value: "2026-12-18T10:00:00" } });
+    fireEvent.input(screen.getByLabelText("To"), { target: { value: "2026-12-18T11:00:00" } });
+    const want = (u: string): boolean =>
+      u.includes(`from=${encodeURIComponent(new Date("2026-12-18T10:00:00").toISOString())}`) &&
+      u.includes("to=");
+    await vi.waitFor(() => {
+      expect(fetcher.mock.calls.some(([u]) => want(u))).toBe(true);
+    });
+    expect(location.hash).toContain("from=2026-12-18T10");
+    location.hash = "";
+  });
+});

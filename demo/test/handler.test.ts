@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { BANNER_CSS, BANNER_PATH } from "../src/banner";
-import { type Deps, MANIFEST_PATH, MAX_BODY, RECORDED, assetHeaders, handle, resetManifest } from "../src/handler";
+import {
+  type Deps,
+  MANIFEST_PATH,
+  MAX_BODY,
+  RECORDED,
+  assetHeaders,
+  handle,
+  itemWindow,
+  resetManifest,
+} from "../src/handler";
 import { type Manifest, requestKey } from "../src/snapshot";
 
 const ORIGIN = "https://demo.example.com";
@@ -168,5 +177,44 @@ describe("assetHeaders", () => {
     expect(h.startsWith("/*\n")).toBe(true);
     expect(h).toContain("  X-Content-Type-Options: nosniff");
     expect(h).toContain("  Content-Security-Policy: default-src 'none'");
+  });
+});
+
+describe("item time window", () => {
+  const page = JSON.stringify({
+    items: [
+      { seq: 2, captured: "@@T0@@" },
+      { seq: 1, captured: "@@T-60000@@" },
+    ],
+    next_before: 1,
+    total: 2,
+  });
+  async function items(): Promise<Deps> {
+    const m: Manifest = {
+      csp: CSP,
+      routes: {
+        [await requestKey("GET", new URL(ORIGIN + "/api/v1/captures/tail-logs/items?limit=200"), "")]: ["items.json"],
+      },
+    };
+    return deps({
+      [MANIFEST_PATH]: () => new Response(JSON.stringify(m)),
+      "/snap/items.json": () => new Response(page),
+    });
+  }
+
+  it("cuts the recorded list to From..To", async () => {
+    const from = new Date(NOW - 30_000).toISOString();
+    const res = await handle(req("GET", `/api/v1/captures/tail-logs/items?limit=200&from=${from}`), await items());
+    const got = (await res.json()) as { items: { seq: number }[]; next_before?: number };
+    expect(got.items.map((i) => i.seq)).toEqual([2]);
+    expect(got.next_before).toBeUndefined();
+    const to = new Date(NOW - 30_000).toISOString();
+    const old = await handle(req("GET", `/api/v1/captures/tail-logs/items?limit=200&to=${to}`), await items());
+    expect(((await old.json()) as { items: { seq: number }[] }).items.map((i) => i.seq)).toEqual([1]);
+  });
+
+  it("leaves other requests as they are", () => {
+    expect(itemWindow(new URL(ORIGIN + "/api/v1/captures/tail-logs/items?limit=200"))).toBeUndefined();
+    expect(itemWindow(new URL(ORIGIN + "/api/v1/stats/traces?from=x"))).toBeUndefined();
   });
 });

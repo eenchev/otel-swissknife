@@ -368,6 +368,9 @@ type Query struct {
 	TraceID string
 	Status  string // request status: ok, error, pending, partial, none
 	Errors  bool   // only items flagged as error
+	// From and To limit the records by capture time (inclusive); zero is
+	// no limit.
+	From, To time.Time
 }
 
 // Page is a page of query results.
@@ -429,6 +432,8 @@ func (q Query) matches(r *Record, text string) bool {
 	case q.Before != 0 && r.Seq >= q.Before,
 		q.TraceID != "" && !r.InTrace(q.TraceID),
 		q.Errors && !r.Error,
+		!q.From.IsZero() && r.Captured.Before(q.From),
+		!q.To.IsZero() && r.Captured.After(q.To),
 		q.Status != "" && r.Status() != q.Status:
 		return false
 	case text == "":
