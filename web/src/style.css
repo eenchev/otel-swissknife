@@ -905,7 +905,6 @@ label.check {
 }
 .inline.caps {
   gap: 4px;
-  flex-wrap: nowrap;
 }
 /* A short host cell keeps the capability pills on one line. */
 td.trunc.host {
