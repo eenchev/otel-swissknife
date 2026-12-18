@@ -186,12 +186,12 @@ export const FLOW_COLUMNS = {
 
 export type FlowColumn = keyof typeof FLOW_COLUMNS;
 
-/** columnValues are the values of a column in the flows, sorted. */
-export function columnValues(flows: MapFlow[], col: FlowColumn): string[] {
-  return [...new Set(flows.map(FLOW_COLUMNS[col].of))].sort();
+/** columnValues are the values of a column in the flows, sorted. No column has no values. */
+export function columnValues(flows: MapFlow[], col: FlowColumn | ""): string[] {
+  return col ? [...new Set(flows.map(FLOW_COLUMNS[col].of))].sort() : [];
 }
 
-/** filterFlows keeps the flows whose column has the value; an empty value keeps all. */
-export function filterFlows(flows: MapFlow[], col: FlowColumn, value: string): MapFlow[] {
-  return value ? flows.filter((f) => FLOW_COLUMNS[col].of(f) === value) : flows;
+/** filterFlows keeps the flows whose column has the value; no column or an empty value keeps all. */
+export function filterFlows(flows: MapFlow[], col: FlowColumn | "", value: string): MapFlow[] {
+  return col && value ? flows.filter((f) => FLOW_COLUMNS[col].of(f) === value) : flows;
 }
