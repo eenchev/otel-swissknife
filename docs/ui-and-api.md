@@ -35,7 +35,7 @@ Phones and tablets: the UI fits screens from 375 px wide. Up to 900 px, the ☰ 
 
 Keyboard and screen readers: you can use all of the UI with the keyboard only. See [Accessibility and keyboard](accessibility.md) for the keys, the focus rules and the contrast tests.
 
-Command palette: press **⌘K** on a Mac, or **Ctrl+K** on Linux and Windows. Type some words to find a page, a view of a signal, an Insights lens or an action (pause, theme). Paste a trace id (32 hex characters) to open the trace. Use the arrow keys and Enter, or click. Esc closes the palette.
+Command palette: press **⌘K** on a Mac, or **Ctrl+K** on Linux and Windows. Type some words to find a page, a view of a signal, an Insights lens or an action (pause, theme). Paste a trace id (32 hex characters) to open the trace. Use the arrow keys and Enter, or click. Esc closes only the palette: an open item or trace stays open.
 
 A panel has one primary action. The other actions are in its **⋯** menu, for example Pause, Clear, Export JSONL, Export bundle, Edit & resend all, Replay and Delete of a capture.
 

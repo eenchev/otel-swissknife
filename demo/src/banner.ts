@@ -3,10 +3,24 @@
 
 export const BANNER_PATH = "/__demo/banner.css";
 
-export const BANNER_HTML =
-  '<div class="osk-demo-bar" role="status"><span class="osk-demo-text"><b>DEMO</b> ' +
-  "Shows a recording of synthetic data. Changes are not possible here. " +
-  "Push ⌘K or Ctrl+K to find a page. <b>DEMO</b></span></div>";
+/** isMacAgent tells if a User-Agent is of macOS (or iOS, where the hint is hidden). */
+export function isMacAgent(userAgent: string): boolean {
+  return /Macintosh|Mac OS X|iPhone|iPad/.test(userAgent);
+}
+
+/**
+ * bannerHTML is the demo bar for the system of the visitor: ⌘K on macOS,
+ * Ctrl+K on the other systems. The style sheet hides the key hint on touch
+ * devices, which have no keyboard.
+ */
+export function bannerHTML(userAgent: string): string {
+  const key = isMacAgent(userAgent) ? "⌘K" : "Ctrl+K";
+  return (
+    '<div class="osk-demo-bar" role="status"><span class="osk-demo-text"><b>DEMO</b> ' +
+    "Shows a recording of synthetic data. Changes are not possible here. " +
+    `<span class="osk-demo-key">Push ${key} to find a page. </span><b>DEMO</b></span></div>`
+  );
+}
 
 export const BANNER_LINK = `<link rel="stylesheet" href="${BANNER_PATH}">`;
 
@@ -47,6 +61,11 @@ export const BANNER_CSS = `.osk-demo-bar {
 .osk-demo-text b {
   font-weight: 700;
   letter-spacing: 0.06em;
+}
+@media (hover: none) and (pointer: coarse) {
+  .osk-demo-key {
+    display: none;
+  }
 }
 header.top {
   top: 22px;

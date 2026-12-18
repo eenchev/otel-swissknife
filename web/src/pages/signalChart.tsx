@@ -3,9 +3,10 @@
 // (Breakdown) or profiles (Flame graph). Each has event marks and the key
 // numbers of its view next to it.
 import type { JSX } from "preact";
+import { useState } from "preact/hooks";
 
 import { TimeChart, type Overlay } from "../components/chart";
-import { api } from "../lib/api";
+import { api, message } from "../lib/api";
 import { fmtBytes, fmtMs, fmtNum } from "../lib/format";
 import type { DestFailed, HistoryPoint, Signal, SignalDetail } from "../lib/types";
 
@@ -289,9 +290,17 @@ export function RateChart(props: { signal: Signal; d: SignalDetail; view?: strin
   const { signal, d } = props;
   const v = chartView(props.view ?? "captures", signal, d);
   const names = [v.line, ...v.overlays.map((o) => o.name)].join(", ");
+  const [err, setErr] = useState("");
   const reset = async (): Promise<void> => {
-    if (confirm("Reset all counters for " + signal + "?")) {
+    if (!confirm("Reset all counters for " + signal + "?")) {
+      return;
+    }
+    try {
       await api(`/stats/${signal}/reset`, { method: "POST" });
+      setErr("");
+    } catch (e) {
+      // For example the recorded demo, which cannot reset counters.
+      setErr("Reset counters did not work: " + message(e));
     }
   };
   return (
@@ -305,6 +314,11 @@ export function RateChart(props: { signal: Signal; d: SignalDetail; view?: strin
           </button>
         </div>
       </div>
+      {err && (
+        <p class="hint" role="alert" style={{ color: "var(--bad)", margin: "0 0 8px" }}>
+          {err}
+        </p>
+      )}
       <div class="rate-chart">
         <TimeChart
           points={d.history}
