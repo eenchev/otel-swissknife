@@ -45,6 +45,11 @@ function configure(f: Features): View[] {
   ];
 }
 
+// toolHref is the link of a tool. The Send page sends the sidebar's signal.
+export function toolHref(key: string, signal: Signal): string {
+  return key === "composer" ? `#/composer?signal=${signal}` : "#/" + key;
+}
+
 function Link(props: { href: string; active: boolean; label: string; sub?: boolean }): JSX.Element {
   return (
     <a
@@ -82,7 +87,12 @@ export function Sidebar(props: {
         ))}
         <h4>Tools</h4>
         {TOOLS.map((v) => (
-          <Link key={v.key} href={"#/" + v.key} active={page === v.key} label={v.label} />
+          <Link
+            key={v.key}
+            href={toolHref(v.key, signal)}
+            active={page === v.key}
+            label={v.label}
+          />
         ))}
         <SignalConfig signal={signal} tab={onSignal ? tab : ""} />
       </nav>

@@ -24,7 +24,12 @@ const Composer = lazyPage(() => import("./pages/composer").then((m) => m.Compose
 const Pipeline = lazyPage(() => import("./pages/pipeline").then((m) => m.Pipeline));
 const Settings = lazyPage(() => import("./pages/settings").then((m) => m.Settings));
 
-function Page(props: { page: string; query: URLSearchParams; live: boolean }): JSX.Element {
+function Page(props: {
+  page: string;
+  query: URLSearchParams;
+  live: boolean;
+  signal: Signal;
+}): JSX.Element {
   const { page, query, live } = props;
   if (isSignal(page)) {
     return <SignalPage key={page} signal={page} query={query} live={live} />;
@@ -33,7 +38,7 @@ function Page(props: { page: string; query: URLSearchParams; live: boolean }): J
     case "trace":
       return <TracePage query={query} live={live} />;
     case "composer":
-      return <Composer live={live} />;
+      return <Composer key={props.signal} live={live} signal={props.signal} />;
     case "pipeline":
       return <Pipeline stage={stageOf(query.get("stage"))} live={live} />;
     case "collector":
@@ -67,11 +72,13 @@ export function route(name: string, query: URLSearchParams): [string, URLSearchP
   return [page, query];
 }
 
-// lastSignal is the signal of the sidebar on the pages of no signal.
-function lastSignal(page: string): Signal {
-  if (isSignal(page)) {
-    localStorage.setItem("osk-signal", page);
-    return page;
+// lastSignal is the signal of the sidebar on the pages of no signal. The
+// Send page can name its signal: #/composer?signal=logs.
+function lastSignal(page: string, query: URLSearchParams): Signal {
+  const named = page === "composer" ? (query.get("signal") ?? "") : page;
+  if (isSignal(named)) {
+    localStorage.setItem("osk-signal", named);
+    return named;
   }
   const s = localStorage.getItem("osk-signal") ?? "";
   return isSignal(s) ? s : "traces";
@@ -114,7 +121,7 @@ export function App(): JSX.Element {
   // The old Map page is part of the Overview page, and the Collector page
   // lints, as the old Lint page did.
   const [page, query] = route(name, new URLSearchParams(qs));
-  const signal = lastSignal(page);
+  const signal = lastSignal(page, query);
   const tab = isSignal(page) ? tabOf(page, query.get("tab")) : "";
   const title = pageTitle(page, tab);
   useEffect(() => {
@@ -171,7 +178,7 @@ export function App(): JSX.Element {
         </header>
         <main id="main" tabIndex={-1}>
           <h1 class="sr-only">{title}</h1>
-          <Page page={page} query={query} live={live} />
+          <Page page={page} query={query} live={live} signal={signal} />
         </main>
         <Palette
           toggleLive={() => {

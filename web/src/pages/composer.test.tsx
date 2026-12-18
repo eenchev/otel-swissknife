@@ -12,7 +12,7 @@ function stubFetch(): void {
       if (url.includes("/compose/template")) {
         return Promise.resolve(new Response(JSON.stringify({ otlp: '{"resourceSpans":[]}' })));
       }
-      const empty = { processors: [], destinations: [], results: [], loads: [] };
+      const empty = { processors: [], contexts: {}, destinations: [], results: [], loads: [] };
       return Promise.resolve(new Response(JSON.stringify(empty)));
     }),
   );
@@ -26,7 +26,7 @@ describe("Composer", () => {
 
   it("has no mode tabs and shows the load generator on request", async () => {
     stubFetch();
-    render(<Composer live={false} />);
+    render(<Composer live={false} signal="traces" />);
     await screen.findByText("Compose a custom OTLP request");
     expect(screen.queryByText("Send once")).toBeNull();
     expect(screen.queryByText("Resend")).toBeNull();
@@ -39,7 +39,7 @@ describe("Composer", () => {
 
   it("does not send to a direct route with no destination", async () => {
     stubFetch();
-    render(<Composer live={false} />);
+    render(<Composer live={false} signal="traces" />);
     await screen.findByText("Compose a custom OTLP request");
     const send = screen.getByRole("button", { name: "Send" });
     expect((send as HTMLButtonElement).disabled).toBe(true);
@@ -55,7 +55,21 @@ describe("Composer", () => {
       "osk-composer-load",
       JSON.stringify({ signal: "logs", otlp: '{"resourceLogs":[]}' }),
     );
-    render(<Composer live={false} />);
+    render(<Composer live={false} signal="traces" />);
     await screen.findByText("Edit & resend captured data");
+  });
+
+  it("has no signal picker and offers only the drafts of its signal", async () => {
+    stubFetch();
+    localStorage.setItem(
+      "osk-drafts",
+      JSON.stringify({ t1: { signal: "traces", otlp: "{}" }, l1: { signal: "logs", otlp: "{}" } }),
+    );
+    render(<Composer live={false} signal="traces" />);
+    await screen.findByText("Compose a custom OTLP request");
+    expect(screen.queryByLabelText("Signal")).toBeNull();
+    expect(screen.getByText("t1")).toBeTruthy();
+    expect(screen.queryByText("l1")).toBeNull();
+    localStorage.clear();
   });
 });
