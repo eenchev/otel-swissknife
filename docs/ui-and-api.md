@@ -47,7 +47,7 @@ The item list shows the newest 200 items. **Load 200 older items** adds older it
 
 Technology: Preact and TypeScript in `web/`. Vite builds the UI into `web/dist`, and `go:embed` puts it in the binary. Thus the result is one binary. `web/dist` is in git, and CI fails when it is not the build of `web/src`.
 
-Help: a card shows only its title, its state, its fields and its actions. The ⓘ button next to a title opens a short explanation with a link to its doc. A lock icon marks a field from the config file: to change it, edit the file and reload the config. Reference data, such as the paths of a receiver, is in a closed **Details** section.
+Help: a card shows only its title, its state, its fields and its actions. The ⓘ button next to a title opens a short explanation. A **Docs** bar at the bottom of the popup opens its doc. A lock icon marks a field from the config file: to change it, edit the file and reload the config. Reference data, such as the paths of a receiver, is in a closed **Details** section.
 
 Theme: **dark, light or auto**. Auto follows `prefers-color-scheme`. A button in the header changes the theme: auto, then light, then dark. Its icon shows the current theme, and its tooltip tells the next one. `localStorage` keeps the selection. Each theme has its colors in CSS custom properties. The charts use the same variables.
 
