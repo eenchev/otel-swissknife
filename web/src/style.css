@@ -218,7 +218,7 @@ header.top .brand {
   margin: var(--sp-4) 0 var(--sp-1);
   padding: 0 10px;
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-muted);
 }
 .sidebar a {
