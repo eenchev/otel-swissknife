@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { DiffResult } from "../lib/diffTypes";
 import { CaptureDiff, delta, isoTime, plural } from "./captureDiff";
+import { pick } from "../testPick";
 
 const result: DiffResult = {
   signal: "metrics",
@@ -70,7 +71,7 @@ describe("CaptureDiff", () => {
     );
     render(<CaptureDiff signal="metrics" />);
     await screen.findAllByText("before");
-    fireEvent.change(screen.getByLabelText("Capture A"), { target: { value: "c1" } });
+    pick(screen.getByLabelText("Capture A"), "c1");
     fireEvent.input(screen.getByLabelText("From B"), { target: { value: "2026-12-17T10:00:00" } });
     fireEvent.click(screen.getByText("Compare"));
     await screen.findByText("requests");

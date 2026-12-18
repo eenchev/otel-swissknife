@@ -94,18 +94,22 @@ const COMPUTE = [
 const isRecorded = (method: string, path: string): boolean =>
   method === "GET" || (method === "POST" && COMPUTE.includes(path));
 
-/** Picks the first choice in each empty select, so the actions have input. */
+/** Picks the first choice in each empty Select (web/src/components/select.tsx), so the actions have input. */
 async function fillSelects(page: Page): Promise<void> {
-  const selects = page.locator(".card select");
+  const selects = page.locator(".card button[role=combobox]");
   const n = await selects.count();
   for (let i = 0; i < n; i++) {
     const s = selects.nth(i);
-    if ((await s.isVisible()) && (await s.inputValue()) === "") {
-      const values = await s.locator("option").evaluateAll((os) => os.map((o) => (o as unknown as { value: string }).value));
-      const first = values.find((v) => v !== "");
-      if (first !== undefined) {
-        await s.selectOption(first);
-      }
+    if (!(await s.isVisible()) || !(await s.isEnabled())) {
+      continue;
+    }
+    await s.click();
+    const cur = await page.locator('.listbox [aria-selected="true"]').getAttribute("data-value");
+    const first = page.locator('.listbox [role=option]:not([data-value=""]):not([aria-disabled])').first();
+    if (cur === "" && (await first.count()) > 0) {
+      await first.click();
+    } else {
+      await page.keyboard.press("Escape");
     }
   }
 }

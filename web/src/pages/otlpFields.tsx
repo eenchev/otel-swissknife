@@ -7,6 +7,7 @@ import { inputValue } from "../lib/hooks";
 import type { DestConfig } from "../lib/types";
 import { SIGNALS } from "../lib/types";
 import { FROM_FILE } from "./kafkaFields";
+import { Select } from "../components/select";
 
 type Set = (p: Partial<DestConfig>) => void;
 
@@ -85,17 +86,18 @@ export function QueueRetry({ f, set }: { f: DestConfig; set: Set }): JSX.Element
       </label>
       <label class="field">
         Proxy retries
-        <select
+        <Select
           title="By default, the proxy retries for all destinations except the primary"
           value={retryValue(f.retry.enabled)}
-          onChange={(e) => {
-            set({ retry: { ...f.retry, enabled: retryEnabled(inputValue(e)) } });
+          options={[
+            { value: "default", label: "default (off if primary)" },
+            { value: "on", label: "on" },
+            { value: "off", label: "off" },
+          ]}
+          onChange={(v) => {
+            set({ retry: { ...f.retry, enabled: retryEnabled(v) } });
           }}
-        >
-          <option value="default">default (off if primary)</option>
-          <option value="on">on</option>
-          <option value="off">off</option>
-        </select>
+        />
       </label>
       {f.retry.enabled !== false && <RetryTimes f={f} set={set} />}
     </>
@@ -136,19 +138,20 @@ function Transport({ f, set, lbOn }: { f: DestConfig; set: Set; lbOn: boolean })
           Protocol
           <Lock />
         </span>
-        <select
+        <Select
           value={f.protocol}
           disabled
           title={FROM_FILE}
-          onChange={(e) => {
-            set({ protocol: inputValue(e) });
+          options={[
+            "grpc",
+            "http/protobuf",
+            "http/json",
+            ...(f.type === "arrow" ? ["arrow"] : []),
+          ].map((p) => ({ value: p, label: p }))}
+          onChange={(v) => {
+            set({ protocol: v });
           }}
-        >
-          <option>grpc</option>
-          <option>http/protobuf</option>
-          <option>http/json</option>
-          {f.type === "arrow" && <option>arrow</option>}
-        </select>
+        />
       </label>
       {!lbOn && (
         <label class="field" style={{ gridColumn: "span 2" }}>
@@ -170,17 +173,13 @@ function Transport({ f, set, lbOn }: { f: DestConfig; set: Set; lbOn: boolean })
       )}
       <label class="field">
         Compression
-        <select
+        <Select
           value={f.compression || "none"}
-          onChange={(e) => {
-            set({ compression: inputValue(e) });
+          options={["none", "gzip", "zstd", "snappy"].map((c) => ({ value: c, label: c }))}
+          onChange={(v) => {
+            set({ compression: v });
           }}
-        >
-          <option>none</option>
-          <option>gzip</option>
-          <option>zstd</option>
-          <option>snappy</option>
-        </select>
+        />
       </label>
       <label class="field">
         Timeout
@@ -212,16 +211,17 @@ function Balance({ lb, setLb }: { lb: LBForm; setLb: (lb: LBForm) => void }): JS
         <div class="form-grid" style={{ marginTop: "8px" }}>
           <label class="field">
             Routing
-            <select
+            <Select
               value={lb.routing}
-              onChange={(e) => {
-                setLb({ ...lb, routing: inputValue(e) });
+              options={[
+                { value: "trace_id", label: "by trace id (keeps traces together)" },
+                { value: "service", label: "by service.name" },
+                { value: "round_robin", label: "round robin (whole requests)" },
+              ]}
+              onChange={(v) => {
+                setLb({ ...lb, routing: v });
               }}
-            >
-              <option value="trace_id">by trace id (keeps traces together)</option>
-              <option value="service">by service.name</option>
-              <option value="round_robin">round robin (whole requests)</option>
-            </select>
+            />
           </label>
           <label class="field">
             DNS name

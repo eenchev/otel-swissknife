@@ -3,7 +3,6 @@ import type { JSX } from "preact";
 
 import { Pill } from "../components/ui";
 import { ago, fmtNum } from "../lib/format";
-import { inputValue } from "../lib/hooks";
 import {
   columnValues,
   FLOW_COLUMNS,
@@ -15,6 +14,7 @@ import {
   serviceOf,
 } from "../lib/pipemap";
 import { SIGNALS, SIGNAL_TITLES } from "../lib/types";
+import { Select } from "../components/select";
 
 export function Flows(props: { rep: MapReport; flows: MapFlow[] }): JSX.Element {
   return (
@@ -67,20 +67,15 @@ export function FlowsHead(props: { selected?: string; clear: () => void }): JSX.
 
 export function SignalSelect(props: { value: string; set: (s: string) => void }): JSX.Element {
   return (
-    <select
+    <Select
       aria-label="Signal"
       value={props.value}
-      onChange={(e) => {
-        props.set(inputValue(e));
-      }}
-    >
-      <option value="">All signals</option>
-      {SIGNALS.map((s) => (
-        <option key={s} value={s}>
-          {SIGNAL_TITLES[s]}
-        </option>
-      ))}
-    </select>
+      options={[
+        { value: "", label: "All signals" },
+        ...SIGNALS.map((s) => ({ value: s, label: SIGNAL_TITLES[s] })),
+      ]}
+      onChange={props.set}
+    />
   );
 }
 
@@ -94,36 +89,31 @@ export function ColumnFilter(props: {
   const { col, value, set } = props;
   return (
     <>
-      <select
+      <Select
         aria-label="Role"
         value={col}
-        onChange={(e) => {
-          set(inputValue(e) as FlowColumn | "", "");
+        options={[
+          { value: "", label: "Role" },
+          ...Object.entries(FLOW_COLUMNS).map(([k, c]) => ({ value: k, label: c.label })),
+        ]}
+        onChange={(v) => {
+          set(v as FlowColumn | "", "");
         }}
-      >
-        <option value="">Role</option>
-        {Object.entries(FLOW_COLUMNS).map(([k, c]) => (
-          <option key={k} value={k}>
-            {c.label}
-          </option>
-        ))}
-      </select>
-      <select
+      />
+      <Select
+        class="wide"
         aria-label="Filter value"
         value={value}
         disabled={!col}
         title={col ? undefined : "Pick a role first"}
-        onChange={(e) => {
-          set(col, inputValue(e));
+        options={[
+          { value: "", label: col ? "Any" : "Value" },
+          ...columnValues(props.flows, col).map((v) => ({ value: v, label: v || "(none)" })),
+        ]}
+        onChange={(v) => {
+          set(col, v);
         }}
-      >
-        <option value="">{col ? "Any" : "Value"}</option>
-        {columnValues(props.flows, col).map((v) => (
-          <option key={v} value={v}>
-            {v || "(none)"}
-          </option>
-        ))}
-      </select>
+      />
     </>
   );
 }

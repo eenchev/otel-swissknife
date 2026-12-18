@@ -6,10 +6,11 @@ import { DetailPane } from "../components/detailPane";
 import { ErrorBanner, HeadAction, Headers, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtBytes, fmtNum, fmtTime } from "../lib/format";
-import { inputValue, usePoll } from "../lib/hooks";
+import { usePoll } from "../lib/hooks";
 import { rowKey } from "../lib/keys";
 import type { BatchInfo } from "../lib/batchTypes";
 import type { DestAnswer, RequestInfo, Signal } from "../lib/types";
+import { Select } from "../components/select";
 
 export function StatusSelect(props: {
   value: string;
@@ -17,21 +18,20 @@ export function StatusSelect(props: {
   any: string;
 }): JSX.Element {
   return (
-    <select
+    <Select
       value={props.value}
       aria-label="Backend answer"
       title="Backend answer for the request"
-      onChange={(e) => {
-        props.onChange(inputValue(e));
-      }}
-    >
-      <option value="">{props.any}</option>
-      <option value="pending">pending</option>
-      <option value="ok">ok</option>
-      <option value="partial">partial</option>
-      <option value="error">error</option>
-      <option value="none">no destination</option>
-    </select>
+      options={[
+        { value: "", label: props.any },
+        { value: "pending", label: "pending" },
+        { value: "ok", label: "ok" },
+        { value: "partial", label: "partial" },
+        { value: "error", label: "error" },
+        { value: "none", label: "no destination" },
+      ]}
+      onChange={props.onChange}
+    />
   );
 }
 

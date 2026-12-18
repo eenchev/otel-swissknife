@@ -4,10 +4,11 @@ import { useState } from "preact/hooks";
 
 import { ErrorBanner, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
-import { inputValue, usePoll } from "../lib/hooks";
+import { usePoll } from "../lib/hooks";
 import type { PreviewItem, PreviewResult, Processor } from "../lib/processors";
 import { attrChanges, changed, clean, summary } from "../lib/processors";
 import { SIGNALS, SIGNAL_TITLES, type CaptureInfo, type Signal } from "../lib/types";
+import { Select } from "../components/select";
 
 function itemName(it: PreviewItem["before"]): string {
   const n = it.item.name ?? it.item.body ?? "";
@@ -91,33 +92,23 @@ function Controls(props: {
     <div class="head">
       <h3>Test on captured items</h3>
       <span class="inline">
-        <select
+        <Select
           aria-label="Signal"
           value={props.signal}
-          onChange={(e) => {
-            props.setSignal(inputValue(e) as Signal);
+          options={SIGNALS.map((s) => ({ value: s, label: SIGNAL_TITLES[s] }))}
+          onChange={(v) => {
+            props.setSignal(v as Signal);
           }}
-        >
-          {SIGNALS.map((s) => (
-            <option key={s} value={s}>
-              {SIGNAL_TITLES[s]}
-            </option>
-          ))}
-        </select>
-        <select
+        />
+        <Select
           aria-label="Capture"
           value={props.capture}
-          onChange={(e) => {
-            props.setCapture(inputValue(e));
-          }}
-        >
-          <option value="">Live tail</option>
-          {mine.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: "Live tail" },
+            ...mine.map((c) => ({ value: c.id, label: c.name })),
+          ]}
+          onChange={props.setCapture}
+        />
         <button onClick={props.run}>Run the draft</button>
       </span>
     </div>

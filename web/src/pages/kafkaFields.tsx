@@ -11,6 +11,7 @@ import { splitList } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type { Kafka, KafkaReceiver, ReceiverStatus } from "../lib/types";
 import { SIGNALS } from "../lib/types";
+import { Select } from "../components/select";
 
 const DEFAULT_TOPICS = {
   traces: "otlp_spans",
@@ -54,15 +55,16 @@ export function KafkaFields({ k, set }: { k: Kafka; set: (k: Kafka) => void }): 
         </label>
         <label class="field">
           Encoding
-          <select
+          <Select
             value={k.encoding}
-            onChange={(e) => {
-              set({ ...k, encoding: inputValue(e) });
+            options={[
+              { value: "otlp_proto", label: "otlp_proto (protobuf)" },
+              { value: "otlp_json", label: "otlp_json (OTLP/JSON)" },
+            ]}
+            onChange={(v) => {
+              set({ ...k, encoding: v });
             }}
-          >
-            <option value="otlp_proto">otlp_proto (protobuf)</option>
-            <option value="otlp_json">otlp_json (OTLP/JSON)</option>
-          </select>
+          />
         </label>
       </div>
       <div class="form-grid">
@@ -215,15 +217,16 @@ function GroupFields({
         </label>
         <label class="field">
           A new group starts at
-          <select
+          <Select
             value={k.initial_offset}
-            onChange={(e) => {
-              set({ ...k, initial_offset: inputValue(e) });
+            options={[
+              { value: "latest", label: "latest (new messages only)" },
+              { value: "earliest", label: "earliest (all kept messages)" },
+            ]}
+            onChange={(v) => {
+              set({ ...k, initial_offset: v });
             }}
-          >
-            <option value="latest">latest (new messages only)</option>
-            <option value="earliest">earliest (all kept messages)</option>
-          </select>
+          />
         </label>
       </div>
     </>

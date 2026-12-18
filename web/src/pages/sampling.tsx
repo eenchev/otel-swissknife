@@ -3,6 +3,7 @@ import type { JSX } from "preact";
 
 import { inputValue } from "../lib/hooks";
 import type { Sampling, Signal } from "../lib/types";
+import { Select } from "../components/select";
 
 const KEY_HINT: Record<Signal, string> = {
   metrics: "metric.name",
@@ -46,18 +47,19 @@ function Probabilistic({ signal, s, set }: { signal: Signal; s: Sampling; set: S
     <>
       <label class="field">
         Probabilistic
-        <select
+        <Select
           value={s.mode ?? ""}
-          onChange={(e) => {
-            set({ mode: inputValue(e), percent: s.percent ?? 10 });
+          options={[
+            { value: "", label: "keep all matches" },
+            { value: "percent", label: "percent of items" },
+            ...(signal !== "metrics" && signal !== "profiles"
+              ? [{ value: "trace", label: "percent of traces (whole traces kept)" }]
+              : []),
+          ]}
+          onChange={(v) => {
+            set({ mode: v, percent: s.percent ?? 10 });
           }}
-        >
-          <option value="">keep all matches</option>
-          <option value="percent">percent of items</option>
-          {signal !== "metrics" && signal !== "profiles" && (
-            <option value="trace">percent of traces (whole traces kept)</option>
-          )}
-        </select>
+        />
       </label>
       {s.mode && (
         <label class="field">

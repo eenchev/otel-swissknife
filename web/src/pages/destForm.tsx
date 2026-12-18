@@ -15,6 +15,7 @@ import { BatchFields, cleanBatch } from "./batchFields";
 import { FaultFields, cleanFaults } from "./faultFields";
 import { KafkaFields, blankKafka, cleanKafka } from "./kafkaFields";
 import { OTLPFields, PrimaryCheck, QueueRetry } from "./otlpFields";
+import { Select } from "../components/select";
 
 function blank(): DestConfig {
   return {
@@ -229,12 +230,17 @@ function NameType({ f, set, editing }: { f: DestConfig; set: Set; editing: boole
       </label>
       <label class="field">
         Type
-        <select value={f.type ?? ""} disabled>
-          <option value="">OTLP backend</option>
-          <option value="blackhole">black hole (send nothing, always answer OK)</option>
-          <option value="kafka">Kafka (produce to topics)</option>
-          <option value="arrow">OTel Arrow (gRPC stream)</option>
-        </select>
+        <Select
+          value={f.type ?? ""}
+          disabled
+          options={[
+            { value: "", label: "OTLP backend" },
+            { value: "blackhole", label: "black hole (send nothing, always answer OK)" },
+            { value: "kafka", label: "Kafka (produce to topics)" },
+            { value: "arrow", label: "OTel Arrow (gRPC stream)" },
+          ]}
+          onChange={() => undefined}
+        />
       </label>
     </div>
   );

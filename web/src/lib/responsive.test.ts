@@ -44,7 +44,7 @@ describe("responsive layout", () => {
     const sel = m.slice(0, m.indexOf("min-height: 40px"));
     for (const s of [
       "button",
-      "select",
+      '.listbox [role="option"]',
       "a.btn",
       ".signal-chips a",
       ".sidebar a",

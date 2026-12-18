@@ -9,3 +9,9 @@ afterEach(async () => {
     cleanup();
   });
 });
+
+// jsdom has no scrollIntoView; the Select list calls it.
+Object.defineProperty(Element.prototype, "scrollIntoView", {
+  value: () => undefined,
+  configurable: true,
+});

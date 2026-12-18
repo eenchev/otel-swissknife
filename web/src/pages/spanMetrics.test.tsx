@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { SpanMetricsResult, SpanMetricsSeries } from "../lib/spanMetricsTypes";
 import { bucketText, parseDimensions, SpanMetrics, toSettings } from "./spanMetrics";
+import { pick } from "../testPick";
 
 const result: SpanMetricsResult = {
   calls_metric: "traces.span.metrics.calls",
@@ -54,10 +55,10 @@ describe("SpanMetrics", () => {
     );
     render(<SpanMetrics />);
     await screen.findByText("errors");
-    fireEvent.change(screen.getByLabelText("Capture Spans"), { target: { value: "c1" } });
+    pick(screen.getByLabelText("Capture Spans"), "c1");
     fireEvent.input(screen.getByLabelText("Namespace"), { target: { value: "spans" } });
     fireEvent.input(screen.getByLabelText("Buckets"), { target: { value: "2, 4" } });
-    fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "s" } });
+    pick(screen.getByLabelText("Unit"), "s");
     fireEvent.input(screen.getByLabelText("Extra dimensions"), {
       target: { value: "http.route\nenv=prod" },
     });
@@ -104,7 +105,7 @@ describe("SpanMetrics", () => {
       ),
     );
     render(<SpanMetrics />);
-    fireEvent.change(screen.getByLabelText("Histogram"), { target: { value: "exponential" } });
+    pick(screen.getByLabelText("Histogram"), "exponential");
     fireEvent.input(screen.getByLabelText("Max size"), { target: { value: "20" } });
     fireEvent.click(screen.getByText("Preview"));
     await screen.findByText(/must be ms or s/);

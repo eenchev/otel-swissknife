@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/preact";
 
 import type { MapReport } from "../lib/pipemap";
 import { HOLD_MS, PipelineMap, slot } from "./pipelineMap";
+import { pick } from "../testPick";
 
 const report: MapReport = {
   overflow: 3,
@@ -67,7 +68,7 @@ describe("PipelineMap", () => {
     fireEvent.click(screen.getByRole("button", { name: "checkout" }));
     fireEvent.click(screen.getByRole("button", { name: "checkout" }));
     expect(screen.getByText(/Click a box/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Signal"), { target: { value: "traces" } });
+    pick(screen.getByLabelText("Signal"), "traces");
     await vi.waitFor(() => {
       expect(calls.some((c) => c.url.includes("/map?signal=traces"))).toBe(true);
     });
@@ -127,12 +128,15 @@ describe("PipelineMap", () => {
     fireEvent.click(box);
     expect(box.getAttribute("transform")).not.toBe("translate(0,0)");
     expect(screen.getByText(/Click a box/)).toBeTruthy();
-    expect(screen.getByLabelText<HTMLSelectElement>("Filter value").disabled).toBe(true);
-    expect(screen.getByRole("option", { name: "Value" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "receiver" } });
+    const value = screen.getByLabelText<HTMLButtonElement>("Filter value");
+    expect(value.disabled).toBe(true);
+    expect(value.textContent).toContain("Value");
+    pick(screen.getByLabelText("Role"), "receiver");
+    fireEvent.click(value);
     expect(screen.getByRole("option", { name: "Any" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "grpc" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Filter value"), { target: { value: "grpc" } });
+    fireEvent.click(value);
+    pick(screen.getByLabelText("Filter value"), "grpc");
     expect(screen.getByText("3.30")).toBeTruthy();
   });
 

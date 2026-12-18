@@ -9,6 +9,7 @@ import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
 import type { CaptureInfo, DestStatus, ReplaySpec, ReplayStatus } from "../lib/types";
+import { Select } from "../components/select";
 
 export function blankReplay(c: CaptureInfo): ReplaySpec {
   return { capture: c.id, source: "memory", speed: 1, loops: 1, time_shift: true };
@@ -40,33 +41,29 @@ function SpecFields(props: {
     <div class="form-grid">
       <label class="field">
         Target
-        <select
+        <Select
           value={s.destination ?? ""}
-          onChange={(e) => {
-            set({ destination: inputValue(e) || undefined });
+          options={[
+            { value: "", label: "the proxy pipeline (all destinations)" },
+            ...props.dests.map((d) => ({ value: d.config.name, label: d.config.name })),
+          ]}
+          onChange={(v) => {
+            set({ destination: v || undefined });
           }}
-        >
-          <option value="">the proxy pipeline (all destinations)</option>
-          {props.dests.map((d) => (
-            <option key={d.config.name} value={d.config.name}>
-              {d.config.name}
-            </option>
-          ))}
-        </select>
+        />
       </label>
       <label class="field">
         Items from
-        <select
-          value={s.source}
-          onChange={(e) => {
-            set({ source: inputValue(e) as ReplaySpec["source"] });
+        <Select
+          value={s.source ?? "memory"}
+          options={[
+            { value: "memory", label: "memory (the buffer)" },
+            { value: "store", label: "the store (all saved items)", disabled: !props.stored },
+          ]}
+          onChange={(v) => {
+            set({ source: v as ReplaySpec["source"] });
           }}
-        >
-          <option value="memory">memory (the buffer)</option>
-          <option value="store" disabled={!props.stored}>
-            the store (all saved items)
-          </option>
-        </select>
+        />
       </label>
       <Timing s={s} set={set} />
     </div>

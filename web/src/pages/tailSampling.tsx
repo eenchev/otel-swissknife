@@ -8,11 +8,11 @@ import { LintEditor } from "../components/lintEditor";
 import { Pill, Seg } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
-import { inputValue } from "../lib/hooks";
 import type { SamplingReport } from "../lib/samplingTypes";
 import type { CaptureInfo } from "../lib/types";
 import { ForwardSampling } from "./forwardSampling";
 import { traceHref } from "./trace";
+import { Select } from "../components/select";
 
 export const EXAMPLE = `policies:
   - name: errors
@@ -154,20 +154,15 @@ function useTraceCaptures(): CaptureInfo[] {
 function CaptureSelect(props: { value: string; onChange: (v: string) => void }): JSX.Element {
   const captures = useTraceCaptures();
   return (
-    <select
+    <Select
       aria-label="Capture"
       value={props.value}
-      onChange={(e) => {
-        props.onChange(inputValue(e));
-      }}
-    >
-      <option value="">Live tail</option>
-      {captures.map((c) => (
-        <option key={c.id} value={c.id}>
-          {c.name}
-        </option>
-      ))}
-    </select>
+      options={[
+        { value: "", label: "Live tail" },
+        ...captures.map((c) => ({ value: c.id, label: c.name })),
+      ]}
+      onChange={props.onChange}
+    />
   );
 }
 

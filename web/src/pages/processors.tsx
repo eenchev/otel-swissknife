@@ -14,6 +14,7 @@ import type { Processor, ProcessorList, StepStatus, StepType } from "../lib/proc
 import { EXAMPLES, clean, move, newStep, toConfig } from "../lib/processors";
 import { SIGNALS, SIGNAL_TITLES, type Signal } from "../lib/types";
 import { Preview } from "./processorPreview";
+import { Select } from "../components/select";
 
 interface StepProps {
   p: Processor;
@@ -84,23 +85,20 @@ function StepHead(props: StepProps): JSX.Element {
 // Examples adds an example line to a step.
 function Examples(props: { type: StepType; add: (line: string) => void }): JSX.Element {
   return (
-    <select
+    <Select
       aria-label="Add an example"
       value=""
-      onChange={(e) => {
-        const ex = EXAMPLES[props.type].find((x) => x.label === inputValue(e));
+      options={[
+        { value: "", label: "add an example line…" },
+        ...EXAMPLES[props.type].map((x) => ({ value: x.label, label: x.label })),
+      ]}
+      onChange={(v) => {
+        const ex = EXAMPLES[props.type].find((x) => x.label === v);
         if (ex) {
           props.add(ex.line);
         }
       }}
-    >
-      <option value="">add an example line…</option>
-      {EXAMPLES[props.type].map((x) => (
-        <option key={x.label} value={x.label}>
-          {x.label}
-        </option>
-      ))}
-    </select>
+    />
   );
 }
 
@@ -115,32 +113,24 @@ export function StepCard(props: StepProps): JSX.Element {
       <div class="inline">
         <label class="field">
           Signal
-          <select
+          <Select
             value={p.signal}
             disabled={props.lockSignal}
-            onChange={(e) => {
-              onChange({ ...p, signal: inputValue(e) as Signal, context: undefined });
+            options={SIGNALS.map((s) => ({ value: s, label: SIGNAL_TITLES[s] }))}
+            onChange={(v) => {
+              onChange({ ...p, signal: v as Signal, context: undefined });
             }}
-          >
-            {SIGNALS.map((s) => (
-              <option key={s} value={s}>
-                {SIGNAL_TITLES[s]}
-              </option>
-            ))}
-          </select>
+          />
         </label>
         <label class="field">
           Context
-          <select
-            value={p.context ?? contexts[0]}
-            onChange={(e) => {
-              onChange({ ...p, context: inputValue(e) });
+          <Select
+            value={p.context ?? contexts[0] ?? ""}
+            options={contexts.map((c) => ({ value: c, label: c }))}
+            onChange={(v) => {
+              onChange({ ...p, context: v });
             }}
-          >
-            {contexts.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
+          />
         </label>
       </div>
       <label class="field">
