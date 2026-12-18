@@ -51,7 +51,7 @@ func TestSpanDurationAndSamples(t *testing.T) {
 	if d := s.Detail(1); d.SpanDuration != nil {
 		t.Fatalf("no spans: %+v", d.SpanDuration)
 	}
-	spans := []*tracepb.Span{}
+	spans := make([]*tracepb.Span, 0, 100)
 	for i := range 100 {
 		ms := 3 // 99 fast spans and one slow
 		if i == 99 {
