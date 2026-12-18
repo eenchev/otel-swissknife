@@ -334,6 +334,9 @@ main {
   flex-direction: column;
   gap: 16px;
 }
+.stack.tight {
+  gap: var(--sp-2);
+}
 .row {
   display: flex;
   gap: 16px;

@@ -22,22 +22,24 @@ function useLiveSteps(): [ProcessorList | null, string | null] {
 }
 
 function StepsToolbar(props: {
-  add: (t: StepType) => void;
+  add: ((t: StepType) => void) | null;
   copyLive: (() => void) | null;
   clear: (() => void) | null;
 }): JSX.Element {
   return (
     <span class="inline">
       <button
+        disabled={!props.add}
         onClick={() => {
-          props.add("filter");
+          props.add?.("filter");
         }}
       >
         + Filter
       </button>
       <button
+        disabled={!props.add}
         onClick={() => {
-          props.add("transform");
+          props.add?.("transform");
         }}
       >
         + Transform
@@ -60,7 +62,10 @@ export function ComposerSteps(props: {
 }): JSX.Element {
   const { steps, setSteps, signal } = props;
   const [live, err] = useLiveSteps();
-  const liveSteps = live?.processors.map(toConfig) ?? [];
+  // Only the steps of the Composer's signal change the request.
+  const liveSteps = live?.processors.filter((p) => p.signal === signal).map(toConfig) ?? [];
+  const contexts = live?.contexts[signal] ?? [];
+  const canAdd = live === null || contexts.length > 0;
   const set = (i: number, p: Processor): void => {
     setSteps(steps.map((x, j) => (j === i ? p : x)));
   };
@@ -69,9 +74,13 @@ export function ComposerSteps(props: {
       <div class="head">
         <h3>Custom steps for this send</h3>
         <StepsToolbar
-          add={(t) => {
-            setSteps([...steps, newStep(steps, t, signal === "profiles" ? "traces" : signal)]);
-          }}
+          add={
+            canAdd
+              ? (t) => {
+                  setSteps([...steps, newStep(steps, t, signal)]);
+                }
+              : null
+          }
           copyLive={
             liveSteps.length
               ? () => {
@@ -90,7 +99,9 @@ export function ComposerSteps(props: {
       </div>
       <p class="hint">
         {props.direct
-          ? "The steps change the request before the proxy sends it to the target. The live steps of the pipeline do not change. Steps of other signals do nothing."
+          ? canAdd
+            ? `The ${signal} steps change the request before the proxy sends it to the target. The live steps of the pipeline do not change.`
+            : `The ${signal} signal has no OTTL steps.`
           : 'Custom steps need the route "direct to one target". The proxy route uses the live steps.'}
       </p>
       <ErrorBanner text={err} />
@@ -101,6 +112,7 @@ export function ComposerSteps(props: {
             key={i}
             p={p}
             contexts={live.contexts[p.signal]}
+            lockSignal
             onChange={(np) => {
               set(i, np);
             }}

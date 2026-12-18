@@ -4,13 +4,13 @@ The **Composer** (the **Send** page) makes an OTLP request, sends it to a backen
 
 ## Start points
 
-- **Compose**: Select a signal and a template: `span` or `trace` (spans with parent links), `gauge`, `sum`, `histogram`, `exponential_histogram`, `summary`, `log`. Templates fill in correct values (IDs, timestamps, a `service.name`).
+- **Compose**: The **Send** page sends the signal of the sidebar (for example, open **Send** under **Logs** to send logs). The URL names the signal: `#/composer?signal=logs`. Select a template of that signal: `span` or `trace` (spans with parent links), `gauge`, `sum`, `histogram`, `exponential_histogram`, `summary`, `log`. Drafts show only for their signal. Templates fill in correct values (IDs, timestamps, a `service.name`).
 - **Edit & resend** on an item: the item, with its resource and scope. **Edit & resend whole trace**: the captured spans of its trace. **Edit & resend all** on a capture: its items (a maximum of 1000). The proxy reads the items as soon as you select them, thus the live tail cannot drop them before you send.
 
 ## Edit
 
 - The editor shows the request as OTLP/JSON, with hex trace and span IDs. The editor colors the JSON. **Format** (or **Shift+Alt+F**) formats the text; see [Code editors](code-editors.md). **Copy** copies the text to the clipboard. **Save draft** keeps the text in the browser.
-- While you type, a line under the editor tells if the text is OTLP/JSON of the selected signal, and the number of resources and items. A green line is correct. A red line tells what is wrong, for example JSON that does not parse.
+- While you type, a line under the editor tells if the text is OTLP/JSON of the signal, and the number of resources and items. A green line is correct. A red line tells what is wrong, for example JSON that does not parse.
 - The proxy replaces placeholders for each send:
   - `{{now}}`, `{{now-5s}}`: the time in Unix nanoseconds.
   - `{{trace_id}}`: a new trace ID, the same everywhere in the request. `{{trace_id:b}}`: another trace ID, the same for each `b`.
@@ -30,7 +30,7 @@ You can send a request through a custom pipeline of filters and transforms. The 
 2. Write the conditions or the statements. The editor shows OTTL errors while you type.
 3. Set the route to `direct` and select a target. Click **Send**.
 
-The proxy runs the steps on the request after the edits and before the send. Thus the body in the result is the request after the steps. The steps of other signals do nothing.
+The proxy runs the steps on the request after the edits and before the send. Thus the body in the result is the request after the steps. Each step is for the signal of the page: the step shows the signal, but you cannot change it. **Copy the live steps** copies only the live steps of this signal. Profiles have no OTTL steps.
 
 - If the steps drop all items, the proxy sends nothing. The attempt has the state `dropped`.
 - The route `through the proxy` does not accept custom steps. That route uses the live steps.

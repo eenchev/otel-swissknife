@@ -11,7 +11,6 @@ import { takeComposerLoad } from "../lib/compose";
 import { otlpCheck } from "../lib/otlpCheck";
 import { inputValue, usePoll } from "../lib/hooks";
 import type { DestStatus, SendResult, Signal } from "../lib/types";
-import { SIGNALS, isSignal } from "../lib/types";
 import type { SendOptions } from "./sendOptions";
 import { SendOptionsCard, defaultOptions, sendBody, targetText } from "./sendOptions";
 import { ComposerSteps } from "./composerSteps";
@@ -38,9 +37,10 @@ interface Editor {
 
 function DraftPicker(props: {
   drafts: Drafts;
+  signal: Signal;
   onLoad: (d: { signal: Signal; otlp: string }) => void;
 }): JSX.Element | null {
-  const names = Object.keys(props.drafts);
+  const names = Object.keys(props.drafts).filter((n) => props.drafts[n]?.signal === props.signal);
   if (!names.length) {
     return null;
   }
@@ -70,35 +70,19 @@ function TemplatePicker(props: {
 }): JSX.Element {
   const { ed, load } = props;
   return (
-    <>
-      <select
-        aria-label="Signal"
-        value={ed.signal}
-        onChange={(e) => {
-          const s = inputValue(e);
-          if (isSignal(s)) {
-            load(s, "");
-          }
-        }}
-      >
-        {SIGNALS.map((x) => (
-          <option key={x}>{x}</option>
-        ))}
-      </select>
-      <select
-        aria-label="Template"
-        value={ed.kind || props.kinds[0]}
-        onChange={(e) => {
-          load(ed.signal, inputValue(e));
-        }}
-      >
-        {props.kinds.map((k) => (
-          <option key={k} value={k}>
-            template: {k}
-          </option>
-        ))}
-      </select>
-    </>
+    <select
+      aria-label="Template"
+      value={ed.kind || props.kinds[0]}
+      onChange={(e) => {
+        load(ed.signal, inputValue(e));
+      }}
+    >
+      {props.kinds.map((k) => (
+        <option key={k} value={k}>
+          template: {k}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -188,6 +172,7 @@ function EditorCard(props: {
           <TemplatePicker ed={ed} kinds={kinds?.[ed.signal] ?? []} load={load} />
           <DraftPicker
             drafts={drafts}
+            signal={ed.signal}
             onLoad={(d) => {
               setEd({ ...ed, signal: d.signal, text: prettyJSON(d.otlp) });
             }}
@@ -244,10 +229,11 @@ function SendRow(props: {
   );
 }
 
-export function Composer({ live }: { live: boolean }): JSX.Element {
+// Composer sends one signal: the signal of the sidebar.
+export function Composer({ live, signal }: { live: boolean; signal: Signal }): JSX.Element {
   const [loaded] = useState(takeComposerLoad);
   const [ed, setEd] = useState<Editor>({
-    signal: loaded?.signal ?? "traces",
+    signal: loaded?.signal ?? signal,
     kind: "",
     text: prettyJSON(loaded?.otlp ?? ""),
     origin: loaded ? "resend" : "composer",
