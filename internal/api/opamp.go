@@ -86,9 +86,9 @@ func lintErrors(config string) error {
 	if len(msgs) == 0 {
 		return nil
 	}
-	return httpError{http.StatusUnprocessableEntity,
-		fmt.Sprintf("the config has %d lint errors, the proxy did not send it: %s",
-			len(msgs), strings.Join(msgs, "; "))}
+	msg := fmt.Sprintf("the config has %d lint errors, the proxy did not send it: %s",
+		len(msgs), strings.Join(msgs, "; "))
+	return httpError{http.StatusUnprocessableEntity, msg}
 }
 
 func (s *Server) restartAgent(r *http.Request) (opamp.Agent, error) {
