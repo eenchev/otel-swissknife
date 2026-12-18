@@ -13,7 +13,7 @@
 
 <h3 align="center">See and test the OTLP telemetry that goes from your applications to your backends.<br>Or ask your AI assistant about it through the built-in MCP server.</h3>
 
-![OTEL SwissKnife showcase: overview, traces, logs, metrics, profiles, insights, transforms, destinations, Composer and MCP](docs/showcase.gif)
+![OTEL SwissKnife showcase: overview, traces, logs, metrics, profiles, insights, transforms, destinations, OpAMP agents, Composer and MCP](docs/showcase.gif)
 
 <p align="center"><b>See the UI with synthetic data in the <a href="https://otel-swissknife.evgeni.dev">live demo</a>.</b></p>
 
