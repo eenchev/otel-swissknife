@@ -274,10 +274,12 @@ header.top .brand {
   background: var(--surface-2);
   color: var(--text-primary);
 }
+/* The chosen signal: accent text and an accent line under it, as the sidebar marks its page. */
 .chip-link.on {
   background: var(--surface-2);
-  color: var(--text-primary);
+  color: var(--accent);
   font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 /* Insights: the lenses on the left, the chosen lens on the right. */
 .insights {
