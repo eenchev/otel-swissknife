@@ -34,7 +34,7 @@ A dashed vertical line with a dot shows an event. Move the pointer on the dot to
 | `down` | Red | A destination failed a send for the first time after the start or after an `up` mark. The text has the error. |
 | `up` | Green | A destination that was down answers OK again |
 
-The destination marks show on the charts of the signals of that destination. The proxy keeps the last 50 events of each signal. **Reset counters** also removes them. If the reset does not work, the chart shows the error under its title. The recorded demo cannot reset counters, so there the chart shows a message that tells this.
+The destination marks show on the charts of the signals of that destination. The proxy keeps the last 50 events of each signal. **Reset** also removes them. If the reset does not work, the chart shows the error under its title. The recorded demo cannot reset counters, so there the chart shows a message that tells this.
 
 ## Key numbers
 

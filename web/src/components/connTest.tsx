@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { api, message } from "../lib/api";
 import { fmtTime } from "../lib/format";
 import type { ConnReport, ConnStep, TLSInfo } from "../lib/types";
-import { Pill } from "./ui";
+import { CloseButton, Pill } from "./ui";
 
 // testConnection tests a configured destination.
 function testConnection(name: string): Promise<ConnReport> {
@@ -104,11 +104,7 @@ export function ConnTestResult({
           Connection test · {report.destination}{" "}
           <Pill state={report.ok ? "ok" : "error"}>{report.ok ? "passed" : "failed"}</Pill>
         </h3>
-        {onClose && (
-          <button class="ghost" onClick={onClose}>
-            Close
-          </button>
-        )}
+        {onClose && <CloseButton onClick={onClose} />}
       </div>
       <table>
         <tbody>

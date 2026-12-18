@@ -34,7 +34,7 @@ The rules are a small language, not OTTL, because a UI form can show them and th
 
 ## Live tail
 
-On a signal page, the **Capture filters** card lists the live tail and each capture with its rules, its matches and its kept items. Click a capture to see its items. Use **+ New capture filter** to add one.
+On a signal page, the **Capture filters** card lists the live tail and each capture with its rules, its matches and its kept items. Click a capture to see its items. Use **New capture filter** to add one.
 
 A **live tail** for each signal always runs, in addition to the named captures. It keeps the newest items (`capture.tail_size`, default 1000) with no filter. Thus the signal pages show data immediately. The live tail drops the oldest items first. To keep data for a longer time, make a capture. The ids `tail-traces`, `tail-metrics`, `tail-logs` and `tail-profiles` are for the live tails only. A capture cannot use them.
 

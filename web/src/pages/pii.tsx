@@ -3,7 +3,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { ErrorBanner, Loading, Pill } from "../components/ui";
+import { ErrorBanner, HeadAction, Loading, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { ago, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
@@ -101,9 +101,7 @@ export function PII(props: { signal: Signal; live: boolean }): JSX.Element {
           Personal data and secrets · {fmtNum(rep.scanned)} items scanned
           {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} more not listed`}
         </h3>
-        <button class="ghost small" onClick={() => void clear()}>
-          Clear
-        </button>
+        <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
       </div>
       {msg && (
         <div class={`banner ${msg.error ? "error" : ""}`}>

@@ -50,6 +50,6 @@ describe("Captures", () => {
     expect(screen.getByText("no filter: everything")).toBeTruthy();
     expect(screen.getByText("status eq ERROR")).toBeTruthy();
     expect(screen.getByText("7 matched · 3/500 kept")).toBeTruthy();
-    expect(screen.getByText("+ New capture filter")).toBeTruthy();
+    expect(screen.getByText("New capture filter")).toBeTruthy();
   });
 });

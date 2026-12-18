@@ -3,7 +3,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { ErrorBanner, Loading } from "../components/ui";
+import { ErrorBanner, HeadAction, Loading } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
@@ -391,9 +391,7 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
             }}
           />
         </span>
-        <button class="ghost small" onClick={() => void clear()}>
-          Clear
-        </button>
+        <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
       </div>
       {rep.flows.length === 0 ? (
         <div class="empty">No data yet. Point an exporter to a receiver of the proxy.</div>

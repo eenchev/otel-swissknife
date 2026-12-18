@@ -4,7 +4,7 @@ import { useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
 import { ConnTestResult, useConnTest } from "../components/connTest";
-import { ErrorBanner } from "../components/ui";
+import { CloseButton, ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
 import { parseHeaders, splitList } from "../lib/format";
 import { inputValue } from "../lib/hooks";
@@ -168,9 +168,7 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
     <div class="card">
       <div class="head">
         <h3>{spec ? "Edit " + spec.name : "Add a black hole"}</h3>
-        <button class="ghost" onClick={onClose}>
-          Close
-        </button>
+        <CloseButton onClick={onClose} />
       </div>
       <div class="stack">
         <NameType f={f} set={set} editing={!!spec} />

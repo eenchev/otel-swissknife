@@ -3,7 +3,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { ErrorBanner, Loading, Pill } from "../components/ui";
+import { ErrorBanner, HeadAction, Loading, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { ago, fmtNum } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
@@ -126,9 +126,7 @@ export function Duplicates(props: { signal: Signal; live: boolean }): JSX.Elemen
           Duplicates by service · {fmtNum(rep.remembered)} items in memory
           {rep.forgotten > 0 && ` · ${fmtNum(rep.forgotten)} forgotten early: increase Max items`}
         </h3>
-        <button class="ghost small" onClick={() => void clear()}>
-          Clear
-        </button>
+        <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
       </div>
       <Settings rep={rep} reload={reload} />
       {rep.sources.length === 0 ? (

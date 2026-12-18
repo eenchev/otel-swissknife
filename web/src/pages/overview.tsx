@@ -3,7 +3,7 @@ import { useState } from "preact/hooks";
 
 import { TimeChart } from "../components/chart";
 import { CaptureTable, DestTable } from "../components/tables";
-import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
+import { Banner, ErrorBanner, HeadAction, Loading, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { ago, fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
@@ -86,7 +86,7 @@ export function Receivers({ receivers }: { receivers: ReceiverStatus[] }): JSX.E
     <div class="card flush">
       <div class="head">
         <h2>Receivers</h2>
-        <a href="#/pipeline?stage=receivers">Manage</a>
+        <HeadAction icon="manage" label="Manage" href="#/pipeline?stage=receivers" />
       </div>
       {shown.length === 0 && <div class="empty">No receiver is on.</div>}
       <table>
@@ -160,7 +160,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
                   );
                 }}
               />
-              <a href="#/pipeline?stage=destinations">Manage</a>
+              <HeadAction icon="manage" label="Manage" href="#/pipeline?stage=destinations" />
             </span>
           </div>
           <DestTable dests={data.destinations} />
