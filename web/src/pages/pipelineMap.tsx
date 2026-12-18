@@ -1,7 +1,7 @@
 // The live map of the data flows: services → senders → receivers →
 // destinations.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 import { ErrorBanner, Loading } from "../components/ui";
 import { api } from "../lib/api";
@@ -37,7 +37,8 @@ export function slot(i: number, n: number, tall: number): number {
 }
 
 // useDrag moves boxes of the map with the pointer. It keeps the offset of
-// each moved box, in SVG units, until the page reloads.
+// each moved box, in SVG units, until the page reloads. On a touch screen a
+// swipe scrolls the page: a box moves only after a long press (HOLD_MS).
 interface Grab {
   id: string;
   x: number;
@@ -45,42 +46,106 @@ interface Grab {
   from: [number, number];
 }
 
-function useDrag(): {
+export const HOLD_MS = 400;
+
+interface Drag {
   offset: (id: string) => [number, number];
   start: (id: string, e: PointerEvent) => void;
   move: (e: PointerEvent) => void;
   end: () => void;
-  moved: boolean;
-} {
+  /** wasMoved tells if the last press moved a box (then it is no click). */
+  wasMoved: () => boolean;
+  /** active is true while a box follows the finger after a long press. */
+  active: boolean;
+  /** blockScroll stops the page scroll while a box follows the finger. */
+  blockScroll: (e: TouchEvent) => void;
+}
+
+function useDrag(): Drag {
   const [offsets, setOffsets] = useState<Record<string, [number, number]>>({});
-  const [grab, setGrab] = useState<Grab | null>(null);
-  const [moved, setMoved] = useState(false);
+  const [active, setActive] = useState(false);
+  const grabRef = useRef<Grab | null>(null);
+  const holdRef = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const movedRef = useRef(false);
   const offset = (id: string): [number, number] => offsets[id] ?? [0, 0];
+  const cancelHold = (): void => {
+    if (holdRef.current) {
+      window.clearTimeout(holdRef.current.timer);
+      holdRef.current = null;
+    }
+  };
+  useEffect(() => cancelHold, []);
   return {
     offset,
-    moved,
+    active,
+    wasMoved: () => movedRef.current,
     start: (id, e) => {
-      setGrab({ id, x: e.clientX, y: e.clientY, from: offset(id) });
-      setMoved(false);
+      movedRef.current = false;
+      cancelHold();
+      const g = { id, x: e.clientX, y: e.clientY, from: offset(id) };
+      if (e.pointerType !== "touch") {
+        grabRef.current = g;
+        return;
+      }
+      const timer = window.setTimeout(() => {
+        holdRef.current = null;
+        grabRef.current = g;
+        setActive(true);
+      }, HOLD_MS);
+      holdRef.current = { timer, x: e.clientX, y: e.clientY };
     },
     move: (e) => {
-      if (!grab || !(e.currentTarget instanceof Element)) {
+      // A finger that moves before the long press scrolls the page.
+      const h = holdRef.current;
+      if (h && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 8) {
+        cancelHold();
+      }
+      const g = grabRef.current;
+      if (!g || !(e.currentTarget instanceof Element)) {
         return;
       }
       // Screen pixels to SVG units: the SVG is 1000 units wide.
       const k = 1000 / Math.max(1, e.currentTarget.getBoundingClientRect().width);
-      const dx = (e.clientX - grab.x) * k;
-      const dy = (e.clientY - grab.y) * k;
-      if (!moved && Math.hypot(dx, dy) < 4) {
+      const dx = (e.clientX - g.x) * k;
+      const dy = (e.clientY - g.y) * k;
+      if (!movedRef.current && Math.hypot(dx, dy) < 4) {
         return;
       }
-      setMoved(true);
-      setOffsets((o) => ({ ...o, [grab.id]: [grab.from[0] + dx, grab.from[1] + dy] }));
+      movedRef.current = true;
+      setOffsets((o) => ({ ...o, [g.id]: [g.from[0] + dx, g.from[1] + dy] }));
     },
     end: () => {
-      setGrab(null);
+      cancelHold();
+      grabRef.current = null;
+      setActive(false);
+    },
+    blockScroll: (e) => {
+      if (grabRef.current) {
+        e.preventDefault();
+      }
     },
   };
+}
+
+// useBlockScroll adds a touchmove listener that is not passive, so it can
+// stop the scroll of the page while a box follows the finger.
+function useBlockScroll(block: (e: TouchEvent) => void): { current: SVGSVGElement | null } {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const blockRef = useRef(block);
+  useEffect(() => {
+    blockRef.current = block;
+  });
+  useEffect(() => {
+    const el = svgRef.current;
+    const h = (e: TouchEvent): void => {
+      blockRef.current(e);
+    };
+    el?.addEventListener("touchmove", h, { passive: false });
+    return () => {
+      el?.removeEventListener("touchmove", h);
+    };
+  }, []);
+  return svgRef;
 }
 
 // positions are the top-left corners of the boxes, with their drag offsets.
@@ -216,7 +281,7 @@ export function Graph(props: {
   // A drag is not a click: the box is not selected after a drag.
   const onSelect = props.onSelect
     ? (id: string) => {
-        if (!drag.moved) {
+        if (!drag.wasMoved()) {
           props.onSelect?.(id);
         }
       }
@@ -227,15 +292,18 @@ export function Graph(props: {
   const more = g.columns.map((c) => c.length - Math.min(c.length, maxRows));
   const rows = tall + (more.some((m) => m > 0) ? 1 : 0);
   const max = Math.max(1, ...g.edges.map((e) => e.items));
+  const svg = useBlockScroll(drag.blockScroll);
   return (
     <svg
+      ref={svg}
       viewBox={`0 0 1000 ${String(y(rows))}`}
       width="100%"
       role="img"
       aria-label="Pipeline map"
-      class="map-svg"
+      class={drag.active ? "map-svg dragging" : "map-svg"}
       onPointerMove={drag.move}
       onPointerUp={drag.end}
+      onPointerCancel={drag.end}
       onPointerLeave={drag.end}
     >
       {TITLES.map((t, c) => (

@@ -52,6 +52,13 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ### Fixed
 
+- Phones: in the Data flow map, a swipe scrolls the page, and a long
+  press on a box starts to move it. The Pipeline stages show in two
+  columns with no arrows. The last tile of an odd count fills its row.
+  The help of each self-metric group shows below its name. The demo bar
+  shows a short text, so it is not cut.
+- A sparkline keeps room above its line, so a steady rate shows as a
+  line, not as a filled bar.
 - On a phone or a tablet, a tap outside the open sidebar closes it.
 - Security: the flame graph stops a stack at 1024 frames. The frames of
   a deeper stack end in one `(truncated)` frame. Before, one sample with
