@@ -1,6 +1,8 @@
-// The synthetic load of the demo. The Worker starts one load-generator run
-// per signal through the proxy pipeline (route "proxy"), with new ids and
-// timestamps in each request. All values are made up.
+// The synthetic load of the demo. The recorder starts a short
+// load-generator run per signal every WAVE_STEP_S seconds, through the proxy
+// pipeline (route "proxy"), with new ids and timestamps in each request. The
+// rate of each run follows a wave with bursts, so the charts move. All
+// values are made up.
 
 const T0 = 1_700_000_000_000_000_000n;
 const ms = (n: number): string => (T0 + BigInt(n) * 1_000_000n).toString();
@@ -314,6 +316,13 @@ export interface LoadSpec {
   edits: { new_ids: boolean; shift_to_now: boolean };
 }
 
+/** The seconds between two runs of a signal. */
+export const WAVE_STEP_S = 2;
+
+// The waves repeat each LOOP_S seconds: the demo plays its frames in a loop
+// of the same length (30 frames of 2 s).
+const LOOP_S = 60;
+
 function load(signal: LoadSpec["signal"], body: object, rate: number): LoadSpec {
   return {
     signal,
@@ -321,16 +330,37 @@ function load(signal: LoadSpec["signal"], body: object, rate: number): LoadSpec 
     route: "proxy",
     capture: true,
     rate,
-    duration_s: 6 * 3600,
+    // A little shorter than a step, so a run stops before the next starts.
+    duration_s: WAVE_STEP_S - 0.2,
     workers: 1,
     edits: { new_ids: true, shift_to_now: true },
   };
 }
 
-/** The load-generator runs that the Worker keeps running. */
-export const SEED_LOADS: LoadSpec[] = [
-  load("traces", traces, 3),
-  load("logs", logs, 2),
-  load("metrics", metrics, 1),
-  load("profiles", profiles, 1),
+// Each signal: its request, its mean rate (requests/s) and the phase of its wave.
+const SIGNALS: [LoadSpec["signal"], object, number, number][] = [
+  ["traces", traces, 6, 0],
+  ["logs", logs, 5, 1.6],
+  ["metrics", metrics, 4, 3.1],
+  ["profiles", profiles, 3, 4.7],
 ];
+
+/**
+ * The rate at a step: a deep wave of 30 s, a small ripple and a burst every
+ * 20 s, each signal at its own phase.
+ */
+export function waveRate(mean: number, phase: number, step: number): number {
+  const t = (step * WAVE_STEP_S) % LOOP_S;
+  const turn = (n: number) => (2 * Math.PI * t) / (LOOP_S / n);
+  const wave = 1 + 0.75 * Math.sin(turn(2) + phase) + 0.15 * Math.sin(turn(6) + 2 * phase);
+  const burst = (step + Math.round(phase * 2)) % 10 === 0 ? 2 : 1;
+  return Math.max(0.5, Math.round(mean * wave * burst * 10) / 10);
+}
+
+/** The runs to start at a step, one per signal. */
+export function waveLoads(step: number): LoadSpec[] {
+  return SIGNALS.map(([signal, body, mean, phase]) => load(signal, body, waveRate(mean, phase, step)));
+}
+
+/** The runs of the first step (for the tests and the docs). */
+export const SEED_LOADS: LoadSpec[] = waveLoads(0);

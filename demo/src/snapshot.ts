@@ -106,3 +106,20 @@ export function detokenize(text: string, now: number): string {
     }
   });
 }
+
+/** The live tail of the profiles, as a capture id. */
+export const PROFILES = "tail-profiles";
+
+/** The seqs of the items in an answer of an item list. */
+export function itemSeqs(value: unknown): number[] {
+  const items = (value as { items?: { seq?: unknown }[] } | undefined)?.items ?? [];
+  return items.map((i) => i.seq).filter((seq): seq is number => Number.isInteger(seq) && (seq as number) > 0);
+}
+
+/**
+ * The flame graph request of one profiles item, as the item detail makes it
+ * (flameURL in web/src/pages/profileFlame.tsx).
+ */
+export function flamePath(seq: number): string {
+  return `/api/v1/profiles/flame?sample_type=&capture=${PROFILES}&seq=${seq}`;
+}
