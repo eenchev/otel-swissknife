@@ -358,7 +358,7 @@ export function RateChart(props: { signal: Signal; d: SignalDetail; view?: strin
   return (
     <div class="card">
       <div class="head">
-        <h3>{capital(v.title)}, last 5 minutes</h3>
+        <h2>{capital(v.title)}, last 5 minutes</h2>
         <div class="inline">
           <Legend line={v.line} overlays={v.overlays} />
           <HeadAction

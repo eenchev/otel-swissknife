@@ -68,7 +68,7 @@ export function ArrowSizes(props: { signal: Signal; live: boolean }): JSX.Elemen
   return (
     <div class="card flush">
       <div class="head">
-        <h3>
+        <h2>
           OTel Arrow · Arrow bytes and OTLP bytes of the same data
           <Help doc="arrow.md">
             Sizes before gRPC compression. The Arrow library compresses its records with zstd, so
@@ -76,7 +76,7 @@ export function ArrowSizes(props: { signal: Signal; live: boolean }): JSX.Elemen
             batches of a stream also carry the Arrow schemas and dictionaries, so the ratio grows on
             long streams.
           </Help>
-        </h3>
+        </h2>
         <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
       </div>
       {rep.rows.length === 0 ? (

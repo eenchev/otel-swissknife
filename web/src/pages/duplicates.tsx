@@ -122,10 +122,10 @@ export function Duplicates(props: { signal: Signal; live: boolean }): JSX.Elemen
   return (
     <div class="card flush">
       <div class="head">
-        <h3>
+        <h2>
           Duplicates by service · {fmtNum(rep.remembered)} items in memory
           {rep.forgotten > 0 && ` · ${fmtNum(rep.forgotten)} forgotten early: increase Max items`}
-        </h3>
+        </h2>
         <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
       </div>
       <Settings rep={rep} reload={reload} />

@@ -329,7 +329,7 @@ export function ItemDetail(props: {
   return (
     <div>
       <div class="spread">
-        <h3 style={{ wordBreak: "break-all" }}>{r.name || "(no name)"}</h3>
+        <h2 style={{ wordBreak: "break-all" }}>{r.name || "(no name)"}</h2>
         <div class="inline">
           <Seg options={viewsOf(r, counts)} value={view} onChange={setView} />
           <button

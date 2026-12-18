@@ -157,9 +157,9 @@ function EditorCard(props: {
   return (
     <div class="card">
       <div class="head">
-        <h3>
+        <h2>
           {ed.origin === "resend" ? "Edit & resend captured data" : "Compose a custom OTLP request"}
-        </h3>
+        </h2>
         <div class="inline">
           <TemplatePicker ed={ed} kinds={kinds?.[ed.signal] ?? []} load={load} />
           <DraftPicker

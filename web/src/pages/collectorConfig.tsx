@@ -83,7 +83,7 @@ export function CollectorConfigPage(): JSX.Element {
     <div class="card stack">
       <div class="spread">
         <div>
-          <h3>
+          <h2>
             Collector config
             <Help doc="collector-config-generator.md">
               The live settings of the proxy as an OpenTelemetry Collector (contrib) config. Header
@@ -91,7 +91,7 @@ export function CollectorConfigPage(): JSX.Element {
               Change the text, or paste your own config, to lint it as you type. Red: the Collector
               refuses it, or it is wrong. Yellow: deprecated syntax or a likely mistake.
             </Help>
-          </h3>
+          </h2>
         </div>
         <Actions
           text={text}

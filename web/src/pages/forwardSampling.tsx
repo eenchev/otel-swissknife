@@ -115,13 +115,13 @@ export function ForwardSampling(props: { policies: string }): JSX.Element {
   return (
     <div class="card">
       <div class="head">
-        <h3>
+        <h2>
           Sampling of the forwarded traces
           <Help doc="sampling.md">
             The proxy drops the traces that the sampling does not keep. Tail sampling holds the
             spans for the decision wait. Save the config file in Settings to keep the sampling.
           </Help>
-        </h3>
+        </h2>
         <Pill state={on ? "ok" : "disabled"}>{on ? "on" : "off"}</Pill>
       </div>
       <Fields draft={draft} set={setDraft} />

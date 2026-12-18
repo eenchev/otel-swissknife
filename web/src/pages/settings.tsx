@@ -285,14 +285,14 @@ export function ConfigFileCard(props: { live: boolean; onReloaded: () => void })
   return (
     <div class="card">
       <div class="head">
-        <h3>
+        <h2>
           Configuration file
           <Help doc="config-reload.md">
             Receivers, the response mode and destinations load from the file and can be edited in
             the UI. Saving writes them back, keeping comments and {"${env:VAR}"} references, and
             keeps the previous file as .bak. Captures and other settings are not changed.
           </Help>
-        </h3>
+        </h2>
         {st.path && <FileState st={st} />}
       </div>
       <div class="stack">

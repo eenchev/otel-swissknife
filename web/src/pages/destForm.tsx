@@ -168,7 +168,7 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
   return (
     <div class="card">
       <div class="head">
-        <h3>{spec ? "Edit " + spec.name : "Add a black hole"}</h3>
+        <h2>{spec ? "Edit " + spec.name : "Add a black hole"}</h2>
         <CloseButton onClick={onClose} />
       </div>
       <div class="stack">

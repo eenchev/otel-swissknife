@@ -82,7 +82,7 @@ function CaptureHeader({ cur, signal, reload, onEdit, onDeleted }: HeaderProps):
       <div class="card">
         <div class="spread">
           <div>
-            <h3>{cur.name}</h3>
+            <h2>{cur.name}</h2>
             <div class="hint">{summary(cur, signal)}</div>
             {cur.imported && <div class="hint">{importedText(cur.imported)}</div>}
           </div>
@@ -151,12 +151,12 @@ function CaptureList(props: {
   return (
     <div class="card">
       <div class="head">
-        <h3>
+        <h2>
           Capture filters ({props.list.length})
           <Help doc="capture.md">
             Each filter keeps the items that match its rules. Click a filter to see its items below.
           </Help>
-        </h3>
+        </h2>
         <div class="inline">
           <ImportBundle signal={props.signal} onImported={props.onImported} />
           <HeadAction icon="add" label="New capture filter" onClick={props.onNew} />

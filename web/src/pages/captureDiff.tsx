@@ -105,9 +105,9 @@ function Attributes({ rows }: { rows: DiffAttribute[] }): JSX.Element {
   return (
     <div class="card flush">
       <div class="head">
-        <h3>
+        <h2>
           Attributes · {fmtNum(rows.length)} {rows.length === 1 ? "difference" : "differences"}
-        </h3>
+        </h2>
       </div>
       {rows.length === 0 ? (
         <div class="empty">The attribute keys and their cardinality are the same.</div>
@@ -166,9 +166,9 @@ function Names(props: { title: string; rows: DiffName[]; series: boolean }): JSX
   return (
     <div class="card flush">
       <div class="head">
-        <h3>
+        <h2>
           {title} · {fmtNum(rows.length)} {rows.length === 1 ? "difference" : "differences"}
-        </h3>
+        </h2>
       </div>
       {rows.length === 0 ? (
         <div class="empty">Both sides have the same {title.toLowerCase()}.</div>
@@ -267,13 +267,13 @@ export function CaptureDiff({ signal }: { signal: Signal }): JSX.Element {
     <div class="stack">
       <div class="card">
         <div class="head">
-          <h3>
+          <h2>
             Compare captures
             <Help doc="capture-diff.md">
               A is the baseline. Pick two captures, or one capture with two time windows. An empty
               time is no limit.
             </Help>
-          </h3>
+          </h2>
         </div>
         <div class="stack">
           <WindowPicker side="A" captures={captures} value={a} onChange={setA} />

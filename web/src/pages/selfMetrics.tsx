@@ -48,13 +48,13 @@ export function SelfMetricsCard({ live }: { live: boolean }): JSX.Element {
   return (
     <div class="card">
       <div class="head">
-        <h3>
+        <h2>
           Self-metrics
           <Help doc="self-metrics.md">
             The groups of the own metrics on /metrics and in the OTLP export. Each group is one row
             of the Grafana dashboard.
           </Help>
-        </h3>
+        </h2>
       </div>
       <div class="stack">
         {data.groups.map((g) => (

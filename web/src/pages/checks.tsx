@@ -67,10 +67,10 @@ export function Checks(props: { signal: Signal; live: boolean }): JSX.Element {
       <LimitsForm />
       <div class="card flush">
         <div class="head">
-          <h3>
+          <h2>
             Schema, semantic-convention & limit checks · {fmtNum(rep.checked)} items checked
             {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} more not listed`}
-          </h3>
+          </h2>
           <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
         </div>
         {rep.issues.length === 0 ? (

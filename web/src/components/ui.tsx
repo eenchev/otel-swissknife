@@ -333,3 +333,15 @@ export function CloseButton({ onClick }: { onClick: () => void }): JSX.Element {
     </button>
   );
 }
+
+/**
+ * scrollRegion makes a box that can scroll sideways reachable by keyboard:
+ * Tab stops on it and the arrow keys scroll it (WCAG 2.1.1).
+ */
+export function scrollRegion(label: string): {
+  tabIndex: number;
+  role: "region";
+  "aria-label": string;
+} {
+  return { tabIndex: 0, role: "region", "aria-label": label };
+}

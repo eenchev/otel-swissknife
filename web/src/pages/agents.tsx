@@ -259,9 +259,9 @@ export function AgentDetail(props: { id: string; live: boolean }): JSX.Element {
   return (
     <div class="card detail">
       <div class="head">
-        <h3>
+        <h2>
           {a.name || "agent"} {a.version}
-        </h3>
+        </h2>
         <Pill state={state}>{text}</Pill>
       </div>
       <div class="kv">
@@ -303,14 +303,14 @@ export function AgentDetail(props: { id: string; live: boolean }): JSX.Element {
 function Off(): JSX.Element {
   return (
     <div class="card stack">
-      <h3>
+      <h2>
         Agents (OpAMP)
         <Help doc="opamp.md">
           Set <span class="mono">opamp.listen</span> (for example :4320) in the config file, then
           point the opamp extension of a Collector, or the OpAMP supervisor, to
           ws://&lt;proxy&gt;:4320/v1/opamp.
         </Help>
-      </h3>
+      </h2>
       <div class="empty">The OpAMP server is off.</div>
     </div>
   );
@@ -329,10 +329,10 @@ export function Agents(props: { live: boolean }): JSX.Element {
   const list = (
     <div class="card flush">
       <div class="head">
-        <h3>
+        <h2>
           Agents (OpAMP) · {up} connected · {rep.agents.length - up} offline · server on{" "}
           {rep.address}
-        </h3>
+        </h2>
       </div>
       {rep.agents.length === 0 ? (
         <div class="empty">
@@ -369,10 +369,10 @@ export function OpAMPCard({ rep }: { rep: OpAMPAgents }): JSX.Element {
   return (
     <div class="card">
       <div class="head">
-        <h3>
+        <h2>
           OpAMP server
           <Lock />
-        </h3>
+        </h2>
         <Pill state="ok" title={rep.address}>
           listening
         </Pill>

@@ -10,7 +10,7 @@ import {
   type DestStatus,
   type Faults,
 } from "../lib/types";
-import { Pill } from "./ui";
+import { Pill, scrollRegion } from "./ui";
 
 function faultsOn(f: Faults | undefined): boolean {
   if (!f || f.disabled) {
@@ -111,7 +111,7 @@ export function DestTable(props: {
     return <div class="empty">No destinations.</div>;
   }
   return (
-    <div class="table-wrap">
+    <div class="table-wrap" {...scrollRegion("Destinations table")}>
       <table>
         <thead>
           <tr>
@@ -143,7 +143,7 @@ export function DestTable(props: {
 
 export function CaptureTable({ caps }: { caps: CaptureInfo[] }): JSX.Element {
   return (
-    <div class="table-wrap">
+    <div class="table-wrap" {...scrollRegion("Captures table")}>
       <table>
         <thead>
           <tr>

@@ -6,7 +6,7 @@ import type { JSX } from "preact";
 import { useMemo, useState } from "preact/hooks";
 
 import { FlameGraph, type Highlight } from "../components/flameGraph";
-import { Seg } from "../components/ui";
+import { scrollRegion, Seg } from "../components/ui";
 import { type FlameNode, type FunctionRow, functions, sandwich } from "../lib/flame";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { inputValue } from "../lib/hooks";
@@ -184,7 +184,9 @@ export function ProfileView(props: {
       {root.total > 0 && mode === "flame" && graph}
       {root.total > 0 && mode === "both" && (
         <div class="flame-both">
-          <div class="flame-side">{table(true)}</div>
+          <div class="flame-side" {...scrollRegion("Top functions")}>
+            {table(true)}
+          </div>
           {graph}
         </div>
       )}

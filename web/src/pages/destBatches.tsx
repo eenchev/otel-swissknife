@@ -44,7 +44,7 @@ export function DestBatches(props: { name: string; onClose: () => void }): JSX.E
   return (
     <div class="card flush">
       <div class="head">
-        <h3>Recent batches of {props.name}</h3>
+        <h2>Recent batches of {props.name}</h2>
         <CloseButton onClick={props.onClose} />
       </div>
       <ErrorBanner text={err} />

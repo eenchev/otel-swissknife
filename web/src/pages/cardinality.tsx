@@ -102,10 +102,10 @@ function MetricDetail(props: { name: string; live: boolean }): JSX.Element {
   return (
     <div class="card flush">
       <div class="head">
-        <h3>
+        <h2>
           <span class="mono">{d.name}</span> · {count(d.series, d.series_capped)} series · last seen{" "}
           {ago(d.last_seen)}
-        </h3>
+        </h2>
       </div>
       <table>
         <thead>
@@ -142,10 +142,10 @@ export function Cardinality(props: { live: boolean }): JSX.Element {
     <div class="stack">
       <div class="card flush">
         <div class="head">
-          <h3>
+          <h2>
             Series per metric · counting since {fmtTime(ov.since)}
             {ov.dropped > 0 && ` · ${fmtNum(ov.dropped)} points of untracked metrics`}
-          </h3>
+          </h2>
           <div class="inline">
             <input
               placeholder="Filter metrics"

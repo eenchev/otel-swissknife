@@ -30,7 +30,7 @@ function StepHead(props: StepProps): JSX.Element {
   const { p, status: st, onChange, onMove, onDelete } = props;
   return (
     <div class="head">
-      <h3 class="inline">
+      <h2 class="inline">
         <Pill state={p.type === "filter" ? "warn" : "ok"}>{p.type}</Pill>
         <input
           aria-label="Step name"
@@ -44,7 +44,7 @@ function StepHead(props: StepProps): JSX.Element {
             {fmtNum(st.items)} items · {fmtNum(st.dropped)} dropped · {fmtNum(st.errors)} errors
           </span>
         )}
-      </h3>
+      </h2>
       <span class="inline">
         <label class="inline small">
           <input

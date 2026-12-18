@@ -145,7 +145,7 @@ export function LoadCard({
   const list = runs?.loads ?? [];
   return (
     <div class="card stack">
-      <h3>Load generator</h3>
+      <h2>Load generator</h2>
       <div class="hint">
         Sends this request again and again. Placeholders and edits make each request new.
       </div>

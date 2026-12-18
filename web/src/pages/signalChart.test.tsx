@@ -286,6 +286,6 @@ describe("RateChart views", () => {
 
   it("names the view in the title", () => {
     const c = render(<RateChart signal="traces" d={detail} view="breakdown" />).container;
-    expect(c.querySelector("h3")?.textContent).toBe("Throughput, last 5 minutes");
+    expect(c.querySelector("h2")?.textContent).toBe("Throughput, last 5 minutes");
   });
 });

@@ -133,16 +133,17 @@ code,
   font-size: var(--fs-sm);
 }
 h1,
-h2,
-h3 {
+h2 {
   margin: 0;
   font-weight: 600;
 }
+/* All headings under the page h1 are h2 (one level for screen readers):
+   card titles at the body size, the main titles of a page larger. */
 h2 {
-  font-size: 15px;
-}
-h3 {
   font-size: var(--fs);
+}
+h2.lead {
+  font-size: 15px;
 }
 
 header.top {
@@ -215,7 +216,7 @@ header.top .brand {
   gap: 1px;
 }
 /* A thin grey line under each section title divides the groups. */
-.sidebar h4 {
+.sidebar h2 {
   margin: var(--sp-4) 0 var(--sp-1);
   padding: 0 10px var(--sp-1);
   border-bottom: 1px solid var(--border);
@@ -434,7 +435,7 @@ main {
   flex-wrap: nowrap;
   align-items: flex-start;
 }
-.card-grid > .card > .head h3 {
+.card-grid > .card > .head h2 {
   min-width: 0;
 }
 .row.top {

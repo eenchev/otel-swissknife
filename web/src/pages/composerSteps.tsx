@@ -72,7 +72,7 @@ export function ComposerSteps(props: {
   return (
     <div class="card">
       <div class="head">
-        <h3>Custom steps for this send</h3>
+        <h2>Custom steps for this send</h2>
         <StepsToolbar
           add={
             canAdd

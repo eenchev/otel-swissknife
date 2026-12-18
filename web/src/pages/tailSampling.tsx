@@ -50,11 +50,11 @@ function Summary({ rep }: { rep: SamplingReport }): JSX.Element {
   return (
     <div class="card flush">
       <div class="head">
-        <h3>
+        <h2>
           Kept {fmtNum(rep.sampled_traces)} of {fmtNum(rep.traces)} traces (
           {pct(rep.sampled_traces, rep.traces)}) · {fmtNum(rep.sampled_spans)} of{" "}
           {fmtNum(rep.spans)} spans ({pct(rep.sampled_spans, rep.spans)})
-        </h3>
+        </h2>
       </div>
       {rep.warnings.map((w) => (
         <div class="banner" key={w}>
@@ -189,14 +189,14 @@ export function TailSampling(): JSX.Element {
     <div class="stack">
       <div class="card">
         <div class="head">
-          <h3>
+          <h2>
             Tail-sampling simulator
             <Help doc="tail-sampling.md">
               Paste a Collector config, a tail_sampling processor or a list of policies. The
               simulator runs the policies on the captured traces and shows which traces the
               Collector would keep.
             </Help>
-          </h3>
+          </h2>
         </div>
         <LintEditor lang="yaml" rows={12} label="Policies" value={policies} onInput={setPolicies} />
         <div class="inline" style={{ marginTop: "12px" }}>

@@ -90,7 +90,7 @@ function Controls(props: {
   const mine = (caps?.captures ?? []).filter((c) => c.signal === props.signal && !c.tail);
   return (
     <div class="head">
-      <h3>Test on captured items</h3>
+      <h2>Test on captured items</h2>
       <span class="inline">
         <Select
           aria-label="Signal"

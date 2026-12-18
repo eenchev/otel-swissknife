@@ -184,13 +184,13 @@ export function ReplayPanel({
   return (
     <div class="card stack">
       <div class="spread">
-        <h3>
+        <h2>
           Replay {capture.name}
           <Help doc="replay.md">
             Sends the captured items again in their original order and timing. Replayed requests are
             not captured again.
           </Help>
-        </h3>
+        </h2>
         <CloseButton onClick={onClose} />
       </div>
       <SpecFields s={s} set={set} dests={dests?.destinations ?? []} stored={!!capture.persist} />

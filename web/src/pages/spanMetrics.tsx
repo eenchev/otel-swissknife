@@ -229,9 +229,9 @@ function SeriesTable({ res }: { res: SpanMetricsResult }): JSX.Element {
   return (
     <div class="card flush">
       <div class="head">
-        <h3>
+        <h2>
           {fmtNum(res.series_count)} series · {fmtNum(res.time_series)} time series per metric
-        </h3>
+        </h2>
       </div>
       {res.series.length === 0 ? (
         <div class="empty">No spans in this capture or time window.</div>
@@ -292,7 +292,7 @@ function Result({ res }: { res: SpanMetricsResult }): JSX.Element {
       <SeriesTable res={res} />
       <div class="card">
         <div class="head">
-          <h3>Connector config</h3>
+          <h2>Connector config</h2>
         </div>
         <pre class="json">{res.yaml}</pre>
       </div>
@@ -326,13 +326,13 @@ export function SpanMetrics(): JSX.Element {
     <div class="stack">
       <div class="card">
         <div class="head">
-          <h3>
+          <h2>
             Span metrics preview
             <Help doc="span-metrics.md">
               See the calls, errors and durations that the Collector spanmetrics connector makes
               from these spans. An empty time is no limit.
             </Help>
-          </h3>
+          </h2>
         </div>
         <div class="stack">
           <WindowPicker
