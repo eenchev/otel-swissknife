@@ -115,8 +115,8 @@ func TestProfiles(t *testing.T) {
 	if flame.Profiles != 3 || flame.Frames[0].Total != 2*40+40_000_000 || flame.Frames[1].Name != "main" {
 		t.Errorf("flame %+v", flame)
 	}
-	if code, _ := sendJSON(t, http.MethodGet, proxy.api.URL+"/api/v1/profiles/flame?seq=999999", nil); code != 404 {
-		t.Errorf("flame of a missing item: %d", code)
+	if code, body := sendJSON(t, http.MethodGet, proxy.api.URL+"/api/v1/profiles/flame?seq=999999", nil); code != 404 || !strings.Contains(string(body), "item not in buffer") {
+		t.Errorf("flame of a missing item: %d %s", code, body)
 	}
 	testProfileCapture(t, proxy)
 	testProfilesMCP(t, proxy)
