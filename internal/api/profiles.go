@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
@@ -12,20 +13,41 @@ func (s *Server) profileRoutes(h route) {
 	h("GET /api/v1/profiles/functions",
 		do("Add up the functions of the captured profiles of one sample type", s.profileFunctions).
 			withQuery("capture", "sample_type", "limit"))
+	h("GET /api/v1/profiles/flame",
+		do("Merge the stacks of the captured profiles of one sample type into a flame graph", s.profileFlame).
+			withQuery("capture", "sample_type", "seq"))
+}
+
+// profileFlame reads the live tail of profiles, or ?capture=. ?seq= selects
+// one item.
+func (s *Server) profileFlame(r *http.Request) (capture.ProfileFlame, error) {
+	sess, err := s.profileSession(r)
+	if err != nil {
+		return capture.ProfileFlame{}, err
+	}
+	out, err := sess.ProfileFlame(r.URL.Query().Get("sample_type"), uint64(max(intParam(r, "seq", 0), 0)))
+	if err != nil && !errors.Is(err, capture.ErrNotFound) {
+		return out, badRequest(err)
+	}
+	return out, err
+}
+
+// profileSession is the capture of ?capture=, the live tail by default.
+func (s *Server) profileSession(r *http.Request) (*capture.Session, error) {
+	id := r.URL.Query().Get("capture")
+	if id == "" {
+		id = capture.TailID(model.Profiles)
+	}
+	return s.P.Captures.Session(id)
 }
 
 // profileFunctions reads the live tail of profiles, or ?capture=.
 func (s *Server) profileFunctions(r *http.Request) (capture.ProfileFunctions, error) {
-	q := r.URL.Query()
-	id := q.Get("capture")
-	if id == "" {
-		id = capture.TailID(model.Profiles)
-	}
-	sess, err := s.P.Captures.Session(id)
+	sess, err := s.profileSession(r)
 	if err != nil {
 		return capture.ProfileFunctions{}, err
 	}
-	out, err := sess.ProfileFunctions(q.Get("sample_type"), intParam(r, "limit", 100))
+	out, err := sess.ProfileFunctions(r.URL.Query().Get("sample_type"), intParam(r, "limit", 100))
 	if err != nil {
 		return out, badRequest(err)
 	}

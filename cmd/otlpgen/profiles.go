@@ -9,12 +9,27 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
+// The outer frames that many stacks share, leaf first.
+var (
+	serve    = []string{"net/http.(*conn).serve", "runtime.goexit"}
+	handler  = append([]string{"net/http.HandlerFunc.ServeHTTP"}, serve...)
+	checkout = append([]string{"shop.handleCheckout"}, handler...)
+	cart     = append([]string{"shop.loadCart"}, checkout...)
+)
+
+// under puts leaf frames on top of the outer frames.
+func under(outer []string, leaf ...string) []string { return append(leaf, outer...) }
+
 // stacks are the call stacks of the synthetic CPU profiles, leaf first.
 var stacks = [][]string{
-	{"json.Unmarshal", "handleCheckout", "http.serve", "main"},
-	{"sql.Query", "handleCheckout", "http.serve", "main"},
-	{"crypto/tls.Read", "http.serve", "main"},
-	{"runtime.gcBgMarkWorker"},
+	under(checkout, "encoding/json.(*decodeState).object", "encoding/json.Unmarshal"),
+	under(checkout, "runtime.mallocgc", "encoding/json.Marshal"),
+	under(cart, "syscall.Syscall", "database/sql.(*DB).QueryContext"),
+	under(cart, "database/sql.(*Rows).Next"),
+	under(handler, "crypto/aes.encryptBlock", "crypto/tls.(*Conn).Write", "net/http.(*response).Write",
+		"shop.handleProducts"),
+	under(serve, "crypto/tls.(*Conn).Read", "net/http.(*conn).readRequest"),
+	{"runtime.scanobject", "runtime.gcDrain", "runtime.gcBgMarkWorker", "runtime.goexit"},
 }
 
 // profiles makes one CPU profile with a random value for each stack.
