@@ -339,21 +339,21 @@ function load(signal: LoadSpec["signal"], body: object, rate: number): LoadSpec 
 
 // Each signal: its request, its mean rate (requests/s) and the phase of its wave.
 const SIGNALS: [LoadSpec["signal"], object, number, number][] = [
-  ["traces", traces, 4, 0],
-  ["logs", logs, 3, 1.6],
-  ["metrics", metrics, 2, 3.1],
-  ["profiles", profiles, 1.5, 4.7],
+  ["traces", traces, 6, 0],
+  ["logs", logs, 5, 1.6],
+  ["metrics", metrics, 4, 3.1],
+  ["profiles", profiles, 3, 4.7],
 ];
 
 /**
- * The rate at a step: a slow wave, a fast ripple and a burst every 20 s,
- * each signal at its own phase.
+ * The rate at a step: a deep wave of 30 s, a small ripple and a burst every
+ * 20 s, each signal at its own phase.
  */
 export function waveRate(mean: number, phase: number, step: number): number {
   const t = (step * WAVE_STEP_S) % LOOP_S;
   const turn = (n: number) => (2 * Math.PI * t) / (LOOP_S / n);
-  const wave = 1 + 0.55 * Math.sin(turn(1) + phase) + 0.25 * Math.sin(turn(5) + 2 * phase);
-  const burst = (step + Math.round(phase * 2)) % 10 === 0 ? 2.5 : 1;
+  const wave = 1 + 0.75 * Math.sin(turn(2) + phase) + 0.15 * Math.sin(turn(6) + 2 * phase);
+  const burst = (step + Math.round(phase * 2)) % 10 === 0 ? 2 : 1;
   return Math.max(0.5, Math.round(mean * wave * burst * 10) / 10);
 }
 
