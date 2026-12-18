@@ -1,7 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/preact";
 
 import type { HistoryPoint } from "../lib/types";
-import { TimeChart, publishCursor } from "./chart";
+import { TimeChart, publishCursor, tipShift } from "./chart";
 
 const pts = [1, 2, 3, 4, 5].map((t) => ({ t, items: t }) as unknown as HistoryPoint);
 
@@ -86,6 +86,20 @@ describe("TimeChart overlays and events", () => {
     expect(tip).toContain("dropped/s");
     expect(tip).toContain("main down: boom");
     expect(tip).not.toContain("outside the window");
+  });
+
+  it("opens the tooltip toward the middle near an edge", () => {
+    expect(tipShift(0.1)).toBe("translate(0%, -110%)");
+    expect(tipShift(0.5)).toBe("translate(-50%, -110%)");
+    expect(tipShift(0.9)).toBe("translate(-100%, -110%)");
+  });
+
+  it("puts the time in its own element, after the value", () => {
+    const c = render(<TimeChart points={full} value={(p) => p.items} unit="spans/s" />).container;
+    const svg = c.querySelector("svg") as SVGElement;
+    svg.getBoundingClientRect = () => ({ left: 0, width: 800 }) as DOMRect;
+    fireEvent.mouseMove(svg, { clientX: 0 });
+    expect(c.querySelector(".tooltip > b + .tip-time")).not.toBeNull();
   });
 });
 
