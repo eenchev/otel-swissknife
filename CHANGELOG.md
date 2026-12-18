@@ -13,6 +13,14 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
   show only the items that the proxy received in that time window. The
   API (`GET /api/v1/captures/{id}/items?from=…&to=…`) and the MCP tool
   `get_capture_items` have the same filter.
+- The **Span metrics** view of traces has its own chart: the span duration
+  (p50, p95, p99) of each second. It does not show the spans of the
+  **Insights** chart again.
+- The **Flame graph** view of profiles has its own chart: the samples per
+  second, with the samples per profile.
+- `GET /api/v1/stats/{signal}` and the MCP tool `get_signal_stats` have the
+  new values: `duration_p*_ms` and `samples` on each history point, and
+  `span_duration` for the window.
 
 ## chart 0.0.8
 

@@ -2,7 +2,7 @@
 import type { Batch, BatchInfo } from "./batchTypes";
 import type { StepStatus } from "./processors";
 import type { CORS, ReceiverSecurity } from "./receiverTypes";
-import type { ChartEvent, HistoryPoint } from "./chartTypes";
+import type { ChartEvent, ChartStats, HistoryPoint } from "./chartTypes";
 import type { LoadBalance } from "./destTypes";
 export type { ChartEvent, HistoryPoint } from "./chartTypes";
 export type { LoadBalance } from "./destTypes";
@@ -40,7 +40,7 @@ export interface Count {
   count: number;
 }
 
-export interface SignalDetail extends SignalSummary {
+export interface SignalDetail extends SignalSummary, ChartStats {
   bytes_per_sec: number;
   requests: number;
   by_transport: Record<string, number>;
@@ -48,7 +48,6 @@ export interface SignalDetail extends SignalSummary {
   top_services: Count[];
   types: Count[];
   events: ChartEvent[];
-  latency_p95_ms?: number; // p95 send latency to destinations, last 5 minutes
   destinations?: DestFailed[]; // sent and failed items per destination, last 5 minutes
 }
 

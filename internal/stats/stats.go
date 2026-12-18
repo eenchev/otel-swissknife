@@ -47,6 +47,8 @@ type bucket struct {
 	rejected uint64 // requests refused
 	failed   uint64 // items that destinations failed or refused
 	latency  [latencyBuckets]uint32
+	duration [latencyBuckets]uint32 // span durations (traces)
+	samples  uint64                 // samples in profiles (profiles)
 }
 
 // Signal holds the statistics of one signal type.
@@ -181,6 +183,22 @@ func (r *Request) Item(v *model.View) {
 	for _, kv := range v.Attrs {
 		catalog(s.itemAttrs, kv.GetKey(), model.AnyToString(kv.GetValue()))
 	}
+	r.shape(v)
+}
+
+// shape counts what the views of one signal chart: the span duration
+// and the samples of a profile.
+func (r *Request) shape(v *model.View) {
+	if sp := v.Span(); sp != nil {
+		ms := 0.0
+		if sp.GetEndTimeUnixNano() > sp.GetStartTimeUnixNano() {
+			ms = float64(sp.GetEndTimeUnixNano()-sp.GetStartTimeUnixNano()) / 1e6
+		}
+		r.s.bucketLocked(r.now).duration[bucketOf(ms)]++
+	}
+	if p := v.Profile(); p != nil {
+		r.s.bucketLocked(r.now).samples += numutil.U64(int64(len(p.GetSamples())))
+	}
 }
 
 // AddItems counts items without per-item breakdowns.
@@ -233,6 +251,13 @@ type Point struct {
 	Rejected uint64 `json:"rejected"`
 	// Failed counts the items that destinations failed or refused.
 	Failed uint64 `json:"failed"`
+	// Samples counts the samples of the profiles (profiles only).
+	Samples uint64 `json:"samples,omitempty"`
+	// DurationP50Ms, DurationP95Ms and DurationP99Ms are span duration
+	// percentiles of the second (traces only; absent with no spans).
+	DurationP50Ms float64 `json:"duration_p50_ms,omitempty"`
+	DurationP95Ms float64 `json:"duration_p95_ms,omitempty"`
+	DurationP99Ms float64 `json:"duration_p99_ms,omitempty"`
 }
 
 // Count is a key with a counter.
@@ -272,6 +297,9 @@ type Detail struct {
 	// LatencyP95Ms is the p95 send latency to destinations over the
 	// history window; absent when nothing was sent.
 	LatencyP95Ms *float64 `json:"latency_p95_ms,omitempty"`
+	// SpanDuration has the span duration percentiles of the history
+	// window; absent when there are no spans.
+	SpanDuration *Percentiles `json:"span_duration,omitempty"`
 	// Destinations are the items sent to each destination and the items
 	// it failed or refused, over the history window.
 	Destinations []DestFailed `json:"destinations"`
@@ -346,7 +374,8 @@ func (s *Signal) Detail(top int) Detail {
 		p := Point{Time: sec}
 		if bk.sec == sec {
 			p.Requests, p.Items, p.Bytes, p.Errors = bk.requests, bk.items, bk.bytes, bk.errors
-			p.Rejected, p.Failed = bk.rejected, bk.failed
+			p.Rejected, p.Failed, p.Samples = bk.rejected, bk.failed, bk.samples
+			p.DurationP50Ms, p.DurationP95Ms, p.DurationP99Ms = percentiles(bk.duration[:])
 		}
 		d.History = append(d.History, p)
 	}

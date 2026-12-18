@@ -1,7 +1,7 @@
 // The rate chart of a signal, made for the view under it: items with
-// errors and drops (Items), requests with refusals (Requests), bytes
-// (Breakdown) or profiles (Flame graph). Each has event marks and the key
-// numbers of its view next to it.
+// errors and drops (Items, Insights), requests with refusals (Requests),
+// bytes (Breakdown), span duration (Span metrics) or samples (Flame graph).
+// Each has event marks and the key numbers of its view next to it.
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
@@ -115,14 +115,16 @@ interface Totals {
   items: number;
   requests: number;
   bytes: number;
+  samples: number;
 }
 
 function totalsOf(history: HistoryPoint[]): Totals {
-  const t: Totals = { items: 0, requests: 0, bytes: 0 };
+  const t: Totals = { items: 0, requests: 0, bytes: 0, samples: 0 };
   for (const p of history.slice(0, -1)) {
     t.items += p.items;
     t.requests += p.requests;
     t.bytes += p.bytes;
+    t.samples += p.samples ?? 0;
   }
   return t;
 }
@@ -233,21 +235,68 @@ function bytesView(d: SignalDetail): ChartView {
   };
 }
 
-function profilesView(d: SignalDetail): ChartView {
-  const noun = d.item_noun;
-  const t = totalsOf(d.history);
-  const st = peakOf(d.history, (p) => p.items);
+/** durFmt is a short duration for the axis and the tooltip: 4.2 ms, 250 ms, 1.5 s. */
+export function durFmt(ms: number): string {
+  if (ms === 0) {
+    return "0";
+  }
+  if (ms < 10) {
+    return ms.toFixed(1) + " ms";
+  }
+  return ms < 1000 ? Math.round(ms).toString() + " ms" : (ms / 1000).toFixed(1) + " s";
+}
+
+// durationView is the span duration of each second: the "D" of RED, next
+// to the calls and errors of the Insights chart.
+function durationView(d: SignalDetail): ChartView {
+  const w = d.span_duration;
+  const slow = peakOf(d.history, (p) => p.duration_p99_ms ?? 0);
   return {
-    title: noun,
-    line: noun + "/s",
-    value: (p) => p.items,
+    title: "span duration",
+    line: "p50",
+    value: (p) => p.duration_p50_ms ?? 0,
+    fmt: durFmt,
+    overlays: [
+      { name: "p95", value: (p) => p.duration_p95_ms ?? 0, cls: "warn" },
+      { name: "p99", value: (p) => p.duration_p99_ms ?? 0, cls: "bad" },
+    ],
+    stats: (
+      <>
+        <Stat label="p50" value={fmtMs(w?.p50_ms)} sub="all spans of the window" />
+        <Stat label="p95" value={fmtMs(w?.p95_ms)} sub="all spans of the window" />
+        <Stat label="p99" value={fmtMs(w?.p99_ms)} sub="all spans of the window" />
+        <Stat
+          label="slowest second"
+          value={fmtMs(slow.peak)}
+          sub={"p99 at " + clock(slow.peakAt)}
+        />
+      </>
+    ),
+  };
+}
+
+// samplesView is the samples in the profiles of each second: how much
+// stack data the flame graph gets, not how many profiles.
+function samplesView(d: SignalDetail): ChartView {
+  const samples = (p: HistoryPoint): number => p.samples ?? 0;
+  const st = peakOf(d.history, samples);
+  const t = totalsOf(d.history);
+  const now = d.history.slice(-11, -1).reduce((a, p) => a + samples(p), 0) / 10;
+  return {
+    title: "samples",
+    line: "samples/s",
+    value: samples,
     overlays: [],
     stats: (
       <>
-        <Stat label={noun + "/s now"} value={fmtNum(d.items_per_sec)} sub="10 s average" />
+        <Stat label="samples/s now" value={fmtNum(now)} sub="10 s average" />
         <Stat label="peak/s" value={fmtNum(st.peak)} sub={clock(st.peakAt)} />
-        <Stat label={noun + " received"} value={fmtNum(t.items)} sub="in the window" />
-        <Stat label="requests" value={fmtNum(t.requests)} sub="in the window" />
+        <Stat
+          label={"samples per " + singular(d.item_noun)}
+          value={fmtNum(per(t.samples, t.items))}
+          sub="average of the window"
+        />
+        <Stat label="samples" value={fmtNum(t.samples)} sub="in the window" />
       </>
     ),
   };
@@ -267,8 +316,10 @@ export function chartView(view: string, signal: Signal, d: SignalDetail): ChartV
       return requestsView(d);
     case "breakdown":
       return bytesView(d);
+    case "spanmetrics":
+      return durationView(d);
     case "functions":
-      return profilesView(d);
+      return samplesView(d);
     default:
       return itemsView(signal, d);
   }
