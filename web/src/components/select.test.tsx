@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 import { useState } from "preact/hooks";
 
-import { match, Select, step, type SelectOption } from "./select";
+import { match, place, Select, step, type SelectOption } from "./select";
 
 const OPTS: SelectOption[] = [
   { value: "", label: "Role" },
@@ -159,5 +159,24 @@ describe("step and match", () => {
     expect(match(OPTS, 1, "s")).toBe(4);
     expect(match(OPTS, 4, "se")).toBe(1);
     expect(match(OPTS, 0, "x")).toBe(-1);
+  });
+});
+
+describe("place", () => {
+  const btnAt = (top: number): Element => {
+    const b = document.createElement("button");
+    b.getBoundingClientRect = () =>
+      ({ top, bottom: top + 30, left: 10, right: 110, width: 100, height: 30 }) as DOMRect;
+    return b;
+  };
+  it("opens below the button when there is room", () => {
+    const p = place(btnAt(100));
+    expect(p.top).toBe("134px");
+    expect(p.bottom).toBeUndefined();
+  });
+  it("opens above the button near the bottom, with top auto so the list is not squashed", () => {
+    const p = place(btnAt(innerHeight - 40));
+    expect(p.top).toBe("auto");
+    expect(p.bottom).toBe("44px");
   });
 });

@@ -35,7 +35,7 @@ const LIST_MAX = 280;
 
 // place puts the list under the button with fixed coordinates (a card that
 // clips its content does not cut it), or above it when there is no room below.
-function place(btn: Element): Record<string, string> {
+export function place(btn: Element): Record<string, string> {
   const r = btn.getBoundingClientRect();
   const below = innerHeight - r.bottom;
   const pos: Record<string, string> = {
@@ -44,6 +44,8 @@ function place(btn: Element): Record<string, string> {
     minWidth: String(r.width) + "px",
   };
   if (below < LIST_MAX && r.top > below) {
+    // top: auto clears the top of .popover, which would squash the list.
+    pos.top = "auto";
     pos.bottom = String(innerHeight - r.top + 4) + "px";
     pos.maxHeight = String(Math.min(LIST_MAX, r.top - 8)) + "px";
   } else {

@@ -107,7 +107,8 @@ async function fillSelects(page: Page): Promise<void> {
     const cur = await page.locator('.listbox [aria-selected="true"]').getAttribute("data-value");
     const first = page.locator('.listbox [role=option]:not([data-value=""]):not([aria-disabled])').first();
     if (cur === "" && (await first.count()) > 0) {
-      await first.click();
+      // A DOM click: in app 0.0.9 a list that opens above its button can be off screen.
+      await first.dispatchEvent("click");
     } else {
       await page.keyboard.press("Escape");
     }
