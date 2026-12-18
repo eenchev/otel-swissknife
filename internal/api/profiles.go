@@ -26,10 +26,14 @@ func (s *Server) profileFlame(r *http.Request) (capture.ProfileFlame, error) {
 		return capture.ProfileFlame{}, err
 	}
 	out, err := sess.ProfileFlame(r.URL.Query().Get("sample_type"), uint64(max(intParam(r, "seq", 0), 0)))
-	if err != nil && !errors.Is(err, capture.ErrNotFound) {
+	switch {
+	case errors.Is(err, capture.ErrNotFound):
+		// The capture is there, so the item is missing.
+		return out, httpError{http.StatusNotFound, "item not in buffer (evicted?)"}
+	case err != nil:
 		return out, badRequest(err)
 	}
-	return out, err
+	return out, nil
 }
 
 // profileSession is the capture of ?capture=, the live tail by default.
