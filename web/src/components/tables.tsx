@@ -45,6 +45,12 @@ function Endpoint({ d }: { d: DestStatus }): JSX.Element {
   );
 }
 
+// lastError is the hover text of the health cell. The text changes often,
+// so it is not in the row, where it would move the layout.
+export function lastError(d: DestStatus): string | undefined {
+  return d.last_error ? `${d.last_error} · ${ago(d.last_error_at)}` : undefined;
+}
+
 function DestRow({
   d,
   actions,
@@ -73,14 +79,8 @@ function DestRow({
       <td class="small" title={d.config.signals.join(", ")}>
         {d.config.signals.length === SIGNALS.length ? "all" : d.config.signals.join(", ")}
       </td>
-      <td>
+      <td title={lastError(d)}>
         <Pill state={d.health}>{d.health}</Pill>
-        {d.last_error && (
-          <div class="small" style={{ color: "var(--bad)", maxWidth: "280px" }}>
-            {d.last_error}
-            <span class="hint"> · {ago(d.last_error_at)}</span>
-          </div>
-        )}
       </td>
       <td class="num">
         {fmtNum(d.sent_requests)}

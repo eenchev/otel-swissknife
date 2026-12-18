@@ -22,7 +22,7 @@ Receivers (gRPC, HTTP, [OTel Arrow](arrow.md), the Jaeger UDP ports and Kafka):
 Destinations:
 
 - Destination types: OTLP (gRPC or HTTP, the default), `blackhole`, `kafka` (see [Kafka](kafka.md)) and `arrow` (see [OTel Arrow](arrow.md)).
-- Enable or disable a destination. Select the primary. Change the signals, the timeout, the queue, the retries, the compression, the batching, the forwarded headers, the load-balancing routing and the fault injection. Remove a destination. You can add only black hole destinations.
+- Enable or disable a destination (in the "⋯" menu of its row, with Test, Batches and Remove). Select the primary. Change the signals, the timeout, the queue, the retries, the compression, the batching, the forwarded headers, the load-balancing routing and the fault injection. Remove a destination. You can add only black hole destinations.
 - A disabled destination gets no data. When the primary is disabled, the clients get OK.
 - An edit makes a new sender and replaces the old sender. The old sender completes the sends in progress. When you remove a destination, the proxy drops its queue and counts the dropped data.
 - **Test connection** checks a destination step by step. See [connection test](connection-test.md).

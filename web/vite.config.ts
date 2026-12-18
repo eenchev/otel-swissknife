@@ -10,5 +10,12 @@ export default defineConfig({
   server: {
     proxy: { "/api": "http://127.0.0.1:8080", "/metrics": "http://127.0.0.1:8080" },
   },
-  test: { environment: "jsdom", globals: true, css: true },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    css: true,
+    // testSetup.ts does the cleanup inside act().
+    env: { PTL_SKIP_AUTO_CLEANUP: "true" },
+    setupFiles: ["src/testSetup.ts"],
+  },
 });
