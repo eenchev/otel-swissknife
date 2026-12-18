@@ -47,6 +47,11 @@ func TestPIIScanAndRedact(t *testing.T) {
 	if code, _ := postJSON(t, proxy.api.URL+"/api/v1/pii/redact", map[string]any{"signal": "traces", "kind": "x"}); code != http.StatusBadRequest {
 		t.Errorf("bad target: %d", code)
 	}
+	// The backend scans in the background: wait for its scan of the first
+	// (not redacted) span, so that the reset below does not race with it.
+	eventually(t, "the first scan at the backend", func() bool {
+		return len(backend.p.PII[model.Traces].Report().Findings) == 1
+	})
 	backend.p.PII[model.Traces].Reset()
 	send()
 	eventually(t, "the redacted span at the backend", func() bool {

@@ -9,7 +9,10 @@ describe("Help", () => {
     expect(screen.queryByText("Each filter keeps items.")).toBeNull();
     fireEvent.click(screen.getByLabelText("Help"));
     expect(screen.getByText("Each filter keeps items.")).toBeTruthy();
-    expect(screen.getByText("Docs").getAttribute("href")).toContain("docs/capture.md");
+    expect(screen.getByRole("link", { name: "Docs" }).getAttribute("href")).toContain(
+      "docs/capture.md",
+    );
+    expect(screen.getByRole("dialog").className).toBe("popover has-doc");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByText("Each filter keeps items.")).toBeNull();
     expect(document.activeElement).toBe(screen.getByLabelText("Help"));
@@ -18,6 +21,7 @@ describe("Help", () => {
   it("closes on a click outside", () => {
     render(<Help>text</Help>);
     fireEvent.click(screen.getByLabelText("Help"));
+    expect(screen.getByRole("dialog").className).toBe("popover");
     fireEvent.mouseDown(document.body);
     expect(screen.queryByText("text")).toBeNull();
   });

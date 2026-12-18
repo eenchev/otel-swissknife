@@ -1598,8 +1598,30 @@ details.more[open] > summary {
 .popover.menu button.danger {
   color: var(--bad);
 }
+/* The Docs link is a quiet footer bar: one accent stripe, an arrow on the right. */
+.popover.has-doc {
+  padding-bottom: 0;
+  overflow: hidden;
+}
 .popover-doc {
-  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: var(--sp-1) calc(-1 * var(--sp-3)) 0;
+  padding: 6px var(--sp-3);
+  background: var(--surface-2);
+  border-top: 1px solid var(--border);
+  box-shadow: inset 3px 0 0 var(--accent);
+  color: var(--text-primary);
+  font-weight: 600;
+  transition: background var(--motion);
+}
+.popover-doc span {
+  color: var(--accent);
+}
+.popover-doc:hover {
+  background: var(--border);
+  text-decoration: none;
 }
 @keyframes pop-in {
   from {
