@@ -1,4 +1,4 @@
-<img src="docs/logo.svg" alt="OTEL SwissKnife" width="104">
+<img src="docs/logo.svg" alt="OTEL SwissKnife" width="96">
 
 # OTEL SwissKnife
 
