@@ -215,7 +215,9 @@ func TestKafkaTopicRegex(t *testing.T) {
 	if err := consumer.recv.ApplyKafka(rc); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "spans from the first topic", func() bool {
+	// A topic that is not in the first metadata answer is found only at
+	// the next refresh, as in TestKafkaTopicAll.
+	eventuallyWithin(t, 3*regexRefreshForTest, "spans from the first topic", func() bool {
 		return consumer.p.Stats.Get(model.Traces).Summary().Items == 2
 	})
 	// A topic made later is found at the next metadata refresh.

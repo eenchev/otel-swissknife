@@ -84,11 +84,12 @@ export function Help(props: { children: ComponentChildren; doc?: string }): JSX.
         </svg>
       </button>
       {open && (
-        <span class="popover" role="dialog" style={pos}>
+        <span class={props.doc ? "popover has-doc" : "popover"} role="dialog" style={pos}>
           {props.children}
           {props.doc && (
             <a class="popover-doc" href={DOCS + props.doc} target="_blank" rel="noreferrer">
               Docs
+              <span aria-hidden="true">→</span>
             </a>
           )}
         </span>
