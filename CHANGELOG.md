@@ -45,7 +45,8 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
   underlined, so you can see them without their colour.
 - **Agents**: **Restart** is in the header of the agent detail, next to
   the health pill. The column "Can take" is now **Capabilities**. Its pills
-  stay on one line, and the `config` pill has enough contrast.
+  stay on one line when there is room, and the `config` pill has enough
+  contrast.
 - The `primary` and `faults` badges of a destination do not overlap in a
   narrow Name column.
 
