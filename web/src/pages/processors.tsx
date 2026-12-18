@@ -242,7 +242,7 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
     setDraft(draft.map((x, j) => (j === i ? p : x)));
   };
   return (
-    <section>
+    <section class="stack tight">
       <Toolbar
         dirty={dirty}
         add={(t) => {
