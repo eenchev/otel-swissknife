@@ -7,7 +7,11 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ## Unreleased
 
+## app 0.0.8
+
 ### What changed for you
+
+You can upgrade without changes to the config. The changes are:
 
 - A new logo: a pocket knife with a blade, a screwdriver and an awl open
   from one end. It is in the browser tab, the UI header, the README and
