@@ -197,6 +197,24 @@ async function crawl(): Promise<{ reqs: Map<string, Req>; files: Set<string>; cs
   return { reqs, files, csp };
 }
 
+/**
+ * Adds the Composer template of each signal and kind. The crawler does not
+ * pick templates, but the Send page of each signal shows them.
+ */
+async function addTemplates(reqs: Map<string, Req>): Promise<void> {
+  const res = await fetch(BASE + "/api/v1/compose/templates");
+  if (!res.ok) {
+    throw new Error(`templates: ${res.status}`);
+  }
+  const kinds = (await res.json()) as Record<string, string[]>;
+  for (const [signal, list] of Object.entries(kinds)) {
+    for (const kind of ["", ...list]) {
+      const req = { method: "GET", path: `/api/v1/compose/template?signal=${signal}&kind=${kind}`, body: "" };
+      reqs.set(`${req.method} ${req.path} ${req.body}`, req);
+    }
+  }
+}
+
 /** Saves the UI files, and the chunks that the scripts load later. */
 async function saveFiles(files: Set<string>): Promise<void> {
   const todo = [...files];
@@ -259,6 +277,7 @@ async function main(): Promise<void> {
   const seeded = Date.now();
   await sleep(5000);
   const { reqs, files, csp } = await crawl();
+  await addTemplates(reqs);
   console.log(`crawled: ${reqs.size} API requests, ${files.size} files`);
   await saveFiles(files);
   // The crawl is part of the warm-up: wait only for the rest of it.
