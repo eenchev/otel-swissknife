@@ -1,7 +1,15 @@
 import { render } from "@testing-library/preact";
 
 import type { HistoryPoint, SignalDetail } from "../lib/types";
-import { RateChart, failedPct, overlaysOf, rateStats } from "./signalChart";
+import {
+  RateChart,
+  chartView,
+  failedPct,
+  overlaysOf,
+  peakOf,
+  rateStats,
+  singular,
+} from "./signalChart";
 
 const pt = (t: number, items: number, errors: number, failed: number): HistoryPoint => ({
   t,
@@ -69,7 +77,7 @@ describe("RateChart", () => {
     expect(c.querySelectorAll(".ev.info")).toHaveLength(1);
     const stats = c.querySelector(".stats")?.textContent ?? "";
     expect(stats).toContain("peak/s8");
-    expect(stats).toContain("12.5 ms");
+    expect(stats).not.toContain("latency");
     expect(stats).toContain("16.7%");
     expect(stats).toContain("nothing sent");
   });
@@ -91,5 +99,99 @@ describe("RateChart", () => {
     expect(stats).toContain("failed %25%");
     const rows = [...c.querySelectorAll(".dest-failed li")].map((li) => li.textContent);
     expect(rows).toEqual(["backend0%", "vendor50%"]);
+  });
+});
+
+const full = (t: number, items: number, requests: number, bytes: number): HistoryPoint => ({
+  t,
+  items,
+  requests,
+  bytes,
+  rejected: 0,
+  errors: 0,
+  failed: 0,
+});
+
+const detail = {
+  item_noun: "spans",
+  items_per_sec: 4,
+  requests_per_sec: 2,
+  bytes_per_sec: 2048,
+  latency_p95_ms: 12.5,
+  history: [full(1, 10, 2, 1000), full(2, 30, 4, 3000), full(3, 99, 9, 9)],
+  events: [],
+} as unknown as SignalDetail;
+
+describe("chartView", () => {
+  it("shows items with errors and drops on the items view and the other views", () => {
+    expect(chartView("captures", "traces", detail).line).toBe("spans/s");
+    expect(chartView("insights", "traces", detail).overlays.map((o) => o.name)).toEqual([
+      "errors/s",
+      "dropped/s",
+    ]);
+  });
+
+  it("shows requests with the refused ones on the requests view", () => {
+    const v = chartView("requests", "traces", detail);
+    expect(v.line).toBe("requests/s");
+    expect(v.value(full(1, 5, 3, 0))).toBe(3);
+    expect(v.overlays.map((o) => o.value({ ...full(1, 0, 0, 0), rejected: 7 }))).toEqual([7]);
+  });
+
+  it("shows bytes on the breakdown view", () => {
+    const v = chartView("breakdown", "traces", detail);
+    expect(v.line).toBe("bytes/s");
+    expect(v.fmt?.(2048)).toBe("2.0 KiB");
+    expect(v.overlays).toEqual([]);
+  });
+
+  it("shows profiles with no overlays on the functions view", () => {
+    const v = chartView("functions", "profiles", { ...detail, item_noun: "profiles" });
+    expect(v.line).toBe("profiles/s");
+    expect(v.overlays).toEqual([]);
+  });
+});
+
+describe("peakOf", () => {
+  it("takes the highest complete second of the value", () => {
+    expect(peakOf(detail.history, (p) => p.bytes)).toEqual({ peak: 3000, peakAt: 2 });
+  });
+});
+
+describe("singular", () => {
+  it("drops the plural s", () => {
+    expect(singular("data points")).toBe("data point");
+    expect(singular("profiles")).toBe("profile");
+  });
+});
+
+describe("RateChart views", () => {
+  const stats = (view: string, signal: "traces" | "profiles" = "traces"): string =>
+    render(<RateChart signal={signal} d={detail} view={view} />).container.querySelector(".stats")
+      ?.textContent ?? "";
+
+  it("has the request numbers and the latency on the requests view", () => {
+    const s = stats("requests");
+    expect(s).toContain("requests/s now2");
+    expect(s).toContain("spans/request6.67");
+    expect(s).toContain("12.5 ms");
+  });
+
+  it("has the sizes on the breakdown view", () => {
+    const s = stats("breakdown");
+    expect(s).toContain("throughput now2.0 KiB/s");
+    expect(s).toContain("size per span100 B");
+    expect(s).toContain("size per request667 B");
+  });
+
+  it("has the counts of the window on the functions view", () => {
+    const s = stats("functions", "profiles");
+    expect(s).toContain("spans received40");
+    expect(s).toContain("requests6");
+  });
+
+  it("names the view in the title", () => {
+    const c = render(<RateChart signal="traces" d={detail} view="breakdown" />).container;
+    expect(c.querySelector("h3")?.textContent).toBe("Throughput, last 5 minutes");
   });
 });

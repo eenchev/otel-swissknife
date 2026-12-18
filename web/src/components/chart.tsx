@@ -19,6 +19,9 @@ function niceMax(v: number): number {
   return 10 * p;
 }
 
+// tipNum writes a plain number with up to 2 decimals.
+const tipNum = (v: number): string => fmtNum(v, 2);
+
 /** Overlay is one more line on the chart, on the same scale. */
 export interface Overlay {
   name: string;
@@ -30,6 +33,7 @@ interface Props {
   points: HistoryPoint[];
   value: (p: HistoryPoint) => number;
   unit: string;
+  fmt?: (v: number) => string; // writes a value: the axis and the tooltip
   height?: number;
   compact?: boolean;
   label?: string;
@@ -128,7 +132,14 @@ function tickAnchor(i: number, span: number): string {
   return i === span - 1 ? "end" : "middle";
 }
 
-function Axes({ g, h, span }: { g: Geometry; h: number; span: number }): JSX.Element {
+function Axes(props: {
+  g: Geometry;
+  h: number;
+  span: number;
+  fmt: ((v: number) => string) | undefined;
+}): JSX.Element {
+  const { g, h, span } = props;
+  const fmt = props.fmt ?? ((v: number) => fmtNum(v));
   return (
     <>
       {[0, 0.5, 1].map((f) => {
@@ -137,7 +148,7 @@ function Axes({ g, h, span }: { g: Geometry; h: number; span: number }): JSX.Ele
           <g key={f}>
             <line class="gridline" x1={g.padL} x2={g.w - g.padR} y1={g.y(v)} y2={g.y(v)} />
             <text class="axis-label" x={g.padL - 6} y={g.y(v) + 4} text-anchor="end">
-              {fmtNum(v)}
+              {fmt(v)}
             </text>
           </g>
         );
@@ -198,10 +209,12 @@ function Tip(props: {
   g: Geometry;
   h: number;
   unit: string;
+  fmt: ((v: number) => string) | undefined;
   overlays: Overlay[];
   events: ChartEvent[];
 }): JSX.Element {
   const { hit, g, h, unit, overlays, events } = props;
+  const fmt = props.fmt ?? tipNum;
   const { p } = hit;
   const near = events.filter((e) => Math.abs(e.t - p.t) <= EVENT_NEAR);
   const style = {
@@ -210,10 +223,10 @@ function Tip(props: {
   };
   return (
     <div class="tooltip" style={style}>
-      <b>{fmtNum(hit.v, 2)}</b> {unit}
+      <b>{fmt(hit.v)}</b> {unit}
       {overlays.map((o) => (
         <div key={o.name} class={"tip-" + o.cls}>
-          <b>{fmtNum(o.value(p), 2)}</b> {o.name}
+          <b>{fmt(o.value(p))}</b> {o.name}
         </div>
       ))}
       {near.map((e, i) => (
@@ -253,6 +266,7 @@ export function useSharedCursor(): number | null {
 
 export function TimeChart(props: Props): JSX.Element {
   const { unit, height = 160, compact = false, label, overlays = [], events = [] } = props;
+  const fmt = props.fmt;
   const [hover, setHover] = useState<number | null>(null);
   const shared = useSharedCursor();
   const points = props.points.slice(0, -1); // the current second is still filling up
@@ -281,7 +295,7 @@ export function TimeChart(props: Props): JSX.Element {
           publishCursor(null);
         }}
       >
-        {!compact && <Axes g={g} h={height} span={points.length} />}
+        {!compact && <Axes g={g} h={height} span={points.length} fmt={fmt} />}
         <path class="area" d={area} />
         <path class="line" d={line} />
         {overlays.map((o, k) => (
@@ -299,7 +313,9 @@ export function TimeChart(props: Props): JSX.Element {
         )}
         <rect x="0" y="0" width={g.w} height={height} fill="transparent" />
       </svg>
-      {hit && <Tip hit={hit} g={g} h={height} unit={unit} overlays={overlays} events={events} />}
+      {hit && (
+        <Tip hit={hit} g={g} h={height} unit={unit} fmt={fmt} overlays={overlays} events={events} />
+      )}
     </div>
   );
 }

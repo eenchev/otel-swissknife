@@ -1,10 +1,12 @@
-// The rate chart of a signal: items per second with errors and drops on
-// the same scale, event marks, and the key numbers next to it.
+// The rate chart of a signal, made for the view under it: items with
+// errors and drops (Items), requests with refusals (Requests), bytes
+// (Breakdown) or profiles (Functions). Each has event marks and the key
+// numbers of its view next to it.
 import type { JSX } from "preact";
 
 import { TimeChart, type Overlay } from "../components/chart";
 import { api } from "../lib/api";
-import { fmtMs, fmtNum } from "../lib/format";
+import { fmtBytes, fmtMs, fmtNum } from "../lib/format";
 import type { DestFailed, HistoryPoint, Signal, SignalDetail } from "../lib/types";
 
 // ERROR_NOTE tells what an error item is; metrics and profiles have none.
@@ -106,10 +108,174 @@ function clock(t: number | null): string {
   return t === null ? "no traffic" : new Date(t * 1000).toLocaleTimeString([], { hour12: false });
 }
 
-function Legend(props: { noun: string; overlays: Overlay[] }): JSX.Element {
+// Totals are the sums of the complete seconds of the window.
+interface Totals {
+  items: number;
+  requests: number;
+  bytes: number;
+}
+
+function totalsOf(history: HistoryPoint[]): Totals {
+  const t: Totals = { items: 0, requests: 0, bytes: 0 };
+  for (const p of history.slice(0, -1)) {
+    t.items += p.items;
+    t.requests += p.requests;
+    t.bytes += p.bytes;
+  }
+  return t;
+}
+
+/** peakOf is the highest complete second of one value, and its time. */
+export function peakOf(
+  history: HistoryPoint[],
+  value: (p: HistoryPoint) => number,
+): { peak: number; peakAt: number | null } {
+  let peak = 0;
+  let peakAt: number | null = null;
+  for (const p of history.slice(0, -1)) {
+    if (value(p) > peak) {
+      peak = value(p);
+      peakAt = p.t;
+    }
+  }
+  return { peak, peakAt };
+}
+
+// per is a / b, or null when b is 0.
+const per = (a: number, b: number): number | null => (b ? a / b : null);
+
+/** ChartView is what the chart of one view shows. */
+export interface ChartView {
+  title: string; // what the chart is about
+  line: string; // the name of the main line
+  value: (p: HistoryPoint) => number;
+  fmt?: (v: number) => string;
+  overlays: Overlay[];
+  stats: JSX.Element;
+}
+
+const rejected: Overlay = { name: "rejected/s", value: (p) => p.rejected, cls: "bad" };
+const bytesFmt = (v: number): string => fmtBytes(v);
+
+function itemsView(signal: Signal, d: SignalDetail): ChartView {
+  const noun = d.item_noun;
+  const st = rateStats(signal, d.history);
+  return {
+    title: noun,
+    line: noun + "/s",
+    value: (p) => p.items,
+    overlays: overlaysOf(signal),
+    stats: (
+      <>
+        <Stat label={noun + "/s now"} value={fmtNum(d.items_per_sec)} sub="10 s average" />
+        <Stat label="peak/s" value={fmtNum(st.peak)} sub={clock(st.peakAt)} />
+        {ERROR_NOTE[signal] && (
+          <Stat label="error %" value={fmtPct(st.errorPct)} sub={ERROR_NOTE[signal]} />
+        )}
+        <FailedStat dests={d.destinations ?? []} />
+      </>
+    ),
+  };
+}
+
+function requestsView(d: SignalDetail): ChartView {
+  const st = peakOf(d.history, (p) => p.requests);
+  const t = totalsOf(d.history);
+  return {
+    title: "requests",
+    line: "requests/s",
+    value: (p) => p.requests,
+    overlays: [rejected],
+    stats: (
+      <>
+        <Stat label="requests/s now" value={fmtNum(d.requests_per_sec)} sub="10 s average" />
+        <Stat label="peak/s" value={fmtNum(st.peak)} sub={clock(st.peakAt)} />
+        <Stat
+          label={d.item_noun + "/request"}
+          value={fmtNum(per(t.items, t.requests))}
+          sub="average of the window"
+        />
+        <Stat label="p95 latency" value={fmtMs(d.latency_p95_ms)} sub="send to destinations" />
+        <FailedStat dests={d.destinations ?? []} />
+      </>
+    ),
+  };
+}
+
+function bytesView(d: SignalDetail): ChartView {
+  const st = peakOf(d.history, (p) => p.bytes);
+  const t = totalsOf(d.history);
+  const size = (v: number | null): string => (v === null ? "–" : fmtBytes(Math.round(v)));
+  return {
+    title: "throughput",
+    line: "bytes/s",
+    value: (p) => p.bytes,
+    fmt: bytesFmt,
+    overlays: [],
+    stats: (
+      <>
+        <Stat label="throughput now" value={fmtBytes(d.bytes_per_sec) + "/s"} sub="uncompressed" />
+        <Stat label="peak/s" value={fmtBytes(st.peak)} sub={clock(st.peakAt)} />
+        <Stat
+          label={"size per " + singular(d.item_noun)}
+          value={size(per(t.bytes, t.items))}
+          sub="average of the window"
+        />
+        <Stat
+          label="size per request"
+          value={size(per(t.bytes, t.requests))}
+          sub="average of the window"
+        />
+      </>
+    ),
+  };
+}
+
+function profilesView(d: SignalDetail): ChartView {
+  const noun = d.item_noun;
+  const t = totalsOf(d.history);
+  const st = peakOf(d.history, (p) => p.items);
+  return {
+    title: noun,
+    line: noun + "/s",
+    value: (p) => p.items,
+    overlays: [],
+    stats: (
+      <>
+        <Stat label={noun + "/s now"} value={fmtNum(d.items_per_sec)} sub="10 s average" />
+        <Stat label="peak/s" value={fmtNum(st.peak)} sub={clock(st.peakAt)} />
+        <Stat label={noun + " received"} value={fmtNum(t.items)} sub="in the window" />
+        <Stat label="requests" value={fmtNum(t.requests)} sub="in the window" />
+      </>
+    ),
+  };
+}
+
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+// singular is the noun of one item: "spans" is "span", "data points" is "data point".
+export function singular(noun: string): string {
+  return noun.endsWith("s") ? noun.slice(0, -1) : noun;
+}
+
+/** chartView is the chart of one view of the signal page. */
+export function chartView(view: string, signal: Signal, d: SignalDetail): ChartView {
+  switch (view) {
+    case "requests":
+      return requestsView(d);
+    case "breakdown":
+      return bytesView(d);
+    case "functions":
+      return profilesView(d);
+    default:
+      return itemsView(signal, d);
+  }
+}
+
+function Legend(props: { line: string; overlays: Overlay[] }): JSX.Element {
   return (
     <div class="legend" aria-label="legend">
-      <span class="key">{props.noun}/s</span>
+      <span class="key">{props.line}</span>
       {props.overlays.map((o) => (
         <span key={o.name} class={"key " + o.cls}>
           {o.name}
@@ -119,10 +285,10 @@ function Legend(props: { noun: string; overlays: Overlay[] }): JSX.Element {
   );
 }
 
-export function RateChart({ signal, d }: { signal: Signal; d: SignalDetail }): JSX.Element {
-  const noun = d.item_noun;
-  const overlays = overlaysOf(signal);
-  const st = rateStats(signal, d.history);
+export function RateChart(props: { signal: Signal; d: SignalDetail; view?: string }): JSX.Element {
+  const { signal, d } = props;
+  const v = chartView(props.view ?? "captures", signal, d);
+  const names = [v.line, ...v.overlays.map((o) => o.name)].join(", ");
   const reset = async (): Promise<void> => {
     if (confirm("Reset all counters for " + signal + "?")) {
       await api(`/stats/${signal}/reset`, { method: "POST" });
@@ -131,9 +297,9 @@ export function RateChart({ signal, d }: { signal: Signal; d: SignalDetail }): J
   return (
     <div class="card">
       <div class="head">
-        <h3>Last 5 minutes</h3>
+        <h3>{capital(v.title)}, last 5 minutes</h3>
         <div class="inline">
-          <Legend noun={noun} overlays={overlays} />
+          <Legend line={v.line} overlays={v.overlays} />
           <button class="ghost small" onClick={() => void reset()}>
             Reset counters
           </button>
@@ -142,21 +308,14 @@ export function RateChart({ signal, d }: { signal: Signal; d: SignalDetail }): J
       <div class="rate-chart">
         <TimeChart
           points={d.history}
-          value={(p: HistoryPoint) => p.items}
-          unit={noun + "/s"}
-          overlays={overlays}
+          value={v.value}
+          fmt={v.fmt}
+          unit={v.line}
+          overlays={v.overlays}
           events={d.events}
-          label={noun + ", errors and drops per second over the last 5 minutes"}
+          label={names + " over the last 5 minutes"}
         />
-        <div class="stats">
-          <Stat label={noun + "/s now"} value={fmtNum(d.items_per_sec)} sub="10 s average" />
-          <Stat label="peak/s" value={fmtNum(st.peak)} sub={clock(st.peakAt)} />
-          <Stat label="p95 latency" value={fmtMs(d.latency_p95_ms)} sub="send to destinations" />
-          {ERROR_NOTE[signal] && (
-            <Stat label="error %" value={fmtPct(st.errorPct)} sub={ERROR_NOTE[signal]} />
-          )}
-          <FailedStat dests={d.destinations ?? []} />
-        </div>
+        <div class="stats">{v.stats}</div>
       </div>
     </div>
   );

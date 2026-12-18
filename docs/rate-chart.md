@@ -1,12 +1,23 @@
 # Rate chart
 
-Each signal page has one rate chart of the last 5 minutes. The chart shows the flow, the problems and the changes together.
+Each signal page has one rate chart of the last 5 minutes. The chart shows the flow, the problems and the changes together. The chart changes with the view below it, so that it shows the data of that view.
 
-## Lines
+## Chart of each view
+
+| View | Main line | Other lines | Key numbers |
+|---|---|---|---|
+| **Items**, **Insights** and the views of one signal | Items per second | `errors/s` (traces and logs), `dropped/s` | now, peak/s, error %, failed % |
+| **Requests** | `requests/s` | `rejected/s`: the requests that the proxy refused | requests/s now, peak/s, items per request, p95 latency, failed % |
+| **Breakdown** | `bytes/s` (uncompressed) | None | throughput now, peak/s, size per item, size per request |
+| **Functions** (profiles) | `profiles/s` | None | profiles/s now, peak/s, profiles received, requests |
+
+The title of the chart tells what the chart shows, for example **Requests, last 5 minutes**.
+
+## Lines of the Items view
 
 | Line | Color | Contents |
 |---|---|---|
-| Items per second | Blue, with area | The spans, data points, log records or samples that the proxy received |
+| Items per second | Blue, with area | The spans, data points, log records or profiles that the proxy received |
 | `errors/s` | Red | The error items: spans with status ERROR, or log records with severity ERROR or higher. Only traces and logs have this line. |
 | `dropped/s` | Orange | The items that a destination failed or rejected (also partial success), plus the requests that the proxy refused. Each destination counts its own items: when two destinations fail the same item, the item counts two times. The **failed %** number divides by the sends, so it stays at 100% or less. |
 
@@ -27,13 +38,14 @@ The destination marks show on the charts of the signals of that destination. The
 
 ## Key numbers
 
-The column on the right of the chart shows:
+The column on the right of the chart shows the numbers of the view (see the table above):
 
-- **now**: the items per second, as an average of the last 10 seconds.
-- **peak/s**: the highest second of the window, with its time.
-- **p95 latency**: the 95th percentile of the send latency to all destinations in the window. The value is an estimate from latency buckets.
+- **now**: the value per second, as an average of the last 10 seconds.
+- **peak/s**: the highest second of the main line in the window, with its time.
+- **items per request**, **size per item**, **size per request**: averages of the complete seconds of the window.
+- **p95 latency** (Requests): the 95th percentile of the send latency to all destinations in the window. The value is an estimate from latency buckets.
 - **error %** (traces and logs): the error items as a percentage of all items in the window.
-- **failed %**: the items that the destinations failed or rejected, as a percentage of all items sent to the destinations in the window. Each destination counts its own sends, so the total is never more than 100%. When the signal goes to two or more destinations, a line for each destination shows its own failed %. Move the pointer on a line to see the item counts.
+- **failed %** (Items and Requests): the items that the destinations failed or rejected, as a percentage of all items sent to the destinations in the window. Each destination counts its own sends, so the total is never more than 100%. When the signal goes to two or more destinations, a line for each destination shows its own failed %. Move the pointer on a line to see the item counts.
 
 On a narrow screen, the numbers go below the chart.
 
