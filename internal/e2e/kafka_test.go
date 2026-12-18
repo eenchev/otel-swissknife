@@ -18,6 +18,10 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 )
 
+// kafkaWait is the wait for a consumer: the join of a consumer group can
+// take more than 5 s on a busy CI runner with -race.
+const kafkaWait = 20 * time.Second
+
 func fakeKafka(t *testing.T) []string {
 	t.Helper()
 	c, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.AllowAutoTopicCreation())
@@ -51,7 +55,7 @@ func TestKafkaRoundTrip(t *testing.T) {
 			if _, err := exportTraces(t, producer.grpcAddr, sampleTraces(), "x-tenant", "acme"); err != nil {
 				t.Fatal(err)
 			}
-			eventually(t, "spans consumed from Kafka", func() bool {
+			eventuallyWithin(t, kafkaWait, "spans consumed from Kafka", func() bool {
 				return consumer.p.Stats.Get(model.Traces).Summary().Items == 2
 			})
 			eventually(t, "the request log", func() bool { return len(consumer.p.Requests[model.Traces].Recent(1)) == 1 })
@@ -92,7 +96,7 @@ func TestKafkaBadMessage(t *testing.T) {
 	if err := consumer.recv.ApplyKafka(rc); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "rejected message", func() bool {
+	eventuallyWithin(t, kafkaWait, "rejected message", func() bool {
 		return consumer.p.Stats.Get(model.Logs).Summary().Rejected == 1
 	})
 }
