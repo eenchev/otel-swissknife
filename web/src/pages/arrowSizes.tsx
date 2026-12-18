@@ -2,7 +2,7 @@
 import type { JSX } from "preact";
 
 import { Help } from "../components/popover";
-import { ErrorBanner, Loading } from "../components/ui";
+import { ErrorBanner, HeadAction, Loading } from "../components/ui";
 import { api } from "../lib/api";
 import type { ArrowReport, ArrowSizeRow, ArrowStreams } from "../lib/arrowTypes";
 import { fmtBytes, fmtNum } from "../lib/format";
@@ -77,9 +77,7 @@ export function ArrowSizes(props: { signal: Signal; live: boolean }): JSX.Elemen
             long streams.
           </Help>
         </h3>
-        <button class="ghost small" onClick={() => void clear()}>
-          Clear
-        </button>
+        <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
       </div>
       {rep.rows.length === 0 ? (
         <div class="empty">

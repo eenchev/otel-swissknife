@@ -247,3 +247,89 @@ export function CopyButton({ text }: { text: string }): JSX.Element {
     </button>
   );
 }
+
+// The icons of the panel corner actions, in the 16 px line style of the app.
+const actIcons = {
+  reset: (
+    <>
+      <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9" />
+      <path d="M2.5 2.5v3h3" />
+    </>
+  ),
+  clear: <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />,
+  manage: (
+    <>
+      <path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6" />
+      <circle cx="10" cy="5" r="1.5" />
+      <circle cx="6" cy="11" r="1.5" />
+    </>
+  ),
+  close: <path d="M4 4l8 8M12 4l-8 8" />,
+  add: <path d="M8 3v10M3 8h10" />,
+  import: <path d="M8 10V2.5M5 5.5l3-3 3 3M2.5 10v3h11v-3" />,
+};
+
+/** ActIcon is one icon of the panel corner actions. */
+export function ActIcon({
+  name,
+  size,
+}: {
+  name: keyof typeof actIcons;
+  size: number;
+}): JSX.Element {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width={1.5}
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      {actIcons[name]}
+    </svg>
+  );
+}
+
+/**
+ * HeadAction is a quiet action in the corner of a panel: a grey icon and a
+ * short label. With href it is a link, else a button.
+ */
+export function HeadAction(props: {
+  icon: "reset" | "clear" | "manage" | "add";
+  label: string;
+  title?: string;
+  href?: string;
+  onClick?: () => void;
+}): JSX.Element {
+  const body = (
+    <>
+      <ActIcon name={props.icon} size={14} />
+      <span>{props.label}</span>
+    </>
+  );
+  if (props.href) {
+    return (
+      <a class="head-act" href={props.href} title={props.title}>
+        {body}
+      </a>
+    );
+  }
+  return (
+    <button class="head-act" title={props.title} onClick={props.onClick}>
+      {body}
+    </button>
+  );
+}
+
+/** CloseButton is the ✕ in the corner of a panel that closes it. */
+export function CloseButton({ onClick }: { onClick: () => void }): JSX.Element {
+  return (
+    <button class="head-act icon" aria-label="Close" title="Close" onClick={onClick}>
+      <ActIcon name="close" size={16} />
+    </button>
+  );
+}

@@ -2,7 +2,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import { Check, ErrorBanner } from "../components/ui";
+import { Check, CloseButton, ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
 import { cleanRules, cleanSampling, needsValue } from "../lib/filters";
 import { inputValue } from "../lib/hooks";
@@ -236,9 +236,7 @@ export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.
         <h3>
           {spec ? "Edit capture" : "New capture filter"} · {signal}
         </h3>
-        <button class="ghost" onClick={onClose}>
-          Close
-        </button>
+        <CloseButton onClick={onClose} />
       </div>
       <datalist id="osk-fields">
         {fields.map((f) => (
