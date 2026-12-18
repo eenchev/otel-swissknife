@@ -1,13 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { SEED_LOADS } from "../src/seed";
+import { SEED_LOADS, WAVE_STEP_S, waveLoads, waveRate } from "../src/seed";
 
 describe("SEED_LOADS", () => {
-  it("has one long run per signal", () => {
+  it("has one short run per signal", () => {
     expect(SEED_LOADS.map((l) => l.signal).sort()).toEqual(["logs", "metrics", "profiles", "traces"]);
     for (const l of SEED_LOADS) {
-      expect(l.duration_s).toBeGreaterThanOrEqual(3600);
+      expect(l.duration_s).toBeLessThan(WAVE_STEP_S);
       expect(l.route).toBe("proxy");
     }
+  });
+
+  it("changes the rates in waves with bursts, and repeats each loop", () => {
+    const steps = Array.from({ length: 30 }, (_, i) => i);
+    for (const signal of ["traces", "logs", "metrics", "profiles"]) {
+      const rates = steps.map((s) => waveLoads(s).find((l) => l.signal === signal)!.rate);
+      expect(Math.min(...rates)).toBeGreaterThan(0);
+      expect(Math.max(...rates)).toBeGreaterThan(2 * Math.min(...rates));
+    }
+    expect(waveRate(4, 0, 30)).toBe(waveRate(4, 0, 0));
+    expect(waveRate(4, 0, 0)).toBeGreaterThan(waveRate(4, 0, 1));
   });
 
   it("sends OTLP/JSON with the top-level list of its signal", () => {

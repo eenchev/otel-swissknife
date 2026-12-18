@@ -59,12 +59,13 @@ export function ItemFlame(props: { capture: string; seq: number; initial?: Mode 
     false,
   );
   const root = useMemo(() => buildTree(ans?.frames ?? []), [ans]);
-  if (!ans) {
-    return err ? <ErrorBanner text={err} /> : <Loading />;
-  }
-  return (
-    <div style={{ marginTop: "10px" }}>
+  let body: JSX.Element;
+  if (ans) {
+    body = (
       <ProfileView root={root} sampleType={ans.sample_type} initial={props.initial ?? "flame"} />
-    </div>
-  );
+    );
+  } else {
+    body = err ? <ErrorBanner text={err} /> : <Loading />;
+  }
+  return <div style={{ marginTop: "10px" }}>{body}</div>;
 }
