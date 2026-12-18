@@ -1,13 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 9 62 50" width="62" height="50" role="img" aria-label="otel-swissknife">
-  <title>otel-swissknife</title>
-  <desc>A pocket knife with three tools fanned open from one end, with an arrow out of the other end: the telemetry is exported.</desc>
-  <g fill="none" stroke="#768390" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M56 45h16m-5-5 5 5-5 5"/>
-    <rect x="18" y="40" width="34" height="10" rx="5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="OTEL SwissKnife">
+  <title>OTEL SwissKnife</title>
+  <desc>A pocket knife with three tools open from one end: a blade, a screwdriver and an awl. Each tool is shorter than the handle.</desc>
+  <defs>
+    <!-- One shape per tool, in local units along +x from the pivot. -->
+    <path id="awl" d="M0-3H9L30 0 9 3H0A3 3 0 0 1 0-3Z" transform="translate(11 46) rotate(-18)"/>
+    <path id="driver" d="M0-3.25H30L33-1.6V1.6L30 3.25H0A3.25 3.25 0 0 1 0-3.25Z" transform="translate(11 46) rotate(-44)"/>
+    <path id="blade" d="M0-4.5H25.8Q34.2-4.5 38-1.8 29.6 4.5 19 4.5H0A4.5 4.5 0 0 1 0-4.5Z" transform="translate(11 46) rotate(-70)"/>
+    <!-- Each mask cuts a thin gap around the shapes in front. -->
+    <g id="gap-blade" fill="#000" stroke="#000" stroke-width="5.2" stroke-linejoin="round"><use href="#blade"/></g>
+    <g id="gap-driver" fill="#000" stroke="#000" stroke-width="5.2" stroke-linejoin="round"><use href="#driver"/></g>
+    <g id="gap-awl" fill="#000" stroke="#000" stroke-width="5.2" stroke-linejoin="round"><use href="#awl"/></g>
+    <mask id="m-handle" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><use href="#gap-awl"/><use href="#gap-driver"/><use href="#gap-blade"/></mask>
+    <mask id="m-awl" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><use href="#gap-driver"/><use href="#gap-blade"/></mask>
+    <mask id="m-driver" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><use href="#gap-blade"/></mask>
+  </defs>
+  <rect x="4" y="39.5" width="56" height="13" rx="6.5" fill="#768390" mask="url(#m-handle)"/>
+  <g fill="#e0823d">
+    <use href="#awl" mask="url(#m-awl)"/>
+    <use href="#driver" mask="url(#m-driver)"/>
+    <use href="#blade"/>
   </g>
-  <g fill="none" stroke="#e0823d" stroke-width="4" stroke-linecap="round">
-    <path d="M23 35L48.2 28.7"/>
-    <path d="M23 35L38.8 19.7"/>
-    <path d="M23 35L28 17.7"/>
-  </g>
+  <circle cx="11" cy="46" r="2.4" fill="#768390"/>
 </svg>
