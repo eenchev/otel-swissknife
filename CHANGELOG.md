@@ -7,6 +7,12 @@ sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 
 ## Unreleased
 
+### Fixed
+
+- A dropdown near the bottom of the window opens its list above it. Before,
+  the list was off screen (for example the backend answer filter of the
+  item lists).
+
 ## chart 0.0.9
 
 ### What changed for you
