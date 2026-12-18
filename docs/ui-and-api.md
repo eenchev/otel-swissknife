@@ -39,6 +39,8 @@ Command palette: press **⌘K** on a Mac, or **Ctrl+K** on Linux and Windows. Ty
 
 A panel has one primary action. The other actions are in its **⋯** menu, for example Pause, Clear, Export JSONL, Export bundle, Edit & resend all, Replay and Delete of a capture.
 
+The actions in the top-right corner of a panel, for example Reset, Clear, Manage, Import bundle and New capture filter, have a grey icon and a short label. They have no border. They get a background when you move the pointer on them. The **✕** button closes a form or a result panel.
+
 The UI uses hash routes (for example `/#/traces?tab=insights&lens=checks`). Thus you can share a link to a page, and the back button goes to the last view. The old tab links, such as `?tab=pii`, open their lens. When the next signal does not have the view, the UI shows **Items**.
 
 While the pointer is on the item list, the list does not refresh. Thus a click opens the row that you see.

@@ -1,7 +1,7 @@
 // Schema, semantic-convention and backend-limit issues seen in a signal's data.
 import type { JSX } from "preact";
 
-import { ErrorBanner, Loading, Pill } from "../components/ui";
+import { ErrorBanner, HeadAction, Loading, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { ago, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
@@ -71,9 +71,7 @@ export function Checks(props: { signal: Signal; live: boolean }): JSX.Element {
             Schema, semantic-convention & limit checks · {fmtNum(rep.checked)} items checked
             {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} more not listed`}
           </h3>
-          <button class="ghost small" onClick={() => void clear()}>
-            Clear
-          </button>
+          <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
         </div>
         {rep.issues.length === 0 ? (
           <div class="empty">No issues found.</div>

@@ -4,7 +4,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { ErrorBanner } from "../components/ui";
+import { ActIcon, ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
 import { fmtTime } from "../lib/format";
 import type { CaptureInfo, Imported } from "../lib/types";
@@ -49,8 +49,9 @@ export function ImportBundle(props: {
     }
   };
   return (
-    <label class="btn" title="Show the items of a bundle file again, as a new paused capture">
-      Import bundle
+    <label class="head-act" title="Show the items of a bundle file again, as a new paused capture">
+      <ActIcon name="import" size={14} />
+      <span>Import bundle</span>
       <input
         type="file"
         accept=".json,application/json"

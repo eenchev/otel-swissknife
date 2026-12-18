@@ -1,7 +1,7 @@
 // The recent batches of a destination, with the backend's answer to each.
 import type { JSX } from "preact";
 
-import { ErrorBanner, Loading, Pill } from "../components/ui";
+import { CloseButton, ErrorBanner, Loading, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtBytes } from "../lib/format";
 import { usePoll } from "../lib/hooks";
@@ -45,9 +45,7 @@ export function DestBatches(props: { name: string; onClose: () => void }): JSX.E
     <div class="card flush">
       <div class="head">
         <h3>Recent batches of {props.name}</h3>
-        <button class="ghost" onClick={props.onClose}>
-          Close
-        </button>
+        <CloseButton onClick={props.onClose} />
       </div>
       <ErrorBanner text={err} />
       {!data && !err && <Loading />}

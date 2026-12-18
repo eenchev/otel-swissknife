@@ -4,7 +4,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
-import { Check, ErrorBanner, Pill } from "../components/ui";
+import { Check, CloseButton, ErrorBanner, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
@@ -194,7 +194,7 @@ export function ReplayPanel({
             not captured again.
           </Help>
         </h3>
-        <button onClick={onClose}>Close</button>
+        <CloseButton onClick={onClose} />
       </div>
       <SpecFields s={s} set={set} dests={dests?.destinations ?? []} stored={!!capture.persist} />
       <ErrorBanner text={err} />

@@ -582,6 +582,30 @@ button.primary:hover {
 button.danger {
   color: var(--bad);
 }
+/* A panel corner action: a grey icon and a short label, a background on hover. */
+.head-act {
+  border-color: transparent;
+  background: transparent;
+  font-size: var(--fs-sm);
+  padding: 3px 8px;
+  gap: 5px;
+  color: var(--text-secondary);
+}
+a.head-act,
+label.head-act {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.head-act:hover {
+  background: var(--surface-2);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.head-act.icon {
+  padding: 4px;
+}
 /* A ghost button is a quiet action: accent text, a background on hover. */
 button.ghost {
   border-color: transparent;
@@ -1887,12 +1911,10 @@ tr.spacer td {
   .sidebar a,
   .lens-list a,
   .signal-chips a,
-  .card > .head a,
   header.top .brand {
     min-height: 40px;
   }
-  a.btn,
-  .card > .head a {
+  a.btn {
     display: inline-flex;
     align-items: center;
   }
@@ -1988,11 +2010,6 @@ tr.spacer td {
   /* The last tile of an odd count fills its row. */
   .tiles > .tile:last-child:nth-child(odd) {
     grid-column: 1 / -1;
-  }
-  /* A link button that wraps below a card title starts at its left edge. */
-  .card > .head .ghost.small,
-  .card > .head > .ghost {
-    padding-left: 0;
   }
   /* The help of a self-metric group goes below its name. */
   label.group-row {
