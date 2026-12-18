@@ -20,7 +20,7 @@ describe("Sidebar", () => {
     expect(screen.getByText("Insights").getAttribute("aria-current")).toBe("page");
     expect(screen.getByText("Span metrics").getAttribute("href")).toBe("#/traces?tab=spanmetrics");
     expect(screen.queryByText("Agents")).toBeNull();
-    expect(screen.getByText("Send").getAttribute("href")).toBe("#/composer");
+    expect(screen.getByText("Send").getAttribute("href")).toBe("#/composer?signal=traces");
   });
 
   it("shows the views of the signal", () => {

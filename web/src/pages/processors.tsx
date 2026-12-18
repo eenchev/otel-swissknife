@@ -19,6 +19,7 @@ interface StepProps {
   p: Processor;
   status?: StepStatus;
   contexts: string[];
+  lockSignal?: boolean; // shows the signal, but it cannot change
   onChange: (p: Processor) => void;
   onMove: (d: number) => void;
   onDelete: () => void;
@@ -116,6 +117,7 @@ export function StepCard(props: StepProps): JSX.Element {
           Signal
           <select
             value={p.signal}
+            disabled={props.lockSignal}
             onChange={(e) => {
               onChange({ ...p, signal: inputValue(e) as Signal, context: undefined });
             }}

@@ -33,7 +33,9 @@ The demo is a recording of the newest stable release. It has no backend.
    same time, each in its own tab. On each page it opens each tab, and
    clicks the buttons that only calculate a result (for example Compare
    and Preview). It records the API requests of the UI. It blocks all other
-   writes, so the recording does not change the proxy.
+   writes, so the recording does not change the proxy. It also adds the
+   Composer templates of all signals, thus the **Send** page of each signal
+   shows its templates.
 4. The recorder gets the answer of each request 30 times, one time each
    2 seconds (a frame). It sends all requests of a frame at the same time. It also gets each trace that the lists show.
    It replaces the times in the answers with tokens relative to the

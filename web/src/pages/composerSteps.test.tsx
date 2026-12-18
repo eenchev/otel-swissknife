@@ -29,7 +29,7 @@ describe("ComposerSteps", () => {
 
   it("adds steps and copies the live steps", async () => {
     const set = vi.fn<(s: Processor[]) => void>();
-    render(<ComposerSteps steps={[]} setSteps={set} signal="logs" direct={true} />);
+    render(<ComposerSteps steps={[]} setSteps={set} signal="traces" direct={true} />);
     const copy = await screen.findByText("Copy the live steps");
     await vi.waitFor(() => {
       expect(copy).not.toHaveProperty("disabled", true);
@@ -38,8 +38,26 @@ describe("ComposerSteps", () => {
     expect(set).toHaveBeenLastCalledWith([expect.objectContaining({ name: "drop-health" })]);
     fireEvent.click(screen.getByText("+ Transform"));
     expect(set).toHaveBeenLastCalledWith([
-      { name: "transform-1", type: "transform", signal: "logs", statements: [] },
+      { name: "transform-1", type: "transform", signal: "traces", statements: [] },
     ]);
+  });
+
+  it("copies only the live steps of its signal and locks the signal", async () => {
+    const set = vi.fn<(s: Processor[]) => void>();
+    const { rerender } = render(
+      <ComposerSteps steps={[]} setSteps={set} signal="logs" direct={true} />,
+    );
+    await screen.findByText(/The logs steps/);
+    expect(screen.getByText("Copy the live steps")).toHaveProperty("disabled", true);
+    const steps: Processor[] = [{ name: "a", type: "filter", signal: "logs", conditions: [] }];
+    rerender(<ComposerSteps steps={steps} setSteps={set} signal="logs" direct={true} />);
+    expect(await screen.findByDisplayValue("Logs")).toHaveProperty("disabled", true);
+  });
+
+  it("has no steps for profiles", async () => {
+    render(<ComposerSteps steps={[]} setSteps={vi.fn()} signal="profiles" direct={true} />);
+    await screen.findByText("The profiles signal has no OTTL steps.");
+    expect(screen.getByText("+ Filter")).toHaveProperty("disabled", true);
   });
 
   it("edits, moves and removes steps", async () => {

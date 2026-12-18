@@ -20,7 +20,7 @@ export async function openInComposer(source: FromCapture | ComposeLoad): Promise
   try {
     const res = "otlp" in source ? source : await fromCapture(source);
     sessionStorage.setItem(LOAD_KEY, JSON.stringify({ signal: res.signal, otlp: res.otlp }));
-    location.hash = "#/composer";
+    location.hash = "#/composer?signal=" + res.signal;
   } catch (e) {
     alert(message(e));
   }
