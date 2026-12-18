@@ -287,11 +287,12 @@ export function ItemBrowser(props: {
           <div class="inline">
             <span class="hint">
               {page ? `${String(items.length)} shown of ${String(page.total)} kept` : ""}
-              {frozen ? " · paused while the pointer is on the list" : ""}
             </span>
             <Check checked={follow} onChange={setFollow}>
               auto-refresh
             </Check>
+            {/* After the checkbox, so the checkbox does not move when it shows. */}
+            {frozen && <span class="hint">paused while the pointer is on the list</span>}
           </div>
         </div>
         <SelectionBar capture={capture} items={items} picked={picked} clear={clearPicked} />
