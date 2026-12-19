@@ -117,3 +117,29 @@ export function inputValue(e: Event): string {
 export function inputChecked(e: Event): boolean {
   return (e.currentTarget as HTMLInputElement).checked;
 }
+
+const NARROW = "(max-width: 760px)";
+
+function narrowQuery(): MediaQueryList | null {
+  return typeof matchMedia === "function" ? matchMedia(NARROW) : null;
+}
+
+// useNarrow is true on phone widths (the CSS breakpoint of 760px). It
+// follows changes of the window size.
+export function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => narrowQuery()?.matches ?? false);
+  useEffect(() => {
+    const mq = narrowQuery();
+    if (!mq) {
+      return;
+    }
+    const on = (): void => {
+      setNarrow(mq.matches);
+    };
+    mq.addEventListener("change", on);
+    return () => {
+      mq.removeEventListener("change", on);
+    };
+  }, []);
+  return narrow;
+}

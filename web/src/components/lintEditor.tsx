@@ -2,9 +2,10 @@
 // deprecated syntax, with the message on hover and a list below. With a
 // lang it also colors the syntax and has a Format button (Shift+Alt+F).
 import type { ComponentChildren, JSX } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { formatCode } from "../lib/codeFormat";
 import type { Lang } from "../lib/highlight";
+import { useNarrow } from "../lib/hooks";
 import { CodeLines } from "./code";
 import { CopyButton } from "./ui";
 
@@ -194,6 +195,26 @@ function TipBox({ tip }: { tip: Tip }): JSX.Element {
   );
 }
 
+// fit sets the height of a textarea to its text, or clears it.
+function fit(t: HTMLTextAreaElement, grow: boolean): void {
+  t.style.height = "";
+  if (grow) {
+    t.style.height = `${String(t.scrollHeight + 2)}px`;
+  }
+}
+
+// useFit makes the editor grow with its text on a phone, where the lines
+// wrap: no inner scroll and no resize handle. It returns true there.
+function useFit(ta: { current: HTMLTextAreaElement | null }, value: string): boolean {
+  const narrow = useNarrow();
+  useLayoutEffect(() => {
+    if (ta.current) {
+      fit(ta.current, narrow);
+    }
+  }, [ta, narrow, value]);
+  return narrow;
+}
+
 export function LintEditor(props: {
   value: string;
   onInput: (v: string) => void;
@@ -210,6 +231,7 @@ export function LintEditor(props: {
   const { lang } = props;
   const [fmtErr, format] = useFormat(lang, props.value, props.onInput);
   const ta = useRef<HTMLTextAreaElement>(null);
+  const narrow = useFit(ta, props.value);
   const [scroll, setScroll] = useState({ top: 0, left: 0 });
   const [tip, setTip] = useState<Tip | null>(null);
   const hover = (e: MouseEvent): void => {
@@ -225,13 +247,15 @@ export function LintEditor(props: {
   };
   return (
     <div class="stack">
-      <div class={lang ? "lint-editor code-editor" : "lint-editor"}>
+      <div
+        class={["lint-editor", lang && "code-editor", narrow && "wrap"].filter(Boolean).join(" ")}
+      >
         {lang && <CodeLines lang={lang} text={props.value} top={scroll.top} left={scroll.left} />}
         <textarea
           ref={ta}
           class="mono"
           aria-label={props.label}
-          wrap="off"
+          wrap={narrow ? "soft" : "off"}
           spellcheck={false}
           placeholder={props.placeholder}
           rows={props.rows ?? Math.max(4, props.value.split("\n").length + 1)}
