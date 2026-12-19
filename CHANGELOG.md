@@ -8,6 +8,13 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+### What changed for you
+
+- New OTLP conformance suite. CI tests each receiver transport, payload
+  form, compression and signal, the refused requests, partial success and
+  retries. It also sends data through real Collectors of several versions.
+  The support matrix is in [docs/conformance.md](docs/conformance.md).
+
 ## chart 0.1.4
 
 ### What changed for you

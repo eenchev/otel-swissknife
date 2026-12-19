@@ -49,6 +49,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [OpAMP agents](opamp.md) | optional OpAMP server: the agent list, health, effective config, remote config and restart |
 | [OTel Arrow](arrow.md) | optional OTel Arrow receiver and Arrow destination, Arrow and OTLP sizes side by side |
 | [Public demo](demo.md) | the recorded demo on Cloudflare: how it is recorded, served and deployed |
+| [OTLP conformance tests](conformance.md) | the support matrix of transports, payloads, compression and signals, tested in CI, also against several Collector versions |
 | [Performance](performance.md) | big item lists, pages that load on first open, benchmarks in CI |
 | [Receiver authentication](receiver-auth.md) | bearer tokens, TLS and mTLS on the receivers, CORS on OTLP/HTTP |
 | [UI sign-in](ui-auth.md) | optional basic auth and OpenID Connect sign-in for the UI and the API |
