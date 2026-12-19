@@ -34,6 +34,7 @@ const PAGES: [string, string][] = [
   ["#/pipeline?stage=receivers", "Pipeline: receivers"],
   ["#/pipeline?stage=transforms", "Pipeline: transforms"],
   ["#/pipeline?stage=destinations", "Pipeline: destinations"],
+  ["#/pipeline?stage=simulate", "Pipeline: simulation"],
   ["#/agents", "Agents"],
   ["#/settings", "Settings"],
 ];
