@@ -31,6 +31,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/replay"
 	"github.com/eenchev/otel-swissknife/internal/selftel"
+	"github.com/eenchev/otel-swissknife/internal/semconv"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 	"github.com/eenchev/otel-swissknife/internal/ui"
@@ -271,8 +272,13 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 	}
 	file := config.NewFile(configPath)
 	file.SetAutosave(cfg.File.Autosave)
+	reg := &semconv.Store{}
+	if err := reg.Set(cfg.Contracts.Registry); err != nil {
+		return err
+	}
 	srv := &api.Server{
-		P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
+		Registry: reg,
+		P:        a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
 		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
 		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp,
 		File: file, ReloadEndpoint: cfg.File.Reload, SelfMetrics: selftel.NewGroups(cfg.SelfMetrics),

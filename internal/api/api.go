@@ -33,6 +33,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/replay"
 	"github.com/eenchev/otel-swissknife/internal/selftel"
+	"github.com/eenchev/otel-swissknife/internal/semconv"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
@@ -56,6 +57,8 @@ type Server struct {
 	MetricsPath string
 	// SelfMetrics are the self-metric groups that are on; nil has the defaults.
 	SelfMetrics *selftel.Groups
+	// Registry is the Weaver registry of the contract checks; nil has none.
+	Registry *semconv.Store
 	// Reload serves a config reload endpoint; nil disables it.
 	ReloadEndpoint *config.ReloadEndpoint
 	UI             fs.FS

@@ -241,7 +241,8 @@ func (s *Server) reload() error {
 	if err := s.P.SetSampling(cfg.Sampling); err != nil {
 		return badRequest(err)
 	}
-	if err := errors.Join(s.P.Clock.SetSettings(cfg.ClockSkew), s.P.Dups.SetSettings(cfg.Duplicates)); err != nil {
+	if err := errors.Join(s.Registry.Set(cfg.Contracts.Registry),
+		s.P.Clock.SetSettings(cfg.ClockSkew), s.P.Dups.SetSettings(cfg.Duplicates)); err != nil {
 		return badRequest(err)
 	}
 	if s.SelfMetrics != nil {

@@ -1,0 +1,61 @@
+package contract
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/eenchev/otel-swissknife/internal/semconv"
+)
+
+func TestRegistryExample(t *testing.T) {
+	c := example + "semconv.yaml"
+	in := []string{example + "fixtures/checkout-metrics.json", example + "fixtures/traces.json"}
+	code, out, errs := run(t, "", append([]string{"check", "-contract", c}, in...)...)
+	for _, want := range []string{
+		"FAIL  metrics follow the registry", "type attributes.checkout.items: has type string, want int",
+		`unit metric.unit: is "1", want "{order}"`, `enum attributes.checkout.payment.method: "crypto"`,
+		"PASS  spans follow the registry",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in\n%s%s", want, out, errs)
+		}
+	}
+	if code != ExitFail {
+		t.Errorf("exit %d", code)
+	}
+}
+
+func TestRegistryOptions(t *testing.T) {
+	const withPath = `rules: [{name: r, signal: traces, registry: {path: ./registry}}]`
+	const noPath = `rules: [{name: r, signal: traces, registry: {strict: true}}]`
+	if _, err := Parse([]byte(withPath)); err == nil || !strings.Contains(err.Error(), "not allowed") {
+		t.Errorf("a path in the API: %v", err)
+	}
+	if _, err := Parse([]byte(noPath)); err == nil || !strings.Contains(err.Error(), "contracts.registry") {
+		t.Errorf("no registry: %v", err)
+	}
+	reg, err := semconv.Load("../semconv/testdata/registry")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := ParseWith([]byte(noPath), Options{Registry: reg})
+	if err != nil || c.Rules[0].reg != reg {
+		t.Fatalf("proxy registry: %v", err)
+	}
+	res, err := Check(c, items())
+	if err != nil || res.Rules[0].Status != StatusSkip {
+		t.Errorf("result %+v %v", res, err)
+	}
+	two := `rules: [{name: a, signal: traces, registry: {path: ../semconv/testdata/registry}},
+  {name: b, signal: logs, registry: {paths: [../semconv/testdata/registry]}}]`
+	c, err = ParseWith([]byte(two), Options{Dir: "."})
+	if err != nil || c.Rules[0].reg != c.Rules[1].reg {
+		t.Errorf("shared registry: %v", err)
+	}
+	if _, err := ParseWith([]byte(`rules: [{signal: traces, registry: {path: /nope}}]`), Options{Dir: "."}); err == nil {
+		t.Error("missing registry: no error")
+	}
+	if err := (&Contract{Rules: []Rule{{Signal: "traces", Registry: &RegistryRule{}}}}).Validate(); err == nil {
+		t.Error("Validate without load: no error")
+	}
+}
