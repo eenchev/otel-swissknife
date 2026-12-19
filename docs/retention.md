@@ -22,5 +22,7 @@ capture:
 - When the proxy starts, it does not load items that are older than `max_age`.
 - The size is the size of the capture files on disk. The file of each capture has a small header, and the header is part of the size.
 - The caps apply to the files only. In memory, `limits.max_items` of each capture is the limit.
+- The proxy always keeps the metadata of each capture: its definition and its counters. It does not remove a capture to meet `max_size`. When the metadata alone is larger than `max_size`, the captures keep no items, and the proxy logs a warning at each save. Then increase `max_size`.
+- When the proxy reads a stored capture (a file or an S3 object), it reads at most `max_size` + 16 MiB. A larger capture is not loaded: the proxy logs a warning and loads the other captures. Thus a large or wrong object cannot fill the memory.
 
 The caps apply to all types of [store](storage.md): files, SQLite and S3-compatible buckets.

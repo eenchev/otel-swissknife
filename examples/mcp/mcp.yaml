@@ -2,6 +2,9 @@
 # Start: otel-swissknife-mcp --config examples/mcp/mcp.yaml
 listen: 0.0.0.0:8090
 path: /mcp
+# Accept only these names in the Host header (DNS rebinding). IP addresses
+# and loopback names are always accepted. See docs/security.md.
+allowed_hosts: [mcp.example.com]
 # true: only the read tools (no changes to the proxy).
 read_only: false
 # Choose the tools by name or group (docs/mcp.md, "Choose the tools").

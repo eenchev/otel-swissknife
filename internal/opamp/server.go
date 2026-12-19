@@ -19,6 +19,8 @@ import (
 	"github.com/open-telemetry/opamp-go/protobufs"
 	"github.com/open-telemetry/opamp-go/server"
 	"github.com/open-telemetry/opamp-go/server/types"
+
+	"github.com/eenchev/otel-swissknife/internal/hostguard"
 )
 
 // Errors of the management calls.
@@ -129,7 +131,7 @@ func (s *Server) Start(addr string, tc *tls.Config) error {
 	if err != nil {
 		return fmt.Errorf("opamp: %w", err)
 	}
-	if a, ok := ln.Addr().(*net.TCPAddr); ok && len(s.set.Tokens) == 0 && !a.IP.IsLoopback() {
+	if len(s.set.Tokens) == 0 && !hostguard.Loopback(ln.Addr().String()) {
 		slog.Warn("opamp: no opamp.tokens: each client that can connect can show as an agent and get its remote config")
 	}
 	if tc != nil {
@@ -138,7 +140,7 @@ func (s *Server) Start(addr string, tc *tls.Config) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/opamp", handler)
 	hs := &http.Server{
-		Handler: mux, ConnContext: connCtx,
+		Handler: hostguard.Wrap(mux, nil), ConnContext: connCtx,
 		ReadHeaderTimeout: headerTimeout, IdleTimeout: httpIdle, MaxHeaderBytes: maxHeaderBytes,
 	}
 	go func() {

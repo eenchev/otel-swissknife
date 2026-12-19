@@ -14,6 +14,8 @@ import (
 	"sync"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+
+	"github.com/eenchev/otel-swissknife/internal/hostguard"
 )
 
 // OAuth makes the MCP server an OAuth 2.1 resource server (MCP
@@ -36,7 +38,7 @@ const wellKnownPRM = "/.well-known/oauth-protected-resource"
 func (o *OAuth) validate() error {
 	for name, raw := range map[string]string{"issuer": o.Issuer, "resource": o.Resource} {
 		u, err := url.Parse(raw)
-		plain := u != nil && u.Scheme == "http" && loopbackHost(u.Hostname())
+		plain := u != nil && u.Scheme == "http" && hostguard.Loopback(u.Hostname())
 		if err != nil || u.Host == "" || u.Fragment != "" || (u.Scheme != "https" && !plain) {
 			return fmt.Errorf("auth.oauth.%s %q: want an https URL (http only on the loopback interface)", name, raw)
 		}

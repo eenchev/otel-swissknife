@@ -36,8 +36,8 @@ destinations:
 
 - With batching, the proxy keeps the requests for a destination and sends them together as one request.
 - The proxy sends a batch when it has `max_items` items (spans, data points or log records), or `max_bytes` bytes, or `timeout` after its first request.
-- When a request makes a batch larger than `max_bytes`, the proxy sends the batch first. The request starts a new batch.
-- The proxy does not split a request. A request that is larger than the limits goes alone in its batch.
+- When a request makes a batch larger than `max_items` or `max_bytes`, the proxy sends the batch first. The request starts a new batch. Thus a batch is never larger than the limits, except a batch of one large request.
+- The proxy does not split or drop a large request. A request that is larger than `max_items` or `max_bytes` goes alone in its batch, at once and without changes. If the backend refuses it (for example gRPC `RESOURCE_EXHAUSTED` or HTTP 413), the request fails as without batching. The recent batches show it as a batch with one request.
 - A batch has requests of one signal only.
 - A batch has only requests with the same values of the `forward_headers`. Thus the data of each tenant or token goes with its own headers.
 - The proxy joins the original protobuf bytes of the requests. It encodes the batch again only when a request has no original bytes (for example, after a transform).

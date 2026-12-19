@@ -119,3 +119,25 @@ func dirSize(t *testing.T, dir string) int64 {
 func flowReq() *flow.Request { return flow.NewRequest(model.Traces, "grpc", "", "", 0, 1) }
 
 func spanNamed(n string) *tracepb.Span { return testutil.Span(1, 1, 0, n, 0, 1, false) }
+
+// When the metadata alone is over max_size, the captures stay (with their
+// definition and counters), but they keep no items.
+func TestRetentionMetadataOverSize(t *testing.T) {
+	dir := t.TempDir()
+	m := NewManager(10, dir)
+	fill(t, m, "a", "a1", "a2")
+	m.SetRetention(0, 10) // 10 bytes: less than the metadata
+	if err := m.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if got := savedNames(t, dir, "a", 0); len(got) != 0 {
+		t.Errorf("items kept: %v", got)
+	}
+	m2 := NewManager(10, dir)
+	if err := m2.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m2.Session("a"); err != nil {
+		t.Errorf("the capture definition is gone: %v", err)
+	}
+}

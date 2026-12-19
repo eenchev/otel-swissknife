@@ -147,6 +147,7 @@ files that the chart mounts, never values.
 {{- $_ := set $auth "oauth" $oauth -}}
 {{- end -}}
 {{- $cfg := dict "listen" (printf "0.0.0.0:%v" $m.port) "path" $m.path "read_only" $m.readOnly "proxy" $proxy "auth" $auth "metrics" (dict "path" $m.metrics.path "disabled" $m.metrics.disabled) -}}
+{{- with $m.allowedHosts }}{{ $_ := set $cfg "allowed_hosts" . }}{{ end -}}
 {{- if or $m.tools.allow $m.tools.deny -}}
 {{- $_ := set $cfg "tools" (dict "allow" $m.tools.allow "deny" $m.tools.deny) -}}
 {{- end -}}

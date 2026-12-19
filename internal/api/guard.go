@@ -8,26 +8,30 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+
+	"github.com/eenchev/otel-swissknife/internal/hostguard"
 )
 
 // Protect wraps the UI and API handler with the browser guards:
 //   - DNS rebinding: on a loopback listener, the Host must be a loopback
-//     name or address, thus a web page on another domain that resolves to
-//     127.0.0.1 cannot read or change the proxy;
+//     name or an address, thus a web page on another domain that resolves
+//     to 127.0.0.1 cannot read or change the proxy. With allowedHosts
+//     (ui.allowed_hosts), other listeners accept only these names (and
+//     addresses);
 //   - cross-site requests: a browser request from another origin with a
 //     method that changes data (POST, PUT, DELETE) is refused (CSRF);
 //   - security headers, with a Content-Security-Policy that allows only
 //     the UI's own scripts.
 //
 // Clients that are not browsers (curl, the MCP server) are not changed.
-func Protect(next http.Handler, ui fs.FS) http.Handler {
+func Protect(next http.Handler, ui fs.FS, allowedHosts []string) http.Handler {
 	cop := http.NewCrossOriginProtection()
 	csp := contentPolicy(ui)
 	guarded := cop.Handler(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok &&
-			isLoopback(local.String()) && !isLoopback(r.Host) {
-			http.Error(w, "forbidden: the Host header is not a loopback name", http.StatusForbidden)
+		local, _ := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+		if !hostguard.Host(r.Host, local, allowedHosts) {
+			http.Error(w, "forbidden: the Host header is not allowed (DNS rebinding protection)", http.StatusForbidden)
 			return
 		}
 		h := w.Header()
@@ -37,21 +41,6 @@ func Protect(next http.Handler, ui fs.FS) http.Handler {
 		h.Set("Content-Security-Policy", csp)
 		guarded.ServeHTTP(w, r)
 	})
-}
-
-// isLoopback reports whether hostport ("host", "host:port" or "[::1]:port")
-// names the loopback interface.
-func isLoopback(hostport string) bool {
-	host := hostport
-	if h, _, err := net.SplitHostPort(hostport); err == nil {
-		host = h
-	}
-	host = strings.Trim(host, "[]")
-	if strings.EqualFold(host, "localhost") || strings.HasSuffix(strings.ToLower(host), ".localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
 }
 
 var inlineScript = regexp.MustCompile(`(?s)<script>(.*?)</script>`)

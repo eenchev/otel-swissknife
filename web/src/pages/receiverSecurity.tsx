@@ -21,7 +21,7 @@ export function securityText(r: ReceiverStatus): string {
 
 /** loopback reports whether an address only takes connections from this computer. */
 export function loopback(addr: string): boolean {
-  return /^(127\.|\[::1\]|localhost:)/.test(addr);
+  return /^(127\.|\[::1\]|\[::ffff:127\.|(?:[^:/]+\.)?localhost\.?(:|$))/i.test(addr);
 }
 
 /**
@@ -43,9 +43,15 @@ export function SecurityLine({ r, udp }: { r: ReceiverStatus; udp: boolean }): J
   const hint = udp
     ? "UDP has no authentication."
     : "Set tokens or tls.client_ca_file for this receiver in the config file.";
-  const who = loopback(r.address ?? r.config.listen)
-    ? "Only programs on this computer can reach this loopback address."
-    : "Anyone who can reach this port can send data.";
+  // A loopback address is no warning: only this computer can reach it.
+  if (loopback(r.address ?? r.config.listen)) {
+    return (
+      <div class="receiver-security set">
+        No authentication: only programs on this computer can reach this loopback address.
+      </div>
+    );
+  }
+  const who = "Anyone who can reach this port can send data.";
   return (
     <div class="receiver-security open" role="note">
       <strong>Unauthenticated.</strong> {who} {hint}

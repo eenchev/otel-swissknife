@@ -57,6 +57,7 @@ All fields are optional. The values below are the defaults. Every value can be a
 ```yaml
 listen: 127.0.0.1:8090     # the HTTP address
 path: /mcp                 # the MCP endpoint
+allowed_hosts: []          # host names for the Host header (see Security, "DNS rebinding")
 read_only: false           # true: no tools that change the proxy
 tools:                     # see "Choose the tools"
   allow: []                # keep only these tools or groups (empty: all)

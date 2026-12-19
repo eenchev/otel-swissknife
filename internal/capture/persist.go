@@ -145,6 +145,12 @@ func capSize(caps []storage.Capture, maxBytes int64) {
 	if total <= maxBytes {
 		return
 	}
+	if meta := total - itemBytes(caps); meta > maxBytes {
+		// The metadata stays: a capture definition is never removed to
+		// meet the cap. The captures then keep no items.
+		slog.Warn("the metadata of the persisted captures alone is over capture.retention.max_size: "+
+			"no items are saved", "metadata_bytes", meta, "max_size", maxBytes)
+	}
 	sort.Slice(all, func(a, b int) bool {
 		return caps[all[a].c].Items[all[a].i].Time.Before(caps[all[b].c].Items[all[b].i].Time)
 	})
@@ -164,6 +170,17 @@ func capSize(caps []storage.Capture, maxBytes int64) {
 	}
 }
 
+// itemBytes is the size of the items of caps, as capSize counts it.
+func itemBytes(caps []storage.Capture) int64 {
+	var n int64
+	for _, c := range caps {
+		for _, it := range c.Items {
+			n += int64(len(it.Data)) + 1
+		}
+	}
+	return n
+}
+
 // Load restores stored captures. Captures that already exist (e.g. from
 // config) keep their definition but get the stored items.
 func (m *Manager) Load() error {
@@ -172,7 +189,8 @@ func (m *Manager) Load() error {
 		return nil
 	}
 	caps, err := st.Load()
-	if err != nil && len(caps) == 0 {
+	// A capture over the read cap is skipped, not a reason to stop.
+	if err != nil && len(caps) == 0 && !errors.Is(err, storage.ErrTooLarge) {
 		return err
 	}
 	if err != nil {

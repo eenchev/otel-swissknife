@@ -216,6 +216,22 @@ func TestServerManagesAgents(t *testing.T) {
 	}
 }
 
+// On a loopback address, a request with another Host is refused (DNS
+// rebinding): a web page cannot pose as an agent.
+func TestServerRefusesRebinding(t *testing.T) {
+	s := startServer(t, Settings{})
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "http://"+s.Addr()+"/v1/opamp", http.NoBody)
+	req.Host = "evil.example"
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("status %d", resp.StatusCode)
+	}
+}
+
 func TestServerRefusesBadToken(t *testing.T) {
 	s := startServer(t, Settings{Tokens: []string{"secret"}})
 	req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "http://"+s.Addr()+"/v1/opamp", http.NoBody)

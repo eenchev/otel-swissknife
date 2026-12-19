@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -182,5 +183,54 @@ func TestOpen(t *testing.T) {
 	}
 	if _, err := Open(Config{Type: TypeSQLite, SQLitePath: "/dev/null/x/c.db"}, ""); err == nil {
 		t.Error("bad sqlite path accepted")
+	}
+}
+
+// A stored capture over the read cap is skipped with ErrTooLarge; the
+// others load.
+func TestReadCap(t *testing.T) {
+	dir := t.TempDir()
+	f := NewFile(dir)
+	if err := f.Save(capture("small", 1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Save(capture("big", 1, 2, 3, 4, 5, 6, 7, 8)); err != nil {
+		t.Fatal(err)
+	}
+	small, _ := os.Stat(filepath.Join(dir, "small.json"))
+	f.max = small.Size()
+	caps, err := f.Load()
+	if !errors.Is(err, ErrTooLarge) || len(caps) != 1 || caps[0].ID != "small" {
+		t.Errorf("file load: %v %v", caps, err)
+	}
+	if _, err := f.Get("big"); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("file get: %v", err)
+	}
+
+	backend := s3mem.New()
+	srv := httptest.NewServer(gofakes3.New(backend).Server())
+	defer srv.Close()
+	if err := backend.CreateBucket("osk"); err != nil {
+		t.Fatal(err)
+	}
+	st, err := OpenS3(S3Config{Endpoint: srv.URL, Bucket: "osk", AccessKey: "k", SecretKey: "s", PathStyle: true, Region: "us-east-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []Capture{capture("small", 1), capture("big", 1, 2, 3, 4, 5, 6, 7, 8)} {
+		if err := st.Save(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st.max = small.Size()
+	caps, err = st.Load()
+	if !errors.Is(err, ErrTooLarge) || len(caps) != 1 || caps[0].ID != "small" {
+		t.Errorf("s3 load: %v %v", caps, err)
+	}
+	if _, err := st.Get("big"); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("s3 get: %v", err)
+	}
+	if _, err := readCapped(strings.NewReader("123456"), -1, 5); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("unknown size: %v", err)
 	}
 }

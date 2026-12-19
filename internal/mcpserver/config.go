@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/url"
 	"os"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/hostguard"
 )
 
 // Config is the MCP server's config file.
@@ -25,6 +25,12 @@ type Config struct {
 	Listen string `yaml:"listen"`
 	// Path is the URL path of the MCP endpoint.
 	Path string `yaml:"path"`
+	// AllowedHosts are the host names that the HTTP transport accepts in
+	// the Host header, against DNS rebinding ("mcp.example.com",
+	// "*.example.com"). IP addresses and loopback names are always
+	// accepted. Empty: on a loopback address only loopback names, on
+	// other addresses all names.
+	AllowedHosts []string `yaml:"allowed_hosts"`
 	// Proxy is the otel-swissknife the tools work on.
 	Proxy Proxy `yaml:"proxy"`
 	// ReadOnly removes every tool that changes the proxy.
@@ -142,21 +148,17 @@ func (c *Config) validateHTTP() error {
 	if err := c.TLS.Validate("mcp"); err != nil {
 		return err
 	}
+	if err := config.ValidateHosts("allowed_hosts", c.AllowedHosts); err != nil {
+		return err
+	}
 	if !strings.HasPrefix(c.Path, "/") || (!c.Metrics.Disabled && !strings.HasPrefix(c.Metrics.Path, "/")) {
 		return errors.New("path and metrics.path must start with /")
 	}
 	if !c.Metrics.Disabled && c.Metrics.Path == c.Path {
 		return errors.New("path and metrics.path must be different")
 	}
-	for _, t := range c.Auth.Tokens {
-		if len(t) < 16 {
-			return errors.New("auth.tokens: a token must have at least 16 characters")
-		}
-	}
-	if c.Auth.OAuth != nil {
-		if err := c.Auth.OAuth.validate(); err != nil {
-			return err
-		}
+	if err := c.Auth.validate(); err != nil {
+		return err
 	}
 	if len(c.Auth.Tokens) == 0 && c.Auth.OAuth == nil && !c.Auth.NoAuth && !loopback(c.Listen) {
 		return fmt.Errorf("listen %s is not on the loopback interface: set auth.tokens or auth.oauth (or auth.no_auth)",
@@ -165,15 +167,16 @@ func (c *Config) validateHTTP() error {
 	return nil
 }
 
-func loopback(addr string) bool {
-	host, _, err := net.SplitHostPort(addr)
-	return err == nil && loopbackHost(host)
+func (a *Auth) validate() error {
+	for _, t := range a.Tokens {
+		if len(t) < 16 {
+			return errors.New("auth.tokens: a token must have at least 16 characters")
+		}
+	}
+	if a.OAuth != nil {
+		return a.OAuth.validate()
+	}
+	return nil
 }
 
-func loopbackHost(host string) bool {
-	if host == "localhost" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
-}
+func loopback(addr string) bool { return hostguard.Loopback(addr) }

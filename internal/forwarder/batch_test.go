@@ -172,3 +172,36 @@ func TestBatchLogKeepsNewest(t *testing.T) {
 		t.Errorf("log %d, newest %d, oldest %d", len(r), r[0].ID, r[len(r)-1].ID)
 	}
 }
+
+// Oversized requests: a batch never goes over max_items or max_bytes. A
+// request that is over a limit alone goes alone, whole, at once.
+func TestBatcherOversized(t *testing.T) {
+	d := batchDest(t, config.Batch{Enabled: true, MaxItems: 10, MaxBytes: 1024, Timeout: config.Duration(time.Minute)})
+	defer d.stop()
+	b := d.batcher
+	if r := b.add(&job{p: payload(t, 4, true, nil)}); len(r) != 0 {
+		t.Fatal("sent too early")
+	}
+	// 4 + 8 items is over 10: the open batch goes first, then 8 stay open.
+	r := b.add(&job{p: payload(t, 8, true, nil)})
+	if len(r) != 1 || len(r[0]) != 1 || r[0][0].p.Items != 4 {
+		t.Fatalf("item limit: %v", r)
+	}
+	// 25 items alone: the open batch, then the big request alone and whole.
+	r = b.add(&job{p: payload(t, 25, true, nil)})
+	if len(r) != 2 || r[0][0].p.Items != 8 || len(r[1]) != 1 || r[1][0].p.Items != 25 {
+		t.Fatalf("oversized request: %v", r)
+	}
+	if p := merge(r[1]); p.Items != 25 {
+		t.Errorf("the oversized request was changed: %d items", p.Items)
+	}
+	// Over max_bytes alone, with no open batch: sent at once.
+	big := payload(t, 1, false, nil)
+	big.Raw = make([]byte, 4096)
+	if r := b.add(&job{p: big}); len(r) != 1 || len(r[0]) != 1 {
+		t.Fatalf("oversized bytes: %v", r)
+	}
+	if len(b.drain()) != 0 {
+		t.Error("open batches left")
+	}
+}
