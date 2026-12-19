@@ -53,6 +53,7 @@ describe("summary", () => {
       "17 Dec 09:00:00 → 19 Dec 10:00:00",
     );
     expect(summary({ from: "", to: "2026-12-19T10:00:00" }, now)).toBe("Until 10:00:00");
+    expect(summary({ from: "garbage", to: "2026-13-45T99:00" }, now)).toBe("Any time");
   });
   it("quickLabel finds only quick ranges", () => {
     expect(quickLabel({ from: "now-60m", to: "" }, now)).toBe("Last hour");

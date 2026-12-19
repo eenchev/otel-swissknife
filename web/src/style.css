@@ -2344,9 +2344,6 @@ tr.spacer td {
   background: transparent;
   justify-content: flex-start;
 }
-.time-quick button:hover {
-  background: var(--surface-2);
-}
 .time-quick button[aria-pressed="true"] {
   background: var(--surface-2);
   color: var(--accent);
@@ -2394,8 +2391,12 @@ tr.spacer td {
   background: transparent;
   font-variant-numeric: tabular-nums;
 }
-.cal-grid button:hover {
-  background: var(--surface-2);
+/* Hover only with a mouse: on a touch screen a hover stays after the tap. */
+@media (hover: hover) {
+  .time-quick button:hover,
+  .cal-grid button:hover {
+    background: var(--surface-2);
+  }
 }
 .cal-grid button.today {
   border-color: var(--border);
@@ -2422,9 +2423,10 @@ tr.spacer td {
 .time-ends .day {
   justify-content: flex-start;
 }
+/* The end that the next calendar tap sets. */
 .time-ends .day.active {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 /* ch is of the field's own font, so the time fits also at 16 px. */
 .time-ends input.clock {

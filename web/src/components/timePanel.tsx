@@ -99,6 +99,7 @@ function Calendar(props: {
               class={dayClass(day, draft, today)}
               aria-label={dayLabel(day)}
               aria-pressed={day === draft.fromDay || day === draft.toDay}
+              aria-current={day === today ? "date" : undefined}
               tabIndex={day === tab ? 0 : -1}
               onClick={() => {
                 props.onPick(day);
@@ -172,7 +173,7 @@ function Ends(props: {
         <button
           type="button"
           class={end === e ? "day active" : "day"}
-          aria-label={`${name} day${suffix}`}
+          aria-label={`${name} day${suffix}: ${day ? dayLabel(day) : none}`}
           onClick={() => {
             props.pickEnd(e);
           }}

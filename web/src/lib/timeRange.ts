@@ -133,7 +133,12 @@ function short(v: string, same: string): string {
 }
 
 /** summary is the text of the picker button for r. */
-export function summary(r: Range, now = new Date()): string {
+export function summary(given: Range, now = new Date()): string {
+  // A value that is not a time (a bad shared link) is no limit, as in the API query.
+  const r = {
+    from: fromTime(given.from) ? given.from : "",
+    to: toTime(given.to) ? given.to : "",
+  };
   const quick = quickLabel(r, now);
   if (quick) {
     return quick;

@@ -3,7 +3,7 @@
 // ranges and a calendar. On a wide screen the panel opens under the button;
 // on a phone it is a sheet at the bottom of the screen.
 import type { JSX } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { trapTab } from "../lib/focus";
 import { summary, type Range } from "../lib/timeRange";
@@ -34,7 +34,11 @@ function below(btn: Element): Record<string, string> {
 // useClose closes the open panel on Escape and on a press outside root. On
 // a wide screen a page scroll closes it too, because it does not move with
 // the page. A phone sheet stays: the keyboard of a phone scrolls the page.
-function useClose(open: boolean, root: { current: HTMLElement | null }, close: () => void): void {
+function useClose(
+  open: boolean,
+  root: { current: HTMLElement | null },
+  close: (focus?: boolean) => void,
+): void {
   useEffect(() => {
     if (!open) {
       return;
@@ -48,12 +52,12 @@ function useClose(open: boolean, root: { current: HTMLElement | null }, close: (
     };
     const onDown = (e: Event): void => {
       if (!inside(e.target)) {
-        close();
+        close(false);
       }
     };
     const onScroll = (e: Event): void => {
       if (!narrow() && !inside(e.target)) {
-        close();
+        close(false);
       }
     };
     addEventListener("keydown", onKey);
@@ -73,23 +77,42 @@ function Sheet(props: {
   value: Range;
   suffix: string;
   pos: Record<string, string>;
-  close: () => void;
+  close: (focus?: boolean) => void;
   onApply: (r: Range) => void;
 }): JSX.Element {
   const panel = useRef<HTMLDivElement>(null);
+  // A panel that does not fit under (or over) the button moves up into the
+  // window: a page scroll to reach it would close it.
+  const [fit, setFit] = useState<Record<string, string>>({});
+  useLayoutEffect(() => {
+    const r = panel.current?.getBoundingClientRect();
+    if (r && !narrow() && (r.bottom > innerHeight - 4 || r.top < 4)) {
+      setFit({ top: `${String(Math.max(4, innerHeight - r.height - 4))}px`, bottom: "auto" });
+    }
+  }, []);
   useEffect(() => {
-    const first = panel.current?.querySelector<HTMLElement>('[aria-pressed="true"], button');
+    // The focus goes to the chosen quick range, or to the first one.
+    const p = panel.current;
+    const first =
+      p?.querySelector<HTMLElement>('.time-quick [aria-pressed="true"]') ??
+      p?.querySelector<HTMLElement>("button");
     first?.focus({ preventScroll: true });
   }, []);
   return (
     <>
-      <div class="time-backdrop" aria-hidden="true" onClick={props.close} />
+      <div
+        class="time-backdrop"
+        aria-hidden="true"
+        onClick={() => {
+          props.close(false);
+        }}
+      />
       <div
         ref={panel}
         class="popover time-panel"
         role="dialog"
         aria-label={`Time range${props.suffix}`}
-        style={props.pos}
+        style={{ ...props.pos, ...fit }}
         onKeyDown={(e) => {
           if (panel.current) {
             trapTab(e, panel.current);
@@ -99,7 +122,9 @@ function Sheet(props: {
         <TimePanel
           value={props.value}
           suffix={props.suffix}
-          onCancel={props.close}
+          onCancel={() => {
+            props.close();
+          }}
           onApply={props.onApply}
         />
       </div>
@@ -119,9 +144,13 @@ export function TimeRange(props: {
   const [pos, setPos] = useState<Record<string, string>>({});
   const root = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  const close = useRef(() => {
+  // close puts the focus back on the button, but not after a press
+  // somewhere else: there the press decides the focus.
+  const close = useRef((focus = true) => {
     setOpen(false);
-    btn.current?.focus();
+    if (focus) {
+      btn.current?.focus({ preventScroll: true });
+    }
   }).current;
   useClose(open, root, close);
   const text = summary(value);

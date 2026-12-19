@@ -98,10 +98,19 @@ describe("TimeRange", () => {
     expect(got.r).toBeUndefined();
   });
 
-  it("a press outside closes the panel", () => {
+  it("a press outside closes the panel and leaves the focus", () => {
     setup();
     open();
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement?.className).not.toContain("time-btn");
+  });
+
+  it("the focus goes to the chosen quick range and back to the button", () => {
+    setup({ from: "now-60m", to: "" });
+    open();
+    expect(document.activeElement?.textContent).toBe("Last hour");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.activeElement?.className).toContain("time-btn");
   });
 });
