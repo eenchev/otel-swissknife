@@ -219,7 +219,7 @@ When `config` has `ui.tls` with `cert_file`, the chart changes the UI probes to 
 Each chart release is signed with keyless cosign by digest. To verify a release, use:
 
 ```sh
-cosign verify ghcr.io/eenchev/charts/otel-swissknife:0.1.3 \
+cosign verify ghcr.io/eenchev/charts/otel-swissknife:0.1.4 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github\.com/eenchev/otel-swissknife/\.github/workflows/release-chart\.yml@refs/tags/chart/otel-swissknife-'
 ```

@@ -8,6 +8,19 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+## chart 0.1.4
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.1.4 and the MCP server 0.1.4.
+- New values `mcp.oauth.issuer`, `.resource`, `.audience` and `.scopes`:
+  the MCP sidecar accepts OAuth 2.1 access tokens. The other values do not
+  change, so you can upgrade without changes.
+- Fix: with `mcp.noAuth: true` and no `mcp.tokensSecret`, the MCP sidecar
+  did not start.
+
+## app 0.1.4
+
 ### What changed for you
 
 - The **From** and **To** fields of the item lists are now one time range
@@ -37,8 +50,6 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `_meta`) to the proxy, and gives cache hints for its lists.
 - The new metric `otel_swissknife_mcp_requests_total` counts the requests by
   method and protocol version. The MCP dashboard shows it.
-- Fix: the chart with `mcp.noAuth: true` and no `mcp.tokensSecret` referred
-  to a token file that was not there, so the MCP server did not start.
 
 ## chart 0.1.3
 
