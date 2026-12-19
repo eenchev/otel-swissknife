@@ -117,3 +117,32 @@ func TestToolSchemaStrict(t *testing.T) {
 		t.Errorf("schema: %s", raw)
 	}
 }
+
+// allowed_hosts refuses other names on a public address (DNS rebinding).
+func TestAllowedHosts(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Listen, cfg.Auth.NoAuth = "0.0.0.0:8090", true
+	cfg.AllowedHosts = []string{"mcp.example.com"}
+	if err := cfg.Validate(false); err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(cfg, "v")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for host, want := range map[string]int{
+		"mcp.example.com": http.StatusOK, "10.1.2.3:8090": http.StatusOK, "evil.example": http.StatusForbidden,
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/healthz", http.NoBody)
+		r.Host = host
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, r)
+		if rec.Code != want {
+			t.Errorf("%s: %d", host, rec.Code)
+		}
+	}
+	cfg.AllowedHosts = []string{"https://mcp.example.com"}
+	if err := cfg.Validate(false); err == nil {
+		t.Error("a URL in allowed_hosts is accepted")
+	}
+}

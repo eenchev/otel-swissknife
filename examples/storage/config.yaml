@@ -17,6 +17,8 @@ destinations:
 
 capture:
   save_interval: 30s
+  # The proxy keeps the capture definitions always. A read of a stored
+  # capture larger than max_size + 16 MiB is refused (docs/retention.md).
   retention:
     max_age: 3d
     max_size: 500MiB

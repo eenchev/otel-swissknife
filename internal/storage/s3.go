@@ -3,7 +3,8 @@ package storage
 import (
 	"bytes"
 	"context"
-	"io"
+	"errors"
+	"fmt"
 	"net/url"
 	"path"
 	"strings"
@@ -39,6 +40,7 @@ type S3 struct {
 	c      *minio.Client
 	bucket string
 	prefix string
+	max    int64 // the read cap of one object
 }
 
 const s3Timeout = time.Minute
@@ -66,7 +68,7 @@ func OpenS3(cfg S3Config) (*S3, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &S3{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + "captures/"}, nil
+	return &S3{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + "captures/", max: DefaultMaxObject}, nil
 }
 
 func (s *S3) key(id string) string { return s.prefix + id + ".json" }
@@ -89,6 +91,7 @@ func (s *S3) Load() ([]Capture, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), s3Timeout)
 	defer cancel()
 	var out []Capture
+	var errs []error
 	for obj := range s.c.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: s.prefix}) {
 		if obj.Err != nil {
 			return nil, obj.Err
@@ -96,13 +99,21 @@ func (s *S3) Load() ([]Capture, error) {
 		if !strings.HasSuffix(obj.Key, ".json") {
 			continue
 		}
+		if obj.Size > s.max { // skip it without a download
+			errs = append(errs, fmt.Errorf("%s: %w: %d bytes, cap %d", obj.Key, ErrTooLarge, obj.Size, s.max))
+			continue
+		}
 		c, err := s.load(ctx, obj.Key)
+		if errors.Is(err, ErrTooLarge) {
+			errs = append(errs, fmt.Errorf("%s: %w", obj.Key, err))
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, c)
 	}
-	return out, nil
+	return out, errors.Join(errs...)
 }
 
 func (s *S3) load(ctx context.Context, key string) (Capture, error) {
@@ -111,7 +122,13 @@ func (s *S3) load(ctx context.Context, key string) (Capture, error) {
 		return Capture{}, err
 	}
 	defer o.Close()
-	data, err := io.ReadAll(o)
+	size := int64(-1)
+	if st, err := o.Stat(); err == nil {
+		size = st.Size
+	} else if minio.ToErrorResponse(err).Code == "NoSuchKey" {
+		return Capture{}, err
+	}
+	data, err := readCapped(o, size, s.max)
 	if err != nil {
 		return Capture{}, err
 	}

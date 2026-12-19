@@ -38,6 +38,7 @@ destinations:
     # Optional: compress the requests and send them in batches, to use
     # less network to the vendor. Both are off by default.
     compression: zstd       # none | gzip | zstd | snappy
+    # A request larger than a limit goes alone, whole (docs/batching.md).
     batch: { enabled: true, max_items: 8192, max_bytes: 4MiB, timeout: 500ms }
 
   - name: staging-collector

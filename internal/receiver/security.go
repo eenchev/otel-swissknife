@@ -17,6 +17,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/hostguard"
 )
 
 // Security tells how a receiver protects itself, for the UI. It shows no
@@ -40,9 +41,7 @@ func securityOf(c config.Listener) Security {
 // without tokens or mTLS: anyone on the network can send to it.
 func warnOpen(kind string, cfg config.Listener, addr string) bool {
 	s := securityOf(cfg)
-	host, _, _ := net.SplitHostPort(addr)
-	ip := net.ParseIP(host)
-	if s.MTLS || s.Tokens > 0 || (ip != nil && ip.IsLoopback()) {
+	if s.MTLS || s.Tokens > 0 || hostguard.Loopback(addr) || (addr == "" && hostguard.Loopback(cfg.Listen)) {
 		return false
 	}
 	slog.Warn("receiver has no authentication: set tokens or tls.client_ca_file", "kind", kind, "address", addr)
@@ -81,11 +80,13 @@ func withTLS(ln net.Listener, t *config.ServerTLS, proto string) (net.Listener, 
 	return tls.NewListener(ln, c), nil
 }
 
-// httpSecurity adds the bearer-token check and CORS to an OTLP/HTTP
-// handler. A CORS preflight needs no token. denied (when set) gets the
+// httpSecurity adds the DNS rebinding guard, the bearer-token check and
+// CORS to an OTLP/HTTP handler. On a loopback listener, the Host must be
+// a loopback name, thus a web page cannot send to the receiver with DNS
+// rebinding. A CORS preflight needs no token. denied (when set) gets the
 // path of a request without a valid token.
 func httpSecurity(h http.Handler, cfg config.Listener, denied func(path string)) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	return hostguard.Wrap(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if cors(w, req, cfg.CORS) {
 			return
 		}
@@ -98,7 +99,7 @@ func httpSecurity(h http.Handler, cfg config.Listener, denied func(path string))
 			return
 		}
 		h.ServeHTTP(w, req)
-	})
+	}), nil)
 }
 
 // cors sets the CORS headers for an allowed origin. It answers a

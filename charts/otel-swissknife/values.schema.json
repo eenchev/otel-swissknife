@@ -253,6 +253,7 @@
             "keys": { "type": "array", "items": { "$ref": "#/$defs/secretKey" } }
           }
         },
+        "allowedHosts": { "type": "array", "items": { "type": "string", "pattern": "^(\\*\\.)?[^:/*@ ]+$" } },
         "oauth": {
           "type": "object",
           "additionalProperties": false,
