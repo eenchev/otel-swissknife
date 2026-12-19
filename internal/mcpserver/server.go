@@ -2,7 +2,6 @@ package mcpserver
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,13 +39,25 @@ func New(cfg Config, version string) (*Server, error) {
 	s.mcp = mcp.NewServer(&mcp.Implementation{
 		Name: "otel-swissknife", Title: "OTEL SwissKnife", Version: version,
 		Description: "Inspect and troubleshoot the OTLP traffic of an otel-swissknife proxy.",
-	}, &mcp.ServerOptions{Instructions: instructions(!slices.ContainsFunc(tools, func(t tool) bool { return t.write }))})
+		WebsiteURL:  websiteURL,
+		Icons:       []mcp.Icon{{Source: iconURL, MIMEType: "image/png", Sizes: []string{"512x512"}}},
+	}, &mcp.ServerOptions{
+		Instructions: instructions(!slices.ContainsFunc(tools, func(t tool) bool { return t.write })),
+		SetCacheable: setCacheable,
+	})
+	s.mcp.AddReceivingMiddleware(s.countRequests)
 	for _, t := range s.tools {
 		mcp.AddTool(s.mcp, mcpTool(t), s.handler(t))
 	}
 	s.mcp.AddResource(apiSchemaResource, s.readAPISchema)
 	return s, nil
 }
+
+// The project page and its logo, for the server info of MCP clients.
+const (
+	websiteURL = "https://github.com/eenchev/otel-swissknife"
+	iconURL    = "https://raw.githubusercontent.com/eenchev/otel-swissknife/main/docs/logo.png"
+)
 
 func instructions(readOnly bool) string {
 	s := "These tools work on a running otel-swissknife, an OTLP proxy that shows the telemetry that " +
@@ -84,6 +95,8 @@ func mcpTool(t tool) *mcp.Tool {
 	}
 	open := t.network
 	destructive := t.destructive
+	// Unknown arguments are an error, not silently dropped.
+	sch.AdditionalProperties = &jsonschema.Schema{Not: &jsonschema.Schema{}}
 	return &mcp.Tool{
 		Name: t.name, Title: t.title, Description: t.desc, InputSchema: sch,
 		Annotations: &mcp.ToolAnnotations{
@@ -93,18 +106,30 @@ func mcpTool(t tool) *mcp.Tool {
 	}
 }
 
-// handler makes the API call of a tool from its arguments.
+// handler makes the API call of a tool from its arguments. An error is a
+// tool error (isError), so the agent sees the message of the proxy.
 func (s *Server) handler(t tool) mcp.ToolHandlerFor[map[string]any, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
+	return func(ctx context.Context, req *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
+		ctx = withTrace(ctx, req.Params.GetMeta())
 		t0 := time.Now()
 		out, err := s.call(ctx, t, args)
 		s.metrics.observe(t.name, err, time.Since(t0))
 		if err != nil {
-			slog.InfoContext(ctx, "tool failed", "tool", t.name, "err", err)
+			slog.InfoContext(ctx, "tool failed", "tool", t.name, "err", err, "trace_id", traceID(ctx))
 			return nil, nil, err
 		}
-		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil, nil
+		return toolResult(out)
 	}
+}
+
+// toolResult gives a JSON object also as structuredContent; the SDK then
+// adds the same JSON as text. Other JSON (an array) is text only, because
+// clients of the older protocol versions accept only an object there.
+func toolResult(out json.RawMessage) (*mcp.CallToolResult, any, error) {
+	if len(out) > 0 && out[0] == '{' {
+		return nil, out, nil
+	}
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(out)}}}, nil, nil
 }
 
 func (s *Server) call(ctx context.Context, t tool, args map[string]any) (json.RawMessage, error) {
@@ -184,15 +209,25 @@ func (s *Server) Serve(ctx context.Context, t mcp.Transport) error {
 }
 
 // Handler is the HTTP handler: the MCP endpoint (streamable HTTP) behind
-// the bearer token, the metrics and a health check.
+// the bearer token, the OAuth metadata, the metrics and a health check.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	// The SDK refuses a non-loopback Host on a loopback listener (DNS
-	// rebinding). Cross-origin protection also refuses browser requests
-	// from other web pages.
+	// Stateless: no sessions, each POST is one whole request. This is the
+	// transport of protocol 2026-07-28; clients of older versions still
+	// connect with initialize. The SDK refuses a non-loopback Host on a
+	// loopback listener (DNS rebinding). Cross-origin protection also
+	// refuses browser requests from other web pages.
 	h := http.NewCrossOriginProtection().Handler(
-		mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s.mcp }, nil))
+		mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s.mcp }, &mcp.StreamableHTTPOptions{
+			Stateless: true, PropagateRequestCancellation: true,
+		}))
 	mux.Handle(s.cfg.Path, s.auth(h))
+	if o := s.cfg.Auth.OAuth; o != nil {
+		mux.HandleFunc("GET "+o.metadataPath(), o.serveMetadata)
+		if o.metadataPath() != wellKnownPRM {
+			mux.HandleFunc("GET "+wellKnownPRM, o.serveMetadata)
+		}
+	}
 	if !s.cfg.Metrics.Disabled {
 		mux.HandleFunc("GET "+s.cfg.Metrics.Path, s.metrics.serve)
 	}
@@ -200,24 +235,4 @@ func (s *Server) Handler() http.Handler {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	return mux
-}
-
-// auth checks the bearer token of MCP clients.
-func (s *Server) auth(next http.Handler) http.Handler {
-	tokens := s.cfg.Auth.Tokens
-	if len(tokens) == 0 {
-		return next
-	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		for _, t := range tokens {
-			if ok && subtle.ConstantTimeCompare([]byte(got), []byte(t)) == 1 {
-				next.ServeHTTP(w, r)
-				return
-			}
-		}
-		s.metrics.unauthorized.Add(1)
-		w.Header().Set("WWW-Authenticate", `Bearer realm="otel-swissknife-mcp"`)
-		http.Error(w, "a valid bearer token is necessary", http.StatusUnauthorized)
-	})
 }

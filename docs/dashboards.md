@@ -7,7 +7,7 @@ The folder [`dashboards/`](../dashboards/) contains Grafana dashboards for the s
 | File | Contents |
 |---|---|
 | [`otel-swissknife.json`](../dashboards/otel-swissknife.json) | The self-metrics of the proxy, with one row for each feature area. |
-| [`otel-swissknife-mcp.json`](../dashboards/otel-swissknife-mcp.json) | The self-metrics of the MCP server: tool calls by tool and result, call duration percentiles and refused requests (see [MCP server](mcp.md)). |
+| [`otel-swissknife-mcp.json`](../dashboards/otel-swissknife-mcp.json) | The self-metrics of the MCP server: tool calls by tool and result, call duration percentiles, refused requests, and requests by method and protocol version (see [MCP server](mcp.md)). |
 
 ## Rows
 

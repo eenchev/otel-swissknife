@@ -133,11 +133,19 @@ files that the chart mounts, never values.
 {{- if $m.proxyTLS.insecureSkipVerify }}{{ $_ := set $ptls "insecure_skip_verify" true }}{{ end -}}
 {{- if $ptls }}{{ $_ := set $proxy "tls" $ptls }}{{ end -}}
 {{- $tokens := list -}}
+{{- if $m.tokensSecret.name -}}
 {{- range $m.tokensSecret.keys -}}
 {{- $tokens = append $tokens (printf "${file:/secrets/mcp-tokens/%s}" .) -}}
 {{- end -}}
+{{- end -}}
 {{- $auth := dict "tokens" $tokens -}}
 {{- if $m.noAuth }}{{ $_ := set $auth "no_auth" true }}{{ end -}}
+{{- with $m.oauth.issuer -}}
+{{- $oauth := dict "issuer" . "resource" $m.oauth.resource -}}
+{{- with $m.oauth.audience }}{{ $_ := set $oauth "audience" . }}{{ end -}}
+{{- with $m.oauth.scopes }}{{ $_ := set $oauth "scopes" . }}{{ end -}}
+{{- $_ := set $auth "oauth" $oauth -}}
+{{- end -}}
 {{- $cfg := dict "listen" (printf "0.0.0.0:%v" $m.port) "path" $m.path "read_only" $m.readOnly "proxy" $proxy "auth" $auth "metrics" (dict "path" $m.metrics.path "disabled" $m.metrics.disabled) -}}
 {{- if or $m.tools.allow $m.tools.deny -}}
 {{- $_ := set $cfg "tools" (dict "allow" $m.tools.allow "deny" $m.tools.deny) -}}

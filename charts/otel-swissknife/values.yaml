@@ -271,6 +271,17 @@ mcp:
     name: ""
     keys:
       - token
+  # OAuth 2.1 access tokens (JWT) of an authorization server, as the MCP
+  # authorization spec tells (docs/mcp.md, "OAuth"). Set issuer and
+  # resource to turn it on. resource is the URL that the clients use, for
+  # example https://mcp.example.com/mcp. audience: empty is resource.
+  # scopes: a token must have all of them. Tokens of tokensSecret also stay
+  # valid.
+  oauth:
+    issuer: ""
+    resource: ""
+    audience: ""
+    scopes: []
   # true: no client authentication. The MCP server then accepts every client
   # that can reach the port: use it only with a NetworkPolicy.
   noAuth: false

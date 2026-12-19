@@ -70,6 +70,9 @@ func (c *client) newRequest(ctx context.Context, method, path string, q url.Valu
 	if c.user != "" {
 		req.SetBasicAuth(c.user, c.pass)
 	}
+	for k, v := range traceHeaders(ctx) {
+		req.Header[k] = v
+	}
 	return req, nil
 }
 

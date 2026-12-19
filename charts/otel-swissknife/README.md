@@ -147,7 +147,7 @@ The exporters then send `Authorization: Bearer <token>`. The probes use the UI p
 
 The chart can add the MCP server ([docs/mcp.md](../../docs/mcp.md)) as a second container in the pod. AI agents (MCP clients) then connect to the `mcp` port (8090) of the Service, at the path `/mcp`. The MCP server calls the API of the proxy on `127.0.0.1`. The sidecar is off by default.
 
-The MCP server does not start without client authentication. Make a Secret with one bearer token (16 or more characters) in each key, and give its name:
+The MCP server does not start without client authentication: bearer tokens, OAuth (`mcp.oauth`) or both. For bearer tokens, make a Secret with one bearer token (16 or more characters) in each key, and give its name:
 
 ```sh
 kubectl create secret generic mcp-tokens --from-literal=token="$(openssl rand -hex 24)"
@@ -174,6 +174,7 @@ The chart writes the MCP config to the ConfigMap `<release>-otel-swissknife-mcp`
 | `mcp.readOnly` | `true` | Only the tools that read. |
 | `mcp.tools.allow`, `.deny` | `[]` | Tool names or groups to keep and to remove (see [Choose the tools](../../docs/mcp.md#choose-the-tools)). Empty `allow`: all tools. |
 | `mcp.tokensSecret.name`, `.keys` | `""`, `[token]` | The Secret with the bearer tokens of the MCP clients. It is mounted in `/secrets/mcp-tokens`. |
+| `mcp.oauth.issuer`, `.resource`, `.audience`, `.scopes` | off | OAuth 2.1 access tokens of an authorization server (see [OAuth](../../docs/mcp.md#oauth)). Set `issuer` and `resource` (the URL that the clients use). |
 | `mcp.proxyAuth.username`, `.passwordSecret` | `""` | Basic auth to the proxy. The password Secret is mounted in `/secrets/mcp-proxy-auth`. |
 | `mcp.proxyTLS.*` | off | TLS and mTLS to the proxy: a Secret with `ca.crt`, `tls.crt` and `tls.key`, mounted in `/secrets/mcp-proxy-tls`. |
 | `mcp.tls.*` | off | HTTPS for the MCP clients: a Secret with `tls.crt` and `tls.key` (for example from cert-manager). Set `clientCAKey` for mTLS. |

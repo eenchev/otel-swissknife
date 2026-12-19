@@ -18,12 +18,13 @@ const (
 	metricCalls        = "otel_swissknife_mcp_tool_calls_total"
 	metricDuration     = "otel_swissknife_mcp_tool_call_duration_seconds"
 	metricUnauthorized = "otel_swissknife_mcp_unauthorized_requests_total"
+	metricRequests     = "otel_swissknife_mcp_requests_total"
 )
 
 // MetricNames gives every series name of /metrics, for the dashboard test.
 func MetricNames() []string {
 	return []string{
-		metricBuild, metricCalls, metricUnauthorized,
+		metricBuild, metricCalls, metricUnauthorized, metricRequests,
 		metricDuration + "_bucket", metricDuration + "_sum", metricDuration + "_count",
 	}
 }
@@ -52,11 +53,21 @@ type metrics struct {
 	version      string
 	mu           sync.Mutex
 	calls        map[callKey]*callStat
+	requests     map[reqKey]uint64
 	unauthorized atomic.Uint64
 }
 
+// reqKey is the label set of the request metric.
+type reqKey struct{ method, version string }
+
 func newMetrics(version string) *metrics {
-	return &metrics{version: version, calls: map[callKey]*callStat{}}
+	return &metrics{version: version, calls: map[callKey]*callStat{}, requests: map[reqKey]uint64{}}
+}
+
+func (m *metrics) request(method, version string) {
+	m.mu.Lock()
+	m.requests[reqKey{method, version}]++
+	m.mu.Unlock()
 }
 
 func result(err error) string {
@@ -113,6 +124,16 @@ func (m *metrics) serve(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintf(&b, "%s_bucket{tool=%q,result=%q,le=\"+Inf\"} %d\n", metricDuration, k.tool, k.result, st.n)
 		fmt.Fprintf(&b, "%s_sum{tool=%q,result=%q} %g\n", metricDuration, k.tool, k.result, float64(st.durNs)/1e9)
 		fmt.Fprintf(&b, "%s_count{tool=%q,result=%q} %d\n", metricDuration, k.tool, k.result, st.n)
+	}
+	fmt.Fprintf(&b, "# HELP %s MCP requests by method and protocol version.\n# TYPE %s counter\n",
+		metricRequests, metricRequests)
+	rkeys := make([]reqKey, 0, len(m.requests))
+	for k := range m.requests {
+		rkeys = append(rkeys, k)
+	}
+	slices.SortFunc(rkeys, func(a, b reqKey) int { return strings.Compare(a.method+a.version, b.method+b.version) })
+	for _, k := range rkeys {
+		fmt.Fprintf(&b, "%s{method=%q,protocol_version=%q} %d\n", metricRequests, k.method, k.version, m.requests[k])
 	}
 	m.mu.Unlock()
 	fmt.Fprintf(&b, "# HELP %s Requests without a valid bearer token.\n# TYPE %s counter\n",
