@@ -1,15 +1,12 @@
 package contract
 
 import (
-	"context"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"net/http"
-	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -28,6 +25,9 @@ const usage = `Usage: otel-swissknife contract check -contract FILE [flags] [INP
 Checks telemetry against contracts. An INPUT is a capture bundle or an
 OTLP/JSON file (one export request, or one per line). "-" reads stdin.
 With -proxy, the items of a capture of a running proxy are checked too.
+The password for -username comes from the OTEL_SWISSKNIFE_PASSWORD
+variable or from -password-file. The TLS flags set the CA and an optional
+client certificate (mTLS) for an https proxy.
 
 Exit code: 0 when all contracts pass, 1 when a contract fails, 2 for an
 error.
@@ -46,6 +46,7 @@ type cliFlags struct {
 	capture       string
 	strict        bool
 	timeout       time.Duration
+	conn          proxyConn
 }
 
 // Main runs the contract command with its arguments (after "contract")
@@ -65,6 +66,7 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs.StringVar(&f.proxy, "proxy", "", "URL of a running proxy UI/API, such as http://localhost:8080")
 	fs.StringVar(&f.capture, "capture", "", "with -proxy: the capture id, such as tail-traces")
 	fs.DurationVar(&f.timeout, "timeout", 30*time.Second, "with -proxy: timeout of the download")
+	f.conn.flags(fs)
 	if err := fs.Parse(args[1:]); err != nil {
 		return ExitUsage
 	}
@@ -94,6 +96,9 @@ func runCheck(f cliFlags, inputs []string, stdin io.Reader) ([]Result, error) {
 	}
 	if (f.proxy == "") != (f.capture == "") {
 		return nil, errors.New("-proxy and -capture go together")
+	}
+	if err := f.conn.validate(f.proxy != ""); err != nil {
+		return nil, err
 	}
 	if len(inputs) == 0 && f.proxy == "" {
 		return nil, errors.New("give an INPUT file or -proxy and -capture")
@@ -153,36 +158,6 @@ func readInput(in string, stdin io.Reader) ([]Item, error) {
 	}
 	defer f.Close()
 	return Read(f, in)
-}
-
-// fetch downloads the capture as a bundle without redaction. User info in
-// the URL is sent as basic authentication.
-func fetch(f cliFlags) ([]Item, error) {
-	base, err := url.Parse(strings.TrimSuffix(f.proxy, "/"))
-	if err != nil || (base.Scheme != "http" && base.Scheme != "https") {
-		return nil, fmt.Errorf("-proxy %q is not an http or https URL", f.proxy)
-	}
-	u := base.JoinPath("api", "v1", "captures", url.PathEscape(f.capture), "bundle")
-	u.RawQuery = url.Values{"redact": {"false"}}.Encode()
-	ctx, cancel := context.WithTimeout(context.Background(), f.timeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), http.NoBody)
-	if err != nil {
-		return nil, err
-	}
-	if pw, ok := base.User.Password(); ok {
-		req.SetBasicAuth(base.User.Username(), pw)
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return nil, fmt.Errorf("capture %s: %s: %s", f.capture, resp.Status, strings.TrimSpace(string(b)))
-	}
-	return Read(resp.Body, "capture "+f.capture)
 }
 
 func write(w io.Writer, format string, results []Result) error {

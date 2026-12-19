@@ -82,8 +82,29 @@ An input is one of these:
 | `-contract FILE` | The contract file. Use the flag again for more contracts. |
 | `-format` | `text` (the default), `json` or `junit`. CI systems show JUnit XML as test results. |
 | `-strict` | Fail also when a `warning` rule fails. |
-| `-proxy URL`, `-capture ID` | Also check a capture of a running proxy, for example `-proxy http://localhost:8080 -capture tail-traces`. Put the user name and password of [basic auth](ui-auth.md) in the URL: `http://user:password@host:8080`. |
+| `-proxy URL`, `-capture ID` | Also check a capture of a running proxy, for example `-proxy http://localhost:8080 -capture tail-traces`. |
 | `-timeout` | The time limit of the download from the proxy. The default is 30 s. |
+
+### Connect to a protected proxy
+
+The flags in this section apply only with `-proxy`. Without `-proxy`, the command does not connect to a network and refuses these flags.
+
+| Flag | Function |
+|---|---|
+| `-username` | The user for [basic auth](ui-auth.md). Put the password in the `OTEL_SWISSKNIFE_PASSWORD` variable, or use `-password-file`. |
+| `-password-file` | A file with the password. The command removes the line break at the end. |
+| `-ca-file` | The CA bundle that signed the certificate of the proxy (`ui.tls`). |
+| `-cert-file`, `-key-file` | A client certificate and its key, for mTLS. Use them when the proxy sets `ui.tls.client_ca_file`. mTLS is optional. |
+| `-insecure-skip-verify` | Do not verify the certificate of the proxy. Use it only for tests. |
+
+Do not put a password on the command line: other users of the computer can see it. A user name and password in the URL (`https://user:password@host:8080`) also work, but the variable or the file is safer.
+
+```bash
+export OTEL_SWISSKNIFE_PASSWORD="$CI_PROXY_PASSWORD"
+otel-swissknife contract check -contract checkout.yaml \
+  -proxy https://swissknife.example:8080 -capture tail-traces \
+  -username ci -ca-file ca.crt -cert-file ci.crt -key-file ci.key
+```
 
 The exit code is 0 when all contracts pass, 1 when a contract fails, and 2 for an error, for example a bad contract or an input that the command cannot read.
 
