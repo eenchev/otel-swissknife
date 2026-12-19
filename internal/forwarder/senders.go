@@ -168,14 +168,24 @@ func grpcFailure(err error) Outcome {
 		GRPCCode:     int(st.Code()),
 		ErrorMessage: st.Message(),
 	}
-	switch st.Code() {
-	case codes.Unavailable, codes.ResourceExhausted, codes.DeadlineExceeded, codes.Aborted,
-		codes.Canceled, codes.OutOfRange, codes.DataLoss:
-		out.Retryable = true
-		out.RetryAfter = grpcRetryDelay(st)
-	default:
-	}
+	out.RetryAfter = grpcRetryDelay(st)
+	out.Retryable = grpcRetryable(st.Code(), out.RetryAfter > 0)
 	return out
+}
+
+// grpcRetryable follows the OTLP spec (otlp.md, "Failures"): these codes
+// are retryable. RESOURCE_EXHAUSTED is retryable only when the server
+// gives RetryInfo, which tells that it can recover; without it, a retry
+// does not help (for example, a message over the size limit).
+func grpcRetryable(c codes.Code, hasRetryInfo bool) bool {
+	switch c {
+	case codes.Canceled, codes.DeadlineExceeded, codes.Aborted, codes.OutOfRange, codes.Unavailable, codes.DataLoss:
+		return true
+	case codes.ResourceExhausted:
+		return hasRetryInfo
+	default:
+		return false
+	}
 }
 
 // grpcRetryDelay is the RetryInfo delay of a gRPC status (OTLP throttling),

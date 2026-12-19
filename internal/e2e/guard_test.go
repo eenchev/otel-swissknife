@@ -23,7 +23,7 @@ import (
 
 const themeScript = "\n      document.documentElement.dataset.theme = 'dark';\n    "
 
-func guarded(t *testing.T) *httptest.Server {
+func guarded(t *testing.T, allowed ...string) *httptest.Server {
 	t.Helper()
 	fwd, err := forwarder.NewManager("primary", nil)
 	if err != nil {
@@ -32,7 +32,7 @@ func guarded(t *testing.T) *httptest.Server {
 	p := pipeline.New(stats.NewRegistry(), capture.NewManager(10, ""), fwd, 10, 1)
 	ui := fstest.MapFS{"index.html": {Data: []byte("<html><script>" + themeScript + "</script></html>")}}
 	srv := &api.Server{P: p, Config: config.Default(), UI: ui}
-	ts := httptest.NewServer(api.Protect(srv.Handler(), ui))
+	ts := httptest.NewServer(api.Protect(srv.Handler(), ui, allowed))
 	t.Cleanup(func() { ts.Close(); p.Close(); fwd.Close() })
 	return ts
 }
@@ -69,6 +69,22 @@ func TestGuardDNSRebinding(t *testing.T) {
 		if res.StatusCode != want {
 			t.Errorf("Host %q: %d, want %d", host, res.StatusCode, want)
 		}
+	}
+}
+
+// ui.allowed_hosts: on a listener that is not loopback, only these names
+// (and IP addresses) are accepted.
+func TestGuardAllowedHosts(t *testing.T) {
+	ts := guarded(t, "osk.example.com")
+	// httptest listens on 127.0.0.1: loopback names pass, others do not.
+	for host, want := range map[string]int{"localhost": http.StatusOK, "osk.example.com": http.StatusForbidden} {
+		res := send(t, http.MethodGet, ts.URL+"/", func(r *http.Request) { r.Host = host })
+		if res.StatusCode != want {
+			t.Errorf("Host %q: %d, want %d", host, res.StatusCode, want)
+		}
+	}
+	if err := config.ValidateHosts("ui.allowed_hosts", []string{"osk.example.com:8080"}); err == nil {
+		t.Error("a port in allowed_hosts is accepted")
 	}
 }
 

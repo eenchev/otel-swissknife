@@ -31,7 +31,9 @@ destinations:
       routing: trace_id
 
   # A pool from DNS, for example a Kubernetes headless Service. The pool
-  # changes when pods start and stop. To use it, enable it and disable the
+  # changes when pods start and stop. A removed pod gets no new requests,
+  # and its connection closes after its requests end. A proxy retry of a
+  # split request sends only the failed part (docs/forwarding.md). To use it, enable it and disable the
   # destination above.
   - name: collectors-dns
     disabled: true

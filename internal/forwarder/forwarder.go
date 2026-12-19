@@ -69,6 +69,9 @@ type Outcome struct {
 	ErrorMessage string // partial success message or error text
 	Retryable    bool
 	RetryAfter   time.Duration
+	// rest, when set, is the part of a split request that a retry sends
+	// again: the other parts went through (load balancing).
+	rest *Payload
 }
 
 // sender does one attempt.
@@ -215,6 +218,10 @@ func (d *Destination) worker() {
 			d.drainAll()
 			return
 		case j := <-d.queue:
+			if d.ctx.Err() != nil { // stopped: send nothing new
+				d.drop(j, "destination stopped")
+				continue
+			}
 			d.handle(j)
 		case b := <-batches:
 			d.processBatch(b)
@@ -268,10 +275,21 @@ func (d *Destination) sendWithRetry(p *Payload) Outcome {
 	retry := d.cfg.Retry.On(d.primary.Load())
 	start := time.Now()
 	backoff := d.cfg.Retry.Initial.D()
+	cur := p          // what the next attempt sends
+	var carried int64 // rejected items of the parts that went through
 	for attempts := 1; ; attempts++ {
-		out := d.sendOnce(p, attempts)
-		if out.State == flow.StateOK || out.State == flow.StatePartial || !retry || !out.Retryable {
+		out := d.sendOnce(cur, attempts)
+		out.Rejected += carried
+		if out.State == flow.StateOK || out.State == flow.StatePartial || !retry || !out.Retryable ||
+			d.ctx.Err() != nil {
+			out.rest = nil
 			return out
+		}
+		if out.rest != nil {
+			// Send only the failed part again: no duplicates for the
+			// backends that took their part.
+			cur, carried = out.rest, out.Rejected
+			out.rest = nil
 		}
 		wait := max(backoff, out.RetryAfter)
 		wait += time.Duration(numutil.IntN(int(wait/5) + 1)) // jitter

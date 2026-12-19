@@ -13,10 +13,27 @@ import (
 
 // File keeps each capture in <dir>/<id>.json: the metadata object with
 // the items in "records", newest first.
-type File struct{ dir string }
+type File struct {
+	dir string
+	max int64 // the read cap of one file
+}
 
 // NewFile returns a file store in dir.
-func NewFile(dir string) *File { return &File{dir: dir} }
+func NewFile(dir string) *File { return &File{dir: dir, max: DefaultMaxObject} }
+
+// read reads one capture file, up to the read cap.
+func (f *File) read(p string) ([]byte, error) {
+	fh, err := os.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	defer fh.Close()
+	st, err := fh.Stat()
+	if err != nil {
+		return nil, err
+	}
+	return readCapped(fh, st.Size(), f.max)
+}
 
 func (f *File) path(id string) string { return filepath.Join(f.dir, id+".json") }
 
@@ -43,7 +60,11 @@ func (f *File) Load() ([]Capture, error) {
 	var out []Capture
 	var errs []error
 	for _, p := range files {
-		data, err := os.ReadFile(p)
+		data, err := f.read(p)
+		if errors.Is(err, ErrTooLarge) {
+			errs = append(errs, fmt.Errorf("%s: %w", p, err))
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -59,7 +80,7 @@ func (f *File) Load() ([]Capture, error) {
 
 // Get reads one capture file.
 func (f *File) Get(id string) (Capture, error) {
-	data, err := os.ReadFile(f.path(id))
+	data, err := f.read(f.path(id))
 	if errors.Is(err, os.ErrNotExist) {
 		return Capture{}, ErrNotFound
 	}

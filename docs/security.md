@@ -14,11 +14,34 @@ The proxy applies these guards to all UI and API requests. They do not change cl
 
 | Guard | What it stops |
 |---|---|
-| **DNS rebinding**: When the UI listens on a loopback address, the `Host` header must be `localhost`, a name that ends with `.localhost`, or a loopback address. Other names get 403. | A web page on another domain that changes its DNS to `127.0.0.1` and then reads or changes the proxy. |
+| **DNS rebinding**: When the UI listens on a loopback address, the `Host` header must be `localhost`, a name that ends with `.localhost`, or a loopback address. Other names get 403. On other addresses, set `ui.allowed_hosts` to accept only your names (see [DNS rebinding](#dns-rebinding)). | A web page on another domain that changes its DNS to `127.0.0.1` (or to the address of the proxy) and then reads or changes the proxy. |
 | **Cross-site requests**: A browser request from another origin with `POST`, `PUT`, `PATCH` or `DELETE` gets 403. The proxy uses the `Sec-Fetch-Site` and `Origin` headers. | A web page that sends a form or a `fetch` to the proxy with your sign-in (CSRF). This guard also applies without sign-in, because a web page can send requests to `localhost`. |
 | **Security headers**: `Content-Security-Policy` (only the scripts of the UI), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. | Scripts from other places in the UI, and the UI in a frame of another page. |
 
-If you open the UI through a name that points to `127.0.0.1` (for example an `/etc/hosts` entry), use `localhost` or `127.0.0.1` in the address instead. If the proxy listens on all interfaces (`0.0.0.0`, as in a container), the DNS-rebinding guard does not apply. Then set `ui.auth`.
+If you open the UI through a name that points to `127.0.0.1` (for example an `/etc/hosts` entry), use `localhost` or `127.0.0.1` in the address instead.
+
+## DNS rebinding
+
+In a DNS rebinding attack, a web page makes its own domain name resolve to the address of a service on your computer or network. The browser then sends the requests of the page to the service. The `Host` header of these requests has the name of the attacker. Each HTTP listener checks this header:
+
+| Listener | On a loopback address | On another address |
+|---|---|---|
+| UI and API | Only `localhost`, `*.localhost` and loopback addresses | All names. With `ui.allowed_hosts`, only these names and IP addresses |
+| OTLP/HTTP receiver (also Zipkin and Prometheus remote write) | Only `localhost`, `*.localhost` and loopback addresses | All names (use tokens) |
+| OpAMP | Only `localhost`, `*.localhost` and loopback addresses | All names (use `opamp.tokens`) |
+| MCP server | Only `localhost`, `*.localhost` and loopback addresses | All names. With `allowed_hosts`, only these names and IP addresses |
+
+A refused request gets 403. An IP address in the `Host` header is always accepted on a non-loopback address, because DNS rebinding needs a name. gRPC listeners do not need the check, because a web page cannot send gRPC.
+
+`ui.allowed_hosts` is a list of host names, without a port. `*.example.com` accepts the names below `example.com`:
+
+```yaml
+ui:
+  listen: 0.0.0.0:8080
+  allowed_hosts: [osk.example.com, otel-swissknife.observability.svc]
+```
+
+Also put the names of probes and scrapers in the list, if they use a name. Kubernetes probes and Prometheus use the IP address of the pod, thus they do not need an entry.
 
 The [reload endpoint](config-reload.md) can use `GET`. A cross-site `GET` is not stopped. A reload only reads the file again, thus this is safe, but use `POST` (the default).
 
@@ -106,7 +129,7 @@ Each stream can use up to 70 MiB. Thus the receiver opens at most `receivers.arr
 
 - On a non-loopback address, the MCP server needs `auth.tokens` (at least 16 characters each), `auth.oauth` (OAuth 2.1 access tokens, see [OAuth](mcp.md#oauth)), or `auth.no_auth: true`.
 - With `auth.oauth`, the MCP server checks the signature, issuer, audience, expiry and scopes of each token. It does not send the token of a client to the proxy.
-- On a loopback address, the MCP server refuses a `Host` that is not a loopback name (DNS rebinding).
+- On a loopback address, the MCP server refuses a `Host` that is not a loopback name (DNS rebinding). On other addresses, `allowed_hosts` keeps only your names. See [DNS rebinding](#dns-rebinding).
 - Browser requests from other web pages get 403.
 - `read_only: true` removes the tools that change the proxy.
 - `tools.allow` and `tools.deny` keep only the tools that an agent needs, for example `deny: [destructive, network]`. See [Choose the tools](mcp.md#choose-the-tools).

@@ -22,19 +22,38 @@ import (
 // lbSender spreads payloads over several backends of the same protocol.
 // Keyed routing uses rendezvous hashing, so when a backend is added or
 // removed only the keys of that backend move.
+//
+// Lifecycle: a send holds the read lock of each backend that it uses. A
+// backend that DNS removes leaves the map first and is closed only after
+// its sends end, so no send uses a closed backend.
 type lbSender struct {
 	cfg config.Destination
 
+	update   sync.Mutex // one change of the backend set at a time
 	mu       sync.RWMutex
-	backends map[string]sender
+	backends map[string]*lbBackend
 	order    []string
+	closed   bool
 	rr       atomic.Uint64
 	stop     chan struct{}
 	wg       sync.WaitGroup
 }
 
+// lbBackend is one backend. Each send holds mu for reading; closing
+// takes it for writing, thus it waits for the sends.
+type lbBackend struct {
+	s  sender
+	mu sync.RWMutex
+}
+
+func (b *lbBackend) close() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.s.close()
+}
+
 func newLBSender(ctx context.Context, cfg config.Destination) (*lbSender, error) {
-	l := &lbSender{cfg: cfg, backends: map[string]sender{}, stop: make(chan struct{})}
+	l := &lbSender{cfg: cfg, backends: map[string]*lbBackend{}, stop: make(chan struct{})}
 	lb := cfg.LoadBalance
 	if lb.DNS != "" {
 		if err := l.resolve(ctx); err != nil {
@@ -59,35 +78,50 @@ func (l *lbSender) child(endpoint string) (sender, error) {
 	return newHTTPSender(c)
 }
 
-// setEndpoints replaces the backend set, keeping senders that stay.
+// setEndpoints replaces the backend set, keeping senders that stay. The
+// removed backends close after their sends end.
 func (l *lbSender) setEndpoints(eps []string) error {
+	l.update.Lock()
+	defer l.update.Unlock()
 	eps = append([]string(nil), eps...)
 	sort.Strings(eps)
-	next := map[string]sender{}
+	next := map[string]*lbBackend{}
 	l.mu.RLock()
 	for _, e := range eps {
-		if s, ok := l.backends[e]; ok {
-			next[e] = s
+		if b, ok := l.backends[e]; ok {
+			next[e] = b
 		}
 	}
 	l.mu.RUnlock()
+	var made []*lbBackend
 	for _, e := range eps {
 		if _, ok := next[e]; ok {
 			continue
 		}
 		s, err := l.child(e)
 		if err != nil {
+			for _, b := range made {
+				_ = b.s.close()
+			}
 			return fmt.Errorf("backend %s: %w", e, err)
 		}
-		next[e] = s
+		next[e] = &lbBackend{s: s}
+		made = append(made, next[e])
 	}
 	l.mu.Lock()
+	if l.closed {
+		l.mu.Unlock()
+		for _, b := range made {
+			_ = b.s.close()
+		}
+		return nil
+	}
 	old := l.backends
 	l.backends, l.order = next, eps
 	l.mu.Unlock()
-	for e, s := range old {
+	for e, b := range old {
 		if _, ok := next[e]; !ok {
-			_ = s.close()
+			_ = b.close() // waits for the sends that use it
 		}
 	}
 	return nil
@@ -166,29 +200,57 @@ func (l *lbSender) routingKey(v *model.View) string {
 	return v.Service()
 }
 
-func (l *lbSender) send(ctx context.Context, p *Payload) Outcome {
+// acquire gives the backend order and holds the read lock of the
+// backends that fn chooses, so they stay open until release.
+func (l *lbSender) acquire(fn func(order []string) []string) (held map[string]*lbBackend, used []string) {
 	l.mu.RLock()
-	order, backends := l.order, l.backends
-	l.mu.RUnlock()
-	if len(order) == 0 {
-		return Outcome{
-			GRPCCode: -1, Retryable: true,
-			Result: flow.Result{State: flow.StateError, Error: "no backends (load balancer)"},
-		}
+	defer l.mu.RUnlock()
+	if len(l.order) == 0 {
+		return nil, nil
 	}
-	if l.cfg.LoadBalance.Routing == "round_robin" || len(order) == 1 {
-		e := order[(l.rr.Add(1)-1)%numutil.U64(int64(len(order)))]
-		return tag(backends[e].send(ctx, p), e)
+	used = fn(l.order)
+	held = make(map[string]*lbBackend, len(used))
+	for _, e := range used {
+		b := l.backends[e]
+		b.mu.RLock()
+		held[e] = b
 	}
+	return held, used
+}
+
+func release(held map[string]*lbBackend) {
+	for _, b := range held {
+		b.mu.RUnlock()
+	}
+}
+
+var noBackends = Outcome{
+	GRPCCode: -1, Retryable: true,
+	Result: flow.Result{State: flow.StateError, Error: "no backends (load balancer)"},
+}
+
+func (l *lbSender) send(ctx context.Context, p *Payload) Outcome {
 	groups := map[string][]*model.View{}
-	walk(p, func(v *model.View) {
-		e := pick(order, l.routingKey(v))
-		groups[e] = append(groups[e], v)
-	})
-	if len(groups) == 1 {
-		for e := range groups {
-			return tag(backends[e].send(ctx, p), e) // unchanged, original bytes
+	held, used := l.acquire(func(order []string) []string {
+		if l.cfg.LoadBalance.Routing == "round_robin" || len(order) == 1 {
+			return []string{order[(l.rr.Add(1)-1)%numutil.U64(int64(len(order)))]}
 		}
+		walk(p, func(v *model.View) {
+			e := pick(order, l.routingKey(v))
+			groups[e] = append(groups[e], v)
+		})
+		keys := make([]string, 0, len(groups))
+		for e := range groups {
+			keys = append(keys, e)
+		}
+		return keys
+	})
+	if held == nil {
+		return noBackends
+	}
+	defer release(held)
+	if len(used) == 1 {
+		return tag(held[used[0]].s.send(ctx, p), used[0]) // unchanged, original bytes
 	}
 	results := make(chan backendOutcome, len(groups))
 	for e, views := range groups {
@@ -196,18 +258,47 @@ func (l *lbSender) send(ctx context.Context, p *Payload) Outcome {
 			Signal: p.Signal, Msg: model.BuildRequest(p.Signal, views), Headers: p.Headers,
 			Items: len(views), Request: p.Request,
 		}
-		go func(e string) { results <- backendOutcome{e, backends[e].send(ctx, sub)} }(e)
+		go func(e string) { results <- backendOutcome{e, held[e].s.send(ctx, sub)} }(e)
 	}
 	outs := make([]backendOutcome, 0, len(groups))
 	for range groups {
 		outs = append(outs, <-results)
 	}
-	return combine(outs)
+	out := combine(outs)
+	out.rest = rest(p, outs, groups)
+	return out
 }
 
 type backendOutcome struct {
 	e   string
 	out Outcome
+}
+
+// rest is the part of a split request that a retry must send again: the
+// items of the backends that failed. The backends that took their part
+// do not get it again. It is nil when no part went through or the
+// failure is not retryable: then a retry is the full request, or none.
+func rest(p *Payload, outs []backendOutcome, groups map[string][]*model.View) *Payload {
+	var failed []*model.View
+	through := 0
+	for _, r := range outs {
+		switch r.out.State {
+		case flow.StateOK, flow.StatePartial:
+			through++
+		default:
+			if !r.out.Retryable {
+				return nil
+			}
+			failed = append(failed, groups[r.e]...)
+		}
+	}
+	if through == 0 || len(failed) == 0 {
+		return nil
+	}
+	return &Payload{
+		Signal: p.Signal, Msg: model.BuildRequest(p.Signal, failed), Headers: p.Headers,
+		Items: len(failed), Request: p.Request,
+	}
 }
 
 // combine merges the outcomes of the parts of one split request: any
@@ -226,6 +317,7 @@ func combine(outs []backendOutcome) Outcome {
 		default:
 			errs = append(errs, r.e+": "+o.Error)
 			retryable = retryable && o.Retryable
+			combined.RetryAfter = max(combined.RetryAfter, o.RetryAfter)
 			if combined.GRPCCode <= 0 && combined.HTTPStatus == 0 {
 				combined.GRPCCode, combined.HTTPStatus, combined.Code = o.GRPCCode, o.HTTPStatus, o.Code
 			}
@@ -256,14 +348,20 @@ func tag(o Outcome, backend string) Outcome {
 
 func walk(p *Payload, fn func(*model.View)) { model.Walk(p.Msg, fn) }
 
+// close stops the DNS refresh and closes the backends after their sends.
+// A send after close gets "no backends".
 func (l *lbSender) close() error {
 	close(l.stop)
 	l.wg.Wait()
+	l.update.Lock()
+	defer l.update.Unlock()
 	l.mu.Lock()
-	defer l.mu.Unlock()
-	errs := make([]error, 0, len(l.backends))
-	for _, s := range l.backends {
-		errs = append(errs, s.close())
+	old := l.backends
+	l.backends, l.order, l.closed = map[string]*lbBackend{}, nil, true
+	l.mu.Unlock()
+	errs := make([]error, 0, len(old))
+	for _, b := range old {
+		errs = append(errs, b.close())
 	}
 	return errors.Join(errs...)
 }

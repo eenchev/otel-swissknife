@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"sort"
 	"time"
@@ -73,6 +74,37 @@ type Config struct {
 	// <data_dir>/captures.db.
 	SQLitePath string    `yaml:"sqlite_path,omitempty" json:"sqlite_path,omitempty"`
 	S3         *S3Config `yaml:"s3,omitempty" json:"s3,omitempty"`
+	// MaxObject caps the size of one stored capture that a read accepts
+	// (file or S3 object), so that a large or wrong object cannot fill the
+	// memory. The proxy sets it from capture.retention.max_size. Zero:
+	// DefaultMaxObject.
+	MaxObject int64 `yaml:"-" json:"-"`
+}
+
+// DefaultMaxObject is the read cap without MaxObject: the default
+// retention size (1 GiB) and room for the metadata.
+const DefaultMaxObject = 1<<30 + ObjectSlack
+
+// ObjectSlack is the room over the retention size for the metadata of
+// the captures.
+const ObjectSlack = 16 << 20
+
+// ErrTooLarge is returned for a stored capture over the read cap.
+var ErrTooLarge = errors.New("stored capture is larger than the read cap")
+
+// readCapped reads r, which has size bytes (-1: not known), up to max.
+func readCapped(r io.Reader, size, maxBytes int64) ([]byte, error) {
+	if size > maxBytes {
+		return nil, fmt.Errorf("%w: %d bytes, cap %d (capture.retention.max_size + 16 MiB)", ErrTooLarge, size, maxBytes)
+	}
+	data, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("%w: more than %d bytes (capture.retention.max_size + 16 MiB)", ErrTooLarge, maxBytes)
+	}
+	return data, nil
 }
 
 // Validate applies the defaults. dataDir is capture.data_dir.
@@ -97,6 +129,10 @@ func (c *Config) Validate(dataDir string) error {
 // Open opens the configured store; nil (no persistence) for a file store
 // without a data directory.
 func Open(c Config, dataDir string) (Store, error) {
+	maxObject := c.MaxObject
+	if maxObject <= 0 {
+		maxObject = DefaultMaxObject
+	}
 	switch c.Type {
 	case TypeSQLite:
 		path := c.SQLitePath
@@ -113,10 +149,13 @@ func Open(c Config, dataDir string) (Store, error) {
 		if err != nil {
 			return nil, err
 		}
+		s.max = maxObject
 		return s, nil
 	}
 	if dataDir == "" {
 		return nil, nil //nolint:nilnil // no persistence
 	}
-	return NewFile(filepath.Join(dataDir, "captures")), nil
+	f := NewFile(filepath.Join(dataDir, "captures"))
+	f.max = maxObject
+	return f, nil
 }

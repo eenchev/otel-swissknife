@@ -18,6 +18,9 @@ ui:
   #   basic: { users: [{ username: admin, password: "${OSK_ADMIN_PASSWORD}" }] }
   # Optional HTTPS, with optional mTLS (client_ca_file). See docs/ui-auth.md.
   # tls: { cert_file: /secrets/tls.crt, key_file: /secrets/tls.key }
+  # On a non-loopback listen address: accept only these names in the Host
+  # header (DNS rebinding). See docs/security.md, "DNS rebinding".
+  # allowed_hosts: [osk.example.com]
 # autosave: write UI changes to receivers and destinations back to this
 # file at once (false: they wait for "Save to config file").
 config:

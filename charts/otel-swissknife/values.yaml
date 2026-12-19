@@ -253,6 +253,10 @@ mcp:
     pullPolicy: IfNotPresent
   port: 8090
   path: /mcp
+  # Host names that the MCP server accepts in the Host header, against DNS
+  # rebinding, for example [mcp.example.com]. IP addresses (probes,
+  # scrapers) are always accepted. Empty: all names.
+  allowedHosts: []
   # true: only the tools that read. false: also the tools that change the
   # proxy (captures, destinations, processors, replays).
   readOnly: true

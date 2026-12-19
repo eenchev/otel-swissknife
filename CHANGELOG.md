@@ -16,6 +16,9 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 - New values `mcp.oauth.issuer`, `.resource`, `.audience` and `.scopes`:
   the MCP sidecar accepts OAuth 2.1 access tokens. The other values do not
   change, so you can upgrade without changes.
+- New value `mcp.allowedHosts`: the MCP sidecar accepts only these `Host`
+  names (DNS rebinding protection). Set
+  `config.ui.allowed_hosts` for the ingress host of the UI.
 - Fix: with `mcp.noAuth: true` and no `mcp.tokensSecret`, the MCP sidecar
   did not start.
 
@@ -50,6 +53,26 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `_meta`) to the proxy, and gives cache hints for its lists.
 - The new metric `otel_swissknife_mcp_requests_total` counts the requests by
   method and protocol version. The MCP dashboard shows it.
+- Load balancing: when DNS removes an endpoint, the requests that use it
+  finish before the proxy closes it. Before, such a request could fail.
+- Load balancing: a proxy retry of a split request sends only the items of
+  the endpoints that failed. Before, the endpoints that accepted their
+  items got them again (duplicates).
+- Batching: a batch is never larger than `max_items`. A request that is
+  larger than a limit goes alone in its batch, whole.
+- Retries: gRPC `RESOURCE_EXHAUSTED` is retried only with a `RetryInfo`
+  delay, as the OTLP specification tells. A stop of a destination ends its
+  retries at once and answers each queued request.
+- Storage: a read of a stored capture (file or S3 object) stops at
+  `capture.retention.max_size` + 16 MiB; a larger capture is skipped with a
+  warning. When the metadata alone is over `max_size`, the captures stay
+  without items, with a warning.
+- DNS rebinding protection: on a loopback address, the OTLP/HTTP receiver
+  and the OpAMP server also refuse a `Host` that is not a loopback name.
+  New `ui.allowed_hosts` and MCP `allowed_hosts` keep only your names on
+  other addresses.
+- A receiver on `localhost` or another loopback address is no longer a
+  yellow **Unauthenticated** warning, and it logs no warning.
 
 ## chart 0.1.3
 

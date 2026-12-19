@@ -320,10 +320,7 @@ func (c *Config) Validate() error {
 	if err := c.File.Reload.validate(); err != nil {
 		return err
 	}
-	if err := c.UI.Auth.validate(); err != nil {
-		return err
-	}
-	if err := c.UI.TLS.Validate("ui"); err != nil {
+	if err := c.UI.validate(); err != nil {
 		return err
 	}
 	if k := c.Receivers.Kafka; k != nil {

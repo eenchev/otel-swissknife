@@ -14,6 +14,8 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/eenchev/otel-swissknife/internal/hostguard"
 )
 
 // Server is the MCP server and its HTTP endpoints.
@@ -234,5 +236,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok\n"))
 	})
-	return mux
+	// DNS rebinding: the SDK checks the loopback case of the MCP path;
+	// this also covers allowed_hosts and the other paths.
+	return hostguard.Wrap(mux, s.cfg.AllowedHosts)
 }

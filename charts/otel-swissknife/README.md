@@ -47,7 +47,7 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | `arrow.enabled` | `false` | Opens the [OTel Arrow](../../docs/arrow.md) receiver on `ports.arrow` and `service.arrowPort` (`4319`). |
 | `arrow.maxStreams` | `32` | The limit of open Arrow streams (`-1`: no limit). Each stream can use up to 70 MiB of memory. |
 | `service.*` | `ClusterIP`, same ports | |
-| `ingress.*` | disabled | Makes the UI available. Put authentication in front of it, because captures can contain sensitive data. |
+| `ingress.*` | disabled | Makes the UI available. Put authentication in front of it, because captures can contain sensitive data. Also set `config.ui.allowed_hosts` to the Ingress host names, against DNS rebinding (see [DNS rebinding](../../docs/security.md#dns-rebinding)). |
 | `serviceMonitor.enabled` | `false` | Prometheus Operator scrape of `/metrics` on the UI port. |
 | `resources` | 100m / 128Mi request, 512Mi limit | Increase the memory when you increase the capture limits. |
 | `startupProbe` | `GET /livez` on `ui`, up to 60 s | Stops the liveness probe while the process starts. |
@@ -174,6 +174,7 @@ The chart writes the MCP config to the ConfigMap `<release>-otel-swissknife-mcp`
 | `mcp.readOnly` | `true` | Only the tools that read. |
 | `mcp.tools.allow`, `.deny` | `[]` | Tool names or groups to keep and to remove (see [Choose the tools](../../docs/mcp.md#choose-the-tools)). Empty `allow`: all tools. |
 | `mcp.tokensSecret.name`, `.keys` | `""`, `[token]` | The Secret with the bearer tokens of the MCP clients. It is mounted in `/secrets/mcp-tokens`. |
+| `mcp.allowedHosts` | `[]` | Host names that the MCP server accepts, against DNS rebinding (see [DNS rebinding](../../docs/security.md#dns-rebinding)). IP addresses are always accepted. |
 | `mcp.oauth.issuer`, `.resource`, `.audience`, `.scopes` | off | OAuth 2.1 access tokens of an authorization server (see [OAuth](../../docs/mcp.md#oauth)). Set `issuer` and `resource` (the URL that the clients use). |
 | `mcp.proxyAuth.username`, `.passwordSecret` | `""` | Basic auth to the proxy. The password Secret is mounted in `/secrets/mcp-proxy-auth`. |
 | `mcp.proxyTLS.*` | off | TLS and mTLS to the proxy: a Secret with `ca.crt`, `tls.crt` and `tls.key`, mounted in `/secrets/mcp-proxy-tls`. |

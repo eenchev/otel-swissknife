@@ -1,6 +1,6 @@
 # Receiver authentication, TLS and CORS
 
-By default, the receivers have no authentication. Anyone who can reach a receiver port can send data. The receiver card shows this as a yellow **Unauthenticated** warning. On a loopback address, only programs on the same computer can send. On another address, the proxy also logs a warning at start.
+By default, the receivers have no authentication. Anyone who can reach a receiver port can send data. On a non-loopback address, the receiver card shows this as a yellow **Unauthenticated** warning, and the proxy logs a warning at start. On a loopback address (`127.0.0.1`, `::1`, `localhost` or a name that ends with `.localhost`), only programs on the same computer can send. Then the card shows a grey line and the proxy logs no warning. On a loopback address, the OTLP/HTTP receiver also refuses a `Host` header that is not a loopback name (see [DNS rebinding](security.md#dns-rebinding)).
 
 ## Bearer tokens
 

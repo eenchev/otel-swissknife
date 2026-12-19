@@ -1,6 +1,7 @@
 package receiver
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -8,6 +9,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -170,5 +172,32 @@ func TestWarnOpen(t *testing.T) {
 	}
 	if warnOpen("grpc", config.Listener{Tokens: []string{"t"}}, "[::]:4317") {
 		t.Error("warned with a token")
+	}
+	// localhost is loopback: no warning (it was a false positive).
+	for _, addr := range []string{"localhost:4318", "[::1]:4318", "[::ffff:127.0.0.1]:4318"} {
+		if warnOpen("http", config.Listener{}, addr) {
+			t.Errorf("warned on loopback %s", addr)
+		}
+	}
+	if warnOpen("http", config.Listener{Listen: "localhost:4318"}, "") {
+		t.Error("warned on a loopback listen address")
+	}
+}
+
+// On a loopback listener, the OTLP/HTTP receiver refuses a request with
+// another Host (DNS rebinding).
+func TestHTTPSecurityRebinding(t *testing.T) {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	h := httpSecurity(ok, config.Listener{}, nil)
+	for host, want := range map[string]int{"localhost:4318": http.StatusOK, "evil.example:4318": http.StatusForbidden} {
+		r := httptest.NewRequest(http.MethodPost, "/v1/traces", http.NoBody)
+		r.Host = host
+		r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey,
+			&net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4318}))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		if rec.Code != want {
+			t.Errorf("%s: %d", host, rec.Code)
+		}
 	}
 }

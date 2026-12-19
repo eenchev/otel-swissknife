@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -13,6 +14,12 @@ type UI struct {
 	Auth *UIAuth `yaml:"auth,omitempty" json:"auth,omitempty"`
 	// TLS serves the UI and the API over HTTPS, with optional mTLS.
 	TLS *ServerTLS `yaml:"tls,omitempty" json:"tls,omitempty"`
+	// AllowedHosts are the host names that the UI and the API accept in
+	// the Host header ("osk.example.com", "*.example.com"), against DNS
+	// rebinding. IP addresses and loopback names are always accepted.
+	// Empty: on a loopback listener only loopback names, on other
+	// listeners all names.
+	AllowedHosts []string `yaml:"allowed_hosts,omitempty" json:"allowed_hosts,omitempty"`
 }
 
 // UIAuth configures sign-in to the UI and the API: HTTP basic auth,
@@ -122,4 +129,26 @@ func (a *UIAuth) redacted() *UIAuth {
 		x.OIDC = &o
 	}
 	return &x
+}
+
+func (u *UI) validate() error {
+	if err := u.Auth.validate(); err != nil {
+		return err
+	}
+	if err := u.TLS.Validate("ui"); err != nil {
+		return err
+	}
+	return ValidateHosts("ui.allowed_hosts", u.AllowedHosts)
+}
+
+// ValidateHosts checks a list of allowed host names: a name, or "*." and
+// a domain, without a port or a scheme.
+func ValidateHosts(field string, hosts []string) error {
+	for _, h := range hosts {
+		name := strings.TrimPrefix(h, "*.")
+		if name == "" || strings.ContainsAny(name, ":/*@ ") {
+			return fmt.Errorf("%s: %q is not a host name (example: osk.example.com or *.example.com)", field, h)
+		}
+	}
+	return nil
 }

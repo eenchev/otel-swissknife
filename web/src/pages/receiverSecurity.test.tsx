@@ -37,6 +37,12 @@ describe("receiver security", () => {
     expect(loopback("[::1]:4317")).toBe(true);
     expect(loopback("0.0.0.0:4317")).toBe(false);
     expect(loopback("[::]:4317")).toBe(false);
+    expect(loopback("localhost:4317")).toBe(true);
+    expect(loopback("LocalHost:4317")).toBe(true);
+    expect(loopback("app.localhost:4317")).toBe(true);
+    expect(loopback("[::ffff:127.0.0.1]:4317")).toBe(true);
+    expect(loopback("localhost.example.com:4317")).toBe(false);
+    expect(loopback(":4317")).toBe(false);
   });
 
   it("is grey when set and a warning when not", () => {
@@ -46,9 +52,18 @@ describe("receiver security", () => {
     expect(screen.getByText(/Authentication: bearer token/)).toBeTruthy();
     expect(screen.queryByText("Unauthenticated.")).toBeNull();
     unmount();
-    render(<ReceiverCard r={recv("grpc", { tls: true, mtls: false, tokens: 0 })} onDone={done} />);
+    const open = {
+      ...recv("grpc", { tls: true, mtls: false, tokens: 0 }),
+      address: "0.0.0.0:4317",
+    };
+    const second = render(<ReceiverCard r={open} onDone={done} />);
     expect(screen.getByText("Unauthenticated.")).toBeTruthy();
     expect(screen.getByText(/The connection uses TLS/)).toBeTruthy();
+    second.unmount();
+    // A loopback receiver without auth is no warning (no false positive).
+    render(<ReceiverCard r={recv("grpc", { tls: false, mtls: false, tokens: 0 })} onDone={done} />);
+    expect(screen.queryByText("Unauthenticated.")).toBeNull();
+    expect(screen.getByText(/only programs on this computer/)).toBeTruthy();
   });
 
   it("sends the CORS of the HTTP receiver", () => {

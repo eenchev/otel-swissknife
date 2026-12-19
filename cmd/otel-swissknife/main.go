@@ -171,9 +171,15 @@ type app struct {
 	opamp *opamp.Server
 }
 
-func start(cfg *config.Config, configPath string) (*app, error) {
+// startCaptures makes the capture manager with its store, retention,
+// configured captures and stored captures.
+func startCaptures(cfg *config.Config) (*capture.Manager, error) {
 	caps := capture.NewManager(cfg.Capture.TailSize, "")
-	store, err := storage.Open(cfg.Capture.Storage, cfg.Capture.DataDir)
+	sc := cfg.Capture.Storage
+	if m := int64(cfg.Capture.Retention.MaxSize); m > 0 {
+		sc.MaxObject = m + storage.ObjectSlack // a capture is at most the retention size
+	}
+	store, err := storage.Open(sc, cfg.Capture.DataDir)
 	if err != nil {
 		return nil, fmt.Errorf("capture storage: %w", err)
 	}
@@ -186,6 +192,14 @@ func start(cfg *config.Config, configPath string) (*app, error) {
 	}
 	if err := caps.Load(); err != nil {
 		return nil, fmt.Errorf("loading captures: %w", err)
+	}
+	return caps, nil
+}
+
+func start(cfg *config.Config, configPath string) (*app, error) {
+	caps, err := startCaptures(cfg)
+	if err != nil {
+		return nil, err
 	}
 	fwd, err := forwarder.NewManager(cfg.ResponseMode, cfg.Destinations)
 	if err != nil {
@@ -277,7 +291,7 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 	} else {
 		handler = auth.Off(handler)
 	}
-	handler = api.Protect(handler, srv.UI)
+	handler = api.Protect(handler, srv.UI, cfg.UI.AllowedHosts)
 	a.ui = &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", cfg.UI.Listen)
 	if err != nil {
