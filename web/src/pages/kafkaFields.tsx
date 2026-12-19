@@ -4,7 +4,7 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { Lock } from "../components/popover";
+import { Help, Lock } from "../components/popover";
 import { ErrorBanner, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { splitList } from "../lib/format";
@@ -34,8 +34,7 @@ export function cleanKafka<T extends Kafka>(k: T): T {
 export const FROM_FILE =
   "The address and the credentials come from the config file. To change them, edit the file and reload the config.";
 
-// KafkaFields are the shared fields; children are more fields, above the
-// Details.
+// KafkaFields are the shared fields; children are more fields below them.
 export function KafkaFields({
   k,
   set,
@@ -93,15 +92,18 @@ export function KafkaFields({
         ))}
       </div>
       {children}
-      <details class="info">
-        <summary>Details</summary>
-        <div>
-          One OTLP export request per message, as the Collector&apos;s Kafka exporter and receiver
-          use. An empty topic turns that signal off. On the receiver, a topic that starts with ^ is
-          a regex, and it reads every topic that matches.
-        </div>
-      </details>
     </>
+  );
+}
+
+// KafkaHelp is the ⓘ popup of the Kafka receiver and the Kafka destination.
+export function KafkaHelp(): JSX.Element {
+  return (
+    <Help doc="kafka.md">
+      One OTLP export request per message, as the Collector&apos;s Kafka exporter and receiver use.
+      An empty topic turns that signal off. On the receiver, a topic that starts with ^ is a regex,
+      and it reads every topic that matches.
+    </Help>
   );
 }
 
@@ -131,7 +133,10 @@ export function KafkaReceiverCard({
   return (
     <div class="card">
       <div class="head">
-        <h2>Kafka consumer</h2>
+        <h2>
+          Kafka consumer
+          <KafkaHelp />
+        </h2>
         {r.running ? (
           <Pill state={r.error ? "warn" : "ok"} title={r.address}>
             consuming

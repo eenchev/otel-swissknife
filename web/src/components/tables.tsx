@@ -76,11 +76,11 @@ function DestRow({
       </td>
       <td class="num">
         {fmtNum(d.sent_requests)}
-        <div class="hint">{fmtNum(d.sent_items)} items</div>
+        <div class="hint nowrap">{fmtNum(d.sent_items)} items</div>
       </td>
       <td class="num">
         {fmtNum(d.failed_requests)}
-        {d.rejected_items > 0 && <div class="hint">{fmtNum(d.rejected_items)} rejected</div>}
+        {d.rejected_items > 0 && <div class="hint nowrap">{fmtNum(d.rejected_items)} rejected</div>}
       </td>
       <td class="num">{fmtNum(d.dropped_requests)}</td>
       <td class="num">{fmtNum(d.retries)}</td>
@@ -156,7 +156,7 @@ export function CaptureTable({ caps }: { caps: CaptureInfo[] }): JSX.Element {
                 location.hash = `#/${c.signal}?capture=${c.id}`;
               }}
             >
-              <td>
+              <td class="nowrap">
                 <b>{c.name}</b>
               </td>
               <td>{c.signal}</td>

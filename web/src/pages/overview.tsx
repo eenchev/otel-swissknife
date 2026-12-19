@@ -151,7 +151,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
         <div class="card flush" style={{ flex: "2 1 500px" }}>
           <div class="head">
             <h2 class="lead">Destinations</h2>
-            <span class="inline">
+            <span class="head-tools">
               <ResponseMode
                 mode={data.mode}
                 onChange={(m) => {
@@ -164,8 +164,8 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
                   );
                 }}
               />
-              <HeadAction icon="manage" label="Manage" href="#/pipeline?stage=destinations" />
             </span>
+            <HeadAction icon="manage" label="Manage" href="#/pipeline?stage=destinations" />
           </div>
           <DestTable dests={data.destinations} />
         </div>
@@ -174,6 +174,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
       <div class="card flush">
         <div class="head">
           <h2 class="lead">Captures</h2>
+          <HeadAction icon="manage" label="Manage" href="#/traces?tab=captures" />
         </div>
         <CaptureTable caps={data.captures} />
       </div>

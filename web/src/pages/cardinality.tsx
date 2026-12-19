@@ -146,7 +146,7 @@ export function Cardinality(props: { live: boolean }): JSX.Element {
             Series per metric · counting since {fmtTime(ov.since)}
             {ov.dropped > 0 && ` · ${fmtNum(ov.dropped)} points of untracked metrics`}
           </h2>
-          <div class="inline">
+          <div class="head-tools">
             <input
               placeholder="Filter metrics"
               value={q}
@@ -154,8 +154,8 @@ export function Cardinality(props: { live: boolean }): JSX.Element {
                 setQ(inputValue(e));
               }}
             />
-            <HeadAction icon="reset" label="Reset" onClick={() => void reset()} />
           </div>
+          <HeadAction icon="reset" label="Reset" onClick={() => void reset()} />
         </div>
         <MetricTable metrics={shown} open={open} setOpen={setOpen} />
       </div>

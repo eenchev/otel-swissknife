@@ -72,10 +72,10 @@ function DestCard(props: {
     <div class="card flush">
       <div class="head">
         <h2 class="lead">Destinations</h2>
-        <span class="inline">
+        <span class="head-tools">
           <ResponseMode mode={props.mode} onChange={props.onMode} />
-          <HeadAction icon="add" label="Add black hole" onClick={props.onAdd} />
         </span>
+        <HeadAction icon="add" label="Add black hole" onClick={props.onAdd} />
       </div>
       <DestTable dests={props.dests} actions={props.actions} />
     </div>

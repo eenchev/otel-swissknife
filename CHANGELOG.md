@@ -8,6 +8,17 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+### What changed for you
+
+- The corner actions of a panel, for example **Manage**, **Reset** and
+  **Clear**, stay at the top right on a phone. Legends, filters and the
+  Response choice go to the next row.
+- The **Captures** panel of Overview has a **Manage** action.
+- The Kafka and OTLP/HTTP receiver texts are in the ⓘ popup of the title,
+  not in an inline **Details** section. The Kafka destination form has the
+  same popup.
+- The item counts of the destination table stay on one line.
+
 ## chart 0.1.2
 
 ### What changed for you

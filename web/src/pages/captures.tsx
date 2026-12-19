@@ -158,7 +158,7 @@ function CaptureList(props: {
             Each filter keeps the items that match its rules. Click a filter to see its items below.
           </Help>
         </h2>
-        <div class="inline">
+        <div class="head-acts">
           <ImportBundle signal={props.signal} onImported={props.onImported} />
           <HeadAction icon="add" label="New capture filter" onClick={props.onNew} />
         </div>

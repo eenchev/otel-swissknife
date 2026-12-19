@@ -13,7 +13,7 @@ import { SIGNALS } from "../lib/types";
 import type { LBForm } from "./otlpFields";
 import { BatchFields, cleanBatch } from "./batchFields";
 import { FaultFields, cleanFaults } from "./faultFields";
-import { KafkaFields, blankKafka, cleanKafka } from "./kafkaFields";
+import { KafkaFields, KafkaHelp, blankKafka, cleanKafka } from "./kafkaFields";
 import { OTLPFields, PrimaryCheck, QueueRetry } from "./otlpFields";
 import { Select } from "../components/select";
 
@@ -277,6 +277,10 @@ function BlackholeFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
 function KafkaDestFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
   return (
     <>
+      <div class="hint">
+        Sends each export request as one Kafka message.
+        <KafkaHelp />
+      </div>
       <KafkaFields
         k={f.kafka ?? blankKafka()}
         set={(kafka) => {

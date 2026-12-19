@@ -39,7 +39,7 @@ Command palette: press **⌘K** on a Mac, or **Ctrl+K** on Linux and Windows. Ty
 
 A panel has one primary action. The other actions are in its **⋯** menu, for example Pause, Clear, Export JSONL, Export bundle, Edit & resend all, Replay and Delete of a capture.
 
-The actions in the top-right corner of a panel, for example Reset, Clear, Manage, Import bundle and New capture filter, have a grey icon and a short label. They have no border. They get a background when you move the pointer on them. The **✕** button closes a form or a result panel.
+The actions in the top-right corner of a panel, for example Reset, Clear, Manage, Import bundle and New capture filter, have a grey icon and a short label. They have no border. They get a background when you move the pointer on them. The **✕** button closes a form or a result panel. On a narrow screen, the title and the corner actions stay on the first row of the panel. Other controls of the head, for example a legend, a filter or the Response choice, go to the next row. When a panel has two corner actions, a narrow screen shows only the icon of the first.
 
 The UI uses hash routes (for example `/#/traces?tab=insights&lens=checks`). Thus you can share a link to a page, and the back button goes to the last view. The old tab links, such as `?tab=pii`, open their lens. When the next signal does not have the view, the UI shows **Items**.
 
@@ -51,7 +51,7 @@ The item list shows the newest 200 items. **Load 200 older items** adds older it
 
 Technology: Preact and TypeScript in `web/`. Vite builds the UI into `web/dist`, and `go:embed` puts it in the binary. Thus the result is one binary. `web/dist` is in git, and CI fails when it is not the build of `web/src`.
 
-Help: a card shows only its title, its state, its fields and its actions. The ⓘ button next to a title opens a short explanation. A **Docs** bar at the bottom of the popup opens its doc. A lock icon marks a field from the config file: to change it, edit the file and reload the config. Reference data, such as the paths of a receiver, is in a closed **Details** section.
+Help: a card shows only its title, its state, its fields and its actions. The ⓘ button next to a title opens a short explanation. A **Docs** bar at the bottom of the popup opens its doc. A lock icon marks a field from the config file: to change it, edit the file and reload the config. Reference data, such as the paths of the OTLP/HTTP receiver or the topic rules of Kafka, is also in the ⓘ popup. It is not in the form.
 
 Theme: **dark, light or auto**. Auto follows `prefers-color-scheme`. A button in the header changes the theme: auto, then light, then dark. Its icon shows the current theme, and its tooltip tells the next one. `localStorage` keeps the selection. Each theme has its colors in CSS custom properties. The charts use the same variables.
 
