@@ -39,7 +39,7 @@ Distinct values change with the number of items. A longer window usually has mor
 
 1. Open a signal page.
 2. Open **Insights** and select the **Compare** lens.
-3. For **A**, select a capture or the live tail. Optionally, set **From** and **To**.
+3. For **A**, select a capture or the live tail. Optionally, set a time range with the time range button (see [UI and API](ui-and-api.md)).
 4. For **B**, do the same.
 5. Click **Compare**.
 

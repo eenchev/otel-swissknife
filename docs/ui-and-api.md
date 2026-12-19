@@ -45,7 +45,14 @@ The UI uses hash routes (for example `/#/traces?tab=insights&lens=checks`). Thus
 
 While the pointer is on the item list, the list does not refresh. Thus a click opens the row that you see.
 
-Use **From** and **To** above the item list to show only the items that the proxy received in a time window. The times are in your local time. Type `YYYY-MM-DD HH:MM:SS`, `YYYY-MM-DD HH:MM`, or only `HH:MM` for today. A field with text that is not a time has a red border, and the list does not change. An empty field is no limit. **To** includes the full second (or minute) that it shows. **Quick range** sets **From** to 5 minutes, 15 minutes, 1 hour, 6 hours or 24 hours ago, and clears **To**. The **✕** button clears the two fields. On a narrow screen, the fields are one under the other. Capture diff and the span metrics preview use the same fields.
+Use the time range button above the item list to show only the items that the proxy received in a time window. The button shows the range, for example **Any time**, **Last 15 minutes** or `17 Dec 08:30:00 → now`. The times are in your local time. Click the button to open the time range panel:
+
+- **Quick ranges**: click one to apply it at once. **Last 5 minutes** to **Last 24 hours** move with the time, so with auto-refresh the list always shows the last minutes. **Today** starts at 00:00:00 today. **Yesterday** is the full day before today.
+- **Calendar**: click the first day of the range, then the last day. To use one day, click it two times. After the first day, **To** is **Now** until you click the last day. Use **‹** and **›** to go to an other month. The arrow keys move between the days.
+- **From** and **To** rows: click the day of a row to choose which end the next calendar click sets. Type the time of each end as digits, for example `083015` for 08:30:15. The colons come by themselves. A time that is not valid has a red border, and **Apply** is off. **To** includes the full second that it shows. **To now** removes the To day.
+- **Apply** sets the custom range. **Cancel**, **Esc** or a click outside closes the panel and changes nothing.
+
+The **✕** button next to the time range button clears the range. On a phone, the panel opens as a sheet at the bottom of the screen. A shared link keeps the range: a quick range is `from=now-15m` in the URL. Capture diff and the span metrics preview use the same picker.
 
 The item list shows the newest 200 items. **Load 200 older items** adds older items. A long list renders only the rows near the view, thus it stays fast. See [Performance](performance.md).
 

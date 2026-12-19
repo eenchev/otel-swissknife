@@ -1,142 +1,138 @@
-// TimeRange picks an optional From and To time, in local time. The fields
-// are text fields in the app's style (not the browser's own date picker),
-// and a quick range sets From to some minutes ago.
+// TimeRange is the time picker of the item lists: one button that shows the
+// range ("Last 15 minutes", "10:00:00 → now") and opens a panel with quick
+// ranges and a calendar. On a wide screen the panel opens under the button;
+// on a phone it is a sheet at the bottom of the screen.
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
-import { inputValue } from "../lib/hooks";
-import { Select } from "./select";
+import { trapTab } from "../lib/focus";
+import { summary, type Range } from "../lib/timeRange";
+import { TimePanel } from "./timePanel";
 import { ActIcon } from "./ui";
 
-export interface Range {
-  from: string; // local time "YYYY-MM-DDTHH:MM[:SS]", or empty for no limit
-  to: string;
-}
+export { fromTime, toTime, type Range } from "../lib/timeRange";
 
-function parse(local: string): Date | undefined {
-  if (!local) {
-    return undefined;
+const NARROW = "(max-width: 600px)";
+const PANEL_W = 560;
+const PANEL_H = 440;
+
+const narrow = (): boolean => "matchMedia" in globalThis && matchMedia(NARROW).matches;
+
+// below places the panel under the button with fixed coordinates (a card
+// that clips its content does not cut it), inside the window. With no room
+// below, it opens above the button.
+function below(btn: Element): Record<string, string> {
+  const r = btn.getBoundingClientRect();
+  const left = `${String(Math.max(4, Math.min(r.left, innerWidth - PANEL_W - 4)))}px`;
+  const room = innerHeight - r.bottom;
+  if (room < PANEL_H && r.top > room) {
+    return { top: "auto", bottom: `${String(innerHeight - r.top + 4)}px`, left };
   }
-  const d = new Date(local);
-  return Number.isNaN(d.getTime()) ? undefined : d;
+  return { top: `${String(r.bottom + 4)}px`, left };
 }
 
-// fromTime is the RFC 3339 start of a From value.
-export function fromTime(local: string): string | undefined {
-  return parse(local)?.toISOString();
-}
-
-/**
- * toTime is the RFC 3339 end of a To value. A value with whole seconds (or
- * minutes) ends at the end of that second (or minute): "15:42:53" keeps
- * the item received at 15:42:53.927.
- */
-export function toTime(local: string): string | undefined {
-  const d = parse(local);
-  if (!d) {
-    return undefined;
-  }
-  const time = local.split("T")[1] ?? "";
-  const rest = time.length <= 5 ? 59_999 : time.includes(".") ? 0 : 999;
-  return new Date(d.getTime() + rest).toISOString();
-}
-
-const pad = (n: number): string => String(n).padStart(2, "0");
-
-/** localValue is the local "YYYY-MM-DDTHH:MM:SS" of d. */
-export function localValue(d: Date): string {
-  const day = `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  return `${day}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
-
-const TIME = String.raw`\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?`;
-const FULL = new RegExp(String.raw`^(\d{4}-\d{2}-\d{2})[T ](${TIME})$`);
-const ONLY_TIME = new RegExp(`^(${TIME})$`);
-
-/**
- * normalize reads what a person typed: "YYYY-MM-DD HH:MM[:SS]", the same
- * with T, or only "HH:MM[:SS]" for today. It gives the Range value, "" for
- * an empty field, or undefined when the text is not a time.
- */
-export function normalize(text: string, now = new Date()): string | undefined {
-  const t = text.trim();
-  if (!t) {
-    return "";
-  }
-  const full = FULL.exec(t);
-  const only = ONLY_TIME.exec(t);
-  let v: string | undefined;
-  if (full) {
-    v = `${full[1] ?? ""}T${full[2] ?? ""}`;
-  } else if (only) {
-    v = `${localValue(now).slice(0, 10)}T${only[1] ?? ""}`;
-  }
-  return v && parse(v) ? v : undefined;
-}
-
-/** shown is the value as the field shows it, with a space in place of T. */
-const shown = (v: string): string => v.replace("T", " ");
-
-const QUICK = [
-  { value: "", label: "Quick range" },
-  { value: "5", label: "Last 5 minutes" },
-  { value: "15", label: "Last 15 minutes" },
-  { value: "60", label: "Last hour" },
-  { value: "360", label: "Last 6 hours" },
-  { value: "1440", label: "Last 24 hours" },
-];
-
-// TimeField keeps the typed text, and sends a change when it is a time.
-function TimeField(props: {
-  label: string;
-  name: string;
-  value: string;
-  onChange: (v: string) => void;
-}): JSX.Element {
-  const { value, onChange } = props;
-  const [text, setText] = useState(shown(value));
-  const [bad, setBad] = useState(false);
+// useClose closes the open panel on Escape and on a press outside root. On
+// a wide screen a page scroll closes it too, because it does not move with
+// the page. A phone sheet stays: the keyboard of a phone scrolls the page.
+function useClose(
+  open: boolean,
+  root: { current: HTMLElement | null },
+  close: (focus?: boolean) => void,
+): void {
   useEffect(() => {
-    // A change from outside (a quick range, Clear, the URL) shows here.
-    if (normalize(text) !== value) {
-      setText(shown(value));
-      setBad(false);
+    if (!open) {
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only outside changes
-  }, [value]);
+    const inside = (t: EventTarget | null): boolean =>
+      t instanceof Node && !!root.current?.contains(t);
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") {
+        close();
+      }
+    };
+    const onDown = (e: Event): void => {
+      if (!inside(e.target)) {
+        close(false);
+      }
+    };
+    const onScroll = (e: Event): void => {
+      if (!narrow() && !inside(e.target)) {
+        close(false);
+      }
+    };
+    addEventListener("keydown", onKey);
+    addEventListener("pointerdown", onDown);
+    addEventListener("scroll", onScroll, true);
+    return () => {
+      removeEventListener("keydown", onKey);
+      removeEventListener("pointerdown", onDown);
+      removeEventListener("scroll", onScroll, true);
+    };
+  }, [open, root, close]);
+}
+
+// Sheet is the open panel and, on a phone, the backdrop behind it. The panel
+// takes the focus, and Tab stays in it.
+function Sheet(props: {
+  value: Range;
+  suffix: string;
+  pos: Record<string, string>;
+  close: (focus?: boolean) => void;
+  onApply: (r: Range) => void;
+}): JSX.Element {
+  const panel = useRef<HTMLDivElement>(null);
+  // A panel that does not fit under (or over) the button moves up into the
+  // window: a page scroll to reach it would close it.
+  const [fit, setFit] = useState<Record<string, string>>({});
+  useLayoutEffect(() => {
+    const r = panel.current?.getBoundingClientRect();
+    if (r && !narrow() && (r.bottom > innerHeight - 4 || r.top < 4)) {
+      setFit({ top: `${String(Math.max(4, innerHeight - r.height - 4))}px`, bottom: "auto" });
+    }
+  }, []);
+  useEffect(() => {
+    // The focus goes to the chosen quick range, or to the first one.
+    const p = panel.current;
+    const first =
+      p?.querySelector<HTMLElement>('.time-quick [aria-pressed="true"]') ??
+      p?.querySelector<HTMLElement>("button");
+    first?.focus({ preventScroll: true });
+  }, []);
   return (
-    <label class="time-field">
-      <span>{props.label}</span>
-      <input
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        spellcheck={false}
-        placeholder="YYYY-MM-DD HH:MM:SS"
-        aria-label={props.name}
-        aria-invalid={bad ? true : undefined}
-        title={bad ? "Use YYYY-MM-DD HH:MM:SS, or HH:MM for today" : undefined}
-        value={text}
-        onInput={(e) => {
-          const t = inputValue(e);
-          setText(t);
-          const v = normalize(t);
-          setBad(v === undefined);
-          if (v !== undefined && v !== value) {
-            onChange(v);
-          }
-        }}
-        onBlur={() => {
-          if (!bad) {
-            setText(shown(value));
-          }
+    <>
+      <div
+        class="time-backdrop"
+        aria-hidden="true"
+        onClick={() => {
+          props.close(false);
         }}
       />
-    </label>
+      <div
+        ref={panel}
+        class="popover time-panel"
+        role="dialog"
+        aria-label={`Time range${props.suffix}`}
+        style={{ ...props.pos, ...fit }}
+        onKeyDown={(e) => {
+          if (panel.current) {
+            trapTab(e, panel.current);
+          }
+        }}
+      >
+        <TimePanel
+          value={props.value}
+          suffix={props.suffix}
+          onCancel={() => {
+            props.close();
+          }}
+          onApply={props.onApply}
+        />
+      </div>
+    </>
   );
 }
 
-/** TimeRange is a From and a To field, a quick range and a clear button. label names the fields ("From A"). */
+/** TimeRange is the picker button, its panel and a clear button. label names it ("Time range A"). */
 export function TimeRange(props: {
   value: Range;
   onChange: (r: Range) => void;
@@ -144,37 +140,40 @@ export function TimeRange(props: {
 }): JSX.Element {
   const { value, onChange } = props;
   const suffix = props.label ? ` ${props.label}` : "";
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<Record<string, string>>({});
+  const root = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  // close puts the focus back on the button, but not after a press
+  // somewhere else: there the press decides the focus.
+  const close = useRef((focus = true) => {
+    setOpen(false);
+    if (focus) {
+      btn.current?.focus({ preventScroll: true });
+    }
+  }).current;
+  useClose(open, root, close);
+  const text = summary(value);
   return (
-    <div class="time-range" role="group" aria-label={`Time range${suffix}`}>
-      <TimeField
-        label="From"
-        name={`From${suffix}`}
-        value={value.from}
-        onChange={(v) => {
-          onChange({ ...value, from: v });
+    <div class="time-range" ref={root}>
+      <button
+        ref={btn}
+        type="button"
+        class="select time-btn"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`Time range${suffix}: ${text}`}
+        onClick={(e) => {
+          setPos(narrow() ? {} : below(e.currentTarget));
+          setOpen(!open);
         }}
-      />
-      <TimeField
-        label="To"
-        name={`To${suffix}`}
-        value={value.to}
-        onChange={(v) => {
-          onChange({ ...value, to: v });
-        }}
-      />
-      <Select
-        class="time-quick"
-        aria-label={`Quick range${suffix}`}
-        value=""
-        options={QUICK}
-        onChange={(m) => {
-          if (m) {
-            onChange({ from: localValue(new Date(Date.now() - Number(m) * 60_000)), to: "" });
-          }
-        }}
-      />
+      >
+        <ActIcon name="clock" size={14} />
+        <span class={value.from || value.to ? "" : "muted"}>{text}</span>
+      </button>
       {/* Always there, hidden when empty, so the layout does not move. */}
       <button
+        type="button"
         class="head-act icon"
         aria-label={`Clear time range${suffix}`}
         title="Clear time range"
@@ -185,6 +184,18 @@ export function TimeRange(props: {
       >
         <ActIcon name="close" size={14} />
       </button>
+      {open && (
+        <Sheet
+          value={value}
+          suffix={suffix}
+          pos={pos}
+          close={close}
+          onApply={(r) => {
+            onChange(r);
+            close();
+          }}
+        />
+      )}
     </div>
   );
 }

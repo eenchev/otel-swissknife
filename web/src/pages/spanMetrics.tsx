@@ -330,7 +330,7 @@ export function SpanMetrics(): JSX.Element {
             Span metrics preview
             <Help doc="span-metrics.md">
               See the calls, errors and durations that the Collector spanmetrics connector makes
-              from these spans. An empty time is no limit.
+              from these spans. Any time uses all spans of the capture.
             </Help>
           </h2>
         </div>

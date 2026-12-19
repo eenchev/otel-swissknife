@@ -8,6 +8,24 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+### What changed for you
+
+- The **From** and **To** fields of the item lists are now one time range
+  button. It shows the range, for example **Last 15 minutes** or
+  `17 Dec 08:30:00 → now`. Click it to open a panel with quick ranges and a
+  calendar. On a phone, the panel opens as a sheet at the bottom of the
+  screen, with large buttons.
+- A quick range applies at once. **Last 5 minutes** to **Last 24 hours**
+  move with the time: with auto-refresh, the list always shows the last
+  minutes. **Today** and **Yesterday** are also quick ranges.
+- For a custom range, choose the first day and then the last day on the
+  calendar, set the times, and click **Apply**. Type only the digits of a
+  time: the colons come by themselves, so the number keyboard of a phone
+  works.
+- Capture diff and the span metrics preview use the same picker.
+- On a 360 px phone, the top buttons wrap, so the theme button stays on
+  the screen.
+
 ## chart 0.1.3
 
 ### What changed for you

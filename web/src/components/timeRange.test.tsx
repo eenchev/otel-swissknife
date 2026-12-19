@@ -1,87 +1,116 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
-import { pick } from "../testPick";
-import { fromTime, localValue, normalize, TimeRange, toTime, type Range } from "./timeRange";
+import { dayOf, type Range } from "../lib/timeRange";
+import { TimeRange } from "./timeRange";
 
-describe("fromTime and toTime", () => {
-  it("are empty for no value or a bad value", () => {
-    expect(fromTime("")).toBeUndefined();
-    expect(toTime("")).toBeUndefined();
-    expect(toTime("not a time")).toBeUndefined();
-  });
-  it("make To the end of its second or minute", () => {
-    const at = (s: string): number => new Date(s).getTime();
-    expect(Date.parse(fromTime("2026-12-18T15:42:53") ?? "")).toBe(at("2026-12-18T15:42:53"));
-    expect(Date.parse(toTime("2026-12-18T15:42:53") ?? "")).toBe(at("2026-12-18T15:42:53") + 999);
-    expect(Date.parse(toTime("2026-12-18T15:42") ?? "")).toBe(at("2026-12-18T15:42") + 59_999);
-    expect(Date.parse(toTime("2026-12-18T15:42:53.5") ?? "")).toBe(at("2026-12-18T15:42:53.5"));
-  });
-});
+function setup(start: Range = { from: "", to: "" }, label?: string) {
+  const got: { r: Range | undefined } = { r: undefined };
+  const onChange = (r: Range): void => {
+    got.r = r;
+  };
+  const view = render(<TimeRange value={start} onChange={onChange} label={label} />);
+  return { got, view, onChange };
+}
+
+const open = (name = "Time range"): void => {
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}:`) }));
+};
 
 describe("TimeRange", () => {
-  it("changes From and To, and clears both", () => {
-    let got: Range = { from: "", to: "" };
-    const onChange = (r: Range): void => {
-      got = r;
-    };
-    const { rerender } = render(<TimeRange value={got} onChange={onChange} />);
+  it("shows the range on the button and clears it", () => {
+    const { got, view, onChange } = setup();
+    expect(screen.getByRole("button", { name: "Time range: Any time" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Clear time range" })).toBeNull();
-    fireEvent.input(screen.getByLabelText("From"), { target: { value: "2026-12-18T10:00:30" } });
-    expect(got).toEqual({ from: "2026-12-18T10:00:30", to: "" });
-    rerender(<TimeRange value={got} onChange={onChange} />);
+    view.rerender(<TimeRange value={{ from: "now-15m", to: "" }} onChange={onChange} />);
+    expect(screen.getByText("Last 15 minutes")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Clear time range"));
-    expect(got).toEqual({ from: "", to: "" });
+    expect(got.r).toEqual({ from: "", to: "" });
   });
-});
 
-describe("normalize", () => {
-  const now = new Date(2026, 11, 18, 9, 0, 0);
-  it("reads a date and time with a space or T, or a time of today", () => {
-    expect(normalize("", now)).toBe("");
-    expect(normalize(" 2026-12-18 10:00 ", now)).toBe("2026-12-18T10:00");
-    expect(normalize("2026-12-18T10:00:30", now)).toBe("2026-12-18T10:00:30");
-    expect(normalize("10:05:07", now)).toBe("2026-12-18T10:05:07");
+  it("a quick range applies at once and closes the panel", () => {
+    const { got } = setup();
+    open();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Last hour" }));
+    expect(got.r).toEqual({ from: "now-60m", to: "" });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
-  it("refuses text that is not a time", () => {
-    expect(normalize("yesterday", now)).toBeUndefined();
-    expect(normalize("2026-12-18", now)).toBeUndefined();
-    expect(normalize("2026-13-45 99:99", now)).toBeUndefined();
-  });
-  it("localValue gives the local time with seconds", () => {
-    expect(localValue(now)).toBe("2026-12-18T09:00:00");
-  });
-});
 
-describe("TimeRange fields", () => {
-  it("marks bad text and sends nothing, and shows outside changes", () => {
-    const onChange = vi.fn();
-    const { rerender } = render(
-      <TimeRange value={{ from: "", to: "" }} onChange={onChange} label="A" />,
-    );
-    const from = screen.getByLabelText("From A");
-    fireEvent.input(from, { target: { value: "soon" } });
-    expect(from.getAttribute("aria-invalid")).toBe("true");
-    expect(onChange).not.toHaveBeenCalled();
-    rerender(
-      <TimeRange value={{ from: "2026-12-18T10:00:00", to: "" }} onChange={onChange} label="A" />,
-    );
-    expect((from as HTMLInputElement).value).toBe("2026-12-18 10:00:00");
-    expect(from.getAttribute("aria-invalid")).toBeNull();
+  it("two calendar taps and the clocks make a custom range", () => {
+    const { got } = setup({ from: "", to: "" }, "B");
+    open("Time range B");
+    const today = new Date();
+    const month = dayOf(today).slice(0, 7);
+    const label = (d: number): string =>
+      `${String(d)} ${today.toLocaleString("en", { month: "short" })} ${String(today.getFullYear())}`;
+    expect(screen.getByText("Choose the first day of the range.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: label(3) }));
+    expect(screen.getByText(/Choose the last day/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: label(5) }));
+    fireEvent.input(screen.getByLabelText("From time B"), { target: { value: "0830" } });
+    expect(screen.getByLabelText<HTMLInputElement>("From time B").value).toBe("08:30");
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(got.r).toEqual({ from: `${month}-03T08:30:00`, to: `${month}-05T23:59:59` });
   });
-  it("a quick range sets From to minutes ago and clears To", () => {
-    let got: Range = { from: "", to: "2026-12-18T10:00:00" };
-    render(
-      <TimeRange
-        value={got}
-        onChange={(r) => {
-          got = r;
-        }}
-      />,
-    );
-    const before = Date.now();
-    pick(screen.getByRole("combobox", { name: "Quick range" }), "15");
-    const from = new Date(got.from).getTime();
-    expect(got.to).toBe("");
-    expect(Math.abs(before - 15 * 60_000 - from)).toBeLessThan(5_000);
+
+  it("Apply waits for a valid time, and To now drops the To day", () => {
+    const { got } = setup({ from: "2026-12-18T08:00:00", to: "2026-12-18T09:00:00" });
+    open();
+    const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply" });
+    const clock = screen.getByLabelText("To time");
+    fireEvent.input(clock, { target: { value: "07" } });
+    fireEvent.blur(clock);
+    expect(apply.disabled).toBe(true);
+    expect(clock.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "To now" }));
+    expect(screen.getByLabelText<HTMLInputElement>("To time").disabled).toBe(true);
+    fireEvent.click(apply);
+    expect(got.r).toEqual({ from: "2026-12-18T08:00:00", to: "" });
+  });
+
+  it("the month buttons move the calendar", () => {
+    setup({ from: "2026-12-18T08:00:00", to: "" });
+    open();
+    expect(screen.getByRole("group", { name: "December 2026" })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Next month"));
+    expect(screen.getByRole("group", { name: "January 2027" })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Previous month"));
+    fireEvent.click(screen.getByLabelText("Previous month"));
+    expect(screen.getByRole("group", { name: "November 2026" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^From day/ }));
+    expect(screen.getByRole("group", { name: "December 2026" })).toBeTruthy();
+  });
+
+  it("arrow keys move in the calendar; Escape and Cancel close", () => {
+    const { got } = setup({ from: "2026-12-18T08:00:00", to: "" });
+    open();
+    const day18 = screen.getByRole("button", { name: "18 Dec 2026" });
+    day18.focus();
+    fireEvent.keyDown(day18, { key: "ArrowRight" });
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("19 Dec 2026");
+    fireEvent.keyDown(screen.getByRole("button", { name: "19 Dec 2026" }), { key: "ArrowUp" });
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("12 Dec 2026");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(got.r).toBeUndefined();
+  });
+
+  it("a press outside closes the panel and leaves the focus", () => {
+    setup();
+    open();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement?.className).not.toContain("time-btn");
+  });
+
+  it("the focus goes to the chosen quick range and back to the button", () => {
+    setup({ from: "now-60m", to: "" });
+    open();
+    expect(document.activeElement?.textContent).toBe("Last hour");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.activeElement?.className).toContain("time-btn");
   });
 });
