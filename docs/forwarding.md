@@ -25,7 +25,7 @@ destinations:
 
 - **Byte-exact forwarding**: The proxy sends the protobuf body as it received it. It encodes the request again only when it must: when a transform or a sampling step changed the request, when the protocol out is JSON, or when a load balancer splits the request.
 - Each destination has its own queue and workers. Thus a slow or stopped backend has no effect on the other destinations. When the queue is full, the proxy drops the request for that destination and counts it in `dropped_requests`.
-- The proxy retries failures that permit a retry: gRPC `UNAVAILABLE`, `RESOURCE_EXHAUSTED`, `DEADLINE_EXCEEDED`, `ABORTED`, `CANCELLED`, `OUT_OF_RANGE` and `DATA_LOSS`, and HTTP 429, 502, 503 and 504. It obeys `Retry-After`. The back-off starts at `initial`, increases to `max`, and stops after `max_elapsed`. You can change these times on the destination form in the UI.
+- The proxy retries failures that permit a retry: gRPC `UNAVAILABLE`, `RESOURCE_EXHAUSTED`, `DEADLINE_EXCEEDED`, `ABORTED`, `CANCELLED`, `OUT_OF_RANGE` and `DATA_LOSS`, and HTTP 429, 502, 503 and 504. It obeys the HTTP `Retry-After` header and the gRPC `RetryInfo` delay. The back-off starts at `initial`, increases to `max`, and stops after `max_elapsed`. You can change these times on the destination form in the UI.
 - When you do not set `retry.enabled`, the proxy does not retry the primary destination, and it retries the other destinations. The client gets the answer of the primary and does its own retries. Thus each attempt and each error is visible, and there is no duplicate data.
 - Health of each destination: `ok`, `failing`, `idle` (nothing sent yet) or `disabled`, with the sent, failed and dropped counts, the retries, the queue depth and the last error. To see the last error, put the pointer on the health badge. See also [destination stats](destination-stats.md) and the [connection test](connection-test.md).
 
@@ -33,7 +33,7 @@ destinations:
 
 `response_mode` sets the answer that the client gets:
 
-- `primary` (default): The proxy waits for the **primary** destination (`primary: true`, or the first destination when no destination has `primary: true`). It gives the answer of the backend to the client: success, partial success (the rejected count and the message), the gRPC status or the HTTP code, and `Retry-After`. The other destinations get their copies in the background.
+- `primary` (default): The proxy waits for the **primary** destination (`primary: true`, or the first destination when no destination has `primary: true`). It gives the answer of the backend to the client: success, partial success (the rejected count and the message), the gRPC status or the HTTP code, and the retry delay. An HTTP client gets the delay as `Retry-After` in whole seconds, rounded up. A gRPC client gets it as `RetryInfo`. The other destinations get their copies in the background.
 - `async`: The proxy answers OK when the request is in the queue of all destinations. Use this mode when the proxy must not add latency.
 
 When no destination accepts the signal, the proxy answers OK and forwards nothing.

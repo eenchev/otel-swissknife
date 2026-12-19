@@ -101,7 +101,7 @@ func (r *Receivers) bridgeExport(w http.ResponseWriter, req *http.Request, b bri
 	}
 	status, text := httpError(out)
 	if out.RetryAfter > 0 {
-		w.Header().Set("Retry-After", strconv.Itoa(int(out.RetryAfter.Seconds())))
+		w.Header().Set("Retry-After", retryAfterHeader(out.RetryAfter))
 	}
 	http.Error(w, text, status)
 }

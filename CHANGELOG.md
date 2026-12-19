@@ -21,6 +21,15 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 - **Esc** closes the open item, request or agent detail.
 - The **Target** list of **Send** names a black hole "backend (black hole)",
   not "backend (blackhole )".
+- A gRPC backend that throttles with a `RetryInfo` delay: the proxy now
+  waits that delay before it retries, and gives the delay to gRPC clients
+  as `RetryInfo`. Before, the delay was lost.
+- `Retry-After` to HTTP clients is rounded up to whole seconds. A delay
+  under one second was sent as `0`.
+- An item list `limit` over 1000 gives 1000 items. Before, it gave 100.
+- A byte chart with no traffic shows each axis value once.
+- A long span or metric name in the **Breakdown** top tables gets an
+  ellipsis. The count and the percent stay in the card.
 
 ## chart 0.1.2
 

@@ -16,6 +16,7 @@ import (
 	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 	colprofilespb "go.opentelemetry.io/proto/otlp/collector/profiles/v1development"
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	spb "google.golang.org/genproto/googleapis/rpc/status"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -171,9 +172,21 @@ func grpcFailure(err error) Outcome {
 	case codes.Unavailable, codes.ResourceExhausted, codes.DeadlineExceeded, codes.Aborted,
 		codes.Canceled, codes.OutOfRange, codes.DataLoss:
 		out.Retryable = true
+		out.RetryAfter = grpcRetryDelay(st)
 	default:
 	}
 	return out
+}
+
+// grpcRetryDelay is the RetryInfo delay of a gRPC status (OTLP throttling),
+// or 0.
+func grpcRetryDelay(st *status.Status) time.Duration {
+	for _, d := range st.Details() {
+		if ri, ok := d.(*errdetails.RetryInfo); ok && ri.GetRetryDelay() != nil {
+			return max(ri.GetRetryDelay().AsDuration(), 0)
+		}
+	}
+	return 0
 }
 
 func (g *grpcSender) close() error { return g.conn.Close() }

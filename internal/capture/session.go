@@ -380,12 +380,16 @@ type Page struct {
 	Total      int       `json:"total"` // buffered records in the session
 }
 
+// maxPage is the most items that one Find returns.
+const maxPage = 1000
+
 // Find runs a query, newest first.
 func (s *Session) Find(q Query) Page {
 	recs := s.records()
-	if q.Limit <= 0 || q.Limit > 1000 {
+	if q.Limit <= 0 {
 		q.Limit = 100
 	}
+	q.Limit = min(q.Limit, maxPage) // a larger limit gets the largest page, not the default
 	text := strings.ToLower(strings.TrimSpace(q.Text))
 	page := Page{Items: []*Record{}, Total: len(recs)}
 	for _, r := range recs {

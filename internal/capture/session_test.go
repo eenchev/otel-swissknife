@@ -185,3 +185,23 @@ func TestPersistence(t *testing.T) {
 		t.Fatalf("BuildRequest after restore: %v, %d items", err, model.CountItems(msg))
 	}
 }
+
+func TestFindLimitIsClamped(t *testing.T) {
+	m := NewManager(10, "")
+	info, err := m.Create(Spec{Name: "all", Signal: model.Traces, Limits: Limits{MaxItems: 1500}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	spans := make([]*tracepb.Span, 1200)
+	for i := range spans {
+		spans[i] = testutil.Span(1, byte(i%250+1), 0, "s", tracepb.Span_SPAN_KIND_SERVER, 1, false)
+	}
+	offerTraces(m, flow.NewRequest(model.Traces, "grpc", "", "", 0, len(spans)), spans...)
+	s, _ := m.Session(info.ID)
+	if n := len(s.Find(Query{Limit: 5000}).Items); n != maxPage {
+		t.Errorf("limit 5000 gave %d items, want %d", n, maxPage)
+	}
+	if n := len(s.Find(Query{}).Items); n != 100 {
+		t.Errorf("no limit gave %d items, want 100", n)
+	}
+}

@@ -145,17 +145,16 @@ function Axes(props: {
   const fmt = props.fmt ?? fmtAxis;
   return (
     <>
-      {[0, 0.5, 1].map((f) => {
-        const v = f * g.max;
-        return (
-          <g key={f}>
-            <line class="gridline" x1={g.padL} x2={g.w - g.padR} y1={g.y(v)} y2={g.y(v)} />
+      {axisTicks(g.max, fmt).map(({ v, label }) => (
+        <g key={v}>
+          <line class="gridline" x1={g.padL} x2={g.w - g.padR} y1={g.y(v)} y2={g.y(v)} />
+          {label && (
             <text class="axis-label" x={g.padL - 6} y={g.y(v) + 4} text-anchor="end">
-              {fmt(v)}
+              {label}
             </text>
-          </g>
-        );
-      })}
+          )}
+        </g>
+      ))}
       {minuteTicks(span).map((i) => (
         <text key={i} class="axis-label" x={g.x(i)} y={h - 4} text-anchor={tickAnchor(i, span)}>
           {tickLabel(i, span)}
@@ -163,6 +162,18 @@ function Axes(props: {
       ))}
     </>
   );
+}
+
+// axisTicks are the gridlines at 0, half and the top. A unit that rounds,
+// such as whole bytes, can make the half label the same as another one
+// ("1 B" at 0.5 and 1): such a label is left out.
+export function axisTicks(max: number, fmt: (v: number) => string): { v: number; label: string }[] {
+  const ticks = [0, 0.5, 1].map((f) => ({ v: f * max, label: fmt(f * max) }));
+  const [zero, half, top] = ticks;
+  if (zero && half && top && (half.label === zero.label || half.label === top.label)) {
+    half.label = "";
+  }
+  return ticks;
 }
 
 // Marks draws a dashed line with a dot on top for each event in the window.

@@ -622,6 +622,15 @@ td.trunc {
 .bar-cell {
   position: relative;
 }
+/* A fixed layout: a long name gets an ellipsis, and the count and the
+   percent stay in the card. */
+table.top-table {
+  table-layout: fixed;
+  width: 100%;
+}
+table.top-table td.trunc {
+  max-width: none;
+}
 .bar-cell .bar {
   position: absolute;
   left: 0;

@@ -165,11 +165,11 @@ function TopTable({
       {rows.length === 0 ? (
         <div class="empty">No data yet.</div>
       ) : (
-        <table>
+        <table class="top-table">
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
-                <td class="bar-cell trunc">
+                <td class="bar-cell trunc" title={r.key}>
                   <div class="bar" style={{ width: String((r.count / max) * 100) + "%" }} />
                   <span>{r.key}</span>
                 </td>
