@@ -8,6 +8,22 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+## chart 0.1.4
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.1.4 and the MCP server 0.1.4.
+- New values `mcp.oauth.issuer`, `.resource`, `.audience` and `.scopes`:
+  the MCP sidecar accepts OAuth 2.1 access tokens. The other values do not
+  change, so you can upgrade without changes.
+- New value `mcp.allowedHosts`: the MCP sidecar accepts only these `Host`
+  names (DNS rebinding protection). Set
+  `config.ui.allowed_hosts` for the ingress host of the UI.
+- Fix: with `mcp.noAuth: true` and no `mcp.tokensSecret`, the MCP sidecar
+  did not start.
+
+## app 0.1.4
+
 ### What changed for you
 
 - The **From** and **To** fields of the item lists are now one time range
@@ -57,8 +73,6 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   other addresses.
 - A receiver on `localhost` or another loopback address is no longer a
   yellow **Unauthenticated** warning, and it logs no warning.
-- Fix: the chart with `mcp.noAuth: true` and no `mcp.tokensSecret` referred
-  to a token file that was not there, so the MCP server did not start.
 
 ## chart 0.1.3
 
