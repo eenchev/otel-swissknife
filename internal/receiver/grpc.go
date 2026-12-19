@@ -7,12 +7,14 @@ import (
 	"runtime/debug"
 	"strings"
 
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	_ "github.com/eenchev/otel-swissknife/internal/compression" // accept gzip, zstd and snappy
 	"github.com/eenchev/otel-swissknife/internal/flow"
@@ -140,11 +142,23 @@ func (r *Receivers) handleGRPC(
 
 // grpcError turns a failed primary outcome into the status the client
 // gets: the backend's own code for gRPC backends, mapped for HTTP ones.
+// The backend's retry delay goes to the client as RetryInfo.
 func grpcError(o *forwarder.Outcome) error {
-	if o.GRPCCode > 0 {
-		return status.Error(grpcCode(o.GRPCCode), o.ErrorMessage)
+	code, msg := grpcStatus(o)
+	st := status.New(code, msg)
+	if o.RetryAfter > 0 {
+		if d, err := st.WithDetails(&errdetails.RetryInfo{RetryDelay: durationpb.New(o.RetryAfter)}); err == nil {
+			st = d
+		}
 	}
-	code := codes.Unavailable // network errors, dropped requests
+	return st.Err()
+}
+
+func grpcStatus(o *forwarder.Outcome) (code codes.Code, msg string) {
+	if o.GRPCCode > 0 {
+		return grpcCode(o.GRPCCode), o.ErrorMessage
+	}
+	code = codes.Unavailable // network errors, dropped requests
 	switch o.HTTPStatus {
 	case 0:
 	case 400:
@@ -164,9 +178,9 @@ func grpcError(o *forwarder.Outcome) error {
 	default:
 		code = codes.Unknown
 	}
-	msg := o.ErrorMessage
+	msg = o.ErrorMessage
 	if msg == "" {
 		msg = o.Error
 	}
-	return status.Error(code, msg)
+	return code, msg
 }

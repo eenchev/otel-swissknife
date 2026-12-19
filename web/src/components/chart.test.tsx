@@ -1,7 +1,8 @@
 import { act, fireEvent, render } from "@testing-library/preact";
 
 import type { HistoryPoint } from "../lib/types";
-import { TimeChart, publishCursor, tipShift } from "./chart";
+import { fmtBytes } from "../lib/format";
+import { TimeChart, axisTicks, publishCursor, tipShift } from "./chart";
 
 const pts = [1, 2, 3, 4, 5].map((t) => ({ t, items: t }) as unknown as HistoryPoint);
 
@@ -112,5 +113,16 @@ describe("TimeChart width", () => {
     expect(chart().querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 800 160");
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width") }));
     expect(chart().querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 400 160");
+  });
+});
+
+describe("axisTicks", () => {
+  it("leaves out a half label that rounds to the same text as another", () => {
+    expect(axisTicks(1, (v) => fmtBytes(v) + "/s").map((t) => t.label)).toEqual([
+      "0 B/s",
+      "",
+      "1 B/s",
+    ]);
+    expect(axisTicks(10, (v) => fmtBytes(v)).map((t) => t.label)).toEqual(["0 B", "5 B", "10 B"]);
   });
 });

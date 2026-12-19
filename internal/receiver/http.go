@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	spb "google.golang.org/genproto/googleapis/rpc/status"
 	"google.golang.org/grpc/codes"
@@ -125,9 +126,15 @@ func writeOutcome(w http.ResponseWriter, isJSON bool, sig model.Signal, out *for
 	}
 	code, text := httpError(out)
 	if out.RetryAfter > 0 {
-		w.Header().Set("Retry-After", strconv.Itoa(int(out.RetryAfter.Seconds())))
+		w.Header().Set("Retry-After", retryAfterHeader(out.RetryAfter))
 	}
 	writeStatus(w, isJSON, code, text)
+}
+
+// retryAfterHeader is the Retry-After value of a delay: whole seconds,
+// rounded up, so a short delay does not become "0".
+func retryAfterHeader(d time.Duration) string {
+	return strconv.Itoa(int((d + time.Second - 1) / time.Second))
 }
 
 // httpError maps a failed primary outcome to the HTTP status the client
