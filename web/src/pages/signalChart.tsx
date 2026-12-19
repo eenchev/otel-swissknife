@@ -359,15 +359,15 @@ export function RateChart(props: { signal: Signal; d: SignalDetail; view?: strin
     <div class="card">
       <div class="head">
         <h2>{capital(v.title)}, last 5 minutes</h2>
-        <div class="inline">
+        <div class="head-tools">
           <Legend line={v.line} overlays={v.overlays} />
-          <HeadAction
-            icon="reset"
-            label="Reset"
-            title="Reset counters"
-            onClick={() => void reset()}
-          />
         </div>
+        <HeadAction
+          icon="reset"
+          label="Reset"
+          title="Reset counters"
+          onClick={() => void reset()}
+        />
       </div>
       {err && (
         <p class="hint" role="alert" style={{ color: "var(--bad)", margin: "0 0 8px" }}>

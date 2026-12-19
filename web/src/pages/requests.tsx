@@ -121,10 +121,10 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
       <div class="card flush">
         <div class="head">
           <h2>Recent export requests</h2>
-          <div class="inline">
+          <div class="head-tools">
             <StatusSelect value={status} onChange={setStatus} any="All" />
-            <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
           </div>
+          <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
         </div>
         <ErrorBanner text={err} />
         <RequestTable reqs={reqs} open={open} setOpen={setOpen} />

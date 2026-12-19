@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/preact";
+import { render, screen, waitFor } from "@testing-library/preact";
 
 import type { ReceiverStatus, SignalSummary } from "../lib/types";
-import { Receivers, SignalCard, enabled } from "./overview";
+import { Overview, Receivers, SignalCard, enabled } from "./overview";
 
 function rec(kind: string, running: boolean, error?: string): ReceiverStatus {
   return { kind, running, error, config: { listen: "", max_request_mib: 16 } };
@@ -56,5 +56,42 @@ describe("SignalCard", () => {
     );
     expect(labels).toEqual(["data points/s", "requests/s", "total"]);
     expect(values).toEqual(["4", "1", "1,216"]);
+  });
+});
+
+describe("Overview tiles", () => {
+  it("puts Manage in the head of each tile, after the other controls", async () => {
+    const data = {
+      mode: "primary",
+      inspection: { dropped: 0 },
+      signals: [],
+      destinations: [],
+      receivers: [rec("grpc", true)],
+      captures: [],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          new Response(JSON.stringify(url.includes("/map") ? { flows: [], overflow: 0 } : data)),
+        ),
+      ),
+    );
+    const { container } = render(<Overview live={false} />);
+    await waitFor(() => {
+      expect(screen.getAllByText("Manage")).toHaveLength(3);
+    });
+    const heads = [...container.querySelectorAll(".card > .head")].filter((h) =>
+      h.textContent.includes("Manage"),
+    );
+    expect(heads.map((h) => h.querySelector("h2")?.textContent)).toEqual([
+      "Destinations",
+      "Receivers",
+      "Captures",
+    ]);
+    for (const h of heads) {
+      expect(h.lastElementChild?.classList.contains("head-act")).toBe(true);
+    }
+    vi.unstubAllGlobals();
   });
 });

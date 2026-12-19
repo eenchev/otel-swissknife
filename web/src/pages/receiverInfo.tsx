@@ -3,7 +3,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { Lock } from "../components/popover";
+import { Help, Lock } from "../components/popover";
 import { Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { inputValue } from "../lib/hooks";
@@ -11,17 +11,15 @@ import type { ReceiverStatus } from "../lib/types";
 import { FROM_FILE } from "./kafkaFields";
 import { SecurityLine, useCORS } from "./receiverSecurity";
 
+// HTTPPaths is the ⓘ popup of the OTLP/HTTP receiver: its paths and bridges.
 export function HTTPPaths(): JSX.Element {
   return (
-    <details class="info">
-      <summary>Paths and bridges</summary>
-      <div>
-        Paths: /v1/traces, /v1/metrics, /v1/logs, /v1development/profiles · protobuf or JSON · gzip
-        <br />
-        Bridges to OTLP: Zipkin v2 JSON /api/v2/spans · Jaeger Thrift /api/traces · Prometheus
-        remote write /api/v1/write
-      </div>
-    </details>
+    <Help doc="protocol-bridges.md">
+      Paths: /v1/traces, /v1/metrics, /v1/logs, /v1development/profiles · protobuf or JSON · gzip
+      <br />
+      Bridges to OTLP: Zipkin v2 JSON /api/v2/spans · Jaeger Thrift /api/traces · Prometheus remote
+      write /api/v1/write
+    </Help>
   );
 }
 
@@ -129,7 +127,10 @@ export function ReceiverCard({
   return (
     <div class="card">
       <div class="head">
-        <h2>{info.title}</h2>
+        <h2>
+          {info.title}
+          {r.kind === "http" && <HTTPPaths />}
+        </h2>
         {r.running ? (
           <Pill state="ok" title={r.address}>
             listening
@@ -146,14 +147,7 @@ export function ReceiverCard({
         error={error}
         apply={apply}
         streams={r.kind === "arrow" ? { value: streams, set: setStreams } : undefined}
-        extra={
-          r.kind === "http" ? (
-            <>
-              {cors.fields}
-              <HTTPPaths />
-            </>
-          ) : undefined
-        }
+        extra={r.kind === "http" ? cors.fields : undefined}
       />
     </div>
   );

@@ -39,7 +39,7 @@ describe("KafkaReceiverCard", () => {
     expect(body.disabled).toBe(false);
   });
 
-  it("puts the Details below all the fields", () => {
+  it("puts the details in the help popup of the title, not inline", () => {
     const r: ReceiverStatus = {
       kind: "kafka",
       running: true,
@@ -53,11 +53,14 @@ describe("KafkaReceiverCard", () => {
       },
     };
     const { container } = render(<KafkaReceiverCard r={r} onDone={vi.fn()} />);
-    const details = container.querySelector("details");
-    const group = screen.getByDisplayValue("g");
-    expect(
-      details && group.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(container.querySelector("details")).toBeNull();
+    expect(screen.queryByText(/One OTLP export request per message/)).toBeNull();
+    const help = container.querySelector("h2 .help-btn");
+    if (!help) {
+      throw new Error("no help button in the title");
+    }
+    fireEvent.click(help);
+    expect(screen.getByText(/One OTLP export request per message/)).toBeTruthy();
   });
 
   it("says when the config file has no Kafka receiver", () => {
