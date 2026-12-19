@@ -14,7 +14,14 @@ describe("lensesOf", () => {
       },
       false,
     );
-    expect(l.map((x) => x.key)).toEqual(["pii", "checks", "clock", "duplicates", "diff"]);
+    expect(l.map((x) => x.key)).toEqual([
+      "pii",
+      "checks",
+      "clock",
+      "duplicates",
+      "contracts",
+      "diff",
+    ]);
     expect(l[0]?.count).toBe(2);
     expect(l[2]?.count).toBeNull();
   });

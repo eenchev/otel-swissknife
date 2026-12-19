@@ -2505,3 +2505,22 @@ tr.spacer td {
     font-size: 16px;
   }
 }
+
+/* Contract results: the violations of a rule, under its name. */
+ul.violations {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  overflow-wrap: anywhere;
+}
+
+.contract-rules .narrow-only {
+  display: none;
+}
+@media (max-width: 760px) {
+  .contract-rules .wide-only {
+    display: none;
+  }
+  .contract-rules .narrow-only {
+    display: block;
+  }
+}
