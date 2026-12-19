@@ -1,4 +1,5 @@
-import { defaultOptions, sendBody, targetText } from "./sendOptions";
+import type { DestStatus } from "../lib/types";
+import { defaultOptions, sendBody, targetLabel, targetText } from "./sendOptions";
 
 const ed = { signal: "traces" as const, text: "{}", origin: "composer" };
 
@@ -37,5 +38,21 @@ describe("send options", () => {
     expect(sendBody(ed, o)).toMatchObject({ processors: [{ name: "f", conditions: ["1 == 1"] }] });
     expect(sendBody(ed, { ...o, route: "proxy" })).not.toHaveProperty("processors");
     expect(sendBody(ed, { ...o, steps: [] })).not.toHaveProperty("processors");
+  });
+});
+
+describe("targetLabel", () => {
+  const dest = (c: object): DestStatus => ({ config: c }) as unknown as DestStatus;
+  it("names a black hole without an empty endpoint", () => {
+    expect(
+      targetLabel(
+        dest({ name: "backend", type: "blackhole", protocol: "blackhole", endpoint: "" }),
+      ),
+    ).toBe("backend (black hole)");
+  });
+  it("shows the protocol and endpoint of other destinations", () => {
+    expect(targetLabel(dest({ name: "tempo", protocol: "grpc", endpoint: "tempo:4317" }))).toBe(
+      "tempo (grpc tempo:4317)",
+    );
   });
 });

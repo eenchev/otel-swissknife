@@ -22,11 +22,12 @@ The modifier key is **⌘** on a Mac. On Linux and Windows, it is **Ctrl**.
 | A letter | dropdown | Goes to the next choice that starts with the letters that you typed. |
 | Esc | menu, help, dropdown list, palette | Closes it. The focus goes back to its button. |
 | Esc | trace in the item detail | Goes back to the item. |
+| Esc | item, request or agent detail | Closes the detail. It does nothing while the focus is in a text field. |
 | Esc | sidebar on a narrow screen | Closes the sidebar. A tap outside it also closes it. |
 | ←, → | handle of the detail pane | Makes the pane wider or narrower. |
 | Shift+Alt+F | code editors | Formats the text. See [Code editors](code-editors.md). |
 
-Esc closes only the top item. For example, when a menu is open over the trace in the item detail, Esc closes the menu, and the trace stays open.
+Esc closes only the top item. For example, when a menu is open over the trace in the item detail, Esc closes the menu, and the trace stays open. The next Esc goes back to the item, and the next one closes the detail.
 
 ## Focus
 

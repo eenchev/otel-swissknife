@@ -18,6 +18,9 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   not in an inline **Details** section. The Kafka destination form has the
   same popup.
 - The item counts of the destination table stay on one line.
+- **Esc** closes the open item, request or agent detail.
+- The **Target** list of **Send** names a black hole "backend (black hole)",
+  not "backend (blackhole )".
 
 ## chart 0.1.2
 

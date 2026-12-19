@@ -9,6 +9,15 @@ import { clean } from "../lib/processors";
 import type { DestStatus, Signal } from "../lib/types";
 import { Select } from "../components/select";
 
+// targetLabel names a destination in the Target list: a black hole has no
+// protocol or endpoint to show.
+export function targetLabel(d: DestStatus): string {
+  const c = d.config;
+  return c.type === "blackhole"
+    ? `${c.name} (black hole)`
+    : `${c.name} (${c.protocol} ${c.endpoint})`;
+}
+
 export interface SendOptions {
   route: "direct" | "proxy";
   dest: string; // a configured destination's name
@@ -86,7 +95,7 @@ function Route({ o, set, dests }: { o: SendOptions; set: Set; dests: DestStatus[
               { value: "", label: "choose a destination…" },
               ...dests.map((d) => ({
                 value: d.config.name,
-                label: `${d.config.name} (${d.config.protocol} ${d.config.endpoint})`,
+                label: targetLabel(d),
               })),
             ]}
             onChange={(v) => {
