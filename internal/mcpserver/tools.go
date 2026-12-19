@@ -241,6 +241,25 @@ var readTools = []tool{
 		},
 	},
 	{
+		name: "get_pipeline_draft", title: "Get pipeline draft", method: http.MethodGet,
+		path: "/pipeline/simulate/draft",
+		desc: "Get the live pipeline (processors, sampling, destinations without credentials, limits) as YAML, " +
+			"to change and pass to simulate_pipeline as the draft.",
+	},
+	{
+		name: "simulate_pipeline", title: "Simulate pipeline", method: http.MethodPost,
+		path: "/pipeline/simulate",
+		desc: "Run captured items through the live pipeline and a draft pipeline, in memory: transforms and " +
+			"filters, head and tail sampling, routing, load balancing, batching and backend limits. Nothing is " +
+			"sent. Gives per-stage item, request and trace counts with the reasons, and what each destination " +
+			"would get. The same capture and pipeline give the same result.",
+		params: []param{
+			{name: "draft", typ: tString, in: inBody, desc: "YAML with any of processors, sampling, destinations, " +
+				"limits; a missing section is the live one. Empty compares the live pipeline with itself."},
+			{name: argCapture, typ: tString, in: inBody, desc: "The capture id; empty means all live tails."},
+		},
+	},
+	{
 		name: "preview_span_metrics", title: "Preview span metrics", method: http.MethodPost,
 		path: "/traces/spanmetrics",
 		desc: "Preview the RED metrics that the Collector spanmetrics connector derives from captured spans: " +

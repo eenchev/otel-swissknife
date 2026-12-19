@@ -1,0 +1,50 @@
+# A draft pipeline for the pipeline simulation (docs/pipeline-simulation.md).
+# Each section replaces the live one. Remove a section to keep the live one.
+
+# Remove the health checks and tag the rest.
+processors:
+  - name: drop-health-checks
+    type: filter
+    signal: traces
+    conditions:
+      - 'span.attributes["url.path"] == "/health"'
+  - name: tag
+    type: transform
+    signal: traces
+    statements:
+      - 'set(span.attributes["deployment.environment.name"], "dev")'
+
+# Keep 25% of the traces, and all traces with an error.
+sampling:
+  head:
+    sampling_percentage: 100
+  tail:
+    policies:
+      - name: errors
+        type: status_code
+        status_code: {status_codes: [ERROR]}
+      - name: some
+        type: probabilistic
+        probabilistic: {sampling_percentage: 25}
+
+# Split the traces over two collectors by trace ID, in batches; logs and
+# metrics go to the main backend.
+destinations:
+  - name: main
+    endpoint: collector:4317
+    signals: [metrics, logs]
+    primary: true
+  - name: traces-pool
+    loadbalance:
+      endpoints: [collector-a:4317, collector-b:4317]
+      routing: trace_id
+    signals: [traces]
+    batch:
+      enabled: true
+      max_items: 2000
+      timeout: 200ms
+
+# The limits of the backend.
+limits:
+  max_attribute_value_length: 4096
+  max_metric_labels: 30

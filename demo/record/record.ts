@@ -92,6 +92,7 @@ const COMPUTE = [
   "/api/v1/lint/ottl",
   "/api/v1/sampling/simulate",
   "/api/v1/processors/preview",
+  "/api/v1/pipeline/simulate",
 ];
 
 const isRecorded = (method: string, path: string): boolean =>
