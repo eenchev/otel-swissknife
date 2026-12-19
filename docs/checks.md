@@ -13,6 +13,8 @@ The proxy examines each item that goes through it. It shows the problems that it
 
 Each different problem (check, location, attribute name, detail) is one row. The row shows a count, a maximum of five services that sent the problem, the last item with the problem, and the time when the proxy last saw it. Each signal keeps a maximum of 500 different problems. The proxy only counts more problems.
 
+To check the rules of your own services, for example in CI, use [telemetry contracts](contracts.md).
+
 The **Checks** lens also shows data that is over the limits of your backend, with the level **limit**. See [Backend limits](limits.md).
 
 The type table and the rename table contain the most used stable attributes (resource, HTTP, URL, network, database, RPC, messaging, exceptions, code). They do not contain the full semantic-convention registry. The proxy examines only the name of an attribute that is not in the tables. The tables are in `internal/checks/rules.go`.
