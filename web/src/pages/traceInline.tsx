@@ -35,12 +35,14 @@ export function TraceInline(props: {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === "Escape" && !overlayOpen()) {
+        // The capture phase runs first, so the detail pane stays open.
+        e.preventDefault();
         onBack();
       }
     };
-    addEventListener("keydown", onKey);
+    addEventListener("keydown", onKey, true);
     return () => {
-      removeEventListener("keydown", onKey);
+      removeEventListener("keydown", onKey, true);
     };
   }, [onBack]);
   const [data, err] = usePoll(
