@@ -126,6 +126,33 @@
         ],
         "additionalProperties": false
       },
+      "api.contractRequest": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "string"
+          },
+          "capture": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "contract",
+          "capture"
+        ],
+        "additionalProperties": false
+      },
       "api.destinationsAnswer": {
         "type": "object",
         "properties": {
@@ -3443,6 +3470,132 @@
           "client_cert_requested",
           "client_cert_sent",
           "chain"
+        ],
+        "additionalProperties": false
+      },
+      "contract.Problem": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trace_id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "check",
+          "detail",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "contract.Result": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "integer"
+          },
+          "warnings": {
+            "type": "integer"
+          },
+          "rules": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/contract.RuleResult"
+            }
+          }
+        },
+        "required": [
+          "contract",
+          "passed",
+          "items",
+          "errors",
+          "warnings",
+          "rules"
+        ],
+        "additionalProperties": false
+      },
+      "contract.RuleResult": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "checked": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "violations": {
+            "type": "integer"
+          },
+          "problems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/contract.Problem"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "signal",
+          "severity",
+          "status",
+          "checked",
+          "failed",
+          "violations",
+          "problems"
         ],
         "additionalProperties": false
       },
@@ -7086,6 +7239,44 @@
           }
         },
         "summary": "Save the live config to the file"
+      }
+    },
+    "/api/v1/contracts/check": {
+      "post": {
+        "operationId": "postContractsCheck",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.contractRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/contract.Result"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Check the items of a capture against a telemetry contract: required, forbidden and allowed attributes, types, expected values and cardinality limits"
       }
     },
     "/api/v1/destinations": {
