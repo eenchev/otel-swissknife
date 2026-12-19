@@ -59,7 +59,7 @@ Each rule gets a status:
 - **fail**: The rule found one or more violations.
 - **skip**: The input has no items of the signal of the rule, and `min_items` is 0.
 
-A result shows the number of items that the rule checked and the number of items that failed. It also shows the first 10 violations. Each violation has the check, the field, the problem, the item name, the service, the trace ID and the file or capture. An item from a capture also has its sequence number.
+A result shows the number of items that the rule checked, the number of items that failed and the number of violations. It also shows the problems of the rule: one row for each check and field, with the count and the first violation as an example. A rule shows a maximum of 20 problems. The example has the problem, the item name, the service, the trace ID and the file or capture. An item from a capture also has its sequence number.
 
 The contract fails when an `error` rule fails.
 

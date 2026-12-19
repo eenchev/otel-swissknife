@@ -25,7 +25,7 @@ const (
 )
 
 const (
-	maxExamples = 10      // violations listed per rule
+	maxProblems = 20      // distinct problems listed per rule
 	maxDistinct = 100_000 // distinct values counted per cardinality group
 )
 
@@ -62,8 +62,17 @@ type RuleResult struct {
 	Checked    int `json:"checked"`
 	Failed     int `json:"failed"`
 	Violations int `json:"violations"`
-	// Examples are the first violations.
-	Examples []Violation `json:"examples"`
+	// Problems are the distinct problems (check and field), each with its
+	// first violation as the example and a count.
+	Problems []Problem `json:"problems"`
+	index    map[string]int
+}
+
+// Problem is one distinct problem of a rule: the first violation, and
+// how many violations have the same check and field.
+type Problem struct {
+	Violation
+	Count int `json:"count"`
 }
 
 // Result is the result of a contract.
@@ -240,7 +249,7 @@ func (c *compiled) run(items []Item, present bool) RuleResult {
 	r := c.rule
 	rr := RuleResult{
 		Name: r.Name, Description: r.Description, Signal: r.Signal, Severity: r.Severity,
-		Examples: []Violation{},
+		Problems: []Problem{}, index: map[string]int{},
 	}
 	groups := make([]map[string]map[string]struct{}, len(c.limits))
 	for i := range groups {
@@ -282,8 +291,15 @@ func (c *compiled) run(items []Item, present bool) RuleResult {
 func (rr *RuleResult) add(vs ...Violation) {
 	rr.Violations += len(vs)
 	for _, v := range vs {
-		if len(rr.Examples) < maxExamples {
-			rr.Examples = append(rr.Examples, v)
+		key := v.Check + "\x00" + v.Field
+		if v.Check == "cardinality" {
+			key += "\x00" + v.Item
+		}
+		if i, ok := rr.index[key]; ok {
+			rr.Problems[i].Count++
+		} else if len(rr.Problems) < maxProblems {
+			rr.index[key] = len(rr.Problems)
+			rr.Problems = append(rr.Problems, Problem{Violation: v, Count: 1})
 		}
 	}
 }

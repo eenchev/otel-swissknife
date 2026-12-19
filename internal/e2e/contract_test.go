@@ -33,7 +33,7 @@ func TestContractCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := res.Rules[0]
-	if res.Passed || r.Checked != 2 || r.Failed != 1 || r.Examples[0].Item != "GET /b" || r.Examples[0].Seq == 0 {
+	if res.Passed || r.Checked != 2 || r.Failed != 1 || r.Problems[0].Item != "GET /b" || r.Problems[0].Seq == 0 {
 		t.Fatalf("result %+v", res)
 	}
 	for _, tc := range []struct {

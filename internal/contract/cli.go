@@ -209,11 +209,8 @@ func writeText(w io.Writer, r Result) {
 		plural(r.Errors, "error"), plural(r.Warnings, "warning"), plural(r.Items, "item"))
 	for _, rr := range r.Rules {
 		fmt.Fprintf(w, "  %s  %s (%s, %s): %s\n", strings.ToUpper(rr.Status), rr.Name, rr.Signal, rr.Severity, summary(rr))
-		for _, v := range rr.Examples {
-			fmt.Fprintf(w, "        %s\n", v.Line())
-		}
-		if more := rr.Violations - len(rr.Examples); more > 0 {
-			fmt.Fprintf(w, "        and %d more\n", more)
+		for _, p := range rr.Problems {
+			fmt.Fprintf(w, "        %s\n", p.Line())
 		}
 	}
 }
@@ -257,6 +254,14 @@ func (v Violation) Line() string {
 	return s
 }
 
+// Line is the problem on one line: the first violation, and the count.
+func (p Problem) Line() string {
+	if p.Count == 1 {
+		return p.Violation.Line()
+	}
+	return fmt.Sprintf("%s (%d times, first shown)", p.Violation.Line(), p.Count)
+}
+
 type junitSuites struct {
 	XMLName xml.Name     `xml:"testsuites"`
 	Suites  []junitSuite `xml:"testsuite"`
@@ -296,9 +301,9 @@ func writeJUnit(w io.Writer, results []Result) error {
 		s := junitSuite{Name: r.Contract, Tests: len(r.Rules)}
 		for _, rr := range r.Rules {
 			c := junitCase{Name: rr.Name, Classname: r.Contract + "." + string(rr.Signal)}
-			lines := make([]string, 0, len(rr.Examples))
-			for _, v := range rr.Examples {
-				lines = append(lines, v.Line())
+			lines := make([]string, 0, len(rr.Problems))
+			for _, p := range rr.Problems {
+				lines = append(lines, p.Line())
 			}
 			text := strings.Join(lines, "\n")
 			switch {

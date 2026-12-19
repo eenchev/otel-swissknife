@@ -122,14 +122,17 @@ rules:
 	if r := rule(t, res, "logs"); r.Status != StatusSkip {
 		t.Errorf("logs: %s, want skip", r.Status)
 	}
-	ex := rule(t, res, "expect").Examples
+	ex := rule(t, res, "expect").Problems
 	if ex[0].Detail != `is "POST /x", want regex ^GET ` || ex[1].Detail != `is "POST", want in [GET]` {
 		t.Errorf("expect examples = %+v", ex)
 	}
-	if v := rule(t, res, "types").Examples[0]; v.Service != "shop" || v.TraceID == "" || v.Source != "test" {
+	if ps := rule(t, res, "types").Problems; len(ps) != 1 || ps[0].Count != 2 || !strings.HasSuffix(ps[0].Line(), "(2 times, first shown)") {
+		t.Errorf("types problems = %+v", ps)
+	}
+	if v := rule(t, res, "types").Problems[0]; v.Service != "shop" || v.TraceID == "" || v.Source != "test" {
 		t.Errorf("violation = %+v", v)
 	}
-	if d := rule(t, res, "card").Examples[0].Detail; d != "has 2 distinct values, max 1" {
+	if d := rule(t, res, "card").Problems[0].Detail; d != "has 2 distinct values, max 1" {
 		t.Errorf("cardinality = %q", d)
 	}
 }

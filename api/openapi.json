@@ -3473,6 +3473,45 @@
         ],
         "additionalProperties": false
       },
+      "contract.Problem": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trace_id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "check",
+          "detail",
+          "count"
+        ],
+        "additionalProperties": false
+      },
       "contract.Result": {
         "type": "object",
         "properties": {
@@ -3538,13 +3577,13 @@
           "violations": {
             "type": "integer"
           },
-          "examples": {
+          "problems": {
             "type": [
               "null",
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/contract.Violation"
+              "$ref": "#/components/schemas/contract.Problem"
             }
           }
         },
@@ -3556,42 +3595,7 @@
           "checked",
           "failed",
           "violations",
-          "examples"
-        ],
-        "additionalProperties": false
-      },
-      "contract.Violation": {
-        "type": "object",
-        "properties": {
-          "check": {
-            "type": "string"
-          },
-          "field": {
-            "type": "string"
-          },
-          "detail": {
-            "type": "string"
-          },
-          "item": {
-            "type": "string"
-          },
-          "service": {
-            "type": "string"
-          },
-          "seq": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "trace_id": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "check",
-          "detail"
+          "problems"
         ],
         "additionalProperties": false
       },
