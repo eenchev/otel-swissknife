@@ -44,6 +44,8 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   value and its unit on one line.
 - The panel of the selected capture does not repeat the name of the
   capture, which the capture card above it already shows.
+- On a touch screen, the flame graph shows the full height of each frame
+  label, and the ⋯ menu of an item stays on the line of **Edit & resend**.
 
 ## chart 0.1.1
 

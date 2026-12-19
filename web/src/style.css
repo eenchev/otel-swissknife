@@ -454,6 +454,9 @@ main {
   align-items: center;
   flex-wrap: wrap;
 }
+.inline.no-wrap {
+  flex-wrap: nowrap;
+}
 
 .card {
   background: var(--surface-1);
@@ -2120,6 +2123,10 @@ tr.spacer td {
   input[type="radio"] {
     width: 20px;
     height: 20px;
+  }
+  /* Flame graph frames are rows of a fixed height, not touch controls. */
+  .flame-bar {
+    min-height: 0;
   }
 }
 

@@ -332,15 +332,21 @@ export function ItemDetail(props: {
         <h2 style={{ wordBreak: "break-all" }}>{r.name || "(no name)"}</h2>
         <div class="inline">
           <Seg options={viewsOf(r, counts)} value={view} onChange={setView} />
-          <button
-            class="primary"
-            onClick={() => void openInComposer(snap ?? { capture: capture.id, seqs: [r.seq] })}
-          >
-            Edit & resend
-          </button>
-          <More
-            actions={[COPY_LINK, ...traceActions(r, capture, { traceSnap, counts }, props.onTrace)]}
-          />
+          {/* The main action and its ⋯ menu stay on one line on a phone. */}
+          <span class="inline no-wrap">
+            <button
+              class="primary"
+              onClick={() => void openInComposer(snap ?? { capture: capture.id, seqs: [r.seq] })}
+            >
+              Edit & resend
+            </button>
+            <More
+              actions={[
+                COPY_LINK,
+                ...traceActions(r, capture, { traceSnap, counts }, props.onTrace),
+              ]}
+            />
+          </span>
         </div>
       </div>
       {view === "json" && (
