@@ -24,7 +24,8 @@ The [reload endpoint](config-reload.md) can use `GET`. A cross-site `GET` is not
 
 ## Sign-in
 
-- Basic auth compares the user name and the password in constant time. A password can be a bcrypt hash (`password_hash`).
+- Basic auth compares the user name and the password in constant time. A password can be a bcrypt hash (`password_hash`). An unknown user name also does a bcrypt check, thus the time of the answer does not show which user names exist.
+- After 10 wrong basic passwords in one minute, a client address gets `429 Too Many Requests` until the minute ends. See [UI sign-in](ui-auth.md#basic-auth).
 - The OIDC sign-in uses the authorization code flow with PKCE, a state value and a nonce. Only verified e-mail addresses in `allowed_emails` or `allowed_domains` can sign in.
 - The session cookie is signed (HMAC-SHA256) and has an expiry. It is `HttpOnly`, `SameSite=Lax`, and `Secure` on HTTPS. The signature covers the name of the cookie, thus the short sign-in cookie cannot be used as a session.
 - Set `ui.auth.session_secret` to keep sessions after a restart. Without it, the proxy makes a random secret at each start.
@@ -63,6 +64,8 @@ Only the text of the configuration file can read an environment variable or a fi
 - OTLP/HTTP and the HTTP bridges: at most `receivers.http.max_request_mib` (default 16 MiB), also after decompression (gzip, zstd or snappy).
 - OTLP/gRPC: at most `receivers.grpc.max_request_mib` (default 16 MiB) after decompression.
 - API request bodies: at most 1 MiB, or 32 MiB for the Composer.
+- Jaeger UDP datagrams: at most 64 KiB, the UDP limit.
+- Kafka messages: at most 16 MiB. The receiver does not decode a larger message, and counts it as rejected (`too_large`).
 - OpAMP messages: at most 8 MiB.
 - gRPC messages with zstd compression: a zstd window of at most 8 MiB. A small message cannot make the decoder allocate a large window.
 - Capture bundle import: at most 64 MiB and 1,000,000 items. The proxy counts the items before it decodes them.

@@ -45,7 +45,7 @@ The UI uses hash routes (for example `/#/traces?tab=insights&lens=checks`). Thus
 
 While the pointer is on the item list, the list does not refresh. Thus a click opens the row that you see.
 
-Use **From** and **To** above the item list to show only the items that the proxy received in a time window. The times are in your local time. An empty field is no limit. **To** includes the full second (or minute) that it shows. The **✕** button clears the two fields. On a narrow screen, the two fields are one under the other.
+Use **From** and **To** above the item list to show only the items that the proxy received in a time window. The times are in your local time. Type `YYYY-MM-DD HH:MM:SS`, `YYYY-MM-DD HH:MM`, or only `HH:MM` for today. A field with text that is not a time has a red border, and the list does not change. An empty field is no limit. **To** includes the full second (or minute) that it shows. **Quick range** sets **From** to 5 minutes, 15 minutes, 1 hour, 6 hours or 24 hours ago, and clears **To**. The **✕** button clears the two fields. On a narrow screen, the fields are one under the other. Capture diff and the span metrics preview use the same fields.
 
 The item list shows the newest 200 items. **Load 200 older items** adds older items. A long list renders only the rows near the view, thus it stays fast. See [Performance](performance.md).
 

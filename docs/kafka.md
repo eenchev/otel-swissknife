@@ -59,7 +59,7 @@ The receiver reads in its own consumer group. Thus, it gets a copy of all messag
 - `latest`: read only new messages.
 - `earliest`: read all messages that Kafka keeps.
 
-The receiver commits the offsets automatically. A message that the proxy cannot decode is counted as rejected and the proxy goes to the next message.
+The receiver commits the offsets automatically. A message that the proxy cannot decode is counted as rejected and the proxy goes to the next message. A message of more than 16 MiB is counted as rejected with the reason `too_large`, and the proxy does not decode it.
 
 The proxy forwards each message as a request with the transport `kafka`. The peer is `<topic>/<partition>`. The Kafka record headers become the request headers. Kafka has no answer to the producer. Thus, the receiver does not wait for the primary destination, also in `primary` mode.
 

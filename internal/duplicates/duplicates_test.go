@@ -124,3 +124,14 @@ func TestSettings(t *testing.T) {
 		t.Errorf("defaults %v %+v", err, d.Settings())
 	}
 }
+
+func TestOneLargeRequestStaysInMaxItems(t *testing.T) {
+	d := New()
+	if err := d.SetSettings(config.Duplicates{Window: config.Duration(time.Minute), MaxItems: 3}); err != nil {
+		t.Fatal(err)
+	}
+	feed(d, testutil.Traces("api", span(1), span(2), span(3), span(4), span(5), span(6)), base)
+	if r := d.Report(""); r.Remembered != 3 || r.Forgotten != 3 {
+		t.Errorf("one bulk request: remembered %d, forgotten %d", r.Remembered, r.Forgotten)
+	}
+}

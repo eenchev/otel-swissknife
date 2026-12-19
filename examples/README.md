@@ -8,6 +8,7 @@
 | [load-balancing](load-balancing/config.yaml) | Sends data to a pool of collectors. Gets the pool from a list or from DNS. Routes by trace ID. |
 | [blackhole](blackhole/config.yaml) | Accepts all data and keeps it for inspection. Sends no data to a backend. |
 | [transforms](transforms/config.yaml) | Changes and filters data with OTTL before the proxy forwards it. |
+| [protocol-bridges](protocol-bridges/config.yaml) | Receives Zipkin, Jaeger (HTTP, gRPC and agent UDP) and Prometheus remote write, and forwards them as OTLP. |
 | [kafka](kafka/config.yaml) | Reads OTLP from Kafka topics, forwards it to a backend and writes a copy to other Kafka topics. |
 | [opamp](opamp/config.yaml) | Runs the OpAMP server. The Agents page shows the Collectors and SDKs that connect, and sends remote configs and restarts. [supervisor.yaml](opamp/supervisor.yaml) is a supervisor config for it. |
 | [arrow](arrow/config.yaml) | Receives OTel Arrow streams and sends a copy over OTel Arrow. The UI compares the Arrow size with the OTLP size of the same data. |
