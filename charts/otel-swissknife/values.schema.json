@@ -253,6 +253,16 @@
             "keys": { "type": "array", "items": { "$ref": "#/$defs/secretKey" } }
           }
         },
+        "oauth": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "issuer": { "type": "string", "pattern": "^(https?://.+)?$" },
+            "resource": { "type": "string", "pattern": "^(https?://.+)?$" },
+            "audience": { "type": "string" },
+            "scopes": { "type": "array", "items": { "type": "string" } }
+          }
+        },
         "noAuth": { "type": "boolean" },
         "proxyURL": { "type": "string", "pattern": "^(https?://.+)?$" },
         "proxyTimeout": { "$ref": "#/$defs/duration" },

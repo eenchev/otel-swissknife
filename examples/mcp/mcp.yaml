@@ -26,5 +26,11 @@ auth:
   tokens:
     - ${file:/secrets/mcp/token}
     - ${env:MCP_TOKEN_CI}
+  # Optional: also accept OAuth 2.1 access tokens of an authorization
+  # server (docs/mcp.md, "OAuth"). resource is the URL that the clients use.
+  oauth:
+    issuer: https://idp.example.com/realms/otel
+    resource: https://mcp.example.com/mcp
+    scopes: [osk:mcp]
 metrics:
   path: /metrics

@@ -53,11 +53,15 @@ type Proxy struct {
 	TLS config.TLS `yaml:"tls"`
 }
 
-// Auth is the authentication of MCP clients: a bearer token.
+// Auth is the authentication of MCP clients: a bearer token, static or
+// an OAuth 2.1 access token.
 type Auth struct {
 	// Tokens are the accepted bearer tokens. Use ${file:/path} or
 	// ${env:VAR} for them.
 	Tokens []string `yaml:"tokens"`
+	// OAuth accepts JWT access tokens of an authorization server, as the
+	// MCP authorization spec tells.
+	OAuth *OAuth `yaml:"oauth"`
 	// NoAuth accepts clients without a token. Only for a listen address on
 	// the loopback interface, or with a network policy in front.
 	NoAuth bool `yaml:"no_auth"`
@@ -149,17 +153,24 @@ func (c *Config) validateHTTP() error {
 			return errors.New("auth.tokens: a token must have at least 16 characters")
 		}
 	}
-	if len(c.Auth.Tokens) == 0 && !c.Auth.NoAuth && !loopback(c.Listen) {
-		return fmt.Errorf("listen %s is not on the loopback interface: set auth.tokens (or auth.no_auth)", c.Listen)
+	if c.Auth.OAuth != nil {
+		if err := c.Auth.OAuth.validate(); err != nil {
+			return err
+		}
+	}
+	if len(c.Auth.Tokens) == 0 && c.Auth.OAuth == nil && !c.Auth.NoAuth && !loopback(c.Listen) {
+		return fmt.Errorf("listen %s is not on the loopback interface: set auth.tokens or auth.oauth (or auth.no_auth)",
+			c.Listen)
 	}
 	return nil
 }
 
 func loopback(addr string) bool {
 	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return false
-	}
+	return err == nil && loopbackHost(host)
+}
+
+func loopbackHost(host string) bool {
 	if host == "localhost" {
 		return true
 	}

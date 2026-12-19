@@ -35,6 +35,19 @@ An example client configuration for stdio:
 }
 ```
 
+## Protocol
+
+The MCP server uses MCP protocol version `2026-07-28`, the newest version of the [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28). It also accepts clients of the older versions `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`.
+
+- **Stateless HTTP**: The HTTP transport has no sessions and no `Mcp-Session-Id` header. Each POST is one full request. A GET to the MCP path gets 405. A client of version `2026-07-28` can call `server/discover` to find the versions and the capabilities. A client of an older version connects with `initialize`.
+- **Structured results**: A tool that gets a JSON object from the API gives it as `structuredContent` and as text. A tool that gets a JSON array gives it as text only, because older clients accept only an object in `structuredContent`.
+- **Strict arguments**: The input schema of each tool refuses arguments that the tool does not know. Such a call is a tool error.
+- **Cache hints**: The lists (`tools/list`, `resources/list`, `server/discover`) have `ttlMs` 300000 (5 minutes). A read of the OpenAPI resource has `ttlMs` 60000. The `cacheScope` is `private`, because the results are behind the client authentication.
+- **Trace context**: When a request has `traceparent` in `_meta` (and optionally `tracestate` and `baggage`), the MCP server sends these values as HTTP headers to the API of the proxy. The log line of a failed tool shows the `trace_id`.
+- **Server info**: The server gives its name, title, version, website and icon.
+
+The MCP server does not use the deprecated features of `2026-07-28`: logging, sampling, roots and the HTTP+SSE transport.
+
 The flags `--listen`, `--proxy-url`, `--read-only`, `--tools-allow` and `--tools-deny` replace the values of the config file. `--list-tools` shows the tools that the configuration keeps, and their groups. `--version` shows the version.
 
 ## Configuration
@@ -60,6 +73,11 @@ proxy:
     insecure_skip_verify: false
 auth:
   tokens: []                   # bearer tokens of the MCP clients
+  oauth:                       # optional: OAuth 2.1 access tokens (see "OAuth")
+    issuer: ""                 # the authorization server
+    resource: ""               # the URL that the clients use for the MCP endpoint
+    audience: ""               # empty: resource
+    scopes: []                 # a token must have all of them
   no_auth: false
 tls:                           # optional: serve MCP over HTTPS
   cert_file: /secrets/mcp/tls.crt
@@ -121,12 +139,34 @@ To see all tools with their groups, run `otel-swissknife-mcp --list-tools` witho
 ### MCP clients to the MCP server
 
 - **Bearer tokens**: A client sends `Authorization: Bearer <token>`. Write the tokens in `auth.tokens`, as references to files or environment variables. A token must have at least 16 characters. A request without a valid token gets 401.
+- **OAuth**: Set `auth.oauth`. The MCP server then accepts the JWT access tokens of an authorization server (see [OAuth](#oauth)). The tokens of `auth.tokens` also stay valid.
 - **mTLS**: Set `tls.client_ca_file`. A client must then show a certificate that this CA signed.
-- **No authentication**: The MCP server does not start on an address that is not on the loopback interface (`127.0.0.1`, `::1`, `localhost`) without tokens. To accept this, set `auth.no_auth: true`. Use it only when a network policy keeps other clients out.
+- **No authentication**: The MCP server does not start on an address that is not on the loopback interface (`127.0.0.1`, `::1`, `localhost`) without tokens or OAuth. To accept this, set `auth.no_auth: true`. Use it only when a network policy keeps other clients out.
 
 The stdio transport has no client authentication, because only the program that starts the MCP server can use it.
 
-`/healthz` and the metrics path do not need a token.
+`/healthz`, the metrics path and the OAuth metadata do not need a token.
+
+### OAuth
+
+With `auth.oauth`, the MCP server is an OAuth 2.1 resource server, as the [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) tells. An MCP client that supports OAuth then gets a token from your authorization server (for example Keycloak, Okta, Entra ID or Auth0) without a manual step.
+
+```yaml
+auth:
+  oauth:
+    issuer: https://idp.example.com/realms/otel
+    resource: https://mcp.example.com/mcp
+    scopes: [osk:mcp]
+```
+
+1. The MCP server shows the protected resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource` and at the same path followed by the path of `resource` (for example `/.well-known/oauth-protected-resource/mcp`). The metadata gives `resource`, the issuer and the scopes.
+2. A request without a valid token gets 401. The `WWW-Authenticate` header gives the URL of the metadata (`resource_metadata`) and the scopes.
+3. The MCP server checks each token: the signature (with the keys of the issuer, from OIDC discovery), the issuer, the audience (`aud` must contain `audience`), the expiry and the scopes (`scope` or `scp`). A token without a necessary scope gets 403 with `error="insufficient_scope"`.
+
+- `issuer` and `resource` must be `https` URLs. `http` is possible only on the loopback interface, for tests.
+- `resource` is the URL that the clients use, also when a load balancer or an ingress is in front of the MCP server.
+- The MCP server finds the keys of the issuer at the first token. Thus, an issuer that is not available does not stop the start. While the issuer is not available, a request gets 503.
+- The MCP server does not send the token of the client to the proxy. It uses its own credentials (`proxy.username`, `proxy.password` and `proxy.tls`).
 
 ### MCP server to the proxy
 
@@ -170,7 +210,7 @@ The proxy and the MCP server read a renewed certificate and key from the files a
 
 ## Tools
 
-Each tool is one call to the API of the proxy (see [UI and API](ui-and-api.md)). The answer is the JSON of the API. An error of the proxy (for example 404) is a tool error with the message of the proxy.
+Each tool is one call to the API of the proxy (see [UI and API](ui-and-api.md)). The answer is the JSON of the API (see [Protocol](#protocol)). An error of the proxy (for example 404) is a tool error with the message of the proxy.
 
 Read tools (always available):
 
@@ -254,7 +294,8 @@ The MCP server shows Prometheus metrics on `/metrics`. The dashboard [`otel-swis
 | `otel_swissknife_mcp_build_info` | `version` | Always 1. |
 | `otel_swissknife_mcp_tool_calls_total` | `tool`, `result` | Tool calls. A read of the OpenAPI resource has `tool="resource:openapi"`. `result` is `ok`, `rejected` (the proxy answered 4xx), `proxy_err` (5xx) or `error` (no answer, or bad arguments). |
 | `otel_swissknife_mcp_tool_call_duration_seconds` | `tool`, `result` | A histogram of the call durations (`_bucket`, `_sum` and `_count`). The bounds are 5 ms, 10 ms, 25 ms, 50 ms, 100 ms, 250 ms, 500 ms, 1 s, 2.5 s, 5 s, 10 s and 30 s. |
-| `otel_swissknife_mcp_unauthorized_requests_total` | | Requests without a valid bearer token. |
+| `otel_swissknife_mcp_requests_total` | `method`, `protocol_version` | MCP requests, for example `tools/call` and `server/discover`. An unknown method or version is `other`. |
+| `otel_swissknife_mcp_unauthorized_requests_total` | | Requests without a valid bearer token (401), or with a token that does not have the necessary scopes (403). |
 
 ## Container and sidecar
 

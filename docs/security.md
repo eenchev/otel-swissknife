@@ -104,7 +104,8 @@ Each stream can use up to 70 MiB. Thus the receiver opens at most `receivers.arr
 
 ## MCP server
 
-- On a non-loopback address, the MCP server needs `auth.tokens` (at least 16 characters each), or `auth.no_auth: true`.
+- On a non-loopback address, the MCP server needs `auth.tokens` (at least 16 characters each), `auth.oauth` (OAuth 2.1 access tokens, see [OAuth](mcp.md#oauth)), or `auth.no_auth: true`.
+- With `auth.oauth`, the MCP server checks the signature, issuer, audience, expiry and scopes of each token. It does not send the token of a client to the proxy.
 - On a loopback address, the MCP server refuses a `Host` that is not a loopback name (DNS rebinding).
 - Browser requests from other web pages get 403.
 - `read_only: true` removes the tools that change the proxy.

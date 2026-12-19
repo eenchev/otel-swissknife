@@ -107,6 +107,12 @@ helm-test:
 	@# The MCP sidecar needs tokens or noAuth.
 	! helm template test $(CHART) --set mcp.enabled=true > /dev/null 2>&1
 	helm template test $(CHART) --set mcp.enabled=true --set mcp.noAuth=true > /dev/null
+	@# Without tokensSecret, the MCP config refers to no token file.
+	! helm template test $(CHART) --set mcp.enabled=true --set mcp.noAuth=true | grep -q 'mcp-tokens'
+	@# mcp.oauth is client auth too, and needs a resource URL.
+	helm template test $(CHART) --set mcp.enabled=true --set mcp.oauth.issuer=https://idp.example.com \
+		--set mcp.oauth.resource=https://mcp.example.com/mcp | grep -q 'resource: https://mcp.example.com/mcp'
+	! helm template test $(CHART) --set mcp.enabled=true --set mcp.oauth.issuer=https://idp.example.com > /dev/null 2>&1
 	@# mcp.tools goes to the MCP config only when set.
 	! helm template test $(CHART) --set mcp.enabled=true --set mcp.noAuth=true | grep -q 'allow:'
 	helm template test $(CHART) --set mcp.enabled=true --set mcp.noAuth=true \

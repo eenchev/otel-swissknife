@@ -25,6 +25,20 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 - Capture diff and the span metrics preview use the same picker.
 - On a 360 px phone, the top buttons wrap, so the theme button stays on
   the screen.
+- The MCP server uses the MCP protocol version `2026-07-28` (the newest).
+  The HTTP transport is stateless: it has no sessions, and a GET to the MCP
+  path gets 405. Clients of the older versions still connect.
+- Tool results that are JSON objects are also `structuredContent`. A tool
+  refuses arguments that it does not know.
+- The MCP server can accept OAuth 2.1 access tokens of an authorization
+  server (`auth.oauth`, chart `mcp.oauth`). It shows the protected resource
+  metadata at `/.well-known/oauth-protected-resource`.
+- The MCP server sends the trace context of a request (`traceparent` in
+  `_meta`) to the proxy, and gives cache hints for its lists.
+- The new metric `otel_swissknife_mcp_requests_total` counts the requests by
+  method and protocol version. The MCP dashboard shows it.
+- Fix: the chart with `mcp.noAuth: true` and no `mcp.tokensSecret` referred
+  to a token file that was not there, so the MCP server did not start.
 
 ## chart 0.1.3
 
