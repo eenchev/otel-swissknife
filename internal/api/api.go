@@ -94,7 +94,7 @@ func (s *Server) Handler() http.Handler {
 		s.statsRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
 		s.checkRoutes, s.piiRoutes, s.duplicateRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
 		s.loadRoutes, lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
-		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes,
+		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes, s.contractRoutes,
 	} {
 		add(h)
 	}

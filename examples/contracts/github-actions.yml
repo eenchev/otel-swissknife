@@ -1,0 +1,30 @@
+# A GitHub Actions job that checks the telemetry of the tests against a
+# contract, and shows the results as test results. See docs/contracts.md.
+name: telemetry contract
+on: [pull_request]
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    services:
+      swissknife:
+        # No destination: the proxy accepts all data and forwards nothing.
+        image: ghcr.io/eenchev/otel-swissknife:latest
+        ports: ["4318:4318", "8080:8080"]
+    steps:
+      - uses: actions/checkout@v6
+      # Run the tests of the service. They send OTLP to the proxy.
+      - run: make test
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
+      - name: Check the contract
+        run: |
+          docker run --rm --network host -v "$PWD:/work" -w /work \
+            ghcr.io/eenchev/otel-swissknife:latest contract check \
+            -contract telemetry/contract.yaml \
+            -proxy http://localhost:8080 -capture tail-traces -format junit > contract-results.xml
+      - uses: dorny/test-reporter@v2
+        if: always()
+        with:
+          name: telemetry contract
+          path: contract-results.xml
+          reporter: java-junit
