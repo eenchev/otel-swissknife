@@ -8,6 +8,15 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+## chart 0.1.2
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.1.2 and the MCP server 0.1.2. The
+  values do not change, so you can upgrade without changes.
+
+## app 0.1.2
+
 ### What changed for you
 
 - The **From** and **To** time fields are now text fields in the style of
