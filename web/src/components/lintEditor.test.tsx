@@ -120,3 +120,31 @@ describe("LintEditor with a lang", () => {
     expect(screen.queryByText("Format")).toBeNull();
   });
 });
+
+describe("LintEditor on a phone", () => {
+  it("wraps the lines and grows with the text", () => {
+    const listeners: (() => void)[] = [];
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: (_: string, f: () => void) => listeners.push(f),
+      removeEventListener: vi.fn(),
+    }));
+    const { container, unmount } = render(
+      <LintEditor value={"a: 1\nb: 2"} onInput={vi.fn()} lang="yaml" label="Code" />,
+    );
+    const ta = screen.getByLabelText<HTMLTextAreaElement>("Code");
+    expect(ta.getAttribute("wrap")).toBe("soft");
+    expect(container.querySelector(".lint-editor.wrap")).toBeTruthy();
+    expect(ta.style.height).toMatch(/px$/);
+    expect(listeners).toHaveLength(1);
+    unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it("does not wrap on a wide screen", () => {
+    render(<LintEditor value="a: 1" onInput={vi.fn()} label="Wide" />);
+    const ta = screen.getByLabelText<HTMLTextAreaElement>("Wide");
+    expect(ta.getAttribute("wrap")).toBe("off");
+    expect(ta.style.height).toBe("");
+  });
+});
