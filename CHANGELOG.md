@@ -8,6 +8,15 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+## chart 0.1.3
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.1.3 and the MCP server 0.1.3. The
+  values do not change, so you can upgrade without changes.
+
+## app 0.1.3
+
 ### What changed for you
 
 - The corner actions of a panel, for example **Manage**, **Reset** and
@@ -17,8 +26,11 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 - The Kafka and OTLP/HTTP receiver texts are in the ⓘ popup of the title,
   not in an inline **Details** section. The Kafka destination form has the
   same popup.
-- The item counts of the destination table stay on one line.
 - **Esc** closes the open item, request or agent detail.
+
+### Fixed
+
+- The item counts of the destination table stay on one line.
 - The **Target** list of **Send** names a black hole "backend (black hole)",
   not "backend (blackhole )".
 - A gRPC backend that throttles with a `RetryInfo` delay: the proxy now
