@@ -27,6 +27,8 @@ receivers:
   jaeger_binary: {listen: "0.0.0.0:6832"}
 ```
 
+For a full config, see [examples/protocol-bridges](../examples/protocol-bridges/config.yaml).
+
 ## Data mapping
 
 **Zipkin:** Each `localEndpoint.serviceName` becomes a resource. The mapping is:

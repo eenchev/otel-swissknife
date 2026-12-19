@@ -1630,6 +1630,10 @@ details.more[open] > summary {
 .nowrap {
   white-space: nowrap;
 }
+/* A value and its unit stay on one line; a narrow screen scrolls the table. */
+.dest-hist td {
+  white-space: nowrap;
+}
 
 /* Help (ⓘ), lock and "⋯" popovers. */
 .help,
@@ -2239,8 +2243,15 @@ tr.spacer td {
   font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
+.time-field > span {
+  min-width: 30px;
+}
 .time-field input {
+  width: 24ch;
   font-variant-numeric: tabular-nums;
+}
+.time-field input[aria-invalid="true"] {
+  border-color: var(--bad);
 }
 /* The clear button keeps its place when hidden, so nothing moves. */
 .time-range > button[hidden] {
@@ -2258,12 +2269,13 @@ tr.spacer td {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .time-range > button {
+  .time-range > button.head-act {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 3;
   }
-  /* Both pickers in the first column, also with no clear button. */
-  .time-field {
+  /* The fields and the quick range in the first column, also with no clear button. */
+  .time-field,
+  .time-range > .select-wrap {
     grid-column: 1;
   }
   .time-field span {
@@ -2271,5 +2283,6 @@ tr.spacer td {
   }
   .time-field input {
     flex: 1;
+    width: auto;
   }
 }

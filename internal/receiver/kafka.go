@@ -182,9 +182,21 @@ func (r *Receivers) consume(c *kafkaConsumer) {
 	}
 }
 
+// maxKafkaMessage is the largest Kafka message that the receiver decodes:
+// 16 MiB, the default request limit of the OTLP receivers.
+const maxKafkaMessage = 16 << 20
+
 func (r *Receivers) handleKafka(c *kafkaConsumer, rec *kgo.Record) {
 	defer logPanic("a Kafka message", rec.Topic)
 	sig := c.signal(rec.Topic)
+	if len(rec.Value) > maxKafkaMessage {
+		if sig == "" {
+			sig = model.Traces
+		}
+		r.p.Rejected(sig, Kafka, stats.ReasonTooLarge)
+		slog.Debug("Kafka message too large", "topic", rec.Topic, "offset", rec.Offset, "bytes", len(rec.Value))
+		return
+	}
 	var msg proto.Message
 	var err error
 	if sig == "" {

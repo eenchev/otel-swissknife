@@ -82,7 +82,8 @@ function CaptureHeader({ cur, signal, reload, onEdit, onDeleted }: HeaderProps):
       <div class="card">
         <div class="spread">
           <div>
-            <h2>{cur.name}</h2>
+            {/* The chip above shows the name; the heading stays for screen readers. */}
+            <h2 class="sr-only">{cur.name}</h2>
             <div class="hint">{summary(cur, signal)}</div>
             {cur.imported && <div class="hint">{importedText(cur.imported)}</div>}
           </div>

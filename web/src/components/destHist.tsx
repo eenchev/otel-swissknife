@@ -67,7 +67,7 @@ export function DestHistTable({ dests }: { dests: DestStatus[] }): JSX.Element |
       <div class="head">
         <h2>Latency, payload and batch size · estimated percentiles</h2>
       </div>
-      <table>
+      <table class="dest-hist">
         <thead>
           <tr>
             <th>Destination</th>

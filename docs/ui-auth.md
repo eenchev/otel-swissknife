@@ -46,6 +46,8 @@ Each user has a `password` or a `password_hash`, not the two. To make a bcrypt h
 
 The browser shows its sign-in dialog. To sign out, close the browser.
 
+After 10 wrong passwords in one minute from one client address, the proxy sends `429 Too Many Requests` with `Retry-After` to that address until the minute ends. Then also the correct password gets 429. Behind an ingress or a TLS proxy, all clients have the address of that proxy, thus a lockout stops all basic sign-ins for one minute. OIDC sessions continue to work.
+
 ## OpenID Connect
 
 ```yaml

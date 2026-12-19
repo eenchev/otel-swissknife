@@ -36,6 +36,7 @@ func TestExamplesLoad(t *testing.T) {
 		"../../examples/limits/config.yaml",
 		"../../examples/tail-sampling/config.yaml",
 		"../../examples/profiles/config.yaml",
+		"../../examples/protocol-bridges/config.yaml",
 		"../../examples/docker-compose/otel-swissknife.yaml",
 		"../../demo/config.yaml",
 	}

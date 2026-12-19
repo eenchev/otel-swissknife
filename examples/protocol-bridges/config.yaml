@@ -1,0 +1,37 @@
+# Protocol bridges: older Zipkin, Jaeger and Prometheus clients send to
+# OTEL SwissKnife. The proxy changes their data to OTLP and forwards it
+# to an OTLP collector (docs/protocol-bridges.md).
+#
+#   Zipkin     ──POST :4318/api/v2/spans──┐
+#   Jaeger     ──POST :4318/api/traces────┤
+#   Jaeger     ──gRPC :4317 (PostSpans)───┼─> otel-swissknife ──OTLP──> collector:4317
+#   Jaeger agent ──UDP :6831 / :6832──────┤
+#   Prometheus ──POST :4318/api/v1/write──┘
+#
+# To start:
+#   otel-swissknife --config examples/protocol-bridges/config.yaml
+#
+# Prometheus remote write (prometheus.yml):
+#   remote_write:
+#     - url: http://<proxy>:4318/api/v1/write
+#       # For remote write 2.0:
+#       # protobuf_message: io.prometheus.write.v2.Request
+
+receivers:
+  # The HTTP and gRPC bridges are always on, on the OTLP ports.
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+  # The UDP receivers of the Jaeger agent are off until they have an address.
+  jaeger_compact: { listen: 0.0.0.0:6831 }
+  jaeger_binary: { listen: 0.0.0.0:6832 }
+
+# The UI shows captured data. This data can be sensitive. Keep the UI on
+# localhost, or put authentication in front of it.
+ui:
+  listen: 127.0.0.1:8080
+
+destinations:
+  - name: collector
+    endpoint: collector:4317
+    protocol: grpc
+    tls: { insecure: true } # no TLS; remove this line to use TLS

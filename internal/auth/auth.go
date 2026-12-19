@@ -36,6 +36,11 @@ type Auth struct {
 	now    func() time.Time
 	// open are paths that need no sign-in (health checks, metrics).
 	open map[string]bool
+	// limit stops password guessing with basic auth.
+	limit limiter
+	// dummyHash is checked when no user has the name, so a wrong name
+	// takes as long as a wrong password (no user name discovery).
+	dummyHash []byte
 }
 
 // New sets up auth; open lists the paths that stay public.
@@ -52,6 +57,9 @@ func New(cfg config.UIAuth, open ...string) (*Auth, error) {
 	}
 	if cfg.OIDC != nil {
 		a.oidc = newOIDCFlow(*cfg.OIDC)
+	}
+	if err := a.makeDummyHash(); err != nil {
+		return nil, err
 	}
 	return a, nil
 }
@@ -78,12 +86,24 @@ func (a *Auth) Wrap(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		case strings.HasPrefix(r.URL.Path, pathPrefix):
 			mux.ServeHTTP(w, r)
-		case a.user(r) != nil:
-			next.ServeHTTP(w, r)
 		default:
-			a.deny(w, r)
+			a.guard(w, r, func(*User) { next.ServeHTTP(w, r) })
 		}
 	})
+}
+
+// guard calls ok with the signed-in user. Else it sends 429 to a client
+// with too many failed sign-ins, or 401.
+func (a *Auth) guard(w http.ResponseWriter, r *http.Request, ok func(*User)) {
+	u, wait := a.user(r)
+	switch {
+	case wait > 0:
+		tooMany(w, wait)
+	case u != nil:
+		ok(u)
+	default:
+		a.deny(w, r)
+	}
 }
 
 func (a *Auth) deny(w http.ResponseWriter, r *http.Request) {
@@ -99,15 +119,42 @@ func (a *Auth) deny(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(`{"error":"sign-in required"}` + "\n"))
 }
 
-// user returns the signed-in user, or nil.
-func (a *Auth) user(r *http.Request) *User {
+// user returns the signed-in user, or nil. wait is more than 0 when the
+// client has too many failed basic sign-ins: then the password is not
+// checked.
+func (a *Auth) user(r *http.Request) (u *User, wait time.Duration) {
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		if name, ok := a.verify(sessionCookie, c.Value); ok {
-			return &User{Name: name, Method: "oidc"}
+			return &User{Name: name, Method: "oidc"}, 0
 		}
 	}
-	if name, pass, ok := r.BasicAuth(); ok && a.checkBasic(name, pass) {
-		return &User{Name: name, Method: "basic"}
+	name, pass, ok := r.BasicAuth()
+	if !ok || a.cfg.Basic == nil {
+		return nil, 0
+	}
+	addr, now := clientAddr(r), a.now()
+	if wait := a.limit.blocked(addr, now); wait > 0 {
+		return nil, wait
+	}
+	if a.checkBasic(name, pass) {
+		return &User{Name: name, Method: "basic"}, 0
+	}
+	a.limit.fail(addr, now)
+	return nil, 0
+}
+
+// makeDummyHash makes a bcrypt hash with the cost of the users' hashes.
+func (a *Auth) makeDummyHash() error {
+	if a.cfg.Basic == nil {
+		return nil
+	}
+	for _, u := range a.cfg.Basic.Users {
+		cost, err := bcrypt.Cost([]byte(u.PasswordHash))
+		if u.PasswordHash == "" || err != nil {
+			continue
+		}
+		a.dummyHash, err = bcrypt.GenerateFromPassword([]byte("no user has this name"), cost)
+		return err
 	}
 	return nil
 }
@@ -125,16 +172,14 @@ func (a *Auth) checkBasic(name, pass string) bool {
 		}
 		return subtle.ConstantTimeCompare([]byte(u.Password), []byte(pass)) == 1
 	}
+	if a.dummyHash != nil {
+		_ = bcrypt.CompareHashAndPassword(a.dummyHash, []byte(pass))
+	}
 	return false
 }
 
 func (a *Auth) me(w http.ResponseWriter, r *http.Request) {
-	u := a.user(r)
-	if u == nil {
-		a.deny(w, r)
-		return
-	}
-	writeJSON(w, u)
+	a.guard(w, r, func(u *User) { writeJSON(w, u) })
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

@@ -9,10 +9,9 @@ import { ErrorBanner, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import type { DiffAttribute, DiffChange, DiffName, DiffResult, DiffWindow } from "../lib/diffTypes";
 import { fmtNum } from "../lib/format";
-import { inputValue } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
 import { Select } from "../components/select";
-import { fromTime, toTime } from "../components/timeRange";
+import { fromTime, TimeRange, toTime } from "../components/timeRange";
 
 const CHANGE_STATE: Record<DiffChange, string> = { missing: "error", new: "ok", changed: "warn" };
 const CHANGE_TEXT: Record<DiffChange, string> = {
@@ -73,30 +72,16 @@ export function WindowPicker(props: {
           }}
         />
       </label>
-      <label class="field">
-        From
-        <input
-          type="datetime-local"
-          step={1}
-          aria-label={`From ${side}`}
-          value={value.from}
-          onInput={(e) => {
-            onChange({ ...value, from: inputValue(e) });
+      <div class="field">
+        Time
+        <TimeRange
+          label={side}
+          value={{ from: value.from, to: value.to }}
+          onChange={(r) => {
+            onChange({ ...value, ...r });
           }}
         />
-      </label>
-      <label class="field">
-        To
-        <input
-          type="datetime-local"
-          step={1}
-          aria-label={`To ${side}`}
-          value={value.to}
-          onInput={(e) => {
-            onChange({ ...value, to: inputValue(e) });
-          }}
-        />
-      </label>
+      </div>
     </div>
   );
 }

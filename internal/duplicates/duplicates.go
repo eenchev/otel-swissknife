@@ -170,13 +170,17 @@ func (s *Session) Done() {
 	now := s.recv.UnixNano()
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.expire(now-int64(set.Window.D()), set.MaxItems)
+	before := now - int64(set.Window.D())
+	d.expire(before, set.MaxItems)
 	first := map[uint64]bool{} // keys that this request added
 	for _, it := range s.items {
 		dup := false
 		if _, ok := d.keys[it.key]; ok {
 			dup = true
 		} else {
+			if len(d.keys) >= set.MaxItems {
+				d.expire(before, set.MaxItems) // a large request stays in the cap
+			}
 			d.keys[it.key] = now
 			d.queue = append(d.queue, seen{key: it.key, at: now})
 			first[it.key] = true

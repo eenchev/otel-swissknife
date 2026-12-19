@@ -74,7 +74,7 @@ To measure the coverage on your computer, run `make cover`. To see each function
 
 ## Documents
 
-A Markdown document has a maximum of 800 lines (`DOC_MAX_LINES` in the `Makefile`). The CI job `docs` checks each `.md` file that git tracks, but not `CHANGELOG.md`. When a document is longer, make it shorter or divide it into more documents. To run the check on your computer, run `make doc-length`.
+A Markdown document has a maximum of 800 lines (`DOC_MAX_LINES` in the `Makefile`). The CI job `docs` checks each `.md` file that git tracks, also `CHANGELOG.md`. When a document is longer, make it shorter or divide it into more documents. When `CHANGELOG.md` is too long, move the sections of its oldest minor version to `docs/changelog-X.Y.md` (for example [docs/changelog-0.0.md](changelog-0.0.md)). To run the check on your computer, run `make doc-length`.
 
 ## Pre-commit hook
 
