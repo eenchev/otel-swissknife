@@ -265,6 +265,12 @@ const actIcons = {
     </>
   ),
   close: <path d="M4 4l8 8M12 4l-8 8" />,
+  clock: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 5v3l2 1.5" />
+    </>
+  ),
   add: <path d="M8 3v10M3 8h10" />,
   import: <path d="M8 10V2.5M5 5.5l3-3 3 3M2.5 10v3h11v-3" />,
 };

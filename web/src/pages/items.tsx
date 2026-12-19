@@ -19,7 +19,7 @@ interface Query {
   status: string;
   errorsOnly: boolean;
   traceId: string;
-  // from and to are datetime-local values; empty is no limit.
+  // from and to are time range values (lib/timeRange.ts); empty is no limit.
   from: string;
   to: string;
 }
@@ -327,14 +327,10 @@ export function ItemBrowser(props: {
   const pending = useSharedItem(capture.id, setOpen);
   const [follow, setFollow] = useState(true);
   const q = useDebounced(f.q, 300);
-  // A click on each day of the calendar changes the time; only the last
-  // one loads the items.
-  const from = useDebounced(f.from, 400);
-  const to = useDebounced(f.to, 400);
-  const query = { ...f, q, from, to };
+  const query = { ...f, q };
   const [page, err] = usePoll(
     () => api<ItemPage>(itemsPath(capture.id, query)),
-    [capture.id, q, f.status, f.errorsOnly, f.traceId, from, to],
+    [capture.id, q, f.status, f.errorsOnly, f.traceId, f.from, f.to],
     2000,
     live && follow,
   );

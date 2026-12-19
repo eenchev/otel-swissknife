@@ -72,7 +72,8 @@ describe("CaptureDiff", () => {
     render(<CaptureDiff signal="metrics" />);
     await screen.findAllByText("before");
     pick(screen.getByLabelText("Capture A"), "c1");
-    fireEvent.input(screen.getByLabelText("From B"), { target: { value: "2026-12-17T10:00:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Time range B: Any time" }));
+    fireEvent.click(screen.getByRole("button", { name: "Last hour" }));
     fireEvent.click(screen.getByText("Compare"));
     await screen.findByText("requests");
     expect(screen.getByText("missing: route · new: user")).toBeTruthy();
@@ -90,7 +91,7 @@ describe("CaptureDiff", () => {
     expect(body.signal).toBe("metrics");
     expect(body.a.capture).toBe("c1");
     expect(body.b.capture).toBe("tail-metrics");
-    expect(body.b.from).toMatch(/^2026-12-17T/);
+    expect(Math.abs(Date.now() - 3_600_000 - Date.parse(body.b.from ?? ""))).toBeLessThan(5_000);
   });
 
   it("shows an error and empty lists", async () => {
