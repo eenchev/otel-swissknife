@@ -48,6 +48,7 @@ rules:
 | `expect` | Capture filter rules that each item must match, for example a name pattern, a metric type or a unit. |
 | `cardinality` | Limits of distinct values: `{field, max, per}`. The field `series` counts the different sets of resource and item attributes. With `per`, the rule counts for each value of that field, for example `per: metric.name`. |
 | `min_items` | The minimum number of items that `when` must select. Use it to make sure that a service sends data. |
+| `registry` | Check the items against a Weaver registry of semantic conventions: `{path, paths, strict}`. See [Semantic convention registry](#semantic-convention-registry). |
 
 The fields are the fields of the capture filters: `resource.<key>`, `scope.attributes.<key>`, `attributes.<key>` and the fields of each signal, for example `name`, `kind`, `status.code`, `metric.type`, `metric.unit` or `severity`. `GET /api/v1/meta/{signal}` gives the list.
 
@@ -62,6 +63,56 @@ Each rule gets a status:
 A result shows the number of items that the rule checked, the number of items that failed and the number of violations. It also shows the problems of the rule: one row for each check and field, with the count and the first violation as an example. A rule shows a maximum of 20 problems. The example has the problem, the item name, the service, the trace ID and the file or capture. An item from a capture also has its sequence number.
 
 The contract fails when an `error` rule fails.
+
+## Semantic convention registry
+
+A rule with `registry` checks the items against a [Weaver](https://github.com/open-telemetry/weaver) registry. A registry is a directory of YAML files that define attributes, metrics and events. The OpenTelemetry semantic conventions are such a registry. Your team can also write its own registry.
+
+```yaml
+rules:
+  - name: metrics follow the registry
+    signal: metrics
+    registry:
+      paths: [./registry, ./semantic-conventions/model]
+      strict: false
+```
+
+The rule reads all `.yaml` and `.yml` files below the paths. A relative path starts at the directory of the contract file. The rule reads the two Weaver formats: files with `groups:` and files with `file_format: definition/2`. It resolves `extends`, `ref` and `ref_group` in the registry.
+
+The rule finds these problems:
+
+| Check | Problem |
+|---|---|
+| `deprecated` | The item uses a deprecated attribute. The detail tells the replacement, if the registry has one. |
+| `type` | The value type of an attribute is not the type in the registry. |
+| `enum` | With `strict`, the value is not a member of a closed enum. |
+| `unknown` | With `strict`, the registry does not define the attribute. |
+| `instrument` | The metric type is not the instrument of the registry metric, for example a gauge for a counter. |
+| `unit` | The metric unit is not the unit of the registry metric. |
+| `require` | The item does not have an attribute that the registry metric or event requires. |
+
+The rule checks the resource, scope and item attributes. It checks metrics by name, log records by `event_name` and span events by name. Use `when` to check only some items. Use `severity: warning` for `strict` while you add the missing definitions.
+
+To use the OpenTelemetry semantic conventions, get the model:
+
+```sh
+git clone --depth 1 https://github.com/open-telemetry/semantic-conventions
+```
+
+Then add `semantic-conventions/model` to `paths`.
+
+### Registry of the proxy
+
+The API, the UI and MCP do not read files on the proxy host from a contract. A registry rule for the proxy has no `path` or `paths`. It uses the registry of the proxy configuration:
+
+```yaml
+contracts:
+  registry:
+    - /etc/otel-swissknife/semconv/model
+    - /etc/otel-swissknife/registry
+```
+
+The proxy loads the registry at start and at a config reload. If the registry cannot load at start, the proxy stops with an error. If it cannot load at a reload, the reload fails and the proxy keeps the old registry. In Kubernetes, mount the registry with `extraVolumes` and `extraVolumeMounts` of the Helm chart. `GET /api/v1/contracts/registry` and the MCP tool `get_contract_registry` show the paths and the number of attributes, metrics and events.
 
 ## Check in CI
 
@@ -138,3 +189,4 @@ The answer is the result of the contract. The MCP tool `check_contract` does the
 - A cardinality limit counts a maximum of 100,000 values. A larger count shows as "100000 or more".
 - An input file can have a maximum of 256 MiB.
 - The command reads OTLP/JSON. It does not read OTLP protobuf files.
+- A registry can have a maximum of 5,000 files. The rule does not read registry `imports` or remote registries. It does not match spans to span groups of the registry.

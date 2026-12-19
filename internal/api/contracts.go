@@ -7,6 +7,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/contract"
+	"github.com/eenchev/otel-swissknife/internal/semconv"
 )
 
 // contractRequest checks the items of a capture against a contract.
@@ -23,6 +24,9 @@ type contractRequest struct {
 }
 
 func (s *Server) contractRoutes(h route) {
+	h("GET /api/v1/contracts/registry", do(
+		"Get the Weaver registry that registry rules without a path use (contracts.registry)",
+		func(*http.Request) (semconv.Info, error) { return s.Registry.Info(), nil }))
 	h("POST /api/v1/contracts/check", withBody[contractRequest](do(
 		"Check the items of a capture against a telemetry contract: required, forbidden and allowed "+
 			"attributes, types, expected values and cardinality limits", s.checkContract)))
@@ -36,7 +40,7 @@ func (s *Server) checkContract(r *http.Request) (contract.Result, error) {
 	if req.Capture == "" {
 		return contract.Result{}, badRequest(errors.New("capture is required"))
 	}
-	c, err := contract.Parse([]byte(req.Contract))
+	c, err := contract.ParseWith([]byte(req.Contract), contract.Options{Registry: s.Registry.Get()})
 	if err != nil {
 		return contract.Result{}, badRequest(err)
 	}

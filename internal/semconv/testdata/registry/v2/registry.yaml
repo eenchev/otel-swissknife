@@ -1,0 +1,42 @@
+file_format: definition/2
+attributes:
+  - key: shop.region
+    type: string
+    stability: development
+    brief: Region.
+  - key: shop.express
+    type: boolean
+    stability: development
+    brief: Express delivery.
+  - key: shop.priority
+    type:
+      members:
+        - id: low
+          value: 1
+          stability: development
+        - id: high
+          value: 2
+          stability: development
+    stability: development
+    brief: Priority.
+attribute_groups:
+  - id: shop.where
+    visibility: internal
+    attributes:
+      - ref: shop.region
+        requirement_level: required
+metrics:
+  - name: shop.orders
+    brief: Orders.
+    instrument: counter
+    unit: "{order}"
+    stability: development
+    attributes:
+      - ref_group: shop.where
+      - ref: shop.express
+events:
+  - name: shop.refund
+    brief: A refund.
+    stability: development
+    attributes:
+      - ref_group: shop.where
