@@ -65,7 +65,12 @@ The contract fails when an `error` rule fails.
 
 ## Check in CI
 
-The `contract check` command is in the `otel-swissknife` binary and in the Docker image.
+The `contract check` command is in the `otel-swissknife` binary and in the Docker image. The command runs standalone: it does not start the proxy, it needs no config file, and it needs no running proxy. It reads only the files that you give. It connects to a proxy only when you set `-proxy`.
+
+```bash
+docker run --rm -v "$PWD:/work" -w /work ghcr.io/eenchev/otel-swissknife:latest \
+  contract check -contract checkout.yaml fixtures/traces.json
+```
 
 ```bash
 otel-swissknife contract check -contract checkout.yaml fixtures/*.json
