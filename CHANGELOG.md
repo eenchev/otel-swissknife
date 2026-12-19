@@ -19,7 +19,8 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `-key-file`). It
   writes text, JSON or JUnit XML, and exits with 1 when a contract fails.
   The API `POST /api/v1/contracts/check` and the MCP tool `check_contract`
-  check a capture of the proxy. See docs/contracts.md and
+  check a capture of the proxy. In the UI, open **Insights** >
+  **Contracts** on a signal page. See docs/contracts.md and
   examples/contracts.
 
 ## chart 0.1.4
