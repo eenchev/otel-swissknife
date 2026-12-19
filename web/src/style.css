@@ -2524,3 +2524,20 @@ ul.violations {
     display: block;
   }
 }
+
+/* Code editors on a phone: the lines wrap, and the editor grows with its
+   text (lintEditor.tsx), so there is no resize handle. The layers under
+   the textarea wrap the same way. */
+.lint-editor.wrap textarea,
+.lint-editor.wrap .lint-overlay {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lint-editor.wrap textarea {
+  resize: none;
+  overflow: hidden;
+}
+.lint-editor.wrap .lint-overlay > div > div {
+  height: auto;
+  min-height: 18px;
+}
