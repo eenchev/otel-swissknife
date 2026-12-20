@@ -1,0 +1,72 @@
+# The GitHub Action of OTEL SwissKnife: checks telemetry against
+# contracts. See docs/contracts-ci.md.
+name: OTEL SwissKnife contract check
+description: Check the OpenTelemetry telemetry of a command or of OTLP/JSON files against contracts.
+author: eenchev
+branding:
+  icon: check-circle
+  color: orange
+inputs:
+  contract:
+    description: The contract files, one on each line.
+    required: true
+  run:
+    description: >-
+      A command to run, such as "make test". The action sets OTEL_EXPORTER_OTLP_ENDPOINT
+      for it and checks all telemetry that it sends. Give "run" or "inputs".
+    default: ""
+  inputs:
+    description: OTLP/JSON files or capture bundles to check, one on each line. Shell globs are expanded.
+    default: ""
+  protocol:
+    description: With "run", the OTEL_EXPORTER_OTLP_PROTOCOL for the command (http/protobuf, http/json or grpc).
+    default: http/protobuf
+  duration:
+    description: With "run", stop the command after this time, such as 2m. Empty waits until it stops.
+    default: ""
+  baseline:
+    description: The JSON output of an earlier check. Only problems that are not in it fail the check.
+    default: ""
+  strict:
+    description: Fail also when a warning rule fails.
+    default: "false"
+  sarif:
+    description: Write SARIF to this file, for github/codeql-action/upload-sarif.
+    default: ""
+  junit:
+    description: Write JUnit XML to this file, for a test reporter.
+    default: ""
+  json:
+    description: Write the JSON result to this file, for example to keep it as the next baseline.
+    default: ""
+  version:
+    description: The otel-swissknife release, such as 0.2.0, or "latest".
+    default: latest
+outputs:
+  exit-code:
+    description: 0 when all contracts pass, 1 when a contract or the command fails, 2 for an error.
+    value: ${{ steps.check.outputs.exit-code }}
+runs:
+  using: composite
+  steps:
+    - name: Install otel-swissknife
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ github.token }}
+      run: bash "$GITHUB_ACTION_PATH/tools/action/install.sh"
+    - name: Check the contracts
+      id: check
+      shell: bash
+      env:
+        INPUT_CONTRACT: ${{ inputs.contract }}
+        INPUT_RUN: ${{ inputs.run }}
+        INPUT_INPUTS: ${{ inputs.inputs }}
+        INPUT_PROTOCOL: ${{ inputs.protocol }}
+        INPUT_DURATION: ${{ inputs.duration }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_SARIF: ${{ inputs.sarif }}
+        INPUT_JUNIT: ${{ inputs.junit }}
+        INPUT_JSON: ${{ inputs.json }}
+      run: bash "$GITHUB_ACTION_PATH/tools/action/check.sh"

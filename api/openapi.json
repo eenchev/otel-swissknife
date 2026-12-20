@@ -3888,6 +3888,9 @@
           "violations": {
             "type": "integer"
           },
+          "known": {
+            "type": "integer"
+          },
           "problems": {
             "type": [
               "null",

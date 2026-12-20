@@ -64,6 +64,8 @@ A result shows the number of items that the rule checked, the number of items th
 
 The contract fails when an `error` rule fails.
 
+With a [baseline](contracts-ci.md#baseline), `known` counts the violations that the baseline has. They do not fail the rule.
+
 ## Semantic convention registry
 
 A rule with `registry` checks the items against a [Weaver](https://github.com/open-telemetry/weaver) registry. A registry is a directory of YAML files that define attributes, metrics and events. The OpenTelemetry semantic conventions are such a registry. Your team can also write its own registry.
@@ -116,62 +118,7 @@ The proxy loads the registry at start and at a config reload. If the registry ca
 
 ## Check in CI
 
-The `contract check` command is in the `otel-swissknife` binary and in the Docker image. The command runs standalone: it does not start the proxy, it needs no config file, and it needs no running proxy. It reads only the files that you give. It connects to a proxy only when you set `-proxy`.
-
-```bash
-docker run --rm -v "$PWD:/work" -w /work ghcr.io/eenchev/otel-swissknife:latest \
-  contract check -contract checkout.yaml fixtures/traces.json
-```
-
-```bash
-otel-swissknife contract check -contract checkout.yaml fixtures/*.json
-```
-
-An input is one of these:
-
-- A [capture bundle](bundles.md).
-- An OTLP/JSON file: one export request, or one request on each line. The Collector `file` exporter writes this format.
-- `-` reads the input from stdin.
-
-| Flag | Function |
-|---|---|
-| `-contract FILE` | The contract file. Use the flag again for more contracts. |
-| `-format` | `text` (the default), `json` or `junit`. CI systems show JUnit XML as test results. |
-| `-strict` | Fail also when a `warning` rule fails. |
-| `-proxy URL`, `-capture ID` | Also check a capture of a running proxy, for example `-proxy http://localhost:8080 -capture tail-traces`. |
-| `-timeout` | The time limit of the download from the proxy. The default is 30 s. |
-
-### Connect to a protected proxy
-
-The flags in this section apply only with `-proxy`. Without `-proxy`, the command does not connect to a network and refuses these flags.
-
-| Flag | Function |
-|---|---|
-| `-username` | The user for [basic auth](ui-auth.md). Put the password in the `OTEL_SWISSKNIFE_PASSWORD` variable, or use `-password-file`. |
-| `-password-file` | A file with the password. The command removes the line break at the end. |
-| `-ca-file` | The CA bundle that signed the certificate of the proxy (`ui.tls`). |
-| `-cert-file`, `-key-file` | A client certificate and its key, for mTLS. Use them when the proxy sets `ui.tls.client_ca_file`. mTLS is optional. |
-| `-insecure-skip-verify` | Do not verify the certificate of the proxy. Use it only for tests. |
-
-Do not put a password on the command line: other users of the computer can see it. A user name and password in the URL (`https://user:password@host:8080`) also work, but the variable or the file is safer.
-
-```bash
-export OTEL_SWISSKNIFE_PASSWORD="$CI_PROXY_PASSWORD"
-otel-swissknife contract check -contract checkout.yaml \
-  -proxy https://swissknife.example:8080 -capture tail-traces \
-  -username ci -ca-file ca.crt -cert-file ci.crt -key-file ci.key
-```
-
-The exit code is 0 when all contracts pass, 1 when a contract fails, and 2 for an error, for example a bad contract or an input that the command cannot read.
-
-To check the telemetry of the tests of a service:
-
-1. Start OTEL SwissKnife with the `blackhole` destination.
-2. Point the exporter of the service to the proxy.
-3. Run the tests.
-4. Run `contract check` with `-proxy` and `-capture tail-traces`.
-
-[examples/contracts/ci.sh](../examples/contracts/ci.sh) does these steps. [examples/contracts/github-actions.yml](../examples/contracts/github-actions.yml) is a GitHub Actions job that shows the results.
+The `contract` command checks telemetry in CI. `contract run` runs your tests and checks the telemetry that they send. `contract check` checks files or a capture of a running proxy. The command writes text, JSON, JUnit XML, Markdown or SARIF. A baseline lets an old service fail only for new problems. A GitHub Action is in the repository. See [Contracts in CI](contracts-ci.md).
 
 ## Check in the UI
 
@@ -199,5 +146,5 @@ The answer is the result of the contract. The MCP tool `check_contract` does the
 
 - A cardinality limit counts a maximum of 100,000 values. A larger count shows as "100000 or more".
 - An input file can have a maximum of 256 MiB.
-- The command reads OTLP/JSON. It does not read OTLP protobuf files.
+- `contract check` reads OTLP/JSON files. It does not read OTLP protobuf files. `contract run` receives OTLP protobuf and JSON.
 - A registry can have a maximum of 5,000 files. The rule does not read registry `imports` or remote registries. It does not match spans to span groups of the registry.
