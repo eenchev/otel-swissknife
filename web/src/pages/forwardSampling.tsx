@@ -27,19 +27,21 @@ export const EXAMPLE = `policies:
     probabilistic: {sampling_percentage: 10}
 `;
 
+// Draft is the form. Each stage is off when its field is empty: head
+// sampling with no percentage, tail sampling with no policies.
 interface Draft {
   head: string; // percentage; empty is off
-  tail: boolean;
   wait: string;
 }
 
 function toDraft(s: FS): Draft {
   return {
     head: s.head ? String(s.head.sampling_percentage) : "",
-    tail: Boolean(s.tail),
     wait: s.tail?.decision_wait ?? "10s",
   };
 }
+
+const tailOn = (policies: string): boolean => policies.trim() !== "";
 
 // toBody makes the PUT body; the tail stage uses the policies of the editor.
 export function toBody(d: Draft, policies: string): FS {
@@ -47,7 +49,7 @@ export function toBody(d: Draft, policies: string): FS {
   if (d.head.trim() !== "") {
     out.head = { sampling_percentage: Number(d.head) };
   }
-  if (d.tail) {
+  if (tailOn(policies)) {
     out.tail = { decision_wait: d.wait, policies_yaml: policies };
   }
   return out;
@@ -74,7 +76,7 @@ export function simSections(d: Draft, policies: string): Record<string, unknown>
   if (d.head.trim() !== "") {
     sampling.head = { sampling_percentage: Number(d.head) };
   }
-  if (d.tail) {
+  if (tailOn(policies)) {
     sampling.tail = { decision_wait: d.wait, policies: policyList(policies) };
   }
   return { sampling };
@@ -108,7 +110,7 @@ function Fields(props: { draft: Draft; set: (d: Draft) => void }): JSX.Element {
         />
       </label>
       <label class="field">
-        Decision wait
+        Tail decision wait
         <input
           value={props.draft.wait}
           onInput={(e) => {
@@ -116,28 +118,15 @@ function Fields(props: { draft: Draft; set: (d: Draft) => void }): JSX.Element {
           }}
         />
       </label>
-      <div class="field check-field">
-        Tail sampling
-        <label class="check">
-          <input
-            type="checkbox"
-            aria-label="Tail sampling with the policies below"
-            checked={props.draft.tail}
-            onChange={(e) => {
-              props.set({ ...props.draft, tail: (e.target as HTMLInputElement).checked });
-            }}
-          />
-          with the policies below
-        </label>
-      </div>
     </div>
   );
 }
 
-export function ForwardSampling(): JSX.Element {
+// useSampling loads the live sampling into the form and applies the form.
+function useSampling() {
   const [cur, setCur] = useState<FS | null>(null);
-  const [draft, setDraft] = useState<Draft>({ head: "", tail: false, wait: "10s" });
-  const [policies, setPolicies] = useState(EXAMPLE);
+  const [draft, setDraft] = useState<Draft>({ head: "", wait: "10s" });
+  const [policies, setPolicies] = useState("");
   const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
   const show = (s: FS): void => {
     setCur(s);
@@ -164,6 +153,11 @@ export function ForwardSampling(): JSX.Element {
       setMsg({ error: true, text: String(e) });
     }
   };
+  return { cur, draft, setDraft, policies, setPolicies, msg, apply };
+}
+
+export function ForwardSampling(): JSX.Element {
+  const { cur, draft, setDraft, policies, setPolicies, msg, apply } = useSampling();
   const on = Boolean(cur?.head ?? cur?.tail);
   return (
     <div class="card">
@@ -180,28 +174,47 @@ export function ForwardSampling(): JSX.Element {
         <Pill state={on ? "ok" : "disabled"}>{on ? "on" : "off"}</Pill>
       </div>
       <Fields draft={draft} set={setDraft} />
-      <LintEditor
-        lang="yaml"
-        rows={10}
-        label="Tail-sampling policies"
-        value={policies}
-        onInput={setPolicies}
-        actions={
-          <>
-            <button
-              aria-label="Simulate this change"
-              onClick={() => {
-                openSimulation(simSections(draft, policies));
-              }}
-            >
-              Simulate<span class="wide-only"> this change</span>
-            </button>
-            <button class="primary" aria-label="Apply to forwarding" onClick={() => void apply()}>
-              Apply<span class="wide-only"> to forwarding</span>
-            </button>
-          </>
-        }
-      />
+      <label class="field">
+        Tail-sampling policies (empty: off)
+        <LintEditor
+          lang="yaml"
+          rows={10}
+          label="Tail-sampling policies"
+          value={policies}
+          placeholder={EXAMPLE}
+          onInput={setPolicies}
+          actions={
+            <>
+              {!tailOn(policies) && (
+                <button
+                  class="ghost"
+                  title="Put example policies in the editor"
+                  onClick={() => {
+                    setPolicies(EXAMPLE);
+                  }}
+                >
+                  Example
+                </button>
+              )}
+              <button
+                aria-label="Simulate this change"
+                onClick={() => {
+                  openSimulation(simSections(draft, policies));
+                }}
+              >
+                <span>
+                  Simulate<span class="wide-only"> this change</span>
+                </span>
+              </button>
+              <button class="primary" aria-label="Apply to forwarding" onClick={() => void apply()}>
+                <span>
+                  Apply<span class="wide-only"> to forwarding</span>
+                </span>
+              </button>
+            </>
+          }
+        />
+      </label>
       {cur && <StatsLine s={cur} />}
       {msg && (
         <div class={`banner ${msg.error ? "error" : ""}`} style={{ marginTop: "10px" }}>

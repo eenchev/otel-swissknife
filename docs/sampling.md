@@ -46,11 +46,11 @@ To turn off a stage, remove its section. See the [tail-sampling example](../exam
 
 ## UI
 
-Open **Traces > Tail sampling**. The card **Sampling of the forwarded traces** has these controls:
+Open **Pipeline > Sampling**. The card **Sampling of the forwarded traces** has these controls:
 
 - **Head sampling**: the percentage of traces to keep. Empty turns head sampling off.
-- **Tail sampling**: when you select the box, the proxy uses the policies of the simulator editor.
-- **Decision wait**: for example `10s`.
+- **Tail decision wait**: for example `10s`.
+- **Tail-sampling policies**: the Collector `tail_sampling` policies. An empty editor turns tail sampling off. **Example** puts example policies in the editor.
 
 Click **Apply to forwarding**. The card shows the counters. To keep the sampling after a restart, save the config file in **Settings**, or turn on `config.autosave`. A reload of the config file (SIGHUP or the reload endpoint) sets the sampling of the file again.
 

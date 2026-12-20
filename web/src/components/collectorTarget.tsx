@@ -92,7 +92,7 @@ export function TargetPicker(props: {
   const dist = dists.find((d) => d.name === target?.distribution);
   return (
     <span class="inline">
-      <span class="hint">Check for</span>
+      <span class="hint wide-only">Check for</span>
       <Select
         aria-label="Collector distribution"
         title="Check the config for this Collector distribution"

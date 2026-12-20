@@ -34,8 +34,9 @@ describe("ForwardSampling", () => {
     render(<ForwardSampling />);
     await screen.findByText("off");
     fireEvent.input(screen.getByLabelText(/Head sampling/), { target: { value: "25" } });
-    fireEvent.input(screen.getByLabelText(/Decision wait/), { target: { value: "5s" } });
-    fireEvent.click(screen.getByLabelText(/Tail sampling/));
+    fireEvent.input(screen.getByLabelText(/decision wait/i), { target: { value: "5s" } });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByText("Example"));
     fireEvent.click(screen.getByRole("button", { name: "Apply to forwarding" }));
     await screen.findByText(/Applied/);
     expect(screen.getByText("on")).toBeTruthy();
@@ -64,12 +65,12 @@ describe("ForwardSampling", () => {
     expect(policyList("- name: a")).toEqual([{ name: "a" }]);
     expect(policyList("receivers: {}")).toEqual([]);
     expect(policyList("[")).toEqual([]);
-    expect(simSections({ head: "", tail: true, wait: "2s" }, "- name: a")).toEqual({
+    expect(simSections({ head: "", wait: "2s" }, "- name: a")).toEqual({
       sampling: { tail: { decision_wait: "2s", policies: [{ name: "a" }] } },
     });
   });
 
-  it("sends an empty body when both stages are off", () => {
-    expect(toBody({ head: " ", tail: false, wait: "1s" }, "p")).toEqual({});
+  it("sends an empty body when both stages are off (no percentage, no policies)", () => {
+    expect(toBody({ head: " ", wait: "1s" }, " \n")).toEqual({});
   });
 });
