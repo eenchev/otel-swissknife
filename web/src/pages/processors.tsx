@@ -49,6 +49,8 @@ function StepHead(props: StepProps): JSX.Element {
         <label class="inline small">
           <input
             type="checkbox"
+            role="switch"
+            class="switch"
             checked={!p.disabled}
             onChange={(e) => {
               onChange({ ...p, disabled: !inputChecked(e) });

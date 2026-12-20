@@ -27,6 +27,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/lint"
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
+	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
 	"github.com/eenchev/otel-swissknife/internal/otlpgen"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -244,6 +245,7 @@ func start(cfg *config.Config, configPath string, val *lint.Validator, live *sel
 	if err != nil {
 		return nil, err
 	}
+	model.SetServiceAttributes(cfg.ServiceAttributes)
 	fwd, err := forwarder.NewManager(cfg.ResponseMode, cfg.Destinations)
 	if err != nil {
 		return nil, err

@@ -51,7 +51,7 @@ The demo is a recording of the newest stable release. It has no backend.
    clicks the buttons that only calculate a result (for example Compare
    and Preview). It records the API requests of the UI. It blocks all other
    writes, so the recording does not change the proxy. It also adds the
-   Composer templates of all signals, thus the **Send** page of each signal
+   Composer templates of all signals, thus the **Send a sample** page of each signal
    shows its templates.
 5. The recorder gets the answer of each request 30 times, one time each
    2 seconds (a frame). It sends all requests of a frame at the same time. It also gets each trace that the lists show,
@@ -84,7 +84,7 @@ Worker.
 | Request | Answer |
 |---|---|
 | `/`, `/index.html` | The page of the app with the demo bar on top, and the CSP of the app. The bar shows the palette key of the system of the visitor (⌘K on macOS, Ctrl+K on other systems), from the User-Agent. It does not show the key on touch devices. On a phone it shows a short text, so the text is not cut. The bar is fixed on top of the screen: it does not scroll away, and the page, the top bar of the app and the sidebar start below it. An open detail on a narrow screen starts below the bar, so the bar stays visible. |
-| `/__demo/notice.js` | The notice script. The requests that the app sends in the background (`/compose/from-capture`, `/lint/collector`, `/lint/ottl`, `/processors/preview`) show no notice, and the notice hides the red refusal box of the app. Each refused change (403 with the header `X-Demo-Refused`) shows a notice under the demo bar for 5 seconds: "Not available in the demo". The notice is fixed on the screen, so the page does not move. The controls that change the proxy at once (the **Response** switch, the self-metric and self-telemetry toggles, autosave) look off from the start. A click on one shows the notice and does nothing. |
+| `/__demo/notice.js` | The notice script. The requests that the app sends in the background (`/compose/from-capture`, `/lint/collector`, `/lint/ottl`, `/processors/preview`) show no notice, and the notice hides each red refusal of the app (error boxes, alerts and red error text), so a refusal shows only the yellow notice. Each refused change (403 with the header `X-Demo-Refused`) shows a notice under the demo bar for 5 seconds: "Not available in the demo". Its **✕** closes it. The notice is fixed on the screen, so the page does not move. The controls that change the proxy at once (the **Response** switch, the self-metric and self-telemetry toggles, autosave) look off from the start. A click on one shows the notice and does nothing. |
 | `/api/...` that is in the recording | The recorded answer of the frame that plays now. The times move to now, so the data looks live. |
 | `GET /api/v1/captures/{id}/items` or `/rows` with `from` or `to` | The recorded list without the time window, cut to the items in the window. The times change on each visit, so the recording cannot have them. |
 | `GET` that is not in the recording | 404. |
@@ -193,4 +193,4 @@ Run the tests with `npm test` in `demo/` (coverage at least 80%).
 
 ## Check a recording
 
-`npm run check` (demo/record/check.ts) serves the recording in `OUT` with the Worker handler on 127.0.0.1:8788. It opens every page, tab, Insights lens and Pipeline stage, and the first item or agent of each list. It opens each route one time, and 6 browser pages do the routes at the same time (`CHECK_WORKERS` changes the number). It fails when a page shows the demo notice or a red error box without a click, or asks for an answer that is not in the recording. The demo workflow runs it after each recording.
+`npm run check` (demo/record/check.ts) serves the recording in `OUT` with the Worker handler on 127.0.0.1:8788. It opens every page, tab, Insights lens and Pipeline stage, and the first item or agent of each list. It opens each route one time, and 6 browser pages do the routes at the same time (`CHECK_WORKERS` changes the number). It fails when a page shows the demo notice or a red error box without a click, or asks for an answer that is not in the recording. Then on each route it clicks each button that changes something (Apply, Save, Add, Edit, Reset, Test and others), each on a fresh page. It fails when a click does nothing (no notice and no new element on the page), or when a refusal shows a red error with the refusal text next to the notice. `CHECK_CLICKS=0` skips the clicks: a pull request records the last release, whose UI may not have the fixes of the pull request yet, so only the deploy runs them. The demo workflow runs it after each recording.

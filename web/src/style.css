@@ -110,6 +110,10 @@ html,
 body {
   margin: 0;
 }
+/* The scroll bar keeps its place: a short page and a long page are as wide. */
+html {
+  scrollbar-gutter: stable;
+}
 body {
   font:
     13px/1.5 system-ui,
@@ -223,31 +227,35 @@ header.top .brand {
   color: var(--accent);
 }
 
-/* The sidebar on the left, the top bar and the page on the right. */
-.layout {
+/* The top bar over the whole width, then the sidebar on the left and the
+   page on the right. The top bar does not move when the sidebar comes or
+   goes: on a wide screen the sidebar column opens and closes smoothly. */
+.frame {
   display: flex;
-  min-height: 100vh;
-  /* The sidebar column (background and border) runs to the bottom of a
-     long page. The sticky sidebar is only as high as the window. */
-  background: linear-gradient(
-    to right,
-    var(--surface-1) 187px,
-    var(--border) 187px 188px,
-    transparent 188px
-  );
+  min-height: calc(100vh - 52px);
 }
 .content {
   flex: 1;
   min-width: 0;
 }
+/* The sidebar column (background and border) runs to the bottom of a long
+   page. Its links (.sidebar-in) stay in the window. */
 .sidebar {
   width: 188px;
   flex: none;
+  overflow: hidden;
   background: var(--surface-1);
   border-right: 1px solid var(--border);
+  transition:
+    width var(--motion),
+    border-right-width var(--motion),
+    visibility 0s;
+}
+.sidebar-in {
   position: sticky;
-  top: 0;
-  height: 100vh;
+  top: 52px;
+  width: 188px;
+  max-height: calc(100vh - 52px);
   overflow-y: auto;
   padding: var(--sp-3) var(--sp-2);
 }
@@ -280,39 +288,59 @@ header.top .brand {
 }
 .sidebar a.active {
   box-shadow: inset 2px 0 0 var(--accent);
-}
-.sidebar a.active {
   background: var(--surface-2);
   color: var(--text-primary);
   font-weight: 600;
 }
-/* The ☰ button folds the sidebar away on a wide screen. A page with no
-   sidebar (Overview, the pages of the cog menu) has no sidebar column. */
-.layout.no-side,
-.layout.side-folded {
-  background: none;
+/* A page with no sidebar (Overview, the pages of the cog menu) has no
+   sidebar column. The column is hidden after it closes, so its links are
+   not in the tab order. */
+.layout.no-side .sidebar {
+  visibility: hidden;
+  transition:
+    width var(--motion),
+    border-right-width var(--motion),
+    visibility 0s var(--motion);
 }
-.layout.side-folded .sidebar {
-  display: none;
+/* The ☰ button keeps its place on a page with no sidebar, so the brand and
+   the signal tabs do not move. */
+.menu-btn.placeholder {
+  visibility: hidden;
 }
 .sidebar-backdrop {
   display: none;
 }
-@media (max-width: 900px) {
-  .layout {
-    background: none;
+@media (min-width: 901px) {
+  /* The ☰ button folds the sidebar away on a wide screen. */
+  .layout.no-side .sidebar,
+  .layout.side-folded .sidebar {
+    width: 0;
+    border-right-width: 0;
   }
   .layout.side-folded .sidebar {
-    display: block;
+    visibility: hidden;
+    transition:
+      width var(--motion),
+      border-right-width var(--motion),
+      visibility 0s var(--motion);
   }
+}
+@media (max-width: 900px) {
   .sidebar {
     position: fixed;
     z-index: 50;
     left: 0;
     top: 0;
+    height: 100vh;
+    overflow-y: auto;
     transform: translateX(-100%);
     transition: transform var(--motion);
     box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  }
+  .sidebar-in {
+    position: static;
+    max-height: none;
+    overflow: visible;
   }
   .sidebar.open {
     transform: none;
@@ -323,6 +351,13 @@ header.top .brand {
     inset: 0;
     z-index: 49;
     background: rgb(0 0 0 / 25%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .layout.no-side .sidebar,
+  .layout.side-folded .sidebar {
+    transition: none;
   }
 }
 .signal-chips {
@@ -598,6 +633,10 @@ main {
   flex-wrap: wrap;
   min-width: 0;
   margin-left: auto;
+}
+/* The controls sit at the right, next to the corner actions. */
+.card > .head > .head-tools ~ .head-act {
+  margin-left: 0;
 }
 /* Heads with corner actions have one height, so the actions of tiles side
    by side line up (a Response choice is taller than a title). */
@@ -1015,6 +1054,53 @@ label.check {
   gap: 6px;
   align-items: center;
   font-size: var(--fs);
+}
+/* An on/off choice is a switch, never a plain checkbox (only the row picks
+   of the item list stay boxes). It is a checkbox with role="switch". */
+input.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  position: relative;
+  width: 28px;
+  height: 16px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--text-muted);
+  cursor: pointer;
+  transition: background-color var(--motion);
+}
+input.switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  transition: transform var(--motion);
+}
+input.switch:checked {
+  background: var(--accent);
+}
+input.switch:checked::before {
+  transform: translateX(12px);
+}
+input.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+input.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  input.switch,
+  input.switch::before {
+    transition: none;
+  }
 }
 /* A checkbox in a form grid: a label on top, the box at the height of an input. */
 .check-field > label.check {
@@ -2007,11 +2093,55 @@ details.more[open] > summary {
   padding: 8px 12px;
   overflow-x: auto;
 }
+/* Fit: the map fills the card up to a small size. A zoom sets the size;
+   a large map scrolls sideways. */
+.map-scroll .map-svg {
+  display: block;
+  margin: 0 auto;
+}
+.map-scroll .map-svg.fit {
+  max-width: 1000px;
+}
 /* On a phone the map keeps a readable size; swipe to see all of it. */
 @media (max-width: 760px) {
-  .map-scroll .map-svg {
+  .map-scroll .map-svg.fit {
     min-width: 720px;
   }
+}
+/* Under the map: the hint at the left, the zoom at the right. */
+.map-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  padding-right: 12px;
+}
+.zoom-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.zoom-bar .icon-btn {
+  min-width: 28px;
+  justify-content: center;
+  border-color: transparent;
+  background: none;
+}
+.zoom-bar .icon-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.zoom-bar .icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.zoom-size {
+  min-width: 40px;
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .map-node {
   cursor: grab;
@@ -2525,7 +2655,7 @@ tr.spacer td {
   }
   label.group-row .hint {
     flex-basis: 100%;
-    padding-left: 22px;
+    padding-left: 34px;
   }
 }
 
@@ -2547,7 +2677,11 @@ tr.spacer td {
 }
 .group-grid label.group-row .hint {
   flex-basis: 100%;
-  padding-left: 22px;
+  padding-left: 34px;
+}
+/* A switch in a row of text sits in the middle of the first line. */
+label.group-row > input.switch {
+  align-self: center;
 }
 
 /* The search of an item list: the search, the Filters menu and the time
@@ -3058,4 +3192,8 @@ button.filter-chip {
 }
 button.filter-chip .dim {
   color: var(--text-secondary);
+}
+/* A row of a field and its button: the button lines up with the input. */
+.inline.align-end {
+  align-items: flex-end;
 }

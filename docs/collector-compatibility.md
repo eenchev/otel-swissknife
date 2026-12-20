@@ -4,7 +4,7 @@ The Collector config lint ([Collector config lint](collector-lint.md)) can check
 
 ## Use it
 
-On the **Collector** page, find **Check for** above the editor.
+On the **Test a Collector** page, find **Check for** above the editor.
 
 1. Select a distribution, for example `otelcol-contrib`.
 2. Select a version. The first version in the list is the latest one in the catalog.

@@ -3,21 +3,28 @@
 // and Pipeline stage, and the first item or agent of each list. It fails
 // when a page shows the "Not available in the demo" notice or a red error
 // box without a click on a change, or when a page or a detail asks for an
-// answer that the recording does not have.
+// answer that the recording does not have. Then it clicks each button
+// that changes something (Apply, Save, Add, Edit and so on) on each page:
+// a click must show the notice or change the page, and a refused change
+// must show only the notice, never also a red box with the refusal text.
 //
 //   OUT=dist npx tsx record/check.ts
 
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
 import { BANNER_LINK, bannerHTML } from "../src/banner";
 import { handle } from "../src/handler";
-import { NOTICE_SCRIPT } from "../src/notice";
+import { NOTICE_SCRIPT, RECORDED_START } from "../src/notice";
 
 const OUT = process.env.OUT ?? "dist";
 const PORT = Number(process.env.CHECK_PORT ?? "8788");
 const WORKERS = Number(process.env.CHECK_WORKERS ?? "6");
+// CHECK_CLICKS=0 skips the clicks of the change buttons. A pull request
+// records the last release, whose UI may not have the fixes of the pull
+// request yet; the deploy after a release runs the clicks.
+const CLICKS = process.env.CHECK_CLICKS !== "0";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -68,6 +75,60 @@ export function routes(): string[] {
   return out;
 }
 
+// WRITE are the labels of the buttons that change something.
+const WRITE =
+  /^\+?\s*(Apply|Save|Set|Add|Edit|Delete|Remove|Start|Send|Reset|Clear|Test|Simulate|Stop|Enable|Disable|Replace|Import|Discard|Overwrite)\b/i;
+
+// SAME are the buttons that change nothing on a fresh page: Reset of the
+// Simulation loads the live pipeline, which the draft already is.
+const SAME = new Set(["#/pipeline?stage=simulate Reset"]);
+
+// ERRORS are the places where the app shows an error.
+const ERRORS = '.banner.error, [role="alert"], .text-bad, .dim-err, .bad-text';
+
+/** writeButtons are the labels of the buttons of the page that change something. */
+async function writeButtons(page: Page): Promise<string[]> {
+  const labels = await page
+    .locator("main button:visible:enabled")
+    .allInnerTexts()
+    .then((ts) => ts.map((t) => t.trim()));
+  return [...new Set(labels.filter((l) => WRITE.test(l)))];
+}
+
+/**
+ * clickWrite clicks the button with the label on a fresh page. It returns
+ * a problem, or "" when the click shows the notice or changes the page, and
+ * no error box repeats the refusal of the notice.
+ */
+async function clickWrite(page: Page, url: string, label: string): Promise<string> {
+  // A new hash alone keeps the page (and an open dialog): load it again.
+  await page.goto("about:blank");
+  await page.goto(url);
+  await page.waitForTimeout(1500);
+  // A string: this file has no DOM types. It counts the elements that the
+  // page adds after the click.
+  await page.evaluate(`(() => {
+    window.oskAdded = 0;
+    new MutationObserver((ms) => {
+      for (const m of ms) window.oskAdded += [...m.addedNodes].filter((n) => n instanceof Element).length;
+    }).observe(document.body, { childList: true, subtree: true });
+  })()`);
+  const button = page.locator("main button:visible:enabled", { hasText: label }).first();
+  if ((await button.count()) === 0) {
+    return "";
+  }
+  await button.click({ timeout: 3000 }).catch(() => undefined);
+  await page.waitForTimeout(1200);
+  const notice = (await page.locator(".osk-demo-notice:not([hidden])").count()) > 0;
+  const added = await page.evaluate<number>("window.oskAdded");
+  for (const t of await page.locator(ERRORS).filter({ visible: true }).allInnerTexts()) {
+    if (t.includes(RECORDED_START)) {
+      return `"${label}": the notice and also the error "${t.slice(0, 80)}"`;
+    }
+  }
+  return notice || added > 0 ? "" : `"${label}": the click does nothing`;
+}
+
 async function main(): Promise<void> {
   const server = createServer((req, res) => {
     void (async () => {
@@ -105,6 +166,8 @@ async function main(): Promise<void> {
   const worker = async (): Promise<void> => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     let missing: string[] = [];
+    // where is the route, and the button of the sweep, for a page error.
+    let where = "";
     page.on("response", (r) => {
       const path = new URL(r.url()).pathname;
       // The item stream is never recorded: the UI then polls the rows.
@@ -112,7 +175,7 @@ async function main(): Promise<void> {
         missing.push(r.request().method() + " " + r.url().replace(/^https?:\/\/[^/]+/, ""));
       }
     });
-    page.on("pageerror", (e) => problems.push("page error: " + String(e)));
+    page.on("pageerror", (e) => problems.push(`${where}: page error: ${String(e)}`));
     const check = async (where: string): Promise<void> => {
       if ((await page.locator(".osk-demo-notice:not([hidden])").count()) > 0) {
         problems.push(`${where}: the demo notice shows without a change`);
@@ -127,6 +190,7 @@ async function main(): Promise<void> {
     };
     for (let route = queue.shift(); route !== undefined; route = queue.shift()) {
       missing = [];
+      where = route;
       await page.goto(`http://127.0.0.1:${String(PORT)}/${route}`);
       await page.waitForTimeout(2000);
       await check(route);
@@ -136,6 +200,24 @@ async function main(): Promise<void> {
         await page.waitForTimeout(1200);
         await check(route + " (detail)");
       }
+      if (!CLICKS) {
+        continue;
+      }
+      const url = `http://127.0.0.1:${String(PORT)}/${route}`;
+      await page.goto("about:blank");
+      await page.goto(url);
+      await page.waitForTimeout(1500);
+      for (const label of await writeButtons(page)) {
+        if (SAME.has(`${route} ${label}`)) {
+          continue;
+        }
+        where = `${route} "${label}"`;
+        const p = await clickWrite(page, url, label);
+        if (p) {
+          problems.push(`${route}: ${p}`);
+        }
+      }
+      await page.goto("about:blank");
     }
     await page.close();
   };
@@ -146,7 +228,9 @@ async function main(): Promise<void> {
     console.error(problems.join("\n"));
     process.exit(1);
   }
-  console.log(`checked ${String(routes().length)} routes: no notice, no error box, no missing answer`);
+  console.log(
+    `checked ${String(routes().length)} routes: no notice, no error box, no missing answer; each change shows only the notice`,
+  );
 }
 
 await main();

@@ -168,6 +168,8 @@ export function SelfTelemetryCard({ live }: { live: boolean }): JSX.Element {
         <label class="check group-row">
           <input
             type="checkbox"
+            role="switch"
+            class="switch"
             checked={data.logs_export && !!data.logs_otlp}
             disabled={!data.logs_otlp}
             onChange={(e) => {
@@ -180,6 +182,8 @@ export function SelfTelemetryCard({ live }: { live: boolean }): JSX.Element {
         <label class="check group-row">
           <input
             type="checkbox"
+            role="switch"
+            class="switch"
             checked={data.metrics_export && !!data.metrics_otlp}
             disabled={!data.metrics_otlp}
             onChange={(e) => {

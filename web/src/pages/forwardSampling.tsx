@@ -9,7 +9,7 @@ import { parse } from "yaml";
 import { LintEditor } from "../components/lintEditor";
 import { Help } from "../components/popover";
 import { Pill } from "../components/ui";
-import { api } from "../lib/api";
+import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type { ForwardSampling as FS } from "../lib/samplingTypes";
@@ -141,7 +141,7 @@ function useSampling() {
         }
       },
       (e: unknown) => {
-        setMsg({ error: true, text: String(e) });
+        setMsg({ error: true, text: message(e) });
       },
     );
   }, []);
@@ -150,7 +150,7 @@ function useSampling() {
       show(await api<FS>("/sampling", { method: "PUT", body: toBody(draft, policies) }));
       setMsg({ error: false, text: "Applied to the forwarded traces." });
     } catch (e) {
-      setMsg({ error: true, text: String(e) });
+      setMsg({ error: true, text: message(e) });
     }
   };
   return { cur, draft, setDraft, policies, setPolicies, msg, apply };

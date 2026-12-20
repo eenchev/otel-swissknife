@@ -1,10 +1,10 @@
 # Edit, resend and compose
 
-The **Composer** (the **Send** page) makes an OTLP request, sends it to a backend and shows exactly what occurred. To resend captured data, open an item on the **Traces**, **Metrics**, **Logs** or **Profiles** page and click **Edit & resend**. The Composer then shows the item. The proxy never changes the captured data or the live flow. Each send is a new, separate request.
+The **Composer** (the **Send a sample** page) makes an OTLP request, sends it to a backend and shows exactly what occurred. To resend captured data, open an item on the **Traces**, **Metrics**, **Logs** or **Profiles** page and click **Edit & resend**. The Composer then shows the item. The proxy never changes the captured data or the live flow. Each send is a new, separate request.
 
 ## Start points
 
-- **Compose**: The **Send** page is in the ⚙ menu. It sends the signal of the last signal page (for example, open **Logs**, then **Send**, to send logs). The URL names the signal: `#/composer?signal=logs`. Select a template of that signal: `span` or `trace` (spans with parent links), `gauge`, `sum`, `histogram`, `exponential_histogram`, `summary`, `log`. Drafts show only for their signal. Templates fill in correct values (IDs, timestamps, a `service.name`).
+- **Compose**: The **Send a sample** page is in the ⚙ menu. It sends the signal of the last signal page (for example, open **Logs**, then **Send a sample**, to send logs). The URL names the signal: `#/composer?signal=logs`. Select a template of that signal: `span` or `trace` (spans with parent links), `gauge`, `sum`, `histogram`, `exponential_histogram`, `summary`, `log`. Drafts show only for their signal. Templates fill in correct values (IDs, timestamps, a `service.name`).
 - **Start from** in **Send › Compose**: select a capture. The editor gets the newest 1000 items of the capture as one request.
 - **Edit & resend** on an item: the item, with its resource and scope. **Edit & resend whole trace**: the captured spans of its trace. **Edit & resend all** on a capture: its items (a maximum of 1000). The proxy reads the items as soon as you select them, thus the live tail cannot drop them before you send.
 

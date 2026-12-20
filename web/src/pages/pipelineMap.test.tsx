@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/preact";
 
 import type { MapReport } from "../lib/pipemap";
-import { HOLD_MS, PipelineMap, slot } from "./pipelineMap";
+import { HOLD_MS, keepIn } from "./mapDrag";
+import { PipelineMap, slot } from "./pipelineMap";
 import { pick } from "../testPick";
 
 const report: MapReport = {
@@ -173,5 +174,14 @@ describe("PipelineMap", () => {
     expect(screen.getByRole("cell", { name: "svc6" })).toBeTruthy();
     fireEvent.click(screen.getByText("Show the top 5"));
     expect(screen.queryAllByRole("cell", { name: "svc6" })).toHaveLength(0);
+  });
+});
+
+describe("keepIn", () => {
+  it("keeps a moved box inside the map", () => {
+    expect(keepIn([0, 24], [-50, -100], 200, [190, 34])).toEqual([0, -24]);
+    expect(keepIn([810, 24], [100, 500], 200, [190, 34])).toEqual([0, 142]);
+    expect(keepIn([270, 68], [10, -5], 200, [190, 34])).toEqual([10, -5]);
+    expect(keepIn(undefined, [5, 5], 200, [190, 34])).toEqual([5, 5]);
   });
 });

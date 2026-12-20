@@ -59,7 +59,7 @@ export interface MapGraph {
 }
 
 export function serviceOf(f: MapFlow): string {
-  return (f.namespace ? f.namespace + "/" : "") + (f.service || "(no service.name)");
+  return (f.namespace ? f.namespace + "/" : "") + (f.service || "(no service)");
 }
 
 // The senders inside the proxy: their peer is their name.

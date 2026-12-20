@@ -82,8 +82,8 @@ describe("SettingsMenu", () => {
     expect(cog.classList.contains("on")).toBe(true);
     fireEvent.click(cog);
     const items = screen.getAllByRole("menuitem").map((a) => a.textContent);
-    expect(items).toEqual(["Send", "Pipeline", "Agents", "Collector", "Settings"]);
-    expect(screen.getByText("Send").getAttribute("href")).toBe("#/composer?signal=logs");
+    expect(items).toEqual(["Send a sample", "Pipeline", "Agents", "Test a Collector", "Settings"]);
+    expect(screen.getByText("Send a sample").getAttribute("href")).toBe("#/composer?signal=logs");
     expect(screen.getByText("Pipeline").getAttribute("href")).toBe("#/pipeline");
     expect(screen.getByText("Settings").getAttribute("aria-current")).toBe("page");
     fireEvent.click(screen.getByText("Pipeline"));
@@ -114,7 +114,8 @@ describe("pageTitle", () => {
   it("names the page and the view", () => {
     expect(pageTitle("traces", "requests")).toBe("Traces: Requests");
     expect(pageTitle("logs", "nope")).toBe("Logs");
-    expect(pageTitle("composer", "")).toBe("Send");
+    expect(pageTitle("composer", "")).toBe("Send a sample");
+    expect(pageTitle("collector", "")).toBe("Test a Collector");
     expect(pageTitle("settings", "")).toBe("Settings");
     expect(pageTitle("other", "")).toBe("Overview");
   });

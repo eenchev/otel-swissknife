@@ -1,12 +1,13 @@
 // The live map of the data flows: services → senders → receivers →
 // destinations.
 import type { JSX } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 
 import { ErrorBanner, HeadAction, Loading, scrollRegion } from "../components/ui";
+import { useWheelZoom, type Zoom, ZoomBar } from "../components/zoom";
 import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
-import { usePoll } from "../lib/hooks";
+import { useAttempt, usePoll } from "../lib/hooks";
 import {
   buildGraph,
   type FlowColumn,
@@ -17,6 +18,7 @@ import {
   type MapNode,
   type MapReport,
 } from "../lib/pipemap";
+import { keepIn, useBlockScroll, useDrag } from "./mapDrag";
 import { ColumnFilter, FlowsHead, SignalSelect, TopFlows } from "./pipelineFlows";
 
 const COL_X = [0, 270, 540, 810];
@@ -36,118 +38,6 @@ export function slot(i: number, n: number, tall: number): number {
   return n <= 1 ? (tall - 1) / 2 : (i * (tall - 1)) / (n - 1);
 }
 
-// useDrag moves boxes of the map with the pointer. It keeps the offset of
-// each moved box, in SVG units, until the page reloads. On a touch screen a
-// swipe scrolls the page: a box moves only after a long press (HOLD_MS).
-interface Grab {
-  id: string;
-  x: number;
-  y: number;
-  from: [number, number];
-}
-
-export const HOLD_MS = 400;
-
-interface Drag {
-  offset: (id: string) => [number, number];
-  start: (id: string, e: PointerEvent) => void;
-  move: (e: PointerEvent) => void;
-  end: () => void;
-  /** wasMoved tells if the last press moved a box (then it is no click). */
-  wasMoved: () => boolean;
-  /** active is true while a box follows the finger after a long press. */
-  active: boolean;
-  /** blockScroll stops the page scroll while a box follows the finger. */
-  blockScroll: (e: TouchEvent) => void;
-}
-
-function useDrag(): Drag {
-  const [offsets, setOffsets] = useState<Record<string, [number, number]>>({});
-  const [active, setActive] = useState(false);
-  const grabRef = useRef<Grab | null>(null);
-  const holdRef = useRef<{ timer: number; x: number; y: number } | null>(null);
-  const movedRef = useRef(false);
-  const offset = (id: string): [number, number] => offsets[id] ?? [0, 0];
-  const cancelHold = (): void => {
-    if (holdRef.current) {
-      window.clearTimeout(holdRef.current.timer);
-      holdRef.current = null;
-    }
-  };
-  useEffect(() => cancelHold, []);
-  return {
-    offset,
-    active,
-    wasMoved: () => movedRef.current,
-    start: (id, e) => {
-      movedRef.current = false;
-      cancelHold();
-      const g = { id, x: e.clientX, y: e.clientY, from: offset(id) };
-      if (e.pointerType !== "touch") {
-        grabRef.current = g;
-        return;
-      }
-      const timer = window.setTimeout(() => {
-        holdRef.current = null;
-        grabRef.current = g;
-        setActive(true);
-      }, HOLD_MS);
-      holdRef.current = { timer, x: e.clientX, y: e.clientY };
-    },
-    move: (e) => {
-      // A finger that moves before the long press scrolls the page.
-      const h = holdRef.current;
-      if (h && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 8) {
-        cancelHold();
-      }
-      const g = grabRef.current;
-      if (!g || !(e.currentTarget instanceof Element)) {
-        return;
-      }
-      // Screen pixels to SVG units: the SVG is 1000 units wide.
-      const k = 1000 / Math.max(1, e.currentTarget.getBoundingClientRect().width);
-      const dx = (e.clientX - g.x) * k;
-      const dy = (e.clientY - g.y) * k;
-      if (!movedRef.current && Math.hypot(dx, dy) < 4) {
-        return;
-      }
-      movedRef.current = true;
-      setOffsets((o) => ({ ...o, [g.id]: [g.from[0] + dx, g.from[1] + dy] }));
-    },
-    end: () => {
-      cancelHold();
-      grabRef.current = null;
-      setActive(false);
-    },
-    blockScroll: (e) => {
-      if (grabRef.current) {
-        e.preventDefault();
-      }
-    },
-  };
-}
-
-// useBlockScroll adds a touchmove listener that is not passive, so it can
-// stop the scroll of the page while a box follows the finger.
-function useBlockScroll(block: (e: TouchEvent) => void): { current: SVGSVGElement | null } {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const blockRef = useRef(block);
-  useEffect(() => {
-    blockRef.current = block;
-  });
-  useEffect(() => {
-    const el = svgRef.current;
-    const h = (e: TouchEvent): void => {
-      blockRef.current(e);
-    };
-    el?.addEventListener("touchmove", h, { passive: false });
-    return () => {
-      el?.removeEventListener("touchmove", h);
-    };
-  }, []);
-  return svgRef;
-}
-
 // positions are the top-left corners of the boxes, with their drag offsets.
 function positions(
   cols: MapNode[][],
@@ -162,6 +52,19 @@ function positions(
     });
   });
   return pos;
+}
+
+// layout cuts the columns to maxRows boxes. tall is the most boxes of a
+// column, more the boxes that each column does not show, and rows the rows
+// of the map (one more for the "+N more" line).
+function layout(
+  g: MapGraph,
+  maxRows: number,
+): { cols: MapNode[][]; tall: number; more: number[]; rows: number } {
+  const cols = g.columns.map((c) => c.slice(0, maxRows));
+  const tall = Math.max(1, ...cols.map((c) => c.length));
+  const more = g.columns.map((c) => c.length - Math.min(c.length, maxRows));
+  return { cols, tall, more, rows: tall + (more.some((m) => m > 0) ? 1 : 0) };
 }
 
 function nodeStroke(n: MapNode, selected: boolean): string {
@@ -275,9 +178,13 @@ export function Graph(props: {
   maxRows?: number;
   selected?: string;
   onSelect?: (id: string) => void;
+  /** zoom is the size: 1 shows one SVG unit as one pixel. Without it the CSS sets the size. */
+  zoom?: number | null;
 }): JSX.Element {
-  const { g, maxRows = Infinity, selected } = props;
-  const drag = useDrag();
+  const { g, maxRows = Infinity, selected, zoom } = props;
+  const { cols, tall, more, rows } = layout(g, maxRows);
+  const home = positions(cols, tall, () => [0, 0]);
+  const drag = useDrag((id, off) => keepIn(home.get(id), off, y(rows), [NODE_W, NODE_H]));
   // A drag is not a click: the box is not selected after a drag.
   const onSelect = props.onSelect
     ? (id: string) => {
@@ -286,21 +193,17 @@ export function Graph(props: {
         }
       }
     : undefined;
-  const cols = g.columns.map((c) => c.slice(0, maxRows));
-  const tall = Math.max(1, ...cols.map((c) => c.length));
   const pos = positions(cols, tall, drag.offset);
-  const more = g.columns.map((c) => c.length - Math.min(c.length, maxRows));
-  const rows = tall + (more.some((m) => m > 0) ? 1 : 0);
   const max = Math.max(1, ...g.edges.map((e) => e.items));
   const svg = useBlockScroll(drag.blockScroll);
   return (
     <svg
       ref={svg}
       viewBox={`0 0 1000 ${String(y(rows))}`}
-      width="100%"
+      width={zoom ? String(1000 * zoom) : "100%"}
       role="img"
       aria-label="Pipeline map"
-      class={drag.active ? "map-svg dragging" : "map-svg"}
+      class={"map-svg" + (zoom ? "" : " fit") + (drag.active ? " dragging" : "")}
       onPointerMove={drag.move}
       onPointerUp={drag.end}
       onPointerCancel={drag.end}
@@ -357,10 +260,9 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
     col: "",
     value: "",
   });
-  const [selected, setSelected] = useState<string | undefined>();
-  const [all, setAll] = useState(false);
   // The filter is one control: the signal applies with the role and value.
   const sig = filter.value ? signal : "";
+  const [clearErr, attempt] = useAttempt();
   const [rep, err, reload] = usePoll(
     () => api<MapReport>(sig ? `/map?signal=${sig}` : "/map"),
     [sig],
@@ -394,35 +296,59 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
             }}
           />
         </span>
-        <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
+        <HeadAction
+          icon="clear"
+          label="Clear"
+          onClick={() => {
+            attempt(clear);
+          }}
+        />
       </div>
+      <ErrorBanner text={clearErr} />
       {rep.flows.length === 0 ? (
         <div class="empty">No data yet. Point an exporter to a receiver of the proxy.</div>
       ) : (
-        <>
-          <div class="map-scroll" {...scrollRegion("Data flow map")}>
-            <Graph
-              g={buildGraph(shown)}
-              selected={selected}
-              onSelect={(id) => {
-                setSelected(id === selected ? undefined : id);
-              }}
-            />
-          </div>
-          <FlowsHead
-            selected={selected}
-            clear={() => {
-              setSelected(undefined);
-            }}
-          />
-          <TopFlows
-            rep={shown}
-            flows={selected ? shown.flows.filter((f) => matches(f, selected, shown)) : shown.flows}
-            all={all}
-            setAll={setAll}
-          />
-        </>
+        <MapBody shown={shown} />
       )}
     </div>
+  );
+}
+
+// MapBody is the map with its zoom, then the table of the flows. A click on
+// a box shows only its flows.
+function MapBody({ shown }: { shown: MapReport }): JSX.Element {
+  const [selected, setSelected] = useState<string | undefined>();
+  const [all, setAll] = useState(false);
+  const [zoom, setZoom] = useState<Zoom>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useWheelZoom(box, setZoom, 1000);
+  return (
+    <>
+      <div class="map-scroll" ref={box} {...scrollRegion("Data flow map")}>
+        <Graph
+          g={buildGraph(shown)}
+          selected={selected}
+          zoom={zoom}
+          onSelect={(id) => {
+            setSelected(id === selected ? undefined : id);
+          }}
+        />
+      </div>
+      <div class="map-foot">
+        <FlowsHead
+          selected={selected}
+          clear={() => {
+            setSelected(undefined);
+          }}
+        />
+        <ZoomBar zoom={zoom} setZoom={setZoom} box={box} width={1000} label="Data flow map" />
+      </div>
+      <TopFlows
+        rep={shown}
+        flows={selected ? shown.flows.filter((f) => matches(f, selected, shown)) : shown.flows}
+        all={all}
+        setAll={setAll}
+      />
+    </>
   );
 }

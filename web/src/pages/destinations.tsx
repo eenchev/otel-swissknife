@@ -138,18 +138,7 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
           />
         )}
       />
-      <ErrorBanner text={conn.error} />
-      {conn.report && <ConnTestResult report={conn.report} onClose={conn.clear} />}
-      {batches && (
-        <DestBatches
-          name={batches}
-          onClose={() => {
-            setBatches(null);
-          }}
-        />
-      )}
-      <DestHistTable dests={data.destinations} />
-      <LimitsForm />
+      {/* Right under the table, so Add and Edit open the form in view. */}
       {editing && (
         <DestForm
           spec={editing === "new" ? null : editing}
@@ -162,6 +151,18 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
           }}
         />
       )}
+      <ErrorBanner text={conn.error} />
+      {conn.report && <ConnTestResult report={conn.report} onClose={conn.clear} />}
+      {batches && (
+        <DestBatches
+          name={batches}
+          onClose={() => {
+            setBatches(null);
+          }}
+        />
+      )}
+      <DestHistTable dests={data.destinations} />
+      <LimitsForm />
     </div>
   );
 }

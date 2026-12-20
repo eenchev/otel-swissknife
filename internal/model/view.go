@@ -49,12 +49,10 @@ type View struct {
 	dict    *profilespb.ProfilesDictionary
 }
 
-// Service returns the resource's service.name, or "" if missing.
+// Service returns the service of the resource (see ServiceOf): by default
+// its service.name, or "" if missing.
 func (v *View) Service() string {
-	if val, ok := LookupAttr(v.Resource.GetAttributes(), "service.name"); ok {
-		return AnyToString(val)
-	}
-	return ""
+	return ServiceOf(v.Resource.GetAttributes())
 }
 
 // Label is the short name used in "top names" statistics.

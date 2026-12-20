@@ -384,7 +384,8 @@ var readTools = []tool{
 	},
 	{
 		name: "get_settings", title: "Settings", method: http.MethodGet, path: "/settings",
-		desc: "The settings of the proxy (answer mode, capture and sampling settings).",
+		desc: "The settings of the proxy: the answer mode (response_mode) and the service attributes " +
+			"(service_attributes).",
 	},
 	{
 		name: "get_config_file", title: "Config file status", method: http.MethodGet, path: "/config/file",
@@ -692,7 +693,9 @@ var writeTools = []tool{
 	},
 	{
 		name: "update_settings", title: "Change settings", write: true, method: http.MethodPut, path: "/settings",
-		desc:   "Change the settings, such as the answer mode (primary or async).",
+		desc: "Change the settings: the answer mode (response_mode: primary or async) and the resource " +
+			"attributes that name the service (service_attributes, in order; service.name is always the last " +
+			"fallback). A field that the body leaves out keeps its value.",
 		params: []param{bodyParam("The settings.")},
 	},
 	{

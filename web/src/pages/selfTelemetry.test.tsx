@@ -47,7 +47,7 @@ describe("own logs and OTLP export", () => {
     await screen.findByText("collector:4317");
     pick(screen.getByRole("combobox", { name: "Log level" }), "debug");
     pick(screen.getByRole("combobox", { name: "Console format" }), "text");
-    const [logs, metrics] = screen.getAllByRole<HTMLInputElement>("checkbox");
+    const [logs, metrics] = screen.getAllByRole<HTMLInputElement>("switch");
     expect(metrics?.disabled).toBe(true);
     expect(screen.getByText("telemetry.metrics.otlp")).toBeTruthy();
     if (!logs) throw new Error("no box");

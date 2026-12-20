@@ -354,12 +354,17 @@ func (*Server) meta(r *http.Request) (metaAnswer, error) {
 
 // --- captures ---
 
+// settingsBody are the settings of PUT /settings. A field that a PUT leaves
+// out keeps its value.
 type settingsBody struct {
-	ResponseMode string `json:"response_mode"`
+	ResponseMode string `json:"response_mode,omitempty"`
+	// ServiceAttributes are the resource attributes that name the service,
+	// in order; service.name is always the last fallback.
+	ServiceAttributes []string `json:"service_attributes"`
 }
 
 func (s *Server) settings(*http.Request) (settingsBody, error) {
-	return settingsBody{ResponseMode: s.P.Forward.Mode()}, nil
+	return settingsBody{ResponseMode: s.P.Forward.Mode(), ServiceAttributes: serviceAttrs()}, nil
 }
 
 func (s *Server) updateSettings(r *http.Request) (settingsBody, error) {
@@ -367,10 +372,24 @@ func (s *Server) updateSettings(r *http.Request) (settingsBody, error) {
 	if err := decode(r, &b); err != nil {
 		return settingsBody{}, err
 	}
-	if err := s.P.Forward.SetMode(b.ResponseMode); err != nil {
-		return settingsBody{}, badRequest(err)
+	if b.ResponseMode != "" {
+		if err := s.P.Forward.SetMode(b.ResponseMode); err != nil {
+			return settingsBody{}, badRequest(err)
+		}
 	}
-	return b, nil
+	if b.ServiceAttributes != nil {
+		model.SetServiceAttributes(b.ServiceAttributes)
+	}
+	return s.settings(r)
+}
+
+// serviceAttrs are the service attributes of the live config: nil when
+// service.name only.
+func serviceAttrs() []string {
+	if k := model.ServiceAttributes(); len(k) > 0 {
+		return k
+	}
+	return nil
 }
 
 // exportConfig returns the current runtime state as a config file, with

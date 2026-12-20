@@ -1375,10 +1375,19 @@
         "properties": {
           "response_mode": {
             "type": "string"
+          },
+          "service_attributes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "response_mode"
+          "service_attributes"
         ],
         "additionalProperties": false
       },

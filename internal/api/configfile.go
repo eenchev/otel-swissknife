@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/selftel"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 )
@@ -70,6 +71,7 @@ func (s *Server) liveConfig() *config.Config {
 	}
 	cfg.Receivers.Kafka = s.Receivers.KafkaConfig()
 	cfg.ResponseMode = s.P.Forward.Mode()
+	cfg.ServiceAttributes = serviceAttrs()
 	if s.File != nil {
 		cfg.File.Autosave = s.File.Autosave()
 	}
@@ -231,6 +233,7 @@ func (s *Server) reload() error {
 	if err := s.P.Forward.SetMode(cfg.ResponseMode); err != nil {
 		return badRequest(err)
 	}
+	model.SetServiceAttributes(cfg.ServiceAttributes)
 	if err := s.syncDestinations(cfg.Destinations); err != nil {
 		return badRequest(err)
 	}

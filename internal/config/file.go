@@ -280,6 +280,7 @@ func render(src []byte, live *Config) ([]byte, error) {
 	}{
 		{"receivers", live.Receivers, def.Receivers},
 		{"response_mode", live.ResponseMode, ModePrimary},
+		{"service_attributes", live.ServiceAttributes, nil},
 		{"config", live.File, def.File},
 		{"destinations", live.Destinations, destinationDefaults(live.Destinations)},
 		{"processors", live.Processors, nil},

@@ -113,6 +113,22 @@ header.top {
   color: inherit;
   text-decoration: underline;
 }
+/* The ✕ of the notice closes it. */
+.osk-demo-close {
+  margin-left: 10px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.osk-demo-close:hover {
+  opacity: 1;
+  background: rgb(0 0 0 / 10%);
+}
 /* The error box of the app for a refusal: the notice shows it instead. */
 .osk-demo-hidden {
   display: none !important;

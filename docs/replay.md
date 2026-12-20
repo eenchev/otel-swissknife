@@ -8,7 +8,7 @@ A capture records the items that match its filter (see [Capture](capture.md)). I
 
 ## Replay
 
-In the UI, open **Send** from the ⚙ menu and select the **Replay** tab. Select the capture. Set the options and click **Start replay**. The panel shows each replay of the capture with its progress. Click **Stop** to stop a running replay. On the **Items** view, **Replay** in the **⋯** menu of a capture opens this tab with that capture.
+In the UI, open **Send a sample** from the ⚙ menu and select the **Replay** tab. Select the capture. Set the options and click **Start replay**. The panel shows each replay of the capture with its progress. Click **Stop** to stop a running replay. On the **Items** view, **Replay** in the **⋯** menu of a capture opens this tab with that capture.
 
 | Option | Default | What it does |
 |---|---|---|
