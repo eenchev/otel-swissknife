@@ -10,14 +10,6 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
-- Capture storage for large captures. The `file` and `s3` stores now keep
-  each capture as a manifest and immutable gzip segments. A save writes
-  only the new items, a read of a time range reads only its segments, and
-  expired segments are removed. Captures in the old `<id>.json` format
-  load and move to segments at their next save. New optional encryption
-  (AES-256-GCM) with `capture.storage.encryption_key`, key rotation with
-  `previous_encryption_keys`. The retention size now counts the items
-  before compression. See docs/storage.md.
 - New: telemetry contracts. Write rules for your telemetry in a YAML file:
   required, forbidden and allowed attributes, value types, expected names
   and units, cardinality limits and a minimum item count. Check the rules
@@ -43,11 +35,13 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `compare_destinations` send the same captured items to 2 to 8
   configured destinations, one attempt per request, and compare the
   answers: accepted and rejected items, codes, errors and latency, with a
-  list of the differences. See docs/compare-destinations.md.
+  list of the differences. In the UI, open **Insights** > **Backends** on
+  a signal page. See docs/compare-destinations.md.
 - New OTLP conformance suite. CI tests each receiver transport, payload
   form, compression and signal, the refused requests, partial success and
   retries. It also sends data through real Collectors of several versions.
   The support matrix is in [docs/conformance.md](docs/conformance.md).
+<<<<<<< HEAD
 - New **Simulation** tile on the **Pipeline** page. It runs captured data
   through a draft pipeline and through the live one: transforms and
   filters, sampling, routing, load balancing, batching and backend limits.
@@ -66,6 +60,8 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   MCP: `target` of `lint_collector_config` and `list_collector_targets`.
   See docs/collector-compatibility.md and
   examples/collector-compatibility.
+=======
+>>>>>>> origin/main
 
 ## chart 0.1.4
 
