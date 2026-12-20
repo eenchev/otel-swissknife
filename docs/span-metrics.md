@@ -116,7 +116,7 @@ Below the table is the connector YAML. It has only the settings that are not the
 1. Open **Traces**.
 2. Click **Span metrics** in the sidebar.
 3. Select a capture or the live tail. Optionally, set a time range with the time range button (see [UI and API](ui-and-api.md)).
-4. Change the settings.
+4. Change the settings. The form shows the frequent settings first: the default dimensions, the extra dimensions and the metric options. The other settings are in the closed **Advanced** section: the namespace, the resource keys, the scopes, the cardinality limit, the histogram, the split dimensions and the connector options. The section is open when one of its fields has a value.
 5. Click **Preview**.
 
 ## API

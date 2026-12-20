@@ -4,6 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { useDetailWidth } from "../components/resizer";
 import { DetailPane } from "../components/detailPane";
+import { FilterMenu } from "../components/popover";
 import { fromTime, TimeRange, toTime } from "../components/timeRange";
 import { Check, ErrorBanner } from "../components/ui";
 import { api } from "../lib/api";
@@ -52,16 +53,24 @@ function itemsPath(id: string, f: Query, before = 0): string {
   return `/captures/${id}/items?${p.toString()}`;
 }
 
+// filterCount counts the set filters of the Filters menu.
+export function filterCount(f: Query): number {
+  return [f.traceId, f.status, f.errorsOnly].filter(Boolean).length;
+}
+
+// Toolbar shows the search and a Filters menu with the less used filters.
 function Toolbar(props: {
   signal: Signal;
   f: Query;
   set: (p: Partial<Query>) => void;
+  children: ComponentChildren; // the time range
 }): JSX.Element {
   const { signal, f, set } = props;
   return (
     <div class="inline item-toolbar">
       <input
         type="search"
+        aria-label="Search text in items"
         placeholder="Search text in items…"
         value={f.q}
         style={{ flex: "1 1 160px", minWidth: "120px" }}
@@ -69,40 +78,57 @@ function Toolbar(props: {
           set({ q: inputValue(e) });
         }}
       />
-      {signal !== "metrics" && (
-        <input
-          placeholder="trace id"
-          class="mono"
-          value={f.traceId}
-          style={{ width: "130px" }}
-          onInput={(e) => {
-            set({ traceId: inputValue(e).trim() });
-          }}
-        />
-      )}
-      <StatusSelect
-        value={f.status}
-        any="Any backend answer"
-        onChange={(status) => {
-          set({ status });
-        }}
-      />
-      {(signal === "traces" || signal === "logs") && (
-        <Check
-          checked={f.errorsOnly}
-          onChange={(errorsOnly) => {
-            set({ errorsOnly });
-          }}
-        >
-          errors only
-        </Check>
-      )}
+      <FilterMenu count={filterCount(f)}>
+        {signal !== "metrics" && (
+          <label class="field">
+            Trace id
+            <input
+              class="mono"
+              value={f.traceId}
+              onInput={(e) => {
+                set({ traceId: inputValue(e).trim() });
+              }}
+            />
+          </label>
+        )}
+        <label class="field">
+          Backend answer
+          <StatusSelect
+            value={f.status}
+            any="Any backend answer"
+            onChange={(status) => {
+              set({ status });
+            }}
+          />
+        </label>
+        {(signal === "traces" || signal === "logs") && (
+          <Check
+            checked={f.errorsOnly}
+            onChange={(errorsOnly) => {
+              set({ errorsOnly });
+            }}
+          >
+            errors only
+          </Check>
+        )}
+        {filterCount(f) > 0 && (
+          <button
+            class="ghost"
+            onClick={() => {
+              set({ traceId: "", status: "", errorsOnly: false });
+            }}
+          >
+            Clear filters
+          </button>
+        )}
+      </FilterMenu>
+      {props.children}
     </div>
   );
 }
 
-// ListHead is the search of the list: the filters, then the time range
-// with the children (the list state).
+// ListHead is the search of the list: the search, the Filters menu and the
+// time range, then the children (the list state).
 function ListHead(props: {
   signal: Signal;
   f: Query;
@@ -112,16 +138,15 @@ function ListHead(props: {
   const { f, set } = props;
   return (
     <div class="head item-head">
-      <Toolbar signal={props.signal} f={f} set={set} />
-      <div class="spread">
+      <Toolbar signal={props.signal} f={f} set={set}>
         <TimeRange
           value={{ from: f.from, to: f.to }}
           onChange={(r) => {
             set(r);
           }}
         />
-        {props.children}
-      </div>
+      </Toolbar>
+      {props.children}
     </div>
   );
 }

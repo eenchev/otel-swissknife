@@ -27,7 +27,7 @@ The comparison stops after 2 minutes. The requests that are not sent then count 
 
 ## Compare in the UI
 
-1. Open a signal page and click **Insights**, then **Backends**.
+1. Open a signal page and click **Insights**, then **Compare backends**.
 2. Select the capture and, if necessary, a time range.
 3. Select 2 to 8 destinations. The list shows the destinations that take the signal.
 4. If necessary, change the number of items and the items per request.

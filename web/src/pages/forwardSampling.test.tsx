@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
-import { ForwardSampling, toBody } from "./forwardSampling";
+import { EXAMPLE, ForwardSampling, policyList, simSections, toBody } from "./forwardSampling";
 
 describe("ForwardSampling", () => {
   it("loads, edits and applies the sampling", async () => {
@@ -31,22 +31,46 @@ describe("ForwardSampling", () => {
         return Promise.resolve(new Response(JSON.stringify({})));
       }),
     );
-    render(<ForwardSampling policies="policies: []" />);
+    render(<ForwardSampling />);
     await screen.findByText("off");
     fireEvent.input(screen.getByLabelText(/Head sampling/), { target: { value: "25" } });
-    fireEvent.input(screen.getByLabelText(/Decision wait/), { target: { value: "5s" } });
-    fireEvent.click(screen.getByLabelText(/Tail sampling/));
-    fireEvent.click(screen.getByText("Apply to forwarding"));
+    fireEvent.input(screen.getByLabelText(/decision wait/i), { target: { value: "5s" } });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByText("Example"));
+    fireEvent.click(screen.getByRole("button", { name: "Apply to forwarding" }));
     await screen.findByText(/Applied/);
     expect(screen.getByText("on")).toBeTruthy();
     expect(screen.getByText(/7 waiting/)).toBeTruthy();
     expect(JSON.parse(puts[0] ?? "{}")).toEqual({
       head: { sampling_percentage: 25 },
-      tail: { decision_wait: "5s", policies_yaml: "policies: []" },
+      tail: { decision_wait: "5s", policies_yaml: EXAMPLE },
     });
   });
 
-  it("sends an empty body when both stages are off", () => {
-    expect(toBody({ head: " ", tail: false, wait: "1s" }, "p")).toEqual({});
+  it("opens the simulation with the draft", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({})))),
+    );
+    render(<ForwardSampling />);
+    await screen.findByText("off");
+    fireEvent.input(screen.getByLabelText(/Head sampling/), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simulate this change" }));
+    expect(location.hash).toBe("#/pipeline?stage=simulate");
+    expect(sessionStorage.getItem("osk-sim-draft")).toContain("sampling_percentage: 50");
+  });
+
+  it("reads the policies of the editor", () => {
+    expect(policyList(EXAMPLE)).toHaveLength(3);
+    expect(policyList("- name: a")).toEqual([{ name: "a" }]);
+    expect(policyList("receivers: {}")).toEqual([]);
+    expect(policyList("[")).toEqual([]);
+    expect(simSections({ head: "", wait: "2s" }, "- name: a")).toEqual({
+      sampling: { tail: { decision_wait: "2s", policies: [{ name: "a" }] } },
+    });
+  });
+
+  it("sends an empty body when both stages are off (no percentage, no policies)", () => {
+    expect(toBody({ head: " ", wait: "1s" }, " \n")).toEqual({});
   });
 });

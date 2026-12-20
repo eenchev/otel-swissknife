@@ -1,5 +1,5 @@
-import type { ComponentChildren, JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import type { ComponentChildren, JSX, RefObject } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 import { show } from "../lib/format";
 import type { Attrs } from "../lib/types";
@@ -350,4 +350,22 @@ export function scrollRegion(label: string): {
   "aria-label": string;
 } {
   return { tabIndex: 0, role: "region", "aria-label": label };
+}
+
+/** showActive scrolls a sideways-scrolling row to center its active link. */
+export function showActive(row: HTMLElement | null): void {
+  const a = row?.querySelector<HTMLElement>("a.active");
+  if (!row || !a || row.scrollWidth <= row.clientWidth) {
+    return;
+  }
+  row.scrollLeft = a.offsetLeft - row.offsetLeft - (row.clientWidth - a.offsetWidth) / 2;
+}
+
+/** useActiveInView gives the ref of a tab row. When key changes, the row shows its active tab. */
+export function useActiveInView(key: string): RefObject<HTMLElement | null> {
+  const row = useRef<HTMLElement>(null);
+  useEffect(() => {
+    showActive(row.current);
+  }, [key]);
+  return row;
 }

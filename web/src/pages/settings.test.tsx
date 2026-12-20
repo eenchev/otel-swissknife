@@ -50,11 +50,16 @@ describe("ConfigFileCard", () => {
     expect(calls).toContain("POST /api/v1/config/save");
   });
 
-  it("links the download with the secrets redacted", async () => {
+  it("keeps the other file actions in the More menu", async () => {
     mockFetch({ "/api/v1/config/file": { body: file({}) } });
     render(<ConfigFileCard live={false} onReloaded={() => undefined} />);
-    const a = await screen.findByText("Download (secrets redacted)");
+    await screen.findByText("Save to config file");
+    expect(screen.getAllByRole("button", { name: /Save|Show changes|More/ })).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    const a = screen.getByText("Download (secrets redacted)");
     expect(a.getAttribute("href")).toBe("/api/v1/config/file/download");
+    expect(screen.getByText("Prometheus /metrics").getAttribute("target")).toBe("_blank");
+    expect(screen.getByText("Discard (reload from file)")).toBeTruthy();
   });
 
   it("offers overwrite on a conflict", async () => {

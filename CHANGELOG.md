@@ -16,6 +16,38 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   about logs that are not JSON (docs/contracts.md#structured-logs,
   examples/contracts/json-logs.yaml). The UI logs contract example and the
   demo show it.
+- A simpler UI. **Pipeline**, **Agents** and **Settings** are in the
+  **Configure** group of the sidebar. The sidebar runs to the bottom of
+  the page. The second level of a page (Send, Insights lenses, Pipeline
+  stages) is always one row of tabs, which scrolls sideways on phones. Pages with no signal show no signal
+  views. The tail-sampling settings and policies are in
+  **Pipeline › Sampling**, and the backend limits form is in
+  **Pipeline › Destinations**.
+- One dry run: **Pipeline › Simulation**. The Transforms "Test on
+  captured items" panel and the Traces "Tail sampling" view are gone.
+  **Transforms**, **Sampling** and **Destinations** each have
+  **Simulate this change**, which opens the simulation with that draft.
+  The simulation result shows the decision of each trace and the item
+  changes of each signal.
+- **Send** has four tabs: **Compose**, **Resend**, **Replay** and
+  **Load**. Replay of a capture and the load generator moved there.
+- Insights: two groups of lenses, **Detectors** and **Run a check**. The
+  **Compare** lens is now **Capture diff**, and **Backends** is now
+  **Compare backends**. The cardinality explorer is in **Breakdown** of
+  metrics. Insights has no rate chart, and only **Items** has stat tiles.
+- Items: the rules and actions of the selected capture filter are in the
+  **Capture filters** card. Trace id, backend answer and errors only are
+  in one **Filters** menu next to the search.
+- Overview: the flow table shows the top 5 flows (**Show all** shows the
+  rest). Destinations are a short status list.
+- Settings: the self-metric groups are in two columns. **Save to config
+  file** is the main action; Discard, Download and /metrics are in **⋯**.
+- Span metrics: the rarely used settings are in a closed **Advanced**
+  section.
+- Requests: the list shows 50 records, with **Load 50 older requests**.
+  `GET /api/v1/requests/{signal}?status=…&limit=N` now gives the newest N records
+  with that answer (before, it filtered only the newest N records).
+
 - Self-metrics: the group `destination_histograms` now turns the destination
   histograms on and off at once, from the UI or the API. Before, it needed
   `destination_stats.histograms: true` at startup. **Reload from file** now

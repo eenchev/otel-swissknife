@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/preact";
+import { render, screen } from "@testing-library/preact";
 
 import { Composer } from "./composer";
 
@@ -24,17 +24,19 @@ describe("Composer", () => {
     vi.unstubAllGlobals();
   });
 
-  it("has no mode tabs and shows the load generator on request", async () => {
+  it("shows the Send tabs and the load generator on the Load tab", async () => {
     stubFetch();
-    render(<Composer live={false} signal="traces" />);
+    const { unmount } = render(<Composer live={false} signal="traces" />);
     await screen.findByText("Compose a custom OTLP request");
-    expect(screen.queryByText("Send once")).toBeNull();
-    expect(screen.queryByText("Resend")).toBeNull();
+    expect(screen.getByText("Compose").getAttribute("aria-current")).toBe("page");
+    expect(screen.getByText("Load").getAttribute("href")).toBe(
+      "#/composer?signal=traces&mode=load",
+    );
     expect(screen.queryByText("Start load")).toBeNull();
-    fireEvent.click(screen.getByText("Load generator…"));
+    unmount();
+    render(<Composer live={false} signal="traces" mode="load" />);
     expect(screen.getByText("Start load")).toBeTruthy();
-    fireEvent.click(screen.getByText("Hide load generator"));
-    expect(screen.queryByText("Start load")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
   });
 
   it("does not send to a direct route with no destination", async () => {
@@ -44,7 +46,11 @@ describe("Composer", () => {
     const send = screen.getByRole("button", { name: "Send" });
     expect((send as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/no destination \(choose one\)/)).toBeTruthy();
-    fireEvent.click(screen.getByText("Load generator…"));
+  });
+
+  it("does not start load to a direct route with no destination", () => {
+    stubFetch();
+    render(<Composer live={false} signal="traces" mode="load" />);
     const start = screen.getByRole("button", { name: "Start load" });
     expect((start as HTMLButtonElement).disabled).toBe(true);
   });

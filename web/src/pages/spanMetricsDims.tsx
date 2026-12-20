@@ -219,12 +219,12 @@ export function DimRows(props: {
         <div>
           <button
             class="ghost"
-            aria-label={`Add ${label}`}
+            aria-label={`Add dimension to ${label}`}
             onClick={() => {
               onChange([...rows, { key: "", value: "" }]);
             }}
           >
-            + dimension
+            + Add dimension
           </button>
         </div>
       </div>

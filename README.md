@@ -70,7 +70,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 **Shape the flow**
 
 - [Transforms and filters](docs/transforms-and-filters.md) with OTTL, tested on captured items
-- [Sampling](docs/sampling.md), [tail-sampling simulator](docs/tail-sampling.md), [span-metrics preview](docs/span-metrics.md)
+- [Sampling](docs/sampling.md), [tail-sampling policies](docs/tail-sampling.md), [span-metrics preview](docs/span-metrics.md)
 - [Pipeline simulation](docs/pipeline-simulation.md): run a draft pipeline on captured data and compare it with the live one, with no data sent
 - [Compression and batching](docs/batching.md) for each destination
 

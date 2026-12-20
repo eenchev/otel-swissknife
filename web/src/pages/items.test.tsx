@@ -45,6 +45,29 @@ describe("ItemBrowser", () => {
   });
 });
 
+describe("Filters menu", () => {
+  it("keeps the less used filters in one menu and counts the set ones", async () => {
+    location.hash = "#/logs";
+    const fetcher = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ items: [], total: 0 }))),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    render(<ItemBrowser capture={capture} signal="logs" live={false} />);
+    expect(screen.queryByLabelText("Trace id")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.input(screen.getByLabelText("Trace id"), { target: { value: " abc " } });
+    fireEvent.click(screen.getByText("errors only"));
+    expect(screen.getByRole("button", { name: "Filters (2)" })).toBeTruthy();
+    await vi.waitFor(() => {
+      const urls = fetcher.mock.calls.map((c) => String((c as unknown[])[0]));
+      expect(urls.some((u) => u.includes("trace_id=abc") && u.includes("errors=1"))).toBe(true);
+    });
+    fireEvent.click(screen.getByText("Clear filters"));
+    expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
+    location.hash = "";
+  });
+});
+
 describe("shared item link", () => {
   it("loads and opens the item of the URL, also when the list does not have it", async () => {
     location.hash = "#/logs?item=99";

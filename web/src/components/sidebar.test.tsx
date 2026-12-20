@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/preact";
 import { ALL_ON, featuresOf } from "../lib/features";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { Overview } from "../lib/types";
-import { ConfigLinks, Sidebar, SignalChips, pageTitle, viewsOf } from "./sidebar";
+import { Sidebar, SignalChips, pageTitle, viewsOf } from "./sidebar";
 
 describe("Sidebar", () => {
   it("closes on a tap outside the open sidebar", () => {
@@ -56,14 +56,7 @@ describe("Sidebar", () => {
 
   it("shows the views of the signal", () => {
     render(
-      <Sidebar
-        page="overview"
-        tab=""
-        signal="logs"
-        features={ALL_ON}
-        open
-        onPick={() => undefined}
-      />,
+      <Sidebar page="logs" tab="" signal="logs" features={ALL_ON} open onPick={() => undefined} />,
     );
     expect(screen.getByText("Items")).toBeTruthy();
     expect(screen.queryByText("Span metrics")).toBeNull();
@@ -101,28 +94,24 @@ describe("featuresOf", () => {
   });
 });
 
-describe("ConfigLinks", () => {
-  it("puts the settings of all signals in the top bar", () => {
-    render(<ConfigLinks page="settings" features={{ arrow: false, opamp: true }} />);
-    expect(screen.getByText("Pipeline").getAttribute("href")).toBe("#/pipeline");
-    expect(screen.getByText("Agents")).toBeTruthy();
-    expect(screen.getByText("Settings").getAttribute("aria-current")).toBe("page");
-  });
-
-  it("keeps the settings of one signal in the sidebar", () => {
+describe("Configure", () => {
+  it("puts the settings of all signals in the sidebar", () => {
     render(
       <Sidebar
-        page="traces"
-        tab="sampling"
+        page="settings"
+        tab=""
         signal="traces"
-        features={ALL_ON}
+        features={{ arrow: false, opamp: true }}
         open={false}
         onPick={() => undefined}
       />,
     );
-    expect(screen.getByText("Configure traces")).toBeTruthy();
-    expect(screen.getByText("Tail sampling").getAttribute("aria-current")).toBe("page");
-    expect(screen.queryByText("Settings")).toBeNull();
+    expect(screen.getByText("Pipeline").getAttribute("href")).toBe("#/pipeline");
+    expect(screen.getByText("Agents")).toBeTruthy();
+    expect(screen.getByText("Settings").getAttribute("aria-current")).toBe("page");
+    // A page of no signal shows no signal views.
+    expect(screen.queryByText("Items")).toBeNull();
+    expect(screen.queryByText("Tail sampling")).toBeNull();
   });
 });
 

@@ -13,7 +13,7 @@ import { useOTTLLint } from "../lib/ottlLint";
 import type { Processor, ProcessorList, StepStatus, StepType } from "../lib/processors";
 import { EXAMPLES, clean, move, newStep, toConfig } from "../lib/processors";
 import { SIGNALS, SIGNAL_TITLES, type Signal } from "../lib/types";
-import { Preview } from "./processorPreview";
+import { openSimulation } from "../lib/simDraft";
 import { Select } from "../components/select";
 
 interface StepProps {
@@ -145,16 +145,18 @@ export function StepCard(props: StepProps): JSX.Element {
             const l = v.split("\n");
             onChange(filter ? { ...p, conditions: l } : { ...p, statements: l });
           }}
+          actions={
+            <Examples
+              type={p.type}
+              add={(line) => {
+                const l = [...text.filter((x) => x.trim() !== ""), line];
+                onChange(filter ? { ...p, conditions: l } : { ...p, statements: l });
+              }}
+            />
+          }
         />
       </label>
       {lintErr && <div class="hint">The OTTL check did not run: {lintErr}</div>}
-      <Examples
-        type={p.type}
-        add={(line) => {
-          const l = [...text.filter((x) => x.trim() !== ""), line];
-          onChange(filter ? { ...p, conditions: l } : { ...p, statements: l });
-        }}
-      />
       {st?.last_error && <div class="hint">Last error: {st.last_error}</div>}
     </div>
   );
@@ -164,6 +166,7 @@ function Toolbar(props: {
   dirty: boolean;
   add: (t: StepType) => void;
   apply: () => void;
+  simulate: () => void;
   reset: () => void;
 }): JSX.Element {
   return (
@@ -190,6 +193,7 @@ function Toolbar(props: {
       </span>
       <span class="inline">
         {props.dirty && <span class="hint">Not applied yet</span>}
+        <button onClick={props.simulate}>Simulate this change</button>
         <button class="ghost" disabled={!props.dirty} onClick={props.reset}>
           Discard changes
         </button>
@@ -239,6 +243,9 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
           setDraft([...draft, newStep(draft, t, "traces")]);
         }}
         apply={() => void apply()}
+        simulate={() => {
+          openSimulation({ processors: clean(draft) });
+        }}
         reset={() => {
           setDraft(server);
           setMsg(null);
@@ -249,7 +256,7 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
         <div class="empty">
           No steps: the proxy forwards everything unchanged. Add a filter to drop data (for example
           health checks) or a transform to change it (for example to remove an attribute). Then test
-          the draft on captured items before you apply it.
+          the draft on captured items with Simulate this change before you apply it.
         </div>
       )}
       {draft.map((p, i) => (
@@ -269,7 +276,6 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
           }}
         />
       ))}
-      <Preview draft={draft} />
     </section>
   );
 }

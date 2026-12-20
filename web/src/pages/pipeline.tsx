@@ -2,12 +2,14 @@
 // one flow. Each stage shows a summary; click it to edit the stage below.
 import type { JSX } from "preact";
 
+import { useActiveInView } from "../components/ui";
 import { api } from "../lib/api";
 import { usePoll } from "../lib/hooks";
 import type { ProcessorList } from "../lib/processors";
-import type { ForwardSampling } from "../lib/samplingTypes";
+import type { ForwardSampling as FS } from "../lib/samplingTypes";
 import type { DestStatus, ReceiverStatus } from "../lib/types";
 import { Destinations } from "./destinations";
+import { ForwardSampling } from "./forwardSampling";
 import { PipelineSim } from "./pipelineSim";
 import { Processors } from "./processors";
 import { configured } from "./receiverInfo";
@@ -19,7 +21,7 @@ export { STAGES, type Stage, stageOf } from "./pipelineStages";
 export interface Data {
   receivers?: ReceiverStatus[];
   processors?: ProcessorList;
-  sampling?: ForwardSampling;
+  sampling?: FS;
   destinations?: DestStatus[];
 }
 
@@ -76,7 +78,7 @@ export function summaryOf(stage: Stage, d: Data): [string, boolean] {
 function useData(live: boolean): Data {
   const [r] = usePoll(() => api<{ receivers: ReceiverStatus[] }>("/receivers"), [], 5000, live);
   const [p] = usePoll(() => api<ProcessorList>("/processors"), [], 5000, live);
-  const [s] = usePoll(() => api<ForwardSampling>("/sampling"), [], 5000, live);
+  const [s] = usePoll(() => api<FS>("/sampling"), [], 5000, live);
   const [d] = usePoll(() => api<{ destinations: DestStatus[] }>("/destinations"), [], 5000, live);
   return {
     receivers: r?.receivers,
@@ -86,17 +88,13 @@ function useData(live: boolean): Data {
   };
 }
 
-// Sampling is edited with its simulator on the tail-sampling view of traces.
-function href(s: Stage): string {
-  return s === "sampling" ? "#/traces?tab=sampling" : `#/pipeline?stage=${s}`;
-}
-
 export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
   const { stage, live } = props;
   const data = useData(live);
+  const nav = useActiveInView(stage);
   return (
     <div class="stack">
-      <nav class="pipeline-stages" aria-label="Pipeline stages">
+      <nav class="page-tabs pipeline-stages" aria-label="Pipeline stages" ref={nav}>
         {STAGES.map((s, i) => {
           const [text, bad] = summaryOf(s, data);
           return (
@@ -106,12 +104,11 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
                   →
                 </span>
               )}
+              {s === "simulate" && <span class="tab-sep" aria-hidden="true" />}
               <a
                 key={s}
-                href={href(s)}
-                class={
-                  (s === stage ? "stage on" : "stage") + (s === "simulate" ? " stage-sim" : "")
-                }
+                href={`#/pipeline?stage=${s}`}
+                class={s === "simulate" ? "stage stage-sim" : "stage"}
                 aria-current={s === stage ? "page" : undefined}
               >
                 <b>{TITLES[s]}</b>
@@ -123,6 +120,7 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
       </nav>
       {stage === "receivers" && <Receivers live={live} />}
       {stage === "transforms" && <Processors live={live} />}
+      {stage === "sampling" && <ForwardSampling />}
       {stage === "destinations" && <Destinations live={live} />}
       {stage === "simulate" && <PipelineSim />}
     </div>

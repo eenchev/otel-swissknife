@@ -1,10 +1,10 @@
 // Replay: send the items of a capture again, at a chosen speed or rate,
 // with new timestamps and ids, and in a loop.
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
-import { Check, CloseButton, ErrorBanner, Pill } from "../components/ui";
+import { Check, ErrorBanner, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
@@ -154,12 +154,14 @@ function RunRow({ r, onStop }: { r: ReplayStatus; onStop: () => void }): JSX.Ele
   );
 }
 
+// ReplayPanel starts replays of one capture. children (a capture picker)
+// go above the replay fields.
 export function ReplayPanel({
   capture,
-  onClose,
+  children,
 }: {
   capture: CaptureInfo;
-  onClose: () => void;
+  children?: ComponentChildren;
 }): JSX.Element {
   const [s, setS] = useState(() => blankReplay(capture));
   const [err, setErr] = useState<string | null>(null);
@@ -183,16 +185,14 @@ export function ReplayPanel({
   const mine = (runs?.replays ?? []).filter((r) => r.spec.capture === capture.id);
   return (
     <div class="card stack">
-      <div class="spread">
-        <h2>
-          Replay {capture.name}
-          <Help doc="replay.md">
-            Sends the captured items again in their original order and timing. Replayed requests are
-            not captured again.
-          </Help>
-        </h2>
-        <CloseButton onClick={onClose} />
-      </div>
+      <h2>
+        Replay {capture.name}
+        <Help doc="replay.md">
+          Sends the captured items again in their original order and timing. Replayed requests are
+          not captured again.
+        </Help>
+      </h2>
+      {children && <div class="form-grid">{children}</div>}
       <SpecFields s={s} set={set} dests={dests?.destinations ?? []} stored={!!capture.persist} />
       <ErrorBanner text={err} />
       <div class="inline">
