@@ -23,17 +23,37 @@ function errorText(data: unknown, fallback: string): string {
 
 // lastGet keeps the newest GET answers by path. An answer with the same
 // text gives the same object again, so a poll that brings nothing new
-// does not render the page again.
-const lastGet = new Map<string, { text: string; data: unknown }>();
+// does not render the page again. An answer younger than SHARE_MS is
+// given again without a request: two parts of a page that poll the same
+// path share one request. A change (POST, PUT, DELETE) forgets them all.
+const lastGet = new Map<string, { text: string; data: unknown; at: number }>();
 const lastGetSize = 50;
+const SHARE_MS = 1000;
+
+// inFlight are the GET requests that run now, by path: a second call for
+// the same path waits for the same answer.
+const inFlight = new Map<string, Promise<unknown>>();
+
+// gen counts the forgetAnswers calls: an answer to a request from before
+// one is not kept.
+let gen = 0;
+
+/** forgetAnswers drops the kept GET answers (after a change, and in tests). */
+export function forgetAnswers(): void {
+  gen++;
+  lastGet.clear();
+  inFlight.clear();
+}
 
 function sameAnswer(path: string, text: string, data: unknown): unknown {
   const old = lastGet.get(path);
+  const at = Date.now();
   if (old?.text === text) {
+    old.at = at;
     return old.data;
   }
   lastGet.delete(path);
-  lastGet.set(path, { text, data });
+  lastGet.set(path, { text, data, at });
   if (lastGet.size > lastGetSize) {
     const oldest = lastGet.keys().next().value;
     if (oldest !== undefined) {
@@ -43,7 +63,8 @@ function sameAnswer(path: string, text: string, data: unknown): unknown {
   return data;
 }
 
-export async function api<T>(path: string, opts: APIOptions = {}): Promise<T> {
+async function call(path: string, opts: APIOptions): Promise<unknown> {
+  const started = gen;
   const hasBody = opts.body !== undefined;
   const res = await fetch("/api/v1" + path, {
     method: opts.method ?? "GET",
@@ -65,10 +86,32 @@ export async function api<T>(path: string, opts: APIOptions = {}): Promise<T> {
   if (!res.ok) {
     throw new APIError(errorText(data, res.statusText), res.status);
   }
-  if ((opts.method ?? "GET") === "GET") {
+  if ((opts.method ?? "GET") === "GET" && started === gen) {
     data = sameAnswer(path, text, data);
   }
-  return data as T;
+  return data;
+}
+
+export async function api<T>(path: string, opts: APIOptions = {}): Promise<T> {
+  if ((opts.method ?? "GET") !== "GET") {
+    forgetAnswers();
+    return (await call(path, opts)) as T;
+  }
+  const kept = lastGet.get(path);
+  if (kept && Date.now() - kept.at < SHARE_MS) {
+    return kept.data as T;
+  }
+  let p = inFlight.get(path);
+  if (!p) {
+    const mine: Promise<unknown> = call(path, opts).finally(() => {
+      if (inFlight.get(path) === mine) {
+        inFlight.delete(path);
+      }
+    });
+    p = mine;
+    inFlight.set(path, p);
+  }
+  return (await p) as T;
 }
 
 export function message(e: unknown): string {

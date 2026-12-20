@@ -117,7 +117,8 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc(r.pattern, fn)
 	}
 	raw(rawRoute{
-		"GET /api/v1/captures/{id}/export", "Download the items of a capture as JSON lines", "application/x-ndjson", nil,
+		"GET /api/v1/captures/{id}/export", "Download the items of a capture (or only ?seq=9,7,3) as JSON lines",
+		"application/x-ndjson", []string{"seq"},
 	},
 		s.exportCapture)
 	raw(rawRoute{

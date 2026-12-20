@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/preact";
 import type { JSX } from "preact";
 import { describe, expect, it, vi } from "vitest";
 
-import { usePoll } from "./hooks";
+import { pollWait, usePoll } from "./hooks";
 
 function Show(props: { q: string; load: (q: string) => Promise<string> }): JSX.Element {
   const [data] = usePoll(() => props.load(props.q), [props.q], 60_000, false);
@@ -63,5 +63,14 @@ describe("usePoll timing", () => {
     expect(calls).toBe(whileHidden + 1);
     hidden.mockRestore();
     unmount();
+  });
+});
+
+describe("pollWait", () => {
+  it("waits longer after a slow call, up to 30 s", () => {
+    expect(pollWait(2000, 100)).toBe(2000);
+    expect(pollWait(2000, 1000)).toBe(3000);
+    expect(pollWait(2000, 60_000)).toBe(30_000);
+    expect(pollWait(60_000, 60_000)).toBe(60_000);
   });
 });

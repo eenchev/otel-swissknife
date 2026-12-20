@@ -3008,3 +3008,34 @@ ul.violations {
   color: inherit;
   text-decoration: none;
 }
+
+/* A feed too fast to list live (pages/fastFeed.tsx): a note, the snapshot
+   button and the largest groups, in the place of the item table. */
+.fast-feed {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  align-content: start;
+}
+.fast-feed h2.fast-title {
+  font-size: var(--fs);
+  margin: 0;
+}
+.fast-feed table.groups td.trunc {
+  max-width: 280px;
+}
+.snapshot-bar {
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--border);
+}
+@media (max-width: 600px) {
+  .fast-feed {
+    padding: var(--sp-3);
+  }
+  .fast-feed table.groups td.trunc {
+    max-width: 120px;
+  }
+  .fast-feed .hide-narrow {
+    display: none;
+  }
+}

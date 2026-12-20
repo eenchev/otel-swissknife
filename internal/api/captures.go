@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
@@ -161,6 +162,21 @@ func (s *Server) exportCapture(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="capture-%s.jsonl"`, info.ID))
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
+	if v := r.URL.Query().Get("seq"); v != "" {
+		// Only the picked items (?seq=9,7,3), in the given order.
+		for part := range strings.SplitSeq(v, ",") {
+			seq, err := strconv.ParseUint(strings.TrimSpace(part), 10, 64)
+			if err != nil {
+				continue
+			}
+			if rec := sess.Get(seq); rec != nil {
+				if err := enc.Encode(rec); err != nil {
+					return
+				}
+			}
+		}
+		return
+	}
 	page := sess.Find(capture.Query{Limit: 1000})
 	for {
 		for _, rec := range page.Items {

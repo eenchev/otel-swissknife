@@ -1,8 +1,8 @@
 // The columns of the item list for each signal, and the backend answer.
 import { fmtNum, show } from "../lib/format";
-import type { Attrs, CapturedItem, Signal } from "../lib/types";
+import type { Attrs, ItemRow, Signal } from "../lib/types";
 
-export type Column = readonly [string, (r: CapturedItem) => string];
+export type Column = readonly [string, (r: ItemRow) => string];
 
 function metricValue(it: Attrs): string {
   if (typeof it.value === "number") {
@@ -66,11 +66,11 @@ function topFunction(it: Attrs): string {
   return top?.[0]?.function ?? "";
 }
 
-export function backend(r: CapturedItem): [string, string] {
-  if (!r.request) {
+export function backend(r: ItemRow): [string, string] {
+  if (!r.status) {
     return ["", "?"];
   }
-  return [r.request.status, r.request.status === "none" ? "–" : r.request.status];
+  return [r.status, r.status === "none" ? "–" : r.status];
 }
 
 /** columnsOf is the columns of the item list of a signal. */

@@ -1,179 +1,31 @@
-// The item browser of a capture: search, a table and the selected item.
+// The item browser of a capture: search, a table of short rows and the
+// selected item. The rows follow the live feed (lib/itemFeed.ts); a feed
+// that is too fast shows its largest groups instead (fastFeed.tsx).
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { useDetailWidth } from "../components/resizer";
 import { DetailPane } from "../components/detailPane";
-import { FilterMenu } from "../components/popover";
-import { fromTime, TimeRange, toTime } from "../components/timeRange";
-import { Check, ErrorBanner } from "../components/ui";
-import { api } from "../lib/api";
-import { hashQuery, inputValue, replaceQuery, useDebounced, usePoll } from "../lib/hooks";
-import type { CaptureInfo, CapturedItem, ItemPage, Signal } from "../lib/types";
+import { ErrorBanner, Loading } from "../components/ui";
+import { api, message } from "../lib/api";
+import { fmtTime } from "../lib/format";
+import { hashQuery, replaceQuery, useDebounced, usePoll } from "../lib/hooks";
+import {
+  type ItemQuery,
+  type LiveFeed,
+  PAGE,
+  queryKey,
+  rowsPath,
+  useItemFeed,
+} from "../lib/itemFeed";
+import type { CaptureInfo, CapturedItem, ItemRow, RowPage, Signal } from "../lib/types";
+import { FastFeed, SnapshotBar } from "./fastFeed";
 import { ItemDetail } from "./itemDetail";
-import { ItemTable } from "./itemTable";
 import { SelectionBar } from "./itemSelection";
-import { StatusSelect } from "./requests";
+import { ItemTable } from "./itemTable";
+import { ListHead, ListState } from "./itemToolbar";
 
-interface Query {
-  q: string;
-  status: string;
-  errorsOnly: boolean;
-  traceId: string;
-  // from and to are time range values (lib/timeRange.ts); empty is no limit.
-  from: string;
-  to: string;
-}
-
-function itemsPath(id: string, f: Query, before = 0): string {
-  const p = new URLSearchParams({ limit: "200" });
-  if (before) {
-    p.set("before", String(before));
-  }
-  if (f.q) {
-    p.set("q", f.q);
-  }
-  if (f.status) {
-    p.set("status", f.status);
-  }
-  if (f.errorsOnly) {
-    p.set("errors", "1");
-  }
-  if (f.traceId) {
-    p.set("trace_id", f.traceId);
-  }
-  const from = fromTime(f.from);
-  if (from) {
-    p.set("from", from);
-  }
-  const to = toTime(f.to);
-  if (to) {
-    p.set("to", to);
-  }
-  return `/captures/${id}/items?${p.toString()}`;
-}
-
-// filterCount counts the set filters of the Filters menu.
-export function filterCount(f: Query): number {
-  return [f.traceId, f.status, f.errorsOnly].filter(Boolean).length;
-}
-
-// Toolbar shows the search and a Filters menu with the less used filters.
-function Toolbar(props: {
-  signal: Signal;
-  f: Query;
-  set: (p: Partial<Query>) => void;
-  children: ComponentChildren; // the time range
-}): JSX.Element {
-  const { signal, f, set } = props;
-  return (
-    <div class="inline item-toolbar">
-      <input
-        type="search"
-        aria-label="Search text in items"
-        placeholder="Search text in items…"
-        value={f.q}
-        class="grow"
-        onInput={(e) => {
-          set({ q: inputValue(e) });
-        }}
-      />
-      <FilterMenu count={filterCount(f)}>
-        {signal !== "metrics" && (
-          <label class="field">
-            Trace id
-            <input
-              class="mono"
-              value={f.traceId}
-              onInput={(e) => {
-                set({ traceId: inputValue(e).trim() });
-              }}
-            />
-          </label>
-        )}
-        <label class="field">
-          Backend answer
-          <StatusSelect
-            value={f.status}
-            any="Any backend answer"
-            onChange={(status) => {
-              set({ status });
-            }}
-          />
-        </label>
-        {(signal === "traces" || signal === "logs") && (
-          <Check
-            checked={f.errorsOnly}
-            onChange={(errorsOnly) => {
-              set({ errorsOnly });
-            }}
-          >
-            errors only
-          </Check>
-        )}
-        {filterCount(f) > 0 && (
-          <button
-            class="ghost"
-            onClick={() => {
-              set({ traceId: "", status: "", errorsOnly: false });
-            }}
-          >
-            Clear filters
-          </button>
-        )}
-      </FilterMenu>
-      {props.children}
-    </div>
-  );
-}
-
-// ListHead is the search of the list: the search, the Filters menu and the
-// time range, then the children (the list state).
-function ListHead(props: {
-  signal: Signal;
-  f: Query;
-  set: (p: Partial<Query>) => void;
-  children: ComponentChildren;
-}): JSX.Element {
-  const { f, set } = props;
-  return (
-    <div class="head item-head">
-      <Toolbar signal={props.signal} f={f} set={set}>
-        <TimeRange
-          value={{ from: f.from, to: f.to }}
-          onChange={(r) => {
-            set(r);
-          }}
-        />
-      </Toolbar>
-      {props.children}
-    </div>
-  );
-}
-
-// ListState shows the counts of the list and the auto-refresh switch.
-function ListState(props: {
-  shown: number;
-  total?: number;
-  follow: boolean;
-  setFollow: (on: boolean) => void;
-  paused: boolean;
-}): JSX.Element {
-  return (
-    <div class="inline">
-      <span class="hint">
-        {props.total === undefined
-          ? ""
-          : `${String(props.shown)} shown of ${String(props.total)} kept`}
-      </span>
-      <Check checked={props.follow} onChange={props.setFollow}>
-        auto-refresh
-      </Check>
-      {/* After the checkbox, so the checkbox does not move when it shows. */}
-      {props.paused && <span class="hint">paused while the pointer is on the list</span>}
-    </div>
-  );
-}
+export { filterCount } from "./itemToolbar";
 
 function emptyText(c: CaptureInfo): string {
   return c.matched || c.buffered
@@ -181,33 +33,71 @@ function emptyText(c: CaptureInfo): string {
     : "Nothing captured yet. Items that pass the filter show up here.";
 }
 
+/**
+ * useItem loads the whole item of the selected row. While the item waits
+ * for the backend answer, it loads it again every 2 s.
+ */
+function useItem(
+  capture: string,
+  seq: number,
+  live: boolean,
+): [CapturedItem | null, string | null] {
+  const [pending, setPending] = useState(false);
+  const [item, err] = usePoll(
+    () =>
+      seq
+        ? api<CapturedItem>(`/captures/${encodeURIComponent(capture)}/items/${String(seq)}`)
+        : Promise.resolve(null),
+    [capture, seq],
+    2000,
+    live && pending,
+  );
+  const now = item?.seq === seq && item.request?.status === "pending";
+  useEffect(() => {
+    setPending(now);
+  }, [now]);
+  return [item?.seq === seq ? item : null, err];
+}
+
 function DetailCard(props: {
-  sel: CapturedItem | null;
+  seq: number;
   capture: CaptureInfo;
+  live: boolean;
   onTrace: (traceId: string) => void;
   onClose: () => void;
 }): JSX.Element {
+  const [item, err] = useItem(props.capture.id, props.seq, props.live);
+  let body: ComponentChildren;
+  if (!props.seq) {
+    body = (
+      <div class="empty">
+        Select an item to see its attributes, resource, request and what each backend answered.
+      </div>
+    );
+  } else if (item) {
+    body = <ItemDetail r={item} capture={props.capture} onTrace={props.onTrace} />;
+  } else if (err) {
+    body = <div class="empty">This item is not in the capture any more: {err}</div>;
+  } else {
+    body = <Loading />;
+  }
   return (
-    <DetailPane open={props.sel !== null} onClose={props.onClose} label="Item detail">
-      {props.sel ? (
-        <ItemDetail r={props.sel} capture={props.capture} onTrace={props.onTrace} />
-      ) : (
-        <div class="empty">
-          Select an item to see its attributes, resource, request and what each backend answered.
-        </div>
-      )}
+    <DetailPane open={props.seq > 0} onClose={props.onClose} label="Item detail">
+      {body}
     </DetailPane>
   );
 }
 
 // fromURL is the search of a shared link, or an empty search.
-function fromURL(trace?: string): Query {
+function fromURL(trace?: string): ItemQuery {
   const p = hashQuery();
   return {
     q: p.get("q") ?? "",
     status: p.get("status") ?? "",
     errorsOnly: p.get("errors") === "1",
     traceId: trace ?? "",
+    service: p.get("service") ?? "",
+    name: p.get("name") ?? "",
     from: p.get("from") ?? "",
     to: p.get("to") ?? "",
   };
@@ -215,47 +105,20 @@ function fromURL(trace?: string): Query {
 
 // useShareable keeps the search and the open item in the URL, so that the
 // URL is a link to this exact item.
-function useShareable(f: Query, sel: CapturedItem | null, pending: boolean): void {
-  // While the shared item loads, the URL keeps it.
-  const item = sel ? String(sel.seq) : pending ? hashQuery().get("item") : null;
+function useShareable(f: ItemQuery, seq: number): void {
   useEffect(() => {
     replaceQuery({
       q: f.q,
       status: f.status,
       errors: f.errorsOnly ? "1" : null,
       trace: f.traceId,
+      service: f.service,
+      name: f.name,
       from: f.from,
       to: f.to,
-      item,
+      item: seq ? String(seq) : null,
     });
-  }, [f.q, f.status, f.errorsOnly, f.traceId, f.from, f.to, item]);
-}
-
-/**
- * useSharedItem opens the item of a shared link (?item=<seq>). It loads the
- * item from the capture, so it opens also when it is not on the first page.
- * It returns true while the item loads.
- */
-function useSharedItem(capture: string, open: (r: CapturedItem) => void): boolean {
-  const [seq] = useState(() => Number(hashQuery().get("item")) || 0);
-  const [pending, setPending] = useState(seq > 0);
-  useEffect(() => {
-    if (!seq) {
-      return;
-    }
-    api<CapturedItem>(`/captures/${encodeURIComponent(capture)}/items/${String(seq)}`).then(
-      (r) => {
-        open(r);
-        setPending(false);
-      },
-      () => {
-        setPending(false);
-      },
-    );
-    // Only the first capture: a later switch is not a shared link.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return pending;
+  }, [f.q, f.status, f.errorsOnly, f.traceId, f.service, f.name, f.from, f.to, seq]);
 }
 
 function OlderButton(props: {
@@ -269,7 +132,7 @@ function OlderButton(props: {
   return (
     <div class="inline pad-wide">
       <button class="ghost" disabled={older.busy} onClick={older.more}>
-        Load 200 older items
+        Load {PAGE} older items
       </button>
       <span class="hint">{props.shown} shown</span>
       {older.err && (
@@ -282,16 +145,17 @@ function OlderButton(props: {
 }
 
 /**
- * useOlder adds older pages of items to the newest page, which the poll
- * keeps current. A new capture or search starts again from the newest page.
+ * useOlder adds older pages of rows below the newest rows, which the feed
+ * keeps current. A new capture or search starts again from the newest rows.
  */
 export function useOlder(
   capture: string,
-  f: Query,
-  page: ItemPage | null,
-): { items: CapturedItem[]; next: number; busy: boolean; err: string; more: () => void } {
-  const key = [capture, f.q, f.status, f.errorsOnly, f.traceId, f.from, f.to].join("|");
-  const [state, setState] = useState<{ key: string; items: CapturedItem[]; next: number }>({
+  f: ItemQuery,
+  newest: ItemRow[],
+  nextBefore: number,
+): { items: ItemRow[]; next: number; busy: boolean; err: string; more: () => void } {
+  const key = queryKey(capture, f);
+  const [state, setState] = useState<{ key: string; items: ItemRow[]; next: number }>({
     key,
     items: [],
     next: 0,
@@ -299,20 +163,19 @@ export function useOlder(
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const cur = state.key === key ? state : { key, items: [], next: 0 };
-  const newest = page?.items ?? [];
   const last = newest.at(-1)?.seq ?? Infinity;
   const items = [...newest, ...cur.items.filter((r) => r.seq < last)];
-  const next = cur.items.length ? cur.next : (page?.next_before ?? 0);
+  const next = cur.items.length ? cur.next : nextBefore;
   const more = (): void => {
     setBusy(true);
     setErr("");
-    void api<ItemPage>(itemsPath(capture, f, next))
+    void api<RowPage>(rowsPath(capture, f, next))
       .then(
         (p) => {
-          setState({ key, items: [...cur.items, ...p.items], next: p.next_before ?? 0 });
+          setState({ key, items: [...cur.items, ...(p.items ?? [])], next: p.next_before ?? 0 });
         },
         (e: unknown) => {
-          setErr(e instanceof Error ? e.message : String(e));
+          setErr(message(e));
         },
       )
       .finally(() => {
@@ -339,6 +202,115 @@ function usePicked(): [Set<number>, (seqs: number[], on: boolean) => void, () =>
   ];
 }
 
+/**
+ * useSnapshot is a still page of the newest rows of a fast feed, taken on
+ * demand. A new capture or search drops it.
+ */
+function useSnapshot(
+  capture: string,
+  f: ItemQuery,
+): { page: RowPage | null; at: string; take: () => void; drop: () => void; err: string } {
+  const key = queryKey(capture, f);
+  const [snap, setSnap] = useState<{ key: string; page: RowPage; at: string } | null>(null);
+  const [err, setErr] = useState("");
+  const take = (): void => {
+    setErr("");
+    api<RowPage>(rowsPath(capture, f)).then(
+      (page) => {
+        setSnap({ key, page, at: fmtTime(new Date().toISOString()) });
+      },
+      (e: unknown) => {
+        setErr(message(e));
+      },
+    );
+  };
+  const cur = snap?.key === key ? snap : null;
+  return {
+    page: cur?.page ?? null,
+    at: cur?.at ?? "",
+    take,
+    drop: () => {
+      setSnap(null);
+    },
+    err,
+  };
+}
+
+/** ListBody is the list part of the browser: the table, or the groups of a fast feed. */
+function ListBody(props: {
+  capture: CaptureInfo;
+  signal: Signal;
+  f: ItemQuery;
+  feed: LiveFeed;
+  gated: boolean;
+  live: boolean;
+  follow: boolean;
+  items: ItemRow[];
+  seq: number;
+  set: (p: Partial<ItemQuery>) => void;
+  open: (seq: number) => void;
+  snapshot: () => void;
+  picked: Set<number>;
+  pick: (seqs: number[], on: boolean) => void;
+  freeze: (rows: ItemRow[] | null) => void;
+}): JSX.Element {
+  const { feed, items } = props;
+  if (props.gated) {
+    return (
+      <FastFeed
+        capture={props.capture.id}
+        f={props.f}
+        rate={feed.rate}
+        limit={feed.rateLimit}
+        live={props.live}
+        pick={(g) => {
+          props.set({ service: g.service, name: g.name });
+        }}
+        onSnapshot={props.snapshot}
+      />
+    );
+  }
+  if (items.length === 0) {
+    return <div class="empty">{feed.loaded ? emptyText(props.capture) : "Loading items…"}</div>;
+  }
+  return (
+    <ItemTable
+      items={items}
+      signal={props.signal}
+      sel={props.seq || undefined}
+      onOpen={(r) => {
+        props.open(r.seq);
+      }}
+      picked={props.picked}
+      onPick={props.pick}
+      onHover={(inside) => {
+        props.freeze(inside && props.follow ? items : null);
+      }}
+    />
+  );
+}
+
+/**
+ * useList is the rows that the list shows: the feed (or a snapshot of a
+ * fast feed), the older pages below, or the still rows while the pointer
+ * is on the list.
+ */
+function useList(capture: string, f: ItemQuery, feed: LiveFeed) {
+  const snap = useSnapshot(capture, f);
+  const [frozen, setFrozen] = useState<ItemRow[] | null>(null);
+  const still = feed.fast && snap.page !== null;
+  const shown = still ? (snap.page?.items ?? []) : feed.rows;
+  const older = useOlder(capture, f, shown, still ? 0 : feed.nextBefore);
+  return {
+    snap,
+    older,
+    items: frozen ?? older.items,
+    frozen: frozen !== null,
+    setFrozen,
+    gated: feed.fast && !still,
+  };
+}
+
 export function ItemBrowser(props: {
   capture: CaptureInfo;
   signal: Signal;
@@ -347,27 +319,18 @@ export function ItemBrowser(props: {
   source?: ComponentChildren; // the capture picker row
 }): JSX.Element {
   const { capture, signal, live } = props;
-  const [f, setF] = useState<Query>(() => fromURL(props.trace));
-  const [open, setOpen] = useState<CapturedItem | null>(null);
-  // The item of a shared link, loaded from the capture.
-  const pending = useSharedItem(capture.id, setOpen);
+  const [f, setF] = useState<ItemQuery>(() => fromURL(props.trace));
+  const [seq, setSeq] = useState(() => Number(hashQuery().get("item")) || 0);
   const [follow, setFollow] = useState(true);
   const q = useDebounced(f.q, 300);
   const query = { ...f, q };
-  const [page, err] = usePoll(
-    () => api<ItemPage>(itemsPath(capture.id, query)),
-    [capture.id, q, f.status, f.errorsOnly, f.traceId, f.from, f.to],
-    2000,
-    live && follow,
-  );
-  const set = (p: Partial<Query>): void => {
+  const { feed, err } = useItemFeed(capture.id, query, live && follow);
+  const set = (p: Partial<ItemQuery>): void => {
     setF({ ...f, ...p });
   };
-  const [frozen, setFrozen] = useState<CapturedItem[] | null>(null);
-  const older = useOlder(capture.id, query, page);
-  const items = frozen ?? older.items;
-  const sel = open ? (items.find((r) => r.seq === open.seq) ?? open) : null;
-  useShareable(query, sel, pending);
+  const list = useList(capture.id, query, feed);
+  const { snap, older, items, gated } = list;
+  useShareable(query, seq);
   const [picked, pick, clearPicked] = usePicked();
   const [split, handle] = useDetailWidth();
   return (
@@ -376,44 +339,51 @@ export function ItemBrowser(props: {
         {props.source}
         <ListHead signal={signal} f={f} set={set}>
           <ListState
-            shown={items.length}
-            total={page?.total}
+            shown={gated ? 0 : items.length}
+            total={feed.loaded ? feed.total : undefined}
+            rate={feed.rate}
             follow={follow}
             setFollow={setFollow}
-            paused={frozen !== null}
+            paused={list.frozen}
           />
         </ListHead>
-        <SelectionBar capture={capture} items={items} picked={picked} clear={clearPicked} />
-        <ErrorBanner text={err} />
+        <SelectionBar capture={capture} picked={picked} clear={clearPicked} />
+        <ErrorBanner text={err ?? snap.err} />
+        {snap.page && feed.fast && (
+          <SnapshotBar at={snap.at} rate={feed.rate} refresh={snap.take} close={snap.drop} />
+        )}
         {/* A fixed height, so the page does not move when a search finds less. */}
         <div class="item-list">
-          {items.length === 0 ? (
-            <div class="empty">{emptyText(capture)}</div>
-          ) : (
-            <ItemTable
-              items={items}
-              signal={signal}
-              sel={sel?.seq}
-              onOpen={setOpen}
-              picked={picked}
-              onPick={pick}
-              onHover={(inside) => {
-                setFrozen(inside && follow ? items : null);
-              }}
-            />
-          )}
+          <ListBody
+            capture={capture}
+            signal={signal}
+            f={query}
+            feed={feed}
+            gated={gated}
+            live={live}
+            follow={follow}
+            items={items}
+            seq={seq}
+            set={set}
+            open={setSeq}
+            snapshot={snap.take}
+            picked={picked}
+            pick={pick}
+            freeze={list.setFrozen}
+          />
         </div>
-        <OlderButton older={older} shown={items.length} />
+        {!gated && <OlderButton older={older} shown={items.length} />}
       </div>
       {handle}
       <DetailCard
-        sel={sel}
+        seq={seq}
         capture={capture}
+        live={live}
         onTrace={(traceId) => {
           set({ traceId });
         }}
         onClose={() => {
-          setOpen(null);
+          setSeq(0);
         }}
       />
     </div>

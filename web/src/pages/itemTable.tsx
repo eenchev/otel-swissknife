@@ -6,7 +6,7 @@ import { useRef } from "preact/hooks";
 import { Pill } from "../components/ui";
 import { fmtTime } from "../lib/format";
 import { rowKey } from "../lib/keys";
-import type { CapturedItem, Signal } from "../lib/types";
+import type { ItemRow, Signal } from "../lib/types";
 import { VIRTUAL_MIN, useVirtual } from "../lib/virtual";
 import { type Column, backend, columnsOf } from "./itemColumns";
 
@@ -20,11 +20,11 @@ function Spacer({ h, span }: { h: number; span: number }): JSX.Element {
 }
 
 function ItemRow(props: {
-  r: CapturedItem;
+  r: ItemRow;
   cols: readonly Column[];
   selected: boolean;
   picked: boolean;
-  onOpen: (r: CapturedItem) => void;
+  onOpen: (r: ItemRow) => void;
   onPick: (seqs: number[], on: boolean) => void;
 }): JSX.Element {
   const { r } = props;
@@ -80,10 +80,10 @@ function ItemRow(props: {
 }
 
 export function ItemTable(props: {
-  items: CapturedItem[];
+  items: ItemRow[];
   signal: Signal;
   sel: number | undefined;
-  onOpen: (r: CapturedItem) => void;
+  onOpen: (r: ItemRow) => void;
   picked: Set<number>;
   onPick: (seqs: number[], on: boolean) => void;
   // onHover lets the list stay still while the pointer is on it, so that

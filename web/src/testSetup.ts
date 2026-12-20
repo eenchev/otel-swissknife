@@ -4,7 +4,10 @@
 import { cleanup } from "@testing-library/preact";
 import { act } from "preact/test-utils";
 
+import { forgetAnswers } from "./lib/api";
+
 afterEach(async () => {
+  forgetAnswers();
   await act(() => {
     cleanup();
   });

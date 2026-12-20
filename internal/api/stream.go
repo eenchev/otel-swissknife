@@ -81,6 +81,8 @@ type streamMsg struct {
 	Items []capture.Row `json:"items"`
 	// Skipped is set when more new items came than one message holds.
 	Skipped bool `json:"skipped,omitempty"`
+	// NextBefore pages to older items (GET .../rows?before=), with Reset.
+	NextBefore uint64 `json:"next_before,omitempty"`
 	// Updates are new backend answers of rows sent before.
 	Updates []statusUpdate `json:"updates,omitempty"`
 	Total   int            `json:"total"`
@@ -183,6 +185,9 @@ func (s *Server) nextMsg(sess *capture.Session, q capture.Query, st *feedState) 
 	pq.After = st.last
 	page := sess.Find(pq)
 	msg.Skipped = page.NextBefore != 0 && !msg.Reset
+	if msg.Reset {
+		msg.NextBefore = page.NextBefore
+	}
 	for i, rec := range page.Items {
 		row := rec.Row()
 		if i == 0 {
