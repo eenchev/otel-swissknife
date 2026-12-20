@@ -8,7 +8,7 @@ Tail-sampling policies are difficult to test. A wrong policy can drop the traces
 
 ## How to use it
 
-1. Open the **Pipeline** page and select **Sampling**.
+1. Open **Pipeline** from the ⚙ menu and select **Sampling**.
 2. Paste the policies in **Tail-sampling policies**. You can paste a full Collector config, the body of a `tail_sampling` processor, or a list of policies. For a full config, the proxy uses the first `tail_sampling` processor.
 3. Click **Simulate this change**. The **Simulation** stage opens with the policies in the draft.
 4. Select a capture of traces, or **Live tails**.

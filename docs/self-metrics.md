@@ -42,7 +42,7 @@ The key `destination_stats.export` of version 0.0.5 and before still works. It t
 
 ## Change the groups while the proxy runs
 
-- **UI**: open **Settings** → **Self-metrics**. Select or clear the box of a group. The change has an effect at once. If autosave is on, the proxy also saves it to the config file (see [Configuration](configuration.md)).
+- **UI**: open **Settings** from the ⚙ menu → **Self-metrics**. Select or clear the box of a group. The change has an effect at once. If autosave is on, the proxy also saves it to the config file (see [Configuration](configuration.md)).
 - **API**: `GET /api/v1/self-metrics` gives each group with `name`, `default`, `always`, `help` and `enabled`. `PUT /api/v1/self-metrics` with `{"groups": {"runtime": false}}` replaces the settings. A group that is not in the body goes back to its default.
 - **MCP**: the tools `get_self_metric_groups` and `set_self_metric_groups` (see [MCP server](mcp.md)).
 - **Reload**: a config reload applies the `self_metrics` section of the file (see [Config reload](config-reload.md)).

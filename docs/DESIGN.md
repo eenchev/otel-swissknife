@@ -63,7 +63,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Compression and batching](batching.md) | optional gzip, zstd and snappy compression, and optional batching, for each destination, with the answer of each backend for each batch |
 | [Fault injection](fault-injection.md) | latency, errors, timeouts and partial success for each destination |
 | [Edit, resend and compose](resend-and-composer.md) | edit and resend captured data, the Composer for custom OTLP requests |
-| [Web UI and API](ui-and-api.md) | top tabs, sidebar, item lists with time filters, Preact, theme, REST API |
+| [Web UI and API](ui-and-api.md) | top tabs, sidebar, ⚙ menu, dialogs, item lists with time filters, Preact, theme, REST API |
 | [OpenAPI schema](openapi.md) | the OpenAPI 3.1 document of the REST API, how it is made and tested |
 | [Configuration](configuration.md) | configuration file and flags, runtime control of receivers and destinations, save to the file |
 | [Operations](operations.md) | installation on a laptop, Docker and Kubernetes, logs and metrics of the proxy |
