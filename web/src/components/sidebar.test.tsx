@@ -82,7 +82,7 @@ describe("SettingsMenu", () => {
     expect(cog.classList.contains("on")).toBe(true);
     fireEvent.click(cog);
     const items = screen.getAllByRole("menuitem").map((a) => a.textContent);
-    expect(items).toEqual(["Send a sample", "Pipeline", "Agents", "Test a Collector", "Settings"]);
+    expect(items).toEqual(["Send a sample", "Test a Collector", "Pipeline", "Agents", "Settings"]);
     expect(screen.getByText("Send a sample").getAttribute("href")).toBe("#/composer?signal=logs");
     expect(screen.getByText("Pipeline").getAttribute("href")).toBe("#/pipeline");
     expect(screen.getByText("Settings").getAttribute("aria-current")).toBe("page");

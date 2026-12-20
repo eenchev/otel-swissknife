@@ -1,7 +1,7 @@
 import type { CapturedItem } from "../lib/types";
 import { fireEvent, render, screen } from "@testing-library/preact";
 
-import { Exemplars, ItemTitle } from "./itemDetail";
+import { Exemplars, FieldValue, ItemTitle } from "./itemDetail";
 import { traceHref } from "./trace";
 
 describe("Exemplars", () => {
@@ -56,5 +56,28 @@ describe("ItemTitle", () => {
   it("has no Copy button for a span name", () => {
     render(<ItemTitle name="GET /api/cart" copy={false} />);
     expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
+  });
+});
+
+describe("FieldValue", () => {
+  it("links the trace id and span id of a log record to the trace", () => {
+    const r = { signal: "logs", trace_id: "t1" } as CapturedItem;
+    render(
+      <>
+        <FieldValue r={r} f={{ key: "trace_id", text: "t1" }} />
+        <FieldValue r={r} f={{ key: "span_id", text: "s1" }} />
+        <FieldValue r={r} f={{ key: "body", text: "hello" }} />
+      </>,
+    );
+    expect(screen.getByText("t1").getAttribute("href")).toBe("#/trace?id=t1");
+    expect(screen.getByText("s1").getAttribute("href")).toBe("#/trace?id=t1&span=s1");
+    expect(screen.getByText("hello").tagName).not.toBe("A");
+  });
+
+  it("shows a span id as text when the item has no trace", () => {
+    render(
+      <FieldValue r={{ signal: "logs" } as CapturedItem} f={{ key: "span_id", text: "s1" }} />,
+    );
+    expect(screen.getByText("s1").tagName).not.toBe("A");
   });
 });

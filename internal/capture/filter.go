@@ -22,9 +22,13 @@ type Rule struct {
 	Values []string `json:"values,omitempty" yaml:"values,omitempty"` // for "in"
 }
 
+// opNotRegex matches when no value of the field matches the regex, also
+// when the field is missing (like neq).
+const opNotRegex = "not_regex"
+
 // Ops lists the supported operators.
 var Ops = []string{
-	"eq", "neq", "in", "regex", "prefix", "contains", "exists", "not_exists", opGt, opGte, opLt, opLte, opJSON,
+	"eq", "neq", "in", "regex", opNotRegex, "prefix", "contains", "exists", "not_exists", opGt, opGte, opLt, opLte, opJSON,
 }
 
 // Fields lists the supported fields per signal (besides resource.<key>,
@@ -78,7 +82,7 @@ func compileRule(sig model.Signal, r Rule) (*compiledRule, error) {
 	cr := &compiledRule{rule: r, get: get, isDurMs: r.Field == fieldDuration}
 	switch r.Op {
 	case "eq", "neq", "prefix", "contains", "exists", "not_exists", opJSON:
-	case "regex":
+	case "regex", opNotRegex:
 		re, err := regexp.Compile(r.Value)
 		if err != nil {
 			return nil, fmt.Errorf("field %s: bad regex: %w", r.Field, err)
@@ -134,6 +138,13 @@ func (c *compiledRule) match(v *model.View) bool {
 	case "neq":
 		for _, x := range vals {
 			if str(x) == c.rule.Value {
+				return false
+			}
+		}
+		return true
+	case opNotRegex:
+		for _, x := range vals {
+			if c.re.MatchString(str(x)) {
 				return false
 			}
 		}

@@ -405,7 +405,8 @@ function load(signal: LoadSpec["signal"], body: object, rate: number): LoadSpec 
 
 // Each signal: its request, its mean rate (requests/s) and the phase of its wave.
 const SIGNALS: [LoadSpec["signal"], object, number, number][] = [
-  ["traces", traces, 6, 0],
+  // The waves of traces have new ids and no logs; linked() adds traces with logs.
+  ["traces", traces, 3, 0],
   ["logs", logs, 5, 1.6],
   ["metrics", metrics, 4, 3.1],
   ["profiles", profiles, 3, 4.7],
@@ -426,30 +427,56 @@ export function waveRate(mean: number, phase: number, step: number): number {
 const hex = (n: number): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, "0")).join("");
 
+/** LINKED is the number of traces (each with its logs) that linked() sends at each step. */
+export const LINKED = 8;
+
+// fresh gives the ids of a body new values (the same new value for the same
+// old one, in all bodies that share ids) and moves its times by base ns.
+function fresh(body: object, ids: Map<string, string>, base: bigint): string {
+  return JSON.stringify(body)
+    .replace(/"(traceId|spanId|parentSpanId)":"([0-9a-f]+)"/g, (_, k: string, id: string) => {
+      if (!ids.has(id)) {
+        ids.set(id, hex(id.length / 2));
+      }
+      return `"${k}":"${ids.get(id) ?? id}"`;
+    })
+    .replace(/"(\d{19})"/g, (_, t: string) => `"${String(BigInt(t) + base)}"`);
+}
+
 /**
- * linked is the demo trace and its logs, with the same new ids and the
- * times of now (Unix ms), so the Trace and Logs tabs of each show the
- * other. Each is one request (rate below 1 / duration).
+ * linked is LINKED copies of the demo trace and their logs, each copy with
+ * its own new ids and a time in the last step before now (Unix ms), so the
+ * Trace and Logs tabs of each item show the other signal. The traces and
+ * the logs are one request each (rate below 1 / duration).
  */
+// LINKED_SPANS is the demo trace with the resource attribute app.flow, so
+// that the capture "checkout flow" (demo/config.yaml) keeps these traces
+// whole, for as long as the captures keep their logs.
+const LINKED_SPANS = traces.resourceSpans.map((rs) => ({
+  ...rs,
+  resource: { attributes: [...rs.resource.attributes, str("app.flow", "checkout")] },
+}));
+
 export function linked(now: number): LoadSpec[] {
-  const ids = new Map<string, string>();
-  const base = BigInt(now) * 1_000_000n - T0;
-  const fresh = (body: object): string =>
-    JSON.stringify(body)
-      .replace(/"(traceId|spanId|parentSpanId)":"([0-9a-f]+)"/g, (_, k: string, id: string) => {
-        if (!ids.has(id)) {
-          ids.set(id, hex(id.length / 2));
-        }
-        return `"${k}":"${ids.get(id) ?? id}"`;
-      })
-      .replace(/"(\d{19})"/g, (_, t: string) => `"${String(BigInt(t) + base)}"`);
-  const once = (signal: LoadSpec["signal"], body: object): LoadSpec => ({
+  const spans: string[] = [];
+  const logs: string[] = [];
+  for (let c = 0; c < LINKED; c++) {
+    const ids = new Map<string, string>();
+    const at = now - Math.round(((LINKED - 1 - c) * WAVE_STEP_S * 1000) / LINKED);
+    const base = BigInt(at) * 1_000_000n - T0;
+    spans.push(fresh(LINKED_SPANS, ids, base).slice(1, -1));
+    logs.push(fresh(traceLogs.resourceLogs, ids, base).slice(1, -1));
+  }
+  const once = (signal: LoadSpec["signal"], otlp: string): LoadSpec => ({
     ...load(signal, {}, 0.5),
     duration_s: 0.2,
-    otlp: fresh(body),
+    otlp,
     edits: { new_ids: false, shift_to_now: false },
   });
-  return [once("traces", traces), once("logs", traceLogs)];
+  return [
+    once("traces", `{"resourceSpans":[${spans.join(",")}]}`),
+    once("logs", `{"resourceLogs":[${logs.join(",")}]}`),
+  ];
 }
 
 /** The runs to start at a step, one per signal. linked() comes at LINKED_AT_S of the step. */

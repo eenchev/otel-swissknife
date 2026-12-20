@@ -180,8 +180,13 @@ export function BackendCompare({ signal }: { signal: Signal }): JSX.Element {
           </div>
         </div>
         <div class="inline mt-3">
-          <button class="primary" disabled={busy || chosen.length < 2} onClick={() => void run()}>
-            {busy ? "Sending…" : "Compare backends"}
+          <button
+            class="primary"
+            disabled={busy || chosen.length < 2}
+            aria-busy={busy}
+            onClick={() => void run()}
+          >
+            Compare backends
           </button>
           <span class="hint">
             Live delivery: the destinations get real data, also a disabled one. Nothing is

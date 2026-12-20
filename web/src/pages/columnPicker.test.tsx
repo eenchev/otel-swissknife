@@ -42,7 +42,14 @@ describe("ColumnPicker", () => {
         />
       </>,
     );
-    expect(hideable("logs")).toEqual(["Service", "Severity", "Body", "Attributes", "Backend"]);
+    expect(hideable("logs")).toEqual([
+      "Service",
+      "Severity",
+      "Body",
+      "Trace",
+      "Attributes",
+      "Backend",
+    ]);
     expect(headers()).toContain("Service");
     fireEvent.click(screen.getByRole("switch", { name: "Service" }));
     fireEvent.click(screen.getByRole("switch", { name: "Backend" }));

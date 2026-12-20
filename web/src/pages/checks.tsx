@@ -2,7 +2,7 @@
 import type { JSX } from "preact";
 
 import { FindingsCard, useReport, Waiting } from "../components/findings";
-import { Pill } from "../components/ui";
+import { HeadAction, Pill } from "../components/ui";
 import { ago, fmtNum } from "../lib/format";
 import type { CheckIssue, CheckReport, Signal } from "../lib/types";
 
@@ -45,6 +45,9 @@ function IssueRow({ is }: { is: CheckIssue }): JSX.Element {
   );
 }
 
+// LIMITS_HREF opens the Backend limits form, below the destinations.
+export const LIMITS_HREF = "#/pipeline?stage=destinations&show=limits";
+
 export function Checks(props: { signal: Signal; live: boolean }): JSX.Element {
   const { rep, err, clear } = useReport<CheckReport>("/checks", props.signal, props.live);
   if (!rep) {
@@ -60,9 +63,7 @@ export function Checks(props: { signal: Signal; live: boolean }): JSX.Element {
       }
       tools={
         <div class="head-tools">
-          <a class="hint" href="#/pipeline?stage=destinations">
-            Set the backend limits
-          </a>
+          <HeadAction icon="manage" label="Set the backend limits" href={LIMITS_HREF} />
         </div>
       }
       clear={clear}

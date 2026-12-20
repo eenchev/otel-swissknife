@@ -157,6 +157,11 @@ captures:
     signal: profiles
     match:
       - { field: function, op: eq, value: json.Unmarshal }
+  - name: app logs, no health checks
+    signal: logs
+    match:
+      - { field: service, op: neq, value: load-balancer }
+      - { field: body, op: not_regex, value: "(?i)health ?check" }
 
 telemetry:
   # Settings > Own logs and OTLP export changes the level, the OTLP switches

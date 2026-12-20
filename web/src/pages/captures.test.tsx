@@ -56,7 +56,7 @@ describe("Captures", () => {
     const bar = pick.closest(".capture-bar");
     expect(bar?.querySelector("[aria-label='More actions']")).toBeTruthy();
     pickOption(pick, "c1");
-    expect(await screen.findByText(/status eq ERROR/)).toBeTruthy();
+    expect(await screen.findByText(/status is ERROR/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Edit filter" })).toBeTruthy();
   });
 

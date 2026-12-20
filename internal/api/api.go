@@ -345,13 +345,14 @@ func (s *Server) clearRequests(r *http.Request) (okAnswer, error) {
 	return okResult, nil
 }
 
-func (*Server) meta(r *http.Request) (metaAnswer, error) {
+func (s *Server) meta(r *http.Request) (metaAnswer, error) {
 	sig, err := signalOf(r)
 	if err != nil {
 		return metaAnswer{}, err
 	}
 	return metaAnswer{
 		Signal: sig, ItemNoun: sig.ItemNoun(), Fields: capture.Fields(sig), Ops: capture.Ops, Types: sig.Types(),
+		Persist: s.P.Captures.Store() != nil,
 	}, nil
 }
 

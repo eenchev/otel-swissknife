@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LINKED_AT_S, SEED_LOADS, WAVE_STEP_S, linked, waveLoads, waveRate } from "../src/seed";
+import { LINKED, LINKED_AT_S, SEED_LOADS, WAVE_STEP_S, linked, waveLoads, waveRate } from "../src/seed";
 
 describe("SEED_LOADS", () => {
   it("has one short run per signal, which stops before the linked runs", () => {
@@ -65,22 +65,25 @@ describe("SEED_LOADS", () => {
     expect(linked(0)[1]!.otlp).toContain("4111 1111 1111 1111"); // a test card number
   });
 
-  it("links the trace and its logs with new ids and the times of now", () => {
+  it("links each trace and its logs with new ids and times of the last step", () => {
     const now = Date.parse("2026-12-20T20:00:00Z");
-    const [t, l] = linked(now).map((x) => x.otlp);
-    const tid = (s: string) => [...s.matchAll(/"traceId":"([0-9a-f]{32})"/g)].map((m) => m[1]);
-    const traceIds = new Set(tid(t!));
-    expect(traceIds.size).toBe(1);
-    expect(new Set(tid(l!))).toEqual(traceIds);
-    expect(t).not.toContain("5b8efff798038103d269b633813fc60c");
-    const spans = new Set([...t!.matchAll(/"spanId":"([0-9a-f]{16})"/g)].map((m) => m[1]));
-    for (const m of l!.matchAll(/"spanId":"([0-9a-f]{16})"/g)) {
+    const [t, l] = linked(now).map(
+      (x) => JSON.parse(x.otlp) as Record<string, { scopeSpans?: unknown; scopeLogs?: unknown }[]>,
+    );
+    const text = (o: unknown) => JSON.stringify(o);
+    const tid = (s: string) => new Set([...s.matchAll(/"traceId":"([0-9a-f]{32})"/g)].map((m) => m[1]));
+    const traceIds = tid(text(t));
+    expect(traceIds.size).toBe(LINKED);
+    expect(tid(text(l))).toEqual(traceIds);
+    expect(text(t)).not.toContain("5b8efff798038103d269b633813fc60c");
+    const spans = new Set([...text(t).matchAll(/"spanId":"([0-9a-f]{16})"/g)].map((m) => m[1]));
+    for (const m of text(l).matchAll(/"spanId":"([0-9a-f]{16})"/g)) {
       expect(spans.has(m[1])).toBe(true);
     }
-    const times = [...(t! + l!).matchAll(/"(\d{19})"/g)].map((m) => Number(BigInt(m[1]!) / 1_000_000n) - now);
-    expect(Math.min(...times)).toBeGreaterThanOrEqual(0);
+    const times = [...(text(t) + text(l)).matchAll(/"(\d{19})"/g)].map((m) => Number(BigInt(m[1]!) / 1_000_000n) - now);
+    expect(Math.min(...times)).toBeGreaterThanOrEqual(-WAVE_STEP_S * 1000);
     expect(Math.max(...times)).toBeLessThan(1000);
-    expect(linked(now)[0]!.otlp).not.toBe(t); // new ids each time
+    expect(linked(now)[0]!.otlp).not.toBe(linked(now)[0]!.otlp); // new ids each time
     for (const x of linked(now)) {
       expect(x.rate * x.duration_s).toBeLessThan(1); // one request
       expect(x.edits).toEqual({ new_ids: false, shift_to_now: false });

@@ -3,16 +3,42 @@ import type { Rule, Sampling } from "./types";
 
 const NO_VALUE_OPS = ["exists", "not_exists", "json"];
 
+// OPS are the operators of a rule (capture.Ops in Go), with the text that the
+// form and the filter summary show.
+const OPS: Record<string, string> = {
+  eq: "is",
+  neq: "is not",
+  in: "is one of",
+  regex: "matches regex",
+  not_regex: "does not match regex",
+  prefix: "starts with",
+  contains: "contains",
+  exists: "exists",
+  not_exists: "does not exist",
+  gt: "greater than",
+  gte: "at least",
+  lt: "less than",
+  lte: "at most",
+  json: "is JSON",
+};
+
+// ALL_OPS is the operator list before GET /meta answers.
+export const ALL_OPS = Object.keys(OPS);
+
+export function opLabel(op: string): string {
+  return OPS[op] ?? op;
+}
+
 export function needsValue(op: string): boolean {
   return !NO_VALUE_OPS.includes(op);
 }
 
 function describeRule(r: Rule): string {
   if (!needsValue(r.op)) {
-    return `${r.field} ${r.op}`;
+    return `${r.field} ${opLabel(r.op)}`;
   }
   const v = r.values?.length ? r.values.join(",") : (r.value ?? "");
-  return `${r.field} ${r.op} ${v}`;
+  return `${r.field} ${opLabel(r.op)} ${v}`;
 }
 
 export function describeFilter(c: { match?: Rule[] | null; any?: Rule[] | null }): string {

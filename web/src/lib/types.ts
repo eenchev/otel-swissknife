@@ -297,6 +297,8 @@ export interface Meta {
   fields: string[];
   ops: string[];
   types: string[];
+  // persist is true when a capture store (file, SQLite or S3) is set.
+  persist?: boolean;
 }
 
 export interface ComposeLoad {

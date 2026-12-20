@@ -20,6 +20,16 @@ describe("zoom", () => {
     expect(clampView({ k: 10, x: -1000, y: 5 }, 100, 50)).toEqual({ k: ZOOM_MAX, x: -300, y: 0 });
   });
 
+  it("keeps the margin beside a narrow drawing out of view when zoomed", () => {
+    // A box of 200 px with a drawing of 100 px in the middle (margin 50).
+    expect(clampView({ k: 1, x: 0, y: 0 }, 200, 50, 50)).toEqual(FIT);
+    // At 3×, the drawing is 300 px wide: its left edge (50 × 3) to the box edge.
+    expect(clampView({ k: 3, x: 0, y: 0 }, 200, 50, 50).x).toBe(-150);
+    expect(clampView({ k: 3, x: -1000, y: 0 }, 200, 50, 50).x).toBe(-250);
+    // At 1.5×, the drawing (150 px) is narrower than the box: in the middle.
+    expect(clampView({ k: 1.5, x: -40, y: 0 }, 200, 50, 50).x).toBe(-50);
+  });
+
   it("zooms around a point, which stays in its place", () => {
     const v = zoomAt(FIT, 2, [50, 25], [100, 50]);
     expect(v).toEqual({ k: 2, x: -50, y: -25 });
@@ -28,7 +38,7 @@ describe("zoom", () => {
 
   it("moves with one pointer and zooms with two", () => {
     const start = { k: 2, x: -50, y: -25 };
-    expect(moved({ start, points: [[10, 10]] }, [[30, 15]], 100, 50)).toEqual({
+    expect(moved({ start, points: [[10, 10]] }, [[30, 15]], [100, 50])).toEqual({
       k: 2,
       x: -30,
       y: -20,
@@ -45,8 +55,7 @@ describe("zoom", () => {
         [30, 25],
         [70, 25],
       ],
-      100,
-      50,
+      [100, 50],
     );
     expect(pinch).toEqual({ k: 2, x: -50, y: -25 });
   });

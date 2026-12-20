@@ -50,6 +50,9 @@ type metaAnswer struct {
 	Fields   []string     `json:"fields"`
 	Ops      []string     `json:"ops"`
 	Types    []string     `json:"types"`
+	// Persist is true when a capture store (file, SQLite or S3) is set, so
+	// a capture with persist: true stays after a restart.
+	Persist bool `json:"persist"`
 }
 
 type capturesAnswer struct {

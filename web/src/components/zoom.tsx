@@ -19,15 +19,28 @@ export interface View {
 
 export const FIT: View = { k: 1, x: 0, y: 0 };
 
-/** clampView keeps the zoom between Fit and ZOOM_MAX, and the drawing over all of the box (w × h px). */
-export function clampView(v: View, w: number, h: number): View {
+/**
+ * Size is the box (w × h px) and the empty margin m at each side of the
+ * drawing at Fit: the drawing is w − 2m wide, in the middle.
+ */
+export type Size = [w: number, h: number, m?: number];
+
+/**
+ * clampView keeps the zoom between Fit and ZOOM_MAX. Up and down, the
+ * drawing covers the box. Sideways, a drawing wider than the box covers it
+ * (no margin shows), and a narrower one stays in the middle.
+ */
+export function clampView(v: View, w: number, h: number, m = 0): View {
   const k = Math.round(Math.min(ZOOM_MAX, Math.max(1, v.k)) * 100) / 100;
-  const keep = (n: number, low: number): number => Math.min(0, Math.max(low, n)) + 0;
-  return { k, x: keep(v.x, w * (1 - k)), y: keep(v.y, h * (1 - k)) };
+  const keep = (n: number, low: number, high: number): number =>
+    Math.min(high, Math.max(low, n)) + 0;
+  const dw = (w - 2 * m) * k;
+  const x = dw >= w ? keep(v.x, w - (m * k + dw), -m * k) : (w - dw) / 2 - m * k;
+  return { k, x: x + 0, y: keep(v.y, h * (1 - k), 0) };
 }
 
 /** zoomAt multiplies the zoom by f; the point p of the box (size: w × h px) stays in its place. */
-export function zoomAt(v: View, f: number, p: [number, number], size: [number, number]): View {
+export function zoomAt(v: View, f: number, p: [number, number], size: Size): View {
   const k = v.k * f;
   const [px, py] = p;
   return clampView({ k, x: px - ((px - v.x) / v.k) * k, y: py - ((py - v.y) / v.k) * k }, ...size);
@@ -49,12 +62,12 @@ function spread(p: [number, number][]): number {
 }
 
 /** moved is the view of a gesture: one pointer moves the drawing, two also zoom it. */
-export function moved(g: Gesture, now: [number, number][], w: number, h: number): View {
+export function moved(g: Gesture, now: [number, number][], size: Size): View {
   const [sx, sy] = centre(g.points);
   const [cx, cy] = centre(now);
   const f = now.length > 1 && g.points.length > 1 ? spread(now) / spread(g.points) : 1;
-  const z = zoomAt(g.start, f, [sx, sy], [w, h]);
-  return clampView({ ...z, x: z.x + cx - sx, y: z.y + cy - sy }, w, h);
+  const z = zoomAt(g.start, f, [sx, sy], size);
+  return clampView({ ...z, x: z.x + cx - sx, y: z.y + cy - sy }, ...size);
 }
 
 export interface Viewport {
@@ -65,9 +78,14 @@ export interface Viewport {
   fit: () => void;
 }
 
-function sizeOf(el: HTMLElement): [number, number] {
+// sizeOf is the size of the frame and the margin beside the drawing in it
+// (its first svg, at its layout size before the transform).
+function sizeOf(el: HTMLElement): Size {
   const r = el.getBoundingClientRect();
-  return [r.width || 1, r.height || 1];
+  const w = r.width || 1;
+  const svg = el.querySelector("svg");
+  const m = svg ? Math.max(0, (w - svg.clientWidth) / 2) : 0;
+  return [w, r.height || 1, m];
 }
 
 function pointIn(el: HTMLElement, e: PointerEvent | WheelEvent): [number, number] {
@@ -137,7 +155,7 @@ function listen(
       }
       points.set(p.pointerId, pointIn(el, p));
       const g = gesture;
-      setView(() => moved(g, [...points.values()], ...sizeOf(el)));
+      setView(() => moved(g, [...points.values()], sizeOf(el)));
     },
   };
   const up = (e: Event): void => {
@@ -173,7 +191,7 @@ export function useViewport(): [(el: HTMLDivElement | null) => void, Viewport] {
     () => (frame ? listen(frame, () => viewRef.current, setView, setSmooth) : undefined),
     [frame],
   );
-  const size = (): [number, number] => (frame ? sizeOf(frame) : [1, 1]);
+  const size = (): Size => (frame ? sizeOf(frame) : [1, 1]);
   return [
     setFrame,
     {
@@ -181,8 +199,8 @@ export function useViewport(): [(el: HTMLDivElement | null) => void, Viewport] {
       smooth,
       zoomBy: (f) => {
         setSmooth(true);
-        const [w, h] = size();
-        setView((v) => zoomAt(v, f, [w / 2, h / 2], [w, h]));
+        const sz = size();
+        setView((v) => zoomAt(v, f, [sz[0] / 2, sz[1] / 2], sz));
       },
       fit: () => {
         setSmooth(true);

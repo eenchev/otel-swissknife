@@ -16,7 +16,7 @@ captures:
       - { field: duration, op: gt, value: 2s }
     limits: { max_items: 10000, stop_when_full: false }
     sampling: { mode: trace, percent: 10 }
-    persist: false               # true: keep the capture in the store after a restart
+    persist: false               # true: keep the capture in the capture store (file, SQLite or S3) after a restart
 ```
 
 Fields:
@@ -26,7 +26,21 @@ Fields:
 - Metrics: `metric.name`, `metric.type` (gauge, sum, histogram, exp_histogram, summary), `metric.unit`, `metric.temporality`, `value` (only gauge and sum).
 - Logs: `severity`, `severity_number`, `severity_text`, `body` (as a string), `event_name`, `trace_id`, `span_id`.
 
-Operators: `eq`, `neq`, `in`, `regex`, `prefix`, `contains`, `exists`, `not_exists`, `gt`, `gte`, `lt`, `lte`, `json`.
+Operators (the UI form shows the text in the second column):
+
+| Operator | UI text | Matches when |
+|---|---|---|
+| `eq` | is | a value is equal to the value (the default) |
+| `neq` | is not | no value is equal to the value |
+| `in` | is one of | a value is in the list (`values`, or `value` with commas) |
+| `regex` | matches regex | a value matches the regular expression |
+| `not_regex` | does not match regex | no value matches the regular expression. A missing field also matches |
+| `prefix` | starts with | a value starts with the value |
+| `contains` | contains | a value contains the value |
+| `exists` | exists | the field has a value |
+| `not_exists` | does not exist | the field has no value |
+| `gt`, `gte`, `lt`, `lte` | greater than, at least, less than, at most | a number (or a duration such as `250ms`) compares |
+| `json` | is JSON | a JSON object or array |
 
 The operator `json` has no value. It matches a JSON object or array: text such as `{"msg":"ok"}`, or a map or list value. Use it for example on `body` of logs.
 
@@ -60,7 +74,8 @@ A filter can match too much data, for example all spans of a busy service. Thus 
 
 - The proxy keeps the captured items in memory. Each capture has a ring buffer with a maximum item count (`limits.max_items`, default 1000, at most 1000000). When the buffer is full, the proxy removes the oldest items. When `stop_when_full` is true, the capture stops and keeps the first items.
 - A captured item is one span, data point or log record, with its resource, its scope and a link to its request record. Thus the item shows what each destination answered.
-- A capture with `persist: true` stays after a restart. See [capture storage](storage.md) and [retention](retention.md).
+- A capture with `persist: true` stays after a restart. See [capture storage](storage.md) and [retention](retention.md). In the form, the switch **keep in the capture store after a restart** is disabled when no store is set. `GET /api/v1/meta/{signal}` then answers `persist: false`.
+- The item list of logs has a **Trace** column. In the log detail, the `trace_id` and `span_id` fields are links to the trace view.
 - **Columns…** shows a switch for each column of the item list. The browser keeps the choice for each signal.
 - **Export JSONL** downloads the items of a capture as JSON lines (`GET /api/v1/captures/{id}/export`).
 - **Export bundle** downloads one file with the items, the filter and stats, with sensitive values masked. **Import bundle** shows the items of such a file again. See [Capture bundles](bundles.md).

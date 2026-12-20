@@ -122,6 +122,23 @@ function count(obj: unknown): number {
   return typeof obj === "object" && obj !== null ? Object.keys(obj).length : 0;
 }
 
+// FieldValue links the trace id and span id of an item to the trace view.
+export function FieldValue({ r, f }: { r: CapturedItem; f: Field }): JSX.Element {
+  const id = r.trace_id;
+  if (!id || (f.key !== "trace_id" && f.key !== "span_id")) {
+    return <>{f.text}</>;
+  }
+  return (
+    <a
+      class="mono"
+      href={traceHref(id, f.key === "span_id" ? f.text : undefined)}
+      title="Open in the trace view"
+    >
+      {f.text}
+    </a>
+  );
+}
+
 function Fields(props: { r: CapturedItem }): JSX.Element {
   const { r } = props;
   const { attributes, events, links, exemplars, ...rest } = r.item;
@@ -136,7 +153,7 @@ function Fields(props: { r: CapturedItem }): JSX.Element {
           {fields.map((f) => [
             <span key={f.key}>{f.key}</span>,
             <span key={f.key + "="} class={f.bad ? "bad-text" : undefined}>
-              {f.text}
+              <FieldValue r={r} f={f} />
             </span>,
           ])}
         </div>

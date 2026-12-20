@@ -168,6 +168,11 @@ func replayFromStore(t *testing.T, st storage.Store) {
 	}
 	var stats storage.Stats
 	getJSON(t, base+"/storage", &stats)
+	var meta struct{ Persist bool }
+	getJSON(t, base+"/meta/traces", &meta)
+	if !meta.Persist {
+		t.Error("meta says persist does not work with a store")
+	}
 	if len(stats.Captures) != 1 || stats.Captures[0].ID != "rec2" || stats.Captures[0].Items != 2 || stats.Captures[0].Bytes <= 0 {
 		t.Errorf("storage %+v", stats)
 	}
@@ -194,5 +199,10 @@ func TestStorageMemory(t *testing.T) {
 	getJSON(t, proxy.api.URL+"/api/v1/storage", &stats)
 	if stats.Type != "memory" || stats.Captures == nil || len(stats.Captures) != 0 {
 		t.Errorf("storage %+v", stats)
+	}
+	var meta struct{ Persist bool }
+	getJSON(t, proxy.api.URL+"/api/v1/meta/traces", &meta)
+	if meta.Persist {
+		t.Error("meta says persist works without a store")
 	}
 }
