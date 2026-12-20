@@ -36,7 +36,9 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   instruments and units, and required attributes. Use `registry: {paths,
   strict}` in a rule. For the API, UI and MCP, set `contracts.registry`
   in the proxy config. `GET /api/v1/contracts/registry` and the MCP tool
-  `get_contract_registry` show the loaded registry.
+  `get_contract_registry` show the loaded registry. In the UI,
+  **Registry rule** adds a registry rule, and the Contracts lens shows
+  the registry of the proxy.
 - New: compare destinations. `POST /api/v1/compare` and the MCP tool
   `compare_destinations` send the same captured items to 2 to 8
   configured destinations, one attempt per request, and compare the
