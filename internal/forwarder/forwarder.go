@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -697,19 +696,21 @@ func (m *Manager) Dispatch(p *Payload) <-chan Outcome {
 	if (p.Raw == nil || p.Msg == nil) && p.enc == nil {
 		p.enc = &encoding{}
 	}
-	names := append([]string(nil), m.order...)
-	sort.SliceStable(names, func(i, j int) bool { return m.dests[names[i]].cfg.Primary && !m.dests[names[j]].cfg.Primary })
-	for _, n := range names {
-		d := m.dests[n]
-		if !d.wants(p.Signal) {
-			continue
+	// The primary destination gets the job first, then the others in
+	// order.
+	for _, primary := range []bool{true, false} {
+		for _, n := range m.order {
+			d := m.dests[n]
+			if d.cfg.Primary != primary || !d.wants(p.Signal) {
+				continue
+			}
+			j := &job{p: p}
+			if m.mode == "primary" && primary && reply == nil {
+				reply = make(chan Outcome, 1)
+				j.reply = reply
+			}
+			d.enqueue(j)
 		}
-		j := &job{p: p}
-		if m.mode == "primary" && d.cfg.Primary && reply == nil {
-			reply = make(chan Outcome, 1)
-			j.reply = reply
-		}
-		d.enqueue(j)
 	}
 	return reply
 }
