@@ -71,7 +71,12 @@ const result: ContractResult = {
   ],
 };
 
-function stub(answer: Response): { url: string; init?: RequestInit }[] {
+const noRegistry = { paths: [], loaded: false, summary: {} };
+
+function stub(
+  answer: Response,
+  registry: object = noRegistry,
+): { url: string; init?: RequestInit }[] {
   const calls: { url: string; init?: RequestInit }[] = [];
   vi.stubGlobal(
     "fetch",
@@ -79,6 +84,9 @@ function stub(answer: Response): { url: string; init?: RequestInit }[] {
       calls.push({ url, init });
       if (url.includes("/contracts/check")) {
         return Promise.resolve(answer.clone());
+      }
+      if (url.includes("/contracts/registry")) {
+        return Promise.resolve(new Response(JSON.stringify(registry)));
       }
       return Promise.resolve(
         new Response(JSON.stringify({ captures: [{ id: "tail-traces", name: "", tail: true }] })),
@@ -150,5 +158,28 @@ describe("Contracts", () => {
     await vi.waitFor(() => {
       expect(editor.value).toBe("name: from-file");
     });
+  });
+
+  it("adds a registry rule and shows the registry", async () => {
+    localStorage.setItem("osk-contracts", JSON.stringify({ metrics: "version: 1\nrules:" }));
+    stub(new Response("{}"), {
+      paths: ["/etc/semconv/model"],
+      loaded: true,
+      summary: { files: 2, attributes: 985, templates: 4, metrics: 577, events: 1 },
+    });
+    render(<Contracts signal="metrics" />);
+    await screen.findByText(/985 attributes · 577 metrics · 1 event from 1 path/);
+    fireEvent.click(screen.getByText("Registry rule"));
+    const editor = screen.getByLabelText<HTMLTextAreaElement>("Contract");
+    expect(editor.value).toBe(
+      "version: 1\nrules:\n  - name: metrics follow the semantic conventions\n" +
+        "    signal: metrics\n    registry: {strict: false}\n",
+    );
+  });
+
+  it("tells when the proxy has no registry", async () => {
+    stub(new Response("{}"));
+    render(<Contracts signal="traces" />);
+    await screen.findByText(/Set contracts.registry in the config/);
   });
 });

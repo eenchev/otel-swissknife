@@ -39,3 +39,16 @@ export interface ContractResult {
   warnings: number;
   rules: ContractRule[];
 }
+
+/** The Weaver registry of the proxy (GET /api/v1/contracts/registry). */
+export interface RegistryInfo {
+  paths: string[];
+  loaded: boolean;
+  summary: {
+    files: number;
+    attributes: number;
+    templates: number;
+    metrics: number;
+    events: number;
+  };
+}
