@@ -8,6 +8,16 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+## chart 0.1.7
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.1.7 and the MCP server 0.1.7.
+- To read the service from another resource attribute, set
+  `config.service_attributes` (see the app 0.1.7 notes).
+
+## app 0.1.7
+
 ### What changed for you
 
 - The ⚙ menu names **Send a sample** and **Test a Collector**.
