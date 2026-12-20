@@ -122,6 +122,15 @@ To check the telemetry of the tests of a service:
 
 [examples/contracts/ci.sh](../examples/contracts/ci.sh) does these steps. [examples/contracts/github-actions.yml](../examples/contracts/github-actions.yml) is a GitHub Actions job that shows the results.
 
+## Check in the UI
+
+1. Open a signal page and click **Insights**, then **Contracts**.
+2. Select the capture and, if necessary, a time range.
+3. Type or paste the contract, or click **Open file**. **Example** puts an example contract for the signal in the editor.
+4. Click **Check contract**.
+
+The result shows each rule with its status, the counts and the problems. Click an item name to open the item. The browser keeps the text of the contract for each signal.
+
 ## API and MCP
 
 `POST /api/v1/contracts/check` checks a capture of the proxy. The body has:

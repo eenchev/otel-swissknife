@@ -13,6 +13,7 @@ import { ArrowSizes } from "./arrowSizes";
 import { CaptureDiff } from "./captureDiff";
 import { Cardinality } from "./cardinality";
 import { Checks } from "./checks";
+import { Contracts } from "./contracts";
 import { ClockSkew, type SkewReport } from "./clockSkew";
 import { Duplicates, type DupReport } from "./duplicates";
 import { PII, type PIIReport } from "./pii";
@@ -71,10 +72,15 @@ export function lensesOf(signal: Signal, r: Reports, arrowOn: boolean): Lens[] {
       noun: "streams",
     });
   }
-  // The findings first; the lenses with no count (and Compare) after them.
+  // The findings first; the lenses with no count (and Contracts and Compare) after them.
   const found = list.filter((l) => (l.count ?? 0) > 0);
   const rest = list.filter((l) => (l.count ?? 0) === 0);
-  return [...found, ...rest, { key: "diff", label: "Compare", count: null, noun: "" }];
+  return [
+    ...found,
+    ...rest,
+    { key: "contracts", label: "Contracts", count: null, noun: "" },
+    { key: "diff", label: "Compare", count: null, noun: "" },
+  ];
 }
 
 function LensBody(props: { lens: string; signal: Signal; live: boolean }): JSX.Element {
@@ -90,6 +96,8 @@ function LensBody(props: { lens: string; signal: Signal; live: boolean }): JSX.E
       return <Cardinality live={live} />;
     case "arrow":
       return <ArrowSizes signal={signal} live={live} />;
+    case "contracts":
+      return <Contracts signal={signal} />;
     case "diff":
       return <CaptureDiff signal={signal} />;
     default:
