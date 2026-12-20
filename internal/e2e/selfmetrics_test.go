@@ -51,6 +51,38 @@ func TestSelfMetricGroups(t *testing.T) {
 	}
 }
 
+// Turning the group destination_histograms on in the UI starts the
+// histograms at once, without destination_stats.histograms or a restart.
+func TestHistogramGroupAppliesAtOnce(t *testing.T) {
+	proxy := start(t, "primary", config.Destination{Name: "hole", Type: config.TypeBlackhole})
+	base := proxy.api.URL + "/api/v1/self-metrics"
+	on := config.SelfMetrics{Groups: map[string]bool{"destination_histograms": true}}
+	if code, out := putJSON(t, base, on); code != http.StatusOK {
+		t.Fatalf("set: %d %s", code, out)
+	}
+	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
+		t.Fatal(err)
+	}
+	if body := metricsBody(t, proxy.api.URL); !strings.Contains(body, "otel_swissknife_destination_send_latency_seconds_count") {
+		t.Errorf("no histogram after the group was turned on:\n%s", body)
+	}
+	if code, out := putJSON(t, base, config.SelfMetrics{}); code != http.StatusOK {
+		t.Fatalf("set: %d %s", code, out)
+	}
+	if body := metricsBody(t, proxy.api.URL); strings.Contains(body, "otel_swissknife_destination_send_latency_seconds") {
+		t.Error("histogram still exported after the group was turned off")
+	}
+	var dests struct {
+		Destinations []struct {
+			Histograms any `json:"histograms"`
+		} `json:"destinations"`
+	}
+	getJSON(t, proxy.api.URL+"/api/v1/destinations", &dests)
+	if len(dests.Destinations) != 1 || dests.Destinations[0].Histograms != nil {
+		t.Errorf("histograms still kept: %+v", dests)
+	}
+}
+
 // A request without a valid receiver token is refused and counted as rejected, with
 // the reason unauthenticated, on HTTP and on gRPC.
 func TestUnauthenticatedCounted(t *testing.T) {
