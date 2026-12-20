@@ -11,6 +11,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
 func traceReq(spans int) *coltracepb.ExportTraceServiceRequest {
@@ -69,6 +70,11 @@ func TestMergeJoinsRawBytes(t *testing.T) {
 	jobs[1].p.Raw = nil
 	if merge(jobs).Raw != nil {
 		t.Error("raw bytes joined without all parts")
+	}
+	// The shared encoding of a request without raw bytes is joined too.
+	jobs[1].p.enc = &encoding{}
+	if p := merge(jobs); proto.Unmarshal(p.Raw, &got) != nil || len(got.ResourceSpans) != 2 {
+		t.Error("shared encoding not joined")
 	}
 	if one := merge(jobs[:1]); one.Raw == nil || len(one.members) != 1 {
 		t.Error("single job")
@@ -203,5 +209,21 @@ func TestBatcherOversized(t *testing.T) {
 	}
 	if len(b.drain()) != 0 {
 		t.Error("open batches left")
+	}
+}
+
+// Profiles are merged with shifted dictionary indices, not joined as bytes.
+func TestMergeProfilesNotJoined(t *testing.T) {
+	jobs := make([]*job, 0, 2)
+	for i, fn := range []string{"main", "work"} {
+		msg := testutil.Profiles("svc", "cpu", byte(i+1), testutil.Stack{Frames: []string{fn}, Value: 1})
+		raw, err := proto.Marshal(msg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		jobs = append(jobs, &job{p: &Payload{Signal: model.Profiles, Msg: msg, Raw: raw, Items: 1}})
+	}
+	if p := merge(jobs); p.Raw != nil || p.Items != 2 {
+		t.Errorf("profiles joined as bytes: %d items", p.Items)
 	}
 }

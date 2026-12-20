@@ -130,9 +130,11 @@ func (b *batcher) drain() []*job {
 	return jobs
 }
 
-// merge makes one payload of the jobs' payloads. The original bytes are
-// joined when every payload has them: protobuf repeated fields of
-// concatenated messages are appended, so the result is one valid request.
+// merge makes one payload of the jobs' payloads. The protobuf bytes are
+// joined when every payload has them (Raw or the shared encoding):
+// repeated fields of concatenated messages are appended, so the result is
+// one valid request. Profiles are not joined: each request has its own
+// dictionary, and model.Merge must shift the indices.
 func merge(jobs []*job) *Payload {
 	first := jobs[0].p
 	if len(jobs) == 1 {
@@ -141,19 +143,24 @@ func merge(jobs []*job) *Payload {
 		return &cp
 	}
 	p := &Payload{Signal: first.Signal, Msg: model.NewRequest(first.Signal), Headers: first.Headers}
-	raw := true
+	join := first.Signal != model.Profiles
 	n := 0
 	for _, j := range jobs {
 		p.members = append(p.members, j.p)
 		model.Merge(p.Msg, j.p.Msg)
 		p.Items += j.p.Items
-		raw = raw && j.p.Raw != nil
-		n += len(j.p.Raw)
+		join = join && (j.p.Raw != nil || j.p.enc != nil)
+		n += j.p.size()
 	}
-	if raw {
+	if join {
 		p.Raw = make([]byte, 0, n)
 		for _, j := range jobs {
-			p.Raw = append(p.Raw, j.p.Raw...)
+			b, err := j.p.protobuf()
+			if err != nil {
+				p.Raw = nil
+				break
+			}
+			p.Raw = append(p.Raw, b...)
 		}
 	}
 	return p
