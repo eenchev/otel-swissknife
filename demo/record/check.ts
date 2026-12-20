@@ -107,7 +107,8 @@ async function main(): Promise<void> {
     let missing: string[] = [];
     page.on("response", (r) => {
       const path = new URL(r.url()).pathname;
-      if (r.status() === 404 && path.startsWith("/api/")) {
+      // The item stream is never recorded: the UI then polls the rows.
+      if (r.status() === 404 && path.startsWith("/api/") && !path.endsWith("/stream")) {
         missing.push(r.request().method() + " " + r.url().replace(/^https?:\/\/[^/]+/, ""));
       }
     });
