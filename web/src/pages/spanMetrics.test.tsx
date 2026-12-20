@@ -61,9 +61,9 @@ describe("SpanMetrics", () => {
     fireEvent.input(screen.getByLabelText("Namespace"), { target: { value: "spans" } });
     fireEvent.input(screen.getByLabelText("Buckets"), { target: { value: "2, 4" } });
     pick(screen.getByLabelText("Unit"), "s");
-    fireEvent.click(screen.getByLabelText("Add Extra dimensions"));
-    fireEvent.click(screen.getByLabelText("Add Extra dimensions"));
-    fireEvent.click(screen.getByLabelText("Add Extra dimensions"));
+    fireEvent.click(screen.getByLabelText("Add dimension to Extra dimensions"));
+    fireEvent.click(screen.getByLabelText("Add dimension to Extra dimensions"));
+    fireEvent.click(screen.getByLabelText("Add dimension to Extra dimensions"));
     fireEvent.input(screen.getByLabelText("Extra dimensions 1: name or glob"), {
       target: { value: "http.route" },
     });
@@ -306,16 +306,16 @@ describe("Result", () => {
     await screen.findByText("errors");
     fireEvent.click(screen.getByLabelText("events"));
     fireEvent.click(screen.getByLabelText("exemplars"));
-    fireEvent.click(screen.getByLabelText("Add Event dimensions"));
+    fireEvent.click(screen.getByLabelText("Add dimension to Event dimensions"));
     fireEvent.input(screen.getByLabelText("Event dimensions 1: name or glob"), {
       target: { value: "exception.type" },
     });
     fireEvent.input(screen.getByLabelText("Exemplars per data point"), { target: { value: "3" } });
-    fireEvent.click(screen.getByLabelText("Add Calls only"));
+    fireEvent.click(screen.getByLabelText("Add dimension to Calls only"));
     fireEvent.input(screen.getByLabelText("Calls only 1: name or glob"), {
       target: { value: "a" },
     });
-    fireEvent.click(screen.getByLabelText("Add Duration only"));
+    fireEvent.click(screen.getByLabelText("Add dimension to Duration only"));
     fireEvent.input(screen.getByLabelText("Duration only 1: default"), { target: { value: "b" } });
     fireEvent.click(screen.getByLabelText("self time"));
     fireEvent.click(screen.getByLabelText("duration"));

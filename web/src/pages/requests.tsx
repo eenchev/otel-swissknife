@@ -100,13 +100,18 @@ function RequestTable(props: {
   );
 }
 
+const PAGE = 50;
+
 export function Requests({ signal, live }: { signal: Signal; live: boolean }): JSX.Element {
   const [status, setStatus] = useState("");
   const [open, setOpen] = useState<number | null>(null);
-  const path = `/requests/${signal}?limit=200${status ? "&status=" + status : ""}`;
+  // The newest 50 first, then 50 more for each click, as far as the store
+  // keeps records.
+  const [limit, setLimit] = useState(PAGE);
+  const path = `/requests/${signal}?limit=${String(limit)}${status ? "&status=" + status : ""}`;
   const [data, err, reload] = usePoll(
     () => api<{ requests: RequestInfo[] }>(path),
-    [signal, status],
+    [signal, status, limit],
     2000,
     live,
   );
@@ -128,6 +133,19 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
         </div>
         <ErrorBanner text={err} />
         <RequestTable reqs={reqs} open={open} setOpen={setOpen} />
+        {reqs.length >= limit && (
+          <div class="inline" style={{ padding: "10px 16px" }}>
+            <button
+              class="ghost"
+              onClick={() => {
+                setLimit(limit + PAGE);
+              }}
+            >
+              Load {PAGE} older requests
+            </button>
+            <span class="hint">{reqs.length} shown</span>
+          </div>
+        )}
       </div>
       <DetailPane
         open={sel !== undefined}

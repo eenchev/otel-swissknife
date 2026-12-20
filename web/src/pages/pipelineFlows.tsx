@@ -51,6 +51,38 @@ export function Flows(props: { rep: MapReport; flows: MapFlow[] }): JSX.Element 
   );
 }
 
+// TOP is the number of flows the table shows before "Show all".
+export const TOP = 5;
+
+// TopFlows shows the first TOP flows, and all of them on request.
+export function TopFlows(props: {
+  rep: MapReport;
+  flows: MapFlow[];
+  all: boolean;
+  setAll: (v: boolean) => void;
+}): JSX.Element {
+  const more = props.flows.length - TOP;
+  return (
+    <>
+      <Flows rep={props.rep} flows={props.all ? props.flows : props.flows.slice(0, TOP)} />
+      {more > 0 && (
+        <div class="inline" style={{ padding: "10px 16px" }}>
+          <button
+            class="ghost small"
+            onClick={() => {
+              props.setAll(!props.all);
+            }}
+          >
+            {props.all
+              ? `Show the top ${String(TOP)}`
+              : `Show all ${String(props.flows.length)} flows`}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function FlowsHead(props: { selected?: string; clear: () => void }): JSX.Element {
   if (!props.selected) {
     return <div class="hint map-hint">Click a box to see only its flows.</div>;

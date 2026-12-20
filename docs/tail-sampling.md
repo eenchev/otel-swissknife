@@ -1,19 +1,20 @@
-# Tail-sampling simulator
+# Tail-sampling policies on captured traces
 
 This document tells how to test the policies of the Collector `tail_sampling` processor on captured traces.
 
 ## Purpose
 
-Tail-sampling policies are difficult to test. A wrong policy can drop the traces that you need, or keep too many traces. The simulator runs your policies on traces that the proxy captured. It shows which traces the Collector would keep, and the decision of each policy. The simulator does not change the data or the forwarding. To use the policies on the forwarded traces, see [Sampling](sampling.md).
+Tail-sampling policies are difficult to test. A wrong policy can drop the traces that you need, or keep too many traces. The [pipeline simulation](pipeline-simulation.md) runs your policies on traces that the proxy captured. It shows which traces the Collector would keep, and the decision of each policy. The simulator does not change the data or the forwarding. To use the policies on the forwarded traces, see [Sampling](sampling.md).
 
 ## How to use it
 
-1. Open the **Traces** page and select **Tail sampling** in the sidebar.
-2. Paste the policies. You can paste a full Collector config, the body of a `tail_sampling` processor, or a list of policies. For a full config, the simulator uses the first `tail_sampling` processor.
-3. Select a capture of traces, or the live tail.
-4. Click **Simulate**.
+1. Open the **Pipeline** page and select **Sampling**.
+2. Paste the policies in **Tail-sampling policies**. You can paste a full Collector config, the body of a `tail_sampling` processor, or a list of policies. For a full config, the proxy uses the first `tail_sampling` processor.
+3. Click **Simulate this change**. The **Simulation** stage opens with the policies in the draft.
+4. Select a capture of traces, or **Live tails**.
+5. Click **Run simulation**.
 
-The result shows these items:
+The **Tail sampling** card of the result shows these items:
 
 - The number of traces and spans that the Collector would keep, as a count and a percentage.
 - A table with the decisions of each policy.

@@ -16,7 +16,13 @@ import type {
 } from "../lib/spanMetricsTypes";
 import { toWindow, useCaptures, WindowPicker, type WindowForm } from "./captureDiff";
 import { dimsValid, toDimensions, type DimRow } from "./spanMetricsDims";
-import { ConnectorOptions, DimensionFields, MetricOptions, Result } from "./spanMetricsParts";
+import {
+  ConnectorOptions,
+  ExtraDimensions,
+  SplitDimensions,
+  MetricOptions,
+  Result,
+} from "./spanMetricsParts";
 import { Select } from "../components/select";
 
 export const DEFAULT_DIMENSIONS = [
@@ -196,6 +202,79 @@ function HistogramFields(props: {
   );
 }
 
+// advancedSet tells if an Advanced field differs from its default: the
+// Advanced section then opens.
+export function advancedSet(f: SettingsForm): boolean {
+  const e = EMPTY_FORM;
+  return (
+    f.namespace !== e.namespace ||
+    f.resourceKeys !== e.resourceKeys ||
+    f.scopes !== e.scopes ||
+    f.cardinalityLimit !== e.cardinalityLimit ||
+    f.type !== e.type ||
+    f.unit !== e.unit ||
+    f.buckets !== e.buckets ||
+    f.maxSize !== e.maxSize ||
+    f.callsDimensions.length > 0 ||
+    f.histogramDimensions.length > 0 ||
+    f.resourceAttrs ||
+    f.samplingMethod
+  );
+}
+
+function AdvancedFields(props: {
+  f: SettingsForm;
+  set: (p: Partial<SettingsForm>) => void;
+}): JSX.Element {
+  const { f, set } = props;
+  return (
+    <details class="advanced" open={advancedSet(f)}>
+      <summary>Advanced: namespace, resource and scope keys, histogram, split dimensions</summary>
+      <div class="stack" style={{ marginTop: "var(--sp-2)" }}>
+        <div class="form-grid">
+          <Field
+            label="Namespace"
+            value={f.namespace}
+            placeholder="traces.span.metrics"
+            onInput={(v) => {
+              set({ namespace: v });
+            }}
+          />
+          <Field
+            label="Resource key attributes"
+            value={f.resourceKeys}
+            placeholder="all, or for example service.name, host.name"
+            onInput={(v) => {
+              set({ resourceKeys: v });
+            }}
+          />
+          <Field
+            label="Scope dimensions"
+            value={f.scopes}
+            placeholder="scope names, for example io.opentelemetry.jdbc"
+            onInput={(v) => {
+              set({ scopes: v });
+            }}
+          />
+          <Field
+            label="Cardinality limit"
+            value={f.cardinalityLimit}
+            placeholder="no limit"
+            onInput={(v) => {
+              set({ cardinalityLimit: v });
+            }}
+          />
+        </div>
+        <div class="form-grid">
+          <HistogramFields f={f} set={set} />
+        </div>
+        <SplitDimensions f={f} set={set} />
+        <ConnectorOptions f={f} set={set} />
+      </div>
+    </details>
+  );
+}
+
 function SettingsFields(props: {
   f: SettingsForm;
   set: (p: Partial<SettingsForm>) => void;
@@ -203,43 +282,6 @@ function SettingsFields(props: {
   const { f, set } = props;
   return (
     <div class="stack">
-      <div class="form-grid">
-        <Field
-          label="Namespace"
-          value={f.namespace}
-          placeholder="traces.span.metrics"
-          onInput={(v) => {
-            set({ namespace: v });
-          }}
-        />
-        <Field
-          label="Resource key attributes"
-          value={f.resourceKeys}
-          placeholder="all, or for example service.name, host.name"
-          onInput={(v) => {
-            set({ resourceKeys: v });
-          }}
-        />
-        <Field
-          label="Scope dimensions"
-          value={f.scopes}
-          placeholder="scope names, for example io.opentelemetry.jdbc"
-          onInput={(v) => {
-            set({ scopes: v });
-          }}
-        />
-        <Field
-          label="Cardinality limit"
-          value={f.cardinalityLimit}
-          placeholder="no limit"
-          onInput={(v) => {
-            set({ cardinalityLimit: v });
-          }}
-        />
-      </div>
-      <div class="form-grid">
-        <HistogramFields f={f} set={set} />
-      </div>
       <div class="check-field">
         Default dimensions
         <div class="inline">
@@ -256,9 +298,9 @@ function SettingsFields(props: {
           ))}
         </div>
       </div>
-      <DimensionFields f={f} set={set} />
+      <ExtraDimensions f={f} set={set} />
       <MetricOptions f={f} set={set} />
-      <ConnectorOptions f={f} set={set} />
+      <AdvancedFields f={f} set={set} />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { TimeChart } from "../components/chart";
-import { CaptureTable, DestTable } from "../components/tables";
+import { CaptureTable, DestStatusList } from "../components/tables";
 import { Banner, ErrorBanner, HeadAction, Loading, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { ago, fmtBytes, fmtNum } from "../lib/format";
@@ -148,7 +148,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
       </div>
       <PipelineMap live={live} />
       <div class="row">
-        <div class="card flush" style={{ flex: "2 1 500px" }}>
+        <div class="card flush" style={{ flex: "1 1 340px" }}>
           <div class="head">
             <h2 class="lead">Destinations</h2>
             <span class="head-tools">
@@ -167,7 +167,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
             </span>
             <HeadAction icon="manage" label="Manage" href="#/pipeline?stage=destinations" />
           </div>
-          <DestTable dests={data.destinations} />
+          <DestStatusList dests={data.destinations} />
         </div>
         <Receivers receivers={data.receivers} />
       </div>

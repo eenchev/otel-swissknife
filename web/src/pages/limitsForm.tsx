@@ -1,10 +1,12 @@
-// Backend limits that the checks look for: the proxy flags data over a
-// limit before the backend rejects it. Empty or 0 turns a limit off.
+// Backend limits that the checks look for (on the Destinations stage of the
+// Pipeline page): the proxy flags data over a limit before the backend
+// rejects it. Empty or 0 turns a limit off.
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { api } from "../lib/api";
 import { inputValue } from "../lib/hooks";
+import { openSimulation } from "../lib/simDraft";
 import type { Limits } from "../lib/types";
 
 interface Field {
@@ -90,8 +92,8 @@ export function LimitsForm(): JSX.Element {
         ))}
       </div>
       <div class="hint">
-        Set the limits of your backend. The Checks table shows data over a limit as “limit”. Empty
-        turns a limit off. Save the config file in Settings to keep the limits.
+        Set the limits of your backend. The Checks lens of Insights shows data over a limit as
+        “limit”. Empty turns a limit off. Save the config file in Settings to keep the limits.
       </div>
       {msg && (
         <div class={`banner ${msg.error ? "error" : ""}`} style={{ marginTop: "10px" }}>
@@ -101,6 +103,13 @@ export function LimitsForm(): JSX.Element {
       <div class="inline" style={{ marginTop: "12px" }}>
         <button class="primary" onClick={() => void save()}>
           Apply
+        </button>
+        <button
+          onClick={() => {
+            openSimulation({ limits: toLimits(draft) });
+          }}
+        >
+          Simulate this change
         </button>
       </div>
     </div>

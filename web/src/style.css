@@ -168,17 +168,13 @@ header.top .brand {
   align-items: center;
   gap: 8px;
 }
-/* The top bar: settings links, Pause and the theme button. Keep these
-   rules before the phone rules below, which change the gaps. */
+/* The top bar: Pause and the theme button. Keep these rules before the
+   phone rules below, which change the gaps. */
 .top-controls {
   display: flex;
   gap: 8px;
   align-items: center;
   margin-left: auto;
-}
-.top-config {
-  display: flex;
-  gap: var(--sp-2);
 }
 @media (max-width: 900px) {
   header.top {
@@ -187,20 +183,19 @@ header.top .brand {
     padding: var(--sp-2) var(--sp-3);
     gap: 6px var(--sp-3);
   }
-  /* A small phone (360 px): the buttons wrap, the theme button stays on screen. */
+  /* Row 1: menu, brand, Pause and theme. Row 2: Overview and the signals. */
   .top-controls {
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    order: 2;
     gap: 6px;
   }
+  header.top .signal-chips {
+    order: 3;
+    width: 100%;
+  }
 }
-/* Phones: less padding in the buttons, so the settings, Pause and the theme
-   button fit in one row. */
+/* Phones: less padding in the buttons. */
 @media (max-width: 480px) {
   .top-controls {
-    gap: var(--sp-1);
-  }
-  .top-config {
     gap: var(--sp-1);
   }
   .top-controls .btn,
@@ -228,6 +223,14 @@ header.top .brand {
 .layout {
   display: flex;
   min-height: 100vh;
+  /* The sidebar column (background and border) runs to the bottom of a
+     long page. The sticky sidebar is only as high as the window. */
+  background: linear-gradient(
+    to right,
+    var(--surface-1) 187px,
+    var(--border) 187px 188px,
+    transparent 188px
+  );
 }
 .content {
   flex: 1;
@@ -254,8 +257,11 @@ header.top .brand {
   margin: var(--sp-4) 0 var(--sp-1);
   padding: 0 10px var(--sp-1);
   border-bottom: 1px solid var(--border);
-  font-size: var(--fs-sm);
+  /* The same caption as the group names of a tab row. */
+  font-size: 11px;
   font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--text-muted);
 }
 .sidebar a {
@@ -268,8 +274,7 @@ header.top .brand {
   background: var(--surface-2);
   color: var(--text-primary);
 }
-.sidebar a.active,
-.lens-list a.active {
+.sidebar a.active {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 .sidebar a.active {
@@ -284,6 +289,9 @@ header.top .brand {
   display: none;
 }
 @media (max-width: 900px) {
+  .layout {
+    background: none;
+  }
   .menu-btn {
     display: inline-flex;
   }
@@ -328,47 +336,70 @@ header.top .brand {
   font-weight: 600;
   box-shadow: inset 0 -2px 0 var(--accent);
 }
-/* Insights: the lenses on the left, the chosen lens on the right. */
-.insights {
-  display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  gap: var(--sp-4);
-  align-items: start;
-}
-@media (max-width: 760px) {
-  /* minmax(0, …): the row of lenses scrolls and does not widen the page. */
-  .insights {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.lens-list {
+/* Second-level navigation of a page (Send, Insights, Pipeline): one row
+   of tabs, the open tab underlined. A narrow screen scrolls the row. */
+.page-tabs {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: stretch;
+  gap: var(--sp-1);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
-.lens-list a {
+.page-tabs a {
+  flex: none;
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--sp-2);
-  padding: 6px 10px;
-  border-radius: var(--radius);
+  padding: var(--sp-2) var(--sp-3);
   color: var(--text-secondary);
-}
-.lens-list a:hover {
   text-decoration: none;
-  background: var(--surface-2);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  transition: color var(--motion);
 }
-.lens-list a.active {
-  background: var(--surface-2);
+.page-tabs a:hover {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.page-tabs a[aria-current="page"] {
   color: var(--text-primary);
   font-weight: 600;
+  border-bottom-color: var(--accent);
 }
-.lens-list .count {
+/* A group of tabs starts with its name: a small caption, not a tab. */
+.page-tabs .tab-group {
+  flex: none;
+  align-self: center;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+.page-tabs .tab-group:first-child {
+  padding-left: 0;
+}
+/* The one divider of a tab row: a short line, centred in the row. */
+.page-tabs .tab-sep {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--sp-2);
+  background: var(--border);
+}
+.page-tabs .count {
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   font-weight: 400;
 }
-.lens-list .count.found {
+.page-tabs .count.found {
   color: var(--warn);
 }
 
@@ -531,6 +562,15 @@ main {
 .card > .head > .head-act,
 .card > .head > .head-acts > .head-act {
   min-height: 32px;
+}
+/* The corner action at the right edge has one width, with its icon on the
+   left, so the icons of the panels of one page line up one below the other. */
+.card > .head > .head-act,
+.card > .head > .head-acts > .head-act:last-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 84px;
 }
 .card > .head > .head-acts {
   display: flex;
@@ -1337,6 +1377,12 @@ details.sec > summary .count {
   flex-wrap: wrap;
   margin-top: 10px;
 }
+/* The summary and actions of the chosen capture filter, under its chips. */
+.capture-sel {
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+}
 .capture-chip {
   font: inherit;
   color: inherit;
@@ -1445,7 +1491,9 @@ details.sec > summary .count {
   color: inherit;
   text-decoration: underline;
 }
-.small > a {
+.small > a,
+.hint > a,
+.empty > a {
   text-decoration: underline;
 }
 .banner.error {
@@ -1620,6 +1668,13 @@ pre.diff .del {
 .code-actions {
   margin-left: auto;
   justify-content: flex-end;
+}
+/* Words that a phone leaves out of a button; the button keeps its full name
+   in aria-label. */
+@media (max-width: 600px) {
+  .wide-only {
+    display: none;
+  }
 }
 /* Keyboard shortcut hints: a touch screen has no keyboard. */
 @media (hover: none) and (pointer: coarse) {
@@ -1909,45 +1964,21 @@ td.pick {
 }
 
 /* The Pipeline page: the stages as one flow, the chosen stage raised. */
-.pipeline-stages {
-  display: flex;
-  align-items: stretch;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-}
-.pipeline-stages .stage {
-  flex: 1 1 160px;
-  display: flex;
+.page-tabs .stage {
   flex-direction: column;
-  gap: 2px;
-  padding: var(--sp-3) var(--sp-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-1);
-  color: var(--text-primary);
-  text-decoration: none;
-  transition:
-    border-color var(--motion),
-    background var(--motion);
+  align-items: flex-start;
+  gap: 0;
 }
-.pipeline-stages .stage:hover {
-  border-color: var(--accent);
-}
-.pipeline-stages .stage.on {
-  border-color: var(--accent);
-  box-shadow: inset 0 2px 0 var(--accent);
+.page-tabs .stage b {
+  font-weight: inherit;
 }
 .pipeline-stages .hint.bad {
   color: var(--bad);
 }
 .stage-arrow {
+  flex: none;
   align-self: center;
   color: var(--text-muted);
-}
-/* The simulation is no part of the flow: a dashed tile, set apart. */
-.pipeline-stages .stage.stage-sim {
-  border-style: dashed;
-  margin-left: var(--sp-4);
 }
 .sim-reasons {
   list-style: none;
@@ -2128,19 +2159,6 @@ tr.spacer td {
   header.top {
     position: static;
   }
-  .lens-list {
-    flex-direction: row;
-    overflow-x: auto;
-    gap: var(--sp-1);
-    padding-bottom: var(--sp-1);
-  }
-  .lens-list a {
-    flex: none;
-    white-space: nowrap;
-  }
-  .lens-list a.active {
-    box-shadow: inset 0 -2px 0 var(--accent);
-  }
 }
 /* Data flow card: the hint fills the free space next to the title. */
 .map-head .hint {
@@ -2227,7 +2245,7 @@ tr.spacer td {
   input:not([type="checkbox"], [type="radio"]),
   a.btn,
   .sidebar a,
-  .lens-list a,
+  .page-tabs a,
   .signal-chips a,
   header.top .brand {
     min-height: 40px;
@@ -2237,8 +2255,7 @@ tr.spacer td {
     align-items: center;
   }
   .signal-chips a,
-  .sidebar a,
-  .lens-list a {
+  .sidebar a {
     display: inline-flex;
     align-items: center;
   }
@@ -2328,17 +2345,6 @@ tr.spacer td {
 /* Phones: no half-empty rows and no odd wraps. */
 @media (max-width: 600px) {
   /* The pipeline stages in two columns, with no arrows. */
-  .pipeline-stages {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .stage-arrow {
-    display: none;
-  }
-  .pipeline-stages .stage.stage-sim {
-    grid-column: 1 / -1;
-    margin-left: 0;
-  }
   /* The last tile of an odd count fills its row. */
   .tiles > .tile:last-child:nth-child(odd) {
     grid-column: 1 / -1;
@@ -2355,13 +2361,46 @@ tr.spacer td {
   }
 }
 
-/* The search of an item list: the filters on one row, the time picker
-   with the counts on the next. In a narrow list (a phone, or beside the
-   detail pane) each control takes a full row. */
+/* The self-metric groups: two columns, the help under each name. */
+.group-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2) var(--sp-5);
+}
+@media (max-width: 760px) {
+  .group-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.group-grid label.group-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.group-grid label.group-row .hint {
+  flex-basis: 100%;
+  padding-left: 22px;
+}
+
+/* The search of an item list: the search, the Filters menu and the time
+   picker on one row, the counts on the next. In a narrow list (a phone, or
+   beside the detail pane) the time picker takes a row of its own. */
 .card.flush > .head.item-head {
   flex-direction: column;
   align-items: stretch;
   container-type: inline-size;
+}
+/* The Filters menu: its button shows how many filters are set. */
+.filter-menu {
+  position: relative;
+  display: inline-flex;
+}
+.filter-menu > button.on {
+  border-color: var(--accent);
+}
+.popover.filter-pop {
+  min-width: 240px;
+  color: var(--text-primary);
 }
 .time-range {
   display: flex;
@@ -2388,8 +2427,6 @@ tr.spacer td {
   visibility: hidden;
 }
 @container (max-width: 560px) {
-  .item-toolbar > input,
-  .item-toolbar > select,
   .time-range {
     flex: 1 1 100%;
   }

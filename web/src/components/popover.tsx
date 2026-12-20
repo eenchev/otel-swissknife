@@ -117,6 +117,7 @@ export interface MenuAction {
   href?: string;
   danger?: boolean;
   title?: string;
+  newTab?: boolean; // a link that opens in a new tab
 }
 
 /** More is a "⋯" button with a menu of actions. */
@@ -165,7 +166,14 @@ export function More(props: {
         >
           {acts.map((a) =>
             a.href ? (
-              <a key={a.label} role="menuitem" href={a.href} title={a.title}>
+              <a
+                key={a.label}
+                role="menuitem"
+                href={a.href}
+                title={a.title}
+                target={a.newTab ? "_blank" : undefined}
+                rel={a.newTab ? "noreferrer" : undefined}
+              >
                 {a.label}
               </a>
             ) : (
@@ -184,6 +192,32 @@ export function More(props: {
               </button>
             ),
           )}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** FilterMenu is a "Filters" button with the number of set filters. It opens the less used filters. */
+export function FilterMenu(props: { count: number; children: ComponentChildren }): JSX.Element {
+  const [open, setOpen, root] = usePopover<HTMLSpanElement>();
+  const [pos, setPos] = useState<Record<string, string>>({});
+  return (
+    <span class="filter-menu" ref={root}>
+      <button
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        class={props.count ? "on" : ""}
+        onClick={(e) => {
+          setPos(fixedBelow(e.currentTarget, true));
+          setOpen(!open);
+        }}
+      >
+        {props.count > 0 ? `Filters (${String(props.count)})` : "Filters"}
+      </button>
+      {open && (
+        <span class="popover filter-pop" role="dialog" aria-label="Filters" style={pos}>
+          {props.children}
         </span>
       )}
     </span>

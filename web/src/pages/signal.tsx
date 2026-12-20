@@ -8,19 +8,23 @@ import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { AttrStat, AttrStats, Count, Signal, SignalDetail } from "../lib/types";
 import { Captures } from "./captures";
+import { Cardinality } from "./cardinality";
 import { Insights } from "./insights";
 import { ProfileFlame } from "./profileFlame";
 import { Requests } from "./requests";
 import { ERROR_NOTE, RateChart } from "./signalChart";
 import { SpanMetrics } from "./spanMetrics";
-import { TailSampling } from "./tailSampling";
 
 // The view of the page is the "tab" of the URL. The analyses are lenses of
 // the Insights view: their old tab names open their lens.
-const LENSES = ["checks", "clock", "duplicates", "pii", "cardinality", "arrow", "diff"];
+const LENSES = ["checks", "clock", "duplicates", "pii", "arrow", "diff"];
 
-// tabOf is the view in the URL, when the signal has it.
-export function tabOf(s: Signal, q: string | null): string {
+// tabOf is the view in the URL, when the signal has it. The old cardinality
+// tab and lens open Breakdown, which has the cardinality now.
+export function tabOf(s: Signal, q: string | null, lens: string | null = null): string {
+  if (q === "cardinality" || (q === "insights" && lens === "cardinality")) {
+    return "breakdown";
+  }
   if (q && LENSES.includes(q)) {
     return "insights";
   }
@@ -30,9 +34,6 @@ export function tabOf(s: Signal, q: string | null): string {
 // SignalTab shows the views that only one signal has.
 function SignalTab(props: { signal: Signal; tab: string; live: boolean }): JSX.Element | null {
   const { signal, tab, live } = props;
-  if (tab === "sampling" && signal === "traces") {
-    return <TailSampling />;
-  }
   if (tab === "spanmetrics" && signal === "traces") {
     return <SpanMetrics />;
   }
@@ -50,7 +51,7 @@ export function SignalPage(props: {
   const { signal, query, live } = props;
   // The view is in the URL: links and the back button work, and a view
   // that the next signal does not have falls back to the items.
-  const tab = tabOf(signal, query.get("tab"));
+  const tab = tabOf(signal, query.get("tab"), query.get("lens"));
   const lens =
     query.get("lens") ?? (LENSES.includes(query.get("tab") ?? "") ? query.get("tab") : null);
   const [detail] = usePoll(() => api<SignalDetail>(`/stats/${signal}`), [signal], 2000, live);
@@ -134,14 +135,24 @@ function Tiles({ signal, d }: { signal: Signal; d: SignalDetail }): JSX.Element 
   );
 }
 
-function SignalStats(props: { signal: Signal; d: SignalDetail | null; view: string }): JSX.Element {
+// SignalStats: the tiles show on Items only. Each view has its own chart
+// (signalChart.tsx chartView); Insights has none, because its chart would
+// be the one of Items.
+function SignalStats(props: {
+  signal: Signal;
+  d: SignalDetail | null;
+  view: string;
+}): JSX.Element | null {
   const { signal, d, view } = props;
+  if (view === "insights") {
+    return null;
+  }
   if (!d) {
     return <Loading />;
   }
   return (
     <div class="stack">
-      <Tiles signal={signal} d={d} />
+      {view === "captures" && <Tiles signal={signal} d={d} />}
       <RateChart signal={signal} d={d} view={view} />
     </div>
   );
@@ -222,6 +233,7 @@ function Breakdown(props: { signal: Signal; d: SignalDetail; live: boolean }): J
           <AttrTable title="Item attributes seen" rows={attrs.item} prefix="attributes." />
         </div>
       )}
+      {signal === "metrics" && <Cardinality live={live} />}
     </div>
   );
 }

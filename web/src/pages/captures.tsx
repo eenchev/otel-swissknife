@@ -1,5 +1,5 @@
 // Capture sessions of one signal: pick one, manage it, browse its items.
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { Help, More } from "../components/popover";
@@ -20,7 +20,7 @@ const ITEM_NOUN: Record<Signal, string> = {
   profiles: "profiles",
 };
 import { ItemBrowser } from "./items";
-import { ReplayPanel } from "./replay";
+import { sendHref } from "../lib/sendMode";
 
 function Chip(props: { c: CaptureInfo; active: boolean; onPick: () => void }): JSX.Element {
   const { c } = props;
@@ -70,7 +70,6 @@ function CaptureHeader({ cur, signal, reload, onEdit, onDeleted }: HeaderProps):
   const act = (action: string): void => {
     void api(`/captures/${cur.id}/${action}`, { method: "POST" }).then(reload);
   };
-  const [replaying, setReplaying] = useState(false);
   const remove = async (): Promise<void> => {
     if (confirm("Delete capture " + cur.name + "?")) {
       await api(`/captures/${cur.id}`, { method: "DELETE" });
@@ -79,7 +78,7 @@ function CaptureHeader({ cur, signal, reload, onEdit, onDeleted }: HeaderProps):
   };
   return (
     <>
-      <div class="card">
+      <div class="capture-sel">
         <div class="spread">
           <div>
             {/* The chip above shows the name; the heading stays for screen readers. */}
@@ -118,9 +117,7 @@ function CaptureHeader({ cur, signal, reload, onEdit, onDeleted }: HeaderProps):
                 {
                   label: "Replay",
                   title: "Send the items again at their original timing",
-                  onClick: () => {
-                    setReplaying(true);
-                  },
+                  href: sendHref(signal, "replay", cur.id),
                 },
                 !cur.tail && { label: "Delete", danger: true, onClick: () => void remove() },
               ]}
@@ -128,15 +125,6 @@ function CaptureHeader({ cur, signal, reload, onEdit, onDeleted }: HeaderProps):
           </div>
         </div>
       </div>
-      {replaying && (
-        <ReplayPanel
-          key={cur.id}
-          capture={cur}
-          onClose={() => {
-            setReplaying(false);
-          }}
-        />
-      )}
     </>
   );
 }
@@ -148,6 +136,7 @@ function CaptureList(props: {
   onPick: (id: string) => void;
   onImported: (id: string) => void;
   onNew: () => void;
+  children?: ComponentChildren; // the summary and actions of the chosen filter
 }): JSX.Element {
   return (
     <div class="card">
@@ -175,6 +164,7 @@ function CaptureList(props: {
           />
         ))}
       </div>
+      {props.children}
     </div>
   );
 }
@@ -246,7 +236,22 @@ export function Captures(props: {
         onNew={() => {
           setEditing("new");
         }}
-      />
+      >
+        {cur && (
+          <CaptureHeader
+            cur={cur}
+            signal={signal}
+            reload={reload}
+            onEdit={() => {
+              setEditing(cur);
+            }}
+            onDeleted={() => {
+              setSel(tail);
+              reload();
+            }}
+          />
+        )}
+      </CaptureList>
       {editing && (
         <EditForm
           signal={signal}
@@ -257,20 +262,6 @@ export function Captures(props: {
           onSaved={(id) => {
             setEditing(null);
             setSel(id);
-            reload();
-          }}
-        />
-      )}
-      {cur && (
-        <CaptureHeader
-          cur={cur}
-          signal={signal}
-          reload={reload}
-          onEdit={() => {
-            setEditing(cur);
-          }}
-          onDeleted={() => {
-            setSel(tail);
             reload();
           }}
         />

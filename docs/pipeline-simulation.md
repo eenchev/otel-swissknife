@@ -4,7 +4,7 @@ This document tells how to test a draft pipeline on captured data before you app
 
 ## Purpose
 
-The proxy has previews for single stages: [transforms and filters](transforms-and-filters.md#test-on-captured-items), the [tail-sampling simulator](tail-sampling.md) and the [span-metrics preview](span-metrics.md). The pipeline simulation runs all the stages together. It shows what happens to captured data from the receiver to each destination.
+The pipeline simulation is the one dry run of the proxy. It runs all the stages together. It shows what happens to captured data from the receiver to each destination. The [span-metrics preview](span-metrics.md) is the only other preview, because span metrics are not a stage of the forwarding path.
 
 The simulation runs in memory. It sends no data to a destination, and it does not change the live pipeline, the captures or the stats. The same capture and the same pipeline always give the same result.
 
@@ -30,7 +30,7 @@ For each destination, the simulation also does these steps:
 
 ## Use the UI
 
-1. Open the **Pipeline** page and select **Simulation**. The tile has a dashed border because it is not a stage of the live flow.
+1. Open the **Pipeline** page and select **Simulation**. A thin line sets the tab apart because it is not a stage of the live flow.
 2. The **Draft pipeline** editor shows the live pipeline as YAML. Change it.
 3. In the row under the editor, select a capture, or **Live tails** for the live tails of all signals.
 4. Click **Run simulation** in the same row.
@@ -44,7 +44,21 @@ The result has two tables:
 
 Notes above the tables tell what the simulation cannot model, for example a load balancer with a DNS resolver.
 
+When the draft has tail-sampling policies and the capture has traces, the result also has a **Tail sampling** card. It lists each trace with the decision of each policy. Use **All**, **Kept** and **Not kept** to filter the list. Click a trace to open the trace view.
+
+When the draft has transforms or filters, the result also has an **Item changes** card for each signal of the draft. The card runs the draft steps of that signal on the 50 newest items of the capture. For each item it shows **dropped**, **changed** or **unchanged**, and the attributes that changed.
+
 To start again from the live pipeline, click **Reset**.
+
+### Simulate this change
+
+The **Transforms**, **Sampling** and **Destinations** stages each have a **Simulate this change** button. It opens the simulation with the draft of that stage in the draft pipeline:
+
+- **Transforms**: the draft steps, as `processors`.
+- **Sampling**: the head-sampling percent and the tail-sampling policies, as `sampling`.
+- **Destinations**: the backend limits form, as `limits`.
+
+The other sections of the draft are the live pipeline. Click **Run simulation** to see the effect of the change.
 
 ## The draft
 

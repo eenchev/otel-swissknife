@@ -36,10 +36,13 @@ describe("responsive layout", () => {
       /\.detail\.open > \.detail-back \{[^}]*display: flex;[^}]*position: sticky;[^}]*top: 0/,
     );
   });
-  it("lets the top bar scroll away and the lenses scroll sideways on phones", () => {
+  it("lets the top bar scroll away on phones", () => {
     const m = media("(max-width: 760px)");
     expect(m).toMatch(/header\.top \{[^}]*position: static/);
-    expect(m).toMatch(/\.lens-list \{[^}]*overflow-x: auto/);
+  });
+  it("keeps each row of tabs on one line that scrolls sideways", () => {
+    expect(css).toMatch(/\.page-tabs \{[^}]*overflow-x: auto/);
+    expect(css).toMatch(/\.page-tabs a \{[^}]*white-space: nowrap/);
   });
   it("makes touch targets at least 40 px high", () => {
     const m = media("(pointer: coarse)");
@@ -50,7 +53,7 @@ describe("responsive layout", () => {
       "a.btn",
       ".signal-chips a",
       ".sidebar a",
-      ".lens-list a",
+      ".page-tabs a",
     ]) {
       expect(sel).toContain(s);
     }
