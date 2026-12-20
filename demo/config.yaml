@@ -90,7 +90,7 @@ telemetry:
     interval: 30s
 
 # The Weaver registry of examples/contracts. The path is relative to the
-# working directory: the repository root, or / in the container, where the
+# working directory: the repository root, or / in the container (-w /), where the
 # demo workflow mounts it. Insights > Contracts shows it next to Check
 # contract (docs/contracts.md).
 contracts:

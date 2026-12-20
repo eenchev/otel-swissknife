@@ -52,7 +52,7 @@ jobs:
       # and the agents reach the OpAMP server on 127.0.0.1:4320.
       - name: Start the release with the demo config
         run: |
-          docker run -d --name osk --network host \
+          docker run -d --name osk --network host -w / \
             -v "$PWD/demo/config.yaml:/demo.yaml:ro" \
             -v "$PWD/examples/contracts/registry:/examples/contracts/registry:ro" \
             "ghcr.io/${GITHUB_REPOSITORY}:${{ steps.release.outputs.version }}" --config=/demo.yaml

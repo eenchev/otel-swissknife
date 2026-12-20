@@ -154,7 +154,7 @@ the container.
 
 ```bash
 go run ./cmd/demofeed &
-docker run -d --name osk --network host \
+docker run -d --name osk --network host -w / \
   -v "$PWD/demo/config.yaml:/demo.yaml:ro" \
   -v "$PWD/examples/contracts/registry:/examples/contracts/registry:ro" \
   ghcr.io/eenchev/otel-swissknife:latest --config=/demo.yaml
