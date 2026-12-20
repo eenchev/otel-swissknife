@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -65,12 +66,24 @@ type Event struct {
 	Attrs []Ref  `json:"attributes"`
 }
 
+// Span is one span definition: a span group of the groups: format (id
+// such as span.http.client.request) or a span type of definition/2 (type
+// such as http.client).
+type Span struct {
+	ID    string `json:"id"`
+	Kind  string `json:"kind"` // client, server, producer, consumer, internal
+	Attrs []Ref  `json:"attributes"`
+
+	base string // the span type that a refinement refines
+}
+
 // Registry is the merged definitions of one or more registries.
 type Registry struct {
 	Attrs     map[string]*Attribute
 	Templates []*Attribute
 	Metrics   map[string]*Metric
 	Events    map[string]*Event
+	Spans     map[string]*Span
 	// Files is the number of definition files read.
 	Files int
 }
@@ -82,14 +95,29 @@ type Summary struct {
 	Templates  int `json:"templates"`
 	Metrics    int `json:"metrics"`
 	Events     int `json:"events"`
+	Spans      int `json:"spans"`
 }
 
 // Summary counts the definitions.
 func (r *Registry) Summary() Summary {
 	return Summary{
 		Files: r.Files, Attributes: len(r.Attrs), Templates: len(r.Templates),
-		Metrics: len(r.Metrics), Events: len(r.Events),
+		Metrics: len(r.Metrics), Events: len(r.Events), Spans: len(r.Spans),
 	}
+}
+
+// Span returns a span definition by its id or type. The "span." prefix
+// of the groups: format is optional.
+func (r *Registry) Span(id string) *Span {
+	if s := r.Spans[id]; s != nil {
+		return s
+	}
+	return r.Spans["span."+id]
+}
+
+// SpanIDs lists the span definitions, sorted.
+func (r *Registry) SpanIDs() []string {
+	return slices.Sorted(maps.Keys(r.Spans))
 }
 
 // Lookup returns the definition of an attribute key: the exact key, or
@@ -115,7 +143,7 @@ func Load(paths ...string) (*Registry, error) {
 	}
 	b := newBuilder()
 	for _, p := range paths {
-		if err := b.walk(p); err != nil {
+		if err := b.registry(p, 0); err != nil {
 			return nil, err
 		}
 	}
@@ -132,7 +160,13 @@ type builder struct {
 	groups  map[string]*set
 	metrics map[string]*Metric
 	events  map[string]*Event
-	sets    map[any]*set // the set of each metric and event
+	spans   map[string]*Span
+	sets    map[any]*set // the set of each metric, event and span
+
+	depth   int          // 0 for a path of Load, more for a dependency
+	fromDep map[any]bool // the metrics, events and spans of dependencies
+	imports imports      // of the files of the paths of Load
+	loading map[string]bool
 }
 
 func (b *builder) walk(root string) error {
@@ -169,6 +203,9 @@ type file struct {
 	AttributeGroups []group   `yaml:"attribute_groups"`
 	Metrics         []group   `yaml:"metrics"`
 	Events          []group   `yaml:"events"`
+	Spans           []spanDef `yaml:"spans"`
+	SpanRefinements []spanDef `yaml:"span_refinements"`
+	Imports         imports   `yaml:"imports"`
 }
 
 type group struct {
@@ -180,6 +217,17 @@ type group struct {
 	MetricName string    `yaml:"metric_name"`
 	Instrument string    `yaml:"instrument"`
 	Unit       string    `yaml:"unit"`
+	SpanKind   string    `yaml:"span_kind"`
+	Attributes []attrDef `yaml:"attributes"`
+}
+
+// spanDef is a span or a span refinement of definition/2. Its name is a
+// structure (templates), not a string.
+type spanDef struct {
+	Type       string    `yaml:"type"`
+	ID         string    `yaml:"id"`
+	Ref        string    `yaml:"ref"`
+	Kind       string    `yaml:"kind"`
 	Attributes []attrDef `yaml:"attributes"`
 }
 
@@ -205,7 +253,8 @@ type set struct {
 func newBuilder() *builder {
 	return &builder{
 		attrs: map[string]*Attribute{}, groups: map[string]*set{}, metrics: map[string]*Metric{},
-		events: map[string]*Event{}, sets: map[any]*set{},
+		events: map[string]*Event{}, spans: map[string]*Span{}, sets: map[any]*set{},
+		fromDep: map[any]bool{}, loading: map[string]bool{},
 	}
 }
 
@@ -213,6 +262,9 @@ func (b *builder) add(data []byte) error {
 	var f file
 	if err := yaml.Unmarshal(data, &f); err != nil {
 		return err
+	}
+	if b.depth == 0 {
+		b.imports.add(f.Imports)
 	}
 	switch f.FileFormat {
 	case "", "definition/1":
@@ -248,9 +300,15 @@ func (b *builder) addGroup(g group) {
 	case "metric":
 		m := &Metric{Name: g.MetricName, Instrument: g.Instrument, Unit: g.Unit}
 		b.metrics[m.Name], b.sets[m] = m, s
+		b.mark(m)
 	case "event":
 		e := &Event{Name: cmpOr(g.Name, strings.TrimPrefix(g.ID, "event."))}
 		b.events[e.Name], b.sets[e] = e, s
+		b.mark(e)
+	case "span":
+		sp := &Span{ID: g.ID, Kind: g.SpanKind}
+		b.spans[sp.ID], b.sets[sp] = sp, s
+		b.mark(sp)
 	}
 }
 
@@ -265,12 +323,30 @@ func (b *builder) addV2(f file) {
 	for _, g := range f.Metrics {
 		m := &Metric{Name: g.Name, Instrument: g.Instrument, Unit: g.Unit}
 		b.metrics[m.Name], b.sets[m] = m, refs(g)
+		b.mark(m)
 	}
 	for _, g := range f.Events {
 		e := &Event{Name: g.Name}
 		b.events[e.Name], b.sets[e] = e, refs(g)
+		b.mark(e)
+	}
+	// A span type is also a group, so that a refinement can extend it.
+	for _, g := range f.Spans {
+		sp, s := &Span{ID: g.Type, Kind: g.Kind}, refs(group{Attributes: g.Attributes})
+		b.spans[sp.ID], b.sets[sp], b.groups[spanGroup+sp.ID] = sp, s, s
+		b.mark(sp)
+	}
+	for _, g := range f.SpanRefinements {
+		s := refs(group{Attributes: g.Attributes})
+		s.extends = spanGroup + g.Ref
+		sp := &Span{ID: g.ID, base: g.Ref}
+		b.spans[sp.ID], b.sets[sp] = sp, s
+		b.mark(sp)
 	}
 }
+
+// spanGroup prefixes the group of a definition/2 span type.
+const spanGroup = "\x00span:"
 
 func refs(g group) *set {
 	s := &set{}
@@ -297,8 +373,9 @@ func (b *builder) define(key string, a attrDef) {
 }
 
 func (b *builder) build() (*Registry, error) {
+	b.dropUnimported()
 	r := &Registry{
-		Attrs: map[string]*Attribute{}, Metrics: b.metrics, Events: b.events, Files: b.files,
+		Attrs: map[string]*Attribute{}, Metrics: b.metrics, Events: b.events, Spans: b.spans, Files: b.files,
 	}
 	for k, a := range b.attrs {
 		if a.Template {
@@ -316,9 +393,14 @@ func (b *builder) build() (*Registry, error) {
 			v.Attrs = attrs
 		case *Event:
 			v.Attrs = attrs
+		case *Span:
+			v.Attrs = attrs
+			if base := b.spans[v.base]; v.Kind == "" && base != nil {
+				v.Kind = base.Kind
+			}
 		}
 	}
-	if len(r.Attrs)+len(r.Templates)+len(r.Metrics)+len(r.Events) == 0 {
+	if len(r.Attrs)+len(r.Templates)+len(r.Metrics)+len(r.Events)+len(r.Spans) == 0 {
 		return nil, errors.New("semconv: no definitions found")
 	}
 	return r, nil

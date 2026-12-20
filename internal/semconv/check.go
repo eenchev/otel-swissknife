@@ -19,16 +19,28 @@ const (
 	CheckInstrument = "instrument"
 	CheckUnit       = "unit"
 	CheckRequired   = "require"
+	CheckRecommend  = "recommended"
+	CheckKind       = "kind"
 )
+
+// Options tell what Check reports.
+type Options struct {
+	// Strict also reports attributes that are not in the registry and
+	// enum values that are not members.
+	Strict bool
+	// Recommended also reports missing recommended attributes.
+	Recommended bool
+	// Span checks each span against this span definition: its kind and
+	// its required (and, with Recommended, recommended) attributes.
+	Span *Span
+}
 
 // Report is called for each problem: the check, the field (such as
 // attributes.http.method) and the detail.
 type Report func(check, field, detail string)
 
-// Check checks one item against the registry. Strict also reports
-// attributes that are not in the registry and enum values that are not
-// members.
-func (r *Registry) Check(v *model.View, strict bool, report Report) {
+// Check checks one item against the registry.
+func (r *Registry) Check(v *model.View, o Options, report Report) {
 	groups := []struct {
 		prefix string
 		kvs    []*commonpb.KeyValue
@@ -39,21 +51,24 @@ func (r *Registry) Check(v *model.View, strict bool, report Report) {
 	}
 	for _, g := range groups {
 		for _, kv := range g.kvs {
-			r.checkAttr(g.prefix, kv, strict, report)
+			r.checkAttr(g.prefix, kv, o.Strict, report)
 		}
 	}
 	switch v.Signal {
 	case model.Metrics:
-		r.checkMetric(v, report)
+		r.checkMetric(v, o, report)
 	case model.Logs:
 		if e := r.Events[v.Log().GetEventName()]; e != nil {
-			required(e.Attrs, v.Attrs, "event "+e.Name, report)
+			required(e.Attrs, v.Attrs, "event "+e.Name, o.Recommended, report)
 		}
 	case model.Traces:
 		for _, ev := range v.Span().GetEvents() {
 			if e := r.Events[ev.GetName()]; e != nil {
-				required(e.Attrs, ev.GetAttributes(), "event "+e.Name, report)
+				required(e.Attrs, ev.GetAttributes(), "event "+e.Name, o.Recommended, report)
 			}
+		}
+		if o.Span != nil {
+			checkSpan(v, o, report)
 		}
 	case model.Profiles:
 	}
@@ -124,7 +139,16 @@ func isInt(s string) bool {
 	return true
 }
 
-func (r *Registry) checkMetric(v *model.View, report Report) {
+// checkSpan checks a span against a span definition.
+func checkSpan(v *model.View, o Options, report Report) {
+	by := "span " + o.Span.ID
+	if want := o.Span.Kind; want != "" && v.Type != want {
+		report(CheckKind, "kind", fmt.Sprintf("is %s, want %s for %s", v.Type, want, by))
+	}
+	required(o.Span.Attrs, v.Attrs, by, o.Recommended, report)
+}
+
+func (r *Registry) checkMetric(v *model.View, o Options, report Report) {
 	m := r.Metrics[v.Name]
 	if m == nil {
 		return
@@ -143,7 +167,7 @@ func (r *Registry) checkMetric(v *model.View, report Report) {
 	if unit := v.Metric().GetUnit(); m.Unit != "" && unit != m.Unit {
 		report(CheckUnit, "metric.unit", fmt.Sprintf("is %q, want %q", unit, m.Unit))
 	}
-	required(m.Attrs, v.Attrs, "metric "+m.Name, report)
+	required(m.Attrs, v.Attrs, "metric "+m.Name, o.Recommended, report)
 }
 
 func instrumentMatches(want, got string) bool {
@@ -156,13 +180,19 @@ func instrumentMatches(want, got string) bool {
 	return want == got
 }
 
-func required(refs []Ref, kvs []*commonpb.KeyValue, by string, report Report) {
+// required reports the missing required attributes, and with recommended
+// also the missing recommended ones.
+func required(refs []Ref, kvs []*commonpb.KeyValue, by string, recommended bool, report Report) {
 	for _, ref := range refs {
-		if ref.Level != LevelRequired {
+		check, text := CheckRequired, "is required by "
+		switch {
+		case ref.Level == LevelRecommended && recommended:
+			check, text = CheckRecommend, "is recommended by "
+		case ref.Level != LevelRequired:
 			continue
 		}
 		if _, ok := model.LookupAttr(kvs, ref.Key); !ok {
-			report(CheckRequired, "attributes."+ref.Key, "is required by "+by)
+			report(check, "attributes."+ref.Key, text+by)
 		}
 	}
 }

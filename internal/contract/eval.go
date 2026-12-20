@@ -2,6 +2,7 @@ package contract
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"hash/maphash"
 	"maps"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/semconv"
 )
 
 // Rule status values.
@@ -115,6 +117,8 @@ type compiled struct {
 	checks []check
 	allow  map[string][]string // attribute group -> patterns
 	limits []limit
+	// regOpts are the options of the registry check.
+	regOpts semconv.Options
 }
 
 func compile(r *Rule) (*compiled, error) {
@@ -140,7 +144,42 @@ func compile(r *Rule) (*compiled, error) {
 		}
 		c.limits = append(c.limits, cl)
 	}
+	if r.Registry != nil {
+		opts, err := registryOptions(r)
+		if err != nil {
+			return nil, err
+		}
+		c.regOpts = opts
+	}
 	return c, nil
+}
+
+// registryOptions are the options of the registry check of a rule.
+func registryOptions(r *Rule) (semconv.Options, error) {
+	rr := r.Registry
+	o := semconv.Options{Strict: rr.Strict, Recommended: rr.Recommended}
+	if rr.Span == "" {
+		return o, nil
+	}
+	if r.Signal != model.Traces {
+		return o, errors.New("registry: span applies only to a traces rule")
+	}
+	if o.Span = r.reg.Span(rr.Span); o.Span == nil {
+		return o, fmt.Errorf("registry: the registry has no span %q%s", rr.Span, spanHint(r.reg))
+	}
+	return o, nil
+}
+
+// spanHint names some span definitions of the registry.
+func spanHint(reg *semconv.Registry) string {
+	ids := reg.SpanIDs()
+	if len(ids) == 0 {
+		return "; it has no span definitions"
+	}
+	if len(ids) > 5 {
+		ids = append(ids[:5], "...")
+	}
+	return "; it has " + strings.Join(ids, ", ")
 }
 
 func (c *compiled) addFieldChecks() error {
@@ -343,7 +382,7 @@ func (c *compiled) checkItem(it Item) []Violation {
 		}
 	}
 	if reg := c.rule.reg; reg != nil {
-		reg.Check(v, c.rule.Registry.Strict, func(check, field, detail string) {
+		reg.Check(v, c.regOpts, func(check, field, detail string) {
 			out = append(out, violation(it, check, field, detail))
 		})
 	}

@@ -18,6 +18,12 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   formats in one run, and `-baseline FILE` to fail only for new problems.
   The repository is now a GitHub Action (`uses: eenchev/otel-swissknife`)
   that writes the result to the job summary. See docs/contracts-ci.md.
+- Contracts and Weaver registries: a `registry` rule can now check spans
+  against a span definition (`span: http.client.request`): the kind and
+  the required attributes. `recommended: true` also reports missing
+  recommended attributes. The registry loader reads span groups, span
+  types and span refinements, and the local dependencies of
+  `manifest.yaml` (or `registry_manifest.yaml`) with their `imports`.
 - Contracts: `include:` adds the rules of shared rule packs (contract
   files only). `contract check` now reads OTLP protobuf files, also
   length-prefixed and zstd files of the Collector file exporter (set

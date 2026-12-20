@@ -99,7 +99,7 @@ func TestLoadErrors(t *testing.T) {
 
 func issues(r *Registry, v *model.View, strict bool) []string {
 	var out []string
-	r.Check(v, strict, func(check, field, detail string) { out = append(out, check+" "+field+": "+detail) })
+	r.Check(v, Options{Strict: strict}, func(check, field, detail string) { out = append(out, check+" "+field+": "+detail) })
 	return out
 }
 
