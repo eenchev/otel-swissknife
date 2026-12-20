@@ -3,13 +3,13 @@
 // with a count. The checks run when you start them. Click a lens to see its
 // details. The metric cardinality is part of the Breakdown view.
 import { Fragment, type JSX } from "preact";
-import { useEffect, useRef } from "preact/hooks";
 
 import { api } from "../lib/api";
 import type { ArrowReport } from "../lib/arrowTypes";
 import { useFeatures } from "../lib/features";
 import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
+import { useActiveInView } from "../components/ui";
 import type { CheckReport, Signal } from "../lib/types";
 import { ArrowSizes } from "./arrowSizes";
 import { CaptureDiff } from "./captureDiff";
@@ -134,15 +134,6 @@ function useReports(signal: Signal, live: boolean, arrowOn: boolean): Reports {
   return { checks, clock, dups, pii, arrow };
 }
 
-/** showActive scrolls a sideways-scrolling row to center its active link. */
-export function showActive(row: HTMLElement | null): void {
-  const a = row?.querySelector<HTMLElement>("a.active");
-  if (!row || !a || row.scrollWidth <= row.clientWidth) {
-    return;
-  }
-  row.scrollLeft = a.offsetLeft - row.offsetLeft - (row.clientWidth - a.offsetWidth) / 2;
-}
-
 export function Insights(props: {
   signal: Signal;
   lens: string | null;
@@ -152,19 +143,14 @@ export function Insights(props: {
   const features = useFeatures();
   const lenses = lensesOf(useReports(signal, live, features.arrow), features.arrow);
   const cur = lenses.find((l) => l.key === props.lens)?.key ?? lenses[0]?.key ?? "checks";
-  const nav = useRef<HTMLElement>(null);
-  useEffect(() => {
-    // On phones the lenses are one row that scrolls sideways: show the
-    // chosen one.
-    showActive(nav.current);
-  }, [cur]);
+  const nav = useActiveInView(cur);
   return (
-    <div class="insights">
-      <nav class="lens-list" aria-label="Insights" ref={nav}>
+    <div class="stack">
+      <nav class="page-tabs lens-list" aria-label="Insights" ref={nav}>
         {lenses.map((l, i) => (
           <Fragment key={l.key}>
             {l.group !== lenses[i - 1]?.group && (
-              <span class="lens-group">{l.group === "run" ? "Run a check" : "Detectors"}</span>
+              <span class="tab-group">{l.group === "run" ? "Run a check" : "Detectors"}</span>
             )}
             <a
               href={`#/${signal}?tab=insights&lens=${l.key}`}
@@ -184,7 +170,7 @@ export function Insights(props: {
           </Fragment>
         ))}
       </nav>
-      <div class="lens-body">
+      <div>
         <LensBody lens={cur} signal={signal} live={live} />
       </div>
     </div>

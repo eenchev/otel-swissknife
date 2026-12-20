@@ -2,6 +2,7 @@
 // one flow. Each stage shows a summary; click it to edit the stage below.
 import type { JSX } from "preact";
 
+import { useActiveInView } from "../components/ui";
 import { api } from "../lib/api";
 import { usePoll } from "../lib/hooks";
 import type { ProcessorList } from "../lib/processors";
@@ -90,9 +91,10 @@ function useData(live: boolean): Data {
 export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
   const { stage, live } = props;
   const data = useData(live);
+  const nav = useActiveInView(stage);
   return (
     <div class="stack">
-      <nav class="pipeline-stages" aria-label="Pipeline stages">
+      <nav class="page-tabs pipeline-stages" aria-label="Pipeline stages" ref={nav}>
         {STAGES.map((s, i) => {
           const [text, bad] = summaryOf(s, data);
           return (
@@ -105,9 +107,7 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
               <a
                 key={s}
                 href={`#/pipeline?stage=${s}`}
-                class={
-                  (s === stage ? "stage on" : "stage") + (s === "simulate" ? " stage-sim" : "")
-                }
+                class={s === "simulate" ? "stage stage-sim" : "stage"}
                 aria-current={s === stage ? "page" : undefined}
               >
                 <b>{TITLES[s]}</b>

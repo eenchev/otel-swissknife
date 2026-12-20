@@ -3,7 +3,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { Select } from "../components/select";
-import { ErrorBanner } from "../components/ui";
+import { ErrorBanner, useActiveInView } from "../components/ui";
 import { api, message } from "../lib/api";
 import { fromCapture } from "../lib/compose";
 import { usePoll } from "../lib/hooks";
@@ -13,7 +13,7 @@ import { SEND_MODES, type SendMode, sendHref } from "../lib/sendMode";
 
 export function SendTabs({ signal, mode }: { signal: Signal; mode: SendMode }): JSX.Element {
   return (
-    <nav class="page-tabs" aria-label="Send">
+    <nav class="page-tabs" aria-label="Send" ref={useActiveInView(mode)}>
       {SEND_MODES.map(([k, l]) => (
         <a
           key={k}

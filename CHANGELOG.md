@@ -11,7 +11,9 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 ### What changed for you
 
 - A simpler UI. **Pipeline**, **Agents** and **Settings** are in the
-  **Configure** group of the sidebar. Pages with no signal show no signal
+  **Configure** group of the sidebar. The sidebar runs to the bottom of
+  the page. The second level of a page (Send, Insights lenses, Pipeline
+  stages) is always one row of tabs, which scrolls sideways on phones. Pages with no signal show no signal
   views. The tail-sampling settings and policies are in
   **Pipeline › Sampling**, and the backend limits form is in
   **Pipeline › Destinations**.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { lensesOf, showActive } from "./insights";
+import { showActive } from "../components/ui";
+import { lensesOf } from "./insights";
 import type { PIIReport } from "./pii";
 
 const none = { checks: null, clock: null, dups: null, pii: null, arrow: null };

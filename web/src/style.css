@@ -223,6 +223,14 @@ header.top .brand {
 .layout {
   display: flex;
   min-height: 100vh;
+  /* The sidebar column (background and border) runs to the bottom of a
+     long page. The sticky sidebar is only as high as the window. */
+  background: linear-gradient(
+    to right,
+    var(--surface-1) 187px,
+    var(--border) 187px 188px,
+    transparent 188px
+  );
 }
 .content {
   flex: 1;
@@ -263,8 +271,7 @@ header.top .brand {
   background: var(--surface-2);
   color: var(--text-primary);
 }
-.sidebar a.active,
-.lens-list a.active {
+.sidebar a.active {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 .sidebar a.active {
@@ -279,6 +286,9 @@ header.top .brand {
   display: none;
 }
 @media (max-width: 900px) {
+  .layout {
+    background: none;
+  }
   .menu-btn {
     display: inline-flex;
   }
@@ -323,79 +333,61 @@ header.top .brand {
   font-weight: 600;
   box-shadow: inset 0 -2px 0 var(--accent);
 }
-/* Insights: the lenses on the left, the chosen lens on the right. */
-.insights {
-  display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  gap: var(--sp-4);
-  align-items: start;
-}
-@media (max-width: 760px) {
-  /* minmax(0, …): the row of lenses scrolls and does not widen the page. */
-  .insights {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.lens-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.lens-list a {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--sp-2);
-  padding: 6px 10px;
-  border-radius: var(--radius);
-  color: var(--text-secondary);
-}
-.lens-list a:hover {
-  text-decoration: none;
-  background: var(--surface-2);
-}
-.lens-list a.active {
-  background: var(--surface-2);
-  color: var(--text-primary);
-  font-weight: 600;
-}
-.lens-group {
-  padding: var(--sp-3) 10px var(--sp-1);
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--text-muted);
-}
-.lens-group:first-child {
-  padding-top: 0;
-}
-/* Tabs of one page, such as Send: links in one row, the open one underlined. */
+/* Second-level navigation of a page (Send, Insights, Pipeline): one row
+   of tabs, the open tab underlined. A narrow screen scrolls the row. */
 .page-tabs {
   display: flex;
+  align-items: stretch;
   gap: var(--sp-1);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  scrollbar-width: thin;
 }
 .page-tabs a {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-3);
   color: var(--text-secondary);
   text-decoration: none;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
   white-space: nowrap;
+  transition: color var(--motion);
 }
 .page-tabs a:hover {
   color: var(--text-primary);
+  text-decoration: none;
 }
-.page-tabs a.on {
+.page-tabs a[aria-current="page"] {
   color: var(--text-primary);
   font-weight: 600;
   border-bottom-color: var(--accent);
 }
-.lens-list .count {
+/* A group of tabs starts with its name, after a thin line. */
+.page-tabs .tab-group {
+  flex: none;
+  align-self: center;
+  padding: 0 var(--sp-1) 0 var(--sp-3);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.page-tabs .tab-group:not(:first-child) {
+  margin-left: var(--sp-2);
+  border-left: 1px solid var(--border);
+}
+.page-tabs .tab-group:first-child {
+  padding-left: 0;
+}
+.page-tabs .count {
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   font-weight: 400;
 }
-.lens-list .count.found {
+.page-tabs .count.found {
   color: var(--warn);
 }
 
@@ -1941,45 +1933,26 @@ td.pick {
 }
 
 /* The Pipeline page: the stages as one flow, the chosen stage raised. */
-.pipeline-stages {
-  display: flex;
-  align-items: stretch;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-}
-.pipeline-stages .stage {
-  flex: 1 1 160px;
-  display: flex;
+.page-tabs .stage {
   flex-direction: column;
-  gap: 2px;
-  padding: var(--sp-3) var(--sp-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-1);
-  color: var(--text-primary);
-  text-decoration: none;
-  transition:
-    border-color var(--motion),
-    background var(--motion);
+  align-items: flex-start;
+  gap: 0;
 }
-.pipeline-stages .stage:hover {
-  border-color: var(--accent);
-}
-.pipeline-stages .stage.on {
-  border-color: var(--accent);
-  box-shadow: inset 0 2px 0 var(--accent);
+.page-tabs .stage b {
+  font-weight: inherit;
 }
 .pipeline-stages .hint.bad {
   color: var(--bad);
 }
 .stage-arrow {
+  flex: none;
   align-self: center;
   color: var(--text-muted);
 }
-/* The simulation is no part of the flow: a dashed tile, set apart. */
-.pipeline-stages .stage.stage-sim {
-  border-style: dashed;
-  margin-left: var(--sp-4);
+/* The simulation is no part of the flow: set apart by a thin line. */
+.page-tabs .stage.stage-sim {
+  margin-left: var(--sp-2);
+  border-left: 1px solid var(--border);
 }
 .sim-reasons {
   list-style: none;
@@ -2160,25 +2133,6 @@ tr.spacer td {
   header.top {
     position: static;
   }
-  .lens-list {
-    flex-direction: row;
-    overflow-x: auto;
-    gap: var(--sp-1);
-    padding-bottom: var(--sp-1);
-  }
-  .lens-list a {
-    flex: none;
-    white-space: nowrap;
-  }
-  .lens-list a.active {
-    box-shadow: inset 0 -2px 0 var(--accent);
-  }
-  .lens-group,
-  .lens-group:first-child {
-    flex: none;
-    align-self: center;
-    padding: 0 var(--sp-1) 0 var(--sp-2);
-  }
 }
 /* Data flow card: the hint fills the free space next to the title. */
 .map-head .hint {
@@ -2265,7 +2219,7 @@ tr.spacer td {
   input:not([type="checkbox"], [type="radio"]),
   a.btn,
   .sidebar a,
-  .lens-list a,
+  .page-tabs a,
   .signal-chips a,
   header.top .brand {
     min-height: 40px;
@@ -2275,8 +2229,7 @@ tr.spacer td {
     align-items: center;
   }
   .signal-chips a,
-  .sidebar a,
-  .lens-list a {
+  .sidebar a {
     display: inline-flex;
     align-items: center;
   }
@@ -2366,17 +2319,6 @@ tr.spacer td {
 /* Phones: no half-empty rows and no odd wraps. */
 @media (max-width: 600px) {
   /* The pipeline stages in two columns, with no arrows. */
-  .pipeline-stages {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .stage-arrow {
-    display: none;
-  }
-  .pipeline-stages .stage.stage-sim {
-    grid-column: 1 / -1;
-    margin-left: 0;
-  }
   /* The last tile of an odd count fills its row. */
   .tiles > .tile:last-child:nth-child(odd) {
     grid-column: 1 / -1;
