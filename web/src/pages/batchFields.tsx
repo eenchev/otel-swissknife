@@ -43,7 +43,7 @@ export function BatchFields(props: {
         batch requests (send several requests as one)
       </Check>
       {b.enabled && (
-        <div class="form-grid" style={{ marginTop: "8px" }}>
+        <div class="form-grid mt-2">
           <label class="field">
             Max items
             <input
@@ -75,7 +75,7 @@ export function BatchFields(props: {
               }}
             />
           </label>
-          <div class="hint" style={{ gridColumn: "1 / -1" }}>
+          <div class="hint span-all">
             A batch goes when it has max items or max size, or after the timeout. Limits: 1 to
             1000000 items, 1KiB to 64MiB, 1ms to 1m. In primary mode, clients wait up to the timeout
             and get the answer to the whole batch.

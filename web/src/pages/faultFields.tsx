@@ -118,7 +118,7 @@ export function FaultFields(props: {
         <Num label="Partial success (% of sends)" k="partial_percent" {...c} />
         <Num label="Items rejected per partial" k="partial_rejected" {...c} />
       </div>
-      <div class="inline" style={{ marginTop: "8px" }}>
+      <div class="inline mt-2">
         <Check
           checked={!!f.disabled}
           onChange={(disabled) => {

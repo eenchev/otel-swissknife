@@ -95,12 +95,8 @@ export function LimitsForm(): JSX.Element {
         Set the limits of your backend. The Checks lens of Insights shows data over a limit as
         “limit”. Empty turns a limit off.
       </div>
-      {msg && (
-        <div class={`banner ${msg.error ? "error" : ""}`} style={{ marginTop: "10px" }}>
-          {msg.text}
-        </div>
-      )}
-      <div class="inline" style={{ marginTop: "12px" }}>
+      {msg && <div class={`banner mt-3 ${msg.error ? "error" : ""}`}>{msg.text}</div>}
+      <div class="inline mt-3">
         <button class="primary" onClick={() => void save()}>
           Apply
         </button>

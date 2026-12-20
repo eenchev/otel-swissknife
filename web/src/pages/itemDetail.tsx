@@ -362,7 +362,7 @@ export function ItemDetail(props: {
         {ownRow(r) ? (
           <ItemTitle name={r.name || "(no name)"} copy={r.signal === "logs"} />
         ) : (
-          <h2 style={{ wordBreak: "break-all" }}>{r.name || "(no name)"}</h2>
+          <h2 class="break-all">{r.name || "(no name)"}</h2>
         )}
         <div class="inline">
           <Seg options={viewsOf(r, counts)} value={view} onChange={setView} />
@@ -384,7 +384,7 @@ export function ItemDetail(props: {
         </div>
       </div>
       {view === "json" && (
-        <div style={{ marginTop: "10px" }}>
+        <div class="mt-3">
           <Code lang="json" text={JSON.stringify(r, null, 2)} />
         </div>
       )}

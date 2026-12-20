@@ -230,7 +230,7 @@ function AdvancedFields(props: {
   return (
     <details class="advanced" open={advancedSet(f)}>
       <summary>Advanced: namespace, resource and scope keys, histogram, split dimensions</summary>
-      <div class="stack" style={{ marginTop: "var(--sp-2)" }}>
+      <div class="stack mt-2">
         <div class="form-grid">
           <Field
             label="Namespace"
@@ -355,7 +355,7 @@ export function SpanMetrics(): JSX.Element {
           />
           <SettingsFields f={form} set={set} />
         </div>
-        <div class="inline" style={{ marginTop: "12px" }}>
+        <div class="inline mt-3">
           <button class="primary" disabled={!valid} onClick={() => void run()}>
             Preview
           </button>

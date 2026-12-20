@@ -146,17 +146,17 @@ export function SendOptionsCard(props: {
   };
   return (
     <div class="card">
-      {props.head && <div style={{ marginBottom: "12px" }}>{props.head}</div>}
+      {props.head && <div class="mb-3">{props.head}</div>}
       <Route o={o} set={set} dests={props.dests} repeat={props.repeat ?? true} />
       {o.route === "direct" && (
-        <div class="hint" style={{ marginTop: "8px" }}>
+        <div class="hint mt-2">
           Only destinations of the config file, and black holes.
           <Help doc="resend-and-composer.md">
             To send to another endpoint, add it to the config file and reload.
           </Help>
         </div>
       )}
-      <div class="inline" style={{ marginTop: "12px" }}>
+      <div class="inline mt-3">
         <Check
           checked={o.shiftToNow}
           onChange={(shiftToNow) => {

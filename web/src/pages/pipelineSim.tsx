@@ -349,11 +349,7 @@ export function PipelineSim(): JSX.Element {
             </>
           }
         />
-        {err && (
-          <div class="banner error" style={{ marginTop: "10px" }}>
-            {err}
-          </div>
-        )}
+        {err && <div class="banner error mt-3">{err}</div>}
       </div>
       {res && <Results res={res} d={det} />}
     </div>

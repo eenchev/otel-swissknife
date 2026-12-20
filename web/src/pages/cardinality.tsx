@@ -112,7 +112,7 @@ function MetricDetail(props: { name: string; live: boolean }): JSX.Element {
         <thead>
           <tr>
             <th>Attribute</th>
-            <th style={{ width: "160px" }}>Distinct values</th>
+            <th class="w-160">Distinct values</th>
             <th>Top values (data points)</th>
           </tr>
         </thead>

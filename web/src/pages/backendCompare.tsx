@@ -179,7 +179,7 @@ export function BackendCompare({ signal }: { signal: Signal }): JSX.Element {
             {numField("Items per request (max 1,000)", batch, setBatch)}
           </div>
         </div>
-        <div class="inline" style={{ marginTop: "12px" }}>
+        <div class="inline mt-3">
           <button class="primary" disabled={busy || chosen.length < 2} onClick={() => void run()}>
             {busy ? "Sending…" : "Compare backends"}
           </button>

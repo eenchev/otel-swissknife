@@ -2922,5 +2922,89 @@ ul.violations {
   padding: 0 var(--sp-4) var(--sp-3);
 }
 .pad {
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
+}
+/* Spacing and layout helpers on the 4/8 px scale (--sp-*), for the places
+   that need one rule more than their component class gives. */
+.mt-1 {
+  margin-top: var(--sp-1);
+}
+.mt-2 {
+  margin-top: var(--sp-2);
+}
+.mt-3 {
+  margin-top: var(--sp-3);
+}
+.mr-2 {
+  margin-right: var(--sp-2);
+}
+.mb-2 {
+  margin-bottom: var(--sp-2);
+}
+.mb-3 {
+  margin-bottom: var(--sp-3);
+}
+.m-0 {
+  margin: 0;
+}
+.pad-wide {
+  padding: var(--sp-2) var(--sp-4);
+}
+.pad-top {
+  padding: var(--sp-2) var(--sp-3) 0;
+}
+.span-2 {
+  grid-column: span 2;
+}
+.span-all {
+  grid-column: 1 / -1;
+}
+.grow {
+  flex: 1 1 160px;
+  min-width: 120px;
+}
+.grow-wide {
+  flex: 1 1 340px;
+}
+.text-bad {
+  color: var(--bad);
+}
+.break-word {
+  word-break: break-word;
+}
+.break-normal {
+  word-break: normal;
+}
+.break-all {
+  word-break: break-all;
+}
+.w-60 {
+  width: 60px;
+}
+.w-90 {
+  width: 90px;
+}
+.w-160 {
+  width: 160px;
+}
+.w-300 {
+  width: 300px;
+}
+.scroll-140,
+.scroll-420,
+.scroll-480 {
+  overflow: auto;
+}
+.scroll-140 {
+  max-height: 140px;
+}
+.scroll-420 {
+  max-height: 420px;
+}
+.scroll-480 {
+  max-height: 480px;
+}
+.plain-link {
+  color: inherit;
+  text-decoration: none;
 }

@@ -116,7 +116,7 @@ function CheckLine({ signal, text }: { signal: Signal; text: string }): JSX.Elem
 
 function EditorFooter(): JSX.Element {
   return (
-    <div class="hint" style={{ marginTop: "6px" }}>
+    <div class="hint mt-2">
       OTLP/JSON (hex trace/span ids). Placeholders:{" "}
       {"{{now}}, {{now-5s}}, {{trace_id}}, {{span_id}}, {{span_id:name}}, {{seq}}"}.
     </div>
@@ -211,7 +211,7 @@ function SendRow(props: {
   send: () => void;
 }): JSX.Element {
   return (
-    <div class="inline" style={{ marginTop: "12px" }}>
+    <div class="inline mt-3">
       <button class="primary" disabled={props.busy || props.noTarget} onClick={props.send}>
         {props.busy ? "Sending…" : "Send"}
       </button>

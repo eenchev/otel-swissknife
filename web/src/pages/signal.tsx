@@ -112,7 +112,7 @@ function Tiles({ signal, d }: { signal: Signal; d: SignalDetail }): JSX.Element 
       <Tile label="rejected" value={fmtNum(d.rejected)} sub="requests not decoded" />
       <div class="tile">
         <div class="label">by transport</div>
-        <div class="sub" style={{ marginTop: "4px" }}>
+        <div class="sub mt-1">
           {transports.map(([k, v]) => (
             <div key={k}>
               {k}: <b>{fmtNum(v)}</b>
@@ -176,10 +176,8 @@ function TopTable({
                   <div class="bar" style={{ width: String((r.count / max) * 100) + "%" }} />
                   <span>{r.key}</span>
                 </td>
-                <td class="num" style={{ width: "90px" }}>
-                  {fmtNum(r.count)}
-                </td>
-                <td class="num hint" style={{ width: "60px" }}>
+                <td class="num w-90">{fmtNum(r.count)}</td>
+                <td class="num hint w-60">
                   {total ? ((r.count / total) * 100).toFixed(1) + "%" : ""}
                 </td>
               </tr>
@@ -248,11 +246,7 @@ function AttrTable({
       {rows.length === 0 ? (
         <div class="empty">No data yet.</div>
       ) : (
-        <div
-          class="table-wrap"
-          style={{ maxHeight: "420px", overflow: "auto" }}
-          {...scrollRegion(title)}
-        >
+        <div class="table-wrap scroll-420" {...scrollRegion(title)}>
           <table>
             <thead>
               <tr>
@@ -271,7 +265,7 @@ function AttrTable({
                   <td class="num">{fmtNum(r.count)}</td>
                   <td class="small">
                     {r.values.slice(0, 6).map((v) => (
-                      <code key={v.key} style={{ marginRight: "8px" }}>
+                      <code key={v.key} class="mr-2">
                         {v.key}
                       </code>
                     ))}
