@@ -43,3 +43,23 @@ func TestPayloadEncodesOnce(t *testing.T) {
 		t.Error("Dispatch did not set the shared encoding")
 	}
 }
+
+func TestPayloadDecodesOnce(t *testing.T) {
+	msg := testutil.Gauge("svc", "cpu", 2)
+	raw, _ := proto.Marshal(msg)
+	p := &Payload{Signal: model.Metrics, Raw: raw, enc: &encoding{}}
+	a, b := p.message(), p.message()
+	if a != b || !proto.Equal(a, msg) {
+		t.Errorf("decoded %v", a)
+	}
+	if m := (&Payload{Signal: model.Metrics, Raw: raw}).message(); !proto.Equal(m, msg) {
+		t.Error("no shared decode")
+	}
+	bad := &Payload{Signal: model.Metrics, Raw: []byte{0xff}}
+	if model.CountItems(bad.message()) != 0 {
+		t.Error("bad bytes")
+	}
+	if p.size() != len(raw) {
+		t.Error("size")
+	}
+}

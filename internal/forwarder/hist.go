@@ -128,5 +128,5 @@ func (p *Payload) size() int {
 			return len(b)
 		}
 	}
-	return proto.Size(p.Msg)
+	return proto.Size(p.message())
 }

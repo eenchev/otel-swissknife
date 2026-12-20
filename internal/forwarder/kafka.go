@@ -84,7 +84,7 @@ func (k *kafkaSender) close() error {
 
 func (k *kafkaSender) encode(p *Payload) ([]byte, error) {
 	if k.cfg.Kafka.Encoding == config.EncodingJSON {
-		return kafkaotlp.Encode(config.EncodingJSON, p.Msg)
+		return kafkaotlp.Encode(config.EncodingJSON, p.message())
 	}
 	return p.protobuf()
 }

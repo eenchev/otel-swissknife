@@ -289,7 +289,7 @@ func (h *httpSender) request(ctx context.Context, p *Payload) (*http.Request, er
 	switch h.cfg.Protocol {
 	case "http/json":
 		ctype = "application/json"
-		body, err = otlpjson.Marshal(p.Msg)
+		body, err = otlpjson.Marshal(p.message())
 	default:
 		body, err = p.protobuf()
 	}

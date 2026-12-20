@@ -30,23 +30,28 @@ func (p *Pipeline) SetSampling(cfg config.Sampling) error {
 // Sampler returns the live sampler (nil before SetSampling).
 func (p *Pipeline) Sampler() *sampling.Sampler { return p.sampler.Load() }
 
-// sample runs the sampler on forwarded traces. A nil message means that
-// nothing goes out now.
-func (p *Pipeline) sample(
-	sig model.Signal, msg proto.Message, raw []byte, req *flow.Request,
-) (out proto.Message, outRaw []byte) {
+// sample runs the sampler on forwarded traces. nil means that nothing
+// goes out now.
+func (p *Pipeline) sample(in *forwarder.Payload) *forwarder.Payload {
 	s := p.sampler.Load()
-	tr, ok := msg.(*coltracepb.ExportTraceServiceRequest)
-	if sig != model.Traces || !ok || !s.Active() {
-		return msg, raw
+	if in.Signal != model.Traces || !s.Active() {
+		return in
+	}
+	tr, ok := in.Msg.(*coltracepb.ExportTraceServiceRequest)
+	if !ok {
+		tr = &coltracepb.ExportTraceServiceRequest{}
+		if err := proto.Unmarshal(in.Raw, tr); err != nil {
+			return in
+		}
 	}
 	kept := s.Process(tr)
 	n := model.CountItems(kept)
-	req.Forwarded = &n
+	in.Request.Forwarded = &n
 	if kept == nil {
-		return nil, nil
+		return nil
 	}
-	return kept, nil
+	in.Msg, in.Raw, in.Items = kept, nil, n
+	return in
 }
 
 // sendSampled forwards the traces that the tail sampler keeps, as a new

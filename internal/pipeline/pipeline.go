@@ -118,21 +118,19 @@ func (p *Pipeline) Handle(
 ) (req *flow.Request, reply <-chan forwarder.Outcome) {
 	req = flow.NewRequest(sig, meta.Transport, meta.Peer, meta.UserAgent, meta.Size, model.CountItems(msg))
 	req.Headers = flow.Redact(meta.Headers)
-	fwdMsg, fwdRaw := msg, raw
+	fwd := &forwarder.Payload{Signal: sig, Msg: msg, Raw: raw, Headers: meta.Headers, Items: req.Items, Request: req}
 	if !meta.SelfTelemetry {
-		fwdMsg, fwdRaw = p.process(sig, msg, raw, req)
-		if fwdMsg != nil {
-			fwdMsg, fwdRaw = p.sample(sig, fwdMsg, fwdRaw, req)
+		fwd = p.process(fwd)
+		if fwd != nil {
+			fwd = p.sample(fwd)
 		}
 	}
 	p.Requests[sig].Add(req)
 	switch {
 	case meta.SelfTelemetry:
 		meta.NoCapture = true
-	case fwdMsg != nil:
-		reply = p.Forward.Dispatch(&forwarder.Payload{
-			Signal: sig, Msg: fwdMsg, Raw: fwdRaw, Headers: meta.Headers, Items: model.CountItems(fwdMsg), Request: req,
-		})
+	case fwd != nil:
+		reply = p.Forward.Dispatch(fwd)
 	}
 	p.closeMu.RLock()
 	defer p.closeMu.RUnlock()
@@ -178,22 +176,25 @@ func (p *Pipeline) Limits() config.Limits { return p.Checks.Limits() }
 func (p *Pipeline) Processors() *transform.Chain { return p.procs.Load() }
 
 // process runs the chain on what is forwarded; stats and captures keep
-// seeing the request as received. A nil message means nothing is left.
-func (p *Pipeline) process(
-	sig model.Signal, msg proto.Message, raw []byte, req *flow.Request,
-) (out proto.Message, outRaw []byte) {
+// seeing the request as received. nil means nothing is left. The result
+// has only its protobuf bytes: the forwarder decodes them only for a
+// destination that needs the message.
+func (p *Pipeline) process(in *forwarder.Payload) *forwarder.Payload {
 	ch := p.procs.Load()
-	if !ch.Active(sig) {
-		return msg, raw
+	if !ch.Active(in.Signal) {
+		return in
 	}
-	out, outRaw, err := ch.Apply(sig, msg, raw)
+	raw, n, err := ch.ApplyRaw(in.Signal, in.Msg, in.Raw)
 	if err != nil {
-		slog.Warn("processors failed, forwarding the request unchanged", "signal", sig, "err", err)
-		return msg, raw
+		slog.Warn("processors failed, forwarding the request unchanged", "signal", in.Signal, "err", err)
+		return in
 	}
-	n := model.CountItems(out)
-	req.Forwarded = &n
-	return out, outRaw
+	in.Request.Forwarded = &n
+	if n == 0 {
+		return nil
+	}
+	in.Msg, in.Raw, in.Items = nil, raw, n
+	return in
 }
 
 // Rejected counts a request that the proxy refused, with the reason (see

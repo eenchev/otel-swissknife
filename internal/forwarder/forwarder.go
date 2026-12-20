@@ -30,7 +30,9 @@ const MarkerHeader = "x-otel-swissknife-resend"
 // Payload is one received request to forward.
 type Payload struct {
 	Signal model.Signal
-	Msg    proto.Message
+	// Msg is the request. It can be nil when Raw is set: the forwarder
+	// then decodes Raw once, only for a destination that needs it.
+	Msg proto.Message
 	// Raw is the protobuf encoding exactly as received (nil when the
 	// request came in as JSON). Sent as-is to protobuf destinations.
 	Raw []byte
@@ -41,14 +43,16 @@ type Payload struct {
 	// members are the payloads merged into this batch (nil when the
 	// destination does not batch).
 	members []*Payload
-	// enc is the protobuf encoding of a payload without Raw, made once
-	// for all destinations (nil outside Dispatch).
+	// enc is the protobuf encoding of a payload without Raw, or the
+	// decoded Raw of a payload without Msg, made once for all
+	// destinations (nil outside Dispatch).
 	enc *encoding
 }
 
 type encoding struct {
 	once sync.Once
 	b    []byte
+	msg  proto.Message
 	err  error
 }
 
@@ -62,6 +66,26 @@ func (p *Payload) protobuf() ([]byte, error) {
 	}
 	p.enc.once.Do(func() { p.enc.b, p.enc.err = proto.Marshal(p.Msg) })
 	return p.enc.b, p.enc.err
+}
+
+// message returns Msg, or Raw decoded once. A Raw that does not decode
+// gives an empty request.
+func (p *Payload) message() proto.Message {
+	if p.Msg != nil {
+		return p.Msg
+	}
+	decode := func() proto.Message {
+		m := model.NewRequest(p.Signal)
+		if err := proto.Unmarshal(p.Raw, m); err != nil {
+			return model.NewRequest(p.Signal)
+		}
+		return m
+	}
+	if p.enc == nil {
+		return decode()
+	}
+	p.enc.once.Do(func() { p.enc.msg = decode() })
+	return p.enc.msg
 }
 
 // setResult records res on the payload's request, or on the request of
@@ -670,7 +694,7 @@ func (m *Manager) Dispatch(p *Payload) <-chan Outcome {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	var reply chan Outcome
-	if p.Raw == nil && p.enc == nil {
+	if (p.Raw == nil || p.Msg == nil) && p.enc == nil {
 		p.enc = &encoding{}
 	}
 	names := append([]string(nil), m.order...)

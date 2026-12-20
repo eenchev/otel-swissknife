@@ -147,7 +147,7 @@ func merge(jobs []*job) *Payload {
 	n := 0
 	for _, j := range jobs {
 		p.members = append(p.members, j.p)
-		model.Merge(p.Msg, j.p.Msg)
+		model.Merge(p.Msg, j.p.message())
 		p.Items += j.p.Items
 		join = join && (j.p.Raw != nil || j.p.enc != nil)
 		n += j.p.size()
