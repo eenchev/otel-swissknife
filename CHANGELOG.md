@@ -42,6 +42,10 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `GET /api/v1/requests/{signal}?status=…&limit=N` now gives the newest N records
   with that answer (before, it filtered only the newest N records).
 
+- Self-metrics: the group `destination_histograms` now turns the destination
+  histograms on and off at once, from the UI or the API. Before, it needed
+  `destination_stats.histograms: true` at startup. **Reload from file** now
+  applies `destination_stats.histograms` too.
 - Collector lint: a field schema of about 240 core and contrib components
   (Collector 0.167.0) finds unknown keys (with "did you mean"), wrong value
   types, bad durations and values out of the permitted list, at their

@@ -20,7 +20,7 @@ self_metrics:
     destination_histograms: true   # also put them in the self-metrics (/metrics and OTLP)
 ```
 
-The group `destination_histograms` has no effect if `histograms` is `false`. See [Self-metrics](self-metrics.md). The proxy reads these settings when it starts. When you add or edit a destination, its histograms start empty.
+The group `destination_histograms` also turns on the histograms, also when `histograms` is `false`. See [Self-metrics](self-metrics.md). A change of the group in the UI or the API applies at once. **Reload from file** applies `histograms` at once. When you add or edit a destination, its histograms start empty. When you turn the histograms off, the proxy deletes their values.
 
 ## The UI
 
