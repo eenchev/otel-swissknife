@@ -427,17 +427,20 @@ func (s *Server) requests(r *http.Request) (requestsAnswer, error) {
 	if err != nil {
 		return requestsAnswer{}, err
 	}
-	reqs := s.P.Requests[sig].Recent(intParam(r, "limit", 100))
-	if st := r.URL.Query().Get("status"); st != "" {
-		filtered := reqs[:0]
-		for _, q := range reqs {
-			if q.Overall() == st {
-				filtered = append(filtered, q)
-			}
-		}
-		reqs = filtered
+	limit := intParam(r, "limit", 100)
+	st := r.URL.Query().Get("status")
+	if st == "" {
+		return requestsAnswer{Requests: s.P.Requests[sig].Recent(limit)}, nil
 	}
-	return requestsAnswer{Requests: reqs}, nil
+	// The status filter looks at all records, then keeps the newest limit.
+	reqs := s.P.Requests[sig].Recent(0)
+	filtered := reqs[:0]
+	for _, q := range reqs {
+		if q.Overall() == st && (limit <= 0 || len(filtered) < limit) {
+			filtered = append(filtered, q)
+		}
+	}
+	return requestsAnswer{Requests: filtered}, nil
 }
 
 func (s *Server) clearRequests(r *http.Request) (okAnswer, error) {

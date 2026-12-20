@@ -177,3 +177,29 @@ func TestComposeCustomSteps(t *testing.T) {
 		t.Errorf("backend items %d", n)
 	}
 }
+
+// The status filter of the request records keeps the newest limit records
+// with that status.
+func TestRequestsStatusLimit(t *testing.T) {
+	proxy := start(t, "async")
+	for range 3 {
+		if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	base := proxy.api.URL + "/api/v1/requests/traces"
+	var reqs struct{ Requests []*flow.Request }
+	// No destinations: the records have no answers ("none").
+	eventually(t, "3 records", func() bool {
+		getJSON(t, base+"?status=none", &reqs)
+		return len(reqs.Requests) == 3
+	})
+	getJSON(t, base+"?status=none&limit=2", &reqs)
+	if len(reqs.Requests) != 2 || reqs.Requests[0].ID < reqs.Requests[1].ID {
+		t.Errorf("none, limit 2: %d", len(reqs.Requests))
+	}
+	getJSON(t, base+"?status=error&limit=2", &reqs)
+	if len(reqs.Requests) != 0 {
+		t.Errorf("error: %d", len(reqs.Requests))
+	}
+}

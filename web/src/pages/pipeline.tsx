@@ -5,7 +5,7 @@ import type { JSX } from "preact";
 import { api } from "../lib/api";
 import { usePoll } from "../lib/hooks";
 import type { ProcessorList } from "../lib/processors";
-import type { ForwardSampling } from "../lib/samplingTypes";
+import type { ForwardSampling as FS } from "../lib/samplingTypes";
 import type { DestStatus, ReceiverStatus } from "../lib/types";
 import { Destinations } from "./destinations";
 import { ForwardSampling } from "./forwardSampling";
@@ -20,7 +20,7 @@ export { STAGES, type Stage, stageOf } from "./pipelineStages";
 export interface Data {
   receivers?: ReceiverStatus[];
   processors?: ProcessorList;
-  sampling?: ForwardSampling;
+  sampling?: FS;
   destinations?: DestStatus[];
 }
 
@@ -77,7 +77,7 @@ export function summaryOf(stage: Stage, d: Data): [string, boolean] {
 function useData(live: boolean): Data {
   const [r] = usePoll(() => api<{ receivers: ReceiverStatus[] }>("/receivers"), [], 5000, live);
   const [p] = usePoll(() => api<ProcessorList>("/processors"), [], 5000, live);
-  const [s] = usePoll(() => api<ForwardSampling>("/sampling"), [], 5000, live);
+  const [s] = usePoll(() => api<FS>("/sampling"), [], 5000, live);
   const [d] = usePoll(() => api<{ destinations: DestStatus[] }>("/destinations"), [], 5000, live);
   return {
     receivers: r?.receivers,
@@ -86,7 +86,6 @@ function useData(live: boolean): Data {
     destinations: d?.destinations,
   };
 }
-
 
 export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
   const { stage, live } = props;

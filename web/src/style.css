@@ -2142,6 +2142,12 @@ tr.spacer td {
   .lens-list a.active {
     box-shadow: inset 0 -2px 0 var(--accent);
   }
+  .lens-group,
+  .lens-group:first-child {
+    flex: none;
+    align-self: center;
+    padding: 0 var(--sp-1) 0 var(--sp-2);
+  }
 }
 /* Data flow card: the hint fills the free space next to the title. */
 .map-head .hint {

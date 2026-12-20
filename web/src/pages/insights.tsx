@@ -164,9 +164,7 @@ export function Insights(props: {
         {lenses.map((l, i) => (
           <Fragment key={l.key}>
             {l.group !== lenses[i - 1]?.group && (
-              <span class="lens-group">
-                {l.group === "run" ? "Run a check" : "Detectors"}
-              </span>
+              <span class="lens-group">{l.group === "run" ? "Run a check" : "Detectors"}</span>
             )}
             <a
               href={`#/${signal}?tab=insights&lens=${l.key}`}

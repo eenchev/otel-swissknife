@@ -26,7 +26,15 @@ describe("lensesOf", () => {
     ]);
     expect(l[0]?.count).toBe(2);
     expect(l[2]?.count).toBeNull();
-    expect(l.map((x) => x.group)).toEqual(["detect", "detect", "detect", "detect", "run", "run", "run"]);
+    expect(l.map((x) => x.group)).toEqual([
+      "detect",
+      "detect",
+      "detect",
+      "detect",
+      "run",
+      "run",
+      "run",
+    ]);
     expect(l.find((x) => x.key === "diff")?.label).toBe("Capture diff");
     expect(l.find((x) => x.key === "backends")?.label).toBe("Compare backends");
   });

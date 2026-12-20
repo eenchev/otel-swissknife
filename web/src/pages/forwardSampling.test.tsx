@@ -47,7 +47,10 @@ describe("ForwardSampling", () => {
   });
 
   it("opens the simulation with the draft", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({})))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({})))),
+    );
     render(<ForwardSampling />);
     await screen.findByText("off");
     fireEvent.input(screen.getByLabelText(/Head sampling/), { target: { value: "50" } });

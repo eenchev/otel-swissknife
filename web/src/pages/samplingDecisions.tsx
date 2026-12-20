@@ -33,7 +33,7 @@ function Summary({ rep }: { rep: SamplingReport }): JSX.Element {
     <div class="card flush">
       <div class="head">
         <h2>
-          Kept {fmtNum(rep.sampled_traces)} of {fmtNum(rep.traces)} traces (
+          Tail sampling: kept {fmtNum(rep.sampled_traces)} of {fmtNum(rep.traces)} traces (
           {pct(rep.sampled_traces, rep.traces)}) · {fmtNum(rep.sampled_spans)} of{" "}
           {fmtNum(rep.spans)} spans ({pct(rep.sampled_spans, rep.spans)})
         </h2>

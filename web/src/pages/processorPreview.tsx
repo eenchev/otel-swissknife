@@ -1,14 +1,10 @@
-// Test a draft chain on captured items before applying it.
+// The item changes of a simulation: what the draft transforms and filters
+// do to each captured item.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
 
-import { ErrorBanner, Pill } from "../components/ui";
-import { api, message } from "../lib/api";
-import { usePoll } from "../lib/hooks";
-import type { PreviewItem, PreviewResult, Processor } from "../lib/processors";
-import { attrChanges, changed, clean, summary } from "../lib/processors";
-import { SIGNALS, SIGNAL_TITLES, type CaptureInfo, type Signal } from "../lib/types";
-import { Select } from "../components/select";
+import { Pill } from "../components/ui";
+import type { PreviewItem } from "../lib/processors";
+import { attrChanges, changed, summary } from "../lib/processors";
 
 function itemName(it: PreviewItem["before"]): string {
   const n = it.item.name ?? it.item.body ?? "";
@@ -79,42 +75,6 @@ function Row({ it }: { it: PreviewItem }): JSX.Element {
   );
 }
 
-function Controls(props: {
-  signal: Signal;
-  setSignal: (s: Signal) => void;
-  capture: string;
-  setCapture: (c: string) => void;
-  run: () => void;
-}): JSX.Element {
-  const [caps] = usePoll(() => api<{ captures: CaptureInfo[] }>("/captures"), [], 0, false);
-  const mine = (caps?.captures ?? []).filter((c) => c.signal === props.signal && !c.tail);
-  return (
-    <div class="head">
-      <h2>Test on captured items</h2>
-      <span class="inline">
-        <Select
-          aria-label="Signal"
-          value={props.signal}
-          options={SIGNALS.map((s) => ({ value: s, label: SIGNAL_TITLES[s] }))}
-          onChange={(v) => {
-            props.setSignal(v as Signal);
-          }}
-        />
-        <Select
-          aria-label="Capture"
-          value={props.capture}
-          options={[
-            { value: "", label: "Live tail" },
-            ...mine.map((c) => ({ value: c.id, label: c.name })),
-          ]}
-          onChange={props.setCapture}
-        />
-        <button onClick={props.run}>Run the draft</button>
-      </span>
-    </div>
-  );
-}
-
 function Summary({ items }: { items: PreviewItem[] }): JSX.Element {
   const s = summary(items);
   return (
@@ -131,54 +91,28 @@ function Summary({ items }: { items: PreviewItem[] }): JSX.Element {
   );
 }
 
-export function Preview({ draft }: { draft: Processor[] }): JSX.Element {
-  const [signal, setSignal] = useState<Signal>("traces");
-  const [capture, setCapture] = useState("");
-  const [res, setRes] = useState<PreviewResult | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const run = async (): Promise<void> => {
-    try {
-      const body = {
-        signal,
-        capture,
-        limit: 50,
-        processors: clean(draft).filter((p) => p.signal === signal),
-      };
-      setRes(await api<PreviewResult>("/processors/preview", { method: "POST", body }));
-      setErr(null);
-    } catch (e) {
-      setErr(message(e));
-    }
-  };
+export function ItemChanges({ items }: { items: PreviewItem[] }): JSX.Element {
+  if (items.length === 0) {
+    return <div class="empty">No captured items for this signal.</div>;
+  }
   return (
-    <div class="card flush">
-      <Controls
-        signal={signal}
-        setSignal={setSignal}
-        capture={capture}
-        setCapture={setCapture}
-        run={() => void run()}
-      />
-      <ErrorBanner text={err} />
-      {res?.items.length === 0 && <div class="empty">No captured items for this signal.</div>}
-      {res?.items.length ? <Summary items={res.items} /> : null}
-      {res?.items.length ? (
-        <table>
-          <thead>
-            <tr>
-              <th class="num">#</th>
-              <th>Item</th>
-              <th>Result</th>
-              <th>Attribute changes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {res.items.map((it) => (
-              <Row key={it.seq} it={it} />
-            ))}
-          </tbody>
-        </table>
-      ) : null}
-    </div>
+    <>
+      <Summary items={items} />
+      <table>
+        <thead>
+          <tr>
+            <th class="num">#</th>
+            <th>Item</th>
+            <th>Result</th>
+            <th>Attribute changes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((it) => (
+            <Row key={it.seq} it={it} />
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }

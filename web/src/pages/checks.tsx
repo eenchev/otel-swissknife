@@ -6,7 +6,6 @@ import { api } from "../lib/api";
 import { ago, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { CheckIssue, CheckReport, Signal } from "../lib/types";
-import { LimitsForm } from "./limitsForm";
 
 const RULES: Record<string, string> = {
   missing_service_name: "missing service.name",
@@ -64,13 +63,17 @@ export function Checks(props: { signal: Signal; live: boolean }): JSX.Element {
   };
   return (
     <div class="stack">
-      <LimitsForm />
       <div class="card flush">
         <div class="head">
           <h2>
             Schema, semantic-convention & limit checks · {fmtNum(rep.checked)} items checked
             {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} more not listed`}
           </h2>
+          <div class="head-tools">
+            <a class="hint" href="#/pipeline?stage=destinations">
+              Set the backend limits
+            </a>
+          </div>
           <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
         </div>
         {rep.issues.length === 0 ? (

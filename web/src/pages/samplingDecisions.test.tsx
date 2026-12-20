@@ -37,7 +37,7 @@ const report: SamplingReport = {
 describe("SamplingDecisions", () => {
   it("shows the policies and filters the traces", () => {
     render(<SamplingDecisions rep={report} />);
-    expect(screen.getByText(/Kept 1 of 2 traces/)).toBeTruthy();
+    expect(screen.getByText(/kept 1 of 2 traces/)).toBeTruthy();
     expect(screen.getByText("policy limit is not simulated")).toBeTruthy();
     expect(screen.getByText("GET /pay")).toBeTruthy();
     expect(screen.getByText("no root span in the capture")).toBeTruthy();

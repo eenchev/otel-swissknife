@@ -56,14 +56,7 @@ describe("Sidebar", () => {
 
   it("shows the views of the signal", () => {
     render(
-      <Sidebar
-        page="logs"
-        tab=""
-        signal="logs"
-        features={ALL_ON}
-        open
-        onPick={() => undefined}
-      />,
+      <Sidebar page="logs" tab="" signal="logs" features={ALL_ON} open onPick={() => undefined} />,
     );
     expect(screen.getByText("Items")).toBeTruthy();
     expect(screen.queryByText("Span metrics")).toBeNull();
