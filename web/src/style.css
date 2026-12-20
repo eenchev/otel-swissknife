@@ -5,6 +5,8 @@
   --surface-1: #ffffff;
   --surface-2: #f0f0ee;
   --border: #e2e2df;
+  /* The border of a plain button: stronger than the panel borders. */
+  --border-strong: #c4c4bf;
   --text-primary: #191919;
   --text-secondary: #5c5c5c;
   --text-muted: #686868;
@@ -47,6 +49,7 @@
     --surface-1: #191919;
     --surface-2: #222222;
     --border: #2e2e2e;
+    --border-strong: #4a4a4a;
     --text-primary: #efefef;
     --text-secondary: #9c9c9c;
     --text-muted: #8c8c8c;
@@ -78,6 +81,7 @@
   --surface-1: #191919;
   --surface-2: #222222;
   --border: #2e2e2e;
+  --border-strong: #4a4a4a;
   --text-primary: #efefef;
   --text-secondary: #9c9c9c;
   --text-muted: #8c8c8c;
@@ -814,7 +818,7 @@ button,
   padding: 5px 12px;
   border-radius: var(--radius);
   cursor: pointer;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   background: var(--surface-1);
   color: var(--text-primary);
   display: inline-flex;
