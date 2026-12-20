@@ -146,6 +146,11 @@ captures:
       - { field: function, op: eq, value: json.Unmarshal }
 
 telemetry:
+  # Settings > Own logs and OTLP export changes the level, the OTLP switches
+  # and the interval at once. The otlp targets come from this file only.
   logs: { level: info, format: json }
   metrics:
     prometheus: { path: /metrics }
+    # otlp: { endpoint: collector:4317, protocol: grpc }
+    # interval: 30s
+    # otlp_disabled: false

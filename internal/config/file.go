@@ -287,6 +287,7 @@ func render(src []byte, live *Config) ([]byte, error) {
 		{"sampling", live.Sampling, Sampling{}},
 		{"clock_skew", live.ClockSkew, DefaultClockSkew()},
 		{"self_metrics", live.SelfMetrics, SelfMetrics{}},
+		{"telemetry", live.Telemetry, telemetryDefaults(live.Telemetry, def.Telemetry)},
 	}
 	for _, s := range sections {
 		if err := setSection(root, s.key, s.live, s.def); err != nil {
@@ -505,4 +506,14 @@ func isEmpty(n *yaml.Node) bool {
 	default:
 		return false
 	}
+}
+
+// telemetryDefaults is live with the default log level, OTLP switches and
+// interval. Thus a save adds only the settings that the UI changed, and
+// keeps the rest of the section as the file has it.
+func telemetryDefaults(live, def Telemetry) Telemetry {
+	out := live
+	out.Logs.Level, out.Logs.Format, out.Logs.OTLPDisabled = def.Logs.Level, def.Logs.Format, false
+	out.Metrics.Interval, out.Metrics.OTLPDisabled = def.Metrics.Interval, false
+	return out
 }

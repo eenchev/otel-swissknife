@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/selftel"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
@@ -79,6 +80,7 @@ func (s *Server) liveConfig() *config.Config {
 	cfg.Duplicates = s.P.Dups.Settings()
 	cfg.SelfMetrics = s.SelfMetrics.Get()
 	cfg.DestinationStats.Histograms = s.histConfig.Load()
+	s.Telemetry.Get().Apply(&cfg.Telemetry)
 	if smp := s.P.Sampler(); smp != nil {
 		cfg.Sampling = smp.Config()
 	}
@@ -259,6 +261,9 @@ func (s *Server) applyStats(cfg *config.Config) error {
 		}
 	}
 	s.syncHistograms()
+	if err := s.Telemetry.Set(selftel.SettingsOf(cfg.Telemetry)); err != nil {
+		return badRequest(err)
+	}
 	return nil
 }
 

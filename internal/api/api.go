@@ -60,6 +60,9 @@ type Server struct {
 	MetricsPath string
 	// SelfMetrics are the self-metric groups that are on; nil has the defaults.
 	SelfMetrics *selftel.Groups
+	// Telemetry has the log level and the own OTLP export settings that
+	// the UI can change; nil makes them from Config.
+	Telemetry *selftel.Live
 	// Registry is the Weaver registry of the contract checks; nil has none.
 	Registry *semconv.Store
 	// Validator runs otelcol validate for POST /lint/collector with
@@ -97,6 +100,9 @@ func (s *Server) Handler() http.Handler {
 	}
 	if s.Config != nil {
 		s.histConfig.Store(s.Config.DestinationStats.Histograms)
+	}
+	if s.Telemetry == nil {
+		s.Telemetry = s.defaultTelemetry()
 	}
 	s.syncHistograms()
 	mux := http.NewServeMux()
@@ -158,6 +164,7 @@ func (s *Server) statsRoutes(h route) {
 	h("DELETE /api/v1/requests/{signal}", do("Remove the request records", s.clearRequests))
 	h("GET /api/v1/meta/{signal}", do("Get the filter fields, operators and item types of a signal", s.meta))
 	s.selfMetricRoutes(h)
+	s.telemetryRoutes(h)
 }
 
 func (s *Server) captureRoutes(h route) {
@@ -941,4 +948,16 @@ func (s *Server) exportConfig(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Disposition", `attachment; filename="otel-swissknife.yaml"`)
 	}
 	_, _ = w.Write(b)
+}
+
+// defaultTelemetry makes the live telemetry settings from the config, or
+// the defaults when the config has none or a bad one.
+func (s *Server) defaultTelemetry() *selftel.Live {
+	if s.Config != nil {
+		if l, err := selftel.NewLive(s.Config.Telemetry); err == nil {
+			return l
+		}
+	}
+	l, _ := selftel.NewLive(config.Telemetry{}) // the defaults are valid
+	return l
 }

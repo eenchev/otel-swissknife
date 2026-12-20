@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
@@ -43,54 +42,55 @@ func send(ctx context.Context, cfg config.Destination, sig model.Signal, msg pro
 	}
 }
 
-// ExportMetrics pushes the self metrics every interval until ctx is done.
-func ExportMetrics(
-	ctx context.Context, cfg config.Destination, interval time.Duration, collect func() []*Family, version string,
-) {
+// ExportMetrics pushes the self metrics every interval of live until ctx
+// is done. It sends only while the export is on, and it picks up a new
+// interval at once.
+func ExportMetrics(ctx context.Context, live *Live, collect func() []*Family, version string) {
+	if live.MetricsOTLP == nil {
+		return
+	}
+	cfg := *live.MetricsOTLP
 	cfg.Name = "self-metrics"
 	start := time.Now()
-	t := time.NewTicker(interval)
+	t := time.NewTimer(live.Interval())
 	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
-			send(context.WithoutCancel(ctx), cfg, model.Metrics, ToOTLP(collect(), start, time.Now(), version))
+			if live.metricsOn() {
+				send(context.WithoutCancel(ctx), cfg, model.Metrics, ToOTLP(collect(), start, time.Now(), version))
+			}
 			return
+		case <-live.changed:
 		case <-t.C:
-			send(ctx, cfg, model.Metrics, ToOTLP(collect(), start, time.Now(), version))
+			if live.metricsOn() {
+				send(ctx, cfg, model.Metrics, ToOTLP(collect(), start, time.Now(), version))
+			}
 		}
+		t.Reset(live.Interval())
 	}
 }
 
-// NewLogger builds the process logger: text or JSON on stderr at level,
-// and, when otlp is set, the same records also exported over OTLP.
-// Call the returned stop function on shutdown to flush.
-func NewLogger(level, format string, otlp *config.Destination, version string) (*slog.Logger, func(), error) {
-	var lvl slog.Level
-	if err := lvl.UnmarshalText([]byte(level)); err != nil {
-		return nil, nil, fmt.Errorf("log level: %w", err)
+// NewLogger builds the process logger: text or JSON on stderr at the level
+// of live, and, when live has a logs target, the same records also
+// exported over OTLP while that export is on. Call the returned stop
+// function on shutdown to flush.
+func NewLogger(live *Live, version string) (*slog.Logger, func(), error) {
+	opts := &slog.HandlerOptions{Level: live.Level()}
+	var h slog.Handler = &consoleHandler{
+		text: slog.NewTextHandler(os.Stderr, opts), json: slog.NewJSONHandler(os.Stderr, opts), live: live,
 	}
-	opts := &slog.HandlerOptions{Level: lvl}
-	var h slog.Handler
-	switch strings.ToLower(format) {
-	case "", "text":
-		h = slog.NewTextHandler(os.Stderr, opts)
-	case "json":
-		h = slog.NewJSONHandler(os.Stderr, opts)
-	default:
-		return nil, nil, fmt.Errorf("log format must be text or json, got %q", format)
-	}
-	if otlp == nil || otlp.Endpoint == "" {
+	if live.LogsOTLP == nil {
 		return slog.New(h), func() {}, nil
 	}
-	cfg := *otlp
+	cfg := *live.LogsOTLP
 	cfg.Name = "self-logs"
 	if err := cfg.Normalize(); err != nil {
 		return nil, nil, fmt.Errorf("telemetry.logs.otlp: %w", err)
 	}
 	b := &batcher{cfg: cfg, version: version, ch: make(chan *logspb.LogRecord, 1000), done: make(chan struct{})}
 	go b.run()
-	return slog.New(&teeHandler{console: h, b: b, level: lvl}), b.stop, nil
+	return slog.New(&teeHandler{console: h, b: b, live: live}), b.stop, nil
 }
 
 type batcher struct {
@@ -149,15 +149,20 @@ func (b *batcher) stop() {
 type teeHandler struct {
 	console slog.Handler
 	b       *batcher
-	level   slog.Level
+	live    *Live
 	attrs   []slog.Attr
 	group   string
 }
 
-func (t *teeHandler) Enabled(_ context.Context, l slog.Level) bool { return l >= t.level }
+func (t *teeHandler) Enabled(_ context.Context, l slog.Level) bool {
+	return l >= t.live.Level().Level()
+}
 
 func (t *teeHandler) Handle(ctx context.Context, r slog.Record) error {
 	err := t.console.Handle(ctx, r)
+	if !t.live.logsOn() {
+		return err
+	}
 	lr := &logspb.LogRecord{
 		TimeUnixNano: uint64(r.Time.UnixNano()), ObservedTimeUnixNano: uint64(time.Now().UnixNano()),
 		SeverityNumber: severity(r.Level), SeverityText: r.Level.String(),
@@ -209,4 +214,29 @@ func severity(l slog.Level) logspb.SeverityNumber {
 		return logspb.SeverityNumber_SEVERITY_NUMBER_INFO
 	}
 	return logspb.SeverityNumber_SEVERITY_NUMBER_DEBUG
+}
+
+// consoleHandler writes text or JSON, in the format that live has now.
+type consoleHandler struct {
+	text, json slog.Handler
+	live       *Live
+}
+
+func (c *consoleHandler) Enabled(ctx context.Context, l slog.Level) bool {
+	return c.text.Enabled(ctx, l)
+}
+
+func (c *consoleHandler) Handle(ctx context.Context, r slog.Record) error {
+	if c.live.jsonLogs.Load() {
+		return c.json.Handle(ctx, r)
+	}
+	return c.text.Handle(ctx, r)
+}
+
+func (c *consoleHandler) WithAttrs(as []slog.Attr) slog.Handler {
+	return &consoleHandler{text: c.text.WithAttrs(as), json: c.json.WithAttrs(as), live: c.live}
+}
+
+func (c *consoleHandler) WithGroup(name string) slog.Handler {
+	return &consoleHandler{text: c.text.WithGroup(name), json: c.json.WithGroup(name), live: c.live}
 }

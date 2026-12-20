@@ -999,6 +999,17 @@ label.check {
 .dim-row input[aria-invalid="true"] {
   border-color: var(--bad);
 }
+/* Log level and console format side by side, also on phones. */
+.log-fields {
+  gap: 16px;
+  align-items: flex-start;
+}
+.interval-input {
+  width: 9em;
+}
+.interval-input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
 .dim-err {
   grid-column: 1 / -1;
   color: var(--bad);

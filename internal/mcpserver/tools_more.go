@@ -78,6 +78,11 @@ var moreReadTools = []tool{
 			"has. core is always on. Each group is one row of the Grafana dashboard.",
 	},
 	{
+		name: "get_self_telemetry", title: "Own logs and OTLP export", method: http.MethodGet, path: "/self-telemetry",
+		desc: "The log level and format of the proxy, if the OTLP export of its own logs and metrics is on, the metrics " +
+			"interval, and the export targets of the config (read-only). No target means no export.",
+	},
+	{
 		name: "get_readiness", title: "Readiness", method: http.MethodGet, path: "/readyz", root: true,
 		desc: "If the proxy accepts OTLP: ready is true when every enabled receiver listens. reason tells what " +
 			"is wrong, and receivers gives the state of each receiver.",
@@ -94,6 +99,19 @@ var moreWriteTools = []tool{
 			name: "groups", typ: tObject, in: inBody, required: true,
 			desc: "Group name to true or false, for example {\"destination_histograms\": true, \"pii\": false}.",
 		}},
+	},
+	{
+		name: "set_self_telemetry", title: "Change the log level and own OTLP export", write: true,
+		method: http.MethodPut, path: "/self-telemetry",
+		desc: "Change the log level or format, turn the OTLP export of the own logs or metrics on or off, or set the " +
+			"metrics interval (1s to 1h). Applies at once. The export targets come from the config only.",
+		params: []param{
+			{name: "log_level", typ: tString, in: inBody, enum: []string{"debug", "info", "warn", "error"}, desc: "Level."},
+			{name: "log_format", typ: tString, in: inBody, enum: []string{"text", "json"}, desc: "Console format."},
+			{name: "logs_export", typ: tBool, in: inBody, desc: "Send the own logs over OTLP."},
+			{name: "metrics_export", typ: tBool, in: inBody, desc: "Push the own metrics over OTLP."},
+			{name: "metrics_interval", typ: tString, in: inBody, desc: "The push interval, such as 30s or 1m."},
+		},
 	},
 	{
 		name: "set_config_autosave", title: "Turn autosave on or off", write: true,
