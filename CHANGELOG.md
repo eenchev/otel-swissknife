@@ -8,6 +8,18 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+### What changed for you
+
+- Overview, **Data flow**: the role and value lists are one joined
+  control (**Filter by** role, then its value). The list shows
+  `any <role>` until you pick a value, and the border turns blue when a
+  role is set.
+- Demo: the controls that change the proxy at once (the **Response**
+  switch, the Settings toggles) look off and say "Not available in the
+  demo". Each refused change shows a notice under the demo bar, so a
+  click never seems to do nothing. The demo also shows the Weaver
+  registry, the own metrics over OTLP and a capture of JSON log bodies.
+
 ### New
 
 - Chart: `jaeger.enabled` opens the Jaeger agent UDP receivers (6831

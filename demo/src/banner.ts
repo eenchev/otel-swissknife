@@ -89,6 +89,38 @@ header.top {
   top: 22px;
   height: calc(100vh - 22px);
 }
+/* The notice of a refused change (notice.ts), under the bar, in view
+   wherever the page is scrolled. */
+.osk-demo-notice {
+  position: fixed;
+  top: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font: 500 13px/18px system-ui, sans-serif;
+  color: #4a3206;
+  background: #f2c57a;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 35%);
+}
+.osk-demo-notice[hidden] {
+  display: none;
+}
+.osk-demo-notice a {
+  color: inherit;
+  text-decoration: underline;
+}
+/* A control that is not available in the demo (notice.ts). */
+.osk-demo-off {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.osk-demo-off * {
+  cursor: not-allowed;
+}
 /* On a narrow screen the open detail covers the page, but not the bar. */
 @media (max-width: 1000px) {
   .detail.open {

@@ -1,5 +1,16 @@
 name: Set up the image's Go
-description: The Go the Dockerfile's GO_VERSION names, at its newest patch release, and the Go modules.
+description: The Go the Dockerfile's GO_VERSION names, at its newest patch release, the Go modules, and the job's Go build cache.
+inputs:
+  cache:
+    description: >-
+      The name of the Go build cache (docs/ci.md). Each job has its own,
+      because each job builds other packages or with other flags.
+    required: true
+  save:
+    description: >-
+      'true' saves the cache at the end of a push run on main. Other runs,
+      and a job that uses the cache of another job ('false'), only restore it.
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -14,10 +25,47 @@ runs:
           exit 1
         fi
         echo "version=$version" >> "$GITHUB_OUTPUT"
+    # Its own cache holds one key per go.sum, which it never updates: the
+    # cache below replaces it.
     - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version: ${{ steps.go.outputs.version }}
         check-latest: true
+        cache: false
+    - name: Read the cache key
+      id: key
+      shell: bash
+      run: |
+        set -eu
+        {
+          echo "gocache=$(go env GOCACHE)"
+          echo "gomodcache=$(go env GOMODCACHE)"
+          echo "go=go-${{ inputs.cache }}-${{ runner.os }}-$(go env GOARCH)-$(go env GOVERSION)"
+        } >> "$GITHUB_OUTPUT"
+    # A key per commit, so the cache follows main. A run restores the newest
+    # cache of main with the same go.sum files, else the newest one at all.
+    - name: Restore and save the Go build cache
+      if: inputs.save == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.key.outputs.gocache }}
+          ${{ steps.key.outputs.gomodcache }}
+        key: ${{ steps.key.outputs.go }}-${{ hashFiles('**/go.sum') }}-${{ github.sha }}
+        restore-keys: |
+          ${{ steps.key.outputs.go }}-${{ hashFiles('**/go.sum') }}-
+          ${{ steps.key.outputs.go }}-
+    - name: Restore the Go build cache
+      if: ${{ !(inputs.save == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.key.outputs.gocache }}
+          ${{ steps.key.outputs.gomodcache }}
+        key: ${{ steps.key.outputs.go }}-${{ hashFiles('**/go.sum') }}-${{ github.sha }}
+        restore-keys: |
+          ${{ steps.key.outputs.go }}-${{ hashFiles('**/go.sum') }}-
+          ${{ steps.key.outputs.go }}-
     - name: Download the modules, retried
       shell: bash
       run: |

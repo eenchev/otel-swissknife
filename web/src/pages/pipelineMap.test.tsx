@@ -130,10 +130,16 @@ describe("PipelineMap", () => {
     expect(screen.getByText(/Click a box/)).toBeTruthy();
     const value = screen.getByLabelText<HTMLButtonElement>("Filter value");
     expect(value.disabled).toBe(true);
-    expect(value.textContent).toContain("Value");
+    expect(value.textContent).toContain("value");
+    expect(screen.getByRole("group", { name: /pick a role, then its value/ }).className).toBe(
+      "filter-pair",
+    );
     pick(screen.getByLabelText("Role"), "receiver");
+    expect(screen.getByRole("group", { name: /pick a role, then its value/ }).className).toBe(
+      "filter-pair set",
+    );
     fireEvent.click(value);
-    expect(screen.getByRole("option", { name: "Any" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "any receiver" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "grpc" })).toBeTruthy();
     fireEvent.click(value);
     pick(screen.getByLabelText("Filter value"), "grpc");

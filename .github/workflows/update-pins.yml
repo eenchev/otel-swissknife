@@ -53,6 +53,9 @@ jobs:
       # The checks, with the Go the updated Dockerfile names.
       - uses: ./.github/actions/setup-go
         if: steps.changes.outputs.updated == 'true'
+        with:
+          cache: test
+          save: 'false'
       - name: Read the helm version
         id: helm
         if: steps.changes.outputs.updated == 'true'

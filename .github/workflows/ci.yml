@@ -24,6 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-go
+        with:
+          cache: test
       - name: Check formatting
         run: make fmt-check
       - name: Check go.mod and go.sum are tidy
@@ -38,6 +40,15 @@ jobs:
       # COVERAGE_MIN in the Makefile; the target is 80% (docs/CODE-QUALITY.md).
       - name: Check the total coverage
         run: sh tools/check-coverage.sh coverage.out "$(sed -n 's/^COVERAGE_MIN := //p' Makefile)"
+
+  # In a job of its own, so it runs at the same time as the other tests.
+  race:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-go
+        with:
+          cache: race
       - name: Run the tests with the race detector
         run: go test -race -count=1 ./...
 
@@ -46,6 +57,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-go
+        with:
+          cache: lint
       - name: Read the golangci-lint version
         id: lint
         run: echo "version=$(sed -n 's/^GOLANGCI_LINT_VERSION := //p' Makefile)" >> "$GITHUB_OUTPUT"
@@ -106,15 +119,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-go
-      # Every platform a release ships, so a release never meets a compile
-      # error CI did not.
+        with:
+          cache: build
+      # Every platform and binary a release ships, so a release never meets a
+      # compile error CI did not. The release archives start from this cache.
       - name: Cross-compile the release platforms
         run: |
           set -eu
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
-            echo "building $target"
-            CGO_ENABLED=0 GOOS="${target%/*}" GOARCH="${target#*/}" \
-              go build -trimpath -o /dev/null ./cmd/otel-swissknife
+            for app in otel-swissknife otel-swissknife-mcp; do
+              echo "building $app for $target"
+              CGO_ENABLED=0 GOOS="${target%/*}" GOARCH="${target#*/}" \
+                go build -trimpath -o /dev/null "./cmd/$app"
+            done
           done
 
   # The Collector versions of the conformance job, from
@@ -141,6 +158,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-go
+        with:
+          cache: conformance
       - name: Run the conformance suite
         run: make conformance OTELCOL_VERSION=${{ matrix.otelcol }}
 
@@ -150,6 +169,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-go
+        with:
+          cache: spanmetrics
       - name: Compare the preview with the connector
         run: make spanmetrics-parity
 
@@ -160,6 +181,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-go
+        with:
+          cache: semconv
       - name: Load the latest semantic conventions
         run: make semconv-latest
 
@@ -170,6 +193,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-go
+        with:
+          cache: bench
       - name: Run the benchmarks
         run: |
           set -o pipefail
@@ -187,11 +212,15 @@ jobs:
         with:
           image: mirror.gcr.io/tonistiigi/binfmt:latest
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        id: buildx
         with:
           driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
           buildkitd-config-inline: |
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
+      - uses: ./.github/actions/image-go-cache
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
       - name: Build the image for every platform, without pushing
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -291,7 +320,7 @@ jobs:
   # above did.
   ci-passed:
     if: always()
-    needs: [test, lint, web-lint, build, bench, conformance, spanmetrics-parity, semconv-latest, image, chart, docs, release-tooling, demo]
+    needs: [test, race, lint, web-lint, build, bench, conformance, spanmetrics-parity, semconv-latest, image, chart, docs, release-tooling, demo]
     runs-on: ubuntu-latest
     steps:
       - name: Every CI job passed

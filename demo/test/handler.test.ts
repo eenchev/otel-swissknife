@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { BANNER_CSS, BANNER_PATH } from "../src/banner";
+import { NOTICE_JS, NOTICE_PATH, REFUSED_HEADER } from "../src/notice";
 import {
   type Deps,
   MANIFEST_PATH,
@@ -94,6 +95,7 @@ describe("api", () => {
     for (const method of ["POST", "PUT", "DELETE"]) {
       const res = await handle(req(method, "/api/v1/settings", { body: "{}" }), d);
       expect(res.status).toBe(403);
+      expect(res.headers.get(REFUSED_HEADER)).toBe("1");
       expect(await res.json()).toEqual({ error: RECORDED });
     }
     // The OpAMP agents and the Kafka receiver cannot be changed.
@@ -163,6 +165,18 @@ describe("pages", () => {
     const res = await handle(req("GET", BANNER_PATH), await site());
     expect(await res.text()).toBe(BANNER_CSS);
     expect(res.headers.get("Content-Type")).toContain("text/css");
+  });
+
+  it("serves the notice script of refused changes", async () => {
+    const res = await handle(req("GET", NOTICE_PATH), await site());
+    expect(await res.text()).toBe(NOTICE_JS);
+    expect(res.headers.get("Content-Type")).toContain("text/javascript");
+    expect(NOTICE_JS).toContain(`res.headers.get("${REFUSED_HEADER}")`);
+  });
+
+  it("does not mark a missing view as a refused change", async () => {
+    const res = await handle(req("GET", "/api/v1/lost"), await site());
+    expect(res.headers.get(REFUSED_HEADER)).toBeNull();
   });
 
   it("answers /auth/me with no user", async () => {

@@ -4,6 +4,7 @@
 
 import { BANNER_LINK, bannerHTML } from "./banner";
 import { handle } from "./handler";
+import { NOTICE_SCRIPT } from "./notice";
 
 interface Env {
   ASSETS: Fetcher;
@@ -13,7 +14,7 @@ function addBanner(response: Response, userAgent: string): Response {
   return new HTMLRewriter()
     .on("head", {
       element: (e) => {
-        e.append(BANNER_LINK, { html: true });
+        e.append(BANNER_LINK + NOTICE_SCRIPT, { html: true });
       },
     })
     .on("body", {
