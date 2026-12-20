@@ -10,6 +10,12 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
+- Pipeline simulation: a load balancer with `loadbalance.dns` now shows
+  its split. The simulation uses the backends that the live load balancer
+  has resolved, and the draft can give other answers in the new `resolve`
+  section. Batches now split by the `forward_headers` of the destination,
+  with the headers of the captured requests, as in the batcher. A note
+  tells when a forwarded header is redacted in the capture.
 - New: telemetry contracts. Write rules for your telemetry in a YAML file:
   required, forbidden and allowed attributes, value types, expected names
   and units, cardinality limits and a minimum item count. Check the rules
