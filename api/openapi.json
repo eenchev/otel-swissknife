@@ -5681,6 +5681,9 @@
           },
           "events": {
             "type": "integer"
+          },
+          "spans": {
+            "type": "integer"
           }
         },
         "required": [
@@ -5688,7 +5691,8 @@
           "attributes",
           "templates",
           "metrics",
-          "events"
+          "events",
+          "spans"
         ],
         "additionalProperties": false
       },

@@ -27,3 +27,15 @@ metrics:
     attributes:
       - ref: checkout.payment.method
         requirement_level: required
+spans:
+  - type: checkout.server
+    kind: server
+    brief: An HTTP request to the checkout service.
+    stability: development
+    name:
+      note: "{http.request.method} {http.route}"
+    attributes:
+      - ref: http.route
+        requirement_level: required
+      - ref: checkout.items
+        requirement_level: recommended

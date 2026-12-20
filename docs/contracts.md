@@ -92,7 +92,7 @@ With a [baseline](contracts-ci.md#baseline), `known` counts the violations that 
 
 ## Semantic convention registry
 
-A rule with `registry` checks the items against a [Weaver](https://github.com/open-telemetry/weaver) registry. A registry is a directory of YAML files that define attributes, metrics and events. The OpenTelemetry semantic conventions are such a registry. Your team can also write its own registry.
+A rule with `registry` checks the items against a [Weaver](https://github.com/open-telemetry/weaver) registry. A registry is a directory of YAML files that define attributes, metrics, events and spans. The OpenTelemetry semantic conventions are such a registry. Your team can also write its own registry.
 
 ```yaml
 rules:
@@ -115,7 +115,9 @@ The rule finds these problems:
 | `unknown` | With `strict`, the registry does not define the attribute. |
 | `instrument` | The metric type is not the instrument of the registry metric, for example a gauge for a counter. |
 | `unit` | The metric unit is not the unit of the registry metric. |
-| `require` | The item does not have an attribute that the registry metric or event requires. |
+| `require` | The item does not have an attribute that the registry metric, event or span requires. |
+| `recommended` | With `recommended`, the item does not have an attribute that the registry metric, event or span recommends. |
+| `kind` | With `span`, the span kind is not the kind of the registry span. |
 
 The rule checks the resource, scope and item attributes. It checks metrics by name, log records by `event_name` and span events by name. Use `when` to check only some items. Use `severity: warning` for `strict` while you add the missing definitions.
 
@@ -126,6 +128,41 @@ git clone --depth 1 https://github.com/open-telemetry/semantic-conventions
 ```
 
 Then add `semantic-conventions/model` to `paths`.
+
+| Key of `registry` | Function |
+|---|---|
+| `path`, `paths` | The registry directories or files. |
+| `strict` | Also report attributes that the registry does not define, and values that are not members of a closed enum. |
+| `recommended` | Also report missing attributes with the requirement level `recommended`. The default reports only `required`. |
+| `span` | Check each span of the rule against this span definition of the registry: its kind and its attributes. See [Span definitions](#span-definitions). |
+
+### Span definitions
+
+A registry span is a span group (`type: span`, such as `span.http.client.request`) or a span type of `definition/2` (such as `http.client`). A span name does not tell which definition applies. Thus a rule selects the spans with `when` and names the definition with `span`:
+
+```yaml
+  - name: HTTP client spans
+    signal: traces
+    when:
+      - {field: kind, op: eq, value: client}
+      - {field: attributes.http.request.method, op: exists}
+    registry:
+      paths: [./semantic-conventions/model]
+      span: http.client.request
+      recommended: true
+    severity: warning
+```
+
+The `span.` prefix of a span group is optional. The rule also reads `extends` of span groups and `span_refinements` of `definition/2`. If the registry does not have the span, the contract does not load, and the error names some spans of the registry.
+
+### Dependencies and imports
+
+A registry directory can have a manifest: `manifest.yaml`, or `registry_manifest.yaml` of older Weaver versions. The rule loads each dependency in `dependencies` before the registry. The registry wins when both define the same item. A dependency can have dependencies too, to a maximum of 10 levels.
+
+- `registry_path` of a dependency must be a local directory. It is relative to the manifest, or to the working directory as in Weaver.
+- A remote `registry_path` (an `https://` URL) is not supported. Download the registry, and set `registry_path` to its directory.
+- The attributes and attribute groups of a dependency are always available to references.
+- The metrics, events and spans of a dependency apply only when `imports` names them, as in Weaver. `imports` takes wildcards such as `http.server.*`.
 
 ### Registry of the proxy
 
@@ -138,7 +175,7 @@ contracts:
     - /etc/otel-swissknife/registry
 ```
 
-The proxy loads the registry at start and at a config reload. If the registry cannot load at start, the proxy stops with an error. If it cannot load at a reload, the reload fails and the proxy keeps the old registry. In Kubernetes, mount the registry with `extraVolumes` and `extraVolumeMounts` of the Helm chart. `GET /api/v1/contracts/registry` and the MCP tool `get_contract_registry` show the paths and the number of attributes, metrics and events.
+The proxy loads the registry at start and at a config reload. If the registry cannot load at start, the proxy stops with an error. If it cannot load at a reload, the reload fails and the proxy keeps the old registry. In Kubernetes, mount the registry with `extraVolumes` and `extraVolumeMounts` of the Helm chart. `GET /api/v1/contracts/registry` and the MCP tool `get_contract_registry` show the paths and the number of attributes, metrics, events and spans.
 
 ## Check in CI
 
@@ -171,4 +208,6 @@ The answer is the result of the contract. The MCP tool `check_contract` does the
 - A cardinality limit counts a maximum of 100,000 values. A larger count shows as "100000 or more".
 - An input file can have a maximum of 256 MiB.
 - Only a contract file can use `include`.
-- A registry can have a maximum of 5,000 files. The rule does not read registry `imports` or remote registries. It does not match spans to span groups of the registry.
+- A registry can have a maximum of 5,000 files. The rule does not read remote registries.
+- A span definition applies only to the spans that a rule selects. The rule does not find the definition from the span name.
+- The rule does not check span links, entity associations, or the refinements of metrics and events.

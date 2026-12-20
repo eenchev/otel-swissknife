@@ -452,7 +452,7 @@ var readTools = []tool{
 		name: "get_contract_registry", title: "Get the contract registry", method: http.MethodGet,
 		path: "/contracts/registry",
 		desc: "Show the Weaver semantic convention registry that registry rules of check_contract use " +
-			"(contracts.registry in the config): its paths and its numbers of attributes, metrics and events.",
+			"(contracts.registry in the config): its paths and its numbers of attributes, metrics, events and spans.",
 	},
 	{
 		name: "test_destination", title: "Test a destination", method: http.MethodPost, path: "/destinations/{name}/test",

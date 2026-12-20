@@ -21,3 +21,12 @@ rules:
     registry:
       paths: [./registry]
       strict: true
+  - name: server spans follow the checkout.server span
+    signal: traces
+    severity: warning
+    when:
+      - {field: kind, op: eq, value: server}
+    registry:
+      paths: [./registry]
+      span: checkout.server
+      recommended: true

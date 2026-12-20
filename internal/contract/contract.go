@@ -95,6 +95,14 @@ type RegistryRule struct {
 	// Strict also reports attributes that are not in the registry and
 	// enum values that are not members.
 	Strict bool `json:"strict,omitempty" yaml:"strict,omitempty"`
+	// Recommended also reports missing recommended attributes of the
+	// metrics, events and span of the registry.
+	Recommended bool `json:"recommended,omitempty" yaml:"recommended,omitempty"`
+	// Span checks the spans of the rule against a span definition of the
+	// registry, such as http.client (definition/2 type) or
+	// span.http.client.request (groups: id): the span kind and the
+	// required attributes. Use when to select the spans.
+	Span string `json:"span,omitempty" yaml:"span,omitempty"`
 }
 
 // Options tell where registries come from.
