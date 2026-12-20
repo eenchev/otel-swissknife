@@ -41,6 +41,27 @@ type Payload struct {
 	// members are the payloads merged into this batch (nil when the
 	// destination does not batch).
 	members []*Payload
+	// enc is the protobuf encoding of a payload without Raw, made once
+	// for all destinations (nil outside Dispatch).
+	enc *encoding
+}
+
+type encoding struct {
+	once sync.Once
+	b    []byte
+	err  error
+}
+
+// protobuf returns the protobuf encoding: Raw, or Msg encoded once.
+func (p *Payload) protobuf() ([]byte, error) {
+	if p.Raw != nil {
+		return p.Raw, nil
+	}
+	if p.enc == nil {
+		return proto.Marshal(p.Msg)
+	}
+	p.enc.once.Do(func() { p.enc.b, p.enc.err = proto.Marshal(p.Msg) })
+	return p.enc.b, p.enc.err
 }
 
 // setResult records res on the payload's request, or on the request of
@@ -649,6 +670,9 @@ func (m *Manager) Dispatch(p *Payload) <-chan Outcome {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	var reply chan Outcome
+	if p.Raw == nil && p.enc == nil {
+		p.enc = &encoding{}
+	}
 	names := append([]string(nil), m.order...)
 	sort.SliceStable(names, func(i, j int) bool { return m.dests[names[i]].cfg.Primary && !m.dests[names[j]].cfg.Primary })
 	for _, n := range names {

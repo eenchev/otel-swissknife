@@ -35,7 +35,7 @@ func TestCodec(t *testing.T) {
 	for _, enc := range []string{config.EncodingProto, config.EncodingJSON} {
 		for _, sig := range model.AllSignals {
 			msg := model.NewRequest(sig)
-			b, err := Encode(enc, msg, nil)
+			b, err := Encode(enc, msg)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -44,9 +44,6 @@ func TestCodec(t *testing.T) {
 				t.Errorf("%s %s: %v", enc, sig, err)
 			}
 		}
-	}
-	if b, _ := Encode(config.EncodingProto, nil, []byte("raw")); string(b) != "raw" {
-		t.Error("raw bytes not used")
 	}
 	if _, err := Decode(config.EncodingJSON, model.Traces, []byte("{")); err == nil {
 		t.Error("bad JSON accepted")
@@ -81,7 +78,7 @@ func TestDetect(t *testing.T) {
 	}
 	for _, enc := range []string{config.EncodingProto, config.EncodingJSON} {
 		for want, msg := range reqs {
-			b, err := Encode(enc, msg, nil)
+			b, err := Encode(enc, msg)
 			if err != nil {
 				t.Fatal(err)
 			}

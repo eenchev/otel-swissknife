@@ -44,7 +44,7 @@ func (k *kafkaSender) send(ctx context.Context, p *Payload) Outcome {
 	if topic == "" {
 		return Outcome{Result: flow.Result{State: flow.StateOK, Code: "OK"}}
 	}
-	value, err := kafkaotlp.Encode(k.cfg.Kafka.Encoding, p.Msg, p.Raw)
+	value, err := k.encode(p)
 	if err != nil {
 		return kafkaFailure(fmt.Errorf("encoding: %w", err))
 	}
@@ -80,4 +80,11 @@ func kafkaFailure(err error) Outcome {
 func (k *kafkaSender) close() error {
 	k.client.Close()
 	return nil
+}
+
+func (k *kafkaSender) encode(p *Payload) ([]byte, error) {
+	if k.cfg.Kafka.Encoding == config.EncodingJSON {
+		return kafkaotlp.Encode(config.EncodingJSON, p.Msg)
+	}
+	return p.protobuf()
 }

@@ -50,14 +50,10 @@ func Options(c *config.Kafka) ([]kgo.Opt, error) {
 	return opts, nil
 }
 
-// Encode returns the message value. raw (the protobuf bytes as received)
-// is used as-is for otlp_proto when set.
-func Encode(encoding string, msg proto.Message, raw []byte) ([]byte, error) {
+// Encode returns the message value.
+func Encode(encoding string, msg proto.Message) ([]byte, error) {
 	if encoding == config.EncodingJSON {
 		return otlpjson.Marshal(msg)
-	}
-	if raw != nil {
-		return raw, nil
 	}
 	return proto.Marshal(msg)
 }
