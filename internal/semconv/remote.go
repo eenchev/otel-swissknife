@@ -135,6 +135,9 @@ func download(u string) ([]byte, error) {
 // directory (such as semantic-conventions-1.40.0/), so the sub folder can
 // also be below it.
 func subDir(dir, sub string) (string, error) {
+	if sub != "" && (path.IsAbs(sub) || strings.Contains("/"+sub+"/", "/../")) {
+		return "", fmt.Errorf("semconv: the sub folder %q must be a relative path in the archive", sub)
+	}
 	roots := []string{dir}
 	if entries, err := os.ReadDir(dir); err == nil && len(entries) == 1 && entries[0].IsDir() {
 		top := filepath.Join(dir, entries[0].Name())

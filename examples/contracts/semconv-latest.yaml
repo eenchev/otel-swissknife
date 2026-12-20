@@ -1,0 +1,16 @@
+# Checks the HTTP server spans against the OpenTelemetry semantic
+# conventions. The CLI downloads the registry only with the
+# -registry-download flag:
+#   otel-swissknife contract check -registry-download \
+#     -contract semconv-latest.yaml fixtures/*.json
+# See docs/contracts.md#remote-registries.
+version: 1
+name: semconv-latest
+rules:
+  - name: HTTP server spans follow the semantic conventions
+    signal: traces
+    severity: warning
+    when:
+      - {field: kind, op: eq, value: server}
+    registry:
+      path: https://github.com/open-telemetry/semantic-conventions@v1.46.0[model]

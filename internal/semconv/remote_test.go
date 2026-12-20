@@ -131,3 +131,42 @@ func TestParseVdir(t *testing.T) {
 		}
 	}
 }
+
+// A downloaded registry is not trusted: its manifest may not name local
+// folders outside the download, and its sub folder may not leave it.
+func TestDownloadStaysInside(t *testing.T) {
+	local := t.TempDir()
+	writeFiles(t, local, map[string]string{"secret.yaml": remoteDef})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/abs.tar.gz"):
+			_, _ = w.Write(tarGz(t, map[string]string{
+				"top/manifest.yaml": "dependencies: [{registry_path: \"" + local + "\"}]\n",
+			}))
+		case strings.HasSuffix(r.URL.Path, "/rel.tar.gz"):
+			_, _ = w.Write(tarGz(t, map[string]string{
+				"top/manifest.yaml": "dependencies: [{registry_path: ../../../../../../../../" + local + "}]\n",
+			}))
+		default:
+			_, _ = w.Write(tarGz(t, map[string]string{
+				"top/manifest.yaml": "dependencies: [{registry_path: model}]\n",
+				"top/model/r.yaml":  remoteDef,
+			}))
+		}
+	}))
+	defer srv.Close()
+	on := LoadOptions{Download: true}
+	for _, ref := range []string{srv.URL + "/abs.tar.gz", srv.URL + "/rel.tar.gz"} {
+		if _, err := LoadWith(on, ref); err == nil || !strings.Contains(err.Error(), "local dependency") {
+			t.Errorf("%s: %v", ref, err)
+		}
+	}
+	if r, err := LoadWith(on, srv.URL+"/ok.tar.gz"); err != nil || r.Lookup("r.key") == nil {
+		t.Errorf("own folder: %v", err)
+	}
+	for _, sub := range []string{"[../..]", "[/etc]", "[a/../../b]"} {
+		if _, err := LoadWith(on, srv.URL+"/ok.tar.gz"+sub); err == nil || !strings.Contains(err.Error(), "relative path") {
+			t.Errorf("sub %s: %v", sub, err)
+		}
+	}
+}

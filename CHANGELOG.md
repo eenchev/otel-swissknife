@@ -244,6 +244,15 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   manifest could make a save delete a file outside the store.
 - Only one destination comparison (`POST /api/v1/compare`) runs at a
   time. A second request gets 409 Conflict.
+- A downloaded Weaver registry (`-registry-download`) can only depend on
+  its own folders or on other remote registries. Before, its manifest
+  could name a local folder outside the download, and a sub folder such
+  as `[../..]` could leave the archive.
+- The demo bar stays on top of the command palette.
+- A Weaver registry path that is a symbolic link to a folder, such as a
+  mounted volume, loads. Before, the proxy found no definitions in it.
+- The new example `examples/contracts/semconv-latest.yaml` checks spans
+  against the downloaded OpenTelemetry semantic conventions.
 
 ## chart 0.1.4
 

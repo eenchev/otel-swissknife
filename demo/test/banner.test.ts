@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BANNER_CSS, bannerHTML, isMacAgent } from "../src/banner";
 
@@ -38,5 +39,11 @@ describe("demo bar", () => {
   it("fixes the bar on top and moves the page below it", () => {
     expect(BANNER_CSS).toMatch(/^body \{\s*padding-top: 22px;/);
     expect(BANNER_CSS).toMatch(/\.osk-demo-bar \{\s*position: fixed;\s*top: 0;\s*left: 0;\s*right: 0;/);
+  });
+  it("stays above every layer of the app", () => {
+    const css = readFileSync(new URL("../../web/src/style.css", import.meta.url).pathname, "utf8");
+    const app = Math.max(...[...css.matchAll(/z-index:\s*(\d+)/g)].map((m) => Number(m[1])));
+    const bar = Number(/\.osk-demo-bar \{[^}]*z-index: (\d+);/.exec(BANNER_CSS)?.[1]);
+    expect(bar).toBeGreaterThan(app);
   });
 });

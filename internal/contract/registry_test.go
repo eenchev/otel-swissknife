@@ -78,3 +78,12 @@ func TestRegistryOptions(t *testing.T) {
 		t.Error("Validate without load: no error")
 	}
 }
+
+// TestRemoteRegistryExample checks that the remote example does not
+// connect to a network without -registry-download.
+func TestRemoteRegistryExample(t *testing.T) {
+	code, _, errs := run(t, "", "check", "-contract", example+"semconv-latest.yaml", example+"fixtures/traces.json")
+	if code != 2 || !strings.Contains(errs, "-registry-download") {
+		t.Fatalf("expect exit 2 with the download hint, got %d %q", code, errs)
+	}
+}

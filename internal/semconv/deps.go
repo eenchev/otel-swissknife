@@ -77,6 +77,9 @@ func (b *builder) registry(root string, depth int) error {
 		if err != nil {
 			return err
 		}
+		if err := b.allowedDep(dir, p); err != nil {
+			return err
+		}
 		if err := b.registry(p, depth+1); err != nil {
 			return err
 		}
@@ -123,6 +126,31 @@ func depPath(dir, registryPath, schemaURL string) (string, error) {
 		return p, nil
 	}
 	return registryPath, nil
+}
+
+// downloaded gives the download directory that holds dir, if any.
+func (b *builder) downloaded(dir string) (string, bool) {
+	for _, t := range b.temp {
+		if dir == t || strings.HasPrefix(dir, t+string(filepath.Separator)) {
+			return t, true
+		}
+	}
+	return "", false
+}
+
+// allowedDep refuses a local dependency of a downloaded registry outside
+// its download: the manifest of a remote registry is not trusted, so it
+// may not make the loader read local directories.
+func (b *builder) allowedDep(dir, dep string) error {
+	t, ok := b.downloaded(dir)
+	if !ok || isRemote(dep) {
+		return nil
+	}
+	if p := filepath.Clean(dep); p == t || strings.HasPrefix(p, t+string(filepath.Separator)) {
+		return nil
+	}
+	return fmt.Errorf("semconv: the downloaded registry %s names the local dependency %s; "+
+		"a downloaded registry can only depend on its own folders or on remote registries", dir, dep)
 }
 
 // cleanup removes the downloads.
