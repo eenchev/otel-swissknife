@@ -5,11 +5,11 @@ type: application
 # The chart is versioned and released independently of the application. This
 # is the source of truth for the chart version: release-chart.yml refuses a
 # tag that disagrees with it.
-version: 0.1.4
+version: 0.1.5
 # The application release this chart version deploys: image.tag and
 # mcp.image.tag default to it, never to latest (tools/check-chart-images.sh). release-chart.yml refuses to publish a chart whose appVersion image does
 # not exist on GHCR.
-appVersion: "0.1.4"
+appVersion: "0.1.5"
 
 home: https://github.com/eenchev/otel-swissknife
 # Artifact Hub shows this image. It must be an absolute URL. docs/logo.png is
@@ -35,12 +35,12 @@ annotations:
   artifacthub.io/license: Apache-2.0
   artifacthub.io/images: |
     - name: otel-swissknife
-      image: ghcr.io/eenchev/otel-swissknife:0.1.4
+      image: ghcr.io/eenchev/otel-swissknife:0.1.5
       platforms:
         - linux/amd64
         - linux/arm64
     - name: otel-swissknife-mcp
-      image: ghcr.io/eenchev/otel-swissknife-mcp:0.1.4
+      image: ghcr.io/eenchev/otel-swissknife-mcp:0.1.5
       platforms:
         - linux/amd64
         - linux/arm64
