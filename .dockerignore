@@ -12,9 +12,10 @@
 # Tests and their data are not part of the binary.
 **/*_test.go
 **/testdata
-# Nor are a front end's sources and dependencies: only its built web/dist is
-# embedded.
+# Nor are the front end's dependencies and a local build: the web stage
+# builds the UI from the sources.
 web/node_modules
+web/dist
 # Nor are keys, certificates and .env files a checkout may hold.
 **/*.pem
 **/*.key

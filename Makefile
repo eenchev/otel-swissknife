@@ -21,7 +21,8 @@ OTELCOL_VERSION ?= $(shell awk '!/^\#/ && NF { print $$1; exit }' tools/otelcol-
 
 .PHONY: build run test bench conformance spanmetrics-parity semconv-latest openapi openapi-lint catalog schema cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
-build:
+# The binary with the UI: web-build first (needs Node).
+build: web-build
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(APP) $(PKG)
 
 run: build
@@ -119,8 +120,8 @@ web-lint:
 web-test:
 	cd web && npm ci && npm test
 
-# Rebuilds web/dist, which is committed and embedded in the binary: run it
-# after changing web/src.
+# Builds the UI into web/dist, which the binary embeds. Git does not keep
+# the build: run it before go build, and after changing web/src.
 web-build:
 	cd web && npm ci && npm run build
 

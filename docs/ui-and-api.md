@@ -56,7 +56,7 @@ The **✕** button next to the time range button clears the range. On a phone, t
 
 The item list shows the newest 200 items. **Load 200 older items** adds older items. A long list renders only the rows near the view, thus it stays fast. See [Performance](performance.md).
 
-Technology: Preact and TypeScript in `web/`. Vite builds the UI into `web/dist`, and `go:embed` puts it in the binary. Thus the result is one binary. `web/dist` is in git, and CI fails when it is not the build of `web/src`.
+Technology: Preact and TypeScript in `web/`. Vite builds the UI into `web/dist`, and `go:embed` puts it in the binary. Thus the result is one binary. Git does not keep `web/dist`. The image, the release binaries and `make build` build the UI first. A binary from a plain `go build` shows a page that tells how to build the UI. The files in `assets/` have a content hash in their names: browsers keep them for one year. The API compresses large answers with gzip. A GET answer has an ETag: when the UI polls and nothing changed, the API sends 304 and no body.
 
 Help: a card shows only its title, its state, its fields and its actions. The ⓘ button next to a title opens a short explanation. A **Docs** bar at the bottom of the popup opens its doc. A lock icon marks a field from the config file: to change it, edit the file and reload the config. Reference data, such as the paths of the OTLP/HTTP receiver or the topic rules of Kafka, is also in the ⓘ popup. It is not in the form.
 

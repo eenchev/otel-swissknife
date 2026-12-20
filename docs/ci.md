@@ -9,7 +9,7 @@ CI (`.github/workflows/ci.yml`) runs for each push to `main` and for each pull r
 | `test` | Format, `go mod tidy`, `go vet`, the tests (step *Run the tests*) and the total coverage |
 | `race` | The tests with the race detector |
 | `lint` | golangci-lint with `.golangci.yml` |
-| `web-lint` | Lint, format, type check and tests of the front end, and that `web/dist` is current |
+| `web-lint` | Lint, format, type check, tests and build of the front end |
 | `build` | A build of the proxy and the MCP server for each release platform |
 | `conformance` | The OTLP conformance suite against each Collector version in `tools/otelcol-versions.txt` |
 | `spanmetrics-parity`, `semconv-latest` | The span-metrics preview and the Weaver loader against the real projects |
