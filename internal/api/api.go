@@ -70,6 +70,10 @@ type Server struct {
 	UI             fs.FS
 	started        time.Time
 	health         health
+	// histConfig is destination_stats.histograms of the config (startup
+	// or the last reload). The group destination_histograms also turns
+	// the histograms on.
+	histConfig atomic.Bool
 	// comparing is set while a destination comparison runs: one at a time.
 	comparing atomic.Bool
 	// validating is set while otelcol validate runs: one at a time.
@@ -91,6 +95,10 @@ func (s *Server) Handler() http.Handler {
 	if s.SelfMetrics == nil {
 		s.SelfMetrics = selftel.NewGroups(config.SelfMetrics{})
 	}
+	if s.Config != nil {
+		s.histConfig.Store(s.Config.DestinationStats.Histograms)
+	}
+	s.syncHistograms()
 	mux := http.NewServeMux()
 	h := func(pattern string, e endpoint) {
 		s.endpoints = append(s.endpoints, namedEndpoint{pattern, e})
