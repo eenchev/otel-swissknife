@@ -9,6 +9,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
@@ -26,7 +27,7 @@ func route(p Pipeline, reqs []Input) (Stage, []Destination, []string, error) {
 		if err != nil {
 			return Stage{}, nil, nil, err
 		}
-		d, n := destination(cfg, p.Limits, reqs)
+		d, n := destination(cfg, p, reqs)
 		dests = append(dests, d)
 		notes = append(notes, n...)
 		if !cfg.Disabled {
@@ -69,7 +70,7 @@ func normalized(d config.Destination) (config.Destination, error) {
 	return d, err
 }
 
-func destination(cfg config.Destination, lim config.Limits, reqs []Input) (d Destination, notes []string) {
+func destination(cfg config.Destination, p Pipeline, reqs []Input) (d Destination, notes []string) {
 	d = Destination{Name: cfg.Name, Primary: cfg.Primary, Disabled: cfg.Disabled, Reasons: []Reason{}}
 	for _, s := range cfg.Signals {
 		d.Signals = append(d.Signals, string(s))
@@ -90,16 +91,19 @@ func destination(cfg config.Destination, lim config.Limits, reqs []Input) (d Des
 	d.Routed = count(mine)
 	if cfg.LoadBalance != nil {
 		var note string
-		d.Backends, note = balance(cfg, mine)
+		d.Backends, note = balance(cfg, p.Resolve, mine)
 		if note != "" {
 			notes = append(notes, note)
 		}
 	}
-	sent := batches(cfg.Batch, mine)
+	sent := batches(cfg.Batch, batchKeys(cfg), mine)
 	d.Batching = cfg.Batch.Active()
+	if note := redactedKeys(cfg, mine); d.Batching && note != "" {
+		notes = append(notes, note)
+	}
 	d.Sent = d.Routed
 	d.Sent.Requests = len(sent)
-	over := limits(lim, sent)
+	over := limits(p.Limits, sent)
 	for r, n := range over {
 		d.OverLimit += n
 		skipped["backend limit: "+r] += n
@@ -112,15 +116,20 @@ func destination(cfg config.Destination, lim config.Limits, reqs []Input) (d Des
 }
 
 // balance splits the items over the backends as the destination's load
-// balancer does. A DNS resolver is not resolved: the simulation uses no
-// network.
-func balance(cfg config.Destination, reqs []Input) (backends []Backend, note string) {
+// balancer does. A DNS name uses its answer in resolve: the simulation
+// does no lookup.
+func balance(cfg config.Destination, resolve map[string][]string, reqs []Input) (backends []Backend, note string) {
 	lb := cfg.LoadBalance
-	if len(lb.Endpoints) == 0 {
-		return nil, fmt.Sprintf("%q resolves its backends by DNS (%s) at run time; the split is not simulated",
-			cfg.Name, lb.DNS)
+	eps := lb.Endpoints
+	if lb.DNS != "" {
+		eps = resolve[lb.DNS]
+		if len(eps) == 0 {
+			return nil, fmt.Sprintf("%q resolves its backends by DNS (%s) at run time, and the draft has no answer "+
+				"for it; add the backends under resolve to simulate the split", cfg.Name, lb.DNS)
+		}
+		note = fmt.Sprintf("%q uses the %d backends of resolve for %s", cfg.Name, len(eps), lb.DNS)
 	}
-	order := slices.Clone(lb.Endpoints)
+	order := slices.Clone(eps)
 	slices.Sort(order)
 	items := map[string]int{}
 	traces := map[string]map[string]bool{}
@@ -146,7 +155,7 @@ func balance(cfg config.Destination, reqs []Input) (backends []Backend, note str
 	for _, e := range order {
 		out = append(out, Backend{Endpoint: e, Items: items[e], Traces: len(traces[e])})
 	}
-	return out, ""
+	return out, note
 }
 
 // sent is one request that a destination sends: a batch, or a request
@@ -158,11 +167,54 @@ type sent struct {
 	bytes int
 }
 
+// batchKeys are the inbound headers that split the batches of a
+// destination, as in the batcher: the forwarded headers and the resend
+// marker.
+func batchKeys(cfg config.Destination) []string {
+	keys := make([]string, 0, len(cfg.ForwardHeaders)+1)
+	for _, k := range cfg.ForwardHeaders {
+		keys = append(keys, strings.ToLower(k))
+	}
+	keys = append(keys, forwarder.MarkerHeader)
+	slices.Sort(keys)
+	return slices.Compact(keys)
+}
+
+// batchKey is the batch of a request: its signal and the values of the
+// keys.
+func batchKey(r Input, keys []string) string {
+	var b strings.Builder
+	b.WriteString(string(r.Signal))
+	for _, k := range keys {
+		b.WriteString("\x00" + k + "=" + r.Headers[k])
+	}
+	return b.String()
+}
+
+// redactedKeys tells which forwarded headers the capture keeps redacted:
+// their values cannot split the batches in the simulation.
+func redactedKeys(cfg config.Destination, reqs []Input) string {
+	var hidden []string
+	for _, k := range batchKeys(cfg) {
+		for _, r := range reqs {
+			if r.Headers[k] == flow.RedactedValue {
+				hidden = append(hidden, k)
+				break
+			}
+		}
+	}
+	if len(hidden) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%q forwards %s, which the capture keeps redacted: the simulation puts requests with "+
+		"other values of it in one batch", cfg.Name, strings.Join(hidden, ", "))
+}
+
 // batches groups the requests as the batcher does: one open batch per
-// signal, sent when the next request would go over max_items or
-// max_bytes, or comes after the timeout. The receive times of the
-// capture stand for the arrival times.
-func batches(b *config.Batch, reqs []Input) []sent {
+// signal and forwarded header values, sent when the next request would
+// go over max_items or max_bytes, or comes after the timeout. The
+// receive times of the capture stand for the arrival times.
+func batches(b *config.Batch, keys []string, reqs []Input) []sent {
 	var out []sent
 	if !b.Active() {
 		for _, r := range reqs {
@@ -170,10 +222,12 @@ func batches(b *config.Batch, reqs []Input) []sent {
 		}
 		return out
 	}
-	open := map[model.Signal]*sent{}
+	open := map[string]*sent{}
+	var order []string
 	for _, r := range reqs {
 		n, size := model.CountItems(r.Msg), proto.Size(r.Msg)
-		ob := open[r.Signal]
+		k := batchKey(r, keys)
+		ob := open[k]
 		if ob != nil && (ob.items+n > b.MaxItems || ob.bytes+size > int(b.MaxBytes) ||
 			r.Received.Sub(ob.reqs[0].Received) > b.Timeout.D()) {
 			out = append(out, *ob)
@@ -181,16 +235,19 @@ func batches(b *config.Batch, reqs []Input) []sent {
 		}
 		if ob == nil {
 			ob = &sent{sig: r.Signal}
-			open[r.Signal] = ob
+			open[k] = ob
+			if !slices.Contains(order, k) {
+				order = append(order, k)
+			}
 		}
 		ob.reqs, ob.items, ob.bytes = append(ob.reqs, r), ob.items+n, ob.bytes+size
 		if ob.items >= b.MaxItems {
 			out = append(out, *ob)
-			delete(open, r.Signal)
+			delete(open, k)
 		}
 	}
-	for _, s := range model.AllSignals {
-		if ob := open[s]; ob != nil {
+	for _, k := range order {
+		if ob := open[k]; ob != nil {
 			out = append(out, *ob)
 		}
 	}

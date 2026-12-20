@@ -23,8 +23,8 @@ For each destination, the simulation also does these steps:
 
 | Step | What the simulation does |
 |---|---|
-| Load balancing | Splits the items over the backends of `loadbalance.endpoints`, with the same hash and routing (`trace_id`, `service`, `round_robin`) as the destination. |
-| Batching | Groups the requests as the batcher does: one open batch for each signal, closed at `max_items`, `max_bytes` or `timeout`. The receive times of the capture are the arrival times. |
+| Load balancing | Splits the items over the backends of `loadbalance.endpoints`, with the same hash and routing (`trace_id`, `service`, `round_robin`) as the destination. For `loadbalance.dns`, it uses the backends of the [DNS answers](#dns-answers). |
+| Batching | Groups the requests as the batcher does: one open batch for each signal and each set of values of the `forward_headers`, closed at `max_items`, `max_bytes` or `timeout`. The receive times of the capture are the arrival times. The headers are the headers that the capture recorded. |
 | Backend limits | Counts the items that the [backend limits](limits.md) would refuse, for each rule. A request (or batch) over `max_request_size` counts all its items. |
 
 ## Use the UI
@@ -53,8 +53,13 @@ The draft is YAML with one or more of these sections. A section that is not in t
 |---|---|
 | `processors` | The [transforms and filters](transforms-and-filters.md#configuration) section of the config file. |
 | `sampling` | The [sampling](sampling.md) section of the config file. |
-| `destinations` | The `destinations` section of the config file. The simulation uses the routing fields: `name`, `type`, `disabled`, `signals`, `primary`, `loadbalance` and `batch`. |
+| `destinations` | The `destinations` section of the config file. The simulation uses the routing fields: `name`, `type`, `disabled`, `signals`, `primary`, `loadbalance`, `batch` and `forward_headers`. |
 | `limits` | The [backend limits](limits.md) section of the config file. |
+| `resolve` | The DNS answers: for each `loadbalance.dns` name, the list of backends. Only the simulation uses this section. |
+
+### DNS answers
+
+The simulation does not do DNS lookups. For a load balancer with `loadbalance.dns`, it uses the answer in `resolve`. The live pipeline has the backends that the live load balancers have now. The draft template shows them. A draft with `resolve` replaces all live answers. To test a scale-up, add backends to the answer. When `resolve` has no answer for a name, a note tells you to add it.
 
 An empty draft compares the live pipeline with itself. The live draft does not show headers, TLS settings or credentials. See the [example draft](../examples/pipeline-simulation/draft.yaml).
 
@@ -73,7 +78,6 @@ The [MCP server](mcp.md) has the read tools `get_pipeline_draft` and `simulate_p
 
 ## Limits
 
-- The simulation does not resolve DNS. For a load balancer with `loadbalance.dns`, it does not show the split.
-- The batcher of a destination also groups by the forwarded headers. The simulation groups by signal only.
+- The capture keeps secret header values as `<redacted>`. When a destination forwards such a header, the simulation puts requests with different values into one batch. A note shows this.
 - Tail sampling has no decision wait in the simulation. A trace that is not complete in the capture can get another decision in the live path.
 - The simulation does not model the retries, the queue or the answers of the backends. To compare the answers of real backends, use a [replay](replay.md) to a destination.

@@ -3,11 +3,13 @@ package e2e
 import (
 	"bytes"
 	"encoding/json"
+	"net"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipesim"
 )
@@ -87,5 +89,38 @@ destinations:
 	}
 	if code, _, _ := postSim(t, n, map[string]string{"capture": "nope"}); code != http.StatusNotFound {
 		t.Errorf("unknown capture: status %d", code)
+	}
+}
+
+// The simulation uses the backends that a live DNS load balancer has
+// resolved, and the draft template shows them and the forwarded headers.
+func TestPipelineSimulationDNS(t *testing.T) {
+	b := newFakeBackend(t, nil)
+	_, port, err := net.SplitHostPort(b.grpcAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest := backendDest(b, tGRPC, "", false)
+	dest.Endpoint, dest.ForwardHeaders = "", []string{"X-Tenant"}
+	dest.LoadBalance = &config.LoadBalance{DNS: "localhost:" + port}
+	n := start(t, "primary", dest)
+	expectOK(t, b, model.Traces, sendOTLP(t, n, tGRPC, model.Traces, sample(model.Traces), ""))
+	var tmpl struct{ Draft string }
+	eventually(t, "the tail and the DNS answer", func() bool {
+		getJSON(t, n.api.URL+"/api/v1/pipeline/simulate/draft", &tmpl)
+		return strings.Contains(tmpl.Draft, "resolve:")
+	})
+	if !strings.Contains(tmpl.Draft, "x-tenant") && !strings.Contains(tmpl.Draft, "X-Tenant") {
+		t.Errorf("draft template has no forward_headers:\n%s", tmpl.Draft)
+	}
+	code, a, raw := postSim(t, n, map[string]string{"capture": "tail-traces"})
+	if code != http.StatusOK || len(a.Current.Destinations) != 1 || len(a.Current.Destinations[0].Backends) == 0 {
+		t.Fatalf("status %d: %s", code, raw)
+	}
+	// A draft answer replaces the live one.
+	draft := "resolve:\n  localhost:" + port + ": [10.0.0.1:4317, 10.0.0.2:4317, 10.0.0.3:4317]\n"
+	if _, a, raw = postSim(t, n, map[string]string{"capture": "tail-traces", "draft": draft}); len(a.Draft.Destinations[0].Backends) != 3 ||
+		len(a.Current.Destinations[0].Backends) == 3 {
+		t.Errorf("draft resolve: %s", raw)
 	}
 }

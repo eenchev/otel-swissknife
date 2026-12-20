@@ -229,3 +229,65 @@ func TestRunDeterministic(t *testing.T) {
 		}
 	}
 }
+
+// A DNS load balancer uses the answer in resolve; without one, a note
+// tells how to add it.
+func TestRunDNSResolve(t *testing.T) {
+	dns := grpcDest("dns", model.Traces)
+	dns.Endpoint = ""
+	dns.LoadBalance = &config.LoadBalance{DNS: "collector:4317"}
+	p := Pipeline{Destinations: []config.Destination{dns}}
+	rep, err := Run(p, inputs())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Destinations[0].Backends != nil || !strings.Contains(strings.Join(rep.Notes, " "), "under resolve") {
+		t.Errorf("no answer: %+v %v", rep.Destinations[0].Backends, rep.Notes)
+	}
+	p.Resolve = map[string][]string{"collector:4317": {"10.0.0.2:4317", "10.0.0.1:4317"}}
+	if rep, err = Run(p, inputs()); err != nil {
+		t.Fatal(err)
+	}
+	bs := rep.Destinations[0].Backends
+	if len(bs) != 2 || bs[0].Endpoint != "10.0.0.1:4317" || bs[0].Items+bs[1].Items != 8 ||
+		!strings.Contains(strings.Join(rep.Notes, " "), "2 backends of resolve") {
+		t.Errorf("resolved: %+v %v", bs, rep.Notes)
+	}
+}
+
+// The batches of a destination split by its forwarded headers, as in the
+// batcher; a redacted header gets a note.
+func TestRunBatchingByHeaders(t *testing.T) {
+	in := inputs()
+	for i := range in {
+		tenant := "a"
+		if i%2 == 1 {
+			tenant = "b"
+		}
+		in[i].Headers = map[string]string{"x-tenant": tenant, "x-other": "ignored"}
+	}
+	d := grpcDest("main", model.Traces)
+	d.Batch = &config.Batch{Enabled: true, MaxItems: 100, Timeout: config.Duration(time.Minute)}
+	p := Pipeline{Destinations: []config.Destination{d}}
+	rep, err := Run(p, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rep.Destinations[0].Sent.Requests; got != 1 {
+		t.Errorf("without forward_headers: %d batches, want 1", got)
+	}
+	p.Destinations[0].ForwardHeaders = []string{"X-Tenant"}
+	if rep, err = Run(p, in); err != nil {
+		t.Fatal(err)
+	}
+	if got := rep.Destinations[0].Sent.Requests; got != 2 {
+		t.Errorf("by x-tenant: %d batches, want 2", got)
+	}
+	in[0].Headers["x-tenant"] = "<redacted>"
+	if rep, err = Run(p, in); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(rep.Notes, " "), "x-tenant, which the capture keeps redacted") {
+		t.Errorf("notes %v", rep.Notes)
+	}
+}

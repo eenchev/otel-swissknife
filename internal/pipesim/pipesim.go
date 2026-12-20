@@ -23,6 +23,9 @@ type Pipeline struct {
 	Sampling     config.Sampling      `yaml:"sampling" json:"sampling"`
 	Destinations []config.Destination `yaml:"destinations" json:"destinations"`
 	Limits       config.Limits        `yaml:"limits" json:"limits"`
+	// Resolve has the DNS answers of the load balancers: the backends of
+	// each loadbalance.dns name. The simulation uses no network.
+	Resolve map[string][]string `yaml:"resolve" json:"resolve"`
 }
 
 // Input is one export request, as the proxy received it.
@@ -30,6 +33,9 @@ type Input struct {
 	Signal   model.Signal
 	Msg      proto.Message
 	Received time.Time
+	// Headers are the inbound headers, lower case, with secret values
+	// redacted.
+	Headers map[string]string
 }
 
 // MaxItems caps the items that one run reads from a capture.
@@ -71,9 +77,16 @@ func Inputs(recs []*capture.Record) ([]Input, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Input{Signal: g.sig, Msg: msg, Received: g.at})
+		out = append(out, Input{Signal: g.sig, Msg: msg, Received: g.at, Headers: headers(g.recs[0])})
 	}
 	return out, nil
+}
+
+func headers(r *capture.Record) map[string]string {
+	if r.Request == nil {
+		return nil
+	}
+	return r.Request.Headers
 }
 
 func received(r *capture.Record) time.Time {
