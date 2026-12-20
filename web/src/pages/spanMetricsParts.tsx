@@ -12,64 +12,66 @@ import type {
   SpanMetricsTable,
 } from "../lib/spanMetricsTypes";
 import { bucketText, type SettingsForm } from "./spanMetrics";
+import { DimRows } from "./spanMetricsDims";
 import { traceHref } from "./trace";
 
 type Set = (p: Partial<SettingsForm>) => void;
 
-function DimText(props: {
-  label: string;
-  aria?: string;
-  value: string;
-  placeholder: string;
-  onInput: (v: string) => void;
-}): JSX.Element {
-  return (
-    <label class="field">
-      {props.label}
-      <textarea
-        aria-label={props.aria ?? props.label}
-        rows={3}
-        value={props.value}
-        placeholder={props.placeholder}
-        onInput={(e) => {
-          props.onInput(inputValue(e));
-        }}
-      />
-    </label>
-  );
-}
-
 export function DimensionFields({ f, set }: { f: SettingsForm; set: Set }): JSX.Element {
   return (
     <>
-      <DimText
-        label="Extra dimensions: one per line, name, name=default or a glob"
-        aria="Extra dimensions"
-        value={f.dimensions}
-        placeholder={"http.route\ndeployment.environment.name=unknown\nk8s.*.name"}
-        onInput={(v) => {
-          set({ dimensions: v });
+      <DimRows
+        label="Extra dimensions"
+        rows={f.dimensions}
+        keyPlaceholder="http.route, or a glob such as k8s.*.name"
+        onChange={(rows) => {
+          set({ dimensions: rows });
         }}
       />
-      <div class="form-grid">
-        <DimText
-          label="Calls only"
-          value={f.callsDimensions}
-          placeholder="http.request.method"
-          onInput={(v) => {
-            set({ callsDimensions: v });
-          }}
-        />
-        <DimText
-          label="Duration only"
-          value={f.histogramDimensions}
-          placeholder="db.system.name"
-          onInput={(v) => {
-            set({ histogramDimensions: v });
-          }}
-        />
-      </div>
+      <DimRows
+        label="Calls only"
+        rows={f.callsDimensions}
+        keyPlaceholder="http.request.method"
+        onChange={(rows) => {
+          set({ callsDimensions: rows });
+        }}
+      />
+      <DimRows
+        label="Duration only"
+        rows={f.histogramDimensions}
+        keyPlaceholder="db.system.name"
+        onChange={(rows) => {
+          set({ histogramDimensions: rows });
+        }}
+      />
     </>
+  );
+}
+
+// ConnectorOptions are the on/off options that change the attributes.
+export function ConnectorOptions({ f, set }: { f: SettingsForm; set: Set }): JSX.Element {
+  return (
+    <div class="check-field">
+      Options
+      <div class="inline">
+        <Check
+          checked={f.samplingMethod}
+          onChange={(on) => {
+            set({ samplingMethod: on });
+          }}
+        >
+          sampling.method
+        </Check>
+        <Check
+          checked={f.resourceAttrs}
+          onChange={(on) => {
+            set({ resourceAttrs: on });
+          }}
+        >
+          resource attributes
+        </Check>
+      </div>
+    </div>
   );
 }
 
@@ -116,12 +118,12 @@ export function MetricOptions({ f, set }: { f: SettingsForm; set: Set }): JSX.El
       {(f.events || f.exemplars) && (
         <div class="form-grid">
           {f.events && (
-            <DimText
+            <DimRows
               label="Event dimensions"
-              value={f.eventDimensions}
-              placeholder="exception.type"
-              onInput={(v) => {
-                set({ eventDimensions: v });
+              rows={f.eventDimensions}
+              keyPlaceholder="exception.type"
+              onChange={(rows) => {
+                set({ eventDimensions: rows });
               }}
             />
           )}
@@ -161,6 +163,27 @@ function Exemplars({ s }: { s: SpanMetricsSeries }): JSX.Element | null {
         >
           {e.trace_id.slice(0, 8)}{" "}
         </a>
+      ))}
+    </>
+  );
+}
+
+// DimCells are the dimension values of a row; the overflow series has
+// one cell over all dimension columns.
+function DimCells({ dims, s }: { dims: string[]; s: SpanMetricsSeries }): JSX.Element {
+  if (s.overflow) {
+    return (
+      <td colSpan={dims.length} class="mono" title="over the cardinality limit">
+        otel.metric.overflow=true · over the cardinality limit
+      </td>
+    );
+  }
+  return (
+    <>
+      {s.values.map((v, i) => (
+        <td key={dims[i]} class="mono trunc" title={v ?? "not set"}>
+          {v ?? "–"}
+        </td>
       ))}
     </>
   );
@@ -215,11 +238,7 @@ function SeriesTable(props: {
             <tbody>
               {t.series.map((s) => (
                 <tr key={JSON.stringify(s.values)}>
-                  {s.values.map((v, i) => (
-                    <td key={t.dimensions[i]} class="mono trunc" title={v ?? "not set"}>
-                      {v ?? "–"}
-                    </td>
-                  ))}
+                  <DimCells dims={t.dimensions} s={s} />
                   <td class="num">{fmtNum(s.calls)}</td>
                   <td class="num">{fmtNum(s.errors)}</td>
                   <td class="num">{(s.error_rate * 100).toFixed(1)}%</td>

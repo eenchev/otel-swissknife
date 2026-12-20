@@ -56,7 +56,7 @@ type spanSpec struct {
 	events            []map[string]any // each has "name" and its attributes
 }
 
-func addSpans(rs ptrace.ResourceSpans, scope string, specs ...spanSpec) {
+func addSpans(rs ptrace.ResourceSpans, scope string, specs ...spanSpec) ptrace.ScopeSpans {
 	ss := rs.ScopeSpans().AppendEmpty()
 	ss.Scope().SetName(scope)
 	for _, s := range specs {
@@ -82,6 +82,7 @@ func addSpans(rs ptrace.ResourceSpans, scope string, specs ...spanSpec) {
 			}
 		}
 	}
+	return ss
 }
 
 func resource(td ptrace.Traces, attrs map[string]any) ptrace.ResourceSpans {
@@ -106,8 +107,10 @@ func traces() ptrace.Traces {
 		"k8s.pod.name": "p1", "k8s.namespace.name": "shop",
 	})
 	addSpans(a, "web",
-		spanSpec{1, 1, 0, "GET /cart", server, unset, 0, 300 * ms, get,
-			[]map[string]any{{"name": "cache miss", "cache.key": "cart"}}},
+		spanSpec{
+			1, 1, 0, "GET /cart", server, unset, 0, 300 * ms, get,
+			[]map[string]any{{"name": "cache miss", "cache.key": "cart"}},
+		},
 		spanSpec{1, 2, 1, "SELECT", client, ok, 50 * ms, 150 * ms, map[string]any{"db.system.name": "postgresql"}, nil},
 		spanSpec{1, 3, 1, "render", internal, unset, 100 * ms, 250 * ms, map[string]any{"k8s.pod.name": "span-pod"}, nil},
 		spanSpec{1, 4, 3, "template", internal, unset, 200 * ms, 400 * ms, nil, nil},
@@ -127,6 +130,19 @@ func traces() ptrace.Traces {
 		spanSpec{5, 1, 0, "GET /cart", server, ok, 0, 12 * ms, map[string]any{"http.route": "/cart", "user.vip": true}, nil},
 		spanSpec{6, 1, 0, "GET /pay", server, unset, 0, 2 * ms, map[string]any{"http.route": "/pay", "retry": 3}, nil},
 	)
+	// A second scope with a version and sampled spans: th:8 is 50 %
+	// (count 2), th:c is 75 % (count 4), th:0 is 100 % (count 1, but
+	// extrapolated). SELECT has the same key as in the scope web.
+	db := addSpans(a, "db",
+		spanSpec{8, 1, 0, "SELECT", client, ok, 0, 20 * ms, map[string]any{"db.system.name": "postgresql"}, nil},
+		spanSpec{8, 2, 1, "INSERT", client, unset, 0, 60 * ms, nil, nil},
+		spanSpec{8, 3, 1, "INSERT", client, unset, 0, 7 * ms, nil, nil},
+		spanSpec{8, 4, 1, "DELETE", client, errc, 0, 900 * ms, nil, nil},
+	)
+	db.Scope().SetVersion("1.2.0")
+	for i, ts := range []string{"ot=th:8", "ot=th:c;rv:abcdefabcdefab", "vendor=x,ot=th:0", "ot=rv:01"} {
+		db.Spans().At(i).TraceState().FromRaw(ts)
+	}
 	c := resource(td, map[string]any{"host.name": "c"})
 	addSpans(c, "web", spanSpec{7, 1, 0, "no service", server, unset, 0, ms, nil, nil})
 	return td
@@ -333,14 +349,14 @@ func toSpans(td ptrace.Traces) []spanmetrics.Span {
 	for _, rs := range td.ResourceSpans().All() {
 		for _, ss := range rs.ScopeSpans().All() {
 			for _, sp := range ss.Spans().All() {
-				out = append(out, toSpan(rs.Resource().Attributes().AsRaw(), sp))
+				out = append(out, toSpan(rs.Resource().Attributes().AsRaw(), ss.Scope(), sp))
 			}
 		}
 	}
 	return out
 }
 
-func toSpan(res map[string]any, sp ptrace.Span) spanmetrics.Span {
+func toSpan(res map[string]any, scope pcommon.InstrumentationScope, sp ptrace.Span) spanmetrics.Span {
 	start, end := int64(sp.StartTimestamp()), int64(sp.EndTimestamp())
 	var dur float64
 	if end > start {
@@ -352,6 +368,7 @@ func toSpan(res map[string]any, sp ptrace.Span) spanmetrics.Span {
 		Attrs: sp.Attributes().AsRaw(), Resource: res,
 		TraceID: sp.TraceID().String(), SpanID: sp.SpanID().String(),
 		ParentID: hexOrEmpty(sp.ParentSpanID()), Start: start, End: end,
+		ScopeName: scope.Name(), ScopeVersion: scope.Version(), TraceState: sp.TraceState().AsRaw(),
 	}
 	for _, e := range sp.Events().All() {
 		s.Events = append(s.Events, spanmetrics.Event{Name: e.Name(), Attrs: e.Attributes().AsRaw()})
@@ -402,8 +419,11 @@ func TestParity(t *testing.T) {
 			st: spanmetrics.Settings{
 				Namespace: "spans",
 				Dimensions: []spanmetrics.Dimension{
-					{Name: "http.route"}, {Name: "deployment.environment.name", Default: str("none")},
-					{Name: "user.vip"}, {Name: "retry"}, {Glob: "k8s.*.name"},
+					{Name: "http.route"},
+					{Name: "deployment.environment.name", Default: str("none")},
+					{Name: "user.vip"},
+					{Name: "retry"},
+					{Glob: "k8s.*.name"},
 				},
 				CallsDimensions:   []spanmetrics.Dimension{{Name: "http.request.method"}},
 				ExcludeDimensions: []string{spanmetrics.DimKind},
@@ -416,8 +436,11 @@ func TestParity(t *testing.T) {
 			cfg: func(c *smc.Config) {
 				c.Namespace = "spans"
 				c.Dimensions = []smc.Dimension{
-					{Name: "http.route"}, {Name: "deployment.environment.name", Default: str("none")},
-					{Name: "user.vip"}, {Name: "retry"}, {Glob: "k8s.*.name"},
+					{Name: "http.route"},
+					{Name: "deployment.environment.name", Default: str("none")},
+					{Name: "user.vip"},
+					{Name: "retry"},
+					{Glob: "k8s.*.name"},
 				}
 				c.CallsDimensions = []smc.Dimension{{Name: "http.request.method"}}
 				c.ExcludeDimensions = []string{"span.kind"}
@@ -445,6 +468,41 @@ func TestParity(t *testing.T) {
 					{Name: "exception.type"}, {Glob: "host.*"},
 				}}
 				c.Exemplars = smc.ExemplarsConfig{Enabled: true, MaxPerDataPoint: 2}
+			},
+		},
+		{
+			name: "scope, sampling method, resource attributes",
+			st: spanmetrics.Settings{
+				IncludeInstrumentationScope: []string{"db", "web"},
+				EnableMetricsSamplingMethod: true,
+				AddResourceAttributes:       true,
+				Histogram:                   spanmetrics.Histogram{Type: spanmetrics.Exponential},
+				Exemplars:                   spanmetrics.Exemplars{Enabled: true},
+			},
+			cfg: func(c *smc.Config) {
+				c.IncludeInstrumentationScope = []string{"db", "web"}
+				c.EnableMetricsSamplingMethod = true
+				c.AddResourceAttributes = true
+				c.Histogram.Exponential = configoptional.Some(smc.ExponentialHistogramConfig{MaxSize: 160})
+				c.Exemplars = smc.ExemplarsConfig{Enabled: true, MaxPerDataPoint: 5}
+			},
+		},
+		{
+			name: "scope only: the first span of a key sets the scope",
+			st:   spanmetrics.Settings{IncludeInstrumentationScope: []string{"db", "web"}},
+			cfg:  func(c *smc.Config) { c.IncludeInstrumentationScope = []string{"db", "web"} },
+		},
+		{
+			name: "cardinality limit",
+			st: spanmetrics.Settings{
+				AggregationCardinalityLimit: 3,
+				Histogram:                   spanmetrics.Histogram{SelfTime: true},
+				Events:                      spanmetrics.Events{Enabled: true, Dimensions: []spanmetrics.Dimension{{Name: "exception.type"}}},
+			},
+			cfg: func(c *smc.Config) {
+				c.AggregationCardinalityLimit = 3
+				c.Histogram.SelfTime = true
+				c.Events = smc.EventsConfig{Enabled: true, Dimensions: []smc.Dimension{{Name: "exception.type"}}}
 			},
 		},
 		{

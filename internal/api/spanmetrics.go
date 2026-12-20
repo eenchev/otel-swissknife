@@ -82,6 +82,8 @@ func toSpan(rec *capture.Record) spanmetrics.Span {
 		Name: name, Kind: kind, Status: code, DurationMs: dur, Attrs: attrs, Resource: rec.Resource,
 		TraceID: text(it["trace_id"]), SpanID: text(it["span_id"]), ParentID: text(it["parent_span_id"]),
 		Start: nanos(it["start_time"]), End: nanos(it["end_time"]),
+		ScopeName: text(rec.Scope["name"]), ScopeVersion: text(rec.Scope["version"]),
+		TraceState: text(it["trace_state"]),
 	}
 	for _, e := range objects(it["events"]) {
 		ea, _ := e["attributes"].(map[string]any)

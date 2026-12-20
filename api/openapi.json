@@ -6019,6 +6019,9 @@
             "items": {
               "$ref": "#/components/schemas/spanmetrics.Exemplar"
             }
+          },
+          "overflow": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -6084,6 +6087,24 @@
             "items": {
               "type": "string"
             }
+          },
+          "include_instrumentation_scope": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "aggregation_cardinality_limit": {
+            "type": "integer"
+          },
+          "add_resource_attributes": {
+            "type": "boolean"
+          },
+          "enable_metrics_sampling_method": {
+            "type": "boolean"
           }
         },
         "required": [

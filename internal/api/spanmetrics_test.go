@@ -21,3 +21,13 @@ func TestToSpanEvents(t *testing.T) {
 		t.Error("objects(nil)")
 	}
 }
+
+func TestToSpanScopeAndTraceState(t *testing.T) {
+	sp := toSpan(&capture.Record{
+		Scope: map[string]any{"name": "db", "version": "1.2"},
+		Item:  map[string]any{"name": "q", "trace_state": "ot=th:8"},
+	})
+	if sp.ScopeName != "db" || sp.ScopeVersion != "1.2" || sp.TraceState != "ot=th:8" {
+		t.Errorf("span %+v", sp)
+	}
+}

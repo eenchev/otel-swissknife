@@ -49,6 +49,10 @@ type yamlConnector struct {
 	Events                       *yamlEvents     `yaml:"events,omitempty"`
 	Exemplars                    *yamlExemplars  `yaml:"exemplars,omitempty"`
 	ResourceMetricsKeyAttributes []string        `yaml:"resource_metrics_key_attributes,omitempty"`
+	IncludeInstrumentationScope  []string        `yaml:"include_instrumentation_scope,omitempty"`
+	AggregationCardinalityLimit  int             `yaml:"aggregation_cardinality_limit,omitempty"`
+	AddResourceAttributes        bool            `yaml:"add_resource_attributes,omitempty"`
+	EnableMetricsSamplingMethod  bool            `yaml:"enable_metrics_sampling_method,omitempty"`
 }
 
 type yamlPipeline struct {
@@ -72,6 +76,10 @@ func YAML(st Settings) (string, error) {
 	c := yamlConnector{
 		ExcludeDimensions:            st.ExcludeDimensions,
 		ResourceMetricsKeyAttributes: st.ResourceMetricsKeyAttributes,
+		IncludeInstrumentationScope:  st.IncludeInstrumentationScope,
+		AggregationCardinalityLimit:  st.AggregationCardinalityLimit,
+		AddResourceAttributes:        st.AddResourceAttributes,
+		EnableMetricsSamplingMethod:  st.EnableMetricsSamplingMethod,
 		Histogram:                    yamlHist(&st),
 	}
 	if st.Namespace != DefaultNamespace {
