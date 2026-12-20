@@ -20,10 +20,19 @@ interface Distribution {
 
 const KEY = "osk-collector-target";
 
+// ValidatorInfo is the Collector binary of otelcol validate, set by the
+// proxy's startup flag --otelcol-validate. The UI cannot change it.
+export interface ValidatorInfo {
+  path: string;
+  command: string;
+  version: string;
+}
+
 interface Targets {
   distributions: Distribution[];
   // validate: the proxy runs with --otelcol-validate.
   validate?: boolean;
+  validator?: ValidatorInfo;
 }
 
 let cache: Promise<Targets> | null = null;
@@ -37,21 +46,22 @@ function loadTargets(): Promise<Targets> {
   return cache;
 }
 
-// useCanValidate tells if the lint can also run otelcol validate.
-export function useCanValidate(): boolean {
-  const [can, setCan] = useState(false);
+// useValidator gives the Collector binary of otelcol validate, or null
+// when the lint cannot run it.
+export function useValidator(): ValidatorInfo | null {
+  const [info, setInfo] = useState<ValidatorInfo | null>(null);
   useEffect(() => {
     let stale = false;
     void loadTargets().then((t) => {
-      if (!stale) {
-        setCan(t.validate === true);
+      if (!stale && t.validate === true) {
+        setInfo(t.validator ?? { path: "", command: "otelcol", version: "" });
       }
     });
     return () => {
       stale = true;
     };
   }, []);
-  return can;
+  return info;
 }
 
 // resetTargets clears the cache, for tests.

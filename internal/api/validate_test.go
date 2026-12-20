@@ -41,9 +41,9 @@ func TestLintValidate(t *testing.T) {
 	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	s.Validator = &lint.Validator{Binary: bin, ExpandEnv: true}
-	if out, _ := s.lintTargets(nil); !out.Validate {
-		t.Error("targets: validate off")
+	s.Validator = &lint.Validator{Binary: bin, ExpandEnv: true, Info: lint.BinaryInfo{Path: bin, Version: "1"}}
+	if out, _ := s.lintTargets(nil); !out.Validate || out.Validator == nil || out.Validator.Path != bin {
+		t.Errorf("targets: %+v", out)
 	}
 	out, err := s.lintCollector(lintReq(`{"config":"receivers:\n  nope: {}\n","validate":true}`))
 	if err != nil {

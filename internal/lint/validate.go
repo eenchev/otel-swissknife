@@ -29,10 +29,68 @@ type Validator struct {
 	// Collector runs with an empty environment: a config from a request
 	// cannot read files or variables of the host.
 	ExpandEnv bool
+	// Info is what Probe found; the proxy shows it.
+	Info BinaryInfo
+}
+
+// BinaryInfo names a Collector binary, from its `components` command.
+type BinaryInfo struct {
+	Path string `json:"path"`
+	// Command is the distribution, such as otelcol-contrib.
+	Command     string `json:"command"`
+	Description string `json:"description"`
+	Version     string `json:"version"`
+	Components  int    `json:"components"`
 }
 
 // maxOutput caps the output that Validate reads.
 const maxOutput = 64 << 10
+
+// maxComponents caps the output of `components` (contrib has ~300 KiB).
+const maxComponents = 8 << 20
+
+// Probe runs `components` of the binary and makes sure that it is an
+// OpenTelemetry Collector: the output must name the build and list
+// components.
+func (v Validator) Probe(ctx context.Context) (BinaryInfo, error) {
+	info := BinaryInfo{Path: v.Binary}
+	if v.Binary == "" {
+		return info, errors.New("no Collector binary")
+	}
+	ctx, cancel := context.WithTimeout(ctx, v.timeout())
+	defer cancel()
+	cmd := exec.CommandContext(ctx, v.Binary, "components") //nolint:gosec // operator binary
+	cmd.Env = []string{}
+	out := &capped{limit: maxComponents}
+	cmd.Stdout = out
+	if err := cmd.Run(); err != nil {
+		return info, fmt.Errorf("%s is not an OpenTelemetry Collector: `components` failed: %w", v.Binary, err)
+	}
+	var c struct {
+		BuildInfo struct {
+			Command     string `yaml:"command"`
+			Description string `yaml:"description"`
+			Version     string `yaml:"version"`
+		} `yaml:"buildinfo"`
+		Receivers, Processors, Exporters, Connectors, Extensions []yaml.Node
+	}
+	if err := yaml.Unmarshal(out.Bytes(), &c); err != nil || c.BuildInfo.Command == "" || c.BuildInfo.Version == "" {
+		return info, fmt.Errorf("%s is not an OpenTelemetry Collector: `components` gives no build info", v.Binary)
+	}
+	info.Command, info.Description, info.Version = c.BuildInfo.Command, c.BuildInfo.Description, c.BuildInfo.Version
+	info.Components = len(c.Receivers) + len(c.Processors) + len(c.Exporters) + len(c.Connectors) + len(c.Extensions)
+	if len(c.Receivers) == 0 || len(c.Exporters) == 0 {
+		return info, fmt.Errorf("%s is not an OpenTelemetry Collector: it has no receivers or no exporters", v.Binary)
+	}
+	return info, nil
+}
+
+func (v Validator) timeout() time.Duration {
+	if v.Timeout <= 0 {
+		return 15 * time.Second
+	}
+	return v.Timeout
+}
 
 // Validate runs the binary on the config. It gives one diagnostic for
 // each problem that the Collector reports, at the line of the component
@@ -57,18 +115,15 @@ func (v Validator) Validate(ctx context.Context, src string) ([]Diagnostic, erro
 	if err := f.Close(); err != nil {
 		return nil, err
 	}
-	timeout := v.Timeout
-	if timeout <= 0 {
-		timeout = 15 * time.Second
-	}
+	timeout := v.timeout()
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, v.Binary, "validate", "--config=file:"+f.Name()) //nolint:gosec // operator binary
 	if !v.ExpandEnv {
 		cmd.Env = []string{}
 	}
-	var out capped
-	cmd.Stdout, cmd.Stderr = &out, &out
+	out := &capped{limit: maxOutput}
+	cmd.Stdout, cmd.Stderr = out, out
 	err = cmd.Run()
 	var exit *exec.ExitError
 	switch {
@@ -89,11 +144,14 @@ func (v Validator) Validate(ctx context.Context, src string) ([]Diagnostic, erro
 	return ds, nil
 }
 
-// capped keeps the first maxOutput bytes.
-type capped struct{ bytes.Buffer }
+// capped keeps the first limit bytes.
+type capped struct {
+	bytes.Buffer
+	limit int
+}
 
 func (c *capped) Write(p []byte) (int, error) {
-	if room := maxOutput - c.Len(); room > 0 {
+	if room := c.limit - c.Len(); room > 0 {
 		c.Buffer.Write(p[:min(len(p), room)])
 	}
 	return len(p), nil

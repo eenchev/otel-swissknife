@@ -22,7 +22,8 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `otelcol validate`. It finds unknown keys and bad values in all
   components, at their lines. Env refs stay text and the Collector gets an
   empty environment. On the Collector page, the box **Validate with
-  otelcol** (shown only with the flag) turns it on. See
+  otelcol** (shown only with the flag) turns it on, and a note shows the
+  binary. The proxy stops at startup if the binary is not a Collector. See
   docs/collector-lint.md.
 - Contracts in CI: `otel-swissknife contract run -contract c.yaml -- make
   test` starts an OTLP receiver (HTTP or gRPC), points

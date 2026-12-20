@@ -168,7 +168,7 @@ func TestValidatorErrors(t *testing.T) {
 }
 
 func TestCappedOutput(t *testing.T) {
-	var c capped
+	c := capped{limit: maxOutput}
 	big := strings.Repeat("x", maxOutput+10)
 	if n, _ := c.Write([]byte(big)); n != len(big) || c.Len() != maxOutput {
 		t.Errorf("wrote %d, kept %d", n, c.Len())
@@ -179,12 +179,46 @@ func TestCappedOutput(t *testing.T) {
 	}
 }
 
+func TestProbe(t *testing.T) {
+	ctx := context.Background()
+	good := fakeCollector(t, `[ "$1" = components ] || exit 9
+echo 'buildinfo:'
+echo '    command: otelcol-contrib'
+echo '    description: OpenTelemetry Collector Contrib'
+echo '    version: 0.167.0'
+echo 'receivers:'
+echo '    - name: otlp'
+echo 'exporters:'
+echo '    - name: debug'
+echo '    - name: otlp'`)
+	info, err := (Validator{Binary: good}).Probe(ctx)
+	if err != nil || info.Command != "otelcol-contrib" || info.Version != "0.167.0" || info.Components != 3 || info.Path != good {
+		t.Errorf("good: %+v %v", info, err)
+	}
+	for name, body := range map[string]string{
+		"fails":        "exit 1",
+		"no buildinfo": "echo hello",
+		"no exporters": "echo 'buildinfo:'; echo '  command: x'; echo '  version: 1'; echo 'receivers:'; echo '  - name: a'",
+	} {
+		if _, err := (Validator{Binary: fakeCollector(t, body)}).Probe(ctx); err == nil ||
+			!strings.Contains(err.Error(), "is not an OpenTelemetry Collector") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := (Validator{}).Probe(ctx); err == nil {
+		t.Error("no binary: no error")
+	}
+}
+
 // TestValidateRealCollector runs a real Collector binary, when
 // OSK_OTELCOL names one (see make conformance).
 func TestValidateRealCollector(t *testing.T) {
 	bin := os.Getenv("OSK_OTELCOL")
 	if bin == "" {
 		t.Skip("set OSK_OTELCOL to a Collector binary")
+	}
+	if info, err := (Validator{Binary: bin}).Probe(context.Background()); err != nil || info.Components < 5 {
+		t.Fatalf("probe: %+v %v", info, err)
 	}
 	ds, err := (Validator{Binary: bin}).Validate(context.Background(), validateSrc)
 	if err != nil {

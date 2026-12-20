@@ -9,8 +9,9 @@ import { useEffect, useState } from "preact/hooks";
 import {
   type Target,
   TargetPicker,
-  useCanValidate,
   useTarget,
+  useValidator,
+  type ValidatorInfo,
 } from "../components/collectorTarget";
 import { Help } from "../components/popover";
 import { LintEditor, type Mark } from "../components/lintEditor";
@@ -57,9 +58,27 @@ function ValidateBox(props: { on: boolean; set: (on: boolean) => void }): JSX.El
   );
 }
 
-// useValidate gives the validate choice; the browser keeps it.
-function useValidate(): [boolean, boolean, (on: boolean) => void] {
-  const can = useCanValidate();
+// ValidatorNote shows the Collector binary. Only the startup flag sets it.
+function ValidatorNote(props: { info: ValidatorInfo }): JSX.Element {
+  const { info } = props;
+  return (
+    <div class="hint wrap-anywhere">
+      otelcol validate runs {info.command} {info.version}
+      {info.path && (
+        <>
+          {" "}
+          at <code>{info.path}</code>
+        </>
+      )}
+      . Set at startup with <code class="nowrap">--otelcol-validate</code>.
+    </div>
+  );
+}
+
+// useValidate gives the binary, the validate choice and its setter; the
+// browser keeps the choice.
+function useValidate(): [ValidatorInfo | null, boolean, (on: boolean) => void] {
+  const info = useValidator();
   const [on, setOn] = useState(() => localStorage.getItem(VALIDATE_KEY) === "1");
   const set = (v: boolean): void => {
     if (v) {
@@ -69,7 +88,7 @@ function useValidate(): [boolean, boolean, (on: boolean) => void] {
     }
     setOn(v);
   };
-  return [can, can && on, set];
+  return [info, info !== null && on, set];
 }
 
 // useLint gives the findings of the text: those of the generated config,
@@ -137,7 +156,7 @@ export function CollectorConfigPage(): JSX.Element {
     };
   }, [gen]);
   const [target, setTarget, dists] = useTarget();
-  const [canValidate, validate, setValidate] = useValidate();
+  const [validator, validate, setValidate] = useValidate();
   const marks = useLint(cfg, text, target, validate);
   if (!cfg) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
@@ -169,13 +188,14 @@ export function CollectorConfigPage(): JSX.Element {
       </div>
       <ErrorBanner text={err} />
       <div class="hint">{counts(marks)}</div>
+      {validator && <ValidatorNote info={validator} />}
       <LintEditor
         lang="yaml"
         label="Collector config"
         value={text}
         onInput={setText}
         marks={marks}
-        actions={canValidate ? <ValidateBox on={validate} set={setValidate} /> : undefined}
+        actions={validator ? <ValidateBox on={validate} set={setValidate} /> : undefined}
       />
     </div>
   );

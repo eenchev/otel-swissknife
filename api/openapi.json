@@ -459,6 +459,16 @@
           },
           "validate": {
             "type": "boolean"
+          },
+          "validator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/lint.BinaryInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -4436,6 +4446,34 @@
           "batches",
           "avg_latency_ms",
           "health"
+        ],
+        "additionalProperties": false
+      },
+      "lint.BinaryInfo": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "components": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "command",
+          "description",
+          "version",
+          "components"
         ],
         "additionalProperties": false
       },

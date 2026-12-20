@@ -31,7 +31,17 @@ let canValidate = false;
 
 function answerFor(url: string, init: RequestInit | undefined, body: unknown): unknown {
   if (url.endsWith("/lint/collector/targets")) {
-    return { ...targets, validate: canValidate };
+    return canValidate
+      ? {
+          ...targets,
+          validate: true,
+          validator: {
+            path: "/usr/bin/otelcol-contrib",
+            command: "otelcol-contrib",
+            version: "0.167.0",
+          },
+        }
+      : targets;
   }
   if (url.endsWith("/lint/collector")) {
     return typeof init?.body === "string" && init.body.includes('"target"')
@@ -122,6 +132,9 @@ describe("CollectorConfigPage", () => {
     const { unmount } = render(<CollectorConfigPage />);
     const box = await screen.findByLabelText<HTMLInputElement>("Validate with otelcol");
     expect(box.checked).toBe(false);
+    screen.getByText("/usr/bin/otelcol-contrib");
+    screen.getByText(/runs otelcol-contrib 0\.167\.0/);
+    expect(screen.queryByRole("textbox", { name: /otelcol/i })).toBeNull(); // read only
     fireEvent.click(box);
     await screen.findByText("1 error, 0 warnings.");
     expect(lintBody(fetch)).toContain('"validate":true');

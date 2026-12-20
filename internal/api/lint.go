@@ -73,6 +73,9 @@ func (s *Server) validate(r *http.Request, config string) ([]lint.Diagnostic, er
 // lintTargets lists the distributions and releases in the catalog.
 func (s *Server) lintTargets(*http.Request) (lintTargetsAnswer, error) {
 	out := lintTargetsAnswer{Distributions: []lintDistribution{}, Validate: s.Validator != nil}
+	if s.Validator != nil {
+		out.Validator = &s.Validator.Info
+	}
 	for _, t := range lint.Distributions() {
 		n := len(out.Distributions)
 		if n == 0 || out.Distributions[n-1].Name != t.Distribution {

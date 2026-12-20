@@ -120,6 +120,9 @@ type lintTargetsAnswer struct {
 	Distributions []lintDistribution `json:"distributions"`
 	// Validate is true when POST /lint/collector can run otelcol validate.
 	Validate bool `json:"validate"`
+	// Validator names the Collector binary of otelcol validate, from the
+	// startup flag; it cannot be changed here.
+	Validator *lint.BinaryInfo `json:"validator,omitempty"`
 }
 
 type lintDistribution struct {
