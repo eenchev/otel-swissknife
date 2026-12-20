@@ -2,7 +2,7 @@
 
 ## Web UI
 
-The **top tabs** are **Overview**, then the signals (Traces, Metrics, Logs, Profiles). The **sidebar** on the left has the views of the signal, the tools, and the **Configure** group (**Pipeline**, **Agents** and **Settings**). The top bar has the signal tabs, the **Live updates** switch and the theme button. When the running config differs from the config file, the top bar also shows the **● N unsaved changes** pill. Click it to open **Settings**, where **Save to config file** is. On a narrow screen, the ☰ button opens the sidebar. The signal tabs select the signal. On a signal page, the sidebar shows the views of that signal. A page with no signal, such as **Send** or **Pipeline**, shows no signal views. The second level of a page (the **Send** tabs, the **Insights** lenses and the **Pipeline** stages) is always one row of tabs under the top bar. The open tab is underlined:
+The **top tabs** are **Overview**, then the signals (Traces, Metrics, Logs, Profiles). On a signal page, the **sidebar** on the left shows the views of that signal. Other pages, such as **Overview**, have no sidebar. The ☰ button shows or hides the sidebar. On a wide screen, the browser keeps your choice. On a narrow screen, the ☰ button opens the sidebar over the page. The top bar has the signal tabs, the **Live** switch, the theme button and the settings cog. The cog menu has **Send**, **Pipeline**, **Agents**, **Collector** and **Settings**. **Send** sends the signal of the last signal page. When the running config differs from the config file, the top bar also shows the **● N unsaved changes** pill. Click it to open **Settings**, where **Save to config file** is. The second level of a page (the **Send** tabs, the **Insights** lenses and the **Pipeline** stages) is always one row of tabs under the top bar. The open tab is underlined:
 
 | Group | Page or view | Contents |
 |---|---|---|
@@ -62,7 +62,7 @@ Help: a card shows only its title, its state, its fields and its actions. The �
 
 Theme: **dark, light or auto**. Auto follows `prefers-color-scheme`. A button in the header changes the theme: auto, then light, then dark. Its icon shows the current theme, and its tooltip tells the next one. `localStorage` keeps the selection. Each theme has its colors in CSS custom properties. The charts use the same variables.
 
-The **Live updates** switch in the header stops the polling of all pages. It does not stop the traffic. Its dot is green while the pages refresh. It shows a red **Paused** while the pages do not refresh. The pages read the API again every few seconds.
+The **Live** switch in the header stops the polling of all pages. It does not stop the traffic. Its dot is green while the pages refresh. It shows a red **Paused** while the pages do not refresh. The pages read the API again every few seconds.
 
 You can set the UI listen address (`ui.listen` or `--ui-listen`). By default it is `127.0.0.1:8080`, because captured data can contain sensitive attributes. For remote access, set [UI sign-in](ui-auth.md).
 

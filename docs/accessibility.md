@@ -24,6 +24,7 @@ The modifier key is **⌘** on a Mac. On Linux and Windows, it is **Ctrl**.
 | Esc | trace in the item detail | Goes back to the item. |
 | Esc | item, request or agent detail | Closes the detail. It does nothing while the focus is in a text field. |
 | Esc | sidebar on a narrow screen | Closes the sidebar. A tap outside it also closes it. |
+| Esc | a dialog | Closes the dialog and cancels it. Enter does the main action. Tab stays in the dialog. |
 | ←, → | handle of the detail pane | Makes the pane wider or narrower. |
 | Shift+Alt+F | code editors | Formats the text. See [Code editors](code-editors.md). |
 

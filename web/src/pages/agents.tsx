@@ -2,6 +2,7 @@
 // proxy's OpAMP server, with their health and config, a remote-config
 // editor and a restart button.
 import type { JSX } from "preact";
+import { askConfirm } from "../components/dialog";
 import { useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
@@ -177,7 +178,14 @@ function AgentHead(props: { a: OpAMPAgent; reload: () => void }): JSX.Element {
   const [sent, setSent] = useState<string | null>(null);
   const [state, text] = healthPill(a);
   const restart = async (): Promise<void> => {
-    if (!confirm(`Restart ${a.name || a.id}?`)) {
+    if (
+      !(await askConfirm({
+        title: `Restart ${a.name || a.id}?`,
+        text: "The agent restarts its Collector or SDK.",
+        ok: "Restart",
+        danger: true,
+      }))
+    ) {
       return;
     }
     try {

@@ -4,6 +4,17 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { show } from "../lib/format";
 import type { Attrs } from "../lib/types";
 
+/** A signal name as a neutral pill with its own colour dot. Green and red
+ * stay for status only. A quiet flow shows a hollow dot and muted text. */
+export function SignalBadge(props: { signal: string; quiet?: boolean }): JSX.Element {
+  const cls = `pill sig sig-${props.signal}${props.quiet ? " quiet" : ""}`;
+  return (
+    <span class={cls} title={props.quiet ? `${props.signal}: no recent items` : undefined}>
+      {props.signal}
+    </span>
+  );
+}
+
 export function Pill({
   state,
   children,

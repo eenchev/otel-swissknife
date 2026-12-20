@@ -1,4 +1,5 @@
 import { api, message } from "./api";
+import { tell } from "../components/dialog";
 import type { ComposeLoad, Signal } from "./types";
 
 const LOAD_KEY = "osk-composer-load";
@@ -22,7 +23,7 @@ export async function openInComposer(source: FromCapture | ComposeLoad): Promise
     sessionStorage.setItem(LOAD_KEY, JSON.stringify({ signal: res.signal, otlp: res.otlp }));
     location.hash = "#/composer?signal=" + res.signal;
   } catch (e) {
-    alert(message(e));
+    void tell({ title: "Cannot open the data", text: message(e) });
   }
 }
 

@@ -218,6 +218,10 @@ header.top .brand {
 .icon-btn:hover {
   color: var(--text-primary);
 }
+/* A menu button of the page that shows now, such as the settings cog. */
+.icon-btn.on {
+  color: var(--accent);
+}
 
 /* The sidebar on the left, the top bar and the page on the right. */
 .layout {
@@ -282,7 +286,13 @@ header.top .brand {
   color: var(--text-primary);
   font-weight: 600;
 }
-.menu-btn {
+/* The ☰ button folds the sidebar away on a wide screen. A page with no
+   sidebar (Overview, the pages of the cog menu) has no sidebar column. */
+.layout.no-side,
+.layout.side-folded {
+  background: none;
+}
+.layout.side-folded .sidebar {
   display: none;
 }
 .sidebar-backdrop {
@@ -292,8 +302,8 @@ header.top .brand {
   .layout {
     background: none;
   }
-  .menu-btn {
-    display: inline-flex;
+  .layout.side-folded .sidebar {
+    display: block;
   }
   .sidebar {
     position: fixed;
@@ -513,6 +523,38 @@ main {
   gap: 12px;
   flex-wrap: wrap;
 }
+/* The head of a log or span detail: the message or name on its own row
+   (one line, cut with "…", full text on hover or a click), then the
+   views and the actions on the row below. */
+.item-head.own-row {
+  display: grid;
+  gap: var(--sp-2);
+}
+.item-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.item-title h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.item-title h2.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-title h2.full {
+  overflow-wrap: anywhere;
+}
+/* Copy and Copied have one width, so the row does not move. */
+.item-title > button {
+  flex: none;
+  min-width: 76px;
+}
 .inline {
   display: flex;
   gap: 8px;
@@ -563,14 +605,19 @@ main {
 .card > .head > .head-acts > .head-act {
   min-height: 32px;
 }
-/* The corner action at the right edge has one width, with its icon on the
-   left, so the icons of the panels of one page line up one below the other. */
+/* The corner action at the right edge sits flush right: a negative margin
+   the size of its padding puts its label (or ✕) on the right edge of the
+   panel content, and the hover background goes into the panel padding. */
 .card > .head > .head-act,
 .card > .head > .head-acts > .head-act:last-child {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  min-width: 84px;
+  margin-left: auto;
+  margin-right: -8px;
+}
+.card > .head > .head-act.icon,
+.card > .head > .head-acts > .head-act.icon:last-child {
+  margin-right: -4px;
 }
 .card > .head > .head-acts {
   display: flex;
@@ -990,6 +1037,15 @@ label.check {
   grid-template-columns: minmax(160px, 2fr) 120px minmax(120px, 2fr) auto;
   gap: 6px;
 }
+/* On a phone the field takes row 1; the operator, value and ✕ row 2. */
+@media (max-width: 600px) {
+  .rule {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  }
+  .rule > input:first-child {
+    grid-column: 1 / -1;
+  }
+}
 /* A dimension row of the span-metrics preview: name or glob, default, remove. */
 .dim-row {
   display: grid;
@@ -1052,6 +1108,43 @@ label.check {
 .pill.disabled {
   background: var(--surface-2);
   color: var(--text-muted);
+}
+/* A signal name: a neutral pill with a colour dot per signal. The dot
+   colours are not status colours (no green, yellow or red). */
+.pill.sig {
+  background: var(--surface-2);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  padding-left: 6px;
+}
+.pill.sig::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--sig, var(--text-muted));
+  border: 1px solid var(--sig, var(--text-muted));
+}
+.pill.sig-traces {
+  --sig: #4f8fe6;
+}
+.pill.sig-metrics {
+  --sig: #9a6ee6;
+}
+.pill.sig-logs {
+  --sig: #2aa3b5;
+}
+.pill.sig-profiles {
+  --sig: #d45f9a;
+}
+.pill.sig.quiet {
+  color: var(--text-muted);
+}
+.pill.sig.quiet::before {
+  background: transparent;
 }
 /* Capability pills of an OpAMP agent: an outline in the text colour. */
 .pill.cap {
@@ -1389,12 +1482,27 @@ details.sec > summary .count {
   gap: var(--sp-1);
   padding: var(--sp-3) var(--sp-4) 0;
 }
+/* The capture picker on the left, its actions (main button and ⋯) at the
+   top right, also on phones. */
+.capture-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
 .capture-bar .capture-pick {
   min-width: 220px;
 }
+.capture-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+  flex-shrink: 0;
+}
 @media (max-width: 600px) {
   .capture-bar .capture-pick {
-    flex: 1 1 100%;
+    flex: 1 1 0;
+    min-width: 0;
   }
 }
 
@@ -1839,6 +1947,10 @@ details.more[open] > summary {
   background: var(--surface-2);
   text-decoration: none;
 }
+.popover.menu a.on {
+  color: var(--accent);
+  font-weight: 500;
+}
 .popover.menu button.danger {
   color: var(--bad);
 }
@@ -2042,6 +2154,42 @@ a.btn.on {
   background: var(--warn);
 }
 
+/* The in-app dialogs (components/dialog.tsx) over a dimmed page. */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+  background: rgb(0 0 0 / 55%);
+}
+.dialog {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-5, 20px);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 40%);
+}
+.dialog h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.dialog p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
 /* The command palette. */
 .palette-backdrop {
   position: fixed;

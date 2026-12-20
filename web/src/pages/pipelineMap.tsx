@@ -359,9 +359,11 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
   });
   const [selected, setSelected] = useState<string | undefined>();
   const [all, setAll] = useState(false);
+  // The filter is one control: the signal applies with the role and value.
+  const sig = filter.value ? signal : "";
   const [rep, err, reload] = usePoll(
-    () => api<MapReport>(signal ? `/map?signal=${signal}` : "/map"),
-    [signal],
+    () => api<MapReport>(sig ? `/map?signal=${sig}` : "/map"),
+    [sig],
     3000,
     props.live,
   );
@@ -382,8 +384,8 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
           {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} items of flows not listed`}
         </span>
         <span class="map-filters">
-          <SignalSelect value={signal} set={setSignal} />
           <ColumnFilter
+            signal={<SignalSelect value={signal} set={setSignal} />}
             flows={rep.flows}
             col={filter.col}
             value={filter.value}

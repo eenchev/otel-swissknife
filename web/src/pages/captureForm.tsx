@@ -103,6 +103,7 @@ function RuleRow(props: RulesProps & { r: Rule; i: number }): JSX.Element {
       <input
         list="osk-fields"
         class="mono"
+        aria-label="Field"
         placeholder="field, e.g. resource.service.name"
         value={r.field}
         onInput={(e) => {
@@ -110,6 +111,7 @@ function RuleRow(props: RulesProps & { r: Rule; i: number }): JSX.Element {
         }}
       />
       <Select
+        aria-label="Operator"
         value={r.op}
         options={props.ops.map((o) => ({ value: o, label: o }))}
         onChange={(v) => {
@@ -120,6 +122,7 @@ function RuleRow(props: RulesProps & { r: Rule; i: number }): JSX.Element {
         <input
           list={list}
           class="mono"
+          aria-label="Value"
           placeholder={r.op === "in" ? "a,b,c" : "value"}
           value={r.value}
           onInput={(e) => {
@@ -198,6 +201,11 @@ function SamplingMore(props: {
   );
 }
 
+// fieldList is the fields of a rule for the hint, the attribute keys last.
+export function fieldList(fields: string[] = []): string {
+  return [...fields, "resource.<key>", "attributes.<key>", "scope.attributes.<key>"].join(", ");
+}
+
 export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.Element {
   const [meta, attrs] = useFormData(signal);
   const [form, setForm] = useState<CaptureSpec>(() => (spec ? toSpec(spec) : blank(signal)));
@@ -259,9 +267,7 @@ export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.
           }}
         />
         <div class="hint">
-          Fields: {meta ? meta.fields.join(", ") : ""}, resource.&lt;key&gt;,
-          attributes.&lt;key&gt;, scope.attributes.&lt;key&gt;. Leave all conditions empty to
-          capture everything.
+          Fields: {fieldList(meta?.fields)}. Leave all conditions empty to capture everything.
         </div>
         <ErrorBanner text={error} />
         <div class="inline">

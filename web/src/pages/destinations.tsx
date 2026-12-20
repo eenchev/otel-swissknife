@@ -1,4 +1,5 @@
 import type { JSX } from "preact";
+import { askConfirm } from "../components/dialog";
 import { useState } from "preact/hooks";
 
 import { ConnTestResult, useConnTest } from "../components/connTest";
@@ -50,9 +51,15 @@ export function Actions(props: {
             label: "Remove",
             danger: true,
             onClick: () => {
-              if (confirm("Remove destination " + name + "?")) {
-                props.run(() => api(`/destinations/${name}`, { method: "DELETE" }));
-              }
+              void askConfirm({
+                title: `Remove destination ${name}?`,
+                ok: "Remove",
+                danger: true,
+              }).then((yes) => {
+                if (yes) {
+                  props.run(() => api(`/destinations/${name}`, { method: "DELETE" }));
+                }
+              });
             },
           },
         ]}

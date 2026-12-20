@@ -86,27 +86,25 @@ function Timing({ s, set }: { s: ReplaySpec; set: (p: Partial<ReplaySpec>) => vo
           set({ rate });
         }}
       />
-      <div class="field">
-        <NumberField
-          label="Passes"
-          step="1"
-          min="1"
-          disabled={s.loops === 0}
-          value={s.loops === 0 ? 1 : s.loops}
-          onChange={(n) => {
-            set({ loops: Math.max(1, Math.floor(n)) });
-          }}
-        />
+      <NumberField
+        label="Passes"
+        step="1"
+        min="1"
+        disabled={s.loops === 0}
+        value={s.loops === 0 ? 1 : s.loops}
+        onChange={(n) => {
+          set({ loops: Math.max(1, Math.floor(n)) });
+        }}
+      />
+      <div class="stack">
         <Check
           checked={s.loops === 0}
           onChange={(loop) => {
             set({ loops: loop ? 0 : 1 });
           }}
         >
-          loop until stopped
+          loop until stopped (the Passes field is off)
         </Check>
-      </div>
-      <div class="stack">
         <Check
           checked={!!s.time_shift}
           onChange={(v) => {

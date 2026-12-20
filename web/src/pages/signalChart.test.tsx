@@ -13,6 +13,16 @@ import {
   singular,
 } from "./signalChart";
 
+const dialog = vi.hoisted(() => ({ yes: true, asked: [] as string[] }));
+vi.mock("../components/dialog", () => ({
+  askConfirm: (o: { title: string }) => {
+    dialog.asked.push(o.title);
+    return Promise.resolve(dialog.yes);
+  },
+  askText: () => Promise.resolve(null),
+  tell: () => Promise.resolve(),
+}));
+
 const pt = (t: number, items: number, errors: number, failed: number): HistoryPoint => ({
   t,
   items,
@@ -147,7 +157,7 @@ describe("RateChart", () => {
     });
 
     it("tells when the reset does not work, for example in the demo", async () => {
-      vi.stubGlobal("confirm", () => true);
+      dialog.yes = true;
       const fetch = vi.fn(() =>
         Promise.resolve(
           new Response(JSON.stringify({ error: "This is a recorded demo" }), { status: 403 }),
@@ -165,7 +175,7 @@ describe("RateChart", () => {
     });
 
     it("sends nothing when the user cancels", () => {
-      vi.stubGlobal("confirm", () => false);
+      dialog.yes = false;
       const fetch = vi.fn();
       vi.stubGlobal("fetch", fetch);
       render(<RateChart signal="traces" d={d} />);

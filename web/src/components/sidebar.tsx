@@ -1,10 +1,12 @@
-// The left sidebar: the views of the signal (on a signal page), the tools
-// and the settings of all signals. Overview and the signals are tabs in the
+// The left sidebar: the views of the signal, on a signal page only. The
+// tools and the settings of all signals are in the cog menu of the top bar
+// (SettingsMenu). Overview and the signals are tabs in the
 // top bar (SignalChips). On a narrow screen the sidebar opens over the page
 // from the ☰ button.
 import type { JSX } from "preact";
 
 import { ALL_ON, type Features } from "../lib/features";
+import { More } from "./popover";
 import { SIGNALS, SIGNAL_TITLES, type Signal } from "../lib/types";
 
 export interface View {
@@ -27,21 +29,61 @@ export function viewsOf(s: Signal): View[] {
   return [...COMMON, ...(EXTRA[s] ?? [])];
 }
 
-const TOOLS: View[] = [
-  { key: "composer", label: "Send" },
-  { key: "collector", label: "Collector" },
-];
-
-// configure is the settings of all signals.
-function configure(f: Features): View[] {
+// configure is the pages of the cog menu: Send, the settings of all
+// signals and the Collector config tools.
+export function configure(f: Features): View[] {
   return [
+    { key: "composer", label: "Send" },
     { key: "pipeline", label: "Pipeline" },
     ...(f.opamp ? [{ key: "agents", label: "Agents" }] : []),
+    { key: "collector", label: "Collector" },
     { key: "settings", label: "Settings" },
   ];
 }
 
-// toolHref is the link of a tool. The Send page sends the sidebar's signal.
+/** SettingsMenu is the cog button of the top bar with the configure pages. */
+export function SettingsMenu(props: {
+  page: string;
+  signal: Signal;
+  features: Features;
+}): JSX.Element | null {
+  const { page } = props;
+  const views = configure(props.features);
+  return (
+    <More
+      label="Settings menu"
+      menuClass="cog-links"
+      icon={<CogIcon />}
+      on={views.some((v) => v.key === page)}
+      actions={views.map((v) => ({
+        label: v.label,
+        href: toolHref(v.key, props.signal),
+        current: v.key === page,
+      }))}
+    />
+  );
+}
+
+function CogIcon(): JSX.Element {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="2.2" />
+      <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" />
+      <circle cx="8" cy="8" r="4.5" />
+    </svg>
+  );
+}
+
+// toolHref is the link of a page of the cog menu. The Send page sends the
+// signal of the last signal page.
 export function toolHref(key: string, signal: Signal): string {
   return key === "composer" ? `#/composer?signal=${signal}` : "#/" + key;
 }
@@ -58,50 +100,35 @@ function Link(props: { href: string; active: boolean; label: string; sub?: boole
   );
 }
 
+/** hasSidebar says if the page has a sidebar: a signal page or a trace. */
+export function hasSidebar(page: string, signal: Signal): boolean {
+  return page === signal || page === "trace";
+}
+
 export function Sidebar(props: {
   page: string;
   tab: string;
   signal: Signal;
-  features: Features;
   open: boolean;
   onPick: () => void;
 }): JSX.Element {
   const { page, tab, signal } = props;
   const onSignal = page === signal;
-  // The views of a signal show on its pages and on a trace (a part of traces).
-  const views = onSignal || page === "trace";
   return (
     <>
       {/* On narrow screens a tap outside the open sidebar closes it. */}
       {props.open && <div class="sidebar-backdrop" aria-hidden="true" onClick={props.onPick} />}
       <aside class={props.open ? "sidebar open" : "sidebar"}>
         <nav id="nav-pages" aria-label="Pages" onClick={props.onPick}>
-          {views && (
-            <>
-              <h2>{SIGNAL_TITLES[signal]}</h2>
-              {viewsOf(signal).map((v) => (
-                <Link
-                  key={v.key}
-                  href={`#/${signal}?tab=${v.key}`}
-                  active={onSignal && tab === v.key}
-                  label={v.label}
-                  sub
-                />
-              ))}
-            </>
-          )}
-          <h2>Tools</h2>
-          {TOOLS.map((v) => (
+          <h2>{SIGNAL_TITLES[signal]}</h2>
+          {viewsOf(signal).map((v) => (
             <Link
               key={v.key}
-              href={toolHref(v.key, signal)}
-              active={page === v.key}
+              href={`#/${signal}?tab=${v.key}`}
+              active={onSignal && tab === v.key}
               label={v.label}
+              sub
             />
-          ))}
-          <h2>Configure</h2>
-          {configure(props.features).map((v) => (
-            <Link key={v.key} href={"#/" + v.key} active={page === v.key} label={v.label} />
           ))}
         </nav>
       </aside>
@@ -142,7 +169,6 @@ export function SignalChips(props: { page: string; signal: Signal; tab: string }
 const TITLES: Record<string, string> = {
   overview: "Overview",
   trace: "Trace",
-  ...Object.fromEntries(TOOLS.map((v) => [v.key, v.label])),
   ...Object.fromEntries(configure(ALL_ON).map((v) => [v.key, v.label])),
 };
 

@@ -5,6 +5,16 @@ import type { Mark } from "../components/lintEditor";
 import { applyBlock, remoteState, remoteText } from "./agentRemote";
 import { Agents, caps, healthPill } from "./agents";
 
+const dialog = vi.hoisted(() => ({ yes: true, asked: [] as string[] }));
+vi.mock("../components/dialog", () => ({
+  askConfirm: (o: { title: string }) => {
+    dialog.asked.push(o.title);
+    return Promise.resolve(dialog.yes);
+  },
+  askText: () => Promise.resolve(null),
+  tell: () => Promise.resolve(),
+}));
+
 const agent: OpAMPAgent = {
   id: "01930000-0000-0000-0000-000000000042",
   name: "otelcol-contrib",
@@ -51,7 +61,7 @@ function stub(
 
 describe("Agents", () => {
   it("lists the agents, shows one and applies a config and a restart", async () => {
-    vi.stubGlobal("confirm", () => true);
+    dialog.yes = true;
     const calls = stub((url) => {
       if (url.endsWith("/opamp/agents")) {
         return { enabled: true, address: "[::]:4320", agents: [agent] };
@@ -84,7 +94,7 @@ describe("Agents", () => {
   });
 
   it("says that a restart is sent, and closes the detail with Back", async () => {
-    vi.stubGlobal("confirm", () => true);
+    dialog.yes = true;
     stub((url) => {
       if (url.endsWith("/opamp/agents")) {
         return { enabled: true, address: "[::]:4320", agents: [agent] };

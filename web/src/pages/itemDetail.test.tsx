@@ -1,7 +1,7 @@
 import type { CapturedItem } from "../lib/types";
-import { render, screen } from "@testing-library/preact";
+import { fireEvent, render, screen } from "@testing-library/preact";
 
-import { Exemplars } from "./itemDetail";
+import { Exemplars, ItemTitle } from "./itemDetail";
 import { traceHref } from "./trace";
 
 describe("Exemplars", () => {
@@ -34,5 +34,27 @@ describe("item detail summary", () => {
       { key: "status", text: "ERROR", bad: true },
     ]);
     expect(chips.map((c) => c.key)).toEqual(["service", "duration", "status"]);
+  });
+});
+
+describe("ItemTitle", () => {
+  it("cuts a long message, shows it all on a click, and copies a log message", () => {
+    const write = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText: write } });
+    const long = "stock too low for order 5629 ".repeat(8);
+    render(<ItemTitle name={long} copy />);
+    const h = screen.getByRole("heading");
+    expect(h.className).toBe("cut");
+    expect(h.getAttribute("title")).toBe(long);
+    fireEvent.click(h);
+    expect(h.className).toBe("full");
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(write).toHaveBeenCalledWith(long);
+    vi.unstubAllGlobals();
+  });
+
+  it("has no Copy button for a span name", () => {
+    render(<ItemTitle name="GET /api/cart" copy={false} />);
+    expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
   });
 });
