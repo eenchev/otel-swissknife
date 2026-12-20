@@ -22,8 +22,13 @@ func (s *Server) captureRoutes(h route) {
 	h("POST /api/v1/captures/{id}/{action}",
 		do("Pause, resume or clear a capture (action: pause, resume, clear)", s.captureAction))
 	h("GET /api/v1/captures/{id}/items",
-		do("Find captured items, newest first", s.items).
-			withQuery("limit", "before", "q", "trace_id", "status", "errors", "from", "to"))
+		do("Find captured items, newest first, with the rate of the feed", s.items).withQuery(itemParams...))
+	h("GET /api/v1/captures/{id}/rows",
+		do("Find captured items as short rows (the item list's columns), newest first", s.rows).
+			withQuery(itemParams...))
+	h("GET /api/v1/captures/{id}/groups",
+		do("Count the recent items by service, name and backend answer", s.groups).
+			withQuery(groupParams...))
 	h("GET /api/v1/captures/{id}/items/{seq}", do("Get one captured item with its request", s.item))
 	h("GET /api/v1/storage", do("Show what the capture store holds and each stored capture", s.storageStats))
 	h("GET /api/v1/traces/{traceId}", do("Get the items of a trace from the live tails and all captures", s.traceAll))
@@ -111,33 +116,6 @@ func (s *Server) captureAction(r *http.Request) (capture.Info, error) {
 		return capture.Info{}, err
 	}
 	return sess.Info(), nil
-}
-
-func (s *Server) items(r *http.Request) (capture.Page, error) {
-	sess, err := s.session(r)
-	if err != nil {
-		return capture.Page{}, err
-	}
-	q := r.URL.Query()
-	from, err := timeParam(q.Get("from"))
-	if err != nil {
-		return capture.Page{}, badRequest(fmt.Errorf("from: %w", err))
-	}
-	to, err := timeParam(q.Get("to"))
-	if err != nil {
-		return capture.Page{}, badRequest(fmt.Errorf("to: %w", err))
-	}
-	before, _ := strconv.ParseUint(q.Get("before"), 10, 64)
-	return sess.Find(capture.Query{
-		Before:  before,
-		Limit:   intParam(r, "limit", 100),
-		Text:    q.Get("q"),
-		TraceID: q.Get("trace_id"),
-		Status:  q.Get("status"),
-		Errors:  q.Get("errors") == "1" || q.Get("errors") == "true",
-		From:    from,
-		To:      to,
-	}), nil
 }
 
 // timeParam parses an RFC 3339 time; an empty value is the zero time.

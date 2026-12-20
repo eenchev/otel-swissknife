@@ -72,6 +72,8 @@ type Server struct {
 	// endpoints and raw are the routes, for the OpenAPI document.
 	endpoints []namedEndpoint
 	raw       []rawRoute
+	// streams are the open item streams.
+	streams streams
 }
 
 type namedEndpoint struct {
@@ -124,6 +126,7 @@ func (s *Server) Handler() http.Handler {
 	}, s.exportConfig)
 	raw(rawRoute{"GET /api/v1/openapi.json", "Get this OpenAPI document", mimeJSON, nil}, s.openAPI)
 	s.bundleRaw(raw)
+	s.streamRaw(raw)
 	s.configFileRaw(raw)
 	s.extraRoutes(raw)
 	s.healthRoutes(raw)

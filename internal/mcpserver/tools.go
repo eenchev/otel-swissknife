@@ -93,6 +93,27 @@ func bodyParam(desc string) param {
 	return param{name: argBody, typ: tObject, in: inWhole, required: true, desc: desc}
 }
 
+// itemStatuses are the backend answers that an item filter takes.
+var itemStatuses = []string{"ok", "error", "pending", "partial", "none"}
+
+// itemParams are the parameters of the item lists.
+func itemParams() []param {
+	return []param{
+		idParam("The capture id."),
+		{name: argLimit, typ: tInt, in: inQuery, desc: "The maximum number of items (default 100, at most 1000)."},
+		{name: "q", typ: tString, in: inQuery, desc: "Only items whose text contains this."},
+		{name: "trace_id", typ: tString, in: inQuery, desc: "Only items of this trace (hex)."},
+		{name: "service", typ: tString, in: inQuery, desc: "Only items of this service (exact, any case)."},
+		{name: "name", typ: tString, in: inQuery, desc: "Only items with this name (exact, any case)."},
+		{name: "status", typ: tString, in: inQuery, enum: itemStatuses, desc: "Only items with this backend answer."},
+		{name: "errors", typ: tBool, in: inQuery, desc: "Only items with an error status."},
+		{name: "from", typ: tString, in: inQuery, desc: "Only items captured at or after this time (RFC 3339)."},
+		{name: "to", typ: tString, in: inQuery, desc: "Only items captured at or before this time (RFC 3339)."},
+		{name: "before", typ: tInt, in: inQuery, desc: "Only items with a sequence number below this (next_before pages)."},
+		{name: "after", typ: tInt, in: inQuery, desc: "Only items with a sequence number above this (new items)."},
+	}
+}
+
 func limitParam() param {
 	return param{name: argLimit, typ: tInt, in: inQuery, desc: "The maximum number of entries (default 100)."}
 }
@@ -161,15 +182,28 @@ var readTools = []tool{
 	{
 		name: "get_capture_items", title: "Captured items", method: http.MethodGet, path: "/captures/{id}/items",
 		desc: "Items (spans, metric data points, log records or profiles) of a capture, newest first. The id of the live " +
-			"tail is tail-<signal>, for example tail-traces.",
+			"tail is tail-<signal>, for example tail-traces. The answer has rate (items/s that match, without the time " +
+			"and seq bounds), rate_limit and notes; when the feed is too fast, add filters or page with before and after.",
+		params: itemParams(),
+	},
+	{
+		name: "get_capture_rows", title: "Captured items as rows", method: http.MethodGet, path: "/captures/{id}/rows",
+		desc: "Like get_capture_items, but each item is a short row (seq, time, service, name, type, status and a few " +
+			"item fields). Much smaller: use it to scan many items, then get_capture_item for one.",
+		params: itemParams(),
+	},
+	{
+		name: "get_capture_groups", title: "Recent item groups", method: http.MethodGet, path: "/captures/{id}/groups",
+		desc: "The recent items (last minute) of a capture counted by service, name and backend answer, largest first, " +
+			"with items/s per group. Use it to find a filter for a fast feed.",
 		params: []param{
 			idParam("The capture id."), limitParam(),
 			{name: "q", typ: tString, in: inQuery, desc: "Only items whose text contains this."},
 			{name: "trace_id", typ: tString, in: inQuery, desc: "Only items of this trace (hex)."},
+			{name: "service", typ: tString, in: inQuery, desc: "Only items of this service (exact, any case)."},
+			{name: "name", typ: tString, in: inQuery, desc: "Only items with this name (exact, any case)."},
+			{name: "status", typ: tString, in: inQuery, enum: itemStatuses, desc: "Only items with this backend answer."},
 			{name: "errors", typ: tBool, in: inQuery, desc: "Only items with an error status."},
-			{name: "from", typ: tString, in: inQuery, desc: "Only items captured at or after this time (RFC 3339)."},
-			{name: "to", typ: tString, in: inQuery, desc: "Only items captured at or before this time (RFC 3339)."},
-			{name: "before", typ: tInt, in: inQuery, desc: "Only items with a sequence number below this (paging)."},
 		},
 	},
 	{

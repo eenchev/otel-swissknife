@@ -77,6 +77,9 @@ type recordMaps struct {
 	once                  sync.Once
 	view                  *model.View
 	resource, scope, item map[string]any
+	// text is the search text of the item (searchText), made once.
+	textOnce sync.Once
+	text     string
 }
 
 func (m *recordMaps) get() *recordMaps {
@@ -326,6 +329,17 @@ func (s *Session) add(r *Record) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ring[s.next] = r
+	// Items of parallel requests can come a little out of seq order. Move
+	// the new one back to its place, so the ring stays in seq order and a
+	// seq is found with a binary search.
+	for i, n := s.next, min(s.size, len(s.ring)-1); n > 0; n-- {
+		prev := (i - 1 + len(s.ring)) % len(s.ring)
+		if s.ring[prev].Seq < s.ring[i].Seq {
+			break
+		}
+		s.ring[prev], s.ring[i] = s.ring[i], s.ring[prev]
+		i = prev
+	}
 	s.next = (s.next + 1) % len(s.ring)
 	if s.size < len(s.ring) {
 		s.size++
@@ -376,30 +390,6 @@ func (s *Session) clear() {
 	s.next, s.size = 0, 0
 }
 
-// records returns the buffered records, newest first.
-func (s *Session) records() []*Record {
-	s.mu.Lock()
-	out := make([]*Record, 0, s.size)
-	s.mu.Unlock()
-	s.each(func(r *Record) bool {
-		out = append(out, r)
-		return true
-	})
-	return out
-}
-
-// each calls fn for the buffered records, newest first, until fn returns
-// false. It holds the lock: fn must be fast.
-func (s *Session) each(fn func(*Record) bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i := range s.size {
-		if !fn(s.ring[(s.next-1-i+len(s.ring))%len(s.ring)]) {
-			return
-		}
-	}
-}
-
 func (s *Session) load(recs []*Record) {
 	// recs are newest first.
 	for i := len(recs) - 1; i >= 0; i-- {
@@ -421,75 +411,6 @@ func (r *Record) InTrace(id string) bool {
 	return false
 }
 
-// Query selects records from a session.
-type Query struct {
-	Before  uint64 // only records with seq < Before (0 = newest)
-	Limit   int
-	Text    string // case-insensitive substring over the record JSON
-	TraceID string
-	Status  string // request status: ok, error, pending, partial, none
-	Errors  bool   // only items flagged as error
-	// From and To limit the records by capture time (inclusive); zero is
-	// no limit.
-	From, To time.Time
-}
-
-// Page is a page of query results.
-type Page struct {
-	Items      []*Record `json:"items"`
-	NextBefore uint64    `json:"next_before,omitempty"`
-	Total      int       `json:"total"` // buffered records in the session
-}
-
-// maxPage is the most items that one Find returns.
-const maxPage = 1000
-
-// Find runs a query, newest first.
-func (s *Session) Find(q Query) Page {
-	if q.Limit <= 0 {
-		q.Limit = 100
-	}
-	q.Limit = min(q.Limit, maxPage) // a larger limit gets the largest page, not the default
-	text := strings.ToLower(strings.TrimSpace(q.Text))
-	page := Page{Items: []*Record{}}
-	visit := func(r *Record) bool {
-		if !q.matches(r, text) {
-			return true
-		}
-		if len(page.Items) == q.Limit {
-			page.NextBefore = page.Items[len(page.Items)-1].Seq
-			return false
-		}
-		page.Items = append(page.Items, r)
-		return true
-	}
-	if text != "" {
-		// The text search encodes each record: not under the lock.
-		recs := s.records()
-		page.Total = len(recs)
-		for _, r := range recs {
-			if !visit(r) {
-				break
-			}
-		}
-		return page
-	}
-	s.each(visit)
-	page.Total = s.Info().Buffered
-	return page
-}
-
-// Get returns one record by seq.
-func (s *Session) Get(seq uint64) (found *Record) {
-	s.each(func(r *Record) bool {
-		if r.Seq == seq {
-			found = r
-		}
-		return found == nil
-	})
-	return found
-}
-
 // MarshalJSON adds the OTLP data to the record's JSON (the embedded
 // Record's MarshalJSON would otherwise hide it).
 func (s savedRecord) MarshalJSON() ([]byte, error) {
@@ -502,22 +423,4 @@ func (s savedRecord) MarshalJSON() ([]byte, error) {
 	out = append(out, `,"otlp":`...)
 	out = append(out, s.OTLP...)
 	return append(out, '}'), nil
-}
-
-// matches reports whether r passes the query's filters; text is the
-// lower-cased search text.
-func (q Query) matches(r *Record, text string) bool {
-	switch {
-	case q.Before != 0 && r.Seq >= q.Before,
-		q.TraceID != "" && !r.InTrace(q.TraceID),
-		q.Errors && !r.Error,
-		!q.From.IsZero() && r.Captured.Before(q.From),
-		!q.To.IsZero() && r.Captured.After(q.To),
-		q.Status != "" && r.Status() != q.Status:
-		return false
-	case text == "":
-		return true
-	}
-	b, err := json.Marshal(r)
-	return err == nil && strings.Contains(strings.ToLower(string(b)), text)
 }

@@ -18,6 +18,7 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
 	"github.com/eenchev/otel-swissknife/internal/arrow"
+	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
@@ -166,9 +167,14 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	caps := p.Captures.List("")
 	matched := fam("otel_swissknife_capture_matched_total", true, "Items that matched a capture's filter.")
 	buffered := fam("otel_swissknife_capture_buffered_items", false, "Items currently held by a capture.")
+	rate := fam("otel_swissknife_capture_feed_rate", false,
+		"Items per second that a capture kept in the last 10 s (the item list asks for a filter above ui.list_rate_limit).")
 	for _, c := range caps {
 		matched.add(float64(c.Matched), "capture", c.ID, "signal", string(c.Signal))
 		buffered.add(float64(c.Buffered), "capture", c.ID, "signal", string(c.Signal))
+		if s, err := p.Captures.Session(c.ID); err == nil {
+			rate.add(s.Rate(capture.Query{}), "capture", c.ID, "signal", string(c.Signal))
+		}
 	}
 	ok, failed := p.Captures.SaveCounts()
 	saves := fam("otel_swissknife_capture_store_saves_total", true,

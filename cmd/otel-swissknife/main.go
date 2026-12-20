@@ -341,6 +341,7 @@ func (a *app) startUI(cfg *config.Config, configPath string, val *lint.Validator
 	}
 	handler = api.Protect(handler, srv.UI, cfg.UI.AllowedHosts)
 	a.ui = &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	a.ui.RegisterOnShutdown(srv.CloseStreams)
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", cfg.UI.Listen)
 	if err != nil {
 		return fmt.Errorf("ui: %w", err)

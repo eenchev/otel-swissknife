@@ -15,6 +15,7 @@ import (
 var notTools = map[string]string{
 	"GET /api/v1/captures/{}":        "list_captures gives the same capture info",
 	"GET /api/v1/captures/{}/export": "a file download; get_capture_items and get_capture_bundle give the items",
+	"GET /api/v1/captures/{}/stream": "a server-sent event stream for the UI; get_capture_rows with after gives the new items",
 	"GET /livez":                     "a probe for Kubernetes; get_readiness tells more",
 	"GET /metrics":                   "the Prometheus text for scrapers; get_signal_stats and get_overview give the numbers",
 	"POST /-/reload":                 "the optional reload endpoint for scripts; reload_config does the same",
