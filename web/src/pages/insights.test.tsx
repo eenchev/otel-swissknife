@@ -1,4 +1,6 @@
-import { lensesOf } from "./insights";
+import { describe, expect, it } from "vitest";
+
+import { lensesOf, showActive } from "./insights";
 import type { PIIReport } from "./pii";
 
 const none = { checks: null, clock: null, dups: null, pii: null, arrow: null, card: null };
@@ -31,5 +33,28 @@ describe("lensesOf", () => {
     const keys = lensesOf("metrics", none, true).map((x) => x.key);
     expect(keys).toContain("cardinality");
     expect(keys).toContain("arrow");
+  });
+});
+
+describe("showActive", () => {
+  it("centers the active link of a row that scrolls", () => {
+    const row = document.createElement("nav");
+    const a = document.createElement("a");
+    a.className = "active";
+    row.append(a);
+    const set = (el: HTMLElement, props: Record<string, number>): void => {
+      for (const [k, v] of Object.entries(props)) {
+        Object.defineProperty(el, k, { value: v, configurable: true });
+      }
+    };
+    set(row, { scrollWidth: 800, clientWidth: 300, offsetLeft: 10 });
+    set(a, { offsetLeft: 610, offsetWidth: 100 });
+    showActive(row);
+    expect(row.scrollLeft).toBe(500);
+    set(row, { scrollWidth: 300 }); // no scroll: stays
+    row.scrollLeft = 0;
+    showActive(row);
+    expect(row.scrollLeft).toBe(0);
+    showActive(null);
   });
 });

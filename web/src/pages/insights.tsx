@@ -2,6 +2,7 @@
 // first the lenses that found something, with a count. Click a lens to see
 // its details.
 import type { JSX } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 
 import { api } from "../lib/api";
 import type { ArrowReport } from "../lib/arrowTypes";
@@ -131,6 +132,15 @@ function useReports(signal: Signal, live: boolean, arrowOn: boolean): Reports {
   return { checks, clock, dups, pii, arrow, card };
 }
 
+/** showActive scrolls a sideways-scrolling row to center its active link. */
+export function showActive(row: HTMLElement | null): void {
+  const a = row?.querySelector<HTMLElement>("a.active");
+  if (!row || !a || row.scrollWidth <= row.clientWidth) {
+    return;
+  }
+  row.scrollLeft = a.offsetLeft - row.offsetLeft - (row.clientWidth - a.offsetWidth) / 2;
+}
+
 export function Insights(props: {
   signal: Signal;
   lens: string | null;
@@ -140,9 +150,15 @@ export function Insights(props: {
   const features = useFeatures();
   const lenses = lensesOf(signal, useReports(signal, live, features.arrow), features.arrow);
   const cur = lenses.find((l) => l.key === props.lens)?.key ?? lenses[0]?.key ?? "checks";
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // On phones the lenses are one row that scrolls sideways: show the
+    // chosen one.
+    showActive(nav.current);
+  }, [cur]);
   return (
     <div class="insights">
-      <nav class="lens-list" aria-label="Insights">
+      <nav class="lens-list" aria-label="Insights" ref={nav}>
         {lenses.map((l) => (
           <a
             key={l.key}
