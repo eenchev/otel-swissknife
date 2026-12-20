@@ -12,63 +12,38 @@ import type {
   SpanMetricsTable,
 } from "../lib/spanMetricsTypes";
 import { bucketText, type SettingsForm } from "./spanMetrics";
+import { DimRows } from "./spanMetricsDims";
 import { traceHref } from "./trace";
 
 type Set = (p: Partial<SettingsForm>) => void;
 
-function DimText(props: {
-  label: string;
-  aria?: string;
-  value: string;
-  placeholder: string;
-  onInput: (v: string) => void;
-}): JSX.Element {
-  return (
-    <label class="field">
-      {props.label}
-      <textarea
-        aria-label={props.aria ?? props.label}
-        rows={3}
-        value={props.value}
-        placeholder={props.placeholder}
-        onInput={(e) => {
-          props.onInput(inputValue(e));
-        }}
-      />
-    </label>
-  );
-}
-
 export function DimensionFields({ f, set }: { f: SettingsForm; set: Set }): JSX.Element {
   return (
     <>
-      <DimText
-        label="Extra dimensions: one per line, name, name=default or a glob"
-        aria="Extra dimensions"
-        value={f.dimensions}
-        placeholder={"http.route\ndeployment.environment.name=unknown\nk8s.*.name"}
-        onInput={(v) => {
-          set({ dimensions: v });
+      <DimRows
+        label="Extra dimensions"
+        rows={f.dimensions}
+        keyPlaceholder="http.route, or a glob such as k8s.*.name"
+        onChange={(rows) => {
+          set({ dimensions: rows });
         }}
       />
-      <div class="form-grid">
-        <DimText
-          label="Calls only"
-          value={f.callsDimensions}
-          placeholder="http.request.method"
-          onInput={(v) => {
-            set({ callsDimensions: v });
-          }}
-        />
-        <DimText
-          label="Duration only"
-          value={f.histogramDimensions}
-          placeholder="db.system.name"
-          onInput={(v) => {
-            set({ histogramDimensions: v });
-          }}
-        />
-      </div>
+      <DimRows
+        label="Calls only"
+        rows={f.callsDimensions}
+        keyPlaceholder="http.request.method"
+        onChange={(rows) => {
+          set({ callsDimensions: rows });
+        }}
+      />
+      <DimRows
+        label="Duration only"
+        rows={f.histogramDimensions}
+        keyPlaceholder="db.system.name"
+        onChange={(rows) => {
+          set({ histogramDimensions: rows });
+        }}
+      />
     </>
   );
 }
@@ -143,12 +118,12 @@ export function MetricOptions({ f, set }: { f: SettingsForm; set: Set }): JSX.El
       {(f.events || f.exemplars) && (
         <div class="form-grid">
           {f.events && (
-            <DimText
+            <DimRows
               label="Event dimensions"
-              value={f.eventDimensions}
-              placeholder="exception.type"
-              onInput={(v) => {
-                set({ eventDimensions: v });
+              rows={f.eventDimensions}
+              keyPlaceholder="exception.type"
+              onChange={(rows) => {
+                set({ eventDimensions: rows });
               }}
             />
           )}

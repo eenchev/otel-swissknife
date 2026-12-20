@@ -10,12 +10,12 @@ import { api, message } from "../lib/api";
 import { fmtNum, splitList } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type {
-  SpanMetricsDimension,
   SpanMetricsResult,
   SpanMetricsSeries,
   SpanMetricsSettings,
 } from "../lib/spanMetricsTypes";
 import { toWindow, useCaptures, WindowPicker, type WindowForm } from "./captureDiff";
+import { toDimensions, type DimRow } from "./spanMetricsDims";
 import { ConnectorOptions, DimensionFields, MetricOptions, Result } from "./spanMetricsParts";
 import { Select } from "../components/select";
 
@@ -33,15 +33,15 @@ export interface SettingsForm {
   unit: "ms" | "s";
   buckets: string;
   maxSize: string;
-  dimensions: string;
+  dimensions: DimRow[];
   exclude: string[];
   resourceKeys: string;
-  callsDimensions: string;
-  histogramDimensions: string;
+  callsDimensions: DimRow[];
+  histogramDimensions: DimRow[];
   histogramOff: boolean;
   selfTime: boolean;
   events: boolean;
-  eventDimensions: string;
+  eventDimensions: DimRow[];
   exemplars: boolean;
   exemplarsMax: string;
   scopes: string;
@@ -56,15 +56,15 @@ export const EMPTY_FORM: SettingsForm = {
   unit: "ms",
   buckets: "",
   maxSize: "",
-  dimensions: "",
+  dimensions: [],
   exclude: [],
   resourceKeys: "",
-  callsDimensions: "",
-  histogramDimensions: "",
+  callsDimensions: [],
+  histogramDimensions: [],
   histogramOff: false,
   selfTime: false,
   events: false,
-  eventDimensions: "",
+  eventDimensions: [],
   exemplars: false,
   exemplarsMax: "",
   scopes: "",
@@ -72,21 +72,6 @@ export const EMPTY_FORM: SettingsForm = {
   resourceAttrs: false,
   samplingMethod: false,
 };
-
-// parseDimensions reads one dimension per line: "name", "name=default",
-// or a glob such as "k8s.*.name" (a line with *, ?, [ or {).
-export function parseDimensions(text: string): SpanMetricsDimension[] {
-  return splitList(text, "\n").map((line) => {
-    if (/[*?[{]/.test(line)) {
-      return { glob: line };
-    }
-    const i = line.indexOf("=");
-    if (i < 0) {
-      return { name: line };
-    }
-    return { name: line.slice(0, i).trim(), default: line.slice(i + 1).trim() };
-  });
-}
 
 // toSettings makes the API settings from the form.
 export function toSettings(f: SettingsForm): SpanMetricsSettings {
@@ -96,9 +81,9 @@ export function toSettings(f: SettingsForm): SpanMetricsSettings {
   const limit = Number(f.cardinalityLimit);
   return {
     namespace: f.namespace.trim() === "" ? undefined : f.namespace.trim(),
-    dimensions: parseDimensions(f.dimensions),
-    calls_dimensions: parseDimensions(f.callsDimensions),
-    events: { enabled: f.events, dimensions: parseDimensions(f.eventDimensions) },
+    dimensions: toDimensions(f.dimensions),
+    calls_dimensions: toDimensions(f.callsDimensions),
+    events: { enabled: f.events, dimensions: toDimensions(f.eventDimensions) },
     exemplars: { enabled: f.exemplars, max_per_data_point: f.exemplars ? max : undefined },
     exclude_dimensions: f.exclude,
     resource_metrics_key_attributes: splitList(f.resourceKeys, ","),
@@ -109,7 +94,7 @@ export function toSettings(f: SettingsForm): SpanMetricsSettings {
     histogram: {
       disable: f.histogramOff,
       self_time: f.selfTime,
-      dimensions: parseDimensions(f.histogramDimensions),
+      dimensions: toDimensions(f.histogramDimensions),
       type: f.type,
       unit: f.unit,
       buckets: f.type === "explicit" && buckets.length > 0 ? buckets : undefined,

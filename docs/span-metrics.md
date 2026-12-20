@@ -38,7 +38,7 @@ The connector also uses the resource attributes as a key. It makes one time seri
 | Buckets | The explicit bucket bounds in the unit, separated by commas. Empty is the connector defaults: 2ms, 4ms, 6ms, 8ms, 10ms, 50ms, 100ms, 200ms, 400ms, 800ms, 1s, 1400ms, 2s, 5s, 10s, 15s. |
 | Max size | The number of exponential buckets. Empty is 160. |
 | Default dimensions | Clear a dimension to remove it (`exclude_dimensions`). |
-| Extra dimensions | One per line: `name`, `name=default` or a glob (`dimensions`). The proxy looks for the attribute in the span first, then in the resource. If no value is found, the series gets the default. Without a default, the series does not have this dimension. |
+| Extra dimensions | One row for each dimension (`dimensions`). Type a name or a glob, and optionally a default value. Click **+ dimension** to add a row and **✕** to remove it. The proxy looks for the attribute in the span first, then in the resource. If no value is found, the series gets the default. Without a default, the series does not have this dimension. |
 | Calls only | Dimensions of the calls metric only (`calls_dimensions`). |
 | Duration only | Dimensions of the duration and self-time metrics only (`histogram.dimensions`). |
 | Metrics | **duration** off sets `histogram.disable`. **self time** sets `histogram.self_time`. **events** sets `events.enabled`. **exemplars** sets `exemplars.enabled`. |
@@ -49,7 +49,7 @@ The connector also uses the resource attributes as a key. It makes one time seri
 | Cardinality limit | The maximum number of series for each metric and resource key (`aggregation_cardinality_limit`). Empty is no limit. See [Cardinality limit](#cardinality-limit). |
 | Options | **sampling.method** sets `enable_metrics_sampling_method`. **resource attributes** sets `add_resource_attributes`. |
 
-A line with `*`, `?`, `[` or `{` is a glob. The dot separates the parts of a key: `*` matches in one part, `**` matches over parts. For example, `k8s.*.name` matches `k8s.pod.name` but not `k8s.pod.label.name`. Each matching span or resource attribute becomes a dimension. A glob cannot have a default. It must not match a default dimension.
+A name with `*`, `?`, `[` or `{` is a glob. The dot separates the parts of a key: `*` matches in one part, `**` matches over parts. For example, `k8s.*.name` matches `k8s.pod.name` but not `k8s.pod.label.name`. Each matching span or resource attribute becomes a dimension. A glob cannot have a default. It must not match a default dimension.
 
 ### Self time
 
