@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
@@ -76,16 +75,10 @@ func ExportMetrics(ctx context.Context, live *Live, collect func() []*Family, ve
 // of live, and, when live has a logs target, the same records also
 // exported over OTLP while that export is on. Call the returned stop
 // function on shutdown to flush.
-func NewLogger(live *Live, format, version string) (*slog.Logger, func(), error) {
+func NewLogger(live *Live, version string) (*slog.Logger, func(), error) {
 	opts := &slog.HandlerOptions{Level: live.Level()}
-	var h slog.Handler
-	switch strings.ToLower(format) {
-	case "", "text":
-		h = slog.NewTextHandler(os.Stderr, opts)
-	case "json":
-		h = slog.NewJSONHandler(os.Stderr, opts)
-	default:
-		return nil, nil, fmt.Errorf("log format must be text or json, got %q", format)
+	var h slog.Handler = &consoleHandler{
+		text: slog.NewTextHandler(os.Stderr, opts), json: slog.NewJSONHandler(os.Stderr, opts), live: live,
 	}
 	if live.LogsOTLP == nil {
 		return slog.New(h), func() {}, nil
@@ -221,4 +214,29 @@ func severity(l slog.Level) logspb.SeverityNumber {
 		return logspb.SeverityNumber_SEVERITY_NUMBER_INFO
 	}
 	return logspb.SeverityNumber_SEVERITY_NUMBER_DEBUG
+}
+
+// consoleHandler writes text or JSON, in the format that live has now.
+type consoleHandler struct {
+	text, json slog.Handler
+	live       *Live
+}
+
+func (c *consoleHandler) Enabled(ctx context.Context, l slog.Level) bool {
+	return c.text.Enabled(ctx, l)
+}
+
+func (c *consoleHandler) Handle(ctx context.Context, r slog.Record) error {
+	if c.live.jsonLogs.Load() {
+		return c.json.Handle(ctx, r)
+	}
+	return c.text.Handle(ctx, r)
+}
+
+func (c *consoleHandler) WithAttrs(as []slog.Attr) slog.Handler {
+	return &consoleHandler{text: c.text.WithAttrs(as), json: c.json.WithAttrs(as), live: c.live}
+}
+
+func (c *consoleHandler) WithGroup(name string) slog.Handler {
+	return &consoleHandler{text: c.text.WithGroup(name), json: c.json.WithGroup(name), live: c.live}
 }

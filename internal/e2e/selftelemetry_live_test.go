@@ -26,7 +26,7 @@ func TestSelfTelemetryAppliesAtOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	logger, stop, err := selftel.NewLogger(live, "text", "test")
+	logger, stop, err := selftel.NewLogger(live, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,12 @@ func TestSelfTelemetryAppliesAtOnce(t *testing.T) {
 	if n := items(model.Logs); n != 1 {
 		t.Errorf("logs exported while off: %d", n)
 	}
-	for _, bad := range []map[string]any{{"log_level": "loud"}, {"metrics_interval": "100ms"}, {"endpoint": "evil:4317"}} {
+	putOK(t, base, map[string]any{"log_format": "json"})
+	getJSON(t, base, &got)
+	if got.LogFormat != "json" || got.LogLevel != "debug" {
+		t.Errorf("after format change %+v", got.Settings)
+	}
+	for _, bad := range []map[string]any{{"log_level": "loud"}, {"log_format": "xml"}, {"metrics_interval": "100ms"}, {"endpoint": "evil:4317"}} {
 		if code, out := putJSON(t, base, bad); code != http.StatusBadRequest {
 			t.Errorf("%v: %d %s", bad, code, out)
 		}

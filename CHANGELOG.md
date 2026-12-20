@@ -10,7 +10,8 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
-- Settings: the new card **Own logs and OTLP export** changes the log level,
+- Settings: the new card **Own logs and OTLP export** changes the log level
+  and the console format (text or JSON),
   turns the OTLP export of the own logs and metrics on or off, and sets the
   metrics interval, at once. The export targets stay as the config file has
   them. New config keys `telemetry.logs.otlp_disabled` and

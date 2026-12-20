@@ -155,7 +155,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	logger, stopLogs, err := selftel.NewLogger(live, cfg.Telemetry.Logs.Format, version)
+	logger, stopLogs, err := selftel.NewLogger(live, version)
 	if err != nil {
 		return err
 	}

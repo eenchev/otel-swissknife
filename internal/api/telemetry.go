@@ -16,8 +16,7 @@ type exportTarget struct {
 
 type selfTelemetryBody struct {
 	selftel.Settings
-	// LogFormat and MetricsPath come from the config or the flags only.
-	LogFormat   string `json:"log_format"`
+	// MetricsPath comes from the config or the flags only.
 	MetricsPath string `json:"metrics_path,omitempty"`
 	// LogsOTLP and MetricsOTLP are nil when the config has no target.
 	LogsOTLP    *exportTarget `json:"logs_otlp,omitempty"`
@@ -25,16 +24,13 @@ type selfTelemetryBody struct {
 }
 
 func (s *Server) telemetryRoutes(h route) {
-	h("GET /api/v1/self-telemetry", do("Get the log level and the own OTLP export settings", s.selfTelemetry))
+	h("GET /api/v1/self-telemetry", do("Get the log level and format and the own OTLP export settings", s.selfTelemetry))
 	h("PUT /api/v1/self-telemetry", withBody[selftel.Settings](
-		do("Change the log level and turn the own OTLP export on or off", autosaved(s, s.updateSelfTelemetry))))
+		do("Change the log level and format, and turn the own OTLP export on or off", autosaved(s, s.updateSelfTelemetry))))
 }
 
 func (s *Server) selfTelemetry(*http.Request) (selfTelemetryBody, error) {
 	out := selfTelemetryBody{Settings: s.Telemetry.Get(), MetricsPath: s.MetricsPath}
-	if s.Config != nil {
-		out.LogFormat = s.Config.Telemetry.Logs.Format
-	}
 	out.LogsOTLP = targetOf(s.Telemetry.LogsOTLP)
 	out.MetricsOTLP = targetOf(s.Telemetry.MetricsOTLP)
 	return out, nil

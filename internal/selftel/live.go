@@ -19,11 +19,12 @@ const (
 )
 
 // Live holds the settings of the own logs and OTLP export that the UI can
-// change while the proxy runs: the log level, if each OTLP export is on,
+// change while the proxy runs: the log level and format, if each OTLP export is on,
 // and the metrics interval. The OTLP endpoints come from the config only.
 type Live struct {
 	level      slog.LevelVar
 	logsOff    atomic.Bool
+	jsonLogs   atomic.Bool
 	metricsOff atomic.Bool
 	interval   atomic.Int64
 	changed    chan struct{}
@@ -35,6 +36,7 @@ type Live struct {
 // Settings are the settings of Live that can change.
 type Settings struct {
 	LogLevel        string          `json:"log_level"`
+	LogFormat       string          `json:"log_format"`
 	LogsExport      bool            `json:"logs_export"`
 	MetricsExport   bool            `json:"metrics_export"`
 	MetricsInterval config.Duration `json:"metrics_interval"`
@@ -59,7 +61,7 @@ func target(d *config.Destination) *config.Destination {
 // SettingsOf takes the settings out of a config.
 func SettingsOf(t config.Telemetry) Settings {
 	return Settings{
-		LogLevel: t.Logs.Level, LogsExport: !t.Logs.OTLPDisabled,
+		LogLevel: t.Logs.Level, LogFormat: t.Logs.Format, LogsExport: !t.Logs.OTLPDisabled,
 		MetricsExport: !t.Metrics.OTLPDisabled, MetricsInterval: t.Metrics.Interval,
 	}
 }
@@ -67,6 +69,7 @@ func SettingsOf(t config.Telemetry) Settings {
 // Apply writes the settings into a config.
 func (s Settings) Apply(t *config.Telemetry) {
 	t.Logs.Level = s.LogLevel
+	t.Logs.Format = s.LogFormat
 	t.Logs.OTLPDisabled = !s.LogsExport
 	t.Metrics.OTLPDisabled = !s.MetricsExport
 	t.Metrics.Interval = s.MetricsInterval
@@ -88,6 +91,10 @@ func (l *Live) Set(s Settings) error {
 	if err != nil {
 		return err
 	}
+	format := strings.ToLower(cmp.Or(s.LogFormat, "text"))
+	if format != "text" && format != "json" {
+		return fmt.Errorf("log format must be text or json, got %q", s.LogFormat)
+	}
 	iv := s.MetricsInterval.D()
 	if iv == 0 {
 		iv = 30 * time.Second
@@ -96,6 +103,7 @@ func (l *Live) Set(s Settings) error {
 		return errors.New("metrics interval must be from 1s to 1h")
 	}
 	l.level.Set(lvl)
+	l.jsonLogs.Store(format == "json")
 	l.logsOff.Store(!s.LogsExport)
 	l.metricsOff.Store(!s.MetricsExport)
 	if old := l.interval.Swap(int64(iv)); old != int64(iv) {
@@ -110,9 +118,16 @@ func (l *Live) Set(s Settings) error {
 // Get gives the settings that apply now.
 func (l *Live) Get() Settings {
 	return Settings{
-		LogLevel: strings.ToLower(l.level.Level().String()), LogsExport: !l.logsOff.Load(),
+		LogLevel: strings.ToLower(l.level.Level().String()), LogFormat: l.format(), LogsExport: !l.logsOff.Load(),
 		MetricsExport: !l.metricsOff.Load(), MetricsInterval: config.Duration(l.Interval()),
 	}
+}
+
+func (l *Live) format() string {
+	if l.jsonLogs.Load() {
+		return "json"
+	}
+	return "text"
 }
 
 // Level is the log level for slog handlers.

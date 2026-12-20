@@ -38,17 +38,18 @@ telemetry:
 Open **Settings** → **Own logs and OTLP export**. You can change these settings. They apply at once:
 
 - The log level.
+- The console format: text or JSON.
 - The OTLP export of the logs: on or off.
 - The OTLP push of the metrics: on or off, and the interval.
 
-The export targets (endpoint, protocol, headers and TLS) come from the config file only. The UI and the API show the endpoint, but they cannot change a target or add one. Without a target in the config, the export stays off. The log format and the Prometheus path also come from the config file or the flags only.
+The export targets (endpoint, protocol, headers and TLS) come from the config file only. The UI and the API show the endpoint, but they cannot change a target or add one. Without a target in the config, the export stays off. The Prometheus path also comes from the config file or the flag only.
 
 The API is `GET` and `PUT /api/v1/self-telemetry`. The MCP tools are `get_self_telemetry` and `set_self_telemetry`. **Save to config file** writes the changes. **Reload from file** applies the settings of the file again.
 
 Logs:
 
 - The proxy writes structured logs with `log/slog`, in text or JSON, always to the console (stderr). Optionally, it also sends them as OTLP logs.
-- The configuration or a flag (`--log-level`, `--log-format`) sets the level and the format. The UI can change the level while the proxy runs.
+- The configuration or a flag (`--log-level`, `--log-format`) sets the level and the format. The UI can change the level and the format while the proxy runs.
 - The proxy logs these events: start and stop, changes to listeners and destinations, backend errors, drops and configuration reloads. It never logs telemetry payloads or secret header values.
 
 Metrics:

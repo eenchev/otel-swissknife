@@ -79,7 +79,7 @@ var moreReadTools = []tool{
 	},
 	{
 		name: "get_self_telemetry", title: "Own logs and OTLP export", method: http.MethodGet, path: "/self-telemetry",
-		desc: "The log level of the proxy, if the OTLP export of its own logs and metrics is on, the metrics " +
+		desc: "The log level and format of the proxy, if the OTLP export of its own logs and metrics is on, the metrics " +
 			"interval, and the export targets of the config (read-only). No target means no export.",
 	},
 	{
@@ -103,10 +103,11 @@ var moreWriteTools = []tool{
 	{
 		name: "set_self_telemetry", title: "Change the log level and own OTLP export", write: true,
 		method: http.MethodPut, path: "/self-telemetry",
-		desc: "Change the log level, turn the OTLP export of the own logs or metrics on or off, or set the " +
+		desc: "Change the log level or format, turn the OTLP export of the own logs or metrics on or off, or set the " +
 			"metrics interval (1s to 1h). Applies at once. The export targets come from the config only.",
 		params: []param{
 			{name: "log_level", typ: tString, in: inBody, enum: []string{"debug", "info", "warn", "error"}, desc: "Level."},
+			{name: "log_format", typ: tString, in: inBody, enum: []string{"text", "json"}, desc: "Console format."},
 			{name: "logs_export", typ: tBool, in: inBody, desc: "Send the own logs over OTLP."},
 			{name: "metrics_export", typ: tBool, in: inBody, desc: "Push the own metrics over OTLP."},
 			{name: "metrics_interval", typ: tString, in: inBody, desc: "The push interval, such as 30s or 1m."},

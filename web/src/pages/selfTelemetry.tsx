@@ -27,6 +27,10 @@ export interface SelfTelemetry {
 }
 
 const LEVELS = ["debug", "info", "warn", "error"].map((l) => ({ value: l, label: l }));
+const FORMATS = [
+  { value: "text", label: "text" },
+  { value: "json", label: "JSON" },
+];
 const UNIT_S: Record<string, number> = { ms: 0.001, s: 1, m: 60, h: 3600 };
 
 /** intervalError gives why an interval such as 30s or 1m30s is bad, or "". */
@@ -51,6 +55,43 @@ function TargetHint({ t, keyName }: { t?: Target | null; keyName: string }): JSX
     <span class="hint">
       Off: the config has no <span class="mono">{keyName}</span>.
     </span>
+  );
+}
+
+function LogFields(props: {
+  data: SelfTelemetry;
+  put: (body: Partial<SelfTelemetry>) => void;
+}): JSX.Element {
+  const { data, put } = props;
+  return (
+    <>
+      <div class="field">
+        Log level
+        <div class="inline">
+          <Select
+            aria-label="Log level"
+            value={data.log_level}
+            options={LEVELS}
+            onChange={(v) => {
+              put({ log_level: v });
+            }}
+          />
+        </div>
+      </div>
+      <div class="field">
+        Console format
+        <div class="inline">
+          <Select
+            aria-label="Console format"
+            value={data.log_format || "text"}
+            options={FORMATS}
+            onChange={(v) => {
+              put({ log_format: v });
+            }}
+          />
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -117,28 +158,13 @@ export function SelfTelemetryCard({ live }: { live: boolean }): JSX.Element {
           Own logs and OTLP export
           <Help doc="operations.md">
             The log level of the proxy, and the OTLP export of its own logs and metrics. A change
-            applies at once. The export targets, the log format and the /metrics path come from the
-            config file and the flags only. Save the config to keep the changes.
+            applies at once. The export targets and the /metrics path come from the config file and
+            the flags only. Save the config to keep the changes.
           </Help>
         </h2>
       </div>
       <div class="stack">
-        <div class="field">
-          Log level
-          <div class="inline">
-            <Select
-              aria-label="Log level"
-              value={data.log_level}
-              options={LEVELS}
-              onChange={(v) => {
-                put({ log_level: v });
-              }}
-            />
-            <span class="hint">
-              Console format <span class="mono">{data.log_format || "text"}</span>.
-            </span>
-          </div>
-        </div>
+        <LogFields data={data} put={put} />
         <label class="check group-row">
           <input
             type="checkbox"

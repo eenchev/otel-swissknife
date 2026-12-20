@@ -46,13 +46,18 @@ describe("own logs and OTLP export", () => {
     render(<SelfTelemetryCard live={false} />);
     await screen.findByText("collector:4317");
     pick(screen.getByRole("combobox", { name: "Log level" }), "debug");
+    pick(screen.getByRole("combobox", { name: "Console format" }), "text");
     const [logs, metrics] = screen.getAllByRole<HTMLInputElement>("checkbox");
     expect(metrics?.disabled).toBe(true);
     expect(screen.getByText("telemetry.metrics.otlp")).toBeTruthy();
     if (!logs) throw new Error("no box");
     fireEvent.click(logs);
     await vi.waitFor(() => {
-      expect(puts(calls)).toEqual([{ log_level: "debug" }, { logs_export: false }]);
+      expect(puts(calls)).toEqual([
+        { log_level: "debug" },
+        { log_format: "text" },
+        { logs_export: false },
+      ]);
     });
     expect(screen.queryByRole("textbox", { name: /endpoint/i })).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>("Push interval").disabled).toBe(true);

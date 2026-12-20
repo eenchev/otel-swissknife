@@ -513,7 +513,7 @@ func isEmpty(n *yaml.Node) bool {
 // keeps the rest of the section as the file has it.
 func telemetryDefaults(live, def Telemetry) Telemetry {
 	out := live
-	out.Logs.Level, out.Logs.OTLPDisabled = def.Logs.Level, false
+	out.Logs.Level, out.Logs.Format, out.Logs.OTLPDisabled = def.Logs.Level, def.Logs.Format, false
 	out.Metrics.Interval, out.Metrics.OTLPDisabled = def.Metrics.Interval, false
 	return out
 }

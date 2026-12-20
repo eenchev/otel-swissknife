@@ -17,11 +17,11 @@ func TestSelfTelemetryNoLoop(t *testing.T) {
 	backend := start(t, "async")
 	proxy := start(t, "primary", grpcDest("b", backend.grpcAddr))
 	target := &config.Destination{Endpoint: proxy.grpcAddr, Protocol: "grpc", TLS: config.TLS{Insecure: true}, Timeout: config.Duration(2 * time.Second)}
-	live, err := selftel.NewLive(config.Telemetry{Logs: config.LogsTelemetry{Level: "info", OTLP: target}})
+	live, err := selftel.NewLive(config.Telemetry{Logs: config.LogsTelemetry{Level: "info", Format: "json", OTLP: target}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	logger, stop, err := selftel.NewLogger(live, "json", "test")
+	logger, stop, err := selftel.NewLogger(live, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
