@@ -89,6 +89,17 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 - On a narrow screen, **Regenerate** and **Copy** of the Collector page
   wrap together.
 
+### Fixed
+
+- A capture id cannot start with a dot. Before, the ids `.` and `..`
+  were valid, and a persisted capture with the id `..` wrote its files
+  outside the capture folder of `capture.data_dir`.
+- The file and S3 stores refuse a manifest that names a segment of
+  another capture or a path outside the store. Before, a changed
+  manifest could make a save delete a file outside the store.
+- Only one destination comparison (`POST /api/v1/compare`) runs at a
+  time. A second request gets 409 Conflict.
+
 ## chart 0.1.4
 
 ### What changed for you

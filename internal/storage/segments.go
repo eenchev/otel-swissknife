@@ -100,6 +100,15 @@ func newSegments(b blobs, kind string) *Segments {
 	return &Segments{b: b, kind: kind, max: DefaultMaxObject, segSize: DefaultSegmentSize, known: map[string]*capState{}}
 }
 
+// checkID refuses an id that is not one folder name: the id is a part of
+// each key.
+func checkID(id string) error {
+	if id == "" || id == "." || id == ".." || strings.ContainsAny(id, `/\`) {
+		return fmt.Errorf("capture id %q cannot be a store key", id)
+	}
+	return nil
+}
+
 func manifestKey(id string) string { return id + "/" + manifestName }
 func legacyKey(id string) string   { return id + ".json" }
 
@@ -134,6 +143,9 @@ func (s *Segments) state(id string) (*capState, error) {
 	if st, ok := s.known[id]; ok {
 		return st, nil
 	}
+	if err := checkID(id); err != nil {
+		return nil, err
+	}
 	st := &capState{}
 	data, current, err := s.getOpen(manifestKey(id), ObjectSlack) // the metadata
 	switch {
@@ -149,6 +161,13 @@ func (s *Segments) state(id string) (*capState, error) {
 		}
 		if st.m.Version != manifestVersion {
 			return nil, fmt.Errorf("%s: unknown manifest version %d", manifestKey(id), st.m.Version)
+		}
+		// A segment name is a key that a save can delete: it must be a
+		// segment of this capture.
+		for _, g := range st.m.Segments {
+			if g.Name != segmentKey(id, g.First, g.Last) {
+				return nil, fmt.Errorf("%s: segment %q is not a segment of the capture", manifestKey(id), g.Name)
+			}
 		}
 		st.found, st.rewrite = true, !current
 	}
@@ -453,6 +472,9 @@ func (s *Segments) readSegment(g segment) (items []Item, current bool, err error
 
 // Delete removes the manifest first, then the segments.
 func (s *Segments) Delete(id string) error {
+	if err := checkID(id); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.known, id)

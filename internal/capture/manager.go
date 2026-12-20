@@ -81,7 +81,9 @@ func NewManager(tailSize int, dataDir string) *Manager {
 	return m
 }
 
-var idRe = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,64}$`)
+// idRe: an id is also a folder name of the capture store, so it cannot
+// start with a dot ("." and ".." are not ids).
+var idRe = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,63}$`)
 
 func newID() string {
 	b := make([]byte, 6)
