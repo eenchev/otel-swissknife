@@ -37,7 +37,7 @@ There are three ways to reload:
 
    `SIGTERM` and `SIGINT` stop the proxy (graceful shutdown). They do not reload.
 
-2. Click **Reload from file** in **Settings** in the UI.
+2. Open **Settings** from the ⚙ menu and click **Reload from file**.
 
 3. Call the reload endpoint, if you configure it:
 

@@ -2,7 +2,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { ErrorBanner, HeadAction, Loading, Pill } from "../components/ui";
+import { ErrorBanner, HeadAction, Loading, Pill, scrollRegion } from "../components/ui";
 import { api } from "../lib/api";
 import { ago, fmtNum, fmtTime } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
@@ -99,8 +99,9 @@ function MetricDetail(props: { name: string; live: boolean }): JSX.Element {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
   const max = Math.max(1, ...d.keys.map((k) => k.distinct));
+  // A phone scrolls the wide table of a metric sideways in its card.
   return (
-    <div class="card flush">
+    <div class="card flush" {...scrollRegion(`Attributes of ${d.name}`)}>
       <div class="head">
         <h2>
           <span class="mono">{d.name}</span> · {count(d.series, d.series_capped)} series · last seen{" "}

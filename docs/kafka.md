@@ -63,7 +63,7 @@ The receiver commits the offsets automatically. A message that the proxy cannot 
 
 The proxy forwards each message as a request with the transport `kafka`. The peer is `<topic>/<partition>`. The Kafka record headers become the request headers. Kafka has no answer to the producer. Thus, the receiver does not wait for the primary destination, also in `primary` mode.
 
-In the UI, open the **Pipeline** page (**Receivers** stage) to start, stop or change the Kafka consumer.
+In the UI, open **Pipeline** from the ⚙ menu (**Receivers** stage) to start, stop or change the Kafka consumer.
 
 ## Kafka destination
 

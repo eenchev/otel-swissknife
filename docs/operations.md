@@ -35,7 +35,7 @@ telemetry:
 
 ### Change the settings while the proxy runs
 
-Open **Settings** → **Own logs and OTLP export**. You can change these settings. They apply at once:
+Open **Settings** from the ⚙ menu → **Own logs and OTLP export**. You can change these settings. They apply at once:
 
 - The log level.
 - The console format: text or JSON.

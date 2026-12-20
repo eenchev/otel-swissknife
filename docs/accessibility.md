@@ -43,10 +43,10 @@ Esc closes only the top item. For example, when a menu is open over the trace in
 ## Names and structure
 
 - Each page has one `h1` heading for screen readers. The browser tab shows the same title, for example "Traces: Requests · OTEL SwissKnife".
-- All other headings are `h2`: the card titles and the sidebar section titles. The heading levels thus do not skip a level. The class `lead` makes the main titles of a page larger.
+- All other headings are `h2`: the card titles, the sidebar section title and the dialog titles. The heading levels thus do not skip a level. The class `lead` makes the main titles of a page larger.
 - A table, a list or a map that can scroll sideways is a `region` with a name and `tabindex="0"` (`scrollRegion` in `web/src/components/ui.tsx`). Tab stops on it, and the arrow keys scroll it. This is necessary on a phone, where wide tables scroll.
 - A box of the Data flow map is a `button`. Its SVG `title` gives its name and its tooltip, for example "cart: 853 items · 20.3/s".
-- The sidebar, the signal chips and the settings links are `nav` landmarks. The current page has `aria-current="page"`.
+- The sidebar and the signal chips are `nav` landmarks. The ⚙ button opens a menu (`role="menu"`) with the links of **Send**, **Pipeline**, **Agents**, **Collector** and **Settings**. The current page has `aria-current="page"`.
 - Each input, dropdown and text area has a label or an `aria-label`.
 - The dropdowns are not the native browser `select`. They use the app style on all browsers and on phones. Each one is a `button` with `role="combobox"` and a `listbox` of `option` items (the WAI-ARIA select-only combobox pattern). The list opens below its button, or above it when there is not sufficient space below. The code is in `web/src/components/select.tsx`.
 - Help (ⓘ) buttons are not inside a `summary`, because a control inside a control is not clear to a screen reader.

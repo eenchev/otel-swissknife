@@ -50,7 +50,7 @@ The proxy reads the chain when it starts. An incorrect statement or condition st
 
 ## The UI
 
-Open the **Pipeline** page and select the **Transforms** stage:
+Open **Pipeline** from the ⚙ menu and select the **Transforms** stage:
 
 1. Click **+ Filter** or **+ Transform** to add a step.
 2. Set the signal and the context.
