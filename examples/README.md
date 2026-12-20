@@ -15,6 +15,7 @@
 | [tail-sampling](tail-sampling/config.yaml) | Forwards a part of the traces with head and tail sampling. [policies.yaml](tail-sampling/policies.yaml) has policies to test in the tail-sampling simulator. |
 | [profiles](profiles/config.yaml) | Receives OTLP profiles, sends them to a backend that accepts profiles, and captures the profiles that have a frame of one function. |
 | [bundles](bundles/bundle.sh) | Exports a redacted capture bundle from one proxy and imports it into another proxy. |
+| [contracts](contracts/checkout.yaml) | A telemetry contract with test fixtures. [ci.sh](contracts/ci.sh) checks the telemetry of a test run, and [github-actions.yml](contracts/github-actions.yml) shows the results in GitHub Actions. |
 | [capture-diff](capture-diff/diff.sh) | Compares the live tail before and after a time, for example a deploy: missing and new attributes, and changed cardinality. |
 | [composer-steps](composer-steps/send.sh) | Sends a Composer template to one destination through a custom filter and transform, for this send only. |
 | [pipeline-simulation](pipeline-simulation/simulate.sh) | Runs the live tails through a [draft pipeline](pipeline-simulation/draft.yaml) (filters, sampling, load balancing, batching, limits) and through the live one. Sends nothing. |

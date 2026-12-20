@@ -377,3 +377,21 @@ const (
 	opLt          = "lt"
 	opLte         = "lte"
 )
+
+// FieldValues returns a function that gets the values of a filter field
+// (as in Rule.Field) from an item, as strings. It fails for an unknown
+// field.
+func FieldValues(sig model.Signal, field string) (func(*model.View) []string, error) {
+	get, err := fieldAccessor(sig, strings.TrimSpace(field))
+	if err != nil {
+		return nil, err
+	}
+	return func(v *model.View) []string {
+		vals := get(v)
+		out := make([]string, len(vals))
+		for i, x := range vals {
+			out[i] = str(x)
+		}
+		return out
+	}, nil
+}

@@ -72,7 +72,7 @@ The REST API is in `/api/v1`, with JSON. The UI uses only this API. `GET /api/v1
 
 - Stats: `GET /stats/overview`, `GET /stats/{signal}`, `GET /stats/{signal}/attributes`, `POST /stats/{signal}/reset`, `GET /meta/{signal}`
 - Request records: `GET` and `DELETE /requests/{signal}`
-- Captures: `GET` and `POST /captures`, `GET`, `PUT` and `DELETE /captures/{id}`, `POST /captures/{id}/{pause|resume|clear}`, `GET /captures/{id}/items` (filters: `q`, `trace_id`, `status`, `errors`, and `from` and `to` as RFC 3339 times of capture), `GET /captures/{id}/items/{seq}`, `GET /captures/{id}/export` (JSON lines), `GET /captures/{id}/bundle` and `POST /captures/import` ([capture bundles](bundles.md)), `POST /captures/diff` ([capture diff](capture-diff.md))
+- Captures: `GET` and `POST /captures`, `GET`, `PUT` and `DELETE /captures/{id}`, `POST /captures/{id}/{pause|resume|clear}`, `GET /captures/{id}/items` (filters: `q`, `trace_id`, `status`, `errors`, and `from` and `to` as RFC 3339 times of capture), `GET /captures/{id}/items/{seq}`, `GET /captures/{id}/export` (JSON lines), `GET /captures/{id}/bundle` and `POST /captures/import` ([capture bundles](bundles.md)), `POST /captures/diff` ([capture diff](capture-diff.md)), `POST /contracts/check` ([telemetry contracts](contracts.md))
 - Traces: `GET /traces/{traceId}` (the items of a trace from the live tails and all captures)
 - Span metrics: `POST /traces/spanmetrics` ([span-metrics preview](span-metrics.md))
 - Profiles: `GET /profiles/functions` (the function table of the captured profiles), `GET /profiles/flame` (the flame graph, of all items or of one item)

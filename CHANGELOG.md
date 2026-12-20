@@ -10,6 +10,17 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
+- New: telemetry contracts. Write rules for your telemetry in a YAML file:
+  required, forbidden and allowed attributes, value types, expected names
+  and units, cardinality limits and a minimum item count. Check the rules
+  in CI with `otel-swissknife contract check`. It reads capture bundles
+  and OTLP/JSON files, or downloads a capture from a running proxy
+  (basic auth with `-username`, optional mTLS with `-cert-file` and
+  `-key-file`). It
+  writes text, JSON or JUnit XML, and exits with 1 when a contract fails.
+  The API `POST /api/v1/contracts/check` and the MCP tool `check_contract`
+  check a capture of the proxy. See docs/contracts.md and
+  examples/contracts.
 - New OTLP conformance suite. CI tests each receiver transport, payload
   form, compression and signal, the refused requests, partial success and
   retries. It also sends data through real Collectors of several versions.

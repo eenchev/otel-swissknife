@@ -1,0 +1,45 @@
+# Telemetry contract of the checkout service. Keep it next to the service
+# code and check it in CI. See docs/contracts.md.
+version: 1
+name: checkout
+rules:
+  - name: spans have a service
+    signal: traces
+    require: [resource.service.name, resource.service.version]
+
+  - name: HTTP server spans
+    description: Server spans use the stable HTTP semantic conventions.
+    signal: traces
+    when:
+      - {field: kind, op: eq, value: server}
+      - {field: attributes.http.request.method, op: exists}
+    require: [attributes.http.route, attributes.http.response.status_code]
+    forbid: [attributes.http.method, attributes.http.status_code]
+    types:
+      attributes.http.response.status_code: int
+    expect:
+      - {field: name, op: regex, value: "^[A-Z]+ /"}
+    cardinality:
+      - {field: attributes.http.route, max: 50}
+
+  - name: no personal data in span attributes
+    signal: traces
+    severity: warning
+    forbid: [attributes.user.email, attributes.enduser.id]
+
+  - name: checkout spans exist
+    signal: traces
+    when:
+      - {field: service, op: eq, value: checkout}
+    min_items: 1
+
+  - name: request duration metric
+    signal: metrics
+    when:
+      - {field: metric.name, op: eq, value: http.server.request.duration}
+    expect:
+      - {field: metric.type, op: eq, value: histogram}
+      - {field: metric.unit, op: eq, value: s}
+    allow: [attributes.http.*, attributes.url.scheme, attributes.server.*, attributes.network.*, attributes.error.type]
+    cardinality:
+      - {field: series, max: 500}
