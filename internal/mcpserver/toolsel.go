@@ -33,7 +33,7 @@ var areaGroups = map[string][]string{
 	"analysis":   {"cardinality", "checks", "contracts", "clockskew", "duplicates", "arrow", "pii"},
 	"processing": {"processors", "sampling", "limits", "pipeline"},
 	groupConfig:  {groupConfig, "settings", "self-metrics", "collector-config", "lint", "openapi.json"},
-	"send":       {"compose", "replays", "loads"},
+	"send":       {"compose", "replays", "loads", "compare"},
 	"opamp":      {"opamp"},
 }
 

@@ -57,6 +57,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 - [PII scanner](docs/pii.md), [duplicate detector](docs/duplicates.md), [clock-skew detector](docs/clock-skew.md), [cardinality explorer](docs/cardinality.md)
 - [Capture diff](docs/capture-diff.md): compare before and after a deploy
 - [Telemetry contracts](docs/contracts.md): rules for your telemetry, checked in CI with a non-zero exit code
+- [Compare destinations](docs/compare-destinations.md): send the same items to several backends and compare their answers
 - [Connection test](docs/connection-test.md) and [destination stats](docs/destination-stats.md)
 
 **Test and send**

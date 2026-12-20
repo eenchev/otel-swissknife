@@ -47,6 +47,11 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   spanmetrics-parity` compares the preview with the real connector in CI.
   docs/span-metrics.md lists the options that the preview does not
   support.
+- New: compare destinations. `POST /api/v1/compare` and the MCP tool
+  `compare_destinations` send the same captured items to 2 to 8
+  configured destinations, one attempt per request, and compare the
+  answers: accepted and rejected items, codes, errors and latency, with a
+  list of the differences. See docs/compare-destinations.md.
 - New OTLP conformance suite. CI tests each receiver transport, payload
   form, compression and signal, the refused requests, partial success and
   retries. It also sends data through real Collectors of several versions.
