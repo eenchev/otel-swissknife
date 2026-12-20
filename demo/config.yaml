@@ -85,7 +85,6 @@ captures:
     signal: logs
     match:
       - { field: service, op: eq, value: payment }
-      - { field: body, op: not_regex, value: "^debug" }
     limits: { max_items: 500 }
   - name: orders placed
     signal: metrics
