@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -89,6 +90,8 @@ type LogsTelemetry struct {
 	Level  string       `yaml:"level" json:"level"`   // debug, info, warn, error
 	Format string       `yaml:"format" json:"format"` // text or json
 	OTLP   *Destination `yaml:"otlp,omitempty" json:"otlp,omitempty"`
+	// OTLPDisabled stops the OTLP export of the logs; the UI can change it.
+	OTLPDisabled bool `yaml:"otlp_disabled,omitempty" json:"otlp_disabled,omitempty"`
 }
 
 // MetricsTelemetry configures the tool's own metrics: a Prometheus endpoint on the UI port, and optional
@@ -97,6 +100,8 @@ type MetricsTelemetry struct {
 	Prometheus Prometheus   `yaml:"prometheus" json:"prometheus"`
 	OTLP       *Destination `yaml:"otlp,omitempty" json:"otlp,omitempty"`
 	Interval   Duration     `yaml:"interval" json:"interval"`
+	// OTLPDisabled stops the OTLP push of the metrics; the UI can change it.
+	OTLPDisabled bool `yaml:"otlp_disabled,omitempty" json:"otlp_disabled,omitempty"`
 }
 
 // Prometheus configures the /metrics endpoint.
@@ -367,6 +372,10 @@ func (t *Telemetry) validate() error {
 	if t.Logs.Level == "" {
 		t.Logs.Level = "info"
 	}
+	var lvl slog.Level
+	if err := lvl.UnmarshalText([]byte(t.Logs.Level)); err != nil {
+		return fmt.Errorf("telemetry.logs.level must be debug, info, warn or error, got %q", t.Logs.Level)
+	}
 	if t.Logs.Format == "" {
 		t.Logs.Format = "text"
 	}
@@ -380,6 +389,9 @@ func (t *Telemetry) validate() error {
 		return errors.New("telemetry.metrics.prometheus.path must start with / and not be under /api/")
 	}
 	orDefault(&t.Metrics.Interval, Duration(30*time.Second))
+	if iv := t.Metrics.Interval.D(); iv < time.Second || iv > time.Hour {
+		return errors.New("telemetry.metrics.interval must be from 1s to 1h")
+	}
 	for _, d := range []*Destination{t.Logs.OTLP, t.Metrics.OTLP} {
 		if d == nil {
 			continue

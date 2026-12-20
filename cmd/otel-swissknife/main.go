@@ -151,9 +151,11 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	logger, stopLogs, err := selftel.NewLogger(
-		cfg.Telemetry.Logs.Level, cfg.Telemetry.Logs.Format, cfg.Telemetry.Logs.OTLP, version,
-	)
+	live, err := selftel.NewLive(cfg.Telemetry)
+	if err != nil {
+		return err
+	}
+	logger, stopLogs, err := selftel.NewLogger(live, cfg.Telemetry.Logs.Format, version)
 	if err != nil {
 		return err
 	}
@@ -165,7 +167,7 @@ func run() error {
 		slog.Error("bad Collector binary", "error", err)
 		return err
 	}
-	a, err := start(cfg, f.config, val)
+	a, err := start(cfg, f.config, val, live)
 	if err != nil {
 		return err
 	}
@@ -231,7 +233,7 @@ func startCaptures(cfg *config.Config) (*capture.Manager, error) {
 	return caps, nil
 }
 
-func start(cfg *config.Config, configPath string, val *lint.Validator) (*app, error) {
+func start(cfg *config.Config, configPath string, val *lint.Validator, live *selftel.Live) (*app, error) {
 	caps, err := startCaptures(cfg)
 	if err != nil {
 		return nil, err
@@ -266,7 +268,7 @@ func start(cfg *config.Config, configPath string, val *lint.Validator) (*app, er
 	if err := a.recv.ApplyKafka(cfg.Receivers.Kafka); err != nil {
 		return nil, err
 	}
-	if err := a.startUI(cfg, configPath, val); err != nil {
+	if err := a.startUI(cfg, configPath, val, live); err != nil {
 		return nil, err
 	}
 	if len(cfg.Destinations) == 0 {
@@ -296,7 +298,7 @@ func (a *app) startOpAMP(c config.OpAMP) error {
 	return nil
 }
 
-func (a *app) startUI(cfg *config.Config, configPath string, val *lint.Validator) error {
+func (a *app) startUI(cfg *config.Config, configPath string, val *lint.Validator, live *selftel.Live) error {
 	if err := a.startOpAMP(cfg.OpAMP); err != nil {
 		return err
 	}
@@ -312,6 +314,7 @@ func (a *app) startUI(cfg *config.Config, configPath string, val *lint.Validator
 		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
 		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp,
 		File: file, ReloadEndpoint: cfg.File.Reload, SelfMetrics: selftel.NewGroups(cfg.SelfMetrics),
+		Telemetry: live,
 	}
 	if !cfg.Telemetry.Metrics.Prometheus.Disabled {
 		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path
@@ -360,15 +363,10 @@ func (a *app) startUI(cfg *config.Config, configPath string, val *lint.Validator
 // ctx is done.
 func (a *app) serve(ctx context.Context, cfg *config.Config) {
 	exportDone := make(chan struct{})
-	if m := cfg.Telemetry.Metrics.OTLP; m != nil {
-		go func() {
-			defer close(exportDone)
-			selftel.ExportMetrics(ctx, *m, cfg.Telemetry.Metrics.Interval.D(),
-				a.api.SelfMetricFamilies, version)
-		}()
-	} else {
-		close(exportDone)
-	}
+	go func() {
+		defer close(exportDone)
+		selftel.ExportMetrics(ctx, a.api.Telemetry, a.api.SelfMetricFamilies, version)
+	}()
 	save := time.NewTicker(cfg.Capture.SaveInterval.D())
 	defer save.Stop()
 	hup := make(chan os.Signal, 1)

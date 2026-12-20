@@ -17,7 +17,11 @@ func TestSelfTelemetryNoLoop(t *testing.T) {
 	backend := start(t, "async")
 	proxy := start(t, "primary", grpcDest("b", backend.grpcAddr))
 	target := &config.Destination{Endpoint: proxy.grpcAddr, Protocol: "grpc", TLS: config.TLS{Insecure: true}, Timeout: config.Duration(2 * time.Second)}
-	logger, stop, err := selftel.NewLogger("info", "json", target, "test")
+	live, err := selftel.NewLive(config.Telemetry{Logs: config.LogsTelemetry{Level: "info", OTLP: target}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger, stop, err := selftel.NewLogger(live, "json", "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +52,7 @@ func TestSelfTelemetryNoLoop(t *testing.T) {
 	if !strings.Contains(sb.String(), `otel_swissknife_build_info{version="test",revision="abc"} 1`) {
 		t.Errorf("prometheus:\n%s", sb.String())
 	}
-	if _, _, err := selftel.NewLogger("loud", "text", nil, ""); err == nil {
+	if _, err := selftel.NewLive(config.Telemetry{Logs: config.LogsTelemetry{Level: "loud"}}); err == nil {
 		t.Error("bad level accepted")
 	}
 	_ = slog.LevelInfo

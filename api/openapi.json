@@ -245,6 +245,22 @@
         ],
         "additionalProperties": false
       },
+      "api.exportTarget": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "protocol"
+        ],
+        "additionalProperties": false
+      },
       "api.exprDiag": {
         "type": "object",
         "properties": {
@@ -1299,6 +1315,58 @@
         },
         "required": [
           "groups"
+        ],
+        "additionalProperties": false
+      },
+      "api.selfTelemetryBody": {
+        "type": "object",
+        "properties": {
+          "log_level": {
+            "type": "string"
+          },
+          "logs_export": {
+            "type": "boolean"
+          },
+          "metrics_export": {
+            "type": "boolean"
+          },
+          "metrics_interval": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          },
+          "log_format": {
+            "type": "string"
+          },
+          "metrics_path": {
+            "type": "string"
+          },
+          "logs_otlp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/api.exportTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metrics_otlp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/api.exportTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "log_level",
+          "logs_export",
+          "metrics_export",
+          "metrics_interval",
+          "log_format"
         ],
         "additionalProperties": false
       },
@@ -11014,6 +11082,112 @@
           }
         },
         "summary": "Turn self-metric groups on or off"
+      }
+    },
+    "/api/v1/self-telemetry": {
+      "get": {
+        "operationId": "getSelfTelemetry",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.selfTelemetryBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Get the log level and the own OTLP export settings"
+      },
+      "put": {
+        "operationId": "putSelfTelemetry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "log_level": {
+                    "type": "string"
+                  },
+                  "logs_export": {
+                    "type": "boolean"
+                  },
+                  "metrics_export": {
+                    "type": "boolean"
+                  },
+                  "metrics_interval": {
+                    "type": "string",
+                    "description": "a duration, for example 10s or 5m"
+                  }
+                },
+                "required": [
+                  "log_level",
+                  "logs_export",
+                  "metrics_export",
+                  "metrics_interval"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.selfTelemetryBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Change the log level and turn the own OTLP export on or off"
       }
     },
     "/api/v1/settings": {
