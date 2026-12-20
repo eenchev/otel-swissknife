@@ -59,13 +59,17 @@ func Lint(src string) []Diagnostic {
 		return l.out
 	}
 	l.check(root)
-	slices.SortStableFunc(l.out, func(a, b Diagnostic) int {
+	sortDiags(l.out)
+	return l.out
+}
+
+func sortDiags(ds []Diagnostic) {
+	slices.SortStableFunc(ds, func(a, b Diagnostic) int {
 		if a.Line != b.Line {
 			return a.Line - b.Line
 		}
 		return a.Col - b.Col
 	})
-	return l.out
 }
 
 // diag adds a finding that covers node n (its first line).

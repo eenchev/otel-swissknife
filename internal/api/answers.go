@@ -106,6 +106,20 @@ type resultsAnswer struct {
 
 type lintCollectorBody struct {
 	Config string `json:"config"`
+	// Target, when set, also checks the config against one Collector
+	// release (docs/collector-compatibility.md).
+	Target *lint.Target `json:"target,omitempty"`
+}
+
+// lintTargetsAnswer lists the Collector releases that a config can be
+// checked for, newest first per distribution.
+type lintTargetsAnswer struct {
+	Distributions []lintDistribution `json:"distributions"`
+}
+
+type lintDistribution struct {
+	Name     string   `json:"name"`
+	Versions []string `json:"versions"`
 }
 
 type lintAnswer struct {

@@ -361,10 +361,42 @@
         "properties": {
           "config": {
             "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/lint.Target"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "config"
+        ],
+        "additionalProperties": false
+      },
+      "api.lintDistribution": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "versions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "versions"
         ],
         "additionalProperties": false
       },
@@ -395,6 +427,24 @@
           "signal",
           "context",
           "exprs"
+        ],
+        "additionalProperties": false
+      },
+      "api.lintTargetsAnswer": {
+        "type": "object",
+        "properties": {
+          "distributions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/api.lintDistribution"
+            }
+          }
+        },
+        "required": [
+          "distributions"
         ],
         "additionalProperties": false
       },
@@ -4150,6 +4200,22 @@
         ],
         "additionalProperties": false
       },
+      "lint.Target": {
+        "type": "object",
+        "properties": {
+          "distribution": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "distribution",
+          "version"
+        ],
+        "additionalProperties": false
+      },
       "loadgen.Spec": {
         "type": "object",
         "properties": {
@@ -7750,6 +7816,34 @@
           }
         },
         "summary": "Check a Collector config"
+      }
+    },
+    "/api/v1/lint/collector/targets": {
+      "get": {
+        "operationId": "getLintCollectorTargets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.lintTargetsAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List the Collector releases a config can be checked for"
       }
     },
     "/api/v1/lint/ottl": {

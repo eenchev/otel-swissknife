@@ -1,0 +1,22 @@
+# A Collector config to check for a release. It uses a contrib processor,
+# an old exporter name and a removed option. Check it for otelcol 0.167.0:
+#   sh check.sh
+receivers:
+  otlp:
+    protocols:
+      grpc:
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    ballast_size_mib: 64
+  delta_to_cumulative:
+exporters:
+  otlphttp:
+    endpoint: https://backend.example.com
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, delta_to_cumulative]
+      exporters: [otlphttp]

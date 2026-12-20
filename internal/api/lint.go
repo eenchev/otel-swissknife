@@ -10,6 +10,7 @@ import (
 )
 
 func lintRoutes(h route) {
+	h("GET /api/v1/lint/collector/targets", do("List the Collector releases a config can be checked for", lintTargets))
 	h("POST /api/v1/lint/collector", withBody[lintCollectorBody](do("Check a Collector config", lintCollector)))
 	h("POST /api/v1/lint/ottl", withBody[lintOTTLBody](do("Check OTTL statements or conditions", lintOTTL)))
 }
@@ -26,11 +27,32 @@ func lintCollector(r *http.Request) (lintAnswer, error) {
 	if len(req.Config) > maxLintSize {
 		return lintAnswer{}, badRequest(errTooLarge)
 	}
-	ds := lint.Lint(req.Config)
+	var t lint.Target
+	if req.Target != nil {
+		t = *req.Target
+	}
+	ds, err := lint.LintFor(req.Config, t)
+	if err != nil {
+		return lintAnswer{}, badRequest(err)
+	}
 	if ds == nil {
 		ds = []lint.Diagnostic{}
 	}
 	return lintAnswer{Diagnostics: ds}, nil
+}
+
+// lintTargets lists the distributions and releases in the catalog.
+func lintTargets(*http.Request) (lintTargetsAnswer, error) {
+	out := lintTargetsAnswer{Distributions: []lintDistribution{}}
+	for _, t := range lint.Distributions() {
+		n := len(out.Distributions)
+		if n == 0 || out.Distributions[n-1].Name != t.Distribution {
+			out.Distributions = append(out.Distributions, lintDistribution{Name: t.Distribution})
+			n++
+		}
+		out.Distributions[n-1].Versions = append(out.Distributions[n-1].Versions, t.Version)
+	}
+	return out, nil
 }
 
 // exprDiag is a finding for one statement or condition, by its index.

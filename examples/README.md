@@ -16,6 +16,7 @@
 | [profiles](profiles/config.yaml) | Receives OTLP profiles, sends them to a backend that accepts profiles, and captures the profiles that have a frame of one function. |
 | [bundles](bundles/bundle.sh) | Exports a redacted capture bundle from one proxy and imports it into another proxy. |
 | [contracts](contracts/checkout.yaml) | A telemetry contract with test fixtures. [ci.sh](contracts/ci.sh) checks the telemetry of a test run, and [github-actions.yml](contracts/github-actions.yml) shows the results in GitHub Actions. |
+| [collector-compatibility](collector-compatibility/collector.yaml) | A Collector config with release problems. [check.sh](collector-compatibility/check.sh) lists the Collector releases in the catalog and checks the config for one of them. |
 | [capture-diff](capture-diff/diff.sh) | Compares the live tail before and after a time, for example a deploy: missing and new attributes, and changed cardinality. |
 | [composer-steps](composer-steps/send.sh) | Sends a Composer template to one destination through a custom filter and transform, for this send only. |
 | [span-metrics](span-metrics/preview.sh) | Previews the metrics of the Collector spanmetrics connector on the traces live tail, with an extra dimension. |

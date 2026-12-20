@@ -348,8 +348,23 @@ var readTools = []tool{
 	{
 		name: "lint_collector_config", title: "Lint a Collector config", method: http.MethodPost, path: "/lint/collector",
 		desc: "Check an OpenTelemetry Collector config (YAML). Gives errors (the Collector refuses it, or the " +
-			"OTTL does not parse) and warnings (deprecated or removed syntax), each with a line and a column.",
-		params: []param{{name: "config", typ: tString, in: inBody, required: true, desc: "The Collector config (YAML)."}},
+			"OTTL does not parse) and warnings (deprecated or removed syntax), each with a line and a column. " +
+			"With target, it also checks the config for one Collector release: components that the release " +
+			"does not have, their stability, and options that the release does not accept.",
+		params: []param{
+			{name: "config", typ: tString, in: inBody, required: true, desc: "The Collector config (YAML)."},
+			{
+				name: "target", typ: tObject, in: inBody,
+				desc: "The release to check for: {distribution, version}, such as {\"distribution\": " +
+					"\"otelcol-contrib\", \"version\": \"0.167.0\"}. See list_collector_targets.",
+			},
+		},
+	},
+	{
+		name: "list_collector_targets", title: "List Collector releases", method: http.MethodGet,
+		path: "/lint/collector/targets",
+		desc: "List the Collector distributions and releases (newest first) that lint_collector_config can " +
+			"check a config for.",
 	},
 	{
 		name: "lint_ottl", title: "Check OTTL", method: http.MethodPost, path: "/lint/ottl",
