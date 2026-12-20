@@ -46,8 +46,11 @@ func TestOpenAPIDocument(t *testing.T) {
 			Version string `json:"version"`
 		} `json:"info"`
 		Paths      map[string]map[string]map[string]any `json:"paths"`
+		Servers    []map[string]string                  `json:"servers"`
+		Security   []map[string]any                     `json:"security"`
 		Components struct {
-			Schemas map[string]any `json:"schemas"`
+			Schemas         map[string]any `json:"schemas"`
+			SecuritySchemes map[string]any `json:"securitySchemes"`
 		} `json:"components"`
 	}
 	if err := json.Unmarshal(doc, &spec); err != nil {
@@ -55,6 +58,11 @@ func TestOpenAPIDocument(t *testing.T) {
 	}
 	if spec.OpenAPI != "3.1.0" || spec.Info.Version != "1.2.3" {
 		t.Errorf("header: %s %s", spec.OpenAPI, spec.Info.Version)
+	}
+	// Auth is optional: no auth, basic auth or the session cookie.
+	if len(spec.Servers) != 1 || len(spec.Security) != 3 || spec.Components.SecuritySchemes["basicAuth"] == nil ||
+		spec.Components.SecuritySchemes["session"] == nil {
+		t.Errorf("servers %v, security %v, schemes %v", spec.Servers, spec.Security, spec.Components.SecuritySchemes)
 	}
 	s := &Server{MetricsPath: "/metrics"}
 	s.Handler()

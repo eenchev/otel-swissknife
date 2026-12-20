@@ -140,7 +140,7 @@ func TestSegmentsRange(t *testing.T) {
 		t.Fatal(err)
 	}
 	cb := &countBlobs{blobs: &fileBlobs{dir: dir}}
-	g := newSegments(cb)
+	g := newSegments(cb, TypeFile)
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	c, err := g.GetRange("a", base.Add(3*time.Second), base.Add(5*time.Second))
 	if err != nil || fmt.Sprint(seqs(c)) != "[4 3]" {
@@ -163,6 +163,9 @@ func TestSegmentsMigrate(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := NewFile(dir)
+	if s, err := f.Stats(); err != nil || len(s.Captures) != 1 || !s.Captures[0].Legacy || s.Captures[0].Bytes != int64(len(old)) {
+		t.Errorf("legacy stats %+v %v", s, err)
+	}
 	if got := load(t, f); fmt.Sprint(seqs(got["a"])) != "[3 2 1]" {
 		t.Fatalf("legacy %v", got)
 	}
@@ -229,6 +232,42 @@ func TestSegmentsCorrupt(t *testing.T) {
 	}
 }
 
+// An id is one folder, and a manifest names only segments of its capture:
+// nothing reads, writes or deletes outside the store folder.
+func TestSegmentsKeys(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "captures")
+	f := NewFile(dir)
+	for _, id := range []string{"..", ".", "a/b", `a\b`} {
+		if err := f.Save(capture(id, 1)); err == nil {
+			t.Errorf("saved %q", id)
+		}
+		if _, err := f.Get(id); err == nil {
+			t.Errorf("read %q", id)
+		}
+		if err := f.Delete(id); err == nil {
+			t.Errorf("deleted %q", id)
+		}
+	}
+	if got := files(t, root); len(got) != 0 {
+		t.Errorf("files %v", got)
+	}
+	victim := filepath.Join(root, "victim")
+	_ = os.WriteFile(victim, []byte("x"), 0o600)
+	_ = os.MkdirAll(filepath.Join(dir, "a"), 0o750)
+	m := `{"version":1,"meta":{},"segments":[{"name":"a/../../victim","first_seq":1,"last_seq":1,"items":1,"bytes":1}]}`
+	_ = os.WriteFile(filepath.Join(dir, "a", manifestName), []byte(m), 0o600)
+	if _, err := NewFile(dir).Get("a"); err == nil || !strings.Contains(err.Error(), "not a segment") {
+		t.Errorf("foreign segment: %v", err)
+	}
+	if err := NewFile(dir).Save(capture("a", 5)); err == nil {
+		t.Error("saved over a foreign segment")
+	}
+	if _, err := os.Stat(victim); err != nil {
+		t.Errorf("victim: %v", err)
+	}
+}
+
 func newKey(t *testing.T) string {
 	t.Helper()
 	k := make([]byte, 32)
@@ -271,10 +310,16 @@ func TestSegmentsEncryption(t *testing.T) {
 			t.Errorf("%s is not encrypted", name)
 		}
 	}
+	if s, err := f.Stats(); err != nil || !s.Encrypted || s.Type != TypeFile {
+		t.Errorf("stats %+v %v", s, err)
+	}
 	// No key, or a wrong key: the capture does not load.
 	for _, c := range []Config{{}, {EncryptionKey: k2}} {
 		if caps, err := openFile(t, dir, c).Load(); len(caps) != 0 || err == nil {
 			t.Errorf("%+v: %v %v", c, caps, err)
+		}
+		if s, err := openFile(t, dir, c).Stats(); err != nil || len(s.Captures) != 1 || s.Captures[0].Error == "" {
+			t.Errorf("%+v: stats %+v %v", c, s, err)
 		}
 	}
 	// Rotation: the old key reads, the next save writes with the new key.

@@ -25,6 +25,10 @@ func (m *Manager) Store() storage.Store {
 	return m.store
 }
 
+// SaveCounts returns the saves of single captures to the store that
+// worked and that failed. A capture that did not change is not saved.
+func (m *Manager) SaveCounts() (ok, failed uint64) { return m.savesOK.Load(), m.savesFailed.Load() }
+
 // savedSession is the metadata of a stored capture.
 type savedSession struct {
 	Spec    Spec      `json:"spec"`
@@ -87,9 +91,11 @@ func (m *Manager) Save() error {
 			continue
 		}
 		if err := store.Save(c); err != nil {
+			m.savesFailed.Add(1)
 			errs = append(errs, err)
 			continue
 		}
+		m.savesOK.Add(1)
 		m.mu.Lock()
 		m.saved[c.ID] = st
 		m.mu.Unlock()

@@ -166,6 +166,11 @@ func replayFromStore(t *testing.T, st storage.Store) {
 	if err := proxy.p.Captures.Save(); err != nil {
 		t.Fatal(err)
 	}
+	var stats storage.Stats
+	getJSON(t, base+"/storage", &stats)
+	if len(stats.Captures) != 1 || stats.Captures[0].ID != "rec2" || stats.Captures[0].Items != 2 || stats.Captures[0].Bytes <= 0 {
+		t.Errorf("storage %+v", stats)
+	}
 	// The proxy forwards in the background: wait for both exports at the
 	// backend, else a late copy counts as a replayed span.
 	eventually(t, "the forwarded spans at the backend", func() bool {
@@ -180,4 +185,14 @@ func replayFromStore(t *testing.T, st storage.Store) {
 	eventually(t, "the stored spans at the backend", func() bool {
 		return backend.p.Stats.Get(model.Traces).Summary().Items == before+2
 	})
+}
+
+// Without a store, the captures stay in memory.
+func TestStorageMemory(t *testing.T) {
+	proxy := start(t, "async")
+	var stats storage.Stats
+	getJSON(t, proxy.api.URL+"/api/v1/storage", &stats)
+	if stats.Type != "memory" || stats.Captures == nil || len(stats.Captures) != 0 {
+		t.Errorf("storage %+v", stats)
+	}
 }

@@ -154,6 +154,11 @@ var readTools = []tool{
 		}},
 	},
 	{
+		name: "get_storage", title: "Capture store", method: http.MethodGet, path: "/storage",
+		desc: "What the capture store holds: its type (file, sqlite, s3, or memory for no store), if it encrypts, " +
+			"and for each stored capture the items, segments, stored bytes and the time of the oldest and newest item.",
+	},
+	{
 		name: "get_capture_items", title: "Captured items", method: http.MethodGet, path: "/captures/{id}/items",
 		desc: "Items (spans, metric data points, log records or profiles) of a capture, newest first. The id of the live " +
 			"tail is tail-<signal>, for example tail-traces.",
@@ -247,19 +252,21 @@ var readTools = []tool{
 	{
 		name: "get_pipeline_draft", title: "Get pipeline draft", method: http.MethodGet,
 		path: "/pipeline/simulate/draft",
-		desc: "Get the live pipeline (processors, sampling, destinations without credentials, limits) as YAML, " +
-			"to change and pass to simulate_pipeline as the draft.",
+		desc: "Get the live pipeline (processors, sampling, destinations without credentials, limits, and resolve: " +
+			"the backends that live DNS load balancers have now) as YAML, to change and pass to simulate_pipeline as " +
+			"the draft.",
 	},
 	{
 		name: "simulate_pipeline", title: "Simulate pipeline", method: http.MethodPost,
 		path: "/pipeline/simulate",
 		desc: "Run captured items through the live pipeline and a draft pipeline, in memory: transforms and " +
-			"filters, head and tail sampling, routing, load balancing, batching and backend limits. Nothing is " +
-			"sent. Gives per-stage item, request and trace counts with the reasons, and what each destination " +
-			"would get. The same capture and pipeline give the same result.",
+			"filters, head and tail sampling, routing, load balancing (DNS via resolve), batching (by signal " +
+			"and forwarded headers) and backend limits. Nothing is " +
+			"sent. Gives per-stage counts with the reasons, and what each destination would get. Deterministic.",
 		params: []param{
 			{name: "draft", typ: tString, in: inBody, desc: "YAML with any of processors, sampling, destinations, " +
-				"limits; a missing section is the live one. Empty compares the live pipeline with itself."},
+				"limits, resolve (DNS name to backends); a missing section is the live one. Empty compares the " +
+				"live pipeline with itself."},
 			{name: argCapture, typ: tString, in: inBody, desc: "The capture id; empty means all live tails."},
 		},
 	},

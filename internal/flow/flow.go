@@ -190,6 +190,9 @@ func secretHeader(lk string) bool {
 	return false
 }
 
+// RedactedValue stands for the value of a secret header.
+const RedactedValue = "<redacted>"
+
 // Redact returns a copy of headers with secret values hidden. Keys are
 // lower-cased; multiple values are joined with ", ".
 func Redact(h map[string][]string) map[string]string {
@@ -200,7 +203,7 @@ func Redact(h map[string][]string) map[string]string {
 	for k, vs := range h {
 		lk := strings.ToLower(k)
 		if secretHeader(lk) {
-			out[lk] = "<redacted>"
+			out[lk] = RedactedValue
 			continue
 		}
 		out[lk] = strings.Join(vs, ", ")

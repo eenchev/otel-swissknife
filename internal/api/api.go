@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -35,6 +36,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/selftel"
 	"github.com/eenchev/otel-swissknife/internal/semconv"
 	"github.com/eenchev/otel-swissknife/internal/stats"
+	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
 // Server is the HTTP API + UI.
@@ -64,6 +66,8 @@ type Server struct {
 	UI             fs.FS
 	started        time.Time
 	health         health
+	// comparing is set while a destination comparison runs: one at a time.
+	comparing atomic.Bool
 	// endpoints and raw are the routes, for the OpenAPI document.
 	endpoints []namedEndpoint
 	raw       []rawRoute
@@ -154,6 +158,7 @@ func (s *Server) captureRoutes(h route) {
 		do("Find captured items, newest first", s.items).
 			withQuery("limit", "before", "q", "trace_id", "status", "errors", "from", "to"))
 	h("GET /api/v1/captures/{id}/items/{seq}", do("Get one captured item with its request", s.item))
+	h("GET /api/v1/storage", do("Show what the capture store holds and each stored capture", s.storageStats))
 	h("GET /api/v1/traces/{traceId}", do("Get the items of a trace from the live tails and all captures", s.traceAll))
 }
 
@@ -465,6 +470,16 @@ func (s *Server) listCaptures(r *http.Request) (capturesAnswer, error) {
 		}
 	}
 	return capturesAnswer{Captures: s.P.Captures.List(sig)}, nil
+}
+
+// storageStats reads the manifests (or counts the rows), not the items.
+// Type memory: no store, the captures stay in memory only.
+func (s *Server) storageStats(*http.Request) (storage.Stats, error) {
+	st := s.P.Captures.Store()
+	if st == nil {
+		return storage.Stats{Type: "memory", Captures: []storage.CaptureStats{}}, nil
+	}
+	return st.Stats()
 }
 
 func (s *Server) createCapture(r *http.Request) (capture.Info, error) {

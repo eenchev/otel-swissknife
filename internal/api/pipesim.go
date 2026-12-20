@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 
 	"go.yaml.in/yaml/v3"
@@ -42,6 +43,8 @@ type draftDestination struct {
 	Signals     []model.Signal      `yaml:"signals,omitempty"`
 	Primary     bool                `yaml:"primary,omitempty"`
 	Batch       *config.Batch       `yaml:"batch,omitempty"`
+	// ForwardHeaders are header names only: they split the batches.
+	ForwardHeaders []string `yaml:"forward_headers,omitempty"`
 }
 
 type draftTemplate struct {
@@ -56,6 +59,15 @@ func (s *Server) livePipeline() pipesim.Pipeline {
 	if smp := s.P.Sampler(); smp != nil {
 		p.Sampling = smp.Config()
 	}
+	// The DNS answers that the live load balancers have now.
+	for _, st := range s.P.Forward.List() {
+		if lb := st.Config.LoadBalance; lb != nil && lb.DNS != "" && len(st.Backends) > 0 {
+			if p.Resolve == nil {
+				p.Resolve = map[string][]string{}
+			}
+			p.Resolve[lb.DNS] = st.Backends
+		}
+	}
 	return p
 }
 
@@ -67,14 +79,16 @@ func (s *Server) pipesimDraft(*http.Request) (draftTemplate, error) {
 		dests = append(dests, draftDestination{
 			Name: d.Name, Type: d.Type, Disabled: d.Disabled, Endpoint: d.Endpoint, LoadBalance: d.LoadBalance,
 			Protocol: d.Protocol, Signals: d.Signals, Primary: d.Primary, Batch: d.Batch,
+			ForwardHeaders: d.ForwardHeaders,
 		})
 	}
 	out := struct {
-		Processors   []config.Processor `yaml:"processors"`
-		Sampling     config.Sampling    `yaml:"sampling"`
-		Destinations []draftDestination `yaml:"destinations"`
-		Limits       config.Limits      `yaml:"limits"`
-	}{live.Processors, live.Sampling, dests, live.Limits}
+		Processors   []config.Processor  `yaml:"processors"`
+		Sampling     config.Sampling     `yaml:"sampling"`
+		Destinations []draftDestination  `yaml:"destinations"`
+		Limits       config.Limits       `yaml:"limits"`
+		Resolve      map[string][]string `yaml:"resolve,omitempty"`
+	}{live.Processors, live.Sampling, dests, live.Limits, live.Resolve}
 	if out.Processors == nil {
 		out.Processors = []config.Processor{}
 	}
@@ -90,14 +104,19 @@ func parseDraft(text string, live pipesim.Pipeline) (pipesim.Pipeline, error) {
 		return pipesim.Pipeline{}, fmt.Errorf("draft: %w", err)
 	}
 	p := live
+	p.Resolve = maps.Clone(live.Resolve) // decoding fills a map in place
+	if _, ok := sections["resolve"]; ok {
+		p.Resolve = nil // the draft's answers replace the live ones
+	}
 	targets := map[string]any{
 		"processors": &p.Processors, "sampling": &p.Sampling, "destinations": &p.Destinations, "limits": &p.Limits,
+		"resolve": &p.Resolve,
 	}
 	for key, node := range sections {
 		dst, ok := targets[key]
 		if !ok {
 			return pipesim.Pipeline{}, fmt.Errorf(
-				"draft: unknown section %q (want processors, sampling, destinations, limits)", key)
+				"draft: unknown section %q (want processors, sampling, destinations, limits, resolve)", key)
 		}
 		if err := node.Decode(dst); err != nil {
 			return pipesim.Pipeline{}, fmt.Errorf("draft %s: %w", key, err)

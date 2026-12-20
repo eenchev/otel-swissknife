@@ -106,3 +106,13 @@ SQLite has no encryption. Use an encrypted disk for SQLite.
 ## Data in the store
 
 Each item has its sequence number, its capture time, the item, the request metadata, and the item as an OTLP request. With this data, you can send the items again after a restart. Record and replay will read the items in time order from all types of store.
+
+To see what the store holds, use `GET /api/v1/storage` or the MCP tool `get_storage`. The answer gives:
+
+- `type`: `file`, `sqlite`, `s3`, or `memory` when there is no store.
+- `encrypted`: `true` when the store writes with an encryption key.
+- For each stored capture: `items`, `segments`, `bytes` (the stored size), and `from` and `to` (the capture times of the oldest and the newest item).
+- `legacy: true` for a capture in the format before segments. The next save migrates it.
+- `error` for a capture that does not read, for example because of a wrong key.
+
+The answer comes from the manifests (or from the SQLite rows). The proxy does not read the items for it. In the file and S3 stores, `items` can include expired items until their segment expires.

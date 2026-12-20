@@ -228,6 +228,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the length of each document
         run: make doc-length
+      - name: Lint the OpenAPI schema
+        run: make openapi-lint
 
   release-tooling:
     runs-on: ubuntu-latest

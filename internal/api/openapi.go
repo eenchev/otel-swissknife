@@ -94,9 +94,20 @@ func OpenAPI(version string) ([]byte, error) {
 			"title":       "OTEL SwissKnife API",
 			"version":     version,
 			"description": "The REST API of the OTEL SwissKnife UI. Errors have the form {\"error\": \"...\"}.",
+			"license":     map[string]any{keyName: "Apache License 2.0", "identifier": "Apache-2.0"},
 		},
-		"paths":      b.paths,
-		"components": map[string]any{"schemas": b.schemas},
+		"servers": []any{map[string]any{"url": "/", "description": "The UI address of the proxy (ui.listen)"}},
+		// ui.auth is optional (docs/ui-auth.md): no auth, basic auth, or the
+		// session cookie of a basic or OpenID Connect sign-in.
+		"security": []any{map[string]any{}, map[string]any{"basicAuth": []any{}}, map[string]any{"session": []any{}}},
+		"paths":    b.paths,
+		"components": map[string]any{
+			"schemas": b.schemas,
+			"securitySchemes": map[string]any{
+				"basicAuth": map[string]any{"type": "http", "scheme": "basic"},
+				"session":   map[string]any{"type": "apiKey", "in": "cookie", "name": "osk_session"},
+			},
+		},
 	}
 	out, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
@@ -241,6 +252,7 @@ func collect(t reflect.Type, base map[reflect.Type]*jsonschema.Schema, named, em
 
 const (
 	mimeJSON   = "application/json"
+	keyName    = "name"
 	keySchema  = "schema"
 	typeString = "string"
 )
@@ -266,10 +278,10 @@ func (b *specBuilder) op(pattern, summary string, query []string) (map[string]an
 	}
 	var params []any
 	for _, m := range pathParam.FindAllStringSubmatch(path, -1) {
-		params = append(params, map[string]any{"name": m[1], "in": "path", "required": true, keySchema: stringParam})
+		params = append(params, map[string]any{keyName: m[1], "in": "path", "required": true, keySchema: stringParam})
 	}
 	for _, q := range query {
-		params = append(params, map[string]any{"name": q, "in": "query", keySchema: stringParam})
+		params = append(params, map[string]any{keyName: q, "in": "query", keySchema: stringParam})
 	}
 	op := map[string]any{"summary": summary, "operationId": operationID(method, path)}
 	if len(params) > 0 {
@@ -299,10 +311,15 @@ func (b *specBuilder) addEndpoint(pattern string, e endpoint) error {
 		return err
 	}
 	op["responses"] = map[string]any{
-		"200":     answer("OK", content(mimeJSON, ref)),
-		"default": answer("An error", content(mimeJSON, map[string]string{"$ref": "#/components/schemas/Error"})),
+		"200": answer("OK", content(mimeJSON, ref)),
+		"4XX": errorAnswer("A wrong request, no access, or not found"),
+		"5XX": errorAnswer("An error of the proxy or of a backend"),
 	}
 	return nil
+}
+
+func errorAnswer(desc string) map[string]any {
+	return answer(desc, content(mimeJSON, map[string]string{"$ref": "#/components/schemas/Error"}))
 }
 
 func answer(desc string, c map[string]any) map[string]any {
@@ -311,7 +328,10 @@ func answer(desc string, c map[string]any) map[string]any {
 
 func (b *specBuilder) addRaw(r rawRoute) {
 	op, _ := b.op(r.pattern, r.summary, r.query)
-	op["responses"] = map[string]any{"200": answer("OK", content(r.contentType, nil))}
+	op["responses"] = map[string]any{
+		"200": answer("OK", content(r.contentType, nil)),
+		"4XX": errorAnswer("A wrong request, no access, or not found"),
+	}
 }
 
 // ref is the schema of t: a reference for a named struct type.

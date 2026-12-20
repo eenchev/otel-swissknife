@@ -170,6 +170,11 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 		matched.add(float64(c.Matched), "capture", c.ID, "signal", string(c.Signal))
 		buffered.add(float64(c.Buffered), "capture", c.ID, "signal", string(c.Signal))
 	}
+	ok, failed := p.Captures.SaveCounts()
+	saves := fam("otel_swissknife_capture_store_saves_total", true,
+		"Saves of a capture with persist: true to the capture store, by result (ok or error).")
+	saves.add(float64(ok), "result", "ok")
+	saves.add(float64(failed), "result", "error")
 	fam("otel_swissknife_inspection_dropped_total", true,
 		"Requests forwarded but not inspected because the inspection queue was full.").add(float64(p.InspectionDropped()))
 	return out
