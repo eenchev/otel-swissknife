@@ -249,6 +249,11 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   could name a local folder outside the download, and a sub folder such
   as `[../..]` could leave the archive.
 - The demo bar stays on top of the command palette.
+- A Weaver registry path that is a symbolic link to a folder, such as a
+  mounted volume, loads. Before, the proxy found no definitions in it.
+- The demo shows the Weaver registry on the Contracts screen, the own
+  metrics sent over OTLP (with the live Settings card), and a capture of
+  JSON log bodies (op `json`).
 - The new example `examples/contracts/semconv-latest.yaml` checks spans
   against the downloaded OpenTelemetry semantic conventions.
 

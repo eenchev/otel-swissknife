@@ -54,6 +54,7 @@ jobs:
         run: |
           docker run -d --name osk --network host \
             -v "$PWD/demo/config.yaml:/demo.yaml:ro" \
+            -v "$PWD/examples/contracts/registry:/examples/contracts/registry:ro" \
             "ghcr.io/${GITHUB_REPOSITORY}:${{ steps.release.outputs.version }}" --config=/demo.yaml
           for _ in $(seq 30); do curl -fsS http://127.0.0.1:8080/readyz && exit 0; sleep 1; done
           docker logs osk; exit 1

@@ -119,6 +119,16 @@ async function fillSelects(page: Page): Promise<void> {
     } else {
       await page.keyboard.press("Escape");
     }
+    await closeList(page, s);
+  }
+}
+
+/** Closes a list that stayed open, so it does not cover the next Select. */
+async function closeList(page: Page, s: ReturnType<Page["locator"]>): Promise<void> {
+  const list = page.locator(".listbox");
+  if ((await list.count()) > 0 && (await list.first().isVisible())) {
+    await s.dispatchEvent("click");
+    await sleep(100);
   }
 }
 

@@ -24,8 +24,9 @@ The demo is a recording of the newest stable release. It has no backend.
 
 1. CI starts the demo feed (`cmd/demofeed`) and the image of the release
    with `demo/config.yaml`. The config has two `blackhole` destinations with
-   faults, a filter, a transform, a capture, a Kafka receiver and an OpAMP
-   server. The receivers, the Kafka broker and the OpAMP server use
+   faults, a filter, a transform, two captures, a Kafka receiver, an OpAMP
+   server, the Weaver registry of `examples/contracts` and an OTLP export
+   of the own metrics to the own receiver. The receivers, the Kafka broker and the OpAMP server use
    127.0.0.1 of the CI runner only. Thus the container uses the host
    network.
 2. The demo feed starts a Kafka broker in its process. It writes made-up
@@ -154,6 +155,7 @@ the container.
 go run ./cmd/demofeed &
 docker run -d --name osk --network host \
   -v "$PWD/demo/config.yaml:/demo.yaml:ro" \
+  -v "$PWD/examples/contracts/registry:/examples/contracts/registry:ro" \
   ghcr.io/eenchev/otel-swissknife:latest --config=/demo.yaml
 cd demo && npm ci && npx playwright install chromium
 OSK_URL=http://127.0.0.1:8080 WARMUP_S=20 FRAMES=5 npm run record

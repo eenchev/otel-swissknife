@@ -68,9 +68,30 @@ captures:
     match:
       - { field: error, op: eq, value: "true" }
     limits: { max_items: 500 }
+  # Structured log bodies, with the filter op json (docs/capture.md).
+  - name: JSON logs
+    signal: logs
+    match:
+      - { field: body, op: json }
+    limits: { max_items: 500 }
 
 # Show the destination histograms on the Destinations page. The demo CI
 # runs the released image, so keys newer than the release wait for it
 # (Settings > Self-metrics shows the self-metric groups).
 destination_stats:
   histograms: true
+
+# The own metrics go to the own OTLP receiver, so the Metrics page shows
+# them, and Settings > Own logs and OTLP export can turn them off
+# (docs/operations.md).
+telemetry:
+  metrics:
+    otlp: { endpoint: "http://127.0.0.1:4318", protocol: http/protobuf }
+    interval: 30s
+
+# The Weaver registry of examples/contracts. The path is relative to the
+# working directory: the repository root, or / in the container, where the
+# demo workflow mounts it. Insights > Contracts shows it next to Check
+# contract (docs/contracts.md).
+contracts:
+  registry: [examples/contracts/registry]

@@ -210,3 +210,23 @@ func TestStore(t *testing.T) {
 		t.Error("not removed")
 	}
 }
+
+// TestLoadSymlink loads a registry through a symbolic link to its folder,
+// as a mounted volume can be.
+func TestLoadSymlink(t *testing.T) {
+	abs, err := filepath.Abs(testdata)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "registry")
+	if err := os.Symlink(abs, link); err != nil {
+		t.Skip(err)
+	}
+	r, err := Load(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := r.Summary(); s.Files != 2 || s.Attributes != 7 {
+		t.Fatalf("summary %+v", s)
+	}
+}
