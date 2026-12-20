@@ -55,7 +55,7 @@ For each distribution, the catalog has the latest minor release and up to 10 min
 
 ## Update policy
 
-The workflow [`otelcol-update.yml`](../.github/workflows/otelcol-update.yml) adds each new Collector release. No person must do a step. Each day at 06:00 UTC, it runs `make otelcol-update`:
+The workflow [`otelcol-update.yml`](../.github/workflows/otelcol-update.yml) adds each new Collector release. No person must do a step. Each Tuesday at 06:00 UTC, it runs `make otelcol-update`:
 
 1. [`tools/otelcolupdate`](../tools/otelcolupdate/main.go) reads the release tags of [opentelemetry-collector-releases](https://github.com/open-telemetry/opentelemetry-collector-releases) with `git ls-remote`. It ignores the nightly tags. It skips a release that has no archives yet, thus a later run adds it.
 2. It writes [`tools/otelcol-versions.txt`](../tools/otelcol-versions.txt): the newest release, and the releases 5 and 10 minor versions before it, each with the SHA-256 of its archive. The [conformance](conformance.md) job tests these versions.

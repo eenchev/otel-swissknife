@@ -76,7 +76,7 @@ catalog:
 
 # Adds a new Collector release (docs/collector-compatibility.md): updates
 # tools/otelcol-versions.txt and, when the window moved, the catalog and the
-# field schema. The otelcol-update workflow runs it each day. NEWEST takes no
+# field schema. The otelcol-update workflow runs it each week. NEWEST takes no
 # release after that version.
 otelcol-update:
 	@win=$$(go run ./tools/otelcolupdate $(if $(NEWEST),-newest $(NEWEST))) || exit 1; \

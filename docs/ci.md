@@ -24,7 +24,7 @@ Other scheduled workflows:
 | Workflow | What it does |
 |---|---|
 | `update-pins.yml` | Each week: updates the Go, tool and Node pins ([Dependency updates](DEPENDENCIES.md)) |
-| `otelcol-update.yml` | Each day: adds a new Collector release and merges its pull request when CI passes ([Collector compatibility](collector-compatibility.md#update-policy)) |
+| `otelcol-update.yml` | Each Tuesday: adds a new Collector release and merges its pull request when CI passes ([Collector compatibility](collector-compatibility.md#update-policy)) |
 | `govulncheck.yml` | Looks for known vulnerabilities in the Go code |
 
 ## Caches

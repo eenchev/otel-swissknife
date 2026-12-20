@@ -1,4 +1,4 @@
-# Daily check for a new Collector release (docs/collector-compatibility.md).
+# Weekly check for a new Collector release (docs/collector-compatibility.md).
 # `make otelcol-update` (tools/otelcolupdate) adds a new release to
 # tools/otelcol-versions.txt, the compatibility catalog and the field schema.
 #
@@ -13,11 +13,11 @@
 # itself, thus the workflow dispatches ci.yml on the branch, and after the
 # merge on main (the release gate tools/ci-passed.py counts that run).
 #
-# 06:00 UTC is 08:00 in Sofia in winter, 09:00 in summer.
+# Tuesday 06:00 UTC is 08:00 in Sofia in winter, 09:00 in summer.
 name: otelcol-update
 on:
   schedule:
-    - cron: '0 6 * * *'
+    - cron: '0 6 * * 2'
   workflow_dispatch:
 
 permissions:
