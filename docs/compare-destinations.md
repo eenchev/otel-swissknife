@@ -33,6 +33,8 @@ The comparison stops after 2 minutes. The requests that are not sent then count 
 4. If necessary, change the number of items and the items per request.
 5. Click **Compare backends**.
 
+The lens and the result have the **live** mark: the comparison always sends real data. It does not simulate.
+
 The **Differences** panel shows the list of differences. The **Answers** table shows the result of each destination.
 
 ## Result

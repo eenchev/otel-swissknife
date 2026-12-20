@@ -71,7 +71,9 @@ export function CompareResultView({ res }: { res: CompareResult }): JSX.Element 
       </div>
       <div class="card flush">
         <div class="head">
-          <h2>Answers</h2>
+          <h2>
+            Answers <Pill state="warn">live delivery</Pill>
+          </h2>
           <div class="head-tools hint">
             {fmtNum(res.items)} items in {fmtNum(res.requests)} requests to each destination ·{" "}
             {fmtNum(Math.round(res.duration_ms))} ms
@@ -150,7 +152,7 @@ export function BackendCompare({ signal }: { signal: Signal }): JSX.Element {
       <div class="card">
         <div class="head">
           <h2>
-            Compare backends
+            Compare backends <Pill state="warn">live</Pill>
             <Help doc="compare-destinations.md">
               Sends the same captured items to each chosen destination, one attempt per request, and
               compares the answers: accepted and rejected items, codes, errors and latency. The
@@ -181,7 +183,10 @@ export function BackendCompare({ signal }: { signal: Signal }): JSX.Element {
           <button class="primary" disabled={busy || chosen.length < 2} onClick={() => void run()}>
             {busy ? "Sending…" : "Compare backends"}
           </button>
-          <span class="hint">The destinations get real data, also a disabled one.</span>
+          <span class="hint">
+            Live delivery: the destinations get real data, also a disabled one. Nothing is
+            simulated.
+          </span>
         </div>
         <ErrorBanner text={err} />
       </div>
