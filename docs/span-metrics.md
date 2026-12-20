@@ -1,6 +1,6 @@
 # Span-metrics preview
 
-This document tells how to see the metrics that the Collector `spanmetrics` connector makes from your spans, before you deploy the connector.
+This document tells how to see the metrics that the Collector `spanmetrics` connector makes from your spans, before you deploy the connector. The preview follows the connector of Collector contrib v0.167.0.
 
 ## Purpose
 
@@ -18,9 +18,11 @@ The proxy reads the spans of a traces capture or of the traces live tail. You ca
 2. It puts the spans with the same values into one series.
 3. It counts the calls and puts each duration into a histogram bucket.
 
-The metric names are `<namespace>.calls` and `<namespace>.duration`. The default namespace is `traces.span.metrics`.
+The metric names are `<namespace>.calls` and `<namespace>.duration`. With the options, the connector also makes `<namespace>.duration_self_time` and `<namespace>.events`. The default namespace is `traces.span.metrics`.
 
-The default dimensions are `service.name`, `span.name`, `span.kind` and `status.code`. The values have the connector format, for example `SPAN_KIND_SERVER` and `STATUS_CODE_ERROR`.
+The default dimensions are `service.name`, `span.name`, `span.kind`, `status.code` and `collector.instance.id`. The values have the connector format, for example `SPAN_KIND_SERVER` and `STATUS_CODE_ERROR`. Each Collector has a random `collector.instance.id`. The preview shows `<instance id>`. This dimension does not change the number of series of one Collector.
+
+The connector drops the spans that have no `service.name` resource attribute. The preview also drops them and shows a warning.
 
 An error is a call with the status code `STATUS_CODE_ERROR`. The connector has no separate error metric. Your queries filter the calls by `status.code`.
 
@@ -36,17 +38,31 @@ The connector also uses the resource attributes as a key. It makes one time seri
 | Buckets | The explicit bucket bounds in the unit, separated by commas. Empty is the connector defaults: 2ms, 4ms, 6ms, 8ms, 10ms, 50ms, 100ms, 200ms, 400ms, 800ms, 1s, 1400ms, 2s, 5s, 10s, 15s. |
 | Max size | The number of exponential buckets. Empty is 160. |
 | Default dimensions | Clear a dimension to remove it (`exclude_dimensions`). |
-| Extra dimensions | One per line: `name` or `name=default`. The proxy looks for the attribute in the span first, then in the resource. If no value is found, the series gets the default. Without a default, the series does not have this dimension. |
+| Extra dimensions | One per line: `name`, `name=default` or a glob (`dimensions`). The proxy looks for the attribute in the span first, then in the resource. If no value is found, the series gets the default. Without a default, the series does not have this dimension. |
+| Calls only | Dimensions of the calls metric only (`calls_dimensions`). |
+| Duration only | Dimensions of the duration and self-time metrics only (`histogram.dimensions`). |
+| Metrics | **duration** off sets `histogram.disable`. **self time** sets `histogram.self_time`. **events** sets `events.enabled`. **exemplars** sets `exemplars.enabled`. |
+| Event dimensions | The dimensions of the events metric (`events.dimensions`), for example `exception.type`. The proxy looks in the span, then in the event, then in the resource. Necessary when events are on. |
+| Exemplars per data point | `exemplars.max_per_data_point`. Empty is 5. |
 | Resource key attributes | The resource attributes of the resource key (`resource_metrics_key_attributes`). Empty is all resource attributes. |
+
+A line with `*`, `?`, `[` or `{` is a glob. The dot separates the parts of a key: `*` matches in one part, `**` matches over parts. For example, `k8s.*.name` matches `k8s.pod.name` but not `k8s.pod.label.name`. Each matching span or resource attribute becomes a dimension. A glob cannot have a default. It must not match a default dimension.
+
+### Self time
+
+The self time of a span is its duration without the time of its children. When two children run at the same time, the time counts one time. The connector computes the self time in each batch. It needs the complete trace in the batch. The preview uses all spans of the capture as one batch. A trace with a span ID two times, or a trace with a root span and a span whose parent is not there, gets no self time.
 
 ## Result
 
-The table has one row for each series, with the most calls first. Each row shows:
+The first table has one row for each series of the calls metric, with the most calls first. When the duration metric has the same dimensions, the table also shows the duration. Else the duration has a table of its own. Self time and events also have tables of their own. Each row shows:
 
 - the dimension values (`–` is a dimension that the series does not have),
 - the calls, the errors and the error rate,
 - p50, p95 and p99 in the unit,
-- the buckets that have spans.
+- the buckets that have spans,
+- the exemplars, when they are on: links to the traces.
+
+The preview keeps the first exemplars of each series. The connector keeps the first exemplars of each resource key in each flush interval.
 
 The percentiles are estimates from the buckets, as a metrics backend calculates them. A value in the last bucket (above the highest bound) shows as the highest bound.
 
@@ -88,22 +104,40 @@ Below the table is the connector YAML. It has only the settings that are not the
 - `capture` is a traces capture ID. Empty is `tail-traces`.
 - `source` is `memory` (the default) or `store` (the [capture store](storage.md)).
 - `from` and `to` are RFC 3339 times. A time that is not set is no limit.
-- `settings` has `namespace`, `dimensions`, `exclude_dimensions`, `histogram` (`type`, `unit`, `buckets`, `max_size`) and `resource_metrics_key_attributes`.
+- `settings` has `namespace`, `dimensions` (`name`, `default` or `glob`), `calls_dimensions`, `exclude_dimensions`, `histogram` (`disable`, `type`, `unit`, `buckets`, `max_size`, `dimensions`, `self_time`), `events` (`enabled`, `dimensions`), `exemplars` (`enabled`, `max_per_data_point`) and `resource_metrics_key_attributes`.
 - `limit` is the maximum number of rows. The default is 200.
 
 An unknown capture gives the error 404. A capture of a different signal, or incorrect settings, give the error 400.
 
-The answer has the metric names, `dimensions`, `bounds`, the totals (`spans`, `calls`, `errors`, `series_count`, `time_series`), `series`, `warnings` and `yaml`.
+The answer has the metric names, `dimensions`, `bounds`, the totals (`spans`, `skipped`, `calls`, `errors`, `series_count`, `time_series`), `series`, the tables `duration`, `self_time` and `events` (when they are on), `warnings` and `yaml`. A table has `metric`, `dimensions`, `series_count`, `time_series` and `series`.
 
 ## MCP
 
 The [MCP server](mcp.md) has the read tool `preview_span_metrics`. Its arguments are as in the API body.
 
-## Limits
+## Parity with the connector
 
-- The preview does not make the `events` metric, the self-time metric or exemplars.
-- It does not use `glob` dimensions, `calls_dimensions` or `histogram.dimensions`.
-- It does not add `collector.instance.id`. This attribute does not change the number of series of one Collector.
+`make spanmetrics-parity` sends representative traces to the real connector (v0.167.0) and to the preview with the same settings. The test compares each data point: the dimensions, the count, the sum, the buckets, the number of resource keys and the exemplars. CI runs the test. The test is in [internal/spanmetrics/parity](../internal/spanmetrics/parity) and is a Go module of its own.
+
+The preview supports these options of the connector:
+
+`namespace`, `dimensions` (with `name`, `default` and `glob`), `calls_dimensions`, `exclude_dimensions`, `histogram` (`disable`, `unit`, `explicit.buckets`, `exponential.max_size`, `dimensions`, `self_time`), `events` (`enabled`, `dimensions`), `exemplars` (`enabled`, `max_per_data_point`) and `resource_metrics_key_attributes`.
+
+The preview does not support these options. The API refuses them:
+
+| Option | Why |
+|---|---|
+| `include_instrumentation_scope` | Not supported. The preview does not add the scope name and version. |
+| `add_resource_attributes` | Not supported. The preview does not add the resource attributes to the metrics. |
+| `enable_metrics_sampling_method` | Not supported. |
+| `aggregation_cardinality_limit` | Not supported. The preview shows all series. |
+| `aggregation_temporality`, `metrics_flush_interval`, `metrics_expiration`, `series_expiration`, the cache sizes | These change when and how long the connector sends the metrics, not the series. |
+| Feature gates | The preview uses the defaults of v0.167.0. |
+
+Other differences:
+
+- A span with an OpenTelemetry sampling threshold in its trace state (`ot=th:`) counts as 1. The connector counts it as more than 1, with a random rounding.
+- The connector puts the self times of all traces of a batch in one list by span ID. Two traces with the same span ID can then get wrong self times. The preview computes each trace by itself.
 
 ## Example
 

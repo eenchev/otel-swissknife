@@ -29,6 +29,16 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   strict}` in a rule. For the API, UI and MCP, set `contracts.registry`
   in the proxy config. `GET /api/v1/contracts/registry` and the MCP tool
   `get_contract_registry` show the loaded registry.
+- Span-metrics preview: parity with the Collector spanmetrics connector
+  v0.167.0. New options: glob dimensions, `calls_dimensions`,
+  `histogram.dimensions`, `histogram.disable`, the self-time metric
+  (`histogram.self_time`), the events metric (`events`) and exemplars.
+  The default dimension `collector.instance.id` is new, and spans without
+  `service.name` are dropped, as in the connector. The Span metrics page
+  shows the new options and a table for each metric. `make
+  spanmetrics-parity` compares the preview with the real connector in CI.
+  docs/span-metrics.md lists the options that the preview does not
+  support.
 - New OTLP conformance suite. CI tests each receiver transport, payload
   form, compression and signal, the refused requests, partial success and
   retries. It also sends data through real Collectors of several versions.

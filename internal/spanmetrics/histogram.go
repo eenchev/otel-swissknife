@@ -79,6 +79,7 @@ func newExpHistogram(values []float64, maxSize int) *ExpHistogram {
 		idx = append(idx, expIndex(v, maxScale))
 	}
 	if len(idx) == 0 {
+		h.Scale = 0 // as the Collector: no value gave a scale
 		return h
 	}
 	lo, hi := slices.Min(idx), slices.Max(idx)

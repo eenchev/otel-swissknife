@@ -5144,11 +5144,64 @@
               "null",
               "string"
             ]
+          },
+          "glob": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "spanmetrics.Events": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "dimensions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/spanmetrics.Dimension"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "spanmetrics.Exemplar": {
+        "type": "object",
+        "properties": {
+          "trace_id": {
+            "type": "string"
+          },
+          "span_id": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
           }
         },
         "required": [
-          "name"
+          "trace_id",
+          "span_id",
+          "value"
         ],
+        "additionalProperties": false
+      },
+      "spanmetrics.Exemplars": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "max_per_data_point": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          }
+        },
         "additionalProperties": false
       },
       "spanmetrics.ExpHistogram": {
@@ -5186,6 +5239,9 @@
       "spanmetrics.Histogram": {
         "type": "object",
         "properties": {
+          "disable": {
+            "type": "boolean"
+          },
           "type": {
             "type": "string"
           },
@@ -5203,6 +5259,18 @@
           },
           "max_size": {
             "type": "integer"
+          },
+          "dimensions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/spanmetrics.Dimension"
+            }
+          },
+          "self_time": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -5243,6 +5311,9 @@
           "spans": {
             "type": "integer"
           },
+          "skipped": {
+            "type": "integer"
+          },
           "calls": {
             "type": "integer"
           },
@@ -5267,6 +5338,36 @@
           "truncated": {
             "type": "boolean"
           },
+          "duration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/spanmetrics.Table"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "self_time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/spanmetrics.Table"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/spanmetrics.Table"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "warnings": {
             "type": [
               "null",
@@ -5282,7 +5383,6 @@
         },
         "required": [
           "calls_metric",
-          "duration_metric",
           "unit",
           "histogram_type",
           "dimensions",
@@ -5354,6 +5454,15 @@
                 "type": "null"
               }
             ]
+          },
+          "exemplars": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/spanmetrics.Exemplar"
+            }
           }
         },
         "required": [
@@ -5384,6 +5493,15 @@
               "$ref": "#/components/schemas/spanmetrics.Dimension"
             }
           },
+          "calls_dimensions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/spanmetrics.Dimension"
+            }
+          },
           "exclude_dimensions": {
             "type": [
               "null",
@@ -5396,6 +5514,12 @@
           "histogram": {
             "$ref": "#/components/schemas/spanmetrics.Histogram"
           },
+          "events": {
+            "$ref": "#/components/schemas/spanmetrics.Events"
+          },
+          "exemplars": {
+            "$ref": "#/components/schemas/spanmetrics.Exemplars"
+          },
           "resource_metrics_key_attributes": {
             "type": [
               "null",
@@ -5407,7 +5531,52 @@
           }
         },
         "required": [
-          "histogram"
+          "histogram",
+          "events",
+          "exemplars"
+        ],
+        "additionalProperties": false
+      },
+      "spanmetrics.Table": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "dimensions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "series_count": {
+            "type": "integer"
+          },
+          "time_series": {
+            "type": "integer"
+          },
+          "series": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/spanmetrics.Series"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "metric",
+          "dimensions",
+          "series_count",
+          "time_series",
+          "series"
         ],
         "additionalProperties": false
       },

@@ -78,5 +78,45 @@ func toSpan(rec *capture.Record) spanmetrics.Span {
 	kind, _ := it["kind"].(string)
 	dur, _ := it["duration_ms"].(float64)
 	attrs, _ := it["attributes"].(map[string]any)
-	return spanmetrics.Span{Name: name, Kind: kind, Status: code, DurationMs: dur, Attrs: attrs, Resource: rec.Resource}
+	sp := spanmetrics.Span{
+		Name: name, Kind: kind, Status: code, DurationMs: dur, Attrs: attrs, Resource: rec.Resource,
+		TraceID: text(it["trace_id"]), SpanID: text(it["span_id"]), ParentID: text(it["parent_span_id"]),
+		Start: nanos(it["start_time"]), End: nanos(it["end_time"]),
+	}
+	for _, e := range objects(it["events"]) {
+		ea, _ := e["attributes"].(map[string]any)
+		sp.Events = append(sp.Events, spanmetrics.Event{Name: text(e["name"]), Attrs: ea})
+	}
+	return sp
+}
+
+// objects reads a list of objects: in memory or read back from JSON.
+func objects(v any) []map[string]any {
+	switch x := v.(type) {
+	case []map[string]any:
+		return x
+	case []any:
+		out := make([]map[string]any, 0, len(x))
+		for _, e := range x {
+			if m, ok := e.(map[string]any); ok {
+				out = append(out, m)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func text(v any) string {
+	s, _ := v.(string)
+	return s
+}
+
+// nanos reads an RFC 3339 time as Unix nanoseconds; 0 when it has none.
+func nanos(v any) int64 {
+	t, err := time.Parse(time.RFC3339Nano, text(v))
+	if err != nil {
+		return 0
+	}
+	return t.UnixNano()
 }
