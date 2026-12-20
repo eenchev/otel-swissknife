@@ -3,10 +3,10 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { Check, ErrorBanner, Pill } from "../components/ui";
+import { Check, ErrorBanner, NumberField, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { fmtBytes, fmtMs, fmtNum } from "../lib/format";
-import { inputValue, usePoll } from "../lib/hooks";
+import { usePoll } from "../lib/hooks";
 import type { LoadStatus } from "../lib/loadTypes";
 
 export interface Load {
@@ -38,34 +38,32 @@ export function loadText(l: Load): string {
   return `${String(l.rate)} requests/s with ${String(l.workers)} workers ${until}`;
 }
 
-function num(e: Event): number {
-  const n = Number(inputValue(e));
-  return Number.isFinite(n) && n >= 0 ? n : 0;
-}
-
-const fields: { key: Exclude<keyof Load, "capture">; label: string }[] = [
-  { key: "rate", label: "Rate (requests/s)" },
-  { key: "duration_s", label: "Duration (s, 0 = none)" },
-  { key: "requests", label: "Requests (0 = no limit)" },
-  { key: "workers", label: "Workers (in flight)" },
+const fields: {
+  key: Exclude<keyof Load, "capture">;
+  label: string;
+  unit: string;
+  none?: string;
+}[] = [
+  { key: "rate", label: "Rate", unit: "requests/s" },
+  { key: "duration_s", label: "Duration", unit: "s", none: "no limit" },
+  { key: "requests", label: "Requests", unit: "requests", none: "no limit" },
+  { key: "workers", label: "Workers", unit: "in flight" },
 ];
 
 function LoadFields({ l, set }: { l: Load; set: (p: Partial<Load>) => void }): JSX.Element {
   return (
     <div class="form-grid">
       {fields.map((f) => (
-        <label class="field" key={f.key}>
-          {f.label}
-          <input
-            type="number"
-            min="0"
-            step="any"
-            value={l[f.key]}
-            onInput={(e) => {
-              set({ [f.key]: num(e) });
-            }}
-          />
-        </label>
+        <NumberField
+          key={f.key}
+          label={f.label}
+          unit={f.unit}
+          none={f.none}
+          value={l[f.key]}
+          onChange={(v) => {
+            set({ [f.key]: v });
+          }}
+        />
       ))}
       <Check
         checked={l.capture}

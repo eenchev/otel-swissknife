@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 import type { HistoryPoint, SignalDetail } from "../lib/types";
 import {
@@ -21,6 +21,38 @@ const pt = (t: number, items: number, errors: number, failed: number): HistoryPo
   rejected: 0,
   requests: 0,
   bytes: 0,
+});
+
+// The views show the full chart in these tests; the strip has its own tests.
+beforeEach(() => {
+  localStorage.setItem("osk-chart", "open");
+});
+afterEach(() => {
+  localStorage.removeItem("osk-chart");
+});
+
+describe("RateStrip", () => {
+  const d = {
+    item_noun: "spans",
+    items_per_sec: 4,
+    history: [pt(1, 4, 0, 0), pt(2, 8, 2, 0), pt(3, 0, 0, 0)],
+    events: [],
+  } as unknown as SignalDetail;
+
+  it("is the default and opens the full chart, which can fold again", () => {
+    localStorage.removeItem("osk-chart");
+    const seen: boolean[] = [];
+    const c = render(<RateChart signal="traces" d={d} onOpen={(o) => seen.push(o)} />).container;
+    expect(c.querySelector(".rate-strip .strip-stats")?.textContent).toContain("peak/s8");
+    expect(c.querySelector(".rate-chart")).toBeNull();
+    fireEvent.click(screen.getByText("Chart"));
+    expect(c.querySelector(".rate-chart")).not.toBeNull();
+    expect(localStorage.getItem("osk-chart")).toBe("open");
+    fireEvent.click(screen.getByText("Fold"));
+    expect(c.querySelector(".rate-strip")).not.toBeNull();
+    expect(localStorage.getItem("osk-chart")).toBeNull();
+    expect(seen).toEqual([true, false]);
+  });
 });
 
 describe("rateStats", () => {

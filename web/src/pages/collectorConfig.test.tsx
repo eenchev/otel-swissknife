@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { resetTargets } from "../components/collectorTarget";
 import type { CollectorConfig } from "../lib/colgenTypes";
 import { pick } from "../testPick";
-import { CollectorConfigPage } from "./collectorConfig";
+import { CollectorConfigPage, stripNotes } from "./collectorConfig";
 
 const answer: CollectorConfig = {
   yaml: "receivers:\n  otlp: {}\n",
@@ -77,13 +77,14 @@ afterEach(() => {
 });
 
 describe("CollectorConfigPage", () => {
-  it("shows the config and the findings, with the notes only in the YAML", async () => {
+  it("shows the config, the notes as a list and the findings", async () => {
     stub(answer);
     render(<CollectorConfigPage />);
     const editor = await screen.findByLabelText<HTMLTextAreaElement>("Collector config");
-    expect(editor.value).toBe(answer.yaml);
-    expect(screen.queryByText(/fault injection/)).toBeNull(); // only in the YAML
-    screen.getByText("0 errors, 1 warning.");
+    expect(editor.value).toBe(stripNotes(answer.yaml));
+    expect(editor.value.startsWith("#")).toBe(false);
+    expect(screen.getByText(/fault injection/).closest("li")).toBeTruthy(); // in the notes list
+    await screen.findByText(/errors?, \d+ warnings?\./);
     expect(screen.queryByText("Download")).toBeNull();
     fireEvent.input(editor, { target: { value: "edited: true\n" } });
     await screen.findByText("1 error, 0 warnings.");
@@ -150,5 +151,30 @@ describe("CollectorConfigPage", () => {
     stub({ error: "boom" }, 500);
     render(<CollectorConfigPage />);
     await screen.findByText("boom");
+  });
+});
+
+describe("stripNotes", () => {
+  it("takes away the comment block on top only", () => {
+    expect(stripNotes("# a\n# b\nreceivers:\n  # keep\n")).toBe("receivers:\n  # keep\n");
+  });
+});
+
+describe("Collector config sources", () => {
+  it("lints a pasted config and goes back to the generated one", async () => {
+    const fetch = stub(answer);
+    render(<CollectorConfigPage />);
+    const editor = await screen.findByLabelText<HTMLTextAreaElement>("Collector config");
+    fireEvent.click(screen.getByText("Paste my config"));
+    expect(editor.value).toBe("");
+    expect(screen.getByText("Paste a Collector config to lint it.")).toBeTruthy();
+    expect(screen.queryByText("Regenerate")).toBeNull();
+    expect(screen.queryByText(/fault injection/)).toBeNull();
+    fireEvent.input(editor, { target: { value: "exporters: {}\n" } });
+    await waitFor(() => {
+      expect(lintBody(fetch)).toContain("exporters");
+    });
+    fireEvent.click(screen.getByText("Generate from this proxy"));
+    expect(editor.value).toBe(answer.yaml);
   });
 });

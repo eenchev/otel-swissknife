@@ -56,7 +56,7 @@ describe("SpanMetrics", () => {
       }),
     );
     render(<SpanMetrics />);
-    await screen.findByText("errors");
+    await screen.findAllByText(/^errors ·/);
     pick(screen.getByLabelText("Capture Spans"), "c1");
     fireEvent.input(screen.getByLabelText("Namespace"), { target: { value: "spans" } });
     fireEvent.input(screen.getByLabelText("Buckets"), { target: { value: "2, 4" } });
@@ -303,7 +303,7 @@ describe("Result", () => {
       vi.fn(() => Promise.resolve(new Response(JSON.stringify(captures)))),
     );
     render(<SpanMetrics />);
-    await screen.findByText("errors");
+    await screen.findAllByText(/^errors ·/);
     fireEvent.click(screen.getByLabelText("events"));
     fireEvent.click(screen.getByLabelText("exemplars"));
     fireEvent.click(screen.getByLabelText("Add dimension to Event dimensions"));

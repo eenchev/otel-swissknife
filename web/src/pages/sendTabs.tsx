@@ -2,12 +2,11 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { Select } from "../components/select";
-import { ErrorBanner, useActiveInView } from "../components/ui";
-import { api, message } from "../lib/api";
-import { fromCapture } from "../lib/compose";
+import { CapturePicker } from "../components/capturePicker";
+import { useActiveInView } from "../components/ui";
+import { api } from "../lib/api";
 import { usePoll } from "../lib/hooks";
-import type { CaptureInfo, ComposeLoad, Signal } from "../lib/types";
+import type { CaptureInfo, Signal } from "../lib/types";
 import { ReplayPanel } from "./replay";
 import { SEND_MODES, type SendMode, sendHref } from "../lib/sendMode";
 
@@ -51,14 +50,7 @@ function CapturePick(props: {
   return (
     <label class="field">
       Capture
-      <Select
-        value={props.cur?.id ?? ""}
-        options={props.list.map((c) => ({
-          value: c.id,
-          label: `${c.name} (${String(c.buffered)} items)`,
-        }))}
-        onChange={props.onPick}
-      />
+      <CapturePicker captures={props.list} value={props.cur?.id ?? ""} onChange={props.onPick} />
     </label>
   );
 }
@@ -71,52 +63,6 @@ function NoCaptures({ signal }: { signal: Signal }): JSX.Element {
   );
 }
 
-// ResendTab loads the items of a capture into the editor of the Compose tab.
-export function ResendTab(props: {
-  signal: Signal;
-  capture: string | null;
-  onLoaded: (l: ComposeLoad) => void;
-}): JSX.Element {
-  const [list, cur, pick] = useCaptures(props.signal, props.capture);
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  if (!list.length) {
-    return <NoCaptures signal={props.signal} />;
-  }
-  const load = async (): Promise<void> => {
-    if (!cur) {
-      return;
-    }
-    setBusy(true);
-    setErr(null);
-    try {
-      props.onLoaded(await fromCapture({ capture: cur.id, all: true }));
-    } catch (e) {
-      setErr(message(e));
-    }
-    setBusy(false);
-  };
-  return (
-    <div class="card stack">
-      <h2>Resend captured items</h2>
-      <div class="hint">
-        Loads the newest 1000 items of a capture as one request. Edit it, then send it. To resend
-        some items only, select them on the <a href={`#/${props.signal}`}>Items</a> view.
-      </div>
-      <div class="form-grid">
-        <CapturePick list={list} cur={cur} onPick={pick} />
-      </div>
-      <ErrorBanner text={err} />
-      <div class="inline">
-        <button class="primary" disabled={busy || !cur?.buffered} onClick={() => void load()}>
-          {busy ? "Loading…" : "Edit and resend"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ReplayTab sends the items of a capture again at their original timing.
 export function ReplayTab({
   signal,
   capture,

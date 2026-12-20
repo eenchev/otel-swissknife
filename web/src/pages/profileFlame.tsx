@@ -3,6 +3,7 @@
 import type { JSX } from "preact";
 import { useMemo, useState } from "preact/hooks";
 
+import { CapturePicker, useCaptureList } from "../components/capturePicker";
 import { ErrorBanner, Loading, Seg } from "../components/ui";
 import { api } from "../lib/api";
 import { type ProfileFlame as Answer, buildTree } from "../lib/flame";
@@ -24,7 +25,14 @@ export function flameURL(sampleType: string, capture?: string, seq?: number): st
 
 export function ProfileFlame(props: { live: boolean }): JSX.Element {
   const [want, setWant] = useState("");
-  const [ans, err] = usePoll(() => api<Answer>(flameURL(want)), [want], 5000, props.live);
+  const [capture, setCapture] = useState("tail-profiles");
+  const [captures] = useCaptureList("profiles", props.live);
+  const [ans, err] = usePoll(
+    () => api<Answer>(flameURL(want, capture)),
+    [want, capture],
+    5000,
+    props.live,
+  );
   const root = useMemo(() => buildTree(ans?.frames ?? []), [ans]);
   if (!ans) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
@@ -33,9 +41,12 @@ export function ProfileFlame(props: { live: boolean }): JSX.Element {
   return (
     <div class="card">
       <div class="spread">
-        <h2>
-          {fmtNum(ans.profiles)} captured profiles (live tail) · {ans.sample_type || "no samples"}
-        </h2>
+        <div class="inline">
+          <CapturePicker captures={captures} value={capture} onChange={setCapture} />
+          <h2>
+            {fmtNum(ans.profiles)} profiles · {ans.sample_type || "no samples"}
+          </h2>
+        </div>
         {options.length > 1 && (
           <Seg options={options} value={ans.sample_type} onChange={setWant} label="Sample type" />
         )}

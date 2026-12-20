@@ -70,7 +70,7 @@ describe("CaptureDiff", () => {
       }),
     );
     render(<CaptureDiff signal="metrics" />);
-    await screen.findAllByText("before");
+    await screen.findAllByText(/^before ·/);
     pick(screen.getByLabelText("Capture A"), "c1");
     fireEvent.click(screen.getByRole("button", { name: "Time range B: Any time" }));
     fireEvent.click(screen.getByRole("button", { name: "Last hour" }));

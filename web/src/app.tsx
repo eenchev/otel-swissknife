@@ -5,6 +5,7 @@ import { Palette } from "./components/palette";
 import { Sidebar, SignalChips, pageTitle } from "./components/sidebar";
 import { SignedIn } from "./components/signedIn";
 import { ThemeToggle } from "./components/ui";
+import { UnsavedPill } from "./components/unsavedPill";
 import { useFeatures } from "./lib/features";
 import { overlayOpen } from "./lib/focus";
 import { useHash } from "./lib/hooks";
@@ -12,7 +13,7 @@ import { type Signal, isSignal } from "./lib/types";
 import { lazyPage } from "./lib/lazy";
 import { Overview } from "./pages/overview";
 import { stageOf } from "./pages/pipelineStages";
-import { modeOf } from "./lib/sendMode";
+import { howOf, modeOf } from "./lib/sendMode";
 import { SignalPage, tabOf } from "./pages/signal";
 import { TracePage } from "./pages/trace";
 
@@ -45,7 +46,9 @@ function Page(props: {
           live={live}
           signal={props.signal}
           mode={modeOf(query.get("mode"))}
+          how={howOf(query.get("mode"))}
           capture={query.get("capture")}
+          resend={query.get("mode") === "resend"}
         />
       );
     case "pipeline":
@@ -121,6 +124,33 @@ function skipToMain(e: MouseEvent): void {
   document.getElementById("main")?.focus();
 }
 
+// LiveSwitch pauses or resumes the refresh of the pages. The traffic never stops.
+function LiveSwitch(props: { live: boolean; onToggle: () => void }): JSX.Element {
+  const { live } = props;
+  return (
+    <button
+      role="switch"
+      aria-checked={live}
+      class={live ? "live-switch on" : "live-switch off"}
+      title={
+        live
+          ? "Live updates: the pages refresh. Click to pause the pages. The traffic never stops."
+          : "The pages are paused. The traffic still flows. Click to go live."
+      }
+      onClick={props.onToggle}
+    >
+      <span class="dot" aria-hidden="true" />
+      {live ? (
+        <span>
+          Live<span class="wide-only"> updates</span>
+        </span>
+      ) : (
+        <span>Paused</span>
+      )}
+    </button>
+  );
+}
+
 export function App(): JSX.Element {
   const hash = useHash();
   const [live, setLive] = useState(true);
@@ -173,17 +203,13 @@ export function App(): JSX.Element {
           </a>
           <SignalChips page={page} signal={signal} tab={tab} />
           <div class="top-controls">
-            <button
-              class={live ? "live-btn on" : "live-btn off"}
-              title={
-                live ? "Live: the pages refresh. Click to pause." : "Paused. Click to go live."
-              }
-              onClick={() => {
+            <UnsavedPill live={live} />
+            <LiveSwitch
+              live={live}
+              onToggle={() => {
                 setLive(!live);
               }}
-            >
-              {live ? "❚❚ Pause" : "▶ Live"}
-            </button>
+            />
             <ThemeToggle />
             <SignedIn />
           </div>

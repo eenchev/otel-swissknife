@@ -1,8 +1,7 @@
-// Collector config: the proxy's live settings as an OpenTelemetry
-// Collector config. Notes on what has no Collector equivalent are comments
-// at the top of the YAML. The
-// editor also lints any Collector config: change or paste the text, and the
-// findings follow as you type.
+// Collector config: two ways in. Generate shows the proxy's live settings
+// as an OpenTelemetry Collector config, with the notes on what has no
+// Collector equivalent as a list above the editor. Paste lints your own
+// Collector config. In both, the findings follow as you type.
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
@@ -15,16 +14,33 @@ import {
 } from "../components/collectorTarget";
 import { Help } from "../components/popover";
 import { LintEditor, type Mark } from "../components/lintEditor";
-import { CopyButton, ErrorBanner, Loading } from "../components/ui";
+import { CopyButton, ErrorBanner, Loading, Seg } from "../components/ui";
 import { api, message } from "../lib/api";
 import type { CollectorConfig } from "../lib/colgenTypes";
 import { useDebounced } from "../lib/hooks";
 import { counts } from "./collectorLint";
 
+type Source = "generate" | "paste";
+
+const SOURCES = [
+  ["generate", "Generate from this proxy"],
+  ["paste", "Paste my config"],
+] as const;
+
+/** stripNotes takes away the comment block on top of a generated config: the notes show as a list. */
+export function stripNotes(yaml: string): string {
+  const lines = yaml.split("\n");
+  let i = 0;
+  while (i < lines.length && (lines[i]?.startsWith("#") ?? false)) {
+    i++;
+  }
+  return lines.slice(i).join("\n");
+}
+
 // Actions are the target picker and the buttons above the editor.
 function Actions(props: {
   text: string;
-  onRegenerate: () => void;
+  onRegenerate?: () => void;
   picker: JSX.Element | null;
 }): JSX.Element {
   return (
@@ -32,10 +48,30 @@ function Actions(props: {
       {props.picker}
       {/* The buttons stay together when the row wraps on a phone. */}
       <span class="inline nowrap">
-        <button onClick={props.onRegenerate}>Regenerate</button>
+        {props.onRegenerate && <button onClick={props.onRegenerate}>Regenerate</button>}
         <CopyButton text={props.text} />
       </span>
     </div>
+  );
+}
+
+// Notes are what the Collector does not do in the same way as the proxy.
+function Notes({ notes }: { notes: string[] }): JSX.Element | null {
+  if (!notes.length) {
+    return null;
+  }
+  return (
+    <details class="colgen-notes">
+      <summary>
+        {notes.length} {notes.length === 1 ? "note" : "notes"}: settings that the Collector does not
+        do in the same way
+      </summary>
+      <ul>
+        {notes.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -138,13 +174,14 @@ export function CollectorConfigPage(): JSX.Element {
   const [text, setText] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [gen, setGen] = useState(0);
+  const [source, setSource] = useState<Source>("generate");
   useEffect(() => {
     let stale = false;
     api<CollectorConfig>("/collector-config")
       .then((c) => {
         if (!stale) {
           setCfg(c);
-          setText(c.yaml);
+          setText(stripNotes(c.yaml));
           setErr(null);
         }
       })
@@ -161,6 +198,10 @@ export function CollectorConfigPage(): JSX.Element {
   if (!cfg) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
+  const pick = (v: Source): void => {
+    setSource(v);
+    setText(v === "generate" ? stripNotes(cfg.yaml) : "");
+  };
   return (
     <div class="card stack">
       <div class="spread">
@@ -181,17 +222,25 @@ export function CollectorConfigPage(): JSX.Element {
         <Actions
           picker={<TargetPicker target={target} onChange={setTarget} dists={dists} />}
           text={text}
-          onRegenerate={() => {
-            setGen(gen + 1);
-          }}
+          onRegenerate={
+            source === "generate"
+              ? () => {
+                  setGen(gen + 1);
+                }
+              : undefined
+          }
         />
       </div>
+      <Seg options={SOURCES} value={source} onChange={pick} label="Config source" />
       <ErrorBanner text={err} />
-      <div class="hint">{counts(marks)}</div>
+      {source === "generate" && <Notes notes={cfg.notes} />}
+      <div class="hint">{text.trim() ? counts(marks) : "Paste a Collector config to lint it."}</div>
       {validator && <ValidatorNote info={validator} />}
       <LintEditor
         lang="yaml"
         label="Collector config"
+        rows={24}
+        placeholder={source === "paste" ? "receivers:\n  otlp:\n    protocols: …" : undefined}
         value={text}
         onInput={setText}
         marks={marks}

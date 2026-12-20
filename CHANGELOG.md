@@ -37,15 +37,50 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   **Simulate this change**, which opens the simulation with that draft.
   The simulation result shows the decision of each trace and the item
   changes of each signal.
-- **Send** has four tabs: **Compose**, **Resend**, **Replay** and
-  **Load**. Replay of a capture and the load generator moved there.
+- **Send** has two tabs: **Compose** and **Replay**. In Compose,
+  **Start from** gives a template, the newest items of a capture (this was
+  the Resend tab) or a saved draft. **Once** or **Load** chooses how to
+  send: Load is the load generator (this was the Load tab), with the same
+  route and target. Old `mode=resend` and `mode=load` links still work.
 - Insights: two groups of lenses, **Detectors** and **Run a check**. The
   **Compare** lens is now **Capture diff**, and **Backends** is now
   **Compare backends**. The cardinality explorer is in **Breakdown** of
   metrics. Insights has no rate chart, and only **Items** has stat tiles.
-- Items: the rules and actions of the selected capture filter are in the
-  **Capture filters** card. Trace id, backend answer and errors only are
-  in one **Filters** menu next to the search.
+- Items: one capture picker on top of the list (for example
+  "Live tail · 1000/1000 kept") replaces the Capture filters card. Its main
+  action is **Edit filter** (**+ New capture filter** on a live tail), and
+  the other actions are in **⋯**. Span metrics, Flame graph, Replay,
+  Compose and Simulation use the same picker. The flame graph can now show
+  any profiles capture. Trace id, backend answer and errors only are in
+  one **Filters** menu next to the search.
+- Each signal view shows its chart as one row with the key numbers and a
+  small line. **Chart** shows the full chart (with the stat tiles on
+  Items), and **Fold** folds it again. The browser keeps the choice.
+- A **● N unsaved changes** pill in the top bar shows when the running
+  config differs from the config file. It links to Settings, where
+  **Save to config file** is. It replaces the banner on Destinations and
+  the "save in Settings" hints. All stage editors have one **Apply**
+  button (before: Apply & restart, Apply to the pipeline, Apply to
+  forwarding).
+- The **Pause** button is now a **Live updates** switch with a green dot
+  (red **Paused** when off). It pauses the pages only, never the traffic.
+- Pipeline › Receivers: each receiver is a short card with its state and
+  key settings. **Edit** opens the form, and **Stop** or **Start** is in
+  **⋯**.
+- Collector page: **Generate from this proxy** or **Paste my config**.
+  The notes on what the Collector does not do in the same way are a
+  folded list above the editor, not comments in the YAML. The editor has
+  a fixed height.
+- Transform steps: **Move up**, **Move down** and **Remove** are in the
+  **⋯** menu of each step. **Discard changes** shows only with changes.
+- Number fields have their unit inside, and an empty field means no
+  limit, so no label says "0 = …". Replay has a **loop until stopped**
+  box in place of Passes 0.
+- Requests: the client and the user agent are on one line, with a search
+  and a **Filters** menu like Items.
+- Overview › Captures: the live tails of all signals are one row; the
+  capture filters follow.
+- Settings has no OpAMP server card: the Agents page shows the server.
 - Overview: the flow table shows the top 5 flows (**Show all** shows the
   rest). Destinations are a short status list.
 - Settings: the self-metric groups are in two columns. **Save to config

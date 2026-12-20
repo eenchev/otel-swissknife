@@ -273,6 +273,8 @@ const actIcons = {
   ),
   add: <path d="M8 3v10M3 8h10" />,
   import: <path d="M8 10V2.5M5 5.5l3-3 3 3M2.5 10v3h11v-3" />,
+  expand: <path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9" />,
+  collapse: <path d="M13 3L9 7M9 3.5V7h3.5M3 13l4-4M7 12.5V9H3.5" />,
 };
 
 /** ActIcon is one icon of the panel corner actions. */
@@ -305,7 +307,7 @@ export function ActIcon({
  * short label. With href it is a link, else a button.
  */
 export function HeadAction(props: {
-  icon: "reset" | "clear" | "manage" | "add";
+  icon: "reset" | "clear" | "manage" | "add" | "expand" | "collapse";
   label: string;
   title?: string;
   href?: string;
@@ -368,4 +370,43 @@ export function useActiveInView(key: string): RefObject<HTMLElement | null> {
     showActive(row.current);
   }, [key]);
   return row;
+}
+
+/**
+ * NumberField is a number input with its unit inside the field. With
+ * none, an empty field is 0 and shows that text (such as "no limit"), so
+ * no label has to say "0 = …".
+ */
+export function NumberField(props: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  unit?: string;
+  none?: string; // the meaning of an empty field (the value 0)
+  step?: string;
+  min?: string;
+  disabled?: boolean;
+}): JSX.Element {
+  const empty = props.none !== undefined && props.value === 0;
+  return (
+    <label class="field">
+      {props.label}
+      <span class="with-unit">
+        <input
+          type="number"
+          aria-label={props.label}
+          min={props.min ?? "0"}
+          step={props.step ?? "any"}
+          value={empty ? "" : props.value}
+          placeholder={props.none}
+          disabled={props.disabled}
+          onInput={(e) => {
+            const n = Number(e.currentTarget.value);
+            props.onChange(Number.isFinite(n) && n >= 0 ? n : 0);
+          }}
+        />
+        {props.unit && <span class="unit">{props.unit}</span>}
+      </span>
+    </label>
+  );
 }

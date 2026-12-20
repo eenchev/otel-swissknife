@@ -37,7 +37,7 @@ describe("ForwardSampling", () => {
     fireEvent.input(screen.getByLabelText(/decision wait/i), { target: { value: "5s" } });
     expect(screen.queryByRole("checkbox")).toBeNull();
     fireEvent.click(screen.getByText("Example"));
-    fireEvent.click(screen.getByRole("button", { name: "Apply to forwarding" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     await screen.findByText(/Applied/);
     expect(screen.getByText("on")).toBeTruthy();
     expect(screen.getByText(/7 waiting/)).toBeTruthy();

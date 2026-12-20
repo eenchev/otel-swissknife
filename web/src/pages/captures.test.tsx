@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { CaptureInfo } from "../lib/types";
+import { pick as pickOption } from "../testPick";
 import { Captures } from "./captures";
 
 const base = { signal: "traces" as const, any: [], limits: {}, paused: false, kept_ratio: 1 };
@@ -46,14 +47,17 @@ describe("Captures", () => {
       ),
     );
     render(<Captures signal="traces" initial={null} live={false} />);
-    await screen.findByText("Capture filters (2)");
-    expect(screen.getByText("no filter: everything")).toBeTruthy();
-    expect(screen.getByText("status eq ERROR")).toBeTruthy();
-    expect(screen.getByText("7 matched · 3/500 kept")).toBeTruthy();
-    expect(screen.getByText("New capture filter")).toBeTruthy();
-    // The actions of the chosen filter are in the same card as its chips.
-    const card = screen.getByText("Capture filters (2)").closest(".card");
-    expect(card?.querySelector(".capture-sel [aria-label='More actions']")).toBeTruthy();
+    // One picker on top of the list, with how full each buffer is.
+    const pick = await screen.findByRole("combobox", { name: "Capture" });
+    expect(pick.textContent).toContain("Live tail · 5/1000 kept");
+    expect(screen.getByText("The last 1000 spans, no filter.")).toBeTruthy();
+    // The live tail has no filter to edit: its main action makes a new one.
+    expect(screen.getByText("+ New capture filter")).toBeTruthy();
+    const bar = pick.closest(".capture-bar");
+    expect(bar?.querySelector("[aria-label='More actions']")).toBeTruthy();
+    pickOption(pick, "c1");
+    expect(await screen.findByText(/status eq ERROR/)).toBeTruthy();
+    expect(screen.getByText("Edit filter")).toBeTruthy();
   });
 
   it("links Replay to the Send page", async () => {

@@ -138,9 +138,12 @@ describe("Settings", () => {
       }),
     );
     render(<Receivers live={false} />);
+    // The card shows a summary; Edit opens the form.
+    expect(await screen.findByText("32")).toBeTruthy();
+    fireEvent.click(screen.getByText("Edit"));
     const input = await screen.findByDisplayValue("32");
     fireEvent.input(input, { target: { value: "8" } });
-    fireEvent.click(screen.getByText("Apply & restart"));
+    fireEvent.click(screen.getByText("Apply"));
     await waitFor(() => {
       expect(bodies[0]).toMatchObject({ max_streams: 8, max_request_mib: 16 });
     });

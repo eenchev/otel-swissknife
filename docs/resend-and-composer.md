@@ -5,7 +5,7 @@ The **Composer** (the **Send** page) makes an OTLP request, sends it to a backen
 ## Start points
 
 - **Compose**: The **Send** page sends the signal of the sidebar (for example, open **Send** under **Logs** to send logs). The URL names the signal: `#/composer?signal=logs`. Select a template of that signal: `span` or `trace` (spans with parent links), `gauge`, `sum`, `histogram`, `exponential_histogram`, `summary`, `log`. Drafts show only for their signal. Templates fill in correct values (IDs, timestamps, a `service.name`).
-- **Resend** tab of **Send**: select a capture and click **Edit and resend**. The **Compose** tab opens with the newest 1000 items of the capture as one request.
+- **Start from** in **Send › Compose**: select a capture. The editor gets the newest 1000 items of the capture as one request.
 - **Edit & resend** on an item: the item, with its resource and scope. **Edit & resend whole trace**: the captured spans of its trace. **Edit & resend all** on a capture: its items (a maximum of 1000). The proxy reads the items as soon as you select them, thus the live tail cannot drop them before you send.
 
 ## Edit

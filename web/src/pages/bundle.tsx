@@ -2,7 +2,7 @@
 // with sensitive values masked, to attach to a bug report. Import shows
 // the items of a bundle again as a new paused capture.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 
 import { ActIcon, ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
@@ -21,12 +21,12 @@ export function importedText(i: Imported): string {
   return `Imported from a bundle made ${fmtTime(i.bundled)}${from}${masked}.`;
 }
 
-// ImportBundle reads a bundle file and opens the new capture: on this
-// page when the signal is the same, else on the page of its signal.
-export function ImportBundle(props: {
-  signal: string;
-  onImported: (id: string) => void;
-}): JSX.Element {
+// useImport reads a bundle file and opens the new capture: on this page
+// when the signal is the same, else on the page of its signal.
+function useImport(
+  signal: string,
+  onImported: (id: string) => void,
+): [(f: File) => Promise<void>, JSX.Element] {
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const load = async (file: File): Promise<void> => {
@@ -39,8 +39,8 @@ export function ImportBundle(props: {
       setDone(
         `Imported ${String(s.items)} items (${String(s.errors)} errors, ${String(s.requests)} requests).`,
       );
-      if (a.capture.signal === props.signal) {
-        props.onImported(a.capture.id);
+      if (a.capture.signal === signal) {
+        onImported(a.capture.id);
       } else {
         location.hash = `#/${a.capture.signal}?capture=${a.capture.id}`;
       }
@@ -48,24 +48,68 @@ export function ImportBundle(props: {
       setErr(message(e));
     }
   };
+  const note = (
+    <>
+      <ErrorBanner text={err} />
+      {done && <span class="hint"> {done}</span>}
+    </>
+  );
+  return [load, note];
+}
+
+// onFile hands the chosen file to load and empties the input.
+function onFile(
+  load: (f: File) => Promise<void>,
+): (e: { currentTarget: HTMLInputElement }) => void {
+  return (e) => {
+    const f = e.currentTarget.files?.[0];
+    e.currentTarget.value = "";
+    if (f) {
+      void load(f);
+    }
+  };
+}
+
+/**
+ * useBundlePicker is Import bundle as a menu action: open() asks for the
+ * file, and view holds the hidden file input and the result.
+ */
+export function useBundlePicker(
+  signal: string,
+  onImported: (id: string) => void,
+): { open: () => void; view: JSX.Element } {
+  const ref = useRef<HTMLInputElement>(null);
+  const [load, note] = useImport(signal, onImported);
+  return {
+    open: () => ref.current?.click(),
+    view: (
+      <>
+        <input
+          type="file"
+          accept=".json,application/json"
+          aria-label="Bundle file"
+          hidden
+          ref={ref}
+          onChange={onFile(load)}
+        />
+        {note}
+      </>
+    ),
+  };
+}
+
+// ImportBundle is Import bundle as a quiet corner action.
+export function ImportBundle(props: {
+  signal: string;
+  onImported: (id: string) => void;
+}): JSX.Element {
+  const [load, note] = useImport(props.signal, props.onImported);
   return (
     <label class="head-act" title="Show the items of a bundle file again, as a new paused capture">
       <ActIcon name="import" size={14} />
       <span>Import bundle</span>
-      <input
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={(e) => {
-          const f = e.currentTarget.files?.[0];
-          e.currentTarget.value = "";
-          if (f) {
-            void load(f);
-          }
-        }}
-      />
-      <ErrorBanner text={err} />
-      {done && <span class="hint"> {done}</span>}
+      <input type="file" accept=".json,application/json" hidden onChange={onFile(load)} />
+      {note}
     </label>
   );
 }

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
-import { CloseButton, HeadAction, KV, ThemeToggle } from "./ui";
+import { CloseButton, HeadAction, KV, NumberField, ThemeToggle } from "./ui";
 
 describe("ThemeToggle", () => {
   beforeEach(() => {
@@ -59,5 +59,27 @@ describe("CloseButton", () => {
     render(<CloseButton onClick={fn} />);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(fn).toHaveBeenCalledOnce();
+  });
+});
+
+describe("NumberField", () => {
+  it("shows an empty field for 0 with its meaning, and the unit", () => {
+    const got: number[] = [];
+    render(
+      <NumberField
+        label="Duration"
+        unit="s"
+        none="no limit"
+        value={0}
+        onChange={(v) => got.push(v)}
+      />,
+    );
+    const input = screen.getByLabelText<HTMLInputElement>("Duration");
+    expect(input.value).toBe("");
+    expect(input.placeholder).toBe("no limit");
+    expect(screen.getByText("s")).toBeTruthy();
+    fireEvent.input(input, { target: { value: "30" } });
+    fireEvent.input(input, { target: { value: "-1" } });
+    expect(got).toEqual([30, 0]);
   });
 });

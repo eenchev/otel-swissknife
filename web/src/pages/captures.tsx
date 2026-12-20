@@ -1,16 +1,16 @@
 // Capture sessions of one signal: pick one, manage it, browse its items.
-import type { ComponentChildren, JSX } from "preact";
+import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { Help, More } from "../components/popover";
-import { ErrorBanner, HeadAction, Pill } from "../components/ui";
+import { CapturePicker } from "../components/capturePicker";
+import { ErrorBanner } from "../components/ui";
 import { api } from "../lib/api";
 import { openInComposer } from "../lib/compose";
 import { describeFilter, describeSampling } from "../lib/filters";
-import { fmtNum } from "../lib/format";
 import { replaceQuery, usePoll } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
-import { ImportBundle, importedText } from "./bundle";
+import { importedText, useBundlePicker } from "./bundle";
 import { CaptureForm } from "./captureForm";
 
 const ITEM_NOUN: Record<Signal, string> = {
@@ -22,33 +22,6 @@ const ITEM_NOUN: Record<Signal, string> = {
 import { ItemBrowser } from "./items";
 import { sendHref } from "../lib/sendMode";
 
-function Chip(props: { c: CaptureInfo; active: boolean; onPick: () => void }): JSX.Element {
-  const { c } = props;
-  return (
-    <button
-      type="button"
-      class={props.active ? "capture-chip active" : "capture-chip"}
-      aria-pressed={props.active}
-      onClick={props.onPick}
-    >
-      <span class="name">
-        {c.name}
-        {c.paused && (
-          <>
-            {" "}
-            <Pill state="disabled">paused</Pill>
-          </>
-        )}
-      </span>
-      <span class="rules">{c.tail ? "no filter: everything" : describeFilter(c)}</span>
-      <span class="meta">
-        {c.tail ? "" : fmtNum(c.matched) + " matched · "}
-        {c.buffered}/{c.capacity} kept
-      </span>
-    </button>
-  );
-}
-
 function summary(c: CaptureInfo, signal: Signal): string {
   const base = c.tail
     ? `The last ${String(c.capacity)} ${ITEM_NOUN[signal]}, no filter.`
@@ -58,113 +31,91 @@ function summary(c: CaptureInfo, signal: Signal): string {
   return base + describeSampling(c.sampling) + kept + (c.persist ? " · persisted" : "");
 }
 
-interface HeaderProps {
+interface BarProps {
+  list: CaptureInfo[];
   cur: CaptureInfo;
   signal: Signal;
   reload: () => void;
+  onPick: (id: string) => void;
+  onNew: () => void;
   onEdit: () => void;
   onDeleted: () => void;
+  onImported: (id: string) => void;
 }
 
-function CaptureHeader({ cur, signal, reload, onEdit, onDeleted }: HeaderProps): JSX.Element {
+/**
+ * CaptureBar is the top row of the item list: the capture picker, its
+ * main action and the ⋯ menu with the rest.
+ */
+function CaptureBar(p: BarProps): JSX.Element {
+  const { cur, signal } = p;
+  const bundle = useBundlePicker(signal, p.onImported);
   const act = (action: string): void => {
-    void api(`/captures/${cur.id}/${action}`, { method: "POST" }).then(reload);
+    void api(`/captures/${cur.id}/${action}`, { method: "POST" }).then(p.reload);
   };
   const remove = async (): Promise<void> => {
     if (confirm("Delete capture " + cur.name + "?")) {
       await api(`/captures/${cur.id}`, { method: "DELETE" });
-      onDeleted();
+      p.onDeleted();
     }
   };
   return (
-    <>
-      <div class="capture-sel">
-        <div class="spread">
-          <div>
-            {/* The chip above shows the name; the heading stays for screen readers. */}
-            <h2 class="sr-only">{cur.name}</h2>
-            <div class="hint">{summary(cur, signal)}</div>
-            {cur.imported && <div class="hint">{importedText(cur.imported)}</div>}
-          </div>
-          <div class="inline">
-            {!cur.tail && <button onClick={onEdit}>Edit filter</button>}
-            <More
-              actions={[
-                {
-                  label: cur.paused ? "Resume" : "Pause",
-                  onClick: () => {
-                    act(cur.paused ? "resume" : "pause");
-                  },
-                },
-                {
-                  label: "Clear",
-                  onClick: () => {
-                    act("clear");
-                  },
-                },
-                { label: "Export JSONL", href: `/api/v1/captures/${cur.id}/export` },
-                {
-                  label: "Export bundle",
-                  href: `/api/v1/captures/${cur.id}/bundle?download=1`,
-                  title:
-                    "One JSON file with the items, the filter and stats, with sensitive values masked",
-                },
-                {
-                  label: "Edit & resend all",
-                  title: "Newest 1000 items as one request",
-                  onClick: () => void openInComposer({ capture: cur.id, all: true }),
-                },
-                {
-                  label: "Replay",
-                  title: "Send the items again at their original timing",
-                  href: sendHref(signal, "replay", cur.id),
-                },
-                !cur.tail && { label: "Delete", danger: true, onClick: () => void remove() },
-              ]}
-            />
-          </div>
-        </div>
+    <div class="capture-bar">
+      <div class="inline">
+        <CapturePicker captures={p.list} value={cur.id} onChange={p.onPick} />
+        <Help doc="capture.md">
+          Each capture filter keeps the items that match its rules. Live tail keeps the newest items
+          with no filter. Pick one to see its items below.
+        </Help>
+        {cur.tail ? (
+          <button onClick={p.onNew}>+ New capture filter</button>
+        ) : (
+          <button onClick={p.onEdit}>Edit filter</button>
+        )}
+        <More
+          actions={[
+            !cur.tail && { label: "New capture filter", onClick: p.onNew },
+            {
+              label: "Import bundle",
+              title: "Show the items of a bundle file again",
+              onClick: bundle.open,
+            },
+            {
+              label: cur.paused ? "Resume" : "Pause",
+              onClick: () => {
+                act(cur.paused ? "resume" : "pause");
+              },
+            },
+            {
+              label: "Clear",
+              onClick: () => {
+                act("clear");
+              },
+            },
+            { label: "Export JSONL", href: `/api/v1/captures/${cur.id}/export` },
+            {
+              label: "Export bundle",
+              href: `/api/v1/captures/${cur.id}/bundle?download=1`,
+              title:
+                "One JSON file with the items, the filter and stats, with sensitive values masked",
+            },
+            {
+              label: "Edit & resend all",
+              title: "Newest 1000 items as one request",
+              onClick: () => void openInComposer({ capture: cur.id, all: true }),
+            },
+            {
+              label: "Replay",
+              title: "Send the items again at their original timing",
+              href: sendHref(signal, "replay", cur.id),
+            },
+            !cur.tail && { label: "Delete", danger: true, onClick: () => void remove() },
+          ]}
+        />
       </div>
-    </>
-  );
-}
-
-function CaptureList(props: {
-  signal: Signal;
-  list: CaptureInfo[];
-  cur: CaptureInfo | undefined;
-  onPick: (id: string) => void;
-  onImported: (id: string) => void;
-  onNew: () => void;
-  children?: ComponentChildren; // the summary and actions of the chosen filter
-}): JSX.Element {
-  return (
-    <div class="card">
-      <div class="head">
-        <h2>
-          Capture filters ({props.list.length})
-          <Help doc="capture.md">
-            Each filter keeps the items that match its rules. Click a filter to see its items below.
-          </Help>
-        </h2>
-        <div class="head-acts">
-          <ImportBundle signal={props.signal} onImported={props.onImported} />
-          <HeadAction icon="add" label="New capture filter" onClick={props.onNew} />
-        </div>
-      </div>
-      <div class="capture-list">
-        {props.list.map((c) => (
-          <Chip
-            key={c.id}
-            c={c}
-            active={props.cur?.id === c.id}
-            onPick={() => {
-              props.onPick(c.id);
-            }}
-          />
-        ))}
-      </div>
-      {props.children}
+      <div class="hint">{summary(cur, signal)}</div>
+      {cur.imported && <div class="hint">{importedText(cur.imported)}</div>}
+      {bundle.view}
     </div>
   );
 }
@@ -224,34 +175,6 @@ export function Captures(props: {
   return (
     <div class="stack">
       <ErrorBanner text={err} />
-      <CaptureList
-        signal={signal}
-        list={list}
-        cur={cur}
-        onPick={setSel}
-        onImported={(id) => {
-          setSel(id);
-          reload();
-        }}
-        onNew={() => {
-          setEditing("new");
-        }}
-      >
-        {cur && (
-          <CaptureHeader
-            cur={cur}
-            signal={signal}
-            reload={reload}
-            onEdit={() => {
-              setEditing(cur);
-            }}
-            onDeleted={() => {
-              setSel(tail);
-              reload();
-            }}
-          />
-        )}
-      </CaptureList>
       {editing && (
         <EditForm
           signal={signal}
@@ -273,6 +196,29 @@ export function Captures(props: {
           signal={signal}
           trace={props.trace}
           live={live}
+          source={
+            <CaptureBar
+              list={list}
+              cur={cur}
+              signal={signal}
+              reload={reload}
+              onPick={setSel}
+              onNew={() => {
+                setEditing("new");
+              }}
+              onEdit={() => {
+                setEditing(cur);
+              }}
+              onDeleted={() => {
+                setSel(tail);
+                reload();
+              }}
+              onImported={(id) => {
+                setSel(id);
+                reload();
+              }}
+            />
+          }
         />
       )}
     </div>

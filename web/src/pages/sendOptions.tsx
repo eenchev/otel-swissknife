@@ -70,7 +70,17 @@ export function sendBody(
 
 type Set = (p: Partial<SendOptions>) => void;
 
-function Route({ o, set, dests }: { o: SendOptions; set: Set; dests: DestStatus[] }): JSX.Element {
+function Route({
+  o,
+  set,
+  dests,
+  repeat,
+}: {
+  o: SendOptions;
+  set: Set;
+  dests: DestStatus[];
+  repeat: boolean;
+}): JSX.Element {
   return (
     <div class="form-grid">
       <label class="field">
@@ -104,18 +114,20 @@ function Route({ o, set, dests }: { o: SendOptions; set: Set; dests: DestStatus[
           />
         </label>
       )}
-      <label class="field">
-        Repeat
-        <input
-          type="number"
-          min="1"
-          max="100"
-          value={o.repeat}
-          onInput={(e) => {
-            set({ repeat: Number(inputValue(e)) });
-          }}
-        />
-      </label>
+      {repeat && (
+        <label class="field">
+          Repeat
+          <input
+            type="number"
+            min="1"
+            max="100"
+            value={o.repeat}
+            onInput={(e) => {
+              set({ repeat: Number(inputValue(e)) });
+            }}
+          />
+        </label>
+      )}
     </div>
   );
 }
@@ -124,6 +136,8 @@ export function SendOptionsCard(props: {
   opts: SendOptions;
   setOpts: (o: SendOptions) => void;
   dests: DestStatus[];
+  repeat?: boolean; // show the Repeat field (not for a load run)
+  head?: ComponentChildren; // above the route: how to send
   children: ComponentChildren;
 }): JSX.Element {
   const o = props.opts;
@@ -132,7 +146,8 @@ export function SendOptionsCard(props: {
   };
   return (
     <div class="card">
-      <Route o={o} set={set} dests={props.dests} />
+      {props.head && <div style={{ marginBottom: "12px" }}>{props.head}</div>}
+      <Route o={o} set={set} dests={props.dests} repeat={props.repeat ?? true} />
       {o.route === "direct" && (
         <div class="hint" style={{ marginTop: "8px" }}>
           Only destinations of the config file, and black holes.

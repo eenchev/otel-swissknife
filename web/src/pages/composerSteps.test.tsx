@@ -71,14 +71,13 @@ describe("ComposerSteps", () => {
     const set = vi.fn<(s: Processor[]) => void>();
     render(<ComposerSteps steps={steps} setSteps={set} signal="traces" direct={true} />);
     await screen.findByDisplayValue("a");
-    const [down] = screen.getAllByTitle("Move down");
-    const removes = screen.getAllByText("Remove");
-    if (!down || removes.length < 2) {
-      throw new Error("missing step buttons");
-    }
-    fireEvent.click(down);
+    // Move and Remove are in the ⋯ menu of each step.
+    const menus = screen.getAllByRole("button", { name: "More actions" });
+    fireEvent.click(menus[0] ?? document.body);
+    fireEvent.click(screen.getByText("Move down"));
     expect(set).toHaveBeenLastCalledWith([steps[1], steps[0]]);
-    fireEvent.click(removes[1] ?? down);
+    fireEvent.click(menus[1] ?? document.body);
+    fireEvent.click(screen.getByText("Remove"));
     expect(set).toHaveBeenLastCalledWith([steps[0]]);
     fireEvent.input(screen.getByDisplayValue("a"), { target: { value: "c" } });
     expect(set).toHaveBeenLastCalledWith([{ ...steps[0], name: "c" }, steps[1]]);

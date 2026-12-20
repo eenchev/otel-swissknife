@@ -3,6 +3,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { DetailPane } from "../components/detailPane";
+import { FilterMenu } from "../components/popover";
 import { ErrorBanner, HeadAction, Headers, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtBytes, fmtNum, fmtTime } from "../lib/format";
@@ -49,9 +50,9 @@ function RequestRow(props: { r: RequestInfo; selected: boolean; onOpen: () => vo
     >
       <td class="mono">{fmtTime(r.received)}</td>
       <td class="small">{r.transport}</td>
-      <td class="small trunc">
+      <td class="small trunc" title={[r.peer, r.user_agent].filter(Boolean).join(" · ")}>
         {r.peer}
-        <div class="hint trunc">{r.user_agent}</div>
+        {r.user_agent && <span class="hint"> · {r.user_agent}</span>}
       </td>
       <td class="num">{fmtNum(r.items)}</td>
       <td class="num">{fmtBytes(r.bytes)}</td>
@@ -102,8 +103,44 @@ function RequestTable(props: {
 
 const PAGE = 50;
 
+/** matches is true when the client, the user agent or the transport has the text. */
+export function matches(r: RequestInfo, q: string): boolean {
+  const t = q.trim().toLowerCase();
+  return !t || [r.peer, r.user_agent, r.transport].some((v) => v?.toLowerCase().includes(t));
+}
+
+// RequestBar is the search and the Filters menu, like the bar of Items.
+function RequestBar(props: {
+  q: string;
+  setQ: (q: string) => void;
+  status: string;
+  setStatus: (s: string) => void;
+}): JSX.Element {
+  return (
+    <div class="inline item-toolbar">
+      <input
+        type="search"
+        aria-label="Search requests"
+        placeholder="Search client or user agent…"
+        value={props.q}
+        style={{ flex: "1 1 160px", minWidth: "120px" }}
+        onInput={(e) => {
+          props.setQ(e.currentTarget.value);
+        }}
+      />
+      <FilterMenu count={props.status ? 1 : 0}>
+        <label class="field">
+          Backend answer
+          <StatusSelect value={props.status} onChange={props.setStatus} any="Any backend answer" />
+        </label>
+      </FilterMenu>
+    </div>
+  );
+}
+
 export function Requests({ signal, live }: { signal: Signal; live: boolean }): JSX.Element {
   const [status, setStatus] = useState("");
+  const [q, setQ] = useState("");
   const [open, setOpen] = useState<number | null>(null);
   // The newest 50 first, then 50 more for each click, as far as the store
   // keeps records.
@@ -115,7 +152,8 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
     2000,
     live,
   );
-  const reqs = data?.requests ?? [];
+  const all = data?.requests ?? [];
+  const reqs = all.filter((r) => matches(r, q));
   const sel = reqs.find((r) => r.id === open);
   const clear = async (): Promise<void> => {
     await api(`/requests/${signal}`, { method: "DELETE" });
@@ -126,14 +164,14 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
       <div class="card flush">
         <div class="head">
           <h2>Recent export requests</h2>
-          <div class="head-tools">
-            <StatusSelect value={status} onChange={setStatus} any="All" />
-          </div>
           <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
+        </div>
+        <div class="request-bar">
+          <RequestBar q={q} setQ={setQ} status={status} setStatus={setStatus} />
         </div>
         <ErrorBanner text={err} />
         <RequestTable reqs={reqs} open={open} setOpen={setOpen} />
-        {reqs.length >= limit && (
+        {all.length >= limit && (
           <div class="inline" style={{ padding: "10px 16px" }}>
             <button
               class="ghost"

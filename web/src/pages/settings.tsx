@@ -6,9 +6,9 @@ import { Help, More } from "../components/popover";
 import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
 import { APIError, api, message } from "../lib/api";
 import { inputValue, usePoll } from "../lib/hooks";
-import { OpAMPCard } from "./agents";
 import { KafkaReceiverCard } from "./kafkaFields";
 import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
+import { ReceiverSummary, receiverTitle } from "./receiverSummary";
 import { SelfMetricsCard } from "./selfMetrics";
 import { SelfTelemetryCard } from "./selfTelemetry";
 import type { OpAMPAgents } from "../lib/opampTypes";
@@ -22,35 +22,57 @@ export function Receivers({ live }: { live: boolean }): JSX.Element {
     3000,
     live,
   );
+  const [editing, setEditing] = useState<string | null>(null);
   if (!data) {
     return <Loading />;
   }
   const on = data.receivers.filter(configured);
+  const done = (): void => {
+    setEditing(null);
+    reload();
+  };
+  const cancel = (): void => {
+    setEditing(null);
+  };
   const off = data.receivers.filter((r) => !configured(r)).map((r) => r.kind);
   return (
     <div class="stack">
       <ErrorBanner text={err} />
       <div class="card-grid">
-        {on.map((r) =>
-          r.kind === "kafka" ? (
-            <KafkaReceiverCard key={r.kind} r={r} onDone={reload} />
+        {on.map((r) => {
+          if (editing !== r.kind) {
+            return (
+              <ReceiverSummary
+                key={r.kind}
+                r={r}
+                title={receiverTitle(r.kind)}
+                onEdit={() => {
+                  setEditing(r.kind);
+                }}
+                onDone={reload}
+              />
+            );
+          }
+          return r.kind === "kafka" ? (
+            <KafkaReceiverCard key={r.kind} r={r} onDone={done} onCancel={cancel} />
           ) : (
-            <ReceiverCard key={r.kind} r={r} onDone={reload} />
-          ),
-        )}
+            <ReceiverCard key={r.kind} r={r} onDone={done} onCancel={cancel} />
+          );
+        })}
       </div>
       <OffReceivers kinds={off} />
     </div>
   );
 }
 
-// Settings are the OpAMP server, the self-metric groups and the config file. The receivers are on
-// the Pipeline page.
+// Settings are the self-metric groups and the config file, and how to
+// turn OpAMP on when it is off. The receivers are on the Pipeline page.
 export function Settings({ live }: { live: boolean }): JSX.Element {
   const [opamp] = usePoll(() => api<OpAMPAgents>("/opamp/agents"), [], 5000, live);
   return (
     <div class="stack">
-      {opamp?.enabled ? <OpAMPCard rep={opamp} /> : <OffReceivers kinds={opamp ? ["opamp"] : []} />}
+      {/* When the OpAMP server is on, the Agents page shows it. */}
+      {opamp && !opamp.enabled && <OffReceivers kinds={["opamp"]} />}
       <SelfMetricsCard live={live} />
       <SelfTelemetryCard live={live} />
       <ConfigFileCard
@@ -60,27 +82,6 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
         }}
       />
     </div>
-  );
-}
-
-export function UnsavedBanner({ live }: { live: boolean }): JSX.Element | null {
-  const [st] = usePoll(() => api<ConfigFile>("/config/file"), [], 5000, live);
-  if (st?.autosave_error) {
-    return (
-      <Banner error>
-        Autosave failed: {st.autosave_error}. <a href="#/settings">Review and save</a>
-      </Banner>
-    );
-  }
-  if (!st?.modified) {
-    return null;
-  }
-  return (
-    <Banner>
-      Receivers or destinations differ from{" "}
-      {st.path ? <span class="mono">{st.path}</span> : "the config file"}.{" "}
-      <a href="#/settings">Review and save</a>
-    </Banner>
   );
 }
 
