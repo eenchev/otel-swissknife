@@ -26,15 +26,21 @@ export function bannerHTML(userAgent: string): string {
 
 export const BANNER_LINK = `<link rel="stylesheet" href="${BANNER_PATH}">`;
 
-// The bar is 22 px high and stays on top. The top bar of the app moves
-// down by the same height.
+// The bar is 22 px high and fixed on top of the screen, so it never
+// scrolls away and nothing covers it. The page, the top bar of the app and
+// the sidebar move down by the same height.
 // The bar is a soft orange, with faint stripes at both ends and plain
 // orange behind the text.
 const STRIPES = "repeating-linear-gradient(-45deg, #e8b25a 0 6px, #f2c57a 6px 12px)";
 
-export const BANNER_CSS = `.osk-demo-bar {
-  position: sticky;
+export const BANNER_CSS = `body {
+  padding-top: 22px;
+}
+.osk-demo-bar {
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 60;
   height: 22px;
   display: flex;
