@@ -4,7 +4,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { Help, Lock } from "../components/popover";
+import { Help } from "../components/popover";
 import { Code } from "../components/code";
 import { DetailPane } from "../components/detailPane";
 import { ErrorBanner, Loading, Pill } from "../components/ui";
@@ -342,23 +342,3 @@ export function Agents(props: { live: boolean }): JSX.Element {
 // OpAMPCard is the state of a running OpAMP server on the Settings page. The
 // Settings page lists a server that is off with the other receivers that are
 // off.
-export function OpAMPCard({ rep }: { rep: OpAMPAgents }): JSX.Element {
-  const up = rep.agents.filter((a) => a.connected).length;
-  return (
-    <div class="card">
-      <div class="head">
-        <h2>
-          OpAMP server
-          <Lock />
-        </h2>
-        <Pill state="ok" title={rep.address}>
-          listening
-        </Pill>
-      </div>
-      <div class="small">
-        <span class="mono">{rep.address}</span> · {up} agents connected ·{" "}
-        <a href="#/agents">Open the agents</a>
-      </div>
-    </div>
-  );
-}

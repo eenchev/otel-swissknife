@@ -14,9 +14,9 @@ In the UI, open **Send** and select the **Replay** tab. Select the capture. Set 
 |---|---|---|
 | Target | the proxy pipeline | A configured destination, or the proxy pipeline. The pipeline sends to all enabled destinations, with the transforms and the counters. Replayed requests are not captured again. |
 | Items from | memory | `memory`: the capture buffer. `store`: all items in the capture store, also after a restart. Only for a capture with `persist: true`. |
-| Speed | 1 | 1 sends at the original timing. 10 sends 10 times faster. 0 sends as fast as possible. |
-| Rate limit | 0 (none) | The maximum number of requests per second. |
-| Passes | 1 | The number of times to send all items. 0 sends again and again until you stop the replay. |
+| Speed | 1 | 1 sends at the original timing. 10 sends 10 times faster. An empty field (0 in the API) sends as fast as possible. |
+| Rate limit | empty (no limit) | The maximum number of requests per second. |
+| Passes | 1 | The number of times to send all items. **loop until stopped** (0 in the API) sends again and again until you stop the replay. |
 | Move timestamps to now | on | Adds to each timestamp the time between the capture and the send. Thus a backend accepts old data as new data. |
 | New ids | off | Gives each pass new trace and span ids. Spans of one trace keep one new trace id. Logs keep their link to the spans. |
 

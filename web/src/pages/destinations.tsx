@@ -13,7 +13,6 @@ import type { DestConfig, DestStatus } from "../lib/types";
 import { DestBatches } from "./destBatches";
 import { DestForm } from "./destForm";
 import { type Mode, ResponseMode } from "./responseMode";
-import { UnsavedBanner } from "./settings";
 
 // Actions are the row actions of a destination: Edit, and a "⋯" menu for
 // the rest, so that the row never wraps.
@@ -107,7 +106,6 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
     <div class="stack">
       <ErrorBanner text={err} />
       <ErrorBanner text={msg} />
-      <UnsavedBanner live={live} />
       <DestCard
         dests={data.destinations}
         mode={data.mode}

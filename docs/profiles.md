@@ -65,7 +65,7 @@ The item detail shows the sample type (for example `cpu/nanoseconds`), the perio
 
 ## Flame graph
 
-The **Flame graph** view merges the stacks of the profiles in the live tail, for one sample type. The chart above the view shows the samples per second of all profiles that the proxy received, and the samples per profile (see [rate chart](rate-chart.md)). The view has four modes, as in the Grafana profiles explorer:
+The **Flame graph** view merges the stacks of the profiles of one capture, for one sample type. The capture picker selects the capture: the live tail by default. The chart above the view shows the samples per second of all profiles that the proxy received, and the samples per profile (see [rate chart](rate-chart.md)). The view has four modes, as in the Grafana profiles explorer:
 
 - **Top table**: the functions, highest self value first.
   - **Self** is the value of the samples where the function is the leaf frame.

@@ -110,9 +110,11 @@ export function KafkaHelp(): JSX.Element {
 export function KafkaReceiverCard({
   r,
   onDone,
+  onCancel,
 }: {
   r: ReceiverStatus;
   onDone: () => void;
+  onCancel?: () => void;
 }): JSX.Element {
   const [k, setK] = useState<KafkaReceiver | null>(() =>
     r.kafka ? structuredClone(r.kafka) : null,
@@ -160,15 +162,11 @@ export function KafkaReceiverCard({
                 apply(false);
               }}
             >
-              {r.running ? "Apply & restart" : "Start"}
+              {r.running ? "Apply" : "Start"}
             </button>
-            {r.running && (
-              <button
-                onClick={() => {
-                  apply(true);
-                }}
-              >
-                Stop
+            {onCancel && (
+              <button class="ghost" onClick={onCancel}>
+                Cancel
               </button>
             )}
           </div>

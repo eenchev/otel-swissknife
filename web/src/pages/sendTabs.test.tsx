@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { render, screen } from "@testing-library/preact";
 
-import { modeOf, sendHref } from "../lib/sendMode";
-import { ReplayTab, ResendTab } from "./sendTabs";
+import { howOf, modeOf, sendHref } from "../lib/sendMode";
+import { ReplayTab } from "./sendTabs";
 
 const CAPS = {
   captures: [
@@ -33,24 +33,14 @@ describe("Send tabs", () => {
     expect(modeOf("replay")).toBe("replay");
     expect(modeOf("bad")).toBe("compose");
     expect(modeOf(null)).toBe("compose");
+    // The old Resend and Load tabs open Compose; Load starts as a load run.
+    expect(modeOf("resend")).toBe("compose");
+    expect(modeOf("load")).toBe("compose");
+    expect(howOf("load")).toBe("load");
+    expect(howOf("compose")).toBe("once");
     expect(sendHref("logs", "replay", "a b")).toBe(
       "#/composer?signal=logs&mode=replay&capture=a%20b",
     );
-  });
-
-  it("loads the newest items of a capture on Resend", async () => {
-    const f = stub();
-    const onLoaded = vi.fn();
-    render(<ResendTab signal="traces" capture={null} onLoaded={onLoaded} />);
-    fireEvent.click(await screen.findByText("Edit and resend"));
-    await waitFor(() => {
-      expect(onLoaded).toHaveBeenCalledWith({ signal: "traces", otlp: "{}" });
-    });
-    const call = f.mock.calls.find((c) => String(c[0]).includes("from-capture"));
-    expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
-      capture: "c1",
-      all: true,
-    });
   });
 
   it("opens the replay of the capture in the link", async () => {
@@ -64,7 +54,7 @@ describe("Send tabs", () => {
       "fetch",
       vi.fn(() => Promise.resolve(new Response(JSON.stringify({ captures: [] })))),
     );
-    render(<ResendTab signal="logs" capture={null} onLoaded={vi.fn()} />);
+    render(<ReplayTab signal="logs" capture={null} />);
     expect((await screen.findByText("Open the Items view")).getAttribute("href")).toBe("#/logs");
   });
 });

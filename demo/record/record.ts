@@ -122,8 +122,29 @@ async function fillSelects(page: Page): Promise<void> {
   }
 }
 
+/**
+ * Loads a capture into the Compose editor once, from its Start from picker
+ * (app 0.1.5 and newer; older apps have the Resend tab and its button).
+ */
+async function pickStartCapture(page: Page, done: Set<string>): Promise<void> {
+  const start = page.locator('button[role=combobox][aria-label="Start from"]').first();
+  if (done.has("start from") || (await start.count()) === 0 || !(await start.isVisible())) {
+    return;
+  }
+  done.add("start from");
+  await start.click();
+  const cap = page.locator('.listbox [role=option][data-value^="c:"]:not([aria-disabled])').first();
+  if ((await cap.count()) > 0) {
+    await cap.dispatchEvent("click");
+    await sleep(1500);
+  } else {
+    await page.keyboard.press("Escape");
+  }
+}
+
 async function clickActions(page: Page, done: Set<string>, route: string): Promise<void> {
   await fillSelects(page);
+  await pickStartCapture(page, done);
   for (const action of ACTIONS) {
     const b = page.locator(`.card button:text-is("${action}")`).first();
     const label = `action ${action} ${route} ${page.url()}`;

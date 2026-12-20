@@ -2,15 +2,15 @@
 // signal. It shows the attributes, names and scopes that only one side
 // has, and the changes of cardinality.
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 
+import { CapturePicker, useCaptureList } from "../components/capturePicker";
 import { Help } from "../components/popover";
 import { ErrorBanner, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import type { DiffAttribute, DiffChange, DiffName, DiffResult, DiffWindow } from "../lib/diffTypes";
 import { fmtNum } from "../lib/format";
 import type { CaptureInfo, Signal } from "../lib/types";
-import { Select } from "../components/select";
 import { fromTime, TimeRange, toTime } from "../components/timeRange";
 
 const CHANGE_STATE: Record<DiffChange, string> = { missing: "error", new: "ok", changed: "warn" };
@@ -60,13 +60,10 @@ export function WindowPicker(props: {
     <div class="form-grid">
       <label class="field">
         {props.label ?? `Capture ${side}`}
-        <Select
-          aria-label={`Capture ${side}`}
+        <CapturePicker
+          label={`Capture ${side}`}
+          captures={captures}
           value={value.capture}
-          options={captures.map((c) => ({
-            value: c.id,
-            label: c.tail ? "Live tail" : c.name || c.id,
-          }))}
           onChange={(v) => {
             onChange({ ...value, capture: v });
           }}
@@ -200,18 +197,7 @@ function Names(props: { title: string; rows: DiffName[]; series: boolean }): JSX
 }
 
 export function useCaptures(signal: Signal): CaptureInfo[] {
-  const [captures, setCaptures] = useState<CaptureInfo[]>([]);
-  useEffect(() => {
-    api<{ captures: CaptureInfo[] }>(`/captures?signal=${signal}`).then(
-      (r) => {
-        setCaptures(r.captures);
-      },
-      () => {
-        setCaptures([]);
-      },
-    );
-  }, [signal]);
-  return captures;
+  return useCaptureList(signal, false)[0];
 }
 
 function Result({ res }: { res: DiffResult }): JSX.Element {

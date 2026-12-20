@@ -5,19 +5,20 @@ import { useEffect, useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
 import { LintEditor } from "../components/lintEditor";
-import { ErrorBanner } from "../components/ui";
+import { captureLabel, useCaptureList } from "../components/capturePicker";
+import { ErrorBanner, Seg } from "../components/ui";
 import { api, message } from "../lib/api";
-import { takeComposerLoad } from "../lib/compose";
+import { fromCapture, takeComposerLoad } from "../lib/compose";
 import { otlpCheck } from "../lib/otlpCheck";
 import { usePoll } from "../lib/hooks";
-import type { ComposeLoad, DestStatus, SendResult, Signal } from "../lib/types";
+import type { CaptureInfo, ComposeLoad, DestStatus, SendResult, Signal } from "../lib/types";
 import type { SendOptions } from "./sendOptions";
 import { SendOptionsCard, defaultOptions, sendBody, targetText } from "./sendOptions";
 import { ComposerSteps } from "./composerSteps";
 import { LoadCard } from "./load";
 import { Sends } from "./sends";
-import { type SendMode, sendHref } from "../lib/sendMode";
-import { ReplayTab, ResendTab, SendTabs } from "./sendTabs";
+import type { SendHow, SendMode } from "../lib/sendMode";
+import { ReplayTab, SendTabs } from "./sendTabs";
 import { Select } from "../components/select";
 
 type Drafts = Record<string, { signal: Signal; otlp: string }>;
@@ -38,43 +39,48 @@ interface Editor {
   origin: "composer" | "resend";
 }
 
-function DraftPicker(props: {
-  drafts: Drafts;
-  signal: Signal;
-  onLoad: (d: { signal: Signal; otlp: string }) => void;
-}): JSX.Element | null {
-  const names = Object.keys(props.drafts).filter((n) => props.drafts[n]?.signal === props.signal);
-  if (!names.length) {
-    return null;
-  }
-  return (
-    <Select
-      aria-label="Load a draft"
-      value=""
-      options={[{ value: "", label: "load draft…" }, ...names.map((n) => ({ value: n, label: n }))]}
-      onChange={(v) => {
-        const d = props.drafts[v];
-        if (d) {
-          props.onLoad(d);
-        }
-      }}
-    />
-  );
-}
-
-function TemplatePicker(props: {
+// StartPicker is where the request of the editor comes from: a
+// template, the newest items of a capture, or a saved draft.
+function StartPicker(props: {
   ed: Editor;
   kinds: string[];
-  load: (signal: Signal, kind: string) => void;
+  drafts: Drafts;
+  captures: CaptureInfo[];
+  onTemplate: (kind: string) => void;
+  onCapture: (id: string) => void;
+  onDraft: (d: { signal: Signal; otlp: string }) => void;
 }): JSX.Element {
-  const { ed, load } = props;
+  const { ed } = props;
+  const names = Object.keys(props.drafts).filter((n) => props.drafts[n]?.signal === ed.signal);
+  const value = ed.origin === "resend" ? "" : "t:" + (ed.kind || (props.kinds[0] ?? ""));
+  const options = [
+    ...(ed.origin === "resend" ? [{ value: "", label: "captured data" }] : []),
+    ...props.kinds.map((k) => ({ value: "t:" + k, label: "template: " + k })),
+    ...props.captures.map((c) => ({
+      value: "c:" + c.id,
+      label: "capture: " + captureLabel(c),
+      disabled: !c.buffered,
+    })),
+    ...names.map((n) => ({ value: "d:" + n, label: "draft: " + n })),
+  ];
   return (
     <Select
-      aria-label="Template"
-      value={ed.kind || (props.kinds[0] ?? "")}
-      options={props.kinds.map((k) => ({ value: k, label: "template: " + k }))}
+      aria-label="Start from"
+      title="Start from a template, the newest 1000 items of a capture, or a saved draft"
+      value={value}
+      options={options}
       onChange={(v) => {
-        load(ed.signal, v);
+        const rest = v.slice(2);
+        if (v.startsWith("t:")) {
+          props.onTemplate(rest);
+        } else if (v.startsWith("c:")) {
+          props.onCapture(rest);
+        } else {
+          const d = props.drafts[rest];
+          if (d) {
+            props.onDraft(d);
+          }
+        }
       }}
     />
   );
@@ -120,9 +126,11 @@ function EditorCard(props: {
   ed: Editor;
   setEd: (e: Editor) => void;
   setError: (e: string | null) => void;
+  onCapture: (id: string) => void;
 }): JSX.Element {
   const { ed, setEd, setError } = props;
   const [kinds, template] = useTemplates();
+  const [captures] = useCaptureList(ed.signal, false);
   const [drafts, setDrafts] = useState<Drafts>(loadDrafts);
   const load = (signal: Signal, kind: string): void => {
     template(signal, kind).then(
@@ -154,16 +162,19 @@ function EditorCard(props: {
         <h2>
           {ed.origin === "resend" ? "Edit & resend captured data" : "Compose a custom OTLP request"}
         </h2>
-        <div class="inline">
-          <TemplatePicker ed={ed} kinds={kinds?.[ed.signal] ?? []} load={load} />
-          <DraftPicker
-            drafts={drafts}
-            signal={ed.signal}
-            onLoad={(d) => {
-              setEd({ ...ed, signal: d.signal, text: prettyJSON(d.otlp) });
-            }}
-          />
-        </div>
+        <StartPicker
+          ed={ed}
+          kinds={kinds?.[ed.signal] ?? []}
+          drafts={drafts}
+          captures={captures}
+          onTemplate={(k) => {
+            load(ed.signal, k);
+          }}
+          onCapture={props.onCapture}
+          onDraft={(d) => {
+            setEd({ ...ed, signal: d.signal, text: prettyJSON(d.otlp), origin: "composer" });
+          }}
+        />
       </div>
       <LintEditor
         lang="json"
@@ -255,24 +266,66 @@ interface ComposerProps {
   live: boolean;
   signal: Signal;
   mode?: SendMode;
+  how?: SendHow;
   capture?: string | null;
+  resend?: boolean; // load the capture into the editor (an old Resend link)
+}
+
+const HOWS = [
+  ["once", "Once"],
+  ["load", "Load"],
+] as const;
+
+// useCaptureLoad loads the newest items of a capture into the editor.
+function useCaptureLoad(
+  signal: Signal,
+  setEd: (e: Editor) => void,
+  setOpts: (o: SendOptions) => void,
+  setError: (e: string | null) => void,
+): (id: string) => void {
+  return (id) => {
+    setError(null);
+    fromCapture({ capture: id, all: true }).then(
+      (l) => {
+        setEd(editorOf(signal, l));
+        setOpts(defaultOptions(true));
+      },
+      (e: unknown) => {
+        setError(message(e));
+      },
+    );
+  };
 }
 
 // Composer is the Send page. It sends one signal: the signal of the
-// sidebar. Its tabs share one request: Load sends the request of Compose.
+// sidebar. Compose sends its request once (or a few times) or as a load
+// run; Replay sends a capture again at its own timing.
 export function Composer({
   live,
   signal,
   mode = "compose",
+  how: firstHow = "once",
   capture = null,
+  resend = false,
 }: ComposerProps): JSX.Element {
   const [loaded] = useState(takeComposerLoad);
   const [ed, setEd] = useState<Editor>(() => editorOf(signal, loaded));
   const [opts, setOpts] = useState<SendOptions>(() => defaultOptions(!!loaded));
+  const [how, setHow] = useState<SendHow>(firstHow);
+  useEffect(() => {
+    setHow(firstHow);
+  }, [firstHow]);
   const dests = useDests(live);
   const target = targetText(opts);
   const noTarget = opts.route === "direct" && !opts.dest;
   const { busy, error, setError, open, setOpen, results, send } = useSend(live, ed, opts);
+  const fromCap = useCaptureLoad(signal, setEd, setOpts, setError);
+  useEffect(() => {
+    if (resend && capture) {
+      fromCap(capture);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- first render only
+  }, []);
   const tabs = <SendTabs signal={signal} mode={mode} />;
   if (mode === "replay") {
     return (
@@ -282,48 +335,12 @@ export function Composer({
       </div>
     );
   }
-  if (mode === "resend") {
-    return (
-      <div class="stack">
-        {tabs}
-        <ResendTab
-          signal={signal}
-          capture={capture}
-          onLoaded={(l) => {
-            setEd(editorOf(signal, l));
-            setOpts(defaultOptions(true));
-            location.hash = sendHref(signal, "compose");
-          }}
-        />
-      </div>
-    );
-  }
-  const options = (
-    <SendOptionsCard opts={opts} setOpts={setOpts} dests={dests}>
-      <ErrorBanner text={error} />
-      {mode === "compose" && (
-        <SendRow busy={busy} target={target} noTarget={noTarget} send={() => void send()} />
-      )}
-    </SendOptionsCard>
-  );
-  if (mode === "load") {
-    return (
-      <div class="stack">
-        {tabs}
-        <div class="hint">
-          Load sends the request of the <a href={sendHref(signal, "compose")}>Compose</a> tab.
-        </div>
-        {options}
-        <LoadCard body={() => sendBody(ed, opts)} target={target} noTarget={noTarget} live={live} />
-      </div>
-    );
-  }
   return (
     <div class="stack">
       {tabs}
       <div class="split">
         <div class="stack">
-          <EditorCard ed={ed} setEd={setEd} setError={setError} />
+          <EditorCard ed={ed} setEd={setEd} setError={setError} onCapture={fromCap} />
           <ComposerSteps
             steps={opts.steps}
             setSteps={(steps) => {
@@ -332,7 +349,26 @@ export function Composer({
             signal={ed.signal}
             direct={opts.route === "direct"}
           />
-          {options}
+          <SendOptionsCard
+            opts={opts}
+            setOpts={setOpts}
+            dests={dests}
+            repeat={how === "once"}
+            head={<Seg options={HOWS} value={how} onChange={setHow} label="How to send" />}
+          >
+            <ErrorBanner text={error} />
+            {how === "once" && (
+              <SendRow busy={busy} target={target} noTarget={noTarget} send={() => void send()} />
+            )}
+          </SendOptionsCard>
+          {how === "load" && (
+            <LoadCard
+              body={() => sendBody(ed, opts)}
+              target={target}
+              noTarget={noTarget}
+              live={live}
+            />
+          )}
         </div>
         <Sends list={results} open={open} setOpen={setOpen} />
       </div>

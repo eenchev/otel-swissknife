@@ -2,11 +2,13 @@
 
 Each signal page has one rate chart of the last 5 minutes. The chart shows the flow, the problems and the changes together. The chart changes with the view below it, so that it shows the data of that view.
 
+By default, the chart is one row: the key numbers of the view and a small line. Thus the list of the view is on the first screen. Click **Chart** to show the full chart (on **Items**, also the stat tiles). Click **Fold** to show the row again. The browser keeps the choice. **Insights** has no chart.
+
 ## Chart of each view
 
 | View | Main line | Other lines | Key numbers |
 |---|---|---|---|
-| **Items**, **Insights**, **Tail sampling** | Items per second | `errors/s` (traces and logs), `dropped/s` | now, peak/s, error %, failed % |
+| **Items** | Items per second | `errors/s` (traces and logs), `dropped/s` | now, peak/s, error %, failed % |
 | **Requests** | `requests/s` | `rejected/s`: the requests that the proxy refused | requests/s now, peak/s, items per request, p95 latency, failed % |
 | **Breakdown** | `bytes/s` (uncompressed) | None | throughput now, peak/s, size per item, size per request |
 | **Span metrics** (traces) | `p50`: the median span duration of each second | `p95`, `p99` | p50, p95 and p99 of all spans of the window, slowest second (highest p99) |

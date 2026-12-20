@@ -7,6 +7,7 @@ import { useState } from "preact/hooks";
 
 import { TimeChart, type Overlay } from "../components/chart";
 import { HeadAction } from "../components/ui";
+import { chartOpen, RateStrip, setChartOpen } from "./chartStrip";
 import { api, message } from "../lib/api";
 import { fmtBytes, fmtMs, fmtNum } from "../lib/format";
 import type { DestFailed, HistoryPoint, Signal, SignalDetail } from "../lib/types";
@@ -338,10 +339,8 @@ function Legend(props: { line: string; overlays: Overlay[] }): JSX.Element {
   );
 }
 
-export function RateChart(props: { signal: Signal; d: SignalDetail; view?: string }): JSX.Element {
-  const { signal, d } = props;
-  const v = chartView(props.view ?? "captures", signal, d);
-  const names = [v.line, ...v.overlays.map((o) => o.name)].join(", ");
+// useReset resets the counters of a signal, after a confirm. It gives the error text.
+function useReset(signal: Signal): [string, () => Promise<void>] {
   const [err, setErr] = useState("");
   const reset = async (): Promise<void> => {
     if (!confirm("Reset all counters for " + signal + "?")) {
@@ -355,6 +354,36 @@ export function RateChart(props: { signal: Signal; d: SignalDetail; view?: strin
       setErr("Reset counters did not work: " + message(e));
     }
   };
+  return [err, reset];
+}
+
+export function RateChart(props: {
+  signal: Signal;
+  d: SignalDetail;
+  view?: string;
+  onOpen?: (open: boolean) => void;
+}): JSX.Element {
+  const { signal, d } = props;
+  const v = chartView(props.view ?? "captures", signal, d);
+  const names = [v.line, ...v.overlays.map((o) => o.name)].join(", ");
+  const [err, reset] = useReset(signal);
+  const [open, setOpen] = useState(chartOpen);
+  const toggle = (o: boolean): void => {
+    setChartOpen(o);
+    setOpen(o);
+    props.onOpen?.(o);
+  };
+  if (!open) {
+    return (
+      <RateStrip
+        d={d}
+        v={v}
+        onOpen={() => {
+          toggle(true);
+        }}
+      />
+    );
+  }
   return (
     <div class="card">
       <div class="head">
@@ -362,12 +391,22 @@ export function RateChart(props: { signal: Signal; d: SignalDetail; view?: strin
         <div class="head-tools">
           <Legend line={v.line} overlays={v.overlays} />
         </div>
-        <HeadAction
-          icon="reset"
-          label="Reset"
-          title="Reset counters"
-          onClick={() => void reset()}
-        />
+        <div class="head-acts">
+          <HeadAction
+            icon="reset"
+            label="Reset"
+            title="Reset counters"
+            onClick={() => void reset()}
+          />
+          <HeadAction
+            icon="collapse"
+            label="Fold"
+            title="Fold the chart into one row"
+            onClick={() => {
+              toggle(false);
+            }}
+          />
+        </div>
       </div>
       {err && (
         <p class="hint" role="alert" style={{ color: "var(--bad)", margin: "0 0 8px" }}>

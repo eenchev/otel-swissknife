@@ -1371,61 +1371,20 @@ details.sec > summary .count {
   margin: 14px 0 6px;
 }
 
-.capture-list {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 10px;
+/* The capture picker row on top of the item list: the picker, its main
+   action and the ⋯ menu, then the rules of the chosen capture. */
+.capture-bar {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-4) 0;
 }
-/* The summary and actions of the chosen capture filter, under its chips. */
-.capture-sel {
-  margin-top: var(--sp-3);
-  padding-top: var(--sp-3);
-  border-top: 1px solid var(--border);
+.capture-bar .capture-pick {
+  min-width: 220px;
 }
-.capture-chip {
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  align-items: stretch;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 8px 10px;
-  cursor: pointer;
-  background: var(--surface-1);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 160px;
-}
-@media (max-width: 760px) {
-  .capture-chip {
-    width: 100%;
+@media (max-width: 600px) {
+  .capture-bar .capture-pick {
+    flex: 1 1 100%;
   }
-}
-.capture-chip.active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent) inset;
-}
-.capture-chip .name {
-  font-weight: 600;
-}
-/* The rules of a filter look like code, so they stand apart from the name. */
-.capture-chip .rules {
-  font-family: var(--mono);
-  font-size: var(--fs-sm);
-  max-width: 360px;
-  overflow-wrap: anywhere;
-  background: var(--surface-2);
-  border-radius: calc(var(--radius) - 2px);
-  padding: 2px 6px;
-  margin: 2px 0;
-  align-self: flex-start;
-}
-.capture-chip .meta {
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
 }
 
 .waterfall {
@@ -2034,16 +1993,42 @@ a.btn.on {
   background: var(--surface-2);
 }
 
-/* Pause: green while the pages refresh, red while they are paused. */
-.live-btn.on {
-  color: var(--good);
-  border-color: var(--good);
-  background: var(--good-bg);
+/* Live updates: a quiet switch with a green dot while the pages refresh,
+   red while they are paused. It pauses the pages only, never the traffic. */
+.live-switch,
+.unsaved-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  white-space: nowrap;
 }
-.live-btn.off {
+.live-switch .dot,
+.unsaved-pill .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.live-switch.off {
   color: var(--bad);
   border-color: var(--bad);
   background: var(--bad-bg);
+}
+.live-switch.off .dot {
+  background: var(--bad);
+}
+/* The unsaved changes of the running config, with a link to Settings. */
+.unsaved-pill {
+  font-size: var(--fs);
+  color: var(--warn);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+  text-decoration: none;
+}
+.unsaved-pill .dot {
+  background: var(--warn);
 }
 
 /* The command palette. */
@@ -2656,4 +2641,100 @@ ul.violations {
 .lint-editor.wrap .lint-overlay > div > div {
   height: auto;
   min-height: 18px;
+}
+/* The chart folded into one row (the default): the key numbers of the
+   view, a small line and the action that shows the full chart. */
+.rate-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding-top: var(--sp-2);
+  padding-bottom: var(--sp-2);
+}
+.rate-strip .strip-stats {
+  display: flex;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+.rate-strip .stat .sub,
+.rate-strip .dest-failed {
+  display: none;
+}
+.rate-strip .stat .value {
+  font-size: 15px;
+}
+.rate-strip .strip-spark {
+  flex: 1;
+  min-width: 80px;
+  height: 40px;
+}
+@media (max-width: 760px) {
+  .rate-strip {
+    flex-wrap: wrap;
+    gap: var(--sp-2) var(--sp-3);
+  }
+  .rate-strip .strip-stats {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--sp-2);
+  }
+}
+/* The key settings of a receiver card: label and value on one row. */
+.kv-rows {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+}
+.kv-rows > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+.kv-rows dt {
+  color: var(--text-muted);
+}
+.kv-rows dd {
+  margin: 0;
+}
+.kv-rows dd.trunc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The notes of a generated Collector config, folded above the editor. */
+.colgen-notes summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+.colgen-notes ul {
+  margin: var(--sp-2) 0 0;
+  padding-left: var(--sp-4);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  display: grid;
+  gap: var(--sp-1);
+}
+/* A number field with its unit inside, at the right. */
+.with-unit {
+  position: relative;
+  display: flex;
+}
+.with-unit input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 88px;
+}
+.with-unit .unit {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+}
+/* The search row of the request list, under its head. */
+.request-bar {
+  padding: 0 var(--sp-4) var(--sp-3);
 }

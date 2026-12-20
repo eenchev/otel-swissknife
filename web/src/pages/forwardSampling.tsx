@@ -167,8 +167,7 @@ export function ForwardSampling(): JSX.Element {
           <Help doc="sampling.md">
             The proxy drops the traces that the sampling does not keep. Tail sampling holds the
             spans for the decision wait and keeps a trace when a Collector tail_sampling policy
-            keeps it. Simulate this change to see which captured traces the policies keep. Save the
-            config file in Settings to keep the sampling.
+            keeps it. Simulate this change to see which captured traces the policies keep.
           </Help>
         </h2>
         <Pill state={on ? "ok" : "disabled"}>{on ? "on" : "off"}</Pill>
@@ -206,10 +205,8 @@ export function ForwardSampling(): JSX.Element {
                   Simulate<span class="wide-only"> this change</span>
                 </span>
               </button>
-              <button class="primary" aria-label="Apply to forwarding" onClick={() => void apply()}>
-                <span>
-                  Apply<span class="wide-only"> to forwarding</span>
-                </span>
+              <button class="primary" onClick={() => void apply()}>
+                Apply
               </button>
             </>
           }

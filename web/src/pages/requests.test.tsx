@@ -1,0 +1,50 @@
+import { fireEvent, render, screen } from "@testing-library/preact";
+
+import type { RequestInfo } from "../lib/types";
+import { Requests, matches } from "./requests";
+
+const req = (id: number, peer: string, ua: string): RequestInfo =>
+  ({
+    id,
+    received: "2026-12-20T10:00:00Z",
+    transport: "grpc",
+    peer,
+    user_agent: ua,
+    items: 2,
+    bytes: 100,
+    status: "ok",
+  }) as unknown as RequestInfo;
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("matches", () => {
+  it("finds the text in the client, the user agent or the transport", () => {
+    const r = req(1, "10.0.0.1:5000", "grpc-go/1.86");
+    expect(matches(r, "")).toBe(true);
+    expect(matches(r, "GRPC-GO")).toBe(true);
+    expect(matches(r, "10.0.0")).toBe(true);
+    expect(matches(r, "curl")).toBe(false);
+  });
+});
+
+describe("Requests", () => {
+  it("shows the client on one line and filters by search", async () => {
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ requests: [req(1, "a:1", "grpc-go/1"), req(2, "b:2", "curl/8")] }),
+        ),
+      ),
+    );
+    render(<Requests signal="traces" live={false} />);
+    const cell = (await screen.findByText("a:1")).closest("td");
+    expect(cell?.textContent).toBe("a:1 · grpc-go/1");
+    expect(cell?.getAttribute("title")).toBe("a:1 · grpc-go/1");
+    fireEvent.input(screen.getByLabelText("Search requests"), { target: { value: "curl" } });
+    expect(screen.queryByText("a:1")).toBeNull();
+    expect(screen.getByText("b:2")).toBeTruthy();
+    expect(screen.getByText("Filters")).toBeTruthy();
+  });
+});

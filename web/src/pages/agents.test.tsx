@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/preact";
 import type { OpAMPAgent } from "../lib/opampTypes";
 import type { Mark } from "../components/lintEditor";
 import { applyBlock, remoteState, remoteText } from "./agentRemote";
-import { Agents, OpAMPCard, caps, healthPill } from "./agents";
+import { Agents, caps, healthPill } from "./agents";
 
 const agent: OpAMPAgent = {
   id: "01930000-0000-0000-0000-000000000042",
@@ -48,15 +48,6 @@ function stub(
   );
   return calls;
 }
-
-describe("OpAMPCard", () => {
-  it("shows the server and the connected agents", () => {
-    render(<OpAMPCard rep={{ enabled: true, address: "[::]:4320", agents: [agent] }} />);
-    expect(screen.getByText("listening")).toBeTruthy();
-    expect(screen.getByText("[::]:4320")).toBeTruthy();
-    expect(screen.getByText(/1 agents connected/)).toBeTruthy();
-  });
-});
 
 describe("Agents", () => {
   it("lists the agents, shows one and applies a config and a restart", async () => {

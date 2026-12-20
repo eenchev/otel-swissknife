@@ -41,7 +41,7 @@ describe("ProfileFlame", () => {
   it("shows the table and the flame graph and changes the sample type", async () => {
     const urls = stub(answer);
     render(<ProfileFlame live={false} />);
-    await screen.findByText(/3 captured profiles/);
+    await screen.findByText(/3 profiles/);
     expect(within(table()).getByText("parseJSON")).toBeTruthy();
     expect(within(table()).queryByText("Self %")).toBeNull();
     fireEvent.click(screen.getByText("Top table"));
@@ -57,7 +57,7 @@ describe("ProfileFlame", () => {
   it("searches, picks a function, zooms and shows the sandwich", async () => {
     stub(answer);
     render(<ProfileFlame live={false} />);
-    await screen.findByText(/3 captured profiles/);
+    await screen.findByText(/3 profiles/);
     const bar = (name: string): HTMLElement => screen.getByLabelText(new RegExp("^" + name + " ·"));
     fireEvent.input(screen.getByPlaceholderText("Search functions…"), {
       target: { value: "json" },

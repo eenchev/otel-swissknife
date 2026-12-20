@@ -165,7 +165,39 @@ export function DestStatusList({ dests }: { dests: DestStatus[] }): JSX.Element 
   );
 }
 
+// TailRow is the live tails of all signals in one row: they have no filter.
+function TailRow({ tails }: { tails: CaptureInfo[] }): JSX.Element {
+  const matched = tails.reduce((n, c) => n + c.matched, 0);
+  const paused = tails.filter((c) => c.paused).length;
+  return (
+    <tr
+      class="clickable"
+      onClick={() => {
+        location.hash = "#/traces?tab=captures";
+      }}
+    >
+      <td class="nowrap">
+        <b>Live tail</b>
+      </td>
+      <td>
+        {tails.length} {tails.length === 1 ? "signal" : "signals"}
+      </td>
+      <td class="small trunc">everything, no filter</td>
+      <td class="num">{fmtNum(matched)}</td>
+      <td class="num small">
+        {tails.map((c) => `${c.signal} ${String(c.buffered)}/${String(c.capacity)}`).join(" · ")}
+      </td>
+      <td>
+        {paused ? <Pill state="disabled">{paused} paused</Pill> : <Pill state="ok">capturing</Pill>}
+      </td>
+    </tr>
+  );
+}
+
+// CaptureTable shows one row for the live tails, then the capture filters.
 export function CaptureTable({ caps }: { caps: CaptureInfo[] }): JSX.Element {
+  const tails = caps.filter((c) => c.tail);
+  const own = caps.filter((c) => !c.tail);
   return (
     <div class="table-wrap" {...scrollRegion("Captures table")}>
       <table>
@@ -180,7 +212,8 @@ export function CaptureTable({ caps }: { caps: CaptureInfo[] }): JSX.Element {
           </tr>
         </thead>
         <tbody>
-          {caps.map((c) => (
+          {tails.length > 0 && <TailRow tails={tails} />}
+          {own.map((c) => (
             <tr
               key={c.id}
               class="clickable"
@@ -192,7 +225,7 @@ export function CaptureTable({ caps }: { caps: CaptureInfo[] }): JSX.Element {
                 <b>{c.name}</b>
               </td>
               <td>{c.signal}</td>
-              <td class="small trunc">{c.tail ? "everything (live tail)" : describeFilter(c)}</td>
+              <td class="small trunc">{describeFilter(c)}</td>
               <td class="num">{fmtNum(c.matched)}</td>
               <td class="num">
                 {c.buffered}/{c.capacity}

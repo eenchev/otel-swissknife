@@ -93,7 +93,7 @@ export function LimitsForm(): JSX.Element {
       </div>
       <div class="hint">
         Set the limits of your backend. The Checks lens of Insights shows data over a limit as
-        “limit”. Empty turns a limit off. Save the config file in Settings to keep the limits.
+        “limit”. Empty turns a limit off.
       </div>
       {msg && (
         <div class={`banner ${msg.error ? "error" : ""}`} style={{ marginTop: "10px" }}>

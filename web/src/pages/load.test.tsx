@@ -41,7 +41,7 @@ describe("LoadCard", () => {
     render(<LoadCard body={() => ({ signal: "traces", otlp: "{}" })} target="b" live={false} />);
     await screen.findByText(/120 requests/);
     expect(screen.getByText(/49.5\/s actual/)).toBeTruthy();
-    fireEvent.input(screen.getByLabelText("Rate (requests/s)"), { target: { value: "250" } });
+    fireEvent.input(screen.getByLabelText("Rate"), { target: { value: "250" } });
     fireEvent.click(screen.getByText("Start load"));
     fireEvent.click(screen.getByText("Stop"));
     await vi.waitFor(() => {

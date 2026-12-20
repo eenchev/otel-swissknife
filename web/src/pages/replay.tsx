@@ -4,10 +4,10 @@ import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
-import { Check, ErrorBanner, Pill } from "../components/ui";
+import { Check, ErrorBanner, NumberField, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
-import { inputValue, usePoll } from "../lib/hooks";
+import { usePoll } from "../lib/hooks";
 import type { CaptureInfo, DestStatus, ReplaySpec, ReplayStatus } from "../lib/types";
 import { Select } from "../components/select";
 
@@ -23,11 +23,6 @@ export function replayText(s: ReplaySpec): string {
     s.loops > 0 ? `${String(s.loops)} time${s.loops === 1 ? "" : "s"}` : "until stopped";
   const to = s.destination ? `to ${s.destination}` : "through the proxy pipeline";
   return `Send ${to} ${speed}${rate}, ${loops}.`;
-}
-
-function num(e: Event): number {
-  const n = Number(inputValue(e));
-  return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
 function SpecFields(props: {
@@ -73,42 +68,44 @@ function SpecFields(props: {
 function Timing({ s, set }: { s: ReplaySpec; set: (p: Partial<ReplaySpec>) => void }): JSX.Element {
   return (
     <>
-      <label class="field">
-        Speed (x real time, 0 = max)
-        <input
-          type="number"
-          min="0"
-          step="any"
-          value={s.speed}
-          onInput={(e) => {
-            set({ speed: num(e) });
-          }}
-        />
-      </label>
-      <label class="field">
-        Rate limit (requests/s, 0 = none)
-        <input
-          type="number"
-          min="0"
-          step="any"
-          value={s.rate ?? 0}
-          onInput={(e) => {
-            set({ rate: num(e) });
-          }}
-        />
-      </label>
-      <label class="field">
-        Passes (0 = loop until stopped)
-        <input
-          type="number"
-          min="0"
+      <NumberField
+        label="Speed"
+        unit="× real time"
+        none="as fast as possible"
+        value={s.speed}
+        onChange={(speed) => {
+          set({ speed });
+        }}
+      />
+      <NumberField
+        label="Rate limit"
+        unit="requests/s"
+        none="no limit"
+        value={s.rate ?? 0}
+        onChange={(rate) => {
+          set({ rate });
+        }}
+      />
+      <div class="field">
+        <NumberField
+          label="Passes"
           step="1"
-          value={s.loops}
-          onInput={(e) => {
-            set({ loops: Math.floor(num(e)) });
+          min="1"
+          disabled={s.loops === 0}
+          value={s.loops === 0 ? 1 : s.loops}
+          onChange={(n) => {
+            set({ loops: Math.max(1, Math.floor(n)) });
           }}
         />
-      </label>
+        <Check
+          checked={s.loops === 0}
+          onChange={(loop) => {
+            set({ loops: loop ? 0 : 1 });
+          }}
+        >
+          loop until stopped
+        </Check>
+      </div>
       <div class="stack">
         <Check
           checked={!!s.time_shift}

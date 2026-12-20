@@ -1,5 +1,6 @@
 // A signal's page: stats, then captured items, requests or a breakdown.
 import type { JSX } from "preact";
+import { useState } from "preact/hooks";
 
 import { viewsOf } from "../components/sidebar";
 import { Loading, scrollRegion } from "../components/ui";
@@ -12,6 +13,7 @@ import { Cardinality } from "./cardinality";
 import { Insights } from "./insights";
 import { ProfileFlame } from "./profileFlame";
 import { Requests } from "./requests";
+import { chartOpen } from "./chartStrip";
 import { ERROR_NOTE, RateChart } from "./signalChart";
 import { SpanMetrics } from "./spanMetrics";
 
@@ -144,6 +146,8 @@ function SignalStats(props: {
   view: string;
 }): JSX.Element | null {
   const { signal, d, view } = props;
+  // The tiles of Items show with the full chart only.
+  const [open, setOpen] = useState(chartOpen);
   if (view === "insights") {
     return null;
   }
@@ -152,8 +156,8 @@ function SignalStats(props: {
   }
   return (
     <div class="stack">
-      {view === "captures" && <Tiles signal={signal} d={d} />}
-      <RateChart signal={signal} d={d} view={view} />
+      {view === "captures" && open && <Tiles signal={signal} d={d} />}
+      <RateChart signal={signal} d={d} view={view} onOpen={setOpen} />
     </div>
   );
 }

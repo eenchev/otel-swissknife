@@ -100,9 +100,11 @@ export function OffReceivers({ kinds }: { kinds: string[] }): JSX.Element | null
 export function ReceiverCard({
   r,
   onDone,
+  onCancel,
 }: {
   r: ReceiverStatus;
   onDone: () => void;
+  onCancel?: () => void;
 }): JSX.Element {
   const [max, setMax] = useState(String(r.config.max_request_mib));
   const [streams, setStreams] = useState(String(r.config.max_streams ?? ""));
@@ -148,6 +150,7 @@ export function ReceiverCard({
         apply={apply}
         streams={r.kind === "arrow" ? { value: streams, set: setStreams } : undefined}
         extra={r.kind === "http" ? cors.fields : undefined}
+        onCancel={onCancel}
       />
     </div>
   );
@@ -162,6 +165,7 @@ function ReceiverForm(props: {
   apply: (disabled: boolean) => void;
   streams?: { value: string; set: (v: string) => void };
   extra?: JSX.Element;
+  onCancel?: () => void;
 }): JSX.Element {
   const { r, udp, max, setMax, error, apply, streams } = props;
   return (
@@ -211,15 +215,11 @@ function ReceiverForm(props: {
             apply(false);
           }}
         >
-          {r.running ? "Apply & restart" : "Start"}
+          {r.running ? "Apply" : "Start"}
         </button>
-        {r.running && (
-          <button
-            onClick={() => {
-              apply(true);
-            }}
-          >
-            Stop
+        {props.onCancel && (
+          <button class="ghost" onClick={props.onCancel}>
+            Cancel
           </button>
         )}
       </div>

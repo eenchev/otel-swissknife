@@ -9,8 +9,8 @@ import { useEffect, useState } from "preact/hooks";
 import { stringify } from "yaml";
 
 import { LintEditor } from "../components/lintEditor";
+import { CapturePicker, useCaptureList } from "../components/capturePicker";
 import { Help } from "../components/popover";
-import { Select } from "../components/select";
 import { HeadAction, Pill, scrollRegion } from "../components/ui";
 import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
@@ -184,19 +184,9 @@ function DestTable({ res }: { res: SimResult }): JSX.Element {
   );
 }
 
+// useCaptures is the capture filters of all signals (the live tails are one option).
 function useCaptures(): CaptureInfo[] {
-  const [captures, setCaptures] = useState<CaptureInfo[]>([]);
-  useEffect(() => {
-    api<{ captures: CaptureInfo[] }>("/captures").then(
-      (r) => {
-        setCaptures(r.captures.filter((c) => !c.tail));
-      },
-      () => {
-        setCaptures([]);
-      },
-    );
-  }, []);
-  return captures;
+  return useCaptureList(null, false)[0].filter((c) => !c.tail);
 }
 
 // useLiveDraft loads the live pipeline as the draft. A draft that another
@@ -346,14 +336,12 @@ export function PipelineSim(): JSX.Element {
           onInput={setDraft}
           actions={
             <>
-              <Select
-                aria-label="Capture"
+              <CapturePicker
+                captures={captures}
                 value={capture}
-                options={[
-                  { value: "", label: "Live tails" },
-                  ...captures.map((c) => ({ value: c.id, label: c.name })),
-                ]}
                 onChange={setCapture}
+                first={[{ value: "", label: "Live tails of all signals" }]}
+                withSignal
               />
               <button class="primary" disabled={busy} onClick={() => void run()}>
                 Run simulation

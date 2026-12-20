@@ -344,6 +344,7 @@ export function ItemBrowser(props: {
   signal: Signal;
   trace?: string;
   live: boolean;
+  source?: ComponentChildren; // the capture picker row
 }): JSX.Element {
   const { capture, signal, live } = props;
   const [f, setF] = useState<Query>(() => fromURL(props.trace));
@@ -372,6 +373,7 @@ export function ItemBrowser(props: {
   return (
     <div class="split" style={split}>
       <div class="card flush">
+        {props.source}
         <ListHead signal={signal} f={f} set={set}>
           <ListState
             shown={items.length}

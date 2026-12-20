@@ -3,7 +3,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import { Help } from "../components/popover";
+import { Help, More } from "../components/popover";
 import { ErrorBanner, Loading, Pill } from "../components/ui";
 import { LintEditor } from "../components/lintEditor";
 import { api, message } from "../lib/api";
@@ -56,27 +56,23 @@ function StepHead(props: StepProps): JSX.Element {
           />
           enabled
         </label>
-        <button
-          class="ghost small"
-          title="Move up"
-          onClick={() => {
-            onMove(-1);
-          }}
-        >
-          ↑
-        </button>
-        <button
-          class="ghost small"
-          title="Move down"
-          onClick={() => {
-            onMove(1);
-          }}
-        >
-          ↓
-        </button>
-        <button class="ghost small" onClick={onDelete}>
-          Remove
-        </button>
+        <More
+          actions={[
+            {
+              label: "Move up",
+              onClick: () => {
+                onMove(-1);
+              },
+            },
+            {
+              label: "Move down",
+              onClick: () => {
+                onMove(1);
+              },
+            },
+            { label: "Remove", danger: true, onClick: onDelete },
+          ]}
+        />
       </span>
     </div>
   );
@@ -194,11 +190,13 @@ function Toolbar(props: {
       <span class="inline">
         {props.dirty && <span class="hint">Not applied yet</span>}
         <button onClick={props.simulate}>Simulate this change</button>
-        <button class="ghost" disabled={!props.dirty} onClick={props.reset}>
-          Discard changes
-        </button>
+        {props.dirty && (
+          <button class="ghost" onClick={props.reset}>
+            Discard changes
+          </button>
+        )}
         <button class="primary" disabled={!props.dirty} onClick={props.apply}>
-          Apply to the pipeline
+          Apply
         </button>
       </span>
     </div>

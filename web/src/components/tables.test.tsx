@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/preact";
 
-import type { DestStatus } from "../lib/types";
-import { DestTable, lastError } from "./tables";
+import type { CaptureInfo, DestStatus } from "../lib/types";
+import { CaptureTable, DestTable, lastError } from "./tables";
 
 function dest(err?: string): DestStatus {
   return {
@@ -43,5 +43,34 @@ describe("DestTable name badges", () => {
     const group = screen.getByText("vendor").closest(".name-badges");
     expect(group).not.toBeNull();
     expect(group?.textContent).toBe("vendorprimaryfaults");
+  });
+});
+
+describe("CaptureTable", () => {
+  it("puts the live tails of all signals in one row", () => {
+    const tail = (signal: string): CaptureInfo =>
+      ({
+        id: "tail-" + signal,
+        name: "Live tail",
+        signal,
+        tail: true,
+        matched: 5,
+        buffered: 5,
+        capacity: 10,
+        match: [],
+        any: [],
+      }) as unknown as CaptureInfo;
+    const own = {
+      ...tail("traces"),
+      id: "c1",
+      name: "errors",
+      tail: false,
+      match: [{ field: "status", op: "eq", value: "ERROR" }],
+    } as CaptureInfo;
+    render(<CaptureTable caps={[tail("traces"), tail("logs"), own]} />);
+    expect(screen.getAllByText("Live tail")).toHaveLength(1);
+    expect(screen.getByText("2 signals")).toBeTruthy();
+    expect(screen.getByText("traces 5/10 · logs 5/10")).toBeTruthy();
+    expect(screen.getByText("errors")).toBeTruthy();
   });
 });

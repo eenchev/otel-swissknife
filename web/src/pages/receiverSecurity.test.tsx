@@ -69,7 +69,7 @@ describe("receiver security", () => {
   it("sends the CORS of the HTTP receiver", () => {
     render(<ReceiverCard r={recv("http", undefined, { allowed_origins: ["*"] })} onDone={done} />);
     fireEvent.input(screen.getByPlaceholderText("X-Tenant"), { target: { value: "X-A, X-B" } });
-    fireEvent.click(screen.getByText("Apply & restart"));
+    fireEvent.click(screen.getByText("Apply"));
     const body = (api.mock.calls[0]?.[1] as { body: { cors: object } }).body;
     expect(body.cors).toEqual({
       allowed_origins: ["*"],
@@ -81,7 +81,7 @@ describe("receiver security", () => {
   it("sends no CORS without origins", () => {
     api.mockClear();
     render(<ReceiverCard r={recv("http")} onDone={done} />);
-    fireEvent.click(screen.getByText("Apply & restart"));
+    fireEvent.click(screen.getByText("Apply"));
     const body = (api.mock.calls[0]?.[1] as { body: { cors?: object } }).body;
     expect(body.cors).toBeUndefined();
   });
