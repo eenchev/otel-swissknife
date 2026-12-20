@@ -145,16 +145,18 @@ export function StepCard(props: StepProps): JSX.Element {
             const l = v.split("\n");
             onChange(filter ? { ...p, conditions: l } : { ...p, statements: l });
           }}
+          actions={
+            <Examples
+              type={p.type}
+              add={(line) => {
+                const l = [...text.filter((x) => x.trim() !== ""), line];
+                onChange(filter ? { ...p, conditions: l } : { ...p, statements: l });
+              }}
+            />
+          }
         />
       </label>
       {lintErr && <div class="hint">The OTTL check did not run: {lintErr}</div>}
-      <Examples
-        type={p.type}
-        add={(line) => {
-          const l = [...text.filter((x) => x.trim() !== ""), line];
-          onChange(filter ? { ...p, conditions: l } : { ...p, statements: l });
-        }}
-      />
       {st?.last_error && <div class="hint">Last error: {st.last_error}</div>}
     </div>
   );

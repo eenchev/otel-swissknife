@@ -36,7 +36,7 @@ describe("ForwardSampling", () => {
     fireEvent.input(screen.getByLabelText(/Head sampling/), { target: { value: "25" } });
     fireEvent.input(screen.getByLabelText(/Decision wait/), { target: { value: "5s" } });
     fireEvent.click(screen.getByLabelText(/Tail sampling/));
-    fireEvent.click(screen.getByText("Apply to forwarding"));
+    fireEvent.click(screen.getByRole("button", { name: "Apply to forwarding" }));
     await screen.findByText(/Applied/);
     expect(screen.getByText("on")).toBeTruthy();
     expect(screen.getByText(/7 waiting/)).toBeTruthy();
@@ -54,7 +54,7 @@ describe("ForwardSampling", () => {
     render(<ForwardSampling />);
     await screen.findByText("off");
     fireEvent.input(screen.getByLabelText(/Head sampling/), { target: { value: "50" } });
-    fireEvent.click(screen.getByText("Simulate this change"));
+    fireEvent.click(screen.getByRole("button", { name: "Simulate this change" }));
     expect(location.hash).toBe("#/pipeline?stage=simulate");
     expect(sessionStorage.getItem("osk-sim-draft")).toContain("sampling_percentage: 50");
   });

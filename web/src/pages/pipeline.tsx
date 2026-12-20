@@ -104,6 +104,7 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
                   →
                 </span>
               )}
+              {s === "simulate" && <span class="tab-sep" aria-hidden="true" />}
               <a
                 key={s}
                 href={`#/pipeline?stage=${s}`}

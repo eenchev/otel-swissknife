@@ -186,6 +186,21 @@ export function ForwardSampling(): JSX.Element {
         label="Tail-sampling policies"
         value={policies}
         onInput={setPolicies}
+        actions={
+          <>
+            <button
+              aria-label="Simulate this change"
+              onClick={() => {
+                openSimulation(simSections(draft, policies));
+              }}
+            >
+              Simulate<span class="wide-only"> this change</span>
+            </button>
+            <button class="primary" aria-label="Apply to forwarding" onClick={() => void apply()}>
+              Apply<span class="wide-only"> to forwarding</span>
+            </button>
+          </>
+        }
       />
       {cur && <StatsLine s={cur} />}
       {msg && (
@@ -193,18 +208,6 @@ export function ForwardSampling(): JSX.Element {
           {msg.text}
         </div>
       )}
-      <div class="inline" style={{ marginTop: "12px" }}>
-        <button class="primary" onClick={() => void apply()}>
-          Apply to forwarding
-        </button>
-        <button
-          onClick={() => {
-            openSimulation(simSections(draft, policies));
-          }}
-        >
-          Simulate this change
-        </button>
-      </div>
     </div>
   );
 }

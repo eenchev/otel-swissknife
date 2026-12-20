@@ -107,19 +107,11 @@ function CheckLine({ signal, text }: { signal: Signal; text: string }): JSX.Elem
   );
 }
 
-function EditorFooter(props: { saveDraft: () => void }): JSX.Element {
-  const { saveDraft } = props;
+function EditorFooter(): JSX.Element {
   return (
-    <div class="spread" style={{ marginTop: "6px" }}>
-      <span class="hint">
-        OTLP/JSON (hex trace/span ids). Placeholders:{" "}
-        {"{{now}}, {{now-5s}}, {{trace_id}}, {{span_id}}, {{span_id:name}}, {{seq}}"}.
-      </span>
-      <span class="inline">
-        <button class="ghost" onClick={saveDraft}>
-          Save draft
-        </button>
-      </span>
+    <div class="hint" style={{ marginTop: "6px" }}>
+      OTLP/JSON (hex trace/span ids). Placeholders:{" "}
+      {"{{now}}, {{now-5s}}, {{trace_id}}, {{span_id}}, {{span_id:name}}, {{seq}}"}.
     </div>
   );
 }
@@ -182,9 +174,14 @@ function EditorCard(props: {
         onInput={(text) => {
           setEd({ ...ed, text });
         }}
+        actions={
+          <button class="ghost" onClick={saveDraft}>
+            Save draft
+          </button>
+        }
       />
       <CheckLine signal={ed.signal} text={ed.text} />
-      <EditorFooter saveDraft={saveDraft} />
+      <EditorFooter />
     </div>
   );
 }

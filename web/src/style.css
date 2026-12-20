@@ -365,22 +365,31 @@ header.top .brand {
   font-weight: 600;
   border-bottom-color: var(--accent);
 }
-/* A group of tabs starts with its name, after a thin line. */
+/* A group of tabs starts with its name: a small caption, not a tab. */
 .page-tabs .tab-group {
   flex: none;
   align-self: center;
-  padding: 0 var(--sp-1) 0 var(--sp-3);
-  font-size: var(--fs-sm);
-  font-weight: 700;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--text-muted);
   white-space: nowrap;
-}
-.page-tabs .tab-group:not(:first-child) {
-  margin-left: var(--sp-2);
-  border-left: 1px solid var(--border);
+  cursor: default;
+  user-select: none;
 }
 .page-tabs .tab-group:first-child {
   padding-left: 0;
+}
+/* The one divider of a tab row: a short line, centred in the row. */
+.page-tabs .tab-sep {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--sp-2);
+  background: var(--border);
 }
 .page-tabs .count {
   font-variant-numeric: tabular-nums;
@@ -550,6 +559,15 @@ main {
 .card > .head > .head-act,
 .card > .head > .head-acts > .head-act {
   min-height: 32px;
+}
+/* The corner action at the right edge has one width, with its icon on the
+   left, so the icons of the panels of one page line up one below the other. */
+.card > .head > .head-act,
+.card > .head > .head-acts > .head-act:last-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 84px;
 }
 .card > .head > .head-acts {
   display: flex;
@@ -1645,6 +1663,13 @@ pre.diff .del {
   margin-left: auto;
   justify-content: flex-end;
 }
+/* Words that a phone leaves out of a button; the button keeps its full name
+   in aria-label. */
+@media (max-width: 600px) {
+  .wide-only {
+    display: none;
+  }
+}
 /* Keyboard shortcut hints: a touch screen has no keyboard. */
 @media (hover: none) and (pointer: coarse) {
   .kbd-hint {
@@ -1948,11 +1973,6 @@ td.pick {
   flex: none;
   align-self: center;
   color: var(--text-muted);
-}
-/* The simulation is no part of the flow: set apart by a thin line. */
-.page-tabs .stage.stage-sim {
-  margin-left: var(--sp-2);
-  border-left: 1px solid var(--border);
 }
 .sim-reasons {
   list-style: none;
