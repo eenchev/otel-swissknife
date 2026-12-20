@@ -6,11 +6,13 @@ import type { JSX } from "preact";
 import { askConfirm } from "../components/dialog";
 import { useState } from "preact/hooks";
 
-import { TimeChart, type Overlay } from "../components/chart";
+import { TimeChart, timeText, type Overlay } from "../components/chart";
 import { HeadAction } from "../components/ui";
 import { chartOpen, RateStrip, setChartOpen } from "./chartStrip";
 import { api, message } from "../lib/api";
 import { fmtBytes, fmtMs, fmtNum } from "../lib/format";
+import { rangeLabel } from "../lib/statsRange";
+import { LIVE_RANGE, RangeSelect, type ChartRange } from "./chartRange";
 import type { DestFailed, HistoryPoint, Signal, SignalDetail } from "../lib/types";
 
 // ERROR_NOTE tells what an error item is; metrics and profiles have none.
@@ -109,7 +111,7 @@ function Stat(props: { label: string; value: string; sub: string }): JSX.Element
 }
 
 function clock(t: number | null): string {
-  return t === null ? "no traffic" : new Date(t * 1000).toLocaleTimeString([], { hour12: false });
+  return t === null ? "no traffic" : timeText(t, 1);
 }
 
 // Totals are the sums of the complete seconds of the window.
@@ -365,13 +367,24 @@ function useReset(signal: Signal): [string, () => Promise<void>] {
   return [err, reset];
 }
 
+function ChartError({ text }: { text: string }): JSX.Element | null {
+  return text ? (
+    <p class="hint text-bad m-0 mb-2" role="alert">
+      {text}
+    </p>
+  ) : null;
+}
+
 export function RateChart(props: {
   signal: Signal;
   d: SignalDetail;
   view?: string;
   onOpen?: (open: boolean) => void;
+  range?: ChartRange;
 }): JSX.Element {
   const { signal, d } = props;
+  const range = props.range ?? LIVE_RANGE;
+  const when = rangeLabel(range.value);
   const v = chartView(props.view ?? "captures", signal, d);
   const names = [v.line, ...v.overlays.map((o) => o.name)].join(", ");
   const [err, reset] = useReset(signal);
@@ -389,15 +402,20 @@ export function RateChart(props: {
         onOpen={() => {
           toggle(true);
         }}
+        when={when}
+        step={range.step}
       />
     );
   }
   return (
     <div class="card">
       <div class="head">
-        <h2>{capital(v.title)}, last 5 minutes</h2>
+        <h2>
+          {capital(v.title)}, {when}
+        </h2>
         <div class="head-tools">
           <Legend line={v.line} overlays={v.overlays} />
+          {props.range && <RangeSelect range={range} />}
         </div>
         <div class="head-acts">
           <HeadAction
@@ -416,11 +434,7 @@ export function RateChart(props: {
           />
         </div>
       </div>
-      {err && (
-        <p class="hint text-bad m-0 mb-2" role="alert">
-          {err}
-        </p>
-      )}
+      <ChartError text={err || (range.err ? "Stats history: " + range.err : "")} />
       <div class="rate-chart">
         <TimeChart
           points={d.history}
@@ -429,7 +443,9 @@ export function RateChart(props: {
           unit={v.line}
           overlays={v.overlays}
           events={d.events}
-          label={names + " over the last 5 minutes"}
+          step={range.step}
+          expiredBefore={range.horizon}
+          label={names + " over the " + when}
         />
         <div class="stats">{v.stats}</div>
       </div>

@@ -8,26 +8,27 @@ A capture with `persist: true` stays after a restart. The proxy keeps it in a **
 | `sqlite` | One SQLite database file | Queries on the items with SQL |
 | `s3` | A prefix for each capture, in an S3-compatible bucket, with segments and a manifest | Kubernetes without a volume, or shared access to the data |
 
+The store also keeps the [stats history](stats-history.md): the statistics of each signal, after the raw items expire.
+
 The proxy saves the captures each `save_interval` (default 30s) and at shutdown. When a capture did not change, the proxy does not write it again. A save writes only the new items (see [Segments](#segments)). When the proxy starts, it loads the stored captures.
 
-The [retention](retention.md) caps (`max_age` and `max_size`) apply to all types of store.
+The [raw retention](retention.md) caps (`storage.raw.max_age` and `storage.raw.max_size`) apply to all types of store. All store settings are in the top-level `storage` section.
 
 ## File
 
 ```yaml
-capture:
+storage:
   data_dir: /var/lib/otel-swissknife
 ```
 
-The file store is on when `data_dir` is set.
+The file store is on when `data_dir` is set. The `--data-dir` flag also sets it.
 
 ## SQLite
 
 ```yaml
-capture:
-  storage:
-    type: sqlite
-    sqlite_path: /var/lib/otel-swissknife/captures.db # default: <data_dir>/captures.db
+storage:
+  type: sqlite
+  sqlite_path: /var/lib/otel-swissknife/captures.db # default: <data_dir>/captures.db
 ```
 
 The proxy uses a SQLite driver in pure Go. It does not need a C library. The database has an index on the capture and the time of each item.
@@ -35,17 +36,16 @@ The proxy uses a SQLite driver in pure Go. It does not need a C library. The dat
 ## S3-compatible bucket
 
 ```yaml
-capture:
-  storage:
-    type: s3
-    s3:
-      endpoint: http://minio:9000 # default: s3.amazonaws.com (https)
-      bucket: otel-swissknife     # the bucket must exist
-      prefix: dev/                # optional; objects are <prefix>captures/<id>/...
-      region: us-east-1
-      path_style: true            # most self-hosted servers need this
-      access_key: ${env:S3_ACCESS_KEY}
-      secret_key: ${env:S3_SECRET_KEY}
+storage:
+  type: s3
+  s3:
+    endpoint: http://minio:9000 # default: s3.amazonaws.com (https)
+    bucket: otel-swissknife     # the bucket must exist
+    prefix: dev/                # optional; objects are <prefix>captures/<id>/... and <prefix>stats/...
+    region: us-east-1
+    path_style: true            # most self-hosted servers need this
+    access_key: ${env:S3_ACCESS_KEY}
+    secret_key: ${env:S3_SECRET_KEY}
 ```
 
 - `endpoint` is a host with an optional port, or a URL. With a host, set `insecure: true` to use `http://`.
@@ -71,19 +71,20 @@ captures/<id>/seg-<first seq>-<last seq>.jsonl.gz
 
 ## Migration
 
+Before 0.1.9, the store settings were in `capture` (`capture.data_dir`, `capture.save_interval`, `capture.retention` and `capture.storage`). Move them to the top-level `storage` section: `data_dir` and `save_interval` stay the same, `retention` is now `raw`, and the keys of `capture.storage` go directly into `storage`. The proxy does not start with the old keys.
+
 The proxy does not read the format before the segments (one `<id>.json` file for each capture, before 0.1.5). To keep such a capture, load it with release 0.1.5 one time: its next save writes the segments. To move a capture from the `file` store to the `s3` store, or the other way, copy the `<id>/` folder with all its files.
 
-SQLite has no segments. A move from SQLite to another store type is not automatic: export the captures as [bundles](bundles.md), change the store, then import the bundles.
+SQLite has no segments. It keeps the stats history in the `history` table of the same database. A move from SQLite to another store type is not automatic: export the captures as [bundles](bundles.md), change the store, then import the bundles.
 
 ## Encryption
 
 The `file` and `s3` stores can encrypt the segments and the manifests with AES-256-GCM. Each file has a random nonce and the id of its key. A changed or wrong file does not decrypt, and the proxy does not load it.
 
 ```yaml
-capture:
+storage:
   data_dir: /var/lib/otel-swissknife
-  storage:
-    encryption_key: ${env:OSK_STORAGE_KEY} # base64, 32 bytes
+  encryption_key: ${env:OSK_STORAGE_KEY} # base64, 32 bytes
 ```
 
 Make a key with `openssl rand -base64 32`.
@@ -108,6 +109,9 @@ SQLite has no encryption. Use an encrypted disk for SQLite.
 Each item has its sequence number, its capture time, the item, the request metadata, and the item as an OTLP request. With this data, you can send the items again after a restart. Record and replay will read the items in time order from all types of store.
 
 To see what the store holds, use `GET /api/v1/storage` or the MCP tool `get_storage`. The answer gives:
+
+- `raw`: the [raw retention](retention.md) (`max_age`, `max_size`) and `horizon`, the oldest capture time that it keeps.
+- `history`: each step of the [stats history](stats-history.md#api), with its size.
 
 - `type`: `file`, `sqlite`, `s3`, or `memory` when there is no store.
 - `encrypted`: `true` when the store writes with an encryption key.

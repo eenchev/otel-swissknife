@@ -50,6 +50,7 @@ export interface SignalDetail extends SignalSummary, ChartStats {
   types: Count[];
   events: ChartEvent[];
   destinations?: DestFailed[]; // sent and failed items per destination, last 5 minutes
+  range_items?: number; // the items of a longer range, from the stats history
 }
 
 export interface AttrStat {
@@ -248,6 +249,8 @@ export interface Feed {
   rate: number;
   rate_limit: number;
   notes?: string[] | null;
+  /** raw_horizon: older items expired (the raw retention). */
+  raw_horizon?: string;
 }
 
 export interface ItemPage extends Feed {

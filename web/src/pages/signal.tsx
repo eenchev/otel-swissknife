@@ -15,7 +15,17 @@ import { Insights } from "./insights";
 import { ProfileFlame } from "./profileFlame";
 import { Requests } from "./requests";
 import { chartOpen } from "./chartStrip";
+import type { ChartRange } from "./chartRange";
 import { ERROR_NOTE, RateChart } from "./signalChart";
+import {
+  chartRange,
+  horizonOf,
+  LIVE,
+  rangeLabel,
+  setChartRange,
+  withHistory,
+  type HistoryAnswer,
+} from "../lib/statsRange";
 import { SpanMetrics } from "./spanMetrics";
 
 // tabOf is the view in the URL (its "tab"), when the signal has it.
@@ -45,13 +55,60 @@ export function SignalPage(props: {
   // that the next signal does not have falls back to the items.
   const tab = tabOf(signal, query.get("tab"));
   const lens = query.get("lens");
-  const [detail] = usePoll(() => api<SignalDetail>(`/stats/${signal}`), [signal], 2000, live);
+  const [live5m] = usePoll(() => api<SignalDetail>(`/stats/${signal}`), [signal], 2000, live);
+  const [range, detail] = useRange(signal, live, live5m);
   return (
     <div class="stack">
-      <SignalStats signal={signal} d={detail} view={tab} />
-      <TabBody tab={tab} lens={lens} signal={signal} query={query} live={live} detail={detail} />
+      <SignalStats signal={signal} d={detail} view={tab} range={range} />
+      <TabBody
+        tab={tab}
+        lens={lens}
+        signal={signal}
+        query={query}
+        live={live}
+        detail={detail}
+        range={range.value}
+      />
     </div>
   );
+}
+
+// HISTORY_POLL is how often a longer range reads the stats history again.
+const HISTORY_POLL = 15000;
+
+/**
+ * useRange is the time range of the chart. A range longer than the live
+ * 5 minutes reads the stats history; the detail then has its chart, its
+ * window numbers and its top lists.
+ */
+function useRange(
+  signal: Signal,
+  live: boolean,
+  d: SignalDetail | null,
+): [ChartRange, SignalDetail | null] {
+  const [value, setValue] = useState(chartRange);
+  const [hist, err] = usePoll(
+    () =>
+      value === LIVE
+        ? Promise.resolve(null)
+        : api<HistoryAnswer>(`/stats/${signal}/history?range=${value}&top=20`),
+    [signal, value],
+    HISTORY_POLL,
+    live,
+  );
+  const set = (r: string): void => {
+    setChartRange(r);
+    setValue(r);
+  };
+  const on = value !== LIVE && hist !== null;
+  const range: ChartRange = {
+    value,
+    set,
+    step: on ? hist.step_seconds : 1,
+    horizon: on ? horizonOf(hist.raw_horizon) : undefined,
+    err: value === LIVE ? null : err,
+  };
+  return [range, d && on ? withHistory(d, hist) : d];
 }
 
 // TabBody is the content of the chosen tab.
@@ -62,6 +119,7 @@ function TabBody(props: {
   query: URLSearchParams;
   live: boolean;
   detail: SignalDetail | null;
+  range: string;
 }): JSX.Element {
   const { tab, signal, query, live, detail } = props;
   return (
@@ -77,7 +135,9 @@ function TabBody(props: {
       {tab === "requests" && <Requests signal={signal} live={live} />}
       {tab === "insights" && <Insights signal={signal} lens={props.lens} live={live} />}
       <SignalTab signal={signal} tab={tab} live={live} />
-      {tab === "breakdown" && detail && <Breakdown signal={signal} d={detail} live={live} />}
+      {tab === "breakdown" && detail && (
+        <Breakdown signal={signal} d={detail} live={live} range={props.range} />
+      )}
     </>
   );
 }
@@ -133,6 +193,7 @@ function SignalStats(props: {
   signal: Signal;
   d: SignalDetail | null;
   view: string;
+  range: ChartRange;
 }): JSX.Element | null {
   const { signal, d, view } = props;
   // The tiles of Items show with the full chart only.
@@ -148,7 +209,7 @@ function SignalStats(props: {
   return (
     <div class="stack" ref={morph}>
       {view === "captures" && open && <Tiles signal={signal} d={d} />}
-      <RateChart signal={signal} d={d} view={view} onOpen={setOpen} />
+      <RateChart signal={signal} d={d} view={view} onOpen={setOpen} range={props.range} />
     </div>
   );
 }
@@ -205,8 +266,13 @@ const TYPE_TITLE: Record<Signal, string> = {
   profiles: "Sample types",
 };
 
-function Breakdown(props: { signal: Signal; d: SignalDetail; live: boolean }): JSX.Element {
-  const { signal, d, live } = props;
+function Breakdown(props: {
+  signal: Signal;
+  d: SignalDetail;
+  live: boolean;
+  range: string;
+}): JSX.Element {
+  const { signal, d, live, range } = props;
   const [attrs] = usePoll(
     () => api<AttrStats>(`/stats/${signal}/attributes`),
     [signal],
@@ -215,9 +281,19 @@ function Breakdown(props: { signal: Signal; d: SignalDetail; live: boolean }): J
   );
   return (
     <div class="stack">
+      {range !== LIVE && (
+        <p class="hint m-0">
+          Names and services: {rangeLabel(range)}, from the stats history (the top of each hour).
+          Types and attributes: since the start or the last reset.
+        </p>
+      )}
       <div class="row">
-        <TopTable title={NAME_TITLE[signal]} rows={d.top_names} total={d.items} />
-        <TopTable title="Top services (service.name)" rows={d.top_services} total={d.items} />
+        <TopTable title={NAME_TITLE[signal]} rows={d.top_names} total={d.range_items ?? d.items} />
+        <TopTable
+          title="Top services (service.name)"
+          rows={d.top_services}
+          total={d.range_items ?? d.items}
+        />
         <TopTable title={TYPE_TITLE[signal]} rows={d.types} total={d.items} />
       </div>
       {attrs && (

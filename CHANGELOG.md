@@ -8,6 +8,40 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+### What changed for you
+
+- **Stats history**: the proxy keeps the statistics of each signal in 1m
+  steps for 7 days and in 1h steps for 90 days, also after the raw items
+  expire. The 1h steps also keep the top services, names, pipeline-map
+  flows and metric series. The history goes in the same store as the
+  captures (file, SQLite, S3, or memory). See
+  [stats history](docs/stats-history.md).
+- The rate chart has a time range: the live 5 minutes, or the last hour,
+  24 hours, 7 days or 30 days from the history. A grey area shows the
+  time before the raw retention. **Breakdown** shows the top names and
+  services of the range.
+- At the end of the item list, a note tells when the older items expired.
+- API: `GET /api/v1/stats/{signal}/history` and
+  `DELETE /api/v1/stats/history`. `GET /api/v1/storage` also gives the
+  raw retention and the size of each step of the history. The item
+  answers have `raw_horizon`.
+- MCP: the tools `get_stats_history` and `delete_stats_history`.
+- Self-metrics: `otel_swissknife_stats_history_writes_total` and
+  `otel_swissknife_stats_history_bytes` (group `captures`), with panels in
+  the Grafana dashboard.
+
+### Breaking changes
+
+- The store settings move from `capture` to a new top-level `storage`
+  section. `capture.data_dir` and `capture.save_interval` are now
+  `storage.data_dir` and `storage.save_interval`. `capture.retention` is
+  now `storage.raw`. The keys of `capture.storage` (`type`, `s3`,
+  `sqlite_path`, the encryption keys) go directly into `storage`. The
+  proxy does not start with the old keys ([storage](docs/storage.md#migration)).
+- `storage.raw.max_age` now also removes old raw items from memory: from
+  the captures and the live tails, but not from imported captures. The
+  default is 24h (it was 7d, for the store only).
+
 ## chart 0.1.8
 
 ### What changed for you

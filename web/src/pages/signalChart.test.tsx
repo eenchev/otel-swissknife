@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import type { HistoryPoint, SignalDetail } from "../lib/types";
+import { pick } from "../testPick";
 import {
   RateChart,
   chartView,
@@ -329,5 +330,36 @@ describe("RateChart views", () => {
   it("names the view in the title", () => {
     const c = render(<RateChart signal="traces" d={detail} view="breakdown" />).container;
     expect(c.querySelector("h2")?.textContent).toBe("Throughput, last 5 minutes");
+  });
+});
+
+describe("RateChart range", () => {
+  const d = {
+    item_noun: "spans",
+    items_per_sec: 4,
+    history: [pt(3600, 4, 0, 0), pt(7200, 8, 2, 0), pt(10800, 0, 0, 0)],
+    events: [],
+  } as unknown as SignalDetail;
+
+  it("names the range, offers the ranges and shows a history error", () => {
+    const seen: string[] = [];
+    const range = {
+      value: "24h",
+      set: (r: string) => seen.push(r),
+      step: 3600,
+      horizon: 7200,
+      err: "boom",
+    };
+    const c = render(<RateChart signal="traces" d={d} range={range} />).container;
+    expect(c.querySelector("h2")?.textContent).toBe("Spans, last 24 hours");
+    expect(screen.getByRole("alert").textContent).toBe("Stats history: boom");
+    pick(screen.getByRole("combobox", { name: "Time range" }), "7d");
+    expect(seen).toEqual(["7d"]);
+  });
+
+  it("has no range choice without a range", () => {
+    const c = render(<RateChart signal="traces" d={d} />).container;
+    expect(c.querySelector("h2")?.textContent).toBe("Spans, last 5 minutes");
+    expect(screen.queryByRole("combobox", { name: "Time range" })).toBeNull();
   });
 });

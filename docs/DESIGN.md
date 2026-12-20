@@ -47,7 +47,8 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Record and replay](replay.md) | replay captures with speed, rate, time shift and loops |
 | [Config reload and endpoint lock](config-reload.md) | identity from the file only, reload by SIGHUP or HTTP |
 | [Capture storage](storage.md) | file, SQLite and S3-compatible stores for persisted captures: segments, migration, encryption |
-| [Storage retention](retention.md) | age and size caps for the stored captures |
+| [Raw retention](retention.md) | age and size caps for the raw items, in memory and in the store |
+| [Stats history](stats-history.md) | statistics in 1m and 1h steps, kept for weeks after the raw items expire |
 | [Connection test](connection-test.md) | step-by-step check of DNS, TCP, TLS, mTLS and credentials for a destination |
 | [Kafka](kafka.md) | Kafka receiver and Kafka destination for OTLP messages |
 | [OpAMP agents](opamp.md) | optional OpAMP server: the agent list, health, effective config, remote config and restart |

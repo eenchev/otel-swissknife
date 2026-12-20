@@ -1,6 +1,8 @@
 # Rate chart
 
-Each signal page has one rate chart of the last 5 minutes. The chart shows the flow, the problems and the changes together. The chart changes with the view below it, so that it shows the data of that view.
+Each signal page has one rate chart. By default it shows the last 5 minutes, with one point for each second. The chart shows the flow, the problems and the changes together. The chart changes with the view below it, so that it shows the data of that view.
+
+The **time range** control of the full chart also has **Last hour**, **Last 24 hours**, **Last 7 days** and **Last 30 days**. These ranges come from the [stats history](stats-history.md), also after the raw items expired. Then each point is one step (1 minute or 1 hour), as the average per second of the step. The key numbers are for the range, but the "now" numbers stay live. A grey area with the text **raw data expired** shows the time before the [raw retention](retention.md). The browser keeps the choice of the range.
 
 By default, the chart is one row: the key numbers of the view and a small line. Thus the list of the view is on the first screen. Click **Chart** to show the full chart (on **Items**, also the stat tiles). Click **Fold** to show the row again. The browser keeps the choice. **Insights** has no chart.
 
@@ -65,6 +67,6 @@ On a narrow screen, the numbers go below the chart.
 - `latency_p95_ms` is the p95 send latency. It is not there when the proxy sent nothing in the window.
 - `destinations` has one entry for each destination that got items in the window: `name`, `items` (sent to it) and `failed` (failed or rejected). The failed % of a destination is `failed / items`. The total is the sum of `failed` divided by the sum of `items`.
 
-The MCP tool `get_signal_stats` gives the same data.
+The MCP tool `get_signal_stats` gives the same data. For a longer range, use `GET /api/v1/stats/{signal}/history` or the MCP tool `get_stats_history` (see [stats history](stats-history.md#api)).
 
 The Grafana dashboard has the same numbers in the **Failed items %** panel of the destinations row (see [dashboards](dashboards.md)).

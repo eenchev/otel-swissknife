@@ -109,15 +109,9 @@ func (e *Engine) Query(q Query, now time.Time) (Result, error) {
 		return Result{}, fmt.Errorf("the range has more than %d steps of %v: use a larger step", 10*MaxPoints, l.Step)
 	}
 	res := Result{Signal: q.Signal, From: time.Unix(from, 0).UTC(), To: q.To.UTC(), StepSeconds: sec}
-	rows, err := e.store.Read(l.Step, time.Unix(from, 0), time.Unix(to, 0))
+	byTime, err := e.windows(l.Step, q.Signal, from, to)
 	if err != nil {
 		return res, err
-	}
-	byTime := map[int64]stats.Window{}
-	for _, r := range rows {
-		if sr := signalRow(r, q.Signal); sr != nil {
-			byTime[r.Time.Unix()] = sr.Window
-		}
 	}
 	start, pending := e.pending(l, q.Signal, now)
 	if start >= from && start < to {
@@ -137,14 +131,37 @@ func (e *Engine) Query(q Query, now time.Time) (Result, error) {
 	if err != nil {
 		return res, err
 	}
-	if us, err := e.store.Usage(); err == nil {
-		for _, u := range us {
-			if u.Step == l.Step {
-				res.HistoryFrom = u.From
-			}
+	res.HistoryFrom = e.historyFrom(l.Step)
+	return res, nil
+}
+
+// windows reads the stored steps of one signal, by start time.
+func (e *Engine) windows(step time.Duration, sig model.Signal, from, to int64) (map[int64]stats.Window, error) {
+	rows, err := e.store.Read(step, time.Unix(from, 0), time.Unix(to, 0))
+	if err != nil {
+		return nil, err
+	}
+	byTime := map[int64]stats.Window{}
+	for _, r := range rows {
+		if sr := signalRow(r, sig); sr != nil {
+			byTime[r.Time.Unix()] = sr.Window
 		}
 	}
-	return res, nil
+	return byTime, nil
+}
+
+// historyFrom is the time of the oldest stored step of a level.
+func (e *Engine) historyFrom(step time.Duration) time.Time {
+	us, err := e.store.Usage()
+	if err != nil {
+		return time.Time{}
+	}
+	for _, u := range us {
+		if u.Step == step {
+			return u.From
+		}
+	}
+	return time.Time{}
 }
 
 func totalsOf(w stats.Window) Totals {
@@ -205,20 +222,9 @@ func (e *Engine) tops(q Query) (map[string][]stats.Count, error) {
 	if a == nil {
 		return out, nil
 	}
-	gauge := map[string]bool{}
-	for _, s := range e.srcs {
-		gauge[s.Dim] = s.Gauge
-	}
-	sum := map[string]map[string]uint64{}
-	add := func(dim string, k string, v uint64) {
-		if sum[dim] == nil {
-			sum[dim] = map[string]uint64{}
-		}
-		if gauge[dim] {
-			sum[dim][k] = max(sum[dim][k], v)
-		} else {
-			sum[dim][k] += v
-		}
+	sum := summer{gauge: map[string]bool{}, sum: map[string]map[string]uint64{}}
+	for _, src := range e.srcs {
+		sum.gauge[src.Dim] = src.Gauge
 	}
 	rows, err := e.store.Read(a.level.Step, time.Unix(floorTo(q.From.Unix(), a.level.Step), 0), q.To)
 	if err != nil {
@@ -228,7 +234,7 @@ func (e *Engine) tops(q Query) (map[string][]stats.Count, error) {
 		if sr := signalRow(r, q.Signal); sr != nil {
 			for dim, list := range sr.Top {
 				for _, c := range list {
-					add(dim, c.Key, c.Count)
+					sum.add(dim, c.Key, c.Count)
 				}
 			}
 		}
@@ -239,13 +245,30 @@ func (e *Engine) tops(q Query) (map[string][]stats.Count, error) {
 	for _, part := range []tops{a.top, since} {
 		for dim, m := range part[q.Signal] {
 			for k, v := range m {
-				add(dim, k, v)
+				sum.add(dim, k, v)
 			}
 		}
 	}
 	e.mu.Unlock()
-	for dim, m := range sum {
+	for dim, m := range sum.sum {
 		out[dim] = topN(m, q.Top)
 	}
 	return out, nil
+}
+
+// summer adds top-list counts: counters add up, gauges keep the maximum.
+type summer struct {
+	gauge map[string]bool
+	sum   map[string]map[string]uint64
+}
+
+func (s summer) add(dim, k string, v uint64) {
+	if s.sum[dim] == nil {
+		s.sum[dim] = map[string]uint64{}
+	}
+	if s.gauge[dim] {
+		s.sum[dim][k] = max(s.sum[dim][k], v)
+	} else {
+		s.sum[dim][k] += v
+	}
 }

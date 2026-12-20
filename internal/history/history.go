@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -106,6 +107,7 @@ func Validate(levels []Level) error {
 	if len(levels) == 0 {
 		return errors.New("storage.stats.resolutions: at least one is needed")
 	}
+	var prev time.Duration
 	for i, l := range levels {
 		switch {
 		case l.Step%time.Minute != 0 || l.Step <= 0:
@@ -114,11 +116,17 @@ func Validate(levels []Level) error {
 			return fmt.Errorf("storage.stats.resolutions[%d].keep %v: must be at least the step", i, l.Keep)
 		case i == 0 && l.Step > 5*time.Minute:
 			return fmt.Errorf("storage.stats.resolutions[0].step %v: must be 5m or less (the per-second stats last 5m)", l.Step)
-		case i > 0 && (l.Step <= levels[i-1].Step || l.Step%levels[i-1].Step != 0):
-			return fmt.Errorf("storage.stats.resolutions[%d].step %v: must be a larger multiple of %v", i, l.Step, levels[i-1].Step)
+		case i > 0 && !multipleOf(l.Step, prev):
+			return fmt.Errorf("storage.stats.resolutions[%d].step %v: must be a larger multiple of %v", i, l.Step, prev)
 		}
+		prev = l.Step
 	}
 	return nil
+}
+
+// multipleOf reports whether step is a larger multiple of prev.
+func multipleOf(step, prev time.Duration) bool {
+	return step > prev && step%prev == 0
 }
 
 func newAccum(l Level) *accum {
@@ -448,7 +456,7 @@ func Short(d time.Duration) string {
 		name string
 	}{{24 * time.Hour, "d"}, {time.Hour, "h"}, {time.Minute, "m"}} {
 		if d > 0 && d%u.unit == 0 {
-			return fmt.Sprint(int64(d/u.unit)) + u.name
+			return strconv.FormatInt(int64(d/u.unit), 10) + u.name
 		}
 	}
 	return d.String()

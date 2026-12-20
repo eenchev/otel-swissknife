@@ -74,5 +74,5 @@ func (s *StorageSettings) validate() error {
 	if err := history.Validate(s.Stats.Levels()); err != nil {
 		return err
 	}
-	return s.Config.Validate(s.DataDir)
+	return s.Validate(s.DataDir)
 }

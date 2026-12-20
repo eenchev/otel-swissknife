@@ -8,13 +8,16 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/mcpserver"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/stats"
+	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
 // The Grafana dashboards in dashboards/ (docs/dashboards.md). The test checks
@@ -70,7 +73,12 @@ func selfMetricNames(t *testing.T) map[string]bool {
 	p := pipeline.New(stats.NewRegistry(), capture.NewManager(10, ""), fwd, 10, 1)
 	t.Cleanup(func() { p.Close(); fwd.Close() })
 	names := map[string]bool{}
-	for _, f := range append(Collect(p, "v", "r"), OpAMPFamilies(nil)...) {
+	hist, err := history.New(p.Stats, storage.NewMemHistory(), []history.Level{{Step: time.Minute, Keep: time.Hour}}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fams := append(Collect(p, "v", "r"), OpAMPFamilies(nil)...)
+	for _, f := range append(fams, HistoryFamilies(hist)...) {
 		if f.Hists == nil {
 			names[f.Name] = true
 			continue

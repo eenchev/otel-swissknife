@@ -58,7 +58,7 @@ func parseDays(v string) (time.Duration, error) {
 	return time.ParseDuration(v)
 }
 
-func (s *Server) historyQuery(r *http.Request) (history.Query, error) {
+func (*Server) historyQuery(r *http.Request) (history.Query, error) {
 	sig, err := signalOf(r)
 	if err != nil {
 		return history.Query{}, err

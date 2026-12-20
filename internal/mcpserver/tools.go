@@ -143,7 +143,8 @@ var readTools = []tool{
 		desc: "The stats history of a signal, kept after the raw items expire: one point per step (counts are " +
 			"step totals), the range totals (items, errors, failed, p95 latency, span duration, per destination, " +
 			"events) and the top services, names, flows and metric series. raw_horizon: the oldest raw item time.",
-		params: []param{signalParam(),
+		params: []param{
+			signalParam(),
 			{name: "range", typ: tString, in: inQuery, desc: "How far back from now, for example 1h, 24h or 7d. Default 1h."},
 			{name: "from", typ: tString, in: inQuery, desc: "The start, an RFC 3339 time. Wins over range."},
 			{name: "to", typ: tString, in: inQuery, desc: "The end, an RFC 3339 time. Default now."},

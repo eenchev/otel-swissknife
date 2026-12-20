@@ -2,7 +2,15 @@ import { act, fireEvent, render } from "@testing-library/preact";
 
 import type { HistoryPoint } from "../lib/types";
 import { fmtBytes } from "../lib/format";
-import { TimeChart, axisTicks, publishCursor, tipShift } from "./chart";
+import {
+  TimeChart,
+  axisTicks,
+  publishCursor,
+  shortDur,
+  timeText,
+  timeTicks,
+  tipShift,
+} from "./chart";
 
 const pts = [1, 2, 3, 4, 5].map((t) => ({ t, items: t }) as unknown as HistoryPoint);
 
@@ -124,5 +132,59 @@ describe("axisTicks", () => {
       "1 B/s",
     ]);
     expect(axisTicks(10, (v) => fmtBytes(v)).map((t) => t.label)).toEqual(["0 B", "5 B", "10 B"]);
+  });
+});
+
+describe("TimeChart of the stats history", () => {
+  const hour = (i: number, items: number): HistoryPoint => ({
+    t: 3600 * i,
+    items,
+    errors: 0,
+    failed: 0,
+    rejected: 0,
+    requests: 0,
+    bytes: 0,
+  });
+  it("puts ticks for the step and the range", () => {
+    expect(timeTicks(300).map((t) => t.label)).toEqual(["now", "-1m", "-2m", "-3m", "-4m"]);
+    const day = timeTicks(24 * 60, 60);
+    expect(day.map((t) => t.label)).toEqual(["now", "-6h", "-12h", "-18h"]);
+    expect(day[1]?.i).toBe(24 * 60 - 1 - 360);
+    expect(timeTicks(30 * 24, 3600).at(-1)?.label).toBe("-28d");
+    expect([shortDur(120), shortDur(7200), shortDur(172800)]).toEqual(["2m", "2h", "2d"]);
+  });
+
+  it("shades the expired points and puts each event in its step", () => {
+    const points = Array.from({ length: 25 }, (_, i) => hour(i, i));
+    const c = render(
+      <TimeChart
+        points={points}
+        value={(p) => p.items}
+        unit="spans/s"
+        step={3600}
+        expiredBefore={3600 * 12}
+        events={[{ t: 3600 * 5 + 100, kind: "reload", text: "reloaded" }]}
+      />,
+    ).container;
+    const rect = c.querySelector(".expired rect");
+    expect(rect).not.toBeNull();
+    expect(Number(rect?.getAttribute("width"))).toBeGreaterThan(100);
+    expect(c.querySelector(".expired title")?.textContent).toContain("Raw data expired before");
+    expect(c.querySelectorAll(".ev")).toHaveLength(1);
+    const none = render(
+      <TimeChart
+        points={points}
+        value={(p) => p.items}
+        unit="spans/s"
+        step={3600}
+        expiredBefore={0}
+      />,
+    ).container;
+    expect(none.querySelector(".expired")).toBeNull();
+  });
+
+  it("writes the date for steps of an hour", () => {
+    expect(timeText(Date.UTC(2026, 0, 2, 3, 4) / 1000, 3600)).toMatch(/Jan/);
+    expect(timeText(Date.now() / 1000, 1)).not.toMatch(/Jan|Feb|Dec/);
   });
 });

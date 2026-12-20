@@ -35,13 +35,12 @@ ui:
       client_secret: ${file:/secrets/oidc/client-secret}
       redirect_url: https://osk.example.com/auth/callback
       allowed_domains: [example.com]
-capture:
-  storage:
-    type: s3
-    s3:
-      bucket: otel-swissknife
-      access_key: ${env:S3_ACCESS_KEY}
-      secret_key: ${file:/secrets/s3/secret-key}
+storage:
+  type: s3
+  s3:
+    bucket: otel-swissknife
+    access_key: ${env:S3_ACCESS_KEY}
+    secret_key: ${file:/secrets/s3/secret-key}
 ```
 
 The proxy expands a reference in a value after it reads the YAML. Thus a value with line breaks, quotes or a `#` (for example a PEM block or a token) does not change the YAML. A reference without quotes inside `{ }` is not valid YAML. For this case only, the proxy expands the references in the text before it reads the YAML. Put quotes around such a reference, as in the examples above.

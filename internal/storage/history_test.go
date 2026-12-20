@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,16 +17,16 @@ import (
 
 var histBase = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
-func hrow(min int, v string) HistoryRow {
-	return HistoryRow{Time: histBase.Add(time.Duration(min) * time.Minute), Data: json.RawMessage(`{"v":"` + v + `"}`)}
+func hrow(minute int, v string) HistoryRow {
+	return HistoryRow{Time: histBase.Add(time.Duration(minute) * time.Minute), Data: json.RawMessage(`{"v":"` + v + `"}`)}
 }
 
 func rowsText(rows []HistoryRow) string {
-	out := ""
+	var out strings.Builder
 	for _, r := range rows {
-		out += fmt.Sprintf("%d=%s ", int(r.Time.Sub(histBase)/time.Minute), r.Data)
+		fmt.Fprintf(&out, "%d=%s ", int(r.Time.Sub(histBase)/time.Minute), r.Data)
 	}
-	return out
+	return out.String()
 }
 
 // historyContract checks what every history must do.
@@ -94,7 +96,7 @@ func TestFileHistory(t *testing.T) {
 	if got, _ := h2.Read(time.Minute, time.Time{}, time.Time{}); rowsText(got) != `0={"v":"a"} 2={"v":"b"} ` {
 		t.Errorf("reopened: %s", rowsText(got))
 	}
-	if _, err := os.Stat(filepath.Join(dir, "stats", "60", fmt.Sprint(histBase.Unix())+".jsonl.gz")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "stats", "60", strconv.FormatInt(histBase.Unix(), 10)+".jsonl.gz")); err != nil {
 		t.Errorf("segment file: %v", err)
 	}
 	// Other files in the folder do not count.
@@ -104,7 +106,7 @@ func TestFileHistory(t *testing.T) {
 		t.Errorf("usage with a stray file: %+v %v", u, err)
 	}
 	// A broken segment is an error.
-	_ = os.WriteFile(filepath.Join(dir, "stats", "60", fmt.Sprint(histBase.Unix())+".jsonl.gz"), []byte("x"), 0o600)
+	_ = os.WriteFile(filepath.Join(dir, "stats", "60", strconv.FormatInt(histBase.Unix(), 10)+".jsonl.gz"), []byte("x"), 0o600)
 	h4, _ := OpenHistory(Config{Type: TypeFile}, dir, nil)
 	if _, err := h4.Read(time.Minute, time.Time{}, time.Time{}); err == nil {
 		t.Error("broken segment: no error")

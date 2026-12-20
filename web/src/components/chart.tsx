@@ -39,6 +39,10 @@ interface Props {
   label?: string;
   overlays?: Overlay[];
   events?: ChartEvent[];
+  /** step is the seconds of one point: 1 live, 60 or 3600 in the stats history. */
+  step?: number;
+  /** expiredBefore (Unix seconds): the raw items of older points expired. */
+  expiredBefore?: number;
 }
 
 // The color class of each event kind.
@@ -116,16 +120,30 @@ function paths(vals: number[], g: Geometry): { line: string; area: string } {
   return { line, area: `${line}L${end},${base}L${g.x(0).toFixed(1)},${base}Z` };
 }
 
-function minuteTicks(span: number): number[] {
-  const ticks: number[] = [];
-  for (let k = 0; k * 60 <= span - 1; k++) {
-    ticks.push(span - 1 - k * 60);
+// TICK_SECONDS are the spacings of the time ticks; a chart uses the first
+// that gives at most 6 ticks.
+const TICK_SECONDS = [60, 300, 900, 3600, 3 * 3600, 6 * 3600, 12 * 3600, 86400, 7 * 86400];
+
+/** shortDur writes whole days, hours or minutes: 7d, 6h, 15m. */
+export function shortDur(sec: number): string {
+  if (sec % 86400 === 0) {
+    return String(sec / 86400) + "d";
   }
-  return ticks;
+  return sec % 3600 === 0 ? String(sec / 3600) + "h" : String(Math.round(sec / 60)) + "m";
 }
 
-function tickLabel(i: number, span: number): string {
-  return i === span - 1 ? "now" : "-" + String(Math.round((span - 1 - i) / 60)) + "m";
+/** timeTicks are the point indexes of the time ticks, from the newest point back, with labels. */
+export function timeTicks(span: number, step = 1): { i: number; label: string }[] {
+  const total = span * step;
+  const every = TICK_SECONDS.find((t) => t >= step && total / t <= 6) ?? total;
+  const ticks: { i: number; label: string }[] = [];
+  for (let k = 0; k * every <= total - step; k++) {
+    ticks.push({
+      i: span - 1 - Math.round((k * every) / step),
+      label: k ? "-" + shortDur(k * every) : "now",
+    });
+  }
+  return ticks;
 }
 
 function tickAnchor(i: number, span: number): string {
@@ -139,6 +157,7 @@ function Axes(props: {
   g: Geometry;
   h: number;
   span: number;
+  step: number;
   fmt: ((v: number) => string) | undefined;
 }): JSX.Element {
   const { g, h, span } = props;
@@ -155,9 +174,9 @@ function Axes(props: {
           )}
         </g>
       ))}
-      {minuteTicks(span).map((i) => (
+      {timeTicks(span, props.step).map(({ i, label }) => (
         <text key={i} class="axis-label" x={g.x(i)} y={h - 4} text-anchor={tickAnchor(i, span)}>
-          {tickLabel(i, span)}
+          {label}
         </text>
       ))}
     </>
@@ -182,15 +201,16 @@ function Marks(props: {
   h: number;
   points: HistoryPoint[];
   events: ChartEvent[];
+  step: number;
 }): JSX.Element {
-  const { g, h, points, events } = props;
+  const { g, h, points, events, step } = props;
   const t0 = points[0]?.t ?? 0;
   return (
     <>
       {events
-        .filter((e) => e.t >= t0 && e.t - t0 < points.length)
+        .filter((e) => e.t >= t0 && e.t - t0 < points.length * step)
         .map((e, i) => {
-          const x = g.x(e.t - t0);
+          const x = g.x(Math.floor((e.t - t0) / step));
           const cls = "ev " + (EVENT_CLS[e.kind] ?? "info");
           return (
             <g key={String(e.t) + String(i)} class={cls}>
@@ -202,6 +222,49 @@ function Marks(props: {
         })}
     </>
   );
+}
+
+// Expired shades the points whose raw items expired: the stats stay, but
+// their items cannot open any more.
+function Expired(props: {
+  g: Geometry;
+  h: number;
+  points: HistoryPoint[];
+  step: number;
+  before?: number;
+}): JSX.Element | null {
+  const { g, h, points, step, before } = props;
+  if (before === undefined) {
+    return null;
+  }
+  const n = points.filter((p) => p.t + step <= before).length;
+  if (n === 0) {
+    return null;
+  }
+  const x = g.x(Math.min(n, points.length - 1));
+  return (
+    <g class="expired">
+      <title>{"Raw data expired before " + timeText(before, step)}</title>
+      <rect x={g.padL} y={g.padT} width={Math.max(0, x - g.padL)} height={h - g.padT - g.padB} />
+      {x - g.padL > 120 && (
+        <text class="axis-label" x={g.padL + 6} y={g.padT + 14}>
+          raw data expired
+        </text>
+      )}
+    </g>
+  );
+}
+
+/** timeText writes a point time: the clock live, with the date for steps of an hour or more. */
+export function timeText(t: number, step: number): string {
+  const d = new Date(t * 1000);
+  const clock = d.toLocaleTimeString([], {
+    hour12: false,
+    ...(step >= 60 ? { hour: "2-digit", minute: "2-digit" } : {}),
+  });
+  return step >= 3600 || Date.now() / 1000 - t > 86400
+    ? d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + clock
+    : clock;
 }
 
 // Hit is the point under the pointer.
@@ -226,11 +289,14 @@ function Tip(props: {
   fmt: ((v: number) => string) | undefined;
   overlays: Overlay[];
   events: ChartEvent[];
+  step: number;
 }): JSX.Element {
-  const { hit, g, h, unit, overlays, events } = props;
+  const { hit, g, h, unit, overlays, events, step } = props;
   const fmt = props.fmt ?? tipNum;
   const { p } = hit;
-  const near = events.filter((e) => Math.abs(e.t - p.t) <= EVENT_NEAR);
+  const near = events.filter((e) =>
+    step > 1 ? e.t >= p.t && e.t < p.t + step : Math.abs(e.t - p.t) <= EVENT_NEAR,
+  );
   const x = g.x(hit.i) / g.w;
   const style = {
     left: String(x * 100) + "%",
@@ -250,9 +316,7 @@ function Tip(props: {
           {e.text}
         </div>
       ))}
-      <span class="muted tip-time">
-        {new Date(p.t * 1000).toLocaleTimeString([], { hour12: false })}
-      </span>
+      <span class="muted tip-time">{timeText(p.t, step)}</span>
     </div>
   );
 }
@@ -290,7 +354,15 @@ export function useSharedCursor(): number | null {
 }
 
 export function TimeChart(props: Props): JSX.Element {
-  const { unit, height = 160, compact = false, label, overlays = [], events = [] } = props;
+  const {
+    unit,
+    height = 160,
+    compact = false,
+    label,
+    overlays = [],
+    events = [],
+    step = 1,
+  } = props;
   const fmt = props.fmt;
   const [hover, setHover] = useState<number | null>(null);
   const shared = useSharedCursor();
@@ -320,13 +392,18 @@ export function TimeChart(props: Props): JSX.Element {
           publishCursor(null);
         }}
       >
-        {!compact && <Axes g={g} h={height} span={points.length} fmt={fmt} />}
+        {!compact && (
+          <>
+            <Axes g={g} h={height} span={points.length} step={step} fmt={fmt} />
+            <Expired g={g} h={height} points={points} step={step} before={props.expiredBefore} />
+          </>
+        )}
         <path class="area" d={area} />
         <path class="line" d={line} />
         {overlays.map((o, k) => (
           <path key={o.name} class={"line overlay " + o.cls} d={linePath(extra[k] ?? [], g)} />
         ))}
-        <Marks g={g} h={height} points={points} events={events} />
+        <Marks g={g} h={height} points={points} events={events} step={step} />
         {hover === null && si >= 0 && (
           <line class="cross" x1={g.x(si)} x2={g.x(si)} y1={g.padT} y2={height - g.padB} />
         )}
@@ -339,7 +416,16 @@ export function TimeChart(props: Props): JSX.Element {
         <rect x="0" y="0" width={g.w} height={height} fill="transparent" />
       </svg>
       {hit && (
-        <Tip hit={hit} g={g} h={height} unit={unit} fmt={fmt} overlays={overlays} events={events} />
+        <Tip
+          hit={hit}
+          g={g}
+          h={height}
+          unit={unit}
+          fmt={fmt}
+          overlays={overlays}
+          events={events}
+          step={step}
+        />
       )}
     </div>
   );
