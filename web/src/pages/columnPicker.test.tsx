@@ -18,7 +18,7 @@ const rows: ItemRow[] = [
 ];
 
 function headers(): string[] {
-  return screen.getAllByRole("columnheader").map((h) => h.textContent ?? "");
+  return screen.getAllByRole("columnheader").map((h) => h.textContent);
 }
 
 describe("ColumnPicker", () => {
