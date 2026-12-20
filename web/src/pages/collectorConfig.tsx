@@ -6,7 +6,12 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import { type Target, TargetPicker, useTarget } from "../components/collectorTarget";
+import {
+  type Target,
+  TargetPicker,
+  useCanValidate,
+  useTarget,
+} from "../components/collectorTarget";
 import { Help } from "../components/popover";
 import { LintEditor, type Mark } from "../components/lintEditor";
 import { CopyButton, ErrorBanner, Loading } from "../components/ui";
@@ -33,13 +38,54 @@ function Actions(props: {
   );
 }
 
+const VALIDATE_KEY = "osk-otelcol-validate";
+
+// ValidateBox turns the otelcol validate run on and off. It shows only
+// when the proxy has a Collector binary (--otelcol-validate).
+function ValidateBox(props: { on: boolean; set: (on: boolean) => void }): JSX.Element {
+  return (
+    <label class="check" title="Also run otelcol validate of the Collector binary of the proxy">
+      <input
+        type="checkbox"
+        checked={props.on}
+        onChange={(e) => {
+          props.set((e.target as HTMLInputElement).checked);
+        }}
+      />
+      Validate with otelcol
+    </label>
+  );
+}
+
+// useValidate gives the validate choice; the browser keeps it.
+function useValidate(): [boolean, boolean, (on: boolean) => void] {
+  const can = useCanValidate();
+  const [on, setOn] = useState(() => localStorage.getItem(VALIDATE_KEY) === "1");
+  const set = (v: boolean): void => {
+    if (v) {
+      localStorage.setItem(VALIDATE_KEY, "1");
+    } else {
+      localStorage.removeItem(VALIDATE_KEY);
+    }
+    setOn(v);
+  };
+  return [can, can && on, set];
+}
+
 // useLint gives the findings of the text: those of the generated config,
-// or, after a change or with a target release, those of the lint API.
-function useLint(cfg: CollectorConfig | null, text: string, target: Target | null): Mark[] {
+// or, after a change, with a target release or with validate, those of the
+// lint API.
+function useLint(
+  cfg: CollectorConfig | null,
+  text: string,
+  target: Target | null,
+  validate: boolean,
+): Mark[] {
   const src = useDebounced(text, 300);
   const [linted, setLinted] = useState<{ key: string; marks: Mark[] } | null>(null);
-  const ask = cfg !== null && (src !== cfg.yaml || target !== null);
-  const of = (t: string): string => JSON.stringify([t, target]);
+  const plain = target === null && !validate;
+  const ask = cfg !== null && (src !== cfg.yaml || !plain);
+  const of = (t: string): string => JSON.stringify([t, target, validate]);
   const key = of(src);
   useEffect(() => {
     if (!ask) {
@@ -48,7 +94,7 @@ function useLint(cfg: CollectorConfig | null, text: string, target: Target | nul
     let stale = false;
     api<{ diagnostics: Mark[] }>("/lint/collector", {
       method: "POST",
-      body: target ? { config: src, target } : { config: src },
+      body: { config: src, ...(target ? { target } : {}), ...(validate ? { validate } : {}) },
     }).then(
       (r) => {
         if (!stale) {
@@ -60,9 +106,9 @@ function useLint(cfg: CollectorConfig | null, text: string, target: Target | nul
     return () => {
       stale = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- key holds src and target
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key holds src, target and validate
   }, [key, ask]);
-  if (!cfg || (text === cfg.yaml && target === null)) {
+  if (!cfg || (text === cfg.yaml && plain)) {
     return cfg?.diagnostics ?? [];
   }
   return linted?.key === of(text) ? linted.marks : [];
@@ -91,7 +137,8 @@ export function CollectorConfigPage(): JSX.Element {
     };
   }, [gen]);
   const [target, setTarget, dists] = useTarget();
-  const marks = useLint(cfg, text, target);
+  const [canValidate, validate, setValidate] = useValidate();
+  const marks = useLint(cfg, text, target, validate);
   if (!cfg) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
@@ -107,6 +154,8 @@ export function CollectorConfigPage(): JSX.Element {
               Change the text, or paste your own config, to lint it as you type. Red: the Collector
               refuses it, or it is wrong. Yellow: deprecated syntax or a likely mistake. Choose a
               distribution and a version to also check the components and options of that release.
+              When the proxy has a Collector binary, Validate with otelcol also runs otelcol
+              validate on the config.
             </Help>
           </h2>
         </div>
@@ -126,6 +175,7 @@ export function CollectorConfigPage(): JSX.Element {
         value={text}
         onInput={setText}
         marks={marks}
+        actions={canValidate ? <ValidateBox on={validate} set={setValidate} /> : undefined}
       />
     </div>
   );

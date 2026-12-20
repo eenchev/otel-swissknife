@@ -79,6 +79,13 @@ func TestValidateDiagsUnknownType(t *testing.T) {
 	}
 	// A problem outside a component is at line 1, also for a config that
 	// does not parse.
+	ds = validateDiags("receivers:\n  otlp:\n    protocols:\n      htttp: {}\n",
+		"'receivers' error reading configuration for \"otlp\": decoding failed due to the following error(s):\n\n"+
+			"'protocols.grpc' decoding failed due to the following error(s):\n\n"+
+			"'protocols' has invalid keys: htttp\n")
+	if len(ds) != 1 || ds[0].Line != 4 || ds[0].Col != 7 {
+		t.Errorf("bad key under a key path: %+v", ds)
+	}
 	ds = validateDiags(": [", "Error: service::pipelines::traces: references receiver \"x\" which is not configured\n")
 	if len(ds) != 1 || ds[0].Line != 1 || !strings.Contains(ds[0].Message, "references receiver") {
 		t.Errorf("got %+v", ds)

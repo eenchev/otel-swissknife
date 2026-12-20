@@ -20,18 +20,38 @@ interface Distribution {
 
 const KEY = "osk-collector-target";
 
-let cache: Promise<Distribution[]> | null = null;
+interface Targets {
+  distributions: Distribution[];
+  // validate: the proxy runs with --otelcol-validate.
+  validate?: boolean;
+}
+
+let cache: Promise<Targets> | null = null;
 
 // loadTargets gets the catalog once per page load.
-function loadTargets(): Promise<Distribution[]> {
-  cache ??= api<{ distributions: Distribution[] }>("/lint/collector/targets").then(
-    (r) => r.distributions,
-    () => {
-      cache = null;
-      return [];
-    },
-  );
+function loadTargets(): Promise<Targets> {
+  cache ??= api<Targets>("/lint/collector/targets").catch(() => {
+    cache = null;
+    return { distributions: [] };
+  });
   return cache;
+}
+
+// useCanValidate tells if the lint can also run otelcol validate.
+export function useCanValidate(): boolean {
+  const [can, setCan] = useState(false);
+  useEffect(() => {
+    let stale = false;
+    void loadTargets().then((t) => {
+      if (!stale) {
+        setCan(t.validate === true);
+      }
+    });
+    return () => {
+      stale = true;
+    };
+  }, []);
+  return can;
 }
 
 // resetTargets clears the cache, for tests.
@@ -55,9 +75,9 @@ export function useTarget(): [Target | null, (t: Target | null) => void, Distrib
   const [dists, setDists] = useState<Distribution[]>([]);
   useEffect(() => {
     let stale = false;
-    void loadTargets().then((d) => {
+    void loadTargets().then((t) => {
       if (!stale) {
-        setDists(d);
+        setDists(t.distributions);
       }
     });
     return () => {

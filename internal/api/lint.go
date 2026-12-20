@@ -1,9 +1,11 @@
 package api
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/eenchev/otel-swissknife/internal/lint"
 	"github.com/eenchev/otel-swissknife/internal/transform"
@@ -41,6 +43,7 @@ func (s *Server) lintCollector(r *http.Request) (lintAnswer, error) {
 			return lintAnswer{}, err
 		}
 		ds = append(ds, more...)
+		slices.SortStableFunc(ds, func(a, b lint.Diagnostic) int { return cmp.Compare(a.Line, b.Line) })
 	}
 	if ds == nil {
 		ds = []lint.Diagnostic{}

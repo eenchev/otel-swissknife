@@ -167,11 +167,16 @@ func validateDiag(doc *yaml.Node, comp, sub []string, line string) Diagnostic {
 	if m := compType.FindStringSubmatch(line); m != nil {
 		path = []string{m[1], m[2]}
 	} else if comp != nil {
-		path = append(append(path, comp...), sub...)
+		// A key path ('protocols.grpc') starts at the component. A Go type
+		// ('configgrpc.ServerConfig') is at the path of the tree line before.
+		path = append(path, comp...)
+		if m := keyPath.FindStringSubmatch(line); len(m) > 1 && strings.ToLower(m[1]) == m[1] {
+			path = append(path, strings.Split(m[1], ".")...)
+		} else {
+			path = append(path, sub...)
+		}
 		if m := badKeys.FindStringSubmatch(line); m != nil {
 			path = append(path, m[1])
-		} else if m := keyPath.FindStringSubmatch(line); m != nil {
-			path = append(path, strings.Split(m[1], ".")...)
 		}
 		msg = comp[0] + " " + comp[1] + ": " + line
 	}
