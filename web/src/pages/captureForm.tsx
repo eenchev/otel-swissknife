@@ -259,9 +259,14 @@ export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.
           }}
         />
         <div class="hint">
-          Fields: {meta ? meta.fields.join(", ") : ""}, resource.&lt;key&gt;,
-          attributes.&lt;key&gt;, scope.attributes.&lt;key&gt;. Leave all conditions empty to
-          capture everything.
+          Fields:{" "}
+          {[
+            ...(meta?.fields ?? []),
+            "resource.<key>",
+            "attributes.<key>",
+            "scope.attributes.<key>",
+          ].join(", ")}
+          . Leave all conditions empty to capture everything.
         </div>
         <ErrorBanner text={error} />
         <div class="inline">

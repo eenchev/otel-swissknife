@@ -1,7 +1,7 @@
 // The controls and the flow table of the Data flow card.
 import type { JSX } from "preact";
 
-import { Pill } from "../components/ui";
+import { SignalBadge } from "../components/ui";
 import { ago, fmtNum } from "../lib/format";
 import {
   columnValues,
@@ -35,7 +35,7 @@ export function Flows(props: { rep: MapReport; flows: MapFlow[] }): JSX.Element 
         {props.flows.map((f) => (
           <tr key={flowKey(f)}>
             <td>
-              <Pill state={f.active ? "ok" : "disabled"}>{f.signal}</Pill>
+              <SignalBadge signal={f.signal} quiet={!f.active} />
             </td>
             <td class="trunc">{serviceOf(f)}</td>
             <td class="small trunc">{senderOf(f)}</td>
@@ -111,10 +111,11 @@ export function SignalSelect(props: { value: string; set: (s: string) => void })
   );
 }
 
-// ColumnFilter picks a role (a column) and one of its values, to filter the
-// flows. The two lists are one control (role = value): the flows change
-// when a value is picked.
+// ColumnFilter is the one filter control of the flows: a signal, a role (a
+// column) and one of its values. The flows change only when a value is
+// picked; until then the control shows all flows.
 export function ColumnFilter(props: {
+  signal: JSX.Element;
   flows: MapFlow[];
   col: FlowColumn | "";
   value: string;
@@ -125,8 +126,9 @@ export function ColumnFilter(props: {
     <span
       class={col ? "filter-pair set" : "filter-pair"}
       role="group"
-      aria-label="Filter the flows: pick a role, then its value"
+      aria-label="Filter the flows: pick a signal, a role, then its value"
     >
+      {props.signal}
       <Select
         aria-label="Role"
         value={col}

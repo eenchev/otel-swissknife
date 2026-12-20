@@ -1053,6 +1053,43 @@ label.check {
   background: var(--surface-2);
   color: var(--text-muted);
 }
+/* A signal name: a neutral pill with a colour dot per signal. The dot
+   colours are not status colours (no green, yellow or red). */
+.pill.sig {
+  background: var(--surface-2);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  padding-left: 6px;
+}
+.pill.sig::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--sig, var(--text-muted));
+  border: 1px solid var(--sig, var(--text-muted));
+}
+.pill.sig-traces {
+  --sig: #4f8fe6;
+}
+.pill.sig-metrics {
+  --sig: #9a6ee6;
+}
+.pill.sig-logs {
+  --sig: #2aa3b5;
+}
+.pill.sig-profiles {
+  --sig: #d45f9a;
+}
+.pill.sig.quiet {
+  color: var(--text-muted);
+}
+.pill.sig.quiet::before {
+  background: transparent;
+}
 /* Capability pills of an OpAMP agent: an outline in the text colour. */
 .pill.cap {
   border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
