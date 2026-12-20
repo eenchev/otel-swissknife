@@ -7,7 +7,7 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-17",
   "workers_dev": false,
-  "routes": [{ "pattern": "otel-swissknife.evgeni.dev", "custom_domain": true }],
+  "routes": [{ "pattern": "otel-swissknife.interesting.services", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

@@ -4,7 +4,7 @@ The demo shows the UI of OTEL SwissKnife with synthetic data. Visitors can
 open each page and each tab, and select items and traces. The demo cannot
 change data and it does not receive data.
 
-The demo runs at <https://otel-swissknife.evgeni.dev> on Cloudflare Workers,
+The demo runs at <https://otel-swissknife.interesting.services> on Cloudflare Workers,
 on the free plan.
 
 ## How the demo works
@@ -132,7 +132,10 @@ change.
 
 The Worker name, the domain and the routes are in `demo/wrangler.jsonc`.
 The first deploy makes the DNS record and the certificate of the custom
-domain.
+domain. Each deploy sets the custom domains of the Worker to the list in
+`demo/wrangler.jsonc`. Thus, when you change the domain, the next deploy
+also removes the old custom domain and its DNS record. The API token must
+have the zone of the new domain in its **Zone resources**.
 
 ### Deploy the newest release
 
