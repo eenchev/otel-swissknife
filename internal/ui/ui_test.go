@@ -76,7 +76,7 @@ func TestDockerfileNodeIsNvmrc(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := regexp.MustCompile(`(?m)^ARG NODE_VERSION=(\S+)$`).FindSubmatch(docker)
-	if m == nil || string(m[1]) != strings.TrimSpace(string(nvmrc)) {
+	if len(m) < 2 || string(m[1]) != strings.TrimSpace(string(nvmrc)) {
 		t.Errorf("Dockerfile NODE_VERSION %q, web/.nvmrc %q", m, nvmrc)
 	}
 }
