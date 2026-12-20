@@ -6647,9 +6647,6 @@
             "type": "string",
             "format": "date-time"
           },
-          "legacy": {
-            "type": "boolean"
-          },
           "error": {
             "type": "string"
           }
