@@ -8,6 +8,26 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+### What changed for you
+
+- The sidebar slides in and out over the edge of the page, and has the
+  full height of the window on all pages. The page takes its new width at
+  once, so charts and tables do not move during the slide. ☰ slides the
+  page with the sidebar.
+- A chart folds and unfolds without a flash: only the parts that come in
+  fade in.
+- **Data flow** zoom: the map zooms in its card of a fixed size, smoothly,
+  around the middle (**−**, **+**) or the pointer (Ctrl/⌘ + wheel, pinch).
+  Drag the zoomed map to move it. The page does not jump, and the boxes
+  keep their places.
+- Phones: a smaller logo in the top bar, in line with the row of signals.
+- **Items**: **⋯ › Columns…** hides or shows the columns of the list. The
+  browser keeps them for each signal.
+- The label of each **Copy** button is in the middle of the button.
+- Demo: the logs of a trace are in its services and its time, and the
+  Trace tab of such a log shows the spans. The logs with no trace have no
+  trace id.
+
 ### Demo
 
 - Each client of the demo can send 600 Worker requests each minute.

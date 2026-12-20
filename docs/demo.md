@@ -38,7 +38,10 @@ The demo is a recording of the newest stable release. It has no backend.
 3. The recorder starts synthetic loads for traces, logs, metrics and profiles
    (`demo/src/seed.ts`). Each 2 seconds, it starts a short run for each
    signal. The rate of the runs follows a wave with bursts, thus the charts
-   move. The waves repeat each 60 seconds, the length of the demo loop. The
+   move. The waves repeat each 60 seconds, the length of the demo loop.
+   Each 2 seconds, it also sends one trace and its logs with the same new
+   ids, so the **Trace** and **Logs** tabs of an item show the other
+   signal. The other logs have no trace id. The
    data comes in while the recorder clicks through the UI. Then it waits
    until 60 seconds of data are there. The data has findings for each
    detector of **Insights**: an old semantic-convention name, an attribute

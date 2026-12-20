@@ -8,6 +8,7 @@ import { fmtTime } from "../lib/format";
 import { rowKey } from "../lib/keys";
 import type { ItemRow, Signal } from "../lib/types";
 import { VIRTUAL_MIN, useVirtual } from "../lib/virtual";
+import { useHiddenColumns } from "./columnPicker";
 import { type Column, backend, columnsOf } from "./itemColumns";
 
 // Spacer keeps the height of the rows that are not rendered.
@@ -22,6 +23,8 @@ function Spacer({ h, span }: { h: number; span: number }): JSX.Element {
 function ItemRow(props: {
   r: ItemRow;
   cols: readonly Column[];
+  service: boolean;
+  backend: boolean;
   selected: boolean;
   picked: boolean;
   onOpen: (r: ItemRow) => void;
@@ -60,7 +63,7 @@ function ItemRow(props: {
         />
       </td>
       <td class="mono">{fmtTime(r.captured)}</td>
-      <td class="small trunc">{r.service ?? "–"}</td>
+      {props.service && <td class="small trunc">{r.service ?? "–"}</td>}
       {props.cols.map(([l, f]) => {
         const v = f(r);
         return (
@@ -73,9 +76,11 @@ function ItemRow(props: {
           </td>
         );
       })}
-      <td>
-        <Pill state={state}>{text}</Pill>
-      </td>
+      {props.backend && (
+        <td>
+          <Pill state={state}>{text}</Pill>
+        </td>
+      )}
     </tr>
   );
 }
@@ -91,10 +96,13 @@ export function ItemTable(props: {
   // a click opens the row that the user sees.
   onHover: (inside: boolean) => void;
 }): JSX.Element {
-  const cols = columnsOf(props.signal);
+  const hidden = useHiddenColumns(props.signal);
+  const cols = columnsOf(props.signal).filter(([l]) => !hidden.has(l));
+  const service = !hidden.has("Service");
+  const showBackend = !hidden.has("Backend");
   const ref = useRef<HTMLDivElement>(null);
   const w = useVirtual(props.items.length, ref);
-  const span = cols.length + 4;
+  const span = cols.length + 2 + Number(service) + Number(showBackend);
   return (
     <div
       ref={ref}
@@ -126,11 +134,11 @@ export function ItemTable(props: {
               />
             </th>
             <th>Received</th>
-            <th>Service</th>
+            {service && <th>Service</th>}
             {cols.map(([l]) => (
               <th key={l}>{l}</th>
             ))}
-            <th>Backend</th>
+            {showBackend && <th>Backend</th>}
           </tr>
         </thead>
         <tbody>
@@ -140,6 +148,8 @@ export function ItemTable(props: {
               key={r.seq}
               r={r}
               cols={cols}
+              service={service}
+              backend={showBackend}
               selected={props.sel === r.seq}
               picked={props.picked.has(r.seq)}
               onOpen={props.onOpen}

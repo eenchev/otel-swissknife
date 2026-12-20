@@ -10,7 +10,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { chromium, type Page } from "playwright";
 import { MANIFEST_PATH, assetHeaders } from "../src/handler";
-import { WAVE_STEP_S, waveLoads } from "../src/seed";
+import { LINKED_AT_S, type LoadSpec, WAVE_STEP_S, linked, waveLoads } from "../src/seed";
 import {
   AGENTS,
   FRAME_MS,
@@ -35,7 +35,18 @@ const FRAMES = Number(process.env.FRAMES ?? "30");
 
 // Buttons that only read or compute: the crawler clicks them to learn
 // their requests. Nothing that deletes, resets or saves.
-const ACTIONS = ["Compare", "Preview", "Regenerate", "Simulate", "Run simulation", "Run the draft", "Copy the live steps", "Check contract", "Compare backends", "Edit and resend"];
+const ACTIONS = [
+  "Compare",
+  "Preview",
+  "Regenerate",
+  "Simulate",
+  "Run simulation",
+  "Run the draft",
+  "Copy the live steps",
+  "Check contract",
+  "Compare backends",
+  "Edit and resend",
+];
 
 interface Req {
   method: string;
@@ -51,12 +62,23 @@ async function write(path: string, data: string | Uint8Array): Promise<void> {
   await writeFile(file, data);
 }
 
+async function startLoad(spec: LoadSpec): Promise<void> {
+  const res = await fetch(BASE + "/api/v1/loads", { method: "POST", body: JSON.stringify(spec) });
+  if (!res.ok) {
+    throw new Error(`load ${spec.signal}: ${res.status} ${await res.text()}`);
+  }
+}
+
+// startLoads starts the wave runs of a step, then (after they stop) the
+// linked trace and logs.
 async function startLoads(step: number): Promise<void> {
+  const t = Date.now();
   for (const spec of waveLoads(step)) {
-    const res = await fetch(BASE + "/api/v1/loads", { method: "POST", body: JSON.stringify(spec) });
-    if (!res.ok) {
-      throw new Error(`load ${spec.signal}: ${res.status} ${await res.text()}`);
-    }
+    await startLoad(spec);
+  }
+  await sleep(Math.max(0, t + LINKED_AT_S * 1000 - Date.now()));
+  for (const spec of linked(Date.now())) {
+    await startLoad(spec);
   }
 }
 
@@ -64,9 +86,9 @@ let driving = true;
 
 /** Starts the runs of each step until the recording ends. */
 async function drive(): Promise<void> {
+  const t0 = Date.now();
   for (let step = 1; driving; step++) {
-    const t = Date.now();
-    await sleep(Math.max(0, t + WAVE_STEP_S * 1000 - Date.now()));
+    await sleep(Math.max(0, t0 + step * WAVE_STEP_S * 1000 - Date.now()));
     // A late step only loses a little data: keep going.
     await startLoads(step).catch((e: unknown) => console.warn(String(e)));
   }
@@ -269,9 +291,7 @@ async function crawl(): Promise<{ reqs: Map<string, Req>; files: Set<string>; cs
     await tab.goto(BASE + "/" + route);
     await sleep(2500);
     await openCog(tab);
-    const links = await tab
-      .locator(LINKS)
-      .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+    const links = await tab.locator(LINKS).evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
     await closeCog(tab);
     for (const l of links) {
       if (l.startsWith("#/") && !seen.has(l)) {
@@ -473,7 +493,11 @@ async function main(): Promise<void> {
     // The list has short rows: the detail of an item is its own request.
     const items = values.flatMap(({ req, value }) => {
       const id = listCapture(req.path);
-      return id ? itemSeqs(value).slice(0, DETAILS).map((seq) => itemPath(id, seq)) : [];
+      return id
+        ? itemSeqs(value)
+            .slice(0, DETAILS)
+            .map((seq) => itemPath(id, seq))
+        : [];
     });
     const newItems = [...new Set(items)].filter((p) => !details.has(p));
     for (const p of newItems) {

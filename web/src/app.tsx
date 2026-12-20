@@ -1,5 +1,5 @@
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { DialogHost } from "./components/dialog";
 import { Palette } from "./components/palette";
@@ -10,6 +10,7 @@ import { UnsavedPill } from "./components/unsavedPill";
 import { useFeatures } from "./lib/features";
 import { overlayOpen } from "./lib/focus";
 import { useHash } from "./lib/hooks";
+import { slideX } from "./lib/morph";
 import { type Signal, isSignal } from "./lib/types";
 import { lazyPage } from "./lib/lazy";
 import { Overview } from "./pages/overview";
@@ -141,6 +142,31 @@ function useFolded(): Pair {
 
 type Pair = [boolean, (v: boolean) => void];
 
+// SIDEBAR_W is the width of the sidebar column (.sidebar in style.css).
+const SIDEBAR_W = 188;
+
+/**
+ * useFoldSlide slides the page beside the sidebar when ☰ folds or shows it
+ * on the same page. A new page takes its place at once.
+ */
+function useFoldSlide(side: boolean, folded: boolean): { current: HTMLDivElement | null } {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // The box keeps the state of its last render, as morph() does.
+    const el = ref.current;
+    if (!el) {
+      return;
+    }
+    const was = el.dataset.fold;
+    const now = side ? (folded ? "folded" : "open") : "none";
+    el.dataset.fold = now;
+    if (was && was !== "none" && now !== "none" && was !== now && !narrow()) {
+      slideX(el, folded ? SIDEBAR_W : -SIDEBAR_W);
+    }
+  }, [side, folded]);
+  return ref;
+}
+
 // SidebarButton opens the sidebar on a narrow screen, and folds or shows it
 // on a wide one.
 // On a page with no sidebar the button keeps its place, but it is hidden.
@@ -191,6 +217,7 @@ export function App(): JSX.Element {
   const title = pageTitle(page, tab);
   const side = hasSidebar(page, signal);
   const fold = useFolded();
+  const content = useFoldSlide(side, fold[0]);
   useEffect(() => {
     document.title = title + " · OTEL SwissKnife";
   }, [title]);
@@ -229,7 +256,7 @@ export function App(): JSX.Element {
             setMenu(false);
           }}
         />
-        <div class="content">
+        <div class="content" ref={content}>
           <main id="main" tabIndex={-1}>
             <h1 class="sr-only">{title}</h1>
             <Page page={page} query={query} live={live} signal={signal} />
