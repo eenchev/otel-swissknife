@@ -83,12 +83,17 @@ jobs:
           FRAMES: ${{ github.event_name == 'pull_request' && '3' || '30' }}
         run: npm run record
       # Opens every page and detail of the recording like a visitor: no
-      # demo notice or error box without a click, no missing answer.
+      # demo notice or error box without a click, no missing answer. Then
+      # it clicks each change button: only the demo notice may show.
       - name: Check the recording
         working-directory: demo
         env:
           OUT: dist
           PW_CHANNEL: chrome
+          # A pull request records the last release: its UI may not have
+          # the fixes of the pull request, so only the deploy clicks the
+          # change buttons.
+          CHECK_CLICKS: ${{ github.event_name == 'pull_request' && '0' || '1' }}
         run: npm run check
       - name: Build the Worker
         if: github.event_name == 'pull_request'

@@ -4,7 +4,7 @@ The load generator sends a composed OTLP request again and again, at a set rate.
 
 ## Use the load generator
 
-1. Open **Send** from the ⚙ menu. In the **Compose** tab, write the request, or select a template. To make each request new, use the placeholders (`{{now}}`, `{{trace_id}}`, `{{span_id}}`, `{{seq}}`) and the edits (new IDs, timestamps to now, service name). See [Resend and composer](resend-and-composer.md).
+1. Open **Send a sample** from the ⚙ menu. In the **Compose** tab, write the request, or select a template. To make each request new, use the placeholders (`{{now}}`, `{{trace_id}}`, `{{span_id}}`, `{{seq}}`) and the edits (new IDs, timestamps to now, service name). See [Resend and composer](resend-and-composer.md).
 2. In the send options, click **Load**. The load generator sends the request of the editor.
 3. Select the route and the target: a configured destination, or the proxy pipeline.
 4. In the **Load generator** card, set the rate, the duration, the number of requests and the number of workers. An empty duration or number of requests has no limit.

@@ -143,9 +143,17 @@ type Pair = [boolean, (v: boolean) => void];
 
 // SidebarButton opens the sidebar on a narrow screen, and folds or shows it
 // on a wide one.
-function SidebarButton(props: { menu: Pair; fold: Pair }): JSX.Element {
+// On a page with no sidebar the button keeps its place, but it is hidden.
+function SidebarButton(props: { menu: Pair; fold: Pair; side: boolean }): JSX.Element {
   const [menu, setMenu] = props.menu;
   const [folded, setFolded] = props.fold;
+  if (!props.side) {
+    return (
+      <span class="icon-btn menu-btn placeholder" aria-hidden="true">
+        ☰
+      </span>
+    );
+  }
   return (
     <button
       class="icon-btn menu-btn"
@@ -191,48 +199,48 @@ export function App(): JSX.Element {
       <a class="skip-link" href="#main" onClick={skipToMain}>
         Skip to the content
       </a>
-      {side && (
+      <header class="top">
+        <SidebarButton menu={[menu, setMenu]} fold={fold} side={side} />
+        <a class="brand" href="#/overview">
+          <img src="/logo.svg" alt="" width="24" height="24" />
+          OTEL SwissKnife
+        </a>
+        <SignalChips page={page} signal={signal} tab={tab} />
+        <div class="top-controls">
+          <UnsavedPill live={live} />
+          <LiveSwitch
+            live={live}
+            onToggle={() => {
+              setLive(!live);
+            }}
+          />
+          <ThemeToggle />
+          <SettingsMenu page={page} signal={signal} features={features} />
+          <SignedIn />
+        </div>
+      </header>
+      <div class="frame">
         <Sidebar
           page={page}
           tab={tab}
           signal={signal}
-          open={menu}
+          open={side && menu}
           onPick={() => {
             setMenu(false);
           }}
         />
-      )}
-      <div class="content">
-        <header class="top">
-          {side && <SidebarButton menu={[menu, setMenu]} fold={fold} />}
-          <a class="brand" href="#/overview">
-            <img src="/logo.svg" alt="" width="24" height="24" />
-            OTEL SwissKnife
-          </a>
-          <SignalChips page={page} signal={signal} tab={tab} />
-          <div class="top-controls">
-            <UnsavedPill live={live} />
-            <LiveSwitch
-              live={live}
-              onToggle={() => {
-                setLive(!live);
-              }}
-            />
-            <ThemeToggle />
-            <SettingsMenu page={page} signal={signal} features={features} />
-            <SignedIn />
-          </div>
-        </header>
-        <main id="main" tabIndex={-1}>
-          <h1 class="sr-only">{title}</h1>
-          <Page page={page} query={query} live={live} signal={signal} />
-        </main>
-        <Palette
-          toggleLive={() => {
-            setLive((l) => !l);
-          }}
-        />
-        <DialogHost />
+        <div class="content">
+          <main id="main" tabIndex={-1}>
+            <h1 class="sr-only">{title}</h1>
+            <Page page={page} query={query} live={live} signal={signal} />
+          </main>
+          <Palette
+            toggleLive={() => {
+              setLive((l) => !l);
+            }}
+          />
+          <DialogHost />
+        </div>
       </div>
     </div>
   );

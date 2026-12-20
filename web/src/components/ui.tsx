@@ -199,6 +199,7 @@ export function ThemeToggle(): JSX.Element {
   );
 }
 
+/** Check is an on/off choice, shown as a switch (a checkbox with role="switch"). */
 export function Check(props: {
   checked: boolean;
   onChange: (v: boolean) => void;
@@ -209,6 +210,8 @@ export function Check(props: {
     <label class="check">
       <input
         type="checkbox"
+        role="switch"
+        class="switch"
         disabled={props.disabled}
         checked={props.checked}
         onChange={(e) => {

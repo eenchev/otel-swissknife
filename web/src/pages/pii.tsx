@@ -5,7 +5,7 @@ import { useState } from "preact/hooks";
 
 import { FindingsCard, useReport, Waiting } from "../components/findings";
 import { Pill } from "../components/ui";
-import { api } from "../lib/api";
+import { api, message } from "../lib/api";
 import { ago, fmtNum } from "../lib/format";
 import type { Signal } from "../lib/types";
 
@@ -87,7 +87,7 @@ export function PII(props: { signal: Signal; live: boolean }): JSX.Element {
           : `The step "${r.step.name}" is already there.`,
       });
     } catch (e) {
-      setMsg({ error: true, text: String(e) });
+      setMsg({ error: true, text: message(e) });
     }
   };
   return (

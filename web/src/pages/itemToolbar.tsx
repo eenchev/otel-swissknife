@@ -178,7 +178,7 @@ export function ListState(props: {
       <Check checked={props.follow} onChange={props.setFollow}>
         auto-refresh
       </Check>
-      {/* After the checkbox, so the checkbox does not move when it shows. */}
+      {/* After the switch, so the switch does not move when it shows. */}
       {props.paused && <span class="hint">paused while the pointer is on the list</span>}
     </div>
   );

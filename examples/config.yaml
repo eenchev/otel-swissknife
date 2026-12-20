@@ -39,6 +39,11 @@ config:
 # async: the exporter gets OK at once.
 response_mode: primary
 
+# The resource attributes that name the service, in order, for apps that
+# do not set service.name. service.name is always the last fallback. See
+# docs/service-attributes.md.
+# service_attributes: [app.name, k8s.deployment.name]
+
 # To check DNS, TCP, TLS and the credentials of a destination, click Test
 # in the Destinations tab. See docs/connection-test.md.
 destinations:

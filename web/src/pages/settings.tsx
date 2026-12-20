@@ -12,6 +12,7 @@ import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
 import { ReceiverSummary, receiverTitle } from "./receiverSummary";
 import { SelfMetricsCard } from "./selfMetrics";
 import { SelfTelemetryCard } from "./selfTelemetry";
+import { ServiceCard } from "./serviceAttrs";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { ConfigFile, ReceiverStatus } from "../lib/types";
 
@@ -74,6 +75,7 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
     <div class="stack">
       {/* When the OpAMP server is on, the Agents page shows it. */}
       {opamp && !opamp.enabled && <OffReceivers kinds={["opamp"]} />}
+      <ServiceCard live={live} />
       <SelfMetricsCard live={live} />
       <SelfTelemetryCard live={live} />
       <ConfigFileCard
@@ -120,6 +122,8 @@ function AutosaveToggle(props: { st: ConfigFile; onDone: () => void }): JSX.Elem
       <label class="check">
         <input
           type="checkbox"
+          role="switch"
+          class="switch"
           checked={st.autosave}
           disabled={!st.path || !st.writable}
           onChange={(e) => {

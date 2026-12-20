@@ -21,6 +21,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
@@ -35,8 +36,13 @@ type Config struct {
 	//             (the first one if none is marked) and return its answer:
 	//             errors, partial success, back-pressure.
 	//   async   - OK as soon as the request is queued for every destination.
-	ResponseMode string        `yaml:"response_mode" json:"response_mode"`
-	Destinations []Destination `yaml:"destinations" json:"destinations"`
+	ResponseMode string `yaml:"response_mode" json:"response_mode"`
+	// ServiceAttributes are the resource attributes that name the service
+	// of an item, in order, for apps that do not set service.name. The
+	// first one that a resource has wins; service.name is always the last
+	// fallback. Empty: service.name only.
+	ServiceAttributes []string      `yaml:"service_attributes,omitempty" json:"service_attributes,omitempty"`
+	Destinations      []Destination `yaml:"destinations" json:"destinations"`
 	// Processors is the ordered chain of OTTL transforms and filters that
 	// every forwarded request goes through.
 	Processors []Processor     `yaml:"processors,omitempty" json:"processors"`
@@ -308,6 +314,10 @@ func (c *Config) Validate() error {
 	case ModeAsync, ModePrimary:
 	default:
 		return fmt.Errorf("response_mode must be async or primary, got %q", c.ResponseMode)
+	}
+	c.ServiceAttributes = model.CleanServiceAttributes(c.ServiceAttributes)
+	if len(c.ServiceAttributes) == 0 {
+		c.ServiceAttributes = nil
 	}
 	c.Receivers.defaults()
 	orDefault(&c.Capture.TailSize, 1000)

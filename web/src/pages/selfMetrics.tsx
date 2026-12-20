@@ -61,6 +61,8 @@ export function SelfMetricsCard({ live }: { live: boolean }): JSX.Element {
           <label key={g.name} class="check group-row">
             <input
               type="checkbox"
+              role="switch"
+              class="switch"
               checked={g.enabled}
               disabled={g.always}
               onChange={(e) => {

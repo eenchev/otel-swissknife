@@ -84,6 +84,8 @@ function ValidateBox(props: { on: boolean; set: (on: boolean) => void }): JSX.El
     <label class="check" title="Also run otelcol validate of the Collector binary of the proxy">
       <input
         type="checkbox"
+        role="switch"
+        class="switch"
         checked={props.on}
         onChange={(e) => {
           props.set((e.target as HTMLInputElement).checked);

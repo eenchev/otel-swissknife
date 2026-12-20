@@ -37,7 +37,12 @@ export const NOTICE_JS = `(() => {
       const a = document.createElement("a");
       a.href = "https://github.com/eenchev/otel-swissknife#readme";
       a.textContent = "Run it yourself";
-      box.append(b, t, a);
+      const x = document.createElement("button");
+      x.type = "button";
+      x.className = "osk-demo-close";
+      x.setAttribute("aria-label", "Close");
+      x.textContent = "✕";
+      box.append(b, t, a, x);
       box.addEventListener("click", (e) => { if (e.target !== a) box.hidden = true; });
       document.body.append(box);
     }
@@ -58,10 +63,12 @@ export const NOTICE_JS = `(() => {
     }
     return res;
   };
-  // The yellow notice replaces the error box of the app for a refusal.
+  // The yellow notice replaces the error box of the app for a refusal,
+  // in each place where the app shows an error.
+  const ERRORS = '.banner.error:not(.osk-demo-hidden), [role="alert"]:not(.osk-demo-hidden), .text-bad:not(.osk-demo-hidden), .dim-err:not(.osk-demo-hidden), .bad-text:not(.osk-demo-hidden)';
   function hideRefusals() {
-    for (const el of document.querySelectorAll(".banner.error:not(.osk-demo-hidden)")) {
-      if ((el.textContent || "").startsWith("${RECORDED_START}")) {
+    for (const el of document.querySelectorAll(ERRORS)) {
+      if ((el.textContent || "").includes("${RECORDED_START}")) {
         el.classList.add("osk-demo-hidden");
       }
     }

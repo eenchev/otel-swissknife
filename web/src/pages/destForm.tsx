@@ -1,6 +1,6 @@
 // Adding and editing a destination: an OTLP backend, OTel Arrow, a black hole or Kafka.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
 import { ConnTestResult, useConnTest } from "../components/connTest";
@@ -166,7 +166,7 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
     }
   };
   return (
-    <div class="card">
+    <div class="card" ref={useInView()}>
       <div class="head">
         <h2>{spec ? "Edit " + spec.name : "Add a black hole"}</h2>
         <CloseButton onClick={onClose} />
@@ -315,4 +315,17 @@ function SendFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
       />
     </details>
   );
+}
+
+// useInView scrolls the form into view when it opens, so a click on Add or
+// Edit shows it.
+function useInView(): { current: HTMLDivElement | null } {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && "scrollIntoView" in el) {
+      el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, []);
+  return ref;
 }

@@ -7,6 +7,7 @@ import { Loading, scrollRegion } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
+import { useMorph } from "../lib/morph";
 import type { AttrStat, AttrStats, Count, Signal, SignalDetail } from "../lib/types";
 import { Captures } from "./captures";
 import { Cardinality } from "./cardinality";
@@ -136,6 +137,8 @@ function SignalStats(props: {
   const { signal, d, view } = props;
   // The tiles of Items show with the full chart only.
   const [open, setOpen] = useState(chartOpen);
+  // The fold and unfold of the chart (and the tiles) is smooth.
+  const morph = useMorph(open ? "open" : "folded");
   if (view === "insights") {
     return null;
   }
@@ -143,7 +146,7 @@ function SignalStats(props: {
     return <Loading />;
   }
   return (
-    <div class="stack">
+    <div class="stack" ref={morph}>
       {view === "captures" && open && <Tiles signal={signal} d={d} />}
       <RateChart signal={signal} d={d} view={view} onOpen={setOpen} />
     </div>

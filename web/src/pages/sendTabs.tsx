@@ -12,7 +12,7 @@ import { SEND_MODES, type SendMode, sendHref } from "../lib/sendMode";
 
 export function SendTabs({ signal, mode }: { signal: Signal; mode: SendMode }): JSX.Element {
   return (
-    <nav class="page-tabs" aria-label="Send" ref={useActiveInView(mode)}>
+    <nav class="page-tabs" aria-label="Send a sample" ref={useActiveInView(mode)}>
       {SEND_MODES.map(([k, l]) => (
         <a
           key={k}

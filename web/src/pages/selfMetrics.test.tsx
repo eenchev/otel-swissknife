@@ -24,7 +24,7 @@ describe("self-metric groups", () => {
     );
     render(<SelfMetricsCard live={false} />);
     await screen.findByText("pii");
-    const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
+    const boxes = screen.getAllByRole<HTMLInputElement>("switch");
     expect(boxes[0]?.disabled).toBe(true);
     const second = boxes[1];
     if (!second) throw new Error("no second box");

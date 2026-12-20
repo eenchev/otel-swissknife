@@ -67,7 +67,7 @@ const rep: MapReport = {
 describe("pipemap", () => {
   it("names services and senders", () => {
     expect(serviceOf(flow)).toBe("shop/checkout");
-    expect(serviceOf({ ...flow, namespace: "", service: "" })).toBe("(no service.name)");
+    expect(serviceOf({ ...flow, namespace: "", service: "" })).toBe("(no service)");
     expect(senderOf(flow)).toBe("otelcol/0.110.0 @ 10.0.0.5");
     expect(senderOf({ ...flow, agent: undefined, peer: "" })).toBe("unknown sender");
     expect(senderOf({ ...flow, agent: undefined })).toBe("10.0.0.5");

@@ -8,6 +8,28 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+### What changed for you
+
+- The ⚙ menu names **Send a sample** and **Test a Collector**.
+- **Service attributes** (`service_attributes`, **Settings › Service name**,
+  `PUT /api/v1/settings`): read the service from another resource attribute
+  for apps that do not set `service.name`. `service.name` stays the last
+  fallback. See [service attributes](docs/service-attributes.md).
+- The **Data flow** map is smaller, with **−**, **+** and **Fit** under it
+  and Ctrl/⌘ + wheel zoom. A dragged box stays inside the map.
+- All checkboxes are square switches (auto-refresh, autosave, self-metric
+  groups, destination signals, the row picks of the item list and more).
+- The **Response** choice sits at the right of its panel head, next to the
+  corner action.
+- The sidebar opens and closes smoothly when you change pages; the top bar
+  does not move. The chart folds and unfolds smoothly.
+- **Edit** and **Add black hole** open the destination form right under the
+  table, in view.
+- Fixed: errors of Sampling, Limits and PII showed an extra `Error:`; Clear
+  and Reset of some panels failed with no message.
+- Demo: a refused change shows only the yellow notice (no red box), the
+  notice has a ✕, and the check clicks every change button.
+
 ## chart 0.1.6
 
 ### What changed for you

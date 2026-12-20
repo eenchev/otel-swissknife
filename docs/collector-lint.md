@@ -1,6 +1,6 @@
 # Collector config lint
 
-The editor of the **Collector** page checks an OpenTelemetry Collector configuration while you type. The editor starts with the config that the proxy makes from its live settings ([Collector config generator](collector-config-generator.md)). Change the text, or replace it with your own config. The editor underlines each problem:
+The editor of the **Test a Collector** page checks an OpenTelemetry Collector configuration while you type. The editor starts with the config that the proxy makes from its live settings ([Collector config generator](collector-config-generator.md)). Change the text, or replace it with your own config. The editor underlines each problem:
 
 - **Red** (error): the Collector refuses the config, or the config is wrong.
 - **Yellow** (warning): the syntax is deprecated or removed, or it is a likely mistake.
@@ -68,7 +68,7 @@ The checks above know only some components. A real Collector binary knows all of
 otel-swissknife --config config.yaml --otelcol-validate /usr/local/bin/otelcol-contrib
 ```
 
-Then the lint request can also run `otelcol validate` on the config. On the **Collector** page, select **Validate with otelcol** in the row of **Format**. The box shows only when the proxy has the flag. The browser keeps the choice. A note under the editor shows the binary: its distribution, version and path. You cannot change the binary in the UI.
+Then the lint request can also run `otelcol validate` on the config. On the **Test a Collector** page, select **Validate with otelcol** in the row of **Format**. The box shows only when the proxy has the flag. The browser keeps the choice. A note under the editor shows the binary: its distribution, version and path. You cannot change the binary in the UI.
 
 At startup, the proxy runs `components` of the binary. If the output does not name a Collector build with receivers and exporters, the proxy logs an error and stops (exit code 1). `GET /api/v1/lint/collector/targets` gives the binary in `validator` (`path`, `command`, `description`, `version`, `components`). The findings start with `otelcol validate:`, at the line of the bad key or of its component. The flag `--otelcol-validate-timeout` sets the time limit of one run (default 15s).
 

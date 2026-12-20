@@ -4,8 +4,8 @@
 import { type ComponentChildren, Fragment, type JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { api } from "../lib/api";
-import { inputValue, usePoll } from "../lib/hooks";
+import { api, message } from "../lib/api";
+import { inputValue, useAttempt, usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
 import { ErrorBanner, HeadAction, Loading } from "./ui";
 
@@ -39,13 +39,21 @@ export function FindingsCard<T>(props: {
   rowKey: (r: T) => string;
   row: (r: T) => JSX.Element;
 }): JSX.Element {
+  const [err, attempt] = useAttempt();
   return (
     <div class="card flush">
       <div class="head">
         <h2>{props.title}</h2>
         {props.tools}
-        <HeadAction icon="clear" label="Clear" onClick={() => void props.clear()} />
+        <HeadAction
+          icon="clear"
+          label="Clear"
+          onClick={() => {
+            attempt(props.clear);
+          }}
+        />
       </div>
+      <ErrorBanner text={err} />
       {props.children}
       {props.rows.length === 0 ? (
         <div class="empty">{props.empty}</div>
@@ -104,7 +112,7 @@ export function SettingsForm(props: {
       setErr("");
       props.reload();
     } catch (e) {
-      setErr(String(e));
+      setErr(message(e));
     }
   };
   return (

@@ -171,7 +171,7 @@ func (r *Request) Item(v *model.View) {
 	bump(s.types, v.Type)
 	svc := v.Service()
 	if svc == "" {
-		svc = "(no service.name)"
+		svc = "(no service)"
 	}
 	bump(s.services, svc)
 	if !r.seenRes[v.Resource] {

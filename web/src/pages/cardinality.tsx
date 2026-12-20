@@ -5,7 +5,7 @@ import { useState } from "preact/hooks";
 import { ErrorBanner, HeadAction, Loading, Pill, scrollRegion } from "../components/ui";
 import { api } from "../lib/api";
 import { ago, fmtNum, fmtTime } from "../lib/format";
-import { inputValue, usePoll } from "../lib/hooks";
+import { inputValue, useAttempt, usePoll } from "../lib/hooks";
 import type { CardAttribute, CardDetail, CardMetric, CardOverview } from "../lib/types";
 
 // An attribute with this many values is likely to blow up series counts.
@@ -130,6 +130,7 @@ export function Cardinality(props: { live: boolean }): JSX.Element {
   const [ov, err, reload] = usePoll(() => api<CardOverview>("/cardinality"), [], 5000, props.live);
   const [open, setOpen] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [resetErr, attempt] = useAttempt();
   if (!ov) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
@@ -156,8 +157,15 @@ export function Cardinality(props: { live: boolean }): JSX.Element {
               }}
             />
           </div>
-          <HeadAction icon="reset" label="Reset" onClick={() => void reset()} />
+          <HeadAction
+            icon="reset"
+            label="Reset"
+            onClick={() => {
+              attempt(reset);
+            }}
+          />
         </div>
+        <ErrorBanner text={resetErr} />
         <MetricTable metrics={shown} open={open} setOpen={setOpen} />
       </div>
       {open && <MetricDetail name={open} live={props.live} />}

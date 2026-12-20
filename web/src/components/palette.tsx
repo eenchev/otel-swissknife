@@ -29,8 +29,8 @@ const LENSES: [string, string][] = [
 
 const PAGES: [string, string][] = [
   ["#/overview", "Overview"],
-  ["#/composer", "Send"],
-  ["#/collector", "Collector"],
+  ["#/composer", "Send a sample"],
+  ["#/collector", "Test a Collector"],
   ["#/pipeline?stage=receivers", "Pipeline: receivers"],
   ["#/pipeline?stage=transforms", "Pipeline: transforms"],
   ["#/pipeline?stage=destinations", "Pipeline: destinations"],

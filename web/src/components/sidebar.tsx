@@ -1,4 +1,6 @@
-// The left sidebar: the views of the signal, on a signal page only. The
+// The left sidebar: the views of the signal, on a signal page only (on
+// other pages its column is closed, so a page change opens or closes it
+// smoothly). The
 // tools and the settings of all signals are in the cog menu of the top bar
 // (SettingsMenu). Overview and the signals are tabs in the
 // top bar (SignalChips). On a narrow screen the sidebar opens over the page
@@ -29,14 +31,14 @@ export function viewsOf(s: Signal): View[] {
   return [...COMMON, ...(EXTRA[s] ?? [])];
 }
 
-// configure is the pages of the cog menu: Send, the settings of all
-// signals and the Collector config tools.
+// configure is the pages of the cog menu: Send a sample, the settings of
+// all signals and Test a Collector (the Collector config tools).
 export function configure(f: Features): View[] {
   return [
-    { key: "composer", label: "Send" },
+    { key: "composer", label: "Send a sample" },
     { key: "pipeline", label: "Pipeline" },
     ...(f.opamp ? [{ key: "agents", label: "Agents" }] : []),
-    { key: "collector", label: "Collector" },
+    { key: "collector", label: "Test a Collector" },
     { key: "settings", label: "Settings" },
   ];
 }
@@ -119,18 +121,20 @@ export function Sidebar(props: {
       {/* On narrow screens a tap outside the open sidebar closes it. */}
       {props.open && <div class="sidebar-backdrop" aria-hidden="true" onClick={props.onPick} />}
       <aside class={props.open ? "sidebar open" : "sidebar"}>
-        <nav id="nav-pages" aria-label="Pages" onClick={props.onPick}>
-          <h2>{SIGNAL_TITLES[signal]}</h2>
-          {viewsOf(signal).map((v) => (
-            <Link
-              key={v.key}
-              href={`#/${signal}?tab=${v.key}`}
-              active={onSignal && tab === v.key}
-              label={v.label}
-              sub
-            />
-          ))}
-        </nav>
+        <div class="sidebar-in">
+          <nav id="nav-pages" aria-label="Pages" onClick={props.onPick}>
+            <h2>{SIGNAL_TITLES[signal]}</h2>
+            {viewsOf(signal).map((v) => (
+              <Link
+                key={v.key}
+                href={`#/${signal}?tab=${v.key}`}
+                active={onSignal && tab === v.key}
+                label={v.label}
+                sub
+              />
+            ))}
+          </nav>
+        </div>
       </aside>
     </>
   );

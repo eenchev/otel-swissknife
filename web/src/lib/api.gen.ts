@@ -1750,7 +1750,8 @@ export interface components {
             metrics_otlp?: components["schemas"]["api.exportTarget"] | null;
         };
         "api.settingsBody": {
-            response_mode: string;
+            response_mode?: string;
+            service_attributes: null | string[];
         };
         "api.simulateBody": {
             capture: string;

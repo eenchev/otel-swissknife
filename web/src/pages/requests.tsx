@@ -7,7 +7,7 @@ import { FilterMenu } from "../components/popover";
 import { ErrorBanner, HeadAction, Headers, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtBytes, fmtNum, fmtTime } from "../lib/format";
-import { usePoll } from "../lib/hooks";
+import { useAttempt, usePoll } from "../lib/hooks";
 import { rowKey } from "../lib/keys";
 import type { BatchInfo } from "../lib/batchTypes";
 import type { DestAnswer, RequestInfo, Signal } from "../lib/types";
@@ -155,6 +155,7 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
   const all = data?.requests ?? [];
   const reqs = all.filter((r) => matches(r, q));
   const sel = reqs.find((r) => r.id === open);
+  const [clearErr, attempt] = useAttempt();
   const clear = async (): Promise<void> => {
     await api(`/requests/${signal}`, { method: "DELETE" });
     reload();
@@ -164,12 +165,18 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
       <div class="card flush">
         <div class="head">
           <h2>Recent export requests</h2>
-          <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
+          <HeadAction
+            icon="clear"
+            label="Clear"
+            onClick={() => {
+              attempt(clear);
+            }}
+          />
         </div>
         <div class="request-bar">
           <RequestBar q={q} setQ={setQ} status={status} setStatus={setStatus} />
         </div>
-        <ErrorBanner text={err} />
+        <ErrorBanner text={err ?? clearErr} />
         <RequestTable reqs={reqs} open={open} setOpen={setOpen} />
         {all.length >= limit && (
           <div class="inline pad-wide">

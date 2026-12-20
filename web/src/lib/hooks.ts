@@ -183,3 +183,18 @@ export function useNarrow(): boolean {
   }, []);
   return narrow;
 }
+
+/**
+ * useAttempt runs a change, such as Clear or Reset, and keeps its error for
+ * an ErrorBanner. A failed change never becomes an unhandled error.
+ */
+export function useAttempt(): [string | null, (fn: () => Promise<unknown>) => void] {
+  const [err, setErr] = useState<string | null>(null);
+  const attempt = (fn: () => Promise<unknown>): void => {
+    setErr(null);
+    fn().catch((e: unknown) => {
+      setErr(message(e));
+    });
+  };
+  return [err, attempt];
+}

@@ -4,7 +4,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import { api } from "../lib/api";
+import { api, message } from "../lib/api";
 import { inputValue } from "../lib/hooks";
 import { openSimulation } from "../lib/simDraft";
 import type { Limits } from "../lib/types";
@@ -57,7 +57,7 @@ export function LimitsForm(): JSX.Element {
         setDraft(toDraft(l));
       },
       (e: unknown) => {
-        setMsg({ error: true, text: String(e) });
+        setMsg({ error: true, text: message(e) });
       },
     );
   }, []);
@@ -69,7 +69,7 @@ export function LimitsForm(): JSX.Element {
       setDraft(toDraft(await api<Limits>("/limits", { method: "PUT", body: toLimits(draft) })));
       setMsg({ error: false, text: "Limits applied to new data." });
     } catch (e) {
-      setMsg({ error: true, text: String(e) });
+      setMsg({ error: true, text: message(e) });
     }
   };
   return (
