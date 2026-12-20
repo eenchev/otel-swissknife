@@ -266,18 +266,18 @@ var readTools = []tool{
 	{
 		name: "preview_span_metrics", title: "Preview span metrics", method: http.MethodPost,
 		path: "/traces/spanmetrics",
-		desc: "Preview the RED metrics that the Collector spanmetrics connector derives from captured spans: " +
-			"one row per series (service.name, span.name, span.kind, status.code and extra dimensions) with " +
-			"calls, errors, error rate, p50/p95/p99 from the histogram buckets, the series count and the " +
-			"connector YAML for the settings.",
+		desc: "Preview the metrics that the Collector spanmetrics connector (v0.167) derives from captured " +
+			"spans: one row per series with calls, errors, p50/p95/p99, exemplars; the duration, " +
+			"duration_self_time and events tables; series counts and the connector YAML.",
 		params: []param{
 			{name: argCapture, typ: tString, in: inBody, desc: "The traces capture id; empty means tail-traces."},
 			{name: argSource, typ: tString, in: inBody, enum: sources, desc: "Default memory."},
 			{name: "from", typ: tString, in: inBody, desc: "Only spans captured at or after this RFC 3339 time."},
 			{name: "to", typ: tString, in: inBody, desc: "Only spans captured before this RFC 3339 time."},
 			{name: "settings", typ: tObject, in: inBody, desc: "The connector settings: namespace, dimensions " +
-				"[{name, default}], exclude_dimensions, histogram {type: explicit|exponential, unit: ms|s, buckets " +
-				"(numbers in the unit), max_size}, resource_metrics_key_attributes. Empty is the defaults."},
+				"[{name, default} or {glob}], calls_dimensions, exclude_dimensions, histogram {disable, type: " +
+				"explicit|exponential, unit: ms|s, buckets (in the unit), max_size, dimensions, self_time}, events " +
+				"{enabled, dimensions}, exemplars {enabled, max_per_data_point}, resource_metrics_key_attributes."},
 			{name: argLimit, typ: tInt, in: inBody, desc: "The most series rows (default 200)."},
 		},
 	},

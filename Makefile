@@ -19,7 +19,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
 OTELCOL_VERSION ?= $(shell awk '!/^\#/ && NF { print $$1; exit }' tools/otelcol-versions.txt)
 
-.PHONY: build run test bench conformance openapi cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
+.PHONY: build run test bench conformance spanmetrics-parity openapi cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(APP) $(PKG)
@@ -40,6 +40,11 @@ test:
 conformance:
 	sh tools/get-otelcol.sh $(OTELCOL_VERSION)
 	OSK_OTELCOL=$(CURDIR)/bin/otelcol-$(OTELCOL_VERSION)/otelcol go test -count=1 -run 'TestConformance' -v ./internal/e2e
+
+# Compares the span-metrics preview with the real spanmetrics connector
+# (docs/span-metrics.md). The test is a module of its own.
+spanmetrics-parity:
+	cd internal/spanmetrics/parity && go test -count=1 ./...
 
 # Writes api/openapi.json from the API routes. A test fails when the file
 # is out of date.

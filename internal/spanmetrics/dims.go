@@ -1,0 +1,95 @@
+package spanmetrics
+
+import (
+	"maps"
+	"slices"
+)
+
+// order is the named columns of a table: the default dimensions, then
+// the named dimensions of the base and the extra list.
+func (m *matcher) order(extra dimList) []string {
+	out := slices.Clone(m.defaults)
+	for _, l := range []dimList{m.base, extra} {
+		for _, d := range l.named {
+			out = append(out, d.Name)
+		}
+	}
+	return out
+}
+
+// labels are the dimensions of a span (or of one of its events), in the
+// order of the connector's key.
+func (m *matcher) labels(sp *Span, extra dimList, ev *Event) []label {
+	out := make([]label, 0, len(m.defaults)+4)
+	for _, d := range m.defaults {
+		switch d {
+		case DimService:
+			out = append(out, label{d, str(sp.Resource[DimService])})
+		case DimName:
+			out = append(out, label{d, sp.Name})
+		case DimKind:
+			out = append(out, label{d, spanKind(sp.Kind)})
+		case DimStatus:
+			out = append(out, label{d, statusCode(sp.Status)})
+		case DimInstance:
+			out = append(out, label{d, InstanceID})
+		}
+	}
+	add := func(n, v string) { out = append(out, label{n, v}) }
+	match(m.base, sp, ev, add)
+	match(extra, sp, ev, add)
+	return out
+}
+
+// match finds the values of the dimensions as the connector does: a
+// named dimension looks in the span, then the event, then the resource,
+// then takes its default. Globs match the span attributes by sorted key,
+// then the event and resource attributes that the span does not have.
+func match(d dimList, sp *Span, ev *Event, f func(name, value string)) {
+	var evAttrs map[string]any
+	if ev != nil {
+		evAttrs = ev.Attrs
+	}
+	for _, dim := range d.named {
+		if v, ok := lookup(dim.Name, sp.Attrs, evAttrs, sp.Resource); ok {
+			f(dim.Name, str(v))
+		} else if dim.Default != nil {
+			f(dim.Name, *dim.Default)
+		}
+	}
+	if len(d.globs) == 0 {
+		return
+	}
+	matchGlobs(d, sp.Attrs, nil, f)
+	rest := maps.Clone(sp.Resource)
+	if rest == nil {
+		rest = map[string]any{}
+	}
+	maps.Copy(rest, evAttrs)
+	matchGlobs(d, rest, sp.Attrs, f)
+}
+
+// matchGlobs calls f for each attribute, by sorted key, that a glob
+// matches and that skip does not have.
+func matchGlobs(d dimList, attrs, skip map[string]any, f func(name, value string)) {
+	for _, k := range slices.Sorted(maps.Keys(attrs)) {
+		if _, ok := skip[k]; ok {
+			continue
+		}
+		for _, g := range d.globs {
+			if g.Match(k) {
+				f(k, str(attrs[k]))
+				break
+			}
+		}
+	}
+}
+
+func lookup(name string, attrs ...map[string]any) (any, bool) {
+	for _, m := range attrs {
+		if v, ok := m[name]; ok {
+			return v, true
+		}
+	}
+	return nil, false
+}

@@ -31,6 +31,16 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `get_contract_registry` show the loaded registry. In the UI,
   **Registry rule** adds a registry rule, and the Contracts lens shows
   the registry of the proxy.
+- Span-metrics preview: parity with the Collector spanmetrics connector
+  v0.167.0. New options: glob dimensions, `calls_dimensions`,
+  `histogram.dimensions`, `histogram.disable`, the self-time metric
+  (`histogram.self_time`), the events metric (`events`) and exemplars.
+  The default dimension `collector.instance.id` is new, and spans without
+  `service.name` are dropped, as in the connector. The Span metrics page
+  shows the new options and a table for each metric. `make
+  spanmetrics-parity` compares the preview with the real connector in CI.
+  docs/span-metrics.md lists the options that the preview does not
+  support.
 - New: compare destinations. `POST /api/v1/compare` and the MCP tool
   `compare_destinations` send the same captured items to 2 to 8
   configured destinations, one attempt per request, and compare the

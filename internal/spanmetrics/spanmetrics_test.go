@@ -39,7 +39,7 @@ func TestComputeDefaults(t *testing.T) {
 	if res.CallsMetric != "traces.span.metrics.calls" || res.DurationMetric != "traces.span.metrics.duration" {
 		t.Errorf("names: %s %s", res.CallsMetric, res.DurationMetric)
 	}
-	if strings.Join(res.Dimensions, ",") != "service.name,span.name,span.kind,status.code" {
+	if strings.Join(res.Dimensions, ",") != "service.name,span.name,span.kind,status.code,collector.instance.id" {
 		t.Errorf("dimensions: %v", res.Dimensions)
 	}
 	if res.SeriesCount != 3 || res.TimeSeries != 4 || res.Calls != 4 || res.Errors != 1 || res.Spans != 4 {
@@ -78,14 +78,14 @@ func TestComputeSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.CallsMetric != "spans.calls" || res.Unit != UnitS || len(res.Dimensions) != 5 {
+	if res.CallsMetric != "spans.calls" || res.Unit != UnitS || len(res.Dimensions) != 6 {
 		t.Errorf("result: %+v", res)
 	}
 	if res.SeriesCount != 2 || res.TimeSeries != 2 || !res.Truncated || len(res.Series) != 1 {
 		t.Errorf("series: %+v", res)
 	}
 	top := res.Series[0]
-	if top.Calls != 3 || top.Errors != 1 || *top.Values[3] != "/cart" || top.Values[4] != nil {
+	if top.Calls != 3 || top.Errors != 1 || *top.Values[4] != "/cart" || top.Values[5] != nil {
 		t.Errorf("top: %+v %v", top, top.Values)
 	}
 	if fmt.Sprint(top.BucketCounts) != "[1 1 1]" || top.P50 != 0.01+0.99*0.5 {
@@ -176,14 +176,15 @@ func TestValuesAndWarnings(t *testing.T) {
 	for i := range 1100 {
 		many = append(many, Span{
 			Name: "op " + strconv.Itoa(i), Attrs: map[string]any{"user": strconv.Itoa(i)},
-			Resource: map[string]any{},
+			Resource: map[string]any{"service.name": ""},
 		})
 	}
+	many = append(many, Span{Name: "no service"})
 	res, err := Compute(many, Settings{Dimensions: []Dimension{{Name: "user"}}}, MaxLimit+1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Warnings) != 3 || *res.Series[0].Values[0] != "" || *res.Series[0].Values[2] != "SPAN_KIND_UNSPECIFIED" {
+	if len(res.Warnings) != 4 || res.Skipped != 1 || *res.Series[0].Values[0] != "" || *res.Series[0].Values[2] != "SPAN_KIND_UNSPECIFIED" {
 		t.Errorf("warnings: %v %v", res.Warnings, res.Series[0].Values)
 	}
 }

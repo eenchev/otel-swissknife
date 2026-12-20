@@ -16,9 +16,16 @@ import type {
   SpanMetricsSettings,
 } from "../lib/spanMetricsTypes";
 import { toWindow, useCaptures, WindowPicker, type WindowForm } from "./captureDiff";
+import { DimensionFields, MetricOptions, Result } from "./spanMetricsParts";
 import { Select } from "../components/select";
 
-export const DEFAULT_DIMENSIONS = ["service.name", "span.name", "span.kind", "status.code"];
+export const DEFAULT_DIMENSIONS = [
+  "service.name",
+  "span.name",
+  "span.kind",
+  "status.code",
+  "collector.instance.id",
+];
 
 export interface SettingsForm {
   namespace: string;
@@ -29,9 +36,17 @@ export interface SettingsForm {
   dimensions: string;
   exclude: string[];
   resourceKeys: string;
+  callsDimensions: string;
+  histogramDimensions: string;
+  histogramOff: boolean;
+  selfTime: boolean;
+  events: boolean;
+  eventDimensions: string;
+  exemplars: boolean;
+  exemplarsMax: string;
 }
 
-const EMPTY_FORM: SettingsForm = {
+export const EMPTY_FORM: SettingsForm = {
   namespace: "",
   type: "explicit",
   unit: "ms",
@@ -40,11 +55,23 @@ const EMPTY_FORM: SettingsForm = {
   dimensions: "",
   exclude: [],
   resourceKeys: "",
+  callsDimensions: "",
+  histogramDimensions: "",
+  histogramOff: false,
+  selfTime: false,
+  events: false,
+  eventDimensions: "",
+  exemplars: false,
+  exemplarsMax: "",
 };
 
-// parseDimensions reads one dimension per line: "name" or "name=default".
+// parseDimensions reads one dimension per line: "name", "name=default",
+// or a glob such as "k8s.*.name" (a line with *, ?, [ or {).
 export function parseDimensions(text: string): SpanMetricsDimension[] {
   return splitList(text, "\n").map((line) => {
+    if (/[*?[{]/.test(line)) {
+      return { glob: line };
+    }
     const i = line.indexOf("=");
     if (i < 0) {
       return { name: line };
@@ -57,12 +84,19 @@ export function parseDimensions(text: string): SpanMetricsDimension[] {
 export function toSettings(f: SettingsForm): SpanMetricsSettings {
   const buckets = splitList(f.buckets, ",").map(Number);
   const maxSize = Number(f.maxSize);
+  const max = f.exemplarsMax.trim() === "" ? undefined : Number(f.exemplarsMax);
   return {
     namespace: f.namespace.trim() === "" ? undefined : f.namespace.trim(),
     dimensions: parseDimensions(f.dimensions),
+    calls_dimensions: parseDimensions(f.callsDimensions),
+    events: { enabled: f.events, dimensions: parseDimensions(f.eventDimensions) },
+    exemplars: { enabled: f.exemplars, max_per_data_point: f.exemplars ? max : undefined },
     exclude_dimensions: f.exclude,
     resource_metrics_key_attributes: splitList(f.resourceKeys, ","),
     histogram: {
+      disable: f.histogramOff,
+      self_time: f.selfTime,
+      dimensions: parseDimensions(f.histogramDimensions),
       type: f.type,
       unit: f.unit,
       buckets: f.type === "explicit" && buckets.length > 0 ? buckets : undefined,
@@ -72,7 +106,7 @@ export function toSettings(f: SettingsForm): SpanMetricsSettings {
 }
 
 // bucketText lists the non-empty buckets of a series.
-export function bucketText(res: SpanMetricsResult, s: SpanMetricsSeries): string {
+export function bucketText(res: { bounds?: number[] }, s: SpanMetricsSeries): string {
   const e = s.exponential;
   if (e) {
     return `scale ${String(e.scale)} · ${String(e.counts?.length ?? 0)} buckets · zero ${String(e.zero_count)}`;
@@ -208,95 +242,9 @@ function SettingsFields(props: {
           ))}
         </div>
       </div>
-      <label class="field">
-        Extra dimensions: one per line, name or name=default
-        <textarea
-          aria-label="Extra dimensions"
-          rows={3}
-          value={f.dimensions}
-          placeholder={"http.route\ndeployment.environment=unknown"}
-          onInput={(e) => {
-            set({ dimensions: inputValue(e) });
-          }}
-        />
-      </label>
+      <DimensionFields f={f} set={set} />
+      <MetricOptions f={f} set={set} />
     </div>
-  );
-}
-
-function SeriesTable({ res }: { res: SpanMetricsResult }): JSX.Element {
-  const u = res.unit;
-  return (
-    <div class="card flush">
-      <div class="head">
-        <h2>
-          {fmtNum(res.series_count)} series · {fmtNum(res.time_series)} time series per metric
-        </h2>
-      </div>
-      {res.series.length === 0 ? (
-        <div class="empty">No spans in this capture or time window.</div>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              {res.dimensions.map((d) => (
-                <th key={d}>{d}</th>
-              ))}
-              <th class="num">Calls</th>
-              <th class="num">Errors</th>
-              <th class="num">Error rate</th>
-              <th class="num">p50 ({u})</th>
-              <th class="num">p95 ({u})</th>
-              <th class="num">p99 ({u})</th>
-              <th>Buckets</th>
-            </tr>
-          </thead>
-          <tbody>
-            {res.series.map((s) => (
-              <tr key={JSON.stringify(s.values)}>
-                {s.values.map((v, i) => (
-                  <td key={res.dimensions[i]} class="mono trunc" title={v ?? "not set"}>
-                    {v ?? "–"}
-                  </td>
-                ))}
-                <td class="num">{fmtNum(s.calls)}</td>
-                <td class="num">{fmtNum(s.errors)}</td>
-                <td class="num">{(s.error_rate * 100).toFixed(1)}%</td>
-                <td class="num">{fmtNum(s.p50)}</td>
-                <td class="num">{fmtNum(s.p95)}</td>
-                <td class="num">{fmtNum(s.p99)}</td>
-                <td class="small">{bucketText(res, s)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
-  );
-}
-
-function Result({ res }: { res: SpanMetricsResult }): JSX.Element {
-  return (
-    <>
-      <div class="hint">
-        {fmtNum(res.spans)} spans · {fmtNum(res.calls)} calls · {fmtNum(res.errors)} errors ·
-        metrics <span class="mono">{res.calls_metric}</span> and{" "}
-        <span class="mono">{res.duration_metric}</span> ({res.histogram_type}, {res.unit})
-        {res.truncated && ` · Only the first ${String(res.series.length)} series are shown.`}
-      </div>
-      {(res.warnings ?? []).map((w) => (
-        <div class="banner" key={w}>
-          {w}
-        </div>
-      ))}
-      <SeriesTable res={res} />
-      <div class="card">
-        <div class="head">
-          <h2>Connector config</h2>
-        </div>
-        <pre class="json">{res.yaml}</pre>
-      </div>
-    </>
   );
 }
 
@@ -329,8 +277,8 @@ export function SpanMetrics(): JSX.Element {
           <h2>
             Span metrics preview
             <Help doc="span-metrics.md">
-              See the calls, errors and durations that the Collector spanmetrics connector makes
-              from these spans. Any time uses all spans of the capture.
+              See the calls, durations, self time and events that the Collector spanmetrics
+              connector (v0.167) makes from these spans. Any time uses all spans of the capture.
             </Help>
           </h2>
         </div>
