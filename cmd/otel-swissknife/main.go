@@ -25,6 +25,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/contract"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/lint"
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -62,6 +63,8 @@ func main() {
 type flags struct {
 	config, grpcListen, httpListen, arrowListen, uiListen, mode string
 	dataDir, logLevel, logFormat, metricsPath, opampListen      string
+	otelcolValidate                                             string
+	otelcolTimeout                                              time.Duration
 	version                                                     bool
 	arrowMaxStreams                                             int
 	forwards                                                    multiFlag
@@ -84,6 +87,10 @@ func parseFlags() *flags {
 	flag.StringVar(&f.logLevel, "log-level", "", "own log level: debug, info, warn or error (default info)")
 	flag.StringVar(&f.logFormat, "log-format", "", "own log format: text or json (default text)")
 	flag.StringVar(&f.metricsPath, "metrics-path", "", "path of the Prometheus endpoint on the UI port (default /metrics)")
+	flag.StringVar(&f.otelcolValidate, "otelcol-validate", "",
+		"path of a Collector binary, such as otelcol-contrib: the Collector lint can also run its validate command")
+	flag.DurationVar(&f.otelcolTimeout, "otelcol-validate-timeout", 15*time.Second,
+		"time limit of one otelcol validate run")
 	flag.BoolVar(&f.version, "version", false, "print the version and exit")
 	flag.Var(&f.forwards, "forward",
 		"destination, repeatable: grpc://host:4317, grpcs://host:4317, http://host:4318, https://host/path or blackhole")
@@ -153,7 +160,7 @@ func run() error {
 	defer stopLogs()
 	slog.SetDefault(logger)
 
-	a, err := start(cfg, f.config)
+	a, err := start(cfg, f.config, validator(f))
 	if err != nil {
 		return err
 	}
@@ -162,6 +169,15 @@ func run() error {
 	a.serve(ctx, cfg)
 	a.shutdown()
 	return nil
+}
+
+// validator is the otelcol validate runner of the flags; nil when off.
+// Only a flag sets the binary: the config file can change from the UI.
+func validator(f *flags) *lint.Validator {
+	if f.otelcolValidate == "" {
+		return nil
+	}
+	return &lint.Validator{Binary: f.otelcolValidate, Timeout: f.otelcolTimeout}
 }
 
 // app is the running proxy.
@@ -201,7 +217,7 @@ func startCaptures(cfg *config.Config) (*capture.Manager, error) {
 	return caps, nil
 }
 
-func start(cfg *config.Config, configPath string) (*app, error) {
+func start(cfg *config.Config, configPath string, val *lint.Validator) (*app, error) {
 	caps, err := startCaptures(cfg)
 	if err != nil {
 		return nil, err
@@ -236,7 +252,7 @@ func start(cfg *config.Config, configPath string) (*app, error) {
 	if err := a.recv.ApplyKafka(cfg.Receivers.Kafka); err != nil {
 		return nil, err
 	}
-	if err := a.startUI(cfg, configPath); err != nil {
+	if err := a.startUI(cfg, configPath, val); err != nil {
 		return nil, err
 	}
 	if len(cfg.Destinations) == 0 {
@@ -266,7 +282,7 @@ func (a *app) startOpAMP(c config.OpAMP) error {
 	return nil
 }
 
-func (a *app) startUI(cfg *config.Config, configPath string) error {
+func (a *app) startUI(cfg *config.Config, configPath string, val *lint.Validator) error {
 	if err := a.startOpAMP(cfg.OpAMP); err != nil {
 		return err
 	}
@@ -277,8 +293,8 @@ func (a *app) startUI(cfg *config.Config, configPath string) error {
 		return err
 	}
 	srv := &api.Server{
-		Registry: reg,
-		P:        a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
+		Registry: reg, Validator: val,
+		P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
 		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
 		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp,
 		File: file, ReloadEndpoint: cfg.File.Reload, SelfMetrics: selftel.NewGroups(cfg.SelfMetrics),

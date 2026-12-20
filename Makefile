@@ -40,6 +40,7 @@ test:
 conformance:
 	sh tools/get-otelcol.sh $(OTELCOL_VERSION)
 	OSK_OTELCOL=$(CURDIR)/bin/otelcol-$(OTELCOL_VERSION)/otelcol go test -count=1 -run 'TestConformance' -v ./internal/e2e
+	OSK_OTELCOL=$(CURDIR)/bin/otelcol-$(OTELCOL_VERSION)/otelcol go test -count=1 -run 'TestValidateRealCollector' -v ./internal/lint
 
 # Compares the span-metrics preview with the real spanmetrics connector
 # (docs/span-metrics.md). The test is a module of its own.

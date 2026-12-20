@@ -10,6 +10,12 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
+- Collector lint: start the proxy with `--otelcol-validate PATH` of a real
+  Collector binary, and `POST /api/v1/lint/collector` with
+  `"validate": true` (MCP `lint_collector_config` `validate`) also runs
+  `otelcol validate`. It finds unknown keys and bad values in all
+  components, at their lines. Env refs stay text and the Collector gets an
+  empty environment. See docs/collector-lint.md.
 - Contracts in CI: `otel-swissknife contract run -contract c.yaml -- make
   test` starts an OTLP receiver (HTTP or gRPC), points
   `OTEL_EXPORTER_OTLP_ENDPOINT` of the command to it, and checks all
