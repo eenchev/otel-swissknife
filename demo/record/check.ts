@@ -48,7 +48,7 @@ async function addBannerText(res: Response, ua: string): Promise<Response> {
 export function routes(): string[] {
   const out = [
     "#/overview",
-    "#/composer?signal=traces",
+    ...["traces", "metrics", "logs", "profiles"].map((s) => `#/composer?signal=${s}`),
     "#/composer?signal=traces&mode=replay",
     "#/collector",
     "#/agents",
@@ -59,7 +59,7 @@ export function routes(): string[] {
   for (const st of ["receivers", "transforms", "sampling", "destinations", "simulate"]) {
     out.push(`#/pipeline?stage=${st}`);
   }
-  const lenses = ["checks", "clock", "duplicates", "pii", "contracts", "diff", "backends"];
+  const lenses = ["checks", "clock", "duplicates", "pii", "arrow", "contracts", "diff", "backends"];
   for (const s of ["traces", "metrics", "logs", "profiles"]) {
     out.push(`#/${s}?tab=captures`, `#/${s}?tab=requests`, `#/${s}?tab=breakdown`);
     out.push(...lenses.map((l) => `#/${s}?tab=insights&lens=${l}`));

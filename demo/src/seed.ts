@@ -11,6 +11,12 @@ const int = (key: string, value: number) => ({ key, value: { intValue: String(va
 
 const TRACE = "5b8efff798038103d269b633813fc60c";
 
+// A long SQL text, for the backend-limits check.
+const QUERY =
+  "SELECT o.id, o.status, o.total, o.currency, o.created_at, c.id, c.tier, c.country, i.sku, i.quantity, i.price " +
+  "FROM orders o JOIN customers c ON c.id = o.customer_id JOIN order_items i ON i.order_id = o.id " +
+  "WHERE o.created_at > now() - interval '1 day' AND o.status IN ('new', 'paid', 'shipped') ORDER BY o.created_at DESC";
+
 function resource(service: string, version: string) {
   return {
     attributes: [
@@ -91,7 +97,13 @@ const traces = {
         kind: 3,
         start: 10,
         end: 42,
-        attrs: [str("db.system.name", "postgresql"), str("db.operation.name", "SELECT"), str("db.collection.name", "orders")],
+        attrs: [
+          str("db.system.name", "postgresql"),
+          str("db.operation.name", "SELECT"),
+          str("db.collection.name", "orders"),
+          // Longer than max_attribute_value_length of demo/config.yaml (Insights > Checks).
+          str("db.query.text", QUERY),
+        ],
       }),
     ]),
     scopeSpans("payment", "0.12.3", [
@@ -111,7 +123,15 @@ const traces = {
         kind: 3,
         start: 60,
         end: 150,
-        attrs: [str("http.request.method", "POST"), str("server.address", "pay.example.invalid"), int("http.response.status_code", 502)],
+        attrs: [
+          str("http.request.method", "POST"),
+          str("server.address", "pay.example.invalid"),
+          int("http.response.status_code", 502),
+          // An old semantic-convention name (Insights > Checks) and a
+          // made-up e-mail address (Insights > PII).
+          str("http.method", "POST"),
+          str("app.customer.email", "jane.doe@example.com"),
+        ],
         error: "upstream returned 502",
       }),
     ]),
@@ -140,12 +160,17 @@ function log(service: string, severity: [number, string], body: string, spanId: 
   };
 }
 
+// The logs also show three detectors of Insights: the same log record two
+// times (Duplicates), a log of a batch job more than 5 minutes late (Clock
+// skew, max_delay of demo/config.yaml) and a made-up test card number (PII).
 const logs = {
   resourceLogs: [
     log("frontend", [9, "INFO"], "checkout started", "eee19b7ec3c1b174", 1),
+    log("frontend", [9, "INFO"], "checkout started", "eee19b7ec3c1b174", 1),
+    log("batch-importer", [9, "INFO"], "nightly import finished: 1200 rows", "eee19b7ec3c1b174", -400_000),
     log("checkout", [9, "INFO"], '{"msg":"order 4711 saved","order_id":4711}', "aaa19b7ec3c1b101", 40),
     log("payment", [13, "WARN"], "retrying charge, attempt 2", "bbb19b7ec3c1b201", 100),
-    log("payment", [17, "ERROR"], "charge failed: upstream returned 502", "bbb19b7ec3c1b201", 150),
+    log("payment", [17, "ERROR"], "charge failed for card 4111 1111 1111 1111: upstream returned 502", "bbb19b7ec3c1b201", 150),
   ],
 };
 

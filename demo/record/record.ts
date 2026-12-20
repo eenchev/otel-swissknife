@@ -414,7 +414,6 @@ async function main(): Promise<void> {
   const { reqs, files, csp } = await crawl();
   await addTemplates(reqs);
   addMapSignals(reqs);
-  await addCardinality(reqs);
   console.log(`crawled: ${reqs.size} API requests, ${files.size} files`);
   await saveFiles(files);
   // The crawl is part of the warm-up: wait only for the rest of it.
@@ -422,6 +421,9 @@ async function main(): Promise<void> {
   console.log(`warming up ${Math.max(0, Math.round(left / 1000))} s more`);
   await sleep(Math.max(0, left));
   await checkFeed();
+  // After the warm-up: the own metrics of the proxy come each 30 s, and the
+  // Breakdown view lists them too.
+  await addCardinality(reqs);
   const rec = new Recorder();
   const traces = new Set<string>();
   const profiles = new Set<number>();

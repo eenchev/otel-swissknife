@@ -40,6 +40,23 @@ describe("SEED_LOADS", () => {
     expect(SEED_LOADS.find((l) => l.signal === "logs")!.otlp).toContain('"severityText":"ERROR"');
   });
 
+  it("has data for each detector of Insights", () => {
+    const traces = SEED_LOADS.find((l) => l.signal === "traces")!.otlp;
+    expect(traces).toContain('"key":"http.method"'); // an old semantic-convention name
+    expect(traces).toContain("@example.com"); // PII
+    expect(traces).toMatch(/"key":"db.query.text","value":\{"stringValue":"[^"]{257,}"/); // over the limit
+    const body = JSON.parse(SEED_LOADS.find((l) => l.signal === "logs")!.otlp) as {
+      resourceLogs: { scopeLogs: { logRecords: { timeUnixNano: string }[] }[] }[];
+    };
+    const records = body.resourceLogs.map((r) => r.scopeLogs[0]!.logRecords[0]!);
+    const texts = records.map((r) => JSON.stringify(r));
+    expect(new Set(texts).size).toBeLessThan(texts.length); // a duplicate
+    const times = records.map((r) => BigInt(r.timeUnixNano));
+    const newest = times.reduce((a, b) => (a > b ? a : b));
+    expect(times.some((t) => newest - t > 5n * 60n * 1_000_000_000n)).toBe(true); // over max_delay
+    expect(texts.join()).toContain("4111 1111 1111 1111"); // a test card number
+  });
+
   it("has profiles whose stacks point into the dictionary", () => {
     const body = JSON.parse(SEED_LOADS.find((l) => l.signal === "profiles")!.otlp) as {
       dictionary: { stackTable: { locationIndices?: number[] }[]; locationTable: unknown[] };
