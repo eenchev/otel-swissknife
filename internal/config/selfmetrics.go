@@ -32,7 +32,7 @@ var MetricGroups = []MetricGroup{
 	{"destinations", true, false, "Sent, failed and dropped requests and items, retries, queue, latency, " +
 		"batches, health and injected faults of each destination."},
 	{"destination_histograms", false, false, "Latency, payload and batch histograms of each destination. " +
-		"Needs destination_stats.histograms."},
+		"Turns the histograms on at once."},
 	{"transforms", true, false, "Items, dropped items and errors of each transform and filter step."},
 	{"captures", true, false, "Matched and buffered items of each capture."},
 	{"sampling", true, false, "Spans and traces that the head and tail samplers kept or dropped."},

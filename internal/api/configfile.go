@@ -78,6 +78,7 @@ func (s *Server) liveConfig() *config.Config {
 	cfg.ClockSkew = s.P.Clock.Settings()
 	cfg.Duplicates = s.P.Dups.Settings()
 	cfg.SelfMetrics = s.SelfMetrics.Get()
+	cfg.DestinationStats.Histograms = s.histConfig.Load()
 	if smp := s.P.Sampler(); smp != nil {
 		cfg.Sampling = smp.Config()
 	}
@@ -245,9 +246,19 @@ func (s *Server) reload() error {
 		s.P.Clock.SetSettings(cfg.ClockSkew), s.P.Dups.SetSettings(cfg.Duplicates)); err != nil {
 		return badRequest(err)
 	}
+	return s.applyStats(cfg)
+}
+
+// applyStats applies the self-metrics groups and destination_stats of a
+// reloaded config.
+func (s *Server) applyStats(cfg *config.Config) error {
+	s.histConfig.Store(cfg.DestinationStats.Histograms)
 	if s.SelfMetrics != nil {
-		return s.SelfMetrics.Set(cfg.SelfMetrics)
+		if err := s.SelfMetrics.Set(cfg.SelfMetrics); err != nil {
+			return err
+		}
 	}
+	s.syncHistograms()
 	return nil
 }
 
