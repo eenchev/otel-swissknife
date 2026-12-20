@@ -46,8 +46,8 @@ func TestOpenAPIDocument(t *testing.T) {
 			Version string `json:"version"`
 		} `json:"info"`
 		Paths      map[string]map[string]map[string]any `json:"paths"`
-		Servers    []map[string]string `json:"servers"`
-		Security   []map[string]any    `json:"security"`
+		Servers    []map[string]string                  `json:"servers"`
+		Security   []map[string]any                     `json:"security"`
 		Components struct {
 			Schemas         map[string]any `json:"schemas"`
 			SecuritySchemes map[string]any `json:"securitySchemes"`

@@ -94,7 +94,7 @@ func OpenAPI(version string) ([]byte, error) {
 			"title":       "OTEL SwissKnife API",
 			"version":     version,
 			"description": "The REST API of the OTEL SwissKnife UI. Errors have the form {\"error\": \"...\"}.",
-			"license":     map[string]any{"name": "Apache License 2.0", "identifier": "Apache-2.0"},
+			"license":     map[string]any{keyName: "Apache License 2.0", "identifier": "Apache-2.0"},
 		},
 		"servers": []any{map[string]any{"url": "/", "description": "The UI address of the proxy (ui.listen)"}},
 		// ui.auth is optional (docs/ui-auth.md): no auth, basic auth, or the
@@ -252,6 +252,7 @@ func collect(t reflect.Type, base map[reflect.Type]*jsonschema.Schema, named, em
 
 const (
 	mimeJSON   = "application/json"
+	keyName    = "name"
 	keySchema  = "schema"
 	typeString = "string"
 )
@@ -277,10 +278,10 @@ func (b *specBuilder) op(pattern, summary string, query []string) (map[string]an
 	}
 	var params []any
 	for _, m := range pathParam.FindAllStringSubmatch(path, -1) {
-		params = append(params, map[string]any{"name": m[1], "in": "path", "required": true, keySchema: stringParam})
+		params = append(params, map[string]any{keyName: m[1], "in": "path", "required": true, keySchema: stringParam})
 	}
 	for _, q := range query {
-		params = append(params, map[string]any{"name": q, "in": "query", keySchema: stringParam})
+		params = append(params, map[string]any{keyName: q, "in": "query", keySchema: stringParam})
 	}
 	op := map[string]any{"summary": summary, "operationId": operationID(method, path)}
 	if len(params) > 0 {

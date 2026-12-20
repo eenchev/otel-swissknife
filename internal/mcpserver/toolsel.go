@@ -28,7 +28,7 @@ const (
 // API paths of its tools.
 var areaGroups = map[string][]string{
 	"stats":      {"stats", "requests", "meta", "readyz"},
-	"capture":    {"captures", "traces", "profiles"},
+	"capture":    {"captures", "traces", "profiles", "storage"},
 	"pipeline":   {"receivers", "destinations", "map"},
 	"analysis":   {"cardinality", "checks", "contracts", "clockskew", "duplicates", "arrow", "pii"},
 	"processing": {"processors", "sampling", "limits", "pipeline"},

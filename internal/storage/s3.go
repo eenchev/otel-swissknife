@@ -64,7 +64,7 @@ func OpenS3(cfg S3Config) (*Segments, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newSegments(&s3Blobs{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + "captures/"}), nil
+	return newSegments(&s3Blobs{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + "captures/"}, TypeS3), nil
 }
 
 func (s *s3Blobs) put(key string, data []byte) error {

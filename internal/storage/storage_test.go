@@ -70,6 +70,7 @@ func contract(t *testing.T, st Store) {
 	if fmt.Sprint(seqs(got["a"])) != "[6 5 3 2]" || fmt.Sprint(seqs(got["b"])) != "[4]" {
 		t.Fatalf("loaded %v", got)
 	}
+	checkStats(t, st)
 	a := got["a"]
 	var meta map[string]any
 	if err := json.Unmarshal(a.Meta, &meta); err != nil || meta["stored"] != 3.0 || meta["records"] != nil {
@@ -232,5 +233,22 @@ func TestReadCap(t *testing.T) {
 	}
 	if _, err := readCapped(strings.NewReader("123456"), -1, 5); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("unknown size: %v", err)
+	}
+}
+
+// checkStats: a holds 6 5 3 2 (segments can keep expired items), b holds 4.
+func checkStats(t *testing.T, st Store) {
+	t.Helper()
+	s, err := st.Stats()
+	if err != nil || len(s.Captures) != 2 || s.Type == "" {
+		t.Fatalf("stats %+v %v", s, err)
+	}
+	a, b := s.Captures[0], s.Captures[1]
+	six := capture("a", 6).Items[0].Time
+	if a.ID != "a" || a.Items < 4 || a.Bytes <= 0 || !a.To.Equal(six) || a.From.After(six) {
+		t.Errorf("stats a %+v", a)
+	}
+	if b.ID != "b" || b.Items != 1 || !b.From.Equal(b.To) {
+		t.Errorf("stats b %+v", b)
 	}
 }

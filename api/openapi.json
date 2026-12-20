@@ -6443,6 +6443,69 @@
         ],
         "additionalProperties": false
       },
+      "storage.CaptureStats": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "segments": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "legacy": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "items",
+          "bytes"
+        ],
+        "additionalProperties": false
+      },
+      "storage.Stats": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "encrypted": {
+            "type": "boolean"
+          },
+          "captures": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/storage.CaptureStats"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "encrypted",
+          "captures"
+        ],
+        "additionalProperties": false
+      },
       "transform.StepStatus": {
         "type": "object",
         "properties": {
@@ -11111,6 +11174,44 @@
           }
         },
         "summary": "Set the stats of one signal to zero"
+      }
+    },
+    "/api/v1/storage": {
+      "get": {
+        "operationId": "getStorage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/storage.Stats"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Show what the capture store holds and each stored capture"
       }
     },
     "/api/v1/traces/spanmetrics": {
