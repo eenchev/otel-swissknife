@@ -62,13 +62,7 @@ Collector A uses its OTLP exporter to send to the proxy. The proxy forwards to C
 
 Each case sends traces, metrics and logs. A separate case sends profiles, with the `service.profilesSupport` feature gate on both Collectors.
 
-The tests use the core distribution (`otelcol`). [`tools/otelcol-versions.txt`](../tools/otelcol-versions.txt) lists the versions and the SHA-256 of each archive. The current list:
-
-| Version | Traces, metrics, logs | Profiles |
-|---|---|---|
-| 0.167.0 | yes | yes |
-| 0.162.0 | yes | yes |
-| 0.157.0 | yes | yes |
+The tests use the core distribution (`otelcol`). [`tools/otelcol-versions.txt`](../tools/otelcol-versions.txt) lists the versions and the SHA-256 of each archive: the newest release, and the releases 5 and 10 minor versions before it. The [`otelcol-update`](collector-compatibility.md#update-policy) workflow updates the list when a new Collector release comes out. Each version runs all cases: traces, metrics, logs and profiles.
 
 Older builds call the exporters `otlp` and `otlphttp`. The test reads the names from `otelcol components`, thus it works with both names.
 

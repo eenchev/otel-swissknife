@@ -17,6 +17,10 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   TypeScript 7 yet.
 - GitHub Actions: golangci-lint-action 10.0.0, setup-oras 2.0.5.
   Dependabot now also updates the npm packages of demo/.
+- New Collector releases: the daily `otelcol-update` workflow adds each
+  new release to the conformance versions, the compatibility catalog and
+  the field schema. It merges its pull request when CI passes
+  ([Collector compatibility](docs/collector-compatibility.md#update-policy)).
 
 ### Fixed
 

@@ -1,0 +1,120 @@
+# Daily check for a new Collector release (docs/collector-compatibility.md).
+# `make otelcol-update` (tools/otelcolupdate) adds a new release to
+# tools/otelcol-versions.txt, the compatibility catalog and the field schema.
+#
+# With a change, the workflow first runs the lint and catalog tests and the
+# conformance suite against the new Collector. Then it opens or updates the
+# deps/otelcol pull request, runs the full CI on it (the conformance job
+# tests each version of tools/otelcol-versions.txt) and merges it when CI
+# passes. No person needs to act. When a check fails, the pull request stays
+# open for a person.
+#
+# A pull request opened or merged with GITHUB_TOKEN starts no workflow by
+# itself, thus the workflow dispatches ci.yml on the branch, and after the
+# merge on main (the release gate tools/ci-passed.py counts that run).
+#
+# 06:00 UTC is 08:00 in Sofia in winter, 09:00 in summer.
+name: otelcol-update
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: otelcol-update
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write # push deps/otelcol and merge its pull request
+      pull-requests: write # open or update the pull request
+      actions: write # dispatch ci.yml
+    env:
+      BRANCH: deps/otelcol
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-go
+        with:
+          cache: test
+          save: 'false'
+
+      - name: Find new Collector releases
+        run: make otelcol-update
+
+      - name: Record whether anything moved
+        id: changes
+        run: |
+          if git diff --quiet; then
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+            echo "newest=$(awk '!/^#/ && NF { print $1; exit }' tools/otelcol-versions.txt)" >> "$GITHUB_OUTPUT"
+            git --no-pager diff --stat
+          fi
+
+      - name: Test the lint and the catalog tools
+        if: steps.changes.outputs.updated == 'true'
+        run: go test -count=1 ./internal/lint/... ./tools/...
+      - name: Run the conformance suite against the new Collector
+        if: steps.changes.outputs.updated == 'true'
+        run: make conformance OTELCOL_VERSION=${{ steps.changes.outputs.newest }}
+
+      - name: Write the pull request body
+        if: steps.changes.outputs.updated == 'true'
+        env:
+          NEWEST: ${{ steps.changes.outputs.newest }}
+        run: |
+          {
+            echo "Adds Collector $NEWEST, found by the scheduled \`otelcol-update\` workflow (\`make otelcol-update\`)."
+            echo
+            echo "- Conformance versions (\`tools/otelcol-versions.txt\`): $(awk '!/^#/ && NF { printf "%s ", $1 }' tools/otelcol-versions.txt)"
+            echo "- Catalog window: $(jq -r '.versions | join(" ")' internal/lint/catalog/otelcol.json)"
+            echo "- Field schema: $(jq -r .version internal/lint/catalog/schema/schema.json)"
+            echo
+            echo "The lint tests and the conformance suite against $NEWEST passed before this pull request was opened. The workflow merges it when CI passes."
+            echo
+            echo "A person still adds the removed or deprecated config keys of the release to \`internal/lint/catalog/changes.yaml\` (read the release notes)."
+          } > "$RUNNER_TEMP/body.md"
+
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        id: pr
+        if: steps.changes.outputs.updated == 'true'
+        with:
+          branch: ${{ env.BRANCH }}
+          base: main
+          title: 'deps: add Collector ${{ steps.changes.outputs.newest }}'
+          body-path: ${{ runner.temp }}/body.md
+          commit-message: 'deps: add Collector ${{ steps.changes.outputs.newest }}'
+          labels: |
+            dependencies
+          delete-branch: true
+
+      - name: Run CI on the pull request and merge it when CI passes
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ steps.pr.outputs.pull-request-number }}
+          SHA: ${{ steps.pr.outputs.pull-request-head-sha }}
+        run: |
+          set -eu
+          gh workflow run ci.yml --ref "$BRANCH"
+          id=""
+          for _ in $(seq 1 30); do
+            id="$(gh run list --workflow ci.yml --branch "$BRANCH" --event workflow_dispatch --commit "$SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+            [ -n "$id" ] && break
+            sleep 10
+          done
+          if [ -z "$id" ]; then
+            echo "CI did not start on $BRANCH" >&2
+            exit 1
+          fi
+          gh run watch "$id" --exit-status --interval 30 > /dev/null
+          gh api -X PUT "repos/$GH_REPO/pulls/$NUMBER/merge" -f merge_method=squash -f sha="$SHA"
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH"
+          gh workflow run ci.yml --ref main

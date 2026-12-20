@@ -2,8 +2,9 @@
 // (internal/lint/catalog) from the `otelcol components` output of each
 // release. See docs/collector-compatibility.md.
 //
-//	go run ./tools/catalog -in DIR -out internal/lint/catalog
+//	go run ./tools/catalog -in DIR -out internal/lint/catalog [-versions "V1 V2 ..."]
 //
+// With -versions, the catalog has only these versions of DIR.
 // DIR holds one file DISTRIBUTION-VERSION.yaml per release, for example
 // otelcol-contrib-0.167.0.yaml.
 package main
@@ -61,8 +62,9 @@ func (c components) kinds() map[string][]component {
 func main() {
 	in := flag.String("in", "", "directory of DISTRIBUTION-VERSION.yaml files")
 	out := flag.String("out", "internal/lint/catalog", "output directory")
+	versions := flag.String("versions", "", "space-separated versions to take from DIR (default: all)")
 	flag.Parse()
-	cats, err := build(*in)
+	cats, err := build(*in, strings.Fields(*versions))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -79,7 +81,8 @@ func main() {
 	}
 }
 
-func build(dir string) (map[string]*catalog, error) {
+// build reads the files of dir. A non-empty keep limits the versions.
+func build(dir string, keep []string) (map[string]*catalog, error) {
 	files, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -87,7 +90,7 @@ func build(dir string) (map[string]*catalog, error) {
 	cats := map[string]*catalog{}
 	for _, f := range files {
 		m := fileName.FindStringSubmatch(f.Name())
-		if m == nil {
+		if len(m) < 3 || (len(keep) > 0 && !slices.Contains(keep, m[2])) {
 			continue
 		}
 		var c components

@@ -15,7 +15,7 @@ CI (`.github/workflows/ci.yml`) runs for each push to `main` and for each pull r
 
 A release publishes nothing if CI did not pass on the commit of the tag. Each release workflow starts with a `preflight` job. This job examines the format of the tag and runs `tools/ci-passed.py`. The script reads the `ci.yml` runs of that commit through the GitHub API. CI passed when these two conditions are true:
 
-- The newest completed run that a push of the commit to `main` started has the result `success`.
+- The newest completed run on `main` for the commit has the result `success`. A push of the commit or a manual run (`workflow_dispatch`) on `main` starts such a run. A merge by a workflow, such as [`otelcol-update`](collector-compatibility.md#update-policy), starts no push run, thus that workflow starts CI on `main` after the merge.
 - Its step *Run the tests* ran.
 
 Pull request runs are not included, because they tested a merge, not the commit. Thus a tag must refer to a commit on `main`.

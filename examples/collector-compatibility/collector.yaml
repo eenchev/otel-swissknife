@@ -1,5 +1,5 @@
 # A Collector config to check for a release. It uses a contrib processor,
-# an old exporter name and a removed option. Check it for otelcol 0.167.0:
+# an old exporter name and a removed option. Check it for the newest otelcol:
 #   sh check.sh
 receivers:
   otlp:

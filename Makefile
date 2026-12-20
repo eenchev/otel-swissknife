@@ -19,7 +19,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
 OTELCOL_VERSION ?= $(shell awk '!/^\#/ && NF { print $$1; exit }' tools/otelcol-versions.txt)
 
-.PHONY: build run test bench conformance spanmetrics-parity semconv-latest openapi api-types openapi-lint catalog schema cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
+.PHONY: build run test bench conformance spanmetrics-parity semconv-latest openapi api-types openapi-lint catalog otelcol-update schema cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 # The binary with the UI: web-build first (needs Node).
 build: web-build
@@ -72,7 +72,20 @@ api-types:
 CATALOG_DIR ?= bin/catalog
 catalog:
 	sh tools/catalog/fetch.sh $(CATALOG_DIR) $(CATALOG_VERSIONS)
-	go run ./tools/catalog -in $(CATALOG_DIR) -out internal/lint/catalog
+	go run ./tools/catalog -in $(CATALOG_DIR) -out internal/lint/catalog -versions "$(CATALOG_VERSIONS)"
+
+# Adds a new Collector release (docs/collector-compatibility.md): updates
+# tools/otelcol-versions.txt and, when the window moved, the catalog and the
+# field schema. The otelcol-update workflow runs it each day. NEWEST takes no
+# release after that version.
+otelcol-update:
+	@win=$$(go run ./tools/otelcolupdate $(if $(NEWEST),-newest $(NEWEST))) || exit 1; \
+	if [ -n "$$win" ]; then \
+		echo "catalog window: $$win"; \
+		$(MAKE) catalog CATALOG_VERSIONS="$$win" && $(MAKE) schema; \
+	else \
+		echo "the catalog has the newest Collector releases"; \
+	fi
 
 # Writes the Collector field schemas (internal/lint/catalog/schema) from the
 # config.schema.yaml files of the OTELCOL_VERSION sources. See
