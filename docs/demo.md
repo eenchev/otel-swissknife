@@ -40,7 +40,11 @@ The demo is a recording of the newest stable release. It has no backend.
    signal. The rate of the runs follows a wave with bursts, thus the charts
    move. The waves repeat each 60 seconds, the length of the demo loop. The
    data comes in while the recorder clicks through the UI. Then it waits
-   until 60 seconds of data are there.
+   until 60 seconds of data are there. The data has findings for each
+   detector of **Insights**: an old semantic-convention name, an attribute
+   over the backend limit of `demo/config.yaml`, a made-up e-mail address
+   and test card number (PII), a log record sent two times (Duplicates) and
+   a log of a batch job more than 5 minutes late (Clock skew).
 4. The recorder opens the UI in a headless browser (in CI, the Chrome of
    the runner, so there is no browser download). It opens all pages at the
    same time, each in its own tab. On each page it opens each tab, and
@@ -53,7 +57,9 @@ The demo is a recording of the newest stable release. It has no backend.
    2 seconds (a frame). It sends all requests of a frame at the same time. It also gets each trace that the lists show,
    the flame graph of each profile that the lists show (the
    **Flame graph** tab of the item detail), and the detail of each OpAMP
-   agent. Before the first frame, it makes sure that the agents are
+   agent. After the wait, it adds the detail of each metric of the
+   **Breakdown** view, also the own metrics of the proxy, which come each
+   30 seconds. Before the first frame, it makes sure that the agents are
    connected and that Kafka data comes in. If not, the recording fails.
    It replaces the times in the answers with tokens relative to the
    recording time (`demo/src/snapshot.ts`).
