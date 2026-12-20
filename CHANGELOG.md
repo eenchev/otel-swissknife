@@ -20,6 +20,23 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   click never seems to do nothing. The demo also shows the Weaver
   registry, the own metrics over OTLP and a capture of JSON log bodies.
 
+### New
+
+- Chart: `jaeger.enabled` opens the Jaeger agent UDP receivers (6831
+  compact, 6832 binary) on the pod and the Service, and writes their listen
+  addresses into the config.
+- Chart: `initContainers`, for example to put a Collector binary in a volume
+  for `--otelcol-validate`.
+- Chart: the install notes show the OTel Arrow, Jaeger, OpAMP and MCP
+  addresses when they are on. The chart README tells how to use the newer
+  features (protocol bridges, Kafka, capture storage, contract registries,
+  Collector validate, config reload) in Kubernetes.
+
+### Fixed
+
+- The warning for an open Jaeger agent UDP receiver no longer tells you to
+  set tokens or TLS, which UDP receivers cannot have.
+
 ## chart 0.1.5
 
 ### What changed for you

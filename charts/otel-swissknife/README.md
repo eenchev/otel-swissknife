@@ -40,11 +40,13 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | `inlineFiles.files` | `{}` | Files with their contents in the values (file name to contents). The chart writes them to a Secret and mounts them. |
 | `inlineFiles.mountPath` | `/secrets/files` | The directory of the inline files. |
 | `extraVolumes`, `extraVolumeMounts` | `[]` | More volumes and their mounts, as Kubernetes objects, for other volume types. |
+| `initContainers` | `[]` | Init containers, as Kubernetes objects. |
 | `image.repository` | `ghcr.io/eenchev/otel-swissknife` | |
 | `image.tag` | chart `appVersion` | Empty: the release that this chart version was tested with, never `latest`. Set it to run another release. |
 | `image.digest` | `""` | Sets an exact image. It has priority over `tag`. |
-| `ports.*` | `4317`, `4318`, `8080` | Container listen ports for OTLP gRPC, OTLP HTTP and the UI. |
+| `ports.*` | `4317`, `4318`, `4319`, `8080`, `4320`, `6831`, `6832` | Container listen ports for OTLP gRPC, OTLP HTTP, OTel Arrow, the UI, OpAMP and the two Jaeger agent UDP receivers. |
 | `arrow.enabled` | `false` | Opens the [OTel Arrow](../../docs/arrow.md) receiver on `ports.arrow` and `service.arrowPort` (`4319`). |
+| `jaeger.enabled` | `false` | Opens the Jaeger agent UDP receivers ([protocol bridges](../../docs/protocol-bridges.md)) on `ports.jaegerCompact` (6831) and `ports.jaegerBinary` (6832), with the UDP Service ports `service.jaegerCompactPort` and `service.jaegerBinaryPort`. The chart writes the listen addresses into `config.receivers`. With `existingConfigMap`, set them in your ConfigMap. |
 | `arrow.maxStreams` | `32` | The limit of open Arrow streams (`-1`: no limit). Each stream can use up to 70 MiB of memory. |
 | `service.*` | `ClusterIP`, same ports | |
 | `ingress.*` | disabled | Makes the UI available. Put authentication in front of it, because captures can contain sensitive data. Also set `config.ui.allowed_hosts` to the Ingress host names, against DNS rebinding (see [DNS rebinding](../../docs/security.md#dns-rebinding)). |
@@ -142,6 +144,28 @@ mountFiles:
 ```
 
 The exporters then send `Authorization: Bearer <token>`. The probes use the UI port, thus they do not change. You can change CORS later in the UI. The tokens and TLS come only from the config.
+
+## Other features in Kubernetes
+
+Most features need only keys in `config`. Some features also need files or ports:
+
+- **Zipkin, Jaeger and Prometheus remote write**: These use the OTLP ports. Send Zipkin, Jaeger Thrift HTTP and remote write to port 4318, and Jaeger gRPC to port 4317. For the Jaeger agent UDP ports, set `jaeger.enabled: true`. UDP has no authentication: limit the senders with a NetworkPolicy.
+- **Kafka**: Set `config.receivers.kafka` or a destination of type `kafka` ([docs/kafka.md](../../docs/kafka.md)). No port is necessary.
+- **Capture storage**: `persistence.enabled` keeps the `file` store on a volume. For the `s3` store, no volume is necessary. Put the S3 keys and the `encryption_key` in a Secret, and read them with `extraEnv` and `${env:...}` ([docs/storage.md](../../docs/storage.md)).
+- **Contract registries**: Mount the Weaver registry directories with `mountFiles` or `extraVolumes`, and give the paths in `config.contracts.registry` ([docs/contracts.md](../../docs/contracts.md)). The proxy does not download registries.
+- **Collector validate**: Put a Collector binary in a volume, and add `--otelcol-validate=<path>` to `extraArgs` ([docs/collector-lint.md](../../docs/collector-lint.md)). For example, on clusters with image volumes:
+
+  ```yaml
+  extraArgs: [--otelcol-validate=/otelcol/otelcol-contrib]
+  extraVolumes:
+    - name: otelcol
+      image: { reference: otel/opentelemetry-collector-contrib:0.167.0 }
+  extraVolumeMounts:
+    - { name: otelcol, mountPath: /otelcol, readOnly: true }
+  ```
+
+  On other clusters, copy the binary into an `emptyDir` volume with an init container (`initContainers`).
+- **Config changes in the UI**: The ConfigMap is read-only, thus **Save** is not available. Use **Download (secrets redacted)** and put the changes in your values ([docs/configuration.md](../../docs/configuration.md)). To reload a changed ConfigMap without a restart, turn on `config.config.reload` and call the endpoint after the kubelet updates the file ([docs/config-reload.md](../../docs/config-reload.md)).
 
 ## MCP server sidecar
 

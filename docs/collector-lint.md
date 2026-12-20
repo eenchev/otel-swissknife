@@ -81,7 +81,7 @@ Security:
 - One run at a time. A second request during a run gives status 409.
 - The output is limited to 64 KiB.
 
-In Kubernetes, put the binary in a volume (for example from an init container) and add the flag with `extraArgs` of the Helm chart.
+In Kubernetes, put the binary in a volume (an image volume, or an `emptyDir` that an init container fills) and add the flag with `extraArgs` of the Helm chart. The chart README has an example.
 
 ## Transforms editor
 

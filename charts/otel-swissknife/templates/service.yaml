@@ -42,6 +42,16 @@ spec:
       protocol: TCP
       appProtocol: http
     {{- end }}
+    {{- if .Values.jaeger.enabled }}
+    - name: jaeger-compact
+      port: {{ .Values.service.jaegerCompactPort }}
+      targetPort: jaeger-compact
+      protocol: UDP
+    - name: jaeger-binary
+      port: {{ .Values.service.jaegerBinaryPort }}
+      targetPort: jaeger-binary
+      protocol: UDP
+    {{- end }}
     {{- if .Values.mcp.enabled }}
     - name: mcp
       port: {{ .Values.service.mcpPort }}

@@ -171,6 +171,12 @@ helm-test:
 	! helm template test $(CHART) | grep -q 'opamp'
 	helm template test $(CHART) --set opamp.enabled=true --set ports.opamp=14320 | grep -q -- '--opamp-listen=0.0.0.0:14320'
 	helm template test $(CHART) --set opamp.enabled=true | grep -q 'targetPort: opamp'
+	! helm template test $(CHART) | grep -q 'jaeger'
+	helm template test $(CHART) --set jaeger.enabled=true | grep -q 'listen: 0.0.0.0:6831'
+	helm template test $(CHART) --set jaeger.enabled=true --set ports.jaegerBinary=16832 | grep -q 'listen: 0.0.0.0:16832'
+	helm template test $(CHART) --set jaeger.enabled=true | grep -q 'targetPort: jaeger-compact'
+	helm template test $(CHART) --set jaeger.enabled=true --set existingConfigMap=mine | grep -q 'name: mine'
+	helm template test $(CHART) --set-json 'initContainers=[{"name":"i","image":"busybox"}]' | grep -q 'initContainers:'
 	sh tools/check-artifacthub.sh
 	sh tools/check-chart-images.sh
 

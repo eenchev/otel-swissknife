@@ -1,4 +1,5 @@
-{{- if and .Values.config (not .Values.existingConfigMap) }}
+{{- $config := include "otel-swissknife.config" . }}
+{{- if and $config (not .Values.existingConfigMap) }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -7,5 +8,5 @@ metadata:
     {{- include "otel-swissknife.labels" . | nindent 4 }}
 data:
   config.yaml: |
-    {{- toYaml .Values.config | nindent 4 }}
+    {{- $config | nindent 4 }}
 {{- end }}

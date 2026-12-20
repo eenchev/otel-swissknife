@@ -48,7 +48,9 @@
         "otlpHttp": { "$ref": "#/$defs/port" },
         "arrow": { "$ref": "#/$defs/port" },
         "ui": { "$ref": "#/$defs/port" },
-        "opamp": { "$ref": "#/$defs/port" }
+        "opamp": { "$ref": "#/$defs/port" },
+        "jaegerCompact": { "$ref": "#/$defs/port" },
+        "jaegerBinary": { "$ref": "#/$defs/port" }
       }
     },
     "arrow": {
@@ -58,6 +60,14 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "maxStreams": { "type": "integer", "minimum": -1, "not": { "const": 0 } }
+      }
+    },
+    "jaeger": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Opens the Jaeger agent UDP receivers on ports.jaegerCompact and ports.jaegerBinary, and writes their listen addresses into the config.",
+      "properties": {
+        "enabled": { "type": "boolean" }
       }
     },
     "config": {
@@ -95,7 +105,9 @@
         "arrowPort": { "$ref": "#/$defs/port" },
         "uiPort": { "$ref": "#/$defs/port" },
         "mcpPort": { "$ref": "#/$defs/port" },
-        "opampPort": { "$ref": "#/$defs/port" }
+        "opampPort": { "$ref": "#/$defs/port" },
+        "jaegerCompactPort": { "$ref": "#/$defs/port" },
+        "jaegerBinaryPort": { "$ref": "#/$defs/port" }
       }
     },
     "ingress": {
@@ -211,6 +223,10 @@
       }
     },
     "extraVolumes": {
+      "type": "array",
+      "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } } }
+    },
+    "initContainers": {
       "type": "array",
       "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } } }
     },

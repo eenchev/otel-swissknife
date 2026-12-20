@@ -25,9 +25,10 @@ spec:
   template:
     metadata:
       annotations:
-        {{- if and .Values.config (not .Values.existingConfigMap) }}
+        {{- $config := include "otel-swissknife.config" . }}
+        {{- if and $config (not .Values.existingConfigMap) }}
         # Rolls the pod when the config changes.
-        checksum/config: {{ toYaml .Values.config | sha256sum }}
+        checksum/config: {{ $config | sha256sum }}
         {{- end }}
         {{- if .Values.inlineFiles.files }}
         # Rolls the pod when an inline file changes.
@@ -57,6 +58,10 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.initContainers }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: otel-swissknife
           image: {{ include "otel-swissknife.image" . | quote }}
@@ -100,6 +105,14 @@ spec:
             - name: opamp
               containerPort: {{ .Values.ports.opamp }}
               protocol: TCP
+            {{- end }}
+            {{- if .Values.jaeger.enabled }}
+            - name: jaeger-compact
+              containerPort: {{ .Values.ports.jaegerCompact }}
+              protocol: UDP
+            - name: jaeger-binary
+              containerPort: {{ .Values.ports.jaegerBinary }}
+              protocol: UDP
             {{- end }}
           {{- if or .Values.env .Values.extraEnv }}
           env:

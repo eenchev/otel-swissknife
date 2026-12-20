@@ -33,6 +33,10 @@ ports:
   ui: 8080
   # OpAMP server for Collectors and SDKs; used only when opamp.enabled is true.
   opamp: 4320
+  # Jaeger agent UDP ports (Thrift compact and binary); used only when
+  # jaeger.enabled is true.
+  jaegerCompact: 6831
+  jaegerBinary: 6832
 
 # Opens the OTel Arrow receiver (docs/arrow.md) on ports.arrow and on the
 # Service port service.arrowPort. Point an OTel Arrow exporter at
@@ -42,6 +46,16 @@ arrow:
   # Limit of open Arrow streams. Each stream can use up to 70 MiB of
   # memory, thus 32 streams use at most about 2.2 GiB. -1 is no limit.
   maxStreams: 32
+
+# Opens the Jaeger agent UDP receivers (docs/protocol-bridges.md) on
+# ports.jaegerCompact and ports.jaegerBinary and on the Service ports
+# service.jaegerCompactPort and service.jaegerBinaryPort. The chart writes
+# their listen addresses into receivers.jaeger_compact and
+# receivers.jaeger_binary of the config. With existingConfigMap, set the
+# listen addresses in your ConfigMap. Zipkin, Jaeger Thrift HTTP, Jaeger gRPC
+# and Prometheus remote write need no value: they use the OTLP ports.
+jaeger:
+  enabled: false
 
 # The application's YAML configuration (docs/DESIGN.md, Configuration),
 # written to a ConfigMap and passed with --config. Empty, no file is passed
@@ -91,6 +105,9 @@ service:
   mcpPort: 8090
   # Used only when opamp.enabled is true.
   opampPort: 4320
+  # Used only when jaeger.enabled is true (UDP).
+  jaegerCompactPort: 6831
+  jaegerBinaryPort: 6832
 
 # Exposes the web UI. Captured telemetry can hold sensitive attributes: put
 # authentication in front of it (an auth proxy annotation, say) before you
@@ -233,6 +250,12 @@ inlineFiles:
 #       readOnly: true
 extraVolumes: []
 extraVolumeMounts: []
+
+# Init containers, as Kubernetes objects. For example, one that copies a
+# Collector binary into an emptyDir volume for --otelcol-validate
+# (docs/collector-lint.md). On clusters with image volumes, an `image`
+# volume in extraVolumes does the same without an init container.
+initContainers: []
 
 # The OpAMP server (docs/opamp.md): Collectors and SDKs connect to the
 # `opamp` Service port at /v1/opamp. Set agent tokens, TLS and the other
