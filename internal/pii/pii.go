@@ -13,12 +13,12 @@ import (
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
+	"github.com/eenchev/otel-swissknife/internal/findings"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
 const (
 	maxFindings = 500  // rows kept for each signal
-	maxServices = 5    // services listed for each row
 	maxScanLen  = 4096 // longer values are scanned in their first bytes only
 )
 
@@ -55,15 +55,16 @@ type Report struct {
 
 // Scanner keeps the findings of one signal.
 type Scanner struct {
-	mu       sync.Mutex
-	rows     map[string]*Finding
-	scanned  uint64
-	overflow uint64
-	totals   map[string]uint64 // per kind; Reset keeps them
+	mu      sync.Mutex
+	rows    findings.Table[string, Finding]
+	scanned uint64
+	totals  map[string]uint64 // per kind; Reset keeps them
 }
 
 // New returns an empty scanner.
-func New() *Scanner { return &Scanner{rows: map[string]*Finding{}, totals: map[string]uint64{}} }
+func New() *Scanner {
+	return &Scanner{rows: findings.New[string, Finding](maxFindings), totals: map[string]uint64{}}
+}
 
 // Session scans the items of one request. Not safe for concurrent use.
 type Session struct {
@@ -146,37 +147,27 @@ func (ss *Session) add(v *model.View, kind, level, where, key, example string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.totals[kind]++
-	f := s.rows[id]
+	f := s.rows.Row(id, 1, func() *Finding {
+		return &Finding{Kind: kind, Level: level, Where: where, Key: key, FirstSeen: now}
+	})
 	if f == nil {
-		if len(s.rows) >= maxFindings {
-			s.overflow++
-			return
-		}
-		f = &Finding{Kind: kind, Level: level, Where: where, Key: key, FirstSeen: now}
-		s.rows[id] = f
+		return
 	}
 	f.Count++
 	f.LastSeen = now
 	f.Example = example
-	if svc := v.Service(); svc != "" && len(f.Services) < maxServices && !slices.Contains(f.Services, svc) {
-		f.Services = append(f.Services, svc)
-	}
+	f.Services = findings.AddService(f.Services, v.Service())
 }
 
 // Report returns the findings.
 func (s *Scanner) Report() Report {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := Report{Findings: make([]Finding, 0, len(s.rows)), Scanned: s.scanned, Overflow: s.overflow}
-	for _, f := range s.rows {
-		cp := *f
-		cp.Services = slices.Clone(f.Services)
-		out.Findings = append(out.Findings, cp)
-	}
-	slices.SortFunc(out.Findings, func(a, b Finding) int {
-		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Key, b.Key), cmp.Compare(a.Kind, b.Kind))
-	})
-	return out
+	rows := s.rows.Rows(nil, func(f Finding) Finding { f.Services = slices.Clone(f.Services); return f },
+		func(a, b Finding) int {
+			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Key, b.Key), cmp.Compare(a.Kind, b.Kind))
+		})
+	return Report{Findings: rows, Scanned: s.scanned, Overflow: s.rows.Overflow()}
 }
 
 // Totals returns the findings per kind since the start.
@@ -197,5 +188,6 @@ var Kinds = []string{Email, CreditCard, SSN, IBAN, JWT, Bearer, APIKey, IPAddres
 func (s *Scanner) Reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.rows, s.scanned, s.overflow = map[string]*Finding{}, 0, 0
+	s.rows.Reset()
+	s.scanned = 0
 }

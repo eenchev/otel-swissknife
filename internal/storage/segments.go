@@ -76,8 +76,8 @@ func (m *manifest) lastSeq() uint64 {
 
 // capState is what the store knows of one stored capture.
 type capState struct {
-	m      manifest
-	found  bool // a manifest is stored
+	m     manifest
+	found bool // a manifest is stored
 	// rewrite: a segment is not sealed with the current key, so the next
 	// save writes all segments again.
 	rewrite bool

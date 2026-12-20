@@ -96,4 +96,3 @@ func NewItem(data json.RawMessage) (Item, error) {
 	}
 	return Item{Seq: h.Seq, Time: h.Captured, Data: data}, nil
 }
-

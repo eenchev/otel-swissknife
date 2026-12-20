@@ -16,6 +16,7 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/findings"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -30,8 +31,7 @@ const (
 )
 
 const (
-	maxIssues   = 500 // distinct issues kept per signal
-	maxServices = 5   // services listed per issue
+	maxIssues = 500 // distinct issues kept per signal
 )
 
 // Issue is one distinct problem and how often it was seen.
@@ -66,17 +66,18 @@ type Report struct {
 
 // Checker keeps the issues of one signal.
 type Checker struct {
-	mu       sync.Mutex
-	issues   map[string]*Issue
-	checked  uint64
-	overflow uint64
+	mu      sync.Mutex
+	issues  findings.Table[string, Issue]
+	checked uint64
 	// limitHits counts hits per limit rule; Reset keeps it.
 	limitHits map[string]uint64
 	limits    atomic.Pointer[config.Limits]
 }
 
 // New returns an empty checker.
-func New() *Checker { return &Checker{issues: map[string]*Issue{}, limitHits: map[string]uint64{}} }
+func New() *Checker {
+	return &Checker{issues: findings.New[string, Issue](maxIssues), limitHits: map[string]uint64{}}
+}
 
 // Session checks the items of one request. Not safe for concurrent use.
 type Session struct {
@@ -232,45 +233,34 @@ func (s *Session) addMax(v *model.View, rule, where, subject, detail string, siz
 	if size > 0 {
 		c.limitHits[rule]++
 	}
-	is, ok := c.issues[key]
-	if !ok {
-		if len(c.issues) >= maxIssues {
-			c.overflow++
-			return
-		}
-		is = &Issue{
-			Rule: rule, Level: level(rule), Where: where, Subject: subject, Detail: detail, FirstSeen: now,
-		}
-		c.issues[key] = is
+	is := c.issues.Row(key, 1, func() *Issue {
+		return &Issue{Rule: rule, Level: level(rule), Where: where, Subject: subject, Detail: detail, FirstSeen: now}
+	})
+	if is == nil {
+		return
 	}
 	is.Count++
 	is.Max = max(is.Max, size)
 	is.LastSeen = now
 	is.Example = v.Name
-	if svc := v.Service(); svc != "" && len(is.Services) < maxServices && !slices.Contains(is.Services, svc) {
-		is.Services = append(is.Services, svc)
-	}
+	is.Services = findings.AddService(is.Services, v.Service())
 }
 
 // Report returns the issues, most frequent first.
 func (c *Checker) Report() Report {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := Report{Issues: make([]Issue, 0, len(c.issues)), Checked: c.checked, Overflow: c.overflow}
-	for _, is := range c.issues {
-		cp := *is
-		cp.Services = slices.Clone(is.Services)
-		out.Issues = append(out.Issues, cp)
-	}
-	slices.SortFunc(out.Issues, func(a, b Issue) int {
-		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Subject, b.Subject), cmp.Compare(a.Rule, b.Rule))
-	})
-	return out
+	issues := c.issues.Rows(nil, func(is Issue) Issue { is.Services = slices.Clone(is.Services); return is },
+		func(a, b Issue) int {
+			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Subject, b.Subject), cmp.Compare(a.Rule, b.Rule))
+		})
+	return Report{Issues: issues, Checked: c.checked, Overflow: c.issues.Overflow()}
 }
 
 // Reset forgets all issues.
 func (c *Checker) Reset() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.issues, c.checked, c.overflow = map[string]*Issue{}, 0, 0
+	c.issues.Reset()
+	c.checked = 0
 }

@@ -219,10 +219,11 @@ func (r run) one(ctx context.Context, spec Spec, seq int, send compose.SendFunc)
 	t0 := time.Now()
 	sendErr := send(ctx, msg, raw, items)
 	ms := float64(time.Since(t0).Microseconds()) / 1000
-	if ctx.Err() != nil && sendErr != nil {
-		return nil // stopped during the send: not an error of the target
+	// A send that fails because the run stopped is not an error of the
+	// target: it is not counted.
+	if ctx.Err() == nil || sendErr == nil {
+		r.Update(func(s *Status) { s.add(items, len(raw), ms, sendErr) })
 	}
-	r.Update(func(s *Status) { s.add(items, len(raw), ms, sendErr) })
 	return nil
 }
 

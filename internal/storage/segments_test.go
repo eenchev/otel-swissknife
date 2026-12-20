@@ -154,7 +154,6 @@ func TestSegmentsRange(t *testing.T) {
 	}
 }
 
-
 // Load removes the segments that no manifest lists.
 func TestSegmentsOrphans(t *testing.T) {
 	dir := t.TempDir()
