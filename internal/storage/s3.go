@@ -3,10 +3,7 @@ package storage
 import (
 	"bytes"
 	"context"
-	"errors"
-	"fmt"
 	"net/url"
-	"path"
 	"strings"
 	"time"
 
@@ -34,19 +31,18 @@ type S3Config struct {
 	PathStyle bool `yaml:"path_style,omitempty" json:"path_style,omitempty"`
 }
 
-// S3 keeps each capture as one object, <prefix>captures/<id>.json, in the
-// file format.
-type S3 struct {
+// s3Blobs keeps the blobs as objects <prefix>captures/<key> in a bucket.
+type s3Blobs struct {
 	c      *minio.Client
 	bucket string
 	prefix string
-	max    int64 // the read cap of one object
 }
 
+// s3Timeout bounds one bucket call.
 const s3Timeout = time.Minute
 
 // OpenS3 connects to the bucket. It does not make the bucket.
-func OpenS3(cfg S3Config) (*S3, error) {
+func OpenS3(cfg S3Config) (*Segments, error) {
 	endpoint, secure := cfg.Endpoint, !cfg.Insecure
 	if endpoint == "" {
 		endpoint = "s3.amazonaws.com"
@@ -68,94 +64,53 @@ func OpenS3(cfg S3Config) (*S3, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &S3{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + "captures/", max: DefaultMaxObject}, nil
+	return newSegments(&s3Blobs{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + "captures/"}), nil
 }
 
-func (s *S3) key(id string) string { return s.prefix + id + ".json" }
-
-// Save uploads the capture object.
-func (s *S3) Save(c Capture) error {
-	data, err := Encode(c)
-	if err != nil {
-		return err
-	}
+func (s *s3Blobs) put(key string, data []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), s3Timeout)
 	defer cancel()
-	_, err = s.c.PutObject(ctx, s.bucket, s.key(c.ID), bytes.NewReader(data), int64(len(data)),
-		minio.PutObjectOptions{ContentType: "application/json"})
+	_, err := s.c.PutObject(ctx, s.bucket, s.prefix+key, bytes.NewReader(data), int64(len(data)),
+		minio.PutObjectOptions{ContentType: "application/octet-stream"})
 	return err
 }
 
-// Load downloads every capture object.
-func (s *S3) Load() ([]Capture, error) {
+func (s *s3Blobs) get(key string, maxBytes int64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), s3Timeout)
 	defer cancel()
-	var out []Capture
-	var errs []error
-	for obj := range s.c.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: s.prefix}) {
-		if obj.Err != nil {
-			return nil, obj.Err
-		}
-		if !strings.HasSuffix(obj.Key, ".json") {
-			continue
-		}
-		if obj.Size > s.max { // skip it without a download
-			errs = append(errs, fmt.Errorf("%s: %w: %d bytes, cap %d", obj.Key, ErrTooLarge, obj.Size, s.max))
-			continue
-		}
-		c, err := s.load(ctx, obj.Key)
-		if errors.Is(err, ErrTooLarge) {
-			errs = append(errs, fmt.Errorf("%s: %w", obj.Key, err))
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, errors.Join(errs...)
-}
-
-func (s *S3) load(ctx context.Context, key string) (Capture, error) {
-	o, err := s.c.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
+	o, err := s.c.GetObject(ctx, s.bucket, s.prefix+key, minio.GetObjectOptions{})
 	if err != nil {
-		return Capture{}, err
+		return nil, err
 	}
 	defer o.Close()
 	size := int64(-1)
 	if st, err := o.Stat(); err == nil {
 		size = st.Size
 	} else if minio.ToErrorResponse(err).Code == "NoSuchKey" {
-		return Capture{}, err
+		return nil, errNoBlob
 	}
-	data, err := readCapped(o, size, s.max)
-	if err != nil {
-		return Capture{}, err
-	}
-	return Decode(strings.TrimSuffix(path.Base(key), ".json"), data)
+	return readCapped(o, size, maxBytes)
 }
 
-// Get downloads one capture object.
-func (s *S3) Get(id string) (Capture, error) {
+func (s *s3Blobs) del(key string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), s3Timeout)
 	defer cancel()
-	c, err := s.load(ctx, s.key(id))
-	if minio.ToErrorResponse(err).Code == "NoSuchKey" {
-		return c, ErrNotFound
-	}
-	return c, err
-}
-
-// Delete removes the capture object.
-func (s *S3) Delete(id string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), s3Timeout)
-	defer cancel()
-	err := s.c.RemoveObject(ctx, s.bucket, s.key(id), minio.RemoveObjectOptions{})
+	err := s.c.RemoveObject(ctx, s.bucket, s.prefix+key, minio.RemoveObjectOptions{})
 	if minio.ToErrorResponse(err).Code == "NoSuchKey" {
 		return nil
 	}
 	return err
 }
 
-// Close does nothing.
-func (*S3) Close() error { return nil }
+func (s *s3Blobs) list() ([]blob, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), s3Timeout)
+	defer cancel()
+	var out []blob
+	for obj := range s.c.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: s.prefix, Recursive: true}) {
+		if obj.Err != nil {
+			return nil, obj.Err
+		}
+		out = append(out, blob{key: strings.TrimPrefix(obj.Key, s.prefix), size: obj.Size})
+	}
+	return out, nil
+}
