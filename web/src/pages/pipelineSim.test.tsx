@@ -121,6 +121,8 @@ describe("pipeline simulation", () => {
     expect(screen.getByText("Dry run: sends nothing")).toBeTruthy();
     await screen.findByText("checkout", { selector: ".select-sizer span" });
     pick(screen.getByLabelText("Capture"), "c1");
+    // The capture picker and Run are in the Format row of the editor.
+    expect(screen.getByText("Run simulation").closest(".code-tools")).not.toBeNull();
     fireEvent.click(screen.getByText("Run simulation"));
     await screen.findByText("Transforms and filters");
     expect(JSON.parse(bodies[0] ?? "")).toEqual({ capture: "c1", draft: "processors: []\n" });

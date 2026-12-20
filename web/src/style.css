@@ -1604,6 +1604,12 @@ pre.diff .del {
   margin-left: auto;
   justify-content: flex-end;
 }
+/* Keyboard shortcut hints: a touch screen has no keyboard. */
+@media (hover: none) and (pointer: coarse) {
+  .kbd-hint {
+    display: none;
+  }
+}
 .tk-key {
   color: var(--tk-key);
 }

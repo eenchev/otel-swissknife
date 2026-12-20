@@ -32,8 +32,8 @@ For each destination, the simulation also does these steps:
 
 1. Open the **Pipeline** page and select **Simulation**. The tile has a dashed border because it is not a stage of the live flow.
 2. The **Draft pipeline** editor shows the live pipeline as YAML. Change it.
-3. Select a capture, or **Live tails** for the live tails of all signals.
-4. Click **Run simulation**.
+3. In the row under the editor, select a capture, or **Live tails** for the live tails of all signals.
+4. Click **Run simulation** in the same row.
 
 The **Dry run: sends nothing** badge is always on the panel. The result tells how many captured items the simulation used and that no data was sent.
 

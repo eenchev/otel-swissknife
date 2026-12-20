@@ -267,21 +267,29 @@ export function PipelineSim(): JSX.Element {
             onClick={reset}
           />
         </div>
-        <LintEditor lang="yaml" rows={14} label="Draft pipeline" value={draft} onInput={setDraft} />
-        <div class="inline" style={{ marginTop: "12px" }}>
-          <Select
-            aria-label="Capture"
-            value={capture}
-            options={[
-              { value: "", label: "Live tails" },
-              ...captures.map((c) => ({ value: c.id, label: c.name })),
-            ]}
-            onChange={setCapture}
-          />
-          <button class="primary" disabled={busy} onClick={() => void run()}>
-            Run simulation
-          </button>
-        </div>
+        <LintEditor
+          lang="yaml"
+          rows={14}
+          label="Draft pipeline"
+          value={draft}
+          onInput={setDraft}
+          actions={
+            <>
+              <Select
+                aria-label="Capture"
+                value={capture}
+                options={[
+                  { value: "", label: "Live tails" },
+                  ...captures.map((c) => ({ value: c.id, label: c.name })),
+                ]}
+                onChange={setCapture}
+              />
+              <button class="primary" disabled={busy} onClick={() => void run()}>
+                Run simulation
+              </button>
+            </>
+          }
+        />
         {err && (
           <div class="banner error" style={{ marginTop: "10px" }}>
             {err}
