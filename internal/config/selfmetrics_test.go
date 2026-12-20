@@ -34,22 +34,3 @@ func TestSelfMetricsEnabled(t *testing.T) {
 		t.Error("destination_histograms is on by default")
 	}
 }
-
-// The old destination_stats.export still loads, as the group.
-func TestOldExportKey(t *testing.T) {
-	var c Config
-	if err := decodeStrict([]byte("destination_stats:\n  histograms: true\n  export: true\n"), &c); err != nil {
-		t.Fatal(err)
-	}
-	if !c.SelfMetrics.Enabled("destination_histograms") || c.DestinationStats.Export {
-		t.Errorf("config %+v", c)
-	}
-	c = Config{}
-	raw := "destination_stats:\n  export: true\nself_metrics:\n  groups:\n    destination_histograms: false\n"
-	if err := decodeStrict([]byte(raw), &c); err != nil {
-		t.Fatal(err)
-	}
-	if c.SelfMetrics.Enabled("destination_histograms") {
-		t.Error("the old key won over the group")
-	}
-}

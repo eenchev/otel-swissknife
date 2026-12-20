@@ -78,16 +78,14 @@ capture:
     max_age: 7d
     max_size: 1GiB
 
-# Optional latency, payload and batch-size histograms for each destination.
-# See docs/destination-stats.md.
-destination_stats:
-  histograms: true
-
 # Groups of the self-metrics (/metrics and OTLP). A group that is not set
 # keeps its default. See docs/self-metrics.md.
 self_metrics:
   groups:
-    destination_histograms: true   # the histograms above, off by default
+    # Latency, payload and batch-size histograms for each destination, in
+    # the UI and in the self-metrics. Off by default. See
+    # docs/destination-stats.md.
+    destination_histograms: true
     runtime: true                  # go_ and process_ metrics
     pii: false                     # no PII finding counters
 

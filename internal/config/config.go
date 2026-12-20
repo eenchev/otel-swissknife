@@ -43,8 +43,6 @@ type Config struct {
 	Capture    CaptureSettings `yaml:"capture" json:"capture"`
 	Captures   []capture.Spec  `yaml:"captures" json:"captures"`
 	Telemetry  Telemetry       `yaml:"telemetry" json:"telemetry"`
-	// DestinationStats turns on the per-destination histograms.
-	DestinationStats DestinationStats `yaml:"destination_stats,omitempty" json:"destination_stats"`
 	// SelfMetrics switches the groups of the self-metrics on and off.
 	SelfMetrics SelfMetrics `yaml:"self_metrics,omitempty" json:"self_metrics"`
 	// Limits are the backend limits that the checks look for.
@@ -66,17 +64,6 @@ type Contracts struct {
 	// Registry lists the OpenTelemetry Weaver registry directories (or
 	// files) that registry rules without a path use.
 	Registry []string `yaml:"registry,omitempty" json:"registry,omitempty"`
-}
-
-// DestinationStats are opt-in histograms of each destination's send
-// latency, payload size and batch size (items per request), with p50, p95
-// and p99.
-// The self-metric group destination_histograms puts them in the self-metrics.
-type DestinationStats struct {
-	Histograms bool `yaml:"histograms,omitempty" json:"histograms,omitempty"`
-	// Export is the old switch of the self-metric group
-	// destination_histograms. The decoder moves it to that group.
-	Export bool `yaml:"export,omitempty" json:"-"`
 }
 
 // Telemetry configures the troubleshooter's own logs and metrics.
@@ -270,7 +257,6 @@ func decodeStrict(raw []byte, cfg *Config) error {
 	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
 		return err
 	}
-	cfg.SelfMetrics.takeOldExport(&cfg.DestinationStats)
 	return nil
 }
 

@@ -242,7 +242,6 @@ func start(cfg *config.Config, configPath string, val *lint.Validator, live *sel
 	if err != nil {
 		return nil, err
 	}
-	fwd.SetHistograms(cfg.DestinationStats.Histograms)
 	st := stats.NewRegistry()
 	fwd.SetStats(st)
 	a := &app{caps: caps, fwd: fwd}
