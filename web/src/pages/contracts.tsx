@@ -8,7 +8,13 @@ import { LintEditor } from "../components/lintEditor";
 import { Help } from "../components/popover";
 import { ActIcon, ErrorBanner, HeadAction, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
-import type { ContractProblem, ContractResult, ContractRule } from "../lib/contractTypes";
+import { usePoll } from "../lib/hooks";
+import type {
+  ContractProblem,
+  ContractResult,
+  ContractRule,
+  RegistryInfo,
+} from "../lib/contractTypes";
 import { fmtNum } from "../lib/format";
 import type { Signal } from "../lib/types";
 import { toWindow, useCaptures, WindowPicker, type WindowForm } from "./captureDiff";
@@ -190,6 +196,41 @@ export function ContractResultView(props: {
   );
 }
 
+// registryRule is a rule that checks the signal against the registry of
+// the proxy. It goes at the end of the rules list.
+function registryRule(signal: Signal): string {
+  return `  - name: ${signal} follow the semantic conventions
+    signal: ${signal}
+    registry: {strict: false}
+`;
+}
+
+function addRule(text: string, rule: string): string {
+  return text.endsWith("\n") || text === "" ? text + rule : `${text}\n${rule}`;
+}
+
+// RegistryNote tells which Weaver registry the registry rules use.
+function RegistryNote(): JSX.Element | null {
+  const [info] = usePoll(() => api<RegistryInfo>("/contracts/registry"), [], 60_000);
+  if (!info) {
+    return null;
+  }
+  if (!info.loaded) {
+    return (
+      <span class="hint">
+        No semantic convention registry. Set contracts.registry in the config to use registry rules.
+      </span>
+    );
+  }
+  const n = info.summary;
+  return (
+    <span class="hint" title={info.paths.join("\n")}>
+      Registry: {plural(n.attributes, "attribute")} · {plural(n.metrics, "metric")} ·{" "}
+      {plural(n.events, "event")} from {plural(info.paths.length, "path")}
+    </span>
+  );
+}
+
 function OpenFile({ onText }: { onText: (t: string) => void }): JSX.Element {
   return (
     <label class="head-act" title="Open a contract file (YAML or JSON)">
@@ -208,6 +249,35 @@ function OpenFile({ onText }: { onText: (t: string) => void }): JSX.Element {
         }}
       />
     </label>
+  );
+}
+
+function ContractActions(props: {
+  signal: Signal;
+  text: string;
+  edit: (t: string) => void;
+}): JSX.Element {
+  const { signal, text, edit } = props;
+  return (
+    <div class="head-acts">
+      <OpenFile onText={edit} />
+      <HeadAction
+        icon="add"
+        label="Registry rule"
+        title="Add a rule that checks the items against the semantic convention registry"
+        onClick={() => {
+          edit(addRule(text, registryRule(signal)));
+        }}
+      />
+      <HeadAction
+        icon="reset"
+        label="Example"
+        title="Replace the text with an example contract"
+        onClick={() => {
+          edit(EXAMPLES[signal]);
+        }}
+      />
+    </div>
   );
 }
 
@@ -243,21 +313,13 @@ export function Contracts({ signal }: { signal: Signal }): JSX.Element {
             Check a contract
             <Help doc="contracts.md">
               A contract has rules that your telemetry must obey: required, forbidden and allowed
-              attributes, types, expected values and cardinality limits. The same file runs in CI
-              with otel-swissknife contract check. The text stays in this browser.
+              attributes, types, expected values and cardinality limits. A registry rule checks the
+              items against the Weaver registry of the proxy (contracts.registry): deprecated
+              attributes, types, enums, metric instruments and units. The same file runs in CI with
+              otel-swissknife contract check. The text stays in this browser.
             </Help>
           </h2>
-          <div class="head-acts">
-            <OpenFile onText={edit} />
-            <HeadAction
-              icon="reset"
-              label="Example"
-              title="Replace the text with an example contract"
-              onClick={() => {
-                edit(EXAMPLES[signal]);
-              }}
-            />
-          </div>
+          <ContractActions signal={signal} text={text} edit={edit} />
         </div>
         <div class="stack">
           <WindowPicker
@@ -280,6 +342,7 @@ export function Contracts({ signal }: { signal: Signal }): JSX.Element {
           <button class="primary" onClick={() => void run()}>
             Check contract
           </button>
+          <RegistryNote />
         </div>
         <ErrorBanner text={err} />
       </div>
