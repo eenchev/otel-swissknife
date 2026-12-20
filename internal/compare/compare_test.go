@@ -139,6 +139,9 @@ func TestCodeAndLatency(t *testing.T) {
 	if l := latency([]float64{3, 1, 2}); l != (Latency{Avg: 2, P50: 2, Max: 3}) {
 		t.Errorf("latency %+v", l)
 	}
+	if times(1) != "1 time" || times(3) != "3 times" {
+		t.Error("times")
+	}
 	if l := latency(nil); l != (Latency{}) {
 		t.Errorf("latency %+v", l)
 	}

@@ -32,7 +32,7 @@ func differences(ds []Dest) []string {
 	for _, d := range ds {
 		for _, e := range d.Errors {
 			if !inAll(ds, e.Value) {
-				out = append(out, fmt.Sprintf("Only %s: %s (%d times).", d.Name, e.Value, e.Count))
+				out = append(out, fmt.Sprintf("Only %s: %s (%s).", d.Name, e.Value, times(e.Count)))
 			}
 		}
 	}
@@ -78,4 +78,11 @@ func slowest(ds []Dest) string {
 		return ""
 	}
 	return fmt.Sprintf("%s is slower: p50 %.0f ms, %s p50 %.0f ms.", hi.Name, hi.Latency.P50, lo.Name, lo.Latency.P50)
+}
+
+func times(n int) string {
+	if n == 1 {
+		return "1 time"
+	}
+	return fmt.Sprintf("%d times", n)
 }

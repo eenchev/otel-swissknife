@@ -33,7 +33,8 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `compare_destinations` send the same captured items to 2 to 8
   configured destinations, one attempt per request, and compare the
   answers: accepted and rejected items, codes, errors and latency, with a
-  list of the differences. See docs/compare-destinations.md.
+  list of the differences. In the UI, open **Insights** > **Backends** on
+  a signal page. See docs/compare-destinations.md.
 - New OTLP conformance suite. CI tests each receiver transport, payload
   form, compression and signal, the refused requests, partial success and
   retries. It also sends data through real Collectors of several versions.

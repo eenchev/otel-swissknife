@@ -13,6 +13,7 @@ import { ArrowSizes } from "./arrowSizes";
 import { CaptureDiff } from "./captureDiff";
 import { Cardinality } from "./cardinality";
 import { Checks } from "./checks";
+import { BackendCompare } from "./backendCompare";
 import { Contracts } from "./contracts";
 import { ClockSkew, type SkewReport } from "./clockSkew";
 import { Duplicates, type DupReport } from "./duplicates";
@@ -80,6 +81,7 @@ export function lensesOf(signal: Signal, r: Reports, arrowOn: boolean): Lens[] {
     ...rest,
     { key: "contracts", label: "Contracts", count: null, noun: "" },
     { key: "diff", label: "Compare", count: null, noun: "" },
+    { key: "backends", label: "Backends", count: null, noun: "" },
   ];
 }
 
@@ -100,6 +102,8 @@ function LensBody(props: { lens: string; signal: Signal; live: boolean }): JSX.E
       return <Contracts signal={signal} />;
     case "diff":
       return <CaptureDiff signal={signal} />;
+    case "backends":
+      return <BackendCompare signal={signal} />;
     default:
       return <Checks signal={signal} live={live} />;
   }

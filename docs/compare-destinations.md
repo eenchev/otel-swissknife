@@ -25,6 +25,16 @@ The comparison stops after 2 minutes. The requests that are not sent then count 
 
 **CAUTION:** The comparison sends real data to the backends. A backend can charge for the data.
 
+## Compare in the UI
+
+1. Open a signal page and click **Insights**, then **Backends**.
+2. Select the capture and, if necessary, a time range.
+3. Select 2 to 8 destinations. The list shows the destinations that take the signal.
+4. If necessary, change the number of items and the items per request.
+5. Click **Compare backends**.
+
+The **Differences** panel shows the list of differences. The **Answers** table shows the result of each destination.
+
 ## Result
 
 For each destination, the result shows:

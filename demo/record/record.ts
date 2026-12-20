@@ -33,7 +33,7 @@ const FRAMES = Number(process.env.FRAMES ?? "30");
 
 // Buttons that only read or compute: the crawler clicks them to learn
 // their requests. Nothing that deletes, resets or saves.
-const ACTIONS = ["Compare", "Preview", "Regenerate", "Simulate", "Run simulation", "Run the draft", "Copy the live steps", "Check contract"];
+const ACTIONS = ["Compare", "Preview", "Regenerate", "Simulate", "Run simulation", "Run the draft", "Copy the live steps", "Check contract", "Compare backends"];
 
 interface Req {
   method: string;
@@ -88,6 +88,7 @@ async function seed(): Promise<{ driver: Promise<void> }> {
 const COMPUTE = [
   "/api/v1/captures/diff",
   "/api/v1/contracts/check",
+  "/api/v1/compare",
   "/api/v1/traces/spanmetrics",
   "/api/v1/lint/collector",
   "/api/v1/lint/ottl",
