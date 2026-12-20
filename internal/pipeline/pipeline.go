@@ -5,6 +5,7 @@ package pipeline
 
 import (
 	"log/slog"
+	"runtime"
 	"sync"
 	"sync/atomic"
 
@@ -79,10 +80,11 @@ type job struct {
 	noCapture bool
 }
 
-// New creates a pipeline with `workers` inspection workers.
+// New creates a pipeline with `workers` inspection workers. With 0, it
+// starts one worker for each CPU (at least 2).
 func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, requestLog, workers int) *Pipeline {
 	if workers <= 0 {
-		workers = 2
+		workers = max(2, runtime.GOMAXPROCS(0))
 	}
 	p := &Pipeline{
 		Stats: st, Captures: cm, Forward: fm,

@@ -69,7 +69,7 @@ For each request that the proxy receives, these steps occur:
 1. The receiver decodes the request one time into the OTLP protobuf request. It also keeps the raw bytes.
 2. The pipeline makes the request record.
 3. The pipeline runs the transforms and filters, and then the sampling, when they are set. Then it gives the request to each destination that accepts this signal. When the request did not change, the forwarders send the received protobuf bytes.
-4. The pipeline puts the request into a queue for the inspection workers. The workers count the request in the stats, run the checks and detectors, and offer the items to the captures. When the queue is full, the proxy drops this work and counts the request only. Thus the UI and the captures never make forwarding slower.
+4. The pipeline puts the request into a queue for the inspection workers (one for each CPU, at least 2). The workers count the request in the stats, run the checks and detectors, and offer the items to the captures. When the queue is full, the proxy drops this work and counts the request only. Thus the UI and the captures never make forwarding slower.
 
 ## Request records
 
