@@ -7,6 +7,10 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-17",
   "workers_dev": false,
+  // The requests of one client (its IP address) in each minute, in each
+  // Cloudflare location. More get a 429 (RATE_LIMIT in src/handler.ts).
+  // The binding has no cost. It does not count the static assets.
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } }],
   "routes": [{ "pattern": "otel-swissknife.interesting.services", "custom_domain": true }],
   "assets": {
     "directory": "./dist",

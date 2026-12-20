@@ -114,10 +114,20 @@ change.
   the hash of the inline script.
 - The Worker removes `Set-Cookie`. The API answers have
   `Cache-Control: no-store`.
-- The Workers free plan has a limit of 100,000 Worker requests each day.
-  When a visitor uses all of them, the page and the API stop until the
-  next day. The static files continue. To protect the demo from such a
-  visitor, you can add a rate limit rule in the Cloudflare dashboard
+- The demo cannot make a bill. On the Workers free plan, Cloudflare does
+  not charge for more requests: the requests above the limit of 100,000
+  Worker requests each day fail until 00:00 UTC. The static files are free
+  and have no limit. The Worker uses no KV, Durable Objects, D1, R2 or
+  other paid product. Keep the account on the free plan, or set a spending
+  limit when you change to Workers Paid.
+- Each client (its IP address) can send 600 Worker requests each minute,
+  in each Cloudflare location. More requests get `429 Too Many Requests`
+  with `Retry-After: 60`. The `LIMIT` rate limit binding of
+  `wrangler.jsonc` counts them; it has no cost. One open page sends less
+  than half of the limit. The Worker still runs for a refused request, thus
+  the limit stops one client from using the Worker for many visitors, but
+  it does not keep the daily requests for the others. To refuse a client
+  before the Worker runs, add a rate limit rule in the Cloudflare dashboard
   (Security, WAF, Rate limiting rules).
 
 ## Deploy

@@ -16,10 +16,19 @@ export interface Deps {
   addBanner(response: Response, userAgent: string): Response;
   /** The time now, in Unix milliseconds. */
   now(): number;
+  /**
+   * Tells if a visitor may send one more request (the rate limit per
+   * client). Without it, there is no limit (the tests).
+   */
+  allow?(client: string): Promise<boolean>;
 }
 
 export const MANIFEST_PATH = "/snap/manifest.json";
 export const MAX_BODY = 64 * 1024;
+
+/** The requests of one client in each minute: wrangler.jsonc, ratelimits. */
+export const RATE_LIMIT = 600;
+export const RATE_LIMITED = "Too many requests to the demo. Wait one minute.";
 
 export const RECORDED =
   "This is a recorded demo: it shows recorded answers, and it cannot do this. " +
@@ -168,6 +177,11 @@ export function assetHeaders(): string {
 /** Handles one request of a visitor. */
 export async function handle(request: Request, deps: Deps): Promise<Response> {
   const url = new URL(request.url);
+  if (deps.allow && !(await deps.allow(request.headers.get("CF-Connecting-IP") ?? "unknown"))) {
+    const res = json(429, RATE_LIMITED);
+    res.headers.set("Retry-After", "60");
+    return secured(res, true);
+  }
   if (!["GET", "HEAD", "POST", "PUT", "DELETE"].includes(request.method)) {
     return secured(json(405, "This method is not allowed in the demo."), true);
   }

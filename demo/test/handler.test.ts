@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 import { BANNER_CSS, BANNER_PATH } from "../src/banner";
 import { NOTICE_JS, NOTICE_PATH, RECORDED_START, REFUSED_HEADER } from "../src/notice";
@@ -5,6 +7,8 @@ import {
   type Deps,
   MANIFEST_PATH,
   MAX_BODY,
+  RATE_LIMIT,
+  RATE_LIMITED,
   RECORDED,
   assetHeaders,
   handle,
@@ -240,5 +244,32 @@ describe("item time window", () => {
     expect(itemWindow(new URL(ORIGIN + "/api/v1/captures/tail-logs/rows?from=x"))?.url.pathname).toBe(
       "/api/v1/captures/tail-logs/rows",
     );
+  });
+});
+
+describe("rate limit", () => {
+  it("answers 429 when the client has no requests left, and asks by its IP address", async () => {
+    const clients: string[] = [];
+    const d: Deps = { ...(await site()), allow: (c) => (clients.push(c), Promise.resolve(false)) };
+    const res = await handle(
+      req("GET", "/api/v1/stats/traces?a=1&b=2", { headers: { "CF-Connecting-IP": "203.0.113.7" } }),
+      d,
+    );
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("60");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(await res.json()).toEqual({ error: RATE_LIMITED });
+    expect(clients).toEqual(["203.0.113.7"]);
+  });
+
+  it("serves the request when the client has requests left", async () => {
+    const d: Deps = { ...(await site()), allow: () => Promise.resolve(true) };
+    const res = await handle(req("GET", "/api/v1/stats/traces?a=1&b=2"), d);
+    expect(res.status).toBe(200);
+  });
+
+  it("has the limit of wrangler.jsonc", () => {
+    const cfg = readFileSync(fileURLToPath(new URL("../wrangler.jsonc", import.meta.url).href), "utf8");
+    expect(cfg).toContain(`"simple": { "limit": ${RATE_LIMIT}, "period": 60 }`);
   });
 });

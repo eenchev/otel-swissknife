@@ -8,6 +8,8 @@ import { NOTICE_SCRIPT } from "./notice";
 
 interface Env {
   ASSETS: Fetcher;
+  // The rate limit per client (wrangler.jsonc). It has no cost.
+  LIMIT: RateLimit;
 }
 
 function addBanner(response: Response, userAgent: string): Response {
@@ -32,6 +34,7 @@ export default {
       asset: (path) => env.ASSETS.fetch(new Request(origin + path)),
       addBanner,
       now: () => Date.now(),
+      allow: async (client) => (await env.LIMIT.limit({ key: client })).success,
     });
   },
 } satisfies ExportedHandler<Env>;
