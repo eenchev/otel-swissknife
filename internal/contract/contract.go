@@ -112,6 +112,8 @@ type Options struct {
 	Dir string
 	// Registry is used by registry rules without a path.
 	Registry *semconv.Registry
+	// Download allows remote registry paths and dependencies (CLI only).
+	Download bool
 
 	depth int // of include
 }
@@ -176,7 +178,9 @@ func (c *Contract) include(o Options) error {
 		if err != nil {
 			return fmt.Errorf("include: %w", err)
 		}
-		sub, err := ParseWith(data, Options{Dir: filepath.Dir(full), Registry: o.Registry, depth: o.depth + 1})
+		sub, err := ParseWith(data, Options{
+			Dir: filepath.Dir(full), Registry: o.Registry, Download: o.Download, depth: o.depth + 1,
+		})
 		if err != nil {
 			return fmt.Errorf("include %s: %w", p, err)
 		}
@@ -219,11 +223,11 @@ func (c *Contract) load(o Options) error {
 		full := make([]string, len(paths))
 		for j, p := range paths {
 			full[j] = p
-			if !filepath.IsAbs(p) {
+			if !filepath.IsAbs(p) && !strings.Contains(p, "://") {
 				full[j] = filepath.Join(o.Dir, p)
 			}
 		}
-		reg, err := semconv.Load(full...)
+		reg, err := semconv.LoadWith(semconv.LoadOptions{Download: o.Download}, full...)
 		if err != nil {
 			return fmt.Errorf("rule %q: %w", r.Name, err)
 		}

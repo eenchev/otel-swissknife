@@ -153,6 +153,16 @@ jobs:
       - name: Compare the preview with the connector
         run: make spanmetrics-parity
 
+  # The Weaver registry loader of the contracts against the model of the
+  # latest semantic-conventions release.
+  semconv-latest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-go
+      - name: Load the latest semantic conventions
+        run: make semconv-latest
+
   # A quick run of every Go benchmark: it fails on a benchmark that breaks,
   # and the job summary shows the numbers. It is not a gate on speed.
   bench:
@@ -281,7 +291,7 @@ jobs:
   # above did.
   ci-passed:
     if: always()
-    needs: [test, lint, web-lint, build, bench, conformance, spanmetrics-parity, image, chart, docs, release-tooling, demo]
+    needs: [test, lint, web-lint, build, bench, conformance, spanmetrics-parity, semconv-latest, image, chart, docs, release-tooling, demo]
     runs-on: ubuntu-latest
     steps:
       - name: Every CI job passed

@@ -76,6 +76,7 @@ type cliFlags struct {
 	signal        string
 	redact        bool
 	reports       multi
+	download      bool
 	strict        bool
 	timeout       time.Duration
 	conn          proxyConn
@@ -89,6 +90,8 @@ func (f *cliFlags) common(fs *flag.FlagSet) {
 	fs.BoolVar(&f.strict, "strict", false, "fail also when a warning rule fails")
 	fs.StringVar(&f.baseline, "baseline", "", "JSON output of an earlier check: fail only for new problems")
 	fs.Var(&f.reports, "report", "also write FORMAT:FILE, such as sarif:results.sarif, repeatable")
+	fs.BoolVar(&f.download, "registry-download", false,
+		"allow registry rules to download remote Weaver registries (archives, GitHub repositories)")
 }
 
 // Main runs the contract command with its arguments (after "contract")
@@ -242,7 +245,7 @@ func checkAll(f cliFlags, items []Item) ([]Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		c, err := ParseWith(data, Options{Dir: filepath.Dir(path)})
+		c, err := ParseWith(data, Options{Dir: filepath.Dir(path), Download: f.download})
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}

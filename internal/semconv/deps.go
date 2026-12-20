@@ -45,6 +45,9 @@ func (i *imports) add(o imports) {
 // manifest, then its own files. The own files win.
 func (b *builder) registry(root string, depth int) error {
 	abs, err := filepath.Abs(root)
+	if isRemote(root) {
+		abs, err = root, nil
+	}
 	if err != nil {
 		return fmt.Errorf("semconv: %w", err)
 	}
@@ -56,6 +59,15 @@ func (b *builder) registry(root string, depth int) error {
 	}
 	b.loading[abs] = true
 	defer delete(b.loading, abs)
+	if isRemote(root) {
+		if !b.download {
+			return fmt.Errorf("semconv: %s is remote; download it and give its local directory, "+
+				"or allow downloads (contract -registry-download)", root)
+		}
+		if root, err = b.fetch(root); err != nil {
+			return err
+		}
+	}
 	m, dir, err := readManifest(root)
 	if err != nil {
 		return err
@@ -79,7 +91,7 @@ func readManifest(root string) (m manifest, dir string, err error) {
 		return m, "", nil // a file has no manifest; walk reports a missing path
 	}
 	for _, name := range manifestNames {
-		data, err := os.ReadFile(filepath.Join(root, name))
+		data, err := os.ReadFile(filepath.Join(root, name)) //nolint:gosec // paths of the config or the CLI user
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
@@ -97,15 +109,14 @@ func readManifest(root string) (m manifest, dir string, err error) {
 // depPath finds a local dependency: relative to the manifest, or, as
 // Weaver reads it, relative to the working directory.
 func depPath(dir, registryPath, schemaURL string) (string, error) {
+	if registryPath == "" && isRemote(schemaURL) && isArchive(schemaURL) {
+		return schemaURL, nil // Weaver downloads such a schema_url
+	}
 	if registryPath == "" {
 		return "", fmt.Errorf("semconv: the dependency %s has no registry_path; download the registry "+
 			"and set registry_path to its directory", schemaURL)
 	}
-	if strings.HasPrefix(registryPath, "http://") || strings.HasPrefix(registryPath, "https://") {
-		return "", fmt.Errorf("semconv: the dependency %s is remote; download it and set registry_path "+
-			"to its local directory", registryPath)
-	}
-	if filepath.IsAbs(registryPath) {
+	if isRemote(registryPath) || filepath.IsAbs(registryPath) {
 		return registryPath, nil
 	}
 	if p := filepath.Join(dir, registryPath); exists(p) {
@@ -114,13 +125,20 @@ func depPath(dir, registryPath, schemaURL string) (string, error) {
 	return registryPath, nil
 }
 
+// cleanup removes the downloads.
+func (b *builder) cleanup() {
+	for _, d := range b.temp {
+		_ = os.RemoveAll(d)
+	}
+}
+
 func isDir(p string) bool {
-	fi, err := os.Stat(p)
+	fi, err := os.Stat(p) //nolint:gosec // paths of the config or the CLI user
 	return err == nil && fi.IsDir()
 }
 
 func exists(p string) bool {
-	_, err := os.Stat(p)
+	_, err := os.Stat(p) //nolint:gosec // paths of the config or the CLI user
 	return err == nil
 }
 
