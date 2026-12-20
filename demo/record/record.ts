@@ -196,7 +196,26 @@ async function clickTabs(page: Page, route: string): Promise<void> {
 
 // The links that lead to the pages and views to crawl.
 // .top-config is the top bar of app 0.1.4 and older; the newer sidebar has those links.
-const LINKS = "#nav-pages a, .top-config a, .signal-chips a, .lens-list a, .pipeline-stages a, .page-tabs a";
+// .cog-links are the links of the settings cog menu (app 0.1.6 and newer).
+const LINKS =
+  "#nav-pages a, .top-config a, .signal-chips a, .lens-list a, .pipeline-stages a, .page-tabs a, .cog-links a";
+
+/** Opens the settings cog menu (app 0.1.6 and newer), so its links can be read. */
+async function openCog(tab: Page): Promise<void> {
+  const cog = tab.locator('button[aria-label="Settings menu"]');
+  if ((await cog.count()) > 0) {
+    await cog.click();
+    await sleep(200);
+  }
+}
+
+/** Closes the settings cog menu, so it does not cover the page. */
+async function closeCog(tab: Page): Promise<void> {
+  if ((await tab.locator(".cog-links").count()) > 0) {
+    await tab.keyboard.press("Escape");
+    await sleep(100);
+  }
+}
 const CONCURRENCY = 6;
 
 /** Clicks through the UI and returns the API requests it made, and the files. */
@@ -242,9 +261,11 @@ async function crawl(): Promise<{ reqs: Map<string, Req>; files: Set<string>; cs
     const tab = await context.newPage();
     await tab.goto(BASE + "/" + route);
     await sleep(2500);
+    await openCog(tab);
     const links = await tab
       .locator(LINKS)
       .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+    await closeCog(tab);
     for (const l of links) {
       if (l.startsWith("#/") && !seen.has(l)) {
         seen.add(l);

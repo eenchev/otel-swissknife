@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "preact/hooks";
 
 import { Code } from "../components/code";
 import { type MenuAction, More } from "../components/popover";
-import { KV, Seg } from "../components/ui";
+import { CopyButton, KV, Seg } from "../components/ui";
 import { api } from "../lib/api";
 import { fromCapture, openInComposer } from "../lib/compose";
 import { orDash, show } from "../lib/format";
@@ -306,6 +306,36 @@ function traceActions(
   return actions;
 }
 
+// A log message and a span name get a row of their own above the views and
+// the actions, as they are often long.
+const ownRow = (r: CapturedItem): boolean => r.signal === "logs" || r.signal === "traces";
+
+/**
+ * ItemTitle is the name of an item on one line, cut with "…". The full
+ * text shows on hover, and a click (a tap on a phone) shows it all. A log
+ * message has a Copy button at the right.
+ */
+export function ItemTitle(props: { name: string; copy: boolean }): JSX.Element {
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    setFull(false);
+  }, [props.name]);
+  return (
+    <div class="item-title">
+      <h2
+        class={full ? "full" : "cut"}
+        title={props.name}
+        onClick={() => {
+          setFull(!full);
+        }}
+      >
+        {props.name}
+      </h2>
+      {props.copy && <CopyButton text={props.name} />}
+    </div>
+  );
+}
+
 export function ItemDetail(props: {
   r: CapturedItem;
   capture: CaptureInfo;
@@ -328,8 +358,12 @@ export function ItemDetail(props: {
   const counts = useTraceCounts(r.trace_id);
   return (
     <div>
-      <div class="spread">
-        <h2 style={{ wordBreak: "break-all" }}>{r.name || "(no name)"}</h2>
+      <div class={ownRow(r) ? "item-head own-row" : "spread"}>
+        {ownRow(r) ? (
+          <ItemTitle name={r.name || "(no name)"} copy={r.signal === "logs"} />
+        ) : (
+          <h2 style={{ wordBreak: "break-all" }}>{r.name || "(no name)"}</h2>
+        )}
         <div class="inline">
           <Seg options={viewsOf(r, counts)} value={view} onChange={setView} />
           {/* The main action and its ⋯ menu stay on one line on a phone. */}

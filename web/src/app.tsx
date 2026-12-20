@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { DialogHost } from "./components/dialog";
 import { Palette } from "./components/palette";
-import { SettingsMenu, Sidebar, SignalChips, pageTitle } from "./components/sidebar";
+import { SettingsMenu, Sidebar, SignalChips, hasSidebar, pageTitle } from "./components/sidebar";
 import { SignedIn } from "./components/signedIn";
 import { ThemeToggle } from "./components/ui";
 import { UnsavedPill } from "./components/unsavedPill";
@@ -135,19 +135,59 @@ function LiveSwitch(props: { live: boolean; onToggle: () => void }): JSX.Element
       class={live ? "live-switch on" : "live-switch off"}
       title={
         live
-          ? "Live updates: the pages refresh. Click to pause the pages. The traffic never stops."
+          ? "Live: the pages refresh. Click to pause the pages. The traffic never stops."
           : "The pages are paused. The traffic still flows. Click to go live."
       }
       onClick={props.onToggle}
     >
       <span class="dot" aria-hidden="true" />
-      {live ? (
-        <span>
-          Live<span class="wide-only"> updates</span>
-        </span>
-      ) : (
-        <span>Paused</span>
-      )}
+      {live ? <span>Live</span> : <span>Paused</span>}
+    </button>
+  );
+}
+
+// A narrow screen opens the sidebar over the page; a wide one folds it away.
+const narrow = (): boolean => window.matchMedia("(max-width: 900px)").matches;
+
+export function layoutClass(side: boolean, folded: boolean): string {
+  return "layout" + (!side ? " no-side" : folded ? " side-folded" : "");
+}
+
+const FOLD_KEY = "osk.sidebarFolded";
+
+/** useFolded is the folded sidebar of a wide screen, kept in the browser. */
+function useFolded(): Pair {
+  const [folded, setLocal] = useState(() => localStorage.getItem(FOLD_KEY) === "1");
+  const set = (v: boolean): void => {
+    setLocal(v);
+    localStorage.setItem(FOLD_KEY, v ? "1" : "0");
+  };
+  return [folded, set];
+}
+
+type Pair = [boolean, (v: boolean) => void];
+
+// SidebarButton opens the sidebar on a narrow screen, and folds or shows it
+// on a wide one.
+function SidebarButton(props: { menu: Pair; fold: Pair }): JSX.Element {
+  const [menu, setMenu] = props.menu;
+  const [folded, setFolded] = props.fold;
+  return (
+    <button
+      class="icon-btn menu-btn"
+      aria-label="Show or hide the sidebar"
+      title="Show or hide the sidebar"
+      aria-controls="nav-pages"
+      aria-expanded={narrow() ? menu : !folded}
+      onClick={() => {
+        if (narrow()) {
+          setMenu(!menu);
+        } else {
+          setFolded(!folded);
+        }
+      }}
+    >
+      ☰
     </button>
   );
 }
@@ -168,35 +208,30 @@ export function App(): JSX.Element {
   const signal = lastSignal(page, query);
   const tab = isSignal(page) ? tabOf(page, query.get("tab"), query.get("lens")) : "";
   const title = pageTitle(page, tab);
+  const side = hasSidebar(page, signal);
+  const fold = useFolded();
   useEffect(() => {
     document.title = title + " · OTEL SwissKnife";
   }, [title]);
   return (
-    <div class="layout">
+    <div class={layoutClass(side, fold[0])}>
       <a class="skip-link" href="#main" onClick={skipToMain}>
         Skip to the content
       </a>
-      <Sidebar
-        page={page}
-        tab={tab}
-        signal={signal}
-        open={menu}
-        onPick={() => {
-          setMenu(false);
-        }}
-      />
+      {side && (
+        <Sidebar
+          page={page}
+          tab={tab}
+          signal={signal}
+          open={menu}
+          onPick={() => {
+            setMenu(false);
+          }}
+        />
+      )}
       <div class="content">
         <header class="top">
-          <button
-            class="icon-btn menu-btn"
-            aria-label="Pages"
-            aria-expanded={menu}
-            onClick={() => {
-              setMenu(!menu);
-            }}
-          >
-            ☰
-          </button>
+          {side && <SidebarButton menu={[menu, setMenu]} fold={fold} />}
           <a class="brand" href="#/overview">
             <img src="/logo.svg" alt="" width="24" height="24" />
             OTEL SwissKnife
@@ -211,7 +246,7 @@ export function App(): JSX.Element {
               }}
             />
             <ThemeToggle />
-            <SettingsMenu page={page} features={features} />
+            <SettingsMenu page={page} signal={signal} features={features} />
             <SignedIn />
           </div>
         </header>

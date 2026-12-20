@@ -147,7 +147,7 @@ function Listbox(p: ListProps): JSX.Element {
           }}
         >
           <span class="check" aria-hidden="true">
-            {i === p.cur ? "✓" : ""}
+            {i === p.cur && "✓"}
           </span>
           {o.label}
         </span>
@@ -174,8 +174,13 @@ function Sizer(p: { opts: SelectOption[]; cur: number }): JSX.Element {
 
 // useSelect holds the state of a Select and what its keys and clicks do.
 function useSelect(props: SelectProps) {
-  const { options: opts, value } = props;
+  const { value } = props;
   const [open, setOpen, root] = usePopover<HTMLSpanElement>();
+  // An open list keeps the options it opened with, so a poll that changes
+  // them (a count in a label, a new capture) does not redraw it under the
+  // pointer. The next open shows the new options.
+  const [snap, setSnap] = useState<SelectOption[] | null>(null);
+  const opts = open && snap ? snap : props.options;
   const [active, setActive] = useState(0);
   const [pos, setPos] = useState<Record<string, string>>({});
   const keyedRef = useRef(false);
@@ -193,6 +198,7 @@ function useSelect(props: SelectProps) {
       setPos(place(b));
     }
     setActive(cur);
+    setSnap(props.options);
     setOpen(true);
   };
   const choose = (i: number): void => {
@@ -232,13 +238,39 @@ function useSelect(props: SelectProps) {
     }
   };
 
-  return { open, setOpen, root, active, setActive, pos, keyedRef, id, cur, show, choose, onKey };
+  return {
+    opts,
+    open,
+    setOpen,
+    root,
+    active,
+    setActive,
+    pos,
+    keyedRef,
+    id,
+    cur,
+    show,
+    choose,
+    onKey,
+  };
 }
 
 export function Select(props: SelectProps): JSX.Element {
-  const opts = props.options;
-  const { open, setOpen, root, active, setActive, pos, keyedRef, id, cur, show, choose, onKey } =
-    useSelect(props);
+  const {
+    opts,
+    open,
+    setOpen,
+    root,
+    active,
+    setActive,
+    pos,
+    keyedRef,
+    id,
+    cur,
+    show,
+    choose,
+    onKey,
+  } = useSelect(props);
   return (
     <span class={"select-wrap " + (props.class ?? "")} ref={root}>
       <button

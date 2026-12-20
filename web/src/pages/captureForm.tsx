@@ -103,6 +103,7 @@ function RuleRow(props: RulesProps & { r: Rule; i: number }): JSX.Element {
       <input
         list="osk-fields"
         class="mono"
+        aria-label="Field"
         placeholder="field, e.g. resource.service.name"
         value={r.field}
         onInput={(e) => {
@@ -110,6 +111,7 @@ function RuleRow(props: RulesProps & { r: Rule; i: number }): JSX.Element {
         }}
       />
       <Select
+        aria-label="Operator"
         value={r.op}
         options={props.ops.map((o) => ({ value: o, label: o }))}
         onChange={(v) => {
@@ -120,6 +122,7 @@ function RuleRow(props: RulesProps & { r: Rule; i: number }): JSX.Element {
         <input
           list={list}
           class="mono"
+          aria-label="Value"
           placeholder={r.op === "in" ? "a,b,c" : "value"}
           value={r.value}
           onInput={(e) => {

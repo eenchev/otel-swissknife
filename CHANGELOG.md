@@ -18,10 +18,21 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
-- Overview, **Data flow**: the role and value lists are one joined
-  control (**Filter by** role, then its value). The list shows
-  `any <role>` until you pick a value, and the border turns blue when a
-  role is set.
+- Overview, **Data flow**: the signal, role and value lists are one
+  joined control. The flows change only when you pick a value. Each
+  signal badge has its own colour dot; green is for status only.
+- The settings cog right of the theme button has **Send**, **Pipeline**,
+  **Agents**, **Collector** and **Settings**. Only a signal page has a
+  sidebar, and ☰ shows or hides it, also on a wide screen.
+- In-app dialogs over a dimmed page replace the confirm, alert and prompt
+  popups of the browser.
+- The last corner action of each panel sits flush right. **Items**:
+  **+ New capture filter** and ⋯ are at the top right.
+- An open dropdown keeps its options while the page polls, so it does not
+  change under the pointer.
+- The header switch says **Live**. The Fields hint of the capture form
+  has no empty first entry. Replay: **loop until stopped** is in the
+  row of check boxes.
 - Demo: the controls that change the proxy at once (the **Response**
   switch, the Settings toggles) look off and say "Not available in the
   demo". Each refused change shows a notice under the demo bar, so a

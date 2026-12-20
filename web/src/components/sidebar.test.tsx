@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/preact";
 import { ALL_ON, featuresOf } from "../lib/features";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { Overview } from "../lib/types";
-import { SettingsMenu, Sidebar, SignalChips, pageTitle, viewsOf } from "./sidebar";
+import { SettingsMenu, Sidebar, hasSidebar, SignalChips, pageTitle, viewsOf } from "./sidebar";
 
 describe("Sidebar", () => {
   it("closes on a tap outside the open sidebar", () => {
@@ -34,7 +34,7 @@ describe("Sidebar", () => {
     expect(screen.getByText("Insights").getAttribute("aria-current")).toBe("page");
     expect(screen.getByText("Span metrics").getAttribute("href")).toBe("#/traces?tab=spanmetrics");
     expect(screen.queryByText("Pipeline")).toBeNull();
-    expect(screen.getByText("Send").getAttribute("href")).toBe("#/composer?signal=traces");
+    expect(screen.queryByText("Send")).toBeNull();
   });
 
   it("shows the views of the signal", () => {
@@ -77,12 +77,13 @@ describe("featuresOf", () => {
 
 describe("SettingsMenu", () => {
   it("lists the settings of all signals behind the cog and marks the page", () => {
-    render(<SettingsMenu page="settings" features={{ arrow: false, opamp: true }} />);
+    render(<SettingsMenu page="settings" signal="logs" features={{ arrow: false, opamp: true }} />);
     const cog = screen.getByRole("button", { name: "Settings menu" });
     expect(cog.classList.contains("on")).toBe(true);
     fireEvent.click(cog);
     const items = screen.getAllByRole("menuitem").map((a) => a.textContent);
-    expect(items).toEqual(["Pipeline", "Agents", "Collector", "Settings"]);
+    expect(items).toEqual(["Send", "Pipeline", "Agents", "Collector", "Settings"]);
+    expect(screen.getByText("Send").getAttribute("href")).toBe("#/composer?signal=logs");
     expect(screen.getByText("Pipeline").getAttribute("href")).toBe("#/pipeline");
     expect(screen.getByText("Settings").getAttribute("aria-current")).toBe("page");
     fireEvent.click(screen.getByText("Pipeline"));
@@ -90,11 +91,22 @@ describe("SettingsMenu", () => {
   });
 
   it("hides Agents when OpAMP is off", () => {
-    render(<SettingsMenu page="overview" features={{ arrow: false, opamp: false }} />);
+    render(
+      <SettingsMenu page="overview" signal="traces" features={{ arrow: false, opamp: false }} />,
+    );
     const cog = screen.getByRole("button", { name: "Settings menu" });
     expect(cog.classList.contains("on")).toBe(false);
     fireEvent.click(cog);
     expect(screen.queryByText("Agents")).toBeNull();
+  });
+});
+
+describe("hasSidebar", () => {
+  it("shows the sidebar only on a signal page or a trace", () => {
+    expect(hasSidebar("traces", "traces")).toBe(true);
+    expect(hasSidebar("trace", "traces")).toBe(true);
+    expect(hasSidebar("overview", "traces")).toBe(false);
+    expect(hasSidebar("composer", "logs")).toBe(false);
   });
 });
 

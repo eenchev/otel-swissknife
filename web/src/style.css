@@ -218,6 +218,10 @@ header.top .brand {
 .icon-btn:hover {
   color: var(--text-primary);
 }
+/* A menu button of the page that shows now, such as the settings cog. */
+.icon-btn.on {
+  color: var(--accent);
+}
 
 /* The sidebar on the left, the top bar and the page on the right. */
 .layout {
@@ -282,7 +286,13 @@ header.top .brand {
   color: var(--text-primary);
   font-weight: 600;
 }
-.menu-btn {
+/* The ☰ button folds the sidebar away on a wide screen. A page with no
+   sidebar (Overview, the pages of the cog menu) has no sidebar column. */
+.layout.no-side,
+.layout.side-folded {
+  background: none;
+}
+.layout.side-folded .sidebar {
   display: none;
 }
 .sidebar-backdrop {
@@ -292,8 +302,8 @@ header.top .brand {
   .layout {
     background: none;
   }
-  .menu-btn {
-    display: inline-flex;
+  .layout.side-folded .sidebar {
+    display: block;
   }
   .sidebar {
     position: fixed;
@@ -512,6 +522,38 @@ main {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+/* The head of a log or span detail: the message or name on its own row
+   (one line, cut with "…", full text on hover or a click), then the
+   views and the actions on the row below. */
+.item-head.own-row {
+  display: grid;
+  gap: var(--sp-2);
+}
+.item-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.item-title h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.item-title h2.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-title h2.full {
+  overflow-wrap: anywhere;
+}
+/* Copy and Copied have one width, so the row does not move. */
+.item-title > button {
+  flex: none;
+  min-width: 76px;
 }
 .inline {
   display: flex;
@@ -994,6 +1036,15 @@ label.check {
   display: grid;
   grid-template-columns: minmax(160px, 2fr) 120px minmax(120px, 2fr) auto;
   gap: 6px;
+}
+/* On a phone the field takes row 1; the operator, value and ✕ row 2. */
+@media (max-width: 600px) {
+  .rule {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  }
+  .rule > input:first-child {
+    grid-column: 1 / -1;
+  }
 }
 /* A dimension row of the span-metrics preview: name or glob, default, remove. */
 .dim-row {
@@ -1895,6 +1946,10 @@ details.more[open] > summary {
 .popover.menu a:hover {
   background: var(--surface-2);
   text-decoration: none;
+}
+.popover.menu a.on {
+  color: var(--accent);
+  font-weight: 500;
 }
 .popover.menu button.danger {
   color: var(--bad);

@@ -165,6 +165,7 @@ export function More(props: {
   label?: string;
   icon?: ComponentChildren;
   on?: boolean; // the button shows as active
+  menuClass?: string; // one more class on the open menu
 }): JSX.Element | null {
   const [open, setOpen, root] = usePopover<HTMLSpanElement>();
   const [pos, setPos] = useState<Record<string, string>>({});
@@ -195,7 +196,7 @@ export function More(props: {
       </button>
       {open && (
         <span
-          class="popover menu"
+          class={"popover menu " + (props.menuClass ?? "")}
           role="menu"
           ref={menu}
           style={pos}
