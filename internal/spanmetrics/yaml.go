@@ -8,8 +8,9 @@ import (
 )
 
 type yamlDimension struct {
-	Name    string  `yaml:"name"`
+	Name    string  `yaml:"name,omitempty"`
 	Default *string `yaml:"default,omitempty"`
+	Glob    string  `yaml:"glob,omitempty"`
 }
 
 type yamlExplicit struct {
@@ -21,16 +22,32 @@ type yamlExponential struct {
 }
 
 type yamlHistogram struct {
+	Disable     bool             `yaml:"disable,omitempty"`
 	Unit        string           `yaml:"unit,omitempty"`
 	Explicit    *yamlExplicit    `yaml:"explicit,omitempty"`
 	Exponential *yamlExponential `yaml:"exponential,omitempty"`
+	Dimensions  []yamlDimension  `yaml:"dimensions,omitempty"`
+	SelfTime    bool             `yaml:"self_time,omitempty"`
+}
+
+type yamlEvents struct {
+	Enabled    bool            `yaml:"enabled"`
+	Dimensions []yamlDimension `yaml:"dimensions,omitempty"`
+}
+
+type yamlExemplars struct {
+	Enabled         bool `yaml:"enabled"`
+	MaxPerDataPoint *int `yaml:"max_per_data_point,omitempty"`
 }
 
 type yamlConnector struct {
 	Namespace                    string          `yaml:"namespace,omitempty"`
 	Histogram                    *yamlHistogram  `yaml:"histogram,omitempty"`
 	Dimensions                   []yamlDimension `yaml:"dimensions,omitempty"`
+	CallsDimensions              []yamlDimension `yaml:"calls_dimensions,omitempty"`
 	ExcludeDimensions            []string        `yaml:"exclude_dimensions,omitempty"`
+	Events                       *yamlEvents     `yaml:"events,omitempty"`
+	Exemplars                    *yamlExemplars  `yaml:"exemplars,omitempty"`
 	ResourceMetricsKeyAttributes []string        `yaml:"resource_metrics_key_attributes,omitempty"`
 }
 
@@ -49,7 +66,7 @@ type yamlConfig struct {
 // YAML is the Collector config of a spanmetrics connector with the
 // settings, in a traces and a metrics pipeline. Defaults are left out.
 func YAML(st Settings) (string, error) {
-	if err := st.normalize(); err != nil {
+	if _, err := st.compile(); err != nil {
 		return "", err
 	}
 	c := yamlConnector{
@@ -60,8 +77,15 @@ func YAML(st Settings) (string, error) {
 	if st.Namespace != DefaultNamespace {
 		c.Namespace = st.Namespace
 	}
-	for _, d := range st.Dimensions {
-		c.Dimensions = append(c.Dimensions, yamlDimension(d))
+	c.Dimensions, c.CallsDimensions = yamlDims(st.Dimensions), yamlDims(st.CallsDimensions)
+	if st.Events.Enabled {
+		c.Events = &yamlEvents{Enabled: true, Dimensions: yamlDims(st.Events.Dimensions)}
+	}
+	if st.Exemplars.Enabled {
+		c.Exemplars = &yamlExemplars{Enabled: true}
+		if *st.Exemplars.MaxPerDataPoint != DefaultExemplars {
+			c.Exemplars.MaxPerDataPoint = st.Exemplars.MaxPerDataPoint
+		}
 	}
 	var cfg yamlConfig
 	cfg.Connectors = map[string]yamlConnector{"spanmetrics": c}
@@ -75,7 +99,9 @@ func YAML(st Settings) (string, error) {
 
 // yamlHist is the histogram block, or nil when all is default.
 func yamlHist(st *Settings) *yamlHistogram {
-	h := &yamlHistogram{}
+	h := &yamlHistogram{
+		Disable: st.Histogram.Disable, SelfTime: st.Histogram.SelfTime, Dimensions: yamlDims(st.Histogram.Dimensions),
+	}
 	if st.Histogram.Unit != UnitMs {
 		h.Unit = st.Histogram.Unit
 	}
@@ -88,10 +114,18 @@ func yamlHist(st *Settings) *yamlHistogram {
 			h.Explicit.Buckets = append(h.Explicit.Buckets, durationText(b*st.unitMs()))
 		}
 	}
-	if *h == (yamlHistogram{}) {
+	if !h.Disable && !h.SelfTime && h.Unit == "" && h.Explicit == nil && h.Exponential == nil && len(h.Dimensions) == 0 {
 		return nil
 	}
 	return h
+}
+
+func yamlDims(ds []Dimension) []yamlDimension {
+	out := make([]yamlDimension, 0, len(ds))
+	for _, d := range ds {
+		out = append(out, yamlDimension(d))
+	}
+	return out
 }
 
 // defaultBounds are the default buckets in the unit.

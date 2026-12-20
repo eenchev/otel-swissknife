@@ -144,6 +144,15 @@ jobs:
       - name: Run the conformance suite
         run: make conformance OTELCOL_VERSION=${{ matrix.otelcol }}
 
+  # The span-metrics preview against the real spanmetrics connector.
+  spanmetrics-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-go
+      - name: Compare the preview with the connector
+        run: make spanmetrics-parity
+
   # A quick run of every Go benchmark: it fails on a benchmark that breaks,
   # and the job summary shows the numbers. It is not a gate on speed.
   bench:
@@ -270,7 +279,7 @@ jobs:
   # above did.
   ci-passed:
     if: always()
-    needs: [test, lint, web-lint, build, bench, conformance, image, chart, docs, release-tooling, demo]
+    needs: [test, lint, web-lint, build, bench, conformance, spanmetrics-parity, image, chart, docs, release-tooling, demo]
     runs-on: ubuntu-latest
     steps:
       - name: Every CI job passed
