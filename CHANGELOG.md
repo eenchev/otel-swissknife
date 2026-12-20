@@ -17,9 +17,8 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   fallback. See [service attributes](docs/service-attributes.md).
 - The **Data flow** map is smaller, with **−**, **+** and **Fit** under it
   and Ctrl/⌘ + wheel zoom. A dragged box stays inside the map.
-- All on/off choices are switches, not checkboxes (auto-refresh, autosave,
-  self-metric groups, destination signals and more). Only the row picks of
-  the item list stay checkboxes.
+- All checkboxes are square switches (auto-refresh, autosave, self-metric
+  groups, destination signals, the row picks of the item list and more).
 - The **Response** choice sits at the right of its panel head, next to the
   corner action.
 - The sidebar opens and closes smoothly when you change pages; the top bar

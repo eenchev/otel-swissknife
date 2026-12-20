@@ -1055,21 +1055,26 @@ label.check {
   align-items: center;
   font-size: var(--fs);
 }
-/* An on/off choice is a switch, never a plain checkbox (only the row picks
-   of the item list stay boxes). It is a checkbox with role="switch". */
+/* Every checkbox is a switch (style A: the radius and the border of the
+   inputs). An on/off choice also has role="switch"; the row picks of the
+   item list keep the checkbox role. */
 input.switch {
   appearance: none;
   -webkit-appearance: none;
   flex: none;
   position: relative;
-  width: 28px;
-  height: 16px;
+  width: 30px;
+  height: 18px;
   margin: 0;
-  border-radius: 999px;
-  background: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
   cursor: pointer;
-  transition: background-color var(--motion);
+  transition:
+    background-color var(--motion),
+    border-color var(--motion);
 }
+/* The knob: a small square with the same corners. */
 input.switch::before {
   content: "";
   position: absolute;
@@ -1077,16 +1082,19 @@ input.switch::before {
   left: 2px;
   width: 12px;
   height: 12px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
-  transition: transform var(--motion);
+  border-radius: calc(var(--radius) - 3px);
+  background: var(--text-muted);
+  transition:
+    transform var(--motion),
+    background-color var(--motion);
 }
 input.switch:checked {
   background: var(--accent);
+  border-color: var(--accent);
 }
 input.switch:checked::before {
   transform: translateX(12px);
+  background: var(--on-accent);
 }
 input.switch:disabled {
   opacity: 0.5;
@@ -2153,7 +2161,7 @@ details.more[open] > summary {
 /* Picked items: a checkbox column and a bar with the actions. */
 th.pick,
 td.pick {
-  width: 28px;
+  width: 42px;
   padding-right: 0;
 }
 .selection-bar {

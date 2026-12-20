@@ -51,6 +51,7 @@ function ItemRow(props: {
       >
         <input
           type="checkbox"
+          class="switch"
           aria-label="Select"
           checked={props.picked}
           onChange={(e) => {
@@ -111,6 +112,7 @@ export function ItemTable(props: {
             <th class="pick">
               <input
                 type="checkbox"
+                class="switch"
                 aria-label="Select all shown"
                 checked={
                   props.items.length > 0 && props.items.every((r) => props.picked.has(r.seq))

@@ -13,7 +13,7 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
-import { chromium, type Page } from "playwright";
+import { chromium, type Locator, type Page } from "playwright";
 import { BANNER_LINK, bannerHTML } from "../src/banner";
 import { handle } from "../src/handler";
 import { NOTICE_SCRIPT, RECORDED_START } from "../src/notice";
@@ -75,7 +75,8 @@ export function routes(): string[] {
   return out;
 }
 
-// WRITE are the labels of the buttons that change something.
+// WRITE are the labels of the buttons that change something. The sweep
+// also clicks each switch and the Response choice.
 const WRITE =
   /^\+?\s*(Apply|Save|Set|Add|Edit|Delete|Remove|Start|Send|Reset|Clear|Test|Simulate|Stop|Enable|Disable|Replace|Import|Discard|Overwrite)\b/i;
 
@@ -86,21 +87,50 @@ const SAME = new Set(["#/pipeline?stage=simulate Reset"]);
 // ERRORS are the places where the app shows an error.
 const ERRORS = '.banner.error, [role="alert"], .text-bad, .dim-err, .bad-text';
 
-/** writeButtons are the labels of the buttons of the page that change something. */
-async function writeButtons(page: Page): Promise<string[]> {
+// A target is a control that changes something: a button by its label, or
+// the nth switch (or primary/async choice) of the page.
+interface Target {
+  name: string;
+  find: (page: Page) => Locator;
+}
+
+/** targets are the controls of the page that change something. */
+async function targets(page: Page): Promise<Target[]> {
   const labels = await page
     .locator("main button:visible:enabled")
     .allInnerTexts()
     .then((ts) => ts.map((t) => t.trim()));
-  return [...new Set(labels.filter((l) => WRITE.test(l)))];
+  const out: Target[] = [...new Set(labels.filter((l) => WRITE.test(l)))].map((l) => ({
+    name: l,
+    find: (p) => p.locator("main button:visible:enabled", { hasText: l }).first(),
+  }));
+  const switches = await page.locator("main label:has(input.switch):visible").count();
+  for (let i = 0; i < switches; i++) {
+    out.push({
+      name: `switch ${String(i + 1)}`,
+      find: (p) => p.locator("main label:has(input.switch):visible").nth(i),
+    });
+  }
+  for (const mode of ["primary", "async"]) {
+    if ((await page.locator(`main .seg[aria-label="Response mode"] button:has-text("${mode}")`).count()) > 0) {
+      out.push({
+        name: `Response ${mode}`,
+        find: (p) => p.locator(`main .seg[aria-label="Response mode"] button:has-text("${mode}")`).first(),
+      });
+    }
+  }
+  return out;
 }
 
+/** Clicks is the count of the clicks of the sweep, and of the notices they showed. */
+const clicks = { total: 0, notices: 0 };
+
 /**
- * clickWrite clicks the button with the label on a fresh page. It returns
- * a problem, or "" when the click shows the notice or changes the page, and
- * no error box repeats the refusal of the notice.
+ * clickWrite clicks the target on a fresh page. It returns a problem, or ""
+ * when the click shows the notice or changes the page. With the notice, no
+ * red error may show (the notice is the only report of a refusal).
  */
-async function clickWrite(page: Page, url: string, label: string): Promise<string> {
+async function clickWrite(page: Page, url: string, t: Target): Promise<string> {
   // A new hash alone keeps the page (and an open dialog): load it again.
   await page.goto("about:blank");
   await page.goto(url);
@@ -113,20 +143,30 @@ async function clickWrite(page: Page, url: string, label: string): Promise<strin
       for (const m of ms) window.oskAdded += [...m.addedNodes].filter((n) => n instanceof Element).length;
     }).observe(document.body, { childList: true, subtree: true });
   })()`);
-  const button = page.locator("main button:visible:enabled", { hasText: label }).first();
-  if ((await button.count()) === 0) {
+  const target = t.find(page);
+  if ((await target.count()) === 0) {
     return "";
   }
-  await button.click({ timeout: 3000 }).catch(() => undefined);
+  // A switch that flips is a change of the page too.
+  const sw = target.locator("input.switch");
+  const before = (await sw.count()) > 0 ? await sw.isChecked() : undefined;
+  // force: the demo marks the controls that it refuses at once with
+  // aria-disabled, and a visitor can still click them.
+  await target.click({ timeout: 3000, force: true }).catch(() => undefined);
   await page.waitForTimeout(1200);
+  clicks.total++;
   const notice = (await page.locator(".osk-demo-notice:not([hidden])").count()) > 0;
+  if (notice) {
+    clicks.notices++;
+  }
   const added = await page.evaluate<number>("window.oskAdded");
-  for (const t of await page.locator(ERRORS).filter({ visible: true }).allInnerTexts()) {
-    if (t.includes(RECORDED_START)) {
-      return `"${label}": the notice and also the error "${t.slice(0, 80)}"`;
+  const flipped = before !== undefined && (await sw.isChecked()) !== before;
+  for (const e of await page.locator(ERRORS).filter({ visible: true }).allInnerTexts()) {
+    if (notice || e.includes(RECORDED_START)) {
+      return `"${t.name}": the notice and also the error "${e.slice(0, 80)}"`;
     }
   }
-  return notice || added > 0 ? "" : `"${label}": the click does nothing`;
+  return notice || added > 0 || flipped ? "" : `"${t.name}": the click does nothing`;
 }
 
 async function main(): Promise<void> {
@@ -162,7 +202,9 @@ async function main(): Promise<void> {
   const problems: string[] = [];
   // WORKERS pages check the routes at the same time. A page opens a route
   // once and checks it, then opens the first item and checks the detail.
-  const queue = routes();
+  // CHECK_ONLY (a regular expression) checks only the routes that match.
+  const only = new RegExp(process.env.CHECK_ONLY ?? "");
+  const queue = routes().filter((r) => only.test(r));
   const worker = async (): Promise<void> => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     let missing: string[] = [];
@@ -207,12 +249,12 @@ async function main(): Promise<void> {
       await page.goto("about:blank");
       await page.goto(url);
       await page.waitForTimeout(1500);
-      for (const label of await writeButtons(page)) {
-        if (SAME.has(`${route} ${label}`)) {
+      for (const t of await targets(page)) {
+        if (SAME.has(`${route} ${t.name}`)) {
           continue;
         }
-        where = `${route} "${label}"`;
-        const p = await clickWrite(page, url, label);
+        where = `${route} "${t.name}"`;
+        const p = await clickWrite(page, url, t);
         if (p) {
           problems.push(`${route}: ${p}`);
         }
@@ -229,7 +271,8 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   console.log(
-    `checked ${String(routes().length)} routes: no notice, no error box, no missing answer; each change shows only the notice`,
+    `checked ${String(routes().length)} routes: no notice, no error box, no missing answer; ` +
+      `${String(clicks.total)} clicks on changes, ${String(clicks.notices)} with the notice, none with a second report`,
   );
 }
 
