@@ -300,6 +300,22 @@ function addMapSignals(reqs: Map<string, Req>): void {
   }
 }
 
+/**
+ * Adds the detail of each metric of the cardinality report: a click on a
+ * metric of the Breakdown view asks for it.
+ */
+async function addCardinality(reqs: Map<string, Req>): Promise<void> {
+  const res = await fetch(BASE + "/api/v1/cardinality");
+  if (!res.ok) {
+    throw new Error(`cardinality: ${res.status}`);
+  }
+  const { metrics } = (await res.json()) as { metrics: { name: string }[] };
+  for (const m of metrics) {
+    const req = { method: "GET", path: `/api/v1/cardinality/metric?name=${encodeURIComponent(m.name)}`, body: "" };
+    reqs.set(`${req.method} ${req.path} ${req.body}`, req);
+  }
+}
+
 /** Saves the UI files, and the chunks that the scripts load later. */
 async function saveFiles(files: Set<string>): Promise<void> {
   const todo = [...files];
@@ -376,6 +392,7 @@ async function main(): Promise<void> {
   const { reqs, files, csp } = await crawl();
   await addTemplates(reqs);
   addMapSignals(reqs);
+  await addCardinality(reqs);
   console.log(`crawled: ${reqs.size} API requests, ${files.size} files`);
   await saveFiles(files);
   // The crawl is part of the warm-up: wait only for the rest of it.
