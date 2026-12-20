@@ -188,8 +188,8 @@ type builder struct {
 func (b *builder) walk(root string) error {
 	// A root that is a symbolic link, such as a mounted folder, is
 	// followed: WalkDir does not follow it.
-	if real, err := filepath.EvalSymlinks(root); err == nil {
-		root = real
+	if target, err := filepath.EvalSymlinks(root); err == nil {
+		root = target
 	}
 	// The paths come from the config or the CLI user.
 	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error { //nolint:gosec // see above
