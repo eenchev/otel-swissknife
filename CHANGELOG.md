@@ -8,6 +8,12 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+### Demo
+
+- Each client of the demo can send 600 Worker requests each minute.
+  More get a 429. The demo cannot make a bill on the Workers free plan
+  ([demo](docs/demo.md)).
+
 ## chart 0.1.7
 
 ### What changed for you
