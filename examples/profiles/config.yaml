@@ -13,7 +13,7 @@
 #   otel-swissknife --config examples/profiles/config.yaml
 #
 # To send synthetic profiles:
-#   go run ./cmd/otlpgen -signals profiles
+#   otel-swissknife loadgen -signals profiles
 #
 # The proxy receives profiles on gRPC (ProfilesService) and on
 # OTLP/HTTP at /v1development/profiles.

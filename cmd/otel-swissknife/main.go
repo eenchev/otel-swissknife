@@ -28,6 +28,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/lint"
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
+	"github.com/eenchev/otel-swissknife/internal/otlpgen"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/replay"
@@ -50,8 +51,13 @@ func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
 func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "contract" {
-		os.Exit(contract.Main(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "contract":
+			os.Exit(contract.Main(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+		case "loadgen":
+			os.Exit(otlpgen.Main(os.Args[2:], os.Stderr))
+		}
 	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "otel-swissknife:", err)

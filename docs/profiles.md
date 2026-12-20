@@ -111,5 +111,5 @@ All MCP tools with a `signal` argument accept `profiles`. The tool `get_profile_
 ## Try it
 
 1. Start the proxy with [examples/profiles/config.yaml](../examples/profiles/config.yaml).
-2. Send synthetic profiles: `go run ./cmd/otlpgen -signals profiles`.
+2. Send synthetic profiles: `otel-swissknife loadgen -signals profiles`.
 3. Open the **Profiles** page and select **Flame graph**.

@@ -66,7 +66,7 @@ The test also makes sure that the auto dark theme and the dark theme have the sa
 
 The unit tests check the focus helpers (`web/src/lib/focus.ts`), the row keys, the menus, the dropdowns and the palette. To do a full check in a browser:
 
-1. Start the proxy with traffic, for example with `demo/config.yaml` and `otlpgen`.
+1. Start the proxy with traffic, for example with `demo/config.yaml` and `otel-swissknife loadgen`.
 2. Run [axe-core](https://github.com/dequelabs/axe-core) on each page, in the light theme and in the dark theme, at a desktop width (1440 px) and a phone width (390 px). Also run it with an item detail and an open dropdown.
 3. Push Tab on each page. Make sure that each stop shows the focus ring.
 

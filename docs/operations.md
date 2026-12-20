@@ -63,3 +63,23 @@ Metrics:
 Feedback loop:
 
 - The OTLP export of the own logs and metrics has the header `x-otel-swissknife-resend: self`. An OTEL SwissKnife that receives this header only counts the request. It does not forward or capture it. Thus you can send the own telemetry to the proxy itself, and there is no loop.
+
+## Test traffic
+
+The binary has a small traffic generator. Use it to try the proxy without a real application:
+
+```sh
+otel-swissknife loadgen -endpoint localhost:4317 -signals traces,metrics,logs,profiles -rate 5 -duration 1m
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-endpoint` | `localhost:4317` | The gRPC `host:port`, or `http://host:4318` with `-protocol http` |
+| `-protocol` | `grpc` | `grpc` or `http` (OTLP/HTTP protobuf) |
+| `-signals` | `traces,metrics,logs` | The signals to send |
+| `-rate` | `2` | Requests per second for each signal |
+| `-batch` | `10` | Spans, data points or log records in each request |
+| `-errors` | `10` | Percent of traces and logs that are errors |
+| `-duration` | `0` | Stop after this time. `0` sends until you push Ctrl-C |
+
+The generator links the logs and the exemplars to recent spans, thus the trace view shows linked data. To send a request that you compose, at a rate, use the load generator of the Composer ([Load generator](load-generator.md)).

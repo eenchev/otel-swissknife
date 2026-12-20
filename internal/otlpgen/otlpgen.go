@@ -1,14 +1,17 @@
-// Command otlpgen sends synthetic OTLP traces, metrics, logs and profiles
-// (-signals traces,metrics,logs,profiles), to try
-// otel-swissknife without a real application.
-package main
+// Package otlpgen is the `otel-swissknife loadgen` command: it sends
+// synthetic OTLP traces, metrics, logs and profiles
+// (-signals traces,metrics,logs,profiles), to try the proxy without a real
+// application.
+package otlpgen
 
 import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -34,26 +37,37 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/numutil"
 )
 
-func main() {
-	if err := run(); err != nil {
-		log.Fatal(err)
+// Main runs the command with its arguments (after "loadgen") and returns
+// the exit code.
+func Main(args []string, stderr io.Writer) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if err := run(ctx, args, stderr); err != nil {
+		fmt.Fprintln(stderr, "otel-swissknife loadgen:", err)
+		return 1
 	}
+	return 0
 }
 
 type sendFunc func(ctx context.Context, path string, req, resp proto.Message) error
 
-func run() error {
-	endpoint := flag.String("endpoint", "localhost:4317", "gRPC host:port, or http://host:4318 with -protocol http")
-	protocol := flag.String("protocol", "grpc", "grpc or http")
-	rate := flag.Float64("rate", 2, "requests per second per signal")
-	batch := flag.Int("batch", 10, "traces / data points / log records per request")
-	errPct := flag.Float64("errors", 10, "percent of traces and logs that are errors")
-	signals := flag.String("signals", "traces,metrics,logs", "signals to send")
-	duration := flag.Duration("duration", 0, "stop after this long (0 = until Ctrl-C)")
-	flag.Parse()
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
+func run(ctx context.Context, args []string, stderr io.Writer) error {
+	fs := flag.NewFlagSet("otel-swissknife loadgen", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	endpoint := fs.String("endpoint", "localhost:4317", "gRPC host:port, or http://host:4318 with -protocol http")
+	protocol := fs.String("protocol", "grpc", "grpc or http")
+	rate := fs.Float64("rate", 2, "requests per second per signal")
+	batch := fs.Int("batch", 10, "traces / data points / log records per request")
+	errPct := fs.Float64("errors", 10, "percent of traces and logs that are errors")
+	signals := fs.String("signals", "traces,metrics,logs", "signals to send")
+	duration := fs.Duration("duration", 0, "stop after this long (0 = until Ctrl-C)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *rate <= 0 {
+		return errors.New("-rate must be more than 0")
+	}
+	logger := log.New(stderr, "", log.LstdFlags)
 	if *duration > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, *duration)
@@ -72,7 +86,7 @@ func run() error {
 	for {
 		select {
 		case <-ctx.Done():
-			log.Printf("done: %d requests sent, %d failed", sent, failed)
+			logger.Printf("done: %d requests sent, %d failed", sent, failed)
 			return nil
 		case <-tick.C:
 		}
@@ -82,7 +96,7 @@ func run() error {
 			case ctx.Err() != nil: // stopping: the run's end cut this send short
 			case err != nil:
 				failed++
-				log.Printf("%s: %v", sig, err)
+				logger.Printf("%s: %v", sig, err)
 			default:
 				sent++
 			}
