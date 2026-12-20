@@ -2637,6 +2637,197 @@
         ],
         "additionalProperties": false
       },
+      "compare.Count": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "compare.Dest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "integer"
+          },
+          "partial": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "accepted": {
+            "type": "integer"
+          },
+          "rejected": {
+            "type": "integer"
+          },
+          "latency_ms": {
+            "$ref": "#/components/schemas/compare.Latency"
+          },
+          "codes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/compare.Count"
+            }
+          },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/compare.Count"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "protocol",
+          "ok",
+          "partial",
+          "failed",
+          "accepted",
+          "rejected",
+          "latency_ms",
+          "codes",
+          "errors"
+        ],
+        "additionalProperties": false
+      },
+      "compare.Latency": {
+        "type": "object",
+        "properties": {
+          "avg": {
+            "type": "number"
+          },
+          "p50": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "avg",
+          "p50",
+          "max"
+        ],
+        "additionalProperties": false
+      },
+      "compare.Result": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "duration_ms": {
+            "type": "number"
+          },
+          "destinations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/compare.Dest"
+            }
+          },
+          "differences": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "signal",
+          "items",
+          "requests",
+          "skipped",
+          "duration_ms",
+          "destinations",
+          "differences",
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "compare.Spec": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "destinations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "batch_size": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capture",
+          "destinations"
+        ],
+        "additionalProperties": false
+      },
       "compose.Attempt": {
         "type": "object",
         "properties": {
@@ -7105,6 +7296,44 @@
           }
         },
         "summary": "Make an OpenTelemetry Collector config from the live settings, with notes and lint findings"
+      }
+    },
+    "/api/v1/compare": {
+      "post": {
+        "operationId": "postCompare",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/compare.Spec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/compare.Result"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Send the same captured items to 2 to 8 destinations, without retries, and compare the answers: accepted and rejected items, codes, errors and latency"
       }
     },
     "/api/v1/compose/from-capture": {

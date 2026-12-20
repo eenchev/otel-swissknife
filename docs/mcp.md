@@ -277,6 +277,7 @@ Write tools (not available when `read_only: true`, or when `tools.deny` contains
 | `update_settings`, `reset_stats` | Change the settings, and set the counters of a signal to zero. |
 | `start_load`, `stop_load` | Start and stop a load test of a composed request (see [Load generator](load-generator.md)). |
 | `start_replay`, `stop_replay` | Replay a capture to a configured destination (see [Record and replay](replay.md)). |
+| `compare_destinations` | Send the same captured items to 2 to 8 destinations and compare the answers (see [Compare destinations](compare-destinations.md)). |
 | `send_otlp` | Send a composed OTLP request to a configured destination. |
 | `reload_config`, `save_config`, `set_config_autosave` | Reload or save the config file, and turn `config.autosave` on or off. |
 | `set_self_metric_groups` | Turn self-metric groups on or off. A group that is not in `groups` goes back to its default. |

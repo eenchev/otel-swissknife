@@ -15,6 +15,7 @@ const (
 	argSignal  = "signal"
 	argLimit   = "limit"
 	argCapture = "capture"
+	argSource  = "source"
 	argKind    = "kind"
 )
 
@@ -61,6 +62,9 @@ type tool struct {
 	// pick, when set, makes the tool's answer from the API's answer.
 	pick func(answer json.RawMessage, args map[string]any) (json.RawMessage, error)
 }
+
+// sources are the places that capture items come from.
+var sources = []string{"memory", "store"}
 
 var signals = []string{"traces", "metrics", "logs", "profiles"}
 
@@ -268,7 +272,7 @@ var readTools = []tool{
 			"connector YAML for the settings.",
 		params: []param{
 			{name: argCapture, typ: tString, in: inBody, desc: "The traces capture id; empty means tail-traces."},
-			{name: "source", typ: tString, in: inBody, enum: []string{"memory", "store"}, desc: "Default memory."},
+			{name: argSource, typ: tString, in: inBody, enum: sources, desc: "Default memory."},
 			{name: "from", typ: tString, in: inBody, desc: "Only spans captured at or after this RFC 3339 time."},
 			{name: "to", typ: tString, in: inBody, desc: "Only spans captured before this RFC 3339 time."},
 			{name: "settings", typ: tObject, in: inBody, desc: "The connector settings: namespace, dimensions " +
@@ -415,7 +419,7 @@ var readTools = []tool{
 				desc: "A capture id, or a live tail such as tail-traces.",
 			},
 			{
-				name: "source", typ: tString, in: inBody, enum: []string{"memory", "store"},
+				name: argSource, typ: tString, in: inBody, enum: sources,
 				desc: "memory (the default) or store.",
 			},
 		},
@@ -637,13 +641,26 @@ var writeTools = []tool{
 			"speed or rate, with time shift, new ids and loops.",
 		params: []param{
 			{name: argCapture, typ: tString, in: inBody, required: true, desc: "The capture id."},
-			{name: "source", typ: tString, in: inBody, enum: []string{"memory", "store"}, desc: "Where the items come from."},
+			{name: argSource, typ: tString, in: inBody, enum: sources, desc: "Where the items come from."},
 			{name: "destination", typ: tString, in: inBody, desc: "A configured destination. Empty: the pipeline."},
 			{name: "speed", typ: "number", in: inBody, desc: "1 is real time, 0 is as fast as possible."},
 			{name: "rate", typ: "number", in: inBody, desc: "The maximum requests per second (0: no limit)."},
 			{name: "loops", typ: tInt, in: inBody, desc: "The number of passes; 0 repeats until stopped."},
 			{name: "time_shift", typ: tBool, in: inBody, desc: "Move the timestamps to the send time."},
 			{name: "new_ids", typ: tBool, in: inBody, desc: "New trace and span ids for each pass."},
+		},
+	},
+	{
+		name: "compare_destinations", title: "Compare destinations", write: true, network: true,
+		method: http.MethodPost, path: "/compare",
+		desc: "Send the same captured items to 2 to 8 configured destinations, one attempt per request, and " +
+			"compare the answers: accepted and rejected items, codes, errors, latency and a list of differences.",
+		params: []param{
+			{name: argCapture, typ: tString, in: inBody, required: true, desc: "A capture id, or a live tail."},
+			{name: argSource, typ: tString, in: inBody, enum: sources, desc: "Where the items come from."},
+			{name: "destinations", typ: tArray, in: inBody, required: true, desc: "2 to 8 configured destinations."},
+			{name: "limit", typ: tInt, in: inBody, desc: "The maximum number of items (newest), default 1000, max 10000."},
+			{name: "batch_size", typ: tInt, in: inBody, desc: "Items per request, default 100, max 1000."},
 		},
 	},
 	{
