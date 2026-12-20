@@ -109,7 +109,7 @@ Each entry is the name of a tool or the name of a group. Each tool is in one are
 | `destructive` | The write tools that remove data or stop a flow. |
 | `network` | The tools that connect to systems outside the proxy. |
 | `stats` | Statistics, request records, filter fields and readiness. |
-| `capture` | Captures, captured items, traces, profiles and span metrics. |
+| `capture` | Captures, captured items, the capture store, traces, profiles and span metrics. |
 | `pipeline` | Receivers, destinations and the pipeline map. |
 | `analysis` | Cardinality, checks, clock skew, duplicates, OTel Arrow sizes and PII. |
 | `processing` | Transforms and filters, forwarding sampling, backend limits and the pipeline simulation. |
@@ -224,6 +224,7 @@ Read tools (always available):
 | `list_receivers`, `list_destinations` | The receivers and destinations, with state and counters. The secrets are redacted. |
 | `get_destination_batches` | The recent batches of a destination, with the backend's answer to each batch (see [Compression and batching](batching.md)). |
 | `list_captures`, `get_capture_items`, `get_capture_item` | The captures and their items. The live tail of a signal is `tail-traces`, `tail-metrics` or `tail-logs`. Filter by text, trace ID, errors or a time window (`from`, `to`). |
+| `get_storage` | What the capture store holds: the type, encryption, and the items, segments, size and time range of each stored capture (see [Capture storage](storage.md#data-in-the-store)). |
 | `diff_captures` | Compare two captures or time windows: missing and new attributes and names, and changed cardinality (see [Capture diff](capture-diff.md)). |
 | `check_contract` | Check a capture against a [telemetry contract](contracts.md): pass, fail or skip for each rule, with the items that violate it. |
 | `get_contract_registry` | Show the Weaver registry that registry rules use (`contracts.registry`): paths and counts. |

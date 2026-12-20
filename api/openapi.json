@@ -6443,6 +6443,69 @@
         ],
         "additionalProperties": false
       },
+      "storage.CaptureStats": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "segments": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "legacy": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "items",
+          "bytes"
+        ],
+        "additionalProperties": false
+      },
+      "storage.Stats": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "encrypted": {
+            "type": "boolean"
+          },
+          "captures": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/storage.CaptureStats"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "encrypted",
+          "captures"
+        ],
+        "additionalProperties": false
+      },
       "transform.StepStatus": {
         "type": "object",
         "properties": {
@@ -6505,10 +6568,25 @@
         ],
         "additionalProperties": false
       }
+    },
+    "securitySchemes": {
+      "basicAuth": {
+        "scheme": "basic",
+        "type": "http"
+      },
+      "session": {
+        "in": "cookie",
+        "name": "osk_session",
+        "type": "apiKey"
+      }
     }
   },
   "info": {
     "description": "The REST API of the OTEL SwissKnife UI. Errors have the form {\"error\": \"...\"}.",
+    "license": {
+      "identifier": "Apache-2.0",
+      "name": "Apache License 2.0"
+    },
     "title": "OTEL SwissKnife API",
     "version": "dev"
   },
@@ -6523,6 +6601,16 @@
               "application/json": {}
             },
             "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
           }
         },
         "summary": "Read the config file again (config.reload)"
@@ -6542,7 +6630,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6550,7 +6638,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Reset the OTel Arrow size stats and the refused stream count"
@@ -6577,7 +6675,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6585,7 +6683,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the Arrow and OTLP sizes of the OTel Arrow receiver and destinations, and its streams"
@@ -6614,7 +6722,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6622,7 +6730,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the captures and the live tails"
@@ -6705,7 +6823,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6713,7 +6831,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Make a capture"
@@ -6743,7 +6871,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6751,7 +6879,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Compare two captures or time windows: missing and new attributes, names and scopes, and changed cardinality"
@@ -6781,7 +6919,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6789,7 +6927,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Import a capture bundle as a new paused capture"
@@ -6819,7 +6967,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6827,7 +6975,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Remove a capture"
@@ -6855,7 +7013,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6863,7 +7021,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get a capture"
@@ -6956,7 +7124,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6964,7 +7132,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Change a capture"
@@ -7017,6 +7195,16 @@
               "application/json": {}
             },
             "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
           }
         },
         "summary": "Get a capture bundle: the items, the filter, the counters and stats, with sensitive values masked"
@@ -7041,6 +7229,16 @@
               "application/x-ndjson": {}
             },
             "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
           }
         },
         "summary": "Download the items of a capture as JSON lines"
@@ -7126,7 +7324,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7134,7 +7332,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Find captured items, newest first"
@@ -7179,7 +7387,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7187,7 +7395,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get one captured item with its request"
@@ -7225,7 +7443,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7233,7 +7451,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Pause, resume or clear a capture (action: pause, resume, clear)"
@@ -7253,7 +7481,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7261,7 +7489,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Remove the cardinality data"
@@ -7279,7 +7517,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7287,7 +7525,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the metrics by series count"
@@ -7316,7 +7564,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7324,7 +7572,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the attributes and top values of one metric"
@@ -7354,7 +7612,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7362,7 +7620,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Remove the check findings of a signal"
@@ -7390,7 +7658,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7398,7 +7666,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the check findings of a signal"
@@ -7418,7 +7696,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7426,7 +7704,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Remove the clock-skew findings"
@@ -7453,7 +7741,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7461,7 +7749,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the services with a clock skew"
@@ -7491,7 +7789,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7499,7 +7797,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Set the clock-skew thresholds"
@@ -7519,7 +7827,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7527,7 +7835,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Make an OpenTelemetry Collector config from the live settings, with notes and lint findings"
@@ -7557,7 +7875,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7565,7 +7883,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Send the same captured items to 2 to 8 destinations, without retries, and compare the answers: accepted and rejected items, codes, errors and latency"
@@ -7595,7 +7923,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7603,7 +7931,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get captured items as OTLP/JSON to edit and send"
@@ -7623,7 +7961,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7631,7 +7969,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the newest Composer sends"
@@ -7751,7 +8099,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7759,7 +8107,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Send an OTLP/JSON request to a destination or through the proxy"
@@ -7795,7 +8153,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7803,7 +8161,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get a Composer template as OTLP/JSON"
@@ -7835,7 +8203,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7843,7 +8211,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the Composer templates of each signal"
@@ -7867,6 +8245,16 @@
               "application/yaml": {}
             },
             "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
           }
         },
         "summary": "Get the live config as YAML, with secrets redacted"
@@ -7896,7 +8284,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7904,7 +8292,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Turn autosave on or off"
@@ -7924,7 +8322,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7932,7 +8330,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the config file status and the diff against the live config"
@@ -7947,6 +8355,16 @@
               "application/yaml": {}
             },
             "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
           }
         },
         "summary": "Download the config file with the UI changes, as Save would write it, with secrets redacted"
@@ -7966,7 +8384,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7974,7 +8392,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Read the config file again"
@@ -8004,7 +8432,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8012,7 +8440,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Save the live config to the file"
@@ -8042,7 +8480,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8050,7 +8488,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Check the items of a capture against a telemetry contract: required, forbidden and allowed attributes, types, expected values and cardinality limits"
@@ -8070,7 +8518,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8078,7 +8526,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the Weaver registry that registry rules without a path use (contracts.registry)"
@@ -8098,7 +8556,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8106,7 +8564,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the destinations and the answer mode"
@@ -8134,7 +8602,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8142,7 +8610,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Add a black hole destination"
@@ -8172,7 +8650,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8180,7 +8658,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Remove a destination"
@@ -8218,7 +8706,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8226,7 +8714,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Change a destination (not its address or credentials)"
@@ -8256,7 +8754,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8264,7 +8762,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the recent batches of a destination with the backend's answer, newest first"
@@ -8294,7 +8802,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8302,7 +8810,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Test the connection to a destination, step by step"
@@ -8340,7 +8858,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8348,7 +8866,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Enable or disable a destination (action: enable, disable)"
@@ -8368,7 +8896,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8376,7 +8904,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Remove the duplicate findings"
@@ -8403,7 +8941,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8411,7 +8949,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the services that send duplicates"
@@ -8441,7 +8989,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8449,7 +8997,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Set the duplicate detector"
@@ -8469,7 +9027,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8477,7 +9035,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the backend limits"
@@ -8505,7 +9073,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8513,7 +9081,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Set the backend limits"
@@ -8543,7 +9121,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8551,7 +9129,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Check a Collector config"
@@ -8571,7 +9159,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8579,7 +9167,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the Collector releases a config can be checked for"
@@ -8609,7 +9207,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8617,7 +9215,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Check OTTL statements or conditions"
@@ -8637,7 +9245,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8645,7 +9253,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the load-generator runs"
@@ -8673,7 +9291,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8681,7 +9299,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Start a load-generator run"
@@ -8711,7 +9339,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8719,7 +9347,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get a load-generator run"
@@ -8749,7 +9387,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8757,7 +9395,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Stop a load-generator run"
@@ -8777,7 +9425,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8785,7 +9433,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Remove the pipeline map data"
@@ -8812,7 +9470,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8820,7 +9478,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the pipeline map"
@@ -8850,7 +9518,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8858,7 +9526,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the filter fields, operators and item types of a signal"
@@ -8878,7 +9556,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8886,7 +9564,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the agents that connect over OpAMP"
@@ -8916,7 +9604,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8924,7 +9612,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get one OpAMP agent with its effective config"
@@ -8964,7 +9662,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8972,7 +9670,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Send a remote config (YAML) to an OpAMP agent that accepts it. A config with Collector lint errors gets 422"
@@ -9002,7 +9710,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9010,7 +9718,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Ask an OpAMP agent that accepts restart commands to restart"
@@ -9025,6 +9743,16 @@
               "application/json": {}
             },
             "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
           }
         },
         "summary": "Get this OpenAPI document"
@@ -9054,7 +9782,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9062,7 +9790,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Add a transform step that redacts one finding"
@@ -9092,7 +9830,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9100,7 +9838,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Remove the PII findings of a signal"
@@ -9128,7 +9876,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9136,7 +9884,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the PII findings of a signal"
@@ -9166,7 +9924,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9174,7 +9932,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Run captured items through the live and a draft pipeline, sending nothing"
@@ -9194,7 +9962,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9202,7 +9970,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the live pipeline as draft YAML for the pipeline simulation"
@@ -9222,7 +10000,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9230,7 +10008,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the transform and filter steps"
@@ -9258,7 +10046,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9266,7 +10054,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Set the transform and filter steps"
@@ -9296,7 +10094,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9304,7 +10102,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Test transform and filter steps on captured items"
@@ -9347,7 +10155,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9355,7 +10163,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Merge the stacks of the captured profiles of one sample type into a flame graph"
@@ -9398,7 +10216,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9406,7 +10224,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Add up the functions of the captured profiles of one sample type"
@@ -9426,7 +10254,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9434,7 +10262,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the receivers"
@@ -9474,7 +10312,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9482,7 +10320,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Change a receiver, not its address (Kafka: a config.KafkaReceiver body)"
@@ -9520,7 +10368,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9528,7 +10376,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Enable or disable a receiver (action: enable, disable)"
@@ -9548,7 +10406,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9556,7 +10414,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the replays"
@@ -9584,7 +10452,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9592,7 +10460,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Start a replay of a capture"
@@ -9622,7 +10500,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9630,7 +10508,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get a replay"
@@ -9660,7 +10548,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9668,7 +10556,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Stop a replay"
@@ -9698,7 +10596,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9706,7 +10604,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Remove the request records"
@@ -9748,7 +10656,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9756,7 +10664,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the newest request records"
@@ -9776,7 +10694,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9784,7 +10702,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the sampling of the forwarded traces"
@@ -9812,7 +10740,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9820,7 +10748,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Set the sampling of the forwarded traces"
@@ -9857,7 +10795,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9865,7 +10803,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Run tail-sampling policies on captured traces"
@@ -9885,7 +10833,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9893,7 +10841,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "List the self-metric groups and if they are on"
@@ -9921,7 +10879,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9929,7 +10887,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Turn self-metric groups on or off"
@@ -9949,7 +10917,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9957,7 +10925,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the answer mode"
@@ -9985,7 +10963,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9993,7 +10971,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Set the answer mode"
@@ -10013,7 +11001,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -10021,7 +11009,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the totals of all signals, the destinations, the receivers and the captures"
@@ -10058,7 +11056,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -10066,7 +11064,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the stats and the history of one signal"
@@ -10096,7 +11104,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -10104,7 +11112,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the attribute keys and their top values"
@@ -10134,7 +11152,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -10142,10 +11160,58 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Set the stats of one signal to zero"
+      }
+    },
+    "/api/v1/storage": {
+      "get": {
+        "operationId": "getStorage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/storage.Stats"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Show what the capture store holds and each stored capture"
       }
     },
     "/api/v1/traces/spanmetrics": {
@@ -10179,7 +11245,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -10187,7 +11253,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Preview the RED metrics (calls, errors, duration) that the spanmetrics connector derives from captured spans"
@@ -10217,7 +11293,7 @@
             },
             "description": "OK"
           },
-          "default": {
+          "4XX": {
             "content": {
               "application/json": {
                 "schema": {
@@ -10225,7 +11301,17 @@
                 }
               }
             },
-            "description": "An error"
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
           }
         },
         "summary": "Get the items of a trace from the live tails and all captures"
@@ -10240,6 +11326,16 @@
               "text/plain": {}
             },
             "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
           }
         },
         "summary": "Liveness: the process serves HTTP"
@@ -10254,6 +11350,16 @@
               "text/plain": {}
             },
             "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
           }
         },
         "summary": "Get the self-metrics in the Prometheus text format"
@@ -10268,10 +11374,35 @@
               "application/json": {}
             },
             "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
           }
         },
         "summary": "Readiness: every enabled receiver listens (503 when not ready)"
       }
     }
-  }
+  },
+  "security": [
+    {},
+    {
+      "basicAuth": []
+    },
+    {
+      "session": []
+    }
+  ],
+  "servers": [
+    {
+      "description": "The UI address of the proxy (ui.listen)",
+      "url": "/"
+    }
+  ]
 }

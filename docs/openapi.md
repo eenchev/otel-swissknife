@@ -14,7 +14,8 @@ curl -s http://127.0.0.1:8080/api/v1/openapi.json -o openapi.json
 
 ## Contents
 
-- Each JSON route of `/api/v1` has a summary, its path and query parameters, its request body and its answer. All routes give errors as `{"error": "..."}` (the `Error` schema).
+- Each JSON route of `/api/v1` has a summary, its path and query parameters, its request body and its answer. All routes give errors as `{"error": "..."}` (the `Error` schema), with a `4XX` or `5XX` status.
+- `security` shows the three ways in: no sign-in (`ui.auth` off), basic auth (`basicAuth`) and the session cookie of a sign-in (`session`, cookie `osk_session`). See [UI authentication](ui-auth.md).
 - The schemas are in `components.schemas`, with the name `package.Type`, for example `capture.Record` or `forwarder.Status`.
 - The routes that do not answer JSON are also in the document: the capture download, the YAML config export, `/livez`, `/readyz`, the metrics path and the reload endpoint. The document shows the metrics path and the reload endpoint with their default values (`/metrics` and `POST /-/reload`).
 
@@ -28,6 +29,7 @@ Tests make sure of this:
 - `TestOpenAPIDocument` fails when a route is not in the document, has no summary, or when a reference has no schema.
 - `TestAnswersMatchOpenAPI` sends traffic through a proxy and validates the real answers of the API against the schemas.
 - `TestToolsMatchOpenAPI` fails when a tool of the [MCP server](mcp.md) calls a path that is not in the document.
+- `make openapi-lint` checks the document with the recommended rules of [Redocly](https://redocly.com/docs/cli/). CI runs it.
 
 After you change the API, write the file again and commit it:
 

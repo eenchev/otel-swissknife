@@ -16,7 +16,7 @@ type fileBlobs struct{ dir string }
 
 // NewFile returns a store in dir: a folder for each capture with its
 // manifest and segments.
-func NewFile(dir string) *Segments { return newSegments(&fileBlobs{dir: dir}) }
+func NewFile(dir string) *Segments { return newSegments(&fileBlobs{dir: dir}, TypeFile) }
 
 func (f *fileBlobs) path(key string) string { return filepath.Join(f.dir, filepath.FromSlash(key)) }
 

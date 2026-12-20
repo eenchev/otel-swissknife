@@ -24,8 +24,11 @@ function Actions(props: {
   return (
     <div class="inline">
       {props.picker}
-      <button onClick={props.onRegenerate}>Regenerate</button>
-      <CopyButton text={props.text} />
+      {/* The buttons stay together when the row wraps on a phone. */}
+      <span class="inline nowrap">
+        <button onClick={props.onRegenerate}>Regenerate</button>
+        <CopyButton text={props.text} />
+      </span>
     </div>
   );
 }

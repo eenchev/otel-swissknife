@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/flow"
@@ -35,6 +36,8 @@ type Manager struct {
 	// retention caps the stored items; zero values mean no cap.
 	maxAge   time.Duration
 	maxBytes int64
+	// savesOK and savesFailed count the store saves of single captures.
+	savesOK, savesFailed atomic.Uint64
 }
 
 // SetRetention caps the persisted items: items older than maxAge, and

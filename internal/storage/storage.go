@@ -46,6 +46,8 @@ type Store interface {
 	GetRange(id string, from, to time.Time) (Capture, error)
 	// Delete removes a capture.
 	Delete(id string) error
+	// Stats tells what the store holds, without reading the items.
+	Stats() (Stats, error)
 	Close() error
 }
 

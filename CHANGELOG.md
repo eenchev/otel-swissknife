@@ -69,6 +69,25 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   MCP: `target` of `lint_collector_config` and `list_collector_targets`.
   See docs/collector-compatibility.md and
   examples/collector-compatibility.
+- Capture storage for large captures. The `file` and `s3` stores now keep
+  each capture as a manifest and immutable gzip segments. A save writes
+  only the new items, a read of a time range reads only its segments, and
+  expired segments are removed. Captures in the old `<id>.json` format
+  load and move to segments at their next save. New optional encryption
+  (AES-256-GCM) with `capture.storage.encryption_key`, key rotation with
+  `previous_encryption_keys`. The retention size now counts the items
+  before compression. See docs/storage.md.
+- New: `GET /api/v1/storage` and the MCP tool `get_storage` show what the
+  capture store holds: the type, encryption, and the items, segments,
+  size and time range of each stored capture. The new metric
+  `otel_swissknife_capture_store_saves_total` (group `captures`) counts
+  the saves by result, with a dashboard panel.
+- The OpenAPI schema declares the sign-in (basic auth and the session
+  cookie), the server, the license, and the 4XX and 5XX error answers.
+  CI lints the schema (`make openapi-lint`).
+- On a phone, the Insights lens row scrolls the selected lens into view.
+- On a narrow screen, **Regenerate** and **Copy** of the Collector page
+  wrap together.
 
 ## chart 0.1.4
 

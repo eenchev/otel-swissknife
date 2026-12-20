@@ -88,6 +88,7 @@ type capState struct {
 // files or in a bucket (docs/storage.md).
 type Segments struct {
 	b       blobs
+	kind    string // file or s3
 	seal    *sealer
 	max     int64 // the read cap of one capture (the items, uncompressed)
 	segSize int64
@@ -95,8 +96,8 @@ type Segments struct {
 	known   map[string]*capState
 }
 
-func newSegments(b blobs) *Segments {
-	return &Segments{b: b, max: DefaultMaxObject, segSize: DefaultSegmentSize, known: map[string]*capState{}}
+func newSegments(b blobs, kind string) *Segments {
+	return &Segments{b: b, kind: kind, max: DefaultMaxObject, segSize: DefaultSegmentSize, known: map[string]*capState{}}
 }
 
 func manifestKey(id string) string { return id + "/" + manifestName }

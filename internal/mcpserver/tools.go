@@ -154,6 +154,11 @@ var readTools = []tool{
 		}},
 	},
 	{
+		name: "get_storage", title: "Capture store", method: http.MethodGet, path: "/storage",
+		desc: "What the capture store holds: its type (file, sqlite, s3, or memory for no store), if it encrypts, " +
+			"and for each stored capture the items, segments, stored bytes and the time of the oldest and newest item.",
+	},
+	{
 		name: "get_capture_items", title: "Captured items", method: http.MethodGet, path: "/captures/{id}/items",
 		desc: "Items (spans, metric data points, log records or profiles) of a capture, newest first. The id of the live " +
 			"tail is tail-<signal>, for example tail-traces.",
