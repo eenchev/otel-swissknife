@@ -176,7 +176,7 @@ export function App(): JSX.Element {
   });
   const [path = "", qs = ""] = hash.split("?");
   const name = path.replace(/^\//, "");
-  const page = name;
+  const page = name || "overview"; // the bare address is the Overview page
   const query = new URLSearchParams(qs);
   const signal = lastSignal(page, query);
   const tab = isSignal(page) ? tabOf(page, query.get("tab")) : "";

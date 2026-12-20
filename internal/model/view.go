@@ -182,7 +182,13 @@ func CountTraces(req *coltracepb.ExportTraceServiceRequest) (n int) {
 
 // CountMetrics returns the number of data points.
 func CountMetrics(req *colmetricspb.ExportMetricsServiceRequest) (n int) {
-	WalkMetrics(req, func(*View) { n++ })
+	for _, rm := range req.GetResourceMetrics() {
+		for _, sm := range rm.GetScopeMetrics() {
+			for _, m := range sm.GetMetrics() {
+				dataPoints(m, func([]*commonpb.KeyValue, any) { n++ })
+			}
+		}
+	}
 	return n
 }
 
