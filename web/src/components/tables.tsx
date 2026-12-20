@@ -37,7 +37,7 @@ function Endpoint({ d }: { d: DestStatus }): JSX.Element {
       {d.config.type !== "blackhole" && (
         <div class="hint">
           {d.config.protocol}
-          {lb && ` · by ${lb.routing} · ${String(backends.length)} backends`}
+          {lb && ` · by ${lb.routing ?? "trace_id"} · ${String(backends.length)} backends`}
         </div>
       )}
       {d.backends && <div class="hint mono">{d.backends.join(", ")}</div>}

@@ -21,7 +21,7 @@ var notTools = map[string]string{
 }
 
 // Every API operation (api/openapi.json) has an MCP tool or a reason in
-// notTools, and every tool calls an operation that exists.
+// notTools. TestToolsMatchOpenAPI checks the other way.
 func TestEveryAPIOperationHasATool(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "api", "openapi.json"))
 	if err != nil {
@@ -49,11 +49,7 @@ func TestEveryAPIOperationHasATool(t *testing.T) {
 		if !tl.root {
 			path = "/api/v1" + path
 		}
-		k := key(tl.method, path)
-		tools[k] = true
-		if !ops[k] {
-			t.Errorf("tool %s calls %s, which the API does not have", tl.name, k)
-		}
+		tools[key(tl.method, path)] = true
 	}
 	var missing []string
 	for k := range ops {

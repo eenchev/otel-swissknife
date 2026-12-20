@@ -4,6 +4,10 @@ import type { StepStatus } from "./processors";
 import type { CORS, ReceiverSecurity } from "./receiverTypes";
 import type { ChartEvent, ChartStats, HistoryPoint } from "./chartTypes";
 import type { LoadBalance } from "./destTypes";
+
+import type { components } from "./api.gen";
+
+type Schemas = components["schemas"];
 export type { ChartEvent, HistoryPoint } from "./chartTypes";
 export type { LoadBalance } from "./destTypes";
 
@@ -35,10 +39,7 @@ export interface SignalSummary {
   history: HistoryPoint[];
 }
 
-export interface Count {
-  key: string;
-  count: number;
-}
+export type Count = Schemas["stats.Count"];
 
 export interface SignalDetail extends SignalSummary, ChartStats {
   bytes_per_sec: number;
@@ -117,16 +118,7 @@ export interface DestConfig {
   batch?: Batch;
 }
 
-export interface Faults {
-  disabled?: boolean;
-  latency?: string;
-  jitter?: string;
-  error_percent?: number;
-  error_code?: string;
-  timeout_percent?: number;
-  partial_percent?: number;
-  partial_rejected?: number;
-}
+export type Faults = Schemas["config.Faults"];
 
 export interface DestStatus {
   config: DestConfig;
@@ -163,12 +155,7 @@ interface DestHistograms {
   batch_items: Histogram;
 }
 
-export interface Rule {
-  field: string;
-  op: string;
-  value?: string;
-  values?: string[];
-}
+export type Rule = Schemas["capture.Rule"];
 
 export interface Sampling {
   mode?: string;
@@ -193,12 +180,7 @@ export interface CaptureSpec {
 }
 
 // Imported tells where the items of an imported capture come from.
-export interface Imported {
-  bundled: string;
-  from?: string;
-  redacted: boolean;
-  masked: number;
-}
+export type Imported = Schemas["capture.Imported"];
 
 export interface CaptureInfo extends CaptureSpec {
   id: string;
@@ -279,17 +261,7 @@ export interface ComposeLoad {
   items?: number;
 }
 
-export interface Attempt {
-  seq: number;
-  state: string;
-  code?: string;
-  latency_ms: number;
-  request_id?: number;
-  rejected?: number;
-  partial_message?: string;
-  error?: string;
-  response_body?: string;
-}
+export type Attempt = Schemas["compose.Attempt"];
 
 export interface SendResult {
   id: number;
@@ -340,14 +312,7 @@ export interface CheckIssue {
   last_seen: string;
 }
 
-export interface Limits {
-  max_request_size?: string | number;
-  max_attribute_name_length?: number;
-  max_attribute_value_length?: number;
-  max_attributes?: number;
-  max_metric_labels?: number;
-  max_log_body_size?: string | number;
-}
+export type Limits = Schemas["config.Limits"];
 
 export interface CheckReport {
   issues: CheckIssue[];
@@ -416,16 +381,7 @@ export interface ConnReport {
 }
 
 // A replay of a capture (POST /api/v1/replays).
-export interface ReplaySpec {
-  capture: string;
-  source?: "memory" | "store";
-  destination?: string;
-  speed: number;
-  rate?: number;
-  time_shift?: boolean;
-  new_ids?: boolean;
-  loops: number;
-}
+export type ReplaySpec = Schemas["replay.Spec"];
 
 export interface ReplayStatus {
   id: string;
@@ -443,8 +399,4 @@ export interface ReplayStatus {
 }
 
 /** DestFailed is the items sent to one destination and the items it failed, over the chart window. */
-export interface DestFailed {
-  name: string;
-  items: number;
-  failed: number;
-}
+export type DestFailed = Schemas["stats.DestFailed"];
