@@ -24,6 +24,17 @@ export interface SimBackend {
   traces: number;
 }
 
+/** SimDelivery is the replay of the queue, workers and retries. */
+export interface SimDelivery {
+  answers: "capture" | "faults" | "none";
+  attempts: number;
+  retried: number;
+  failed: number;
+  queue_full: number;
+  max_queue: number;
+  max_delay_ms: number;
+}
+
 export interface SimDestination {
   name: string;
   primary: boolean;
@@ -34,7 +45,37 @@ export interface SimDestination {
   batching: boolean;
   backends?: SimBackend[];
   over_limit: number;
+  delivery?: SimDelivery;
   reasons: SimReason[];
+}
+
+const ANSWERS: Record<SimDelivery["answers"], string> = {
+  capture: "answers of the capture",
+  faults: "fault injection",
+  none: "no answers: all OK at once",
+};
+
+/** deliveryText sums up the replay of the queue and the retries. */
+export function deliveryText(d: SimDelivery | undefined): string {
+  if (!d) {
+    return "";
+  }
+  const parts = [
+    `${d.attempts.toLocaleString("en-US")} ${d.attempts === 1 ? "attempt" : "attempts"}`,
+  ];
+  if (d.retried > 0) {
+    parts.push(`${d.retried.toLocaleString("en-US")} retried`);
+  }
+  if (d.max_queue > 0) {
+    parts.push(`queue up to ${d.max_queue.toLocaleString("en-US")}`);
+  }
+  if (d.max_delay_ms > 0) {
+    parts.push(
+      `max delay ${d.max_delay_ms.toLocaleString("en-US", { maximumFractionDigits: 1 })} ms`,
+    );
+  }
+  parts.push(ANSWERS[d.answers]);
+  return parts.join(" · ");
 }
 
 export interface SimReport {

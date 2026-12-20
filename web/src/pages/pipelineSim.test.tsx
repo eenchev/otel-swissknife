@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
 import {
+  deliveryText,
   delta,
   destRows,
   type SimDestination,
@@ -23,6 +24,15 @@ function dest(items: number): SimDestination {
     batching: true,
     backends: [{ endpoint: "a:4317", items, traces: 1 }],
     over_limit: 0,
+    delivery: {
+      answers: "capture",
+      attempts: 6,
+      retried: 2,
+      failed: 0,
+      queue_full: 0,
+      max_queue: 3,
+      max_delay_ms: 1250.5,
+    },
     reasons: [],
   };
 }
@@ -52,6 +62,24 @@ const result: SimResult = {
 };
 
 describe("pipeline simulation", () => {
+  it("sums up the delivery", () => {
+    expect(deliveryText(undefined)).toBe("");
+    expect(deliveryText(dest(1).delivery)).toBe(
+      "6 attempts · 2 retried · queue up to 3 · max delay 1,250.5 ms · answers of the capture",
+    );
+    expect(
+      deliveryText({
+        answers: "none",
+        attempts: 1,
+        retried: 0,
+        failed: 0,
+        queue_full: 0,
+        max_queue: 0,
+        max_delay_ms: 0,
+      }),
+    ).toBe("1 attempt · no answers: all OK at once");
+  });
+
   it("computes changes and pairs destinations", () => {
     expect(delta(7, 10)).toBe("-3");
     expect(delta(12, 10)).toBe("+2");
@@ -93,6 +121,8 @@ describe("pipeline simulation", () => {
     expect(screen.getByText("Dry run: sends nothing")).toBeTruthy();
     await screen.findByText("checkout", { selector: ".select-sizer span" });
     pick(screen.getByLabelText("Capture"), "c1");
+    // The capture picker and Run are in the Format row of the editor.
+    expect(screen.getByText("Run simulation").closest(".code-tools")).not.toBeNull();
     fireEvent.click(screen.getByText("Run simulation"));
     await screen.findByText("Transforms and filters");
     expect(JSON.parse(bodies[0] ?? "")).toEqual({ capture: "c1", draft: "processors: []\n" });

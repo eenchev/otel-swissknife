@@ -53,7 +53,8 @@ func TestPipelineSimulation(t *testing.T) {
 
 	var tmpl struct{ Draft string }
 	getJSON(t, n.api.URL+"/api/v1/pipeline/simulate/draft", &tmpl)
-	if !strings.Contains(tmpl.Draft, "name: backend") || strings.Contains(tmpl.Draft, "secret") {
+	if !strings.Contains(tmpl.Draft, "name: backend") || strings.Contains(tmpl.Draft, "secret") ||
+		!strings.Contains(tmpl.Draft, "max_elapsed:") || !strings.Contains(tmpl.Draft, "workers:") {
 		t.Fatalf("draft template:\n%s", tmpl.Draft)
 	}
 
@@ -77,6 +78,10 @@ destinations:
 	}
 	if d := a.Draft.Destinations[0]; d.Routed.Items != 2 || len(d.Reasons) != 1 {
 		t.Errorf("draft destination: %+v", d)
+	}
+	// The live destination answered OK: the replay uses its answers.
+	if d := a.Current.Destinations[0].Delivery; d.Answers != "capture" || d.Attempts != 2 || d.Failed != 0 {
+		t.Errorf("current delivery: %+v", d)
 	}
 	time.Sleep(100 * time.Millisecond)
 	if at, _ := b.counts(model.Traces); at != 1 {

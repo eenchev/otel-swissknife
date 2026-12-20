@@ -25,14 +25,15 @@ For each destination, the simulation also does these steps:
 |---|---|
 | Load balancing | Splits the items over the backends of `loadbalance.endpoints`, with the same hash and routing (`trace_id`, `service`, `round_robin`) as the destination. For `loadbalance.dns`, it uses the backends of the [DNS answers](#dns-answers). |
 | Batching | Groups the requests as the batcher does: one open batch for each signal and each set of values of the `forward_headers`, closed at `max_items`, `max_bytes` or `timeout`. The receive times of the capture are the arrival times. The headers are the headers that the capture recorded. |
+| Queue and retries | Replays the requests in time through the queue (`queue.size`, `queue.workers`), the batcher and the retries (`retry`), with the answers of the backend. See [Queue and retries](#queue-and-retries). |
 | Backend limits | Counts the items that the [backend limits](limits.md) would refuse, for each rule. A request (or batch) over `max_request_size` counts all its items. |
 
 ## Use the UI
 
 1. Open the **Pipeline** page and select **Simulation**. The tile has a dashed border because it is not a stage of the live flow.
 2. The **Draft pipeline** editor shows the live pipeline as YAML. Change it.
-3. Select a capture, or **Live tails** for the live tails of all signals.
-4. Click **Run simulation**.
+3. In the row under the editor, select a capture, or **Live tails** for the live tails of all signals.
+4. Click **Run simulation** in the same row.
 
 The **Dry run: sends nothing** badge is always on the panel. The result tells how many captured items the simulation used and that no data was sent.
 
@@ -53,9 +54,23 @@ The draft is YAML with one or more of these sections. A section that is not in t
 |---|---|
 | `processors` | The [transforms and filters](transforms-and-filters.md#configuration) section of the config file. |
 | `sampling` | The [sampling](sampling.md) section of the config file. |
-| `destinations` | The `destinations` section of the config file. The simulation uses the routing fields: `name`, `type`, `disabled`, `signals`, `primary`, `loadbalance`, `batch` and `forward_headers`. |
+| `destinations` | The `destinations` section of the config file. The simulation uses the routing and sending fields: `name`, `type`, `disabled`, `signals`, `primary`, `loadbalance`, `batch`, `forward_headers`, `queue`, `retry`, `timeout` and `faults`. |
 | `limits` | The [backend limits](limits.md) section of the config file. |
 | `resolve` | The DNS answers: for each `loadbalance.dns` name, the list of backends. Only the simulation uses this section. |
+
+### Queue and retries
+
+The simulation replays the requests at their receive times. Each worker sends one request or batch at a time. A worker waits during the retry backoff, as in the forwarder. A request that comes when `queue.size` requests wait is dropped (**queue full**).
+
+The answers of each send come from one of these sources, in this sequence:
+
+1. The `faults` of the destination ([fault injection](fault-injection.md)). A hash of the send and the attempt selects the errors and timeouts, so each run gives the same result.
+2. The answers of the capture for a destination with the same name. A send that took 3 attempts in the live flow fails 2 times, then gets its last answer.
+3. No answers: each send is OK at once.
+
+The retries follow `retry` of the draft: `initial`, `max` and `max_elapsed`, and `enabled` (by default off for the primary destination). The simulation does not add jitter. A send fails in the end (**send failed**) when the answer is not retryable, the retries are off, or the next wait goes over `max_elapsed`. A send that takes longer than `timeout` is a timeout, which is retryable.
+
+The **Destinations** table shows for each destination the attempts, the retried sends, the largest number of waiting requests, the longest delay from the arrival of a request to the end of its send, and the source of the answers.
 
 ### DNS answers
 
@@ -70,7 +85,7 @@ An empty draft compares the live pipeline with itself. The live draft does not s
 | `GET /api/v1/pipeline/simulate/draft` | The live pipeline as draft YAML, in `draft`. |
 | `POST /api/v1/pipeline/simulate` | Runs the simulation. The body is `{"capture": "", "draft": "<yaml>"}`. An empty `capture` uses the live tails. |
 
-The answer has `current` and `draft` reports, with `stages`, `destinations` and `notes`, and the number of items used (`items`). The simulation reads at most 20,000 items, the newest first. When a capture has more, `capped` is `true`. An incorrect draft gets the status 400 with the error. See [examples/pipeline-simulation/simulate.sh](../examples/pipeline-simulation/simulate.sh).
+The answer has `current` and `draft` reports, with `stages`, `destinations` (each with `delivery`: `answers`, `attempts`, `retried`, `failed`, `queue_full`, `max_queue`, `max_delay_ms`) and `notes`, and the number of items used (`items`). The simulation reads at most 20,000 items, the newest first. When a capture has more, `capped` is `true`. An incorrect draft gets the status 400 with the error. See [examples/pipeline-simulation/simulate.sh](../examples/pipeline-simulation/simulate.sh).
 
 ## MCP
 
@@ -80,4 +95,6 @@ The [MCP server](mcp.md) has the read tools `get_pipeline_draft` and `simulate_p
 
 - The capture keeps secret header values as `<redacted>`. When a destination forwards such a header, the simulation puts requests with different values into one batch. A note shows this.
 - Tail sampling has no decision wait in the simulation. A trace that is not complete in the capture can get another decision in the live path.
-- The simulation does not model the retries, the queue or the answers of the backends. To compare the answers of real backends, use a [replay](replay.md) to a destination.
+- The capture keeps one answer for each request and destination, and not the answer of each attempt. It does not keep `RetryInfo`, so `RESOURCE_EXHAUSTED` is not retryable and the throttle delay of the backend is not used.
+- The simulation uses the receive times of the capture. A capture with sampling or a cap has fewer requests than the live flow, so the queue is less full.
+- To get the answers of real backends, use a [replay](replay.md) to a destination.

@@ -86,6 +86,8 @@ describe("LintEditor with a lang", () => {
       />,
     );
     expect(document.querySelector(".code-layer .tk-key")?.textContent).toBe('"a"');
+    // The shortcut hint has the class that hides it on touch screens.
+    expect(screen.getByText("Shift+Alt+F").classList.contains("kbd-hint")).toBe(true);
     fireEvent.click(screen.getByText("Format"));
     await waitFor(() => {
       expect(v).toBe('{\n  "a": 1\n}');
