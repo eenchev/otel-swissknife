@@ -2539,6 +2539,25 @@ tr.spacer td {
   }
 }
 
+/* Contract results: the violations of a rule, under its name. */
+ul.violations {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  overflow-wrap: anywhere;
+}
+
+.contract-rules .narrow-only {
+  display: none;
+}
+@media (max-width: 760px) {
+  .contract-rules .wide-only {
+    display: none;
+  }
+  .contract-rules .narrow-only {
+    display: block;
+  }
+}
+
 /* Code editors on a phone: the lines wrap, and the editor grows with its
    text (lintEditor.tsx), so there is no resize handle. The layers under
    the textarea wrap the same way. */
