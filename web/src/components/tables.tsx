@@ -133,6 +133,38 @@ export function DestTable(props: {
   );
 }
 
+// DestStatusList is the short list of the Overview: name, health and counts.
+// The Destinations stage of the Pipeline page has the full table.
+export function DestStatusList({ dests }: { dests: DestStatus[] }): JSX.Element {
+  if (!dests.length) {
+    return <div class="empty">No destinations.</div>;
+  }
+  return (
+    <table>
+      <tbody>
+        {dests.map((d) => (
+          <tr key={d.config.name}>
+            <td>
+              <span class="name-badges">
+                <b>{d.config.name}</b>
+                {d.config.primary && <Pill state="ok">primary</Pill>}
+                {faultsOn(d.config.faults) && <Pill state="warn">faults</Pill>}
+              </span>
+            </td>
+            <td class="small hint">
+              {fmtNum(d.sent_requests)} sent
+              {d.failed_requests > 0 && ` · ${fmtNum(d.failed_requests)} failed`}
+            </td>
+            <td title={lastError(d)}>
+              <Pill state={d.health}>{d.health}</Pill>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function CaptureTable({ caps }: { caps: CaptureInfo[] }): JSX.Element {
   return (
     <div class="table-wrap" {...scrollRegion("Captures table")}>

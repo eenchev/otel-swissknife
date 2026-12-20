@@ -148,4 +148,23 @@ describe("PipelineMap", () => {
     render(<PipelineMap live={false} />);
     await screen.findByText(/No data yet/);
   });
+
+  it("shows the top 5 flows, and all on request", async () => {
+    const f0 = report.flows[0];
+    if (!f0) {
+      throw new Error("no flow");
+    }
+    const flows = Array.from({ length: 7 }, (_, i) => ({ ...f0, service: "svc" + String(i) }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...report, flows })))),
+    );
+    render(<PipelineMap live={false} />);
+    await screen.findByText("Show all 7 flows");
+    expect(screen.queryAllByRole("cell", { name: "svc6" })).toHaveLength(0);
+    fireEvent.click(screen.getByText("Show all 7 flows"));
+    expect(screen.getByRole("cell", { name: "svc6" })).toBeTruthy();
+    fireEvent.click(screen.getByText("Show the top 5"));
+    expect(screen.queryAllByRole("cell", { name: "svc6" })).toHaveLength(0);
+  });
 });

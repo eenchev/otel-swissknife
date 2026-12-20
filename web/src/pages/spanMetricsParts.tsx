@@ -17,17 +17,23 @@ import { traceHref } from "./trace";
 
 type Set = (p: Partial<SettingsForm>) => void;
 
-export function DimensionFields({ f, set }: { f: SettingsForm; set: Set }): JSX.Element {
+export function ExtraDimensions({ f, set }: { f: SettingsForm; set: Set }): JSX.Element {
+  return (
+    <DimRows
+      label="Extra dimensions"
+      rows={f.dimensions}
+      keyPlaceholder="http.route, or a glob such as k8s.*.name"
+      onChange={(rows) => {
+        set({ dimensions: rows });
+      }}
+    />
+  );
+}
+
+// SplitDimensions are the dimensions of the calls or the duration only.
+export function SplitDimensions({ f, set }: { f: SettingsForm; set: Set }): JSX.Element {
   return (
     <>
-      <DimRows
-        label="Extra dimensions"
-        rows={f.dimensions}
-        keyPlaceholder="http.route, or a glob such as k8s.*.name"
-        onChange={(rows) => {
-          set({ dimensions: rows });
-        }}
-      />
       <DimRows
         label="Calls only"
         rows={f.callsDimensions}

@@ -66,17 +66,18 @@ Each step shows the items it examined, the items it removed and the errors.
 
 Before you apply a chain, you can test it. The test does not change the live chain or the captured items.
 
-1. In **Test on captured items**, select the signal.
-2. Select the live tail or a capture.
-3. Click **Run the draft**.
+1. Change the draft steps.
+2. Click **Simulate this change**. The **Simulation** stage of the **Pipeline** page opens with the draft steps.
+3. Select the live tails or a capture.
+4. Click **Run simulation**.
 
-The proxy runs the draft steps of that signal on the 50 newest items, one item at a time. For each item, the table shows one of these results:
+The **Item changes** card of each signal runs the draft steps of that signal on the 50 newest items, one item at a time. For each item, the table shows one of these results:
 
 - **dropped**: a filter removed the item.
 - **changed**: the table names the fields that changed.
 - **unchanged**: no step changed the item.
 
-A line above the table counts the results. The **Attribute changes** column shows each attribute of the item or of its resource that the draft added (+), changed (~) or removed (−). Point to a change to see the old value.
+A line above the table counts the results. The **Attribute changes** column shows each attribute of the item or of its resource that the draft added (+), changed (~) or removed (−). Point to a change to see the old value. The **Stages** table of the simulation shows the effect of the steps on the full pipeline. See [Pipeline simulation](pipeline-simulation.md).
 
 To send one request through a draft chain to a backend, use the custom steps of the Composer. See [edit, resend and compose](resend-and-composer.md#custom-steps).
 

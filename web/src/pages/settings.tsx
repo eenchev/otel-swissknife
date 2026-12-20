@@ -2,7 +2,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { Help } from "../components/popover";
+import { Help, More } from "../components/popover";
 import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
 import { APIError, api, message } from "../lib/api";
 import { inputValue, usePoll } from "../lib/hooks";
@@ -216,6 +216,8 @@ interface ButtonsProps {
   setShowDiff: (v: boolean) => void;
 }
 
+// FileButtons: Save is the one main action. Show changes stays beside it;
+// the other actions are in the ⋯ menu.
 function FileButtons(props: ButtonsProps): JSX.Element {
   const { st, canSave, save, discard, showDiff, setShowDiff } = props;
   const changes = st.diff.filter((l) => l.op !== " ").length;
@@ -230,20 +232,6 @@ function FileButtons(props: ButtonsProps): JSX.Element {
       >
         Save to config file
       </button>
-      {st.path && (
-        <button
-          disabled={!st.modified}
-          onClick={() => {
-            if (
-              confirm("Discard the UI changes and reload receivers and destinations from the file?")
-            ) {
-              discard();
-            }
-          }}
-        >
-          Discard (reload from file)
-        </button>
-      )}
       <button
         class="ghost"
         disabled={!changes}
@@ -253,16 +241,31 @@ function FileButtons(props: ButtonsProps): JSX.Element {
       >
         {showDiff ? "Hide" : "Show"} changes ({changes})
       </button>
-      <a
-        class="btn"
-        href="/api/v1/config/file/download"
-        title="The file as Save writes it, with the UI changes. Secret values are replaced by <redacted>."
-      >
-        Download (secrets redacted)
-      </a>
-      <a class="btn" href="/metrics" target="_blank">
-        Prometheus /metrics
-      </a>
+      <More
+        actions={[
+          st.path &&
+            st.modified && {
+              label: "Discard (reload from file)",
+              danger: true,
+              onClick: () => {
+                if (
+                  confirm(
+                    "Discard the UI changes and reload receivers and destinations from the file?",
+                  )
+                ) {
+                  discard();
+                }
+              },
+            },
+          {
+            label: "Download (secrets redacted)",
+            href: "/api/v1/config/file/download",
+            title:
+              "The file as Save writes it, with the UI changes. Secret values are replaced by <redacted>.",
+          },
+          { label: "Prometheus /metrics", href: "/metrics", newTab: true },
+        ]}
+      />
     </div>
   );
 }

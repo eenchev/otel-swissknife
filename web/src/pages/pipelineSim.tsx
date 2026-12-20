@@ -1,8 +1,12 @@
 // Pipeline simulation: runs captured items through the live pipeline and a
 // draft pipeline, in memory, and shows the counts and reasons of each stage
-// and what each destination would get. It sends nothing.
+// and what each destination would get. It also shows which traces the draft
+// tail-sampling policies keep, and what the draft transforms and filters do
+// to each item. It sends nothing. The other Pipeline stages hand their draft
+// over with "Simulate this change" (lib/simDraft.ts).
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { stringify } from "yaml";
 
 import { LintEditor } from "../components/lintEditor";
 import { Help } from "../components/popover";
@@ -20,7 +24,12 @@ import {
   type SimReason,
   type SimResult,
 } from "../lib/pipesim";
-import type { CaptureInfo } from "../lib/types";
+import type { PreviewItem, PreviewResult } from "../lib/processors";
+import type { SamplingReport } from "../lib/samplingTypes";
+import { draftProcessors, mergeDraft, tailPolicies, takeSimDraft } from "../lib/simDraft";
+import { SIGNAL_TITLES, isSignal, type CaptureInfo, type Signal } from "../lib/types";
+import { ItemChanges } from "./processorPreview";
+import { SamplingDecisions } from "./samplingDecisions";
 
 function CountCell({ c }: { c: SimCount }): JSX.Element {
   const traces = c.traces ? ` · ${fmtNum(c.traces)} traces` : "";
@@ -190,23 +199,79 @@ function useCaptures(): CaptureInfo[] {
   return captures;
 }
 
+// useLiveDraft loads the live pipeline as the draft. A draft that another
+// stage handed over replaces its sections, the first time only.
 function useLiveDraft(): [string, (v: string) => void, () => void] {
   const [draft, setDraft] = useState("");
-  const load = (): void => {
+  const load = (handed: string | null = null): void => {
     api<{ draft: string }>("/pipeline/simulate/draft").then(
       (r) => {
-        setDraft(r.draft);
+        setDraft(handed ? mergeDraft(r.draft, handed) : r.draft);
       },
       () => {
-        setDraft("");
+        setDraft(handed ?? "");
       },
     );
   };
-  useEffect(load, []);
+  useEffect(() => {
+    load(takeSimDraft());
+  }, []);
   return [draft, setDraft, load];
 }
 
-function Results({ res }: { res: SimResult }): JSX.Element {
+interface Details {
+  sampling: SamplingReport | null;
+  changes: { signal: Signal; items: PreviewItem[] }[];
+}
+
+// details runs the draft policies and steps on the items, for the item
+// view of the result. A capture of one signal limits them to it.
+async function details(draft: string, capture: string, sig: Signal | null): Promise<Details> {
+  const out: Details = { sampling: null, changes: [] };
+  const policies = tailPolicies(draft);
+  if (policies.length > 0 && (sig === null || sig === "traces")) {
+    out.sampling = await api<SamplingReport>("/sampling/simulate", {
+      method: "POST",
+      body: { capture, policies: stringify({ policies }), only: "" },
+    });
+  }
+  const steps = draftProcessors(draft);
+  const signals = [...new Set(steps.map((p) => p.signal ?? ""))].filter(isSignal);
+  for (const s of signals) {
+    if (sig !== null && s !== sig) {
+      continue;
+    }
+    const res = await api<PreviewResult>("/processors/preview", {
+      method: "POST",
+      body: {
+        signal: s,
+        capture: sig ? capture : "",
+        limit: 50,
+        processors: steps.filter((p) => p.signal === s),
+      },
+    });
+    out.changes.push({ signal: s, items: res.items });
+  }
+  return out;
+}
+
+function DetailCards({ d }: { d: Details }): JSX.Element {
+  return (
+    <>
+      {d.sampling && <SamplingDecisions rep={d.sampling} />}
+      {d.changes.map((c) => (
+        <div class="card flush" key={c.signal}>
+          <div class="head">
+            <h2>Item changes: {SIGNAL_TITLES[c.signal]}</h2>
+          </div>
+          <ItemChanges items={c.items} />
+        </div>
+      ))}
+    </>
+  );
+}
+
+function Results({ res, d }: { res: SimResult; d: Details | null }): JSX.Element {
   const notes = [...new Set([...res.draft.notes])];
   return (
     <>
@@ -221,6 +286,7 @@ function Results({ res }: { res: SimResult }): JSX.Element {
       ))}
       <StageTable res={res} />
       <DestTable res={res} />
+      {d && <DetailCards d={d} />}
     </>
   );
 }
@@ -229,6 +295,7 @@ export function PipelineSim(): JSX.Element {
   const [draft, setDraft, reset] = useLiveDraft();
   const [capture, setCapture] = useState("");
   const [res, setRes] = useState<SimResult | null>(null);
+  const [det, setDet] = useState<Details | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const captures = useCaptures();
@@ -238,6 +305,8 @@ export function PipelineSim(): JSX.Element {
       setRes(
         await api<SimResult>("/pipeline/simulate", { method: "POST", body: { capture, draft } }),
       );
+      const c = captures.find((x) => x.id === capture);
+      setDet(await details(draft, capture, c ? c.signal : null));
       setErr("");
     } catch (e) {
       setErr(message(e));
@@ -264,7 +333,9 @@ export function PipelineSim(): JSX.Element {
             icon="reset"
             label="Reset"
             title="Load the live pipeline again"
-            onClick={reset}
+            onClick={() => {
+              reset();
+            }}
           />
         </div>
         <LintEditor
@@ -296,7 +367,7 @@ export function PipelineSim(): JSX.Element {
           </div>
         )}
       </div>
-      {res && <Results res={res} />}
+      {res && <Results res={res} d={det} />}
     </div>
   );
 }

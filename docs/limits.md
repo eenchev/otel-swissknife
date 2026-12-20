@@ -60,7 +60,7 @@ limits:
 
 ## UI
 
-The **Checks** lens of **Insights** on each signal page has a **Backend limits** form. Type a value and click **Apply**. The proxy uses the new limits for the next data. To keep the limits after a restart, save the config file in **Settings**, or turn on `config.autosave`. A reload of the config file (SIGHUP or the reload endpoint) sets the limits of the file again.
+The **Destinations** stage of the **Pipeline** page has a **Backend limits** form. Type a value and click **Apply**. Click **Simulate this change** to test the limits on captured data first. The proxy uses the new limits for the next data. To keep the limits after a restart, save the config file in **Settings**, or turn on `config.autosave`. A reload of the config file (SIGHUP or the reload endpoint) sets the limits of the file again.
 
 ## API
 

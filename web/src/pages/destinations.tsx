@@ -2,6 +2,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { ConnTestResult, useConnTest } from "../components/connTest";
+import { LimitsForm } from "./limitsForm";
 import { DestHistTable } from "../components/destHist";
 import { More } from "../components/popover";
 import { DestTable } from "../components/tables";
@@ -143,6 +144,7 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
         />
       )}
       <DestHistTable dests={data.destinations} />
+      <LimitsForm />
       {editing && (
         <DestForm
           spec={editing === "new" ? null : editing}

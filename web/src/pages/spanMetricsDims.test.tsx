@@ -62,7 +62,7 @@ describe("dimErrors", () => {
       vi.fn(() => Promise.resolve(new Response(JSON.stringify({ captures: [] })))),
     );
     render(<SpanMetrics />);
-    fireEvent.click(screen.getByLabelText("Add Calls only"));
+    fireEvent.click(screen.getByLabelText("Add dimension to Calls only"));
     const name = screen.getByLabelText("Calls only 1: name or glob");
     fireEvent.input(name, { target: { value: "span.name" } });
     expect(name.getAttribute("aria-invalid")).toBe("true");

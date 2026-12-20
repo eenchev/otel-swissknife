@@ -336,12 +336,14 @@ export function Contracts({ signal }: { signal: Signal }): JSX.Element {
             label="Contract"
             list={false}
             rows={Math.min(24, Math.max(8, text.split("\n").length + 1))}
+            actions={
+              <button class="primary" onClick={() => void run()}>
+                Check contract
+              </button>
+            }
           />
         </div>
-        <div class="inline" style={{ marginTop: "12px" }}>
-          <button class="primary" onClick={() => void run()}>
-            Check contract
-          </button>
+        <div style={{ marginTop: "8px" }}>
           <RegistryNote />
         </div>
         <ErrorBanner text={err} />
