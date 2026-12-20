@@ -8,6 +8,16 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+### Dependencies
+
+- Go modules: opamp-go 0.26.0, go-jose 4.1.9, jsonschema-go 0.4.4,
+  franz-go kmsg 1.15.3 and newer indirect modules.
+- Web and demo npm packages: newest minor and patch versions. The web
+  stays on TypeScript 6, because typescript-eslint does not support
+  TypeScript 7 yet.
+- GitHub Actions: golangci-lint-action 10.0.0, setup-oras 2.0.5.
+  Dependabot now also updates the npm packages of demo/.
+
 ### Fixed
 
 - Batching: requests of profiles that came with their protobuf bytes were
