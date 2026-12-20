@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { SpanMetricsResult, SpanMetricsSeries } from "../lib/spanMetricsTypes";
-import { bucketText, parseDimensions, SpanMetrics, toSettings } from "./spanMetrics";
+import { bucketText, EMPTY_FORM, parseDimensions, SpanMetrics, toSettings } from "./spanMetrics";
+import { Result } from "./spanMetricsParts";
 import { pick } from "../testPick";
 
 const result: SpanMetricsResult = {
@@ -85,7 +86,7 @@ describe("SpanMetrics", () => {
     expect(body.capture).toBe("c1");
     expect(body.settings.namespace).toBe("spans");
     expect(body.settings.exclude_dimensions).toEqual(["status.code"]);
-    expect(body.settings.histogram).toEqual({ type: "explicit", unit: "s", buckets: [2, 4] });
+    expect(body.settings.histogram).toMatchObject({ type: "explicit", unit: "s", buckets: [2, 4] });
     // Turn the dimension on again.
     fireEvent.click(screen.getByLabelText("status.code"));
     expect(screen.getByLabelText<HTMLInputElement>("status.code").checked).toBe(true);
@@ -136,6 +137,7 @@ describe("helpers", () => {
   it("parses dimensions and settings", () => {
     expect(parseDimensions("a\n b = x \n\n")).toEqual([{ name: "a" }, { name: "b", default: "x" }]);
     const st = toSettings({
+      ...EMPTY_FORM,
       namespace: " ",
       type: "exponential",
       unit: "ms",
@@ -146,7 +148,27 @@ describe("helpers", () => {
       resourceKeys: "",
     });
     expect(st.namespace).toBeUndefined();
-    expect(st.histogram).toEqual({ type: "exponential", unit: "ms", max_size: 40 });
+    expect(st.histogram).toMatchObject({ type: "exponential", unit: "ms", max_size: 40 });
+    expect(parseDimensions("k8s.*.name")).toEqual([{ glob: "k8s.*.name" }]);
+    const more = toSettings({
+      ...EMPTY_FORM,
+      callsDimensions: "m",
+      histogramDimensions: "d",
+      histogramOff: true,
+      selfTime: true,
+      events: true,
+      eventDimensions: "exception.type",
+      exemplars: true,
+      exemplarsMax: "2",
+    });
+    expect(more.calls_dimensions).toEqual([{ name: "m" }]);
+    expect(more.histogram).toMatchObject({
+      disable: true,
+      self_time: true,
+      dimensions: [{ name: "d" }],
+    });
+    expect(more.events).toEqual({ enabled: true, dimensions: [{ name: "exception.type" }] });
+    expect(more.exemplars).toEqual({ enabled: true, max_per_data_point: 2 });
   });
 
   it("writes the buckets", () => {
@@ -168,5 +190,55 @@ describe("helpers", () => {
       }),
     ).toBe("scale 3 · 0 buckets · zero 0");
     expect(bucketText(result, { ...s, bucket_counts: undefined })).toBe("");
+  });
+});
+
+describe("Result", () => {
+  it("shows the duration, self-time and events tables with exemplars", () => {
+    const ex = {
+      ...series,
+      exemplars: [{ trace_id: "5b8efff798038103", span_id: "eee19b7ec3c1b174", value: 2 }],
+    };
+    const table = (metric: string) => ({
+      metric,
+      dimensions: result.dimensions,
+      series_count: 1,
+      time_series: 2,
+      series: [ex],
+    });
+    render(
+      <Result
+        res={{
+          ...result,
+          duration: table("traces.span.metrics.duration"),
+          self_time: table("traces.span.metrics.duration_self_time"),
+          events: table("traces.span.metrics.events"),
+        }}
+      />,
+    );
+    expect(screen.getByText("traces.span.metrics.duration_self_time")).toBeTruthy();
+    expect(screen.getByText("traces.span.metrics.events")).toBeTruthy();
+    expect(screen.getByText("Events")).toBeTruthy();
+    expect(screen.getAllByTitle("Open the trace").length).toBe(3);
+  });
+
+  it("shows the metric options", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(captures)))),
+    );
+    render(<SpanMetrics />);
+    await screen.findByText("errors");
+    fireEvent.click(screen.getByLabelText("events"));
+    fireEvent.click(screen.getByLabelText("exemplars"));
+    fireEvent.input(screen.getByLabelText("Event dimensions"), {
+      target: { value: "exception.type" },
+    });
+    fireEvent.input(screen.getByLabelText("Exemplars per data point"), { target: { value: "3" } });
+    fireEvent.input(screen.getByLabelText("Calls only"), { target: { value: "a" } });
+    fireEvent.input(screen.getByLabelText("Duration only"), { target: { value: "b" } });
+    fireEvent.click(screen.getByLabelText("self time"));
+    fireEvent.click(screen.getByLabelText("duration"));
+    expect(screen.getByLabelText<HTMLInputElement>("duration").checked).toBe(false);
   });
 });

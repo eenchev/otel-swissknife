@@ -33,6 +33,7 @@ func TestSpanMetrics(t *testing.T) {
 		"settings": map[string]any{
 			"dimensions":         []map[string]any{{"name": "http.route"}},
 			"exclude_dimensions": []string{"status.code"},
+			"histogram":          map[string]any{"self_time": true},
 		},
 	})
 	if code != http.StatusOK {
@@ -45,8 +46,11 @@ func TestSpanMetrics(t *testing.T) {
 	if res.Spans != 3 || res.SeriesCount != 1 || res.Calls != 3 || res.Errors != 1 || res.TimeSeries != 1 {
 		t.Fatalf("result %+v", res)
 	}
+	if res.SelfTime == nil || res.SelfTime.SeriesCount != 1 || res.SelfTime.Series[0].Calls != 3 {
+		t.Errorf("self time %+v", res.SelfTime)
+	}
 	s := res.Series[0]
-	if *s.Values[0] != "checkout" || *s.Values[2] != "SPAN_KIND_SERVER" || *s.Values[3] != "/cart" || s.P50 <= 0 {
+	if *s.Values[0] != "checkout" || *s.Values[2] != "SPAN_KIND_SERVER" || *s.Values[4] != "/cart" || s.P50 <= 0 {
 		t.Errorf("series %+v", s)
 	}
 

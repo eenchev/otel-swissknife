@@ -34,4 +34,9 @@ describe("demo bar", () => {
   it("keeps the bar above the open detail on a narrow screen", () => {
     expect(BANNER_CSS).toMatch(/@media \(max-width: 1000px\) \{\s*\.detail\.open \{\s*top: 22px;/);
   });
+
+  it("fixes the bar on top and moves the page below it", () => {
+    expect(BANNER_CSS).toMatch(/^body \{\s*padding-top: 22px;/);
+    expect(BANNER_CSS).toMatch(/\.osk-demo-bar \{\s*position: fixed;\s*top: 0;\s*left: 0;\s*right: 0;/);
+  });
 });
