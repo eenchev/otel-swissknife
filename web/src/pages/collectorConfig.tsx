@@ -15,10 +15,15 @@ import type { CollectorConfig } from "../lib/colgenTypes";
 import { useDebounced } from "../lib/hooks";
 import { counts } from "./collectorLint";
 
-// Actions are the buttons above the editor.
-function Actions(props: { text: string; onRegenerate: () => void }): JSX.Element {
+// Actions are the target picker and the buttons above the editor.
+function Actions(props: {
+  text: string;
+  onRegenerate: () => void;
+  picker: JSX.Element | null;
+}): JSX.Element {
   return (
     <div class="inline">
+      {props.picker}
       <button onClick={props.onRegenerate}>Regenerate</button>
       <CopyButton text={props.text} />
     </div>
@@ -103,6 +108,7 @@ export function CollectorConfigPage(): JSX.Element {
           </h2>
         </div>
         <Actions
+          picker={<TargetPicker target={target} onChange={setTarget} dists={dists} />}
           text={text}
           onRegenerate={() => {
             setGen(gen + 1);
@@ -110,10 +116,7 @@ export function CollectorConfigPage(): JSX.Element {
         />
       </div>
       <ErrorBanner text={err} />
-      <div class="spread">
-        <div class="hint">{counts(marks)}</div>
-        <TargetPicker target={target} onChange={setTarget} dists={dists} />
-      </div>
+      <div class="hint">{counts(marks)}</div>
       <LintEditor
         lang="yaml"
         label="Collector config"
