@@ -379,13 +379,25 @@ func (s *Session) clear() {
 // records returns the buffered records, newest first.
 func (s *Session) records() []*Record {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	out := make([]*Record, 0, s.size)
-	for i := range s.size {
-		idx := (s.next - 1 - i + len(s.ring)) % len(s.ring)
-		out = append(out, s.ring[idx])
-	}
+	s.mu.Unlock()
+	s.each(func(r *Record) bool {
+		out = append(out, r)
+		return true
+	})
 	return out
+}
+
+// each calls fn for the buffered records, newest first, until fn returns
+// false. It holds the lock: fn must be fast.
+func (s *Session) each(fn func(*Record) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.size {
+		if !fn(s.ring[(s.next-1-i+len(s.ring))%len(s.ring)]) {
+			return
+		}
+	}
 }
 
 func (s *Session) load(recs []*Record) {
@@ -434,34 +446,48 @@ const maxPage = 1000
 
 // Find runs a query, newest first.
 func (s *Session) Find(q Query) Page {
-	recs := s.records()
 	if q.Limit <= 0 {
 		q.Limit = 100
 	}
 	q.Limit = min(q.Limit, maxPage) // a larger limit gets the largest page, not the default
 	text := strings.ToLower(strings.TrimSpace(q.Text))
-	page := Page{Items: []*Record{}, Total: len(recs)}
-	for _, r := range recs {
+	page := Page{Items: []*Record{}}
+	visit := func(r *Record) bool {
 		if !q.matches(r, text) {
-			continue
+			return true
 		}
 		if len(page.Items) == q.Limit {
 			page.NextBefore = page.Items[len(page.Items)-1].Seq
-			break
+			return false
 		}
 		page.Items = append(page.Items, r)
+		return true
 	}
+	if text != "" {
+		// The text search encodes each record: not under the lock.
+		recs := s.records()
+		page.Total = len(recs)
+		for _, r := range recs {
+			if !visit(r) {
+				break
+			}
+		}
+		return page
+	}
+	s.each(visit)
+	page.Total = s.Info().Buffered
 	return page
 }
 
 // Get returns one record by seq.
-func (s *Session) Get(seq uint64) *Record {
-	for _, r := range s.records() {
+func (s *Session) Get(seq uint64) (found *Record) {
+	s.each(func(r *Record) bool {
 		if r.Seq == seq {
-			return r
+			found = r
 		}
-	}
-	return nil
+		return found == nil
+	})
+	return found
 }
 
 // MarshalJSON adds the OTLP data to the record's JSON (the embedded
