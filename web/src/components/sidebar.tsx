@@ -1,9 +1,10 @@
-// The left sidebar: the views of the chosen signal and the tools. Overview
-// and the signal itself are tabs in the top bar (SignalChips). On a narrow screen
-// the sidebar opens over the page from the ☰ button.
+// The left sidebar: the views of the signal (on a signal page), the tools
+// and the settings of all signals. Overview and the signals are tabs in the
+// top bar (SignalChips). On a narrow screen the sidebar opens over the page
+// from the ☰ button.
 import type { JSX } from "preact";
 
-import type { Features } from "../lib/features";
+import { ALL_ON, type Features } from "../lib/features";
 import { SIGNALS, SIGNAL_TITLES, type Signal } from "../lib/types";
 
 export interface View {
@@ -22,13 +23,8 @@ const EXTRA: Partial<Record<Signal, View[]>> = {
   traces: [{ key: "spanmetrics", label: "Span metrics" }],
   profiles: [{ key: "functions", label: "Flame graph" }],
 };
-// The settings of one signal. The settings of all signals are in the top bar.
-const SIGNAL_CONFIG: Partial<Record<Signal, View[]>> = {
-  traces: [{ key: "sampling", label: "Tail sampling" }],
-};
-
 export function viewsOf(s: Signal): View[] {
-  return [...COMMON, ...(EXTRA[s] ?? []), ...(SIGNAL_CONFIG[s] ?? [])];
+  return [...COMMON, ...(EXTRA[s] ?? [])];
 }
 
 const TOOLS: View[] = [
@@ -36,7 +32,7 @@ const TOOLS: View[] = [
   { key: "collector", label: "Collector" },
 ];
 
-// configure is the settings of all signals, as buttons in the top bar.
+// configure is the settings of all signals.
 function configure(f: Features): View[] {
   return [
     { key: "pipeline", label: "Pipeline" },
@@ -72,22 +68,28 @@ export function Sidebar(props: {
 }): JSX.Element {
   const { page, tab, signal } = props;
   const onSignal = page === signal;
+  // The views of a signal show on its pages and on a trace (a part of traces).
+  const views = onSignal || page === "trace";
   return (
     <>
       {/* On narrow screens a tap outside the open sidebar closes it. */}
       {props.open && <div class="sidebar-backdrop" aria-hidden="true" onClick={props.onPick} />}
       <aside class={props.open ? "sidebar open" : "sidebar"}>
         <nav id="nav-pages" aria-label="Pages" onClick={props.onPick}>
-          <h2>{SIGNAL_TITLES[signal]}</h2>
-          {[...COMMON, ...(EXTRA[signal] ?? [])].map((v) => (
-            <Link
-              key={v.key}
-              href={`#/${signal}?tab=${v.key}`}
-              active={onSignal && tab === v.key}
-              label={v.label}
-              sub
-            />
-          ))}
+          {views && (
+            <>
+              <h2>{SIGNAL_TITLES[signal]}</h2>
+              {viewsOf(signal).map((v) => (
+                <Link
+                  key={v.key}
+                  href={`#/${signal}?tab=${v.key}`}
+                  active={onSignal && tab === v.key}
+                  label={v.label}
+                  sub
+                />
+              ))}
+            </>
+          )}
           <h2>Tools</h2>
           {TOOLS.map((v) => (
             <Link
@@ -97,49 +99,13 @@ export function Sidebar(props: {
               label={v.label}
             />
           ))}
-          <SignalConfig signal={signal} tab={onSignal ? tab : ""} />
+          <h2>Configure</h2>
+          {configure(props.features).map((v) => (
+            <Link key={v.key} href={"#/" + v.key} active={page === v.key} label={v.label} />
+          ))}
         </nav>
       </aside>
     </>
-  );
-}
-
-function SignalConfig(props: { signal: Signal; tab: string }): JSX.Element | null {
-  const views = SIGNAL_CONFIG[props.signal];
-  if (!views) {
-    return null;
-  }
-  return (
-    <>
-      <h2>Configure {SIGNAL_TITLES[props.signal].toLowerCase()}</h2>
-      {views.map((v) => (
-        <Link
-          key={v.key}
-          href={`#/${props.signal}?tab=${v.key}`}
-          active={props.tab === v.key}
-          label={v.label}
-          sub
-        />
-      ))}
-    </>
-  );
-}
-
-/** ConfigLinks are the settings of all signals, next to Pause in the top bar. */
-export function ConfigLinks(props: { page: string; features: Features }): JSX.Element {
-  return (
-    <nav class="top-config" aria-label="Configure">
-      {configure(props.features).map((v) => (
-        <a
-          key={v.key}
-          href={"#/" + v.key}
-          class={props.page === v.key ? "btn on" : "btn"}
-          aria-current={props.page === v.key ? "page" : undefined}
-        >
-          {v.label}
-        </a>
-      ))}
-    </nav>
   );
 }
 
@@ -176,10 +142,8 @@ export function SignalChips(props: { page: string; signal: Signal; tab: string }
 const TITLES: Record<string, string> = {
   overview: "Overview",
   trace: "Trace",
-  pipeline: "Pipeline",
-  agents: "Agents",
-  settings: "Settings",
   ...Object.fromEntries(TOOLS.map((v) => [v.key, v.label])),
+  ...Object.fromEntries(configure(ALL_ON).map((v) => [v.key, v.label])),
 };
 
 /** pageTitle is the name of the page, for the browser tab and the screen reader. */

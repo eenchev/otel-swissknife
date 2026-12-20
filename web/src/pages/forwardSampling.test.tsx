@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
-import { ForwardSampling, toBody } from "./forwardSampling";
+import { EXAMPLE, ForwardSampling, policyList, simSections, toBody } from "./forwardSampling";
 
 describe("ForwardSampling", () => {
   it("loads, edits and applies the sampling", async () => {
@@ -31,7 +31,7 @@ describe("ForwardSampling", () => {
         return Promise.resolve(new Response(JSON.stringify({})));
       }),
     );
-    render(<ForwardSampling policies="policies: []" />);
+    render(<ForwardSampling />);
     await screen.findByText("off");
     fireEvent.input(screen.getByLabelText(/Head sampling/), { target: { value: "25" } });
     fireEvent.input(screen.getByLabelText(/Decision wait/), { target: { value: "5s" } });
@@ -42,7 +42,27 @@ describe("ForwardSampling", () => {
     expect(screen.getByText(/7 waiting/)).toBeTruthy();
     expect(JSON.parse(puts[0] ?? "{}")).toEqual({
       head: { sampling_percentage: 25 },
-      tail: { decision_wait: "5s", policies_yaml: "policies: []" },
+      tail: { decision_wait: "5s", policies_yaml: EXAMPLE },
+    });
+  });
+
+  it("opens the simulation with the draft", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({})))));
+    render(<ForwardSampling />);
+    await screen.findByText("off");
+    fireEvent.input(screen.getByLabelText(/Head sampling/), { target: { value: "50" } });
+    fireEvent.click(screen.getByText("Simulate this change"));
+    expect(location.hash).toBe("#/pipeline?stage=simulate");
+    expect(sessionStorage.getItem("osk-sim-draft")).toContain("sampling_percentage: 50");
+  });
+
+  it("reads the policies of the editor", () => {
+    expect(policyList(EXAMPLE)).toHaveLength(3);
+    expect(policyList("- name: a")).toEqual([{ name: "a" }]);
+    expect(policyList("receivers: {}")).toEqual([]);
+    expect(policyList("[")).toEqual([]);
+    expect(simSections({ head: "", tail: true, wait: "2s" }, "- name: a")).toEqual({
+      sampling: { tail: { decision_wait: "2s", policies: [{ name: "a" }] } },
     });
   });
 

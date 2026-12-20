@@ -3,12 +3,11 @@ import { describe, expect, it } from "vitest";
 import { lensesOf, showActive } from "./insights";
 import type { PIIReport } from "./pii";
 
-const none = { checks: null, clock: null, dups: null, pii: null, arrow: null, card: null };
+const none = { checks: null, clock: null, dups: null, pii: null, arrow: null };
 
 describe("lensesOf", () => {
   it("puts the lenses that found something first, and Compare last", () => {
     const l = lensesOf(
-      "traces",
       {
         ...none,
         checks: { issues: [], checked: 3, overflow: 0 },
@@ -27,11 +26,14 @@ describe("lensesOf", () => {
     ]);
     expect(l[0]?.count).toBe(2);
     expect(l[2]?.count).toBeNull();
+    expect(l.map((x) => x.group)).toEqual(["detect", "detect", "detect", "detect", "run", "run", "run"]);
+    expect(l.find((x) => x.key === "diff")?.label).toBe("Capture diff");
+    expect(l.find((x) => x.key === "backends")?.label).toBe("Compare backends");
   });
 
-  it("adds cardinality for metrics and Arrow when it is on", () => {
-    const keys = lensesOf("metrics", none, true).map((x) => x.key);
-    expect(keys).toContain("cardinality");
+  it("adds Arrow when it is on; cardinality is in Breakdown", () => {
+    const keys = lensesOf(none, true).map((x) => x.key);
+    expect(keys).not.toContain("cardinality");
     expect(keys).toContain("arrow");
   });
 });

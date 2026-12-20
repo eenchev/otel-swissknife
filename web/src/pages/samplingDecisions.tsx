@@ -1,30 +1,12 @@
-// Tail-sampling simulator: runs Collector tail_sampling policies on the
-// captured traces and shows which traces the Collector would keep.
+// The tail-sampling decisions of a simulation: which captured traces the
+// Collector tail_sampling policies keep, per policy and per trace.
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 
-import { Help } from "../components/popover";
-import { LintEditor } from "../components/lintEditor";
 import { Pill, Seg } from "../components/ui";
-import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import type { SamplingReport } from "../lib/samplingTypes";
-import type { CaptureInfo } from "../lib/types";
-import { ForwardSampling } from "./forwardSampling";
 import { traceHref } from "./trace";
-import { Select } from "../components/select";
-
-export const EXAMPLE = `policies:
-  - name: errors
-    type: status_code
-    status_code: {status_codes: [ERROR]}
-  - name: slow
-    type: latency
-    latency: {threshold_ms: 500}
-  - name: ten-percent
-    type: probabilistic
-    probabilistic: {sampling_percentage: 10}
-`;
 
 type Only = "" | "sampled" | "not_sampled";
 const ONLY: readonly (readonly [Only, string])[] = [
@@ -91,8 +73,11 @@ function Summary({ rep }: { rep: SamplingReport }): JSX.Element {
   );
 }
 
-function Traces({ rep }: { rep: SamplingReport }): JSX.Element {
-  if (rep.items.length === 0) {
+function Traces({ rep, only }: { rep: SamplingReport; only: Only }): JSX.Element {
+  const items = rep.items.filter(
+    (t) => only === "" || (only === "sampled" ? t.sampled : !t.sampled),
+  );
+  if (items.length === 0) {
     return <div class="empty">No traces.</div>;
   }
   return (
@@ -109,7 +94,7 @@ function Traces({ rep }: { rep: SamplingReport }): JSX.Element {
           </tr>
         </thead>
         <tbody>
-          {rep.items.map((t) => (
+          {items.map((t) => (
             <tr key={t.trace_id}>
               <td>
                 <Pill state={t.sampled ? "ok" : "disabled"}>{t.sampled ? "kept" : "not kept"}</Pill>
@@ -136,93 +121,15 @@ function Traces({ rep }: { rep: SamplingReport }): JSX.Element {
   );
 }
 
-function useTraceCaptures(): CaptureInfo[] {
-  const [captures, setCaptures] = useState<CaptureInfo[]>([]);
-  useEffect(() => {
-    api<{ captures: CaptureInfo[] }>("/captures?signal=traces").then(
-      (r) => {
-        setCaptures(r.captures.filter((c) => !c.tail));
-      },
-      () => {
-        setCaptures([]);
-      },
-    );
-  }, []);
-  return captures;
-}
-
-function CaptureSelect(props: { value: string; onChange: (v: string) => void }): JSX.Element {
-  const captures = useTraceCaptures();
-  return (
-    <Select
-      aria-label="Capture"
-      value={props.value}
-      options={[
-        { value: "", label: "Live tail" },
-        ...captures.map((c) => ({ value: c.id, label: c.name })),
-      ]}
-      onChange={props.onChange}
-    />
-  );
-}
-
-export function TailSampling(): JSX.Element {
-  const [policies, setPolicies] = useState(EXAMPLE);
-  const [capture, setCapture] = useState("");
+export function SamplingDecisions({ rep }: { rep: SamplingReport }): JSX.Element {
   const [only, setOnly] = useState<Only>("");
-  const [rep, setRep] = useState<SamplingReport | null>(null);
-  const [err, setErr] = useState("");
-  const run = async (o: Only = only): Promise<void> => {
-    try {
-      setRep(
-        await api<SamplingReport>("/sampling/simulate", {
-          method: "POST",
-          body: { capture, policies, only: o },
-        }),
-      );
-      setErr("");
-    } catch (e) {
-      setErr(String(e));
-    }
-  };
   return (
-    <div class="stack">
-      <div class="card">
-        <div class="head">
-          <h2>
-            Tail-sampling simulator
-            <Help doc="tail-sampling.md">
-              Paste a Collector config, a tail_sampling processor or a list of policies. The
-              simulator runs the policies on the captured traces and shows which traces the
-              Collector would keep.
-            </Help>
-          </h2>
-        </div>
-        <LintEditor lang="yaml" rows={12} label="Policies" value={policies} onInput={setPolicies} />
-        <div class="inline" style={{ marginTop: "12px" }}>
-          <CaptureSelect value={capture} onChange={setCapture} />
-          <button class="primary" onClick={() => void run()}>
-            Simulate
-          </button>
-          <Seg
-            options={ONLY}
-            value={only}
-            onChange={(o) => {
-              setOnly(o);
-              void run(o);
-            }}
-            label="Show"
-          />
-        </div>
-        {err && (
-          <div class="banner error" style={{ marginTop: "10px" }}>
-            {err}
-          </div>
-        )}
+    <>
+      <Summary rep={rep} />
+      <div class="inline">
+        <Seg options={ONLY} value={only} onChange={setOnly} label="Show" />
       </div>
-      {rep && <Summary rep={rep} />}
-      {rep && <Traces rep={rep} />}
-      <ForwardSampling policies={policies} />
-    </div>
+      <Traces rep={rep} only={only} />
+    </>
   );
 }

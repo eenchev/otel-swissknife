@@ -168,17 +168,13 @@ header.top .brand {
   align-items: center;
   gap: 8px;
 }
-/* The top bar: settings links, Pause and the theme button. Keep these
-   rules before the phone rules below, which change the gaps. */
+/* The top bar: Pause and the theme button. Keep these rules before the
+   phone rules below, which change the gaps. */
 .top-controls {
   display: flex;
   gap: 8px;
   align-items: center;
   margin-left: auto;
-}
-.top-config {
-  display: flex;
-  gap: var(--sp-2);
 }
 @media (max-width: 900px) {
   header.top {
@@ -187,20 +183,19 @@ header.top .brand {
     padding: var(--sp-2) var(--sp-3);
     gap: 6px var(--sp-3);
   }
-  /* A small phone (360 px): the buttons wrap, the theme button stays on screen. */
+  /* Row 1: menu, brand, Pause and theme. Row 2: Overview and the signals. */
   .top-controls {
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    order: 2;
     gap: 6px;
   }
+  header.top .signal-chips {
+    order: 3;
+    width: 100%;
+  }
 }
-/* Phones: less padding in the buttons, so the settings, Pause and the theme
-   button fit in one row. */
+/* Phones: less padding in the buttons. */
 @media (max-width: 480px) {
   .top-controls {
-    gap: var(--sp-1);
-  }
-  .top-config {
     gap: var(--sp-1);
   }
   .top-controls .btn,
@@ -362,6 +357,15 @@ header.top .brand {
   background: var(--surface-2);
   color: var(--text-primary);
   font-weight: 600;
+}
+.lens-group {
+  padding: var(--sp-3) 10px var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.lens-group:first-child {
+  padding-top: 0;
 }
 .lens-list .count {
   font-variant-numeric: tabular-nums;

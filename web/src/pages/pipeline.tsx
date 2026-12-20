@@ -8,6 +8,7 @@ import type { ProcessorList } from "../lib/processors";
 import type { ForwardSampling } from "../lib/samplingTypes";
 import type { DestStatus, ReceiverStatus } from "../lib/types";
 import { Destinations } from "./destinations";
+import { ForwardSampling } from "./forwardSampling";
 import { PipelineSim } from "./pipelineSim";
 import { Processors } from "./processors";
 import { configured } from "./receiverInfo";
@@ -86,10 +87,6 @@ function useData(live: boolean): Data {
   };
 }
 
-// Sampling is edited with its simulator on the tail-sampling view of traces.
-function href(s: Stage): string {
-  return s === "sampling" ? "#/traces?tab=sampling" : `#/pipeline?stage=${s}`;
-}
 
 export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
   const { stage, live } = props;
@@ -108,7 +105,7 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
               )}
               <a
                 key={s}
-                href={href(s)}
+                href={`#/pipeline?stage=${s}`}
                 class={
                   (s === stage ? "stage on" : "stage") + (s === "simulate" ? " stage-sim" : "")
                 }
@@ -123,6 +120,7 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
       </nav>
       {stage === "receivers" && <Receivers live={live} />}
       {stage === "transforms" && <Processors live={live} />}
+      {stage === "sampling" && <ForwardSampling />}
       {stage === "destinations" && <Destinations live={live} />}
       {stage === "simulate" && <PipelineSim />}
     </div>

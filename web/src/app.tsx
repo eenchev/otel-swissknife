@@ -2,7 +2,7 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { Palette } from "./components/palette";
-import { ConfigLinks, Sidebar, SignalChips, pageTitle } from "./components/sidebar";
+import { Sidebar, SignalChips, pageTitle } from "./components/sidebar";
 import { SignedIn } from "./components/signedIn";
 import { ThemeToggle } from "./components/ui";
 import { useFeatures } from "./lib/features";
@@ -69,10 +69,9 @@ export function route(name: string, query: URLSearchParams): [string, URLSearchP
   if (stage) {
     query.set("stage", stage);
   }
-  // The sampling stage has no view on the Pipeline page: its stage card
-  // links to the tail-sampling view of traces.
-  if (page === "pipeline" && query.get("stage") === "sampling") {
-    return ["traces", new URLSearchParams("tab=sampling")];
+  // The sampling settings moved from the traces view to the Pipeline page.
+  if (page === "traces" && query.get("tab") === "sampling") {
+    return ["pipeline", new URLSearchParams("stage=sampling")];
   }
   return [page, query];
 }
@@ -127,7 +126,7 @@ export function App(): JSX.Element {
   // lints, as the old Lint page did.
   const [page, query] = route(name, new URLSearchParams(qs));
   const signal = lastSignal(page, query);
-  const tab = isSignal(page) ? tabOf(page, query.get("tab")) : "";
+  const tab = isSignal(page) ? tabOf(page, query.get("tab"), query.get("lens")) : "";
   const title = pageTitle(page, tab);
   useEffect(() => {
     document.title = title + " · OTEL SwissKnife";
@@ -165,7 +164,6 @@ export function App(): JSX.Element {
           </a>
           <SignalChips page={page} signal={signal} tab={tab} />
           <div class="top-controls">
-            <ConfigLinks page={page} features={features} />
             <button
               class={live ? "live-btn on" : "live-btn off"}
               title={
