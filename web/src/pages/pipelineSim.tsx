@@ -343,7 +343,7 @@ export function PipelineSim(): JSX.Element {
                 first={[{ value: "", label: "Live tails of all signals" }]}
                 withSignal
               />
-              <button class="primary" disabled={busy} onClick={() => void run()}>
+              <button class="primary" disabled={busy} aria-busy={busy} onClick={() => void run()}>
                 Run simulation
               </button>
             </>

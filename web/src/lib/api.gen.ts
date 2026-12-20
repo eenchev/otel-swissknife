@@ -1661,6 +1661,7 @@ export interface components {
             fields: null | string[];
             ops: null | string[];
             types: null | string[];
+            persist: boolean;
         };
         "api.metricGroup": {
             name: string;

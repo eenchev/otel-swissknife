@@ -693,6 +693,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "persist": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -700,7 +703,8 @@
           "item_noun",
           "fields",
           "ops",
-          "types"
+          "types",
+          "persist"
         ],
         "additionalProperties": false
       },

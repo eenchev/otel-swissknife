@@ -106,7 +106,7 @@ func TestExampleConfig(t *testing.T) {
 	if err := c.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Destinations) != 5 || len(c.Captures) != 3 || c.Destinations[1].Headers["authorization"] != "Bearer x" {
+	if len(c.Destinations) != 5 || len(c.Captures) != 4 || c.Destinations[1].Headers["authorization"] != "Bearer x" {
 		t.Fatalf("unexpected config: %+v", c)
 	}
 }

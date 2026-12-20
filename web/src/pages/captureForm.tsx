@@ -4,7 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { Check, CloseButton, ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
-import { cleanRules, cleanSampling, needsValue } from "../lib/filters";
+import { ALL_OPS, cleanRules, cleanSampling, needsValue, opLabel } from "../lib/filters";
 import { inputValue } from "../lib/hooks";
 import type {
   AttrStats,
@@ -113,7 +113,7 @@ function RuleRow(props: RulesProps & { r: Rule; i: number }): JSX.Element {
       <Select
         aria-label="Operator"
         value={r.op}
-        options={props.ops.map((o) => ({ value: o, label: o }))}
+        options={props.ops.map((o) => ({ value: o, label: opLabel(o) }))}
         onChange={(v) => {
           setRule({ op: v });
         }}
@@ -229,7 +229,7 @@ export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.
     <Rules
       group={group}
       rules={form[group]}
-      ops={meta ? meta.ops : ["eq"]}
+      ops={meta ? meta.ops : ALL_OPS}
       values={(f) => valuesFor(f, meta, attrs)}
       onChange={(r) => {
         set({ [group]: r });
@@ -250,7 +250,7 @@ export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.
         ))}
       </datalist>
       <div class="stack">
-        <FormTop form={form} set={set} />
+        <FormTop form={form} set={set} canPersist={!!meta?.persist} />
         <div>
           <div class="section-title">All of these must match</div>
           {rules("match")}
@@ -284,9 +284,11 @@ export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.
 function FormTop({
   form,
   set,
+  canPersist,
 }: {
   form: CaptureSpec;
   set: (p: Partial<CaptureSpec>) => void;
+  canPersist: boolean;
 }): JSX.Element {
   const limits = form.limits;
   return (
@@ -325,11 +327,13 @@ function FormTop({
         </Check>
         <Check
           checked={!!form.persist}
+          disabled={!canPersist && !form.persist}
           onChange={(persist) => {
             set({ persist });
           }}
         >
-          persist to disk (needs --data-dir)
+          keep in the capture store after a restart
+          {!canPersist && <span class="hint"> (needs a capture store: file, SQLite or S3)</span>}
         </Check>
       </div>
     </>

@@ -14,7 +14,9 @@ describe("filters", () => {
           { field: "name", op: "contains", value: "GET" },
         ],
       }),
-    ).toBe("error eq true AND attributes.user exists AND (service in a,b OR name contains GET)");
+    ).toBe(
+      "error is true AND attributes.user exists AND (service is one of a,b OR name contains GET)",
+    );
   });
 
   it("describes sampling", () => {
@@ -55,5 +57,5 @@ test("json, exists and not_exists take no value", () => {
   expect(needsValue("json")).toBe(false);
   expect(needsValue("exists")).toBe(false);
   expect(needsValue("eq")).toBe(true);
-  expect(describeFilter({ match: [{ field: "body", op: "json" }] })).toBe("body json");
+  expect(describeFilter({ match: [{ field: "body", op: "json" }] })).toBe("body is JSON");
 });

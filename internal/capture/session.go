@@ -33,8 +33,8 @@ type Spec struct {
 	// Sampling limits how many matching items are kept.
 	Sampling *Sampling `json:"sampling,omitempty" yaml:"sampling,omitempty"`
 	Paused   bool      `json:"paused,omitempty" yaml:"paused,omitempty"`
-	// Persist keeps the capture (and its items) on disk across restarts
-	// when a data directory is configured.
+	// Persist keeps the capture (and its items) in the capture store
+	// (file, SQLite or S3) across restarts, when a store is set.
 	Persist bool `json:"persist,omitempty" yaml:"persist,omitempty"`
 }
 

@@ -35,6 +35,8 @@ func TestFilterTraces(t *testing.T) {
 		{"status code case-insensitive", []Rule{{Field: "status.code", Value: "error"}}, nil, []bool{true, false}},
 		{"kind", []Rule{{Field: "kind", Op: "in", Value: "client, producer"}}, nil, []bool{false, true}},
 		{"regex attr", []Rule{{Field: "attributes.http.route", Op: "regex", Value: "^/api/p"}}, nil, []bool{true, false}},
+		{"not regex attr", []Rule{{Field: "attributes.http.route", Op: "not_regex", Value: "^/api/p"}}, nil, []bool{false, true}},
+		{"not regex missing field", []Rule{{Field: "attributes.nope", Op: "not_regex", Value: "x"}}, nil, []bool{true, true}},
 		{"int attr gt", []Rule{{Field: "attributes.http.status_code", Op: "gte", Value: "500"}}, nil, []bool{true, false}},
 		{"duration gt", []Rule{{Field: "duration", Op: "gt", Value: "2s"}}, nil, []bool{true, false}},
 		{"exists", []Rule{{Field: "parent_span_id", Op: "exists"}}, nil, []bool{false, true}},
@@ -89,6 +91,7 @@ func TestFilterErrors(t *testing.T) {
 	for _, r := range []Rule{
 		{Field: "nope", Value: "x"},
 		{Field: "name", Op: "regex", Value: "("},
+		{Field: "name", Op: "not_regex", Value: "("},
 		{Field: "duration", Op: "gt", Value: "soon"},
 		{Field: "name", Op: "like", Value: "x"},
 	} {

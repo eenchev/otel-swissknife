@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
 
 import type { CheckReport } from "../lib/types";
-import { Checks } from "./checks";
+import { Checks, LIMITS_HREF } from "./checks";
 import { LimitsForm, toLimits } from "./limitsForm";
 
 const report: CheckReport = {
@@ -35,6 +35,9 @@ describe("Checks", () => {
     });
     expect(screen.getByText("wrong type")).toBeTruthy();
     expect(screen.getByText(/12 items checked/)).toBeTruthy();
+    expect(screen.getByText("Set the backend limits").closest("a")?.getAttribute("href")).toBe(
+      LIMITS_HREF,
+    );
   });
 });
 
@@ -62,6 +65,22 @@ describe("LimitsForm", () => {
       max_request_size: "4MiB",
       max_metric_labels: 27,
     });
+  });
+
+  it("scrolls to the form for the link of the Checks lens", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    location.hash = LIMITS_HREF;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response("{}"))),
+    );
+    render(<LimitsForm />);
+    await waitFor(() => {
+      expect(scroll).toHaveBeenCalled();
+    });
+    expect(document.activeElement?.tagName).toBe("INPUT");
+    location.hash = "";
+    scroll.mockRestore();
   });
 
   it("turns empty fields off", () => {

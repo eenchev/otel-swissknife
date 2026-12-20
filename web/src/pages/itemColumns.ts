@@ -50,6 +50,7 @@ const COLUMNS: Record<Signal, Column[]> = {
   logs: [
     ["Severity", (r) => (typeof r.item.severity_text === "string" ? r.item.severity_text : r.type)],
     ["Body", (r) => r.name],
+    ["Trace", (r) => r.trace_id ?? "–"],
     ["Attributes", (r) => attrsShort(r.item.attributes)],
   ],
   profiles: [

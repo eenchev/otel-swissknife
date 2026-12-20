@@ -30,6 +30,25 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `otel_swissknife_stats_history_bytes` (group `captures`), with panels in
   the Grafana dashboard.
 
+- Capture filter operators show as words in the form: is, is not, is
+  one of, matches regex, does not match regex, starts with, and more.
+  The new operator `not_regex` (does not match regex) matches when no
+  value matches.
+- The capture form switch is now **keep in the capture store after a
+  restart** (file, SQLite or S3). It is disabled when no store is set.
+  `GET /api/v1/meta/{signal}` has the new field `persist`.
+- The log list has a **Trace** column, and the trace id and span id of
+  a log record link to the trace.
+- **Data flow** zoom: the zoomed map fills the whole card, and you can
+  move it to each edge. Before, it was cut at the Fit width.
+- The ⚙ menu order is **Send a sample**, **Test a Collector**,
+  **Pipeline**, **Agents**, **Settings**.
+- Demo: a capture filter for each signal with few items each second
+  (**checkout flow**, **payment logs**, **orders placed**, **payment
+  profiles**), so its list always shows the items. Most demo traces now
+  have logs: each step sends 8 traces with their logs, with the same ids,
+  services and times.
+
 ### Breaking changes
 
 - The store settings move from `capture` to a new top-level `storage`

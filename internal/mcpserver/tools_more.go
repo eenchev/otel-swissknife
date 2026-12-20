@@ -17,7 +17,8 @@ var moreReadTools = []tool{
 	{
 		name: "get_signal_meta", title: "Filter fields of a signal", method: http.MethodGet, path: "/meta/{signal}",
 		desc: "The fields, the operators and the item types that a capture filter of a signal can use. Read it " +
-			"before create_capture, to write match rules that the proxy accepts.",
+			"before create_capture, to write match rules that the proxy accepts. persist tells if a capture " +
+			"store is set, so that persist: true keeps a capture after a restart.",
 		params: []param{signalParam()},
 	},
 	{

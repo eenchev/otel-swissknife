@@ -212,8 +212,13 @@ function SendRow(props: {
 }): JSX.Element {
   return (
     <div class="inline mt-3">
-      <button class="primary" disabled={props.busy || props.noTarget} onClick={props.send}>
-        {props.busy ? "Sending…" : "Send"}
+      <button
+        class="primary"
+        disabled={props.busy || props.noTarget}
+        aria-busy={props.busy}
+        onClick={props.send}
+      >
+        Send
       </button>
       <span class="hint">
         to {props.target}

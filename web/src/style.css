@@ -910,6 +910,12 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+/* A button that waits for its own request keeps its look: a short request
+   must not make it blink (dim, then bright again). */
+button[aria-busy="true"]:disabled {
+  opacity: 1;
+  cursor: progress;
+}
 input:disabled,
 button.select:disabled,
 textarea:disabled {
@@ -2136,8 +2142,6 @@ details.more[open] > summary {
 /* The map in a box of a fixed size (the size of Fit). A zoom scales and
    moves only the stage inside it (zoom.tsx), so the page does not move. */
 .map-frame {
-  max-width: 1000px;
-  margin: 0 auto;
   overflow: hidden;
   touch-action: pan-x pan-y;
 }
@@ -2151,8 +2155,12 @@ details.more[open] > summary {
 .map-stage.smooth {
   transition: transform var(--slide);
 }
+/* The stage has the width of the frame, so a zoomed map fills the whole
+   card. The map in it keeps its Fit size, in the middle. */
 .map-scroll .map-svg {
   display: block;
+  max-width: 1000px;
+  margin: 0 auto;
 }
 @media (prefers-reduced-motion: reduce) {
   .map-stage.smooth {

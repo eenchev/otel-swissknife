@@ -362,13 +362,21 @@ async function addGroups(reqs: Map<string, Req>): Promise<void> {
 }
 
 /**
- * Adds the data flow of each signal: the Signal filter of the Overview map
- * asks for it, and the crawler does not pick filters.
+ * Adds the data flow of each signal (the Signal filter of the Overview map
+ * asks for it, and the crawler does not pick filters) and the data of the
+ * capture filter form of each signal.
  */
 function addMapSignals(reqs: Map<string, Req>): void {
   for (const signal of ["traces", "metrics", "logs", "profiles"]) {
-    const req = { method: "GET", path: `/api/v1/map?signal=${signal}`, body: "" };
-    reqs.set(`${req.method} ${req.path} ${req.body}`, req);
+    // The capture filter form (+ New capture filter) asks for the fields, the
+    // operators and the attribute values of its signal.
+    for (const path of [
+      `/api/v1/map?signal=${signal}`,
+      `/api/v1/meta/${signal}`,
+      `/api/v1/stats/${signal}/attributes`,
+    ]) {
+      reqs.set(`GET ${path} `, { method: "GET", path, body: "" });
+    }
   }
 }
 

@@ -132,7 +132,7 @@ function OlderButton(props: {
   }
   return (
     <div class="inline pad-wide">
-      <button class="ghost" disabled={older.busy} onClick={older.more}>
+      <button class="ghost" disabled={older.busy} aria-busy={older.busy} onClick={older.more}>
         Load {PAGE} older items
       </button>
       <span class="hint">{props.shown} shown</span>

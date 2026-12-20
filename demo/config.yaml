@@ -69,7 +69,34 @@ processors:
     statements:
       - 'set(resource.attributes["deployment.environment.name"], "demo")'
 
+# One capture filter per signal that gets few items each second (well under
+# ui.list_rate_limit), so its list always shows the items and not the top
+# groups. The views show the same checkout flow in each signal: each trace
+# of "checkout flow" has logs, and a payment log has the trace of its span.
+# "checkout flow" keeps more items than the log captures, so the trace of
+# each kept log is whole.
 captures:
+  - name: checkout flow
+    signal: traces
+    match:
+      - { field: resource.app.flow, op: eq, value: checkout }
+    limits: { max_items: 5000 }
+  - name: payment logs
+    signal: logs
+    match:
+      - { field: service, op: eq, value: payment }
+      - { field: body, op: not_regex, value: "^debug" }
+    limits: { max_items: 500 }
+  - name: orders placed
+    signal: metrics
+    match:
+      - { field: metric.name, op: eq, value: orders.placed }
+    limits: { max_items: 500 }
+  - name: payment profiles
+    signal: profiles
+    match:
+      - { field: service, op: eq, value: payment }
+    limits: { max_items: 500 }
   - name: error spans
     signal: traces
     match:

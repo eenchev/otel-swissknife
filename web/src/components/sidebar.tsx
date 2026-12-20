@@ -36,9 +36,9 @@ export function viewsOf(s: Signal): View[] {
 export function configure(f: Features): View[] {
   return [
     { key: "composer", label: "Send a sample" },
+    { key: "collector", label: "Test a Collector" },
     { key: "pipeline", label: "Pipeline" },
     ...(f.opamp ? [{ key: "agents", label: "Agents" }] : []),
-    { key: "collector", label: "Test a Collector" },
     { key: "settings", label: "Settings" },
   ];
 }

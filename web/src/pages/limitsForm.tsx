@@ -2,10 +2,10 @@
 // Pipeline page): the proxy flags data over a limit before the backend
 // rejects it. Empty or 0 turns a limit off.
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 import { api, message } from "../lib/api";
-import { inputValue } from "../lib/hooks";
+import { hashQuery, inputValue } from "../lib/hooks";
 import { openSimulation } from "../lib/simDraft";
 import type { Limits } from "../lib/types";
 
@@ -51,6 +51,15 @@ export function toLimits(d: Draft): Limits {
 export function LimitsForm(): JSX.Element {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const loaded = draft !== null;
+  // The link of the Checks lens (show=limits) scrolls to this form.
+  useEffect(() => {
+    if (loaded && hashQuery().get("show") === "limits") {
+      card.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      card.current?.querySelector("input")?.focus({ preventScroll: true });
+    }
+  }, [loaded]);
   useEffect(() => {
     api<Limits>("/limits").then(
       (l) => {
@@ -73,7 +82,7 @@ export function LimitsForm(): JSX.Element {
     }
   };
   return (
-    <div class="card">
+    <div class="card" id="backend-limits" ref={card}>
       <div class="head">
         <h2>Backend limits</h2>
       </div>
