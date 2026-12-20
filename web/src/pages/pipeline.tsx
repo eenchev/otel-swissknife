@@ -8,6 +8,7 @@ import type { ProcessorList } from "../lib/processors";
 import type { ForwardSampling } from "../lib/samplingTypes";
 import type { DestStatus, ReceiverStatus } from "../lib/types";
 import { Destinations } from "./destinations";
+import { PipelineSim } from "./pipelineSim";
 import { Processors } from "./processors";
 import { configured } from "./receiverInfo";
 import { Receivers } from "./settings";
@@ -27,6 +28,7 @@ const TITLES: Record<Stage, string> = {
   transforms: "Transforms",
   sampling: "Sampling",
   destinations: "Destinations",
+  simulate: "Simulation",
 };
 
 function plural(n: number, one: string): string {
@@ -66,6 +68,8 @@ export function summaryOf(stage: Stage, d: Data): [string, boolean] {
       return samplingOf(d);
     case "destinations":
       return destinationsOf(d);
+    case "simulate":
+      return ["dry run of a draft", false];
   }
 }
 
@@ -97,7 +101,7 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
           const [text, bad] = summaryOf(s, data);
           return (
             <>
-              {i > 0 && (
+              {i > 0 && s !== "simulate" && (
                 <span class="stage-arrow" aria-hidden="true">
                   →
                 </span>
@@ -105,7 +109,9 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
               <a
                 key={s}
                 href={href(s)}
-                class={s === stage ? "stage on" : "stage"}
+                class={
+                  (s === stage ? "stage on" : "stage") + (s === "simulate" ? " stage-sim" : "")
+                }
                 aria-current={s === stage ? "page" : undefined}
               >
                 <b>{TITLES[s]}</b>
@@ -118,6 +124,7 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
       {stage === "receivers" && <Receivers live={live} />}
       {stage === "transforms" && <Processors live={live} />}
       {stage === "destinations" && <Destinations live={live} />}
+      {stage === "simulate" && <PipelineSim />}
     </div>
   );
 }

@@ -33,6 +33,13 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   form, compression and signal, the refused requests, partial success and
   retries. It also sends data through real Collectors of several versions.
   The support matrix is in [docs/conformance.md](docs/conformance.md).
+- New **Simulation** tile on the **Pipeline** page. It runs captured data
+  through a draft pipeline and through the live one: transforms and
+  filters, sampling, routing, load balancing, batching and backend limits.
+  It shows the counts and the reasons of each stage and destination, and
+  sends no data. API `POST /api/v1/pipeline/simulate`, MCP tools
+  `simulate_pipeline` and `get_pipeline_draft`. See
+  [docs/pipeline-simulation.md](docs/pipeline-simulation.md).
 
 ## chart 0.1.4
 

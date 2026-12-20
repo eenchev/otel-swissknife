@@ -175,6 +175,10 @@ func (l *lbSender) Backends() []string {
 	return append([]string(nil), l.order...)
 }
 
+// PickBackend chooses the backend of a key among the sorted backends,
+// as a load-balanced destination does.
+func PickBackend(sorted []string, key string) string { return pick(sorted, key) }
+
 // pick chooses the backend of a key (rendezvous hashing).
 func pick(order []string, key string) string {
 	var best string
@@ -191,8 +195,12 @@ func pick(order []string, key string) string {
 	return best
 }
 
-func (l *lbSender) routingKey(v *model.View) string {
-	if l.cfg.LoadBalance.Routing == "trace_id" && v.Signal != model.Metrics {
+func (l *lbSender) routingKey(v *model.View) string { return RoutingKey(l.cfg.LoadBalance.Routing, v) }
+
+// RoutingKey is the key that a load-balanced destination routes an item
+// by: the trace ID (routing trace_id, not for metrics) or the service.
+func RoutingKey(routing string, v *model.View) string {
+	if routing == "trace_id" && v.Signal != model.Metrics {
 		if id := v.TraceID(); id != "" {
 			return id
 		}
