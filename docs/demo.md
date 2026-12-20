@@ -189,4 +189,4 @@ Run the tests with `npm test` in `demo/` (coverage at least 80%).
 
 ## Check a recording
 
-`npm run check` (demo/record/check.ts) serves the recording in `OUT` with the Worker handler on 127.0.0.1:8788. It opens every page, tab, Insights lens and Pipeline stage, and the first item or agent of each list. It fails when a page shows the demo notice or a red error box without a click, or asks for an answer that is not in the recording. The demo workflow runs it after each recording.
+`npm run check` (demo/record/check.ts) serves the recording in `OUT` with the Worker handler on 127.0.0.1:8788. It opens every page, tab, Insights lens and Pipeline stage, and the first item or agent of each list. It opens each route one time, and 6 browser pages do the routes at the same time (`CHECK_WORKERS` changes the number). It fails when a page shows the demo notice or a red error box without a click, or asks for an answer that is not in the recording. The demo workflow runs it after each recording.

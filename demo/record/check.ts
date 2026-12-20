@@ -17,6 +17,7 @@ import { NOTICE_SCRIPT } from "../src/notice";
 
 const OUT = process.env.OUT ?? "dist";
 const PORT = Number(process.env.CHECK_PORT ?? "8788");
+const WORKERS = Number(process.env.CHECK_WORKERS ?? "6");
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -97,30 +98,21 @@ async function main(): Promise<void> {
   });
   await new Promise<void>((r) => server.listen(PORT, "127.0.0.1", r));
   const browser = await chromium.launch({ channel: process.env.PW_CHANNEL });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const problems: string[] = [];
-  let missing: string[] = [];
-  page.on("response", (r) => {
-    const path = new URL(r.url()).pathname;
-    if (r.status() === 404 && path.startsWith("/api/")) {
-      missing.push(r.request().method() + " " + r.url().replace(/^https?:\/\/[^/]+/, ""));
-    }
-  });
-  page.on("pageerror", (e) => problems.push("page error: " + String(e)));
-  for (const route of routes()) {
-    for (const detail of [false, true]) {
-      missing = [];
-      await page.goto(`http://127.0.0.1:${String(PORT)}/${route}`);
-      await page.waitForTimeout(2000);
-      const row = page.locator("tr.clickable").first();
-      if (detail) {
-        if ((await row.count()) === 0) {
-          continue;
-        }
-        await row.click();
-        await page.waitForTimeout(1200);
+  // WORKERS pages check the routes at the same time. A page opens a route
+  // once and checks it, then opens the first item and checks the detail.
+  const queue = routes();
+  const worker = async (): Promise<void> => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    let missing: string[] = [];
+    page.on("response", (r) => {
+      const path = new URL(r.url()).pathname;
+      if (r.status() === 404 && path.startsWith("/api/")) {
+        missing.push(r.request().method() + " " + r.url().replace(/^https?:\/\/[^/]+/, ""));
       }
-      const where = route + (detail ? " (detail)" : "");
+    });
+    page.on("pageerror", (e) => problems.push("page error: " + String(e)));
+    const check = async (where: string): Promise<void> => {
       if ((await page.locator(".osk-demo-notice:not([hidden])").count()) > 0) {
         problems.push(`${where}: the demo notice shows without a change`);
       }
@@ -130,8 +122,23 @@ async function main(): Promise<void> {
       for (const m of new Set(missing)) {
         problems.push(`${where}: not in the recording: ${m}`);
       }
+      missing = [];
+    };
+    for (let route = queue.shift(); route !== undefined; route = queue.shift()) {
+      missing = [];
+      await page.goto(`http://127.0.0.1:${String(PORT)}/${route}`);
+      await page.waitForTimeout(2000);
+      await check(route);
+      const row = page.locator("tr.clickable").first();
+      if ((await row.count()) > 0) {
+        await row.click();
+        await page.waitForTimeout(1200);
+        await check(route + " (detail)");
+      }
     }
-  }
+    await page.close();
+  };
+  await Promise.all(Array.from({ length: WORKERS }, worker));
   await browser.close();
   server.close();
   if (problems.length > 0) {
