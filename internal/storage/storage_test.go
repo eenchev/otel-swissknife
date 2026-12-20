@@ -160,9 +160,9 @@ func TestOpen(t *testing.T) {
 		want string
 	}{
 		{Config{}, "", "<nil>"},
-		{Config{}, dir, "*storage.File"},
+		{Config{}, dir, "*storage.Segments"},
 		{Config{Type: TypeSQLite}, dir, "*storage.SQLite"},
-		{Config{Type: TypeS3, S3: &S3Config{Bucket: "b", Endpoint: "localhost:9000", Insecure: true}}, "", "*storage.S3"},
+		{Config{Type: TypeS3, S3: &S3Config{Bucket: "b", Endpoint: "localhost:9000", Insecure: true}}, "", "*storage.Segments"},
 	} {
 		if err := tc.cfg.Validate(tc.dir); err != nil {
 			t.Fatal(err)
@@ -197,8 +197,8 @@ func TestReadCap(t *testing.T) {
 	if err := f.Save(capture("big", 1, 2, 3, 4, 5, 6, 7, 8)); err != nil {
 		t.Fatal(err)
 	}
-	small, _ := os.Stat(filepath.Join(dir, "small.json"))
-	f.max = small.Size()
+	small := itemsSize(capture("small", 1).Items) + 10 // the cap counts the items
+	f.max = small
 	caps, err := f.Load()
 	if !errors.Is(err, ErrTooLarge) || len(caps) != 1 || caps[0].ID != "small" {
 		t.Errorf("file load: %v %v", caps, err)
@@ -222,7 +222,7 @@ func TestReadCap(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	st.max = small.Size()
+	st.max = small
 	caps, err = st.Load()
 	if !errors.Is(err, ErrTooLarge) || len(caps) != 1 || caps[0].ID != "small" {
 		t.Errorf("s3 load: %v %v", caps, err)

@@ -4,11 +4,11 @@ A capture with `persist: true` stays after a restart. The proxy keeps it in a **
 
 | Type | Where the data goes | Use it for |
 |---|---|---|
-| `file` (default) | One JSON file for each capture, in `<data_dir>/captures/` | A laptop or one container with a volume |
-| `sqlite` | One SQLite database file | Many items. The proxy writes only the new items |
-| `s3` | One object for each capture, in an S3-compatible bucket | Kubernetes without a volume, or shared access to the data |
+| `file` (default) | A folder for each capture, in `<data_dir>/captures/`, with segments and a manifest | A laptop or one container with a volume |
+| `sqlite` | One SQLite database file | Queries on the items with SQL |
+| `s3` | A prefix for each capture, in an S3-compatible bucket, with segments and a manifest | Kubernetes without a volume, or shared access to the data |
 
-The proxy saves the captures each `save_interval` (default 30s) and at shutdown. When a capture did not change, the proxy does not write it again. When the proxy starts, it loads the stored captures.
+The proxy saves the captures each `save_interval` (default 30s) and at shutdown. When a capture did not change, the proxy does not write it again. A save writes only the new items (see [Segments](#segments)). When the proxy starts, it loads the stored captures.
 
 The [retention](retention.md) caps (`max_age` and `max_size`) apply to all types of store.
 
@@ -52,6 +52,56 @@ capture:
 - When `access_key` is empty, the proxy uses the `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (or `MINIO_*`) environment variables, or the IAM role of the instance.
 - The UI and the API show the secret key as `<redacted>`.
 - The objects use the same format as the files of the file store.
+
+## Segments
+
+The `file` and `s3` stores keep each capture as a manifest and segments:
+
+```text
+captures/<id>/manifest.json
+captures/<id>/seg-<first seq>-<last seq>.jsonl.gz
+```
+
+- A **segment** has items in the order of their sequence numbers, one JSON object on each line, compressed with gzip. A segment does not change after the proxy writes it.
+- The **manifest** has the capture metadata and the list of segments, with the sequence numbers, the time range, the item count and the size of each segment.
+- A save writes the new items to new segments first. Then it replaces the manifest. A save that stops before the manifest leaves only segments that no manifest lists. The next start removes them.
+- When the last segment is smaller than 8 MiB, the save writes it again with the new items as one new segment. Then it removes the old segment. Thus the number of segments grows with the size of the capture, not with the number of saves.
+- The [retention](retention.md) caps hide expired items at once. The proxy removes a segment when all its items are expired.
+- A read of a time range reads only the segments in the range. For example, a replay or a bundle of the last hour of a large capture reads only the last segments.
+
+## Migration
+
+The proxy reads the format before the segments: one `<id>.json` file (or object) for each capture. At the next save of the capture, the proxy writes its segments and its manifest, and removes the `<id>.json` file. You do not have to do anything. To move a capture from the `file` store to the `s3` store, or the other way, copy the `<id>/` folder with all its files.
+
+SQLite has no segments. A move from SQLite to another store type is not automatic: export the captures as [bundles](bundles.md), change the store, then import the bundles.
+
+## Encryption
+
+The `file` and `s3` stores can encrypt the segments and the manifests with AES-256-GCM. Each file has a random nonce and the id of its key. A changed or wrong file does not decrypt, and the proxy does not load it.
+
+```yaml
+capture:
+  data_dir: /var/lib/otel-swissknife
+  storage:
+    encryption_key: ${env:OSK_STORAGE_KEY} # base64, 32 bytes
+```
+
+Make a key with `openssl rand -base64 32`.
+
+- Keep the key out of the config file. Use `${env:...}` or `${file:...}` ([credentials](credentials.md)). In Kubernetes, put the key in a Secret and use `extraEnv` with `secretKeyRef` in the chart.
+- Keep a copy of the key in a safe place, for example a password manager or a secret manager. Without the key, the data is lost.
+- The UI, the API and the config download show the keys as `<redacted>`.
+- The key encrypts the data at rest. It does not protect the data in memory, in the UI or in the API.
+
+To change the key (rotation):
+
+1. Put the old key in `previous_encryption_keys` and the new key in `encryption_key`.
+2. Restart the proxy. It reads the data with the old key. At the next save, it writes all segments of each capture again with the new key.
+3. When each capture has saved one time, remove the old key.
+
+To turn encryption on for data that has no encryption, also set `encryption_allow_plaintext: true` for one save, then remove it. Without it, the proxy does not load data without encryption when a key is set. Thus nobody can add data without encryption to the store. To turn encryption off, move the key from `encryption_key` to `previous_encryption_keys` for one save.
+
+SQLite has no encryption. Use an encrypted disk for SQLite.
 
 ## Data in the store
 

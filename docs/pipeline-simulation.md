@@ -1,0 +1,79 @@
+# Pipeline simulation
+
+This document tells how to test a draft pipeline on captured data before you apply it.
+
+## Purpose
+
+The proxy has previews for single stages: [transforms and filters](transforms-and-filters.md#test-on-captured-items), the [tail-sampling simulator](tail-sampling.md) and the [span-metrics preview](span-metrics.md). The pipeline simulation runs all the stages together. It shows what happens to captured data from the receiver to each destination.
+
+The simulation runs in memory. It sends no data to a destination, and it does not change the live pipeline, the captures or the stats. The same capture and the same pipeline always give the same result.
+
+## Stages
+
+The simulation runs these stages in this sequence. These are the stages of the forwarding path.
+
+| Stage | What the simulation does |
+|---|---|
+| Input | Makes the export requests again from the captured items. The items of one received request become one request. |
+| Transforms and filters | Runs each enabled step, one at a time. It counts the items that each filter removes and the items that each transform changes. |
+| Sampling | Runs head sampling, then tail sampling, on full traces. All spans of a trace in the capture get one decision, as after the decision wait. It counts the spans that each decision keeps or drops, with the policy that decided. |
+| Routing | Sends each request to each enabled destination that takes its signal. It counts the items that no destination takes. |
+
+For each destination, the simulation also does these steps:
+
+| Step | What the simulation does |
+|---|---|
+| Load balancing | Splits the items over the backends of `loadbalance.endpoints`, with the same hash and routing (`trace_id`, `service`, `round_robin`) as the destination. |
+| Batching | Groups the requests as the batcher does: one open batch for each signal, closed at `max_items`, `max_bytes` or `timeout`. The receive times of the capture are the arrival times. |
+| Backend limits | Counts the items that the [backend limits](limits.md) would refuse, for each rule. A request (or batch) over `max_request_size` counts all its items. |
+
+## Use the UI
+
+1. Open the **Pipeline** page and select **Simulation**. The tile has a dashed border because it is not a stage of the live flow.
+2. The **Draft pipeline** editor shows the live pipeline as YAML. Change it.
+3. Select a capture, or **Live tails** for the live tails of all signals.
+4. Click **Run simulation**.
+
+The **Dry run: sends nothing** badge is always on the panel. The result tells how many captured items the simulation used and that no data was sent.
+
+The result has two tables:
+
+- **Stages**: the items, requests and traces after each stage, for the live pipeline (**Current**) and the draft. **Change** is the difference in items. **Why** lists the reasons of the draft, with the item count of each reason.
+- **Destinations**: what each destination would send, for the live pipeline and the draft, after batching. **Backends and reasons** shows the split of a load-balanced destination, the signals that the destination does not take and the items over a backend limit.
+
+Notes above the tables tell what the simulation cannot model, for example a load balancer with a DNS resolver.
+
+To start again from the live pipeline, click **Reset**.
+
+## The draft
+
+The draft is YAML with one or more of these sections. A section that is not in the draft is the same as in the live pipeline.
+
+| Section | Format |
+|---|---|
+| `processors` | The [transforms and filters](transforms-and-filters.md#configuration) section of the config file. |
+| `sampling` | The [sampling](sampling.md) section of the config file. |
+| `destinations` | The `destinations` section of the config file. The simulation uses the routing fields: `name`, `type`, `disabled`, `signals`, `primary`, `loadbalance` and `batch`. |
+| `limits` | The [backend limits](limits.md) section of the config file. |
+
+An empty draft compares the live pipeline with itself. The live draft does not show headers, TLS settings or credentials. See the [example draft](../examples/pipeline-simulation/draft.yaml).
+
+## API
+
+| Method and path | Function |
+|---|---|
+| `GET /api/v1/pipeline/simulate/draft` | The live pipeline as draft YAML, in `draft`. |
+| `POST /api/v1/pipeline/simulate` | Runs the simulation. The body is `{"capture": "", "draft": "<yaml>"}`. An empty `capture` uses the live tails. |
+
+The answer has `current` and `draft` reports, with `stages`, `destinations` and `notes`, and the number of items used (`items`). The simulation reads at most 20,000 items, the newest first. When a capture has more, `capped` is `true`. An incorrect draft gets the status 400 with the error. See [examples/pipeline-simulation/simulate.sh](../examples/pipeline-simulation/simulate.sh).
+
+## MCP
+
+The [MCP server](mcp.md) has the read tools `get_pipeline_draft` and `simulate_pipeline` in the `processing` group. They are available also when `read_only: true`, because the simulation sends nothing.
+
+## Limits
+
+- The simulation does not resolve DNS. For a load balancer with `loadbalance.dns`, it does not show the split.
+- The batcher of a destination also groups by the forwarded headers. The simulation groups by signal only.
+- Tail sampling has no decision wait in the simulation. A trace that is not complete in the capture can get another decision in the live path.
+- The simulation does not model the retries, the queue or the answers of the backends. To compare the answers of real backends, use a [replay](replay.md) to a destination.

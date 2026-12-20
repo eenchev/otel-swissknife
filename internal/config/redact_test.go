@@ -21,14 +21,14 @@ ui:
     basic: {users: [{username: admin, password_hash: $2a$10$x}]}
     oidc: {client_id: osk, client_secret: zz-s2}
 opamp: {tokens: [zz-t1, "${file:/secrets/t}"]}
-capture: {storage: {s3: {access_key: ak, secret_key: zz-sk}}}
+capture: {storage: {s3: {access_key: ak, secret_key: zz-sk}, encryption_key: zz-ek, previous_encryption_keys: [zz-pk]}}
 `
 	out, err := RedactYAML([]byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := string(out)
-	for _, secret := range []string{"Bearer abc", "hunter2", "zz-s1", "$2a$10$x", "zz-s2", "zz-t1", "zz-sk"} {
+	for _, secret := range []string{"Bearer abc", "hunter2", "zz-s1", "$2a$10$x", "zz-s2", "zz-t1", "zz-sk", "zz-ek", "zz-pk"} {
 		if strings.Contains(got, secret) {
 			t.Errorf("secret %q is in:\n%s", secret, got)
 		}

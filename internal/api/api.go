@@ -177,6 +177,10 @@ func (s *Server) processorRoutes(h route) {
 		do("Set the transform and filter steps", autosaved(s, s.updateProcessors))))
 	h("POST /api/v1/processors/preview", withBody[previewBody](
 		do("Test transform and filter steps on captured items", s.previewProcessors)))
+	h("GET /api/v1/pipeline/simulate/draft",
+		do("Get the live pipeline as draft YAML for the pipeline simulation", s.pipesimDraft))
+	h("POST /api/v1/pipeline/simulate", withBody[pipesimBody](
+		do("Run captured items through the live and a draft pipeline, sending nothing", s.simulatePipeline)))
 	h("POST /api/v1/sampling/simulate", withBody[simulateBody](
 		do("Run tail-sampling policies on captured traces", s.simulateSampling)))
 	h("GET /api/v1/sampling", do("Get the sampling of the forwarded traces", s.getSampling))
