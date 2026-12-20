@@ -216,16 +216,27 @@ func (d *Destination) normalizeSending() error {
 	return d.Faults.validate(d.Name)
 }
 
+// plainEndpoint checks that endpoint e has no credentials. The UI and the
+// API show endpoints as they are: a password or an API key in the URL
+// would be shown. Credentials go in headers.
+func plainEndpoint(name, e string) error {
+	if _, rest, ok := strings.Cut(e, "://"); ok && strings.Contains(strings.SplitN(rest, "/", 2)[0], "@") {
+		return fmt.Errorf("destination %q: the endpoint must not contain a user name or password; use headers", name)
+	}
+	if strings.ContainsAny(e, "?#") {
+		return fmt.Errorf("destination %q: the endpoint must not contain a query or fragment; use headers", name)
+	}
+	return nil
+}
+
 func (d *Destination) normalizeEndpoint() error {
 	eps := []string{d.Endpoint}
 	if d.LoadBalance != nil {
 		eps = append(eps, d.LoadBalance.Endpoints...)
 	}
 	for _, e := range eps {
-		// The UI and the API show endpoints as they are: a password in
-		// the URL would be shown. Credentials go in headers.
-		if _, rest, ok := strings.Cut(e, "://"); ok && strings.Contains(strings.SplitN(rest, "/", 2)[0], "@") {
-			return fmt.Errorf("destination %q: the endpoint must not contain a user name or password; use headers", d.Name)
+		if err := plainEndpoint(d.Name, e); err != nil {
+			return err
 		}
 	}
 	lb := d.LoadBalance

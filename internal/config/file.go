@@ -199,11 +199,16 @@ func (f *File) Save(live *Config, path string, force bool) error {
 }
 
 // newConfigPath checks the path that a UI user gives when the proxy
-// started without --config: it must be a new .yaml or .yml file. Thus
-// the API cannot write over other files.
+// started without --config: it must be a new .yaml or .yml file in the
+// working directory (or below it). Thus the API cannot write over other
+// files, or put files in other directories.
 func newConfigPath(path string) error {
 	if path == "" {
 		return errors.New("no config file: give a path")
+	}
+	if !filepath.IsLocal(path) {
+		return errors.New("give a path relative to the working directory, without \"..\"; " +
+			"to save elsewhere, start the proxy with --config")
 	}
 	if ext := strings.ToLower(filepath.Ext(path)); ext != ".yaml" && ext != ".yml" {
 		return errors.New("the config file name must end with .yaml or .yml")

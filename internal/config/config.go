@@ -471,6 +471,11 @@ func (c *Config) Redacted() *Config {
 	if n := len(c.Capture.Storage.PreviousEncryptionKeys); n > 0 {
 		cp.Capture.Storage.PreviousEncryptionKeys = slices.Repeat([]string{redactedValue}, n)
 	}
+	for _, l := range cp.Receivers.Listeners() {
+		if n := len(l.Tokens); n > 0 {
+			l.Tokens = slices.Repeat([]string{redactedValue}, n)
+		}
+	}
 	if k := c.Receivers.Kafka; k != nil {
 		x := *k
 		x.Kafka = *k.Redacted()

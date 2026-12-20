@@ -273,3 +273,25 @@ func TestArrowMaxStreams(t *testing.T) {
 		t.Errorf("no limit: %d %v", c.Receivers.Arrow.MaxStreams, err)
 	}
 }
+
+func TestRedactedHidesReceiverTokens(t *testing.T) {
+	c := Default()
+	c.Receivers.HTTP.Tokens = []string{"t1", "t2"}
+	r := c.Redacted()
+	if len(r.Receivers.HTTP.Tokens) != 2 || r.Receivers.HTTP.Tokens[0] != redactedValue || c.Receivers.HTTP.Tokens[0] != "t1" {
+		t.Errorf("tokens: %v (source %v)", r.Receivers.HTTP.Tokens, c.Receivers.HTTP.Tokens)
+	}
+}
+
+func TestEndpointWithoutQuery(t *testing.T) {
+	for _, ep := range []string{"https://ingest.example.com/v1/traces?api_key=x", "https://ingest.example.com/#k"} {
+		d := Destination{Name: "q", Endpoint: ep}
+		if err := d.Normalize(); err == nil {
+			t.Errorf("%s: no error", ep)
+		}
+	}
+	d := Destination{Name: "lb", LoadBalance: &LoadBalance{Endpoints: []string{"http://a:4318?k=1"}}}
+	if err := d.Normalize(); err == nil {
+		t.Error("load-balancing endpoint with a query: no error")
+	}
+}
