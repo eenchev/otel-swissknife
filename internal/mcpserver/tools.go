@@ -194,8 +194,8 @@ var readTools = []tool{
 	},
 	{
 		name: "get_capture_groups", title: "Recent item groups", method: http.MethodGet, path: "/captures/{id}/groups",
-		desc: "The recent items (last minute) of a capture counted by service, name and backend answer, largest first, " +
-			"with items/s per group. Use it to find a filter for a fast feed.",
+		desc: "The recent items (last minute) of a capture counted by service and name, largest first, with items/s " +
+			"and errors per group. Use it to find a filter for a fast feed.",
 		params: []param{
 			idParam("The capture id."), limitParam(),
 			{name: "q", typ: tString, in: inQuery, desc: "Only items whose text contains this."},

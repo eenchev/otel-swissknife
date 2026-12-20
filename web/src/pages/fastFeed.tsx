@@ -2,7 +2,7 @@
 // largest groups of recent items (a click filters by one) and a snapshot.
 import type { JSX } from "preact";
 
-import { Pill, scrollRegion } from "../components/ui";
+import { scrollRegion } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
@@ -16,6 +16,13 @@ export const SNAPSHOT_MAX = 10;
 function groupsPath(capture: string, f: ItemQuery): string {
   const p = queryParams({ ...f, from: "", to: "" }, { limit: "12" });
   return `/captures/${encodeURIComponent(capture)}/groups?${p.toString()}`;
+}
+
+// errorShare is the percent of a group's items flagged as error.
+function errorShare(g: ItemGroup): string {
+  return g.count > 0 && g.errors > 0
+    ? `${String(Math.max(1, Math.round((g.errors / g.count) * 100)))}%`
+    : "–";
 }
 
 function GroupRow(props: {
@@ -40,9 +47,7 @@ function GroupRow(props: {
     >
       <td class="small trunc">{g.service || "–"}</td>
       <td class="small trunc">{g.name || "–"}</td>
-      <td>
-        <Pill state={g.status}>{g.status === "none" ? "–" : g.status}</Pill>
-      </td>
+      <td class={g.errors > 0 ? "num text-bad" : "num"}>{errorShare(g)}</td>
       <td class="num">{fmtNum(g.rate, 1)}</td>
       <td class="num hide-narrow">{share}%</td>
     </tr>
@@ -93,7 +98,7 @@ export function FastFeed(props: {
               <tr>
                 <th>Service</th>
                 <th>Name</th>
-                <th>Backend</th>
+                <th class="num">Errors</th>
                 <th class="num">Items/s</th>
                 <th class="num hide-narrow">Share</th>
               </tr>
@@ -101,7 +106,7 @@ export function FastFeed(props: {
             <tbody>
               {list.map((g) => (
                 <GroupRow
-                  key={`${g.service}|${g.name}|${g.status}`}
+                  key={`${g.service}|${g.name}`}
                   g={g}
                   rate={groups?.rate ?? rate}
                   pick={props.pick}
@@ -130,9 +135,7 @@ export function SnapshotBar(props: {
       <span class="hint">
         Snapshot at {props.at} · {fmtNum(props.rate, 0)} items/s come in
       </span>
-      <button class="ghost" onClick={props.refresh}>
-        Refresh
-      </button>
+      <button onClick={props.refresh}>Refresh</button>
       <button class="ghost" onClick={props.close}>
         Back to the groups
       </button>

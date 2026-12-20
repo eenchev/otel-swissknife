@@ -2012,10 +2012,10 @@
           "name": {
             "type": "string"
           },
-          "status": {
-            "type": "string"
-          },
           "count": {
+            "type": "integer"
+          },
+          "errors": {
             "type": "integer"
           },
           "rate": {
@@ -2025,8 +2025,8 @@
         "required": [
           "service",
           "name",
-          "status",
           "count",
+          "errors",
           "rate"
         ],
         "additionalProperties": false
@@ -7591,6 +7591,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "seq",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7611,7 +7618,7 @@
             "description": "A wrong request, no access, or not found"
           }
         },
-        "summary": "Download the items of a capture as JSON lines"
+        "summary": "Download the items of a capture (or only ?seq=9,7,3) as JSON lines"
       }
     },
     "/api/v1/captures/{id}/groups": {
@@ -7708,7 +7715,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Count the recent items by service, name and backend answer"
+        "summary": "Count the recent items by service and name"
       }
     },
     "/api/v1/captures/{id}/items": {

@@ -163,7 +163,8 @@ func TestRowsAndGroups(t *testing.T) {
 		t.Errorf("row attributes %v", a)
 	}
 	g := s.Groups(Query{}, 3)
-	if len(g.Groups) != 3 || g.More != 6 || g.Groups[0].Count != 1 || g.Groups[0].Service != "svc" {
+	if len(g.Groups) != 3 || g.More != 6 || g.Groups[0].Count != 1 || g.Groups[0].Service != "svc" ||
+		g.Groups[0].Errors != 1 { // s0 is an error and sorts first
 		t.Errorf("groups %+v", g)
 	}
 	if g := s.Groups(Query{Name: "s1"}, 0); len(g.Groups) != 1 || g.Groups[0].Rate <= 0 {

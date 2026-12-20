@@ -88,14 +88,13 @@ func (p Page) Rows() RowPage {
 	return out
 }
 
-// Group is a group of recent items with the same service, name and
-// backend answer.
+// Group is a group of recent items with the same service and name.
 type Group struct {
 	Service string  `json:"service"`
 	Name    string  `json:"name"`
-	Status  string  `json:"status"`
 	Count   int     `json:"count"`
-	Rate    float64 `json:"rate"` // items per second
+	Errors  int     `json:"errors"` // items flagged as error
+	Rate    float64 `json:"rate"`   // items per second
 }
 
 // Groups are the top groups of the recent items that match a query.
@@ -112,26 +111,32 @@ type Groups struct {
 const GroupWindow = time.Minute
 
 // Groups counts the items of the last GroupWindow that match q (its
-// content filters) by service, name and backend answer. It returns the
-// limit largest groups.
+// content filters) by service and name. It returns the limit largest
+// groups.
 func (s *Session) Groups(q Query, limit int) Groups {
 	if limit <= 0 {
 		limit = 20
 	}
-	type key struct{ service, name, status string }
-	counts := map[key]int{}
+	type key struct{ service, name string }
+	groups := map[key]*Group{}
 	_, window := s.recent(q, GroupWindow, func(r *Record) {
-		counts[key{r.Service, r.Name, r.Status()}]++
+		g := groups[key{r.Service, r.Name}]
+		if g == nil {
+			g = &Group{Service: r.Service, Name: r.Name}
+			groups[key{r.Service, r.Name}] = g
+		}
+		g.Count++
+		if r.Error {
+			g.Errors++
+		}
 	})
-	out := Groups{Window: window.Seconds(), Groups: make([]Group, 0, len(counts))}
-	for k, n := range counts {
-		out.Groups = append(out.Groups, Group{
-			Service: k.service, Name: k.name, Status: k.status, Count: n, Rate: math.Round(float64(n)/window.Seconds()*10) / 10,
-		})
+	out := Groups{Window: window.Seconds(), Groups: make([]Group, 0, len(groups))}
+	for _, g := range groups {
+		g.Rate = math.Round(float64(g.Count)/window.Seconds()*10) / 10
+		out.Groups = append(out.Groups, *g)
 	}
 	slices.SortFunc(out.Groups, func(a, b Group) int {
-		return cmp.Or(b.Count-a.Count, cmp.Compare(a.Service, b.Service), cmp.Compare(a.Name, b.Name),
-			cmp.Compare(a.Status, b.Status))
+		return cmp.Or(b.Count-a.Count, cmp.Compare(a.Service, b.Service), cmp.Compare(a.Name, b.Name))
 	})
 	if len(out.Groups) > limit {
 		out.More = len(out.Groups) - limit

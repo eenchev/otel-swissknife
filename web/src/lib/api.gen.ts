@@ -134,7 +134,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the items of a capture as JSON lines */
+        /** Download the items of a capture (or only ?seq=9,7,3) as JSON lines */
         get: operations["getCapturesIdExport"];
         put?: never;
         post?: never;
@@ -151,7 +151,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Count the recent items by service, name and backend answer */
+        /** Count the recent items by service and name */
         get: operations["getCapturesIdGroups"];
         put?: never;
         post?: never;
@@ -1895,8 +1895,8 @@ export interface components {
         "capture.Group": {
             service: string;
             name: string;
-            status: string;
             count: number;
+            errors: number;
             rate: number;
         };
         "capture.Groups": {
@@ -3482,7 +3482,9 @@ export interface operations {
     };
     getCapturesIdExport: {
         parameters: {
-            query?: never;
+            query?: {
+                seq?: string;
+            };
             header?: never;
             path: {
                 id: string;

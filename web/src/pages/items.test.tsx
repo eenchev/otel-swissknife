@@ -170,7 +170,7 @@ describe("time range", () => {
 describe("fast feed", () => {
   const groups = {
     window: 60,
-    groups: [{ service: "cart", name: "GET /cart", status: "ok", count: 6000, rate: 100 }],
+    groups: [{ service: "cart", name: "GET /cart", count: 6000, errors: 60, rate: 100 }],
     more: 0,
     rate: 120,
     rate_limit: 50,
@@ -188,12 +188,14 @@ describe("fast feed", () => {
     render(<ItemBrowser capture={capture} signal="logs" live={false} />);
     expect(await screen.findByText(/too fast to list live/)).toBeTruthy();
     fireEvent.click(await screen.findByText("GET /cart"));
-    expect(await screen.findByText("cart")).toBeTruthy();
+    expect(await screen.findByText("request handled")).toBeTruthy();
     const urls = fetcher.mock.calls.map((c) => String((c as unknown[])[0]));
     expect(
       urls.some((u) => u.includes("/rows") && u.includes("service=cart") && u.includes("name=GET")),
     ).toBe(true);
     expect(location.hash).toContain("service=cart");
+    fireEvent.click(screen.getByRole("button", { name: "Remove the filter service cart" }));
+    expect(await screen.findByText(/too fast to list live/)).toBeTruthy();
     location.hash = "";
   });
   it("takes a snapshot, and goes back to the groups", async () => {

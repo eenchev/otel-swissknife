@@ -159,6 +159,8 @@ export function ListState(props: {
   shown: number;
   total?: number;
   rate: number;
+  /** gated is set while the feed is too fast to list. */
+  gated?: boolean;
   follow: boolean;
   setFollow: (on: boolean) => void;
   paused: boolean;
@@ -168,7 +170,9 @@ export function ListState(props: {
       <span class="hint">
         {props.total === undefined
           ? ""
-          : `${String(props.shown)} shown of ${String(props.total)} kept`}
+          : props.gated
+            ? `${String(props.total)} kept`
+            : `${String(props.shown)} shown of ${String(props.total)} kept`}
         {props.rate > 0 && ` · ${fmtNum(props.rate, props.rate < 10 ? 1 : 0)} items/s`}
       </span>
       <Check checked={props.follow} onChange={props.setFollow}>
@@ -176,6 +180,45 @@ export function ListState(props: {
       </Check>
       {/* After the checkbox, so the checkbox does not move when it shows. */}
       {props.paused && <span class="hint">paused while the pointer is on the list</span>}
+    </div>
+  );
+}
+
+/** FilterChips shows the set filters of the Filters menu, each with a ✕ to remove it. */
+export function FilterChips(props: {
+  signal: Signal;
+  f: ItemQuery;
+  set: (p: Partial<ItemQuery>) => void;
+}): JSX.Element | null {
+  const { f, set } = props;
+  const chips: [string, string, Partial<ItemQuery>][] = [];
+  const add = (label: string, value: string, clear: Partial<ItemQuery>): void => {
+    if (value) {
+      chips.push([label, value, clear]);
+    }
+  };
+  add("service", f.service, { service: "" });
+  add(NAME_LABEL[props.signal].toLowerCase(), f.name, { name: "" });
+  add("trace", f.traceId, { traceId: "" });
+  add("backend", f.status, { status: "" });
+  add("errors only", f.errorsOnly ? "yes" : "", { errorsOnly: false });
+  if (chips.length === 0) {
+    return null;
+  }
+  return (
+    <div class="filter-chips">
+      {chips.map(([label, value, clear]) => (
+        <button
+          key={label}
+          class="filter-chip"
+          aria-label={`Remove the filter ${label} ${value}`}
+          onClick={() => {
+            set(clear);
+          }}
+        >
+          <span class="dim">{label}</span> {value} <span aria-hidden="true">✕</span>
+        </button>
+      ))}
     </div>
   );
 }

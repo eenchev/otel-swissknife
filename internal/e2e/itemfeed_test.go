@@ -61,7 +61,7 @@ func TestItemRowsAndFeed(t *testing.T) {
 	}
 	var g capture.Groups
 	getJSON(t, base+"/groups", &g)
-	if len(g.Groups) != 2 || g.Groups[0].Count != 3 || g.Groups[0].Status == "" || g.Window <= 0 {
+	if len(g.Groups) != 2 || g.Groups[0].Count != 3 || g.Groups[0].Errors+g.Groups[1].Errors != 3 || g.Window <= 0 {
 		t.Errorf("groups %+v", g)
 	}
 }

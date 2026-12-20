@@ -23,7 +23,7 @@ import { FastFeed, SnapshotBar } from "./fastFeed";
 import { ItemDetail } from "./itemDetail";
 import { SelectionBar } from "./itemSelection";
 import { ItemTable } from "./itemTable";
-import { ListHead, ListState } from "./itemToolbar";
+import { FilterChips, ListHead, ListState } from "./itemToolbar";
 
 export { filterCount } from "./itemToolbar";
 
@@ -339,13 +339,15 @@ export function ItemBrowser(props: {
         {props.source}
         <ListHead signal={signal} f={f} set={set}>
           <ListState
-            shown={gated ? 0 : items.length}
+            shown={items.length}
+            gated={gated}
             total={feed.loaded ? feed.total : undefined}
             rate={feed.rate}
             follow={follow}
             setFollow={setFollow}
             paused={list.frozen}
           />
+          <FilterChips signal={signal} f={f} set={set} />
         </ListHead>
         <SelectionBar capture={capture} picked={picked} clear={clearPicked} />
         <ErrorBanner text={err ?? snap.err} />

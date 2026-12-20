@@ -3039,3 +3039,23 @@ ul.violations {
     display: none;
   }
 }
+/* The set filters of the item list (pages/itemToolbar.tsx FilterChips). */
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  width: 100%;
+}
+button.filter-chip {
+  padding: 2px 8px;
+  font-size: var(--fs-sm);
+  background: var(--surface-2);
+  border-color: var(--border);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.filter-chip .dim {
+  color: var(--text-secondary);
+}

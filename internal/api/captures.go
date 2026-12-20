@@ -28,7 +28,7 @@ func (s *Server) captureRoutes(h route) {
 		do("Find captured items as short rows (the item list's columns), newest first", s.rows).
 			withQuery(itemParams...))
 	h("GET /api/v1/captures/{id}/groups",
-		do("Count the recent items by service, name and backend answer", s.groups).
+		do("Count the recent items by service and name", s.groups).
 			withQuery(groupParams...))
 	h("GET /api/v1/captures/{id}/items/{seq}", do("Get one captured item with its request", s.item))
 	h("GET /api/v1/storage", do("Show what the capture store holds and each stored capture", s.storageStats))
