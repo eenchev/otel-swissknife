@@ -177,8 +177,10 @@ To check the telemetry of the tests of a service:
 
 1. Open a signal page and click **Insights**, then **Contracts**.
 2. Select the capture and, if necessary, a time range.
-3. Type or paste the contract, or click **Open file**. **Example** puts an example contract for the signal in the editor.
+3. Type or paste the contract, or click **Open file**. **Example** puts an example contract for the signal in the editor. **Registry rule** adds a rule that checks the signal against the [registry of the proxy](#registry-of-the-proxy).
 4. Click **Check contract**.
+
+The text next to **Check contract** shows the registry of the proxy: the number of attributes, metrics and events. If the proxy has no registry, it tells you to set `contracts.registry`.
 
 The result shows each rule with its status, the counts and the problems. Click an item name to open the item. The browser keeps the text of the contract for each signal.
 
