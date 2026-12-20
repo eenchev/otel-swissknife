@@ -47,6 +47,11 @@ updates:
         update-types:
           - minor
           - patch
+    # typescript-eslint does not support TypeScript 7 yet (docs/DEPENDENCIES.md).
+    ignore:
+      - dependency-name: typescript
+        versions:
+          - ">=7"
 
   - package-ecosystem: github-actions
     directories:
