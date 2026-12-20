@@ -118,9 +118,9 @@ func (s *Server) Handler() http.Handler {
 	}
 	raw(rawRoute{
 		"GET /api/v1/captures/{id}/export", "Download the items of a capture (or only ?seq=9,7,3) as JSON lines",
-		"application/x-ndjson", []string{"seq"},
-	},
-		s.exportCapture)
+		"application/x-ndjson",
+		[]string{"seq"},
+	}, s.exportCapture)
 	raw(rawRoute{
 		"GET /api/v1/config", "Get the live config as YAML, with secrets redacted", "application/yaml",
 		[]string{"download"},

@@ -110,6 +110,16 @@ export function detokenize(text: string, now: number): string {
 /** The live tail of the profiles, as a capture id. */
 export const PROFILES = "tail-profiles";
 
+/** The capture of an item list request (rows or items), or undefined. */
+export function listCapture(path: string): string | undefined {
+  return /^\/api\/v1\/captures\/([^/?]+)\/(rows|items)(\?|$)/.exec(path)?.[1];
+}
+
+/** The request of one full item, as the item detail makes it (web/src/pages/items.tsx). */
+export function itemPath(capture: string, seq: number): string {
+  return `/api/v1/captures/${encodeURIComponent(capture)}/items/${String(seq)}`;
+}
+
 /** The seqs of the items in an answer of an item list. */
 export function itemSeqs(value: unknown): number[] {
   const items = (value as { items?: { seq?: unknown }[] } | undefined)?.items ?? [];

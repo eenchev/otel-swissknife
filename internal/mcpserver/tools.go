@@ -14,6 +14,7 @@ const (
 	argAction  = "action"
 	argSignal  = "signal"
 	argLimit   = "limit"
+	argName    = "name"
 	argCapture = "capture"
 	argSource  = "source"
 	argKind    = "kind"
@@ -104,7 +105,7 @@ func itemParams() []param {
 		{name: "q", typ: tString, in: inQuery, desc: "Only items whose text contains this."},
 		{name: "trace_id", typ: tString, in: inQuery, desc: "Only items of this trace (hex)."},
 		{name: "service", typ: tString, in: inQuery, desc: "Only items of this service (exact, any case)."},
-		{name: "name", typ: tString, in: inQuery, desc: "Only items with this name (exact, any case)."},
+		{name: argName, typ: tString, in: inQuery, desc: "Only items with this name (exact, any case)."},
 		{name: "status", typ: tString, in: inQuery, enum: itemStatuses, desc: "Only items with this backend answer."},
 		{name: "errors", typ: tBool, in: inQuery, desc: "Only items with an error status."},
 		{name: "from", typ: tString, in: inQuery, desc: "Only items captured at or after this time (RFC 3339)."},
@@ -201,7 +202,7 @@ var readTools = []tool{
 			{name: "q", typ: tString, in: inQuery, desc: "Only items whose text contains this."},
 			{name: "trace_id", typ: tString, in: inQuery, desc: "Only items of this trace (hex)."},
 			{name: "service", typ: tString, in: inQuery, desc: "Only items of this service (exact, any case)."},
-			{name: "name", typ: tString, in: inQuery, desc: "Only items with this name (exact, any case)."},
+			{name: argName, typ: tString, in: inQuery, desc: "Only items with this name (exact, any case)."},
 			{name: "status", typ: tString, in: inQuery, enum: itemStatuses, desc: "Only items with this backend answer."},
 			{name: "errors", typ: tBool, in: inQuery, desc: "Only items with an error status."},
 		},

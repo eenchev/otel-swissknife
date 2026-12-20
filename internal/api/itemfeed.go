@@ -10,13 +10,19 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 )
 
-// itemParams are the query parameters of the item lists.
-var itemParams = []string{
-	"limit", "before", "after", "q", "trace_id", "service", "name", "status", "errors", "from", "to",
-}
+// filterParams are the item filters of the item lists, the groups and the stream.
+var filterParams = []string{"q", "trace_id", "service", keyName, "status", "errors"}
 
-// groupParams are the query parameters of the item groups.
-var groupParams = []string{"limit", "q", "trace_id", "service", "name", "status", "errors"}
+var (
+	// itemParams are the query parameters of the item lists.
+	itemParams = append([]string{paramLimit, "before", "after", "from", "to"}, filterParams...)
+	// groupParams are the query parameters of the item groups.
+	groupParams = append([]string{paramLimit}, filterParams...)
+	// streamParams are the query parameters of the item stream.
+	streamParams = append([]string{paramLimit, "from"}, filterParams...)
+)
+
+const paramLimit = "limit"
 
 // maxLimit is the largest page of an item list.
 const maxLimit = 1000

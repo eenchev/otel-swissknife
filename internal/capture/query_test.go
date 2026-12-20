@@ -72,13 +72,14 @@ func TestGetFindsEverySeq(t *testing.T) {
 
 func TestRingStaysInSeqOrder(t *testing.T) {
 	m := NewManager(4, "")
-	s := tailOf(t, m, model.Traces)
+	s := tailOf(t, m, model.Logs)
 	// Records that come in out of seq order, more than the ring holds.
 	for _, q := range []uint64{5, 3, 4, 9, 7, 8, 6} {
 		s.add(&Record{Seq: q, Captured: time.Now()})
 	}
-	var got []uint64
-	for _, r := range s.records() {
+	recs := s.records()
+	got := make([]uint64, 0, len(recs))
+	for _, r := range recs {
 		got = append(got, r.Seq)
 	}
 	if fmt.Sprint(got) != "[9 8 7 6]" {

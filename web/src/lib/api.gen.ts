@@ -3567,14 +3567,14 @@ export interface operations {
                 limit?: string;
                 before?: string;
                 after?: string;
+                from?: string;
+                to?: string;
                 q?: string;
                 trace_id?: string;
                 service?: string;
                 name?: string;
                 status?: string;
                 errors?: string;
-                from?: string;
-                to?: string;
             };
             header?: never;
             path: {
@@ -3660,14 +3660,14 @@ export interface operations {
                 limit?: string;
                 before?: string;
                 after?: string;
+                from?: string;
+                to?: string;
                 q?: string;
                 trace_id?: string;
                 service?: string;
                 name?: string;
                 status?: string;
                 errors?: string;
-                from?: string;
-                to?: string;
             };
             header?: never;
             path: {
@@ -3710,13 +3710,13 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: string;
+                from?: string;
                 q?: string;
                 trace_id?: string;
                 service?: string;
                 name?: string;
                 status?: string;
                 errors?: string;
-                from?: string;
             };
             header?: never;
             path: {

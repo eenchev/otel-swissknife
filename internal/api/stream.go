@@ -69,7 +69,7 @@ func (s *Server) streamRaw(raw func(rawRoute, http.HandlerFunc)) {
 	raw(rawRoute{
 		"GET /api/v1/captures/{id}/stream",
 		"Follow the captured items live as server-sent events of rows (see docs/item-feed.md)",
-		"text/event-stream", []string{"limit", "q", "trace_id", "service", "name", "status", "errors", "from"},
+		"text/event-stream", streamParams,
 	}, s.stream)
 }
 
@@ -137,8 +137,10 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 	defer tick.Stop()
 	lastWrite := time.Time{}
 	for {
-		msg := s.nextMsg(sess, q, st)
-		b, _ := json.Marshal(msg)
+		b, err := json.Marshal(s.nextMsg(sess, q, st))
+		if err != nil {
+			return
+		}
 		var frame []byte
 		switch {
 		case !bytes.Equal(b, st.sent):

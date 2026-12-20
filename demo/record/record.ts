@@ -20,7 +20,9 @@ import {
   PROFILES,
   encode,
   flamePath,
+  itemPath,
   itemSeqs,
+  listCapture,
   requestKey,
   sha256,
   tokenize,
@@ -98,8 +100,13 @@ const COMPUTE = [
   "/api/v1/compose/from-capture",
 ];
 
+// The item stream (server-sent events) never ends: the demo has none, and
+// the UI polls the rows instead (docs/item-feed.md).
 const isRecorded = (method: string, path: string): boolean =>
-  method === "GET" || (method === "POST" && COMPUTE.includes(path));
+  (method === "GET" && !path.endsWith("/stream")) || (method === "POST" && COMPUTE.includes(path));
+
+/** DETAILS is how many items of each list a frame records the detail of. */
+const DETAILS = 40;
 
 /** Picks the first choice in each empty Select (web/src/components/select.tsx), so the actions have input. */
 async function fillSelects(page: Page): Promise<void> {
@@ -427,8 +434,8 @@ async function main(): Promise<void> {
   const rec = new Recorder();
   const traces = new Set<string>();
   const profiles = new Set<number>();
-  const isList = (path: string): boolean =>
-    path.startsWith("/api/v1/captures/tail-traces/items") || path.startsWith("/api/v1/captures/tail-logs/items");
+  const details = new Set<string>();
+  const isList = (path: string): boolean => ["tail-traces", "tail-logs"].includes(listCapture(path) ?? "");
   for (let f = 0; f < FRAMES; f++) {
     const t = Date.now();
     // All requests of a frame at the same time, so they agree.
@@ -438,9 +445,16 @@ async function main(): Promise<void> {
     for (const id of fresh) {
       traces.add(id);
     }
-    const seqs = values.flatMap(({ req, value }) =>
-      req.path.startsWith(`/api/v1/captures/${PROFILES}/items`) ? itemSeqs(value) : [],
-    );
+    const seqs = values.flatMap(({ req, value }) => (listCapture(req.path) === PROFILES ? itemSeqs(value) : []));
+    // The list has short rows: the detail of an item is its own request.
+    const items = values.flatMap(({ req, value }) => {
+      const id = listCapture(req.path);
+      return id ? itemSeqs(value).slice(0, DETAILS).map((seq) => itemPath(id, seq)) : [];
+    });
+    const newItems = [...new Set(items)].filter((p) => !details.has(p));
+    for (const p of newItems) {
+      details.add(p);
+    }
     const newSeqs = [...new Set(seqs)].filter((seq) => !profiles.has(seq));
     for (const seq of newSeqs) {
       profiles.add(seq);
@@ -451,6 +465,7 @@ async function main(): Promise<void> {
       ...fresh.map((id) => rec.record({ method: "GET", path: "/api/v1/traces/" + id, body: "" }, t)),
       ...agents.map((id) => rec.record({ method: "GET", path: agentPath(id), body: "" }, t)),
       ...newSeqs.map((seq) => rec.record({ method: "GET", path: flamePath(seq), body: "" }, t)),
+      ...newItems.map((path) => rec.record({ method: "GET", path, body: "" }, t)),
     ]);
     await sleep(Math.max(0, t + FRAME_MS - Date.now()));
   }
@@ -460,7 +475,7 @@ async function main(): Promise<void> {
   await write(MANIFEST_PATH, JSON.stringify(manifest));
   await write("/_headers", assetHeaders());
   console.log(
-    `recorded ${FRAMES} frames, ${Object.keys(rec.routes).length} requests, ${traces.size} traces, ${profiles.size} profile flame graphs`,
+    `recorded ${FRAMES} frames, ${Object.keys(rec.routes).length} requests, ${traces.size} traces, ${details.size} item details, ${profiles.size} profile flame graphs`,
   );
 }
 

@@ -122,8 +122,9 @@ async function api(request: Request, url: URL, deps: Deps): Promise<Response> {
   });
 }
 
-// The item list of a capture, which the UI asks for with a time window.
-const ITEMS = /^\/api\/v1\/captures\/[^/]+\/items$/;
+// The item list (full items or rows) of a capture, which the UI asks for
+// with a time window.
+const ITEMS = /^\/api\/v1\/captures\/[^/]+\/(items|rows)$/;
 
 /**
  * itemWindow gives the From and To times of an item list request, and the

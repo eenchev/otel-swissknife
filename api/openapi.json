@@ -7753,6 +7753,20 @@
           },
           {
             "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "q",
             "schema": {
               "type": "string"
@@ -7789,20 +7803,6 @@
           {
             "in": "query",
             "name": "errors",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "from",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "to",
             "schema": {
               "type": "string"
             }
@@ -7941,6 +7941,20 @@
           },
           {
             "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "q",
             "schema": {
               "type": "string"
@@ -7977,20 +7991,6 @@
           {
             "in": "query",
             "name": "errors",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "from",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "to",
             "schema": {
               "type": "string"
             }
@@ -8052,6 +8052,13 @@
           },
           {
             "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "q",
             "schema": {
               "type": "string"
@@ -8088,13 +8095,6 @@
           {
             "in": "query",
             "name": "errors",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "from",
             "schema": {
               "type": "string"
             }

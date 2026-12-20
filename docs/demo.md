@@ -56,8 +56,12 @@ The demo is a recording of the newest stable release. It has no backend.
 5. The recorder gets the answer of each request 30 times, one time each
    2 seconds (a frame). It sends all requests of a frame at the same time. It also gets each trace that the lists show,
    the flame graph of each profile that the lists show (the
-   **Flame graph** tab of the item detail), and the detail of each OpAMP
-   agent. After the wait, it adds the detail of each metric of the
+   **Flame graph** tab of the item detail), the full item of the first 40
+   rows of each item list (the item list has short rows, and the item
+   detail asks for the full item), and the detail of each OpAMP agent.
+   The recorder does not record the item stream: it never ends. In the
+   demo, the stream fails and the UI asks for the rows every 2 s
+   ([item feed](item-feed.md)). After the wait, it adds the detail of each metric of the
    **Breakdown** view, also the own metrics of the proxy, which come each
    30 seconds. Before the first frame, it makes sure that the agents are
    connected and that Kafka data comes in. If not, the recording fails.
@@ -82,7 +86,7 @@ Worker.
 | `/`, `/index.html` | The page of the app with the demo bar on top, and the CSP of the app. The bar shows the palette key of the system of the visitor (⌘K on macOS, Ctrl+K on other systems), from the User-Agent. It does not show the key on touch devices. On a phone it shows a short text, so the text is not cut. The bar is fixed on top of the screen: it does not scroll away, and the page, the top bar of the app and the sidebar start below it. An open detail on a narrow screen starts below the bar, so the bar stays visible. |
 | `/__demo/notice.js` | The notice script. The requests that the app sends in the background (`/compose/from-capture`, `/lint/collector`, `/lint/ottl`, `/processors/preview`) show no notice, and the notice hides the red refusal box of the app. Each refused change (403 with the header `X-Demo-Refused`) shows a notice under the demo bar for 5 seconds: "Not available in the demo". The notice is fixed on the screen, so the page does not move. The controls that change the proxy at once (the **Response** switch, the self-metric and self-telemetry toggles, autosave) look off from the start. A click on one shows the notice and does nothing. |
 | `/api/...` that is in the recording | The recorded answer of the frame that plays now. The times move to now, so the data looks live. |
-| `GET /api/v1/captures/{id}/items` with `from` or `to` | The recorded list without the time window, cut to the items in the window. The times change on each visit, so the recording cannot have them. |
+| `GET /api/v1/captures/{id}/items` or `/rows` with `from` or `to` | The recorded list without the time window, cut to the items in the window. The times change on each visit, so the recording cannot have them. |
 | `GET` that is not in the recording | 404. |
 | `POST`, `PUT` or `DELETE` that is not in the recording | 403, with the message that the demo cannot do this. The UI shows this message, for example under the rate chart after **Reset**. |
 | `/auth/me` | 204, as the app with sign-in off. |

@@ -7,7 +7,9 @@ import {
   encode,
   flamePath,
   frameAt,
+  itemPath,
   itemSeqs,
+  listCapture,
   requestKey,
   sha256,
   tokenize,
@@ -79,6 +81,11 @@ describe("profile flame graphs", () => {
   it("finds the item seqs of a list", () => {
     expect(itemSeqs({ items: [{ seq: 3 }, { seq: 0 }, { seq: "x" }, {}, { seq: 9 }] })).toEqual([3, 9]);
     expect(itemSeqs(undefined)).toEqual([]);
+    expect(listCapture("/api/v1/captures/tail-logs/rows?limit=200")).toBe("tail-logs");
+    expect(listCapture("/api/v1/captures/c1/items")).toBe("c1");
+    expect(listCapture("/api/v1/captures/c1/items/7")).toBeUndefined();
+    expect(listCapture("/api/v1/captures/c1/stream?limit=200")).toBeUndefined();
+    expect(itemPath("tail-logs", 7)).toBe("/api/v1/captures/tail-logs/items/7");
   });
 
   it("gives the key that the item detail asks for", async () => {

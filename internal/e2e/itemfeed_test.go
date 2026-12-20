@@ -97,8 +97,9 @@ func TestItemStream(t *testing.T) {
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
 		t.Fatal(err)
 	}
-	var m streamMsg
-	for m = ev(); len(m.Items) == 0; m = ev() {
+	m := ev()
+	for len(m.Items) == 0 {
+		m = ev()
 	}
 	if m.Reset || len(m.Items) != 2 || m.Items[0].Seq <= first.Items[0].Seq || m.Total != 4 {
 		t.Errorf("next message %+v", m)
@@ -118,7 +119,7 @@ type streamMsg struct {
 func openStream(t *testing.T, url string) func() streamMsg {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

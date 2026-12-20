@@ -237,5 +237,8 @@ describe("item time window", () => {
   it("leaves other requests as they are", () => {
     expect(itemWindow(new URL(ORIGIN + "/api/v1/captures/tail-logs/items?limit=200"))).toBeUndefined();
     expect(itemWindow(new URL(ORIGIN + "/api/v1/stats/traces?from=x"))).toBeUndefined();
+    expect(itemWindow(new URL(ORIGIN + "/api/v1/captures/tail-logs/rows?from=x"))?.url.pathname).toBe(
+      "/api/v1/captures/tail-logs/rows",
+    );
   });
 });
