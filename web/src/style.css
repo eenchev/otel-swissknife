@@ -947,6 +947,20 @@ label.check {
   grid-template-columns: minmax(160px, 2fr) 120px minmax(120px, 2fr) auto;
   gap: 6px;
 }
+/* A dimension row of the span-metrics preview: name or glob, default, remove. */
+.dim-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.dim-row input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.dim-err {
+  grid-column: 1 / -1;
+  color: var(--bad);
+  font-size: var(--fs-sm);
+}
 
 .pill {
   display: inline-block;

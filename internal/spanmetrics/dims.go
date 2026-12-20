@@ -9,6 +9,12 @@ import (
 // the named dimensions of the base and the extra list.
 func (m *matcher) order(extra dimList) []string {
 	out := slices.Clone(m.defaults)
+	if len(m.st.IncludeInstrumentationScope) > 0 {
+		out = append(out, DimScopeName, DimScopeVersion)
+	}
+	if m.st.EnableMetricsSamplingMethod {
+		out = append(out, DimSamplingMethod)
+	}
 	for _, l := range []dimList{m.base, extra} {
 		for _, d := range l.named {
 			out = append(out, d.Name)
@@ -24,20 +30,42 @@ func (m *matcher) labels(sp *Span, extra dimList, ev *Event) []label {
 	for _, d := range m.defaults {
 		switch d {
 		case DimService:
-			out = append(out, label{d, str(sp.Resource[DimService])})
+			out = append(out, label{name: d, value: str(sp.Resource[DimService])})
 		case DimName:
-			out = append(out, label{d, sp.Name})
+			out = append(out, label{name: d, value: sp.Name})
 		case DimKind:
-			out = append(out, label{d, spanKind(sp.Kind)})
+			out = append(out, label{name: d, value: spanKind(sp.Kind)})
 		case DimStatus:
-			out = append(out, label{d, statusCode(sp.Status)})
+			out = append(out, label{name: d, value: statusCode(sp.Status)})
 		case DimInstance:
-			out = append(out, label{d, InstanceID})
+			out = append(out, label{name: d, value: InstanceID})
 		}
 	}
-	add := func(n, v string) { out = append(out, label{n, v}) }
+	out = append(out, m.optional(sp)...)
+	add := func(n, v string) { out = append(out, label{name: n, value: v}) }
 	match(m.base, sp, ev, add)
 	match(extra, sp, ev, add)
+	return out
+}
+
+// optional are the scope and sampling method dimensions. The connector
+// does not put the scope in the series key, so the scope labels are
+// attribute only.
+func (m *matcher) optional(sp *Span) []label {
+	var out []label
+	if sp.ScopeName != "" && slices.Contains(m.st.IncludeInstrumentationScope, sp.ScopeName) {
+		out = append(out, label{name: DimScopeName, value: sp.ScopeName, attrOnly: true})
+		if sp.ScopeVersion != "" {
+			out = append(out, label{name: DimScopeVersion, value: sp.ScopeVersion, attrOnly: true})
+		}
+	}
+	if m.st.EnableMetricsSamplingMethod {
+		v := "counted"
+		if _, adjusted := adjustedCount(sp.TraceState); adjusted {
+			v = "extrapolated"
+		}
+		out = append(out, label{name: DimSamplingMethod, value: v})
+	}
 	return out
 }
 

@@ -10,13 +10,13 @@ import { api, message } from "../lib/api";
 import { fmtNum, splitList } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type {
-  SpanMetricsDimension,
   SpanMetricsResult,
   SpanMetricsSeries,
   SpanMetricsSettings,
 } from "../lib/spanMetricsTypes";
 import { toWindow, useCaptures, WindowPicker, type WindowForm } from "./captureDiff";
-import { DimensionFields, MetricOptions, Result } from "./spanMetricsParts";
+import { dimsValid, toDimensions, type DimRow } from "./spanMetricsDims";
+import { ConnectorOptions, DimensionFields, MetricOptions, Result } from "./spanMetricsParts";
 import { Select } from "../components/select";
 
 export const DEFAULT_DIMENSIONS = [
@@ -33,17 +33,21 @@ export interface SettingsForm {
   unit: "ms" | "s";
   buckets: string;
   maxSize: string;
-  dimensions: string;
+  dimensions: DimRow[];
   exclude: string[];
   resourceKeys: string;
-  callsDimensions: string;
-  histogramDimensions: string;
+  callsDimensions: DimRow[];
+  histogramDimensions: DimRow[];
   histogramOff: boolean;
   selfTime: boolean;
   events: boolean;
-  eventDimensions: string;
+  eventDimensions: DimRow[];
   exemplars: boolean;
   exemplarsMax: string;
+  scopes: string;
+  cardinalityLimit: string;
+  resourceAttrs: boolean;
+  samplingMethod: boolean;
 }
 
 export const EMPTY_FORM: SettingsForm = {
@@ -52,51 +56,45 @@ export const EMPTY_FORM: SettingsForm = {
   unit: "ms",
   buckets: "",
   maxSize: "",
-  dimensions: "",
+  dimensions: [],
   exclude: [],
   resourceKeys: "",
-  callsDimensions: "",
-  histogramDimensions: "",
+  callsDimensions: [],
+  histogramDimensions: [],
   histogramOff: false,
   selfTime: false,
   events: false,
-  eventDimensions: "",
+  eventDimensions: [],
   exemplars: false,
   exemplarsMax: "",
+  scopes: "",
+  cardinalityLimit: "",
+  resourceAttrs: false,
+  samplingMethod: false,
 };
-
-// parseDimensions reads one dimension per line: "name", "name=default",
-// or a glob such as "k8s.*.name" (a line with *, ?, [ or {).
-export function parseDimensions(text: string): SpanMetricsDimension[] {
-  return splitList(text, "\n").map((line) => {
-    if (/[*?[{]/.test(line)) {
-      return { glob: line };
-    }
-    const i = line.indexOf("=");
-    if (i < 0) {
-      return { name: line };
-    }
-    return { name: line.slice(0, i).trim(), default: line.slice(i + 1).trim() };
-  });
-}
 
 // toSettings makes the API settings from the form.
 export function toSettings(f: SettingsForm): SpanMetricsSettings {
   const buckets = splitList(f.buckets, ",").map(Number);
   const maxSize = Number(f.maxSize);
   const max = f.exemplarsMax.trim() === "" ? undefined : Number(f.exemplarsMax);
+  const limit = Number(f.cardinalityLimit);
   return {
     namespace: f.namespace.trim() === "" ? undefined : f.namespace.trim(),
-    dimensions: parseDimensions(f.dimensions),
-    calls_dimensions: parseDimensions(f.callsDimensions),
-    events: { enabled: f.events, dimensions: parseDimensions(f.eventDimensions) },
+    dimensions: toDimensions(f.dimensions),
+    calls_dimensions: toDimensions(f.callsDimensions),
+    events: { enabled: f.events, dimensions: toDimensions(f.eventDimensions) },
     exemplars: { enabled: f.exemplars, max_per_data_point: f.exemplars ? max : undefined },
     exclude_dimensions: f.exclude,
     resource_metrics_key_attributes: splitList(f.resourceKeys, ","),
+    include_instrumentation_scope: splitList(f.scopes, ","),
+    aggregation_cardinality_limit: limit > 0 ? limit : undefined,
+    add_resource_attributes: f.resourceAttrs || undefined,
+    enable_metrics_sampling_method: f.samplingMethod || undefined,
     histogram: {
       disable: f.histogramOff,
       self_time: f.selfTime,
-      dimensions: parseDimensions(f.histogramDimensions),
+      dimensions: toDimensions(f.histogramDimensions),
       type: f.type,
       unit: f.unit,
       buckets: f.type === "explicit" && buckets.length > 0 ? buckets : undefined,
@@ -222,6 +220,22 @@ function SettingsFields(props: {
             set({ resourceKeys: v });
           }}
         />
+        <Field
+          label="Scope dimensions"
+          value={f.scopes}
+          placeholder="scope names, for example io.opentelemetry.jdbc"
+          onInput={(v) => {
+            set({ scopes: v });
+          }}
+        />
+        <Field
+          label="Cardinality limit"
+          value={f.cardinalityLimit}
+          placeholder="no limit"
+          onInput={(v) => {
+            set({ cardinalityLimit: v });
+          }}
+        />
       </div>
       <div class="form-grid">
         <HistogramFields f={f} set={set} />
@@ -244,6 +258,7 @@ function SettingsFields(props: {
       </div>
       <DimensionFields f={f} set={set} />
       <MetricOptions f={f} set={set} />
+      <ConnectorOptions f={f} set={set} />
     </div>
   );
 }
@@ -270,6 +285,12 @@ export function SpanMetrics(): JSX.Element {
       setErr(message(e));
     }
   };
+  const valid = dimsValid(
+    form.dimensions,
+    form.callsDimensions,
+    form.histogramDimensions,
+    form.events ? form.eventDimensions : [],
+  );
   return (
     <div class="stack">
       <div class="card">
@@ -293,9 +314,10 @@ export function SpanMetrics(): JSX.Element {
           <SettingsFields f={form} set={set} />
         </div>
         <div class="inline" style={{ marginTop: "12px" }}>
-          <button class="primary" onClick={() => void run()}>
+          <button class="primary" disabled={!valid} onClick={() => void run()}>
             Preview
           </button>
+          {!valid && <span class="muted">Correct the marked dimensions first.</span>}
         </div>
         <ErrorBanner text={err} />
       </div>

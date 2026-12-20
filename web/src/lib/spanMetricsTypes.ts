@@ -23,6 +23,10 @@ export interface SpanMetricsSettings {
   events?: { enabled: boolean; dimensions?: SpanMetricsDimension[] };
   exemplars?: { enabled: boolean; max_per_data_point?: number };
   resource_metrics_key_attributes?: string[];
+  include_instrumentation_scope?: string[];
+  aggregation_cardinality_limit?: number;
+  add_resource_attributes?: boolean;
+  enable_metrics_sampling_method?: boolean;
 }
 
 export interface SpanMetricsExp {
@@ -45,6 +49,8 @@ export interface SpanMetricsSeries {
   bucket_counts?: number[];
   exponential?: SpanMetricsExp;
   exemplars?: { trace_id: string; span_id: string; value: number }[];
+  /** The series otel.metric.overflow=true, after the cardinality limit. */
+  overflow?: boolean;
 }
 
 /** The series of one more metric: duration, self time or events. */

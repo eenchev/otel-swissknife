@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/preact";
+import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
 
 import type { SpanMetricsResult, SpanMetricsSeries } from "../lib/spanMetricsTypes";
-import { bucketText, EMPTY_FORM, parseDimensions, SpanMetrics, toSettings } from "./spanMetrics";
+import { bucketText, EMPTY_FORM, SpanMetrics, toSettings } from "./spanMetrics";
+import { isGlob, toDimensions } from "./spanMetricsDims";
 import { Result } from "./spanMetricsParts";
 import { pick } from "../testPick";
 
@@ -60,9 +61,26 @@ describe("SpanMetrics", () => {
     fireEvent.input(screen.getByLabelText("Namespace"), { target: { value: "spans" } });
     fireEvent.input(screen.getByLabelText("Buckets"), { target: { value: "2, 4" } });
     pick(screen.getByLabelText("Unit"), "s");
-    fireEvent.input(screen.getByLabelText("Extra dimensions"), {
-      target: { value: "http.route\nenv=prod" },
+    fireEvent.click(screen.getByLabelText("Add Extra dimensions"));
+    fireEvent.click(screen.getByLabelText("Add Extra dimensions"));
+    fireEvent.click(screen.getByLabelText("Add Extra dimensions"));
+    fireEvent.input(screen.getByLabelText("Extra dimensions 1: name or glob"), {
+      target: { value: "http.route" },
     });
+    fireEvent.input(screen.getByLabelText("Extra dimensions 2: name or glob"), {
+      target: { value: "env" },
+    });
+    fireEvent.input(screen.getByLabelText("Extra dimensions 2: default"), {
+      target: { value: "prod" },
+    });
+    fireEvent.input(screen.getByLabelText("Extra dimensions 3: name or glob"), {
+      target: { value: "k8s.*.name" },
+    });
+    expect(screen.getByLabelText<HTMLInputElement>("Extra dimensions 3: default").disabled).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByLabelText("Remove Extra dimensions 3"));
+    expect(screen.queryByLabelText("Extra dimensions 3: name or glob")).toBeNull();
     fireEvent.input(screen.getByLabelText("Resource key attributes"), {
       target: { value: "service.name" },
     });
@@ -79,12 +97,17 @@ describe("SpanMetrics", () => {
       capture: string;
       settings: {
         namespace: string;
+        dimensions: unknown[];
         exclude_dimensions: string[];
         histogram: { unit: string; buckets: number[] };
       };
     };
     expect(body.capture).toBe("c1");
     expect(body.settings.namespace).toBe("spans");
+    expect(body.settings.dimensions).toEqual([
+      { name: "http.route" },
+      { name: "env", default: "prod" },
+    ]);
     expect(body.settings.exclude_dimensions).toEqual(["status.code"]);
     expect(body.settings.histogram).toMatchObject({ type: "explicit", unit: "s", buckets: [2, 4] });
     // Turn the dimension on again.
@@ -135,7 +158,13 @@ describe("SpanMetrics", () => {
 
 describe("helpers", () => {
   it("parses dimensions and settings", () => {
-    expect(parseDimensions("a\n b = x \n\n")).toEqual([{ name: "a" }, { name: "b", default: "x" }]);
+    expect(
+      toDimensions([
+        { key: "a", value: "" },
+        { key: " b ", value: " x " },
+        { key: " ", value: "y" },
+      ]),
+    ).toEqual([{ name: "a" }, { name: "b", default: "x" }]);
     const st = toSettings({
       ...EMPTY_FORM,
       namespace: " ",
@@ -143,21 +172,22 @@ describe("helpers", () => {
       unit: "ms",
       buckets: "1,2",
       maxSize: "40",
-      dimensions: "",
+      dimensions: [],
       exclude: [],
       resourceKeys: "",
     });
     expect(st.namespace).toBeUndefined();
     expect(st.histogram).toMatchObject({ type: "exponential", unit: "ms", max_size: 40 });
-    expect(parseDimensions("k8s.*.name")).toEqual([{ glob: "k8s.*.name" }]);
+    expect(toDimensions([{ key: "k8s.*.name", value: "x" }])).toEqual([{ glob: "k8s.*.name" }]);
+    expect(isGlob("a.{b,c}") && !isGlob("a.b")).toBe(true);
     const more = toSettings({
       ...EMPTY_FORM,
-      callsDimensions: "m",
-      histogramDimensions: "d",
+      callsDimensions: [{ key: "m", value: "" }],
+      histogramDimensions: [{ key: "d", value: "" }],
       histogramOff: true,
       selfTime: true,
       events: true,
-      eventDimensions: "exception.type",
+      eventDimensions: [{ key: "exception.type", value: "" }],
       exemplars: true,
       exemplarsMax: "2",
     });
@@ -169,6 +199,51 @@ describe("helpers", () => {
     });
     expect(more.events).toEqual({ enabled: true, dimensions: [{ name: "exception.type" }] });
     expect(more.exemplars).toEqual({ enabled: true, max_per_data_point: 2 });
+    expect(more.aggregation_cardinality_limit).toBeUndefined();
+    const opts = toSettings({
+      ...EMPTY_FORM,
+      scopes: "db, web",
+      cardinalityLimit: "100",
+      resourceAttrs: true,
+      samplingMethod: true,
+    });
+    expect(opts).toMatchObject({
+      include_instrumentation_scope: ["db", "web"],
+      aggregation_cardinality_limit: 100,
+      add_resource_attributes: true,
+      enable_metrics_sampling_method: true,
+    });
+  });
+
+  it("sends the connector options from the form", async () => {
+    const calls: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.includes("/spanmetrics")) {
+          calls.push(JSON.parse(init?.body as string));
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify(url.includes("/spanmetrics") ? result : captures)),
+        );
+      }),
+    );
+    render(<SpanMetrics />);
+    fireEvent.input(screen.getByLabelText("Cardinality limit"), { target: { value: "5" } });
+    fireEvent.click(screen.getByText("sampling.method"));
+    fireEvent.click(screen.getByText("Preview"));
+    await waitFor(() => {
+      expect(calls).toHaveLength(1);
+    });
+    expect(calls[0]).toMatchObject({
+      settings: { aggregation_cardinality_limit: 5, enable_metrics_sampling_method: true },
+    });
+  });
+
+  it("shows the overflow series in one cell", () => {
+    const over = { ...series, values: series.values.map(() => null), overflow: true };
+    render(<Result res={{ ...result, series: [series, over] }} />);
+    screen.getByText(/otel.metric.overflow=true/);
   });
 
   it("writes the buckets", () => {
@@ -231,12 +306,17 @@ describe("Result", () => {
     await screen.findByText("errors");
     fireEvent.click(screen.getByLabelText("events"));
     fireEvent.click(screen.getByLabelText("exemplars"));
-    fireEvent.input(screen.getByLabelText("Event dimensions"), {
+    fireEvent.click(screen.getByLabelText("Add Event dimensions"));
+    fireEvent.input(screen.getByLabelText("Event dimensions 1: name or glob"), {
       target: { value: "exception.type" },
     });
     fireEvent.input(screen.getByLabelText("Exemplars per data point"), { target: { value: "3" } });
-    fireEvent.input(screen.getByLabelText("Calls only"), { target: { value: "a" } });
-    fireEvent.input(screen.getByLabelText("Duration only"), { target: { value: "b" } });
+    fireEvent.click(screen.getByLabelText("Add Calls only"));
+    fireEvent.input(screen.getByLabelText("Calls only 1: name or glob"), {
+      target: { value: "a" },
+    });
+    fireEvent.click(screen.getByLabelText("Add Duration only"));
+    fireEvent.input(screen.getByLabelText("Duration only 1: default"), { target: { value: "b" } });
     fireEvent.click(screen.getByLabelText("self time"));
     fireEvent.click(screen.getByLabelText("duration"));
     expect(screen.getByLabelText<HTMLInputElement>("duration").checked).toBe(false);
