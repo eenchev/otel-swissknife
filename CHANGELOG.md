@@ -41,7 +41,6 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   form, compression and signal, the refused requests, partial success and
   retries. It also sends data through real Collectors of several versions.
   The support matrix is in [docs/conformance.md](docs/conformance.md).
-<<<<<<< HEAD
 - New **Simulation** tile on the **Pipeline** page. It runs captured data
   through a draft pipeline and through the live one: transforms and
   filters, sampling, routing, load balancing, batching and backend limits.
@@ -60,8 +59,6 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   MCP: `target` of `lint_collector_config` and `list_collector_targets`.
   See docs/collector-compatibility.md and
   examples/collector-compatibility.
-=======
->>>>>>> origin/main
 
 ## chart 0.1.4
 
