@@ -1,0 +1,58 @@
+groups:
+  - id: registry.shop
+    type: attribute_group
+    brief: Shop attributes.
+    attributes:
+      - id: shop.cart.items
+        type: int
+        stability: development
+        brief: Items in the cart.
+      - id: shop.payment.method
+        type:
+          members:
+            - id: card
+              value: card
+            - id: cash
+              value: cash
+        stability: development
+        brief: How the user pays.
+      - id: shop.header
+        type: template[string[]]
+        stability: development
+        brief: Shop headers.
+      - id: shop.old_items
+        type: int
+        stability: development
+        brief: Old name.
+        deprecated:
+          reason: renamed
+          renamed_to: shop.cart.items
+      - id: shop.legacy
+        type: string
+        stability: development
+        brief: Legacy.
+        deprecated: "Removed, no replacement."
+  - id: attributes.shop.common
+    type: attribute_group
+    brief: Common shop attributes.
+    attributes:
+      - ref: shop.payment.method
+        requirement_level: required
+  - id: metric.shop.checkout.duration
+    type: metric
+    metric_name: shop.checkout.duration
+    instrument: histogram
+    unit: s
+    brief: Checkout duration.
+    extends: attributes.shop.common
+    attributes:
+      - ref: shop.cart.items
+        requirement_level:
+          conditionally_required: If known.
+  - id: event.shop.order
+    type: event
+    name: shop.order
+    brief: An order.
+    attributes:
+      - ref: shop.cart.items
+        requirement_level: required

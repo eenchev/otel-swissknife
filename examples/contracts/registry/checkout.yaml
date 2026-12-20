@@ -1,0 +1,29 @@
+# A small Weaver registry of the checkout service (definition/2 format).
+# Keep it with your semantic conventions; weaver can generate docs and
+# code from it. See docs/contracts.md.
+file_format: definition/2
+attributes:
+  - key: checkout.payment.method
+    type:
+      members:
+        - id: card
+          value: card
+          stability: development
+        - id: wallet
+          value: wallet
+          stability: development
+    stability: development
+    brief: How the user pays.
+  - key: checkout.items
+    type: int
+    stability: development
+    brief: The number of items in the order.
+metrics:
+  - name: checkout.orders
+    brief: The number of orders.
+    instrument: counter
+    unit: "{order}"
+    stability: development
+    attributes:
+      - ref: checkout.payment.method
+        requirement_level: required

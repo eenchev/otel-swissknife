@@ -5079,6 +5079,60 @@
         ],
         "additionalProperties": false
       },
+      "semconv.Info": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/semconv.Summary"
+          }
+        },
+        "required": [
+          "paths",
+          "loaded",
+          "summary"
+        ],
+        "additionalProperties": false
+      },
+      "semconv.Summary": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "integer"
+          },
+          "attributes": {
+            "type": "integer"
+          },
+          "templates": {
+            "type": "integer"
+          },
+          "metrics": {
+            "type": "integer"
+          },
+          "events": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "attributes",
+          "templates",
+          "metrics",
+          "events"
+        ],
+        "additionalProperties": false
+      },
       "spanmetrics.Dimension": {
         "type": "object",
         "properties": {
@@ -7277,6 +7331,34 @@
           }
         },
         "summary": "Check the items of a capture against a telemetry contract: required, forbidden and allowed attributes, types, expected values and cardinality limits"
+      }
+    },
+    "/api/v1/contracts/registry": {
+      "get": {
+        "operationId": "getContractsRegistry",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/semconv.Info"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the Weaver registry that registry rules without a path use (contracts.registry)"
       }
     },
     "/api/v1/destinations": {

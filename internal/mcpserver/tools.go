@@ -387,8 +387,8 @@ var readTools = []tool{
 		name: "check_contract", title: "Check a contract", method: http.MethodPost, path: "/contracts/check",
 		desc: "Check the items of a capture against a telemetry contract (YAML or JSON, version 1). A rule has " +
 			"signal, when (filter rules), require, forbid, types, allow (key globs), expect (filter rules), " +
-			"cardinality ({field, max, per}; field series) and min_items. Gives pass, fail or skip per rule, " +
-			"with the violating items. See docs/contracts.md.",
+			"cardinality ({field, max, per}; field series), registry ({strict}: Weaver semconv checks) and " +
+			"min_items. Gives pass, fail or skip per rule, with the violating items. See docs/contracts.md.",
 		params: []param{
 			{name: "contract", typ: tString, in: inBody, required: true, desc: "The contract file, as YAML or JSON text."},
 			{
@@ -400,6 +400,12 @@ var readTools = []tool{
 				desc: "memory (the default) or store.",
 			},
 		},
+	},
+	{
+		name: "get_contract_registry", title: "Get the contract registry", method: http.MethodGet,
+		path: "/contracts/registry",
+		desc: "Show the Weaver semantic convention registry that registry rules of check_contract use " +
+			"(contracts.registry in the config): its paths and its numbers of attributes, metrics and events.",
 	},
 	{
 		name: "test_destination", title: "Test a destination", method: http.MethodPost, path: "/destinations/{name}/test",

@@ -22,6 +22,13 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   check a capture of the proxy. In the UI, open **Insights** >
   **Contracts** on a signal page. See docs/contracts.md and
   examples/contracts.
+- New: contract rules can check items against a Weaver registry of
+  semantic conventions, for example the OpenTelemetry semantic
+  conventions: deprecated attributes, value types, enum values, metric
+  instruments and units, and required attributes. Use `registry: {paths,
+  strict}` in a rule. For the API, UI and MCP, set `contracts.registry`
+  in the proxy config. `GET /api/v1/contracts/registry` and the MCP tool
+  `get_contract_registry` show the loaded registry.
 - New OTLP conformance suite. CI tests each receiver transport, payload
   form, compression and signal, the refused requests, partial success and
   retries. It also sends data through real Collectors of several versions.

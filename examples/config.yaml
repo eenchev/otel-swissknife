@@ -120,6 +120,13 @@ duplicates:
 sampling:
   head: {sampling_percentage: 50}
 
+# Weaver registries for contract rules of the API, UI and MCP that have a
+# registry without a path. See docs/contracts.md.
+# contracts:
+#   registry:
+#     - /etc/otel-swissknife/semantic-conventions/model
+#     - /etc/otel-swissknife/registry
+
 captures:
   - name: checkout errors
     signal: traces
