@@ -29,6 +29,8 @@ receivers:
 
 For a full config, see [examples/protocol-bridges](../examples/protocol-bridges/config.yaml).
 
+In the Helm chart, set `jaeger.enabled: true`. The chart then opens the two UDP ports on the pod and on the Service, and sets the listen addresses.
+
 ## Data mapping
 
 **Zipkin:** Each `localEndpoint.serviceName` becomes a resource. The mapping is:

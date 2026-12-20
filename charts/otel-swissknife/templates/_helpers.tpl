@@ -47,11 +47,32 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 {{- end }}
 
+{{/*
+The config.yaml that the chart writes: the config value, plus the listen
+addresses of the Jaeger agent UDP receivers when jaeger.enabled is true (the
+application has no flags for them). Empty when there is nothing to write.
+*/}}
+{{- define "otel-swissknife.config" -}}
+{{- $c := deepCopy (.Values.config | default dict) }}
+{{- if .Values.jaeger.enabled }}
+{{- $r := get $c "receivers" | default dict }}
+{{- range $kind, $port := dict "jaeger_compact" .Values.ports.jaegerCompact "jaeger_binary" .Values.ports.jaegerBinary }}
+{{- $l := get $r $kind | default dict }}
+{{- $_ := set $l "listen" (printf "0.0.0.0:%v" $port) }}
+{{- $_ = set $r $kind $l }}
+{{- end }}
+{{- $_ := set $c "receivers" $r }}
+{{- end }}
+{{- if $c }}
+{{- toYaml $c }}
+{{- end }}
+{{- end }}
+
 {{/* The ConfigMap holding config.yaml, or empty when no config file is passed. */}}
 {{- define "otel-swissknife.configMapName" -}}
 {{- if .Values.existingConfigMap }}
 {{- .Values.existingConfigMap }}
-{{- else if .Values.config }}
+{{- else if include "otel-swissknife.config" . }}
 {{- include "otel-swissknife.fullname" . }}
 {{- end }}
 {{- end }}

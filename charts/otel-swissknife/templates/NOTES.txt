@@ -7,6 +7,23 @@ Point your OTLP exporters at it instead of their backend:
 
   gRPC: {{ include "otel-swissknife.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.otlpGrpcPort }}
   HTTP: http{{ if $h.tls }}s{{ end }}://{{ include "otel-swissknife.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.otlpHttpPort }}
+{{- $svc := printf "%s.%s.svc" (include "otel-swissknife.fullname" .) .Release.Namespace }}
+{{- if .Values.arrow.enabled }}
+  OTel Arrow: {{ $svc }}:{{ .Values.service.arrowPort }}
+{{- end }}
+{{- if .Values.jaeger.enabled }}
+  Jaeger agent (UDP): {{ $svc }}:{{ .Values.service.jaegerCompactPort }} (compact), :{{ .Values.service.jaegerBinaryPort }} (binary)
+{{- end }}
+{{- if .Values.opamp.enabled }}
+
+Collectors and SDKs connect to the OpAMP server at
+  ws://{{ $svc }}:{{ .Values.service.opampPort }}/v1/opamp
+{{- end }}
+{{- if .Values.mcp.enabled }}
+
+MCP clients connect to
+  http{{ if .Values.mcp.tls.secret }}s{{ end }}://{{ $svc }}:{{ .Values.service.mcpPort }}{{ .Values.mcp.path }}
+{{- end }}
 
 {{- if not (or $g.tokens $h.tokens ($g.tls | default dict).client_ca_file ($h.tls | default dict).client_ca_file) }}
 

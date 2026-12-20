@@ -44,7 +44,12 @@ func warnOpen(kind string, cfg config.Listener, addr string) bool {
 	if s.MTLS || s.Tokens > 0 || hostguard.Loopback(addr) || (addr == "" && hostguard.Loopback(cfg.Listen)) {
 		return false
 	}
-	slog.Warn("receiver has no authentication: set tokens or tls.client_ca_file", "kind", kind, "address", addr)
+	msg := "receiver has no authentication: set tokens or tls.client_ca_file"
+	if strings.HasPrefix(kind, "jaeger_") {
+		// The Jaeger agent UDP receivers cannot have tokens or TLS.
+		msg = "UDP receiver has no authentication: limit who can reach it, for example with a firewall or a NetworkPolicy"
+	}
+	slog.Warn(msg, "kind", kind, "address", addr)
 	return true
 }
 

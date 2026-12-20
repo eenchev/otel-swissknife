@@ -14,6 +14,11 @@
 arrow:
   enabled: false
 
+# Set enabled to true to also take Jaeger agent UDP on ports 6831 (compact)
+# and 6832 (binary). See docs/protocol-bridges.md.
+jaeger:
+  enabled: false
+
 # The application configuration. It uses the same format as the other
 # examples. The chart sets the listen addresses.
 config:

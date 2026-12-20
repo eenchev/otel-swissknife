@@ -170,6 +170,9 @@ func TestWarnOpen(t *testing.T) {
 	if !warnOpen("http", config.Listener{}, "0.0.0.0:4318") {
 		t.Error("no warning on an open address")
 	}
+	if !warnOpen("jaeger_compact", config.Listener{}, "0.0.0.0:6831") {
+		t.Error("an open UDP receiver must warn")
+	}
 	if warnOpen("grpc", config.Listener{Tokens: []string{"t"}}, "[::]:4317") {
 		t.Error("warned with a token")
 	}
