@@ -17,19 +17,8 @@ import { chartOpen } from "./chartStrip";
 import { ERROR_NOTE, RateChart } from "./signalChart";
 import { SpanMetrics } from "./spanMetrics";
 
-// The view of the page is the "tab" of the URL. The analyses are lenses of
-// the Insights view: their old tab names open their lens.
-const LENSES = ["checks", "clock", "duplicates", "pii", "arrow", "diff"];
-
-// tabOf is the view in the URL, when the signal has it. The old cardinality
-// tab and lens open Breakdown, which has the cardinality now.
-export function tabOf(s: Signal, q: string | null, lens: string | null = null): string {
-  if (q === "cardinality" || (q === "insights" && lens === "cardinality")) {
-    return "breakdown";
-  }
-  if (q && LENSES.includes(q)) {
-    return "insights";
-  }
+// tabOf is the view in the URL (its "tab"), when the signal has it.
+export function tabOf(s: Signal, q: string | null): string {
   return viewsOf(s).find((v) => v.key === q)?.key ?? "captures";
 }
 
@@ -53,9 +42,8 @@ export function SignalPage(props: {
   const { signal, query, live } = props;
   // The view is in the URL: links and the back button work, and a view
   // that the next signal does not have falls back to the items.
-  const tab = tabOf(signal, query.get("tab"), query.get("lens"));
-  const lens =
-    query.get("lens") ?? (LENSES.includes(query.get("tab") ?? "") ? query.get("tab") : null);
+  const tab = tabOf(signal, query.get("tab"));
+  const lens = query.get("lens");
   const [detail] = usePoll(() => api<SignalDetail>(`/stats/${signal}`), [signal], 2000, live);
   return (
     <div class="stack">

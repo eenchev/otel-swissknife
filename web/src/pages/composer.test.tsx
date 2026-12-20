@@ -69,12 +69,6 @@ describe("Composer", () => {
     });
   });
 
-  it("loads the capture of an old Resend link", async () => {
-    stubFetch();
-    render(<Composer live={false} signal="traces" capture="c1" resend />);
-    await screen.findByText("Edit & resend captured data");
-  });
-
   it("does not send to a direct route with no destination", async () => {
     stubFetch();
     render(<Composer live={false} signal="traces" />);
@@ -86,17 +80,10 @@ describe("Composer", () => {
 
   it("does not start load to a direct route with no destination", () => {
     stubFetch();
-    render(<Composer live={false} signal="traces" how="load" />);
+    render(<Composer live={false} signal="traces" />);
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
     const start = screen.getByRole("button", { name: "Start load" });
     expect((start as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("follows a Load link on the open page", () => {
-    stubFetch();
-    const { rerender } = render(<Composer live={false} signal="traces" />);
-    expect(screen.queryByRole("button", { name: "Start load" })).toBeNull();
-    rerender(<Composer live={false} signal="traces" how="load" />);
-    expect(screen.getByRole("button", { name: "Start load" })).toBeTruthy();
   });
 
   it("opens captured data from Edit & resend", async () => {
