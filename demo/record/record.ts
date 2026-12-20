@@ -319,6 +319,18 @@ async function addTemplates(reqs: Map<string, Req>): Promise<void> {
 }
 
 /**
+ * addGroups adds the largest groups of each item list (web/src/pages/fastFeed.tsx).
+ * The UI asks for them only while the list is too fast, so the crawl may miss them.
+ */
+function addGroups(reqs: Map<string, Req>): void {
+  const ids = new Set([...reqs.values()].map((r) => listCapture(r.path)).filter((id) => id !== undefined));
+  for (const id of ids) {
+    const req = { method: "GET", path: `/api/v1/captures/${encodeURIComponent(id)}/groups?limit=12`, body: "" };
+    reqs.set(`${req.method} ${req.path} ${req.body}`, req);
+  }
+}
+
+/**
  * Adds the data flow of each signal: the Signal filter of the Overview map
  * asks for it, and the crawler does not pick filters.
  */
@@ -421,6 +433,7 @@ async function main(): Promise<void> {
   const { reqs, files, csp } = await crawl();
   await addTemplates(reqs);
   addMapSignals(reqs);
+  addGroups(reqs);
   console.log(`crawled: ${reqs.size} API requests, ${files.size} files`);
   await saveFiles(files);
   // The crawl is part of the warm-up: wait only for the rest of it.
