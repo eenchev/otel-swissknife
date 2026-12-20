@@ -64,7 +64,7 @@ function LogFields(props: {
 }): JSX.Element {
   const { data, put } = props;
   return (
-    <>
+    <div class="inline no-wrap log-fields">
       <div class="field">
         Log level
         <div class="inline">
@@ -91,7 +91,7 @@ function LogFields(props: {
           />
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
