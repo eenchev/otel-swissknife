@@ -999,6 +999,12 @@ label.check {
 .dim-row input[aria-invalid="true"] {
   border-color: var(--bad);
 }
+.interval-input {
+  width: 9em;
+}
+.interval-input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
 .dim-err {
   grid-column: 1 / -1;
   color: var(--bad);

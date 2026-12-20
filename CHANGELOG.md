@@ -10,6 +10,13 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
+- Settings: the new card **Own logs and OTLP export** changes the log level,
+  turns the OTLP export of the own logs and metrics on or off, and sets the
+  metrics interval, at once. The export targets stay as the config file has
+  them. New config keys `telemetry.logs.otlp_disabled` and
+  `telemetry.metrics.otlp_disabled`; API `GET`/`PUT /api/v1/self-telemetry`;
+  MCP `get_self_telemetry` and `set_self_telemetry`. **Reload from file**
+  applies these settings too. See docs/operations.md.
 - A simpler UI. **Pipeline**, **Agents** and **Settings** are in the
   **Configure** group of the sidebar. The sidebar runs to the bottom of
   the page. The second level of a page (Send, Insights lenses, Pipeline

@@ -10,6 +10,7 @@ import { OpAMPCard } from "./agents";
 import { KafkaReceiverCard } from "./kafkaFields";
 import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
 import { SelfMetricsCard } from "./selfMetrics";
+import { SelfTelemetryCard } from "./selfTelemetry";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { ConfigFile, ReceiverStatus } from "../lib/types";
 
@@ -51,6 +52,7 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
     <div class="stack">
       {opamp?.enabled ? <OpAMPCard rep={opamp} /> : <OffReceivers kinds={opamp ? ["opamp"] : []} />}
       <SelfMetricsCard live={live} />
+      <SelfTelemetryCard live={live} />
       <ConfigFileCard
         live={live}
         onReloaded={() => {
