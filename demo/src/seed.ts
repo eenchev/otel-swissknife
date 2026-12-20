@@ -143,7 +143,7 @@ function log(service: string, severity: [number, string], body: string, spanId: 
 const logs = {
   resourceLogs: [
     log("frontend", [9, "INFO"], "checkout started", "eee19b7ec3c1b174", 1),
-    log("checkout", [9, "INFO"], "order 4711 saved", "aaa19b7ec3c1b101", 40),
+    log("checkout", [9, "INFO"], '{"msg":"order 4711 saved","order_id":4711}', "aaa19b7ec3c1b101", 40),
     log("payment", [13, "WARN"], "retrying charge, attempt 2", "bbb19b7ec3c1b201", 100),
     log("payment", [17, "ERROR"], "charge failed: upstream returned 502", "bbb19b7ec3c1b201", 150),
   ],

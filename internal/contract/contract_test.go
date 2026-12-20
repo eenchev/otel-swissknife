@@ -311,3 +311,32 @@ func TestMainProxy(t *testing.T) {
 		t.Errorf("no auth: %d %s", code, errs)
 	}
 }
+
+func TestJSONLogs(t *testing.T) {
+	c := mustParse(t, `version: 1
+rules:
+  - name: log bodies are JSON
+    signal: logs
+    severity: warning
+    expect:
+      - {field: body, op: json}
+`)
+	in := items(tu.Logs("svc", 9, `{"msg":"ok"}`, "plain text"))
+	r := rule(t, mustCheck(t, c, in), "log bodies are JSON")
+	if r.Status != "fail" || r.Failed != 1 || len(r.Problems) != 1 ||
+		r.Problems[0].Detail != `is "plain text", want json` {
+		t.Fatalf("got %+v", r)
+	}
+}
+
+func TestMainJSONLogs(t *testing.T) {
+	args := []string{"check", "-contract", example + "json-logs.yaml", example + "fixtures/logs.json"}
+	code, out, errs := run(t, "", args...)
+	if code != ExitPass || !strings.Contains(out, "1 warning") || !strings.Contains(out, `is "charge failed`) {
+		t.Fatalf("json logs: %d\n%s%s", code, out, errs)
+	}
+	code, _, _ = run(t, "", append([]string{"check", "-strict"}, args[1:]...)...)
+	if code != ExitFail {
+		t.Fatalf("strict: %d", code)
+	}
+}

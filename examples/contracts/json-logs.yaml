@@ -1,0 +1,13 @@
+# All log bodies must be JSON objects or arrays. A plain text body gives a
+# warning, not a failure. See docs/contracts.md#structured-logs.
+#   otel-swissknife contract check -contract examples/contracts/json-logs.yaml \
+#     examples/contracts/fixtures/logs.json
+version: 1
+name: json-logs
+rules:
+  - name: log bodies are JSON
+    description: Structured logs are easier to search and parse.
+    signal: logs
+    severity: warning
+    expect:
+      - {field: body, op: json}
