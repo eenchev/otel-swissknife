@@ -8,6 +8,22 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+## chart 0.1.9
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.1.9 and the MCP server 0.1.9.
+- `persistence.enabled` now keeps the stats history too, next to the
+  captures.
+
+### Breaking changes
+
+- A `config` with the old `capture.data_dir`, `capture.retention` or
+  `capture.storage` keys does not start. Move them to the new top-level
+  `storage` section (see the app 0.1.9 notes).
+
+## app 0.1.9
+
 ### What changed for you
 
 - On phones and tablets, the switches keep their shape (a little
