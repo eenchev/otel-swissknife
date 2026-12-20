@@ -40,7 +40,7 @@ func TestProcessorsForward(t *testing.T) {
 	}
 	eventually(t, "backend got the kept span", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 1 })
 	eventually(t, "proxy counted both", func() bool { return proxy.p.Stats.Get(model.Traces).Summary().Items == 2 })
-	if got := backend.p.Captures.Tail(model.Traces).Find(captureAll()).Items[0]; got.Name != "GET /pay" ||
+	if got := tailOf(t, backend.p.Captures, model.Traces).Find(captureAll()).Items[0]; got.Name != "GET /pay" ||
 		got.Item["attributes"].(map[string]any)["env"] != "dev" {
 		t.Errorf("backend item %+v", got.Item)
 	}
@@ -67,7 +67,7 @@ func TestProcessorsPreview(t *testing.T) {
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "tail", func() bool { return len(proxy.p.Captures.Tail(model.Traces).Find(captureAll()).Items) == 2 })
+	eventually(t, "tail", func() bool { return len(tailOf(t, proxy.p.Captures, model.Traces).Find(captureAll()).Items) == 2 })
 	code, out := postJSON(t, proxy.api.URL+"/api/v1/processors/preview", map[string]any{
 		"signal": "traces", "processors": []config.Processor{dropSelect, {
 			Type: "transform", Signal: "traces", Statements: []string{`set(span.name, "renamed")`},

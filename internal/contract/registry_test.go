@@ -30,10 +30,10 @@ func TestRegistryExample(t *testing.T) {
 func TestRegistryOptions(t *testing.T) {
 	const withPath = `rules: [{name: r, signal: traces, registry: {path: ./registry}}]`
 	const noPath = `rules: [{name: r, signal: traces, registry: {strict: true}}]`
-	if _, err := Parse([]byte(withPath)); err == nil || !strings.Contains(err.Error(), "not allowed") {
+	if _, err := parse([]byte(withPath)); err == nil || !strings.Contains(err.Error(), "not allowed") {
 		t.Errorf("a path in the API: %v", err)
 	}
-	if _, err := Parse([]byte(noPath)); err == nil || !strings.Contains(err.Error(), "contracts.registry") {
+	if _, err := parse([]byte(noPath)); err == nil || !strings.Contains(err.Error(), "contracts.registry") {
 		t.Errorf("no registry: %v", err)
 	}
 	reg, err := semconv.Load("../semconv/testdata/registry")

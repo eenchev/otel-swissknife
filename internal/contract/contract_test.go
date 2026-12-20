@@ -32,7 +32,7 @@ func items(msgs ...proto.Message) []Item {
 
 func mustParse(t *testing.T, src string) *Contract {
 	t.Helper()
-	c, err := Parse([]byte(src))
+	c, err := parse([]byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ rules: [{signal: traces}]`,
 		`rules: [{name: a, signal: traces}, {name: a, signal: traces}]`,
 		`rules: [{signal: traces, unknown: 1}]`,
 	} {
-		if _, err := Parse([]byte(src)); err == nil {
+		if _, err := parse([]byte(src)); err == nil {
 			t.Errorf("no error for %q", src)
 		}
 	}
@@ -192,7 +192,6 @@ func TestRead(t *testing.T) {
 
 func TestReadBundle(t *testing.T) {
 	m := capture.NewManager(10, "")
-	m.Tail(model.Traces)
 	model.Walk(tu.Traces("svc", server("GET"), server("PUT")), func(v *model.View) { m.Offer(v, nil) })
 	sess, err := m.Session(capture.TailID(model.Traces))
 	if err != nil {
@@ -340,3 +339,6 @@ func TestMainJSONLogs(t *testing.T) {
 		t.Fatalf("strict: %d", code)
 	}
 }
+
+// parse reads a contract without registries.
+func parse(data []byte) (*Contract, error) { return ParseWith(data, Options{}) }

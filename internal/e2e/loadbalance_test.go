@@ -45,9 +45,9 @@ func TestLoadBalanceByTraceID(t *testing.T) {
 	seen := map[string]int{}
 	for i, b := range backends {
 		eventually(t, "inspection", func() bool {
-			return uint64(b.p.Captures.Tail(model.Traces).Info().Buffered) == b.p.Stats.Get(model.Traces).Summary().Items
+			return uint64(tailOf(t, b.p.Captures, model.Traces).Info().Buffered) == b.p.Stats.Get(model.Traces).Summary().Items
 		})
-		recs := b.p.Captures.Tail(model.Traces).Find(capture.Query{Limit: 1000}).Items
+		recs := tailOf(t, b.p.Captures, model.Traces).Find(capture.Query{Limit: 1000}).Items
 		if len(recs) > 0 {
 			used++
 		}

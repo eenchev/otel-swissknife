@@ -16,7 +16,7 @@ import (
 func TestContractCheck(t *testing.T) {
 	proxy := start(t, "async")
 	url := proxy.api.URL + "/api/v1/contracts/check"
-	tail := proxy.p.Captures.Tail(model.Traces)
+	tail := tailOf(t, proxy.p.Captures, model.Traces)
 	exportTraces(t, proxy.grpcAddr, testutil.Traces("shop",
 		testutil.Span(1, 1, 0, "GET /a", tracepb.Span_SPAN_KIND_SERVER, 3, false, testutil.Str("http.route", "/a")),
 		testutil.Span(1, 2, 0, "GET /b", tracepb.Span_SPAN_KIND_SERVER, 3, false),

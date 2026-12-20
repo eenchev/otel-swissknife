@@ -25,7 +25,7 @@ func TestCompareDestinations(t *testing.T) {
 	b.Name, b.Primary = "vendor", false
 	n := start(t, "primary", a, b)
 
-	tail := n.p.Captures.Tail(model.Traces)
+	tail := tailOf(t, n.p.Captures, model.Traces)
 	for i := range 3 {
 		exportTraces(t, n.grpcAddr, testutil.Traces("shop",
 			testutil.Span(1, byte(i+1), 0, "GET /a", tracepb.Span_SPAN_KIND_SERVER, 3, false)))

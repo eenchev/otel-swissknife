@@ -176,9 +176,6 @@ func (m *Manager) Session(id string) (*Session, error) {
 	return nil, ErrNotFound
 }
 
-// Tail returns the live tail of a signal.
-func (m *Manager) Tail(sig model.Signal) *Session { return m.tails[sig] }
-
 // SetPaused pauses or resumes a capture.
 func (m *Manager) SetPaused(id string, paused bool) error {
 	s, err := m.Session(id)

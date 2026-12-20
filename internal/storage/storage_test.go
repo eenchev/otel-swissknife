@@ -110,8 +110,9 @@ func contract(t *testing.T, st Store) {
 func TestFile(t *testing.T) {
 	dir := t.TempDir()
 	contract(t, NewFile(dir))
-	// A file that does not decode is reported; the others load.
-	_ = os.WriteFile(filepath.Join(dir, "bad.json"), []byte("{"), 0o600)
+	// A manifest that does not decode is reported; the others load.
+	_ = os.MkdirAll(filepath.Join(dir, "bad"), 0o700)
+	_ = os.WriteFile(filepath.Join(dir, "bad", "manifest.json"), []byte("{"), 0o600)
 	caps, err := NewFile(dir).Load()
 	if err == nil || len(caps) != 1 {
 		t.Errorf("bad file: %v %v", caps, err)
