@@ -1,8 +1,6 @@
 package capture
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -10,6 +8,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/storage"
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
@@ -86,8 +85,8 @@ func TestRetentionSize(t *testing.T) {
 	if err := m.Save(); err != nil {
 		t.Fatal(err)
 	}
-	full := dirSize(t, dir)
-	// Room for two items and the two file headers: the two newest stay.
+	full := savedSize(t, m)
+	// Room for two items and the two headers: the two newest stay.
 	limit := full * 3 / 4
 	m.SetRetention(0, limit)
 	if err := m.Save(); err != nil {
@@ -97,21 +96,26 @@ func TestRetentionSize(t *testing.T) {
 	if len(a) != 1 || a[0] != "a2" || len(b) != 1 || b[0] != "b2" {
 		t.Errorf("a %v, b %v", a, b)
 	}
-	if dirSize(t, dir) > limit {
-		t.Errorf("size %d, limit %d", dirSize(t, dir), limit)
+	m2 := NewManager(10, dir)
+	if err := m2.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if n := savedSize(t, m2); n > limit {
+		t.Errorf("size %d, limit %d", n, limit)
 	}
 }
 
-func dirSize(t *testing.T, dir string) int64 {
+// savedSize is the size of the persisted captures as max_size counts it:
+// the items before compression and the metadata.
+func savedSize(t *testing.T, m *Manager) int64 {
 	t.Helper()
-	files, _ := filepath.Glob(filepath.Join(dir, "captures", "*.json"))
 	var n int64
-	for _, f := range files {
-		st, err := os.Stat(f)
+	for _, id := range m.order {
+		c, err := encodeSession(m.sessions[id], 0)
 		if err != nil {
 			t.Fatal(err)
 		}
-		n += st.Size()
+		n += int64(len(c.Meta)) + 16 + itemBytes([]storage.Capture{c})
 	}
 	return n
 }

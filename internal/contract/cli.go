@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -120,7 +121,7 @@ func runCheck(f cliFlags, inputs []string, stdin io.Reader) ([]Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		c, err := Parse(data)
+		c, err := ParseWith(data, Options{Dir: filepath.Dir(path)})
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}

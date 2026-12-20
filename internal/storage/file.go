@@ -4,26 +4,40 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 )
 
-// File keeps each capture in <dir>/<id>.json: the metadata object with
-// the items in "records", newest first.
-type File struct {
-	dir string
-	max int64 // the read cap of one file
+// fileBlobs keeps the blobs as files under dir.
+type fileBlobs struct{ dir string }
+
+// NewFile returns a store in dir: a folder for each capture with its
+// manifest and segments.
+func NewFile(dir string) *Segments { return newSegments(&fileBlobs{dir: dir}) }
+
+func (f *fileBlobs) path(key string) string { return filepath.Join(f.dir, filepath.FromSlash(key)) }
+
+// put writes the file; it replaces the file in one step.
+func (f *fileBlobs) put(key string, data []byte) error {
+	p := f.path(key)
+	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+		return err
+	}
+	tmp := p + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, p)
 }
 
-// NewFile returns a file store in dir.
-func NewFile(dir string) *File { return &File{dir: dir, max: DefaultMaxObject} }
-
-// read reads one capture file, up to the read cap.
-func (f *File) read(p string) ([]byte, error) {
-	fh, err := os.Open(p)
+func (f *fileBlobs) get(key string, maxBytes int64) ([]byte, error) {
+	fh, err := os.Open(f.path(key))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, errNoBlob
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -32,77 +46,46 @@ func (f *File) read(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return readCapped(fh, st.Size(), f.max)
+	return readCapped(fh, st.Size(), maxBytes)
 }
 
-func (f *File) path(id string) string { return filepath.Join(f.dir, id+".json") }
-
-// Save writes the capture file; it replaces the file in one step.
-func (f *File) Save(c Capture) error {
-	if err := os.MkdirAll(f.dir, 0o750); err != nil {
+func (f *fileBlobs) del(key string) error {
+	err := os.Remove(f.path(key))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	data, err := Encode(c)
-	if err != nil {
-		return err
-	}
-	tmp := f.path(c.ID) + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, f.path(c.ID))
-}
-
-// Load reads every capture file.
-func (f *File) Load() ([]Capture, error) {
-	files, _ := filepath.Glob(filepath.Join(f.dir, "*.json"))
-	sort.Strings(files)
-	var out []Capture
-	var errs []error
-	for _, p := range files {
-		data, err := f.read(p)
-		if errors.Is(err, ErrTooLarge) {
-			errs = append(errs, fmt.Errorf("%s: %w", p, err))
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		c, err := Decode(strings.TrimSuffix(filepath.Base(p), ".json"), data)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", p, err))
-			continue
-		}
-		out = append(out, c)
-	}
-	return out, errors.Join(errs...)
-}
-
-// Get reads one capture file.
-func (f *File) Get(id string) (Capture, error) {
-	data, err := f.read(f.path(id))
-	if errors.Is(err, os.ErrNotExist) {
-		return Capture{}, ErrNotFound
-	}
-	if err != nil {
-		return Capture{}, err
-	}
-	return Decode(id, data)
-}
-
-// Delete removes the capture file.
-func (f *File) Delete(id string) error {
-	if err := os.Remove(f.path(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	if dir := filepath.Dir(f.path(key)); dir != f.dir {
+		_ = os.Remove(dir) // only when empty
 	}
 	return nil
 }
 
-// Close does nothing.
-func (*File) Close() error { return nil }
+func (f *fileBlobs) list() ([]blob, error) {
+	var out []blob
+	err := filepath.WalkDir(f.dir, func(p string, d fs.DirEntry, err error) error {
+		if errors.Is(err, os.ErrNotExist) && p == f.dir {
+			return filepath.SkipDir
+		}
+		if err != nil || d.IsDir() || strings.HasSuffix(p, ".tmp") {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(f.dir, p)
+		if err != nil {
+			return err
+		}
+		out = append(out, blob{key: filepath.ToSlash(rel), size: info.Size()})
+		return nil
+	})
+	return out, err
+}
 
 // Encode writes a capture as one JSON object: Meta with the items in
-// "records". The file and S3 stores use it.
+// "records". It is the format before the segments (legacy <id>.json),
+// which the stores still read.
 func Encode(c Capture) ([]byte, error) {
 	var meta map[string]json.RawMessage
 	if err := json.Unmarshal(c.Meta, &meta); err != nil {

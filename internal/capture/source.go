@@ -35,7 +35,7 @@ func (m *Manager) Items(id, source string, from, to time.Time) (model.Signal, []
 		if st == nil {
 			return "", nil, errors.New("no capture store is configured")
 		}
-		c, err := st.Get(id)
+		c, err := st.GetRange(id, from, to) // reads only the segments in the range
 		if errors.Is(err, storage.ErrNotFound) {
 			return "", nil, ErrNotFound
 		}

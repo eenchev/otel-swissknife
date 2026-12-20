@@ -1,0 +1,23 @@
+# Checks the telemetry against Weaver registries. Get the OpenTelemetry
+# semantic conventions with:
+#   git clone --depth 1 https://github.com/open-telemetry/semantic-conventions
+# and add its model directory to paths. See docs/contracts.md.
+version: 1
+name: checkout-semconv
+rules:
+  - name: spans follow the registry
+    signal: traces
+    registry:
+      paths: [./registry]
+  - name: metrics follow the registry
+    signal: metrics
+    registry:
+      paths: [./registry]
+  - name: only registry attributes on checkout metrics
+    signal: metrics
+    severity: warning
+    when:
+      - {field: metric.name, op: prefix, value: checkout.}
+    registry:
+      paths: [./registry]
+      strict: true

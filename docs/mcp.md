@@ -112,7 +112,7 @@ Each entry is the name of a tool or the name of a group. Each tool is in one are
 | `capture` | Captures, captured items, traces, profiles and span metrics. |
 | `pipeline` | Receivers, destinations and the pipeline map. |
 | `analysis` | Cardinality, checks, clock skew, duplicates, OTel Arrow sizes and PII. |
-| `processing` | Transforms and filters, forwarding sampling and backend limits. |
+| `processing` | Transforms and filters, forwarding sampling, backend limits and the pipeline simulation. |
 | `config` | Settings, the self-metric groups, the config file, the Collector config, lint and the API schema. |
 | `send` | The Composer, replays and load tests. |
 | `opamp` | The OpAMP agents. |
@@ -226,12 +226,15 @@ Read tools (always available):
 | `list_captures`, `get_capture_items`, `get_capture_item` | The captures and their items. The live tail of a signal is `tail-traces`, `tail-metrics` or `tail-logs`. Filter by text, trace ID, errors or a time window (`from`, `to`). |
 | `diff_captures` | Compare two captures or time windows: missing and new attributes and names, and changed cardinality (see [Capture diff](capture-diff.md)). |
 | `check_contract` | Check a capture against a [telemetry contract](contracts.md): pass, fail or skip for each rule, with the items that violate it. |
+| `get_contract_registry` | Show the Weaver registry that registry rules use (`contracts.registry`): paths and counts. |
 | `get_capture_bundle` | A capture as one bundle, with stats and with sensitive values masked (see [Capture bundles](bundles.md)). |
 | `get_trace` | All spans of one trace, with the related logs. |
 | `get_profile_functions` | The functions of the captured profiles of one sample type, with the self and total values (see [Profiles](profiles.md)). |
 | `get_profile_flame` | The stacks of the captured profiles of one sample type, merged into a flame graph, of all items or of one item (see [Profiles](profiles.md)). |
 | `get_cardinality`, `get_cardinality_metric`, `get_checks` | Metric cardinality, the attributes and top values of one metric, and the problems that the schema and limit checks found. |
 | `get_signal_meta` | The fields, operators and item types that a capture filter of a signal can use. Read it before `create_capture`. |
+| `get_pipeline_draft` | Get the live pipeline as draft YAML for `simulate_pipeline` (see [Pipeline simulation](pipeline-simulation.md)). |
+| `simulate_pipeline` | Run captured items through the live and a draft pipeline, in memory, with counts and reasons for each stage and destination. |
 | `simulate_tail_sampling` | Run Collector tail_sampling policies on captured traces (see [Tail-sampling simulator](tail-sampling.md)). |
 | `preview_span_metrics` | The calls, errors and duration percentiles that the Collector spanmetrics connector makes from captured spans, with the series count and the connector YAML (see [Span-metrics preview](span-metrics.md)). |
 | `get_sampling` | The head and tail sampling of the forwarded traces (see [Sampling](sampling.md)). |
@@ -275,6 +278,7 @@ Write tools (not available when `read_only: true`, or when `tools.deny` contains
 | `update_settings`, `reset_stats` | Change the settings, and set the counters of a signal to zero. |
 | `start_load`, `stop_load` | Start and stop a load test of a composed request (see [Load generator](load-generator.md)). |
 | `start_replay`, `stop_replay` | Replay a capture to a configured destination (see [Record and replay](replay.md)). |
+| `compare_destinations` | Send the same captured items to 2 to 8 destinations and compare the answers (see [Compare destinations](compare-destinations.md)). |
 | `send_otlp` | Send a composed OTLP request to a configured destination. |
 | `reload_config`, `save_config`, `set_config_autosave` | Reload or save the config file, and turn `config.autosave` on or off. |
 | `set_self_metric_groups` | Turn self-metric groups on or off. A group that is not in `groups` goes back to its default. |

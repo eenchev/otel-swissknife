@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -55,6 +56,15 @@ type Config struct {
 	Duplicates Duplicates `yaml:"duplicates,omitempty" json:"duplicates"`
 	// OpAMP is the opt-in OpAMP server for Collectors and SDKs.
 	OpAMP OpAMP `yaml:"opamp,omitempty" json:"opamp"`
+	// Contracts are the settings of the contract checks.
+	Contracts Contracts `yaml:"contracts,omitempty" json:"contracts"`
+}
+
+// Contracts are the settings of the contract checks of the API and UI.
+type Contracts struct {
+	// Registry lists the OpenTelemetry Weaver registry directories (or
+	// files) that registry rules without a path use.
+	Registry []string `yaml:"registry,omitempty" json:"registry,omitempty"`
 }
 
 // DestinationStats are opt-in histograms of each destination's send
@@ -446,6 +456,12 @@ func (c *Config) Redacted() *Config {
 		x := *s3
 		x.SecretKey = redactedValue
 		cp.Capture.Storage.S3 = &x
+	}
+	if c.Capture.Storage.EncryptionKey != "" {
+		cp.Capture.Storage.EncryptionKey = redactedValue
+	}
+	if n := len(c.Capture.Storage.PreviousEncryptionKeys); n > 0 {
+		cp.Capture.Storage.PreviousEncryptionKeys = slices.Repeat([]string{redactedValue}, n)
 	}
 	if k := c.Receivers.Kafka; k != nil {
 		x := *k

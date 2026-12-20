@@ -312,6 +312,11 @@ func (c *compiled) checkItem(it Item) []Violation {
 			out = append(out, violation(it, ch.kind, ch.field, d))
 		}
 	}
+	if reg := c.rule.reg; reg != nil {
+		reg.Check(v, c.rule.Registry.Strict, func(check, field, detail string) {
+			out = append(out, violation(it, check, field, detail))
+		})
+	}
 	for _, g := range attrGroups {
 		pats := c.allow[g]
 		if len(pats) == 0 {

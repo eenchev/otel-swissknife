@@ -33,6 +33,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/replay"
 	"github.com/eenchev/otel-swissknife/internal/selftel"
+	"github.com/eenchev/otel-swissknife/internal/semconv"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
@@ -56,6 +57,8 @@ type Server struct {
 	MetricsPath string
 	// SelfMetrics are the self-metric groups that are on; nil has the defaults.
 	SelfMetrics *selftel.Groups
+	// Registry is the Weaver registry of the contract checks; nil has none.
+	Registry *semconv.Store
 	// Reload serves a config reload endpoint; nil disables it.
 	ReloadEndpoint *config.ReloadEndpoint
 	UI             fs.FS
@@ -94,7 +97,7 @@ func (s *Server) Handler() http.Handler {
 		s.statsRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
 		s.checkRoutes, s.piiRoutes, s.duplicateRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
 		s.loadRoutes, lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
-		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes, s.contractRoutes,
+		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes, s.contractRoutes, s.compareRoutes,
 	} {
 		add(h)
 	}
@@ -174,6 +177,10 @@ func (s *Server) processorRoutes(h route) {
 		do("Set the transform and filter steps", autosaved(s, s.updateProcessors))))
 	h("POST /api/v1/processors/preview", withBody[previewBody](
 		do("Test transform and filter steps on captured items", s.previewProcessors)))
+	h("GET /api/v1/pipeline/simulate/draft",
+		do("Get the live pipeline as draft YAML for the pipeline simulation", s.pipesimDraft))
+	h("POST /api/v1/pipeline/simulate", withBody[pipesimBody](
+		do("Run captured items through the live and a draft pipeline, sending nothing", s.simulatePipeline)))
 	h("POST /api/v1/sampling/simulate", withBody[simulateBody](
 		do("Run tail-sampling policies on captured traces", s.simulateSampling)))
 	h("GET /api/v1/sampling", do("Get the sampling of the forwarded traces", s.getSampling))

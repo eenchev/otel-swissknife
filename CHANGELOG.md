@@ -10,6 +10,14 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
+- Capture storage for large captures. The `file` and `s3` stores now keep
+  each capture as a manifest and immutable gzip segments. A save writes
+  only the new items, a read of a time range reads only its segments, and
+  expired segments are removed. Captures in the old `<id>.json` format
+  load and move to segments at their next save. New optional encryption
+  (AES-256-GCM) with `capture.storage.encryption_key`, key rotation with
+  `previous_encryption_keys`. The retention size now counts the items
+  before compression. See docs/storage.md.
 - New: telemetry contracts. Write rules for your telemetry in a YAML file:
   required, forbidden and allowed attributes, value types, expected names
   and units, cardinality limits and a minimum item count. Check the rules
@@ -22,10 +30,29 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   check a capture of the proxy. In the UI, open **Insights** >
   **Contracts** on a signal page. See docs/contracts.md and
   examples/contracts.
+- New: contract rules can check items against a Weaver registry of
+  semantic conventions, for example the OpenTelemetry semantic
+  conventions: deprecated attributes, value types, enum values, metric
+  instruments and units, and required attributes. Use `registry: {paths,
+  strict}` in a rule. For the API, UI and MCP, set `contracts.registry`
+  in the proxy config. `GET /api/v1/contracts/registry` and the MCP tool
+  `get_contract_registry` show the loaded registry.
+- New: compare destinations. `POST /api/v1/compare` and the MCP tool
+  `compare_destinations` send the same captured items to 2 to 8
+  configured destinations, one attempt per request, and compare the
+  answers: accepted and rejected items, codes, errors and latency, with a
+  list of the differences. See docs/compare-destinations.md.
 - New OTLP conformance suite. CI tests each receiver transport, payload
   form, compression and signal, the refused requests, partial success and
   retries. It also sends data through real Collectors of several versions.
   The support matrix is in [docs/conformance.md](docs/conformance.md).
+- New **Simulation** tile on the **Pipeline** page. It runs captured data
+  through a draft pipeline and through the live one: transforms and
+  filters, sampling, routing, load balancing, batching and backend limits.
+  It shows the counts and the reasons of each stage and destination, and
+  sends no data. API `POST /api/v1/pipeline/simulate`, MCP tools
+  `simulate_pipeline` and `get_pipeline_draft`. See
+  [docs/pipeline-simulation.md](docs/pipeline-simulation.md).
 - New: check a Collector config for one Collector release. On the
   Collector page, select a distribution (otelcol, otelcol-contrib,
   otelcol-k8s or otelcol-otlp) and a version in "Check for". The lint

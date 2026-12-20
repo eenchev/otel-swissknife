@@ -1,0 +1,484 @@
+// Package semconv loads OpenTelemetry Weaver semantic-convention
+// registries and checks telemetry against them. It reads the definition
+// files of a registry: the "groups:" format (the classic format of the
+// semantic-conventions repository) and "file_format: definition/2". It
+// does not follow imports or dependencies: give every registry directory.
+package semconv
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// Requirement levels.
+const (
+	LevelRequired    = "required"
+	LevelConditional = "conditionally_required"
+	LevelRecommended = "recommended"
+	LevelOptIn       = "opt_in"
+)
+
+// maxFiles caps the files read from the registry directories.
+const maxFiles = 5000
+
+// Attribute is one attribute definition.
+type Attribute struct {
+	Key string `json:"key"`
+	// Type is string, int, double, boolean, string[], int[], double[],
+	// boolean[], any or enum.
+	Type string `json:"type"`
+	// Members are the values of an enum.
+	Members []string `json:"members,omitempty"`
+	// Template is true for a template attribute: Key is a prefix, such as
+	// http.request.header, and Type the type of key.<name>.
+	Template  bool   `json:"template,omitempty"`
+	Stability string `json:"stability,omitempty"`
+	// Deprecated is the deprecation note: "use <new key>" for a rename.
+	Deprecated string `json:"deprecated,omitempty"`
+}
+
+// Ref is an attribute of a signal, with its requirement level.
+type Ref struct {
+	Key   string `json:"key"`
+	Level string `json:"level"`
+}
+
+// Metric is one metric definition.
+type Metric struct {
+	Name       string `json:"name"`
+	Instrument string `json:"instrument"` // counter, updowncounter, gauge, histogram
+	Unit       string `json:"unit"`
+	Attrs      []Ref  `json:"attributes"`
+}
+
+// Event is one event definition.
+type Event struct {
+	Name  string `json:"name"`
+	Attrs []Ref  `json:"attributes"`
+}
+
+// Registry is the merged definitions of one or more registries.
+type Registry struct {
+	Attrs     map[string]*Attribute
+	Templates []*Attribute
+	Metrics   map[string]*Metric
+	Events    map[string]*Event
+	// Files is the number of definition files read.
+	Files int
+}
+
+// Summary counts the definitions of a registry.
+type Summary struct {
+	Files      int `json:"files"`
+	Attributes int `json:"attributes"`
+	Templates  int `json:"templates"`
+	Metrics    int `json:"metrics"`
+	Events     int `json:"events"`
+}
+
+// Summary counts the definitions.
+func (r *Registry) Summary() Summary {
+	return Summary{
+		Files: r.Files, Attributes: len(r.Attrs), Templates: len(r.Templates),
+		Metrics: len(r.Metrics), Events: len(r.Events),
+	}
+}
+
+// Lookup returns the definition of an attribute key: the exact key, or
+// the template whose prefix the key has.
+func (r *Registry) Lookup(key string) *Attribute {
+	if a, ok := r.Attrs[key]; ok {
+		return a
+	}
+	for _, t := range r.Templates {
+		if strings.HasPrefix(key, t.Key+".") {
+			return t
+		}
+	}
+	return nil
+}
+
+// Load reads the definition files (*.yaml, *.yml) in the paths: files or
+// directories, read recursively. A later definition of the same key
+// replaces an earlier one.
+func Load(paths ...string) (*Registry, error) {
+	if len(paths) == 0 {
+		return nil, errors.New("semconv: no registry path")
+	}
+	b := newBuilder()
+	for _, p := range paths {
+		if err := b.walk(p); err != nil {
+			return nil, err
+		}
+	}
+	return b.build()
+}
+
+type item struct {
+	key, group, level string
+}
+
+type builder struct {
+	files   int
+	attrs   map[string]*Attribute
+	groups  map[string]*set
+	metrics map[string]*Metric
+	events  map[string]*Event
+	sets    map[any]*set // the set of each metric and event
+}
+
+func (b *builder) walk(root string) error {
+	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return fmt.Errorf("semconv: %w", err)
+		}
+		ext := strings.ToLower(filepath.Ext(p))
+		if d.IsDir() || (ext != ".yaml" && ext != ".yml") {
+			return nil
+		}
+		b.files++
+		if b.files > maxFiles {
+			return fmt.Errorf("semconv: more than %d files in %s", maxFiles, root)
+		}
+		data, err := os.ReadFile(p) //nolint:gosec // paths come from the config or the CLI user, never from a request
+		if err != nil {
+			return fmt.Errorf("semconv: %w", err)
+		}
+		if err := b.add(data); err != nil {
+			return fmt.Errorf("semconv: %s: %w", p, err)
+		}
+		return nil
+	})
+}
+
+// file is one definition file, of either format.
+type file struct {
+	FileFormat string `yaml:"file_format"`
+	// The groups: format.
+	Groups []group `yaml:"groups"`
+	// The definition/2 format.
+	Attributes      []attrDef `yaml:"attributes"`
+	AttributeGroups []group   `yaml:"attribute_groups"`
+	Metrics         []group   `yaml:"metrics"`
+	Events          []group   `yaml:"events"`
+}
+
+type group struct {
+	ID         string    `yaml:"id"`
+	Type       string    `yaml:"type"`
+	Prefix     string    `yaml:"prefix"`
+	Extends    string    `yaml:"extends"`
+	Name       string    `yaml:"name"`
+	MetricName string    `yaml:"metric_name"`
+	Instrument string    `yaml:"instrument"`
+	Unit       string    `yaml:"unit"`
+	Attributes []attrDef `yaml:"attributes"`
+}
+
+// attrDef is an attribute definition (id or key) or a reference (ref or
+// ref_group) in a group.
+type attrDef struct {
+	ID               string `yaml:"id"`
+	Key              string `yaml:"key"`
+	Ref              string `yaml:"ref"`
+	RefGroup         string `yaml:"ref_group"`
+	Type             any    `yaml:"type"`
+	Stability        string `yaml:"stability"`
+	Deprecated       any    `yaml:"deprecated"`
+	RequirementLevel any    `yaml:"requirement_level"`
+}
+
+// set is the attributes of a group before references are resolved.
+type set struct {
+	extends string
+	items   []item
+}
+
+func newBuilder() *builder {
+	return &builder{
+		attrs: map[string]*Attribute{}, groups: map[string]*set{}, metrics: map[string]*Metric{},
+		events: map[string]*Event{}, sets: map[any]*set{},
+	}
+}
+
+func (b *builder) add(data []byte) error {
+	var f file
+	if err := yaml.Unmarshal(data, &f); err != nil {
+		return err
+	}
+	switch f.FileFormat {
+	case "", "definition/1":
+		for _, g := range f.Groups {
+			b.addGroup(g)
+		}
+	case "definition/2":
+		b.addV2(f)
+	default:
+		return fmt.Errorf("file_format %q is not supported", f.FileFormat)
+	}
+	return nil
+}
+
+// addGroup adds a group of the groups: format.
+func (b *builder) addGroup(g group) {
+	s := &set{extends: g.Extends}
+	for _, a := range g.Attributes {
+		key := a.Ref
+		if a.ID != "" {
+			key = a.ID
+			if g.Prefix != "" {
+				key = g.Prefix + "." + a.ID
+			}
+			b.define(key, a)
+		}
+		s.items = append(s.items, item{key: key, group: a.RefGroup, level: level(a.RequirementLevel)})
+	}
+	if g.ID != "" {
+		b.groups[g.ID] = s
+	}
+	switch g.Type {
+	case "metric":
+		m := &Metric{Name: g.MetricName, Instrument: g.Instrument, Unit: g.Unit}
+		b.metrics[m.Name], b.sets[m] = m, s
+	case "event":
+		e := &Event{Name: cmpOr(g.Name, strings.TrimPrefix(g.ID, "event."))}
+		b.events[e.Name], b.sets[e] = e, s
+	}
+}
+
+// addV2 adds a definition/2 file.
+func (b *builder) addV2(f file) {
+	for _, a := range f.Attributes {
+		b.define(a.Key, a)
+	}
+	for _, g := range f.AttributeGroups {
+		b.groups[g.ID] = refs(g)
+	}
+	for _, g := range f.Metrics {
+		m := &Metric{Name: g.Name, Instrument: g.Instrument, Unit: g.Unit}
+		b.metrics[m.Name], b.sets[m] = m, refs(g)
+	}
+	for _, g := range f.Events {
+		e := &Event{Name: g.Name}
+		b.events[e.Name], b.sets[e] = e, refs(g)
+	}
+}
+
+func refs(g group) *set {
+	s := &set{}
+	for _, a := range g.Attributes {
+		s.items = append(s.items, item{key: a.Ref, group: a.RefGroup, level: level(a.RequirementLevel)})
+	}
+	return s
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func (b *builder) define(key string, a attrDef) {
+	if key == "" {
+		return
+	}
+	def := &Attribute{Key: key, Stability: a.Stability, Deprecated: deprecation(a.Deprecated)}
+	def.Type, def.Members, def.Template = typeOf(a.Type)
+	b.attrs[key] = def
+}
+
+func (b *builder) build() (*Registry, error) {
+	r := &Registry{
+		Attrs: map[string]*Attribute{}, Metrics: b.metrics, Events: b.events, Files: b.files,
+	}
+	for k, a := range b.attrs {
+		if a.Template {
+			r.Templates = append(r.Templates, a)
+		} else {
+			r.Attrs[k] = a
+		}
+	}
+	// The longest template prefix first, so Lookup finds the most exact one.
+	slices.SortFunc(r.Templates, func(x, y *Attribute) int { return len(y.Key) - len(x.Key) })
+	for m, s := range b.sets {
+		attrs := b.resolve(s, map[*set]bool{})
+		switch v := m.(type) {
+		case *Metric:
+			v.Attrs = attrs
+		case *Event:
+			v.Attrs = attrs
+		}
+	}
+	if len(r.Attrs)+len(r.Templates)+len(r.Metrics)+len(r.Events) == 0 {
+		return nil, errors.New("semconv: no definitions found")
+	}
+	return r, nil
+}
+
+// resolve expands extends and ref_group. The group's own references win
+// over the ones it gets from other groups.
+func (b *builder) resolve(s *set, seen map[*set]bool) []Ref {
+	if s == nil || seen[s] {
+		return nil
+	}
+	seen[s] = true
+	levels := map[string]string{}
+	var order []string
+	put := func(refs []Ref) {
+		for _, r := range refs {
+			if _, ok := levels[r.Key]; !ok {
+				order = append(order, r.Key)
+			}
+			levels[r.Key] = r.Level
+		}
+	}
+	if s.extends != "" {
+		put(b.resolve(b.groups[s.extends], seen))
+	}
+	for _, it := range s.items {
+		if it.group != "" {
+			put(b.resolve(b.groups[it.group], seen))
+			continue
+		}
+		if it.key != "" {
+			put([]Ref{{Key: it.key, Level: it.level}})
+		}
+	}
+	out := make([]Ref, 0, len(order))
+	for _, k := range order {
+		out = append(out, Ref{Key: k, Level: cmpOr(levels[k], LevelRecommended)})
+	}
+	return out
+}
+
+// level reads a requirement level: a string, or a map such as
+// {conditionally_required: <condition>}.
+func level(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case map[string]any:
+		for k := range x {
+			return k
+		}
+	}
+	return ""
+}
+
+// typeOf reads an attribute type: a name, template[<name>], or a map
+// with enum members.
+func typeOf(v any) (typ string, members []string, template bool) {
+	switch x := v.(type) {
+	case string:
+		if inner, ok := strings.CutPrefix(x, "template["); ok {
+			return strings.TrimSuffix(inner, "]"), nil, true
+		}
+		return x, nil, false
+	case map[string]any:
+		list, _ := x["members"].([]any)
+		for _, m := range list {
+			if mm, ok := m.(map[string]any); ok {
+				members = append(members, fmt.Sprint(mm["value"]))
+			}
+		}
+		return "enum", members, false
+	}
+	return "any", nil, false
+}
+
+// deprecation reads a deprecation: a string, or a map with reason,
+// renamed_to and note.
+func deprecation(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case map[string]any:
+		if to, ok := x["renamed_to"].(string); ok && to != "" {
+			return "use " + to
+		}
+		if n, ok := x["note"].(string); ok && n != "" {
+			return strings.TrimSpace(n)
+		}
+		if r, ok := x["reason"].(string); ok {
+			return r
+		}
+		return "deprecated"
+	}
+	return ""
+}
+
+// Store keeps the registry of the proxy (contracts.registry). It is safe
+// for concurrent use.
+type Store struct {
+	mu    sync.RWMutex
+	paths []string
+	reg   *Registry
+}
+
+// Set loads the registry of the paths. No paths remove it. Unchanged
+// paths keep the loaded registry. On an error the old registry stays.
+func (s *Store) Set(paths []string) error {
+	if s == nil {
+		return nil
+	}
+	s.mu.RLock()
+	same := slices.Equal(s.paths, paths) && (s.reg != nil || len(paths) == 0)
+	s.mu.RUnlock()
+	if same {
+		return nil
+	}
+	var reg *Registry
+	if len(paths) > 0 {
+		var err error
+		if reg, err = Load(paths...); err != nil {
+			return err
+		}
+	}
+	s.mu.Lock()
+	s.paths, s.reg = slices.Clone(paths), reg
+	s.mu.Unlock()
+	return nil
+}
+
+// Get returns the registry, or nil.
+func (s *Store) Get() *Registry {
+	if s == nil {
+		return nil
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.reg
+}
+
+// Info describes the loaded registry.
+type Info struct {
+	Paths   []string `json:"paths"`
+	Loaded  bool     `json:"loaded"`
+	Summary Summary  `json:"summary"`
+}
+
+// Info describes the loaded registry.
+func (s *Store) Info() Info {
+	if s == nil {
+		return Info{Paths: []string{}}
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := Info{Paths: slices.Clone(s.paths), Loaded: s.reg != nil}
+	if out.Paths == nil {
+		out.Paths = []string{}
+	}
+	if s.reg != nil {
+		out.Summary = s.reg.Summary()
+	}
+	return out
+}

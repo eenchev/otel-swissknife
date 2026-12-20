@@ -1,0 +1,139 @@
+package storage
+
+import (
+	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// sealMagic starts an encrypted blob: magic, the 4-byte key id, the
+// 12-byte nonce, then the AES-256-GCM ciphertext.
+var sealMagic = []byte("OSKE1")
+
+const keyIDLen = 4
+
+// errPlaintext is returned for a blob without encryption when a key is
+// set and plaintext is not allowed.
+var errPlaintext = errors.New("the stored data is not encrypted " +
+	"(set capture.storage.encryption_allow_plaintext to migrate it)")
+
+// sealer encrypts the blobs with the current key and decrypts them with
+// any known key. A nil sealer does nothing.
+type sealer struct {
+	write     cipher.AEAD // nil: write without encryption
+	writeID   [keyIDLen]byte
+	keys      map[[keyIDLen]byte]cipher.AEAD
+	plaintext bool // read blobs without encryption
+}
+
+// parseKey decodes a base64 key of 32 bytes.
+func parseKey(s string) ([]byte, error) {
+	k, err := base64.StdEncoding.DecodeString(strings.TrimSpace(s))
+	if err != nil {
+		return nil, fmt.Errorf("the key is not base64: %w", err)
+	}
+	if len(k) != 32 {
+		return nil, fmt.Errorf("the key has %d bytes, want 32 (AES-256)", len(k))
+	}
+	return k, nil
+}
+
+func keyID(k []byte) [keyIDLen]byte {
+	sum := sha256.Sum256(k)
+	return [keyIDLen]byte(sum[:keyIDLen])
+}
+
+// newSealer makes a sealer from the config; nil when no key is set.
+func newSealer(c Config) (*sealer, error) {
+	if c.EncryptionKey == "" && len(c.PreviousEncryptionKeys) == 0 {
+		return nil, nil //nolint:nilnil // no encryption
+	}
+	s := &sealer{keys: map[[keyIDLen]byte]cipher.AEAD{}, plaintext: c.EncryptionAllowPlaintext}
+	add := func(name, v string) ([keyIDLen]byte, cipher.AEAD, error) {
+		k, err := parseKey(v)
+		if err != nil {
+			return [keyIDLen]byte{}, nil, fmt.Errorf("capture.storage.%s: %w", name, err)
+		}
+		b, err := aes.NewCipher(k)
+		if err != nil {
+			return [keyIDLen]byte{}, nil, err
+		}
+		g, err := cipher.NewGCM(b)
+		if err != nil {
+			return [keyIDLen]byte{}, nil, err
+		}
+		id := keyID(k)
+		s.keys[id] = g
+		return id, g, nil
+	}
+	for _, v := range c.PreviousEncryptionKeys {
+		if _, _, err := add("previous_encryption_keys", v); err != nil {
+			return nil, err
+		}
+	}
+	if c.EncryptionKey != "" {
+		id, g, err := add("encryption_key", c.EncryptionKey)
+		if err != nil {
+			return nil, err
+		}
+		s.write, s.writeID = g, id
+	} else {
+		s.plaintext = true // keys only to read: writes have no encryption
+	}
+	return s, nil
+}
+
+// seal encrypts data with the current key.
+func (s *sealer) seal(data []byte) ([]byte, error) {
+	if s == nil || s.write == nil {
+		return data, nil
+	}
+	nonce := make([]byte, s.write.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, err
+	}
+	out := make([]byte, 0, len(sealMagic)+keyIDLen+len(nonce)+len(data)+s.write.Overhead())
+	out = append(out, sealMagic...)
+	out = append(out, s.writeID[:]...)
+	out = append(out, nonce...)
+	return s.write.Seal(out, nonce, data, nil), nil
+}
+
+// open decrypts data. current is false when the blob does not use the
+// write key (another key, or no encryption): the store then writes it
+// again.
+func (s *sealer) open(data []byte) (plain []byte, current bool, err error) {
+	if !bytes.HasPrefix(data, sealMagic) {
+		if s != nil && !s.plaintext {
+			return nil, false, errPlaintext
+		}
+		return data, s == nil || s.write == nil, nil
+	}
+	if s == nil {
+		return nil, false, errors.New("the stored data is encrypted: set capture.storage.encryption_key")
+	}
+	rest := data[len(sealMagic):]
+	if len(rest) < keyIDLen {
+		return nil, false, errors.New("the encrypted data is too short")
+	}
+	id := [keyIDLen]byte(rest[:keyIDLen])
+	g, ok := s.keys[id]
+	if !ok {
+		return nil, false, errors.New("the stored data uses an unknown encryption key")
+	}
+	rest = rest[keyIDLen:]
+	if len(rest) < g.NonceSize() {
+		return nil, false, errors.New("the encrypted data is too short")
+	}
+	plain, err = g.Open(nil, rest[:g.NonceSize()], rest[g.NonceSize():], nil)
+	if err != nil {
+		return nil, false, fmt.Errorf("decrypt: %w", err)
+	}
+	return plain, s.write != nil && id == s.writeID, nil
+}

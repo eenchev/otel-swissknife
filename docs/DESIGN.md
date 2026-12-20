@@ -21,6 +21,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Profiles](profiles.md) | the development OTLP profiles signal: receive, forward, filter by function, the function table |
 | [Checks](checks.md) | schema and semantic-convention checks on the live data |
 | [Telemetry contracts](contracts.md) | user-written rules for telemetry, checked in CI or on a capture |
+| [Compare destinations](compare-destinations.md) | the same items sent to several backends, with their answers compared |
 | [Sampling](sampling.md) | opt-in head and tail sampling of the forwarded traces |
 | [Tail-sampling simulator](tail-sampling.md) | Collector tail_sampling policies run on captured traces |
 | [Span-metrics preview](span-metrics.md) | the RED metrics of the Collector spanmetrics connector from captured spans |
@@ -44,13 +45,14 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Load generator](load-generator.md) | send a composed request at a set rate, with workers, to a destination or the pipeline |
 | [Record and replay](replay.md) | replay captures with speed, rate, time shift and loops |
 | [Config reload and endpoint lock](config-reload.md) | identity from the file only, reload by SIGHUP or HTTP |
-| [Capture storage](storage.md) | file, SQLite and S3-compatible stores for persisted captures |
+| [Capture storage](storage.md) | file, SQLite and S3-compatible stores for persisted captures: segments, migration, encryption |
 | [Storage retention](retention.md) | age and size caps for the stored captures |
 | [Connection test](connection-test.md) | step-by-step check of DNS, TCP, TLS, mTLS and credentials for a destination |
 | [Kafka](kafka.md) | Kafka receiver and Kafka destination for OTLP messages |
 | [OpAMP agents](opamp.md) | optional OpAMP server: the agent list, health, effective config, remote config and restart |
 | [OTel Arrow](arrow.md) | optional OTel Arrow receiver and Arrow destination, Arrow and OTLP sizes side by side |
 | [Public demo](demo.md) | the recorded demo on Cloudflare: how it is recorded, served and deployed |
+| [Pipeline simulation](pipeline-simulation.md) | a draft pipeline run on captured data in memory: counts and reasons for each stage and destination, no data sent |
 | [OTLP conformance tests](conformance.md) | the support matrix of transports, payloads, compression and signals, tested in CI, also against several Collector versions |
 | [Performance](performance.md) | big item lists, pages that load on first open, benchmarks in CI |
 | [Receiver authentication](receiver-auth.md) | bearer tokens, TLS and mTLS on the receivers, CORS on OTLP/HTTP |

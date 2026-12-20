@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -16,6 +17,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/semconv"
 )
 
 // Version is the newest contract file version this code reads.
@@ -67,6 +69,34 @@ type Rule struct {
 	Cardinality []Limit `json:"cardinality,omitempty" yaml:"cardinality,omitempty"`
 	// MinItems fails the rule when fewer items are selected.
 	MinItems int `json:"min_items,omitempty" yaml:"min_items,omitempty"`
+	// Registry checks the items against an OpenTelemetry Weaver
+	// semantic-convention registry.
+	Registry *RegistryRule `json:"registry,omitempty" yaml:"registry,omitempty"`
+
+	reg *semconv.Registry
+}
+
+// RegistryRule checks items against a Weaver registry: attribute types,
+// deprecated attributes, and the instrument, unit and required attributes
+// of the metrics and events of the registry.
+type RegistryRule struct {
+	// Path and Paths are registry directories or files, relative to the
+	// contract file. Empty: the registry of the proxy (contracts.registry
+	// in its config).
+	Path  string   `json:"path,omitempty" yaml:"path,omitempty"`
+	Paths []string `json:"paths,omitempty" yaml:"paths,omitempty"`
+	// Strict also reports attributes that are not in the registry and
+	// enum values that are not members.
+	Strict bool `json:"strict,omitempty" yaml:"strict,omitempty"`
+}
+
+// Options tell where registries come from.
+type Options struct {
+	// Dir is the directory of the contract file. Registry paths are
+	// relative to it. Empty: registry paths are not allowed (the API).
+	Dir string
+	// Registry is used by registry rules without a path.
+	Registry *semconv.Registry
 }
 
 // Limit is the most distinct values that a field can have. Field
@@ -84,18 +114,71 @@ const fieldSeries = "series"
 // attrGroups are the field prefixes of attribute fields.
 var attrGroups = []string{"resource.", "scope.attributes.", "attributes."}
 
-// Parse reads a contract from YAML or JSON and checks it.
-func Parse(data []byte) (*Contract, error) {
+// Parse reads a contract from YAML or JSON and checks it. Registry rules
+// need ParseWith.
+func Parse(data []byte) (*Contract, error) { return ParseWith(data, Options{}) }
+
+// ParseWith reads a contract and loads the registries of its rules.
+func ParseWith(data []byte, o Options) (*Contract, error) {
 	var c Contract
 	dec := yaml.NewDecoder(strings.NewReader(string(data)))
 	dec.KnownFields(true)
 	if err := dec.Decode(&c); err != nil {
 		return nil, fmt.Errorf("contract: %w", err)
 	}
+	if err := c.load(o); err != nil {
+		return nil, err
+	}
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
 	return &c, nil
+}
+
+// load loads the registry of each registry rule. Rules with the same
+// paths share one registry.
+func (c *Contract) load(o Options) error {
+	cache := map[string]*semconv.Registry{}
+	for i := range c.Rules {
+		r := &c.Rules[i]
+		if r.Registry == nil {
+			continue
+		}
+		paths := r.Registry.Paths
+		if r.Registry.Path != "" {
+			paths = append([]string{r.Registry.Path}, paths...)
+		}
+		if len(paths) == 0 {
+			if o.Registry == nil {
+				return fmt.Errorf("rule %q: no registry: give registry.path, or set contracts.registry in the "+
+					"config of the proxy", r.Name)
+			}
+			r.reg = o.Registry
+			continue
+		}
+		if o.Dir == "" {
+			return fmt.Errorf("rule %q: registry paths are not allowed here; set contracts.registry in the "+
+				"config of the proxy and leave registry.path empty", r.Name)
+		}
+		key := strings.Join(paths, "\x00")
+		if reg, ok := cache[key]; ok {
+			r.reg = reg
+			continue
+		}
+		full := make([]string, len(paths))
+		for j, p := range paths {
+			full[j] = p
+			if !filepath.IsAbs(p) {
+				full[j] = filepath.Join(o.Dir, p)
+			}
+		}
+		reg, err := semconv.Load(full...)
+		if err != nil {
+			return fmt.Errorf("rule %q: %w", r.Name, err)
+		}
+		cache[key], r.reg = reg, reg
+	}
+	return nil
 }
 
 // Validate checks the contract and fills in default values.
@@ -126,16 +209,27 @@ func (c *Contract) Validate() error {
 	return nil
 }
 
-func validateRule(r *Rule) error {
-	if _, err := model.ParseSignal(string(r.Signal)); err != nil {
-		return err
-	}
+// setSeverity checks the severity of the rule; empty is error.
+func setSeverity(r *Rule) error {
 	switch r.Severity {
 	case "":
 		r.Severity = SevError
 	case SevError, SevWarning:
 	default:
 		return fmt.Errorf("severity must be error or warning, not %q", r.Severity)
+	}
+	return nil
+}
+
+func validateRule(r *Rule) error {
+	if _, err := model.ParseSignal(string(r.Signal)); err != nil {
+		return err
+	}
+	if r.Registry != nil && r.reg == nil {
+		return errors.New("registry: not loaded; read the contract with ParseWith")
+	}
+	if err := setSeverity(r); err != nil {
+		return err
 	}
 	if r.MinItems < 0 {
 		return errors.New("min_items must not be negative")
