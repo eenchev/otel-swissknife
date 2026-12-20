@@ -10,6 +10,12 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
+- Filters and contracts: the new operator `json` matches a JSON object or
+  array, such as a log body `{"msg":"ok"}` or a map body. A contract rule
+  with `expect: [{field: body, op: json}]` and `severity: warning` warns
+  about logs that are not JSON (docs/contracts.md#structured-logs,
+  examples/contracts/json-logs.yaml). The UI logs contract example and the
+  demo show it.
 - Collector lint: a field schema of about 240 core and contrib components
   (Collector 0.167.0) finds unknown keys (with "did you mean"), wrong value
   types, bad durations and values out of the permitted list, at their

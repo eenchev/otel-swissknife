@@ -55,6 +55,11 @@ rules:
   - name: logs have a service
     signal: logs
     require: [resource.service.name]
+  - name: log bodies are JSON
+    signal: logs
+    severity: warning
+    expect:
+      - {field: body, op: json}
   - name: no personal data
     signal: logs
     severity: warning

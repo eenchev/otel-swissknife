@@ -1,7 +1,7 @@
 // Text for capture filters and sampling, and cleaning the sampling form.
 import type { Rule, Sampling } from "./types";
 
-const NO_VALUE_OPS = ["exists", "not_exists"];
+const NO_VALUE_OPS = ["exists", "not_exists", "json"];
 
 export function needsValue(op: string): boolean {
   return !NO_VALUE_OPS.includes(op);

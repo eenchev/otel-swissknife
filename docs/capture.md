@@ -26,7 +26,9 @@ Fields:
 - Metrics: `metric.name`, `metric.type` (gauge, sum, histogram, exp_histogram, summary), `metric.unit`, `metric.temporality`, `value` (only gauge and sum).
 - Logs: `severity`, `severity_number`, `severity_text`, `body` (as a string), `event_name`, `trace_id`, `span_id`.
 
-Operators: `eq`, `neq`, `in`, `regex`, `prefix`, `contains`, `exists`, `not_exists`, `gt`, `gte`, `lt`, `lte`.
+Operators: `eq`, `neq`, `in`, `regex`, `prefix`, `contains`, `exists`, `not_exists`, `gt`, `gte`, `lt`, `lte`, `json`.
+
+The operator `json` has no value. It matches a JSON object or array: text such as `{"msg":"ok"}`, or a map or list value. Use it for example on `body` of logs.
 
 The proxy compiles the rules one time, before the matching starts. Thus a match is a fast function call. The UI has a form for the rules. The form gets the field names from `GET /api/v1/meta/{signal}` and the attribute keys and values that the proxy saw from `GET /api/v1/stats/{signal}/attributes`.
 
