@@ -20,7 +20,14 @@ type UI struct {
 	// Empty: on a loopback listener only loopback names, on other
 	// listeners all names.
 	AllowedHosts []string `yaml:"allowed_hosts,omitempty" json:"allowed_hosts,omitempty"`
+	// ListRateLimit is the items per second above which the item list
+	// asks for a filter before it shows items live (default 50; 0 = no
+	// limit). The counters and charts always count all items.
+	ListRateLimit float64 `yaml:"list_rate_limit" json:"list_rate_limit"`
 }
+
+// DefaultListRateLimit is the default of UI.ListRateLimit.
+const DefaultListRateLimit = 50
 
 // UIAuth configures sign-in to the UI and the API: HTTP basic auth,
 // OpenID Connect, or both (browsers then use OIDC, scripts basic auth).
@@ -137,6 +144,9 @@ func (u *UI) validate() error {
 	}
 	if err := u.TLS.Validate("ui"); err != nil {
 		return err
+	}
+	if u.ListRateLimit < 0 {
+		return errors.New("ui.list_rate_limit must be 0 (no limit) or more")
 	}
 	return ValidateHosts("ui.allowed_hosts", u.AllowedHosts)
 }

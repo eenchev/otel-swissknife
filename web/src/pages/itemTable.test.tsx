@@ -1,17 +1,16 @@
 import { render } from "@testing-library/preact";
-import type { CapturedItem } from "../lib/types";
+import type { ItemRow } from "../lib/types";
 import { ItemTable } from "./itemTable";
 
-const items: CapturedItem[] = Array.from({ length: 5000 }, (_, i): CapturedItem => ({
+const items: ItemRow[] = Array.from({ length: 5000 }, (_, i): ItemRow => ({
   seq: 5000 - i,
   signal: "logs",
   captured: new Date().toISOString(),
   service: "svc",
   name: "row " + String(i),
   type: "INFO",
+  status: "ok",
   item: { body: "x" },
-  resource: {},
-  scope: {},
 }));
 
 describe("ItemTable", () => {

@@ -2,32 +2,20 @@
 import type { JSX } from "preact";
 
 import { openInComposer } from "../lib/compose";
-import type { CaptureInfo, CapturedItem } from "../lib/types";
+import type { CaptureInfo } from "../lib/types";
 
-/** toJSONL is the picked items, one JSON object per line, in list order. */
-export function toJSONL(items: CapturedItem[], picked: Set<number>): string {
-  return items
-    .filter((r) => picked.has(r.seq))
-    .map((r) => JSON.stringify(r))
-    .join("\n");
-}
-
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text + "\n"], { type: "application/x-ndjson" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
+/** exportHref is the JSON lines download of the picked items. */
+export function exportHref(capture: string, picked: Set<number>): string {
+  const seq = [...picked].sort((a, b) => b - a).join(",");
+  return `/api/v1/captures/${encodeURIComponent(capture)}/export?seq=${seq}`;
 }
 
 export function SelectionBar(props: {
   capture: CaptureInfo;
-  items: CapturedItem[];
   picked: Set<number>;
   clear: () => void;
 }): JSX.Element | null {
-  const { capture, items, picked } = props;
+  const { capture, picked } = props;
   if (picked.size === 0) {
     return null;
   }
@@ -42,7 +30,10 @@ export function SelectionBar(props: {
       </button>
       <button
         onClick={() => {
-          download(`${capture.id}-selected.jsonl`, toJSONL(items, picked));
+          const a = document.createElement("a");
+          a.href = exportHref(capture.id, picked);
+          a.download = `${capture.id}-selected.jsonl`;
+          a.click();
         }}
       >
         Export JSONL

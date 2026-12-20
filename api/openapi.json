@@ -2003,6 +2003,77 @@
         ],
         "additionalProperties": false
       },
+      "capture.Group": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "integer"
+          },
+          "rate": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "service",
+          "name",
+          "count",
+          "errors",
+          "rate"
+        ],
+        "additionalProperties": false
+      },
+      "capture.Groups": {
+        "type": "object",
+        "properties": {
+          "window": {
+            "type": "number"
+          },
+          "groups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/capture.Group"
+            }
+          },
+          "more": {
+            "type": "integer"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "rate_limit": {
+            "type": "number"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "window",
+          "groups",
+          "more",
+          "rate",
+          "rate_limit"
+        ],
+        "additionalProperties": false
+      },
       "capture.Imported": {
         "type": "object",
         "properties": {
@@ -2168,11 +2239,28 @@
           },
           "total": {
             "type": "integer"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "rate_limit": {
+            "type": "number"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "items",
-          "total"
+          "total",
+          "rate",
+          "rate_limit"
         ],
         "additionalProperties": false
       },
@@ -2341,6 +2429,102 @@
           "resource",
           "scope",
           "item"
+        ],
+        "additionalProperties": false
+      },
+      "capture.Row": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "captured": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "error": {
+            "type": "boolean"
+          },
+          "trace_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "item": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "seq",
+          "captured",
+          "signal",
+          "service",
+          "name",
+          "type",
+          "error",
+          "status",
+          "item"
+        ],
+        "additionalProperties": false
+      },
+      "capture.RowPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/capture.Row"
+            }
+          },
+          "next_before": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "rate_limit": {
+            "type": "number"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "rate",
+          "rate_limit"
         ],
         "additionalProperties": false
       },
@@ -7407,6 +7591,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "seq",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7427,7 +7618,104 @@
             "description": "A wrong request, no access, or not found"
           }
         },
-        "summary": "Download the items of a capture as JSON lines"
+        "summary": "Download the items of a capture (or only ?seq=9,7,3) as JSON lines"
+      }
+    },
+    "/api/v1/captures/{id}/groups": {
+      "get": {
+        "operationId": "getCapturesIdGroups",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trace_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "service",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "errors",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/capture.Groups"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Count the recent items by service and name"
       }
     },
     "/api/v1/captures/{id}/items": {
@@ -7458,28 +7746,7 @@
           },
           {
             "in": "query",
-            "name": "q",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "trace_id",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "errors",
+            "name": "after",
             "schema": {
               "type": "string"
             }
@@ -7494,6 +7761,48 @@
           {
             "in": "query",
             "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trace_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "service",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "errors",
             "schema": {
               "type": "string"
             }
@@ -7531,7 +7840,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Find captured items, newest first"
+        "summary": "Find captured items, newest first, with the rate of the feed"
       }
     },
     "/api/v1/captures/{id}/items/{seq}": {
@@ -7595,6 +7904,221 @@
           }
         },
         "summary": "Get one captured item with its request"
+      }
+    },
+    "/api/v1/captures/{id}/rows": {
+      "get": {
+        "operationId": "getCapturesIdRows",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trace_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "service",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "errors",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/capture.RowPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Find captured items as short rows (the item list's columns), newest first"
+      }
+    },
+    "/api/v1/captures/{id}/stream": {
+      "get": {
+        "operationId": "getCapturesIdStream",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trace_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "service",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "errors",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          }
+        },
+        "summary": "Follow the captured items live as server-sent events of rows (see docs/item-feed.md)"
       }
     },
     "/api/v1/captures/{id}/{action}": {

@@ -38,6 +38,12 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 - The demo moves to <https://otel-swissknife.interesting.services>. The
   next demo deploy removes the old domain `otel-swissknife.evgeni.dev`.
+- Text search over captured items is about 50 times faster: each item
+  keeps its search text. Finding an item by seq is a binary search, and
+  a search no longer holds up new items.
+- The UI shares one request between parts of a page that poll the same
+  path, and polls a slow endpoint less often.
+
 - Overview, **Data flow**: the signal, role and value lists are one
   joined control. The flows change only when you pick a value. Each
   signal badge has its own colour dot; green is for status only.
@@ -98,6 +104,19 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `resend` and `load` no longer open their new place.
 
 ### New
+
+- Item list at high rates ([docs/item-feed.md](docs/item-feed.md)): the
+  list gets short rows on a live stream (server-sent events), with a poll
+  as fallback, and loads the full item only when you open it. Above
+  `ui.list_rate_limit` (default 50 items/s) the list shows the largest
+  groups of the last minute (click one to filter) and an optional
+  snapshot. The counters and charts still count every item. New filters:
+  service and name, shown as chips.
+- API: `GET /captures/{id}/rows`, `/groups` and `/stream`; `after`,
+  `service` and `name` on the item lists; `rate`, `rate_limit` and
+  `notes` in the answers; `export?seq=` for some items. MCP:
+  `get_capture_rows` and `get_capture_groups`. Self-metric
+  `otel_swissknife_capture_feed_rate` with a dashboard panel.
 
 - Chart: `jaeger.enabled` opens the Jaeger agent UDP receivers (6831
   compact, 6832 binary) on the pod and the Service, and writes their listen

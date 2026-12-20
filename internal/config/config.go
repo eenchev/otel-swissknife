@@ -208,7 +208,7 @@ func Default() *Config {
 			HTTP: Listener{Listen: "0.0.0.0:4318"},
 		},
 		// Localhost by default: captured data can contain secrets.
-		UI:           UI{Listen: "127.0.0.1:8080"},
+		UI:           UI{Listen: "127.0.0.1:8080", ListRateLimit: DefaultListRateLimit},
 		ResponseMode: ModePrimary,
 	}
 }

@@ -72,6 +72,8 @@ type Server struct {
 	// endpoints and raw are the routes, for the OpenAPI document.
 	endpoints []namedEndpoint
 	raw       []rawRoute
+	// streams are the open item streams.
+	streams streams
 }
 
 type namedEndpoint struct {
@@ -115,15 +117,17 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc(r.pattern, fn)
 	}
 	raw(rawRoute{
-		"GET /api/v1/captures/{id}/export", "Download the items of a capture as JSON lines", "application/x-ndjson", nil,
-	},
-		s.exportCapture)
+		"GET /api/v1/captures/{id}/export", "Download the items of a capture (or only ?seq=9,7,3) as JSON lines",
+		"application/x-ndjson",
+		[]string{"seq"},
+	}, s.exportCapture)
 	raw(rawRoute{
 		"GET /api/v1/config", "Get the live config as YAML, with secrets redacted", "application/yaml",
 		[]string{"download"},
 	}, s.exportConfig)
 	raw(rawRoute{"GET /api/v1/openapi.json", "Get this OpenAPI document", mimeJSON, nil}, s.openAPI)
 	s.bundleRaw(raw)
+	s.streamRaw(raw)
 	s.configFileRaw(raw)
 	s.extraRoutes(raw)
 	s.healthRoutes(raw)

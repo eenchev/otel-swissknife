@@ -4,10 +4,20 @@ import { message } from "./api";
 
 type Poll<T> = [data: T | null, error: string | null, reload: () => void];
 
+/** SLOW_FACTOR spaces the polls of a slow call: the next waits 3× its time. */
+const SLOW_FACTOR = 3;
+const MAX_WAIT = 30_000;
+
+/** pollWait is the wait before the next poll: `ms`, or longer after a slow call. */
+export function pollWait(ms: number, took: number): number {
+  return Math.min(Math.max(ms, took * SLOW_FACTOR), Math.max(ms, MAX_WAIT));
+}
+
 /**
  * usePoll calls fn now and then again `ms` after each answer, while
- * `active`; deps restart it. Calls never overlap. While the tab is hidden,
- * it waits, and it calls fn as soon as the tab shows again.
+ * `active`; deps restart it. Calls never overlap, and a slow call makes
+ * the next one wait longer (pollWait). While the tab is hidden, it waits,
+ * and it calls fn as soon as the tab shows again.
  */
 export function usePoll<T>(
   fn: () => Promise<T>,
@@ -47,9 +57,10 @@ export function usePoll<T>(
     let timer: ReturnType<typeof setTimeout> | undefined;
     let waiting = false; // hidden tab: the next call waits for it to show
     const call = (): void => {
+      const start = Date.now();
       void load().then(() => {
         if (active && alive) {
-          timer = setTimeout(next, ms);
+          timer = setTimeout(next, pollWait(ms, Date.now() - start));
         }
       });
     };

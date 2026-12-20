@@ -165,6 +165,7 @@ Most features need only keys in `config`. Some features also need files or ports
   ```
 
   On other clusters, copy the binary into an `emptyDir` volume with an init container (`initContainers`).
+- **Busy pipelines**: Above `config.ui.list_rate_limit` items per second (default 50), the item list asks for a filter and shows the largest groups. The counters still count every item. A stream of the item list is one long HTTP request: if an Ingress is in front of the UI, let it keep connections open and not buffer `text/event-stream` answers. Otherwise, the UI polls ([docs/item-feed.md](../../docs/item-feed.md)).
 - **Config changes in the UI**: The ConfigMap is read-only, thus **Save** is not available. Use **Download (secrets redacted)** and put the changes in your values ([docs/configuration.md](../../docs/configuration.md)). To reload a changed ConfigMap without a restart, turn on `config.config.reload` and call the endpoint after the kubelet updates the file ([docs/config-reload.md](../../docs/config-reload.md)).
 
 ## MCP server sidecar

@@ -243,11 +243,52 @@ export interface CapturedItem {
   request?: RequestInfo;
 }
 
-export interface ItemPage {
+/** Feed is how fast the items of a query come in (capture.Feed). */
+export interface Feed {
+  rate: number;
+  rate_limit: number;
+  notes?: string[] | null;
+}
+
+export interface ItemPage extends Feed {
   items: CapturedItem[];
   total: number;
   next_before?: number;
 }
+
+/** ItemRow is the short form of an item for the list (capture.Row). */
+export interface ItemRow {
+  seq: number;
+  signal: Signal;
+  captured: string;
+  service?: string;
+  name: string;
+  type: string;
+  error?: boolean;
+  trace_id?: string;
+  status: string;
+  item: Attrs;
+}
+
+export interface RowPage extends Feed {
+  items: ItemRow[] | null;
+  total: number;
+  next_before?: number;
+}
+
+/** StreamMsg is one event of the item stream (api.streamMsg). */
+export interface StreamMsg extends Feed {
+  reset: boolean;
+  items: ItemRow[] | null;
+  skipped?: boolean;
+  next_before?: number;
+  updates?: { seq: number; status: string }[] | null;
+  total: number;
+  fast: boolean;
+}
+
+export type ItemGroup = Schemas["capture.Group"];
+export type ItemGroups = Schemas["capture.Groups"];
 
 export interface Meta {
   fields: string[];

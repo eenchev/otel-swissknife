@@ -2089,8 +2089,53 @@
           "id": 72,
           "gridPos": {
             "h": 8,
-            "w": 24,
+            "w": 12,
             "x": 0,
+            "y": 126
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Feed rate",
+          "description": "Items per second that each capture kept in the last 10 s. Above ui.list_rate_limit (default 50), the item list asks for a filter before it lists items live. The counters still count all items.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (capture, signal) (otel_swissknife_capture_feed_rate{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{capture}} ({{signal}})"
+            }
+          ],
+          "id": 73,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
             "y": 126
           }
         }

@@ -18,6 +18,7 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
 	"github.com/eenchev/otel-swissknife/internal/arrow"
+	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
@@ -163,20 +164,38 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	out = append(out, destHistograms(dests)...)
 	out = append(out, runtimeFamilies()...)
 
+	out = append(out, captureFamilies(p)...)
+	fam("otel_swissknife_inspection_dropped_total", true,
+		"Requests forwarded but not inspected because the inspection queue was full.").add(float64(p.InspectionDropped()))
+	return out
+}
+
+// captureFamilies count the matched and held items of each capture, its
+// feed rate, and the saves to the capture store.
+func captureFamilies(p *pipeline.Pipeline) []*Family {
+	var out []*Family
+	newFam := func(name string, counter bool, help string) *Family {
+		f := &Family{Name: name, Counter: counter, Help: help}
+		out = append(out, f)
+		return f
+	}
 	caps := p.Captures.List("")
-	matched := fam("otel_swissknife_capture_matched_total", true, "Items that matched a capture's filter.")
-	buffered := fam("otel_swissknife_capture_buffered_items", false, "Items currently held by a capture.")
+	matched := newFam("otel_swissknife_capture_matched_total", true, "Items that matched a capture's filter.")
+	buffered := newFam("otel_swissknife_capture_buffered_items", false, "Items currently held by a capture.")
+	rate := newFam("otel_swissknife_capture_feed_rate", false,
+		"Items per second that a capture kept in the last 10 s (the item list asks for a filter above ui.list_rate_limit).")
 	for _, c := range caps {
 		matched.add(float64(c.Matched), "capture", c.ID, "signal", string(c.Signal))
 		buffered.add(float64(c.Buffered), "capture", c.ID, "signal", string(c.Signal))
+		if s, err := p.Captures.Session(c.ID); err == nil {
+			rate.add(s.Rate(capture.Query{}), "capture", c.ID, "signal", string(c.Signal))
+		}
 	}
 	ok, failed := p.Captures.SaveCounts()
-	saves := fam("otel_swissknife_capture_store_saves_total", true,
+	saves := newFam("otel_swissknife_capture_store_saves_total", true,
 		"Saves of a capture with persist: true to the capture store, by result (ok or error).")
 	saves.add(float64(ok), "result", "ok")
 	saves.add(float64(failed), "result", "error")
-	fam("otel_swissknife_inspection_dropped_total", true,
-		"Requests forwarded but not inspected because the inspection queue was full.").add(float64(p.InspectionDropped()))
 	return out
 }
 

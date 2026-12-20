@@ -134,8 +134,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the items of a capture as JSON lines */
+        /** Download the items of a capture (or only ?seq=9,7,3) as JSON lines */
         get: operations["getCapturesIdExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/captures/{id}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count the recent items by service and name */
+        get: operations["getCapturesIdGroups"];
         put?: never;
         post?: never;
         delete?: never;
@@ -151,7 +168,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Find captured items, newest first */
+        /** Find captured items, newest first, with the rate of the feed */
         get: operations["getCapturesIdItems"];
         put?: never;
         post?: never;
@@ -170,6 +187,40 @@ export interface paths {
         };
         /** Get one captured item with its request */
         get: operations["getCapturesIdItemsSeq"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/captures/{id}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find captured items as short rows (the item list's columns), newest first */
+        get: operations["getCapturesIdRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/captures/{id}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Follow the captured items live as server-sent events of rows (see docs/item-feed.md) */
+        get: operations["getCapturesIdStream"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1841,6 +1892,21 @@ export interface components {
             self: number;
             total: number;
         };
+        "capture.Group": {
+            service: string;
+            name: string;
+            count: number;
+            errors: number;
+            rate: number;
+        };
+        "capture.Groups": {
+            window: number;
+            groups: null | components["schemas"]["capture.Group"][];
+            more: number;
+            rate: number;
+            rate_limit: number;
+            notes?: null | string[];
+        };
         "capture.Imported": {
             /** Format: date-time */
             bundled: string;
@@ -1877,6 +1943,9 @@ export interface components {
             items: null | (components["schemas"]["capture.Record"] | null)[];
             next_before?: number;
             total: number;
+            rate: number;
+            rate_limit: number;
+            notes?: null | string[];
         };
         "capture.ProfileFlame": {
             capture: string;
@@ -1914,6 +1983,29 @@ export interface components {
                 [key: string]: unknown;
             };
             request?: components["schemas"]["flow.Request"] | null;
+        };
+        "capture.Row": {
+            seq: number;
+            /** Format: date-time */
+            captured: string;
+            signal: string;
+            service: string;
+            name: string;
+            type: string;
+            error: boolean;
+            trace_id?: string;
+            status: string;
+            item: null | {
+                [key: string]: unknown;
+            };
+        };
+        "capture.RowPage": {
+            items: null | components["schemas"]["capture.Row"][];
+            next_before?: number;
+            total: number;
+            rate: number;
+            rate_limit: number;
+            notes?: null | string[];
         };
         "capture.Rule": {
             field: string;
@@ -3390,7 +3482,9 @@ export interface operations {
     };
     getCapturesIdExport: {
         parameters: {
-            query?: never;
+            query?: {
+                seq?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -3419,17 +3513,68 @@ export interface operations {
             };
         };
     };
+    getCapturesIdGroups: {
+        parameters: {
+            query?: {
+                limit?: string;
+                q?: string;
+                trace_id?: string;
+                service?: string;
+                name?: string;
+                status?: string;
+                errors?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["capture.Groups"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getCapturesIdItems: {
         parameters: {
             query?: {
                 limit?: string;
                 before?: string;
-                q?: string;
-                trace_id?: string;
-                status?: string;
-                errors?: string;
+                after?: string;
                 from?: string;
                 to?: string;
+                q?: string;
+                trace_id?: string;
+                service?: string;
+                name?: string;
+                status?: string;
+                errors?: string;
             };
             header?: never;
             path: {
@@ -3500,6 +3645,98 @@ export interface operations {
             };
             /** @description An error of the proxy or of a backend */
             "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCapturesIdRows: {
+        parameters: {
+            query?: {
+                limit?: string;
+                before?: string;
+                after?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                trace_id?: string;
+                service?: string;
+                name?: string;
+                status?: string;
+                errors?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["capture.RowPage"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCapturesIdStream: {
+        parameters: {
+            query?: {
+                limit?: string;
+                from?: string;
+                q?: string;
+                trace_id?: string;
+                service?: string;
+                name?: string;
+                status?: string;
+                errors?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
@@ -22,8 +23,13 @@ func (s *Server) captureRoutes(h route) {
 	h("POST /api/v1/captures/{id}/{action}",
 		do("Pause, resume or clear a capture (action: pause, resume, clear)", s.captureAction))
 	h("GET /api/v1/captures/{id}/items",
-		do("Find captured items, newest first", s.items).
-			withQuery("limit", "before", "q", "trace_id", "status", "errors", "from", "to"))
+		do("Find captured items, newest first, with the rate of the feed", s.items).withQuery(itemParams...))
+	h("GET /api/v1/captures/{id}/rows",
+		do("Find captured items as short rows (the item list's columns), newest first", s.rows).
+			withQuery(itemParams...))
+	h("GET /api/v1/captures/{id}/groups",
+		do("Count the recent items by service and name", s.groups).
+			withQuery(groupParams...))
 	h("GET /api/v1/captures/{id}/items/{seq}", do("Get one captured item with its request", s.item))
 	h("GET /api/v1/storage", do("Show what the capture store holds and each stored capture", s.storageStats))
 	h("GET /api/v1/traces/{traceId}", do("Get the items of a trace from the live tails and all captures", s.traceAll))
@@ -113,33 +119,6 @@ func (s *Server) captureAction(r *http.Request) (capture.Info, error) {
 	return sess.Info(), nil
 }
 
-func (s *Server) items(r *http.Request) (capture.Page, error) {
-	sess, err := s.session(r)
-	if err != nil {
-		return capture.Page{}, err
-	}
-	q := r.URL.Query()
-	from, err := timeParam(q.Get("from"))
-	if err != nil {
-		return capture.Page{}, badRequest(fmt.Errorf("from: %w", err))
-	}
-	to, err := timeParam(q.Get("to"))
-	if err != nil {
-		return capture.Page{}, badRequest(fmt.Errorf("to: %w", err))
-	}
-	before, _ := strconv.ParseUint(q.Get("before"), 10, 64)
-	return sess.Find(capture.Query{
-		Before:  before,
-		Limit:   intParam(r, "limit", 100),
-		Text:    q.Get("q"),
-		TraceID: q.Get("trace_id"),
-		Status:  q.Get("status"),
-		Errors:  q.Get("errors") == "1" || q.Get("errors") == "true",
-		From:    from,
-		To:      to,
-	}), nil
-}
-
 // timeParam parses an RFC 3339 time; an empty value is the zero time.
 func timeParam(v string) (time.Time, error) {
 	if v == "" {
@@ -183,6 +162,21 @@ func (s *Server) exportCapture(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="capture-%s.jsonl"`, info.ID))
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
+	if v := r.URL.Query().Get("seq"); v != "" {
+		// Only the picked items (?seq=9,7,3), in the given order.
+		for part := range strings.SplitSeq(v, ",") {
+			seq, err := strconv.ParseUint(strings.TrimSpace(part), 10, 64)
+			if err != nil {
+				continue
+			}
+			if rec := sess.Get(seq); rec != nil {
+				if err := enc.Encode(rec); err != nil {
+					return
+				}
+			}
+		}
+		return
+	}
 	page := sess.Find(capture.Query{Limit: 1000})
 	for {
 		for _, rec := range page.Items {

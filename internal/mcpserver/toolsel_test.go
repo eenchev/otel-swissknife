@@ -115,8 +115,8 @@ func TestServerChosenTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Tools) != len(s.Tools()) || len(res.Tools) != 10 {
-		t.Errorf("tools: %d, want 10", len(res.Tools))
+	if len(res.Tools) != len(s.Tools()) || len(res.Tools) != 12 {
+		t.Errorf("tools: %d, want 12", len(res.Tools))
 	}
 	if !strings.Contains(cs.InitializeResult().Instructions, "read-only") {
 		t.Error("instructions do not say read-only")
