@@ -62,6 +62,10 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   recommended attributes. The registry loader reads span groups, span
   types and span refinements, and the local dependencies of
   `manifest.yaml` (or `registry_manifest.yaml`) with their `imports`.
+  With `-registry-download`, the CLI also downloads remote registries:
+  archives and GitHub repositories, such as
+  `https://github.com/open-telemetry/semantic-conventions@v1.46.0[model]`.
+  CI loads the latest semantic-conventions release (`make semconv-latest`).
 - Contracts: `include:` adds the rules of shared rule packs (contract
   files only). `contract check` now reads OTLP protobuf files, also
   length-prefixed and zstd files of the Collector file exporter (set

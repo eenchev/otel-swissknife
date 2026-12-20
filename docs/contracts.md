@@ -159,10 +159,32 @@ The `span.` prefix of a span group is optional. The rule also reads `extends` of
 
 A registry directory can have a manifest: `manifest.yaml`, or `registry_manifest.yaml` of older Weaver versions. The rule loads each dependency in `dependencies` before the registry. The registry wins when both define the same item. A dependency can have dependencies too, to a maximum of 10 levels.
 
-- `registry_path` of a dependency must be a local directory. It is relative to the manifest, or to the working directory as in Weaver.
-- A remote `registry_path` (an `https://` URL) is not supported. Download the registry, and set `registry_path` to its directory.
+- A local `registry_path` is relative to the manifest, or to the working directory as in Weaver.
+- A remote `registry_path`, or a dependency with only an archive `schema_url`, needs `-registry-download`. See [Remote registries](#remote-registries).
 - The attributes and attribute groups of a dependency are always available to references.
 - The metrics, events and spans of a dependency apply only when `imports` names them, as in Weaver. `imports` takes wildcards such as `http.server.*`.
+
+### Remote registries
+
+With the `-registry-download` flag, `contract check` and `contract run` download remote registries. A remote registry is a Weaver reference in `path`, `paths` or `registry_path`:
+
+| Reference | Download |
+|---|---|
+| `https://host/registry.tar.gz[model]`, `.zip` | The archive. `[model]` is the folder in the archive. |
+| `https://github.com/open-telemetry/semantic-conventions@v1.46.0[model]` | The archive of the GitHub repository at the tag, branch or commit after `@`. Without `@`, the default branch. |
+
+```bash
+otel-swissknife contract check -registry-download -contract semconv.yaml fixtures/*.json
+```
+
+```yaml
+    registry:
+      path: https://github.com/open-telemetry/semantic-conventions@v1.46.0[model]
+```
+
+The command keeps only the YAML files of a download, in a temporary directory, and removes them after the load. A download can have a maximum of 128 MiB, and its YAML files a maximum of 512 MiB. Other Git servers are not supported: clone the registry, and give its local directory. Without the flag, the command does not connect to a network, and a remote registry is an error. The proxy does not download registries.
+
+CI checks the loader against the model of the latest semantic-conventions release (`make semconv-latest`).
 
 ### Registry of the proxy
 
@@ -208,6 +230,6 @@ The answer is the result of the contract. The MCP tool `check_contract` does the
 - A cardinality limit counts a maximum of 100,000 values. A larger count shows as "100000 or more".
 - An input file can have a maximum of 256 MiB.
 - Only a contract file can use `include`.
-- A registry can have a maximum of 5,000 files. The rule does not read remote registries.
+- A registry can have a maximum of 5,000 files. Only the CLI downloads remote registries, with `-registry-download`.
 - A span definition applies only to the spans that a rule selects. The rule does not find the definition from the span name.
 - The rule does not check span links, entity associations, or the refinements of metrics and events.
