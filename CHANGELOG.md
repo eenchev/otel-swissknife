@@ -21,6 +21,10 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   The API `POST /api/v1/contracts/check` and the MCP tool `check_contract`
   check a capture of the proxy. See docs/contracts.md and
   examples/contracts.
+- New OTLP conformance suite. CI tests each receiver transport, payload
+  form, compression and signal, the refused requests, partial success and
+  retries. It also sends data through real Collectors of several versions.
+  The support matrix is in [docs/conformance.md](docs/conformance.md).
 - New: check a Collector config for one Collector release. On the
   Collector page, select a distribution (otelcol, otelcol-contrib,
   otelcol-k8s or otelcol-otlp) and a version in "Check for". The lint

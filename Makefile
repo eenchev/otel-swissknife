@@ -17,7 +17,9 @@ VERSION ?= $(shell git describe --tags --match 'v*' --always --dirty 2>/dev/null
 REVISION ?= $(shell git rev-parse HEAD 2>/dev/null)
 LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
-.PHONY: build run test bench openapi catalog cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
+OTELCOL_VERSION ?= $(shell awk '!/^\#/ && NF { print $$1; exit }' tools/otelcol-versions.txt)
+
+.PHONY: build run test bench conformance openapi catalog cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(APP) $(PKG)
@@ -31,6 +33,13 @@ bench:
 
 test:
 	go test ./...
+
+# The OTLP conformance suite (docs/conformance.md), also against a real
+# Collector of OTELCOL_VERSION (default: the newest in
+# tools/otelcol-versions.txt).
+conformance:
+	sh tools/get-otelcol.sh $(OTELCOL_VERSION)
+	OSK_OTELCOL=$(CURDIR)/bin/otelcol-$(OTELCOL_VERSION)/otelcol go test -count=1 -run 'TestConformance' -v ./internal/e2e
 
 # Writes api/openapi.json from the API routes. A test fails when the file
 # is out of date.
