@@ -29,7 +29,32 @@ The editor colors the YAML, and **Format** formats it; see [Code editors](code-e
 | The `include`/`exclude` syntax of the `filter` processor (deprecated: use OTTL conditions) | warning |
 | `$VAR` (not expanded: use `${env:VAR}`) | warning |
 
-The linter knows the configuration of only some components. It does not report unknown component types, because the Collector has many components in contrib and custom builds.
+The linter does not report unknown component types, because the Collector has many components in contrib and custom builds.
+
+## Field schema
+
+The linter also checks the keys and values of each component config against the field schema of the newest Collector release (now 0.167.0). The schema has about 240 components of core and contrib. These findings are warnings, and their message ends with `(Collector 0.167.0)`:
+
+| Finding | Example |
+|---|---|
+| Unknown key, with the nearest known key | `otlp: protocols: unknown key "htttp": did you mean "http"?` |
+| Wrong type: the Collector does not change a string to a number or a boolean, or a number to a string | `include_metadata: "true"`, `endpoint: 4317` |
+| A mapping or a list in the wrong place | `tls: [a]` |
+| A duration that does not parse | `timeout: soon` |
+| A value that is not in the list of permitted values | |
+
+Values with `${...}` references are not checked, because their type is known only after expansion. A key path such as `traces::datasource` is the key `datasource` in `traces`.
+
+The schema comes from the `config.schema.yaml` files that the Collector build tool (mdatagen) writes next to each component. The proxy does not build or import the Collector. Some parts of the schema are not complete, so the check is careful:
+
+- A component without a schema file is not checked.
+- If the Go code of a package reads its config itself (an `Unmarshal` method), other keys and other shapes are permitted there.
+- The metric and resource attribute settings (`metrics:`, `resource_attributes:`) permit other keys.
+- A value of a custom Go type is not checked, except durations.
+
+An older Collector can have other keys. To check for one release, use **Check for** ([Collector compatibility](collector-compatibility.md)) or `otelcol validate` (below).
+
+To update the schema for a new Collector release, add the release to `tools/otelcol-versions.txt` and run `make schema`. The command clones the core and contrib sources of that release into `bin/schema` with `git`, and writes `internal/lint/catalog/schema/schema.json`. Then run `go test ./internal/lint/`.
 
 To check the config for one Collector release, select a distribution and a version in **Check for**. The linter then also finds components that the release does not have, their stability, and options that the release does not accept. See [Collector compatibility](collector-compatibility.md).
 

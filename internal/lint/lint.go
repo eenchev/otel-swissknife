@@ -59,6 +59,7 @@ func Lint(src string) []Diagnostic {
 		return l.out
 	}
 	l.check(root)
+	l.fieldSchema(root)
 	sortDiags(l.out)
 	return l.out
 }
