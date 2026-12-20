@@ -1,0 +1,6 @@
+# Collector (core distribution, linux_amd64) versions of the conformance job
+# in .github/workflows/ci.yml, with the SHA-256 of each release archive.
+# Format: version sha256. Keep the newest release and some older ones.
+0.167.0 e8a6ff7207221f7db70772c3eb9fdacee8d90153c8809fb34cfc2bf3037b02b2
+0.162.0 f99929987a915d3c6b2c9b15bc4938c5cea903a37a3f49e478024a0fa0772339
+0.157.0 2937cf24892af55b143c072fddece17862239cf78280620029276493eb81beae
