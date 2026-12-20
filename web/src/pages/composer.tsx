@@ -1,5 +1,6 @@
 // Compose a custom OTLP request, or edit captured data, and send it.
 import { prettyJSON } from "../lib/codeFormat";
+import { askConfirm, askText } from "../components/dialog";
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
@@ -148,8 +149,8 @@ function EditorCard(props: {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- first render only
   }, []);
-  const saveDraft = (): void => {
-    const name = prompt("Draft name");
+  const saveDraft = async (): Promise<void> => {
+    const name = await askText({ title: "Save draft", label: "Draft name", ok: "Save" });
     if (name) {
       const d = { ...drafts, [name]: { signal: ed.signal, otlp: ed.text } };
       localStorage.setItem("osk-drafts", JSON.stringify(d));
@@ -186,7 +187,12 @@ function EditorCard(props: {
           setEd({ ...ed, text });
         }}
         actions={
-          <button class="ghost" onClick={saveDraft}>
+          <button
+            class="ghost"
+            onClick={() => {
+              void saveDraft();
+            }}
+          >
             Save draft
           </button>
         }
@@ -243,7 +249,13 @@ function useSend(live: boolean, ed: Editor, opts: SendOptions) {
   const send = async (): Promise<void> => {
     setError(null);
     const times = opts.repeat > 1 ? String(opts.repeat) + " times " : "";
-    if (!confirm(`Send this ${ed.signal} request ${times}to ${targetText(opts)}?`)) {
+    if (
+      !(await askConfirm({
+        title: "Send the request?",
+        text: `Send this ${ed.signal} request ${times}to ${targetText(opts)}.`,
+        ok: "Send",
+      }))
+    ) {
       return;
     }
     setBusy(true);

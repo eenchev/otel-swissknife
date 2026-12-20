@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { DialogHost } from "./components/dialog";
 import { Palette } from "./components/palette";
 import { Sidebar, SignalChips, pageTitle } from "./components/sidebar";
 import { SignedIn } from "./components/signedIn";
@@ -223,6 +224,7 @@ export function App(): JSX.Element {
             setLive((l) => !l);
           }}
         />
+        <DialogHost />
       </div>
     </div>
   );

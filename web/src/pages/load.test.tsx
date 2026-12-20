@@ -3,6 +3,16 @@ import { fireEvent, render, screen } from "@testing-library/preact";
 import type { LoadStatus } from "../lib/loadTypes";
 import { LoadCard, defaultLoad, loadText } from "./load";
 
+const dialog = vi.hoisted(() => ({ yes: true, asked: [] as string[] }));
+vi.mock("../components/dialog", () => ({
+  askConfirm: (o: { title: string }) => {
+    dialog.asked.push(o.title);
+    return Promise.resolve(dialog.yes);
+  },
+  askText: () => Promise.resolve(null),
+  tell: () => Promise.resolve(),
+}));
+
 const run: LoadStatus = {
   id: "1",
   spec: { signal: "traces", route: "direct", target: { destination: "b" }, rate: 50 },
@@ -27,7 +37,7 @@ describe("LoadCard", () => {
 
   it("starts and stops a load run", async () => {
     const posts: { url: string; body: string }[] = [];
-    vi.stubGlobal("confirm", () => true);
+    dialog.yes = true;
     vi.stubGlobal(
       "fetch",
       vi.fn((url: string, init?: RequestInit) => {
@@ -43,6 +53,9 @@ describe("LoadCard", () => {
     expect(screen.getByText(/49.5\/s actual/)).toBeTruthy();
     fireEvent.input(screen.getByLabelText("Rate"), { target: { value: "250" } });
     fireEvent.click(screen.getByText("Start load"));
+    await vi.waitFor(() => {
+      expect(posts.length).toBe(1);
+    });
     fireEvent.click(screen.getByText("Stop"));
     await vi.waitFor(() => {
       expect(posts.length).toBe(2);

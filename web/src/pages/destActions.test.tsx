@@ -3,6 +3,16 @@ import { fireEvent, render, screen } from "@testing-library/preact";
 import type { DestStatus } from "../lib/types";
 import { Actions } from "./destinations";
 
+const dialog = vi.hoisted(() => ({ yes: true, asked: [] as string[] }));
+vi.mock("../components/dialog", () => ({
+  askConfirm: (o: { title: string }) => {
+    dialog.asked.push(o.title);
+    return Promise.resolve(dialog.yes);
+  },
+  askText: () => Promise.resolve(null),
+  tell: () => Promise.resolve(),
+}));
+
 function dest(batch: boolean): DestStatus {
   return { config: { name: "vendor", batch: { enabled: batch } } } as unknown as DestStatus;
 }
@@ -28,16 +38,18 @@ describe("destination row actions", () => {
     expect(onTest).toHaveBeenCalled();
   });
 
-  it("hides Batches without batching and asks before Remove", () => {
+  it("hides Batches without batching and asks before Remove", async () => {
     const run = vi.fn();
-    const ask = vi.spyOn(window, "confirm").mockReturnValue(true);
+    dialog.yes = true;
     render(
       <Actions d={dest(false)} run={run} onEdit={vi.fn()} onTest={vi.fn()} onBatches={vi.fn()} />,
     );
     fireEvent.click(screen.getByLabelText("More actions"));
     expect(screen.queryByText("Batches")).toBeNull();
     fireEvent.click(screen.getByText("Remove"));
-    expect(ask).toHaveBeenCalledWith("Remove destination vendor?");
-    expect(run).toHaveBeenCalled();
+    expect(dialog.asked).toContain("Remove destination vendor?");
+    await vi.waitFor(() => {
+      expect(run).toHaveBeenCalled();
+    });
   });
 });

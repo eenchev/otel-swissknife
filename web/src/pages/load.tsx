@@ -1,6 +1,7 @@
 // Load generator: send the composed request again and again, at a rate,
 // with workers, for a duration or a number of requests.
 import type { JSX } from "preact";
+import { askConfirm } from "../components/dialog";
 import { useState } from "preact/hooks";
 
 import { Check, ErrorBanner, NumberField, Pill } from "../components/ui";
@@ -125,7 +126,13 @@ export function LoadCard({
   const [err, setErr] = useState<string | null>(null);
   const [runs, , reload] = usePoll(() => api<{ loads: LoadStatus[] }>("/loads"), [], 1000, live);
   const start = async (): Promise<void> => {
-    if (!confirm(`Send ${loadText(l)} to ${target}?`)) {
+    if (
+      !(await askConfirm({
+        title: "Start the load?",
+        text: `Send ${loadText(l)} to ${target}.`,
+        ok: "Start load",
+      }))
+    ) {
       return;
     }
     try {

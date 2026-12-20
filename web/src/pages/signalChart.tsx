@@ -3,6 +3,7 @@
 // bytes (Breakdown), span duration (Span metrics) or samples (Flame graph).
 // Each has event marks and the key numbers of its view next to it.
 import type { JSX } from "preact";
+import { askConfirm } from "../components/dialog";
 import { useState } from "preact/hooks";
 
 import { TimeChart, type Overlay } from "../components/chart";
@@ -343,7 +344,14 @@ function Legend(props: { line: string; overlays: Overlay[] }): JSX.Element {
 function useReset(signal: Signal): [string, () => Promise<void>] {
   const [err, setErr] = useState("");
   const reset = async (): Promise<void> => {
-    if (!confirm("Reset all counters for " + signal + "?")) {
+    if (
+      !(await askConfirm({
+        title: `Reset the ${signal} counters?`,
+        text: "All counters and the rate history of this signal go back to zero.",
+        ok: "Reset",
+        danger: true,
+      }))
+    ) {
       return;
     }
     try {

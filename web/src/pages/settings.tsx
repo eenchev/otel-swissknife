@@ -1,5 +1,6 @@
 // Receivers and saving the live config back to the config file.
 import type { JSX } from "preact";
+import { askConfirm } from "../components/dialog";
 import { useState } from "preact/hooks";
 
 import { Help, More } from "../components/popover";
@@ -251,13 +252,16 @@ function FileButtons(props: ButtonsProps): JSX.Element {
               label: "Discard (reload from file)",
               danger: true,
               onClick: () => {
-                if (
-                  confirm(
-                    "Discard the UI changes and reload receivers and destinations from the file?",
-                  )
-                ) {
-                  discard();
-                }
+                void askConfirm({
+                  title: "Discard the UI changes?",
+                  text: "Receivers and destinations load again from the file.",
+                  ok: "Discard",
+                  danger: true,
+                }).then((yes) => {
+                  if (yes) {
+                    discard();
+                  }
+                });
               },
             },
           {

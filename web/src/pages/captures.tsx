@@ -1,5 +1,6 @@
 // Capture sessions of one signal: pick one, manage it, browse its items.
 import type { JSX } from "preact";
+import { askConfirm } from "../components/dialog";
 import { useEffect, useState } from "preact/hooks";
 
 import { Help, More } from "../components/popover";
@@ -54,7 +55,14 @@ function CaptureBar(p: BarProps): JSX.Element {
     void api(`/captures/${cur.id}/${action}`, { method: "POST" }).then(p.reload);
   };
   const remove = async (): Promise<void> => {
-    if (confirm("Delete capture " + cur.name + "?")) {
+    if (
+      await askConfirm({
+        title: `Delete capture ${cur.name}?`,
+        text: "Its items are removed.",
+        ok: "Delete",
+        danger: true,
+      })
+    ) {
       await api(`/captures/${cur.id}`, { method: "DELETE" });
       p.onDeleted();
     }
