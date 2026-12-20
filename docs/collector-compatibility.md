@@ -44,26 +44,28 @@ The catalog has these distributions of the [OpenTelemetry Collector releases](ht
 | `otelcol-k8s` | The components for Kubernetes. |
 | `otelcol-otlp` | Only the OTLP receiver and exporters. |
 
-For each distribution, the catalog has the latest release and up to 10 releases before it. The window is now 0.157.0 to 0.167.0. Release 0.163.0 has no release archives, so the catalog has 0.163.2 in its place. A test makes sure that each catalog has 2 to 11 versions in order.
+For each distribution, the catalog has the latest minor release and up to 10 minor releases before it. For each minor release, the catalog has the newest patch release with release archives. For example, 0.163.0 has no archives, thus the catalog has 0.163.2. The `versions` list of each catalog file, and `GET /api/v1/lint/collector/targets`, show the current window. A test makes sure that each catalog has 2 to 11 versions in order.
 
 ## How the catalog works
 
 - `internal/lint/catalog/DISTRIBUTION.json` has, for each component, the version ranges that have it and the stability per signal in each range. The proxy embeds these files.
 - `internal/lint/catalog/changes.yaml` has the config keys that a version removed or deprecated. The command `otelcol components` does not show config keys, so this file is written by hand. Before you add an entry, make sure that `otelcol validate` of the catalog versions refuses or warns about the key.
 - `tools/catalog/fetch.sh DIR VERSION...` downloads the linux/amd64 archives of each distribution and writes the `otelcol components` output to `DIR/DISTRIBUTION-VERSION.yaml`.
-- `go run ./tools/catalog -in DIR -out internal/lint/catalog` makes the JSON files from these outputs.
+- `go run ./tools/catalog -in DIR -out internal/lint/catalog -versions "V1 V2 ..."` makes the JSON files from these outputs. With `-versions`, it uses only these versions of `DIR`.
 
 ## Update policy
 
-Update the catalog when a new Collector release comes out:
+The workflow [`otelcol-update.yml`](../.github/workflows/otelcol-update.yml) adds each new Collector release. No person must do a step. Each Tuesday at 06:00 UTC, it runs `make otelcol-update`:
 
-1. Set `CATALOG_VERSIONS` to the new release and the 10 releases before it.
-2. Run `make catalog CATALOG_VERSIONS="0.168.0 0.167.0 ..."`. The command keeps the downloads in `bin/catalog`.
-3. Run `go test ./internal/lint/`.
-4. Add the config key changes of the new release to `changes.yaml`, if there are some. Read the release notes for "breaking changes".
-5. Update the window in this document and open a pull request.
+1. [`tools/otelcolupdate`](../tools/otelcolupdate/main.go) reads the release tags of [opentelemetry-collector-releases](https://github.com/open-telemetry/opentelemetry-collector-releases) with `git ls-remote`. It ignores the nightly tags. It skips a release that has no archives yet, thus a later run adds it.
+2. It writes [`tools/otelcol-versions.txt`](../tools/otelcol-versions.txt): the newest release, and the releases 5 and 10 minor versions before it, each with the SHA-256 of its archive. The [conformance](conformance.md) job tests these versions.
+3. When the window moved, it runs `make catalog` with the new window and `make schema` for the newest release ([field schema](collector-lint.md#field-schema)).
 
-A release with no archive is skipped. Use its newest patch release in its place.
+When something changed, the workflow runs the lint tests and the conformance suite against the new release. Then it opens or updates the pull request of the branch `deps/otelcol`, and starts CI on it. When CI passes, the workflow merges the pull request, deletes the branch and starts CI on `main`. When a check fails, the pull request stays open. Then a person must fix it.
+
+The workflow does not change `changes.yaml`. When a release removes or deprecates a config key, add it to `changes.yaml` by hand. Read the "breaking changes" of the release notes.
+
+To do the update on your computer, run `make otelcol-update`. `make otelcol-update NEWEST=0.166.0` uses no release after 0.166.0. The downloads stay in `bin/catalog` and `bin/schema`.
 
 ## Limits
 

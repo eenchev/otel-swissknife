@@ -33,7 +33,7 @@ The linter does not report unknown component types, because the Collector has ma
 
 ## Field schema
 
-The linter also checks the keys and values of each component config against the field schema of the newest Collector release (now 0.167.0). The schema has about 240 components of core and contrib. These findings are warnings, and their message ends with `(Collector 0.167.0)`:
+The linter also checks the keys and values of each component config against the field schema of the newest Collector release (the `version` of `internal/lint/catalog/schema/schema.json`). The schema has about 240 components of core and contrib. These findings are warnings, and their message ends with the release, for example `(Collector 0.167.0)`:
 
 | Finding | Example |
 |---|---|
@@ -54,7 +54,7 @@ The schema comes from the `config.schema.yaml` files that the Collector build to
 
 An older Collector can have other keys. To check for one release, use **Check for** ([Collector compatibility](collector-compatibility.md)) or `otelcol validate` (below).
 
-To update the schema for a new Collector release, add the release to `tools/otelcol-versions.txt` and run `make schema`. The command clones the core and contrib sources of that release into `bin/schema` with `git`, and writes `internal/lint/catalog/schema/schema.json`. Then run `go test ./internal/lint/`.
+The [`otelcol-update`](collector-compatibility.md#update-policy) workflow updates the schema for each new Collector release. To update it by hand, put the release first in `tools/otelcol-versions.txt` and run `make schema`. The command clones the core and contrib sources of that release into `bin/schema` with `git`, and writes `internal/lint/catalog/schema/schema.json`. Then run `go test ./internal/lint/`.
 
 To check the config for one Collector release, select a distribution and a version in **Check for**. The linter then also finds components that the release does not have, their stability, and options that the release does not accept. See [Collector compatibility](collector-compatibility.md).
 

@@ -19,6 +19,14 @@ CI (`.github/workflows/ci.yml`) runs for each push to `main` and for each pull r
 
 A newer push to a pull request stops the CI run of the push before it. Runs on `main` do not stop.
 
+Other scheduled workflows:
+
+| Workflow | What it does |
+|---|---|
+| `update-pins.yml` | Each week: updates the Go, tool and Node pins ([Dependency updates](DEPENDENCIES.md)) |
+| `otelcol-update.yml` | Each Tuesday: adds a new Collector release and merges its pull request when CI passes ([Collector compatibility](collector-compatibility.md#update-policy)) |
+| `govulncheck.yml` | Looks for known vulnerabilities in the Go code |
+
 ## Caches
 
 Each Go job has its own Go build and module cache. The `cache` input of [`.github/actions/setup-go`](../.github/actions/setup-go/action.yml) gives its name. The key contains the name, the Go version, the hash of all `go.sum` files and the commit:

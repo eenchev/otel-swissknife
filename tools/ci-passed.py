@@ -5,7 +5,9 @@ tag names, so each runs this first and publishes nothing unless it succeeds.
 A tag push runs no CI of its own: a release tag names a commit on main, and
 a commit not on main fails at once, since no run would ever come. CI has
 passed on a commit when the newest finished run of the CI workflow (ci.yml)
-that a push of that very commit to main started, and that ran the suite,
+that a push of that very commit to main started (or a manual or workflow
+dispatch on main at that commit: a merge by GITHUB_TOKEN, as the
+otelcol-update workflow does, starts no push run), and that ran the suite,
 concluded `success`. A run that failed, or ended any other way than in
 success, counts whatever it ran. A run that succeeded counts only when its
 step SUITE_STEP did: a push whose changed paths ran none of the Go steps
@@ -36,6 +38,9 @@ import urllib.parse
 import urllib.request
 
 WORKFLOW = "ci.yml"
+
+# The events of the CI runs that count.
+COUNTED_EVENTS = ("push", "workflow_dispatch")
 
 # The branch whose push runs count, and that a release tag's commit is on.
 BRANCH = "main"
@@ -82,15 +87,15 @@ def on_branch(api: str, repository: str, sha: str, token: str) -> bool:
 
 
 def runs_of(api: str, repository: str, sha: str, token: str) -> list:
-    """Returns the CI runs a push of sha to BRANCH started."""
-    query = urllib.parse.urlencode({"head_sha": sha, "event": "push", "branch": BRANCH, "per_page": "100"})
+    """Returns the CI runs a push or a dispatch of sha on BRANCH started."""
+    query = urllib.parse.urlencode({"head_sha": sha, "branch": BRANCH, "per_page": "100"})
     body = get(f"{api}/repos/{repository}/actions/workflows/{WORKFLOW}/runs?{query}", token)
     # The query asks for these runs alone; they are picked out again in case
     # the API ever lets one through.
     return [
         run
         for run in body.get("workflow_runs") or []
-        if run.get("head_sha") == sha and run.get("event") == "push" and run.get("head_branch") == BRANCH
+        if run.get("head_sha") == sha and run.get("event") in COUNTED_EVENTS and run.get("head_branch") == BRANCH
     ]
 
 
