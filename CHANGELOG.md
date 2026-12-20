@@ -10,6 +10,9 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
+- On phones and tablets, the switches keep their shape (a little
+  larger for a finger). Before, a touch screen made them square and cut
+  the knob.
 - **Stats history**: the proxy keeps the statistics of each signal in 1m
   steps for 7 days and in 1h steps for 90 days, also after the raw items
   expire. The 1h steps also keep the top services, names, pipeline-map

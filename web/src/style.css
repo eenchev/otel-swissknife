@@ -2616,10 +2616,22 @@ tr.spacer td {
     display: inline-flex;
     align-items: center;
   }
-  input[type="checkbox"],
+  input[type="checkbox"]:not(.switch),
   input[type="radio"] {
     width: 20px;
     height: 20px;
+  }
+  /* A switch keeps its shape, a little larger for a finger. */
+  input.switch {
+    width: 38px;
+    height: 22px;
+  }
+  input.switch::before {
+    width: 16px;
+    height: 16px;
+  }
+  input.switch:checked::before {
+    transform: translateX(16px);
   }
   /* Flame graph frames are rows of a fixed height, not touch controls. */
   .flame-bar {
