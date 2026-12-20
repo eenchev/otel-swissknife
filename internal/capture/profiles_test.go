@@ -53,11 +53,11 @@ func TestProfileFields(t *testing.T) {
 // Records loaded from disk have no view: the function table reads their
 // OTLP/JSON.
 func TestProfileFunctionsOfLoadedRecords(t *testing.T) {
-	s, err := newSession(Spec{ID: "p", Signal: model.Profiles})
+	s, err := newSession(Definition{ID: "p", Signal: model.Profiles})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := newRecord(profileView(t), nil)
+	r := newRecord(1, profileView(t), nil)
 	m, err := r.OTLP()
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +66,7 @@ func TestProfileFunctionsOfLoadedRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.view = nil
-	s.load([]*Record{r})
+	s.add(r)
 	out, err := s.ProfileFunctions("", 1)
 	if err != nil || out.Profiles != 1 || len(out.Functions) != 1 || out.Functions[0].Function != "parse" {
 		t.Fatalf("functions %+v, %v", out, err)
@@ -80,14 +80,15 @@ func TestProfileFunctionsOfLoadedRecords(t *testing.T) {
 // The flame graph merges the stacks from root to leaf, of one sample
 // type, of all items or of one item.
 func TestProfileFlame(t *testing.T) {
-	s, err := newSession(Spec{ID: "p", Signal: model.Profiles})
+	s, err := newSession(Definition{ID: "p", Signal: model.Profiles})
 	if err != nil {
 		t.Fatal(err)
 	}
+	var n uint64
 	add := func(sampleType string, stacks ...testutil.Stack) *Record {
 		var r *Record
-		model.Walk(testutil.Profiles("api", sampleType, 1, stacks...), func(v *model.View) { r = newRecord(v, nil) })
-		s.load([]*Record{r})
+		model.Walk(testutil.Profiles("api", sampleType, 1, stacks...), func(v *model.View) { n++; r = newRecord(n, v, nil) })
+		s.add(r)
 		return r
 	}
 	first := add("cpu/nanoseconds",
@@ -124,7 +125,7 @@ func TestProfileFlame(t *testing.T) {
 	if out, _ := s.ProfileFlame("alloc/bytes", 0); out.Frames[1].Name != "malloc" {
 		t.Errorf("alloc %+v", out.Frames)
 	}
-	tr, _ := newSession(Spec{ID: "t", Signal: model.Traces})
+	tr, _ := newSession(Definition{ID: "t", Signal: model.Traces})
 	if _, err := tr.ProfileFlame("", 0); err == nil {
 		t.Error("a traces capture gives no error")
 	}

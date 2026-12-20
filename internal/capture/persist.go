@@ -5,37 +5,88 @@ import (
 	"errors"
 	"log/slog"
 	"sort"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
+// persister saves the captures with persist: true to a store and applies
+// the retention caps. It reads sessions only through Info and records, so
+// it does not depend on how a session keeps its items.
+type persister struct {
+	mu    sync.RWMutex
+	store storage.Store
+	// saved is what the store has for each capture, to skip saves that
+	// change nothing.
+	saved map[string]savedState
+	// retention caps the stored items; zero values mean no cap.
+	maxAge   time.Duration
+	maxBytes int64
+	// savesOK and savesFailed count the store saves of single captures.
+	savesOK, savesFailed atomic.Uint64
+}
+
+func (p *persister) retention() (maxAge time.Duration, maxBytes int64) {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.maxAge, p.maxBytes
+}
+
+func (p *persister) getStore() storage.Store {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.store
+}
+
+// forget removes a deleted capture from the store.
+func (p *persister) forget(id string) {
+	p.mu.Lock()
+	delete(p.saved, id)
+	store := p.store
+	p.mu.Unlock()
+	if store != nil {
+		if err := store.Delete(id); err != nil {
+			slog.Warn("removing a stored capture", "capture", id, "err", err)
+		}
+	}
+}
+
 // SetStore sets where captures with persist: true are kept (nil: not
 // kept). Call it before Load.
 func (m *Manager) SetStore(st storage.Store) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.store, m.saved = st, map[string]savedState{}
+	m.persist.mu.Lock()
+	defer m.persist.mu.Unlock()
+	m.persist.store, m.persist.saved = st, map[string]savedState{}
 }
 
 // Store returns the store, or nil.
-func (m *Manager) Store() storage.Store {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return m.store
+func (m *Manager) Store() storage.Store { return m.persist.getStore() }
+
+// SetRetention caps the persisted items: items older than maxAge, and
+// the oldest items past maxBytes in all files, are not saved. Zero means
+// no cap.
+func (m *Manager) SetRetention(maxAge time.Duration, maxBytes int64) {
+	m.persist.mu.Lock()
+	defer m.persist.mu.Unlock()
+	m.persist.maxAge, m.persist.maxBytes = maxAge, maxBytes
 }
 
 // SaveCounts returns the saves of single captures to the store that
 // worked and that failed. A capture that did not change is not saved.
-func (m *Manager) SaveCounts() (ok, failed uint64) { return m.savesOK.Load(), m.savesFailed.Load() }
+func (m *Manager) SaveCounts() (ok, failed uint64) {
+	return m.persist.savesOK.Load(), m.persist.savesFailed.Load()
+}
 
-// savedSession is the metadata of a stored capture.
+// savedSession is the metadata of a stored capture. The JSON key of the
+// definition stays "spec", so older stores load.
 type savedSession struct {
-	Spec    Spec      `json:"spec"`
-	Created time.Time `json:"created"`
-	Matched uint64    `json:"matched"`
-	Stored  uint64    `json:"stored"`
-	Skipped uint64    `json:"skipped"`
+	Spec    Definition `json:"spec"`
+	Created time.Time  `json:"created"`
+	Matched uint64     `json:"matched"`
+	Stored  uint64     `json:"stored"`
+	Skipped uint64     `json:"skipped"`
 	// Imported is set for a capture made from a bundle.
 	Imported *Imported `json:"imported,omitempty"`
 }
@@ -59,19 +110,21 @@ func stateOf(c storage.Capture) savedState {
 // Save writes every capture with persist: true to the store, within the
 // retention caps. Captures that did not change are not written again.
 func (m *Manager) Save() error {
-	m.mu.RLock()
-	store := m.store
 	var list []*Session
-	for _, id := range m.order {
-		if s := m.sessions[id]; s.spec.Persist {
+	for _, s := range m.all() {
+		if !s.tail && s.def().Persist {
 			list = append(list, s)
 		}
 	}
-	maxAge, maxBytes := m.maxAge, m.maxBytes
-	m.mu.RUnlock()
+	return m.persist.save(list)
+}
+
+func (p *persister) save(list []*Session) error {
+	store := p.getStore()
 	if store == nil {
 		return nil
 	}
+	maxAge, maxBytes := p.retention()
 	caps := make([]storage.Capture, 0, len(list))
 	for _, s := range list {
 		c, err := encodeSession(s, maxAge)
@@ -84,21 +137,21 @@ func (m *Manager) Save() error {
 	var errs []error
 	for _, c := range caps {
 		st := stateOf(c)
-		m.mu.RLock()
-		same := m.saved[c.ID] == st
-		m.mu.RUnlock()
+		p.mu.RLock()
+		same := p.saved[c.ID] == st
+		p.mu.RUnlock()
 		if same {
 			continue
 		}
 		if err := store.Save(c); err != nil {
-			m.savesFailed.Add(1)
+			p.savesFailed.Add(1)
 			errs = append(errs, err)
 			continue
 		}
-		m.savesOK.Add(1)
-		m.mu.Lock()
-		m.saved[c.ID] = st
-		m.mu.Unlock()
+		p.savesOK.Add(1)
+		p.mu.Lock()
+		p.saved[c.ID] = st
+		p.mu.Unlock()
 	}
 	return errors.Join(errs...)
 }
@@ -107,7 +160,7 @@ func (m *Manager) Save() error {
 func encodeSession(s *Session, maxAge time.Duration) (storage.Capture, error) {
 	info := s.Info()
 	meta, err := json.Marshal(savedSession{
-		Spec: info.Spec, Created: info.Created, Matched: info.Matched, Stored: info.Stored, Skipped: info.Skipped,
+		Spec: info.Definition, Created: info.Created, Matched: info.Matched, Stored: info.Stored, Skipped: info.Skipped,
 		Imported: info.Imported,
 	})
 	if err != nil {
@@ -191,21 +244,12 @@ func itemBytes(caps []storage.Capture) int64 {
 // and live tails, except imported captures. It returns the number of
 // items dropped.
 func (m *Manager) Expire(now time.Time) int {
-	m.mu.RLock()
-	maxAge := m.maxAge
-	list := make([]*Session, 0, len(m.sessions)+len(m.tails))
-	for _, s := range m.sessions {
-		list = append(list, s)
-	}
-	for _, s := range m.tails {
-		list = append(list, s)
-	}
-	m.mu.RUnlock()
+	maxAge, _ := m.persist.retention()
 	if maxAge <= 0 {
 		return 0
 	}
 	n := 0
-	for _, s := range list {
+	for _, s := range m.all() {
 		n += s.expire(now.Add(-maxAge))
 	}
 	return n
@@ -214,12 +258,11 @@ func (m *Manager) Expire(now time.Time) int {
 // RawHorizon is the capture time of the oldest raw item that the
 // retention keeps; zero when there is no age cap.
 func (m *Manager) RawHorizon(now time.Time) time.Time {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	if m.maxAge <= 0 {
+	maxAge, _ := m.persist.retention()
+	if maxAge <= 0 {
 		return time.Time{}
 	}
-	return now.Add(-m.maxAge)
+	return now.Add(-maxAge)
 }
 
 // Load restores stored captures. Captures that already exist (e.g. from
@@ -261,7 +304,7 @@ func (m *Manager) restore(c storage.Capture) {
 	if saved.Imported == nil {
 		items = m.unexpired(items)
 	}
-	recs := make([]*Record, 0, len(c.Items))
+	recs := make([]*Record, 0, len(items))
 	for _, it := range items {
 		r := &Record{}
 		if err := json.Unmarshal(it.Data, r); err != nil {
@@ -269,26 +312,16 @@ func (m *Manager) restore(c storage.Capture) {
 			continue
 		}
 		recs = append(recs, r)
-		for {
-			cur := seq.Load()
-			if r.Seq <= cur || seq.CompareAndSwap(cur, r.Seq) {
-				break
-			}
-		}
+		m.observeSeq(r.Seq)
 	}
-	s.load(recs)
-	s.mu.Lock()
-	s.matched, s.stored, s.skipped, s.created = saved.Matched, saved.Stored, saved.Skipped, saved.Created
-	s.imported = saved.Imported
-	s.mu.Unlock()
+	counts := Counts{Created: saved.Created, Matched: saved.Matched, Stored: saved.Stored, Skipped: saved.Skipped}
+	s.restore(recs, counts, saved.Imported)
 }
 
 // unexpired returns the items (newest first) not older than the
 // retention age.
 func (m *Manager) unexpired(items []storage.Item) []storage.Item {
-	m.mu.RLock()
-	maxAge := m.maxAge
-	m.mu.RUnlock()
+	maxAge, _ := m.persist.retention()
 	if maxAge <= 0 {
 		return items
 	}

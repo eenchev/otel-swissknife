@@ -14,7 +14,7 @@ import (
 func bigCapture(b *testing.B, n int) *Session {
 	b.Helper()
 	m := NewManager(10, "")
-	info, err := m.Create(Spec{Name: "all", Signal: model.Traces, Limits: Limits{MaxItems: n}})
+	info, err := m.Create(Definition{Name: "all", Signal: model.Traces, Limits: Limits{MaxItems: n}})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -52,4 +52,30 @@ func BenchmarkFind(b *testing.B) {
 			}
 		})
 	}
+}
+
+// BenchmarkOffer is the ingest hot path: one span offered to the live tail
+// and to three captures, one with a filter that does not match, one that
+// samples. Run: go test ./internal/capture -bench Offer -benchmem
+func BenchmarkOffer(b *testing.B) {
+	m := NewManager(1000, "")
+	for _, spec := range []Definition{
+		{Name: "all", Signal: model.Traces},
+		{Name: "none", Signal: model.Traces, Match: []Rule{{Field: "service", Op: "eq", Value: "other"}}},
+		{Name: "half", Signal: model.Traces, Sampling: &Sampling{Mode: "percent", Percent: 50}},
+	} {
+		if _, err := m.Create(spec); err != nil {
+			b.Fatal(err)
+		}
+	}
+	req := flow.NewRequest(model.Traces, "grpc", "", "", 0, 100)
+	var views []*model.View
+	model.WalkTraces(testutil.Traces("svc", testutil.Span(1, 2, 0, "op", tracepb.Span_SPAN_KIND_SERVER, 1, false)),
+		func(v *model.View) { views = append(views, v) })
+	b.ReportAllocs()
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			m.Offer(views[0], req)
+		}
+	})
 }

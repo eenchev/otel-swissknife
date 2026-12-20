@@ -59,9 +59,9 @@ type ProfileFunctions struct {
 // sample type (the most common one when sampleType is empty), highest
 // self value first.
 func (s *Session) ProfileFunctions(sampleType string, limit int) (ProfileFunctions, error) {
-	out := ProfileFunctions{Capture: s.spec.ID, SampleTypes: []string{}, Functions: []FunctionStat{}}
-	if s.spec.Signal != model.Profiles {
-		return out, fmt.Errorf("capture %s is %s, not profiles", s.spec.ID, s.spec.Signal)
+	out := ProfileFunctions{Capture: s.def().ID, SampleTypes: []string{}, Functions: []FunctionStat{}}
+	if s.def().Signal != model.Profiles {
+		return out, fmt.Errorf("capture %s is %s, not profiles", s.def().ID, s.def().Signal)
 	}
 	views, err := s.profileViews()
 	if err != nil {
@@ -138,9 +138,9 @@ type ProfileFlame struct {
 // type (the most common one when sampleType is empty) into a flame graph.
 // A seq other than 0 selects the profile of one item.
 func (s *Session) ProfileFlame(sampleType string, seq uint64) (ProfileFlame, error) {
-	out := ProfileFlame{Capture: s.spec.ID, SampleTypes: []string{}, Frames: []model.FlameFrame{}}
-	if s.spec.Signal != model.Profiles {
-		return out, fmt.Errorf("capture %s is %s, not profiles", s.spec.ID, s.spec.Signal)
+	out := ProfileFlame{Capture: s.def().ID, SampleTypes: []string{}, Frames: []model.FlameFrame{}}
+	if s.def().Signal != model.Profiles {
+		return out, fmt.Errorf("capture %s is %s, not profiles", s.def().ID, s.def().Signal)
 	}
 	views, err := s.flameViews(seq)
 	if err != nil {
@@ -170,7 +170,7 @@ func (s *Session) flameViews(seq uint64) ([]*model.View, error) {
 	}
 	r := s.Get(seq)
 	if r == nil {
-		return nil, fmt.Errorf("%w: item %d in capture %s", ErrNotFound, seq, s.spec.ID)
+		return nil, fmt.Errorf("%w: item %d in capture %s", ErrNotFound, seq, s.def().ID)
 	}
 	return r.views()
 }

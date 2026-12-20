@@ -361,14 +361,14 @@ func TestAPI(t *testing.T) {
 	base := proxy.api.URL + "/api/v1"
 
 	// A capture for error spans only.
-	code, out := postJSON(t, base+"/captures", capture.Spec{
+	code, out := postJSON(t, base+"/captures", capture.Definition{
 		ID: "err", Name: "errors", Signal: model.Traces,
 		Match: []capture.Rule{{Field: "status.code", Op: "eq", Value: "ERROR"}},
 	})
 	if code != 200 {
 		t.Fatalf("create capture: %d %s", code, out)
 	}
-	if code, _ := postJSON(t, base+"/captures", capture.Spec{Signal: model.Traces, Match: []capture.Rule{{Field: "bogus"}}}); code != 400 {
+	if code, _ := postJSON(t, base+"/captures", capture.Definition{Signal: model.Traces, Match: []capture.Rule{{Field: "bogus"}}}); code != 400 {
 		t.Errorf("bad capture accepted: %d", code)
 	}
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {

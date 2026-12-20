@@ -55,9 +55,9 @@ type Bundle struct {
 	From      string    `json:"from,omitempty"`
 	Redaction Redaction `json:"redaction"`
 	// Capture is the filter of the capture.
-	Capture capture.Spec   `json:"capture"`
-	Counts  capture.Counts `json:"counts"`
-	Stats   Stats          `json:"stats"`
+	Capture capture.Definition `json:"capture"`
+	Counts  capture.Counts     `json:"counts"`
+	Stats   Stats              `json:"stats"`
 	// Items are the captured items, newest first, each with its OTLP data
 	// and its request.
 	Items []json.RawMessage `json:"items"`
@@ -74,7 +74,7 @@ func Make(s *capture.Session, o Options) (*Bundle, error) {
 	b := &Bundle{
 		Format: Format, Version: Version, Created: time.Now().UTC(), From: o.From,
 		Redaction: Redaction{Enabled: o.Redact, Keys: o.Keys},
-		Capture:   info.Spec,
+		Capture:   info.Definition,
 		Counts:    capture.Counts{Created: info.Created, Matched: info.Matched, Stored: info.Stored, Skipped: info.Skipped},
 		Stats:     statsOf(recs),
 		Items:     make([]json.RawMessage, 0, len(recs)),
@@ -110,7 +110,7 @@ func keySet(keys []string) map[string]bool {
 
 // scrubSpec masks values in the match rules of the filter. A rule on an
 // attribute with a secret key, or a key in keys, has its values masked.
-func scrubSpec(spec *capture.Spec, keys map[string]bool) (int, error) {
+func scrubSpec(spec *capture.Definition, keys map[string]bool) (int, error) {
 	spec.Match, spec.Any = slices.Clone(spec.Match), slices.Clone(spec.Any)
 	n := scrubRules(spec.Match, keys) + scrubRules(spec.Any, keys)
 	raw, err := json.Marshal(spec)
@@ -125,7 +125,7 @@ func scrubSpec(spec *capture.Spec, keys map[string]bool) (int, error) {
 	if raw, err = json.Marshal(tree); err != nil {
 		return 0, err
 	}
-	*spec = capture.Spec{}
+	*spec = capture.Definition{}
 	return n + c, json.Unmarshal(raw, spec)
 }
 

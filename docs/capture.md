@@ -80,3 +80,29 @@ A filter can match too much data, for example all spans of a busy service. Thus 
 - **Export JSONL** downloads the items of a capture as JSON lines (`GET /api/v1/captures/{id}/export`).
 - **Export bundle** downloads one file with the items, the filter and stats, with sensitive values masked. **Import bundle** shows the items of such a file again. See [Capture bundles](bundles.md).
 - To send captured items again, use **Edit & resend** or [replay](replay.md). See [edit, resend and compose](resend-and-composer.md).
+
+## Definitions and sessions
+
+The code keeps two parts of a capture apart:
+
+- The **definition** tells what to capture: the ID, the name, the signal, the filter rules, the sampling, the limits, the `paused` state and the `persist` policy. It has a `version` that increases by one at each change. A definition has no items and no counters. Thus you can save it, send it to a different proxy and run it there. The configuration file, the API, MCP and the bundles use this format.
+- The **session** runs one definition in one proxy. It keeps the ring buffer, the captured items, the matched, stored and skipped counters, the sampling state and the times. A session belongs to one proxy only.
+
+```mermaid
+flowchart LR
+  C["Config, API, MCP, bundle"] -->|create, update, delete| K["Catalog<br/>definitions + version"]
+  K -->|run a copy| S1["Session<br/>ring, counters, sampler"]
+  P["Pipeline"] -->|"Offer (Sink)"| M["Manager"]
+  M --> S1
+  M --> T["Live tails<br/>one session per signal"]
+  M -->|"persist: true"| R["persister<br/>retention caps"]
+  R --> D[("storage.Store<br/>file, SQLite, S3")]
+```
+
+- The `Manager` keeps the definitions in a `Catalog` and runs each definition in its own session. It also keeps the live tails. The live tails are sessions only: each proxy has its own.
+- When you change a definition and the signal stays the same, the session keeps its items and counters. A smaller `max_items` keeps the newest items. A different signal starts a new, empty session.
+- **Pause** and **Resume** change the definition.
+- Two managers can run the same definition. Each manager has its own buffers, counters and item sequence numbers. They share no data.
+- The pipeline sees only the `Sink` interface (`Offer`). `Offer` does no disk or network operations and takes no lock of the manager.
+- The `persister` saves the sessions with `persist: true` to the store. It reads only the definition, the counters and the items of each session. The stored format did not change.
+- See [distributed capture: design note](distributed-capture.md) for the next steps.

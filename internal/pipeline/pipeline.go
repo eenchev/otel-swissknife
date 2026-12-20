@@ -45,7 +45,9 @@ type Meta struct {
 
 // Pipeline wires stats, captures and forwarders together.
 type Pipeline struct {
-	Stats    *stats.Registry
+	Stats *stats.Registry
+	// Captures manages the captures for the API and MCP. The ingest path
+	// uses only its Sink side (field sink).
 	Captures *capture.Manager
 	Forward  *forwarder.Manager
 	Requests map[model.Signal]*flow.Log
@@ -62,6 +64,8 @@ type Pipeline struct {
 	// Map is the live map of the flows into the proxy.
 	Map *pipemap.Map
 
+	// sink takes the items for the captures: no I/O, no blocking.
+	sink    capture.Sink
 	procs   atomic.Pointer[transform.Chain]
 	sampler atomic.Pointer[sampling.Sampler]
 	jobs    chan job
@@ -87,7 +91,7 @@ func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, request
 		workers = max(2, runtime.GOMAXPROCS(0))
 	}
 	p := &Pipeline{
-		Stats: st, Captures: cm, Forward: fm,
+		Stats: st, Captures: cm, sink: cm, Forward: fm,
 		Requests: map[model.Signal]*flow.Log{}, Checks: checks.New(), PII: pii.New(),
 		Cardinality: cardinality.New(), Clock: clockskew.New(), Dups: duplicates.New(), Map: pipemap.New(),
 		jobs: make(chan job, 4096),
@@ -228,7 +232,7 @@ func (p *Pipeline) inspect(j job) {
 		flows.Item(v)
 		p.Clock.Observe(v, j.req.Received)
 		if !j.noCapture {
-			p.Captures.Offer(v, j.req)
+			p.sink.Offer(v, j.req)
 		}
 	}
 	model.Scan(j.msg, fn) // the inspectors copy what they keep

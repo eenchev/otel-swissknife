@@ -2,17 +2,11 @@ package capture
 
 import (
 	"cmp"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
-	"fmt"
-	"log/slog"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -22,32 +16,35 @@ import (
 // ErrNotFound is returned for unknown capture ids.
 var ErrNotFound = errors.New("capture not found")
 
-// Manager owns the capture sessions and the live tails.
-type Manager struct {
-	mu       sync.RWMutex
-	sessions map[string]*Session
-	order    []string
-	tails    map[model.Signal]*Session
-	// store keeps captures with persist: true; nil for none.
-	store storage.Store
-	// saved is what the store has for each capture, to skip saves that
-	// change nothing.
-	saved map[string]savedState
-	// retention caps the stored items; zero values mean no cap.
-	maxAge   time.Duration
-	maxBytes int64
-	// savesOK and savesFailed count the store saves of single captures.
-	savesOK, savesFailed atomic.Uint64
+// Sink takes the items of the ingest path. It must not block: no network
+// and no disk.
+type Sink interface {
+	// Offer evaluates the item for every capture of its signal.
+	Offer(v *model.View, req *flow.Request)
 }
 
-// SetRetention caps the raw items: Expire drops the items older than
-// maxAge from memory, and a save keeps no items older than maxAge and
-// not the oldest items past maxBytes in all files. Zero means no cap.
-func (m *Manager) SetRetention(maxAge time.Duration, maxBytes int64) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.maxAge, m.maxBytes = maxAge, maxBytes
+// Manager runs capture definitions on this instance. It keeps the
+// definitions in a Catalog, runs each one in its own Session, keeps the
+// live tails, and saves the captures with persist: true to a store.
+// Managers share nothing: two managers can run the same definition, each
+// with its own buffer, counters and sequence numbers.
+type Manager struct {
+	defs *Catalog
+	// seq numbers the records of this manager.
+	seq atomic.Uint64
+	// persist saves and loads the captures with persist: true.
+	persist persister
+
+	mu       sync.RWMutex
+	sessions map[string]*Session
+	tails    map[model.Signal]*Session
+	// bySignal is the live tail and the sessions of each signal, for
+	// Offer. It is made again (under mu) at each change of the sessions,
+	// so Offer takes no lock.
+	bySignal atomic.Pointer[map[model.Signal][]*Session]
 }
+
+var _ Sink = (*Manager)(nil)
 
 // TailID returns the id of a signal's live tail.
 func TailID(s model.Signal) string { return "tail-" + string(s) }
@@ -66,100 +63,105 @@ func isTailID(id string) bool {
 // signal. dataDir, when set, keeps captures with persist: true in files
 // there (see SetStore for other stores).
 func NewManager(tailSize int, dataDir string) *Manager {
-	m := &Manager{sessions: map[string]*Session{}, tails: map[model.Signal]*Session{}, saved: map[string]savedState{}}
+	m := &Manager{defs: NewCatalog(), sessions: map[string]*Session{}, tails: map[model.Signal]*Session{}}
+	m.persist.saved = map[string]savedState{}
 	if dataDir != "" {
-		m.store = storage.NewFile(filepath.Join(dataDir, "captures"))
+		m.persist.store = storage.NewFile(filepath.Join(dataDir, "captures"))
 	}
 	if tailSize <= 0 {
 		tailSize = defaultMaxItems
 	}
 	for _, sig := range model.AllSignals {
-		s, _ := newSession(Spec{ID: TailID(sig), Name: "Live tail", Signal: sig, Limits: Limits{MaxItems: tailSize}})
+		s, _ := newSession(Definition{ID: TailID(sig), Name: "Live tail", Signal: sig, Limits: Limits{MaxItems: tailSize}})
 		s.tail = true
 		m.tails[sig] = s
 	}
+	m.index()
 	return m
 }
 
-// idRe: an id is also a folder name of the capture store, so it cannot
-// start with a dot ("." and ".." are not ids).
-var idRe = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,63}$`)
-
-func newID() string {
-	b := make([]byte, 6)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
+// index makes bySignal again. Call with m.mu held, or before m is shared.
+func (m *Manager) index() {
+	idx := make(map[model.Signal][]*Session, len(m.tails))
+	for sig, t := range m.tails {
+		idx[sig] = append(idx[sig], t)
+	}
+	for _, s := range m.sessions {
+		sig := s.def().Signal
+		idx[sig] = append(idx[sig], s)
+	}
+	m.bySignal.Store(&idx)
 }
 
-// Create adds a capture session.
-func (m *Manager) Create(spec Spec) (Info, error) {
-	if spec.ID == "" {
-		spec.ID = newID()
-	}
-	if !idRe.MatchString(spec.ID) {
-		return Info{}, fmt.Errorf("id must match %s", idRe)
-	}
-	s, err := newSession(spec)
+// Create adds a definition and starts its session.
+func (m *Manager) Create(d Definition) (Info, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	d, err := m.defs.Create(d)
 	if err != nil {
 		return Info{}, err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if _, ok := m.sessions[spec.ID]; ok || isTailID(spec.ID) {
-		return Info{}, fmt.Errorf("capture %q already exists", spec.ID)
+	s, err := newSession(d)
+	if err != nil {
+		_ = m.defs.Delete(d.ID)
+		return Info{}, err
 	}
-	m.sessions[spec.ID] = s
-	m.order = append(m.order, spec.ID)
+	m.sessions[d.ID] = s
+	m.index()
 	return s.Info(), nil
 }
 
-// Update replaces a capture's definition, keeping its buffered items when
-// the signal and size are unchanged.
-func (m *Manager) Update(id string, spec Spec) (Info, error) {
-	spec.ID = id
-	s, err := newSession(spec)
+// Update replaces a capture's definition. The session keeps its items and
+// counters when the signal is unchanged; a new signal starts a new session.
+func (m *Manager) Update(id string, d Definition) (Info, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	d, err := m.defs.Update(id, d)
 	if err != nil {
 		return Info{}, err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	old, ok := m.sessions[id]
-	if !ok {
-		return Info{}, ErrNotFound
+	return m.run(d)
+}
+
+// run applies d to its session, or starts a new session for a new signal.
+// Call with m.mu held.
+func (m *Manager) run(d Definition) (Info, error) {
+	s := m.sessions[d.ID]
+	if s.def().Signal == d.Signal {
+		if err := s.apply(d); err != nil {
+			return Info{}, err
+		}
+		return s.Info(), nil
 	}
-	if old.spec.Signal == s.spec.Signal {
-		s.load(old.records())
-		s.mu.Lock()
-		s.matched, s.stored, s.skipped, s.created = old.matched, old.stored, old.skipped, old.created
-		s.imported = old.imported
-		s.mu.Unlock()
+	s, err := newSession(d)
+	if err != nil {
+		return Info{}, err
 	}
-	m.sessions[id] = s
+	m.sessions[d.ID] = s
+	m.index()
 	return s.Info(), nil
 }
 
-// Delete removes a capture (and its file on disk, if any).
+// Delete removes a capture (and its stored copy, if any).
 func (m *Manager) Delete(id string) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	if _, ok := m.sessions[id]; !ok {
-		return ErrNotFound
+	if err := m.defs.Delete(id); err != nil {
+		m.mu.Unlock()
+		return err
 	}
 	delete(m.sessions, id)
-	for i, x := range m.order {
-		if x == id {
-			m.order = append(m.order[:i], m.order[i+1:]...)
-			break
-		}
-	}
-	delete(m.saved, id)
-	if m.store != nil {
-		if err := m.store.Delete(id); err != nil {
-			slog.Warn("removing a stored capture", "capture", id, "err", err)
-		}
-	}
+	m.index()
+	m.mu.Unlock()
+	m.persist.forget(id)
 	return nil
 }
+
+// Definition returns the definition of a capture (not of a live tail).
+func (m *Manager) Definition(id string) (Definition, error) { return m.defs.Get(id) }
+
+// Definitions returns the definitions of all captures, oldest first. Live
+// tails are not definitions: each instance has its own.
+func (m *Manager) Definitions() []Definition { return m.defs.List() }
 
 // Session returns a capture or live tail by id.
 func (m *Manager) Session(id string) (*Session, error) {
@@ -169,21 +171,33 @@ func (m *Manager) Session(id string) (*Session, error) {
 		return s, nil
 	}
 	for _, t := range m.tails {
-		if t.spec.ID == id {
+		if t.def().ID == id {
 			return t, nil
 		}
 	}
 	return nil, ErrNotFound
 }
 
-// SetPaused pauses or resumes a capture.
+// SetPaused pauses or resumes a capture: a change of its definition. A
+// live tail has no stored definition; only its session changes.
 func (m *Manager) SetPaused(id string, paused bool) error {
-	s, err := m.Session(id)
-	if err != nil {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if d, err := m.defs.Get(id); err == nil {
+		d.Paused = paused
+		if d, err = m.defs.Update(id, d); err != nil {
+			return err
+		}
+		_, err = m.run(d)
 		return err
 	}
-	s.setPaused(paused)
-	return nil
+	for _, t := range m.tails {
+		if d := t.Definition(); d.ID == id {
+			d.Paused = paused
+			return t.apply(d)
+		}
+	}
+	return ErrNotFound
 }
 
 // Clear empties a capture's buffer.
@@ -198,18 +212,28 @@ func (m *Manager) Clear(id string) error {
 
 // List returns all captures (optionally of one signal), live tails first.
 func (m *Manager) List(sig model.Signal) []Info {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
 	var out []Info
-	for _, s := range model.AllSignals {
-		if sig == "" || sig == s {
-			out = append(out, m.tails[s].Info())
+	for _, s := range m.all() {
+		if sig == "" || s.def().Signal == sig {
+			out = append(out, s.Info())
 		}
 	}
-	for _, id := range m.order {
-		s := m.sessions[id]
-		if sig == "" || s.spec.Signal == sig {
-			out = append(out, s.Info())
+	return out
+}
+
+// all returns the live tails, then the captures in the order they were
+// made.
+func (m *Manager) all() []*Session {
+	defs := m.defs.List()
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]*Session, 0, len(m.tails)+len(defs))
+	for _, sig := range model.AllSignals {
+		out = append(out, m.tails[sig])
+	}
+	for _, d := range defs {
+		if s, ok := m.sessions[d.ID]; ok {
+			out = append(out, s)
 		}
 	}
 	return out
@@ -218,18 +242,9 @@ func (m *Manager) List(sig model.Signal) []Info {
 // FindTrace returns the items of one trace from every capture and live
 // tail, all signals, each item once, oldest first.
 func (m *Manager) FindTrace(traceID string, limit int) []*Record {
-	m.mu.RLock()
-	sessions := make([]*Session, 0, len(m.order)+len(m.tails))
-	for _, s := range model.AllSignals {
-		sessions = append(sessions, m.tails[s])
-	}
-	for _, id := range m.order {
-		sessions = append(sessions, m.sessions[id])
-	}
-	m.mu.RUnlock()
 	seen := map[uint64]bool{}
 	out := []*Record{}
-	for _, s := range sessions {
+	for _, s := range m.all() {
 		for _, r := range s.Find(Query{TraceID: traceID, Limit: limit}).Items {
 			if !seen[r.Seq] && len(out) < limit {
 				seen[r.Seq] = true
@@ -244,28 +259,20 @@ func (m *Manager) FindTrace(traceID string, limit int) []*Record {
 // Offer evaluates every session of the item's signal. The record is built
 // at most once and shared between sessions.
 func (m *Manager) Offer(v *model.View, req *flow.Request) {
-	m.mu.RLock()
-	sessions := make([]*Session, 0, len(m.order)+1)
-	sessions = append(sessions, m.tails[v.Signal])
-	for _, id := range m.order {
-		if s := m.sessions[id]; s.spec.Signal == v.Signal {
-			sessions = append(sessions, s)
-		}
-	}
-	m.mu.RUnlock()
 	var rec *Record
 	var reqID uint64
 	if req != nil {
 		reqID = req.ID
 	}
-	for _, s := range sessions {
-		if !s.wants(v, reqID) {
+	for _, s := range (*m.bySignal.Load())[v.Signal] {
+		c := s.cur.Load()
+		if !s.wants(c, v, reqID) {
 			continue
 		}
 		if rec == nil {
-			rec = newRecord(v, req)
+			rec = newRecord(m.seq.Add(1), v, req)
 		}
-		if r := s.sampler.ratio(); r < 1 {
+		if r := c.sampler.ratio(); r < 1 {
 			// Records are shared between sessions; copy to carry this
 			// session's ratio.
 			cp := *rec
@@ -274,5 +281,16 @@ func (m *Manager) Offer(v *model.View, req *flow.Request) {
 			continue
 		}
 		s.add(rec)
+	}
+}
+
+// observeSeq makes the next sequence numbers larger than n, for records
+// loaded from the store.
+func (m *Manager) observeSeq(n uint64) {
+	for {
+		cur := m.seq.Load()
+		if n <= cur || m.seq.CompareAndSwap(cur, n) {
+			return
+		}
 	}
 }

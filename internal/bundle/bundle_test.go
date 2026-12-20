@@ -19,7 +19,7 @@ import (
 func session(t *testing.T) *capture.Session {
 	t.Helper()
 	m := capture.NewManager(10, "")
-	info, err := m.Create(capture.Spec{
+	info, err := m.Create(capture.Definition{
 		Name: "checkout", Signal: model.Traces,
 		Any: []capture.Rule{
 			{Field: "name", Op: "contains", Value: "op"},
@@ -74,7 +74,7 @@ func TestMakeRedacts(t *testing.T) {
 		t.Errorf("capture %+v %+v", b.Capture, b.Counts)
 	}
 	// The live capture keeps its data and its filter.
-	if live := s.Info().Spec; live.Any[2].Values[1] != "s3cret-2" || live.Any[3].Value != "acme-corp" {
+	if live := s.Info().Definition; live.Any[2].Values[1] != "s3cret-2" || live.Any[3].Value != "acme-corp" {
 		t.Errorf("live filter changed: %+v", live.Any)
 	}
 	if p := s.Find(capture.Query{Text: "jane@example.com"}); len(p.Items) != 2 {
@@ -138,7 +138,7 @@ func TestImport(t *testing.T) {
 		t.Errorf("again: %v", err)
 	}
 	// Import keeps the import info through an update.
-	spec := info.Spec
+	spec := info.Definition
 	spec.Name = "x"
 	if up, err := m.Update(info.ID, spec); err != nil || up.Imported == nil {
 		t.Errorf("update: %+v %v", up, err)

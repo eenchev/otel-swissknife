@@ -48,6 +48,14 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   profiles**), so its list always shows the items. Most demo traces now
   have logs: each step sends 8 traces with their logs, with the same ids,
   services and times.
+- Captures: the code keeps the capture **definition** (filter, sampling,
+  limits, `paused`, `persist`) apart from the **session** that runs it
+  (items, counters, sampling state). The configuration and the stored
+  data do not change. The capture answers of the API and MCP have a new
+  `version`, which increases at each change of the definition. Pause and
+  resume are changes of the definition. See
+  [capture](docs/capture.md#definitions-and-sessions) and the
+  [design note](docs/distributed-capture.md) (future, not supported).
 
 ### Breaking changes
 

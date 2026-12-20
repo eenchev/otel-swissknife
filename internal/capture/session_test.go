@@ -19,7 +19,7 @@ func offerTraces(m *Manager, req *flow.Request, spans ...*tracepb.Span) {
 
 func TestCaptureRingAndQuery(t *testing.T) {
 	m := NewManager(10, "")
-	info, err := m.Create(Spec{Name: "errors", Signal: model.Traces, Match: []Rule{{Field: "error", Value: "true"}}, Limits: Limits{MaxItems: 2}})
+	info, err := m.Create(Definition{Name: "errors", Signal: model.Traces, Match: []Rule{{Field: "error", Value: "true"}}, Limits: Limits{MaxItems: 2}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestQueryTimeWindow(t *testing.T) {
 
 func TestStopWhenFullAndPause(t *testing.T) {
 	m := NewManager(10, "")
-	info, _ := m.Create(Spec{Signal: model.Traces, Limits: Limits{MaxItems: 1, StopWhenFull: true}})
+	info, _ := m.Create(Definition{Signal: model.Traces, Limits: Limits{MaxItems: 1, StopWhenFull: true}})
 	offerTraces(m, nil, testutil.Span(1, 1, 0, "first", 0, 1, false), testutil.Span(1, 2, 0, "second", 0, 1, false))
 	s, _ := m.Session(info.ID)
 	if r := s.Find(Query{}).Items; len(r) != 1 || r[0].Name != "first" {
@@ -112,15 +112,15 @@ func TestStopWhenFullAndPause(t *testing.T) {
 func TestSampling(t *testing.T) {
 	m := NewManager(10, "")
 	// Per-request cap.
-	a, _ := m.Create(Spec{ID: "cap", Signal: model.Traces, Sampling: &Sampling{MaxItemsPerRequest: 2}})
+	a, _ := m.Create(Definition{ID: "cap", Signal: model.Traces, Sampling: &Sampling{MaxItemsPerRequest: 2}})
 	// Rate: burst of 3, no refill within the test.
-	b, _ := m.Create(Spec{ID: "rate", Signal: model.Traces, Sampling: &Sampling{PerSecond: 0.001, Burst: 3}})
+	b, _ := m.Create(Definition{ID: "rate", Signal: model.Traces, Sampling: &Sampling{PerSecond: 0.001, Burst: 3}})
 	// Per key: 1 per span name.
-	c, _ := m.Create(Spec{ID: "key", Signal: model.Traces, Sampling: &Sampling{Key: "name", MaxPerKey: 1}})
+	c, _ := m.Create(Definition{ID: "key", Signal: model.Traces, Sampling: &Sampling{Key: "name", MaxPerKey: 1}})
 	// 0% of traces.
-	d, _ := m.Create(Spec{ID: "none", Signal: model.Traces, Sampling: &Sampling{Mode: "trace", Percent: 0}})
+	d, _ := m.Create(Definition{ID: "none", Signal: model.Traces, Sampling: &Sampling{Mode: "trace", Percent: 0}})
 	// 100% of traces.
-	e, _ := m.Create(Spec{ID: "all", Signal: model.Traces, Sampling: &Sampling{Mode: "trace", Percent: 100}})
+	e, _ := m.Create(Definition{ID: "all", Signal: model.Traces, Sampling: &Sampling{Mode: "trace", Percent: 100}})
 	req := flow.NewRequest(model.Traces, "grpc", "", "", 0, 5)
 	offerTraces(m, req,
 		testutil.Span(1, 1, 0, "x", 0, 1, false), testutil.Span(1, 2, 0, "x", 0, 1, false),
@@ -134,7 +134,7 @@ func TestSampling(t *testing.T) {
 		}
 	}
 	// Trace sampling keeps whole traces.
-	f, _ := m.Create(Spec{ID: "half", Signal: model.Traces, Sampling: &Sampling{Mode: "trace", Percent: 50}})
+	f, _ := m.Create(Definition{ID: "half", Signal: model.Traces, Sampling: &Sampling{Mode: "trace", Percent: 50}})
 	for i := range 50 {
 		offerTraces(m, nil, testutil.Span(byte(i+10), 1, 0, "p", 0, 1, false), testutil.Span(byte(i+10), 2, 1, "c", 0, 1, false))
 	}
@@ -154,7 +154,7 @@ func TestSampling(t *testing.T) {
 	if len(per) == 0 || len(per) == 50 {
 		t.Errorf("50%% trace sampling kept %d of 50 traces", len(per))
 	}
-	if _, err := m.Create(Spec{Signal: model.Metrics, Sampling: &Sampling{Mode: "trace", Percent: 5}}); err == nil {
+	if _, err := m.Create(Definition{Signal: model.Metrics, Sampling: &Sampling{Mode: "trace", Percent: 5}}); err == nil {
 		t.Error("trace sampling on metrics should be refused")
 	}
 }
@@ -162,7 +162,7 @@ func TestSampling(t *testing.T) {
 func TestPersistence(t *testing.T) {
 	dir := t.TempDir()
 	m := NewManager(10, dir)
-	info, _ := m.Create(Spec{ID: "keep", Signal: model.Traces, Persist: true})
+	info, _ := m.Create(Definition{ID: "keep", Signal: model.Traces, Persist: true})
 	offerTraces(m, flow.NewRequest(model.Traces, "grpc", "", "", 0, 1), testutil.Span(1, 1, 0, "saved", 0, 1, false))
 	if err := m.Save(); err != nil {
 		t.Fatal(err)
@@ -188,7 +188,7 @@ func TestPersistence(t *testing.T) {
 
 func TestFindLimitIsClamped(t *testing.T) {
 	m := NewManager(10, "")
-	info, err := m.Create(Spec{Name: "all", Signal: model.Traces, Limits: Limits{MaxItems: 1500}})
+	info, err := m.Create(Definition{Name: "all", Signal: model.Traces, Limits: Limits{MaxItems: 1500}})
 	if err != nil {
 		t.Fatal(err)
 	}

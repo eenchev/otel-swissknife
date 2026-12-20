@@ -35,7 +35,7 @@ func savedNames(t *testing.T, dir, id string, maxAge time.Duration) []string {
 func fill(t *testing.T, m *Manager, id string, names ...string) {
 	t.Helper()
 	match := []Rule{{Field: "name", Op: "prefix", Value: id}}
-	if _, err := m.Create(Spec{ID: id, Signal: model.Traces, Persist: true, Match: match}); err != nil {
+	if _, err := m.Create(Definition{ID: id, Signal: model.Traces, Persist: true, Match: match}); err != nil {
 		t.Fatal(err)
 	}
 	for _, n := range names {
@@ -110,8 +110,8 @@ func TestRetentionSize(t *testing.T) {
 func savedSize(t *testing.T, m *Manager) int64 {
 	t.Helper()
 	var n int64
-	for _, id := range m.order {
-		c, err := encodeSession(m.sessions[id], 0)
+	for _, d := range m.Definitions() {
+		c, err := encodeSession(m.sessions[d.ID], 0)
 		if err != nil {
 			t.Fatal(err)
 		}

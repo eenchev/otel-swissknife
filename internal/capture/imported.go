@@ -38,20 +38,20 @@ func (r *Record) Saved() ([]byte, error) { return json.Marshal(r.saved()) }
 const MaxImport = 1_000_000
 
 // Import makes a new paused capture with the records (newest first). The
-// records get new sequence numbers. The spec gets a new id, and it is not
-// persisted.
-func (m *Manager) Import(spec Spec, recs []*Record, counts Counts, from Imported) (Info, error) {
+// records get new sequence numbers. The definition gets a new id, and it
+// is not persisted.
+func (m *Manager) Import(d Definition, recs []*Record, counts Counts, from Imported) (Info, error) {
 	if len(recs) > MaxImport {
 		return Info{}, fmt.Errorf("a bundle can have at most %d items", MaxImport)
 	}
 	for _, r := range recs {
-		if r.Signal != spec.Signal {
-			return Info{}, fmt.Errorf("item %d is %s, not %s", r.Seq, r.Signal, spec.Signal)
+		if r.Signal != d.Signal {
+			return Info{}, fmt.Errorf("item %d is %s, not %s", r.Seq, r.Signal, d.Signal)
 		}
 	}
-	spec.ID, spec.Paused, spec.Persist = "", true, false
-	spec.Limits.MaxItems = max(spec.Limits.MaxItems, len(recs))
-	info, err := m.Create(spec)
+	d.ID, d.Paused, d.Persist = "", true, false
+	d.Limits.MaxItems = max(d.Limits.MaxItems, len(recs))
+	info, err := m.Create(d)
 	if err != nil {
 		return Info{}, err
 	}
@@ -60,15 +60,8 @@ func (m *Manager) Import(spec Spec, recs []*Record, counts Counts, from Imported
 		return Info{}, err
 	}
 	for i := len(recs) - 1; i >= 0; i-- {
-		recs[i].Seq = seq.Add(1)
+		recs[i].Seq = m.seq.Add(1)
 	}
-	s.load(recs)
-	s.mu.Lock()
-	s.matched, s.stored, s.skipped = counts.Matched, counts.Stored, counts.Skipped
-	if !counts.Created.IsZero() {
-		s.created = counts.Created
-	}
-	s.imported = &from
-	s.mu.Unlock()
+	s.restore(recs, counts, &from)
 	return s.Info(), nil
 }

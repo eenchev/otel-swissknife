@@ -44,11 +44,11 @@ type Config struct {
 	Destinations      []Destination `yaml:"destinations" json:"destinations"`
 	// Processors is the ordered chain of OTTL transforms and filters that
 	// every forwarded request goes through.
-	Processors []Processor     `yaml:"processors,omitempty" json:"processors"`
-	Capture    CaptureSettings `yaml:"capture" json:"capture"`
-	Storage    StorageSettings `yaml:"storage" json:"storage"`
-	Captures   []capture.Spec  `yaml:"captures" json:"captures"`
-	Telemetry  Telemetry       `yaml:"telemetry" json:"telemetry"`
+	Processors []Processor          `yaml:"processors,omitempty" json:"processors"`
+	Capture    CaptureSettings      `yaml:"capture" json:"capture"`
+	Storage    StorageSettings      `yaml:"storage" json:"storage"`
+	Captures   []capture.Definition `yaml:"captures" json:"captures"`
+	Telemetry  Telemetry            `yaml:"telemetry" json:"telemetry"`
 	// SelfMetrics switches the groups of the self-metrics on and off.
 	SelfMetrics SelfMetrics `yaml:"self_metrics,omitempty" json:"self_metrics"`
 	// Limits are the backend limits that the checks look for.

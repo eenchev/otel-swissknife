@@ -27,6 +27,7 @@ The `bench` job of CI runs the same command on each pull request. The job fails 
 | Benchmark | What it measures |
 |---|---|
 | `internal/e2e` `BenchmarkHandle` | The hot path of one request with 100 spans |
+| `internal/capture` `BenchmarkOffer` | The capture side of the hot path: one span offered to the live tail and three captures, from 4 goroutines |
 | `internal/capture` `BenchmarkFind` | The item list of a capture of 50,000 spans: the newest page, a text search, errors only |
 
 A web test renders an item list of 5,000 items. It checks that fewer than 100 rows are in the page.
