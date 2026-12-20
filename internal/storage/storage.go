@@ -1,6 +1,8 @@
 // Package storage keeps captures across restarts: in files, in SQLite or
 // in an S3-compatible bucket. A store keeps, for each capture, its
-// metadata and its items, in the order of their sequence numbers.
+// metadata and its items, in the order of their sequence numbers. The
+// file and S3 stores write immutable segments and a manifest per capture
+// (segments.go), optionally encrypted (crypt.go).
 package storage
 
 import (
@@ -38,6 +40,10 @@ type Store interface {
 	Load() ([]Capture, error)
 	// Get returns one capture, or ErrNotFound.
 	Get(id string) (Capture, error)
+	// GetRange returns one capture with only its items captured in
+	// [from, to) (a zero time is no limit), or ErrNotFound. It reads only
+	// what is in the range.
+	GetRange(id string, from, to time.Time) (Capture, error)
 	// Delete removes a capture.
 	Delete(id string) error
 	Close() error
@@ -74,6 +80,14 @@ type Config struct {
 	// <data_dir>/captures.db.
 	SQLitePath string    `yaml:"sqlite_path,omitempty" json:"sqlite_path,omitempty"`
 	S3         *S3Config `yaml:"s3,omitempty" json:"s3,omitempty"`
+	// EncryptionKey (base64, 32 bytes) encrypts the segments and the
+	// manifests of the file and S3 stores with AES-256-GCM.
+	EncryptionKey string `yaml:"encryption_key,omitempty" json:"encryption_key,omitempty"`
+	// PreviousEncryptionKeys only decrypt: the keys before a rotation.
+	PreviousEncryptionKeys []string `yaml:"previous_encryption_keys,omitempty" json:"previous_encryption_keys,omitempty"`
+	// EncryptionAllowPlaintext reads data without encryption while a key
+	// is set, to migrate it. The next save encrypts it.
+	EncryptionAllowPlaintext bool `yaml:"encryption_allow_plaintext,omitempty" json:"encryption_allow_plaintext,omitempty"`
 	// MaxObject caps the size of one stored capture that a read accepts
 	// (file or S3 object), so that a large or wrong object cannot fill the
 	// memory. The proxy sets it from capture.retention.max_size. Zero:
@@ -123,7 +137,11 @@ func (c *Config) Validate(dataDir string) error {
 	default:
 		return fmt.Errorf("capture.storage.type must be file, sqlite or s3, got %q", c.Type)
 	}
-	return nil
+	if c.Type == TypeSQLite && (c.EncryptionKey != "" || len(c.PreviousEncryptionKeys) > 0) {
+		return errors.New("capture.storage: sqlite has no encryption; use an encrypted disk, or the file or s3 type")
+	}
+	_, err := newSealer(*c)
+	return err
 }
 
 // Open opens the configured store; nil (no persistence) for a file store
@@ -133,8 +151,7 @@ func Open(c Config, dataDir string) (Store, error) {
 	if maxObject <= 0 {
 		maxObject = DefaultMaxObject
 	}
-	switch c.Type {
-	case TypeSQLite:
+	if c.Type == TypeSQLite {
 		path := c.SQLitePath
 		if path == "" {
 			path = filepath.Join(dataDir, "captures.db")
@@ -144,18 +161,22 @@ func Open(c Config, dataDir string) (Store, error) {
 			return nil, err
 		}
 		return s, nil
-	case TypeS3:
-		s, err := OpenS3(*c.S3)
-		if err != nil {
+	}
+	seal, err := newSealer(c)
+	if err != nil {
+		return nil, err
+	}
+	var s *Segments
+	switch {
+	case c.Type == TypeS3:
+		if s, err = OpenS3(*c.S3); err != nil {
 			return nil, err
 		}
-		s.max = maxObject
-		return s, nil
-	}
-	if dataDir == "" {
+	case dataDir == "":
 		return nil, nil //nolint:nilnil // no persistence
+	default:
+		s = NewFile(filepath.Join(dataDir, "captures"))
 	}
-	f := NewFile(filepath.Join(dataDir, "captures"))
-	f.max = maxObject
-	return f, nil
+	s.max, s.seal = maxObject, seal
+	return s, nil
 }

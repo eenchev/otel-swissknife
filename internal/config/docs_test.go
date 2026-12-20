@@ -44,7 +44,7 @@ func TestDocsExamplesLoad(t *testing.T) {
 			}
 			tested++
 			for _, e := range envRef.FindAllSubmatch(block, -1) {
-				t.Setenv(string(e[1]), "0123456789abcdef0123456789abcdef")
+				t.Setenv(string(e[1]), "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
 			}
 			p := filepath.Join(t.TempDir(), "doc.yaml")
 			if err := os.WriteFile(p, block, 0o600); err != nil {

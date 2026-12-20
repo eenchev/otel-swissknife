@@ -18,8 +18,11 @@ var secretKeys = map[string]bool{
 	"client_secret":  true,
 	"session_secret": true,
 	"secret_key":     true,
-	"tokens":         true,
-	"token":          true,
+	"encryption_key": true,
+	// previous_encryption_keys is a list: each item is a secret.
+	"previous_encryption_keys": true,
+	"tokens":                   true,
+	"token":                    true,
 }
 
 // refOnly matches a value that is only a reference, for example
