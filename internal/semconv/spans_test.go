@@ -44,6 +44,10 @@ span_refinements:
     ref: web.client
     attributes:
       - {ref: web.route, requirement_level: required}
+  - id: web.client.retry.slow
+    ref: web.client.retry
+  - id: web.server.special
+    ref: web.server
 `
 
 func spanRegistry(t *testing.T) *Registry {
@@ -64,7 +68,8 @@ func spanRegistry(t *testing.T) *Registry {
 
 func TestSpans(t *testing.T) {
 	r := spanRegistry(t)
-	if got := r.SpanIDs(); !slices.Equal(got, []string{"span.web.server", "web.client", "web.client.retry"}) {
+	ids := []string{"span.web.server", "web.client", "web.client.retry", "web.client.retry.slow", "web.server.special"}
+	if got := r.SpanIDs(); !slices.Equal(got, ids) {
 		t.Fatalf("spans %v", got)
 	}
 	srv := r.Span("web.server") // the span. prefix is optional
@@ -76,7 +81,14 @@ func TestSpans(t *testing.T) {
 	if retry.Kind != "client" || len(retry.Attrs) != 3 {
 		t.Errorf("refinement %+v", retry)
 	}
-	if r.Span("nope") != nil || r.Summary().Spans != 3 {
+	if s := r.Span("web.client.retry.slow"); s.Kind != "client" || len(s.Attrs) != 3 {
+		t.Errorf("refinement of a refinement %+v", s)
+	}
+	// A refinement of a span group, without the span. prefix.
+	if s := r.Span("web.server.special"); s.Kind != "server" || len(s.Attrs) != 3 {
+		t.Errorf("refinement of a span group %+v", s)
+	}
+	if r.Span("nope") != nil || r.Summary().Spans != 5 {
 		t.Errorf("summary %+v", r.Summary())
 	}
 }

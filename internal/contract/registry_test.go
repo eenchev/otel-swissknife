@@ -66,6 +66,14 @@ func TestRegistryOptions(t *testing.T) {
 			t.Errorf("%s: %v", src, err)
 		}
 	}
+	remote := `rules: [{signal: traces, registry: {path: "https://127.0.0.1:1/r.tar.gz"}}]`
+	if _, err := ParseWith([]byte(remote), Options{Dir: "."}); err == nil || !strings.Contains(err.Error(), "-registry-download") {
+		t.Errorf("remote without download: %v", err)
+	}
+	if _, err := ParseWith([]byte(remote), Options{Dir: ".", Download: true}); err == nil ||
+		strings.Contains(err.Error(), "-registry-download") {
+		t.Errorf("remote with download: %v", err)
+	}
 	if err := (&Contract{Rules: []Rule{{Signal: "traces", Registry: &RegistryRule{}}}}).Validate(); err == nil {
 		t.Error("Validate without load: no error")
 	}
