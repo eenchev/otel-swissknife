@@ -38,7 +38,7 @@ The connector also uses the resource attributes as a key. It makes one time seri
 | Buckets | The explicit bucket bounds in the unit, separated by commas. Empty is the connector defaults: 2ms, 4ms, 6ms, 8ms, 10ms, 50ms, 100ms, 200ms, 400ms, 800ms, 1s, 1400ms, 2s, 5s, 10s, 15s. |
 | Max size | The number of exponential buckets. Empty is 160. |
 | Default dimensions | Clear a dimension to remove it (`exclude_dimensions`). |
-| Extra dimensions | One row for each dimension (`dimensions`). Type a name or a glob, and optionally a default value. Click **+ dimension** to add a row and **✕** to remove it. The proxy looks for the attribute in the span first, then in the resource. If no value is found, the series gets the default. Without a default, the series does not have this dimension. |
+| Extra dimensions | One row for each dimension (`dimensions`). Type a name or a glob, and optionally a default value. Click **+ dimension** to add a row and **✕** to remove it. The proxy looks for the attribute in the span first, then in the resource. If no value is found, the series gets the default. Without a default, the series does not have this dimension. The page marks a bad row in red and disables **Preview** until you correct it. See [Row checks](#row-checks). |
 | Calls only | Dimensions of the calls metric only (`calls_dimensions`). |
 | Duration only | Dimensions of the duration and self-time metrics only (`histogram.dimensions`). |
 | Metrics | **duration** off sets `histogram.disable`. **self time** sets `histogram.self_time`. **events** sets `events.enabled`. **exemplars** sets `exemplars.enabled`. |
@@ -72,6 +72,20 @@ With **sampling.method**, each series gets the dimension `sampling.method`: `ext
 ### Resource attributes
 
 With the default feature gates of v0.167.0, the connector copies the resource attributes to the metrics. Thus `add_resource_attributes` does not change the series. The preview accepts the option and writes it in the YAML.
+
+
+### Row checks
+
+The page checks each dimension row as the connector does. It shows the problem below the row:
+
+- A row with a default value must have a name.
+- A name or glob cannot have spaces or control characters. OpenTelemetry permits all other characters in attribute names.
+- A name cannot be a default dimension (`service.name`, `span.name`, `span.kind`, `status.code`, `collector.instance.id`).
+- A name cannot be two times in the same list.
+- A glob must close each `[ ]` and `{ }`. In a glob, `*` matches one part between dots, `**` matches all parts, `?` matches one character.
+- A glob cannot match a default dimension or a name of the same list.
+
+The API makes the same checks, except the check for spaces.
 
 ## Result
 

@@ -15,7 +15,7 @@ import type {
   SpanMetricsSettings,
 } from "../lib/spanMetricsTypes";
 import { toWindow, useCaptures, WindowPicker, type WindowForm } from "./captureDiff";
-import { toDimensions, type DimRow } from "./spanMetricsDims";
+import { dimsValid, toDimensions, type DimRow } from "./spanMetricsDims";
 import { ConnectorOptions, DimensionFields, MetricOptions, Result } from "./spanMetricsParts";
 import { Select } from "../components/select";
 
@@ -285,6 +285,12 @@ export function SpanMetrics(): JSX.Element {
       setErr(message(e));
     }
   };
+  const valid = dimsValid(
+    form.dimensions,
+    form.callsDimensions,
+    form.histogramDimensions,
+    form.events ? form.eventDimensions : [],
+  );
   return (
     <div class="stack">
       <div class="card">
@@ -308,9 +314,10 @@ export function SpanMetrics(): JSX.Element {
           <SettingsFields f={form} set={set} />
         </div>
         <div class="inline" style={{ marginTop: "12px" }}>
-          <button class="primary" onClick={() => void run()}>
+          <button class="primary" disabled={!valid} onClick={() => void run()}>
             Preview
           </button>
+          {!valid && <span class="muted">Correct the marked dimensions first.</span>}
         </div>
         <ErrorBanner text={err} />
       </div>
