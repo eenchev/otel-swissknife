@@ -104,7 +104,9 @@ func TestPipelineSimulationDNS(t *testing.T) {
 	dest.Endpoint, dest.ForwardHeaders = "", []string{"X-Tenant"}
 	dest.LoadBalance = &config.LoadBalance{DNS: "localhost:" + port}
 	n := start(t, "primary", dest)
-	expectOK(t, b, model.Traces, sendOTLP(t, n, tGRPC, model.Traces, sample(model.Traces), ""))
+	// localhost can also resolve to ::1, where the backend does not
+	// listen: the answer does not matter, only the capture and the DNS.
+	_ = sendOTLP(t, n, tGRPC, model.Traces, sample(model.Traces), "")
 	var tmpl struct{ Draft string }
 	eventually(t, "the tail and the DNS answer", func() bool {
 		getJSON(t, n.api.URL+"/api/v1/pipeline/simulate/draft", &tmpl)
