@@ -24,8 +24,9 @@ The demo is a recording of the newest stable release. It has no backend.
 
 1. CI starts the demo feed (`cmd/demofeed`) and the image of the release
    with `demo/config.yaml`. The config has two `blackhole` destinations with
-   faults, a filter, a transform, a capture, a Kafka receiver and an OpAMP
-   server. The receivers, the Kafka broker and the OpAMP server use
+   faults, a filter, a transform, two captures, a Kafka receiver, an OpAMP
+   server, the Weaver registry of `examples/contracts` and an OTLP export
+   of the own metrics to the own receiver. The receivers, the Kafka broker and the OpAMP server use
    127.0.0.1 of the CI runner only. Thus the container uses the host
    network.
 2. The demo feed starts a Kafka broker in its process. It writes made-up
@@ -73,6 +74,7 @@ Worker.
 | Request | Answer |
 |---|---|
 | `/`, `/index.html` | The page of the app with the demo bar on top, and the CSP of the app. The bar shows the palette key of the system of the visitor (⌘K on macOS, Ctrl+K on other systems), from the User-Agent. It does not show the key on touch devices. On a phone it shows a short text, so the text is not cut. The bar is fixed on top of the screen: it does not scroll away, and the page, the top bar of the app and the sidebar start below it. An open detail on a narrow screen starts below the bar, so the bar stays visible. |
+| `/__demo/notice.js` | The notice script. Each refused change (403 with the header `X-Demo-Refused`) shows a notice under the demo bar for 5 seconds: "Not available in the demo". The notice is fixed on the screen, so the page does not move. The controls that change the proxy at once (the **Response** switch, the self-metric and self-telemetry toggles, autosave) look off from the start. A click on one shows the notice and does nothing. |
 | `/api/...` that is in the recording | The recorded answer of the frame that plays now. The times move to now, so the data looks live. |
 | `GET /api/v1/captures/{id}/items` with `from` or `to` | The recorded list without the time window, cut to the items in the window. The times change on each visit, so the recording cannot have them. |
 | `GET` that is not in the recording | 404. |
@@ -152,8 +154,9 @@ the container.
 
 ```bash
 go run ./cmd/demofeed &
-docker run -d --name osk --network host \
+docker run -d --name osk --network host -w / \
   -v "$PWD/demo/config.yaml:/demo.yaml:ro" \
+  -v "$PWD/examples/contracts/registry:/examples/contracts/registry:ro" \
   ghcr.io/eenchev/otel-swissknife:latest --config=/demo.yaml
 cd demo && npm ci && npx playwright install chromium
 OSK_URL=http://127.0.0.1:8080 WARMUP_S=20 FRAMES=5 npm run record

@@ -2171,6 +2171,26 @@ tr.spacer td {
 .map-filters .select-wrap.wide {
   width: 200px;
 }
+/* The role and value lists are one control: one border, a divider. */
+.filter-pair {
+  display: inline-flex;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.filter-pair.set {
+  border-color: var(--accent);
+}
+.filter-pair button.select {
+  border: 0;
+}
+.filter-pair .select-wrap + .select-wrap button.select {
+  border-left: 1px solid var(--border);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.filter-pair .select-wrap:first-child button.select {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
 /* Phones: title and Clear on row 1, the filters share row 2, the hint is
    on row 3. A wide table scrolls in its card. */
 @media (max-width: 760px) {
@@ -2182,9 +2202,13 @@ tr.spacer td {
     flex-basis: 100%;
     min-width: 0;
   }
-  .map-filters .select-wrap {
+  .map-filters .select-wrap,
+  .map-filters .filter-pair {
     flex: 1 1 0;
     min-width: 0;
+  }
+  .map-filters .filter-pair {
+    flex-grow: 2;
   }
   .map-head .hint {
     order: 3;

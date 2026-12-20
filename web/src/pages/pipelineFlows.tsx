@@ -111,7 +111,9 @@ export function SignalSelect(props: { value: string; set: (s: string) => void })
   );
 }
 
-// ColumnFilter picks a role (a column) and one of its values, to filter the flows.
+// ColumnFilter picks a role (a column) and one of its values, to filter the
+// flows. The two lists are one control (role = value): the flows change
+// when a value is picked.
 export function ColumnFilter(props: {
   flows: MapFlow[];
   col: FlowColumn | "";
@@ -120,12 +122,16 @@ export function ColumnFilter(props: {
 }): JSX.Element {
   const { col, value, set } = props;
   return (
-    <>
+    <span
+      class={col ? "filter-pair set" : "filter-pair"}
+      role="group"
+      aria-label="Filter the flows: pick a role, then its value"
+    >
       <Select
         aria-label="Role"
         value={col}
         options={[
-          { value: "", label: "Role" },
+          { value: "", label: "Filter by" },
           ...Object.entries(FLOW_COLUMNS).map(([k, c]) => ({ value: k, label: c.label })),
         ]}
         onChange={(v) => {
@@ -137,15 +143,15 @@ export function ColumnFilter(props: {
         aria-label="Filter value"
         value={value}
         disabled={!col}
-        title={col ? undefined : "Pick a role first"}
+        title={col ? "Pick a value to filter the flows" : "Pick a role first"}
         options={[
-          { value: "", label: col ? "Any" : "Value" },
+          { value: "", label: col ? `any ${FLOW_COLUMNS[col].label.toLowerCase()}` : "value" },
           ...columnValues(props.flows, col).map((v) => ({ value: v, label: v || "(none)" })),
         ]}
         onChange={(v) => {
           set(col, v);
         }}
       />
-    </>
+    </span>
   );
 }

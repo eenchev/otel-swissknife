@@ -289,6 +289,17 @@ async function addTemplates(reqs: Map<string, Req>): Promise<void> {
   }
 }
 
+/**
+ * Adds the data flow of each signal: the Signal filter of the Overview map
+ * asks for it, and the crawler does not pick filters.
+ */
+function addMapSignals(reqs: Map<string, Req>): void {
+  for (const signal of ["traces", "metrics", "logs", "profiles"]) {
+    const req = { method: "GET", path: `/api/v1/map?signal=${signal}`, body: "" };
+    reqs.set(`${req.method} ${req.path} ${req.body}`, req);
+  }
+}
+
 /** Saves the UI files, and the chunks that the scripts load later. */
 async function saveFiles(files: Set<string>): Promise<void> {
   const todo = [...files];
@@ -364,6 +375,7 @@ async function main(): Promise<void> {
   await sleep(5000);
   const { reqs, files, csp } = await crawl();
   await addTemplates(reqs);
+  addMapSignals(reqs);
   console.log(`crawled: ${reqs.size} API requests, ${files.size} files`);
   await saveFiles(files);
   // The crawl is part of the warm-up: wait only for the rest of it.
