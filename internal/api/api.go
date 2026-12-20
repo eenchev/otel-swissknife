@@ -27,6 +27,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/conntest"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/lint"
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
@@ -61,6 +62,9 @@ type Server struct {
 	SelfMetrics *selftel.Groups
 	// Registry is the Weaver registry of the contract checks; nil has none.
 	Registry *semconv.Store
+	// Validator runs otelcol validate for POST /lint/collector with
+	// validate; nil disables it. Only a startup flag sets it.
+	Validator *lint.Validator
 	// Reload serves a config reload endpoint; nil disables it.
 	ReloadEndpoint *config.ReloadEndpoint
 	UI             fs.FS
@@ -68,6 +72,8 @@ type Server struct {
 	health         health
 	// comparing is set while a destination comparison runs: one at a time.
 	comparing atomic.Bool
+	// validating is set while otelcol validate runs: one at a time.
+	validating atomic.Bool
 	// endpoints and raw are the routes, for the OpenAPI document.
 	endpoints []namedEndpoint
 	raw       []rawRoute
@@ -100,7 +106,7 @@ func (s *Server) Handler() http.Handler {
 	for _, add := range []func(route){
 		s.statsRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
 		s.checkRoutes, s.piiRoutes, s.duplicateRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
-		s.loadRoutes, lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
+		s.loadRoutes, s.lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
 		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes, s.contractRoutes, s.compareRoutes,
 	} {
 		add(h)

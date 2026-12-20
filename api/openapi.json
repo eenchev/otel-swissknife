@@ -383,6 +383,9 @@
                 "type": "null"
               }
             ]
+          },
+          "validate": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -453,10 +456,14 @@
             "items": {
               "$ref": "#/components/schemas/api.lintDistribution"
             }
+          },
+          "validate": {
+            "type": "boolean"
           }
         },
         "required": [
-          "distributions"
+          "distributions",
+          "validate"
         ],
         "additionalProperties": false
       },

@@ -109,12 +109,17 @@ type lintCollectorBody struct {
 	// Target, when set, also checks the config against one Collector
 	// release (docs/collector-compatibility.md).
 	Target *lint.Target `json:"target,omitempty"`
+	// Validate also runs otelcol validate of the Collector binary that
+	// the proxy was started with (-otelcol-validate).
+	Validate bool `json:"validate,omitempty"`
 }
 
 // lintTargetsAnswer lists the Collector releases that a config can be
 // checked for, newest first per distribution.
 type lintTargetsAnswer struct {
 	Distributions []lintDistribution `json:"distributions"`
+	// Validate is true when POST /lint/collector can run otelcol validate.
+	Validate bool `json:"validate"`
 }
 
 type lintDistribution struct {

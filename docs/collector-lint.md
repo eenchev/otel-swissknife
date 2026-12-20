@@ -35,6 +35,27 @@ To check the config for one Collector release, select a distribution and a versi
 
 The OTTL check uses the same OTTL parser as the Transforms and filters of the proxy, with the standard functions. A statement without a context (the flat list of the `transform` processor) is correct when it parses in one of the contexts of its signal.
 
+## otelcol validate
+
+The checks above know only some components. A real Collector binary knows all of its components. It finds unknown keys and bad values in every component config. To use it, start the proxy with the path of a Collector binary:
+
+```sh
+otel-swissknife --config config.yaml --otelcol-validate /usr/local/bin/otelcol-contrib
+```
+
+Then the lint request can also run `otelcol validate` on the config. The findings start with `otelcol validate:`, at the line of the bad key or of its component. The flag `--otelcol-validate-timeout` sets the time limit of one run (default 15s).
+
+Use the same distribution and version as your Collectors. Get a release binary with `tools/get-otelcol.sh`, or use your own build.
+
+Security:
+
+- Only the command-line flag sets the binary. The config file cannot set it, because the UI and the API can change and save the config file.
+- The proxy escapes all `${...}` references (`$${...}`), so they stay text. The Collector runs with an empty environment. Thus a config from a request cannot read the files or the variables of the host.
+- One run at a time. A second request during a run gives status 409.
+- The output is limited to 64 KiB.
+
+In Kubernetes, put the binary in a volume (for example from an init container) and add the flag with `extraArgs` of the Helm chart.
+
 ## Transforms editor
 
 The editor of the **Transforms** stage of the **Pipeline** page uses the same underlines. The steps of the **Composer** use them too. The editor checks the text while you type, before you save the step.
@@ -49,5 +70,6 @@ If the check cannot run, a note under the editor tells why. For example, the rec
 
 ## API
 
-- `POST /api/v1/lint/collector` with `{"config": "<YAML>"}` gives `{"diagnostics": [...]}`. Each diagnostic has `severity` (`error` or `warning`), `message`, `line`, `col`, `end_line` and `end_col`. Lines and columns start at 1. `end_col` is after the last character. The maximum input is 1 MiB. The optional `target` (`{"distribution": "...", "version": "..."}`) adds the release checks of [Collector compatibility](collector-compatibility.md). `GET /api/v1/lint/collector/targets` lists the releases.
+- `POST /api/v1/lint/collector` with `{"config": "<YAML>"}` gives `{"diagnostics": [...]}`. Each diagnostic has `severity` (`error` or `warning`), `message`, `line`, `col`, `end_line` and `end_col`. Lines and columns start at 1. `end_col` is after the last character. The maximum input is 1 MiB. The optional `target` (`{"distribution": "...", "version": "..."}`) adds the release checks of [Collector compatibility](collector-compatibility.md). With `"validate": true`, the proxy also runs `otelcol validate` (see above). Without `--otelcol-validate`, this gives status 400. If the binary does not run, the status is 502. `GET /api/v1/lint/collector/targets` lists the releases, and its `validate` field is `true` when the validate run is available.
+- MCP: `lint_collector_config` has the same `validate` argument.
 - `POST /api/v1/lint/ottl` with `{"type": "transform"|"filter", "signal": "traces", "context": "span", "exprs": ["..."]}` gives `{"diagnostics": [{"index": 0, "severity": "error", "message": "..."}]}`. The `severity` is `error` or `warning`. An empty `context` tries all contexts of the signal.
