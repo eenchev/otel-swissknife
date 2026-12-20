@@ -71,6 +71,15 @@ func (t *Table[K, R]) Each(fn func(*R)) {
 	}
 }
 
+// Remove removes the rows that drop accepts.
+func (t *Table[K, R]) Remove(drop func(*R) bool) {
+	for k, r := range t.rows {
+		if drop(r) {
+			delete(t.rows, k)
+		}
+	}
+}
+
 // Reset removes the rows and sets the overflow to 0.
 func (t *Table[K, R]) Reset() {
 	t.rows, t.overflow = map[K]*R{}, 0

@@ -34,7 +34,8 @@ const (
 
 // Finding is one row: a kind of data found in one key.
 type Finding struct {
-	Kind  string `json:"kind"`
+	Signal model.Signal `json:"signal"`
+	Kind   string       `json:"kind"`
 	Level string `json:"level"`
 	Where string `json:"where"`
 	Key   string `json:"key"` // empty for the log body
@@ -46,7 +47,7 @@ type Finding struct {
 	LastSeen  time.Time `json:"last_seen"`
 }
 
-// Report lists a signal's findings, most frequent first.
+// Report lists the findings of one signal or of all, most frequent first.
 type Report struct {
 	Findings []Finding `json:"findings"`
 	Scanned  uint64    `json:"scanned"` // items
@@ -57,18 +58,22 @@ type Report struct {
 type Scanner struct {
 	mu      sync.Mutex
 	rows    findings.Table[string, Finding]
-	scanned uint64
-	totals  map[string]uint64 // per kind; Reset keeps them
+	scanned map[model.Signal]uint64
+	totals  map[model.Signal]map[string]uint64 // per signal and kind; Reset keeps them
 }
 
 // New returns an empty scanner.
 func New() *Scanner {
-	return &Scanner{rows: findings.New[string, Finding](maxFindings), totals: map[string]uint64{}}
+	return &Scanner{
+		rows: findings.New[string, Finding](maxFindings), scanned: map[model.Signal]uint64{},
+		totals: map[model.Signal]map[string]uint64{},
+	}
 }
 
 // Session scans the items of one request. Not safe for concurrent use.
 type Session struct {
 	s       *Scanner
+	sig     model.Signal
 	lastRes *resourcepb.Resource
 	items   uint64
 }
@@ -79,13 +84,14 @@ func (s *Scanner) Begin() *Session { return &Session{s: s} }
 // Done adds the item count.
 func (ss *Session) Done() {
 	ss.s.mu.Lock()
-	ss.s.scanned += ss.items
+	ss.s.scanned[ss.sig] += ss.items
 	ss.s.mu.Unlock()
 }
 
 // Item scans one item; each resource once per request.
 func (ss *Session) Item(v *model.View) {
 	ss.items++
+	ss.sig = v.Signal
 	if v.Resource != ss.lastRes || ss.items == 1 {
 		ss.lastRes = v.Resource
 		ss.attrs(v, WhereResource, v.Resource.GetAttributes())
@@ -142,13 +148,16 @@ func (ss *Session) value(v *model.View, where, key, s string) {
 
 func (ss *Session) add(v *model.View, kind, level, where, key, example string) {
 	s := ss.s
-	id := kind + "\x00" + where + "\x00" + key
+	id := string(v.Signal) + "\x00" + kind + "\x00" + where + "\x00" + key
 	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.totals[kind]++
+	if s.totals[v.Signal] == nil {
+		s.totals[v.Signal] = map[string]uint64{}
+	}
+	s.totals[v.Signal][kind]++
 	f := s.rows.Row(id, 1, func() *Finding {
-		return &Finding{Kind: kind, Level: level, Where: where, Key: key, FirstSeen: now}
+		return &Finding{Signal: v.Signal, Kind: kind, Level: level, Where: where, Key: key, FirstSeen: now}
 	})
 	if f == nil {
 		return
@@ -159,24 +168,30 @@ func (ss *Session) add(v *model.View, kind, level, where, key, example string) {
 	f.Services = findings.AddService(f.Services, v.Service())
 }
 
-// Report returns the findings.
-func (s *Scanner) Report() Report {
+// Report returns the findings of sig, or of all signals when sig is "".
+func (s *Scanner) Report(sig model.Signal) Report {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	rows := s.rows.Rows(nil, func(f Finding) Finding { f.Services = slices.Clone(f.Services); return f },
+	rows := s.rows.Rows(func(f *Finding) bool { return sig == "" || f.Signal == sig }, func(f Finding) Finding { f.Services = slices.Clone(f.Services); return f },
 		func(a, b Finding) int {
 			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Key, b.Key), cmp.Compare(a.Kind, b.Kind))
 		})
-	return Report{Findings: rows, Scanned: s.scanned, Overflow: s.rows.Overflow()}
+	var n uint64
+	for k, v := range s.scanned {
+		if sig == "" || k == sig {
+			n += v
+		}
+	}
+	return Report{Findings: rows, Scanned: n, Overflow: s.rows.Overflow()}
 }
 
-// Totals returns the findings per kind since the start.
-func (s *Scanner) Totals() map[string]uint64 {
+// Totals returns the findings of sig per kind since the start.
+func (s *Scanner) Totals(sig model.Signal) map[string]uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make(map[string]uint64, len(Kinds))
 	for _, k := range Kinds {
-		out[k] = s.totals[k]
+		out[k] = s.totals[sig][k]
 	}
 	return out
 }
@@ -184,10 +199,16 @@ func (s *Scanner) Totals() map[string]uint64 {
 // Kinds lists the kinds in a fixed order.
 var Kinds = []string{Email, CreditCard, SSN, IBAN, JWT, Bearer, APIKey, IPAddress, SecretKey}
 
-// Reset forgets the findings. The totals stay, as they are counters.
-func (s *Scanner) Reset() {
+// Reset forgets the findings of sig, or all findings when sig is "". The
+// totals stay, as they are counters.
+func (s *Scanner) Reset(sig model.Signal) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.rows.Reset()
-	s.scanned = 0
+	if sig == "" {
+		s.rows.Reset()
+		s.scanned = map[model.Signal]uint64{}
+		return
+	}
+	s.rows.Remove(func(f *Finding) bool { return f.Signal == sig })
+	delete(s.scanned, sig)
 }

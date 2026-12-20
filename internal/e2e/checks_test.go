@@ -16,7 +16,7 @@ func TestChecksAPI(t *testing.T) {
 	if _, err := exportTraces(t, proxy.grpcAddr, req); err != nil {
 		t.Fatal(err)
 	}
-	url := proxy.api.URL + "/api/v1/checks/traces"
+	url := proxy.api.URL + "/api/v1/checks?signal=traces"
 	var rep checks.Report
 	eventually(t, "checks", func() bool {
 		getJSON(t, url, &rep)

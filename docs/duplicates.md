@@ -46,7 +46,7 @@ duplicates:
 
 - `GET /api/v1/duplicates?signal=traces` gives the settings, the rows, the number of hashes in memory (`remembered`) and the number of hashes forgotten early (`forgotten`). Without `signal`, it gives the rows of all signals.
 - `PUT /api/v1/duplicates/settings` sets `window` and `max_items`. A value that is not set gets the default. A negative value gives the error 400.
-- `DELETE /api/v1/duplicates` forgets the hashes and the rows.
+- `DELETE /api/v1/duplicates` forgets the hashes and the rows. With `?signal=traces`, it forgets only the rows of that signal.
 
 ## MCP
 

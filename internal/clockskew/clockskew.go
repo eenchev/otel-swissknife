@@ -156,10 +156,15 @@ func (t *Tracker) Report(sig model.Signal) Report {
 	return Report{Settings: t.Settings(), Sources: sources, NoTime: t.noTime, Overflow: t.sources.Overflow()}
 }
 
-// Reset forgets the sources. The totals stay, as they are counters.
-func (t *Tracker) Reset() {
+// Reset forgets the sources of sig, or all sources when sig is "". The
+// totals stay, as they are counters.
+func (t *Tracker) Reset(sig model.Signal) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if sig != "" {
+		t.sources.Remove(func(s *Source) bool { return s.Signal == sig })
+		return
+	}
 	t.sources.Reset()
 	t.noTime = 0
 }

@@ -57,8 +57,8 @@ processors:
 
 ## API
 
-- `GET /api/v1/pii/{signal}` gives the rows, the number of scanned items, and the number of findings over the row limit.
-- `DELETE /api/v1/pii/{signal}` forgets the rows.
+- `GET /api/v1/pii?signal=traces` gives the rows of one signal (without `signal`, of all signals), the number of scanned items, and the number of findings over the row limit.
+- `DELETE /api/v1/pii?signal=traces` forgets the rows of one signal. Without `signal`, it forgets all rows.
 - `POST /api/v1/pii/redact` with `{"signal", "where", "key", "kind"}` adds the redact step. It gives `{"step", "added", "processors"}`. An unknown kind or place gives the error 400.
 
 ## MCP

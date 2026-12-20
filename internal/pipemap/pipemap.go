@@ -215,9 +215,13 @@ func (m *Map) Services(sig model.Signal, now time.Time) int {
 	return len(seen)
 }
 
-// Reset forgets the flows.
-func (m *Map) Reset() {
+// Reset forgets the flows of sig, or all flows when sig is "".
+func (m *Map) Reset(sig model.Signal) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if sig != "" {
+		m.flows.Remove(func(f *Flow) bool { return f.Signal == sig })
+		return
+	}
 	m.flows.Reset()
 }

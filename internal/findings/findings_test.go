@@ -34,6 +34,10 @@ func TestTable(t *testing.T) {
 	if n != 3 {
 		t.Errorf("each sum %d", n)
 	}
+	tb.Remove(func(r *row) bool { return r.K == "b" })
+	if tb.Len() != 1 {
+		t.Errorf("len %d after remove", tb.Len())
+	}
 	tb.Reset()
 	if tb.Len() != 0 || tb.Overflow() != 0 || tb.Rows(nil, nil, func(_, _ row) int { return 0 }) == nil {
 		t.Error("reset")

@@ -48,10 +48,10 @@ type Pipeline struct {
 	Captures *capture.Manager
 	Forward  *forwarder.Manager
 	Requests map[model.Signal]*flow.Log
-	// Checks has each signal's schema and semantic-convention issues.
-	Checks map[model.Signal]*checks.Checker
-	// PII has each signal's personal data and secret findings.
-	PII map[model.Signal]*pii.Scanner
+	// Checks has the schema and semantic-convention issues.
+	Checks *checks.Checker
+	// PII has the personal data and secret findings.
+	PII *pii.Scanner
 	// Cardinality tracks the series and attribute values of every metric.
 	Cardinality *cardinality.Tracker
 	// Clock finds services whose clocks do not agree with the proxy.
@@ -86,15 +86,12 @@ func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, request
 	}
 	p := &Pipeline{
 		Stats: st, Captures: cm, Forward: fm,
-		Requests: map[model.Signal]*flow.Log{}, Checks: map[model.Signal]*checks.Checker{},
-		PII:         map[model.Signal]*pii.Scanner{},
+		Requests: map[model.Signal]*flow.Log{}, Checks: checks.New(), PII: pii.New(),
 		Cardinality: cardinality.New(), Clock: clockskew.New(), Dups: duplicates.New(), Map: pipemap.New(),
 		jobs: make(chan job, 4096),
 	}
 	for _, s := range model.AllSignals {
 		p.Requests[s] = flow.NewLog(requestLog)
-		p.Checks[s] = checks.New()
-		p.PII[s] = pii.New()
 	}
 	_ = p.SetProcessors(nil) // an empty chain cannot fail
 	for range workers {
@@ -168,14 +165,12 @@ func (p *Pipeline) SetLimits(l config.Limits) error {
 	if err := l.Validate(); err != nil {
 		return err
 	}
-	for _, c := range p.Checks {
-		c.SetLimits(l)
-	}
+	p.Checks.SetLimits(l)
 	return nil
 }
 
 // Limits returns the backend limits that the checks use.
-func (p *Pipeline) Limits() config.Limits { return p.Checks[model.Traces].Limits() }
+func (p *Pipeline) Limits() config.Limits { return p.Checks.Limits() }
 
 // Processors returns the current chain (nil before SetProcessors).
 func (p *Pipeline) Processors() *transform.Chain { return p.procs.Load() }
@@ -214,9 +209,9 @@ func (p *Pipeline) worker() {
 
 func (p *Pipeline) inspect(j job) {
 	rec := p.Stats.Get(j.sig).Begin(j.req.Transport, j.req.Bytes)
-	chk := p.Checks[j.sig].Begin(j.req.Bytes)
+	chk := p.Checks.Begin(j.req.Bytes)
 	card := p.Cardinality.Begin()
-	scan := p.PII[j.sig].Begin()
+	scan := p.PII.Begin()
 	dup := p.Dups.Begin(j.req.Received)
 	flows := p.Map.Begin(pipemap.Request{
 		Signal: j.sig, Transport: j.req.Transport, Peer: j.req.Peer, UserAgent: j.req.UserAgent, Received: j.req.Received,

@@ -41,7 +41,7 @@ The map has no settings. It is always on.
 ## API
 
 - `GET /api/v1/map?signal=traces` gives the flows and the destinations. Without `signal`, it gives the flows of all signals.
-- `DELETE /api/v1/map` forgets the flows.
+- `DELETE /api/v1/map` forgets the flows. With `?signal=traces`, it forgets only the flows of that signal.
 
 ## MCP
 

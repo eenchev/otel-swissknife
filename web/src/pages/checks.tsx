@@ -49,7 +49,7 @@ function IssueRow({ is }: { is: CheckIssue }): JSX.Element {
 export function Checks(props: { signal: Signal; live: boolean }): JSX.Element {
   const { signal, live } = props;
   const [rep, err, reload] = usePoll(
-    () => api<CheckReport>(`/checks/${signal}`),
+    () => api<CheckReport>(`/checks?signal=${signal}`),
     [signal],
     3000,
     live,
@@ -58,7 +58,7 @@ export function Checks(props: { signal: Signal; live: boolean }): JSX.Element {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
   const clear = async (): Promise<void> => {
-    await api(`/checks/${signal}`, { method: "DELETE" });
+    await api(`/checks?signal=${signal}`, { method: "DELETE" });
     reload();
   };
   return (

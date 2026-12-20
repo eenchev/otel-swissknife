@@ -2567,6 +2567,9 @@
       "checks.Issue": {
         "type": "object",
         "properties": {
+          "signal": {
+            "type": "string"
+          },
           "rule": {
             "type": "string"
           },
@@ -2611,6 +2614,7 @@
           }
         },
         "required": [
+          "signal",
           "rule",
           "level",
           "where",
@@ -5026,6 +5030,9 @@
       "pii.Finding": {
         "type": "object",
         "properties": {
+          "signal": {
+            "type": "string"
+          },
           "kind": {
             "type": "string"
           },
@@ -5064,6 +5071,7 @@
           }
         },
         "required": [
+          "signal",
           "kind",
           "level",
           "where",
@@ -7766,14 +7774,13 @@
         "summary": "Get the attributes and top values of one metric"
       }
     },
-    "/api/v1/checks/{signal}": {
+    "/api/v1/checks": {
       "delete": {
-        "operationId": "deleteChecksSignal",
+        "operationId": "deleteChecks",
         "parameters": [
           {
-            "in": "path",
+            "in": "query",
             "name": "signal",
-            "required": true,
             "schema": {
               "type": "string"
             }
@@ -7811,15 +7818,14 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Remove the check findings of a signal"
+        "summary": "Remove the check findings of one signal or of all"
       },
       "get": {
-        "operationId": "getChecksSignal",
+        "operationId": "getChecks",
         "parameters": [
           {
-            "in": "path",
+            "in": "query",
             "name": "signal",
-            "required": true,
             "schema": {
               "type": "string"
             }
@@ -7857,12 +7863,21 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Get the check findings of a signal"
+        "summary": "Get the check findings of one signal or of all"
       }
     },
     "/api/v1/clockskew": {
       "delete": {
         "operationId": "deleteClockskew",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "signal",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -7895,7 +7910,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Remove the clock-skew findings"
+        "summary": "Remove the services with a clock skew of one signal or of all"
       },
       "get": {
         "operationId": "getClockskew",
@@ -7940,7 +7955,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Get the services with a clock skew"
+        "summary": "Get the services with a clock skew of one signal or of all"
       }
     },
     "/api/v1/clockskew/settings": {
@@ -9063,6 +9078,15 @@
     "/api/v1/duplicates": {
       "delete": {
         "operationId": "deleteDuplicates",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "signal",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -9095,7 +9119,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Remove the duplicate findings"
+        "summary": "Remove the services that send duplicates of one signal or of all"
       },
       "get": {
         "operationId": "getDuplicates",
@@ -9140,7 +9164,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Get the services that send duplicates"
+        "summary": "Get the services that send duplicates of one signal or of all"
       }
     },
     "/api/v1/duplicates/settings": {
@@ -9592,6 +9616,15 @@
     "/api/v1/map": {
       "delete": {
         "operationId": "deleteMap",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "signal",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -9624,7 +9657,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Remove the pipeline map data"
+        "summary": "Remove the pipeline map of one signal or of all"
       },
       "get": {
         "operationId": "getMap",
@@ -9669,7 +9702,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Get the pipeline map"
+        "summary": "Get the pipeline map of one signal or of all"
       }
     },
     "/api/v1/meta/{signal}": {
@@ -9936,6 +9969,98 @@
         "summary": "Get this OpenAPI document"
       }
     },
+    "/api/v1/pii": {
+      "delete": {
+        "operationId": "deletePii",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "signal",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Remove the PII findings of one signal or of all"
+      },
+      "get": {
+        "operationId": "getPii",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "signal",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pii.Report"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Get the PII findings of one signal or of all"
+      }
+    },
     "/api/v1/pii/redact": {
       "post": {
         "operationId": "postPiiRedact",
@@ -9982,100 +10107,6 @@
           }
         },
         "summary": "Add a transform step that redacts one finding"
-      }
-    },
-    "/api/v1/pii/{signal}": {
-      "delete": {
-        "operationId": "deletePiiSignal",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "signal",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/api.okAnswer"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "4XX": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "A wrong request, no access, or not found"
-          },
-          "5XX": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "An error of the proxy or of a backend"
-          }
-        },
-        "summary": "Remove the PII findings of a signal"
-      },
-      "get": {
-        "operationId": "getPiiSignal",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "signal",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/pii.Report"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "4XX": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "A wrong request, no access, or not found"
-          },
-          "5XX": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "An error of the proxy or of a backend"
-          }
-        },
-        "summary": "Get the PII findings of a signal"
       }
     },
     "/api/v1/pipeline/simulate": {

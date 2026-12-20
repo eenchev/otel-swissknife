@@ -24,7 +24,7 @@ func TestLimitsOffByDefault(t *testing.T) {
 	c := New()
 	long := testutil.Str("app.note", strings.Repeat("x", 10_000))
 	runSized(c, testutil.Traces("shop", testutil.Span(1, 1, 0, "a", tracepb.Span_SPAN_KIND_SERVER, 1, false, long)), 1<<30)
-	if r := c.Report(); len(r.Issues) != 0 {
+	if r := c.Report(""); len(r.Issues) != 0 {
 		t.Errorf("no limits set, got %+v", r.Issues)
 	}
 	if c.Limits() != (config.Limits{}) {
@@ -45,7 +45,7 @@ func TestSpanLimits(t *testing.T) {
 	)
 	runSized(c, testutil.Traces("shop", sp), 2000)
 	runSized(c, testutil.Traces("shop", sp), 500)
-	r := c.Report()
+	r := c.Report("")
 	cases := []struct {
 		rule, subject string
 		count         uint64
@@ -65,12 +65,12 @@ func TestSpanLimits(t *testing.T) {
 	if is := find(r, ValueTooLong, "app.n"); is != nil {
 		t.Errorf("int value flagged: %+v", is)
 	}
-	hits := c.LimitCounts()
+	hits := c.LimitCounts(model.Traces)
 	if hits[RequestTooLarge] != 1 || hits[TooManyAttrs] != 2 || hits[BodyTooLarge] != 0 {
 		t.Errorf("hits %v", hits)
 	}
-	c.Reset()
-	if c.LimitCounts()[ValueTooLong] != 2 {
+	c.Reset("")
+	if c.LimitCounts(model.Traces)[ValueTooLong] != 2 {
 		t.Error("reset must keep the limit counters")
 	}
 }
@@ -87,7 +87,7 @@ func TestMetricAndLogLimits(t *testing.T) {
 		KvlistValue: &commonpb.KeyValueList{Values: []*commonpb.KeyValue{testutil.Str("k", "v")}},
 	}}
 	runSized(c, logs, 10)
-	r := c.Report()
+	r := c.Report("")
 	if is := find(r, BodyTooLarge, "body"); is == nil || is.Count != 2 || is.Max != 12 || is.Where != "log" {
 		t.Errorf("body: %+v", is)
 	}
@@ -100,7 +100,7 @@ func TestMetricAndLogLimits(t *testing.T) {
 	dp := m.ResourceMetrics[0].ScopeMetrics[0].Metrics[0].GetGauge().DataPoints[0]
 	dp.Attributes = append(dp.Attributes, testutil.Str("queue", "a"))
 	runSized(c, m, 10)
-	if is := find(c.Report(), TooManyLabels, "attributes"); is == nil || is.Where != "data point" || is.Max != 2 {
+	if is := find(c.Report(""), TooManyLabels, "attributes"); is == nil || is.Where != "data point" || is.Max != 2 {
 		t.Errorf("labels: %+v", is)
 	}
 }

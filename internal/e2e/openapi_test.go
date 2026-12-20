@@ -42,13 +42,13 @@ func TestAnswersMatchOpenAPI(t *testing.T) {
 		"/processors":         "api.processorsAnswer",
 		"/sampling":           "api.samplingBody",
 		"/limits":             "config.Limits",
-		"/checks/traces":      "checks.Report",
+		"/checks?signal=traces": "checks.Report",
 		"/map":                "api.pipelineMap",
 		"/meta/traces":        "api.metaAnswer",
 		"/cardinality":        "cardinality.Overview",
 		"/clockskew":          "clockskew.Report",
 		"/duplicates":         "duplicates.Report",
-		"/pii/traces":         "pii.Report",
+		"/pii?signal=traces":    "pii.Report",
 		"/compose/results":    "api.resultsAnswer",
 	} {
 		var v any

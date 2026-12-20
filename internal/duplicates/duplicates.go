@@ -246,10 +246,14 @@ func (d *Detector) Report(sig model.Signal) Report {
 	return out
 }
 
-// Reset forgets the items and the sources. The totals stay, as they are
-// counters.
-func (d *Detector) Reset() {
+// Reset forgets the items and the sources, or only the sources of sig
+// when sig is not "". The totals stay, as they are counters.
+func (d *Detector) Reset(sig model.Signal) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if sig != "" {
+		d.sources.Remove(func(s *Source) bool { return s.Signal == sig })
+		return
+	}
 	d.clear()
 }

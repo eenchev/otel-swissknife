@@ -116,7 +116,7 @@ export function Duplicates(props: { signal: Signal; live: boolean }): JSX.Elemen
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
   const clear = async (): Promise<void> => {
-    await api("/duplicates", { method: "DELETE" });
+    await api(`/duplicates?signal=${signal}`, { method: "DELETE" });
     reload();
   };
   return (

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"net/http"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -28,19 +27,11 @@ type pipelineMap struct {
 
 // mapRoutes are the pipeline map routes.
 func (s *Server) mapRoutes(h route) {
-	h("GET /api/v1/map", do("Get the pipeline map", s.pipelineMap).withQuery("signal"))
-	h("DELETE /api/v1/map", do("Remove the pipeline map data", s.resetPipelineMap))
+	findingRoutes(h, "/api/v1/map", "the pipeline map", s.pipelineMap, func(sig model.Signal) { s.P.Map.Reset(sig) })
 }
 
-// pipelineMap takes an optional ?signal=.
-func (s *Server) pipelineMap(r *http.Request) (pipelineMap, error) {
-	var sig model.Signal
-	if q := r.URL.Query().Get("signal"); q != "" {
-		var err error
-		if sig, err = model.ParseSignal(q); err != nil {
-			return pipelineMap{}, badRequest(err)
-		}
-	}
+// pipelineMap is the map of one signal, or of all when sig is "".
+func (s *Server) pipelineMap(sig model.Signal) pipelineMap {
 	out := pipelineMap{Report: s.P.Map.Report(sig, time.Now()), Destinations: []mapDest{}}
 	for _, d := range s.P.Forward.List() {
 		out.Destinations = append(out.Destinations, mapDest{
@@ -49,10 +40,5 @@ func (s *Server) pipelineMap(r *http.Request) (pipelineMap, error) {
 			FailedItems: d.FailedItems, Dropped: d.DroppedReqs,
 		})
 	}
-	return out, nil
-}
-
-func (s *Server) resetPipelineMap(*http.Request) (okAnswer, error) {
-	s.P.Map.Reset()
-	return okResult, nil
+	return out
 }

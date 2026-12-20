@@ -74,7 +74,7 @@ func TestMap(t *testing.T) {
 	if m.Report("", base.Add(2*time.Minute)).Flows[0].Active {
 		t.Error("stale flow is active")
 	}
-	m.Reset()
+	m.Reset("")
 	if len(m.Report("", base).Flows) != 0 {
 		t.Error("reset")
 	}

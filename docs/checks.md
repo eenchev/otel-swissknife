@@ -1,6 +1,6 @@
 # Schema and semantic-convention checks
 
-The proxy examines each item that goes through it. It shows the problems that it finds in the **Checks** lens of **Insights** on each signal page. You can also get the problems with `GET /api/v1/checks/{signal}` and clear them with `DELETE /api/v1/checks/{signal}`. The checks run on the inspection workers, not on the forwarding path. They do not change the data.
+The proxy examines each item that goes through it. It shows the problems that it finds in the **Checks** lens of **Insights** on each signal page. You can also get the problems with `GET /api/v1/checks?signal=traces` and clear them with `DELETE /api/v1/checks?signal=traces`. Without `signal`, the calls apply to all signals, and each row has its `signal`. The checks run on the inspection workers, not on the forwarding path. They do not change the data.
 
 | Check | Level | Problem that it finds |
 |---|---|---|

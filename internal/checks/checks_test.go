@@ -38,7 +38,7 @@ func TestSpanChecks(t *testing.T) {
 	c := New()
 	run(c, testutil.Traces("shop", bad, noID))
 	run(c, testutil.Traces("", bad))
-	r := c.Report()
+	r := c.Report("")
 	if r.Checked != 3 {
 		t.Errorf("checked %d, want 3", r.Checked)
 	}
@@ -65,8 +65,8 @@ func TestSpanChecks(t *testing.T) {
 	if len(r.Issues) != len(cases) {
 		t.Errorf("got %d issues, want %d: %+v", len(r.Issues), len(cases), r.Issues)
 	}
-	c.Reset()
-	if r := c.Report(); len(r.Issues) != 0 || r.Checked != 0 {
+	c.Reset("")
+	if r := c.Report(""); len(r.Issues) != 0 || r.Checked != 0 {
 		t.Errorf("after reset %+v", r)
 	}
 }
@@ -75,7 +75,7 @@ func TestMetricAndLogChecks(t *testing.T) {
 	c := New()
 	run(c, testutil.Gauge("svc", "9lives", 2))
 	run(c, testutil.Gauge("svc", "http.server.request.duration", 1))
-	if is := find(c.Report(), BadMetricName, "9lives"); is == nil || is.Count != 2 {
+	if is := find(c.Report(""), BadMetricName, "9lives"); is == nil || is.Count != 2 {
 		t.Errorf("bad metric name %+v", is)
 	}
 	// Logs without trace context are fine; a half-set one is not.
@@ -83,7 +83,7 @@ func TestMetricAndLogChecks(t *testing.T) {
 	req := testutil.Logs("svc", logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "a", "b")
 	req.GetResourceLogs()[0].GetScopeLogs()[0].GetLogRecords()[1].SpanId = []byte{1, 2, 3, 4, 5, 6, 7, 8}
 	run(lc, req)
-	r := lc.Report()
+	r := lc.Report("")
 	if len(r.Issues) != 1 || r.Issues[0].Subject != "trace_id" || r.Issues[0].Where != "log" {
 		t.Errorf("log issues %+v", r.Issues)
 	}

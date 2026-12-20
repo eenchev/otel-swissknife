@@ -121,7 +121,7 @@ export function ClockSkew(props: { signal: Signal; live: boolean }): JSX.Element
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
   const clear = async (): Promise<void> => {
-    await api("/clockskew", { method: "DELETE" });
+    await api(`/clockskew?signal=${signal}`, { method: "DELETE" });
     reload();
   };
   return (

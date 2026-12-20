@@ -75,7 +75,7 @@ func TestDuplicates(t *testing.T) {
 	if d.Total(model.Traces) != 3 || d.Total(model.Metrics) != 2 {
 		t.Errorf("totals %d %d", d.Total(model.Traces), d.Total(model.Metrics))
 	}
-	d.Reset()
+	d.Reset("")
 	if r := d.Report(""); len(r.Sources) != 0 || r.Remembered != 0 || d.Total(model.Traces) != 3 {
 		t.Errorf("after reset %+v", r)
 	}

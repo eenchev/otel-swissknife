@@ -20,9 +20,6 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
-	"github.com/eenchev/otel-swissknife/internal/cardinality"
-	"github.com/eenchev/otel-swissknife/internal/checks"
-	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/conntest"
@@ -112,7 +109,7 @@ func (s *Server) Handler() http.Handler {
 	}
 	for _, add := range []func(route){
 		s.statsRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
-		s.checkRoutes, s.piiRoutes, s.duplicateRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
+		s.insightRoutes, s.piiRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
 		s.loadRoutes, s.lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
 		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes, s.contractRoutes, s.compareRoutes,
 	} {
@@ -331,100 +328,6 @@ func (s *Server) attributes(r *http.Request) (stats.Attributes, error) {
 		return stats.Attributes{}, err
 	}
 	return s.P.Stats.Get(sig).Attributes(), nil
-}
-
-func (s *Server) checks(r *http.Request) (checks.Report, error) {
-	sig, err := signalOf(r)
-	if err != nil {
-		return checks.Report{}, err
-	}
-	return s.P.Checks[sig].Report(), nil
-}
-
-func (s *Server) resetChecks(r *http.Request) (okAnswer, error) {
-	sig, err := signalOf(r)
-	if err != nil {
-		return okAnswer{}, err
-	}
-	s.P.Checks[sig].Reset()
-	return okResult, nil
-}
-
-// checkRoutes are the checks, backend limits, cardinality and clock-skew
-// routes.
-func (s *Server) checkRoutes(h route) {
-	h("GET /api/v1/checks/{signal}", do("Get the check findings of a signal", s.checks))
-	h("DELETE /api/v1/checks/{signal}", do("Remove the check findings of a signal", s.resetChecks))
-	h("GET /api/v1/limits", do("Get the backend limits", s.limits))
-	h("PUT /api/v1/limits", withBody[config.Limits](do("Set the backend limits", autosaved(s, s.updateLimits))))
-	h("GET /api/v1/cardinality", do("List the metrics by series count", s.cardinality))
-	h("GET /api/v1/cardinality/metric",
-		do("Get the attributes and top values of one metric", s.cardinalityMetric).withQuery("name"))
-	h("DELETE /api/v1/cardinality", do("Remove the cardinality data", s.resetCardinality))
-	h("GET /api/v1/clockskew", do("Get the services with a clock skew", s.clockSkew).withQuery("signal"))
-	h("DELETE /api/v1/clockskew", do("Remove the clock-skew findings", s.resetClockSkew))
-	h("PUT /api/v1/clockskew/settings", withBody[config.ClockSkew](
-		do("Set the clock-skew thresholds", autosaved(s, s.updateClockSkew))))
-}
-
-// clockSkew takes an optional ?signal=.
-func (s *Server) clockSkew(r *http.Request) (clockskew.Report, error) {
-	var sig model.Signal
-	if q := r.URL.Query().Get("signal"); q != "" {
-		var err error
-		if sig, err = model.ParseSignal(q); err != nil {
-			return clockskew.Report{}, badRequest(err)
-		}
-	}
-	return s.P.Clock.Report(sig), nil
-}
-
-func (s *Server) resetClockSkew(*http.Request) (okAnswer, error) {
-	s.P.Clock.Reset()
-	return okResult, nil
-}
-
-func (s *Server) updateClockSkew(r *http.Request) (config.ClockSkew, error) {
-	var c config.ClockSkew
-	if err := decode(r, &c); err != nil {
-		return config.ClockSkew{}, err
-	}
-	if err := s.P.Clock.SetSettings(c); err != nil {
-		return config.ClockSkew{}, badRequest(err)
-	}
-	return s.P.Clock.Settings(), nil
-}
-
-func (s *Server) limits(*http.Request) (config.Limits, error) { return s.P.Limits(), nil }
-
-func (s *Server) updateLimits(r *http.Request) (config.Limits, error) {
-	var l config.Limits
-	if err := decode(r, &l); err != nil {
-		return config.Limits{}, err
-	}
-	if err := s.P.SetLimits(l); err != nil {
-		return config.Limits{}, badRequest(err)
-	}
-	return s.P.Limits(), nil
-}
-
-func (s *Server) cardinality(*http.Request) (cardinality.Overview, error) {
-	return s.P.Cardinality.Overview(), nil
-}
-
-// cardinalityMetric takes the metric in ?name=, as names may hold "/".
-func (s *Server) cardinalityMetric(r *http.Request) (cardinality.Detail, error) {
-	name := r.URL.Query().Get("name")
-	d, ok := s.P.Cardinality.Detail(name)
-	if !ok {
-		return cardinality.Detail{}, httpError{http.StatusNotFound, fmt.Sprintf("metric %q not seen", name)}
-	}
-	return d, nil
-}
-
-func (s *Server) resetCardinality(*http.Request) (okAnswer, error) {
-	s.P.Cardinality.Reset()
-	return okResult, nil
 }
 
 func (s *Server) resetStats(r *http.Request) (okAnswer, error) {
