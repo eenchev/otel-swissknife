@@ -6,6 +6,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { type Target, TargetPicker, useTarget } from "../components/collectorTarget";
 import { Help } from "../components/popover";
 import { LintEditor, type Mark } from "../components/lintEditor";
 import { CopyButton, ErrorBanner, Loading } from "../components/ui";
@@ -14,10 +15,15 @@ import type { CollectorConfig } from "../lib/colgenTypes";
 import { useDebounced } from "../lib/hooks";
 import { counts } from "./collectorLint";
 
-// Actions are the buttons above the editor.
-function Actions(props: { text: string; onRegenerate: () => void }): JSX.Element {
+// Actions are the target picker and the buttons above the editor.
+function Actions(props: {
+  text: string;
+  onRegenerate: () => void;
+  picker: JSX.Element | null;
+}): JSX.Element {
   return (
     <div class="inline">
+      {props.picker}
       <button onClick={props.onRegenerate}>Regenerate</button>
       <CopyButton text={props.text} />
     </div>
@@ -25,20 +31,25 @@ function Actions(props: { text: string; onRegenerate: () => void }): JSX.Element
 }
 
 // useLint gives the findings of the text: those of the generated config,
-// or, after a change, those of the lint API for the changed text.
-function useLint(cfg: CollectorConfig | null, text: string): Mark[] {
+// or, after a change or with a target release, those of the lint API.
+function useLint(cfg: CollectorConfig | null, text: string, target: Target | null): Mark[] {
   const src = useDebounced(text, 300);
-  const [linted, setLinted] = useState<{ src: string; marks: Mark[] } | null>(null);
-  const edited = cfg !== null && src !== cfg.yaml;
+  const [linted, setLinted] = useState<{ key: string; marks: Mark[] } | null>(null);
+  const ask = cfg !== null && (src !== cfg.yaml || target !== null);
+  const of = (t: string): string => JSON.stringify([t, target]);
+  const key = of(src);
   useEffect(() => {
-    if (!edited) {
+    if (!ask) {
       return;
     }
     let stale = false;
-    api<{ diagnostics: Mark[] }>("/lint/collector", { method: "POST", body: { config: src } }).then(
+    api<{ diagnostics: Mark[] }>("/lint/collector", {
+      method: "POST",
+      body: target ? { config: src, target } : { config: src },
+    }).then(
       (r) => {
         if (!stale) {
-          setLinted({ src, marks: r.diagnostics });
+          setLinted({ key, marks: r.diagnostics });
         }
       },
       () => undefined,
@@ -46,11 +57,12 @@ function useLint(cfg: CollectorConfig | null, text: string): Mark[] {
     return () => {
       stale = true;
     };
-  }, [src, edited]);
-  if (!cfg || text === cfg.yaml) {
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key holds src and target
+  }, [key, ask]);
+  if (!cfg || (text === cfg.yaml && target === null)) {
     return cfg?.diagnostics ?? [];
   }
-  return linted?.src === text ? linted.marks : [];
+  return linted?.key === of(text) ? linted.marks : [];
 }
 
 export function CollectorConfigPage(): JSX.Element {
@@ -75,7 +87,8 @@ export function CollectorConfigPage(): JSX.Element {
       stale = true;
     };
   }, [gen]);
-  const marks = useLint(cfg, text);
+  const [target, setTarget, dists] = useTarget();
+  const marks = useLint(cfg, text, target);
   if (!cfg) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
@@ -89,11 +102,13 @@ export function CollectorConfigPage(): JSX.Element {
               The live settings of the proxy as an OpenTelemetry Collector (contrib) config. Header
               values and passwords are ${"{env:...}"} placeholders: set the environment variables.
               Change the text, or paste your own config, to lint it as you type. Red: the Collector
-              refuses it, or it is wrong. Yellow: deprecated syntax or a likely mistake.
+              refuses it, or it is wrong. Yellow: deprecated syntax or a likely mistake. Choose a
+              distribution and a version to also check the components and options of that release.
             </Help>
           </h2>
         </div>
         <Actions
+          picker={<TargetPicker target={target} onChange={setTarget} dists={dists} />}
           text={text}
           onRegenerate={() => {
             setGen(gen + 1);

@@ -1,0 +1,791 @@
+{
+ "distribution": "otelcol-k8s",
+ "versions": [
+  "0.157.0",
+  "0.158.0",
+  "0.159.0",
+  "0.160.0",
+  "0.161.0",
+  "0.162.0",
+  "0.163.2",
+  "0.164.0",
+  "0.165.0",
+  "0.166.0",
+  "0.167.0"
+ ],
+ "components": {
+  "connectors": {
+   "count": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs-to-metrics": "Alpha",
+      "metrics-to-metrics": "Alpha",
+      "traces-to-metrics": "Alpha"
+     }
+    }
+   ],
+   "exceptions": [
+    {
+     "from": "0.157.0",
+     "to": "0.161.0",
+     "stability": {
+      "traces-to-logs": "Alpha",
+      "traces-to-metrics": "Alpha"
+     }
+    },
+    {
+     "from": "0.162.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs-to-logs": "Alpha",
+      "logs-to-metrics": "Alpha",
+      "traces-to-logs": "Alpha",
+      "traces-to-metrics": "Alpha"
+     }
+    }
+   ],
+   "failover": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs-to-logs": "Alpha",
+      "metrics-to-metrics": "Alpha",
+      "traces-to-traces": "Alpha"
+     }
+    }
+   ],
+   "forward": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs-to-logs": "Beta",
+      "metrics-to-metrics": "Beta",
+      "traces-to-traces": "Beta"
+     }
+    }
+   ],
+   "otlp_json": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs-to-logs": "Alpha",
+      "logs-to-metrics": "Alpha",
+      "logs-to-traces": "Alpha"
+     }
+    }
+   ],
+   "round_robin": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs-to-logs": "Beta",
+      "metrics-to-metrics": "Beta",
+      "traces-to-traces": "Beta"
+     }
+    }
+   ],
+   "routing": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs-to-logs": "Alpha",
+      "metrics-to-metrics": "Alpha",
+      "traces-to-traces": "Alpha"
+     }
+    }
+   ],
+   "service_graph": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "traces-to-metrics": "Alpha"
+     }
+    }
+   ],
+   "span_metrics": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "traces-to-metrics": "Alpha"
+     }
+    }
+   ]
+  },
+  "exporters": {
+   "debug": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha",
+      "metrics": "Alpha",
+      "traces": "Alpha"
+     }
+    }
+   ],
+   "file": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha",
+      "metrics": "Alpha",
+      "traces": "Alpha"
+     }
+    }
+   ],
+   "load_balancing": [
+    {
+     "from": "0.157.0",
+     "to": "0.158.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Development",
+      "traces": "Beta"
+     }
+    },
+    {
+     "from": "0.159.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Alpha",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "nop": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "otelarrow": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "otlp_grpc": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Stable",
+      "metrics": "Stable",
+      "traces": "Stable"
+     }
+    }
+   ],
+   "otlp_http": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Stable",
+      "metrics": "Stable",
+      "traces": "Stable"
+     }
+    }
+   ]
+  },
+  "extensions": {
+   "ack": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Alpha"
+     }
+    }
+   ],
+   "basic_auth": [
+    {
+     "from": "0.166.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Beta"
+     }
+    }
+   ],
+   "basicauth": [
+    {
+     "from": "0.157.0",
+     "to": "0.165.0",
+     "stability": {
+      "extension": "Beta"
+     }
+    }
+   ],
+   "bearertokenauth": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Beta"
+     }
+    }
+   ],
+   "cgroup_runtime": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Alpha"
+     }
+    }
+   ],
+   "file_storage": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Beta"
+     }
+    }
+   ],
+   "headers_setter": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Alpha"
+     }
+    }
+   ],
+   "health_check": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Alpha"
+     }
+    }
+   ],
+   "host_observer": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Beta"
+     }
+    }
+   ],
+   "http_forwarder": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Beta"
+     }
+    }
+   ],
+   "k8s_leader_elector": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Development"
+     }
+    }
+   ],
+   "k8s_observer": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Alpha"
+     }
+    }
+   ],
+   "oauth2client": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Beta"
+     }
+    }
+   ],
+   "oidc": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Beta"
+     }
+    }
+   ],
+   "opamp": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Alpha"
+     }
+    }
+   ],
+   "pprof": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Beta"
+     }
+    }
+   ],
+   "zpages": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Beta"
+     }
+    }
+   ]
+  },
+  "processors": {
+   "attributes": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "batch": [
+    {
+     "from": "0.157.0",
+     "to": "0.166.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    },
+    {
+     "from": "0.167.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Deprecated",
+      "metrics": "Deprecated",
+      "traces": "Deprecated"
+     }
+    }
+   ],
+   "cumulative_to_delta": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "metrics": "Beta"
+     }
+    }
+   ],
+   "delta_to_cumulative": [
+    {
+     "from": "0.158.0",
+     "to": "0.167.0",
+     "stability": {
+      "metrics": "Alpha"
+     }
+    }
+   ],
+   "delta_to_rate": [
+    {
+     "from": "0.158.0",
+     "to": "0.167.0",
+     "stability": {
+      "metrics": "Alpha"
+     }
+    }
+   ],
+   "deltatocumulative": [
+    {
+     "from": "0.157.0",
+     "to": "0.157.0",
+     "stability": {
+      "metrics": "Alpha"
+     }
+    }
+   ],
+   "deltatorate": [
+    {
+     "from": "0.157.0",
+     "to": "0.157.0",
+     "stability": {
+      "metrics": "Alpha"
+     }
+    }
+   ],
+   "drain": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha"
+     }
+    }
+   ],
+   "filter": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha",
+      "metrics": "Alpha",
+      "traces": "Alpha"
+     }
+    }
+   ],
+   "groupbyattrs": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "groupbytrace": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "traces": "Beta"
+     }
+    }
+   ],
+   "interval": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "metrics": "Alpha"
+     }
+    }
+   ],
+   "k8s_attributes": [
+    {
+     "from": "0.157.0",
+     "to": "0.160.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    },
+    {
+     "from": "0.161.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Stable",
+      "metrics": "Stable",
+      "traces": "Stable"
+     }
+    }
+   ],
+   "log_dedup": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha"
+     }
+    }
+   ],
+   "memory_limiter": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "metrics_transform": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "metrics": "Beta"
+     }
+    }
+   ],
+   "metricsgeneration": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "metrics": "Alpha"
+     }
+    }
+   ],
+   "probabilistic_sampler": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "queue_batch": [
+    {
+     "from": "0.165.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "redaction": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha",
+      "metrics": "Alpha",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "remotetap": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha",
+      "metrics": "Alpha",
+      "traces": "Alpha"
+     }
+    }
+   ],
+   "resource": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "resource_detection": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "tail_sampling": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "traces": "Beta"
+     }
+    }
+   ],
+   "transform": [
+    {
+     "from": "0.157.0",
+     "to": "0.166.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    },
+    {
+     "from": "0.167.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Stable",
+      "metrics": "Stable",
+      "traces": "Stable"
+     }
+    }
+   ]
+  },
+  "receivers": {
+   "file_log": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta"
+     }
+    }
+   ],
+   "fluent_forward": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta"
+     }
+    }
+   ],
+   "host_metrics": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Development",
+      "metrics": "Beta"
+     }
+    }
+   ],
+   "http_check": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "metrics": "Alpha"
+     }
+    }
+   ],
+   "jaeger": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "traces": "Beta"
+     }
+    }
+   ],
+   "journald": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha"
+     }
+    }
+   ],
+   "k8s_cluster": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta"
+     }
+    }
+   ],
+   "k8s_events": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha"
+     }
+    }
+   ],
+   "k8s_objects": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta"
+     }
+    }
+   ],
+   "kubelet_stats": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "metrics": "Beta"
+     }
+    }
+   ],
+   "otelarrow": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "otlp": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Stable",
+      "metrics": "Stable",
+      "traces": "Stable"
+     }
+    }
+   ],
+   "prometheus": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "metrics": "Beta"
+     }
+    }
+   ],
+   "receiver_creator": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha",
+      "metrics": "Beta",
+      "traces": "Alpha"
+     }
+    }
+   ],
+   "zipkin": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "traces": "Beta"
+     }
+    }
+   ]
+  }
+ }
+}

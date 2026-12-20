@@ -1,0 +1,22 @@
+# Version-specific option changes of Collector components, for the target
+# check of the linter (docs/collector-compatibility.md). Each entry is
+# checked with `otelcol validate` of the versions in the catalog before it
+# is added.
+#
+#   kind, type: the component (kind is receivers, processors, exporters,
+#               connectors or extensions)
+#   key:        a dotted path in the component's config
+#   deprecated: the first catalog version that warns about the key
+#   removed:    the first catalog version that refuses the key
+#   message:    what to do instead
+changes:
+  - kind: processors
+    type: memory_limiter
+    key: ballast_size_mib
+    removed: 0.157.0
+    message: the memory ballast is gone; set the GOMEMLIMIT environment variable
+  - kind: exporters
+    type: debug
+    key: loglevel
+    removed: 0.157.0
+    message: use verbosity (basic, normal or detailed)

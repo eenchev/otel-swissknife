@@ -253,7 +253,8 @@ Read tools (always available):
 | `get_readiness` | If the proxy accepts OTLP (`/readyz`): `ready`, the reason, and the state of each receiver. |
 | `get_config_file_redacted` | The config file as `save_config` writes it, with the secrets redacted. |
 | `get_collector_config` | An OpenTelemetry Collector config made from the live settings, with notes and lint findings (see [Collector config generator](collector-config-generator.md)). |
-| `lint_collector_config`, `lint_ottl` | Check a Collector config or OTTL (see [Collector config lint](collector-lint.md)). |
+| `lint_collector_config`, `lint_ottl` | Check a Collector config or OTTL (see [Collector config lint](collector-lint.md)). With `target`, check the config for one Collector release. |
+| `list_collector_targets` | The Collector distributions and releases that `lint_collector_config` can check for (see [Collector compatibility](collector-compatibility.md)). |
 | `test_destination` | Check the connection to a destination (see [Connection test](connection-test.md)). |
 
 Write tools (not available when `read_only: true`, or when `tools.deny` contains `write`):

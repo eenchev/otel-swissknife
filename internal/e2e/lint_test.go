@@ -57,3 +57,40 @@ func TestLintAPI(t *testing.T) {
 		t.Errorf("bad body: %d", code)
 	}
 }
+
+func TestLintTargetsAPI(t *testing.T) {
+	n := start(t, "async")
+	base := n.api.URL + "/api/v1"
+	var targets struct {
+		Distributions []struct {
+			Name     string
+			Versions []string
+		}
+	}
+	getJSON(t, base+"/lint/collector/targets", &targets)
+	if len(targets.Distributions) < 4 || targets.Distributions[0].Name != "otelcol" ||
+		len(targets.Distributions[0].Versions) < 10 {
+		t.Fatalf("targets %+v", targets)
+	}
+	newest := targets.Distributions[0].Versions[0]
+	var out struct {
+		Diagnostics []struct{ Severity, Message string }
+	}
+	cfg := "receivers:\n  otlp:\n    protocols:\n      grpc:\nprocessors:\n  delta_to_cumulative:\nexporters:\n  debug:\n" +
+		"service:\n  pipelines:\n    metrics:\n      receivers: [otlp]\n      processors: [delta_to_cumulative]\n      exporters: [debug]\n"
+	code, body := postJSON(t, base+"/lint/collector", map[string]any{
+		"config": cfg, "target": map[string]string{"distribution": "otelcol", "version": newest},
+	})
+	if err := json.Unmarshal(body, &out); err != nil || code != http.StatusOK {
+		t.Fatalf("target: %d %s", code, body)
+	}
+	if len(out.Diagnostics) == 0 || !strings.Contains(out.Diagnostics[0].Message, "otelcol-contrib") {
+		t.Errorf("target diagnostics %+v", out)
+	}
+	code, body = postJSON(t, base+"/lint/collector", map[string]any{
+		"config": cfg, "target": map[string]string{"distribution": "otelcol", "version": "0.1.0"},
+	})
+	if code != http.StatusBadRequest {
+		t.Errorf("bad target: %d %s", code, body)
+	}
+}

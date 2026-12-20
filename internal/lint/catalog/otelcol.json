@@ -1,0 +1,363 @@
+{
+ "distribution": "otelcol",
+ "versions": [
+  "0.157.0",
+  "0.158.0",
+  "0.159.0",
+  "0.160.0",
+  "0.161.0",
+  "0.162.0",
+  "0.163.2",
+  "0.164.0",
+  "0.165.0",
+  "0.166.0",
+  "0.167.0"
+ ],
+ "components": {
+  "connectors": {
+   "forward": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs-to-logs": "Beta",
+      "metrics-to-metrics": "Beta",
+      "traces-to-traces": "Beta"
+     }
+    }
+   ]
+  },
+  "exporters": {
+   "debug": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha",
+      "metrics": "Alpha",
+      "traces": "Alpha"
+     }
+    }
+   ],
+   "file": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha",
+      "metrics": "Alpha",
+      "traces": "Alpha"
+     }
+    }
+   ],
+   "kafka": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "nop": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "otlp_grpc": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Stable",
+      "metrics": "Stable",
+      "traces": "Stable"
+     }
+    }
+   ],
+   "otlp_http": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Stable",
+      "metrics": "Stable",
+      "traces": "Stable"
+     }
+    }
+   ],
+   "prometheus": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "metrics": "Beta"
+     }
+    }
+   ],
+   "prometheus_remote_write": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "metrics": "Beta"
+     }
+    }
+   ],
+   "zipkin": [
+    {
+     "from": "0.157.0",
+     "to": "0.166.0",
+     "stability": {
+      "traces": "Beta"
+     }
+    }
+   ]
+  },
+  "extensions": {
+   "health_check": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Alpha"
+     }
+    }
+   ],
+   "pprof": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Beta"
+     }
+    }
+   ],
+   "zpages": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "extension": "Beta"
+     }
+    }
+   ]
+  },
+  "processors": {
+   "attributes": [
+    {
+     "from": "0.157.0",
+     "to": "0.166.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "batch": [
+    {
+     "from": "0.157.0",
+     "to": "0.166.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    },
+    {
+     "from": "0.167.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Deprecated",
+      "metrics": "Deprecated",
+      "traces": "Deprecated"
+     }
+    }
+   ],
+   "filter": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha",
+      "metrics": "Alpha",
+      "traces": "Alpha"
+     }
+    }
+   ],
+   "memory_limiter": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "probabilistic_sampler": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Alpha",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "queue_batch": [
+    {
+     "from": "0.165.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "resource": [
+    {
+     "from": "0.157.0",
+     "to": "0.166.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "resource_detection": [
+    {
+     "from": "0.164.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "span": [
+    {
+     "from": "0.157.0",
+     "to": "0.166.0",
+     "stability": {
+      "traces": "Alpha"
+     }
+    }
+   ],
+   "transform": [
+    {
+     "from": "0.164.0",
+     "to": "0.166.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    },
+    {
+     "from": "0.167.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Stable",
+      "metrics": "Stable",
+      "traces": "Stable"
+     }
+    }
+   ]
+  },
+  "receivers": {
+   "file_log": [
+    {
+     "from": "0.164.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta"
+     }
+    }
+   ],
+   "host_metrics": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Development",
+      "metrics": "Beta"
+     }
+    }
+   ],
+   "jaeger": [
+    {
+     "from": "0.157.0",
+     "to": "0.166.0",
+     "stability": {
+      "traces": "Beta"
+     }
+    }
+   ],
+   "kafka": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "nop": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Beta",
+      "metrics": "Beta",
+      "traces": "Beta"
+     }
+    }
+   ],
+   "otlp": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Stable",
+      "metrics": "Stable",
+      "traces": "Stable"
+     }
+    }
+   ],
+   "prometheus": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "metrics": "Beta"
+     }
+    }
+   ],
+   "zipkin": [
+    {
+     "from": "0.157.0",
+     "to": "0.166.0",
+     "stability": {
+      "traces": "Beta"
+     }
+    }
+   ]
+  }
+ }
+}

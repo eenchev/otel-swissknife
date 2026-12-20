@@ -1,0 +1,58 @@
+{
+ "distribution": "otelcol-otlp",
+ "versions": [
+  "0.157.0",
+  "0.158.0",
+  "0.159.0",
+  "0.160.0",
+  "0.161.0",
+  "0.162.0",
+  "0.163.2",
+  "0.164.0",
+  "0.165.0",
+  "0.166.0",
+  "0.167.0"
+ ],
+ "components": {
+  "connectors": {},
+  "exporters": {
+   "otlp_grpc": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Stable",
+      "metrics": "Stable",
+      "traces": "Stable"
+     }
+    }
+   ],
+   "otlp_http": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Stable",
+      "metrics": "Stable",
+      "traces": "Stable"
+     }
+    }
+   ]
+  },
+  "extensions": {},
+  "processors": {},
+  "receivers": {
+   "otlp": [
+    {
+     "from": "0.157.0",
+     "to": "0.167.0",
+     "stability": {
+      "logs": "Stable",
+      "metrics": "Stable",
+      "traces": "Stable"
+     }
+    }
+   ]
+  }
+ }
+}

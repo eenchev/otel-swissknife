@@ -51,6 +51,24 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   form, compression and signal, the refused requests, partial success and
   retries. It also sends data through real Collectors of several versions.
   The support matrix is in [docs/conformance.md](docs/conformance.md).
+- New **Simulation** tile on the **Pipeline** page. It runs captured data
+  through a draft pipeline and through the live one: transforms and
+  filters, sampling, routing, load balancing, batching and backend limits.
+  It shows the counts and the reasons of each stage and destination, and
+  sends no data. API `POST /api/v1/pipeline/simulate`, MCP tools
+  `simulate_pipeline` and `get_pipeline_draft`. See
+  [docs/pipeline-simulation.md](docs/pipeline-simulation.md).
+- New: check a Collector config for one Collector release. On the
+  Collector page, select a distribution (otelcol, otelcol-contrib,
+  otelcol-k8s or otelcol-otlp) and a version in "Check for". The lint
+  then finds components that the release does not have, old component
+  names, the stability per signal, and removed options. The catalog
+  covers the latest release and 10 releases before it (now 0.157.0 to
+  0.167.0) and needs no Collector binary. API: `target` in
+  `POST /api/v1/lint/collector` and `GET /api/v1/lint/collector/targets`.
+  MCP: `target` of `lint_collector_config` and `list_collector_targets`.
+  See docs/collector-compatibility.md and
+  examples/collector-compatibility.
 
 ## chart 0.1.4
 

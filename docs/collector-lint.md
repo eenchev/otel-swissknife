@@ -31,6 +31,8 @@ The editor colors the YAML, and **Format** formats it; see [Code editors](code-e
 
 The linter knows the configuration of only some components. It does not report unknown component types, because the Collector has many components in contrib and custom builds.
 
+To check the config for one Collector release, select a distribution and a version in **Check for**. The linter then also finds components that the release does not have, their stability, and options that the release does not accept. See [Collector compatibility](collector-compatibility.md).
+
 The OTTL check uses the same OTTL parser as the Transforms and filters of the proxy, with the standard functions. A statement without a context (the flat list of the `transform` processor) is correct when it parses in one of the contexts of its signal.
 
 ## Transforms editor
@@ -47,5 +49,5 @@ If the check cannot run, a note under the editor tells why. For example, the rec
 
 ## API
 
-- `POST /api/v1/lint/collector` with `{"config": "<YAML>"}` gives `{"diagnostics": [...]}`. Each diagnostic has `severity` (`error` or `warning`), `message`, `line`, `col`, `end_line` and `end_col`. Lines and columns start at 1. `end_col` is after the last character. The maximum input is 1 MiB.
+- `POST /api/v1/lint/collector` with `{"config": "<YAML>"}` gives `{"diagnostics": [...]}`. Each diagnostic has `severity` (`error` or `warning`), `message`, `line`, `col`, `end_line` and `end_col`. Lines and columns start at 1. `end_col` is after the last character. The maximum input is 1 MiB. The optional `target` (`{"distribution": "...", "version": "..."}`) adds the release checks of [Collector compatibility](collector-compatibility.md). `GET /api/v1/lint/collector/targets` lists the releases.
 - `POST /api/v1/lint/ottl` with `{"type": "transform"|"filter", "signal": "traces", "context": "span", "exprs": ["..."]}` gives `{"diagnostics": [{"index": 0, "severity": "error", "message": "..."}]}`. The `severity` is `error` or `warning`. An empty `context` tries all contexts of the signal.

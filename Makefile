@@ -19,7 +19,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
 OTELCOL_VERSION ?= $(shell awk '!/^\#/ && NF { print $$1; exit }' tools/otelcol-versions.txt)
 
-.PHONY: build run test bench conformance spanmetrics-parity openapi cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
+.PHONY: build run test bench conformance spanmetrics-parity openapi catalog cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(APP) $(PKG)
@@ -50,6 +50,14 @@ spanmetrics-parity:
 # is out of date.
 openapi:
 	go test -count=1 -run TestOpenAPIUpToDate ./internal/api -update
+
+# Writes the Collector compatibility catalog (internal/lint/catalog) from
+# the release archives of CATALOG_VERSIONS. See
+# docs/collector-compatibility.md.
+CATALOG_DIR ?= bin/catalog
+catalog:
+	sh tools/catalog/fetch.sh $(CATALOG_DIR) $(CATALOG_VERSIONS)
+	go run ./tools/catalog -in $(CATALOG_DIR) -out internal/lint/catalog
 
 # Total coverage of all packages, end-to-end tests included; fails below
 # COVERAGE_MIN.

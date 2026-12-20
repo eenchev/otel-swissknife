@@ -76,7 +76,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 
 **Work with the Collector and other protocols**
 
-- [Collector config generator](docs/collector-config-generator.md) and [lint](docs/collector-lint.md)
+- [Collector config generator](docs/collector-config-generator.md), [lint](docs/collector-lint.md) and [compatibility per release](docs/collector-compatibility.md)
 - [Protocol bridges](docs/protocol-bridges.md): Zipkin, Jaeger, Prometheus remote write
 - [Kafka](docs/kafka.md), [OTel Arrow](docs/arrow.md), [OpAMP agents](docs/opamp.md)
 
