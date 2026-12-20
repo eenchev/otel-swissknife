@@ -1,10 +1,12 @@
-// The left sidebar: the views of the signal (on a signal page), the tools
-// and the settings of all signals. Overview and the signals are tabs in the
+// The left sidebar: the views of the signal (on a signal page) and the Send
+// tool. The settings of all signals are in the cog menu of the top bar
+// (SettingsMenu). Overview and the signals are tabs in the
 // top bar (SignalChips). On a narrow screen the sidebar opens over the page
 // from the ☰ button.
 import type { JSX } from "preact";
 
 import { ALL_ON, type Features } from "../lib/features";
+import { More } from "./popover";
 import { SIGNALS, SIGNAL_TITLES, type Signal } from "../lib/types";
 
 export interface View {
@@ -27,18 +29,49 @@ export function viewsOf(s: Signal): View[] {
   return [...COMMON, ...(EXTRA[s] ?? [])];
 }
 
-const TOOLS: View[] = [
-  { key: "composer", label: "Send" },
-  { key: "collector", label: "Collector" },
-];
+const TOOLS: View[] = [{ key: "composer", label: "Send" }];
 
-// configure is the settings of all signals.
-function configure(f: Features): View[] {
+// configure is the pages of the cog menu: the settings of all signals and
+// the Collector config tools.
+export function configure(f: Features): View[] {
   return [
     { key: "pipeline", label: "Pipeline" },
     ...(f.opamp ? [{ key: "agents", label: "Agents" }] : []),
+    { key: "collector", label: "Collector" },
     { key: "settings", label: "Settings" },
   ];
+}
+
+/** SettingsMenu is the cog button of the top bar with the configure pages. */
+export function SettingsMenu(props: { page: string; features: Features }): JSX.Element | null {
+  const { page } = props;
+  const views = configure(props.features);
+  return (
+    <More
+      label="Settings menu"
+      icon={<CogIcon />}
+      on={views.some((v) => v.key === page)}
+      actions={views.map((v) => ({ label: v.label, href: "#/" + v.key, current: v.key === page }))}
+    />
+  );
+}
+
+function CogIcon(): JSX.Element {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="2.2" />
+      <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" />
+      <circle cx="8" cy="8" r="4.5" />
+    </svg>
+  );
 }
 
 // toolHref is the link of a tool. The Send page sends the sidebar's signal.
@@ -62,7 +95,6 @@ export function Sidebar(props: {
   page: string;
   tab: string;
   signal: Signal;
-  features: Features;
   open: boolean;
   onPick: () => void;
 }): JSX.Element {
@@ -98,10 +130,6 @@ export function Sidebar(props: {
               active={page === v.key}
               label={v.label}
             />
-          ))}
-          <h2>Configure</h2>
-          {configure(props.features).map((v) => (
-            <Link key={v.key} href={"#/" + v.key} active={page === v.key} label={v.label} />
           ))}
         </nav>
       </aside>

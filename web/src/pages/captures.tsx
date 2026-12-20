@@ -44,6 +44,19 @@ interface BarProps {
   onImported: (id: string) => void;
 }
 
+// MainAction is the main button of the capture bar. A phone shows a short label.
+function MainAction(p: { tail: boolean; onNew: () => void; onEdit: () => void }): JSX.Element {
+  return p.tail ? (
+    <button onClick={p.onNew} aria-label="New capture filter">
+      + New<span class="wide-only"> capture filter</span>
+    </button>
+  ) : (
+    <button onClick={p.onEdit} aria-label="Edit filter">
+      Edit<span class="wide-only"> filter</span>
+    </button>
+  );
+}
+
 /**
  * CaptureBar is the top row of the item list: the capture picker, its
  * main action and the ⋯ menu with the rest.
@@ -69,57 +82,55 @@ function CaptureBar(p: BarProps): JSX.Element {
   };
   return (
     <div class="capture-bar">
-      <div class="inline">
+      <div class="capture-row">
         <CapturePicker captures={p.list} value={cur.id} onChange={p.onPick} />
         <Help doc="capture.md">
           Each capture filter keeps the items that match its rules. Live tail keeps the newest items
           with no filter. Pick one to see its items below.
         </Help>
-        {cur.tail ? (
-          <button onClick={p.onNew}>+ New capture filter</button>
-        ) : (
-          <button onClick={p.onEdit}>Edit filter</button>
-        )}
-        <More
-          actions={[
-            !cur.tail && { label: "New capture filter", onClick: p.onNew },
-            {
-              label: "Import bundle",
-              title: "Show the items of a bundle file again",
-              onClick: bundle.open,
-            },
-            {
-              label: cur.paused ? "Resume" : "Pause",
-              onClick: () => {
-                act(cur.paused ? "resume" : "pause");
+        <span class="capture-acts">
+          <MainAction tail={cur.tail} onNew={p.onNew} onEdit={p.onEdit} />
+          <More
+            actions={[
+              !cur.tail && { label: "New capture filter", onClick: p.onNew },
+              {
+                label: "Import bundle",
+                title: "Show the items of a bundle file again",
+                onClick: bundle.open,
               },
-            },
-            {
-              label: "Clear",
-              onClick: () => {
-                act("clear");
+              {
+                label: cur.paused ? "Resume" : "Pause",
+                onClick: () => {
+                  act(cur.paused ? "resume" : "pause");
+                },
               },
-            },
-            { label: "Export JSONL", href: `/api/v1/captures/${cur.id}/export` },
-            {
-              label: "Export bundle",
-              href: `/api/v1/captures/${cur.id}/bundle?download=1`,
-              title:
-                "One JSON file with the items, the filter and stats, with sensitive values masked",
-            },
-            {
-              label: "Edit & resend all",
-              title: "Newest 1000 items as one request",
-              onClick: () => void openInComposer({ capture: cur.id, all: true }),
-            },
-            {
-              label: "Replay",
-              title: "Send the items again at their original timing",
-              href: sendHref(signal, "replay", cur.id),
-            },
-            !cur.tail && { label: "Delete", danger: true, onClick: () => void remove() },
-          ]}
-        />
+              {
+                label: "Clear",
+                onClick: () => {
+                  act("clear");
+                },
+              },
+              { label: "Export JSONL", href: `/api/v1/captures/${cur.id}/export` },
+              {
+                label: "Export bundle",
+                href: `/api/v1/captures/${cur.id}/bundle?download=1`,
+                title:
+                  "One JSON file with the items, the filter and stats, with sensitive values masked",
+              },
+              {
+                label: "Edit & resend all",
+                title: "Newest 1000 items as one request",
+                onClick: () => void openInComposer({ capture: cur.id, all: true }),
+              },
+              {
+                label: "Replay",
+                title: "Send the items again at their original timing",
+                href: sendHref(signal, "replay", cur.id),
+              },
+              !cur.tail && { label: "Delete", danger: true, onClick: () => void remove() },
+            ]}
+          />
+        </span>
       </div>
       <div class="hint">{summary(cur, signal)}</div>
       {cur.imported && <div class="hint">{importedText(cur.imported)}</div>}

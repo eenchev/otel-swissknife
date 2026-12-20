@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { DialogHost } from "./components/dialog";
 import { Palette } from "./components/palette";
-import { Sidebar, SignalChips, pageTitle } from "./components/sidebar";
+import { SettingsMenu, Sidebar, SignalChips, pageTitle } from "./components/sidebar";
 import { SignedIn } from "./components/signedIn";
 import { ThemeToggle } from "./components/ui";
 import { UnsavedPill } from "./components/unsavedPill";
@@ -180,7 +180,6 @@ export function App(): JSX.Element {
         page={page}
         tab={tab}
         signal={signal}
-        features={features}
         open={menu}
         onPick={() => {
           setMenu(false);
@@ -212,6 +211,7 @@ export function App(): JSX.Element {
               }}
             />
             <ThemeToggle />
+            <SettingsMenu page={page} features={features} />
             <SignedIn />
           </div>
         </header>

@@ -3,20 +3,13 @@ import { fireEvent, render, screen } from "@testing-library/preact";
 import { ALL_ON, featuresOf } from "../lib/features";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { Overview } from "../lib/types";
-import { Sidebar, SignalChips, pageTitle, viewsOf } from "./sidebar";
+import { SettingsMenu, Sidebar, SignalChips, pageTitle, viewsOf } from "./sidebar";
 
 describe("Sidebar", () => {
   it("closes on a tap outside the open sidebar", () => {
     const onPick = vi.fn();
     const { container, rerender } = render(
-      <Sidebar
-        page="traces"
-        tab=""
-        signal="traces"
-        features={ALL_ON}
-        open={true}
-        onPick={onPick}
-      />,
+      <Sidebar page="traces" tab="" signal="traces" open={true} onPick={onPick} />,
     );
     const backdrop = container.querySelector(".sidebar-backdrop");
     if (!backdrop) {
@@ -24,16 +17,7 @@ describe("Sidebar", () => {
     }
     fireEvent.click(backdrop);
     expect(onPick).toHaveBeenCalledTimes(1);
-    rerender(
-      <Sidebar
-        page="traces"
-        tab=""
-        signal="traces"
-        features={ALL_ON}
-        open={false}
-        onPick={onPick}
-      />,
-    );
+    rerender(<Sidebar page="traces" tab="" signal="traces" open={false} onPick={onPick} />);
     expect(container.querySelector(".sidebar-backdrop")).toBeNull();
   });
 
@@ -43,21 +27,18 @@ describe("Sidebar", () => {
         page="traces"
         tab="insights"
         signal="traces"
-        features={{ arrow: false, opamp: false }}
         open={false}
         onPick={() => undefined}
       />,
     );
     expect(screen.getByText("Insights").getAttribute("aria-current")).toBe("page");
     expect(screen.getByText("Span metrics").getAttribute("href")).toBe("#/traces?tab=spanmetrics");
-    expect(screen.queryByText("Agents")).toBeNull();
+    expect(screen.queryByText("Pipeline")).toBeNull();
     expect(screen.getByText("Send").getAttribute("href")).toBe("#/composer?signal=traces");
   });
 
   it("shows the views of the signal", () => {
-    render(
-      <Sidebar page="logs" tab="" signal="logs" features={ALL_ON} open onPick={() => undefined} />,
-    );
+    render(<Sidebar page="logs" tab="" signal="logs" open onPick={() => undefined} />);
     expect(screen.getByText("Items")).toBeTruthy();
     expect(screen.queryByText("Span metrics")).toBeNull();
     expect(viewsOf("profiles").map((v) => v.key)).toContain("functions");
@@ -94,24 +75,26 @@ describe("featuresOf", () => {
   });
 });
 
-describe("Configure", () => {
-  it("puts the settings of all signals in the sidebar", () => {
-    render(
-      <Sidebar
-        page="settings"
-        tab=""
-        signal="traces"
-        features={{ arrow: false, opamp: true }}
-        open={false}
-        onPick={() => undefined}
-      />,
-    );
+describe("SettingsMenu", () => {
+  it("lists the settings of all signals behind the cog and marks the page", () => {
+    render(<SettingsMenu page="settings" features={{ arrow: false, opamp: true }} />);
+    const cog = screen.getByRole("button", { name: "Settings menu" });
+    expect(cog.classList.contains("on")).toBe(true);
+    fireEvent.click(cog);
+    const items = screen.getAllByRole("menuitem").map((a) => a.textContent);
+    expect(items).toEqual(["Pipeline", "Agents", "Collector", "Settings"]);
     expect(screen.getByText("Pipeline").getAttribute("href")).toBe("#/pipeline");
-    expect(screen.getByText("Agents")).toBeTruthy();
     expect(screen.getByText("Settings").getAttribute("aria-current")).toBe("page");
-    // A page of no signal shows no signal views.
-    expect(screen.queryByText("Items")).toBeNull();
-    expect(screen.queryByText("Tail sampling")).toBeNull();
+    fireEvent.click(screen.getByText("Pipeline"));
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("hides Agents when OpAMP is off", () => {
+    render(<SettingsMenu page="overview" features={{ arrow: false, opamp: false }} />);
+    const cog = screen.getByRole("button", { name: "Settings menu" });
+    expect(cog.classList.contains("on")).toBe(false);
+    fireEvent.click(cog);
+    expect(screen.queryByText("Agents")).toBeNull();
   });
 });
 

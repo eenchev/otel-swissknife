@@ -563,14 +563,19 @@ main {
 .card > .head > .head-acts > .head-act {
   min-height: 32px;
 }
-/* The corner action at the right edge has one width, with its icon on the
-   left, so the icons of the panels of one page line up one below the other. */
+/* The corner action at the right edge sits flush right: a negative margin
+   the size of its padding puts its label (or ✕) on the right edge of the
+   panel content, and the hover background goes into the panel padding. */
 .card > .head > .head-act,
 .card > .head > .head-acts > .head-act:last-child {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  min-width: 84px;
+  margin-left: auto;
+  margin-right: -8px;
+}
+.card > .head > .head-act.icon,
+.card > .head > .head-acts > .head-act.icon:last-child {
+  margin-right: -4px;
 }
 .card > .head > .head-acts {
   display: flex;
@@ -1426,12 +1431,27 @@ details.sec > summary .count {
   gap: var(--sp-1);
   padding: var(--sp-3) var(--sp-4) 0;
 }
+/* The capture picker on the left, its actions (main button and ⋯) at the
+   top right, also on phones. */
+.capture-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
 .capture-bar .capture-pick {
   min-width: 220px;
 }
+.capture-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+  flex-shrink: 0;
+}
 @media (max-width: 600px) {
   .capture-bar .capture-pick {
-    flex: 1 1 100%;
+    flex: 1 1 0;
+    min-width: 0;
   }
 }
 

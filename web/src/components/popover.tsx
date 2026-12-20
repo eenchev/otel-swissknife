@@ -118,11 +118,53 @@ export interface MenuAction {
   danger?: boolean;
   title?: string;
   newTab?: boolean; // a link that opens in a new tab
+  current?: boolean; // a link to the page that shows now
 }
 
-/** More is a "⋯" button with a menu of actions. */
+// MenuItem is one entry of a More menu: a link or a button. Both close the
+// menu; a button gives the focus back to the menu button.
+function MenuItem(props: { a: MenuAction; close: (focus: boolean) => void }): JSX.Element {
+  const { a, close } = props;
+  if (a.href) {
+    return (
+      <a
+        role="menuitem"
+        href={a.href}
+        title={a.title}
+        class={a.current ? "on" : undefined}
+        aria-current={a.current ? "page" : undefined}
+        onClick={() => {
+          close(false);
+        }}
+        target={a.newTab ? "_blank" : undefined}
+        rel={a.newTab ? "noreferrer" : undefined}
+      >
+        {a.label}
+      </a>
+    );
+  }
+  return (
+    <button
+      role="menuitem"
+      class={a.danger ? "danger" : ""}
+      title={a.title}
+      onClick={() => {
+        close(true);
+        a.onClick?.();
+      }}
+    >
+      {a.label}
+    </button>
+  );
+}
+
+/** More is a "⋯" button with a menu of actions. A label and an icon make
+ * another menu button, such as the settings cog of the top bar. */
 export function More(props: {
   actions: (MenuAction | false | "" | null | undefined)[];
+  label?: string;
+  icon?: ComponentChildren;
+  on?: boolean; // the button shows as active
 }): JSX.Element | null {
   const [open, setOpen, root] = usePopover<HTMLSpanElement>();
   const [pos, setPos] = useState<Record<string, string>>({});
@@ -139,8 +181,9 @@ export function More(props: {
   return (
     <span class="more-menu" ref={root}>
       <button
-        class="icon-btn"
-        aria-label="More actions"
+        class={props.on ? "icon-btn on" : "icon-btn"}
+        aria-label={props.label ?? "More actions"}
+        title={props.label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={(e) => {
@@ -148,7 +191,7 @@ export function More(props: {
           setOpen(!open);
         }}
       >
-        ⋯
+        {props.icon ?? "⋯"}
       </button>
       {open && (
         <span
@@ -164,34 +207,18 @@ export function More(props: {
             }
           }}
         >
-          {acts.map((a) =>
-            a.href ? (
-              <a
-                key={a.label}
-                role="menuitem"
-                href={a.href}
-                title={a.title}
-                target={a.newTab ? "_blank" : undefined}
-                rel={a.newTab ? "noreferrer" : undefined}
-              >
-                {a.label}
-              </a>
-            ) : (
-              <button
-                key={a.label}
-                role="menuitem"
-                class={a.danger ? "danger" : ""}
-                title={a.title}
-                onClick={() => {
-                  setOpen(false);
+          {acts.map((a) => (
+            <MenuItem
+              key={a.label}
+              a={a}
+              close={(focus) => {
+                setOpen(false);
+                if (focus) {
                   root.current?.querySelector("button")?.focus();
-                  a.onClick?.();
-                }}
-              >
-                {a.label}
-              </button>
-            ),
-          )}
+                }
+              }}
+            />
+          ))}
         </span>
       )}
     </span>

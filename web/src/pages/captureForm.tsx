@@ -198,6 +198,11 @@ function SamplingMore(props: {
   );
 }
 
+// fieldList is the fields of a rule for the hint, the attribute keys last.
+export function fieldList(fields: string[] = []): string {
+  return [...fields, "resource.<key>", "attributes.<key>", "scope.attributes.<key>"].join(", ");
+}
+
 export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.Element {
   const [meta, attrs] = useFormData(signal);
   const [form, setForm] = useState<CaptureSpec>(() => (spec ? toSpec(spec) : blank(signal)));
@@ -259,14 +264,7 @@ export function CaptureForm({ signal, spec, onClose, onSaved }: FormProps): JSX.
           }}
         />
         <div class="hint">
-          Fields:{" "}
-          {[
-            ...(meta?.fields ?? []),
-            "resource.<key>",
-            "attributes.<key>",
-            "scope.attributes.<key>",
-          ].join(", ")}
-          . Leave all conditions empty to capture everything.
+          Fields: {fieldList(meta?.fields)}. Leave all conditions empty to capture everything.
         </div>
         <ErrorBanner text={error} />
         <div class="inline">

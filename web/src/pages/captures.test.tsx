@@ -52,12 +52,12 @@ describe("Captures", () => {
     expect(pick.textContent).toContain("Live tail · 5/1000 kept");
     expect(screen.getByText("The last 1000 spans, no filter.")).toBeTruthy();
     // The live tail has no filter to edit: its main action makes a new one.
-    expect(screen.getByText("+ New capture filter")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New capture filter" })).toBeTruthy();
     const bar = pick.closest(".capture-bar");
     expect(bar?.querySelector("[aria-label='More actions']")).toBeTruthy();
     pickOption(pick, "c1");
     expect(await screen.findByText(/status eq ERROR/)).toBeTruthy();
-    expect(screen.getByText("Edit filter")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit filter" })).toBeTruthy();
   });
 
   it("links Replay to the Send page", async () => {
