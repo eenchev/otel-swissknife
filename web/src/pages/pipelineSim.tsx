@@ -12,6 +12,7 @@ import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import {
   delta,
+  deliveryText,
   destRows,
   STAGE_TITLES,
   type SimCount,
@@ -162,6 +163,7 @@ function DestTable({ res }: { res: SimResult }): JSX.Element {
                   <td class="small">
                     <Backends d={r.draft} />
                     <Reasons list={r.draft?.reasons ?? []} />
+                    {r.draft?.delivery && <div class="hint">{deliveryText(r.draft.delivery)}</div>}
                   </td>
                 </tr>
               ))}

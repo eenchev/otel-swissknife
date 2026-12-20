@@ -14,6 +14,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -36,6 +37,8 @@ type Input struct {
 	// Headers are the inbound headers, lower case, with secret values
 	// redacted.
 	Headers map[string]string
+	// Results are the live answers of the destinations, by name.
+	Results map[string]flow.Result
 }
 
 // MaxItems caps the items that one run reads from a capture.
@@ -77,7 +80,10 @@ func Inputs(recs []*capture.Record) ([]Input, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Input{Signal: g.sig, Msg: msg, Received: g.at, Headers: headers(g.recs[0])})
+		first := g.recs[0]
+		out = append(out, Input{
+			Signal: g.sig, Msg: msg, Received: g.at, Headers: headers(first), Results: results(first),
+		})
 	}
 	return out, nil
 }
@@ -87,6 +93,17 @@ func headers(r *capture.Record) map[string]string {
 		return nil
 	}
 	return r.Request.Headers
+}
+
+func results(r *capture.Record) map[string]flow.Result {
+	if r.Request == nil {
+		return nil
+	}
+	out := map[string]flow.Result{}
+	for _, d := range r.Request.Results() {
+		out[d.Destination] = d.Result
+	}
+	return out
 }
 
 func received(r *capture.Record) time.Time {
@@ -136,6 +153,7 @@ type Destination struct {
 	Batching  bool      `json:"batching"`
 	Backends  []Backend `json:"backends,omitempty"`
 	OverLimit int       `json:"over_limit"`
+	Delivery  Delivery  `json:"delivery"`
 	Reasons   []Reason  `json:"reasons"`
 }
 

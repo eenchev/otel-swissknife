@@ -260,8 +260,8 @@ var readTools = []tool{
 		name: "simulate_pipeline", title: "Simulate pipeline", method: http.MethodPost,
 		path: "/pipeline/simulate",
 		desc: "Run captured items through the live pipeline and a draft pipeline, in memory: transforms and " +
-			"filters, head and tail sampling, routing, load balancing (DNS via resolve), batching (by signal " +
-			"and forwarded headers) and backend limits. Nothing is " +
+			"filters, head and tail sampling, routing, load balancing (DNS via resolve), batching, queue and " +
+			"retries (answers from faults or the capture) and backend limits. Nothing is " +
 			"sent. Gives per-stage counts with the reasons, and what each destination would get. Deterministic.",
 		params: []param{
 			{name: "draft", typ: tString, in: inBody, desc: "YAML with any of processors, sampling, destinations, " +

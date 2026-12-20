@@ -4,8 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
-	"google.golang.org/protobuf/proto"
+	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -96,13 +95,13 @@ func destination(cfg config.Destination, p Pipeline, reqs []Input) (d Destinatio
 			notes = append(notes, note)
 		}
 	}
-	sent := batches(cfg.Batch, batchKeys(cfg), mine)
-	d.Batching = cfg.Batch.Active()
+	sent, del := deliver(cfg, mine)
+	d.Batching, d.Delivery = cfg.Batch.Active(), del
 	if note := redactedKeys(cfg, mine); d.Batching && note != "" {
 		notes = append(notes, note)
 	}
-	d.Sent = d.Routed
-	d.Sent.Requests = len(sent)
+	d.Sent = sentCount(sent)
+	deliveryReasons(del, skipped)
 	over := limits(p.Limits, sent)
 	for r, n := range over {
 		d.OverLimit += n
@@ -161,10 +160,11 @@ func balance(cfg config.Destination, resolve map[string][]string, reqs []Input) 
 // sent is one request that a destination sends: a batch, or a request
 // as it came in when batching is off.
 type sent struct {
-	sig   model.Signal
-	reqs  []Input
-	items int
-	bytes int
+	sig    model.Signal
+	reqs   []Input
+	items  int
+	bytes  int
+	opened time.Time // when the batch opened
 }
 
 // batchKeys are the inbound headers that split the batches of a
@@ -210,48 +210,15 @@ func redactedKeys(cfg config.Destination, reqs []Input) string {
 		"other values of it in one batch", cfg.Name, strings.Join(hidden, ", "))
 }
 
-// batches groups the requests as the batcher does: one open batch per
-// signal and forwarded header values, sent when the next request would
-// go over max_items or max_bytes, or comes after the timeout. The
-// receive times of the capture stand for the arrival times.
-func batches(b *config.Batch, keys []string, reqs []Input) []sent {
-	var out []sent
-	if !b.Active() {
-		for _, r := range reqs {
-			out = append(out, sent{sig: r.Signal, reqs: []Input{r}, items: model.CountItems(r.Msg), bytes: proto.Size(r.Msg)})
-		}
-		return out
+// sentCount sizes the sends: requests after batching, items and traces.
+func sentCount(sent []sent) Count {
+	var reqs []Input
+	for _, s := range sent {
+		reqs = append(reqs, s.reqs...)
 	}
-	open := map[string]*sent{}
-	var order []string
-	for _, r := range reqs {
-		n, size := model.CountItems(r.Msg), proto.Size(r.Msg)
-		k := batchKey(r, keys)
-		ob := open[k]
-		if ob != nil && (ob.items+n > b.MaxItems || ob.bytes+size > int(b.MaxBytes) ||
-			r.Received.Sub(ob.reqs[0].Received) > b.Timeout.D()) {
-			out = append(out, *ob)
-			ob = nil
-		}
-		if ob == nil {
-			ob = &sent{sig: r.Signal}
-			open[k] = ob
-			if !slices.Contains(order, k) {
-				order = append(order, k)
-			}
-		}
-		ob.reqs, ob.items, ob.bytes = append(ob.reqs, r), ob.items+n, ob.bytes+size
-		if ob.items >= b.MaxItems {
-			out = append(out, *ob)
-			delete(open, k)
-		}
-	}
-	for _, k := range order {
-		if ob := open[k]; ob != nil {
-			out = append(out, *ob)
-		}
-	}
-	return out
+	c := count(reqs)
+	c.Requests = len(sent)
+	return c
 }
 
 // limits counts the items that the backend limits would refuse, by rule.
