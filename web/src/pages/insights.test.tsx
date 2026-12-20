@@ -21,6 +21,7 @@ describe("lensesOf", () => {
       "duplicates",
       "contracts",
       "diff",
+      "backends",
     ]);
     expect(l[0]?.count).toBe(2);
     expect(l[2]?.count).toBeNull();
