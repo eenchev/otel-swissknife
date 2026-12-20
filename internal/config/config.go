@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -455,6 +456,12 @@ func (c *Config) Redacted() *Config {
 		x := *s3
 		x.SecretKey = redactedValue
 		cp.Capture.Storage.S3 = &x
+	}
+	if c.Capture.Storage.EncryptionKey != "" {
+		cp.Capture.Storage.EncryptionKey = redactedValue
+	}
+	if n := len(c.Capture.Storage.PreviousEncryptionKeys); n > 0 {
+		cp.Capture.Storage.PreviousEncryptionKeys = slices.Repeat([]string{redactedValue}, n)
 	}
 	if k := c.Receivers.Kafka; k != nil {
 		x := *k

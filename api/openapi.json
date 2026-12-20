@@ -233,6 +233,18 @@
         ],
         "additionalProperties": false
       },
+      "api.draftTemplate": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft"
+        ],
+        "additionalProperties": false
+      },
       "api.exprDiag": {
         "type": "object",
         "properties": {
@@ -692,6 +704,64 @@
           "flows",
           "overflow",
           "destinations"
+        ],
+        "additionalProperties": false
+      },
+      "api.pipesimBody": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "type": "string"
+          },
+          "draft": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "capture",
+          "draft"
+        ],
+        "additionalProperties": false
+      },
+      "api.pipesimResult": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "capped": {
+            "type": "boolean"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/pipesim.Report"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/pipesim.Report"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "capture",
+          "items",
+          "capped",
+          "current",
+          "draft"
         ],
         "additionalProperties": false
       },
@@ -2564,6 +2634,197 @@
           "yaml",
           "notes",
           "diagnostics"
+        ],
+        "additionalProperties": false
+      },
+      "compare.Count": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "compare.Dest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "integer"
+          },
+          "partial": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "accepted": {
+            "type": "integer"
+          },
+          "rejected": {
+            "type": "integer"
+          },
+          "latency_ms": {
+            "$ref": "#/components/schemas/compare.Latency"
+          },
+          "codes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/compare.Count"
+            }
+          },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/compare.Count"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "protocol",
+          "ok",
+          "partial",
+          "failed",
+          "accepted",
+          "rejected",
+          "latency_ms",
+          "codes",
+          "errors"
+        ],
+        "additionalProperties": false
+      },
+      "compare.Latency": {
+        "type": "object",
+        "properties": {
+          "avg": {
+            "type": "number"
+          },
+          "p50": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "avg",
+          "p50",
+          "max"
+        ],
+        "additionalProperties": false
+      },
+      "compare.Result": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "duration_ms": {
+            "type": "number"
+          },
+          "destinations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/compare.Dest"
+            }
+          },
+          "differences": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "signal",
+          "items",
+          "requests",
+          "skipped",
+          "duration_ms",
+          "destinations",
+          "differences",
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "compare.Spec": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "destinations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "batch_size": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capture",
+          "destinations"
         ],
         "additionalProperties": false
       },
@@ -4745,6 +5006,195 @@
         ],
         "additionalProperties": false
       },
+      "pipesim.Backend": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "traces": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "endpoint",
+          "items",
+          "traces"
+        ],
+        "additionalProperties": false
+      },
+      "pipesim.Count": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "traces": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "requests",
+          "items",
+          "traces"
+        ],
+        "additionalProperties": false
+      },
+      "pipesim.Destination": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "primary": {
+            "type": "boolean"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "signals": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "routed": {
+            "$ref": "#/components/schemas/pipesim.Count"
+          },
+          "sent": {
+            "$ref": "#/components/schemas/pipesim.Count"
+          },
+          "batching": {
+            "type": "boolean"
+          },
+          "backends": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/pipesim.Backend"
+            }
+          },
+          "over_limit": {
+            "type": "integer"
+          },
+          "reasons": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/pipesim.Reason"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "primary",
+          "disabled",
+          "signals",
+          "routed",
+          "sent",
+          "batching",
+          "over_limit",
+          "reasons"
+        ],
+        "additionalProperties": false
+      },
+      "pipesim.Reason": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reason",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "pipesim.Report": {
+        "type": "object",
+        "properties": {
+          "stages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/pipesim.Stage"
+            }
+          },
+          "destinations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/pipesim.Destination"
+            }
+          },
+          "notes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "stages",
+          "destinations",
+          "notes"
+        ],
+        "additionalProperties": false
+      },
+      "pipesim.Stage": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "in": {
+            "$ref": "#/components/schemas/pipesim.Count"
+          },
+          "out": {
+            "$ref": "#/components/schemas/pipesim.Count"
+          },
+          "reasons": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/pipesim.Reason"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "in",
+          "out",
+          "reasons"
+        ],
+        "additionalProperties": false
+      },
       "receiver.Security": {
         "type": "object",
         "properties": {
@@ -6848,6 +7298,44 @@
         "summary": "Make an OpenTelemetry Collector config from the live settings, with notes and lint findings"
       }
     },
+    "/api/v1/compare": {
+      "post": {
+        "operationId": "postCompare",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/compare.Spec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/compare.Result"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Send the same captured items to 2 to 8 destinations, without retries, and compare the answers: accepted and rejected items, codes, errors and latency"
+      }
+    },
     "/api/v1/compose/from-capture": {
       "post": {
         "operationId": "postComposeFromCapture",
@@ -8389,6 +8877,72 @@
           }
         },
         "summary": "Get the PII findings of a signal"
+      }
+    },
+    "/api/v1/pipeline/simulate": {
+      "post": {
+        "operationId": "postPipelineSimulate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.pipesimBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.pipesimResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Run captured items through the live and a draft pipeline, sending nothing"
+      }
+    },
+    "/api/v1/pipeline/simulate/draft": {
+      "get": {
+        "operationId": "getPipelineSimulateDraft",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.draftTemplate"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get the live pipeline as draft YAML for the pipeline simulation"
       }
     },
     "/api/v1/processors": {

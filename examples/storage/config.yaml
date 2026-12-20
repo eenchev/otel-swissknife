@@ -1,4 +1,6 @@
-# Keeps captures across restarts in an S3-compatible bucket (here MinIO).
+# Keeps captures across restarts in an S3-compatible bucket (here MinIO),
+# as encrypted segments: objects <prefix>captures/<id>/manifest.json and
+# <prefix>captures/<id>/seg-*.jsonl.gz.
 # See docs/storage.md and docs/retention.md. To send a stored capture
 # again (replay), see docs/replay.md.
 #
@@ -32,6 +34,10 @@ capture:
       path_style: true
       access_key: ${env:S3_ACCESS_KEY}
       secret_key: ${env:S3_SECRET_KEY}
+    # Optional: encrypt the segments and manifests with AES-256-GCM.
+    # Make a key with: openssl rand -base64 32
+    # Keep it in a secret store, not in this file (docs/storage.md).
+    encryption_key: ${env:OSK_STORAGE_KEY}
 
 captures:
   - name: errors

@@ -57,6 +57,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 - [PII scanner](docs/pii.md), [duplicate detector](docs/duplicates.md), [clock-skew detector](docs/clock-skew.md), [cardinality explorer](docs/cardinality.md)
 - [Capture diff](docs/capture-diff.md): compare before and after a deploy
 - [Telemetry contracts](docs/contracts.md): rules for your telemetry, checked in CI with a non-zero exit code
+- [Compare destinations](docs/compare-destinations.md): send the same items to several backends and compare their answers
 - [Connection test](docs/connection-test.md) and [destination stats](docs/destination-stats.md)
 
 **Test and send**
@@ -70,6 +71,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 
 - [Transforms and filters](docs/transforms-and-filters.md) with OTTL, tested on captured items
 - [Sampling](docs/sampling.md), [tail-sampling simulator](docs/tail-sampling.md), [span-metrics preview](docs/span-metrics.md)
+- [Pipeline simulation](docs/pipeline-simulation.md): run a draft pipeline on captured data and compare it with the live one, with no data sent
 - [Compression and batching](docs/batching.md) for each destination
 
 **Work with the Collector and other protocols**

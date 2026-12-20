@@ -18,6 +18,7 @@ func TestExamplesLoad(t *testing.T) {
 	t.Setenv("OTLP_TOKEN", "test")
 	t.Setenv("OSK_ADMIN_PASSWORD", "test")
 	t.Setenv("OSK_SESSION_SECRET", "0123456789abcdef0123456789abcdef")
+	t.Setenv("OSK_STORAGE_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 	files := []string{
 		"../../examples/config.yaml",
 		"../../examples/basic-forward/config.yaml",

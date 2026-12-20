@@ -66,6 +66,19 @@ capture:
 	if r := cfg.Redacted().Capture.Storage.S3; r.SecretKey != redactedValue || cfg.Capture.Storage.S3.SecretKey != "s3cret" {
 		t.Errorf("redacted %+v", r)
 	}
+	k := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+	cfg, err = parse([]byte("capture:\n  data_dir: /tmp/x\n  storage: { encryption_key: " + k +
+		", previous_encryption_keys: [" + k + "] }\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := cfg.Redacted().Capture.Storage; r.EncryptionKey != redactedValue || r.PreviousEncryptionKeys[0] != redactedValue ||
+		cfg.Capture.Storage.EncryptionKey != k {
+		t.Errorf("redacted keys %+v", r)
+	}
+	if _, err := parse([]byte("capture:\n  storage: { encryption_key: short }\n")); err == nil {
+		t.Error("bad key accepted")
+	}
 	if _, err := parse([]byte("capture:\n  storage: { type: sqlite }\n")); err == nil {
 		t.Error("sqlite without a path accepted")
 	}

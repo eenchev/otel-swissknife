@@ -1893,6 +1893,35 @@ td.pick {
   align-self: center;
   color: var(--text-muted);
 }
+/* The simulation is no part of the flow: a dashed tile, set apart. */
+.pipeline-stages .stage.stage-sim {
+  border-style: dashed;
+  margin-left: var(--sp-4);
+}
+.sim-reasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sim-reasons .num {
+  display: inline-block;
+  min-width: 3em;
+  text-align: right;
+  margin-right: var(--sp-1);
+}
+.sim-delta {
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Wide enough to read on a phone: the table scrolls sideways there. */
+.sim-table {
+  min-width: 760px;
+}
+.sim-count {
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
+}
 
 /* A closed section of rarely used fields. */
 details.advanced {
@@ -2259,6 +2288,10 @@ tr.spacer td {
   }
   .stage-arrow {
     display: none;
+  }
+  .pipeline-stages .stage.stage-sim {
+    grid-column: 1 / -1;
+    margin-left: 0;
   }
   /* The last tile of an odd count fills its row. */
   .tiles > .tile:last-child:nth-child(odd) {
