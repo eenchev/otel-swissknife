@@ -7,6 +7,7 @@ import {
   applyMsg,
   fromPage,
   queryParams,
+  STREAM_WAIT,
   resetStreamSupport,
   useItemFeed,
 } from "./itemFeed";
@@ -133,6 +134,27 @@ describe("useItemFeed", () => {
       es?.send(msg({ items: [row(2)] }));
     });
     expect(await screen.findByText("s2,s1")).toBeTruthy();
+  });
+
+  it("polls the rows when the stream sends nothing", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.stubGlobal("EventSource", FakeSource);
+    resetStreamSupport(true);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ items: [row(6)], total: 1, rate: 0, rate_limit: 50 })),
+        ),
+      ),
+    );
+    render(<Show />);
+    await act(() => {
+      vi.advanceTimersByTime(STREAM_WAIT);
+    });
+    vi.useRealTimers();
+    expect(await screen.findByText("s6")).toBeTruthy();
+    expect(FakeSource.last?.closed).toBe(true);
   });
 
   it("polls the rows when the stream fails at once", async () => {

@@ -21,6 +21,9 @@ ui:
   # On a non-loopback listen address: accept only these names in the Host
   # header (DNS rebinding). See docs/security.md, "DNS rebinding".
   # allowed_hosts: [osk.example.com]
+  # Items per second above which the item list asks for a filter and
+  # shows the largest groups instead (0 = no limit). See docs/item-feed.md.
+  list_rate_limit: 50
 # autosave: write UI changes to receivers and destinations back to this
 # file at once (false: they wait for "Save to config file").
 config:

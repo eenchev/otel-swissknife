@@ -223,7 +223,7 @@ Read tools (always available):
 | `list_requests` | The recent export requests of a signal, with the answers of the destinations. |
 | `list_receivers`, `list_destinations` | The receivers and destinations, with state and counters. The secrets are redacted. |
 | `get_destination_batches` | The recent batches of a destination, with the backend's answer to each batch (see [Compression and batching](batching.md)). |
-| `list_captures`, `get_capture_items`, `get_capture_item` | The captures and their items. The live tail of a signal is `tail-traces`, `tail-metrics` or `tail-logs`. Filter by text, trace ID, errors or a time window (`from`, `to`). |
+| `list_captures`, `get_capture_items`, `get_capture_rows`, `get_capture_groups`, `get_capture_item` | The captures and their items. The live tail of a signal is `tail-traces`, `tail-metrics` or `tail-logs`. Filter by text, service, name, trace ID, backend answer, errors or a time window (`from`, `to`). Page with `before` and `after`. The answers have `rate` and `notes` for a fast feed. `get_capture_rows` gives short rows, and `get_capture_groups` counts the recent items by service and name. See [Item feed](item-feed.md). |
 | `get_storage` | What the capture store holds: the type, encryption, and the items, segments, size and time range of each stored capture (see [Capture storage](storage.md#data-in-the-store)). |
 | `diff_captures` | Compare two captures or time windows: missing and new attributes and names, and changed cardinality (see [Capture diff](capture-diff.md)). |
 | `check_contract` | Check a capture against a [telemetry contract](contracts.md): pass, fail or skip for each rule, with the items that violate it. |

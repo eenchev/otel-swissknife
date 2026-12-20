@@ -10,7 +10,8 @@ The proxy must never be the slow part of a flow. These parts keep it fast.
 
 ## UI
 
-- **Big item lists:** The item list shows the newest 200 items. Click **Load 200 older items** to see more. A list of 100 items or more renders only the rows near the view, in a box that scrolls. Thus a list of thousands of items stays fast.
+- **Big item lists:** The item list shows the newest 200 items as short rows, on a live stream. Click **Load 200 older items** to see more. A list of 100 items or more renders only the rows near the view, in a box that scrolls. Thus a list of thousands of items stays fast.
+- **Fast feeds:** Above `ui.list_rate_limit` items per second, the list asks for a filter and shows the largest groups. See [Item feed](item-feed.md).
 - **Pages that load when you open them:** The code of Send, Pipeline, Settings, Agents and the Collector page loads when you open the page for the first time. The first load of the UI is smaller (140 KB instead of 204 KB, before gzip).
 
 ## Benchmarks

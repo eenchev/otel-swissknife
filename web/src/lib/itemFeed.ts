@@ -38,6 +38,9 @@ export function queryKey(capture: string, f: ItemQuery): string {
 /** MAX_LIVE is the most rows that the list keeps while it follows the feed. */
 export const MAX_LIVE = 2000;
 
+/** STREAM_WAIT is how long the list waits for the first stream message, in ms. */
+export const STREAM_WAIT = 5000;
+
 /** PAGE is the size of one page of rows. */
 export const PAGE = 200;
 
@@ -176,7 +179,7 @@ export function useItemFeed(
       const m = JSON.parse((e as MessageEvent<string>).data) as StreamMsg;
       setFeed((prev) => ({ key, feed: applyMsg(prev.key === key ? prev.feed : EMPTY, m) }));
     });
-    es.onerror = () => {
+    const fail = (): void => {
       if (!got) {
         noStream = true;
         es.close();
@@ -185,7 +188,12 @@ export function useItemFeed(
       // After a first message, EventSource connects again by itself, and
       // the first message of the new stream resets the list.
     };
+    es.onerror = fail;
+    // A proxy in front of the UI can hold the events back: with no first
+    // message after STREAM_WAIT, poll.
+    const timer = setTimeout(fail, STREAM_WAIT);
     return () => {
+      clearTimeout(timer);
       es.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key holds the query

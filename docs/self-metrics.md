@@ -13,7 +13,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 | `destinations` | On | Sent, failed and dropped requests and items, retries, queue depth, latency, batches, `otel_swissknife_destination_health`, `otel_swissknife_destination_injected_faults_total` |
 | `destination_histograms` | Off | Send latency, payload size and items per request histograms. This group is the only switch of the histograms: when it is on, the proxy keeps them, shows them in the UI and puts them in the self-metrics (see [Destination stats](destination-stats.md)). |
 | `transforms` | On | `otel_swissknife_processor_items_total`, `otel_swissknife_processor_dropped_items_total`, `otel_swissknife_processor_errors_total` |
-| `captures` | On | Matched and buffered items of each capture, saves to the [capture store](storage.md) by result (`otel_swissknife_capture_store_saves_total`) |
+| `captures` | On | Matched and buffered items of each capture, the feed rate of each capture (`otel_swissknife_capture_feed_rate`, items/s of the last 10 s; see [Item feed](item-feed.md)), saves to the [capture store](storage.md) by result (`otel_swissknife_capture_store_saves_total`) |
 | `sampling` | On | Spans and traces that the head and tail samplers kept or dropped |
 | `limits` | On | Items and requests over a backend limit |
 | `clock_skew` | On | Items ahead of the proxy clock, and late items |
