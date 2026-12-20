@@ -230,7 +230,7 @@ export function Palette(props: { toggleLive: () => void }): JSX.Element | null {
           }}
         />
         <List list={list} at={at} pick={pick} />
-        <div class="hint palette-foot">
+        <div class="hint palette-foot kbd-hint">
           ↑↓ to move · Enter to open · Esc to close · {modKey()}K to open again
         </div>
       </div>

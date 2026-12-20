@@ -44,7 +44,11 @@ type draftDestination struct {
 	Primary     bool                `yaml:"primary,omitempty"`
 	Batch       *config.Batch       `yaml:"batch,omitempty"`
 	// ForwardHeaders are header names only: they split the batches.
-	ForwardHeaders []string `yaml:"forward_headers,omitempty"`
+	ForwardHeaders []string        `yaml:"forward_headers,omitempty"`
+	Timeout        config.Duration `yaml:"timeout,omitempty"`
+	Queue          config.Queue    `yaml:"queue"`
+	Retry          config.Retry    `yaml:"retry"`
+	Faults         *config.Faults  `yaml:"faults,omitempty"`
 }
 
 type draftTemplate struct {
@@ -79,7 +83,7 @@ func (s *Server) pipesimDraft(*http.Request) (draftTemplate, error) {
 		dests = append(dests, draftDestination{
 			Name: d.Name, Type: d.Type, Disabled: d.Disabled, Endpoint: d.Endpoint, LoadBalance: d.LoadBalance,
 			Protocol: d.Protocol, Signals: d.Signals, Primary: d.Primary, Batch: d.Batch,
-			ForwardHeaders: d.ForwardHeaders,
+			ForwardHeaders: d.ForwardHeaders, Timeout: d.Timeout, Queue: d.Queue, Retry: d.Retry, Faults: d.Faults,
 		})
 	}
 	out := struct {

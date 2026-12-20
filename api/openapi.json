@@ -5112,6 +5112,42 @@
         ],
         "additionalProperties": false
       },
+      "pipesim.Delivery": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "retried": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "queue_full": {
+            "type": "integer"
+          },
+          "max_queue": {
+            "type": "integer"
+          },
+          "max_delay_ms": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "answers",
+          "attempts",
+          "retried",
+          "failed",
+          "queue_full",
+          "max_queue",
+          "max_delay_ms"
+        ],
+        "additionalProperties": false
+      },
       "pipesim.Destination": {
         "type": "object",
         "properties": {
@@ -5154,6 +5190,9 @@
           "over_limit": {
             "type": "integer"
           },
+          "delivery": {
+            "$ref": "#/components/schemas/pipesim.Delivery"
+          },
           "reasons": {
             "type": [
               "null",
@@ -5173,6 +5212,7 @@
           "sent",
           "batching",
           "over_limit",
+          "delivery",
           "reasons"
         ],
         "additionalProperties": false

@@ -16,6 +16,12 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   section. Batches now split by the `forward_headers` of the destination,
   with the headers of the captured requests, as in the batcher. A note
   tells when a forwarded header is redacted in the capture.
+- Pipeline simulation: the queue, the workers and the retries of each
+  destination. The simulation replays the requests at their receive
+  times, with the answers of the fault injection or of the capture. It
+  shows the attempts, the retried sends, the requests that a full queue
+  drops, the sends that fail in the end and the longest delay. The draft
+  template now has `timeout`, `queue`, `retry` and `faults`.
 - New: telemetry contracts. Write rules for your telemetry in a YAML file:
   required, forbidden and allowed attributes, value types, expected names
   and units, cardinality limits and a minimum item count. Check the rules

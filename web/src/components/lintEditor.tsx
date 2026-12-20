@@ -175,7 +175,7 @@ function FormatBar(props: {
       <button title="Shift+Alt+F" onClick={props.onFormat}>
         Format
       </button>
-      <span class="hint">Shift+Alt+F</span>
+      <span class="hint kbd-hint">Shift+Alt+F</span>
       {props.copy !== undefined && <CopyButton text={props.copy} />}
       {props.error && <span class="bad-text">{props.error}</span>}
       {props.actions && <span class="inline code-actions">{props.actions}</span>}

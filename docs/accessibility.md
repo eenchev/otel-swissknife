@@ -27,6 +27,8 @@ The modifier key is **⌘** on a Mac. On Linux and Windows, it is **Ctrl**.
 | ←, → | handle of the detail pane | Makes the pane wider or narrower. |
 | Shift+Alt+F | code editors | Formats the text. See [Code editors](code-editors.md). |
 
+On a touch screen, the UI does not show the shortcut hints, because there is no keyboard.
+
 Esc closes only the top item. For example, when a menu is open over the trace in the item detail, Esc closes the menu, and the trace stays open. The next Esc goes back to the item, and the next one closes the detail.
 
 ## Focus
