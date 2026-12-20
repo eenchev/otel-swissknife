@@ -1,10 +1,14 @@
 # Keeps captures across restarts in an S3-compatible bucket (here MinIO),
 # as encrypted segments: objects <prefix>captures/<id>/manifest.json and
-# <prefix>captures/<id>/seg-*.jsonl.gz.
+# <prefix>captures/<id>/seg-*.jsonl.gz. The stats history goes to
+# <prefix>stats/<step seconds>/<start>.jsonl.gz.
+#
+# The raw items expire after 1 hour. The stats (rates, errors, latency,
+# top services and names) stay for weeks: see docs/stats-history.md.
 # See docs/storage.md and docs/retention.md. To send a stored capture
 # again (replay), see docs/replay.md.
 #
-# For SQLite, use this storage section:
+# For SQLite, set these values in the storage section:
 #   storage:
 #     type: sqlite
 #     sqlite_path: /var/lib/otel-swissknife/captures.db
@@ -17,27 +21,34 @@ destinations:
   - name: hole
     type: blackhole
 
-capture:
+storage:
+  type: s3
+  s3:
+    endpoint: http://minio:9000
+    bucket: otel-swissknife
+    prefix: dev/
+    region: us-east-1
+    path_style: true
+    access_key: ${env:S3_ACCESS_KEY}
+    secret_key: ${env:S3_SECRET_KEY}
+  # Optional: encrypt the segments and manifests with AES-256-GCM.
+  # Make a key with: openssl rand -base64 32
+  # Keep it in a secret store, not in this file (docs/storage.md).
+  encryption_key: ${env:OSK_STORAGE_KEY}
   save_interval: 30s
-  # The proxy keeps the capture definitions always. A read of a stored
-  # capture larger than max_size + 16 MiB is refused (docs/retention.md).
-  retention:
-    max_age: 3d
+  # The raw items: in memory and in the bucket. The proxy keeps the
+  # capture definitions always. A read of a stored capture larger than
+  # max_size + 16 MiB is refused (docs/retention.md).
+  raw:
+    max_age: 1h
     max_size: 500MiB
-  storage:
-    type: s3
-    s3:
-      endpoint: http://minio:9000
-      bucket: otel-swissknife
-      prefix: dev/
-      region: us-east-1
-      path_style: true
-      access_key: ${env:S3_ACCESS_KEY}
-      secret_key: ${env:S3_SECRET_KEY}
-    # Optional: encrypt the segments and manifests with AES-256-GCM.
-    # Make a key with: openssl rand -base64 32
-    # Keep it in a secret store, not in this file (docs/storage.md).
-    encryption_key: ${env:OSK_STORAGE_KEY}
+  # The stats history: one row each minute for 7 days, one row each hour
+  # (with the top 100 services, names, flows and metrics) for 8 weeks.
+  stats:
+    resolutions:
+      - { step: 1m, keep: 7d }
+      - { step: 1h, keep: 56d }
+    top_keys: 100
 
 captures:
   - name: errors

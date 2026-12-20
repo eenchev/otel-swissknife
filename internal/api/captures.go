@@ -11,7 +11,6 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/model"
-	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
 func (s *Server) captureRoutes(h route) {
@@ -44,16 +43,6 @@ func (s *Server) listCaptures(r *http.Request) (capturesAnswer, error) {
 		}
 	}
 	return capturesAnswer{Captures: s.P.Captures.List(sig)}, nil
-}
-
-// storageStats reads the manifests (or counts the rows), not the items.
-// Type memory: no store, the captures stay in memory only.
-func (s *Server) storageStats(*http.Request) (storage.Stats, error) {
-	st := s.P.Captures.Store()
-	if st == nil {
-		return storage.Stats{Type: "memory", Captures: []storage.CaptureStats{}}, nil
-	}
-	return st.Stats()
 }
 
 func (s *Server) createCapture(r *http.Request) (capture.Info, error) {

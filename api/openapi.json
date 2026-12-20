@@ -329,6 +329,104 @@
         ],
         "additionalProperties": false
       },
+      "api.historyAnswer": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "step_seconds": {
+            "type": "integer"
+          },
+          "points": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/stats.Point"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/history.Totals"
+          },
+          "top": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "$ref": "#/components/schemas/stats.Count"
+              }
+            }
+          },
+          "history_from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "raw_horizon": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "signal",
+          "from",
+          "to",
+          "step_seconds",
+          "points",
+          "totals",
+          "top"
+        ],
+        "additionalProperties": false
+      },
+      "api.historyInfo": {
+        "type": "object",
+        "properties": {
+          "levels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/history.LevelUsage"
+            }
+          },
+          "writes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "levels",
+          "writes",
+          "failed"
+        ],
+        "additionalProperties": false
+      },
       "api.importAnswer": {
         "type": "object",
         "properties": {
@@ -1079,6 +1177,29 @@
         ],
         "additionalProperties": false
       },
+      "api.rawInfo": {
+        "type": "object",
+        "properties": {
+          "max_age": {
+            "type": "string"
+          },
+          "max_size": {
+            "type": "integer"
+          },
+          "horizon": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "max_age",
+          "max_size"
+        ],
+        "additionalProperties": false
+      },
       "api.receiversAnswer": {
         "type": "object",
         "properties": {
@@ -1441,6 +1562,46 @@
         },
         "required": [
           "settings"
+        ],
+        "additionalProperties": false
+      },
+      "api.storageAnswer": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "encrypted": {
+            "type": "boolean"
+          },
+          "captures": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/storage.CaptureStats"
+            }
+          },
+          "raw": {
+            "$ref": "#/components/schemas/api.rawInfo"
+          },
+          "history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/api.historyInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "encrypted",
+          "captures",
+          "raw"
         ],
         "additionalProperties": false
       },
@@ -2072,6 +2233,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "raw_horizon": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -2263,6 +2431,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "raw_horizon": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -2527,6 +2702,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "raw_horizon": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -4714,6 +4896,117 @@
         ],
         "additionalProperties": false
       },
+      "history.LevelUsage": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string"
+          },
+          "step_seconds": {
+            "type": "integer"
+          },
+          "keep": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "step",
+          "step_seconds",
+          "keep",
+          "rows",
+          "bytes"
+        ],
+        "additionalProperties": false
+      },
+      "history.Totals": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rejected": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "samples": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "latency_p95_ms": {
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "span_duration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/stats.Percentiles"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destinations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/stats.DestFailed"
+            }
+          },
+          "events": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/stats.Event"
+            }
+          }
+        },
+        "required": [
+          "requests",
+          "items",
+          "bytes",
+          "errors",
+          "rejected",
+          "failed",
+          "samples",
+          "destinations",
+          "events"
+        ],
+        "additionalProperties": false
+      },
       "lint.BinaryInfo": {
         "type": "object",
         "properties": {
@@ -6856,32 +7149,6 @@
           "id",
           "items",
           "bytes"
-        ],
-        "additionalProperties": false
-      },
-      "storage.Stats": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string"
-          },
-          "encrypted": {
-            "type": "boolean"
-          },
-          "captures": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/storage.CaptureStats"
-            }
-          }
-        },
-        "required": [
-          "type",
-          "encrypted",
-          "captures"
         ],
         "additionalProperties": false
       },
@@ -11839,6 +12106,44 @@
         "summary": "Set the answer mode"
       }
     },
+    "/api/v1/stats/history": {
+      "delete": {
+        "operationId": "deleteStatsHistory",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.okAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Remove the stats history of all signals"
+      }
+    },
     "/api/v1/stats/overview": {
       "get": {
         "operationId": "getStatsOverview",
@@ -11980,6 +12285,89 @@
         "summary": "Get the attribute keys and their top values"
       }
     },
+    "/api/v1/stats/{signal}/history": {
+      "get": {
+        "operationId": "getStatsSignalHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "range",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "top",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.historyAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Get the stats history of one signal: points of one step, totals and top lists"
+      }
+    },
     "/api/v1/stats/{signal}/reset": {
       "post": {
         "operationId": "postStatsSignalReset",
@@ -12036,7 +12424,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/storage.Stats"
+                  "$ref": "#/components/schemas/api.storageAnswer"
                 }
               }
             },

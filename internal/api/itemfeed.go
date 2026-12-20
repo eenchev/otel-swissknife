@@ -111,6 +111,9 @@ func (s *Server) fast(rate float64) bool {
 // feed is the rate of a query with its limit and the notes about it.
 func (s *Server) feed(rate float64, q capture.Query, info capture.Info) capture.Feed {
 	f := capture.Feed{Rate: rate, RateLimit: s.rateLimit()}
+	if h := s.P.Captures.RawHorizon(time.Now()); !h.IsZero() && info.Imported == nil {
+		f.RawHorizon = &h
+	}
 	if q.Limit > maxLimit {
 		f.Notes = append(f.Notes, fmt.Sprintf("limit is at most %d: page with before and after.", maxLimit))
 	}

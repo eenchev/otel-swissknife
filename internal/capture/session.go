@@ -390,6 +390,28 @@ func (s *Session) clear() {
 	s.next, s.size = 0, 0
 }
 
+// expire drops the records captured before t, the oldest first, and
+// returns how many. An imported capture keeps its records: they come from
+// a bundle with their old capture times.
+func (s *Session) expire(t time.Time) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.imported != nil {
+		return 0
+	}
+	n := 0
+	for s.size > 0 {
+		i := (s.next - s.size + len(s.ring)) % len(s.ring)
+		if !s.ring[i].Captured.Before(t) {
+			break
+		}
+		s.ring[i] = nil
+		s.size--
+		n++
+	}
+	return n
+}
+
 func (s *Session) load(recs []*Record) {
 	// recs are newest first.
 	for i := len(recs) - 1; i >= 0; i-- {

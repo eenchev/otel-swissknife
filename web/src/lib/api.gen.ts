@@ -1300,6 +1300,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove the stats history of all signals */
+        delete: operations["deleteStatsHistory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stats/overview": {
         parameters: {
             query?: never;
@@ -1343,6 +1360,23 @@ export interface paths {
         };
         /** Get the attribute keys and their top values */
         get: operations["getStatsSignalAttributes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/{signal}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the stats history of one signal: points of one step, totals and top lists */
+        get: operations["getStatsSignalHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1553,6 +1587,29 @@ export interface components {
             trace_id?: string;
             all?: boolean;
         };
+        "api.historyAnswer": {
+            signal: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            step_seconds: number;
+            points: null | components["schemas"]["stats.Point"][];
+            totals: components["schemas"]["history.Totals"];
+            top: null | {
+                [key: string]: null | components["schemas"]["stats.Count"][];
+            };
+            /** Format: date-time */
+            history_from?: string;
+            /** Format: date-time */
+            raw_horizon?: null | string;
+        };
+        "api.historyInfo": {
+            levels: null | components["schemas"]["history.LevelUsage"][];
+            writes: number;
+            failed: number;
+            error?: string;
+        };
         "api.importAnswer": {
             capture: components["schemas"]["capture.Info"];
             stats: components["schemas"]["bundle.Stats"];
@@ -1698,6 +1755,12 @@ export interface components {
                 disabled?: boolean;
             }[];
         };
+        "api.rawInfo": {
+            max_age: string;
+            max_size: number;
+            /** Format: date-time */
+            horizon?: null | string;
+        };
         "api.receiversAnswer": {
             receivers: null | components["schemas"]["receiver.Status"][];
         };
@@ -1768,6 +1831,13 @@ export interface components {
             to?: string;
             settings: components["schemas"]["spanmetrics.Settings"];
             limit?: number;
+        };
+        "api.storageAnswer": {
+            type: string;
+            encrypted: boolean;
+            captures: null | components["schemas"]["storage.CaptureStats"][];
+            raw: components["schemas"]["api.rawInfo"];
+            history?: components["schemas"]["api.historyInfo"] | null;
         };
         "api.tailBody": {
             /** @description a duration, for example 10s or 5m */
@@ -1907,6 +1977,8 @@ export interface components {
             rate: number;
             rate_limit: number;
             notes?: null | string[];
+            /** Format: date-time */
+            raw_horizon?: null | string;
         };
         "capture.Imported": {
             /** Format: date-time */
@@ -1947,6 +2019,8 @@ export interface components {
             rate: number;
             rate_limit: number;
             notes?: null | string[];
+            /** Format: date-time */
+            raw_horizon?: null | string;
         };
         "capture.ProfileFlame": {
             capture: string;
@@ -2007,6 +2081,8 @@ export interface components {
             rate: number;
             rate_limit: number;
             notes?: null | string[];
+            /** Format: date-time */
+            raw_horizon?: null | string;
         };
         "capture.Rule": {
             field: string;
@@ -2524,6 +2600,28 @@ export interface components {
             histograms?: components["schemas"]["forwarder.DestHistograms"] | null;
             injected_faults?: components["schemas"]["forwarder.FaultCounts"] | null;
         };
+        "history.LevelUsage": {
+            step: string;
+            step_seconds: number;
+            keep: string;
+            rows: number;
+            bytes: number;
+            /** Format: date-time */
+            from?: string;
+        };
+        "history.Totals": {
+            requests: number;
+            items: number;
+            bytes: number;
+            errors: number;
+            rejected: number;
+            failed: number;
+            samples: number;
+            latency_p95_ms?: null | number;
+            span_duration?: components["schemas"]["stats.Percentiles"] | null;
+            destinations: null | components["schemas"]["stats.DestFailed"][];
+            events: null | components["schemas"]["stats.Event"][];
+        };
         "lint.BinaryInfo": {
             path: string;
             command: string;
@@ -3000,11 +3098,6 @@ export interface components {
             /** Format: date-time */
             to?: string;
             error?: string;
-        };
-        "storage.Stats": {
-            type: string;
-            encrypted: boolean;
-            captures: null | components["schemas"]["storage.CaptureStats"][];
         };
         "transform.StepStatus": {
             name: string;
@@ -6929,6 +7022,44 @@ export interface operations {
             };
         };
     };
+    deleteStatsHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api.okAnswer"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getStatsOverview: {
         parameters: {
             query?: never;
@@ -7049,6 +7180,52 @@ export interface operations {
             };
         };
     };
+    getStatsSignalHistory: {
+        parameters: {
+            query?: {
+                range?: string;
+                from?: string;
+                to?: string;
+                step?: string;
+                top?: string;
+            };
+            header?: never;
+            path: {
+                signal: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api.historyAnswer"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     postStatsSignalReset: {
         parameters: {
             query?: never;
@@ -7104,7 +7281,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["storage.Stats"];
+                    "application/json": components["schemas"]["api.storageAnswer"];
                 };
             };
             /** @description A wrong request, no access, or not found */

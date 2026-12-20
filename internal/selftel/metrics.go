@@ -22,6 +22,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
 	"github.com/eenchev/otel-swissknife/internal/pii"
@@ -284,6 +285,27 @@ func OpAMPFamilies(s *opamp.Server) []*Family {
 	}
 	msgs.add(float64(st.Messages))
 	return []*Family{agents, msgs}
+}
+
+// HistoryFamilies are the row writes and the stored size of each level of
+// the stats history; none when it is off (nil).
+func HistoryFamilies(e *history.Engine) []*Family {
+	if e == nil {
+		return nil
+	}
+	ok, failed := e.Writes()
+	writes := &Family{
+		Name: "otel_swissknife_stats_history_writes_total", Counter: true,
+		Help: "Rows written to the stats history, by result (ok or error).",
+	}
+	writes.add(float64(ok), "result", "ok")
+	writes.add(float64(failed), "result", "error")
+	size := &Family{Name: "otel_swissknife_stats_history_bytes", Help: "Stored size of the stats history, by step."}
+	levels, _ := e.Usage()
+	for _, l := range levels {
+		size.add(float64(l.Bytes), "step", l.Step)
+	}
+	return []*Family{writes, size}
 }
 
 // samplingFamilies are the counters of the head and tail sampler.

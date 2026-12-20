@@ -46,6 +46,10 @@ type Feed struct {
 	// Notes explain limits of the answer, for example a feed that is too
 	// fast to list.
 	Notes []string `json:"notes,omitempty"`
+	// RawHorizon is the oldest capture time that the raw retention keeps:
+	// older items expired. Absent for an imported capture, or without an
+	// age cap.
+	RawHorizon *time.Time `json:"raw_horizon,omitempty"`
 }
 
 const (

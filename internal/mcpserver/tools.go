@@ -139,6 +139,20 @@ var readTools = []tool{
 		params: []param{signalParam()},
 	},
 	{
+		name: "get_stats_history", title: "Stats history", method: http.MethodGet, path: "/stats/{signal}/history",
+		desc: "The stats history of a signal, kept after the raw items expire: one point per step (counts are " +
+			"step totals), the range totals (items, errors, failed, p95 latency, span duration, per destination, " +
+			"events) and the top services, names, flows and metric series. raw_horizon: the oldest raw item time.",
+		params: []param{signalParam(),
+			{name: "range", typ: tString, in: inQuery, desc: "How far back from now, for example 1h, 24h or 7d. Default 1h."},
+			{name: "from", typ: tString, in: inQuery, desc: "The start, an RFC 3339 time. Wins over range."},
+			{name: "to", typ: tString, in: inQuery, desc: "The end, an RFC 3339 time. Default now."},
+			{name: "step", typ: tString, in: inQuery, desc: "A configured step, for example 1m or 1h. Default: the " +
+				"smallest step that keeps the range and gives at most 1500 points."},
+			{name: "top", typ: tInt, in: inQuery, desc: "The length of each top list. Default 20."},
+		},
+	},
+	{
 		name: "get_attribute_stats", title: "Attribute statistics",
 		method: http.MethodGet, path: "/stats/{signal}/attributes",
 		desc:   "The attribute keys seen in one signal, with counts and example values.",
@@ -176,9 +190,11 @@ var readTools = []tool{
 		}},
 	},
 	{
-		name: "get_storage", title: "Capture store", method: http.MethodGet, path: "/storage",
-		desc: "What the capture store holds: its type (file, sqlite, s3, or memory for no store), if it encrypts, " +
-			"and for each stored capture the items, segments, stored bytes and the time of the oldest and newest item.",
+		name: "get_storage", title: "Storage", method: http.MethodGet, path: "/storage",
+		desc: "What the store holds: its type (file, sqlite, s3, or memory for no store), if it encrypts, " +
+			"for each stored capture the items, segments, stored bytes and the time of the oldest and newest item, " +
+			"the raw retention (max_age, max_size, horizon) and each level of the stats history (step, keep, bytes, " +
+			"oldest row).",
 	},
 	{
 		name: "get_capture_items", title: "Captured items", method: http.MethodGet, path: "/captures/{id}/items",
@@ -701,8 +717,13 @@ var writeTools = []tool{
 	{
 		name: "reset_stats", title: "Reset statistics", write: true, destructive: true,
 		method: http.MethodPost, path: "/stats/{signal}/reset",
-		desc:   "Set the counters of a signal to zero.",
+		desc:   "Set the counters of a signal to zero. The stats history stays.",
 		params: []param{signalParam()},
+	},
+	{
+		name: "delete_stats_history", title: "Delete the stats history", write: true, destructive: true,
+		method: http.MethodDelete, path: "/stats/history",
+		desc: "Remove the stored stats history of all signals. The live counters and the raw items stay.",
 	},
 	{
 		name: "start_replay", title: "Replay a capture", write: true, network: true,

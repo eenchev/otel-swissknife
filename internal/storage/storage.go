@@ -92,7 +92,7 @@ type Config struct {
 	EncryptionAllowPlaintext bool `yaml:"encryption_allow_plaintext,omitempty" json:"encryption_allow_plaintext,omitempty"`
 	// MaxObject caps the size of one stored capture that a read accepts
 	// (file or S3 object), so that a large or wrong object cannot fill the
-	// memory. The proxy sets it from capture.retention.max_size. Zero:
+	// memory. The proxy sets it from storage.raw.max_size. Zero:
 	// DefaultMaxObject.
 	MaxObject int64 `yaml:"-" json:"-"`
 }
@@ -111,36 +111,36 @@ var ErrTooLarge = errors.New("stored capture is larger than the read cap")
 // readCapped reads r, which has size bytes (-1: not known), up to max.
 func readCapped(r io.Reader, size, maxBytes int64) ([]byte, error) {
 	if size > maxBytes {
-		return nil, fmt.Errorf("%w: %d bytes, cap %d (capture.retention.max_size + 16 MiB)", ErrTooLarge, size, maxBytes)
+		return nil, fmt.Errorf("%w: %d bytes, cap %d (storage.raw.max_size + 16 MiB)", ErrTooLarge, size, maxBytes)
 	}
 	data, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
 	if err != nil {
 		return nil, err
 	}
 	if int64(len(data)) > maxBytes {
-		return nil, fmt.Errorf("%w: more than %d bytes (capture.retention.max_size + 16 MiB)", ErrTooLarge, maxBytes)
+		return nil, fmt.Errorf("%w: more than %d bytes (storage.raw.max_size + 16 MiB)", ErrTooLarge, maxBytes)
 	}
 	return data, nil
 }
 
-// Validate applies the defaults. dataDir is capture.data_dir.
+// Validate applies the defaults. dataDir is storage.data_dir.
 func (c *Config) Validate(dataDir string) error {
 	switch c.Type {
 	case "", TypeFile:
 		c.Type = TypeFile
 	case TypeSQLite:
 		if c.SQLitePath == "" && dataDir == "" {
-			return errors.New("capture.storage: sqlite needs sqlite_path or capture.data_dir")
+			return errors.New("storage: sqlite needs sqlite_path or storage.data_dir")
 		}
 	case TypeS3:
 		if c.S3 == nil || c.S3.Bucket == "" {
-			return errors.New("capture.storage: s3 needs s3.bucket")
+			return errors.New("storage: s3 needs s3.bucket")
 		}
 	default:
-		return fmt.Errorf("capture.storage.type must be file, sqlite or s3, got %q", c.Type)
+		return fmt.Errorf("storage.type must be file, sqlite or s3, got %q", c.Type)
 	}
 	if c.Type == TypeSQLite && (c.EncryptionKey != "" || len(c.PreviousEncryptionKeys) > 0) {
-		return errors.New("capture.storage: sqlite has no encryption; use an encrypted disk, or the file or s3 type")
+		return errors.New("storage: sqlite has no encryption; use an encrypted disk, or the file or s3 type")
 	}
 	_, err := newSealer(*c)
 	return err

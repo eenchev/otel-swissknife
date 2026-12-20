@@ -81,10 +81,17 @@ destinations:
 
 capture:
   tail_size: 1000 # live tail per signal
+
+storage:
   data_dir: /var/lib/otel-swissknife # enables persistence of captures marked persist
-  retention: # caps for the stored items; see docs/retention.md
-    max_age: 7d
+  raw: # caps for the raw items, in memory and on disk; see docs/retention.md
+    max_age: 24h
     max_size: 1GiB
+  stats: # the stats history, kept after the raw items expire; see docs/stats-history.md
+    resolutions:
+      - { step: 1m, keep: 7d }
+      - { step: 1h, keep: 90d }
+    top_keys: 100
 
 # Groups of the self-metrics (/metrics and OTLP). A group that is not set
 # keeps its default. See docs/self-metrics.md.

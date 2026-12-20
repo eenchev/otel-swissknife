@@ -31,7 +31,8 @@ type S3Config struct {
 	PathStyle bool `yaml:"path_style,omitempty" json:"path_style,omitempty"`
 }
 
-// s3Blobs keeps the blobs as objects <prefix>captures/<key> in a bucket.
+// s3Blobs keeps the blobs as objects <prefix><sub><key> in a bucket:
+// sub is captures/ or history/.
 type s3Blobs struct {
 	c      *minio.Client
 	bucket string
@@ -43,6 +44,15 @@ const s3Timeout = time.Minute
 
 // OpenS3 connects to the bucket. It does not make the bucket.
 func OpenS3(cfg S3Config) (*Segments, error) {
+	b, err := newS3Blobs(cfg, "captures/")
+	if err != nil {
+		return nil, err
+	}
+	return newSegments(b, TypeS3), nil
+}
+
+// newS3Blobs keeps the blobs under <prefix><sub> in the bucket.
+func newS3Blobs(cfg S3Config, sub string) (*s3Blobs, error) {
 	endpoint, secure := cfg.Endpoint, !cfg.Insecure
 	if endpoint == "" {
 		endpoint = "s3.amazonaws.com"
@@ -64,7 +74,7 @@ func OpenS3(cfg S3Config) (*Segments, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newSegments(&s3Blobs{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + "captures/"}, TypeS3), nil
+	return &s3Blobs{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + sub}, nil
 }
 
 func (s *s3Blobs) put(key string, data []byte) error {

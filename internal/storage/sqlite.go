@@ -15,8 +15,8 @@ import (
 	_ "modernc.org/sqlite" // the pure-Go SQLite driver
 )
 
-// SQLite keeps captures in one database file. Items have an index on
-// (capture, time), for time ranges.
+// SQLite keeps captures and the stats history in one database file.
+// Items have an index on (capture, time), for time ranges.
 type SQLite struct{ db *sql.DB }
 
 const sqliteSchema = `
@@ -28,7 +28,13 @@ CREATE TABLE IF NOT EXISTS items (
 	data    BLOB NOT NULL,
 	PRIMARY KEY (capture, seq)
 );
-CREATE INDEX IF NOT EXISTS items_time ON items (capture, time);`
+CREATE INDEX IF NOT EXISTS items_time ON items (capture, time);
+CREATE TABLE IF NOT EXISTS history (
+	step INTEGER NOT NULL,
+	time INTEGER NOT NULL,
+	data BLOB NOT NULL,
+	PRIMARY KEY (step, time)
+);`
 
 // OpenSQLite opens (and makes, if necessary) the database at path.
 func OpenSQLite(path string) (*SQLite, error) {
