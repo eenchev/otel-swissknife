@@ -88,7 +88,7 @@ func (s *Server) liveConfig() *config.Config {
 	cfg.Captures = nil
 	for _, c := range s.P.Captures.List("") {
 		if !c.Tail {
-			cfg.Captures = append(cfg.Captures, c.Spec)
+			cfg.Captures = append(cfg.Captures, c.Definition)
 		}
 	}
 	return &cfg

@@ -1887,6 +1887,7 @@ export interface components {
                 sampling?: components["schemas"]["capture.Sampling"] | null;
                 paused?: boolean;
                 persist?: boolean;
+                version?: number;
             };
             counts: components["schemas"]["capture.Counts"];
             stats: components["schemas"]["bundle.Stats"];
@@ -1998,6 +1999,7 @@ export interface components {
             sampling?: components["schemas"]["capture.Sampling"] | null;
             paused?: boolean;
             persist?: boolean;
+            version?: number;
             tail: boolean;
             /** Format: date-time */
             created: string;
@@ -3288,6 +3290,7 @@ export interface operations {
                     sampling?: components["schemas"]["capture.Sampling"] | null;
                     paused?: boolean;
                     persist?: boolean;
+                    version?: number;
                 };
             };
         };
@@ -3466,6 +3469,7 @@ export interface operations {
                     sampling?: components["schemas"]["capture.Sampling"] | null;
                     paused?: boolean;
                     persist?: boolean;
+                    version?: number;
                 };
             };
         };

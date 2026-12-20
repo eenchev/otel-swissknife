@@ -199,11 +199,16 @@ func (s *Session) scan(before uint64, fn func(*Record) bool) {
 // records returns the buffered records, newest first.
 func (s *Session) records() []*Record {
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.recordsLocked()
+}
+
+// recordsLocked is records with s.mu held.
+func (s *Session) recordsLocked() []*Record {
 	out := make([]*Record, 0, s.size)
 	for i := range s.size {
 		out = append(out, s.at(i))
 	}
-	s.mu.Unlock()
 	return out
 }
 

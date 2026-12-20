@@ -15,9 +15,9 @@ import (
 
 func (s *Server) captureRoutes(h route) {
 	h("GET /api/v1/captures", do("List the captures and the live tails", s.listCaptures).withQuery("signal"))
-	h("POST /api/v1/captures", withBody[capture.Spec](do("Make a capture", s.createCapture)))
+	h("POST /api/v1/captures", withBody[capture.Definition](do("Make a capture", s.createCapture)))
 	h("GET /api/v1/captures/{id}", do("Get a capture", s.getCapture))
-	h("PUT /api/v1/captures/{id}", withBody[capture.Spec](do("Change a capture", s.updateCapture)))
+	h("PUT /api/v1/captures/{id}", withBody[capture.Definition](do("Change a capture", s.updateCapture)))
 	h("DELETE /api/v1/captures/{id}", do("Remove a capture", s.deleteCapture))
 	h("POST /api/v1/captures/{id}/{action}",
 		do("Pause, resume or clear a capture (action: pause, resume, clear)", s.captureAction))
@@ -46,7 +46,7 @@ func (s *Server) listCaptures(r *http.Request) (capturesAnswer, error) {
 }
 
 func (s *Server) createCapture(r *http.Request) (capture.Info, error) {
-	var spec capture.Spec
+	var spec capture.Definition
 	if err := decode(r, &spec); err != nil {
 		return capture.Info{}, err
 	}
@@ -70,7 +70,7 @@ func (s *Server) getCapture(r *http.Request) (capture.Info, error) {
 }
 
 func (s *Server) updateCapture(r *http.Request) (capture.Info, error) {
-	var spec capture.Spec
+	var spec capture.Definition
 	if err := decode(r, &spec); err != nil {
 		return capture.Info{}, err
 	}

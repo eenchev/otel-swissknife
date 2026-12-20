@@ -2,7 +2,6 @@ package capture
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -15,30 +14,6 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/otlpjson"
 )
-
-// Limits bound a capture's buffer.
-type Limits struct {
-	MaxItems     int  `json:"max_items,omitempty" yaml:"max_items,omitempty"`
-	StopWhenFull bool `json:"stop_when_full,omitempty" yaml:"stop_when_full,omitempty"`
-}
-
-// Spec is the definition of a capture session: a filter plus limits.
-type Spec struct {
-	ID     string       `json:"id" yaml:"id,omitempty"`
-	Name   string       `json:"name" yaml:"name"`
-	Signal model.Signal `json:"signal" yaml:"signal"`
-	Match  []Rule       `json:"match,omitempty" yaml:"match,omitempty"`
-	Any    []Rule       `json:"any,omitempty" yaml:"any,omitempty"`
-	Limits Limits       `json:"limits" yaml:"limits,omitempty"`
-	// Sampling limits how many matching items are kept.
-	Sampling *Sampling `json:"sampling,omitempty" yaml:"sampling,omitempty"`
-	Paused   bool      `json:"paused,omitempty" yaml:"paused,omitempty"`
-	// Persist keeps the capture (and its items) in the capture store
-	// (file, SQLite or S3) across restarts, when a store is set.
-	Persist bool `json:"persist,omitempty" yaml:"persist,omitempty"`
-}
-
-const defaultMaxItems = 1000
 
 // Record is one captured item.
 type Record struct {
@@ -231,13 +206,11 @@ func (r *Record) RequestID() uint64 {
 	return s.ID
 }
 
-var seq atomic.Uint64
-
-func newRecord(v *model.View, req *flow.Request) *Record {
+func newRecord(seq uint64, v *model.View, req *flow.Request) *Record {
 	vc := *v
 	r := &Record{
 		view:     &vc,
-		Seq:      seq.Add(1),
+		Seq:      seq,
 		Captured: time.Now(),
 		Signal:   v.Signal,
 		Service:  v.Service(),
@@ -260,15 +233,17 @@ func newRecord(v *model.View, req *flow.Request) *Record {
 	return r
 }
 
-// Session is a running capture.
+// Session runs one definition on this instance. It holds the runtime
+// state only: the ring buffer of records, the counters, the sampler state
+// and the times. Two sessions of the same definition share nothing.
 type Session struct {
-	spec    Spec
-	filter  *Filter
-	sampler *sampler
-	created time.Time
-	tail    bool
+	// cur is the definition the session runs, with its filter and sampler.
+	// apply swaps it; the hot path reads it without a lock.
+	cur  atomic.Pointer[compiled]
+	tail bool
 
 	mu      sync.Mutex
+	created time.Time
 	ring    []*Record
 	next    int
 	size    int
@@ -279,44 +254,56 @@ type Session struct {
 	imported *Imported
 }
 
-func newSession(spec Spec) (*Session, error) {
-	if _, err := model.ParseSignal(string(spec.Signal)); err != nil {
-		return nil, err
-	}
-	f, err := Compile(spec.Signal, spec.Match, spec.Any)
+func newSession(d Definition) (*Session, error) {
+	c, err := compile(d)
 	if err != nil {
 		return nil, err
 	}
-	if spec.Limits.MaxItems <= 0 {
-		spec.Limits.MaxItems = defaultMaxItems
+	s := &Session{created: time.Now(), ring: make([]*Record, c.def.Limits.MaxItems)}
+	s.cur.Store(c)
+	return s, nil
+}
+
+// def is the definition the session runs. Do not change it.
+func (s *Session) def() *Definition { return &s.cur.Load().def }
+
+// Definition returns a copy of the definition the session runs.
+func (s *Session) Definition() Definition { return s.def().Clone() }
+
+// apply runs a new version of the definition, of the same signal. The
+// items and counters stay; a new size keeps the newest items.
+func (s *Session) apply(d Definition) error {
+	c, err := compile(d)
+	if err != nil {
+		return err
 	}
-	if spec.Limits.MaxItems > 1_000_000 {
-		return nil, errors.New("limits.max_items must be at most 1000000")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c.def.Signal != s.def().Signal {
+		return fmt.Errorf("capture %s is %s, not %s", c.def.ID, s.def().Signal, c.def.Signal)
 	}
-	sm, err := newSampler(spec.Signal, spec.Sampling)
-	if err != nil && !errors.Is(err, errNoSampling) {
-		return nil, err
+	if n := c.def.Limits.MaxItems; n != len(s.ring) {
+		recs := s.recordsLocked()
+		s.ring, s.next, s.size = make([]*Record, n), 0, 0
+		for i := len(recs) - 1; i >= 0; i-- {
+			s.put(recs[i])
+		}
 	}
-	if strings.TrimSpace(spec.Name) == "" {
-		spec.Name = spec.ID
-	}
-	return &Session{
-		spec: spec, filter: f, sampler: sm, created: time.Now(),
-		ring: make([]*Record, spec.Limits.MaxItems),
-	}, nil
+	s.cur.Store(c)
+	return nil
 }
 
 // wants reports whether the session keeps this item. It counts matches.
-func (s *Session) wants(v *model.View, reqID uint64) bool {
-	if !s.filter.Match(v) {
+func (s *Session) wants(c *compiled, v *model.View, reqID uint64) bool {
+	if !c.filter.Match(v) {
 		return false
 	}
 	s.mu.Lock()
 	s.matched++
 	full := s.size == len(s.ring)
-	paused := s.spec.Paused || (full && s.spec.Limits.StopWhenFull)
+	paused := c.def.Paused || (full && c.def.Limits.StopWhenFull)
 	s.mu.Unlock()
-	if paused || !s.sampler.keep(v, reqID) {
+	if paused || !c.sampler.keep(v, reqID) {
 		s.mu.Lock()
 		s.skipped++
 		s.mu.Unlock()
@@ -328,6 +315,12 @@ func (s *Session) wants(v *model.View, reqID uint64) bool {
 func (s *Session) add(r *Record) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.put(r)
+	s.stored++
+}
+
+// put adds r to the ring. Call with s.mu held.
+func (s *Session) put(r *Record) {
 	s.ring[s.next] = r
 	// Items of parallel requests can come a little out of seq order. Move
 	// the new one back to its place, so the ring stays in seq order and a
@@ -344,12 +337,11 @@ func (s *Session) add(r *Record) {
 	if s.size < len(s.ring) {
 		s.size++
 	}
-	s.stored++
 }
 
-// Info is the JSON view of a session.
+// Info is the JSON view of a session: its definition and counters.
 type Info struct {
-	Spec
+	Definition
 	Tail     bool      `json:"tail"`
 	Created  time.Time `json:"created"`
 	Buffered int       `json:"buffered"`
@@ -368,7 +360,7 @@ func (s *Session) Info() Info {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	info := Info{
-		Spec: s.spec, Tail: s.tail, Created: s.created, Buffered: s.size, Capacity: len(s.ring),
+		Definition: s.Definition(), Tail: s.tail, Created: s.created, Buffered: s.size, Capacity: len(s.ring),
 		Matched: s.matched, Stored: s.stored, Skipped: s.skipped, KeptRatio: 1, Imported: s.imported,
 	}
 	if s.matched > 0 {
@@ -377,10 +369,26 @@ func (s *Session) Info() Info {
 	return info
 }
 
-func (s *Session) setPaused(p bool) {
+// Counts returns the counters, as a bundle or the store keeps them.
+func (s *Session) Counts() Counts {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.spec.Paused = p
+	return Counts{Created: s.created, Matched: s.matched, Stored: s.stored, Skipped: s.skipped}
+}
+
+// restore puts back the records (newest first), the counters and the
+// import source of a saved or imported capture.
+func (s *Session) restore(recs []*Record, c Counts, imported *Imported) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := len(recs) - 1; i >= 0; i-- {
+		s.put(recs[i])
+	}
+	s.matched, s.stored, s.skipped = c.Matched, c.Stored, c.Skipped
+	if !c.Created.IsZero() {
+		s.created = c.Created
+	}
+	s.imported = imported
 }
 
 func (s *Session) clear() {
@@ -410,13 +418,6 @@ func (s *Session) expire(t time.Time) int {
 		n++
 	}
 	return n
-}
-
-func (s *Session) load(recs []*Record) {
-	// recs are newest first.
-	for i := len(recs) - 1; i >= 0; i-- {
-		s.add(recs[i])
-	}
 }
 
 // InTrace reports whether the record belongs to the trace (hex id, any

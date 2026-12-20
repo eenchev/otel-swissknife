@@ -19,7 +19,7 @@ import (
 func TestAnswersMatchOpenAPI(t *testing.T) {
 	backend := start(t, "async")
 	proxy := start(t, "primary", grpcDest("grpc-backend", backend.grpcAddr))
-	if _, err := proxy.p.Captures.Create(capture.Spec{ID: "all", Signal: model.Traces}); err != nil {
+	if _, err := proxy.p.Captures.Create(capture.Definition{ID: "all", Signal: model.Traces}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces(), "authorization", "Bearer x"); err != nil {

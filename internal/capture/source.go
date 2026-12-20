@@ -28,7 +28,7 @@ func (m *Manager) Items(id, source string, from, to time.Time) (model.Signal, []
 		if err != nil {
 			return "", nil, err
 		}
-		sig, recs = s.spec.Signal, s.records()
+		sig, recs = s.def().Signal, s.records()
 		slices.Reverse(recs)
 	case SourceStore:
 		st := m.Store()

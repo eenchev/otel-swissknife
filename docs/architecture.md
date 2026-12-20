@@ -45,7 +45,7 @@ flowchart LR
 | `internal/flow` | The request record and the result of each destination |
 | `internal/forwarder` | One queue, workers, retry and sender (gRPC, HTTP, Kafka or black hole) for each destination |
 | `internal/stats` | Counters and a per-second history for the UI |
-| `internal/capture`, `internal/storage` | Filters, captures with limits, the live tail, the stores for persisted captures |
+| `internal/capture`, `internal/storage` | Capture definitions and their sessions (see [capture](capture.md#definitions-and-sessions)), filters, the live tail, the stores for persisted captures |
 | `internal/checks`, `internal/cardinality`, `internal/clockskew`, `internal/duplicates`, `internal/pii`, `internal/pipemap` | The checks and detectors on the live data |
 | `internal/transform`, `internal/sampling` | OTTL transforms and filters, tail-sampling policies |
 | `internal/compose`, `internal/replay`, `internal/loadgen` | Edit and resend, the Composer, replay, the load generator |

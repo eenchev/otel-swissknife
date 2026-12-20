@@ -15,7 +15,8 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Architecture](architecture.md) | the purpose of the tool, packages, receivers, pipeline, request records, stats |
 | [Requirements](requirements.md) | simplicity (KISS), speed, tests |
 | [Forwarding](forwarding.md) | fan-out, the answer to the client, retries, black hole, load balancing |
-| [Capture](capture.md) | filters, the live tail, capture sampling, buffers |
+| [Capture](capture.md) | filters, the live tail, capture sampling, buffers, definitions and sessions |
+| [Distributed capture](distributed-capture.md) | design note for a possible later version with more ingestors (future, not supported) |
 | [Capture diff](capture-diff.md) | compare two captures or time windows: missing attributes, changed cardinality |
 | [Capture bundles](bundles.md) | one redacted file with the items and stats of a capture, export and import |
 | [Profiles](profiles.md) | the development OTLP profiles signal: receive, forward, filter by function, the function table |
