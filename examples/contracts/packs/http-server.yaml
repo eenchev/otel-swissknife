@@ -1,0 +1,24 @@
+# A shared rule pack: the rules that all HTTP services of a team follow.
+# A contract uses it with include. See docs/contracts.md.
+version: 1
+name: http-server
+rules:
+  - name: spans have a service
+    signal: traces
+    require: [resource.service.name, resource.service.version]
+
+  - name: HTTP server spans
+    description: Server spans use the stable HTTP semantic conventions.
+    signal: traces
+    when:
+      - {field: kind, op: eq, value: server}
+      - {field: attributes.http.request.method, op: exists}
+    require: [attributes.http.route, attributes.http.response.status_code]
+    forbid: [attributes.http.method, attributes.http.status_code]
+    types:
+      attributes.http.response.status_code: int
+
+  - name: no personal data in span attributes
+    signal: traces
+    severity: warning
+    forbid: [attributes.user.email, attributes.enduser.id]

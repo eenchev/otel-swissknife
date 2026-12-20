@@ -35,7 +35,7 @@ const (
 )
 
 // runSource names the items of `contract run` in violations.
-const runSource = "run"
+const runSource = cmdRun
 
 type runFlags struct {
 	protocol string

@@ -18,6 +18,11 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   formats in one run, and `-baseline FILE` to fail only for new problems.
   The repository is now a GitHub Action (`uses: eenchev/otel-swissknife`)
   that writes the result to the job summary. See docs/contracts-ci.md.
+- Contracts: `include:` adds the rules of shared rule packs (contract
+  files only). `contract check` now reads OTLP protobuf files, also
+  length-prefixed and zstd files of the Collector file exporter (set
+  `-signal` or put the signal in the file name). New `contract fixture`
+  writes files or a capture as an OTLP/JSON fixture, with `-redact`.
 - Pipeline simulation: a load balancer with `loadbalance.dns` now shows
   its split. The simulation uses the backends that the live load balancer
   has resolved, and the draft can give other answers in the new `resolve`

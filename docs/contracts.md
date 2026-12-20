@@ -30,7 +30,31 @@ rules:
 |---|---|
 | `version` | The version of the file format. Use 1. |
 | `name` | The name of the contract in the results. The default is the file name. |
+| `include` | Optional contract files whose rules come first, such as a shared rule pack. See [Rule packs](#rule-packs). |
 | `rules` | The rules. Each rule checks the items of one signal. |
+
+### Rule packs
+
+A rule pack is a contract file with rules that many services share. A contract adds the rules of a pack with `include`:
+
+```yaml
+version: 1
+name: cart
+include: [packs/http-server.yaml]
+rules:
+  - name: checkout spans exist
+    signal: traces
+    min_items: 1
+```
+
+- A path in `include` is relative to the file that includes it.
+- The rules of the included files come first, in the order of `include`. The own rules come last.
+- An included file can include other files, to a maximum of 8 levels.
+- All rule names must be different, also across files.
+- Registry paths in an included file are relative to that file.
+- Only a contract file can include. The API and the UI refuse `include`, because they do not read files.
+
+[examples/contracts/cart.yaml](../examples/contracts/cart.yaml) includes [examples/contracts/packs/http-server.yaml](../examples/contracts/packs/http-server.yaml).
 
 ### Rule keys
 
@@ -146,5 +170,5 @@ The answer is the result of the contract. The MCP tool `check_contract` does the
 
 - A cardinality limit counts a maximum of 100,000 values. A larger count shows as "100000 or more".
 - An input file can have a maximum of 256 MiB.
-- `contract check` reads OTLP/JSON files. It does not read OTLP protobuf files. `contract run` receives OTLP protobuf and JSON.
+- Only a contract file can use `include`.
 - A registry can have a maximum of 5,000 files. The rule does not read registry `imports` or remote registries. It does not match spans to span groups of the registry.

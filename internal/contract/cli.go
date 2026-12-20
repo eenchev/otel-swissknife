@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
 // Exit codes of the CLI.
@@ -24,10 +26,13 @@ const (
 const usage = `Usage:
   otel-swissknife contract check -contract FILE [flags] [INPUT ...]
   otel-swissknife contract run -contract FILE [flags] -- COMMAND [ARG ...]
+  otel-swissknife contract fixture [flags] [INPUT ...] > FIXTURE.json
 
-check: checks telemetry against contracts. An INPUT is a capture bundle
-or an OTLP/JSON file (one export request, or one per line). "-" reads
-stdin. With -proxy, the items of a capture of a running proxy are checked
+check: checks telemetry against contracts. An INPUT is a capture bundle,
+an OTLP/JSON file (one export request, or one per line) or an OTLP
+protobuf file (one request, or length-prefixed requests as the Collector
+file exporter writes them; set -signal, or put the signal in the file
+name). "-" reads stdin. With -proxy, the items of a capture of a running proxy are checked
 too. The password for -username comes from the OTEL_SWISSKNIFE_PASSWORD
 variable or from -password-file. The TLS flags set the CA and an optional
 client certificate (mTLS) for an https proxy.
@@ -37,11 +42,24 @@ OTEL_EXPORTER_OTLP_ENDPOINT and OTEL_EXPORTER_OTLP_PROTOCOL set to it,
 and checks all items that COMMAND sends. The output of COMMAND goes to
 stderr.
 
+fixture: writes the INPUTs (and the capture of -proxy) as OTLP/JSON, one
+export request on each line: a fixture for check. -redact masks secrets
+and personal data.
+
 Exit code: 0 when all contracts pass, 1 when a contract fails (or, for
 run, when COMMAND fails), 2 for an error.
 
 Flags:
 `
+
+// commands are the subcommands of contract.
+var commands = []string{cmdCheck, cmdRun, cmdFixture}
+
+const (
+	cmdCheck   = "check"
+	cmdRun     = "run"
+	cmdFixture = "fixture"
+)
 
 var formats = []string{"text", "json", "junit", "markdown", "sarif"}
 
@@ -55,6 +73,8 @@ type cliFlags struct {
 	format, proxy string
 	capture       string
 	baseline      string
+	signal        string
+	redact        bool
 	reports       multi
 	strict        bool
 	timeout       time.Duration
@@ -74,7 +94,7 @@ func (f *cliFlags) common(fs *flag.FlagSet) {
 // Main runs the contract command with its arguments (after "contract")
 // and returns the exit code.
 func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	if len(args) == 0 || (args[0] != "check" && args[0] != "run") {
+	if len(args) == 0 || !slices.Contains(commands, args[0]) {
 		fmt.Fprint(stderr, usage)
 		return ExitUsage
 	}
@@ -82,10 +102,17 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	fs.Usage = func() { fmt.Fprint(stderr, usage); fs.PrintDefaults() }
 	var f cliFlags
-	f.common(fs)
-	if args[0] == "run" {
+	switch args[0] {
+	case cmdRun:
+		f.common(fs)
 		f.run.flags(fs)
-	} else {
+	case cmdFixture:
+		fs.BoolVar(&f.redact, "redact", false, "mask secrets and personal data, as a redacted capture bundle does")
+	default:
+		f.common(fs)
+	}
+	if args[0] != cmdRun {
+		fs.StringVar(&f.signal, "signal", "", "the signal of OTLP protobuf inputs: traces, metrics, logs or profiles")
 		fs.StringVar(&f.proxy, "proxy", "", "URL of a running proxy UI/API, such as http://localhost:8080")
 		fs.StringVar(&f.capture, "capture", "", "with -proxy: the capture id, such as tail-traces")
 		fs.DurationVar(&f.timeout, "timeout", 30*time.Second, "with -proxy: timeout of the download")
@@ -94,8 +121,11 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err := fs.Parse(args[1:]); err != nil {
 		return ExitUsage
 	}
-	if args[0] == "run" {
+	switch args[0] {
+	case cmdRun:
 		return mainRun(f, fs.Args(), stdin, stdout, stderr)
+	case cmdFixture:
+		return mainFixture(f, fs.Args(), stdin, stdout, stderr)
 	}
 	results, err := runCheck(f, fs.Args(), stdin)
 	return finish(f, results, err, stdout, stderr)
@@ -158,6 +188,22 @@ func runCheck(f cliFlags, inputs []string, stdin io.Reader) ([]Result, error) {
 	if err := f.validate(); err != nil {
 		return nil, err
 	}
+	items, err := gather(f, inputs, stdin)
+	if err != nil {
+		return nil, err
+	}
+	return checkAll(f, items)
+}
+
+// gather reads the items of the inputs and of the capture of -proxy.
+func gather(f cliFlags, inputs []string, stdin io.Reader) ([]Item, error) {
+	var sig model.Signal
+	if f.signal != "" {
+		var err error
+		if sig, err = model.ParseSignal(f.signal); err != nil {
+			return nil, fmt.Errorf("-signal: %w", err)
+		}
+	}
 	if (f.proxy == "") != (f.capture == "") {
 		return nil, errors.New("-proxy and -capture go together")
 	}
@@ -167,7 +213,7 @@ func runCheck(f cliFlags, inputs []string, stdin io.Reader) ([]Result, error) {
 	if len(inputs) == 0 && f.proxy == "" {
 		return nil, errors.New("give an INPUT file or -proxy and -capture")
 	}
-	items, err := readInputs(inputs, stdin)
+	items, err := readInputs(inputs, stdin, sig)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +224,7 @@ func runCheck(f cliFlags, inputs []string, stdin io.Reader) ([]Result, error) {
 		}
 		items = append(items, more...)
 	}
-	return checkAll(f, items)
+	return items, nil
 }
 
 // checkAll checks the items against each contract file.
@@ -213,10 +259,10 @@ func checkAll(f cliFlags, items []Item) ([]Result, error) {
 	return out, nil
 }
 
-func readInputs(inputs []string, stdin io.Reader) ([]Item, error) {
+func readInputs(inputs []string, stdin io.Reader, sig model.Signal) ([]Item, error) {
 	var items []Item
 	for _, in := range inputs {
-		more, err := readInput(in, stdin)
+		more, err := readInput(in, stdin, sig)
 		if err != nil {
 			return nil, err
 		}
@@ -225,16 +271,16 @@ func readInputs(inputs []string, stdin io.Reader) ([]Item, error) {
 	return items, nil
 }
 
-func readInput(in string, stdin io.Reader) ([]Item, error) {
+func readInput(in string, stdin io.Reader, sig model.Signal) ([]Item, error) {
 	if in == "-" {
-		return Read(stdin, in)
+		return ReadAs(stdin, in, sig)
 	}
 	f, err := os.Open(in) //nolint:gosec // an input file that the user gave
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	return Read(f, in)
+	return ReadAs(f, in, sig)
 }
 
 func write(w io.Writer, format string, results []Result) error {
