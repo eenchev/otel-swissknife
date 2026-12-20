@@ -3,7 +3,8 @@
 This document tells how to check [telemetry contracts](contracts.md) in CI. The `contract` command is in the `otel-swissknife` binary and in the Docker image. It has two subcommands:
 
 - `contract run` runs a command, for example your tests, and checks the telemetry that the command sends.
-- `contract check` checks OTLP/JSON files, capture bundles or a capture of a running proxy.
+- `contract check` checks OTLP/JSON or protobuf files, capture bundles or a capture of a running proxy.
+- `contract fixture` writes inputs or a capture as an OTLP/JSON fixture.
 
 The command runs standalone. It does not start the proxy and it needs no config file. It connects to a proxy only when you set `-proxy`.
 
@@ -48,10 +49,12 @@ An input is one of these:
 
 - A [capture bundle](bundles.md).
 - An OTLP/JSON file: one export request, or one request on each line. The Collector `file` exporter writes this format.
+- An OTLP protobuf file: one export request, or length-prefixed requests. The Collector `file` exporter writes length-prefixed requests with `format: proto`. The command also reads the two forms of `compression: zstd`: one zstd stream, or zstd frames with a length prefix. The zstd forms can hold OTLP/JSON too. Protobuf does not tell its signal. Set `-signal`, or put `traces`, `metrics`, `logs` or `profiles` in the file name.
 - `-` reads the input from stdin.
 
 | Flag | Function |
 |---|---|
+| `-signal` | The signal of OTLP protobuf inputs: `traces`, `metrics`, `logs` or `profiles`. |
 | `-proxy URL`, `-capture ID` | Also check a capture of a running proxy, for example `-proxy http://localhost:8080 -capture tail-traces`. |
 | `-timeout` | The time limit of the download from the proxy. The default is 30 s. |
 
@@ -64,9 +67,20 @@ To check the telemetry of the tests with a running proxy:
 
 [examples/contracts/ci.sh](../examples/contracts/ci.sh) does these steps. `contract run` is simpler when the tests run on the same computer.
 
+## Make fixtures
+
+A fixture is a file of telemetry for `contract check`. `contract fixture` reads the same inputs as `contract check`, also a capture with `-proxy` and `-capture`. It writes OTLP/JSON to stdout, one export request on each line.
+
+```bash
+otel-swissknife contract fixture -redact -proxy http://localhost:8080 -capture tail-traces > fixtures/traces.json
+otel-swissknife contract fixture -signal traces collector-output.pb > fixtures/traces.json
+```
+
+`-redact` masks secrets and personal data, as a redacted [capture bundle](bundles.md) does. Use it before you commit a fixture. The other flags are `-signal` and the flags of the proxy connection.
+
 ### Connect to a protected proxy
 
-The flags in this section apply only with `-proxy`. Without `-proxy`, the command does not connect to a network and refuses these flags.
+The flags in this section apply only with `-proxy`, for `contract check` and `contract fixture`. Without `-proxy`, the command does not connect to a network and refuses these flags.
 
 | Flag | Function |
 |---|---|

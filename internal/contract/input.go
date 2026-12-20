@@ -27,7 +27,7 @@ func FromRecords(recs []*capture.Record, source string) ([]Item, error) {
 			return nil, fmt.Errorf("item %d: %w", r.Seq, err)
 		}
 		model.Walk(msg, func(v *model.View) {
-			out = append(out, Item{View: v, Seq: r.Seq, Source: source})
+			out = append(out, Item{View: v, Seq: r.Seq, Source: source, req: msg})
 		})
 	}
 	return out, nil
@@ -36,7 +36,14 @@ func FromRecords(recs []*capture.Record, source string) ([]Item, error) {
 // Read reads the items of one input: a capture bundle, or OTLP/JSON
 // export requests (one JSON object, or one per line as the Collector file
 // exporter writes them). Source names the input in violations.
-func Read(r io.Reader, source string) ([]Item, error) {
+func Read(r io.Reader, source string) ([]Item, error) { return ReadAs(r, source, "") }
+
+// ReadAs is Read that also reads OTLP protobuf: one export request, or
+// length-prefixed requests as the Collector file exporter writes them with
+// format proto. It also reads the zstd forms of the file exporter: one
+// zstd stream, or zstd frames that are length-prefixed. Protobuf does not
+// tell its signal: sig gives it, or else the file name (such as traces.pb).
+func ReadAs(r io.Reader, source string, sig model.Signal) ([]Item, error) {
 	data, err := io.ReadAll(io.LimitReader(r, MaxInput+1))
 	if err != nil {
 		return nil, err
@@ -44,6 +51,11 @@ func Read(r io.Reader, source string) ([]Item, error) {
 	if len(data) > MaxInput {
 		return nil, fmt.Errorf("%s: larger than %d MiB", source, MaxInput>>20)
 	}
+	return readData(data, source, sig)
+}
+
+// readJSON reads JSON objects: bundles or OTLP/JSON export requests.
+func readJSON(data []byte, source string) ([]Item, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	var out []Item
 	for n := 1; ; n++ {
@@ -112,6 +124,6 @@ func fromOTLP(sig model.Signal, raw []byte, source string) ([]Item, error) {
 
 func walk(msg proto.Message, source string) []Item {
 	var out []Item
-	model.Walk(msg, func(v *model.View) { out = append(out, Item{View: v, Source: source}) })
+	model.Walk(msg, func(v *model.View) { out = append(out, Item{View: v, Source: source, req: msg}) })
 	return out
 }

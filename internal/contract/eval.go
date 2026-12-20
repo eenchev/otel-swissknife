@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 
+	"google.golang.org/protobuf/proto"
+
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
@@ -36,6 +38,8 @@ type Item struct {
 	Seq uint64
 	// Source names the file or capture of the item.
 	Source string
+	// req is the export request of the item, for `contract fixture`.
+	req proto.Message
 }
 
 // Violation is one problem of one item, or of a cardinality limit.
