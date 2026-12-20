@@ -7,7 +7,7 @@
   <a href="https://github.com/eenchev/otel-swissknife/pkgs/container/charts%2Fotel-swissknife"><img alt="Helm chart" src="https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Feenchev%2Fotel-swissknife%2Fmain%2Fcharts%2Fotel-swissknife%2FChart.yaml&query=%24.version&prefix=v&label=helm%20chart&color=0f1689&logo=helm&logoColor=white"></a>
   <a href="go.mod"><img alt="Go" src="https://img.shields.io/github/go-mod/go-version/eenchev/otel-swissknife?logo=go&logoColor=white"></a>
   <a href="https://artifacthub.io/packages/search?repo=otel-swissknife"><img alt="Artifact Hub" src="https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/otel-swissknife"></a>
-  <a href="https://otel-swissknife.evgeni.dev"><img alt="Demo" src="https://img.shields.io/badge/demo-live-f5b83d"></a>
+  <a href="https://otel-swissknife.interesting.services"><img alt="Demo" src="https://img.shields.io/badge/demo-live-f5b83d"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
 </p>
 
@@ -15,7 +15,7 @@
 
 ![OTEL SwissKnife showcase: overview, traces, logs, metrics, profiles, insights, transforms, destinations, OpAMP agents, Composer and MCP](docs/showcase.gif)
 
-<p align="center"><b>See the UI with synthetic data in the <a href="https://otel-swissknife.evgeni.dev">live demo</a>.</b></p>
+<p align="center"><b>See the UI with synthetic data in the <a href="https://otel-swissknife.interesting.services">live demo</a>.</b></p>
 
 OTEL SwissKnife is a proxy for OTLP troubleshooting. Set your exporters to send data to the proxy. The proxy sends all data, with no changes, to one or more backends. A web UI shows the data that goes through the proxy and the answers from the backends.
 

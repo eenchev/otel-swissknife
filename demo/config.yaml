@@ -12,7 +12,7 @@ receivers:
   http:
     listen: 127.0.0.1:4318
     # Browser apps of this origin can send OTLP/HTTP (docs/receiver-auth.md).
-    cors: { allowed_origins: ["https://otel-swissknife.evgeni.dev"], max_age: 600 }
+    cors: { allowed_origins: ["https://otel-swissknife.interesting.services"], max_age: 600 }
   # The in-process broker of demofeed, with made-up order events of an
   # "inventory" service (docs/kafka.md).
   kafka:

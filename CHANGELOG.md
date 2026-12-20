@@ -22,6 +22,8 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
+- The demo moves to <https://otel-swissknife.interesting.services>. The
+  next demo deploy removes the old domain `otel-swissknife.evgeni.dev`.
 - Overview, **Data flow**: the signal, role and value lists are one
   joined control. The flows change only when you pick a value. Each
   signal badge has its own colour dot; green is for status only.
