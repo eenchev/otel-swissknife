@@ -10,6 +10,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/flow"
+	"github.com/eenchev/otel-swissknife/internal/jobs"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
@@ -42,7 +43,7 @@ func TestSpeedAndShift(t *testing.T) {
 		sent = append(sent, time.Now())
 		return errors.New("refused")
 	}
-	r := &run{st: Status{Spec: Spec{Speed: 20, TimeShift: true, NewIDs: true}}}
+	r := run{jobs.NewRun("1", Status{Spec: Spec{Speed: 20, TimeShift: true, NewIDs: true}}, nil)}
 	t0 := time.Now()
 	if err := r.pass(t.Context(), model.Traces, group(recs), send); err != nil {
 		t.Fatal(err)
@@ -51,7 +52,7 @@ func TestSpeedAndShift(t *testing.T) {
 	if d := time.Since(t0); d < 90*time.Millisecond || d > time.Second {
 		t.Errorf("pass took %s", d)
 	}
-	if st := r.status(); st.Requests != 3 || st.Errors != 3 || st.Error != "refused" {
+	if st := r.Status(); st.Requests != 3 || st.Errors != 3 || st.Error != "refused" {
 		t.Errorf("status %+v", st)
 	}
 	if len(sent) != 3 {
@@ -66,9 +67,9 @@ func TestGroupAndStop(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	r := &run{st: Status{Spec: Spec{Speed: 1}}}
+	r := run{jobs.NewRun("1", Status{Spec: Spec{Speed: 1}}, nil)}
 	r.play(ctx, model.Traces, group(recs), func(context.Context, proto.Message, []byte, int) error { return nil })
-	if st := r.status(); st.State != StateStopped {
+	if st := r.Status(); st.State != StateStopped {
 		t.Errorf("state %s", st.State)
 	}
 }

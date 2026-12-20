@@ -6,14 +6,13 @@ package replay
 import (
 	"context"
 	"errors"
-	"strconv"
-	"sync"
 	"time"
 
 	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/compose"
+	"github.com/eenchev/otel-swissknife/internal/jobs"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 )
@@ -74,19 +73,11 @@ type Manager struct {
 	P    *pipeline.Pipeline
 	Caps *capture.Manager
 
-	mu   sync.Mutex
-	runs []*run
-	next int
-	wg   sync.WaitGroup // the running runs
+	runs jobs.List[Status]
 }
 
-type run struct {
-	mu     sync.Mutex
-	st     Status
-	cancel context.CancelFunc
-}
-
-const keepRuns = 20
+// run is one replay.
+type run struct{ *jobs.Run[Status] }
 
 // ErrNotFound is returned for an unknown replay.
 var ErrNotFound = errors.New("replay not found")
@@ -115,22 +106,16 @@ func (m *Manager) Start(spec Spec) (Status, error) {
 	}
 	batches := group(recs)
 	ctx, cancel := context.WithCancel(context.Background())
-	m.mu.Lock()
-	m.next++
-	r := &run{cancel: cancel, st: Status{
-		ID: strconv.Itoa(m.next), Spec: spec, Signal: string(sig), State: StateRunning,
-		Started: time.Now(), Total: len(batches),
-	}}
-	m.runs = append(m.runs, r)
-	if len(m.runs) > keepRuns && m.runs[0].status().State != StateRunning {
-		m.runs = m.runs[1:]
-	}
-	m.mu.Unlock()
-	m.wg.Go(func() {
+	jr := m.runs.Start(cancel, func(id string) Status {
+		return Status{
+			ID: id, Spec: spec, Signal: string(sig), State: StateRunning,
+			Started: time.Now(), Total: len(batches),
+		}
+	}, func(jr *jobs.Run[Status]) {
 		defer closeFn()
-		r.play(ctx, sig, batches, send)
+		run{jr}.play(ctx, sig, batches, send)
 	})
-	return r.status(), nil
+	return jr.Status(), nil
 }
 
 // group puts records (oldest first) that came in the same export request
@@ -150,27 +135,15 @@ func group(recs []*capture.Record) []batch {
 	return out
 }
 
-func (r *run) status() Status {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.st
-}
-
-func (r *run) update(fn func(*Status)) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	fn(&r.st)
-}
-
 // play sends the passes, then sets the final state.
-func (r *run) play(ctx context.Context, sig model.Signal, batches []batch, send compose.SendFunc) {
-	spec := r.st.Spec
+func (r run) play(ctx context.Context, sig model.Signal, batches []batch, send compose.SendFunc) {
+	spec := r.Status().Spec
 	err := error(nil)
 	for pass := 1; (spec.Loops == 0 || pass <= spec.Loops) && err == nil && ctx.Err() == nil; pass++ {
-		r.update(func(s *Status) { s.Pass = pass })
+		r.Update(func(s *Status) { s.Pass = pass })
 		err = r.pass(ctx, sig, batches, send)
 	}
-	r.update(func(s *Status) {
+	r.Update(func(s *Status) {
 		s.Finished = time.Now()
 		switch {
 		case err != nil:
@@ -186,8 +159,8 @@ func (r *run) play(ctx context.Context, sig model.Signal, batches []batch, send 
 // pass sends every batch once, at its time. A send error is counted; an
 // error that stops the replay (a request that cannot be built) is
 // returned.
-func (r *run) pass(ctx context.Context, sig model.Signal, batches []batch, send compose.SendFunc) error {
-	spec := r.st.Spec
+func (r run) pass(ctx context.Context, sig model.Signal, batches []batch, send compose.SendFunc) error {
+	spec := r.Status().Spec
 	start, first := time.Now(), batches[0].at
 	var ids *compose.IDMap
 	if spec.NewIDs {
@@ -202,7 +175,7 @@ func (r *run) pass(ctx context.Context, sig model.Signal, batches []batch, send 
 		if spec.Rate > 0 && !lastSend.IsZero() {
 			due = later(due, lastSend.Add(time.Duration(float64(time.Second)/spec.Rate)))
 		}
-		if !sleepUntil(ctx, due) {
+		if !jobs.SleepUntil(ctx, due) {
 			return nil
 		}
 		msg, err := capture.BuildRequest(sig, b.recs)
@@ -225,7 +198,7 @@ func (r *run) pass(ctx context.Context, sig model.Signal, batches []batch, send 
 			return err
 		}
 		sendErr := send(ctx, msg, raw, items)
-		r.update(func(s *Status) {
+		r.Update(func(s *Status) {
 			s.Requests++
 			s.Items += items
 			if sendErr != nil {
@@ -244,64 +217,24 @@ func later(a, b time.Time) time.Time {
 	return a
 }
 
-// sleepUntil waits until t; false when ctx ends first.
-func sleepUntil(ctx context.Context, t time.Time) bool {
-	d := time.Until(t)
-	if d <= 0 {
-		return ctx.Err() == nil
-	}
-	tm := time.NewTimer(d)
-	defer tm.Stop()
-	select {
-	case <-tm.C:
-		return true
-	case <-ctx.Done():
-		return false
-	}
-}
-
 // List returns the replays, newest first.
-func (m *Manager) List() []Status {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	out := make([]Status, 0, len(m.runs))
-	for i := len(m.runs) - 1; i >= 0; i-- {
-		out = append(out, m.runs[i].status())
-	}
-	return out
-}
+func (m *Manager) List() []Status { return m.runs.Statuses() }
 
 // Get returns one replay.
 func (m *Manager) Get(id string) (Status, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, r := range m.runs {
-		if r.st.ID == id {
-			return r.status(), nil
-		}
+	if st, ok := m.runs.Get(id); ok {
+		return st, nil
 	}
 	return Status{}, ErrNotFound
 }
 
 // Stop stops a running replay.
 func (m *Manager) Stop(id string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, r := range m.runs {
-		if r.st.ID == id {
-			r.cancel()
-			return nil
-		}
+	if !m.runs.Stop(id) {
+		return ErrNotFound
 	}
-	return ErrNotFound
+	return nil
 }
 
 // Close stops every replay and waits until the replays end.
-func (m *Manager) Close() {
-	m.mu.Lock()
-	for _, r := range m.runs {
-		r.cancel()
-	}
-	m.mu.Unlock()
-	m.wg.Wait()
-}
+func (m *Manager) Close() { m.runs.Close() }
