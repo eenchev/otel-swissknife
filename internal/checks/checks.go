@@ -243,7 +243,10 @@ func (s *Session) addMax(v *model.View, rule, where, subject, detail string, siz
 		c.limitHits[v.Signal][rule]++
 	}
 	is := c.issues.Row(key, 1, func() *Issue {
-		return &Issue{Signal: v.Signal, Rule: rule, Level: level(rule), Where: where, Subject: subject, Detail: detail, FirstSeen: now}
+		return &Issue{
+			Signal: v.Signal, Rule: rule, Level: level(rule), Where: where, Subject: subject, Detail: detail,
+			FirstSeen: now,
+		}
 	})
 	if is == nil {
 		return
@@ -260,7 +263,8 @@ func (s *Session) addMax(v *model.View, rule, where, subject, detail string, siz
 func (c *Checker) Report(sig model.Signal) Report {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	issues := c.issues.Rows(func(is *Issue) bool { return sig == "" || is.Signal == sig }, func(is Issue) Issue { is.Services = slices.Clone(is.Services); return is },
+	issues := c.issues.Rows(func(is *Issue) bool { return sig == "" || is.Signal == sig },
+		func(is Issue) Issue { is.Services = slices.Clone(is.Services); return is },
 		func(a, b Issue) int {
 			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Subject, b.Subject), cmp.Compare(a.Rule, b.Rule))
 		})

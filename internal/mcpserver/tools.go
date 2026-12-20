@@ -606,7 +606,7 @@ var writeTools = []tool{
 	{
 		name: "reset_duplicates", title: "Reset duplicates", write: true, destructive: true,
 		method: http.MethodDelete, path: "/duplicates",
-		desc: "Forget the duplicate rows of one signal, or the remembered items and the rows of all signals.",
+		desc:   "Forget the duplicate rows of one signal, or the remembered items and the rows of all signals.",
 		params: []param{signalQuery()},
 	},
 	{

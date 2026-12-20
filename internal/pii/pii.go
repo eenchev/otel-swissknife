@@ -36,9 +36,9 @@ const (
 type Finding struct {
 	Signal model.Signal `json:"signal"`
 	Kind   string       `json:"kind"`
-	Level string `json:"level"`
-	Where string `json:"where"`
-	Key   string `json:"key"` // empty for the log body
+	Level  string       `json:"level"`
+	Where  string       `json:"where"`
+	Key    string       `json:"key"` // empty for the log body
 	// Example is the last value found, masked.
 	Example   string    `json:"example"`
 	Services  []string  `json:"services"`
@@ -172,7 +172,8 @@ func (ss *Session) add(v *model.View, kind, level, where, key, example string) {
 func (s *Scanner) Report(sig model.Signal) Report {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	rows := s.rows.Rows(func(f *Finding) bool { return sig == "" || f.Signal == sig }, func(f Finding) Finding { f.Services = slices.Clone(f.Services); return f },
+	rows := s.rows.Rows(func(f *Finding) bool { return sig == "" || f.Signal == sig },
+		func(f Finding) Finding { f.Services = slices.Clone(f.Services); return f },
 		func(a, b Finding) int {
 			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Key, b.Key), cmp.Compare(a.Kind, b.Kind))
 		})
