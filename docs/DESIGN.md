@@ -23,7 +23,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Telemetry contracts](contracts.md) | user-written rules for telemetry, checked in CI or on a capture |
 | [Compare destinations](compare-destinations.md) | the same items sent to several backends, with their answers compared |
 | [Sampling](sampling.md) | opt-in head and tail sampling of the forwarded traces |
-| [Tail-sampling simulator](tail-sampling.md) | Collector tail_sampling policies run on captured traces |
+| [Tail-sampling policies](tail-sampling.md) | Collector tail_sampling policies run on captured traces |
 | [Span-metrics preview](span-metrics.md) | the RED metrics of the Collector spanmetrics connector from captured spans |
 | [Clock-skew detector](clock-skew.md) | services whose clocks do not agree with the proxy |
 | [Pipeline map](pipeline-map.md) | live map of services, senders, receivers and destinations |

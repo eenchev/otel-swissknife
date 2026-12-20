@@ -10,6 +10,36 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
+- A simpler UI. **Pipeline**, **Agents** and **Settings** are in the
+  **Configure** group of the sidebar. Pages with no signal show no signal
+  views. The tail-sampling settings and policies are in
+  **Pipeline › Sampling**, and the backend limits form is in
+  **Pipeline › Destinations**.
+- One dry run: **Pipeline › Simulation**. The Transforms "Test on
+  captured items" panel and the Traces "Tail sampling" view are gone.
+  **Transforms**, **Sampling** and **Destinations** each have
+  **Simulate this change**, which opens the simulation with that draft.
+  The simulation result shows the decision of each trace and the item
+  changes of each signal.
+- **Send** has four tabs: **Compose**, **Resend**, **Replay** and
+  **Load**. Replay of a capture and the load generator moved there.
+- Insights: two groups of lenses, **Detectors** and **Run a check**. The
+  **Compare** lens is now **Capture diff**, and **Backends** is now
+  **Compare backends**. The cardinality explorer is in **Breakdown** of
+  metrics. Insights has no rate chart, and only **Items** has stat tiles.
+- Items: the rules and actions of the selected capture filter are in the
+  **Capture filters** card. Trace id, backend answer and errors only are
+  in one **Filters** menu next to the search.
+- Overview: the flow table shows the top 5 flows (**Show all** shows the
+  rest). Destinations are a short status list.
+- Settings: the self-metric groups are in two columns. **Save to config
+  file** is the main action; Discard, Download and /metrics are in **⋯**.
+- Span metrics: the rarely used settings are in a closed **Advanced**
+  section.
+- Requests: the list shows 50 records, with **Load 50 older requests**.
+  `GET /api/v1/requests/{signal}?status=…&limit=N` now gives the newest N records
+  with that answer (before, it filtered only the newest N records).
+
 - Pipeline simulation: a load balancer with `loadbalance.dns` now shows
   its split. The simulation uses the backends that the live load balancer
   has resolved, and the draft can give other answers in the new `resolve`

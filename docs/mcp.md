@@ -236,7 +236,7 @@ Read tools (always available):
 | `get_signal_meta` | The fields, operators and item types that a capture filter of a signal can use. Read it before `create_capture`. |
 | `get_pipeline_draft` | Get the live pipeline as draft YAML for `simulate_pipeline` (see [Pipeline simulation](pipeline-simulation.md)). |
 | `simulate_pipeline` | Run captured items through the live and a draft pipeline, in memory, with counts and reasons for each stage and destination. |
-| `simulate_tail_sampling` | Run Collector tail_sampling policies on captured traces (see [Tail-sampling simulator](tail-sampling.md)). |
+| `simulate_tail_sampling` | Run Collector tail_sampling policies on captured traces (see [Tail-sampling policies](tail-sampling.md)). |
 | `preview_span_metrics` | The calls, errors and duration percentiles that the Collector spanmetrics connector makes from captured spans, with the series count and the connector YAML (see [Span-metrics preview](span-metrics.md)). |
 | `get_sampling` | The head and tail sampling of the forwarded traces (see [Sampling](sampling.md)). |
 | `get_clock_skew` | The services whose clocks do not agree with the proxy (see [Clock-skew detector](clock-skew.md)). |

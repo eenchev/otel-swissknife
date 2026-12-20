@@ -2,7 +2,7 @@
 // do to each captured item.
 import type { JSX } from "preact";
 
-import { Pill } from "../components/ui";
+import { Pill, scrollRegion } from "../components/ui";
 import type { PreviewItem } from "../lib/processors";
 import { attrChanges, changed, summary } from "../lib/processors";
 
@@ -98,21 +98,23 @@ export function ItemChanges({ items }: { items: PreviewItem[] }): JSX.Element {
   return (
     <>
       <Summary items={items} />
-      <table>
-        <thead>
-          <tr>
-            <th class="num">#</th>
-            <th>Item</th>
-            <th>Result</th>
-            <th>Attribute changes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((it) => (
-            <Row key={it.seq} it={it} />
-          ))}
-        </tbody>
-      </table>
+      <div class="table-wrap" {...scrollRegion("Item changes")}>
+        <table>
+          <thead>
+            <tr>
+              <th class="num">#</th>
+              <th>Item</th>
+              <th>Result</th>
+              <th>Attribute changes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((it) => (
+              <Row key={it.seq} it={it} />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

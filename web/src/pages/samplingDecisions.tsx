@@ -3,7 +3,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { Pill, Seg } from "../components/ui";
+import { Pill, Seg, scrollRegion } from "../components/ui";
 import { fmtNum } from "../lib/format";
 import type { SamplingReport } from "../lib/samplingTypes";
 import { traceHref } from "./trace";
@@ -43,32 +43,34 @@ function Summary({ rep }: { rep: SamplingReport }): JSX.Element {
           {w}
         </div>
       ))}
-      <table>
-        <thead>
-          <tr>
-            <th>Policy</th>
-            <th>Type</th>
-            <th>Decisions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rep.policies.map((p) => (
-            <tr key={p.name}>
-              <td class="mono">{p.name}</td>
-              <td class="small">{p.type}</td>
-              <td class="small">
-                {Object.entries(p.decisions).map(([d, n]) => (
-                  <span key={d} style={{ marginRight: "6px" }}>
-                    <Pill state={DECISION_STATE[d] ?? "warn"}>
-                      {d.replaceAll("_", " ")} {fmtNum(n)}
-                    </Pill>
-                  </span>
-                ))}
-              </td>
+      <div class="table-wrap" {...scrollRegion("Policy decisions")}>
+        <table>
+          <thead>
+            <tr>
+              <th>Policy</th>
+              <th>Type</th>
+              <th>Decisions</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rep.policies.map((p) => (
+              <tr key={p.name}>
+                <td class="mono">{p.name}</td>
+                <td class="small">{p.type}</td>
+                <td class="small">
+                  {Object.entries(p.decisions).map(([d, n]) => (
+                    <span key={d} style={{ marginRight: "6px" }}>
+                      <Pill state={DECISION_STATE[d] ?? "warn"}>
+                        {d.replaceAll("_", " ")} {fmtNum(n)}
+                      </Pill>
+                    </span>
+                  ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -82,41 +84,45 @@ function Traces({ rep, only }: { rep: SamplingReport; only: Only }): JSX.Element
   }
   return (
     <div class="card flush">
-      <table>
-        <thead>
-          <tr>
-            <th>Result</th>
-            <th>Trace</th>
-            <th>Service</th>
-            <th class="num">Spans</th>
-            <th class="num">Duration</th>
-            <th>Policies</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((t) => (
-            <tr key={t.trace_id}>
-              <td>
-                <Pill state={t.sampled ? "ok" : "disabled"}>{t.sampled ? "kept" : "not kept"}</Pill>
-              </td>
-              <td class="mono trunc">
-                <a href={traceHref(t.trace_id)}>{t.root || t.trace_id}</a>
-                {t.partial && <div class="hint">no root span in the capture</div>}
-              </td>
-              <td class="small">{t.service || "–"}</td>
-              <td class="num">{fmtNum(t.spans)}</td>
-              <td class="num">{fmtNum(t.duration_ms)} ms</td>
-              <td class="small">
-                {t.decisions.map((d, i) => (
-                  <span key={i} style={{ marginRight: "6px" }} title={rep.policies[i]?.name}>
-                    <Pill state={DECISION_STATE[d] ?? "warn"}>{rep.policies[i]?.name}</Pill>
-                  </span>
-                ))}
-              </td>
+      <div class="table-wrap" {...scrollRegion("Sampled traces")}>
+        <table>
+          <thead>
+            <tr>
+              <th>Result</th>
+              <th>Trace</th>
+              <th>Service</th>
+              <th class="num">Spans</th>
+              <th class="num">Duration</th>
+              <th>Policies</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.map((t) => (
+              <tr key={t.trace_id}>
+                <td>
+                  <Pill state={t.sampled ? "ok" : "disabled"}>
+                    {t.sampled ? "kept" : "not kept"}
+                  </Pill>
+                </td>
+                <td class="mono trunc">
+                  <a href={traceHref(t.trace_id)}>{t.root || t.trace_id}</a>
+                  {t.partial && <div class="hint">no root span in the capture</div>}
+                </td>
+                <td class="small">{t.service || "–"}</td>
+                <td class="num">{fmtNum(t.spans)}</td>
+                <td class="num">{fmtNum(t.duration_ms)} ms</td>
+                <td class="small">
+                  {t.decisions.map((d, i) => (
+                    <span key={i} style={{ marginRight: "6px" }} title={rep.policies[i]?.name}>
+                      <Pill state={DECISION_STATE[d] ?? "warn"}>{rep.policies[i]?.name}</Pill>
+                    </span>
+                  ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -1475,7 +1475,9 @@ details.sec > summary .count {
   color: inherit;
   text-decoration: underline;
 }
-.small > a {
+.small > a,
+.hint > a,
+.empty > a {
   text-decoration: underline;
 }
 .banner.error {

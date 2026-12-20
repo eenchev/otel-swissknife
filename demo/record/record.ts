@@ -33,7 +33,7 @@ const FRAMES = Number(process.env.FRAMES ?? "30");
 
 // Buttons that only read or compute: the crawler clicks them to learn
 // their requests. Nothing that deletes, resets or saves.
-const ACTIONS = ["Compare", "Preview", "Regenerate", "Simulate", "Run simulation", "Run the draft", "Copy the live steps", "Check contract", "Compare backends"];
+const ACTIONS = ["Compare", "Preview", "Regenerate", "Simulate", "Run simulation", "Run the draft", "Copy the live steps", "Check contract", "Compare backends", "Edit and resend"];
 
 interface Req {
   method: string;
@@ -95,6 +95,7 @@ const COMPUTE = [
   "/api/v1/sampling/simulate",
   "/api/v1/processors/preview",
   "/api/v1/pipeline/simulate",
+  "/api/v1/compose/from-capture",
 ];
 
 const isRecorded = (method: string, path: string): boolean =>
@@ -162,7 +163,8 @@ async function clickTabs(page: Page, route: string): Promise<void> {
 }
 
 // The links that lead to the pages and views to crawl.
-const LINKS = "#nav-pages a, .top-config a, .signal-chips a, .lens-list a, .pipeline-stages a";
+// .top-config is the top bar of app 0.1.4 and older; the newer sidebar has those links.
+const LINKS = "#nav-pages a, .top-config a, .signal-chips a, .lens-list a, .pipeline-stages a, .page-tabs a";
 const CONCURRENCY = 6;
 
 /** Clicks through the UI and returns the API requests it made, and the files. */

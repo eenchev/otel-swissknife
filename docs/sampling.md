@@ -13,7 +13,7 @@ Sampling applies only to the forwarded data. The stats, the checks and the captu
 The proxy has two stages. You can use one stage or the two stages. The stages run after the [transforms and filters](transforms-and-filters.md).
 
 1. **Head sampling** keeps a percentage of the traces. The decision uses the hash of the trace ID. Thus all spans of a trace get the same decision, also on different requests. The hash is the same as the hash of the Collector `probabilistic` policy.
-2. **Tail sampling** holds the spans of each trace for `decision_wait`. Then it runs the Collector `tail_sampling` policies on the trace, and forwards the trace if a policy keeps it. The policies are the same as in the [tail-sampling simulator](tail-sampling.md). Test the policies in the simulator first.
+2. **Tail sampling** holds the spans of each trace for `decision_wait`. Then it runs the Collector `tail_sampling` policies on the trace, and forwards the trace if a policy keeps it. The policies use the same YAML as the Collector. Test the policies with **Simulate this change** first. See [Tail-sampling policies on captured traces](tail-sampling.md).
 
 Sampling applies only to traces. Metrics and logs go through with no change.
 
