@@ -3,7 +3,6 @@ package e2e
 import (
 	"encoding/json"
 	"net/http"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -104,16 +103,36 @@ func TestReplay(t *testing.T) {
 	}
 }
 
-// A capture is replayed from the SQLite store, so also after a restart.
+// A capture is replayed from the store, so also after a restart: from
+// SQLite, and from encrypted segments in files.
 func TestReplayFromStore(t *testing.T) {
+	stores := map[string]storage.Config{
+		"sqlite": {Type: storage.TypeSQLite},
+		"encrypted-segments": {
+			Type: storage.TypeFile, EncryptionKey: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+		},
+	}
+	for name, cfg := range stores {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := cfg.Validate(dir); err != nil {
+				t.Fatal(err)
+			}
+			st, err := storage.Open(cfg, dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			replayFromStore(t, st)
+		})
+	}
+}
+
+func replayFromStore(t *testing.T, st storage.Store) {
+	t.Helper()
 	backend := start(t, "async")
 	proxy := start(t, "async", grpcDest("b", backend.grpcAddr))
-	db, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "c.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	proxy.p.Captures.SetStore(db)
+	proxy.p.Captures.SetStore(st)
 	base := proxy.api.URL + "/api/v1"
 	if code, out := postJSON(t, base+"/captures", map[string]any{"id": "rec", "signal": "traces", "persist": true}); code != http.StatusOK {
 		t.Fatalf("capture: %d %s", code, out)
@@ -153,11 +172,11 @@ func TestReplayFromStore(t *testing.T) {
 		return backend.p.Stats.Get(model.Traces).Summary().Items == 4
 	})
 	before := backend.p.Stats.Get(model.Traces).Summary().Items
-	code, st := startReplay(t, base, replay.Spec{Capture: "rec2", Source: "store", Destination: "b", Loops: 1})
+	code, rs := startReplay(t, base, replay.Spec{Capture: "rec2", Source: "store", Destination: "b", Loops: 1})
 	if code != http.StatusOK {
-		t.Fatalf("start: %d %+v", code, st)
+		t.Fatalf("start: %d %+v", code, rs)
 	}
-	waitReplay(t, base, st.ID, replay.StateDone)
+	waitReplay(t, base, rs.ID, replay.StateDone)
 	eventually(t, "the stored spans at the backend", func() bool {
 		return backend.p.Stats.Get(model.Traces).Summary().Items == before+2
 	})

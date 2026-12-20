@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/numutil"
 
@@ -93,7 +94,7 @@ func (s *SQLite) Load() ([]Capture, error) {
 		return nil, err
 	}
 	for i := range out {
-		if out[i].Items, err = s.items(out[i].ID); err != nil {
+		if out[i].Items, err = s.items(out[i].ID, time.Time{}, time.Time{}); err != nil {
 			return nil, err
 		}
 	}
@@ -101,7 +102,11 @@ func (s *SQLite) Load() ([]Capture, error) {
 }
 
 // Get reads one capture with its items.
-func (s *SQLite) Get(id string) (Capture, error) {
+func (s *SQLite) Get(id string) (Capture, error) { return s.GetRange(id, time.Time{}, time.Time{}) }
+
+// GetRange reads one capture with its items in [from, to); the time index
+// finds them.
+func (s *SQLite) GetRange(id string, from, to time.Time) (Capture, error) {
 	c := Capture{ID: id}
 	var meta []byte
 	err := s.db.QueryRowContext(context.Background(), `SELECT meta FROM captures WHERE id = ?`, id).Scan(&meta)
@@ -112,7 +117,7 @@ func (s *SQLite) Get(id string) (Capture, error) {
 		return c, err
 	}
 	c.Meta = meta
-	c.Items, err = s.items(id)
+	c.Items, err = s.items(id, from, to)
 	return c, err
 }
 
@@ -135,8 +140,17 @@ func (s *SQLite) captures() ([]Capture, error) {
 	return out, rows.Err()
 }
 
-func (s *SQLite) items(id string) ([]Item, error) {
-	rows, err := s.db.QueryContext(context.Background(), `SELECT data FROM items WHERE capture = ? ORDER BY seq DESC`, id)
+// items reads the items of a capture in [from, to), newest first.
+func (s *SQLite) items(id string, from, to time.Time) ([]Item, error) {
+	lo, hi := int64(math.MinInt64), int64(math.MaxInt64)
+	if !from.IsZero() {
+		lo = from.UnixNano()
+	}
+	if !to.IsZero() {
+		hi = to.UnixNano()
+	}
+	rows, err := s.db.QueryContext(context.Background(),
+		`SELECT data FROM items WHERE capture = ? AND time >= ? AND time < ? ORDER BY seq DESC`, id, lo, hi)
 	if err != nil {
 		return nil, err
 	}
