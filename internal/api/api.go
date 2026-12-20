@@ -99,7 +99,7 @@ func (s *Server) Handler() http.Handler {
 				writeErr(w, err)
 				return
 			}
-			writeJSON(w, http.StatusOK, v)
+			writeOK(w, r, v)
 		})
 	}
 	for _, add := range []func(route){
@@ -182,7 +182,10 @@ func (s *Server) extraRoutes(raw func(rawRoute, http.HandlerFunc)) {
 }
 
 // spa serves the UI files. The UI uses hash routes (/#/traces), thus an
-// unknown path is a 404, not the index page.
+// unknown path is a 404, not the index page. The files under assets/ have
+// a content hash in their names: browsers keep them for a year. The other
+// files (the page, the logo) are checked on each load. Text files are
+// gzip-compressed for clients that accept it.
 func spa(root fs.FS) http.Handler {
 	files := http.FileServerFS(root)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -190,8 +193,19 @@ func spa(root fs.FS) http.Handler {
 		if strings.HasSuffix(p, ".mjs") || strings.HasSuffix(p, ".js") {
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		}
-		w.Header().Set("Cache-Control", "no-cache")
-		files.ServeHTTP(w, r)
+		if strings.HasPrefix(p, "assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		w.Header().Add("Vary", "Accept-Encoding")
+		if !acceptsGzip(r) || r.Header.Get("Range") != "" {
+			files.ServeHTTP(w, r)
+			return
+		}
+		g := &gzipFiles{ResponseWriter: w}
+		defer g.close()
+		files.ServeHTTP(g, r)
 	})
 }
 
