@@ -3,6 +3,7 @@
 package capture
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -22,7 +23,9 @@ type Rule struct {
 }
 
 // Ops lists the supported operators.
-var Ops = []string{"eq", "neq", "in", "regex", "prefix", "contains", "exists", "not_exists", opGt, opGte, opLt, opLte}
+var Ops = []string{
+	"eq", "neq", "in", "regex", "prefix", "contains", "exists", "not_exists", opGt, opGte, opLt, opLte, opJSON,
+}
 
 // Fields lists the supported fields per signal (besides resource.<key>,
 // scope.attributes.<key> and attributes.<key>).
@@ -74,7 +77,7 @@ func compileRule(sig model.Signal, r Rule) (*compiledRule, error) {
 	}
 	cr := &compiledRule{rule: r, get: get, isDurMs: r.Field == fieldDuration}
 	switch r.Op {
-	case "eq", "neq", "prefix", "contains", "exists", "not_exists":
+	case "eq", "neq", "prefix", "contains", "exists", "not_exists", opJSON:
 	case "regex":
 		re, err := regexp.Compile(r.Value)
 		if err != nil {
@@ -156,23 +159,29 @@ func (c *compiledRule) matchOne(x any) bool {
 		return strings.HasPrefix(str(x), c.rule.Value)
 	case "contains":
 		return strings.Contains(str(x), c.rule.Value)
+	case opJSON:
+		return isJSON(x)
 	case opGt, opGte, opLt, opLte:
-		n, ok := num(x)
-		if !ok {
-			return false
-		}
-		switch c.rule.Op {
-		case "gt":
-			return n > c.num
-		case opGte:
-			return n >= c.num
-		case "lt":
-			return n < c.num
-		default:
-			return n <= c.num
-		}
+		return c.matchNum(x)
 	}
 	return false
+}
+
+func (c *compiledRule) matchNum(x any) bool {
+	n, ok := num(x)
+	if !ok {
+		return false
+	}
+	switch c.rule.Op {
+	case "gt":
+		return n > c.num
+	case opGte:
+		return n >= c.num
+	case "lt":
+		return n < c.num
+	default:
+		return n <= c.num
+	}
 }
 
 // enumValue marks values that compare case-insensitively (kinds, types,
@@ -181,6 +190,19 @@ type enumValue string
 
 func isEnumish(x any) bool { _, ok := x.(enumValue); return ok }
 func isBool(x any) bool    { _, ok := x.(bool); return ok }
+
+// isJSON reports whether x is a JSON object or array: a map or list value,
+// or a string with JSON text, such as a log body.
+func isJSON(x any) bool {
+	switch v := x.(type) {
+	case map[string]any, []any:
+		return true
+	case string:
+		t := strings.TrimSpace(v)
+		return t != "" && (t[0] == '{' || t[0] == '[') && json.Valid([]byte(t))
+	}
+	return false
+}
 
 func str(x any) string {
 	switch v := x.(type) {
@@ -373,6 +395,7 @@ const (
 	fieldSpanID   = "span_id"
 	fieldTraceID  = "trace_id"
 	opGt          = "gt"
+	opJSON        = "json"
 	opGte         = "gte"
 	opLt          = "lt"
 	opLte         = "lte"

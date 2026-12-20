@@ -1,4 +1,4 @@
-import { cleanRules, cleanSampling, describeFilter, describeSampling } from "./filters";
+import { cleanRules, cleanSampling, describeFilter, describeSampling, needsValue } from "./filters";
 
 describe("filters", () => {
   it("describes rules", () => {
@@ -49,4 +49,11 @@ describe("filters", () => {
       ]),
     ).toEqual([{ field: "name", op: "exists", value: "" }]);
   });
+});
+
+test("json, exists and not_exists take no value", () => {
+  expect(needsValue("json")).toBe(false);
+  expect(needsValue("exists")).toBe(false);
+  expect(needsValue("eq")).toBe(true);
+  expect(describeFilter({ match: [{ field: "body", op: "json" }] })).toBe("body json");
 });
