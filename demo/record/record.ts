@@ -319,14 +319,25 @@ async function addTemplates(reqs: Map<string, Req>): Promise<void> {
 }
 
 /**
- * addGroups adds the largest groups of each item list (web/src/pages/fastFeed.tsx).
- * The UI asks for them only while the list is too fast, so the crawl may miss them.
+ * addGroups adds the largest groups of each item list (web/src/pages/fastFeed.tsx),
+ * and the rows and groups of each group as a filter (a click on a group). The UI
+ * asks for them only while the list is too fast, so the crawl may miss them.
  */
-function addGroups(reqs: Map<string, Req>): void {
+async function addGroups(reqs: Map<string, Req>): Promise<void> {
+  const add = (path: string): void => {
+    reqs.set(`GET ${path} `, { method: "GET", path, body: "" });
+  };
   const ids = new Set([...reqs.values()].map((r) => listCapture(r.path)).filter((id) => id !== undefined));
   for (const id of ids) {
-    const req = { method: "GET", path: `/api/v1/captures/${encodeURIComponent(id)}/groups?limit=12`, body: "" };
-    reqs.set(`${req.method} ${req.path} ${req.body}`, req);
+    const base = `/api/v1/captures/${encodeURIComponent(id)}`;
+    add(`${base}/groups?limit=12`);
+    const res = await fetch(BASE + `${base}/groups?limit=12`);
+    const { groups } = res.ok ? ((await res.json()) as { groups?: { service: string; name: string }[] }) : {};
+    for (const g of groups ?? []) {
+      const f = new URLSearchParams({ service: g.service, name: g.name }).toString();
+      add(`${base}/groups?limit=12&${f}`);
+      add(`${base}/rows?limit=200&${f}`);
+    }
   }
 }
 
@@ -433,7 +444,7 @@ async function main(): Promise<void> {
   const { reqs, files, csp } = await crawl();
   await addTemplates(reqs);
   addMapSignals(reqs);
-  addGroups(reqs);
+  await addGroups(reqs);
   console.log(`crawled: ${reqs.size} API requests, ${files.size} files`);
   await saveFiles(files);
   // The crawl is part of the warm-up: wait only for the rest of it.
