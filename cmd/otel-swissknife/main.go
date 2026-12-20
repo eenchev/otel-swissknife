@@ -160,7 +160,12 @@ func run() error {
 	defer stopLogs()
 	slog.SetDefault(logger)
 
-	a, err := start(cfg, f.config, validator(f))
+	val, err := validator(f)
+	if err != nil {
+		slog.Error("bad Collector binary", "error", err)
+		return err
+	}
+	a, err := start(cfg, f.config, val)
 	if err != nil {
 		return err
 	}
@@ -173,11 +178,20 @@ func run() error {
 
 // validator is the otelcol validate runner of the flags; nil when off.
 // Only a flag sets the binary: the config file can change from the UI.
-func validator(f *flags) *lint.Validator {
+// The binary must be an OpenTelemetry Collector.
+func validator(f *flags) (*lint.Validator, error) {
 	if f.otelcolValidate == "" {
-		return nil
+		return nil, nil //nolint:nilnil // nil: otelcol validate is off
 	}
-	return &lint.Validator{Binary: f.otelcolValidate, Timeout: f.otelcolTimeout}
+	v := &lint.Validator{Binary: f.otelcolValidate, Timeout: f.otelcolTimeout}
+	info, err := v.Probe(context.Background())
+	if err != nil {
+		return nil, fmt.Errorf("--otelcol-validate: %w", err)
+	}
+	v.Info = info
+	slog.Info("otelcol validate on", "path", info.Path, "distribution", info.Command, "version", info.Version,
+		"components", info.Components)
+	return v, nil
 }
 
 // app is the running proxy.
