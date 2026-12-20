@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/preact";
 import type { JSX } from "preact";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { usePoll } from "./hooks";
 
@@ -23,5 +23,45 @@ describe("usePoll", () => {
     wait.old?.("old answer");
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByText("new answer")).toBeTruthy();
+  });
+});
+
+function Count(props: { load: () => Promise<number> }): JSX.Element {
+  const [data] = usePoll(props.load, [], 10, true);
+  return <p>{data === null ? "none" : `n=${String(data)}`}</p>;
+}
+
+describe("usePoll timing", () => {
+  it("never overlaps calls and waits while the tab is hidden", async () => {
+    let calls = 0;
+    let open = 0;
+    let most = 0;
+    const load = (): Promise<number> => {
+      calls++;
+      open++;
+      most = Math.max(most, open);
+      return new Promise((resolve) =>
+        setTimeout(() => {
+          open--;
+          resolve(calls);
+        }, 30),
+      );
+    };
+    const { unmount } = render(<Count load={load} />);
+    await screen.findByText("n=1");
+    await new Promise((r) => setTimeout(r, 120));
+    expect(most).toBe(1);
+    expect(calls).toBeGreaterThan(1);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    await new Promise((r) => setTimeout(r, 80));
+    const whileHidden = calls;
+    await new Promise((r) => setTimeout(r, 120));
+    expect(calls).toBe(whileHidden);
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls).toBe(whileHidden + 1);
+    hidden.mockRestore();
+    unmount();
   });
 });

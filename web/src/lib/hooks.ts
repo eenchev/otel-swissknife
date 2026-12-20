@@ -4,7 +4,11 @@ import { message } from "./api";
 
 type Poll<T> = [data: T | null, error: string | null, reload: () => void];
 
-// usePoll calls fn now and every `ms` while `active`; deps restart it.
+/**
+ * usePoll calls fn now and then again `ms` after each answer, while
+ * `active`; deps restart it. Calls never overlap. While the tab is hidden,
+ * it waits, and it calls fn as soon as the tab shows again.
+ */
 export function usePoll<T>(
   fn: () => Promise<T>,
   deps: readonly unknown[],
@@ -21,9 +25,9 @@ export function usePoll<T>(
   useEffect(() => {
     fnRef.current = fn;
   });
-  const load = useCallback(() => {
+  const load = useCallback((): Promise<void> => {
     const g = genRef.current;
-    fnRef.current().then(
+    return fnRef.current().then(
       (v) => {
         if (g === genRef.current) {
           setData(v);
@@ -39,17 +43,42 @@ export function usePoll<T>(
   }, []);
   useEffect(() => {
     genRef.current++;
-    load();
-    if (!active) {
-      return undefined;
-    }
-    const id = setInterval(load, ms);
+    let alive = true; // false once deps change or the component goes
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let waiting = false; // hidden tab: the next call waits for it to show
+    const call = (): void => {
+      void load().then(() => {
+        if (active && alive) {
+          timer = setTimeout(next, ms);
+        }
+      });
+    };
+    const next = (): void => {
+      if (document.hidden) {
+        waiting = true;
+      } else {
+        call();
+      }
+    };
+    const shown = (): void => {
+      if (waiting && !document.hidden) {
+        waiting = false;
+        call();
+      }
+    };
+    call();
+    document.addEventListener("visibilitychange", shown);
     return () => {
-      clearInterval(id);
+      alive = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", shown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deps are the caller's
   }, [...deps, active, ms, load]);
-  return [data, error, load];
+  const reload = useCallback(() => {
+    void load();
+  }, [load]);
+  return [data, error, reload];
 }
 
 /** hashQuery is the query of the hash route, for example tab=captures&item=4. */

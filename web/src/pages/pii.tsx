@@ -69,7 +69,12 @@ function Row(props: { f: PIIFinding; redact: (f: PIIFinding) => void }): JSX.Ele
 
 export function PII(props: { signal: Signal; live: boolean }): JSX.Element {
   const { signal, live } = props;
-  const [rep, err, reload] = usePoll(() => api<PIIReport>(`/pii?signal=${signal}`), [signal], 3000, live);
+  const [rep, err, reload] = usePoll(
+    () => api<PIIReport>(`/pii?signal=${signal}`),
+    [signal],
+    3000,
+    live,
+  );
   const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
   if (!rep) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
