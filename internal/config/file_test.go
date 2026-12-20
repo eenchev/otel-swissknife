@@ -262,3 +262,33 @@ func TestSaveEscapesNewReferences(t *testing.T) {
 		t.Errorf("file reference: %+v", back.Destinations[0].Headers)
 	}
 }
+
+// A save writes the telemetry settings that the UI changed, and keeps the
+// export targets of the file as they are, with their references.
+func TestSaveTelemetry(t *testing.T) {
+	t.Setenv("OSK_TEST_TOKEN", "s3cret")
+	path := filepath.Join(t.TempDir(), "c.yaml")
+	src := "telemetry:\n  logs:\n    otlp:\n      endpoint: collector:4317\n      headers:\n        authorization: ${env:OSK_TEST_TOKEN}\n"
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	live, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live.Telemetry.Logs.Level, live.Telemetry.Logs.OTLPDisabled = "debug", true
+	live.Telemetry.Metrics.Interval = Duration(10 * time.Second)
+	if err := NewFile(path).Save(live, "", false); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	out := string(b)
+	for _, want := range []string{"level: debug", "otlp_disabled: true", "interval: 10s", "${env:OSK_TEST_TOKEN}", "endpoint: collector:4317"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "s3cret") || strings.Contains(out, "self-telemetry") || strings.Contains(out, "format:") {
+		t.Errorf("saved more than the changes:\n%s", out)
+	}
+}

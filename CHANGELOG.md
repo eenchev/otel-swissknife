@@ -10,6 +10,14 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
+- Settings: the new card **Own logs and OTLP export** changes the log level
+  and the console format (text or JSON),
+  turns the OTLP export of the own logs and metrics on or off, and sets the
+  metrics interval, at once. The export targets stay as the config file has
+  them. New config keys `telemetry.logs.otlp_disabled` and
+  `telemetry.metrics.otlp_disabled`; API `GET`/`PUT /api/v1/self-telemetry`;
+  MCP `get_self_telemetry` and `set_self_telemetry`. **Reload from file**
+  applies these settings too. See docs/operations.md.
 - Filters and contracts: the new operator `json` matches a JSON object or
   array, such as a log body `{"msg":"ok"}` or a map body. A contract rule
   with `expect: [{field: body, op: json}]` and `severity: warning` warns
