@@ -347,14 +347,15 @@ func describe(
 	if d.Type == config.TypeBlackhole {
 		return "black hole (nothing is sent)", map[string]string{}, ""
 	}
-	h := map[string][]string{}
-	for k, v := range d.Headers {
-		h[strings.ToLower(k)] = []string{v}
+	// Every configured header value is hidden, whatever its name: a
+	// backend can take its key in any header (for example uptrace-dsn).
+	shown := flow.Redact(marker)
+	if shown == nil {
+		shown = map[string]string{}
 	}
-	for k, v := range marker {
-		h[k] = v
+	for k := range d.Headers {
+		shown[strings.ToLower(k)] = flow.RedactedValue
 	}
-	shown := flow.Redact(h)
 	keys := make([]string, 0, len(shown))
 	for k := range shown {
 		keys = append(keys, k)

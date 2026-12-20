@@ -119,6 +119,24 @@ describe("api", () => {
     expect((await handle(req("POST", "/api/v1/captures/diff", { body: big }), d)).status).toBe(413);
     const lying = req("POST", "/api/v1/captures/diff", { body: "{}", headers: { "Content-Length": "999999" } });
     expect((await handle(lying, d)).status).toBe(413);
+    // A chunked body has no Content-Length.
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(c) {
+        sent += 1024;
+        c.enqueue(new Uint8Array(1024));
+        if (sent > 10 * MAX_BODY) {
+          c.close();
+        }
+      },
+    });
+    const chunked = new Request(ORIGIN + "/api/v1/captures/diff", {
+      method: "POST",
+      body: stream,
+      duplex: "half",
+    } as RequestInit);
+    expect((await handle(chunked, d)).status).toBe(413);
+    expect(sent).toBeLessThan(2 * MAX_BODY);
   });
 
   it("loads the manifest once, and again after an error", async () => {

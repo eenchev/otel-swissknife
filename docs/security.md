@@ -55,21 +55,26 @@ The [reload endpoint](config-reload.md) can use `GET`. A cross-site `GET` is not
 
 ## Endpoint lock
 
-The UI, the API and the MCP server cannot send data to an address that is not in the configuration file. Resend, the Composer, replay, the load generator and the connection test use only configured destinations and black holes. An edit cannot change the address or the credentials of a destination or a receiver. You can edit all the other settings in the UI, the API and the MCP server: request size limits, Arrow streams, CORS, signals, protocol options, compression, timeout, queue, retry times, load-balancing routing and DNS interval, forwarded headers, batching and fault injection. See [config reload and endpoint lock](config-reload.md).
+The UI, the API and the MCP server cannot send data to an address that is not in the configuration file. Resend, the Composer, replay, the load generator and the connection test use only configured destinations and black holes. An edit cannot change the address or the credentials of a destination or a receiver. An edit also cannot change a destination from the file into a black hole. You can edit all the other settings in the UI, the API and the MCP server: request size limits, Arrow streams, CORS, signals, protocol options, compression, timeout, queue, retry times, load-balancing routing and DNS interval, forwarded headers, batching and fault injection. See [config reload and endpoint lock](config-reload.md).
 
-A destination endpoint must not contain a user name or a password (`https://user:pass@host`), because the UI shows endpoints. Put credentials in `headers`, from `${env:VAR}` or `${file:/path}`. See [credentials](credentials.md).
+A destination endpoint must not contain a user name or a password (`https://user:pass@host`), a query (`?api_key=...`) or a fragment, because the UI shows endpoints. Put credentials in `headers`, from `${env:VAR}` or `${file:/path}`. See [credentials](credentials.md).
 
 ## Secrets
 
-- The UI, the API and `GET /api/v1/config` show destination headers, the Kafka password, the S3 secret key and the sign-in secrets as `<redacted>`.
-- Request records and the Composer show a header as `<redacted>` when its name is `Authorization`, `Proxy-Authorization`, `Cookie` or `Set-Cookie`, or when the name contains `token`, `secret`, `key`, `auth`, `password`, `session`, `credential` or `signature`.
+- The UI, the API, the MCP server and `GET /api/v1/config` show destination headers, receiver tokens, the Kafka password, the S3 secret key and the sign-in secrets as `<redacted>`.
+- The Composer shows all header values of a destination as `<redacted>`.
+- Request records, captures and capture bundles show a received header as `<redacted>` when:
+  - its name is `Authorization`, `Proxy-Authorization`, `Cookie` or `Set-Cookie`;
+  - its name contains `token`, `secret`, `key`, `auth`, `pass`, `session`, `credential`, `signature`, `dsn`, `api`, `bearer`, `jwt`, `license` or `private`;
+  - its value looks like a credential: a scheme and a token (`Bearer abc`), a URL with a user name (`https://key@host`), or a word of 20 or more characters with letters and digits.
+- These headers always show their value: `:authority`, `host`, `user-agent`, `content-type`, `content-encoding`, `content-length`, `accept`, `accept-encoding`, `grpc-accept-encoding`, `grpc-encoding`, `grpc-timeout`, `te`, `traceparent` and `tracestate`.
 - A capture bundle masks the values of the capture filter rules on attributes with a secret key. See [capture bundles](bundles.md).
 - Save to file keeps the `${env:VAR}` and `${file:/path}` references. It never writes the values.
 - The captured data can contain personal data. Use the [PII scanner](pii.md) to find it, and a transform to remove it.
 
 ## Config file writes
 
-The proxy writes only the `--config` file (and `<config>.bak`), with mode 0600. When the proxy started without `--config`, **Save** writes a new file: the name must end with `.yaml` or `.yml`, and the file must not exist.
+The proxy writes only the `--config` file (and `<config>.bak`), with mode 0600. When the proxy started without `--config`, **Save** writes a new file: the path must be relative to the working directory (no `..`), the name must end with `.yaml` or `.yml`, and the file must not exist.
 
 ## User input cannot read variables or files
 

@@ -323,7 +323,7 @@ export function ConfigFileCard(props: { live: boolean; onReloaded: () => void })
             <input
               class="mono"
               value={path}
-              placeholder="/etc/otel-swissknife/config.yaml"
+              placeholder="otel-swissknife.yaml"
               onInput={(e) => {
                 setPath(inputValue(e));
               }}
