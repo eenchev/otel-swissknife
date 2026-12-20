@@ -1,12 +1,10 @@
 // Items that the proxy receives more than one time: double exporters,
 // retries and loops.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
 
-import { ErrorBanner, HeadAction, Loading, Pill } from "../components/ui";
-import { api } from "../lib/api";
+import { FindingsCard, SettingsForm, useReport, Waiting } from "../components/findings";
+import { Pill } from "../components/ui";
 import { ago, fmtNum } from "../lib/format";
-import { inputValue, usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
 
 export interface DupSource {
@@ -38,50 +36,6 @@ export function cause(s: DupSource): string {
   return s.same_request > 0 ? "in one request and in later requests" : "in later requests";
 }
 
-function Settings(props: { rep: DupReport; reload: () => void }): JSX.Element {
-  const [win, setWin] = useState(props.rep.settings.window);
-  const [maxItems, setMax] = useState(String(props.rep.settings.max_items));
-  const [err, setErr] = useState("");
-  const apply = async (): Promise<void> => {
-    try {
-      await api("/duplicates/settings", {
-        method: "PUT",
-        body: { window: win, max_items: Number(maxItems) },
-      });
-      setErr("");
-      props.reload();
-    } catch (e) {
-      setErr(String(e));
-    }
-  };
-  return (
-    <div class="inline" style={{ padding: "8px 12px" }}>
-      <label class="field">
-        Window
-        <input
-          value={win}
-          onInput={(e) => {
-            setWin(inputValue(e));
-          }}
-        />
-      </label>
-      <label class="field">
-        Max items
-        <input
-          value={maxItems}
-          onInput={(e) => {
-            setMax(inputValue(e));
-          }}
-        />
-      </label>
-      <button class="ghost small" onClick={() => void apply()}>
-        Apply
-      </button>
-      {err && <span class="hint">{err}</span>}
-    </div>
-  );
-}
-
 function Row({ s }: { s: DupSource }): JSX.Element {
   const pct = s.items > 0 ? (100 * s.duplicates) / s.items : 0;
   return (
@@ -105,52 +59,42 @@ function Row({ s }: { s: DupSource }): JSX.Element {
 }
 
 export function Duplicates(props: { signal: Signal; live: boolean }): JSX.Element {
-  const { signal, live } = props;
-  const [rep, err, reload] = usePoll(
-    () => api<DupReport>(`/duplicates?signal=${signal}`),
-    [signal],
-    3000,
-    live,
-  );
+  const { rep, err, reload, clear } = useReport<DupReport>("/duplicates", props.signal, props.live);
   if (!rep) {
-    return err ? <ErrorBanner text={err} /> : <Loading />;
+    return <Waiting err={err} />;
   }
-  const clear = async (): Promise<void> => {
-    await api(`/duplicates?signal=${signal}`, { method: "DELETE" });
-    reload();
-  };
   return (
-    <div class="card flush">
-      <div class="head">
-        <h2>
+    <FindingsCard
+      title={
+        <>
           Duplicates by service · {fmtNum(rep.remembered)} items in memory
           {rep.forgotten > 0 && ` · ${fmtNum(rep.forgotten)} forgotten early: increase Max items`}
-        </h2>
-        <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
-      </div>
-      <Settings rep={rep} reload={reload} />
-      {rep.sources.length === 0 ? (
-        <div class="empty">No items yet.</div>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>State</th>
-              <th>Service</th>
-              <th class="num">Items</th>
-              <th class="num">Duplicates</th>
-              <th class="num">Ratio</th>
-              <th>Where</th>
-              <th>Last seen</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rep.sources.map((s) => (
-              <Row key={s.signal + s.service} s={s} />
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
+        </>
+      }
+      clear={clear}
+      columns={[
+        "State",
+        "Service",
+        ["Items", "num"],
+        ["Duplicates", "num"],
+        ["Ratio", "num"],
+        "Where",
+        "Last seen",
+      ]}
+      rows={rep.sources}
+      empty="No items yet."
+      rowKey={(s) => s.signal + s.service}
+      row={(s) => <Row s={s} />}
+    >
+      <SettingsForm
+        path="/duplicates/settings"
+        fields={[
+          ["Window", "window"],
+          ["Max items", "max_items", "number"],
+        ]}
+        values={rep.settings}
+        reload={reload}
+      />
+    </FindingsCard>
   );
 }

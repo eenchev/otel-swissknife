@@ -1,10 +1,9 @@
 // Schema, semantic-convention and backend-limit issues seen in a signal's data.
 import type { JSX } from "preact";
 
-import { ErrorBanner, HeadAction, Loading, Pill } from "../components/ui";
-import { api } from "../lib/api";
+import { FindingsCard, useReport, Waiting } from "../components/findings";
+import { Pill } from "../components/ui";
 import { ago, fmtNum } from "../lib/format";
-import { usePoll } from "../lib/hooks";
 import type { CheckIssue, CheckReport, Signal } from "../lib/types";
 
 const RULES: Record<string, string> = {
@@ -47,58 +46,31 @@ function IssueRow({ is }: { is: CheckIssue }): JSX.Element {
 }
 
 export function Checks(props: { signal: Signal; live: boolean }): JSX.Element {
-  const { signal, live } = props;
-  const [rep, err, reload] = usePoll(
-    () => api<CheckReport>(`/checks?signal=${signal}`),
-    [signal],
-    3000,
-    live,
-  );
+  const { rep, err, clear } = useReport<CheckReport>("/checks", props.signal, props.live);
   if (!rep) {
-    return err ? <ErrorBanner text={err} /> : <Loading />;
+    return <Waiting err={err} />;
   }
-  const clear = async (): Promise<void> => {
-    await api(`/checks?signal=${signal}`, { method: "DELETE" });
-    reload();
-  };
   return (
-    <div class="stack">
-      <div class="card flush">
-        <div class="head">
-          <h2>
-            Schema, semantic-convention & limit checks · {fmtNum(rep.checked)} items checked
-            {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} more not listed`}
-          </h2>
-          <div class="head-tools">
-            <a class="hint" href="#/pipeline?stage=destinations">
-              Set the backend limits
-            </a>
-          </div>
-          <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
+    <FindingsCard
+      title={
+        <>
+          Schema, semantic-convention & limit checks · {fmtNum(rep.checked)} items checked
+          {rep.overflow > 0 && ` · ${fmtNum(rep.overflow)} more not listed`}
+        </>
+      }
+      tools={
+        <div class="head-tools">
+          <a class="hint" href="#/pipeline?stage=destinations">
+            Set the backend limits
+          </a>
         </div>
-        {rep.issues.length === 0 ? (
-          <div class="empty">No issues found.</div>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Check</th>
-                <th>Where</th>
-                <th>Name</th>
-                <th>Problem</th>
-                <th>Services</th>
-                <th class="num">Count</th>
-                <th>Last seen</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rep.issues.map((is) => (
-                <IssueRow key={is.rule + is.where + is.subject + is.detail} is={is} />
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-    </div>
+      }
+      clear={clear}
+      columns={["Check", "Where", "Name", "Problem", "Services", ["Count", "num"], "Last seen"]}
+      rows={rep.issues}
+      empty="No issues found."
+      rowKey={(is) => is.rule + is.where + is.subject + is.detail}
+      row={(is) => <IssueRow is={is} />}
+    />
   );
 }

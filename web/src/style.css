@@ -2921,3 +2921,6 @@ ul.violations {
 .request-bar {
   padding: 0 var(--sp-4) var(--sp-3);
 }
+.pad {
+  padding: 8px 12px;
+}
