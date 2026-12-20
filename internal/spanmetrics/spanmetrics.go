@@ -24,6 +24,15 @@ const (
 	DimInstance = "collector.instance.id"
 )
 
+// The optional dimensions of the connector.
+const (
+	DimScopeName      = "span.instrumentation.scope.name"
+	DimScopeVersion   = "span.instrumentation.scope.version"
+	DimSamplingMethod = "sampling.method"
+	// DimOverflow is the only dimension of the overflow series.
+	DimOverflow = "otel.metric.overflow"
+)
+
 // DefaultDimensions are the dimensions of every series, in order.
 var DefaultDimensions = []string{DimService, DimName, DimKind, DimStatus, DimInstance}
 
@@ -123,6 +132,22 @@ type Settings struct {
 	// ResourceMetricsKeyAttributes are the resource attributes that make
 	// the resource key; empty is all of them.
 	ResourceMetricsKeyAttributes []string `json:"resource_metrics_key_attributes,omitempty"`
+	// IncludeInstrumentationScope are the scope names whose name and
+	// version become dimensions. As in the connector, the scope is not
+	// part of the series key: a series keeps the scope of its first span.
+	IncludeInstrumentationScope []string `json:"include_instrumentation_scope,omitempty"`
+	// AggregationCardinalityLimit is the most series per metric and
+	// resource key; 0 is no limit. Spans of new series over the limit go
+	// to one series with only otel.metric.overflow=true.
+	AggregationCardinalityLimit int `json:"aggregation_cardinality_limit,omitempty"`
+	// AddResourceAttributes copies the resource attributes to the
+	// metrics. With the default feature gates of v0.167 the connector does
+	// this already, so the series do not change.
+	AddResourceAttributes bool `json:"add_resource_attributes,omitempty"`
+	// EnableMetricsSamplingMethod adds sampling.method: extrapolated for
+	// a span with a sampling threshold (ot=th) in its trace state, else
+	// counted.
+	EnableMetricsSamplingMethod bool `json:"enable_metrics_sampling_method,omitempty"`
 }
 
 // Event is a span event.
@@ -146,6 +171,11 @@ type Span struct {
 	TraceID, SpanID, ParentID string
 	Start, End                int64
 	Events                    []Event
+	// ScopeName and ScopeVersion are the instrumentation scope.
+	ScopeName, ScopeVersion string
+	// TraceState is the W3C trace state. A sampling threshold (ot=th)
+	// makes the span count as more than 1.
+	TraceState string
 }
 
 // Exemplar is a span that a data point links to.
@@ -178,8 +208,12 @@ type Series struct {
 	// Exponential is the exponential histogram.
 	Exponential *ExpHistogram `json:"exponential,omitempty"`
 	Exemplars   []Exemplar    `json:"exemplars,omitempty"`
+	// Overflow is the series otel.metric.overflow=true: the spans of new
+	// series after the cardinality limit. It is always the last row.
+	Overflow bool `json:"overflow,omitempty"`
 
 	durations []float64
+	weights   []uint64 // the adjusted count of each duration
 	resources map[string]bool
 }
 
@@ -368,6 +402,15 @@ func warnings(res *Result, tables []*table) []string {
 			out = append(out, fmt.Sprintf(
 				"%s has %d time series: a high cardinality makes the metrics backend slow and expensive",
 				t.metric, t.timeSeries))
+		}
+	}
+	for _, t := range tables {
+		for _, sr := range t.series {
+			if sr.Overflow {
+				out = append(out, fmt.Sprintf(
+					"%s: %d spans or events are in the overflow series (otel.metric.overflow=true): the cardinality limit is reached",
+					t.metric, sr.Calls))
+			}
 		}
 	}
 	calls := tables[0]

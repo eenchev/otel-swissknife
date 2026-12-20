@@ -99,3 +99,84 @@ func TestOptionErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestAdjustedCount(t *testing.T) {
+	cases := []struct {
+		ts       string
+		count    uint64
+		adjusted bool
+	}{
+		{"", 1, false},
+		{"vendor=x", 1, false},
+		{"ot=rv:01", 1, false},
+		{"ot=th:8", 2, true},
+		{"ot=th:c;rv:abcdefabcdefab", 4, true},
+		{"a=b, ot=th:0", 1, true},
+		{"ot=th:aaab", 3, true}, // 3.00006... rounds to 3
+		{"ot=th:zz", 1, false},
+		{"ot=th:123456789abcdef", 1, false}, // more than 14 digits
+	}
+	for _, c := range cases {
+		n, adj := adjustedCount(c.ts)
+		if n != c.count || adj != c.adjusted {
+			t.Errorf("%q: got %d %v, want %d %v", c.ts, n, adj, c.count, c.adjusted)
+		}
+	}
+}
+
+func TestScopeSamplingAndOverflow(t *testing.T) {
+	res := map[string]any{"service.name": "shop"}
+	spans := []Span{
+		{Name: "q", Kind: "client", DurationMs: 10, Resource: res, ScopeName: "web", TraceState: "ot=th:8"},
+		{Name: "q", Kind: "client", DurationMs: 30, Resource: res, ScopeName: "db", ScopeVersion: "1.0"},
+		{Name: "r", Resource: res, ScopeName: "db", ScopeVersion: "1.0"},
+		{Name: "s", Resource: res},
+		{Name: "t", Resource: res, TraceState: "ot=th:c"},
+	}
+	st := Settings{
+		IncludeInstrumentationScope: []string{"web", "db"}, EnableMetricsSamplingMethod: true,
+		AggregationCardinalityLimit: 3, AddResourceAttributes: true,
+	}
+	r, err := Compute(spans, st, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(r.Dimensions, ","); got != "service.name,span.name,span.kind,status.code,collector.instance.id,"+
+		"span.instrumentation.scope.name,span.instrumentation.scope.version,sampling.method,otel.metric.overflow" {
+		t.Errorf("dimensions %s", got)
+	}
+	// q extrapolated (2), q counted, r counted: the limit; s and t overflow.
+	if r.Calls != 1+2+1+1+4 || r.SeriesCount != 4 {
+		t.Errorf("calls %d series %d", r.Calls, r.SeriesCount)
+	}
+	over := r.Series[len(r.Series)-1]
+	if !over.Overflow || len(r.Warnings) == 0 || !strings.Contains(r.Warnings[0], "overflow") || over.Calls != 5 || *over.Values[8] != "true" || over.Values[0] != nil {
+		t.Errorf("overflow %+v", over)
+	}
+	for _, want := range []string{
+		"include_instrumentation_scope:", "aggregation_cardinality_limit: 3",
+		"add_resource_attributes: true", "enable_metrics_sampling_method: true",
+	} {
+		if !strings.Contains(r.YAML, want) {
+			t.Errorf("YAML has no %q:\n%s", want, r.YAML)
+		}
+	}
+	// Without the sampling method, both q spans have one key: the first
+	// span (scope web) sets the scope.
+	st.EnableMetricsSamplingMethod, st.AggregationCardinalityLimit = false, 0
+	if r, err = Compute(spans, st, 0); err != nil {
+		t.Fatal(err)
+	}
+	var q Series
+	for _, s := range r.Series {
+		if *s.Values[1] == "q" {
+			q = s
+		}
+	}
+	if q.Calls != 3 || *q.Values[5] != "web" || q.Values[6] != nil || q.Sum != 50 {
+		t.Errorf("q %+v %v", q, q.Values)
+	}
+	if _, err := Compute(spans, Settings{AggregationCardinalityLimit: -1}, 0); err == nil {
+		t.Error("a negative limit must fail")
+	}
+}

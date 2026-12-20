@@ -277,7 +277,9 @@ var readTools = []tool{
 			{name: "settings", typ: tObject, in: inBody, desc: "The connector settings: namespace, dimensions " +
 				"[{name, default} or {glob}], calls_dimensions, exclude_dimensions, histogram {disable, type: " +
 				"explicit|exponential, unit: ms|s, buckets (in the unit), max_size, dimensions, self_time}, events " +
-				"{enabled, dimensions}, exemplars {enabled, max_per_data_point}, resource_metrics_key_attributes."},
+				"{enabled, dimensions}, exemplars {enabled, max_per_data_point}, resource_metrics_key_attributes, " +
+				"include_instrumentation_scope [scope names], aggregation_cardinality_limit (series per metric and " +
+				"resource; more go to otel.metric.overflow=true), add_resource_attributes, enable_metrics_sampling_method."},
 			{name: argLimit, typ: tInt, in: inBody, desc: "The most series rows (default 200)."},
 		},
 	},

@@ -123,7 +123,7 @@ func TestExponential(t *testing.T) {
 			}
 		}
 	}
-	h := newExpHistogram([]float64{1.5, 1.5}, 160)
+	h := newExpHistogram([]float64{1.5, 1.5}, []uint64{1, 1}, 160)
 	if h.Scale != maxScale || len(h.Counts) != 1 {
 		t.Errorf("one bucket: %+v", h)
 	}

@@ -41,6 +41,16 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   spanmetrics-parity` compares the preview with the real connector in CI.
   docs/span-metrics.md lists the options that the preview does not
   support.
+- Span-metrics preview: four more connector options.
+  `aggregation_cardinality_limit` shows the overflow series
+  (`otel.metric.overflow=true`) for each resource key.
+  `include_instrumentation_scope` adds the scope name and version.
+  `enable_metrics_sampling_method` adds `sampling.method`. Spans with a
+  sampling threshold (`ot=th:` in the trace state) now count as more than
+  1, as in the connector. The preview also accepts
+  `add_resource_attributes`. The Span metrics page has the fields
+  **Scope dimensions**, **Cardinality limit** and **Options**. The timing
+  and cache options stay unsupported by design.
 - New: compare destinations. `POST /api/v1/compare` and the MCP tool
   `compare_destinations` send the same captured items to 2 to 8
   configured destinations, one attempt per request, and compare the

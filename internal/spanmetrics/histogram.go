@@ -20,12 +20,12 @@ type ExpHistogram struct {
 	Counts    []uint64 `json:"counts"`
 }
 
-// explicitCounts counts the values per bucket; a value equal to a bound
-// is in that bound's bucket.
-func explicitCounts(values, bounds []float64) []uint64 {
+// explicitCounts counts the values per bucket, each weights[i] times; a
+// value equal to a bound is in that bound's bucket.
+func explicitCounts(values []float64, weights []uint64, bounds []float64) []uint64 {
 	out := make([]uint64, len(bounds)+1)
-	for _, v := range values {
-		out[sort.SearchFloat64s(bounds, v)]++
+	for i, v := range values {
+		out[sort.SearchFloat64s(bounds, v)] += weights[i]
 	}
 	return out
 }
@@ -66,17 +66,20 @@ func expBound(idx, scale int) float64 {
 	return math.Exp2(math.Ldexp(float64(idx), -scale))
 }
 
-// newExpHistogram makes a histogram with at most maxSize buckets: it
-// lowers the scale until the values fit.
-func newExpHistogram(values []float64, maxSize int) *ExpHistogram {
+// newExpHistogram makes a histogram with at most maxSize buckets, each
+// value counted weights[i] times: it lowers the scale until the values
+// fit.
+func newExpHistogram(values []float64, weights []uint64, maxSize int) *ExpHistogram {
 	h := &ExpHistogram{Scale: maxScale}
 	var idx []int
-	for _, v := range values {
+	var ws []uint64
+	for i, v := range values {
 		if v <= 0 {
-			h.ZeroCount++
+			h.ZeroCount += weights[i]
 			continue
 		}
 		idx = append(idx, expIndex(v, maxScale))
+		ws = append(ws, weights[i])
 	}
 	if len(idx) == 0 {
 		h.Scale = 0 // as the Collector: no value gave a scale
@@ -90,8 +93,8 @@ func newExpHistogram(values []float64, maxSize int) *ExpHistogram {
 	h.Scale -= shift
 	h.Offset = lo >> shift
 	h.Counts = make([]uint64, (hi>>shift)-h.Offset+1)
-	for _, i := range idx {
-		h.Counts[(i>>shift)-h.Offset]++
+	for j, i := range idx {
+		h.Counts[(i>>shift)-h.Offset] += ws[j]
 	}
 	return h
 }

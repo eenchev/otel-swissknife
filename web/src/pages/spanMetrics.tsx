@@ -16,7 +16,7 @@ import type {
   SpanMetricsSettings,
 } from "../lib/spanMetricsTypes";
 import { toWindow, useCaptures, WindowPicker, type WindowForm } from "./captureDiff";
-import { DimensionFields, MetricOptions, Result } from "./spanMetricsParts";
+import { ConnectorOptions, DimensionFields, MetricOptions, Result } from "./spanMetricsParts";
 import { Select } from "../components/select";
 
 export const DEFAULT_DIMENSIONS = [
@@ -44,6 +44,10 @@ export interface SettingsForm {
   eventDimensions: string;
   exemplars: boolean;
   exemplarsMax: string;
+  scopes: string;
+  cardinalityLimit: string;
+  resourceAttrs: boolean;
+  samplingMethod: boolean;
 }
 
 export const EMPTY_FORM: SettingsForm = {
@@ -63,6 +67,10 @@ export const EMPTY_FORM: SettingsForm = {
   eventDimensions: "",
   exemplars: false,
   exemplarsMax: "",
+  scopes: "",
+  cardinalityLimit: "",
+  resourceAttrs: false,
+  samplingMethod: false,
 };
 
 // parseDimensions reads one dimension per line: "name", "name=default",
@@ -85,6 +93,7 @@ export function toSettings(f: SettingsForm): SpanMetricsSettings {
   const buckets = splitList(f.buckets, ",").map(Number);
   const maxSize = Number(f.maxSize);
   const max = f.exemplarsMax.trim() === "" ? undefined : Number(f.exemplarsMax);
+  const limit = Number(f.cardinalityLimit);
   return {
     namespace: f.namespace.trim() === "" ? undefined : f.namespace.trim(),
     dimensions: parseDimensions(f.dimensions),
@@ -93,6 +102,10 @@ export function toSettings(f: SettingsForm): SpanMetricsSettings {
     exemplars: { enabled: f.exemplars, max_per_data_point: f.exemplars ? max : undefined },
     exclude_dimensions: f.exclude,
     resource_metrics_key_attributes: splitList(f.resourceKeys, ","),
+    include_instrumentation_scope: splitList(f.scopes, ","),
+    aggregation_cardinality_limit: limit > 0 ? limit : undefined,
+    add_resource_attributes: f.resourceAttrs || undefined,
+    enable_metrics_sampling_method: f.samplingMethod || undefined,
     histogram: {
       disable: f.histogramOff,
       self_time: f.selfTime,
@@ -222,6 +235,22 @@ function SettingsFields(props: {
             set({ resourceKeys: v });
           }}
         />
+        <Field
+          label="Scope dimensions"
+          value={f.scopes}
+          placeholder="scope names, for example io.opentelemetry.jdbc"
+          onInput={(v) => {
+            set({ scopes: v });
+          }}
+        />
+        <Field
+          label="Cardinality limit"
+          value={f.cardinalityLimit}
+          placeholder="no limit"
+          onInput={(v) => {
+            set({ cardinalityLimit: v });
+          }}
+        />
       </div>
       <div class="form-grid">
         <HistogramFields f={f} set={set} />
@@ -244,6 +273,7 @@ function SettingsFields(props: {
       </div>
       <DimensionFields f={f} set={set} />
       <MetricOptions f={f} set={set} />
+      <ConnectorOptions f={f} set={set} />
     </div>
   );
 }

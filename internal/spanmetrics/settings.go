@@ -53,6 +53,9 @@ func (s *Settings) compile() (*matcher, error) {
 			return nil, fmt.Errorf("%s: %w", l.what, err)
 		}
 	}
+	if s.AggregationCardinalityLimit < 0 {
+		return nil, errors.New("aggregation_cardinality_limit must not be negative")
+	}
 	if s.Events.Enabled && len(s.Events.Dimensions) == 0 {
 		return nil, errors.New("events: give one or more dimensions, for example exception.type")
 	}

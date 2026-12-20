@@ -73,6 +73,33 @@ export function DimensionFields({ f, set }: { f: SettingsForm; set: Set }): JSX.
   );
 }
 
+// ConnectorOptions are the on/off options that change the attributes.
+export function ConnectorOptions({ f, set }: { f: SettingsForm; set: Set }): JSX.Element {
+  return (
+    <div class="check-field">
+      Options
+      <div class="inline">
+        <Check
+          checked={f.samplingMethod}
+          onChange={(on) => {
+            set({ samplingMethod: on });
+          }}
+        >
+          sampling.method
+        </Check>
+        <Check
+          checked={f.resourceAttrs}
+          onChange={(on) => {
+            set({ resourceAttrs: on });
+          }}
+        >
+          resource attributes
+        </Check>
+      </div>
+    </div>
+  );
+}
+
 export function MetricOptions({ f, set }: { f: SettingsForm; set: Set }): JSX.Element {
   return (
     <>
@@ -166,6 +193,27 @@ function Exemplars({ s }: { s: SpanMetricsSeries }): JSX.Element | null {
   );
 }
 
+// DimCells are the dimension values of a row; the overflow series has
+// one cell over all dimension columns.
+function DimCells({ dims, s }: { dims: string[]; s: SpanMetricsSeries }): JSX.Element {
+  if (s.overflow) {
+    return (
+      <td colSpan={dims.length} class="mono" title="over the cardinality limit">
+        otel.metric.overflow=true · over the cardinality limit
+      </td>
+    );
+  }
+  return (
+    <>
+      {s.values.map((v, i) => (
+        <td key={dims[i]} class="mono trunc" title={v ?? "not set"}>
+          {v ?? "–"}
+        </td>
+      ))}
+    </>
+  );
+}
+
 function SeriesTable(props: {
   t: SpanMetricsTable;
   bounds?: number[];
@@ -215,11 +263,7 @@ function SeriesTable(props: {
             <tbody>
               {t.series.map((s) => (
                 <tr key={JSON.stringify(s.values)}>
-                  {s.values.map((v, i) => (
-                    <td key={t.dimensions[i]} class="mono trunc" title={v ?? "not set"}>
-                      {v ?? "–"}
-                    </td>
-                  ))}
+                  <DimCells dims={t.dimensions} s={s} />
                   <td class="num">{fmtNum(s.calls)}</td>
                   <td class="num">{fmtNum(s.errors)}</td>
                   <td class="num">{(s.error_rate * 100).toFixed(1)}%</td>

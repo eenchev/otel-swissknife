@@ -45,12 +45,33 @@ The connector also uses the resource attributes as a key. It makes one time seri
 | Event dimensions | The dimensions of the events metric (`events.dimensions`), for example `exception.type`. The proxy looks in the span, then in the event, then in the resource. Necessary when events are on. |
 | Exemplars per data point | `exemplars.max_per_data_point`. Empty is 5. |
 | Resource key attributes | The resource attributes of the resource key (`resource_metrics_key_attributes`). Empty is all resource attributes. |
+| Scope dimensions | Scope names, separated by commas (`include_instrumentation_scope`). A span of one of these scopes gets the dimensions `span.instrumentation.scope.name` and `span.instrumentation.scope.version`. See [Scope dimensions](#scope-dimensions). |
+| Cardinality limit | The maximum number of series for each metric and resource key (`aggregation_cardinality_limit`). Empty is no limit. See [Cardinality limit](#cardinality-limit). |
+| Options | **sampling.method** sets `enable_metrics_sampling_method`. **resource attributes** sets `add_resource_attributes`. |
 
 A line with `*`, `?`, `[` or `{` is a glob. The dot separates the parts of a key: `*` matches in one part, `**` matches over parts. For example, `k8s.*.name` matches `k8s.pod.name` but not `k8s.pod.label.name`. Each matching span or resource attribute becomes a dimension. A glob cannot have a default. It must not match a default dimension.
 
 ### Self time
 
 The self time of a span is its duration without the time of its children. When two children run at the same time, the time counts one time. The connector computes the self time in each batch. It needs the complete trace in the batch. The preview uses all spans of the capture as one batch. A trace with a span ID two times, or a trace with a root span and a span whose parent is not there, gets no self time.
+
+### Scope dimensions
+
+The connector does not use the scope in the series key. When spans of two scopes have the same other dimensions, they go into one series. That series has the scope of its first span. The preview does the same. Thus a scope dimension does not make more series.
+
+### Cardinality limit
+
+With a limit, each resource key can have the given number of series for each metric. A span of a new series after the limit goes into the overflow series. The overflow series has only the dimension `otel.metric.overflow=true`. The preview reads the spans in the sequence of the capture, as the connector reads them in one batch. Use the limit to see which series a backend would lose.
+
+### Sampled spans
+
+A span can have a sampling threshold in its trace state, for example `ot=th:8` (50 %). The connector then counts the span as more than 1: 2 for `th:8`, 4 for `th:c`. The calls, the errors, the histogram counts and the sum use this count. When the count is not a whole number, the connector rounds it at random. The preview rounds it to the nearest whole number. The mean is the same.
+
+With **sampling.method**, each series gets the dimension `sampling.method`: `extrapolated` for a span with a threshold, `counted` for the other spans. This dimension is part of the series key.
+
+### Resource attributes
+
+With the default feature gates of v0.167.0, the connector copies the resource attributes to the metrics. Thus `add_resource_attributes` does not change the series. The preview accepts the option and writes it in the YAML.
 
 ## Result
 
@@ -104,7 +125,7 @@ Below the table is the connector YAML. It has only the settings that are not the
 - `capture` is a traces capture ID. Empty is `tail-traces`.
 - `source` is `memory` (the default) or `store` (the [capture store](storage.md)).
 - `from` and `to` are RFC 3339 times. A time that is not set is no limit.
-- `settings` has `namespace`, `dimensions` (`name`, `default` or `glob`), `calls_dimensions`, `exclude_dimensions`, `histogram` (`disable`, `type`, `unit`, `buckets`, `max_size`, `dimensions`, `self_time`), `events` (`enabled`, `dimensions`), `exemplars` (`enabled`, `max_per_data_point`) and `resource_metrics_key_attributes`.
+- `settings` has `namespace`, `dimensions` (`name`, `default` or `glob`), `calls_dimensions`, `exclude_dimensions`, `histogram` (`disable`, `type`, `unit`, `buckets`, `max_size`, `dimensions`, `self_time`), `events` (`enabled`, `dimensions`), `exemplars` (`enabled`, `max_per_data_point`), `resource_metrics_key_attributes`, `include_instrumentation_scope`, `aggregation_cardinality_limit`, `add_resource_attributes` and `enable_metrics_sampling_method`.
 - `limit` is the maximum number of rows. The default is 200.
 
 An unknown capture gives the error 404. A capture of a different signal, or incorrect settings, give the error 400.
@@ -121,22 +142,19 @@ The [MCP server](mcp.md) has the read tool `preview_span_metrics`. Its arguments
 
 The preview supports these options of the connector:
 
-`namespace`, `dimensions` (with `name`, `default` and `glob`), `calls_dimensions`, `exclude_dimensions`, `histogram` (`disable`, `unit`, `explicit.buckets`, `exponential.max_size`, `dimensions`, `self_time`), `events` (`enabled`, `dimensions`), `exemplars` (`enabled`, `max_per_data_point`) and `resource_metrics_key_attributes`.
+`namespace`, `dimensions` (with `name`, `default` and `glob`), `calls_dimensions`, `exclude_dimensions`, `histogram` (`disable`, `unit`, `explicit.buckets`, `exponential.max_size`, `dimensions`, `self_time`), `events` (`enabled`, `dimensions`), `exemplars` (`enabled`, `max_per_data_point`), `resource_metrics_key_attributes`, `include_instrumentation_scope`, `aggregation_cardinality_limit`, `add_resource_attributes` and `enable_metrics_sampling_method`.
 
-The preview does not support these options. The API refuses them:
+The preview will not support these options. They change when and how long the connector sends the metrics, not which series it makes. The API refuses them:
 
 | Option | Why |
 |---|---|
-| `include_instrumentation_scope` | Not supported. The preview does not add the scope name and version. |
-| `add_resource_attributes` | Not supported. The preview does not add the resource attributes to the metrics. |
-| `enable_metrics_sampling_method` | Not supported. |
-| `aggregation_cardinality_limit` | Not supported. The preview shows all series. |
-| `aggregation_temporality`, `metrics_flush_interval`, `metrics_expiration`, `series_expiration`, the cache sizes | These change when and how long the connector sends the metrics, not the series. |
+| `aggregation_temporality`, `metrics_flush_interval`, `metrics_expiration`, `series_expiration`, `metric_timestamp_cache_size` | The preview is one snapshot of the capture. It has no flush or expiry. |
+| `dimensions_cache_size`, `resource_metrics_cache_size` | These limit the memory of the connector. `dimensions_cache_size` is deprecated: use `aggregation_cardinality_limit`. |
 | Feature gates | The preview uses the defaults of v0.167.0. |
 
 Other differences:
 
-- A span with an OpenTelemetry sampling threshold in its trace state (`ot=th:`) counts as 1. The connector counts it as more than 1, with a random rounding.
+- A sampling count that is not a whole number is rounded to the nearest number. The connector rounds it at random (see [Sampled spans](#sampled-spans)).
 - The connector puts the self times of all traces of a batch in one list by span ID. Two traces with the same span ID can then get wrong self times. The preview computes each trace by itself.
 
 ## Example

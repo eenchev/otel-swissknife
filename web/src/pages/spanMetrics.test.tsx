@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/preact";
+import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
 
 import type { SpanMetricsResult, SpanMetricsSeries } from "../lib/spanMetricsTypes";
 import { bucketText, EMPTY_FORM, parseDimensions, SpanMetrics, toSettings } from "./spanMetrics";
@@ -169,6 +169,51 @@ describe("helpers", () => {
     });
     expect(more.events).toEqual({ enabled: true, dimensions: [{ name: "exception.type" }] });
     expect(more.exemplars).toEqual({ enabled: true, max_per_data_point: 2 });
+    expect(more.aggregation_cardinality_limit).toBeUndefined();
+    const opts = toSettings({
+      ...EMPTY_FORM,
+      scopes: "db, web",
+      cardinalityLimit: "100",
+      resourceAttrs: true,
+      samplingMethod: true,
+    });
+    expect(opts).toMatchObject({
+      include_instrumentation_scope: ["db", "web"],
+      aggregation_cardinality_limit: 100,
+      add_resource_attributes: true,
+      enable_metrics_sampling_method: true,
+    });
+  });
+
+  it("sends the connector options from the form", async () => {
+    const calls: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.includes("/spanmetrics")) {
+          calls.push(JSON.parse(init?.body as string));
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify(url.includes("/spanmetrics") ? result : captures)),
+        );
+      }),
+    );
+    render(<SpanMetrics />);
+    fireEvent.input(screen.getByLabelText("Cardinality limit"), { target: { value: "5" } });
+    fireEvent.click(screen.getByText("sampling.method"));
+    fireEvent.click(screen.getByText("Preview"));
+    await waitFor(() => {
+      expect(calls).toHaveLength(1);
+    });
+    expect(calls[0]).toMatchObject({
+      settings: { aggregation_cardinality_limit: 5, enable_metrics_sampling_method: true },
+    });
+  });
+
+  it("shows the overflow series in one cell", () => {
+    const over = { ...series, values: series.values.map(() => null), overflow: true };
+    render(<Result res={{ ...result, series: [series, over] }} />);
+    screen.getByText(/otel.metric.overflow=true/);
   });
 
   it("writes the buckets", () => {
