@@ -8,31 +8,22 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
-### Dependencies
+## chart 0.1.6
 
-- Go modules: opamp-go 0.26.0, go-jose 4.1.9, jsonschema-go 0.4.4,
-  franz-go kmsg 1.15.3 and newer indirect modules.
-- Web and demo npm packages: newest minor and patch versions. The web
-  stays on TypeScript 6, because typescript-eslint does not support
-  TypeScript 7 yet.
-- GitHub Actions: golangci-lint-action 10.0.0, setup-oras 2.0.5.
-  Dependabot now also updates the npm packages of demo/.
-- New Collector releases: the weekly `otelcol-update` workflow adds each
-  new release to the conformance versions, the compatibility catalog and
-  the field schema. It merges its pull request when CI passes
-  ([Collector compatibility](docs/collector-compatibility.md#update-policy)).
+### What changed for you
 
-### Fixed
+- The chart deploys OTEL SwissKnife 0.1.6 and the MCP server 0.1.6.
+- Chart: `jaeger.enabled` opens the Jaeger agent UDP receivers (6831
+  compact, 6832 binary) on the pod and the Service, and writes their listen
+  addresses into the config.
+- Chart: `initContainers`, for example to put a Collector binary in a volume
+  for `--otelcol-validate`.
+- Chart: the install notes show the OTel Arrow, Jaeger, OpAMP and MCP
+  addresses when they are on. The chart README tells how to use the newer
+  features (protocol bridges, Kafka, capture storage, contract registries,
+  Collector validate, config reload) in Kubernetes.
 
-- Batching: requests of profiles that came with their protobuf bytes were
-  joined as bytes. The second request then kept the indices of its own
-  dictionary, so the backend got wrong strings and stacks. Now the proxy
-  merges the profiles and shifts the indices.
-- Demo: the requests that the app sends in the background (the JSON of an
-  open item, the remote config lint of an agent, a lint while you type)
-  no longer show the "Not available in the demo" notice. The notice
-  replaces the red error box of the app, so a refused change shows only
-  the yellow notice.
+## app 0.1.6
 
 ### What changed for you
 
@@ -43,7 +34,6 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   a search no longer holds up new items.
 - The UI shares one request between parts of a page that poll the same
   path, and polls a slow endpoint less often.
-
 - Overview, **Data flow**: the signal, role and value lists are one
   joined control. The flows change only when you pick a value. Each
   signal badge has its own colour dot; green is for status only.
@@ -64,7 +54,6 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   demo". Each refused change shows a notice under the demo bar, so a
   click never seems to do nothing. The demo also shows the Weaver
   registry, the own metrics over OTLP and a capture of JSON log bodies.
-
 - Faster with captures on: the proxy makes the JSON of a captured item
   only when you read it. A 100-span request takes 103 µs instead of
   268 µs, and the inspection queue drops 5% instead of 20% of the requests
@@ -118,20 +107,33 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `get_capture_rows` and `get_capture_groups`. Self-metric
   `otel_swissknife_capture_feed_rate` with a dashboard panel.
 
-- Chart: `jaeger.enabled` opens the Jaeger agent UDP receivers (6831
-  compact, 6832 binary) on the pod and the Service, and writes their listen
-  addresses into the config.
-- Chart: `initContainers`, for example to put a Collector binary in a volume
-  for `--otelcol-validate`.
-- Chart: the install notes show the OTel Arrow, Jaeger, OpAMP and MCP
-  addresses when they are on. The chart README tells how to use the newer
-  features (protocol bridges, Kafka, capture storage, contract registries,
-  Collector validate, config reload) in Kubernetes.
-
 ### Fixed
 
+- Batching: requests of profiles that came with their protobuf bytes were
+  joined as bytes. The second request then kept the indices of its own
+  dictionary, so the backend got wrong strings and stacks. Now the proxy
+  merges the profiles and shifts the indices.
+- Demo: the requests that the app sends in the background (the JSON of an
+  open item, the remote config lint of an agent, a lint while you type)
+  no longer show the "Not available in the demo" notice. The notice
+  replaces the red error box of the app, so a refused change shows only
+  the yellow notice.
 - The warning for an open Jaeger agent UDP receiver no longer tells you to
   set tokens or TLS, which UDP receivers cannot have.
+
+### Dependencies
+
+- Go modules: opamp-go 0.26.0, go-jose 4.1.9, jsonschema-go 0.4.4,
+  franz-go kmsg 1.15.3 and newer indirect modules.
+- Web and demo npm packages: newest minor and patch versions. The web
+  stays on TypeScript 6, because typescript-eslint does not support
+  TypeScript 7 yet.
+- GitHub Actions: golangci-lint-action 10.0.0, setup-oras 2.0.5.
+  Dependabot now also updates the npm packages of demo/.
+- New Collector releases: the weekly `otelcol-update` workflow adds each
+  new release to the conformance versions, the compatibility catalog and
+  the field schema. It merges its pull request when CI passes
+  ([Collector compatibility](docs/collector-compatibility.md#update-policy)).
 
 ## chart 0.1.5
 
