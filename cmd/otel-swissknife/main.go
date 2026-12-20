@@ -25,6 +25,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/contract"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/lint"
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -126,7 +127,7 @@ func loadConfig(f *flags) (*config.Config, error) {
 	override(&cfg.UI.Listen, f.uiListen)
 	override(&cfg.OpAMP.Listen, f.opampListen)
 	override(&cfg.ResponseMode, f.mode)
-	override(&cfg.Capture.DataDir, f.dataDir)
+	override(&cfg.Storage.DataDir, f.dataDir)
 	override(&cfg.Telemetry.Logs.Level, f.logLevel)
 	override(&cfg.Telemetry.Logs.Format, f.logFormat)
 	override(&cfg.Telemetry.Metrics.Prometheus.Path, f.metricsPath)
@@ -213,22 +214,24 @@ type app struct {
 	api  *api.Server
 	// opamp is the OpAMP server; nil when opamp.listen is empty.
 	opamp *opamp.Server
+	// hist writes the stats history; nil when it is off.
+	hist *history.Engine
 }
 
 // startCaptures makes the capture manager with its store, retention,
 // configured captures and stored captures.
 func startCaptures(cfg *config.Config) (*capture.Manager, error) {
 	caps := capture.NewManager(cfg.Capture.TailSize, "")
-	sc := cfg.Capture.Storage
-	if m := int64(cfg.Capture.Retention.MaxSize); m > 0 {
+	sc := cfg.Storage.Config
+	if m := int64(cfg.Storage.Raw.MaxSize); m > 0 {
 		sc.MaxObject = m + storage.ObjectSlack // a capture is at most the retention size
 	}
-	store, err := storage.Open(sc, cfg.Capture.DataDir)
+	store, err := storage.Open(sc, cfg.Storage.DataDir)
 	if err != nil {
-		return nil, fmt.Errorf("capture storage: %w", err)
+		return nil, fmt.Errorf("storage: %w", err)
 	}
 	caps.SetStore(store)
-	caps.SetRetention(cfg.Capture.Retention.MaxAge.D(), int64(cfg.Capture.Retention.MaxSize))
+	caps.SetRetention(cfg.Storage.Raw.MaxAge.D(), int64(cfg.Storage.Raw.MaxSize))
 	for _, spec := range cfg.Captures {
 		if _, err := caps.Create(spec); err != nil {
 			return nil, fmt.Errorf("capture %q: %w", spec.Name, err)
@@ -264,6 +267,9 @@ func start(cfg *config.Config, configPath string, val *lint.Validator, live *sel
 		return nil, err
 	}
 	if err := errors.Join(a.pipe.Clock.SetSettings(cfg.ClockSkew), a.pipe.Dups.SetSettings(cfg.Duplicates)); err != nil {
+		return nil, err
+	}
+	if a.hist, err = startHistory(cfg.Storage, caps.Store(), a.pipe); err != nil {
 		return nil, err
 	}
 	a.recv = receiver.New(a.pipe)
@@ -321,7 +327,7 @@ func (a *app) startUI(cfg *config.Config, configPath string, val *lint.Validator
 		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
 		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp,
 		File: file, ReloadEndpoint: cfg.File.Reload, SelfMetrics: selftel.NewGroups(cfg.SelfMetrics),
-		Telemetry: live,
+		Telemetry: live, History: a.hist,
 	}
 	if !cfg.Telemetry.Metrics.Prometheus.Disabled {
 		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path
@@ -375,8 +381,10 @@ func (a *app) serve(ctx context.Context, cfg *config.Config) {
 		defer close(exportDone)
 		selftel.ExportMetrics(ctx, a.api.Telemetry, a.api.SelfMetricFamilies, version)
 	}()
-	save := time.NewTicker(cfg.Capture.SaveInterval.D())
+	save := time.NewTicker(cfg.Storage.SaveInterval.D())
 	defer save.Stop()
+	tick := time.NewTicker(historyTick)
+	defer tick.Stop()
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	defer signal.Stop(hup)
@@ -387,6 +395,8 @@ func (a *app) serve(ctx context.Context, cfg *config.Config) {
 			return
 		case <-save.C:
 			a.save()
+		case now := <-tick.C:
+			a.tick(now)
 		case <-hup:
 			a.reload(ctx)
 		}
@@ -400,6 +410,14 @@ func (a *app) reload(ctx context.Context) {
 		return
 	}
 	slog.InfoContext(ctx, "config reloaded", "by", "SIGHUP")
+}
+
+// tick drops the expired raw items and writes the stats history.
+func (a *app) tick(now time.Time) {
+	a.caps.Expire(now)
+	if a.hist != nil {
+		a.hist.Tick(now)
+	}
 }
 
 func (a *app) save() {
@@ -428,6 +446,9 @@ func (a *app) shutdown() {
 	a.pipe.Close()
 	a.fwd.Close()
 	a.save()
+	if a.hist != nil {
+		a.hist.Tick(time.Now()) // the steps that ended
+	}
 	if st := a.caps.Store(); st != nil {
 		_ = st.Close()
 	}

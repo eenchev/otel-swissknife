@@ -50,37 +50,48 @@ func TestByteSize(t *testing.T) {
 	}
 }
 
-func TestCaptureStorage(t *testing.T) {
+func TestStorage(t *testing.T) {
 	cfg, err := parse([]byte(`
-capture:
-  storage:
-    type: s3
-    s3: { bucket: b, access_key: k, secret_key: s3cret }
+storage:
+  type: s3
+  s3: { bucket: b, access_key: k, secret_key: s3cret }
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Capture.Retention.MaxAge.D() != 7*24*time.Hour || cfg.Capture.Retention.MaxSize != 1<<30 {
-		t.Errorf("retention defaults %+v", cfg.Capture.Retention)
+	if cfg.Storage.Raw.MaxAge.D() != 24*time.Hour || cfg.Storage.Raw.MaxSize != 1<<30 {
+		t.Errorf("retention defaults %+v", cfg.Storage.Raw)
 	}
-	if r := cfg.Redacted().Capture.Storage.S3; r.SecretKey != redactedValue || cfg.Capture.Storage.S3.SecretKey != "s3cret" {
+	st := cfg.Storage.Stats
+	if !st.On() || len(st.Levels()) != 2 || st.Levels()[1].Keep != 90*24*time.Hour || st.TopKeys != 100 {
+		t.Errorf("stats defaults %+v", st)
+	}
+	if r := cfg.Redacted().Storage.S3; r.SecretKey != redactedValue || cfg.Storage.S3.SecretKey != "s3cret" {
 		t.Errorf("redacted %+v", r)
 	}
 	k := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-	cfg, err = parse([]byte("capture:\n  data_dir: /tmp/x\n  storage: { encryption_key: " + k +
+	cfg, err = parse([]byte("storage: { data_dir: /tmp/x, encryption_key: " + k +
 		", previous_encryption_keys: [" + k + "] }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := cfg.Redacted().Capture.Storage; r.EncryptionKey != redactedValue || r.PreviousEncryptionKeys[0] != redactedValue ||
-		cfg.Capture.Storage.EncryptionKey != k {
+	if r := cfg.Redacted().Storage; r.EncryptionKey != redactedValue || r.PreviousEncryptionKeys[0] != redactedValue ||
+		cfg.Storage.EncryptionKey != k {
 		t.Errorf("redacted keys %+v", r)
 	}
-	if _, err := parse([]byte("capture:\n  storage: { encryption_key: short }\n")); err == nil {
-		t.Error("bad key accepted")
+	for _, bad := range []string{
+		"storage: { encryption_key: short }",
+		"storage: { type: sqlite }",
+		"storage: { stats: { resolutions: [{ step: 10m, keep: 1d }] } }",
+		"capture: { data_dir: /tmp/x }",
+	} {
+		if _, err := parse([]byte(bad + "\n")); err == nil {
+			t.Errorf("%s accepted", bad)
+		}
 	}
-	if _, err := parse([]byte("capture:\n  storage: { type: sqlite }\n")); err == nil {
-		t.Error("sqlite without a path accepted")
+	cfg, err = parse([]byte("storage: { stats: { enabled: false, resolutions: [{ step: 5m, keep: 1d }] } }\n"))
+	if err != nil || cfg.Storage.Stats.On() || cfg.Storage.Stats.Levels()[0].Step != 5*time.Minute {
+		t.Errorf("stats off: %+v %v", cfg.Storage.Stats, err)
 	}
 }
 

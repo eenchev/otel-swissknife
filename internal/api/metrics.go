@@ -18,6 +18,7 @@ func (s *Server) metrics(w http.ResponseWriter, _ *http.Request) {
 // /metrics and the OTLP export.
 func (s *Server) SelfMetricFamilies() []*selftel.Family {
 	all := append(selftel.Collect(s.P, s.Version, s.Revision), selftel.OpAMPFamilies(s.OpAMP)...)
+	all = append(all, selftel.HistoryFamilies(s.History)...)
 	return selftel.Filter(all, s.SelfMetrics.Get())
 }
 

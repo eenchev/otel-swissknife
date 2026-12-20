@@ -102,4 +102,4 @@ GROUP BY c.id ORDER BY c.id`)
 }
 
 // ErrNoStore is returned when the proxy keeps captures in memory only.
-var ErrNoStore = errors.New("no capture store: set capture.data_dir or capture.storage")
+var ErrNoStore = errors.New("no capture store: set storage.data_dir or storage.type")

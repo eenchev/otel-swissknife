@@ -20,7 +20,7 @@ Each row is one self-metric group (see [Self-metrics](self-metrics.md)). The tit
 | `destinations` | Failed and dropped requests, sent requests, retries, sent, failed and rejected items, failed items % per destination and in total, queue depth, average latency, batches, destination health, injected faults |
 | `destination_histograms` (off by default) | p50, p95 and p99 of the send latency, the payload size and the items for each request. Needs the group `destination_histograms` (see [Destination stats](destination-stats.md)). |
 | `transforms` | Items, dropped items and errors of each transform and filter step |
-| `captures` | Matched items and buffered items for each capture, and saves to the capture store by result |
+| `captures` | Matched items and buffered items for each capture, saves to the capture store by result, and the writes and the size of the [stats history](stats-history.md) |
 | `sampling` | Spans kept and dropped by the head and tail samplers, tail-sampled traces, traces that wait for a decision. Needs the `sampling` section (see [Sampling](sampling.md)). |
 | `limits` | Limit violations by rule and by signal. Needs the `limits` section (see [Backend limits](limits.md)). |
 | `clock_skew` | Items ahead of the proxy clock, and late items, by signal |

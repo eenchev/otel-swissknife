@@ -3,7 +3,7 @@
 ## Deployment
 
 - **Laptop**: Use `go install` or a release binary. Run `otel-swissknife --forward grpc://localhost:14317`. Set the application to send to port 4317.
-- **Docker**: The image is small and static (distroless) and does not run as root. It is multi-architecture (amd64 and arm64). Ports: 4317, 4318 and 8080. Use a volume for `capture.data_dir`. See [examples/docker-compose](../examples/docker-compose).
+- **Docker**: The image is small and static (distroless) and does not run as root. It is multi-architecture (amd64 and arm64). Ports: 4317, 4318 and 8080. Use a volume for `storage.data_dir`. See [examples/docker-compose](../examples/docker-compose).
 - **Kubernetes sidecar**: Add the container to the pod. Set `OTEL_EXPORTER_OTLP_ENDPOINT` of the application to `localhost:4317`. Set the proxy to forward to the real Collector. Use low resource requests (for example 50m CPU and 64 MiB). To open the UI, use `kubectl port-forward`.
 - **Kubernetes Deployment**: Use the Helm chart in `charts/otel-swissknife`. It puts a Service in front of ports 4317 and 4318, and it supplies the configuration with a ConfigMap and the secrets with environment variables. The chart always deploys exactly one replica. The proxy is a tool for tests and troubleshooting. It is not a distributed tool, thus there is no setting for more replicas. Remove the Deployment when the troubleshooting is complete.
 - **Health endpoints** on the UI port: `/livez` answers 200 while the process operates. `/readyz` answers 200 when the configuration is loaded and all enabled OTLP receivers listen. In other conditions, and during shutdown, it answers 503 with a JSON reason. A graceful shutdown completes the requests in progress and empties the forward queues in a time limit.

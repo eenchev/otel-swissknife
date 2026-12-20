@@ -81,6 +81,8 @@ export interface LiveFeed {
   rate: number;
   rateLimit: number;
   notes: string[];
+  /** rawHorizon is the capture time before which the items expired. */
+  rawHorizon?: string;
   /** fast is set when the query's items come in faster than the limit. */
   fast: boolean;
   loaded: boolean;
@@ -124,6 +126,7 @@ export function applyMsg(prev: LiveFeed, m: StreamMsg, cap = MAX_LIVE): LiveFeed
     rate: m.rate,
     rateLimit: m.rate_limit,
     notes: m.notes ?? [],
+    rawHorizon: m.raw_horizon,
     fast: m.fast,
     loaded: true,
   };
@@ -138,6 +141,7 @@ export function fromPage(p: RowPage, timeBound: boolean): LiveFeed {
     rate: p.rate,
     rateLimit: p.rate_limit,
     notes: p.notes ?? [],
+    rawHorizon: p.raw_horizon,
     fast: !timeBound && isFast(p.rate, p.rate_limit),
     loaded: true,
   };

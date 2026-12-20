@@ -115,7 +115,7 @@ func encodeSession(s *Session, maxAge time.Duration) (storage.Capture, error) {
 	}
 	c := storage.Capture{ID: info.ID, Meta: meta}
 	cutoff := time.Time{}
-	if maxAge > 0 {
+	if maxAge > 0 && info.Imported == nil {
 		cutoff = time.Now().Add(-maxAge)
 	}
 	for _, r := range s.records() {
@@ -154,7 +154,7 @@ func capSize(caps []storage.Capture, maxBytes int64) {
 	if meta := total - itemBytes(caps); meta > maxBytes {
 		// The metadata stays: a capture definition is never removed to
 		// meet the cap. The captures then keep no items.
-		slog.Warn("the metadata of the persisted captures alone is over capture.retention.max_size: "+
+		slog.Warn("the metadata of the persisted captures alone is over storage.raw.max_size: "+
 			"no items are saved", "metadata_bytes", meta, "max_size", maxBytes)
 	}
 	sort.Slice(all, func(a, b int) bool {
@@ -185,6 +185,41 @@ func itemBytes(caps []storage.Capture) int64 {
 		}
 	}
 	return n
+}
+
+// Expire drops the items older than the retention age from all captures
+// and live tails, except imported captures. It returns the number of
+// items dropped.
+func (m *Manager) Expire(now time.Time) int {
+	m.mu.RLock()
+	maxAge := m.maxAge
+	list := make([]*Session, 0, len(m.sessions)+len(m.tails))
+	for _, s := range m.sessions {
+		list = append(list, s)
+	}
+	for _, s := range m.tails {
+		list = append(list, s)
+	}
+	m.mu.RUnlock()
+	if maxAge <= 0 {
+		return 0
+	}
+	n := 0
+	for _, s := range list {
+		n += s.expire(now.Add(-maxAge))
+	}
+	return n
+}
+
+// RawHorizon is the capture time of the oldest raw item that the
+// retention keeps; zero when there is no age cap.
+func (m *Manager) RawHorizon(now time.Time) time.Time {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.maxAge <= 0 {
+		return time.Time{}
+	}
+	return now.Add(-m.maxAge)
 }
 
 // Load restores stored captures. Captures that already exist (e.g. from
@@ -222,8 +257,12 @@ func (m *Manager) restore(c storage.Capture) {
 		}
 		s, _ = m.Session(saved.Spec.ID)
 	}
+	items := c.Items
+	if saved.Imported == nil {
+		items = m.unexpired(items)
+	}
 	recs := make([]*Record, 0, len(c.Items))
-	for _, it := range m.unexpired(c.Items) {
+	for _, it := range items {
 		r := &Record{}
 		if err := json.Unmarshal(it.Data, r); err != nil {
 			slog.Warn("skipping a stored capture item", "capture", c.ID, "err", err)

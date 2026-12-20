@@ -145,3 +145,39 @@ func TestRetentionMetadataOverSize(t *testing.T) {
 		t.Errorf("the capture definition is gone: %v", err)
 	}
 }
+
+// Expire drops old raw items from memory, but not from imported captures.
+func TestExpireInMemory(t *testing.T) {
+	m := NewManager(10, "")
+	if m.Expire(time.Now()) != 0 || !m.RawHorizon(time.Now()).IsZero() {
+		t.Error("no age cap: something expired")
+	}
+	m.SetRetention(time.Hour, 0)
+	fill(t, m, "c", "cold", "cmid", "cnew")
+	age(t, m, "c", time.Minute, 2*time.Hour, 3*time.Hour)
+	fill(t, m, "imp", "impold")
+	age(t, m, "imp", 5*time.Hour)
+	s, _ := m.Session("imp")
+	s.imported = &Imported{}
+	now := time.Now()
+	// 2 of c and 2 of the live tail (the same records): the expiry stops at
+	// the oldest item that stays.
+	if n := m.Expire(now); n != 4 {
+		t.Errorf("expired %d", n)
+	}
+	c, _ := m.Session("c")
+	if got := c.Find(Query{}).Items; len(got) != 1 || got[0].Name != "cnew" {
+		t.Errorf("left %v", got)
+	}
+	if len(s.records()) != 1 {
+		t.Error("imported capture expired")
+	}
+	// New items still go in after an expiry.
+	offerTraces(m, flowReq(), spanNamed("cnext"))
+	if got := c.Find(Query{}).Items; len(got) != 2 || got[0].Name != "cnext" {
+		t.Errorf("after expiry %v", got)
+	}
+	if h := m.RawHorizon(now); !h.Equal(now.Add(-time.Hour)) {
+		t.Errorf("horizon %v", h)
+	}
+}

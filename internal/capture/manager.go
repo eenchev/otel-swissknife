@@ -40,9 +40,9 @@ type Manager struct {
 	savesOK, savesFailed atomic.Uint64
 }
 
-// SetRetention caps the persisted items: items older than maxAge, and
-// the oldest items past maxBytes in all files, are not saved. Zero means
-// no cap.
+// SetRetention caps the raw items: Expire drops the items older than
+// maxAge from memory, and a save keeps no items older than maxAge and
+// not the oldest items past maxBytes in all files. Zero means no cap.
 func (m *Manager) SetRetention(maxAge time.Duration, maxBytes int64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

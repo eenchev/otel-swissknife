@@ -373,6 +373,20 @@ function addMapSignals(reqs: Map<string, Req>): void {
 }
 
 /**
+ * Adds the stats history of each signal and time range: the range control of
+ * the rate chart asks for it (web/src/lib/statsRange.ts), and the crawler does
+ * not pick ranges.
+ */
+function addHistory(reqs: Map<string, Req>): void {
+  for (const signal of ["traces", "metrics", "logs", "profiles"]) {
+    for (const range of ["1h", "24h", "7d", "30d"]) {
+      const req = { method: "GET", path: `/api/v1/stats/${signal}/history?range=${range}&top=20`, body: "" };
+      reqs.set(`${req.method} ${req.path} ${req.body}`, req);
+    }
+  }
+}
+
+/**
  * Adds the detail of each metric of the cardinality report: a click on a
  * metric of the Breakdown view asks for it.
  */
@@ -464,6 +478,7 @@ async function main(): Promise<void> {
   const { reqs, files, csp } = await crawl();
   await addTemplates(reqs);
   addMapSignals(reqs);
+  addHistory(reqs);
   await addGroups(reqs);
   console.log(`crawled: ${reqs.size} API requests, ${files.size} files`);
   await saveFiles(files);

@@ -6,6 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { useDetailWidth } from "../components/resizer";
 import { DetailPane } from "../components/detailPane";
+import { timeText } from "../components/chart";
 import { ErrorBanner, Loading } from "../components/ui";
 import { api, message } from "../lib/api";
 import { fmtTime } from "../lib/format";
@@ -141,6 +142,43 @@ function OlderButton(props: {
         </span>
       )}
     </div>
+  );
+}
+
+// ListEnd is the button for older items, or the note that they expired.
+function ListEnd(props: {
+  older: ReturnType<typeof useOlder>;
+  items: ItemRow[];
+  horizon?: string;
+}): JSX.Element {
+  const { older, items } = props;
+  return older.next ? (
+    <OlderButton older={older} shown={items.length} />
+  ) : (
+    <ExpiredNote horizon={props.horizon} oldest={items.at(-1)?.captured} />
+  );
+}
+
+// EXPIRED_NEAR_MS: the oldest item is this close to the raw horizon.
+const EXPIRED_NEAR_MS = 5 * 60_000;
+
+/**
+ * ExpiredNote tells, at the end of the list, that older items expired: the
+ * raw retention dropped them, and only the stats history keeps their counts.
+ */
+export function ExpiredNote(props: { horizon?: string; oldest?: string }): JSX.Element | null {
+  const h = props.horizon ? Date.parse(props.horizon) : NaN;
+  const oldest = props.oldest ? Date.parse(props.oldest) : NaN;
+  // Only when the list ends near the horizon: else the capture size, not
+  // the retention, is why the list ends.
+  if (Number.isNaN(h) || Number.isNaN(oldest) || oldest - h > EXPIRED_NEAR_MS) {
+    return null;
+  }
+  return (
+    <p class="hint pad-wide m-0">
+      Items captured before {timeText(Math.floor(h / 1000), 1)} expired (raw retention). The rate
+      chart keeps their stats: choose a longer time range.
+    </p>
   );
 }
 
@@ -374,7 +412,7 @@ export function ItemBrowser(props: {
             freeze={list.setFrozen}
           />
         </div>
-        {!gated && <OlderButton older={older} shown={items.length} />}
+        {!gated && <ListEnd older={older} items={items} horizon={feed.rawHorizon} />}
       </div>
       {handle}
       <DetailCard

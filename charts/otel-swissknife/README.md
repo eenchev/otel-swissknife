@@ -55,7 +55,7 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | `startupProbe` | `GET /livez` on `ui`, up to 60 s | Stops the liveness probe while the process starts. |
 | `livenessProbe` | `GET /livez` on `ui` | The process is up and operates. |
 | `readinessProbe` | `GET /readyz` on `ui` | The configuration is loaded and all enabled OTLP receivers listen. The answer is 503 during shutdown. |
-| `persistence.enabled` | `false` | Keeps captures after restarts in a PersistentVolumeClaim (`--data-dir`). |
+| `persistence.enabled` | `false` | Keeps captures and the stats history after restarts in a PersistentVolumeClaim (`--data-dir`). |
 
 The pod runs as UID 65532 with a read-only root file system and with no capabilities. For all values, see [`values.yaml`](values.yaml).
 
@@ -151,7 +151,7 @@ Most features need only keys in `config`. Some features also need files or ports
 
 - **Zipkin, Jaeger and Prometheus remote write**: These use the OTLP ports. Send Zipkin, Jaeger Thrift HTTP and remote write to port 4318, and Jaeger gRPC to port 4317. For the Jaeger agent UDP ports, set `jaeger.enabled: true`. UDP has no authentication: limit the senders with a NetworkPolicy.
 - **Kafka**: Set `config.receivers.kafka` or a destination of type `kafka` ([docs/kafka.md](../../docs/kafka.md)). No port is necessary.
-- **Capture storage**: `persistence.enabled` keeps the `file` store on a volume. For the `s3` store, no volume is necessary. Put the S3 keys and the `encryption_key` in a Secret, and read them with `extraEnv` and `${env:...}` ([docs/storage.md](../../docs/storage.md)).
+- **Capture storage**: `persistence.enabled` keeps the `file` store (captures and [stats history](../../docs/stats-history.md)) on a volume. For the `s3` store, no volume is necessary. Put the S3 keys and the `encryption_key` in a Secret, and read them with `extraEnv` and `${env:...}` ([docs/storage.md](../../docs/storage.md)).
 - **Contract registries**: Mount the Weaver registry directories with `mountFiles` or `extraVolumes`, and give the paths in `config.contracts.registry` ([docs/contracts.md](../../docs/contracts.md)). The proxy does not download registries.
 - **Collector validate**: Put a Collector binary in a volume, and add `--otelcol-validate=<path>` to `extraArgs` ([docs/collector-lint.md](../../docs/collector-lint.md)). For example, on clusters with image volumes:
 

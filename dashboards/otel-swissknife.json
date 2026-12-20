@@ -2138,6 +2138,96 @@
             "x": 12,
             "y": 126
           }
+        },
+        {
+          "type": "timeseries",
+          "title": "Stats history writes",
+          "description": "Rows written to the stats history (1m and 1h steps), by result. An error rate above zero: see the proxy log.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (result) (rate(otel_swissknife_stats_history_writes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{result}}"
+            }
+          ],
+          "id": 74,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 134
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Stats history size",
+          "description": "Stored size of the stats history, by step. It grows with the signals, destinations and top keys, not with the traffic.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (step) (otel_swissknife_stats_history_bytes{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{step}}"
+            }
+          ],
+          "id": 75,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 134
+          }
         }
       ]
     },

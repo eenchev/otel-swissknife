@@ -31,6 +31,9 @@ export function RateStrip(props: {
   d: SignalDetail;
   v: ChartView;
   onOpen: () => void;
+  /** when is the range: "last 5 minutes". */
+  when: string;
+  step: number;
 }): JSX.Element {
   const { d, v } = props;
   return (
@@ -45,13 +48,14 @@ export function RateStrip(props: {
           overlays={v.overlays}
           height={40}
           compact
-          label={v.line + " over the last 5 minutes"}
+          step={props.step}
+          label={v.line + " over the " + props.when}
         />
       </div>
       <HeadAction
         icon="expand"
         label="Chart"
-        title="Show the full chart of the last 5 minutes"
+        title={"Show the full chart of the " + props.when}
         onClick={props.onOpen}
       />
     </div>

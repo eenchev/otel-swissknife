@@ -379,7 +379,7 @@ func (s *Segments) read(id string, from, to time.Time) (Capture, error) {
 		total += g.Bytes
 	}
 	if total > s.max {
-		return Capture{}, fmt.Errorf("%w: %d bytes, cap %d (capture.retention.max_size + 16 MiB)", ErrTooLarge, total, s.max)
+		return Capture{}, fmt.Errorf("%w: %d bytes, cap %d (storage.raw.max_size + 16 MiB)", ErrTooLarge, total, s.max)
 	}
 	c := Capture{ID: id, Meta: st.m.Meta, Items: []Item{}}
 	for _, g := range segs {

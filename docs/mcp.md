@@ -220,11 +220,12 @@ Read tools (always available):
 | `get_api_schema` | The [OpenAPI schema](openapi.md) of the API. With no arguments: the paths, their operations and summaries, and the schema names. With `path`: the operations of one path. With `schema`: one schema. |
 | `get_overview` | Counts and rates of each signal, the receivers and the destinations. Start here. |
 | `get_signal_stats`, `get_attribute_stats` | Statistics and attribute keys of one signal. |
+| `get_stats_history` | The [stats history](stats-history.md) of one signal: points of 1m or 1h, the totals and the top lists of a range, also after the raw items expired. |
 | `list_requests` | The recent export requests of a signal, with the answers of the destinations. |
 | `list_receivers`, `list_destinations` | The receivers and destinations, with state and counters. The secrets are redacted. |
 | `get_destination_batches` | The recent batches of a destination, with the backend's answer to each batch (see [Compression and batching](batching.md)). |
 | `list_captures`, `get_capture_items`, `get_capture_rows`, `get_capture_groups`, `get_capture_item` | The captures and their items. The live tail of a signal is `tail-traces`, `tail-metrics` or `tail-logs`. Filter by text, service, name, trace ID, backend answer, errors or a time window (`from`, `to`). Page with `before` and `after`. The answers have `rate` and `notes` for a fast feed. `get_capture_rows` gives short rows, and `get_capture_groups` counts the recent items by service and name. See [Item feed](item-feed.md). |
-| `get_storage` | What the capture store holds: the type, encryption, and the items, segments, size and time range of each stored capture (see [Capture storage](storage.md#data-in-the-store)). |
+| `get_storage` | What the store holds: the type, encryption, the items, segments, size and time range of each stored capture, the raw retention and the size of each step of the stats history (see [storage](storage.md#data-in-the-store)). |
 | `diff_captures` | Compare two captures or time windows: missing and new attributes and names, and changed cardinality (see [Capture diff](capture-diff.md)). |
 | `check_contract` | Check a capture against a [telemetry contract](contracts.md): pass, fail or skip for each rule, with the items that violate it. |
 | `get_contract_registry` | Show the Weaver registry that registry rules use (`contracts.registry`): paths and counts. |
@@ -278,6 +279,7 @@ Write tools (not available when `read_only: true`, or when `tools.deny` contains
 | `redact_pii`, `reset_pii` | Add a redact step for a PII finding, and forget the PII rows. |
 | `set_limits` | Replace the backend limits (see [Backend limits](limits.md)). |
 | `update_settings`, `reset_stats` | Change the settings, and set the counters of a signal to zero. |
+| `delete_stats_history` | Remove the [stats history](stats-history.md) of all signals. |
 | `start_load`, `stop_load` | Start and stop a load test of a composed request (see [Load generator](load-generator.md)). |
 | `start_replay`, `stop_replay` | Replay a capture to a configured destination (see [Record and replay](replay.md)). |
 | `compare_destinations` | Send the same captured items to 2 to 8 destinations and compare the answers (see [Compare destinations](compare-destinations.md)). |

@@ -167,8 +167,8 @@ readinessProbe:
   timeoutSeconds: 2
   failureThreshold: 2
 
-# Keeps captures across restarts (--data-dir). Off, captures live in memory
-# only and are lost when the pod restarts.
+# Keeps captures and the stats history across restarts (--data-dir). Off,
+# both live in memory only and are lost when the pod restarts.
 persistence:
   enabled: false
   # Use an existing PersistentVolumeClaim instead of creating one.

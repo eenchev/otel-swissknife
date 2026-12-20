@@ -20,6 +20,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/lint"
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -44,6 +45,8 @@ type Server struct {
 	Composer *compose.Sender
 	// Replays runs replays of captures; nil disables them.
 	Replays *replay.Manager
+	// History is the stats history; nil when it is off.
+	History *history.Engine
 	// Loads runs the load generator; nil disables it.
 	Loads *loadgen.Manager
 	// OpAMP is the OpAMP server; nil when it is off.
@@ -105,7 +108,7 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	for _, add := range []func(route){
-		s.statsRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
+		s.statsRoutes, s.historyRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
 		s.insightRoutes, s.piiRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
 		s.loadRoutes, s.lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
 		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes, s.contractRoutes, s.compareRoutes,

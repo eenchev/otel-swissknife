@@ -21,7 +21,7 @@ const keyIDLen = 4
 // errPlaintext is returned for a blob without encryption when a key is
 // set and plaintext is not allowed.
 var errPlaintext = errors.New("the stored data is not encrypted " +
-	"(set capture.storage.encryption_allow_plaintext to migrate it)")
+	"(set storage.encryption_allow_plaintext to migrate it)")
 
 // sealer encrypts the blobs with the current key and decrypts them with
 // any known key. A nil sealer does nothing.
@@ -58,7 +58,7 @@ func newSealer(c Config) (*sealer, error) {
 	add := func(name, v string) ([keyIDLen]byte, cipher.AEAD, error) {
 		k, err := parseKey(v)
 		if err != nil {
-			return [keyIDLen]byte{}, nil, fmt.Errorf("capture.storage.%s: %w", name, err)
+			return [keyIDLen]byte{}, nil, fmt.Errorf("storage.%s: %w", name, err)
 		}
 		b, err := aes.NewCipher(k)
 		if err != nil {
@@ -116,7 +116,7 @@ func (s *sealer) open(data []byte) (plain []byte, current bool, err error) {
 		return data, s == nil || s.write == nil, nil
 	}
 	if s == nil {
-		return nil, false, errors.New("the stored data is encrypted: set capture.storage.encryption_key")
+		return nil, false, errors.New("the stored data is encrypted: set storage.encryption_key")
 	}
 	rest := data[len(sealMagic):]
 	if len(rest) < keyIDLen {

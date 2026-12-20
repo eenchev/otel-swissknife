@@ -22,7 +22,6 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/model"
-	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
 // Config is the whole configuration file.
@@ -47,6 +46,7 @@ type Config struct {
 	// every forwarded request goes through.
 	Processors []Processor     `yaml:"processors,omitempty" json:"processors"`
 	Capture    CaptureSettings `yaml:"capture" json:"capture"`
+	Storage    StorageSettings `yaml:"storage" json:"storage"`
 	Captures   []capture.Spec  `yaml:"captures" json:"captures"`
 	Telemetry  Telemetry       `yaml:"telemetry" json:"telemetry"`
 	// SelfMetrics switches the groups of the self-metrics on and off.
@@ -187,23 +187,11 @@ func (r *ReloadEndpoint) validate() error {
 	return nil
 }
 
-// CaptureSettings configures buffers and persistence.
+// CaptureSettings configures the buffers of the captures. Storage has
+// the persistence.
 type CaptureSettings struct {
 	TailSize       int `yaml:"tail_size" json:"tail_size"`
 	RequestLogSize int `yaml:"request_log_size" json:"request_log_size"`
-	// DataDir enables on-disk persistence of captures with persist: true.
-	DataDir      string   `yaml:"data_dir" json:"data_dir"`
-	SaveInterval Duration `yaml:"save_interval" json:"save_interval"`
-	// Retention caps the stored items, by age and by size.
-	Retention Retention `yaml:"retention" json:"retention"`
-	// Storage is where captures with persist: true are kept.
-	Storage storage.Config `yaml:"storage,omitempty" json:"storage,omitempty"`
-}
-
-// Retention caps the stored capture items. The oldest items go first.
-type Retention struct {
-	MaxAge  Duration `yaml:"max_age" json:"max_age"`
-	MaxSize ByteSize `yaml:"max_size" json:"max_size"`
 }
 
 // Default returns the configuration used without a file.
@@ -322,10 +310,7 @@ func (c *Config) Validate() error {
 	c.Receivers.defaults()
 	orDefault(&c.Capture.TailSize, 1000)
 	orDefault(&c.Capture.RequestLogSize, 500)
-	orDefault(&c.Capture.SaveInterval, Duration(30*time.Second))
-	orDefault(&c.Capture.Retention.MaxAge, Duration(7*24*time.Hour))
-	orDefault(&c.Capture.Retention.MaxSize, ByteSize(1<<30))
-	if err := c.Capture.Storage.Validate(c.Capture.DataDir); err != nil {
+	if err := c.Storage.validate(); err != nil {
 		return err
 	}
 	if err := c.File.Reload.validate(); err != nil {
@@ -460,16 +445,16 @@ func (c *Config) Redacted() *Config {
 	cp.Telemetry.Metrics.OTLP = redact(c.Telemetry.Metrics.OTLP)
 	cp.UI.Auth = c.UI.Auth.redacted()
 	cp.OpAMP = c.OpAMP.redacted()
-	if s3 := c.Capture.Storage.S3; s3 != nil && s3.SecretKey != "" {
+	if s3 := c.Storage.S3; s3 != nil && s3.SecretKey != "" {
 		x := *s3
 		x.SecretKey = redactedValue
-		cp.Capture.Storage.S3 = &x
+		cp.Storage.S3 = &x
 	}
-	if c.Capture.Storage.EncryptionKey != "" {
-		cp.Capture.Storage.EncryptionKey = redactedValue
+	if c.Storage.EncryptionKey != "" {
+		cp.Storage.EncryptionKey = redactedValue
 	}
-	if n := len(c.Capture.Storage.PreviousEncryptionKeys); n > 0 {
-		cp.Capture.Storage.PreviousEncryptionKeys = slices.Repeat([]string{redactedValue}, n)
+	if n := len(c.Storage.PreviousEncryptionKeys); n > 0 {
+		cp.Storage.PreviousEncryptionKeys = slices.Repeat([]string{redactedValue}, n)
 	}
 	for _, l := range cp.Receivers.Listeners() {
 		if n := len(l.Tokens); n > 0 {

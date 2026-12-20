@@ -48,7 +48,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 
 - [Live screens](docs/ui-and-api.md) for traces, metrics, logs and [profiles](docs/profiles.md), each with a [rate chart](docs/rate-chart.md) of errors, drops and events, and a [live item list](docs/item-feed.md) that stays fast at high rates
 - [Pipeline map](docs/pipeline-map.md): which service sends what, through which sender and receiver, to which destination. A [custom service attribute](docs/service-attributes.md) helps when apps do not set `service.name`
-- [Capture](docs/capture.md) by type and attribute, with [storage](docs/storage.md) and [retention](docs/retention.md)
+- [Capture](docs/capture.md) by type and attribute, with [storage](docs/storage.md), [raw retention](docs/retention.md) and a [stats history](docs/stats-history.md) that keeps the rates for weeks after the raw items expire
 - [Trace view](docs/trace-view.md) with a service map, the related logs and exemplars
 
 **Find problems**

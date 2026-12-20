@@ -1316,6 +1316,11 @@ td.trunc.host {
   fill: var(--series-1);
   opacity: 0.12;
 }
+/* The points whose raw items expired: the stats stay, the items do not. */
+.chart .expired rect {
+  fill: var(--text-muted);
+  opacity: 0.08;
+}
 .chart .cross {
   stroke: var(--text-muted);
   stroke-width: 1;
