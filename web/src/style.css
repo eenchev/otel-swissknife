@@ -367,6 +367,29 @@ header.top .brand {
 .lens-group:first-child {
   padding-top: 0;
 }
+/* Tabs of one page, such as Send: links in one row, the open one underlined. */
+.page-tabs {
+  display: flex;
+  gap: var(--sp-1);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.page-tabs a {
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text-secondary);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+}
+.page-tabs a:hover {
+  color: var(--text-primary);
+}
+.page-tabs a.on {
+  color: var(--text-primary);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
 .lens-list .count {
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
@@ -1337,6 +1360,12 @@ details.sec > summary .count {
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 10px;
+}
+/* The summary and actions of the chosen capture filter, under its chips. */
+.capture-sel {
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
 }
 .capture-chip {
   font: inherit;
@@ -2362,13 +2391,46 @@ tr.spacer td {
   }
 }
 
-/* The search of an item list: the filters on one row, the time picker
-   with the counts on the next. In a narrow list (a phone, or beside the
-   detail pane) each control takes a full row. */
+/* The self-metric groups: two columns, the help under each name. */
+.group-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2) var(--sp-5);
+}
+@media (max-width: 760px) {
+  .group-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.group-grid label.group-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.group-grid label.group-row .hint {
+  flex-basis: 100%;
+  padding-left: 22px;
+}
+
+/* The search of an item list: the search, the Filters menu and the time
+   picker on one row, the counts on the next. In a narrow list (a phone, or
+   beside the detail pane) the time picker takes a row of its own. */
 .card.flush > .head.item-head {
   flex-direction: column;
   align-items: stretch;
   container-type: inline-size;
+}
+/* The Filters menu: its button shows how many filters are set. */
+.filter-menu {
+  position: relative;
+  display: inline-flex;
+}
+.filter-menu > button.on {
+  border-color: var(--accent);
+}
+.popover.filter-pop {
+  min-width: 240px;
+  color: var(--text-primary);
 }
 .time-range {
   display: flex;
@@ -2395,8 +2457,6 @@ tr.spacer td {
   visibility: hidden;
 }
 @container (max-width: 560px) {
-  .item-toolbar > input,
-  .item-toolbar > select,
   .time-range {
     flex: 1 1 100%;
   }

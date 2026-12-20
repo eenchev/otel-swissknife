@@ -10,12 +10,14 @@ import { api, message } from "../lib/api";
 import { takeComposerLoad } from "../lib/compose";
 import { otlpCheck } from "../lib/otlpCheck";
 import { usePoll } from "../lib/hooks";
-import type { DestStatus, SendResult, Signal } from "../lib/types";
+import type { ComposeLoad, DestStatus, SendResult, Signal } from "../lib/types";
 import type { SendOptions } from "./sendOptions";
 import { SendOptionsCard, defaultOptions, sendBody, targetText } from "./sendOptions";
 import { ComposerSteps } from "./composerSteps";
 import { LoadCard } from "./load";
 import { Sends } from "./sends";
+import { type SendMode, sendHref } from "../lib/sendMode";
+import { ReplayTab, ResendTab, SendTabs } from "./sendTabs";
 import { Select } from "../components/select";
 
 type Drafts = Record<string, { signal: Signal; otlp: string }>;
@@ -187,14 +189,12 @@ function EditorCard(props: {
   );
 }
 
-// SendRow holds the one primary action (Send) and opens the load generator.
+// SendRow holds the one primary action: Send.
 function SendRow(props: {
   busy: boolean;
   target: string;
   noTarget: boolean; // direct route with no destination chosen
   send: () => void;
-  showLoad: boolean;
-  setShowLoad: (v: boolean) => void;
 }): JSX.Element {
   return (
     <div class="inline" style={{ marginTop: "12px" }}>
@@ -208,46 +208,34 @@ function SendRow(props: {
           replays.
         </Help>
       </span>
-      <button
-        class="ghost"
-        aria-expanded={props.showLoad}
-        onClick={() => {
-          props.setShowLoad(!props.showLoad);
-        }}
-      >
-        {props.showLoad ? "Hide load generator" : "Load generator…"}
-      </button>
     </div>
   );
 }
 
-// Composer sends one signal: the signal of the sidebar.
-export function Composer({ live, signal }: { live: boolean; signal: Signal }): JSX.Element {
-  const [loaded] = useState(takeComposerLoad);
-  const [ed, setEd] = useState<Editor>({
-    signal: loaded?.signal ?? signal,
+function editorOf(signal: Signal, l: ComposeLoad | null): Editor {
+  return {
+    signal: l?.signal ?? signal,
     kind: "",
-    text: prettyJSON(loaded?.otlp ?? ""),
-    origin: loaded ? "resend" : "composer",
-  });
-  const [opts, setOpts] = useState<SendOptions>(() => defaultOptions(!!loaded));
+    text: prettyJSON(l?.otlp ?? ""),
+    origin: l ? "resend" : "composer",
+  };
+}
+
+// useSend sends the request of the editor and lists the sends.
+function useSend(live: boolean, ed: Editor, opts: SendOptions) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
-  const [showLoad, setShowLoad] = useState(false);
-  const dests = useDests(live);
   const [results, , reloadResults] = usePoll(
     () => api<{ results: SendResult[] }>("/compose/results"),
     [],
     3000,
     live,
   );
-  const target = targetText(opts);
-  const noTarget = opts.route === "direct" && !opts.dest;
   const send = async (): Promise<void> => {
     setError(null);
     const times = opts.repeat > 1 ? String(opts.repeat) + " times " : "";
-    if (!confirm(`Send this ${ed.signal} request ${times}to ${target}?`)) {
+    if (!confirm(`Send this ${ed.signal} request ${times}to ${targetText(opts)}?`)) {
       return;
     }
     setBusy(true);
@@ -263,39 +251,94 @@ export function Composer({ live, signal }: { live: boolean; signal: Signal }): J
     }
     setBusy(false);
   };
-  return (
-    <div class="split">
+  return { busy, error, setError, open, setOpen, results: results?.results ?? [], send };
+}
+
+interface ComposerProps {
+  live: boolean;
+  signal: Signal;
+  mode?: SendMode;
+  capture?: string | null;
+}
+
+// Composer is the Send page. It sends one signal: the signal of the
+// sidebar. Its tabs share one request: Load sends the request of Compose.
+export function Composer({
+  live,
+  signal,
+  mode = "compose",
+  capture = null,
+}: ComposerProps): JSX.Element {
+  const [loaded] = useState(takeComposerLoad);
+  const [ed, setEd] = useState<Editor>(() => editorOf(signal, loaded));
+  const [opts, setOpts] = useState<SendOptions>(() => defaultOptions(!!loaded));
+  const dests = useDests(live);
+  const target = targetText(opts);
+  const noTarget = opts.route === "direct" && !opts.dest;
+  const { busy, error, setError, open, setOpen, results, send } = useSend(live, ed, opts);
+  const tabs = <SendTabs signal={signal} mode={mode} />;
+  if (mode === "replay") {
+    return (
       <div class="stack">
-        <EditorCard ed={ed} setEd={setEd} setError={setError} />
-        <ComposerSteps
-          steps={opts.steps}
-          setSteps={(steps) => {
-            setOpts({ ...opts, steps });
-          }}
-          signal={ed.signal}
-          direct={opts.route === "direct"}
-        />
-        <SendOptionsCard opts={opts} setOpts={setOpts} dests={dests}>
-          <ErrorBanner text={error} />
-          <SendRow
-            busy={busy}
-            target={target}
-            noTarget={noTarget}
-            send={() => void send()}
-            showLoad={showLoad}
-            setShowLoad={setShowLoad}
-          />
-        </SendOptionsCard>
-        {showLoad && (
-          <LoadCard
-            body={() => sendBody(ed, opts)}
-            target={target}
-            noTarget={noTarget}
-            live={live}
-          />
-        )}
+        {tabs}
+        <ReplayTab signal={signal} capture={capture} />
       </div>
-      <Sends list={results?.results ?? []} open={open} setOpen={setOpen} />
+    );
+  }
+  if (mode === "resend") {
+    return (
+      <div class="stack">
+        {tabs}
+        <ResendTab
+          signal={signal}
+          capture={capture}
+          onLoaded={(l) => {
+            setEd(editorOf(signal, l));
+            setOpts(defaultOptions(true));
+            location.hash = sendHref(signal, "compose");
+          }}
+        />
+      </div>
+    );
+  }
+  const options = (
+    <SendOptionsCard opts={opts} setOpts={setOpts} dests={dests}>
+      <ErrorBanner text={error} />
+      {mode === "compose" && (
+        <SendRow busy={busy} target={target} noTarget={noTarget} send={() => void send()} />
+      )}
+    </SendOptionsCard>
+  );
+  if (mode === "load") {
+    return (
+      <div class="stack">
+        {tabs}
+        <div class="hint">
+          Load sends the request of the <a href={sendHref(signal, "compose")}>Compose</a> tab.
+        </div>
+        {options}
+        <LoadCard body={() => sendBody(ed, opts)} target={target} noTarget={noTarget} live={live} />
+      </div>
+    );
+  }
+  return (
+    <div class="stack">
+      {tabs}
+      <div class="split">
+        <div class="stack">
+          <EditorCard ed={ed} setEd={setEd} setError={setError} />
+          <ComposerSteps
+            steps={opts.steps}
+            setSteps={(steps) => {
+              setOpts({ ...opts, steps });
+            }}
+            signal={ed.signal}
+            direct={opts.route === "direct"}
+          />
+          {options}
+        </div>
+        <Sends list={results} open={open} setOpen={setOpen} />
+      </div>
     </div>
   );
 }

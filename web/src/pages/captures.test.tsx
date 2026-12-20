@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/preact";
+import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { CaptureInfo } from "../lib/types";
 import { Captures } from "./captures";
@@ -51,5 +51,20 @@ describe("Captures", () => {
     expect(screen.getByText("status eq ERROR")).toBeTruthy();
     expect(screen.getByText("7 matched · 3/500 kept")).toBeTruthy();
     expect(screen.getByText("New capture filter")).toBeTruthy();
+    // The actions of the chosen filter are in the same card as its chips.
+    const card = screen.getByText("Capture filters (2)").closest(".card");
+    expect(card?.querySelector(".capture-sel [aria-label='More actions']")).toBeTruthy();
+  });
+
+  it("links Replay to the Send page", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ captures: LIST, items: [] })))),
+    );
+    render(<Captures signal="traces" initial="c1" live={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(screen.getByText("Replay").getAttribute("href")).toBe(
+      "#/composer?signal=traces&mode=replay&capture=c1",
+    );
   });
 });

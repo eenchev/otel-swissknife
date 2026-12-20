@@ -94,4 +94,35 @@ describe("Overview tiles", () => {
     }
     vi.unstubAllGlobals();
   });
+
+  it("lists the destinations in short: name, counts and health", async () => {
+    const dest = {
+      config: { name: "tempo", primary: true, signals: ["traces"], type: "otlp", endpoint: "x" },
+      health: "failing",
+      sent_requests: 12,
+      failed_requests: 3,
+    };
+    const data = {
+      mode: "primary",
+      inspection: { dropped: 0 },
+      signals: [],
+      destinations: [dest],
+      receivers: [],
+      captures: [],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          new Response(JSON.stringify(url.includes("/map") ? { flows: [], overflow: 0 } : data)),
+        ),
+      ),
+    );
+    render(<Overview live={false} />);
+    expect(await screen.findByText("12 sent · 3 failed")).toBeTruthy();
+    expect(screen.getByText("failing")).toBeTruthy();
+    // The full table with the queue and latency columns is on the Pipeline page.
+    expect(screen.queryByText("Avg latency")).toBeNull();
+    vi.unstubAllGlobals();
+  });
 });

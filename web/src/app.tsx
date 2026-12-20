@@ -12,6 +12,7 @@ import { type Signal, isSignal } from "./lib/types";
 import { lazyPage } from "./lib/lazy";
 import { Overview } from "./pages/overview";
 import { stageOf } from "./pages/pipelineStages";
+import { modeOf } from "./lib/sendMode";
 import { SignalPage, tabOf } from "./pages/signal";
 import { TracePage } from "./pages/trace";
 
@@ -38,7 +39,15 @@ function Page(props: {
     case "trace":
       return <TracePage query={query} live={live} />;
     case "composer":
-      return <Composer key={props.signal} live={live} signal={props.signal} />;
+      return (
+        <Composer
+          key={props.signal}
+          live={live}
+          signal={props.signal}
+          mode={modeOf(query.get("mode"))}
+          capture={query.get("capture")}
+        />
+      );
     case "pipeline":
       return <Pipeline stage={stageOf(query.get("stage"))} live={live} />;
     case "collector":

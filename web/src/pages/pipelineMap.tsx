@@ -17,7 +17,7 @@ import {
   type MapNode,
   type MapReport,
 } from "../lib/pipemap";
-import { ColumnFilter, Flows, FlowsHead, SignalSelect } from "./pipelineFlows";
+import { ColumnFilter, FlowsHead, SignalSelect, TopFlows } from "./pipelineFlows";
 
 const COL_X = [0, 270, 540, 810];
 const NODE_W = 190;
@@ -358,6 +358,7 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
     value: "",
   });
   const [selected, setSelected] = useState<string | undefined>();
+  const [all, setAll] = useState(false);
   const [rep, err, reload] = usePoll(
     () => api<MapReport>(signal ? `/map?signal=${signal}` : "/map"),
     [signal],
@@ -412,9 +413,11 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
               setSelected(undefined);
             }}
           />
-          <Flows
+          <TopFlows
             rep={shown}
             flows={selected ? shown.flows.filter((f) => matches(f, selected, shown)) : shown.flows}
+            all={all}
+            setAll={setAll}
           />
         </>
       )}

@@ -56,7 +56,7 @@ export function SelfMetricsCard({ live }: { live: boolean }): JSX.Element {
           </Help>
         </h2>
       </div>
-      <div class="stack">
+      <div class="group-grid">
         {data.groups.map((g) => (
           <label key={g.name} class="check group-row">
             <input
