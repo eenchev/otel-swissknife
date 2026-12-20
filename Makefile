@@ -19,7 +19,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
 OTELCOL_VERSION ?= $(shell awk '!/^\#/ && NF { print $$1; exit }' tools/otelcol-versions.txt)
 
-.PHONY: build run test bench conformance spanmetrics-parity openapi openapi-lint catalog cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
+.PHONY: build run test bench conformance spanmetrics-parity semconv-latest openapi openapi-lint catalog cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(APP) $(PKG)
@@ -45,6 +45,12 @@ conformance:
 # (docs/span-metrics.md). The test is a module of its own.
 spanmetrics-parity:
 	cd internal/spanmetrics/parity && go test -count=1 ./...
+
+# Loads the model of the latest semantic-conventions release with the
+# Weaver registry loader of the contracts (docs/contracts.md).
+semconv-latest:
+	sh tools/get-semconv.sh bin/semconv
+	OSK_SEMCONV_MODEL=$(CURDIR)/bin/semconv/model go test -count=1 -run TestLatestSemconv -v ./internal/semconv
 
 # Writes api/openapi.json from the API routes. A test fails when the file
 # is out of date.

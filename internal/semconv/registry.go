@@ -137,11 +137,24 @@ func (r *Registry) Lookup(key string) *Attribute {
 // Load reads the definition files (*.yaml, *.yml) in the paths: files or
 // directories, read recursively. A later definition of the same key
 // replaces an earlier one.
-func Load(paths ...string) (*Registry, error) {
+func Load(paths ...string) (*Registry, error) { return LoadWith(LoadOptions{}, paths...) }
+
+// LoadOptions tell how Load reads registries.
+type LoadOptions struct {
+	// Download allows remote registries: Weaver references to a .zip or
+	// .tar.gz archive or to a GitHub repository, such as
+	// https://github.com/open-telemetry/semantic-conventions@v1.40.0[model].
+	Download bool
+}
+
+// LoadWith is Load with options.
+func LoadWith(o LoadOptions, paths ...string) (*Registry, error) {
 	if len(paths) == 0 {
 		return nil, errors.New("semconv: no registry path")
 	}
 	b := newBuilder()
+	b.download = o.Download
+	defer b.cleanup()
 	for _, p := range paths {
 		if err := b.registry(p, 0); err != nil {
 			return nil, err
@@ -167,10 +180,14 @@ type builder struct {
 	fromDep map[any]bool // the metrics, events and spans of dependencies
 	imports imports      // of the files of the paths of Load
 	loading map[string]bool
+
+	download bool     // remote registries are allowed
+	temp     []string // directories of downloads
 }
 
 func (b *builder) walk(root string) error {
-	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	// The paths come from the config or the CLI user.
+	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error { //nolint:gosec // see above
 		if err != nil {
 			return fmt.Errorf("semconv: %w", err)
 		}
@@ -338,10 +355,39 @@ func (b *builder) addV2(f file) {
 	}
 	for _, g := range f.SpanRefinements {
 		s := refs(group{Attributes: g.Attributes})
-		s.extends = spanGroup + g.Ref
 		sp := &Span{ID: g.ID, base: g.Ref}
-		b.spans[sp.ID], b.sets[sp] = sp, s
+		b.spans[sp.ID], b.sets[sp], b.groups[spanGroup+sp.ID] = sp, s, s
 		b.mark(sp)
+	}
+}
+
+// linkRefinements makes each span refinement extend its base span: a
+// definition/2 span type, or a span group, whose "span." prefix the
+// reference can leave out. The refinement also gets the kind of its base.
+func (b *builder) linkRefinements() {
+	for _, sp := range b.spans {
+		if sp.base == "" {
+			continue
+		}
+		for _, key := range []string{spanGroup + sp.base, sp.base, "span." + sp.base} {
+			if b.groups[key] != nil {
+				b.sets[sp].extends = key
+				break
+			}
+		}
+	}
+	// A refinement of a refinement gets its kind in a later pass.
+	for range maxDepth {
+		for _, sp := range b.spans {
+			if sp.Kind != "" || sp.base == "" {
+				continue
+			}
+			if base := b.spans[sp.base]; base != nil {
+				sp.Kind = base.Kind
+			} else if base := b.spans["span."+sp.base]; base != nil {
+				sp.Kind = base.Kind
+			}
+		}
 	}
 }
 
@@ -386,6 +432,7 @@ func (b *builder) build() (*Registry, error) {
 	}
 	// The longest template prefix first, so Lookup finds the most exact one.
 	slices.SortFunc(r.Templates, func(x, y *Attribute) int { return len(y.Key) - len(x.Key) })
+	b.linkRefinements()
 	for m, s := range b.sets {
 		attrs := b.resolve(s, map[*set]bool{})
 		switch v := m.(type) {
@@ -395,9 +442,6 @@ func (b *builder) build() (*Registry, error) {
 			v.Attrs = attrs
 		case *Span:
 			v.Attrs = attrs
-			if base := b.spans[v.base]; v.Kind == "" && base != nil {
-				v.Kind = base.Kind
-			}
 		}
 	}
 	if len(r.Attrs)+len(r.Templates)+len(r.Metrics)+len(r.Events)+len(r.Spans) == 0 {

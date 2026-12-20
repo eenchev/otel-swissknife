@@ -108,6 +108,7 @@ otel-swissknife contract check -contract checkout.yaml \
 | `-report FORMAT:FILE` | Also write the result in this format to a file, for example `-report sarif:contract.sarif`. Use the flag again for more files. |
 | `-strict` | Fail also when a `warning` rule fails. |
 | `-baseline FILE` | Fail only for problems that are not in this file. See [Baseline](#baseline). |
+| `-registry-download` | Let registry rules download remote Weaver registries. See [Remote registries](contracts.md#remote-registries). |
 
 ### Output formats
 
