@@ -19,7 +19,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
 OTELCOL_VERSION ?= $(shell awk '!/^\#/ && NF { print $$1; exit }' tools/otelcol-versions.txt)
 
-.PHONY: build run test bench conformance spanmetrics-parity openapi openapi-lint catalog cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
+.PHONY: build run test bench conformance spanmetrics-parity openapi openapi-lint catalog schema cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(APP) $(PKG)
@@ -59,6 +59,15 @@ CATALOG_DIR ?= bin/catalog
 catalog:
 	sh tools/catalog/fetch.sh $(CATALOG_DIR) $(CATALOG_VERSIONS)
 	go run ./tools/catalog -in $(CATALOG_DIR) -out internal/lint/catalog
+
+# Writes the Collector field schemas (internal/lint/catalog/schema) from the
+# config.schema.yaml files of the OTELCOL_VERSION sources. See
+# docs/collector-lint.md.
+SCHEMA_DIR ?= bin/schema
+schema:
+	sh tools/schema/fetch.sh $(SCHEMA_DIR) $(OTELCOL_VERSION)
+	go run ./tools/schema -core $(SCHEMA_DIR)/core-$(OTELCOL_VERSION) -contrib $(SCHEMA_DIR)/contrib-$(OTELCOL_VERSION) \
+		-version $(OTELCOL_VERSION) -out internal/lint/catalog/schema/schema.json
 
 # Lints api/openapi.json with the recommended rules of Redocly.
 openapi-lint:

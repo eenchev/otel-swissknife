@@ -68,7 +68,7 @@ A release with no archive is skipped. Use its newest patch release in its place.
 ## Limits
 
 - The catalog has only the components of the four distributions. A custom build ([OCB](https://opentelemetry.io/docs/collector/custom-collector/)) can have other components. The linter shows them as warnings, not errors.
-- The check does not read the config schema of each component. It finds only the removed keys in `changes.yaml`. The Collector can refuse other keys.
+- The target check finds only the removed keys in `changes.yaml`. The field schema of the newest release ([Collector config lint](collector-lint.md#field-schema)) finds unknown keys and wrong types of each component.
 - Versions before the window are not known. Use a newer target, or test with `otelcol validate` of that version.
 - The catalog comes from linux/amd64 builds. The other platforms have the same components.
 - The OpAMP remote config editor does not use the target check. Its lint must match the check that the proxy does before it sends a config.

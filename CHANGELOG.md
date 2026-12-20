@@ -10,6 +10,12 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### What changed for you
 
+- Collector lint: a field schema of about 240 core and contrib components
+  (Collector 0.167.0) finds unknown keys (with "did you mean"), wrong value
+  types, bad durations and values out of the permitted list, at their
+  lines. The schema comes from the Collector's own `config.schema.yaml`
+  files (`make schema`); the proxy does not import the Collector. See
+  docs/collector-lint.md.
 - Collector lint: start the proxy with `--otelcol-validate PATH` of a real
   Collector binary, and `POST /api/v1/lint/collector` with
   `"validate": true` (MCP `lint_collector_config` `validate`) also runs
