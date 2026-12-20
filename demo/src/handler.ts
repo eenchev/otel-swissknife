@@ -104,8 +104,33 @@ async function readBody(request: Request): Promise<string | null> {
   if (!(Number(request.headers.get("Content-Length") ?? "0") <= MAX_BODY)) {
     return null;
   }
-  const body = await request.arrayBuffer();
-  return body.byteLength > MAX_BODY ? null : new TextDecoder().decode(body);
+  // A chunked body has no Content-Length: read it in parts, and stop at
+  // the limit.
+  if (request.body === null) {
+    return "";
+  }
+  const reader = request.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    size += value.byteLength;
+    if (size > MAX_BODY) {
+      await reader.cancel();
+      return null;
+    }
+    parts.push(value);
+  }
+  const body = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    body.set(p, at);
+    at += p.byteLength;
+  }
+  return new TextDecoder().decode(body);
 }
 
 async function api(request: Request, url: URL, deps: Deps): Promise<Response> {

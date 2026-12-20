@@ -7,10 +7,13 @@ package flow
 
 import (
 	"encoding/json"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
@@ -167,20 +170,29 @@ func (r *Request) MarshalJSON() ([]byte, error) {
 }
 
 // secretHeaders are shown as "<redacted>" in the UI, with each header
-// whose name has one of secretParts.
+// whose name has one of secretParts, and each value that looks like a
+// credential (secretValue).
 var secretHeaders = map[string]bool{
 	"authorization": true, "proxy-authorization": true, "cookie": true, "set-cookie": true,
 	"x-honeycomb-team": true, "x-sf-token": true,
 }
 
-var secretParts = []string{"token", "secret", "key", "auth", "password", "session", "credential", "signature"}
+var secretParts = []string{
+	"token", "secret", "key", "auth", "pass", "session", "credential", "signature", "dsn", "api",
+	"bearer", "jwt", "license", "private",
+}
+
+// plainHeaders are never secret: their values stay, even when they look
+// like a credential (a trace id is long and random).
+var plainHeaders = map[string]bool{
+	":authority": true, "host": true, "user-agent": true, "content-type": true, "content-encoding": true,
+	"content-length": true, "accept": true, "accept-encoding": true, "grpc-accept-encoding": true,
+	"grpc-encoding": true, "grpc-timeout": true, "te": true, "traceparent": true, "tracestate": true,
+}
 
 func secretHeader(lk string) bool {
 	if secretHeaders[lk] {
 		return true
-	}
-	if lk == ":authority" { // the host name
-		return false
 	}
 	for _, p := range secretParts {
 		if strings.Contains(lk, p) {
@@ -188,6 +200,24 @@ func secretHeader(lk string) bool {
 		}
 	}
 	return false
+}
+
+// credentialValue matches a scheme with a token (Bearer abc) or a URL with
+// a user name (https://key@host); randomToken matches a long word that can
+// be a key.
+var (
+	credentialValue = regexp.MustCompile(`(?i)^(bearer|basic|token|apikey|api-key)\s+\S|://[^/@\s]+@`)
+	randomToken     = regexp.MustCompile(`^[A-Za-z0-9+/=_.~-]{20,}$`)
+)
+
+// secretValue tells that v looks like a credential. A long token is one
+// only when it has both letters and digits: a long word is not random.
+func secretValue(v string) bool {
+	if credentialValue.MatchString(v) {
+		return true
+	}
+	return randomToken.MatchString(v) && strings.ContainsAny(v, "0123456789") &&
+		strings.ContainsFunc(v, unicode.IsLetter)
 }
 
 // RedactedValue stands for the value of a secret header.
@@ -202,11 +232,12 @@ func Redact(h map[string][]string) map[string]string {
 	out := make(map[string]string, len(h))
 	for k, vs := range h {
 		lk := strings.ToLower(k)
-		if secretHeader(lk) {
+		v := strings.Join(vs, ", ")
+		if !plainHeaders[lk] && (secretHeader(lk) || slices.ContainsFunc(vs, secretValue)) {
 			out[lk] = RedactedValue
 			continue
 		}
-		out[lk] = strings.Join(vs, ", ")
+		out[lk] = v
 	}
 	return out
 }

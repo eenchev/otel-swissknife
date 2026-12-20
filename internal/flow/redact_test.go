@@ -21,3 +21,26 @@ func TestRedact(t *testing.T) {
 		t.Error("nil")
 	}
 }
+
+func TestRedactValues(t *testing.T) {
+	in := map[string][]string{
+		"X-Custom":      {"Bearer abc"},
+		"X-Dsn-Like":    {"https://key123@ingest.example.com/1"},
+		"X-Opaque":      {"9f8e7d6c5b4a39281706f5e4d3c2b1a0"},
+		"Uptrace-Dsn":   {"x"},
+		"X-Scope-OrgID": {"tenant-a"},
+		"X-Long-Word":   {"averyveryverylongwordwithoutdigits"},
+		"Traceparent":   {"00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"},
+	}
+	out := Redact(in)
+	for _, k := range []string{"x-custom", "x-dsn-like", "x-opaque", "uptrace-dsn"} {
+		if out[k] != RedactedValue {
+			t.Errorf("%s: %q", k, out[k])
+		}
+	}
+	for _, k := range []string{"x-scope-orgid", "x-long-word", "traceparent"} {
+		if out[k] == RedactedValue {
+			t.Errorf("%s was redacted", k)
+		}
+	}
+}

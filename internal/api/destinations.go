@@ -68,7 +68,10 @@ func (s *Server) updateDestination(r *http.Request) (forwarder.Status, error) {
 	if !ok {
 		return forwarder.Status{}, forwarder.ErrNotFound
 	}
-	if d.Type != config.TypeBlackhole && !sameEndpoint(cur, d) {
+	// A black hole has no identity to keep, but a real destination must
+	// not become one: that would stop its data from the API alone.
+	bothBlackholes := d.Type == config.TypeBlackhole && cur.Type == config.TypeBlackhole
+	if !bothBlackholes && !sameEndpoint(cur, d) {
 		return forwarder.Status{}, errLocked
 	}
 	st, err := s.P.Forward.Update(name, d)

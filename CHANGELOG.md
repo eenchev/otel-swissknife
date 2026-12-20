@@ -8,6 +8,23 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+### Security
+
+- `GET /api/v1/config` and the MCP tool `get_live_config` show receiver
+  `tokens` as `<redacted>`.
+- The Composer shows all header values of a destination as `<redacted>`,
+  also in the reproduce command.
+- Request records, captures and bundles also redact received header values
+  that look like credentials, and more header names
+  ([security](docs/security.md#secrets)).
+- A destination endpoint must not contain a query or a fragment. Put API
+  keys in `headers`.
+- The API cannot change a destination from the config file into a black
+  hole.
+- Without `--config`, **Save** writes only to a path relative to the
+  working directory.
+- The demo Worker stops reading a chunked request body at 64 KiB.
+
 ### Demo
 
 - Each client of the demo can send 600 Worker requests each minute.
