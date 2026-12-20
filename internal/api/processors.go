@@ -89,7 +89,8 @@ func (s *Server) previewProcessors(r *http.Request) (previewResult, error) {
 }
 
 func previewOne(ch *transform.Chain, rec *capture.Record) previewItem {
-	it := previewItem{Seq: rec.Seq, Before: map[string]any{"resource": rec.Resource, "scope": rec.Scope, "item": rec.Item}}
+	before := map[string]any{"resource": rec.Resource(), "scope": rec.Scope(), "item": rec.Item()}
+	it := previewItem{Seq: rec.Seq, Before: before}
 	msg, err := rec.OTLP()
 	if err == nil {
 		msg, _, err = ch.Apply(rec.Signal, msg, nil)

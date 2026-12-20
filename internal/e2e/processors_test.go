@@ -41,8 +41,8 @@ func TestProcessorsForward(t *testing.T) {
 	eventually(t, "backend got the kept span", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 1 })
 	eventually(t, "proxy counted both", func() bool { return proxy.p.Stats.Get(model.Traces).Summary().Items == 2 })
 	if got := tailOf(t, backend.p.Captures, model.Traces).Find(captureAll()).Items[0]; got.Name != "GET /pay" ||
-		got.Item["attributes"].(map[string]any)["env"] != "dev" {
-		t.Errorf("backend item %+v", got.Item)
+		got.Item()["attributes"].(map[string]any)["env"] != "dev" {
+		t.Errorf("backend item %+v", got.Item())
 	}
 	var reqs struct{ Requests []*flow.Request }
 	getJSON(t, proxy.api.URL+"/api/v1/requests/traces", &reqs)

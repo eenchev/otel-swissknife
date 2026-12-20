@@ -133,7 +133,10 @@ var shownAs = map[reflect.Type]reflect.Type{
 // request that brought it.
 type recordView struct {
 	recordFields
-	Request *flow.Request `json:"request,omitempty"`
+	Resource map[string]any `json:"resource"`
+	Scope    map[string]any `json:"scope"`
+	Item     map[string]any `json:"item"`
+	Request  *flow.Request  `json:"request,omitempty"`
 }
 
 type recordFields capture.Record
