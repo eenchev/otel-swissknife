@@ -230,7 +230,7 @@ func (p *Pipeline) inspect(j job) {
 			p.Captures.Offer(v, j.req)
 		}
 	}
-	model.Walk(j.msg, fn)
+	model.Scan(j.msg, fn) // the inspectors copy what they keep
 	rec.Done()
 	chk.Done()
 	scan.Done()

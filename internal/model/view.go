@@ -67,10 +67,14 @@ func (v *View) Label() string {
 
 // WalkTraces calls fn for every span of the request.
 func WalkTraces(req *coltracepb.ExportTraceServiceRequest, fn func(*View)) {
+	walkTraces(req, newView, fn)
+}
+
+func walkTraces(req *coltracepb.ExportTraceServiceRequest, mk func(View) *View, fn func(*View)) {
 	for _, rs := range req.GetResourceSpans() {
 		for _, ss := range rs.GetScopeSpans() {
 			for _, sp := range ss.GetSpans() {
-				fn(&View{
+				fn(mk(View{
 					Signal:   Traces,
 					Resource: rs.GetResource(),
 					Scope:    ss.GetScope(),
@@ -79,7 +83,7 @@ func WalkTraces(req *coltracepb.ExportTraceServiceRequest, fn func(*View)) {
 					Error:    sp.GetStatus().GetCode() == tracepb.Status_STATUS_CODE_ERROR,
 					Attrs:    sp.GetAttributes(),
 					span:     sp,
-				})
+				}))
 			}
 		}
 	}
@@ -87,6 +91,10 @@ func WalkTraces(req *coltracepb.ExportTraceServiceRequest, fn func(*View)) {
 
 // WalkMetrics calls fn for every data point of the request.
 func WalkMetrics(req *colmetricspb.ExportMetricsServiceRequest, fn func(*View)) {
+	walkMetrics(req, newView, fn)
+}
+
+func walkMetrics(req *colmetricspb.ExportMetricsServiceRequest, mk func(View) *View, fn func(*View)) {
 	for _, rm := range req.GetResourceMetrics() {
 		for _, sm := range rm.GetScopeMetrics() {
 			for _, m := range sm.GetMetrics() {
@@ -102,7 +110,7 @@ func WalkMetrics(req *colmetricspb.ExportMetricsServiceRequest, fn func(*View)) 
 					v := base
 					v.Attrs = attrs
 					v.dp = dp
-					fn(&v)
+					fn(mk(v))
 				})
 			}
 		}
@@ -136,7 +144,9 @@ func dataPoints(m *metricspb.Metric, fn func(attrs []*commonpb.KeyValue, dp any)
 }
 
 // WalkLogs calls fn for every log record of the request.
-func WalkLogs(req *collogspb.ExportLogsServiceRequest, fn func(*View)) {
+func WalkLogs(req *collogspb.ExportLogsServiceRequest, fn func(*View)) { walkLogs(req, newView, fn) }
+
+func walkLogs(req *collogspb.ExportLogsServiceRequest, mk func(View) *View, fn func(*View)) {
 	for _, rl := range req.GetResourceLogs() {
 		for _, sl := range rl.GetScopeLogs() {
 			for _, lr := range sl.GetLogRecords() {
@@ -145,7 +155,7 @@ func WalkLogs(req *collogspb.ExportLogsServiceRequest, fn func(*View)) {
 					name = lr.GetEventName()
 				}
 				sev := lr.GetSeverityNumber()
-				fn(&View{
+				fn(mk(View{
 					Signal:   Logs,
 					Resource: rl.GetResource(),
 					Scope:    sl.GetScope(),
@@ -154,7 +164,7 @@ func WalkLogs(req *collogspb.ExportLogsServiceRequest, fn func(*View)) {
 					Error:    sev >= logspb.SeverityNumber_SEVERITY_NUMBER_ERROR,
 					Attrs:    lr.GetAttributes(),
 					log:      lr,
-				})
+				}))
 			}
 		}
 	}
@@ -759,17 +769,29 @@ func CountItems(msg proto.Message) int {
 	return 0
 }
 
-// Walk calls fn for every item of any export request.
-func Walk(msg proto.Message, fn func(*View)) {
+// Walk calls fn for every item of any export request. fn can keep the
+// views.
+func Walk(msg proto.Message, fn func(*View)) { walk(msg, newView, fn) }
+
+// Scan is Walk with one view for all items: fn must not keep v after it
+// returns (copy *v to keep it). Scan allocates less than Walk.
+func Scan(msg proto.Message, fn func(*View)) {
+	var one View
+	walk(msg, func(v View) *View { one = v; return &one }, fn)
+}
+
+func newView(v View) *View { return &v }
+
+func walk(msg proto.Message, mk func(View) *View, fn func(*View)) {
 	switch m := msg.(type) {
 	case *coltracepb.ExportTraceServiceRequest:
-		WalkTraces(m, fn)
+		walkTraces(m, mk, fn)
 	case *colmetricspb.ExportMetricsServiceRequest:
-		WalkMetrics(m, fn)
+		walkMetrics(m, mk, fn)
 	case *collogspb.ExportLogsServiceRequest:
-		WalkLogs(m, fn)
+		walkLogs(m, mk, fn)
 	case *colprofilespb.ExportProfilesServiceRequest:
-		WalkProfiles(m, fn)
+		walkProfiles(m, mk, fn)
 	}
 }
 
