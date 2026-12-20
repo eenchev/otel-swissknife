@@ -238,7 +238,7 @@ func compileLimit(sig model.Signal, l Limit) (limit, error) {
 func describe(r capture.Rule) string {
 	op := cmp.Or(r.Op, "eq")
 	switch op {
-	case "exists", "not_exists":
+	case "exists", "not_exists", "json":
 		return op
 	case "in":
 		vals := r.Values

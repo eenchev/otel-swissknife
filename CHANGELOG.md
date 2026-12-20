@@ -17,6 +17,12 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `telemetry.metrics.otlp_disabled`; API `GET`/`PUT /api/v1/self-telemetry`;
   MCP `get_self_telemetry` and `set_self_telemetry`. **Reload from file**
   applies these settings too. See docs/operations.md.
+- Filters and contracts: the new operator `json` matches a JSON object or
+  array, such as a log body `{"msg":"ok"}` or a map body. A contract rule
+  with `expect: [{field: body, op: json}]` and `severity: warning` warns
+  about logs that are not JSON (docs/contracts.md#structured-logs,
+  examples/contracts/json-logs.yaml). The UI logs contract example and the
+  demo show it.
 - A simpler UI. **Pipeline**, **Agents** and **Settings** are in the
   **Configure** group of the sidebar. The sidebar runs to the bottom of
   the page. The second level of a page (Send, Insights lenses, Pipeline

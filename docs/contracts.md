@@ -76,6 +76,20 @@ rules:
 
 The fields are the fields of the capture filters: `resource.<key>`, `scope.attributes.<key>`, `attributes.<key>` and the fields of each signal, for example `name`, `kind`, `status.code`, `metric.type`, `metric.unit` or `severity`. `GET /api/v1/meta/{signal}` gives the list.
 
+### Structured logs
+
+The filter operator `json` matches a body that is a JSON object or array. Use it in `expect` to make sure that all logs are JSON. Use `severity: warning` to get a warning, not a failure:
+
+```yaml
+  - name: log bodies are JSON
+    signal: logs
+    severity: warning
+    expect:
+      - {field: body, op: json}
+```
+
+A log record with a plain text body is a violation. A map body is JSON. The MCP tool `check_contract` gives the same result. Thus an assistant can find the services that do not send JSON logs.
+
 ### Results
 
 Each rule gets a status:

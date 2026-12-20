@@ -3,6 +3,7 @@ package capture
 import (
 	"testing"
 
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
@@ -97,5 +98,37 @@ func TestFilterErrors(t *testing.T) {
 	}
 	if _, err := Compile(model.Logs, []Rule{{Field: "duration", Op: "gt", Value: "1"}}, nil); err == nil {
 		t.Error("duration is not a logs field")
+	}
+}
+
+func TestFilterJSON(t *testing.T) {
+	bodies := []string{`{"msg":"ok","level":"info"}`, ` [1, 2] `, "plain text", `{"broken":`, "42", ""}
+	var logs []*model.View
+	model.WalkLogs(testutil.Logs("svc", logspb.SeverityNumber_SEVERITY_NUMBER_INFO, bodies...),
+		func(v *model.View) { logs = append(logs, v) })
+	f, err := Compile(model.Logs, []Rule{{Field: "body", Op: "json"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []bool{true, true, false, false, false, false}
+	for i, v := range logs {
+		if got := f.Match(v); got != want[i] {
+			t.Errorf("body %q: got %v, want %v", bodies[i], got, want[i])
+		}
+	}
+	// A map body is structured, so it is JSON.
+	logs[2].Log().Body = &commonpb.AnyValue{Value: &commonpb.AnyValue_KvlistValue{KvlistValue: &commonpb.KeyValueList{
+		Values: []*commonpb.KeyValue{{Key: "k", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: "v"}}}},
+	}}}
+	if !f.Match(logs[2]) {
+		t.Error("map body: want a match")
+	}
+	for _, x := range []any{map[string]any{"a": 1}, []any{1}} {
+		if !isJSON(x) {
+			t.Errorf("isJSON(%v) = false", x)
+		}
+	}
+	if isJSON(int64(1)) {
+		t.Error("isJSON(1) = true")
 	}
 }
