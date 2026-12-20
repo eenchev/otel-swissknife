@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { SEED_LOADS, WAVE_STEP_S, waveLoads, waveRate } from "../src/seed";
+import { LINKED_AT_S, SEED_LOADS, WAVE_STEP_S, linked, waveLoads, waveRate } from "../src/seed";
 
 describe("SEED_LOADS", () => {
-  it("has one short run per signal", () => {
+  it("has one short run per signal, which stops before the linked runs", () => {
     expect(SEED_LOADS.map((l) => l.signal).sort()).toEqual(["logs", "metrics", "profiles", "traces"]);
+    for (const l of [...SEED_LOADS, ...linked(0)]) {
+      expect(l.duration_s).toBeLessThan(
+        l.signal && linked(0).some((x) => x.otlp === l.otlp) ? WAVE_STEP_S - LINKED_AT_S : LINKED_AT_S,
+      );
+    }
     for (const l of SEED_LOADS) {
       expect(l.duration_s).toBeLessThan(WAVE_STEP_S);
       expect(l.route).toBe("proxy");
@@ -37,7 +42,9 @@ describe("SEED_LOADS", () => {
   it("has an error span and an error log", () => {
     const traces = SEED_LOADS.find((l) => l.signal === "traces")!.otlp;
     expect(traces).toContain('"code":2');
-    expect(SEED_LOADS.find((l) => l.signal === "logs")!.otlp).toContain('"severityText":"ERROR"');
+    expect(SEED_LOADS.filter((l) => l.signal === "logs").every((l) => l.otlp.includes('"severityText":"ERROR"'))).toBe(
+      true,
+    );
   });
 
   it("has data for each detector of Insights", () => {
@@ -54,7 +61,30 @@ describe("SEED_LOADS", () => {
     const times = records.map((r) => BigInt(r.timeUnixNano));
     const newest = times.reduce((a, b) => (a > b ? a : b));
     expect(times.some((t) => newest - t > 5n * 60n * 1_000_000_000n)).toBe(true); // over max_delay
-    expect(texts.join()).toContain("4111 1111 1111 1111"); // a test card number
+    expect(texts.join()).not.toContain("traceId"); // logs with no trace
+    expect(linked(0)[1]!.otlp).toContain("4111 1111 1111 1111"); // a test card number
+  });
+
+  it("links the trace and its logs with new ids and the times of now", () => {
+    const now = Date.parse("2026-12-20T20:00:00Z");
+    const [t, l] = linked(now).map((x) => x.otlp);
+    const tid = (s: string) => [...s.matchAll(/"traceId":"([0-9a-f]{32})"/g)].map((m) => m[1]);
+    const traceIds = new Set(tid(t!));
+    expect(traceIds.size).toBe(1);
+    expect(new Set(tid(l!))).toEqual(traceIds);
+    expect(t).not.toContain("5b8efff798038103d269b633813fc60c");
+    const spans = new Set([...t!.matchAll(/"spanId":"([0-9a-f]{16})"/g)].map((m) => m[1]));
+    for (const m of l!.matchAll(/"spanId":"([0-9a-f]{16})"/g)) {
+      expect(spans.has(m[1])).toBe(true);
+    }
+    const times = [...(t! + l!).matchAll(/"(\d{19})"/g)].map((m) => Number(BigInt(m[1]!) / 1_000_000n) - now);
+    expect(Math.min(...times)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...times)).toBeLessThan(1000);
+    expect(linked(now)[0]!.otlp).not.toBe(t); // new ids each time
+    for (const x of linked(now)) {
+      expect(x.rate * x.duration_s).toBeLessThan(1); // one request
+      expect(x.edits).toEqual({ new_ids: false, shift_to_now: false });
+    }
   });
 
   it("has profiles whose stacks point into the dictionary", () => {

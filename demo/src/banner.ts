@@ -85,9 +85,14 @@ export const BANNER_CSS = `body {
 header.top {
   top: 22px;
 }
+/* A wide screen has the sidebar under the top bar of the app (52 px). */
 .sidebar {
-  top: 22px;
-  height: calc(100vh - 22px);
+  top: 74px;
+}
+@media (max-width: 900px) {
+  .sidebar {
+    top: 22px;
+  }
 }
 /* The notice of a refused change (notice.ts), under the bar, in view
    wherever the page is scrolled. */

@@ -20,6 +20,7 @@ const ITEM_NOUN: Record<Signal, string> = {
   logs: "log records",
   profiles: "profiles",
 };
+import { ColumnPicker } from "./columnPicker";
 import { ItemBrowser } from "./items";
 import { sendHref } from "../lib/sendMode";
 
@@ -57,6 +58,61 @@ function MainAction(p: { tail: boolean; onNew: () => void; onEdit: () => void })
   );
 }
 
+interface MoreArgs {
+  p: BarProps;
+  act: (action: string) => void;
+  remove: () => Promise<void>;
+  bundle: () => void;
+  columns: () => void;
+}
+
+// moreActions is the ⋯ menu of the capture bar.
+function moreActions({ p, act, remove, bundle, columns }: MoreArgs) {
+  const { cur, signal } = p;
+  return [
+    !cur.tail && { label: "New capture filter", onClick: p.onNew },
+    {
+      label: "Import bundle",
+      title: "Show the items of a bundle file again",
+      onClick: bundle,
+    },
+    {
+      label: cur.paused ? "Resume" : "Pause",
+      onClick: () => {
+        act(cur.paused ? "resume" : "pause");
+      },
+    },
+    {
+      label: "Clear",
+      onClick: () => {
+        act("clear");
+      },
+    },
+    {
+      label: "Columns…",
+      title: "Show or hide the columns of the list",
+      onClick: columns,
+    },
+    { label: "Export JSONL", href: `/api/v1/captures/${cur.id}/export` },
+    {
+      label: "Export bundle",
+      href: `/api/v1/captures/${cur.id}/bundle?download=1`,
+      title: "One JSON file with the items, the filter and stats, with sensitive values masked",
+    },
+    {
+      label: "Edit & resend all",
+      title: "Newest 1000 items as one request",
+      onClick: () => void openInComposer({ capture: cur.id, all: true }),
+    },
+    {
+      label: "Replay",
+      title: "Send the items again at their original timing",
+      href: sendHref(signal, "replay", cur.id),
+    },
+    !cur.tail && { label: "Delete", danger: true, onClick: () => void remove() },
+  ];
+}
+
 /**
  * CaptureBar is the top row of the item list: the capture picker, its
  * main action and the ⋯ menu with the rest.
@@ -64,6 +120,7 @@ function MainAction(p: { tail: boolean; onNew: () => void; onEdit: () => void })
 function CaptureBar(p: BarProps): JSX.Element {
   const { cur, signal } = p;
   const bundle = useBundlePicker(signal, p.onImported);
+  const [cols, setCols] = useState(false);
   const act = (action: string): void => {
     void api(`/captures/${cur.id}/${action}`, { method: "POST" }).then(p.reload);
   };
@@ -91,49 +148,28 @@ function CaptureBar(p: BarProps): JSX.Element {
         <span class="capture-acts">
           <MainAction tail={cur.tail} onNew={p.onNew} onEdit={p.onEdit} />
           <More
-            actions={[
-              !cur.tail && { label: "New capture filter", onClick: p.onNew },
-              {
-                label: "Import bundle",
-                title: "Show the items of a bundle file again",
-                onClick: bundle.open,
+            actions={moreActions({
+              p,
+              act,
+              remove,
+              bundle: bundle.open,
+              columns: () => {
+                setCols(true);
               },
-              {
-                label: cur.paused ? "Resume" : "Pause",
-                onClick: () => {
-                  act(cur.paused ? "resume" : "pause");
-                },
-              },
-              {
-                label: "Clear",
-                onClick: () => {
-                  act("clear");
-                },
-              },
-              { label: "Export JSONL", href: `/api/v1/captures/${cur.id}/export` },
-              {
-                label: "Export bundle",
-                href: `/api/v1/captures/${cur.id}/bundle?download=1`,
-                title:
-                  "One JSON file with the items, the filter and stats, with sensitive values masked",
-              },
-              {
-                label: "Edit & resend all",
-                title: "Newest 1000 items as one request",
-                onClick: () => void openInComposer({ capture: cur.id, all: true }),
-              },
-              {
-                label: "Replay",
-                title: "Send the items again at their original timing",
-                href: sendHref(signal, "replay", cur.id),
-              },
-              !cur.tail && { label: "Delete", danger: true, onClick: () => void remove() },
-            ]}
+            })}
           />
         </span>
       </div>
       <div class="hint">{summary(cur, signal)}</div>
       {cur.imported && <div class="hint">{importedText(cur.imported)}</div>}
+      {cols && (
+        <ColumnPicker
+          signal={signal}
+          onClose={() => {
+            setCols(false);
+          }}
+        />
+      )}
       {bundle.view}
     </div>
   );

@@ -1,66 +1,206 @@
-// Zoom of a wide drawing, such as the Data flow map. Fit shows all of the
-// drawing at a small size (its CSS sets the size); the − and + buttons, or
-// Ctrl/⌘ + wheel (or a pinch on a touchpad), make it smaller or larger. A
-// large drawing scrolls sideways in its box. Zoom 1 shows one unit of the
-// drawing as one pixel.
+// Zoom of a drawing, such as the Data flow map, inside a box of a fixed
+// size. Fit shows all of the drawing. The − and + buttons zoom around the
+// centre with a short animation; Ctrl/⌘ + wheel (or a touchpad pinch)
+// zooms around the pointer; a drag (or two fingers on a touch screen)
+// moves the zoomed drawing. Only a CSS transform changes, so the page does
+// not move and the drawing keeps its layout.
 import type { JSX } from "preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
-export const ZOOM_MIN = 0.5;
-export const ZOOM_MAX = 3;
+export const ZOOM_MAX = 4;
 const STEP = 1.25;
 
-/** Zoom is the zoom, or null for Fit. */
-export type Zoom = number | null;
-type SetZoom = (f: (z: Zoom) => Zoom) => void;
-interface Box {
-  current: HTMLElement | null;
+/** View is the scale k and the move (x, y), in pixels of the box. */
+export interface View {
+  k: number;
+  x: number;
+  y: number;
 }
 
-/** clampZoom keeps a zoom between ZOOM_MIN and ZOOM_MAX, at two decimals. */
-export function clampZoom(z: number): number {
-  return Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) * 100) / 100;
+export const FIT: View = { k: 1, x: 0, y: 0 };
+
+/** clampView keeps the zoom between Fit and ZOOM_MAX, and the drawing over all of the box (w × h px). */
+export function clampView(v: View, w: number, h: number): View {
+  const k = Math.round(Math.min(ZOOM_MAX, Math.max(1, v.k)) * 100) / 100;
+  const keep = (n: number, low: number): number => Math.min(0, Math.max(low, n)) + 0;
+  return { k, x: keep(v.x, w * (1 - k)), y: keep(v.y, h * (1 - k)) };
 }
 
-/** zoomBy multiplies the zoom by f. From Fit it starts at the size that shows. */
-export function zoomBy(z: Zoom, f: number, box: HTMLElement | null, width: number): number {
-  const svg = box?.querySelector("svg");
-  const now = z ?? (svg ? svg.getBoundingClientRect().width / width : 1);
-  return clampZoom(now * f);
+/** zoomAt multiplies the zoom by f; the point p of the box (size: w × h px) stays in its place. */
+export function zoomAt(v: View, f: number, p: [number, number], size: [number, number]): View {
+  const k = v.k * f;
+  const [px, py] = p;
+  return clampView({ k, x: px - ((px - v.x) / v.k) * k, y: py - ((py - v.y) / v.k) * k }, ...size);
 }
 
-/** useWheelZoom zooms the drawing in box on Ctrl/⌘ + wheel. */
-export function useWheelZoom(box: Box, setZoom: SetZoom, width: number): void {
-  // The box can show after the first render (when the data comes), so the
-  // listener goes on again after each render.
-  useEffect(() => {
-    const el = box.current;
-    const onWheel = (e: WheelEvent): void => {
-      if (!e.ctrlKey && !e.metaKey) {
+interface Gesture {
+  start: View;
+  points: [number, number][];
+}
+
+function centre(p: [number, number][]): [number, number] {
+  const n = Math.max(1, p.length);
+  return [p.reduce((s, q) => s + q[0], 0) / n, p.reduce((s, q) => s + q[1], 0) / n];
+}
+
+function spread(p: [number, number][]): number {
+  const [a, b] = p;
+  return a && b ? Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])) : 1;
+}
+
+/** moved is the view of a gesture: one pointer moves the drawing, two also zoom it. */
+export function moved(g: Gesture, now: [number, number][], w: number, h: number): View {
+  const [sx, sy] = centre(g.points);
+  const [cx, cy] = centre(now);
+  const f = now.length > 1 && g.points.length > 1 ? spread(now) / spread(g.points) : 1;
+  const z = zoomAt(g.start, f, [sx, sy], [w, h]);
+  return clampView({ ...z, x: z.x + cx - sx, y: z.y + cy - sy }, w, h);
+}
+
+export interface Viewport {
+  view: View;
+  /** smooth is true while a button zoom animates. */
+  smooth: boolean;
+  zoomBy: (f: number) => void;
+  fit: () => void;
+}
+
+function sizeOf(el: HTMLElement): [number, number] {
+  const r = el.getBoundingClientRect();
+  return [r.width || 1, r.height || 1];
+}
+
+function pointIn(el: HTMLElement, e: PointerEvent | WheelEvent): [number, number] {
+  const r = el.getBoundingClientRect();
+  return [e.clientX - r.left, e.clientY - r.top];
+}
+
+// skip is true for a press that is for something in the drawing: the drag
+// of a box with a mouse or pen, or a box that follows the finger.
+function skip(e: PointerEvent, frame: HTMLElement): boolean {
+  if (frame.querySelector(".dragging")) {
+    return true;
+  }
+  return (
+    e.pointerType !== "touch" && e.target instanceof Element && !!e.target.closest(".map-node")
+  );
+}
+
+type SetView = (f: (v: View) => View) => void;
+
+// listen adds the wheel and pointer listeners to the frame. view() gives
+// the view now. It returns the function that removes them.
+function listen(
+  el: HTMLElement,
+  view: () => View,
+  setView: SetView,
+  setSmooth: (s: boolean) => void,
+): () => void {
+  const points = new Map<number, [number, number]>();
+  let gesture: Gesture | null = null;
+  const restart = (): void => {
+    const p = [...points.values()];
+    const v = view();
+    gesture = p.length && (v.k > 1 || p.length > 1) ? { start: v, points: p } : null;
+  };
+  const on: Record<string, (e: Event) => void> = {
+    wheel: (e) => {
+      const w = e as WheelEvent;
+      if (!w.ctrlKey && !w.metaKey) {
         return;
       }
-      e.preventDefault();
-      setZoom((z) => zoomBy(z, Math.exp(-e.deltaY / 300), el, width));
-    };
-    el?.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      el?.removeEventListener("wheel", onWheel);
-    };
+      w.preventDefault();
+      setSmooth(false);
+      const p = pointIn(el, w);
+      setView((v) => zoomAt(v, Math.exp(-w.deltaY / 300), p, sizeOf(el)));
+    },
+    pointerdown: (e) => {
+      const p = e as PointerEvent;
+      if (skip(p, el)) {
+        return;
+      }
+      points.set(p.pointerId, pointIn(el, p));
+      restart();
+      if (gesture) {
+        setSmooth(false);
+        el.setPointerCapture(p.pointerId);
+      }
+    },
+    pointermove: (e) => {
+      const p = e as PointerEvent;
+      if (!gesture || !points.has(p.pointerId)) {
+        return;
+      }
+      if (el.querySelector(".dragging")) {
+        gesture = null;
+        return;
+      }
+      points.set(p.pointerId, pointIn(el, p));
+      const g = gesture;
+      setView(() => moved(g, [...points.values()], ...sizeOf(el)));
+    },
+  };
+  const up = (e: Event): void => {
+    if (points.delete((e as PointerEvent).pointerId)) {
+      restart();
+    }
+  };
+  on.pointerup = up;
+  on.pointercancel = up;
+  for (const [k, f] of Object.entries(on)) {
+    el.addEventListener(k, f, { passive: false });
+  }
+  return () => {
+    for (const [k, f] of Object.entries(on)) {
+      el.removeEventListener(k, f);
+    }
+  };
+}
+
+/**
+ * useViewport keeps the view of the drawing in the frame, and handles the
+ * wheel and the pointers on it. It gives the ref of the frame and the view.
+ */
+export function useViewport(): [(el: HTMLDivElement | null) => void, Viewport] {
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
+  const [view, setView] = useState<View>(FIT);
+  const [smooth, setSmooth] = useState(false);
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
   });
+  useEffect(
+    () => (frame ? listen(frame, () => viewRef.current, setView, setSmooth) : undefined),
+    [frame],
+  );
+  const size = (): [number, number] => (frame ? sizeOf(frame) : [1, 1]);
+  return [
+    setFrame,
+    {
+      view,
+      smooth,
+      zoomBy: (f) => {
+        setSmooth(true);
+        const [w, h] = size();
+        setView((v) => zoomAt(v, f, [w / 2, h / 2], [w, h]));
+      },
+      fit: () => {
+        setSmooth(true);
+        setView(FIT);
+      },
+    },
+  ];
+}
+
+/** stageStyle is the transform of the drawing for a view. */
+export function stageStyle(v: View): string {
+  return `transform: translate(${String(v.x)}px, ${String(v.y)}px) scale(${String(v.k)})`;
 }
 
 /** ZoomBar is the − and + buttons (with the size, when zoomed), and Fit. */
-export function ZoomBar(props: {
-  zoom: Zoom;
-  setZoom: SetZoom;
-  box: Box;
-  width: number;
-  label: string;
-}): JSX.Element {
-  const { zoom: z, setZoom, box, width } = props;
-  const by = (f: number): void => {
-    setZoom((cur) => zoomBy(cur, f, box.current, width));
-  };
+export function ZoomBar(props: { vp: Viewport; label: string }): JSX.Element {
+  const { vp } = props;
+  const { k } = vp.view;
   return (
     <div class="zoom-bar" role="group" aria-label={`Zoom of the ${props.label}`}>
       <button
@@ -68,16 +208,16 @@ export function ZoomBar(props: {
         class="icon-btn"
         aria-label="Zoom out"
         title="Zoom out (Ctrl or ⌘ + wheel)"
-        disabled={z !== null && z <= ZOOM_MIN}
+        disabled={k <= 1}
         onClick={() => {
-          by(1 / STEP);
+          vp.zoomBy(1 / STEP);
         }}
       >
         −
       </button>
-      {z !== null && (
+      {k > 1 && (
         <span class="zoom-size" aria-live="polite">
-          {`${String(Math.round(z * 100))}%`}
+          {`${String(Math.round(k * 100))}%`}
         </span>
       )}
       <button
@@ -85,9 +225,9 @@ export function ZoomBar(props: {
         class="icon-btn"
         aria-label="Zoom in"
         title="Zoom in (Ctrl or ⌘ + wheel)"
-        disabled={z !== null && z >= ZOOM_MAX}
+        disabled={k >= ZOOM_MAX}
         onClick={() => {
-          by(STEP);
+          vp.zoomBy(STEP);
         }}
       >
         +
@@ -96,10 +236,8 @@ export function ZoomBar(props: {
         type="button"
         class="icon-btn"
         title="Show all of the map"
-        disabled={z === null}
-        onClick={() => {
-          setZoom(() => null);
-        }}
+        disabled={k <= 1}
+        onClick={vp.fit}
       >
         Fit
       </button>

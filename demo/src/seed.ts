@@ -69,7 +69,11 @@ const traces = {
         kind: 2,
         start: 0,
         end: 182,
-        attrs: [str("http.request.method", "POST"), str("http.route", "/api/checkout"), int("http.response.status_code", 200)],
+        attrs: [
+          str("http.request.method", "POST"),
+          str("http.route", "/api/checkout"),
+          int("http.response.status_code", 200),
+        ],
       }),
       span({
         id: "eee19b7ec3c1b175",
@@ -114,7 +118,11 @@ const traces = {
         kind: 2,
         start: 50,
         end: 160,
-        attrs: [str("rpc.system", "grpc"), str("rpc.service", "PaymentService"), str("app.payment.provider", "demo-pay")],
+        attrs: [
+          str("rpc.system", "grpc"),
+          str("rpc.service", "PaymentService"),
+          str("app.payment.provider", "demo-pay"),
+        ],
       }),
       span({
         id: "bbb19b7ec3c1b201",
@@ -138,7 +146,9 @@ const traces = {
   ],
 };
 
-function log(service: string, severity: [number, string], body: string, spanId: string, at: number) {
+// log is one log record. A log of a span (spanId) has the trace id of the
+// demo trace; a log with no span has no trace id.
+function log(service: string, severity: [number, string], body: string, at: number, spanId?: string) {
   return {
     resource: resource(service, "1.0.0"),
     scopeLogs: [
@@ -150,8 +160,7 @@ function log(service: string, severity: [number, string], body: string, spanId: 
             severityNumber: severity[0],
             severityText: severity[1],
             body: { stringValue: body },
-            traceId: TRACE,
-            spanId,
+            ...(spanId ? { traceId: TRACE, spanId } : {}),
             attributes: [str("code.function.name", "handle")],
           },
         ],
@@ -160,17 +169,32 @@ function log(service: string, severity: [number, string], body: string, spanId: 
   };
 }
 
-// The logs also show three detectors of Insights: the same log record two
-// times (Duplicates), a log of a batch job more than 5 minutes late (Clock
-// skew, max_delay of demo/config.yaml) and a made-up test card number (PII).
+// The logs of the demo trace: each one in the service and the time of its span.
+const traceLogs = {
+  resourceLogs: [
+    log("frontend", [9, "INFO"], "checkout started", 1, "eee19b7ec3c1b174"),
+    log("checkout", [9, "INFO"], '{"msg":"order 4711 saved","order_id":4711}', 40, "aaa19b7ec3c1b101"),
+    log("payment", [13, "WARN"], "retrying charge, attempt 2", 100, "bbb19b7ec3c1b201"),
+    log(
+      "payment",
+      [17, "ERROR"],
+      "charge failed for card 4111 1111 1111 1111: upstream returned 502",
+      150,
+      "bbb19b7ec3c1b201",
+    ),
+  ],
+};
+
+// The logs with no trace. They show three detectors of Insights: the same
+// log record two times (Duplicates), a log of a batch job more than 5
+// minutes late (Clock skew, max_delay of demo/config.yaml) and a made-up
+// test card number (PII, in traceLogs).
 const logs = {
   resourceLogs: [
-    log("frontend", [9, "INFO"], "checkout started", "eee19b7ec3c1b174", 1),
-    log("frontend", [9, "INFO"], "checkout started", "eee19b7ec3c1b174", 1),
-    log("batch-importer", [9, "INFO"], "nightly import finished: 1200 rows", "eee19b7ec3c1b174", -400_000),
-    log("checkout", [9, "INFO"], '{"msg":"order 4711 saved","order_id":4711}', "aaa19b7ec3c1b101", 40),
-    log("payment", [13, "WARN"], "retrying charge, attempt 2", "bbb19b7ec3c1b201", 100),
-    log("payment", [17, "ERROR"], "charge failed for card 4111 1111 1111 1111: upstream returned 502", "bbb19b7ec3c1b201", 150),
+    log("frontend", [9, "INFO"], "product cache refreshed: 320 items", 1),
+    log("frontend", [9, "INFO"], "product cache refreshed: 320 items", 1),
+    log("batch-importer", [9, "INFO"], "nightly import finished: 1200 rows", -400_000),
+    log("batch-importer", [17, "ERROR"], "import of feed 'suppliers' failed: timeout after 30 s", -399_000),
   ],
 };
 
@@ -211,8 +235,18 @@ const metrics = {
                 aggregationTemporality: 2,
                 isMonotonic: true,
                 dataPoints: [
-                  { startTimeUnixNano: ms(-60_000), timeUnixNano: ms(0), asInt: "4711", attributes: [str("app.user.tier", "gold")] },
-                  { startTimeUnixNano: ms(-60_000), timeUnixNano: ms(0), asInt: "815", attributes: [str("app.user.tier", "free")] },
+                  {
+                    startTimeUnixNano: ms(-60_000),
+                    timeUnixNano: ms(0),
+                    asInt: "4711",
+                    attributes: [str("app.user.tier", "gold")],
+                  },
+                  {
+                    startTimeUnixNano: ms(-60_000),
+                    timeUnixNano: ms(0),
+                    asInt: "815",
+                    attributes: [str("app.user.tier", "free")],
+                  },
                 ],
               },
             },
@@ -260,7 +294,10 @@ const fn = (name: number, file: number) => ({ nameStrindex: name, filenameStrind
 const FUNCTIONS = [{}, fn(3, 11), fn(4, 12), fn(5, 13), fn(6, 14), fn(7, 15), fn(8, 16), fn(9, 17), fn(10, 18)];
 
 // Location i is line 10*i of function i.
-const LOCATIONS = [{}, ...FUNCTIONS.slice(1).map((_, i) => ({ lines: [{ functionIndex: i + 1, line: String(10 * (i + 1)) }] }))];
+const LOCATIONS = [
+  {},
+  ...FUNCTIONS.slice(1).map((_, i) => ({ lines: [{ functionIndex: i + 1, line: String(10 * (i + 1)) }] })),
+];
 
 // The stacks, leaf first.
 const STACKS = [
@@ -344,6 +381,9 @@ export interface LoadSpec {
 /** The seconds between two runs of a signal. */
 export const WAVE_STEP_S = 2;
 
+/** The second of a step when the linked trace and logs go out, after the wave runs stop. */
+export const LINKED_AT_S = WAVE_STEP_S - 0.4;
+
 // The waves repeat each LOOP_S seconds: the demo plays its frames in a loop
 // of the same length (30 frames of 2 s).
 const LOOP_S = 60;
@@ -355,8 +395,9 @@ function load(signal: LoadSpec["signal"], body: object, rate: number): LoadSpec 
     route: "proxy",
     capture: true,
     rate,
-    // A little shorter than a step, so a run stops before the next starts.
-    duration_s: WAVE_STEP_S - 0.2,
+    // Shorter than a step: a run stops before the linked runs start
+    // (LINKED_AT_S), as the proxy runs at most 4 loads at a time.
+    duration_s: WAVE_STEP_S - 0.5,
     workers: 1,
     edits: { new_ids: true, shift_to_now: true },
   };
@@ -382,7 +423,36 @@ export function waveRate(mean: number, phase: number, step: number): number {
   return Math.max(0.5, Math.round(mean * wave * burst * 10) / 10);
 }
 
-/** The runs to start at a step, one per signal. */
+const hex = (n: number): string =>
+  Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+/**
+ * linked is the demo trace and its logs, with the same new ids and the
+ * times of now (Unix ms), so the Trace and Logs tabs of each show the
+ * other. Each is one request (rate below 1 / duration).
+ */
+export function linked(now: number): LoadSpec[] {
+  const ids = new Map<string, string>();
+  const base = BigInt(now) * 1_000_000n - T0;
+  const fresh = (body: object): string =>
+    JSON.stringify(body)
+      .replace(/"(traceId|spanId|parentSpanId)":"([0-9a-f]+)"/g, (_, k: string, id: string) => {
+        if (!ids.has(id)) {
+          ids.set(id, hex(id.length / 2));
+        }
+        return `"${k}":"${ids.get(id) ?? id}"`;
+      })
+      .replace(/"(\d{19})"/g, (_, t: string) => `"${String(BigInt(t) + base)}"`);
+  const once = (signal: LoadSpec["signal"], body: object): LoadSpec => ({
+    ...load(signal, {}, 0.5),
+    duration_s: 0.2,
+    otlp: fresh(body),
+    edits: { new_ids: false, shift_to_now: false },
+  });
+  return [once("traces", traces), once("logs", traceLogs)];
+}
+
+/** The runs to start at a step, one per signal. linked() comes at LINKED_AT_S of the step. */
 export function waveLoads(step: number): LoadSpec[] {
   return SIGNALS.map(([signal, body, mean, phase]) => load(signal, body, waveRate(mean, phase, step)));
 }

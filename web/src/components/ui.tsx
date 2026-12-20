@@ -251,6 +251,8 @@ export function CopyButton({ text }: { text: string }): JSX.Element {
   const [copied, setCopied] = useState(false);
   return (
     <button
+      type="button"
+      class="copy-btn"
       onClick={() => {
         void navigator.clipboard.writeText(text).then(() => {
           setCopied(true);

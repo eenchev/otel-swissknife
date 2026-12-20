@@ -1,10 +1,10 @@
 // The live map of the data flows: services → senders → receivers →
 // destinations.
 import type { JSX } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 
 import { ErrorBanner, HeadAction, Loading, scrollRegion } from "../components/ui";
-import { useWheelZoom, type Zoom, ZoomBar } from "../components/zoom";
+import { stageStyle, useViewport, ZoomBar } from "../components/zoom";
 import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { useAttempt, usePoll } from "../lib/hooks";
@@ -178,10 +178,8 @@ export function Graph(props: {
   maxRows?: number;
   selected?: string;
   onSelect?: (id: string) => void;
-  /** zoom is the size: 1 shows one SVG unit as one pixel. Without it the CSS sets the size. */
-  zoom?: number | null;
 }): JSX.Element {
-  const { g, maxRows = Infinity, selected, zoom } = props;
+  const { g, maxRows = Infinity, selected } = props;
   const { cols, tall, more, rows } = layout(g, maxRows);
   const home = positions(cols, tall, () => [0, 0]);
   const drag = useDrag((id, off) => keepIn(home.get(id), off, y(rows), [NODE_W, NODE_H]));
@@ -200,10 +198,10 @@ export function Graph(props: {
     <svg
       ref={svg}
       viewBox={`0 0 1000 ${String(y(rows))}`}
-      width={zoom ? String(1000 * zoom) : "100%"}
+      width="100%"
       role="img"
       aria-label="Pipeline map"
-      class={"map-svg" + (zoom ? "" : " fit") + (drag.active ? " dragging" : "")}
+      class={"map-svg" + (drag.active ? " dragging" : "")}
       onPointerMove={drag.move}
       onPointerUp={drag.end}
       onPointerCancel={drag.end}
@@ -319,20 +317,21 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
 function MapBody({ shown }: { shown: MapReport }): JSX.Element {
   const [selected, setSelected] = useState<string | undefined>();
   const [all, setAll] = useState(false);
-  const [zoom, setZoom] = useState<Zoom>(null);
-  const box = useRef<HTMLDivElement>(null);
-  useWheelZoom(box, setZoom, 1000);
+  const [frame, vp] = useViewport();
   return (
     <>
-      <div class="map-scroll" ref={box} {...scrollRegion("Data flow map")}>
-        <Graph
-          g={buildGraph(shown)}
-          selected={selected}
-          zoom={zoom}
-          onSelect={(id) => {
-            setSelected(id === selected ? undefined : id);
-          }}
-        />
+      <div class="map-scroll" {...scrollRegion("Data flow map")}>
+        <div class={"map-frame" + (vp.view.k > 1 ? " zoomed" : "")} ref={frame}>
+          <div class={"map-stage" + (vp.smooth ? " smooth" : "")} style={stageStyle(vp.view)}>
+            <Graph
+              g={buildGraph(shown)}
+              selected={selected}
+              onSelect={(id) => {
+                setSelected(id === selected ? undefined : id);
+              }}
+            />
+          </div>
+        </div>
       </div>
       <div class="map-foot">
         <FlowsHead
@@ -341,7 +340,7 @@ function MapBody({ shown }: { shown: MapReport }): JSX.Element {
             setSelected(undefined);
           }}
         />
-        <ZoomBar zoom={zoom} setZoom={setZoom} box={box} width={1000} label="Data flow map" />
+        <ZoomBar vp={vp} label="Data flow map" />
       </div>
       <TopFlows
         rep={shown}
