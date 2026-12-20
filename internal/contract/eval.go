@@ -2,6 +2,7 @@ package contract
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"hash/maphash"
 	"maps"
@@ -10,10 +11,13 @@ import (
 	"strconv"
 	"strings"
 
+	"google.golang.org/protobuf/proto"
+
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/semconv"
 )
 
 // Rule status values.
@@ -36,6 +40,8 @@ type Item struct {
 	Seq uint64
 	// Source names the file or capture of the item.
 	Source string
+	// req is the export request of the item, for `contract fixture`.
+	req proto.Message
 }
 
 // Violation is one problem of one item, or of a cardinality limit.
@@ -62,10 +68,14 @@ type RuleResult struct {
 	Checked    int `json:"checked"`
 	Failed     int `json:"failed"`
 	Violations int `json:"violations"`
+	// Known counts the violations that the baseline has. They do not fail
+	// the rule.
+	Known int `json:"known,omitempty"`
 	// Problems are the distinct problems (check and field), each with its
 	// first violation as the example and a count.
 	Problems []Problem `json:"problems"`
 	index    map[string]int
+	known    map[string]bool
 }
 
 // Problem is one distinct problem of a rule: the first violation, and
@@ -84,6 +94,8 @@ type Result struct {
 	Errors   int          `json:"errors"`   // failed error rules
 	Warnings int          `json:"warnings"` // failed warning rules
 	Rules    []RuleResult `json:"rules"`
+	// File is the contract file, for the SARIF locations.
+	File string `json:"-"`
 }
 
 type getter = func(*model.View) []string
@@ -105,6 +117,8 @@ type compiled struct {
 	checks []check
 	allow  map[string][]string // attribute group -> patterns
 	limits []limit
+	// regOpts are the options of the registry check.
+	regOpts semconv.Options
 }
 
 func compile(r *Rule) (*compiled, error) {
@@ -130,7 +144,42 @@ func compile(r *Rule) (*compiled, error) {
 		}
 		c.limits = append(c.limits, cl)
 	}
+	if r.Registry != nil {
+		opts, err := registryOptions(r)
+		if err != nil {
+			return nil, err
+		}
+		c.regOpts = opts
+	}
 	return c, nil
+}
+
+// registryOptions are the options of the registry check of a rule.
+func registryOptions(r *Rule) (semconv.Options, error) {
+	rr := r.Registry
+	o := semconv.Options{Strict: rr.Strict, Recommended: rr.Recommended}
+	if rr.Span == "" {
+		return o, nil
+	}
+	if r.Signal != model.Traces {
+		return o, errors.New("registry: span applies only to a traces rule")
+	}
+	if o.Span = r.reg.Span(rr.Span); o.Span == nil {
+		return o, fmt.Errorf("registry: the registry has no span %q%s", rr.Span, spanHint(r.reg))
+	}
+	return o, nil
+}
+
+// spanHint names some span definitions of the registry.
+func spanHint(reg *semconv.Registry) string {
+	ids := reg.SpanIDs()
+	if len(ids) == 0 {
+		return "; it has no span definitions"
+	}
+	if len(ids) > 5 {
+		ids = append(ids[:5], "...")
+	}
+	return "; it has " + strings.Join(ids, ", ")
 }
 
 func (c *compiled) addFieldChecks() error {
@@ -221,6 +270,12 @@ func seriesKey(v *model.View) []string {
 // Check runs the contract on the items. Items of other signals than a
 // rule's are not checked by that rule.
 func Check(c *Contract, items []Item) (Result, error) {
+	return CheckWith(c, items, nil)
+}
+
+// CheckWith is Check with a baseline: the problems that the baseline has
+// are counted as known and do not fail a rule. The baseline can be nil.
+func CheckWith(c *Contract, items []Item, b *Baseline) (Result, error) {
 	res := Result{Contract: c.Name, Passed: true, Items: len(items), Rules: make([]RuleResult, 0, len(c.Rules))}
 	seen := map[model.Signal]bool{}
 	for _, it := range items {
@@ -231,7 +286,7 @@ func Check(c *Contract, items []Item) (Result, error) {
 		if err != nil {
 			return Result{}, fmt.Errorf("rule %q: %w", c.Rules[i].Name, err)
 		}
-		rr := cr.run(items, seen[cr.rule.Signal])
+		rr := cr.run(items, seen[cr.rule.Signal], b.forRule(c.Name, cr.rule.Name))
 		if rr.Status == StatusFail {
 			if rr.Severity == SevError {
 				res.Errors++
@@ -245,11 +300,11 @@ func Check(c *Contract, items []Item) (Result, error) {
 	return res, nil
 }
 
-func (c *compiled) run(items []Item, present bool) RuleResult {
+func (c *compiled) run(items []Item, present bool, known map[string]bool) RuleResult {
 	r := c.rule
 	rr := RuleResult{
 		Name: r.Name, Description: r.Description, Signal: r.Signal, Severity: r.Severity,
-		Problems: []Problem{}, index: map[string]int{},
+		Problems: []Problem{}, index: map[string]int{}, known: known,
 	}
 	groups := make([]map[string]map[string]struct{}, len(c.limits))
 	for i := range groups {
@@ -260,11 +315,9 @@ func (c *compiled) run(items []Item, present bool) RuleResult {
 			continue
 		}
 		rr.Checked++
-		vs := c.checkItem(it)
-		if len(vs) > 0 {
+		if rr.add(c.checkItem(it)...) > 0 {
 			rr.Failed++
 		}
-		rr.add(vs...)
 		for i, l := range c.limits {
 			l.count(groups[i], it.View)
 		}
@@ -288,13 +341,17 @@ func (c *compiled) run(items []Item, present bool) RuleResult {
 	return rr
 }
 
-func (rr *RuleResult) add(vs ...Violation) {
-	rr.Violations += len(vs)
+// add adds the violations that the baseline does not have, and gives
+// their count.
+func (rr *RuleResult) add(vs ...Violation) int {
+	n := 0
 	for _, v := range vs {
-		key := v.Check + "\x00" + v.Field
-		if v.Check == "cardinality" {
-			key += "\x00" + v.Item
+		key := problemKey(v)
+		if rr.known[key] {
+			rr.Known++
+			continue
 		}
+		n++
 		if i, ok := rr.index[key]; ok {
 			rr.Problems[i].Count++
 		} else if len(rr.Problems) < maxProblems {
@@ -302,6 +359,18 @@ func (rr *RuleResult) add(vs ...Violation) {
 			rr.Problems = append(rr.Problems, Problem{Violation: v, Count: 1})
 		}
 	}
+	rr.Violations += n
+	return n
+}
+
+// problemKey is the key of a problem: the check and the field, and the
+// item for a cardinality check.
+func problemKey(v Violation) string {
+	key := v.Check + "\x00" + v.Field
+	if v.Check == "cardinality" {
+		key += "\x00" + v.Item
+	}
+	return key
 }
 
 func (c *compiled) checkItem(it Item) []Violation {
@@ -313,7 +382,7 @@ func (c *compiled) checkItem(it Item) []Violation {
 		}
 	}
 	if reg := c.rule.reg; reg != nil {
-		reg.Check(v, c.rule.Registry.Strict, func(check, field, detail string) {
+		reg.Check(v, c.regOpts, func(check, field, detail string) {
 			out = append(out, violation(it, check, field, detail))
 		})
 	}

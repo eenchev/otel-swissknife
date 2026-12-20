@@ -21,6 +21,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Profiles](profiles.md) | the development OTLP profiles signal: receive, forward, filter by function, the function table |
 | [Checks](checks.md) | schema and semantic-convention checks on the live data |
 | [Telemetry contracts](contracts.md) | user-written rules for telemetry, checked in CI or on a capture |
+| [Contracts in CI](contracts-ci.md) | `contract run` and `contract check`, output formats, baseline, GitHub Action |
 | [Compare destinations](compare-destinations.md) | the same items sent to several backends, with their answers compared |
 | [Sampling](sampling.md) | opt-in head and tail sampling of the forwarded traces |
 | [Tail-sampling policies](tail-sampling.md) | Collector tail_sampling policies run on captured traces |

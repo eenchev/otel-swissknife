@@ -8,6 +8,7 @@ package contract
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -37,8 +38,14 @@ var valueTypes = []string{"string", "int", "double", "bool", "array", "map", "by
 type Contract struct {
 	Version int    `json:"version" yaml:"version"`
 	Name    string `json:"name" yaml:"name"`
-	Rules   []Rule `json:"rules" yaml:"rules"`
+	// Include lists contract files, relative to this file, whose rules
+	// come first: shared rule packs. Only a contract file can include.
+	Include []string `json:"include,omitempty" yaml:"include,omitempty"`
+	Rules   []Rule   `json:"rules" yaml:"rules"`
 }
+
+// maxInclude is the most levels of include.
+const maxInclude = 8
 
 // Rule is one check on the items of one signal.
 type Rule struct {
@@ -88,6 +95,14 @@ type RegistryRule struct {
 	// Strict also reports attributes that are not in the registry and
 	// enum values that are not members.
 	Strict bool `json:"strict,omitempty" yaml:"strict,omitempty"`
+	// Recommended also reports missing recommended attributes of the
+	// metrics, events and span of the registry.
+	Recommended bool `json:"recommended,omitempty" yaml:"recommended,omitempty"`
+	// Span checks the spans of the rule against a span definition of the
+	// registry, such as http.client (definition/2 type) or
+	// span.http.client.request (groups: id): the span kind and the
+	// required attributes. Use when to select the spans.
+	Span string `json:"span,omitempty" yaml:"span,omitempty"`
 }
 
 // Options tell where registries come from.
@@ -97,6 +112,8 @@ type Options struct {
 	Dir string
 	// Registry is used by registry rules without a path.
 	Registry *semconv.Registry
+
+	depth int // of include
 }
 
 // Limit is the most distinct values that a field can have. Field
@@ -129,10 +146,44 @@ func ParseWith(data []byte, o Options) (*Contract, error) {
 	if err := c.load(o); err != nil {
 		return nil, err
 	}
+	if err := c.include(o); err != nil {
+		return nil, err
+	}
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
 	return &c, nil
+}
+
+// include puts the rules of the included files before the own rules.
+func (c *Contract) include(o Options) error {
+	if len(c.Include) == 0 {
+		return nil
+	}
+	if o.Dir == "" {
+		return errors.New("include: not allowed here; only a contract file can include other files")
+	}
+	if o.depth >= maxInclude {
+		return fmt.Errorf("include: more than %d levels; do two files include each other?", maxInclude)
+	}
+	var rules []Rule
+	for _, p := range c.Include {
+		full := p
+		if !filepath.IsAbs(p) {
+			full = filepath.Join(o.Dir, p)
+		}
+		data, err := os.ReadFile(full)
+		if err != nil {
+			return fmt.Errorf("include: %w", err)
+		}
+		sub, err := ParseWith(data, Options{Dir: filepath.Dir(full), Registry: o.Registry, depth: o.depth + 1})
+		if err != nil {
+			return fmt.Errorf("include %s: %w", p, err)
+		}
+		rules = append(rules, sub.Rules...)
+	}
+	c.Rules = append(rules, c.Rules...)
+	return nil
 }
 
 // load loads the registry of each registry rule. Rules with the same

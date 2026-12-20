@@ -383,6 +383,9 @@
                 "type": "null"
               }
             ]
+          },
+          "validate": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -453,10 +456,14 @@
             "items": {
               "$ref": "#/components/schemas/api.lintDistribution"
             }
+          },
+          "validate": {
+            "type": "boolean"
           }
         },
         "required": [
-          "distributions"
+          "distributions",
+          "validate"
         ],
         "additionalProperties": false
       },
@@ -3888,6 +3895,9 @@
           "violations": {
             "type": "integer"
           },
+          "known": {
+            "type": "integer"
+          },
           "problems": {
             "type": [
               "null",
@@ -5678,6 +5688,9 @@
           },
           "events": {
             "type": "integer"
+          },
+          "spans": {
+            "type": "integer"
           }
         },
         "required": [
@@ -5685,7 +5698,8 @@
           "attributes",
           "templates",
           "metrics",
-          "events"
+          "events",
+          "spans"
         ],
         "additionalProperties": false
       },

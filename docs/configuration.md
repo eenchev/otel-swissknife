@@ -6,7 +6,7 @@ The proxy uses one YAML file (`--config`). The proxy refuses unknown keys. It ex
 
 The [OpAMP server](opamp.md) (`opamp`) is off by default. `--opamp-listen` sets its listen address. Set the other OpAMP settings in the file.
 
-Flags set the usual settings: `--grpc-listen`, `--http-listen`, `--arrow-listen`, `--ui-listen`, `--response-mode`, `--data-dir`, `--log-level`, `--log-format`, `--metrics-path`, `--opamp-listen`, and `--forward <url>`, which you can use more than one time. A flag is stronger than the file. `--version` shows the version.
+Flags set the usual settings: `--grpc-listen`, `--http-listen`, `--arrow-listen`, `--ui-listen`, `--response-mode`, `--data-dir`, `--log-level`, `--log-format`, `--metrics-path`, `--opamp-listen`, and `--forward <url>`, which you can use more than one time. `--otelcol-validate PATH` and `--otelcol-validate-timeout` turn on the `otelcol validate` run of the Collector lint ([Collector config lint](collector-lint.md)). The config file has no key for it. A flag is stronger than the file. `--version` shows the version.
 
 You can define captures in the file, or make them at runtime in the UI or the API. A capture that you make at runtime stays after a restart only when it has `persist: true` and a store is set. See [capture storage](storage.md).
 

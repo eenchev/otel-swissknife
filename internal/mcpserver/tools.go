@@ -380,9 +380,10 @@ var readTools = []tool{
 	{
 		name: "lint_collector_config", title: "Lint a Collector config", method: http.MethodPost, path: "/lint/collector",
 		desc: "Check an OpenTelemetry Collector config (YAML). Gives errors (the Collector refuses it, or the " +
-			"OTTL does not parse) and warnings (deprecated or removed syntax), each with a line and a column. " +
+			"OTTL does not parse) and warnings (deprecated or removed syntax), with line and column. " +
 			"With target, it also checks the config for one Collector release: components that the release " +
-			"does not have, their stability, and options that the release does not accept.",
+			"does not have, their stability, and options that the release does not accept. Validate adds " +
+			"otelcol validate.",
 		params: []param{
 			{name: "config", typ: tString, in: inBody, required: true, desc: "The Collector config (YAML)."},
 			{
@@ -390,13 +391,19 @@ var readTools = []tool{
 				desc: "The release to check for: {distribution, version}, such as {\"distribution\": " +
 					"\"otelcol-contrib\", \"version\": \"0.167.0\"}. See list_collector_targets.",
 			},
+			{
+				name: "validate", typ: tBool, in: inBody,
+				desc: "Also run otelcol validate of a real Collector binary: it finds unknown keys and bad " +
+					"values of every component. The proxy must run with -otelcol-validate (see " +
+					"list_collector_targets, field validate). Env refs stay text.",
+			},
 		},
 	},
 	{
 		name: "list_collector_targets", title: "List Collector releases", method: http.MethodGet,
 		path: "/lint/collector/targets",
 		desc: "List the Collector distributions and releases (newest first) that lint_collector_config can " +
-			"check a config for.",
+			"check a config for, and whether it can run otelcol validate (validate).",
 	},
 	{
 		name: "lint_ottl", title: "Check OTTL", method: http.MethodPost, path: "/lint/ottl",
@@ -452,7 +459,7 @@ var readTools = []tool{
 		name: "get_contract_registry", title: "Get the contract registry", method: http.MethodGet,
 		path: "/contracts/registry",
 		desc: "Show the Weaver semantic convention registry that registry rules of check_contract use " +
-			"(contracts.registry in the config): its paths and its numbers of attributes, metrics and events.",
+			"(contracts.registry in the config): its paths and its numbers of attributes, metrics, events and spans.",
 	},
 	{
 		name: "test_destination", title: "Test a destination", method: http.MethodPost, path: "/destinations/{name}/test",

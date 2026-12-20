@@ -1,30 +1,35 @@
-# A GitHub Actions job that checks the telemetry of the tests against a
-# contract, and shows the results as test results. See docs/contracts.md.
+# A GitHub Actions job that runs the tests of a service and checks the
+# telemetry that they send against a contract. The results go to the job
+# summary, to the test results (JUnit) and to code scanning (SARIF). See
+# docs/contracts-ci.md.
 name: telemetry contract
 on: [pull_request]
+permissions:
+  contents: read
+  checks: write          # dorny/test-reporter
+  security-events: write # upload-sarif
 jobs:
   contract:
     runs-on: ubuntu-latest
-    services:
-      swissknife:
-        # No destination: the proxy accepts all data and forwards nothing.
-        image: ghcr.io/eenchev/otel-swissknife:latest
-        ports: ["4318:4318", "8080:8080"]
     steps:
       - uses: actions/checkout@v6
-      # Run the tests of the service. They send OTLP to the proxy.
-      - run: make test
-        env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
-      - name: Check the contract
-        run: |
-          docker run --rm --network host -v "$PWD:/work" -w /work \
-            ghcr.io/eenchev/otel-swissknife:latest contract check \
-            -contract telemetry/contract.yaml \
-            -proxy http://localhost:8080 -capture tail-traces -format junit > contract-results.xml
+      # The action sets OTEL_EXPORTER_OTLP_ENDPOINT for "make test" and
+      # checks all telemetry that the tests send. Pin a release tag.
+      - uses: eenchev/otel-swissknife@main
+        with:
+          contract: telemetry/contract.yaml
+          run: make test
+          # Fail only for problems that are not in the committed baseline.
+          baseline: telemetry/baseline.json
+          junit: contract-results.xml
+          sarif: contract.sarif
       - uses: dorny/test-reporter@v2
         if: always()
         with:
           name: telemetry contract
           path: contract-results.xml
           reporter: java-junit
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: contract.sarif

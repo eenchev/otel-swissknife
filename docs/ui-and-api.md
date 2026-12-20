@@ -80,7 +80,7 @@ The REST API is in `/api/v1`, with JSON. The UI uses only this API. `GET /api/v1
 - Transforms and sampling: `GET` and `PUT /processors`, `POST /processors/preview`, `GET` and `PUT /sampling`, `POST /sampling/simulate`
 - Checks and detectors: `GET` and `DELETE /checks/{signal}`, `GET` and `PUT /limits`, `GET` and `DELETE /cardinality`, `GET /cardinality/metric`, `GET` and `DELETE /clockskew`, `PUT /clockskew/settings`, `GET` and `DELETE /map`, `GET` and `DELETE /duplicates`, `PUT /duplicates/settings`, `GET` and `DELETE /pii/{signal}`, `POST /pii/redact`
 - Send tools: `GET /compose/templates`, `GET /compose/template`, `POST /compose/from-capture`, `POST /compose/send`, `GET /compose/results`, `GET` and `POST /replays`, `GET /replays/{id}`, `POST /replays/{id}/stop`, `GET` and `POST /loads`, `GET /loads/{id}`, `POST /loads/{id}/stop`
-- Lint: `POST /lint/collector` (optional `target` release), `GET /lint/collector/targets`, `POST /lint/ottl`
+- Lint: `POST /lint/collector` (optional `target` release and `validate`), `GET /lint/collector/targets`, `POST /lint/ottl`
 - Collector config: `GET /collector-config`
 - OpAMP: `GET /opamp/agents`, `GET /opamp/agents/{id}`, `PUT /opamp/agents/{id}/config`, `POST /opamp/agents/{id}/restart`. See [OpAMP agents](opamp.md).
 - Settings: `GET` and `PUT /settings`, `GET /config`

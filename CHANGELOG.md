@@ -40,6 +40,31 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   `GET /api/v1/requests/{signal}?status=…&limit=N` now gives the newest N records
   with that answer (before, it filtered only the newest N records).
 
+- Collector lint: start the proxy with `--otelcol-validate PATH` of a real
+  Collector binary, and `POST /api/v1/lint/collector` with
+  `"validate": true` (MCP `lint_collector_config` `validate`) also runs
+  `otelcol validate`. It finds unknown keys and bad values in all
+  components, at their lines. Env refs stay text and the Collector gets an
+  empty environment. See docs/collector-lint.md.
+- Contracts in CI: `otel-swissknife contract run -contract c.yaml -- make
+  test` starts an OTLP receiver (HTTP or gRPC), points
+  `OTEL_EXPORTER_OTLP_ENDPOINT` of the command to it, and checks all
+  telemetry that the command sends. New output formats `markdown` and
+  `sarif` (GitHub code scanning), `-report FORMAT:FILE` to write more
+  formats in one run, and `-baseline FILE` to fail only for new problems.
+  The repository is now a GitHub Action (`uses: eenchev/otel-swissknife`)
+  that writes the result to the job summary. See docs/contracts-ci.md.
+- Contracts and Weaver registries: a `registry` rule can now check spans
+  against a span definition (`span: http.client.request`): the kind and
+  the required attributes. `recommended: true` also reports missing
+  recommended attributes. The registry loader reads span groups, span
+  types and span refinements, and the local dependencies of
+  `manifest.yaml` (or `registry_manifest.yaml`) with their `imports`.
+- Contracts: `include:` adds the rules of shared rule packs (contract
+  files only). `contract check` now reads OTLP protobuf files, also
+  length-prefixed and zstd files of the Collector file exporter (set
+  `-signal` or put the signal in the file name). New `contract fixture`
+  writes files or a capture as an OTLP/JSON fixture, with `-redact`.
 - Pipeline simulation: a load balancer with `loadbalance.dns` now shows
   its split. The simulation uses the backends that the live load balancer
   has resolved, and the draft can give other answers in the new `resolve`

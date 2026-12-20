@@ -15,6 +15,8 @@ func TestRegistryExample(t *testing.T) {
 		"FAIL  metrics follow the registry", "type attributes.checkout.items: has type string, want int",
 		`unit metric.unit: is "1", want "{order}"`, `enum attributes.checkout.payment.method: "crypto"`,
 		"PASS  spans follow the registry",
+		"FAIL  server spans follow the checkout.server span (traces, warning)",
+		"recommended attributes.checkout.items: is recommended by span checkout.server",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in\n%s%s", want, out, errs)
@@ -54,6 +56,15 @@ func TestRegistryOptions(t *testing.T) {
 	}
 	if _, err := ParseWith([]byte(`rules: [{signal: traces, registry: {path: /nope}}]`), Options{Dir: "."}); err == nil {
 		t.Error("missing registry: no error")
+	}
+	for src, want := range map[string]string{
+		`rules: [{signal: traces, registry: {path: ../../examples/contracts/registry, span: nope}}]`:          "has checkout.server",
+		`rules: [{signal: logs, registry: {path: ../../examples/contracts/registry, span: checkout.server}}]`: "traces rule",
+		`rules: [{signal: traces, registry: {path: ../semconv/testdata/registry, span: x}}]`:                  "no span definitions",
+	} {
+		if _, err := ParseWith([]byte(src), Options{Dir: "."}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", src, err)
+		}
 	}
 	if err := (&Contract{Rules: []Rule{{Signal: "traces", Registry: &RegistryRule{}}}}).Validate(); err == nil {
 		t.Error("Validate without load: no error")

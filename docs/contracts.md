@@ -30,7 +30,31 @@ rules:
 |---|---|
 | `version` | The version of the file format. Use 1. |
 | `name` | The name of the contract in the results. The default is the file name. |
+| `include` | Optional contract files whose rules come first, such as a shared rule pack. See [Rule packs](#rule-packs). |
 | `rules` | The rules. Each rule checks the items of one signal. |
+
+### Rule packs
+
+A rule pack is a contract file with rules that many services share. A contract adds the rules of a pack with `include`:
+
+```yaml
+version: 1
+name: cart
+include: [packs/http-server.yaml]
+rules:
+  - name: checkout spans exist
+    signal: traces
+    min_items: 1
+```
+
+- A path in `include` is relative to the file that includes it.
+- The rules of the included files come first, in the order of `include`. The own rules come last.
+- An included file can include other files, to a maximum of 8 levels.
+- All rule names must be different, also across files.
+- Registry paths in an included file are relative to that file.
+- Only a contract file can include. The API and the UI refuse `include`, because they do not read files.
+
+[examples/contracts/cart.yaml](../examples/contracts/cart.yaml) includes [examples/contracts/packs/http-server.yaml](../examples/contracts/packs/http-server.yaml).
 
 ### Rule keys
 
@@ -64,9 +88,11 @@ A result shows the number of items that the rule checked, the number of items th
 
 The contract fails when an `error` rule fails.
 
+With a [baseline](contracts-ci.md#baseline), `known` counts the violations that the baseline has. They do not fail the rule.
+
 ## Semantic convention registry
 
-A rule with `registry` checks the items against a [Weaver](https://github.com/open-telemetry/weaver) registry. A registry is a directory of YAML files that define attributes, metrics and events. The OpenTelemetry semantic conventions are such a registry. Your team can also write its own registry.
+A rule with `registry` checks the items against a [Weaver](https://github.com/open-telemetry/weaver) registry. A registry is a directory of YAML files that define attributes, metrics, events and spans. The OpenTelemetry semantic conventions are such a registry. Your team can also write its own registry.
 
 ```yaml
 rules:
@@ -89,7 +115,9 @@ The rule finds these problems:
 | `unknown` | With `strict`, the registry does not define the attribute. |
 | `instrument` | The metric type is not the instrument of the registry metric, for example a gauge for a counter. |
 | `unit` | The metric unit is not the unit of the registry metric. |
-| `require` | The item does not have an attribute that the registry metric or event requires. |
+| `require` | The item does not have an attribute that the registry metric, event or span requires. |
+| `recommended` | With `recommended`, the item does not have an attribute that the registry metric, event or span recommends. |
+| `kind` | With `span`, the span kind is not the kind of the registry span. |
 
 The rule checks the resource, scope and item attributes. It checks metrics by name, log records by `event_name` and span events by name. Use `when` to check only some items. Use `severity: warning` for `strict` while you add the missing definitions.
 
@@ -100,6 +128,41 @@ git clone --depth 1 https://github.com/open-telemetry/semantic-conventions
 ```
 
 Then add `semantic-conventions/model` to `paths`.
+
+| Key of `registry` | Function |
+|---|---|
+| `path`, `paths` | The registry directories or files. |
+| `strict` | Also report attributes that the registry does not define, and values that are not members of a closed enum. |
+| `recommended` | Also report missing attributes with the requirement level `recommended`. The default reports only `required`. |
+| `span` | Check each span of the rule against this span definition of the registry: its kind and its attributes. See [Span definitions](#span-definitions). |
+
+### Span definitions
+
+A registry span is a span group (`type: span`, such as `span.http.client.request`) or a span type of `definition/2` (such as `http.client`). A span name does not tell which definition applies. Thus a rule selects the spans with `when` and names the definition with `span`:
+
+```yaml
+  - name: HTTP client spans
+    signal: traces
+    when:
+      - {field: kind, op: eq, value: client}
+      - {field: attributes.http.request.method, op: exists}
+    registry:
+      paths: [./semantic-conventions/model]
+      span: http.client.request
+      recommended: true
+    severity: warning
+```
+
+The `span.` prefix of a span group is optional. The rule also reads `extends` of span groups and `span_refinements` of `definition/2`. If the registry does not have the span, the contract does not load, and the error names some spans of the registry.
+
+### Dependencies and imports
+
+A registry directory can have a manifest: `manifest.yaml`, or `registry_manifest.yaml` of older Weaver versions. The rule loads each dependency in `dependencies` before the registry. The registry wins when both define the same item. A dependency can have dependencies too, to a maximum of 10 levels.
+
+- `registry_path` of a dependency must be a local directory. It is relative to the manifest, or to the working directory as in Weaver.
+- A remote `registry_path` (an `https://` URL) is not supported. Download the registry, and set `registry_path` to its directory.
+- The attributes and attribute groups of a dependency are always available to references.
+- The metrics, events and spans of a dependency apply only when `imports` names them, as in Weaver. `imports` takes wildcards such as `http.server.*`.
 
 ### Registry of the proxy
 
@@ -112,66 +175,11 @@ contracts:
     - /etc/otel-swissknife/registry
 ```
 
-The proxy loads the registry at start and at a config reload. If the registry cannot load at start, the proxy stops with an error. If it cannot load at a reload, the reload fails and the proxy keeps the old registry. In Kubernetes, mount the registry with `extraVolumes` and `extraVolumeMounts` of the Helm chart. `GET /api/v1/contracts/registry` and the MCP tool `get_contract_registry` show the paths and the number of attributes, metrics and events.
+The proxy loads the registry at start and at a config reload. If the registry cannot load at start, the proxy stops with an error. If it cannot load at a reload, the reload fails and the proxy keeps the old registry. In Kubernetes, mount the registry with `extraVolumes` and `extraVolumeMounts` of the Helm chart. `GET /api/v1/contracts/registry` and the MCP tool `get_contract_registry` show the paths and the number of attributes, metrics, events and spans.
 
 ## Check in CI
 
-The `contract check` command is in the `otel-swissknife` binary and in the Docker image. The command runs standalone: it does not start the proxy, it needs no config file, and it needs no running proxy. It reads only the files that you give. It connects to a proxy only when you set `-proxy`.
-
-```bash
-docker run --rm -v "$PWD:/work" -w /work ghcr.io/eenchev/otel-swissknife:latest \
-  contract check -contract checkout.yaml fixtures/traces.json
-```
-
-```bash
-otel-swissknife contract check -contract checkout.yaml fixtures/*.json
-```
-
-An input is one of these:
-
-- A [capture bundle](bundles.md).
-- An OTLP/JSON file: one export request, or one request on each line. The Collector `file` exporter writes this format.
-- `-` reads the input from stdin.
-
-| Flag | Function |
-|---|---|
-| `-contract FILE` | The contract file. Use the flag again for more contracts. |
-| `-format` | `text` (the default), `json` or `junit`. CI systems show JUnit XML as test results. |
-| `-strict` | Fail also when a `warning` rule fails. |
-| `-proxy URL`, `-capture ID` | Also check a capture of a running proxy, for example `-proxy http://localhost:8080 -capture tail-traces`. |
-| `-timeout` | The time limit of the download from the proxy. The default is 30 s. |
-
-### Connect to a protected proxy
-
-The flags in this section apply only with `-proxy`. Without `-proxy`, the command does not connect to a network and refuses these flags.
-
-| Flag | Function |
-|---|---|
-| `-username` | The user for [basic auth](ui-auth.md). Put the password in the `OTEL_SWISSKNIFE_PASSWORD` variable, or use `-password-file`. |
-| `-password-file` | A file with the password. The command removes the line break at the end. |
-| `-ca-file` | The CA bundle that signed the certificate of the proxy (`ui.tls`). |
-| `-cert-file`, `-key-file` | A client certificate and its key, for mTLS. Use them when the proxy sets `ui.tls.client_ca_file`. mTLS is optional. |
-| `-insecure-skip-verify` | Do not verify the certificate of the proxy. Use it only for tests. |
-
-Do not put a password on the command line: other users of the computer can see it. A user name and password in the URL (`https://user:password@host:8080`) also work, but the variable or the file is safer.
-
-```bash
-export OTEL_SWISSKNIFE_PASSWORD="$CI_PROXY_PASSWORD"
-otel-swissknife contract check -contract checkout.yaml \
-  -proxy https://swissknife.example:8080 -capture tail-traces \
-  -username ci -ca-file ca.crt -cert-file ci.crt -key-file ci.key
-```
-
-The exit code is 0 when all contracts pass, 1 when a contract fails, and 2 for an error, for example a bad contract or an input that the command cannot read.
-
-To check the telemetry of the tests of a service:
-
-1. Start OTEL SwissKnife with the `blackhole` destination.
-2. Point the exporter of the service to the proxy.
-3. Run the tests.
-4. Run `contract check` with `-proxy` and `-capture tail-traces`.
-
-[examples/contracts/ci.sh](../examples/contracts/ci.sh) does these steps. [examples/contracts/github-actions.yml](../examples/contracts/github-actions.yml) is a GitHub Actions job that shows the results.
+The `contract` command checks telemetry in CI. `contract run` runs your tests and checks the telemetry that they send. `contract check` checks files or a capture of a running proxy. The command writes text, JSON, JUnit XML, Markdown or SARIF. A baseline lets an old service fail only for new problems. A GitHub Action is in the repository. See [Contracts in CI](contracts-ci.md).
 
 ## Check in the UI
 
@@ -199,5 +207,7 @@ The answer is the result of the contract. The MCP tool `check_contract` does the
 
 - A cardinality limit counts a maximum of 100,000 values. A larger count shows as "100000 or more".
 - An input file can have a maximum of 256 MiB.
-- The command reads OTLP/JSON. It does not read OTLP protobuf files.
-- A registry can have a maximum of 5,000 files. The rule does not read registry `imports` or remote registries. It does not match spans to span groups of the registry.
+- Only a contract file can use `include`.
+- A registry can have a maximum of 5,000 files. The rule does not read remote registries.
+- A span definition applies only to the spans that a rule selects. The rule does not find the definition from the span name.
+- The rule does not check span links, entity associations, or the refinements of metrics and events.

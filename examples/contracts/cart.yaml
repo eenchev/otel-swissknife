@@ -1,0 +1,11 @@
+# Telemetry contract of a cart service that uses the shared HTTP rule
+# pack and adds its own rules. See docs/contracts.md.
+version: 1
+name: cart
+include: [packs/http-server.yaml]
+rules:
+  - name: checkout spans exist
+    signal: traces
+    when:
+      - {field: service, op: eq, value: checkout}
+    min_items: 1
