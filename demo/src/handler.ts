@@ -6,6 +6,7 @@
 // moved to now. A request that was not recorded gets an error.
 
 import { BANNER_CSS, BANNER_PATH } from "./banner";
+import { NOTICE_JS, NOTICE_PATH, REFUSED_HEADER } from "./notice";
 import { type Manifest, detokenize, frameAt, requestKey } from "./snapshot";
 
 export interface Deps {
@@ -67,6 +68,13 @@ function json(status: number, error: string): Response {
   });
 }
 
+/** refused is the answer to a change: the page shows the demo notice for it. */
+function refused(): Response {
+  const res = json(403, RECORDED);
+  res.headers.set(REFUSED_HEADER, "1");
+  return res;
+}
+
 function secured(response: Response, store: boolean, csp = STRICT_CSP): Response {
   const out = new Response(response.body, response);
   out.headers.set("Content-Security-Policy", csp);
@@ -102,7 +110,7 @@ async function api(request: Request, url: URL, deps: Deps): Promise<Response> {
   const files = (await loadManifest(deps)).routes[key];
   const file = files && frameAt(files, deps.now());
   if (file === undefined) {
-    return method === "GET" ? json(404, "This view is not in the demo recording.") : json(403, RECORDED);
+    return method === "GET" ? json(404, "This view is not in the demo recording.") : refused();
   }
   const res = await deps.asset("/snap/" + file);
   if (!res.ok) {
@@ -164,6 +172,9 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
   }
   if (url.pathname === BANNER_PATH) {
     return secured(new Response(BANNER_CSS, { headers: { "Content-Type": "text/css; charset=utf-8" } }), false);
+  }
+  if (url.pathname === NOTICE_PATH) {
+    return secured(new Response(NOTICE_JS, { headers: { "Content-Type": "text/javascript; charset=utf-8" } }), false);
   }
   if (url.pathname === "/auth/me") {
     // Like the app with auth off: no user.
