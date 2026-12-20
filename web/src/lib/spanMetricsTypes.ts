@@ -1,40 +1,14 @@
 // Types of the span-metrics preview (POST /api/v1/traces/spanmetrics).
 
-export interface SpanMetricsDimension {
-  name?: string;
-  default?: string;
-  glob?: string;
-}
+import type { components } from "./api.gen";
 
-export interface SpanMetricsSettings {
-  namespace?: string;
-  dimensions?: SpanMetricsDimension[];
-  calls_dimensions?: SpanMetricsDimension[];
-  exclude_dimensions?: string[];
-  histogram: {
-    disable?: boolean;
-    type?: "explicit" | "exponential";
-    unit?: "ms" | "s";
-    buckets?: number[];
-    max_size?: number;
-    dimensions?: SpanMetricsDimension[];
-    self_time?: boolean;
-  };
-  events?: { enabled: boolean; dimensions?: SpanMetricsDimension[] };
-  exemplars?: { enabled: boolean; max_per_data_point?: number };
-  resource_metrics_key_attributes?: string[];
-  include_instrumentation_scope?: string[];
-  aggregation_cardinality_limit?: number;
-  add_resource_attributes?: boolean;
-  enable_metrics_sampling_method?: boolean;
-}
+type Schemas = components["schemas"];
 
-export interface SpanMetricsExp {
-  scale: number;
-  zero_count: number;
-  offset: number;
-  counts: number[] | null;
-}
+export type SpanMetricsDimension = Schemas["spanmetrics.Dimension"];
+
+export type SpanMetricsSettings = Schemas["spanmetrics.Settings"];
+
+export type SpanMetricsExp = Schemas["spanmetrics.ExpHistogram"];
 
 export interface SpanMetricsSeries {
   values: (string | null)[];

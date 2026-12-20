@@ -2,9 +2,8 @@ import { tabOf } from "./signal";
 
 describe("tabOf", () => {
   it("takes the tab of the URL when the signal has it", () => {
-    expect(tabOf("metrics", "cardinality")).toBe("breakdown");
-    expect(tabOf("metrics", "insights", "cardinality")).toBe("breakdown");
-    expect(tabOf("traces", "insights", "pii")).toBe("insights");
+    expect(tabOf("metrics", "breakdown")).toBe("breakdown");
+    expect(tabOf("traces", "insights")).toBe("insights");
     expect(tabOf("traces", "spanmetrics")).toBe("spanmetrics");
     expect(tabOf("logs", "spanmetrics")).toBe("captures");
     expect(tabOf("profiles", "functions")).toBe("functions");

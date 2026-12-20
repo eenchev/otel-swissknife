@@ -78,5 +78,5 @@ export function ItemFlame(props: { capture: string; seq: number; initial?: Mode 
   } else {
     body = err ? <ErrorBanner text={err} /> : <Loading />;
   }
-  return <div style={{ marginTop: "10px" }}>{body}</div>;
+  return <div class="mt-3">{body}</div>;
 }

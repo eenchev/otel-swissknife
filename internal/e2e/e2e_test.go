@@ -346,10 +346,10 @@ func TestMarkerNotCaptured(t *testing.T) {
 	}
 	eventually(t, "backend", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 2 })
 	eventually(t, "proxy stats", func() bool { return proxy.p.Stats.Get(model.Traces).Summary().Items == 2 })
-	if n := proxy.p.Captures.Tail(model.Traces).Info().Buffered; n != 0 {
+	if n := tailOf(t, proxy.p.Captures, model.Traces).Info().Buffered; n != 0 {
 		t.Errorf("marked request captured %d items at the proxy", n)
 	}
-	if n := backend.p.Captures.Tail(model.Traces).Info().Buffered; n != 0 {
+	if n := tailOf(t, backend.p.Captures, model.Traces).Info().Buffered; n != 0 {
 		t.Errorf("marker not passed on: backend captured %d items", n)
 	}
 }
@@ -555,4 +555,14 @@ func testMetricsAndDisable(t *testing.T, base string, proxy, backend *node) {
 	if !strings.Contains(string(cb), "name: backend") || !strings.Contains(string(cb), "name: errors") {
 		t.Errorf("config export:\n%s", cb)
 	}
+}
+
+// tailOf is the live tail of a signal.
+func tailOf(tb testing.TB, m *capture.Manager, sig model.Signal) *capture.Session {
+	tb.Helper()
+	s, err := m.Session(capture.TailID(sig))
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return s
 }

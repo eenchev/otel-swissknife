@@ -105,13 +105,19 @@ jobs:
         if: steps.web.outputs.present == 'true'
         working-directory: web
         run: npm test
-      # web/dist is committed so `go build` needs no Node: it must match the sources.
-      - name: Check the committed build is current
+      # The release archives and the image build the UI: it must build.
+      - name: The API types are the build of api/openapi.json
+        if: steps.web.outputs.present == 'true'
+        run: |
+          make api-types
+          git diff --exit-code -- web/src/lib/api.gen.ts || { echo "web/src/lib/api.gen.ts is stale: run make api-types"; exit 1; }
+      # Git keeps only dist/.gitkeep: a build must not leave other files that
+      # git sees.
+      - name: Build the UI
         if: steps.web.outputs.present == 'true'
         working-directory: web
         run: |
           npm run build
-          git diff --exit-code -- dist || { echo "web/dist is stale: run make web-build and commit it"; exit 1; }
           test -z "$(git status --porcelain -- dist)" || { git status --porcelain -- dist; exit 1; }
 
   build:

@@ -123,7 +123,7 @@ function RequestBar(props: {
         aria-label="Search requests"
         placeholder="Search client or user agent…"
         value={props.q}
-        style={{ flex: "1 1 160px", minWidth: "120px" }}
+        class="grow"
         onInput={(e) => {
           props.setQ(e.currentTarget.value);
         }}
@@ -172,7 +172,7 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
         <ErrorBanner text={err} />
         <RequestTable reqs={reqs} open={open} setOpen={setOpen} />
         {all.length >= limit && (
-          <div class="inline" style={{ padding: "10px 16px" }}>
+          <div class="inline pad-wide">
             <button
               class="ghost"
               onClick={() => {
@@ -223,7 +223,7 @@ function AnswerRow({ d }: { d: DestAnswer }): JSX.Element {
         {d.attempts > 1 ? ` · ${String(d.attempts)} attempts` : ""}
         {d.rejected ? <div>{d.rejected} items rejected</div> : null}
         {d.batch && <BatchLine b={d.batch} />}
-        {d.error && <div style={{ color: "var(--bad)", wordBreak: "break-word" }}>{d.error}</div>}
+        {d.error && <div class="text-bad break-word">{d.error}</div>}
       </td>
     </tr>
   );
@@ -258,7 +258,7 @@ export function RequestDetail({ r }: { r: RequestInfo }): JSX.Element {
   return (
     <div>
       <h2>Request #{r.id}</h2>
-      <div class="kv" style={{ marginTop: "10px" }}>
+      <div class="kv mt-3">
         <span>received</span>
         <span>{new Date(r.received).toISOString()}</span>
         <span>transport</span>

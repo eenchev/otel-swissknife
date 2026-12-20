@@ -14,7 +14,7 @@ import { type Signal, isSignal } from "./lib/types";
 import { lazyPage } from "./lib/lazy";
 import { Overview } from "./pages/overview";
 import { stageOf } from "./pages/pipelineStages";
-import { howOf, modeOf } from "./lib/sendMode";
+import { modeOf } from "./lib/sendMode";
 import { SignalPage, tabOf } from "./pages/signal";
 import { TracePage } from "./pages/trace";
 
@@ -47,9 +47,7 @@ function Page(props: {
           live={live}
           signal={props.signal}
           mode={modeOf(query.get("mode"))}
-          how={howOf(query.get("mode"))}
           capture={query.get("capture")}
-          resend={query.get("mode") === "resend"}
         />
       );
     case "pipeline":
@@ -63,30 +61,6 @@ function Page(props: {
     default:
       return <Overview live={live} />;
   }
-}
-
-// OLD maps the pages that moved: the Map page is on the Overview page, the
-// Collector page lints, and the Pipeline page has the destinations and the
-// transforms. "send" is the name of the Send page in the sidebar.
-const OLD: Record<string, [string, string?]> = {
-  "": ["overview"],
-  map: ["overview"],
-  lint: ["collector"],
-  send: ["composer"],
-  destinations: ["pipeline", "destinations"],
-  processors: ["pipeline", "transforms"],
-};
-
-export function route(name: string, query: URLSearchParams): [string, URLSearchParams] {
-  const [page, stage] = OLD[name] ?? [name];
-  if (stage) {
-    query.set("stage", stage);
-  }
-  // The sampling settings moved from the traces view to the Pipeline page.
-  if (page === "traces" && query.get("tab") === "sampling") {
-    return ["pipeline", new URLSearchParams("stage=sampling")];
-  }
-  return [page, query];
 }
 
 // lastSignal is the signal of the sidebar on the pages of no signal. The
@@ -202,11 +176,10 @@ export function App(): JSX.Element {
   });
   const [path = "", qs = ""] = hash.split("?");
   const name = path.replace(/^\//, "");
-  // The old Map page is part of the Overview page, and the Collector page
-  // lints, as the old Lint page did.
-  const [page, query] = route(name, new URLSearchParams(qs));
+  const page = name || "overview"; // the bare address is the Overview page
+  const query = new URLSearchParams(qs);
   const signal = lastSignal(page, query);
-  const tab = isSignal(page) ? tabOf(page, query.get("tab"), query.get("lens")) : "";
+  const tab = isSignal(page) ? tabOf(page, query.get("tab")) : "";
   const title = pageTitle(page, tab);
   const side = hasSidebar(page, signal);
   const fold = useFolded();

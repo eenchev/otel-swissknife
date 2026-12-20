@@ -1,6 +1,10 @@
 // Types of the contract check (POST /api/v1/contracts/check).
 import type { Signal } from "./types";
 
+import type { components } from "./api.gen";
+
+type Schemas = components["schemas"];
+
 export type RuleStatus = "pass" | "fail" | "skip";
 
 export interface ContractViolation {
@@ -15,9 +19,7 @@ export interface ContractViolation {
 }
 
 /** A distinct problem of a rule: its first violation and a count. */
-export interface ContractProblem extends ContractViolation {
-  count: number;
-}
+export type ContractProblem = Schemas["contract.Problem"];
 
 export interface ContractRule {
   name: string;

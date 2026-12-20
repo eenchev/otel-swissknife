@@ -46,7 +46,7 @@ func TestCaptureRingAndQuery(t *testing.T) {
 		t.Errorf("trace search: got %d items", len(p.Items))
 	}
 	// Live tail got everything.
-	if n := m.Tail(model.Traces).Info().Buffered; n != 4 {
+	if n := tailOf(t, m, model.Traces).Info().Buffered; n != 4 {
 		t.Errorf("tail buffered %d, want 4", n)
 	}
 	// Backend answers show up on captured items.
@@ -66,7 +66,7 @@ func TestQueryTimeWindow(t *testing.T) {
 		testutil.Span(1, 1, 0, "old", tracepb.Span_SPAN_KIND_SERVER, 1, false),
 		testutil.Span(1, 2, 0, "new", tracepb.Span_SPAN_KIND_SERVER, 1, false),
 	)
-	s := m.Tail(model.Traces)
+	s := tailOf(t, m, model.Traces)
 	items := s.Find(Query{}).Items
 	t0 := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
 	items[0].Captured = t0                 // new
@@ -204,4 +204,14 @@ func TestFindLimitIsClamped(t *testing.T) {
 	if n := len(s.Find(Query{}).Items); n != 100 {
 		t.Errorf("no limit gave %d items, want 100", n)
 	}
+}
+
+// tailOf is the live tail of a signal.
+func tailOf(tb testing.TB, m *Manager, sig model.Signal) *Session {
+	tb.Helper()
+	s, err := m.Session(TailID(sig))
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return s
 }

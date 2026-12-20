@@ -16,6 +16,7 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/findings"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -30,13 +31,13 @@ const (
 )
 
 const (
-	maxIssues   = 500 // distinct issues kept per signal
-	maxServices = 5   // services listed per issue
+	maxIssues = 500 // distinct issues kept per signal
 )
 
 // Issue is one distinct problem and how often it was seen.
 type Issue struct {
-	Rule string `json:"rule"`
+	Signal model.Signal `json:"signal"`
+	Rule   string       `json:"rule"`
 	// Level is "error" for data that breaks the spec or semantic
 	// conventions, "warning" for names that should change, "limit" for
 	// data over a backend limit.
@@ -55,7 +56,7 @@ type Issue struct {
 	LastSeen  time.Time `json:"last_seen"`
 }
 
-// Report lists a signal's issues, most frequent first.
+// Report lists the issues of one signal or of all, most frequent first.
 type Report struct {
 	Issues []Issue `json:"issues"`
 	// Checked is the number of items checked; Overflow counts problems
@@ -64,23 +65,28 @@ type Report struct {
 	Overflow uint64 `json:"overflow"`
 }
 
-// Checker keeps the issues of one signal.
+// Checker keeps the issues of all signals.
 type Checker struct {
-	mu       sync.Mutex
-	issues   map[string]*Issue
-	checked  uint64
-	overflow uint64
-	// limitHits counts hits per limit rule; Reset keeps it.
-	limitHits map[string]uint64
+	mu      sync.Mutex
+	issues  findings.Table[string, Issue]
+	checked map[model.Signal]uint64
+	// limitHits counts hits per signal and limit rule; Reset keeps it.
+	limitHits map[model.Signal]map[string]uint64
 	limits    atomic.Pointer[config.Limits]
 }
 
 // New returns an empty checker.
-func New() *Checker { return &Checker{issues: map[string]*Issue{}, limitHits: map[string]uint64{}} }
+func New() *Checker {
+	return &Checker{
+		issues: findings.New[string, Issue](maxIssues), checked: map[model.Signal]uint64{},
+		limitHits: map[model.Signal]map[string]uint64{},
+	}
+}
 
 // Session checks the items of one request. Not safe for concurrent use.
 type Session struct {
 	c       *Checker
+	sig     model.Signal
 	lastRes *resourcepb.Resource
 	items   uint64
 	size    int // request bytes, uncompressed
@@ -93,7 +99,7 @@ func (c *Checker) Begin(size int) *Session { return &Session{c: c, size: size, l
 // Done adds the session's item count.
 func (s *Session) Done() {
 	s.c.mu.Lock()
-	s.c.checked += s.items
+	s.c.checked[s.sig] += s.items
 	s.c.mu.Unlock()
 }
 
@@ -101,6 +107,7 @@ func (s *Session) Done() {
 func (s *Session) Item(v *model.View) {
 	s.items++
 	if s.items == 1 {
+		s.sig = v.Signal
 		s.limitRequest(v)
 	}
 	if v.Resource != s.lastRes || s.items == 1 {
@@ -225,52 +232,66 @@ func (s *Session) add(v *model.View, rule, where, subject, detail string) {
 // addMax adds one issue; size is the size or count seen, for limit rules.
 func (s *Session) addMax(v *model.View, rule, where, subject, detail string, size int) {
 	c := s.c
-	key := rule + "\x00" + where + "\x00" + subject + "\x00" + detail
+	key := string(v.Signal) + "\x00" + rule + "\x00" + where + "\x00" + subject + "\x00" + detail
 	now := time.Now()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if size > 0 {
-		c.limitHits[rule]++
+		if c.limitHits[v.Signal] == nil {
+			c.limitHits[v.Signal] = map[string]uint64{}
+		}
+		c.limitHits[v.Signal][rule]++
 	}
-	is, ok := c.issues[key]
-	if !ok {
-		if len(c.issues) >= maxIssues {
-			c.overflow++
-			return
+	is := c.issues.Row(key, 1, func() *Issue {
+		return &Issue{
+			Signal: v.Signal, Rule: rule, Level: level(rule), Where: where, Subject: subject, Detail: detail,
+			FirstSeen: now,
 		}
-		is = &Issue{
-			Rule: rule, Level: level(rule), Where: where, Subject: subject, Detail: detail, FirstSeen: now,
-		}
-		c.issues[key] = is
+	})
+	if is == nil {
+		return
 	}
 	is.Count++
 	is.Max = max(is.Max, size)
 	is.LastSeen = now
 	is.Example = v.Name
-	if svc := v.Service(); svc != "" && len(is.Services) < maxServices && !slices.Contains(is.Services, svc) {
-		is.Services = append(is.Services, svc)
-	}
+	is.Services = findings.AddService(is.Services, v.Service())
 }
 
-// Report returns the issues, most frequent first.
-func (c *Checker) Report() Report {
+// Report returns the issues of sig, or of all signals when sig is "",
+// most frequent first.
+func (c *Checker) Report(sig model.Signal) Report {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := Report{Issues: make([]Issue, 0, len(c.issues)), Checked: c.checked, Overflow: c.overflow}
-	for _, is := range c.issues {
-		cp := *is
-		cp.Services = slices.Clone(is.Services)
-		out.Issues = append(out.Issues, cp)
-	}
-	slices.SortFunc(out.Issues, func(a, b Issue) int {
-		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Subject, b.Subject), cmp.Compare(a.Rule, b.Rule))
-	})
-	return out
+	issues := c.issues.Rows(func(is *Issue) bool { return sig == "" || is.Signal == sig },
+		func(is Issue) Issue { is.Services = slices.Clone(is.Services); return is },
+		func(a, b Issue) int {
+			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Subject, b.Subject), cmp.Compare(a.Rule, b.Rule))
+		})
+	return Report{Issues: issues, Checked: count(c.checked, sig), Overflow: c.issues.Overflow()}
 }
 
-// Reset forgets all issues.
-func (c *Checker) Reset() {
+// count is the count of sig, or the sum of all when sig is "".
+func count(m map[model.Signal]uint64, sig model.Signal) uint64 {
+	if sig != "" {
+		return m[sig]
+	}
+	var n uint64
+	for _, v := range m {
+		n += v
+	}
+	return n
+}
+
+// Reset forgets the issues of sig, or all issues when sig is "".
+func (c *Checker) Reset(sig model.Signal) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.issues, c.checked, c.overflow = map[string]*Issue{}, 0, 0
+	if sig == "" {
+		c.issues.Reset()
+		c.checked = map[model.Signal]uint64{}
+		return
+	}
+	c.issues.Remove(func(is *Issue) bool { return is.Signal == sig })
+	delete(c.checked, sig)
 }

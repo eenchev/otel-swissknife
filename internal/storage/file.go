@@ -3,7 +3,6 @@ package storage
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -83,26 +82,6 @@ func (f *fileBlobs) list() ([]blob, error) {
 	return out, err
 }
 
-// Encode writes a capture as one JSON object: Meta with the items in
-// "records". It is the format before the segments (legacy <id>.json),
-// which the stores still read.
-func Encode(c Capture) ([]byte, error) {
-	var meta map[string]json.RawMessage
-	if err := json.Unmarshal(c.Meta, &meta); err != nil {
-		return nil, fmt.Errorf("capture metadata: %w", err)
-	}
-	recs := make([]json.RawMessage, len(c.Items))
-	for i, it := range c.Items {
-		recs[i] = it.Data
-	}
-	b, err := json.Marshal(recs)
-	if err != nil {
-		return nil, err
-	}
-	meta["records"] = b
-	return json.Marshal(meta)
-}
-
 // itemHead is the part of an encoded item a store reads.
 type itemHead struct {
 	Seq      uint64    `json:"seq"`
@@ -116,32 +95,4 @@ func NewItem(data json.RawMessage) (Item, error) {
 		return Item{}, err
 	}
 	return Item{Seq: h.Seq, Time: h.Captured, Data: data}, nil
-}
-
-// Decode reads what Encode wrote for the capture id.
-func Decode(id string, data []byte) (Capture, error) {
-	var meta map[string]json.RawMessage
-	if err := json.Unmarshal(data, &meta); err != nil {
-		return Capture{}, err
-	}
-	var recs []json.RawMessage
-	if r, ok := meta["records"]; ok {
-		if err := json.Unmarshal(r, &recs); err != nil {
-			return Capture{}, err
-		}
-	}
-	delete(meta, "records")
-	m, err := json.Marshal(meta)
-	if err != nil {
-		return Capture{}, err
-	}
-	c := Capture{ID: id, Meta: m, Items: make([]Item, 0, len(recs))}
-	for _, r := range recs {
-		it, err := NewItem(r)
-		if err != nil {
-			return Capture{}, err
-		}
-		c.Items = append(c.Items, it)
-	}
-	return c, nil
 }

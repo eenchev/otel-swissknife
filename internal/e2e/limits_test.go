@@ -42,7 +42,7 @@ func TestLimitsAPI(t *testing.T) {
 	}
 	var rep checks.Report
 	eventually(t, "checks", func() bool {
-		getJSON(t, proxy.api.URL+"/api/v1/checks/traces", &rep)
+		getJSON(t, proxy.api.URL+"/api/v1/checks?signal=traces", &rep)
 		return rep.Checked == 2
 	})
 	var rules []string

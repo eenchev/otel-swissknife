@@ -26,8 +26,10 @@ var dropSelect = config.Processor{
 // A filter set from the API drops items before forwarding; stats and
 // captures still see the request as received.
 func TestProcessorsForward(t *testing.T) {
-	backend := start(t, "async")
-	proxy := start(t, "primary", grpcDest("main", backend.grpcAddr))
+	backend, jsonBackend := start(t, "async"), start(t, "async")
+	asJSON := httpDest("json", "http://"+jsonBackend.httpAddr)
+	asJSON.Protocol = "http/json"
+	proxy := start(t, "primary", grpcDest("main", backend.grpcAddr), asJSON)
 	base := proxy.api.URL + "/api/v1/processors"
 	tag := config.Processor{
 		Name: "tag", Type: "transform", Signal: "traces", Statements: []string{`set(span.attributes["env"], "dev")`},
@@ -39,10 +41,14 @@ func TestProcessorsForward(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "backend got the kept span", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 1 })
+	// A JSON destination gets the result decoded from the chain's bytes.
+	eventually(t, "JSON backend got the kept span", func() bool {
+		return jsonBackend.p.Stats.Get(model.Traces).Summary().Items == 1
+	})
 	eventually(t, "proxy counted both", func() bool { return proxy.p.Stats.Get(model.Traces).Summary().Items == 2 })
-	if got := backend.p.Captures.Tail(model.Traces).Find(captureAll()).Items[0]; got.Name != "GET /pay" ||
-		got.Item["attributes"].(map[string]any)["env"] != "dev" {
-		t.Errorf("backend item %+v", got.Item)
+	if got := tailOf(t, backend.p.Captures, model.Traces).Find(captureAll()).Items[0]; got.Name != "GET /pay" ||
+		got.Item()["attributes"].(map[string]any)["env"] != "dev" {
+		t.Errorf("backend item %+v", got.Item())
 	}
 	var reqs struct{ Requests []*flow.Request }
 	getJSON(t, proxy.api.URL+"/api/v1/requests/traces", &reqs)
@@ -67,7 +73,7 @@ func TestProcessorsPreview(t *testing.T) {
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "tail", func() bool { return len(proxy.p.Captures.Tail(model.Traces).Find(captureAll()).Items) == 2 })
+	eventually(t, "tail", func() bool { return len(tailOf(t, proxy.p.Captures, model.Traces).Find(captureAll()).Items) == 2 })
 	code, out := postJSON(t, proxy.api.URL+"/api/v1/processors/preview", map[string]any{
 		"signal": "traces", "processors": []config.Processor{dropSelect, {
 			Type: "transform", Signal: "traces", Statements: []string{`set(span.name, "renamed")`},

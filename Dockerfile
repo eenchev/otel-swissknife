@@ -2,6 +2,20 @@
 # read it from here (.github/actions/setup-go), so the binary in the image and
 # the one the tests ran against are built by the same Go.
 ARG GO_VERSION=1.27
+# NODE_VERSION builds the UI. It is the version of web/.nvmrc (a test checks).
+ARG NODE_VERSION=26
+
+# The UI (web/): built once on the build platform, the same files for every
+# image platform.
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS web
+
+WORKDIR /web
+
+COPY web/package.json web/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+
+COPY web/ ./
+RUN npm run build
 
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS build
 
@@ -13,6 +27,7 @@ RUN go mod download
 # The build context holds only what the binary is built from (.dockerignore),
 # so a change to the docs, the chart or the workflows keeps this layer cached.
 COPY . .
+COPY --from=web /web/dist ./web/dist
 
 # Declared after the module download: REVISION changes with every commit, and
 # every RUN after an ARG depends on it.

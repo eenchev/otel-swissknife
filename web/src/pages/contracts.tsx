@@ -348,7 +348,7 @@ export function Contracts({ signal }: { signal: Signal }): JSX.Element {
             }
           />
         </div>
-        <div style={{ marginTop: "8px" }}>
+        <div class="mt-2">
           <RegistryNote />
         </div>
         <ErrorBanner text={err} />

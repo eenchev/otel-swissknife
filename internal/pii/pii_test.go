@@ -53,7 +53,7 @@ func TestScanner(t *testing.T) {
 	s := New()
 	scan(s, sample())
 	scan(s, sample())
-	r := s.Report()
+	r := s.Report("")
 	cases := []struct{ kind, key, level string }{
 		{Email, "user.email", Medium},
 		{CreditCard, "card", High},
@@ -77,11 +77,11 @@ func TestScanner(t *testing.T) {
 	if f := find(r, Email, "user.email"); f.Example != "J************m" {
 		t.Errorf("mask %q", f.Example)
 	}
-	if r.Scanned != 2 || s.Totals()[Email] != 2 {
-		t.Errorf("scanned %d totals %v", r.Scanned, s.Totals())
+	if r.Scanned != 2 || s.Totals(model.Traces)[Email] != 2 {
+		t.Errorf("scanned %d totals %v", r.Scanned, s.Totals(model.Traces))
 	}
-	s.Reset()
-	if len(s.Report().Findings) != 0 || s.Totals()[Email] != 2 {
+	s.Reset("")
+	if len(s.Report("").Findings) != 0 || s.Totals(model.Traces)[Email] != 2 {
 		t.Error("reset")
 	}
 }
@@ -93,7 +93,7 @@ func TestLogsAndMetrics(t *testing.T) {
 		testutil.Str("host.ip", "192.168.0.1"))
 	logs.ResourceLogs[0].ScopeLogs[0].LogRecords[0].Attributes = []*commonpb.KeyValue{testutil.Str("auth_token", "x1")}
 	scan(s, logs)
-	r := s.Report()
+	r := s.Report("")
 	if f := find(r, Email, ""); f == nil || f.Where != WhereLogBody {
 		t.Errorf("body: %+v", f)
 	}
@@ -108,8 +108,8 @@ func TestLogsAndMetrics(t *testing.T) {
 	dp.Attributes = append(dp.Attributes, testutil.Str("user", "carol@example.net"))
 	ms := New()
 	scan(ms, m)
-	if f := find(ms.Report(), Email, "user"); f == nil || f.Where != WhereDataPoint {
-		t.Errorf("data point: %+v", ms.Report())
+	if f := find(ms.Report(""), Email, "user"); f == nil || f.Where != WhereDataPoint {
+		t.Errorf("data point: %+v", ms.Report(""))
 	}
 }
 
@@ -120,7 +120,7 @@ func TestMaxFindings(t *testing.T) {
 		kvs = append(kvs, testutil.Str("k"+strings.Repeat("x", i%7)+string(rune('a'+i%26))+string(rune(i)), "a@example.com"))
 	}
 	scan(s, testutil.Traces("s", testutil.Span(1, 1, 0, "x", tracepb.Span_SPAN_KIND_SERVER, 1, false, kvs...)))
-	if r := s.Report(); len(r.Findings) != maxFindings || r.Overflow != 2 {
+	if r := s.Report(""); len(r.Findings) != maxFindings || r.Overflow != 2 {
 		t.Errorf("%d findings, overflow %d", len(r.Findings), r.Overflow)
 	}
 }
@@ -149,7 +149,7 @@ func TestHelpers(t *testing.T) {
 	long := "x " + strings.Repeat("y", maxScanLen) + " a@example.com"
 	s := New()
 	scan(s, testutil.Traces("s", testutil.Span(1, 1, 0, "x", tracepb.Span_SPAN_KIND_SERVER, 1, false, testutil.Str("k", long))))
-	if len(s.Report().Findings) != 0 {
+	if len(s.Report("").Findings) != 0 {
 		t.Error("only the first bytes are scanned")
 	}
 }
@@ -159,7 +159,7 @@ func TestRedactSteps(t *testing.T) {
 	msg := sample()
 	s := New()
 	scan(s, msg)
-	found := s.Report().Findings
+	found := s.Report("").Findings
 	steps := make([]string, 0, len(found))
 	for _, f := range found {
 		st, err := Step(Target{Signal: model.Traces, Where: f.Where, Key: f.Key, Kind: f.Kind})
@@ -179,7 +179,7 @@ func TestRedactSteps(t *testing.T) {
 	}
 	again := New()
 	scan(again, msg)
-	if r := again.Report(); len(r.Findings) != 0 {
+	if r := again.Report(""); len(r.Findings) != 0 {
 		t.Errorf("left after %v: %+v", steps, r.Findings)
 	}
 	logs := testutil.Logs("app", logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "mail bob@example.org now")

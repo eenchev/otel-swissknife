@@ -250,7 +250,7 @@ export function CaptureDiff({ signal }: { signal: Signal }): JSX.Element {
           <WindowPicker side="A" captures={captures} value={a} onChange={setA} />
           <WindowPicker side="B" captures={captures} value={b} onChange={setB} />
         </div>
-        <div class="inline" style={{ marginTop: "12px" }}>
+        <div class="inline mt-3">
           <button class="primary" onClick={() => void run()}>
             Compare
           </button>

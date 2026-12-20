@@ -121,10 +121,10 @@ function LensBody(props: { lens: string; signal: Signal; live: boolean }): JSX.E
 function useReports(signal: Signal, live: boolean, arrowOn: boolean): Reports {
   const ms = 5000;
   const none = Promise.resolve(null);
-  const [checks] = usePoll(() => api<CheckReport>(`/checks/${signal}`), [signal], ms, live);
+  const [checks] = usePoll(() => api<CheckReport>(`/checks?signal=${signal}`), [signal], ms, live);
   const [clock] = usePoll(() => api<SkewReport>(`/clockskew?signal=${signal}`), [signal], ms, live);
   const [dups] = usePoll(() => api<DupReport>(`/duplicates?signal=${signal}`), [signal], ms, live);
-  const [pii] = usePoll(() => api<PIIReport>(`/pii/${signal}`), [signal], ms, live);
+  const [pii] = usePoll(() => api<PIIReport>(`/pii?signal=${signal}`), [signal], ms, live);
   const [arrow] = usePoll(
     () => (arrowOn ? api<ArrowReport>(`/arrow?signal=${signal}`) : none),
     [signal, arrowOn],

@@ -52,7 +52,7 @@ func TestSelfMetricGroups(t *testing.T) {
 }
 
 // Turning the group destination_histograms on in the UI starts the
-// histograms at once, without destination_stats.histograms or a restart.
+// histograms at once, without a restart.
 func TestHistogramGroupAppliesAtOnce(t *testing.T) {
 	proxy := start(t, "primary", config.Destination{Name: "hole", Type: config.TypeBlackhole})
 	base := proxy.api.URL + "/api/v1/self-metrics"

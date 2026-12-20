@@ -1,4 +1,3 @@
-import { route } from "../app";
 import type { DestStatus, ReceiverStatus } from "../lib/types";
 import { stageOf, summaryOf } from "./pipeline";
 
@@ -24,15 +23,7 @@ describe("pipeline", () => {
     expect(summaryOf("destinations", { destinations: idle })).toEqual(["2 destinations", false]);
   });
 
-  it("keeps the old links", () => {
+  it("opens the receivers for an unknown stage", () => {
     expect(stageOf("nope")).toBe("receivers");
-    const [page, q] = route("destinations", new URLSearchParams());
-    expect(page).toBe("pipeline");
-    expect(q.get("stage")).toBe("destinations");
-    expect(route("map", new URLSearchParams())[0]).toBe("overview");
-    expect(route("send", new URLSearchParams())[0]).toBe("composer");
-    // The old tail-sampling view of traces is the Sampling stage now.
-    const [sp, sq] = route("traces", new URLSearchParams("tab=sampling"));
-    expect([sp, sq.get("stage")]).toEqual(["pipeline", "sampling"]);
   });
 });

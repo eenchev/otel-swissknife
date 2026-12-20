@@ -1,10 +1,11 @@
 // Types of the destination comparison (POST /api/v1/compare).
 import type { Signal } from "./types";
 
-export interface CompareCount {
-  value: string;
-  count: number;
-}
+import type { components } from "./api.gen";
+
+type Schemas = components["schemas"];
+
+export type CompareCount = Schemas["compare.Count"];
 
 export interface CompareDest {
   name: string;

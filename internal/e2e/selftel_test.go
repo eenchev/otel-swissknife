@@ -29,7 +29,7 @@ func TestSelfTelemetryNoLoop(t *testing.T) {
 	logger.Debug("not exported: below level")
 	stop()
 	eventually(t, "own log at the proxy", func() bool { return proxy.p.Stats.Get(model.Logs).Summary().Items == 1 })
-	if n := proxy.p.Captures.Tail(model.Logs).Info().Buffered; n != 0 {
+	if n := tailOf(t, proxy.p.Captures, model.Logs).Info().Buffered; n != 0 {
 		t.Errorf("own logs captured: %d", n)
 	}
 	time.Sleep(100 * time.Millisecond)

@@ -238,9 +238,9 @@ func limits(lim config.Limits, sends []sent) map[string]int {
 		for _, r := range s.reqs {
 			sess := c.Begin(0)
 			model.Walk(r.Msg, func(v *model.View) {
-				before := c.LimitCounts()
+				before := c.LimitCounts(v.Signal)
 				sess.Item(v)
-				if rule := newHit(before, c.LimitCounts()); rule != "" {
+				if rule := newHit(before, c.LimitCounts(v.Signal)); rule != "" {
 					out[rule]++
 				}
 			})

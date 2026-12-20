@@ -3,3 +3,4 @@ node_modules/
 coverage/
 playwright-report/
 package-lock.json
+src/lib/api.gen.ts

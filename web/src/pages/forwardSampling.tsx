@@ -88,7 +88,7 @@ function StatsLine({ s }: { s: FS }): JSX.Element | null {
     return null;
   }
   return (
-    <div class="hint" style={{ marginTop: "8px" }}>
+    <div class="hint mt-2">
       Head: kept {fmtNum(st.head_kept_spans)}, dropped {fmtNum(st.head_dropped_spans)} spans · Tail:
       kept {fmtNum(st.tail_kept_traces)}, dropped {fmtNum(st.tail_dropped_traces)} traces,{" "}
       {fmtNum(st.tail_buffered)} waiting
@@ -213,11 +213,7 @@ export function ForwardSampling(): JSX.Element {
         />
       </label>
       {cur && <StatsLine s={cur} />}
-      {msg && (
-        <div class={`banner ${msg.error ? "error" : ""}`} style={{ marginTop: "10px" }}>
-          {msg.text}
-        </div>
-      )}
+      {msg && <div class={`banner mt-3 ${msg.error ? "error" : ""}`}>{msg.text}</div>}
     </div>
   );
 }

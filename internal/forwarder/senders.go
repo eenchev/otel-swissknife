@@ -146,12 +146,13 @@ func (g *grpcSender) send(ctx context.Context, p *Payload) Outcome {
 	}
 	ctx = metadata.NewOutgoingContext(ctx, md)
 	opts := compressOpts(g.cfg)
-	var req any = p.Msg
-	if p.Raw != nil {
-		req = &otlpgrpc.Frame{Data: p.Raw}
+	raw, err := p.protobuf()
+	if err != nil {
+		return grpcFailure(fmt.Errorf("encode: %w", err))
 	}
+	req := &otlpgrpc.Frame{Data: raw}
 	resp := newResponse(p.Signal)
-	err := g.conn.Invoke(ctx, otlpgrpc.Method(p.Signal), req, resp, opts...)
+	err = g.conn.Invoke(ctx, otlpgrpc.Method(p.Signal), req, resp, opts...)
 	if err == nil {
 		out := okOutcome(resp)
 		out.GRPCCode = int(codes.OK)
@@ -285,14 +286,12 @@ func (h *httpSender) request(ctx context.Context, p *Payload) (*http.Request, er
 	var body []byte
 	var err error
 	ctype := "application/x-protobuf"
-	switch {
-	case h.cfg.Protocol == "http/json":
+	switch h.cfg.Protocol {
+	case "http/json":
 		ctype = "application/json"
-		body, err = otlpjson.Marshal(p.Msg)
-	case p.Raw != nil:
-		body = p.Raw
+		body, err = otlpjson.Marshal(p.message())
 	default:
-		body, err = proto.Marshal(p.Msg)
+		body, err = p.protobuf()
 	}
 	if err != nil {
 		return nil, fmt.Errorf("encode: %w", err)

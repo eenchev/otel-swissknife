@@ -1,12 +1,10 @@
 // Services whose clocks do not agree with the proxy: items from the
 // future, or much older than their arrival.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
 
-import { ErrorBanner, HeadAction, Loading, Pill } from "../components/ui";
-import { api } from "../lib/api";
+import { FindingsCard, SettingsForm, useReport, Waiting } from "../components/findings";
+import { Pill } from "../components/ui";
 import { ago, fmtNum } from "../lib/format";
-import { inputValue, usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
 
 interface SkewSource {
@@ -44,50 +42,6 @@ export function fmtOffset(ms: number): string {
   return ms < 0 ? `${v} ahead` : `${v} old`;
 }
 
-function Settings(props: { rep: SkewReport; reload: () => void }): JSX.Element {
-  const [tol, setTol] = useState(props.rep.settings.future_tolerance);
-  const [delay, setDelay] = useState(props.rep.settings.max_delay);
-  const [err, setErr] = useState("");
-  const apply = async (): Promise<void> => {
-    try {
-      await api("/clockskew/settings", {
-        method: "PUT",
-        body: { future_tolerance: tol, max_delay: delay },
-      });
-      setErr("");
-      props.reload();
-    } catch (e) {
-      setErr(String(e));
-    }
-  };
-  return (
-    <div class="inline" style={{ padding: "8px 12px" }}>
-      <label class="field">
-        Future tolerance
-        <input
-          value={tol}
-          onInput={(e) => {
-            setTol(inputValue(e));
-          }}
-        />
-      </label>
-      <label class="field">
-        Max delay
-        <input
-          value={delay}
-          onInput={(e) => {
-            setDelay(inputValue(e));
-          }}
-        />
-      </label>
-      <button class="ghost small" onClick={() => void apply()}>
-        Apply
-      </button>
-      {err && <span class="hint">{err}</span>}
-    </div>
-  );
-}
-
 function Row({ s }: { s: SkewSource }): JSX.Element {
   return (
     <tr>
@@ -110,54 +64,44 @@ function Row({ s }: { s: SkewSource }): JSX.Element {
 }
 
 export function ClockSkew(props: { signal: Signal; live: boolean }): JSX.Element {
-  const { signal, live } = props;
-  const [rep, err, reload] = usePoll(
-    () => api<SkewReport>(`/clockskew?signal=${signal}`),
-    [signal],
-    3000,
-    live,
-  );
+  const { rep, err, reload, clear } = useReport<SkewReport>("/clockskew", props.signal, props.live);
   if (!rep) {
-    return err ? <ErrorBanner text={err} /> : <Loading />;
+    return <Waiting err={err} />;
   }
-  const clear = async (): Promise<void> => {
-    await api("/clockskew", { method: "DELETE" });
-    reload();
-  };
   return (
-    <div class="card flush">
-      <div class="head">
-        <h2>
+    <FindingsCard
+      title={
+        <>
           Clock skew by service · offset = receive time − item time
           {rep.no_time > 0 && ` · ${fmtNum(rep.no_time)} items without a time`}
-        </h2>
-        <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
-      </div>
-      <Settings rep={rep} reload={reload} />
-      {rep.sources.length === 0 ? (
-        <div class="empty">No items yet.</div>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Clock</th>
-              <th>Service</th>
-              <th class="num">Items</th>
-              <th class="num">Ahead</th>
-              <th class="num">Late</th>
-              <th>Newest</th>
-              <th>Average</th>
-              <th>Oldest</th>
-              <th>Last seen</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rep.sources.map((s) => (
-              <Row key={s.signal + s.service} s={s} />
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
+        </>
+      }
+      clear={clear}
+      columns={[
+        "Clock",
+        "Service",
+        ["Items", "num"],
+        ["Ahead", "num"],
+        ["Late", "num"],
+        "Newest",
+        "Average",
+        "Oldest",
+        "Last seen",
+      ]}
+      rows={rep.sources}
+      empty="No items yet."
+      rowKey={(s) => s.signal + s.service}
+      row={(s) => <Row s={s} />}
+    >
+      <SettingsForm
+        path="/clockskew/settings"
+        fields={[
+          ["Future tolerance", "future_tolerance"],
+          ["Max delay", "max_delay"],
+        ]}
+        values={rep.settings}
+        reload={reload}
+      />
+    </FindingsCard>
   );
 }

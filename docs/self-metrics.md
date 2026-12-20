@@ -11,7 +11,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 | `core` | Always on | Build info, received requests, items, bytes and error items, rejected requests by reason, requests not inspected, profile requests and bytes |
 | `runtime` | On | `go_goroutines`, `go_memstats_*`, `go_gc_cycles_total`, `process_cpu_seconds_total`, `process_start_time_seconds`, `process_resident_memory_bytes` (Linux only) |
 | `destinations` | On | Sent, failed and dropped requests and items, retries, queue depth, latency, batches, `otel_swissknife_destination_health`, `otel_swissknife_destination_injected_faults_total` |
-| `destination_histograms` | Off | Send latency, payload size and items per request histograms. Turns on the histograms at once, also when `destination_stats.histograms` is `false` (see [Destination stats](destination-stats.md)). |
+| `destination_histograms` | Off | Send latency, payload size and items per request histograms. This group is the only switch of the histograms: when it is on, the proxy keeps them, shows them in the UI and puts them in the self-metrics (see [Destination stats](destination-stats.md)). |
 | `transforms` | On | `otel_swissknife_processor_items_total`, `otel_swissknife_processor_dropped_items_total`, `otel_swissknife_processor_errors_total` |
 | `captures` | On | Matched and buffered items of each capture, saves to the [capture store](storage.md) by result (`otel_swissknife_capture_store_saves_total`) |
 | `sampling` | On | Spans and traces that the head and tail samplers kept or dropped |
@@ -37,8 +37,6 @@ self_metrics:
 ```
 
 Set only the groups that you want to change. The proxy refuses an unknown group and `core: false`.
-
-The key `destination_stats.export` of version 0.0.5 and before still works. It turns on the group `destination_histograms`, if you do not set that group.
 
 ## Change the groups while the proxy runs
 

@@ -81,20 +81,3 @@ func (s SelfMetrics) Resolved() map[string]bool {
 	}
 	return out
 }
-
-// takeOldExport moves destination_stats.export (before 0.0.6) to the group
-// destination_histograms, if that group is not set.
-func (s *SelfMetrics) takeOldExport(d *DestinationStats) {
-	if !d.Export {
-		return
-	}
-	d.Export = false
-	const group = "destination_histograms"
-	if _, set := s.Groups[group]; set {
-		return
-	}
-	if s.Groups == nil {
-		s.Groups = map[string]bool{}
-	}
-	s.Groups[group] = true
-}

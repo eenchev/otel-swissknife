@@ -1,9 +1,10 @@
 // The agents (Collectors and SDKs) of the OpAMP server.
 
-export interface OpAMPAttribute {
-  key: string;
-  value: string;
-}
+import type { components } from "./api.gen";
+
+type Schemas = components["schemas"];
+
+export type OpAMPAttribute = Schemas["opamp.Attribute"];
 
 export interface OpAMPHealth {
   healthy: boolean;
@@ -17,17 +18,9 @@ export interface OpAMPComponent extends OpAMPHealth {
   name: string;
 }
 
-export interface OpAMPConfigFile {
-  name: string;
-  content_type: string;
-  body: string;
-}
+export type OpAMPConfigFile = Schemas["opamp.ConfigFile"];
 
-export interface OpAMPRemoteStatus {
-  status: "unset" | "applying" | "applied" | "failed";
-  error?: string;
-  current: boolean;
-}
+export type OpAMPRemoteStatus = Schemas["opamp.RemoteConfigStatus"];
 
 export interface OpAMPAgent {
   id: string;

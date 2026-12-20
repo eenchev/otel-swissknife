@@ -8,11 +8,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"sync"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/compose"
+	"github.com/eenchev/otel-swissknife/internal/jobs"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 )
@@ -23,7 +23,6 @@ const (
 	MaxWorkers     = 64
 	MaxDuration    = 24 * time.Hour
 	MaxRunning     = 4
-	keepRuns       = 20
 	defaultWorkers = 4
 	defaultSeconds = 60
 )
@@ -76,17 +75,11 @@ type Status struct {
 type Manager struct {
 	P *pipeline.Pipeline
 
-	mu   sync.Mutex
-	runs []*run
-	next int
-	wg   sync.WaitGroup // the running runs
+	runs jobs.List[Status]
 }
 
-type run struct {
-	mu     sync.Mutex
-	st     Status
-	cancel context.CancelFunc
-}
+// run is one load run.
+type run struct{ *jobs.Run[Status] }
 
 // ErrNotFound is returned for an unknown run.
 var ErrNotFound = errors.New("load run not found")
@@ -138,15 +131,7 @@ func (m *Manager) Start(spec Spec) (Status, error) {
 	if err := spec.normalize(); err != nil {
 		return Status{}, err
 	}
-	m.mu.Lock()
-	running := 0
-	for _, r := range m.runs {
-		if r.status().State == StateRunning {
-			running++
-		}
-	}
-	m.mu.Unlock()
-	if running >= MaxRunning {
+	if running := m.runs.Running(); running >= MaxRunning {
 		return Status{}, fmt.Errorf("%d load runs are running: stop one first", running)
 	}
 	send, closeFn, err := compose.NewSendFunc(m.P, spec.Target.Destination, spec.Signal, "loadgen", spec.Capture)
@@ -156,21 +141,13 @@ func (m *Manager) Start(spec Spec) (Status, error) {
 	ctx, cancel := runContext(spec.DurationS)
 	shown := spec
 	shown.OTLP = ""
-	m.mu.Lock()
-	m.next++
-	r := &run{cancel: cancel, st: Status{
-		ID: strconv.Itoa(m.next), Spec: shown, State: StateRunning, Started: time.Now(),
-	}}
-	m.runs = append(m.runs, r)
-	if len(m.runs) > keepRuns && m.runs[0].status().State != StateRunning {
-		m.runs = m.runs[1:]
-	}
-	m.mu.Unlock()
-	m.wg.Go(func() {
+	jr := m.runs.Start(cancel, func(id string) Status {
+		return Status{ID: id, Spec: shown, State: StateRunning, Started: time.Now()}
+	}, func(jr *jobs.Run[Status]) {
 		defer closeFn()
-		r.drive(ctx, spec, send)
+		run{jr}.drive(ctx, spec, send)
 	})
-	return r.status(), nil
+	return jr.Status(), nil
 }
 
 // runContext ends after the duration, if there is one.
@@ -183,7 +160,7 @@ func runContext(seconds float64) (context.Context, context.CancelFunc) {
 
 // drive paces the requests and hands them to the workers. A full queue
 // slows the pace: the run does not drop requests.
-func (r *run) drive(ctx context.Context, spec Spec, send compose.SendFunc) {
+func (r run) drive(ctx context.Context, spec Spec, send compose.SendFunc) {
 	seqs := make(chan int, spec.Workers)
 	failed := make(chan error, 1)
 	var wg sync.WaitGroup
@@ -217,7 +194,7 @@ func pace(ctx context.Context, spec Spec, seqs chan<- int, failed <-chan error) 
 	start := time.Now()
 	for seq := 1; spec.Requests == 0 || seq <= spec.Requests; seq++ {
 		due := start.Add(time.Duration(float64(seq-1) / spec.Rate * float64(time.Second)))
-		if !sleepUntil(ctx, due) {
+		if !jobs.SleepUntil(ctx, due) {
 			return nil
 		}
 		select {
@@ -233,7 +210,7 @@ func pace(ctx context.Context, spec Spec, seqs chan<- int, failed <-chan error) 
 
 // one builds and sends request number seq. A send error is counted; an
 // error that stops the run (a request that cannot be built) is returned.
-func (r *run) one(ctx context.Context, spec Spec, seq int, send compose.SendFunc) error {
+func (r run) one(ctx context.Context, spec Spec, seq int, send compose.SendFunc) error {
 	msg, raw, err := compose.Build(spec.SendRequest, seq) //nolint:contextcheck // the OTTL chain takes no context
 	if err != nil {
 		return err
@@ -242,15 +219,19 @@ func (r *run) one(ctx context.Context, spec Spec, seq int, send compose.SendFunc
 	t0 := time.Now()
 	sendErr := send(ctx, msg, raw, items)
 	ms := float64(time.Since(t0).Microseconds()) / 1000
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	s := &r.st
-	if ctx.Err() != nil && sendErr != nil {
-		return nil // stopped during the send: not an error of the target
+	// A send that fails because the run stopped is not an error of the
+	// target: it is not counted.
+	if ctx.Err() == nil || sendErr == nil {
+		r.Update(func(s *Status) { s.add(items, len(raw), ms, sendErr) })
 	}
+	return nil
+}
+
+// add counts one sent request.
+func (s *Status) add(items, size int, ms float64, sendErr error) {
 	s.Sent++
 	s.Items += items
-	s.Bytes += int64(len(raw))
+	s.Bytes += int64(size)
 	s.latencySum += ms
 	s.LatencyAvgMs = s.latencySum / float64(s.Sent)
 	s.LatencyMaxMs = max(s.LatencyMaxMs, ms)
@@ -261,13 +242,14 @@ func (r *run) one(ctx context.Context, spec Spec, seq int, send compose.SendFunc
 		s.Errors++
 		s.Error = sendErr.Error()
 	}
-	return nil
 }
 
-func (r *run) finish(ctx context.Context, err error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	s := &r.st
+func (r run) finish(ctx context.Context, err error) {
+	r.Update(func(s *Status) { s.end(ctx, err) })
+}
+
+// end sets the final state.
+func (s *Status) end(ctx context.Context, err error) {
 	s.Finished = time.Now()
 	if el := s.Finished.Sub(s.Started).Seconds(); el > 0 {
 		s.RateActual = float64(s.Sent) / el
@@ -282,74 +264,24 @@ func (r *run) finish(ctx context.Context, err error) {
 	}
 }
 
-func (r *run) status() Status {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.st
-}
-
-// sleepUntil waits until t; false when ctx ends first.
-func sleepUntil(ctx context.Context, t time.Time) bool {
-	d := time.Until(t)
-	if d <= 0 {
-		return ctx.Err() == nil
-	}
-	tm := time.NewTimer(d)
-	defer tm.Stop()
-	select {
-	case <-tm.C:
-		return true
-	case <-ctx.Done():
-		return false
-	}
-}
-
 // List returns the runs, newest first.
-func (m *Manager) List() []Status {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	out := make([]Status, 0, len(m.runs))
-	for i := len(m.runs) - 1; i >= 0; i-- {
-		out = append(out, m.runs[i].status())
-	}
-	return out
-}
-
-func (m *Manager) find(id string) *run {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, r := range m.runs {
-		if r.st.ID == id {
-			return r
-		}
-	}
-	return nil
-}
+func (m *Manager) List() []Status { return m.runs.Statuses() }
 
 // Get returns one run.
 func (m *Manager) Get(id string) (Status, error) {
-	if r := m.find(id); r != nil {
-		return r.status(), nil
+	if st, ok := m.runs.Get(id); ok {
+		return st, nil
 	}
 	return Status{}, ErrNotFound
 }
 
 // Stop stops a run.
 func (m *Manager) Stop(id string) error {
-	r := m.find(id)
-	if r == nil {
+	if !m.runs.Stop(id) {
 		return ErrNotFound
 	}
-	r.cancel()
 	return nil
 }
 
 // Close stops every run and waits until the runs end.
-func (m *Manager) Close() {
-	m.mu.Lock()
-	for _, r := range m.runs {
-		r.cancel()
-	}
-	m.mu.Unlock()
-	m.wg.Wait()
-}
+func (m *Manager) Close() { m.runs.Close() }

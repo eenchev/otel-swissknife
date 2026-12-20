@@ -29,7 +29,7 @@ function Row({ b }: { b: BatchRecord }): JSX.Element {
         {r.code && <code>{r.code}</code>} {r.latency_ms ? r.latency_ms.toFixed(1) + " ms" : ""}
         {r.attempts > 1 ? ` · ${String(r.attempts)} attempts` : ""}
         {r.rejected ? <div>{r.rejected} items rejected</div> : null}
-        {r.error && <div style={{ color: "var(--bad)", wordBreak: "break-word" }}>{r.error}</div>}
+        {r.error && <div class="text-bad break-word">{r.error}</div>}
       </td>
       <td class="mono small">{idList(b.request_ids)}</td>
     </tr>

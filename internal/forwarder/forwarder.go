@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -30,7 +29,9 @@ const MarkerHeader = "x-otel-swissknife-resend"
 // Payload is one received request to forward.
 type Payload struct {
 	Signal model.Signal
-	Msg    proto.Message
+	// Msg is the request. It can be nil when Raw is set: the forwarder
+	// then decodes Raw once, only for a destination that needs it.
+	Msg proto.Message
 	// Raw is the protobuf encoding exactly as received (nil when the
 	// request came in as JSON). Sent as-is to protobuf destinations.
 	Raw []byte
@@ -41,6 +42,49 @@ type Payload struct {
 	// members are the payloads merged into this batch (nil when the
 	// destination does not batch).
 	members []*Payload
+	// enc is the protobuf encoding of a payload without Raw, or the
+	// decoded Raw of a payload without Msg, made once for all
+	// destinations (nil outside Dispatch).
+	enc *encoding
+}
+
+type encoding struct {
+	once sync.Once
+	b    []byte
+	msg  proto.Message
+	err  error
+}
+
+// protobuf returns the protobuf encoding: Raw, or Msg encoded once.
+func (p *Payload) protobuf() ([]byte, error) {
+	if p.Raw != nil {
+		return p.Raw, nil
+	}
+	if p.enc == nil {
+		return proto.Marshal(p.Msg)
+	}
+	p.enc.once.Do(func() { p.enc.b, p.enc.err = proto.Marshal(p.Msg) })
+	return p.enc.b, p.enc.err
+}
+
+// message returns Msg, or Raw decoded once. A Raw that does not decode
+// gives an empty request.
+func (p *Payload) message() proto.Message {
+	if p.Msg != nil {
+		return p.Msg
+	}
+	decode := func() proto.Message {
+		m := model.NewRequest(p.Signal)
+		if err := proto.Unmarshal(p.Raw, m); err != nil {
+			return model.NewRequest(p.Signal)
+		}
+		return m
+	}
+	if p.enc == nil {
+		return decode()
+	}
+	p.enc.once.Do(func() { p.enc.msg = decode() })
+	return p.enc.msg
 }
 
 // setResult records res on the payload's request, or on the request of
@@ -649,19 +693,24 @@ func (m *Manager) Dispatch(p *Payload) <-chan Outcome {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	var reply chan Outcome
-	names := append([]string(nil), m.order...)
-	sort.SliceStable(names, func(i, j int) bool { return m.dests[names[i]].cfg.Primary && !m.dests[names[j]].cfg.Primary })
-	for _, n := range names {
-		d := m.dests[n]
-		if !d.wants(p.Signal) {
-			continue
+	if (p.Raw == nil || p.Msg == nil) && p.enc == nil {
+		p.enc = &encoding{}
+	}
+	// The primary destination gets the job first, then the others in
+	// order.
+	for _, primary := range []bool{true, false} {
+		for _, n := range m.order {
+			d := m.dests[n]
+			if d.cfg.Primary != primary || !d.wants(p.Signal) {
+				continue
+			}
+			j := &job{p: p}
+			if m.mode == "primary" && primary && reply == nil {
+				reply = make(chan Outcome, 1)
+				j.reply = reply
+			}
+			d.enqueue(j)
 		}
-		j := &job{p: p}
-		if m.mode == "primary" && d.cfg.Primary && reply == nil {
-			reply = make(chan Outcome, 1)
-			j.reply = reply
-		}
-		d.enqueue(j)
 	}
 	return reply
 }

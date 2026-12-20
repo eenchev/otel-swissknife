@@ -40,7 +40,7 @@ clock_skew:
 
 - `GET /api/v1/clockskew?signal=traces` gives the settings and the rows. Without `signal`, it gives the rows of all signals. The offsets are in milliseconds.
 - `PUT /api/v1/clockskew/settings` sets `future_tolerance` and `max_delay`. A value that is not set gets the default. A negative value gives the error 400.
-- `DELETE /api/v1/clockskew` forgets the rows.
+- `DELETE /api/v1/clockskew` forgets the rows. With `?signal=traces`, it forgets only the rows of that signal.
 
 ## MCP
 

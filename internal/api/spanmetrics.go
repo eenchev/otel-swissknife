@@ -71,7 +71,7 @@ func (s *Server) spanMetrics(r *http.Request) (*spanmetrics.Result, error) {
 
 // toSpan reads the fields of a captured span.
 func toSpan(rec *capture.Record) spanmetrics.Span {
-	it := rec.Item
+	it, scope := rec.Item(), rec.Scope()
 	status, _ := it["status"].(map[string]any)
 	code, _ := status["code"].(string)
 	name, _ := it["name"].(string)
@@ -79,10 +79,10 @@ func toSpan(rec *capture.Record) spanmetrics.Span {
 	dur, _ := it["duration_ms"].(float64)
 	attrs, _ := it["attributes"].(map[string]any)
 	sp := spanmetrics.Span{
-		Name: name, Kind: kind, Status: code, DurationMs: dur, Attrs: attrs, Resource: rec.Resource,
+		Name: name, Kind: kind, Status: code, DurationMs: dur, Attrs: attrs, Resource: rec.Resource(),
 		TraceID: text(it["trace_id"]), SpanID: text(it["span_id"]), ParentID: text(it["parent_span_id"]),
 		Start: nanos(it["start_time"]), End: nanos(it["end_time"]),
-		ScopeName: text(rec.Scope["name"]), ScopeVersion: text(rec.Scope["version"]),
+		ScopeName: text(scope["name"]), ScopeVersion: text(scope["version"]),
 		TraceState: text(it["trace_state"]),
 	}
 	for _, e := range objects(it["events"]) {

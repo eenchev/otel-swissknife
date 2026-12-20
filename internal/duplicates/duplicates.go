@@ -8,7 +8,6 @@ import (
 	"cmp"
 	"encoding/binary"
 	"hash/fnv"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -17,6 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/findings"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -59,9 +59,8 @@ type Detector struct {
 	keys      map[uint64]int64 // key → when first seen
 	queue     []seen           // keys in arrival order, from head
 	head      int
-	sources   map[string]*Source
+	sources   findings.Table[string, Source]
 	forgotten uint64
-	overflow  uint64
 	totals    map[model.Signal]uint64 // Reset keeps them
 }
 
@@ -76,7 +75,7 @@ func New() *Detector {
 
 func (d *Detector) clear() {
 	d.keys, d.queue, d.head = map[uint64]int64{}, nil, 0
-	d.sources, d.forgotten, d.overflow = map[string]*Source{}, 0, 0
+	d.sources, d.forgotten = findings.New[string, Source](maxSources), 0
 }
 
 // SetSettings sets the window; zero values get the defaults.
@@ -191,17 +190,12 @@ func (s *Session) Done() {
 
 func (d *Detector) count(it item, dup, same bool, recv time.Time) {
 	key := string(it.signal) + "\x00" + it.service
-	src := d.sources[key]
+	src := d.sources.Row(key, 1, func() *Source { return &Source{Signal: it.signal, Service: it.service} })
 	if src == nil {
-		if len(d.sources) >= maxSources {
-			d.overflow++
-			if dup {
-				d.totals[it.signal]++
-			}
-			return
+		if dup {
+			d.totals[it.signal]++
 		}
-		src = &Source{Signal: it.signal, Service: it.service}
-		d.sources[key] = src
+		return
 	}
 	src.Items++
 	src.LastSeen = recv
@@ -241,25 +235,25 @@ func (d *Detector) Report(sig model.Signal) Report {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	out := Report{
-		Settings: d.Settings(), Sources: []Source{}, Remembered: len(d.keys),
-		Forgotten: d.forgotten, Overflow: d.overflow,
+		Settings: d.Settings(), Remembered: len(d.keys),
+		Forgotten: d.forgotten, Overflow: d.sources.Overflow(),
 	}
-	for _, s := range d.sources {
-		if sig == "" || s.Signal == sig {
-			out.Sources = append(out.Sources, *s)
-		}
-	}
-	slices.SortFunc(out.Sources, func(a, b Source) int {
-		return cmp.Or(cmp.Compare(b.Duplicates, a.Duplicates), cmp.Compare(a.Service, b.Service),
-			cmp.Compare(a.Signal, b.Signal))
-	})
+	out.Sources = d.sources.Rows(func(s *Source) bool { return sig == "" || s.Signal == sig }, nil,
+		func(a, b Source) int {
+			return cmp.Or(cmp.Compare(b.Duplicates, a.Duplicates), cmp.Compare(a.Service, b.Service),
+				cmp.Compare(a.Signal, b.Signal))
+		})
 	return out
 }
 
-// Reset forgets the items and the sources. The totals stay, as they are
-// counters.
-func (d *Detector) Reset() {
+// Reset forgets the items and the sources, or only the sources of sig
+// when sig is not "". The totals stay, as they are counters.
+func (d *Detector) Reset(sig model.Signal) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if sig != "" {
+		d.sources.Remove(func(s *Source) bool { return s.Signal == sig })
+		return
+	}
 	d.clear()
 }

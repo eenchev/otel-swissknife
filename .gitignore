@@ -22,8 +22,11 @@ config.local.yaml
 .idea/
 .vscode/
 
-# Front end dependencies (the built web/dist is embedded and kept)
+# Front end dependencies and build. Git keeps only web/dist/.gitkeep (the
+# Go embed needs the directory); `make web-build` writes the rest.
 node_modules/
+/web/dist/*
+!/web/dist/.gitkeep
 
 /vendor/
 

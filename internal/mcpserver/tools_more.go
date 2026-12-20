@@ -127,8 +127,8 @@ var moreWriteTools = []tool{
 	},
 	{
 		name: "reset_checks", title: "Reset check findings", write: true, destructive: true,
-		method: http.MethodDelete, path: "/checks/{signal}",
-		desc: "Forget the schema and limit findings of a signal.", params: []param{signalParam()},
+		method: http.MethodDelete, path: "/checks",
+		desc: "Forget the schema and limit findings of one signal, or of all signals.", params: []param{signalQuery()},
 	},
 	{
 		name: "reset_requests", title: "Reset request records", write: true, destructive: true,

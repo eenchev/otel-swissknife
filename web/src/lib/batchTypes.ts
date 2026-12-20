@@ -1,12 +1,11 @@
 // The batching of a destination, and the batches it sent.
 import type { DestAnswer, Signal } from "./types";
 
-export interface Batch {
-  enabled: boolean;
-  max_items?: number;
-  max_bytes?: string;
-  timeout?: string;
-}
+import type { components } from "./api.gen";
+
+type Schemas = components["schemas"];
+
+export type Batch = Schemas["config.Batch"];
 
 export interface BatchInfo {
   id: number;

@@ -68,7 +68,7 @@ func TestLoadGenerator(t *testing.T) {
 		t.Errorf("stop: %d", code)
 	}
 	st = waitLoad(t, base, st.ID, loadgen.StateStopped)
-	if n := proxy.p.Captures.Tail(model.Traces).Info().Buffered; n != 0 {
+	if n := tailOf(t, proxy.p.Captures, model.Traces).Info().Buffered; n != 0 {
 		t.Errorf("the load was captured: %d items", n)
 	}
 	var list struct{ Loads []loadgen.Status }

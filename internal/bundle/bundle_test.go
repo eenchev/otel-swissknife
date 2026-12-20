@@ -126,8 +126,8 @@ func TestImport(t *testing.T) {
 	if recs[0].Seq <= recs[1].Seq || recs[2].Status() != flow.StateOK {
 		t.Errorf("seq %d %d, status %q", recs[0].Seq, recs[1].Seq, recs[2].Status())
 	}
-	if a, _ := recs[2].Item["attributes"].(map[string]any); a["user"] != pii.Mask {
-		t.Errorf("item %v", recs[2].Item)
+	if a, _ := recs[2].Item()["attributes"].(map[string]any); a["user"] != pii.Mask {
+		t.Errorf("item %v", recs[2].Item())
 	}
 	if _, err := capture.BuildRequest(model.Traces, recs); err != nil {
 		t.Errorf("the items do not make a request: %v", err)

@@ -18,7 +18,7 @@ import (
 func TestSpanMetrics(t *testing.T) {
 	proxy := start(t, "async")
 	base := proxy.api.URL + "/api/v1/traces/spanmetrics"
-	tail := proxy.p.Captures.Tail(model.Traces)
+	tail := tailOf(t, proxy.p.Captures, model.Traces)
 	route := testutil.Str("http.route", "/cart")
 	if _, err := exportTraces(t, proxy.grpcAddr, testutil.Traces("checkout",
 		testutil.Span(1, 1, 0, "GET /cart", tracepb.Span_SPAN_KIND_SERVER, 3, false, route),

@@ -17,6 +17,10 @@ import (
 
 // WalkProfiles calls fn for every profile of the request.
 func WalkProfiles(req *colprofilespb.ExportProfilesServiceRequest, fn func(*View)) {
+	walkProfiles(req, newView, fn)
+}
+
+func walkProfiles(req *colprofilespb.ExportProfilesServiceRequest, mk func(View) *View, fn func(*View)) {
 	d := req.GetDictionary()
 	for _, rp := range req.GetResourceProfiles() {
 		for _, sp := range rp.GetScopeProfiles() {
@@ -27,7 +31,7 @@ func WalkProfiles(req *colprofilespb.ExportProfilesServiceRequest, fn func(*View
 				if unit != "" {
 					name += "/" + unit
 				}
-				fn(&View{
+				fn(mk(View{
 					Signal:   Profiles,
 					Resource: rp.GetResource(),
 					Scope:    sp.GetScope(),
@@ -36,7 +40,7 @@ func WalkProfiles(req *colprofilespb.ExportProfilesServiceRequest, fn func(*View
 					Attrs:    dictAttrs(d, p.GetAttributeIndices()),
 					profile:  p,
 					dict:     d,
-				})
+				}))
 			}
 		}
 	}

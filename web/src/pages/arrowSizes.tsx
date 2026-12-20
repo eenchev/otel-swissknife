@@ -116,7 +116,7 @@ export function ArrowSizes(props: { signal: Signal; live: boolean }): JSX.Elemen
           </tbody>
         </table>
       )}
-      <div class="hint" style={{ padding: "8px 12px 0" }}>
+      <div class="hint pad-top">
         {rep.rows.some(larger) &&
           "Arrow is larger than OTLP zstd here. Small batches and short streams send the Arrow schemas and dictionaries again and again: send larger batches over long streams. "}
         {streamsText(rep.streams)}

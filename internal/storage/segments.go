@@ -76,11 +76,10 @@ func (m *manifest) lastSeq() uint64 {
 
 // capState is what the store knows of one stored capture.
 type capState struct {
-	m      manifest
-	found  bool // a manifest is stored
-	legacy bool // a <id>.json of the format before the segments is stored
-	// rewrite: a segment is not sealed with the current key (or the
-	// capture is legacy), so the next save writes all segments again.
+	m     manifest
+	found bool // a manifest is stored
+	// rewrite: a segment is not sealed with the current key, so the next
+	// save writes all segments again.
 	rewrite bool
 }
 
@@ -110,7 +109,6 @@ func checkID(id string) error {
 }
 
 func manifestKey(id string) string { return id + "/" + manifestName }
-func legacyKey(id string) string   { return id + ".json" }
 
 func segmentKey(id string, first, last uint64) string {
 	return fmt.Sprintf("%s/seg-%020d-%020d.jsonl.gz", id, first, last)
@@ -149,10 +147,7 @@ func (s *Segments) state(id string) (*capState, error) {
 	st := &capState{}
 	data, current, err := s.getOpen(manifestKey(id), ObjectSlack) // the metadata
 	switch {
-	case errors.Is(err, errNoBlob):
-		if _, err := s.b.get(legacyKey(id), 0); !errors.Is(err, errNoBlob) {
-			st.legacy, st.rewrite = true, true
-		}
+	case errors.Is(err, errNoBlob): // not stored yet
 	case err != nil:
 		return nil, err
 	default:
@@ -216,9 +211,6 @@ func (s *Segments) Save(c Capture) error {
 		if !slices.ContainsFunc(written, func(g segment) bool { return g.Name == name }) {
 			errs = append(errs, s.b.del(name))
 		}
-	}
-	if st.legacy {
-		errs = append(errs, s.b.del(legacyKey(c.ID)))
 	}
 	s.known[c.ID] = &capState{m: m, found: true}
 	return errors.Join(errs...)
@@ -327,16 +319,14 @@ func groupBlobs(list []blob) (ids []string, parts map[string][]string, hasManife
 	for _, b := range list {
 		id, rest, inDir := strings.Cut(b.key, "/")
 		switch {
-		case !inDir && !strings.HasSuffix(id, ".json"):
-			continue
 		case !inDir:
-			id = strings.TrimSuffix(id, ".json")
+			continue
 		case rest == manifestName:
 			hasManifest[id] = true
 		default:
 			parts[id] = append(parts[id], b.key)
 		}
-		if (!inDir || rest == manifestName) && !seen[id] {
+		if rest == manifestName && !seen[id] {
 			seen[id] = true
 			ids = append(ids, id)
 		}
@@ -379,18 +369,6 @@ func (s *Segments) read(id string, from, to time.Time) (Capture, error) {
 	st, err := s.state(id)
 	if err != nil {
 		return Capture{}, err
-	}
-	if st.legacy {
-		data, _, err := s.getOpen(legacyKey(id), s.max)
-		if err != nil {
-			return Capture{}, err
-		}
-		c, err := Decode(id, data)
-		if err != nil {
-			return Capture{}, err
-		}
-		c.Items = inRange(c.Items, 0, from, to)
-		return c, nil
 	}
 	if !st.found {
 		return Capture{}, ErrNotFound
@@ -487,7 +465,7 @@ func (s *Segments) Delete(id string) error {
 	}
 	var errs []error
 	for _, b := range list {
-		if strings.HasPrefix(b.key, id+"/") || b.key == legacyKey(id) {
+		if strings.HasPrefix(b.key, id+"/") {
 			errs = append(errs, s.b.del(b.key))
 		}
 	}

@@ -59,7 +59,7 @@ function Summary({ rep }: { rep: SamplingReport }): JSX.Element {
                 <td class="small">{p.type}</td>
                 <td class="small">
                   {Object.entries(p.decisions).map(([d, n]) => (
-                    <span key={d} style={{ marginRight: "6px" }}>
+                    <span key={d} class="mr-2">
                       <Pill state={DECISION_STATE[d] ?? "warn"}>
                         {d.replaceAll("_", " ")} {fmtNum(n)}
                       </Pill>
@@ -113,7 +113,7 @@ function Traces({ rep, only }: { rep: SamplingReport; only: Only }): JSX.Element
                 <td class="num">{fmtNum(t.duration_ms)} ms</td>
                 <td class="small">
                   {t.decisions.map((d, i) => (
-                    <span key={i} style={{ marginRight: "6px" }} title={rep.policies[i]?.name}>
+                    <span key={i} class="mr-2" title={rep.policies[i]?.name}>
                       <Pill state={DECISION_STATE[d] ?? "warn"}>{rep.policies[i]?.name}</Pill>
                     </span>
                   ))}

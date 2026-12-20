@@ -42,7 +42,7 @@ func TestReplay(t *testing.T) {
 	}
 	eventually(t, "the backend to get 6 spans", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 6 })
 	eventually(t, "the tail to hold 6 spans", func() bool {
-		return proxy.p.Captures.Tail(model.Traces).Info().Buffered == 6
+		return tailOf(t, proxy.p.Captures, model.Traces).Info().Buffered == 6
 	})
 
 	code, st := startReplay(t, base, replay.Spec{
@@ -59,7 +59,7 @@ func TestReplay(t *testing.T) {
 		return backend.p.Stats.Get(model.Traces).Summary().Items == 18
 	})
 	// The replay is not captured again at the proxy.
-	if n := proxy.p.Captures.Tail(model.Traces).Info().Buffered; n != 6 {
+	if n := tailOf(t, proxy.p.Captures, model.Traces).Info().Buffered; n != 6 {
 		t.Errorf("the proxy captured the replay: %d items", n)
 	}
 

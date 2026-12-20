@@ -216,11 +216,7 @@ function SeriesTable(props: {
       {t.series.length === 0 ? (
         <div class="empty">No spans in this capture or time window.</div>
       ) : (
-        <div
-          class="table-wrap"
-          style={{ maxHeight: "480px", overflow: "auto" }}
-          {...scrollRegion(t.metric)}
-        >
+        <div class="table-wrap scroll-480" {...scrollRegion(t.metric)}>
           <table>
             <thead>
               <tr>

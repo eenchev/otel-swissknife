@@ -36,7 +36,7 @@ flowchart LR
 |---|---|
 | `cmd/otel-swissknife` | The proxy: loads the configuration, connects the components, handles signals (SIGHUP reloads the configuration), stops gracefully |
 | `cmd/otel-swissknife-mcp` | The [MCP server](mcp.md), a separate binary |
-| `cmd/otlpgen` | A small traffic generator for tests and demos |
+| `internal/otlpgen` | `otel-swissknife loadgen`: a small traffic generator for tests and demos |
 | `cmd/demofeed` | The Kafka broker with made-up messages and the fake OpAMP agents of the demo (docs/demo.md) |
 | `internal/config` | YAML configuration, flags, `${env:}` and `${file:}` references, validation |
 | `internal/receiver`, `internal/bridge`, `internal/kafkaotlp` | OTLP gRPC and HTTP listeners, protocol bridges, Kafka |
@@ -69,7 +69,7 @@ For each request that the proxy receives, these steps occur:
 1. The receiver decodes the request one time into the OTLP protobuf request. It also keeps the raw bytes.
 2. The pipeline makes the request record.
 3. The pipeline runs the transforms and filters, and then the sampling, when they are set. Then it gives the request to each destination that accepts this signal. When the request did not change, the forwarders send the received protobuf bytes.
-4. The pipeline puts the request into a queue for the inspection workers. The workers count the request in the stats, run the checks and detectors, and offer the items to the captures. When the queue is full, the proxy drops this work and counts the request only. Thus the UI and the captures never make forwarding slower.
+4. The pipeline puts the request into a queue for the inspection workers (one for each CPU, at least 2). The workers count the request in the stats, run the checks and detectors, and offer the items to the captures. When the queue is full, the proxy drops this work and counts the request only. Thus the UI and the captures never make forwarding slower.
 
 ## Request records
 

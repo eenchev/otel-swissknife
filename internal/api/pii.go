@@ -8,27 +8,8 @@ import (
 )
 
 func (s *Server) piiRoutes(h route) {
-	h("GET /api/v1/pii/{signal}", do("Get the PII findings of a signal", s.piiFindings))
-	h("DELETE /api/v1/pii/{signal}", do("Remove the PII findings of a signal", s.resetPII))
 	h("POST /api/v1/pii/redact", withBody[pii.Target](
 		do("Add a transform step that redacts one finding", autosaved(s, s.redactPII))))
-}
-
-func (s *Server) piiFindings(r *http.Request) (pii.Report, error) {
-	sig, err := signalOf(r)
-	if err != nil {
-		return pii.Report{}, err
-	}
-	return s.P.PII[sig].Report(), nil
-}
-
-func (s *Server) resetPII(r *http.Request) (okAnswer, error) {
-	sig, err := signalOf(r)
-	if err != nil {
-		return okAnswer{}, err
-	}
-	s.P.PII[sig].Reset()
-	return okResult, nil
 }
 
 // redactPII adds the OTTL step that redacts one finding to the end of the

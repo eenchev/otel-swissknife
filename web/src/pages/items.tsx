@@ -73,7 +73,7 @@ function Toolbar(props: {
         aria-label="Search text in items"
         placeholder="Search text in items…"
         value={f.q}
-        style={{ flex: "1 1 160px", minWidth: "120px" }}
+        class="grow"
         onInput={(e) => {
           set({ q: inputValue(e) });
         }}
@@ -267,13 +267,13 @@ function OlderButton(props: {
     return null;
   }
   return (
-    <div class="inline" style={{ padding: "10px 16px" }}>
+    <div class="inline pad-wide">
       <button class="ghost" disabled={older.busy} onClick={older.more}>
         Load 200 older items
       </button>
       <span class="hint">{props.shown} shown</span>
       {older.err && (
-        <span class="hint" role="alert" style={{ color: "var(--bad)" }}>
+        <span class="hint text-bad" role="alert">
           Could not load older items: {older.err}
         </span>
       )}

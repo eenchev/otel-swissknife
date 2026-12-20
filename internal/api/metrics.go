@@ -60,14 +60,14 @@ func (s *Server) updateSelfMetrics(r *http.Request) (selfMetricsBody, error) {
 	return s.selfMetrics(r)
 }
 
-// syncHistograms keeps the destination histograms on while the config
-// asks for them or the group destination_histograms is on, so a change of
-// the group in the UI takes effect at once.
+// syncHistograms keeps the destination histograms on while the group
+// destination_histograms is on, so a change of the group in the UI takes
+// effect at once.
 func (s *Server) syncHistograms() {
 	if s.P == nil || s.P.Forward == nil {
 		return
 	}
-	s.P.Forward.SetHistograms(s.histConfig.Load() || s.SelfMetrics.Get().Resolved()[groupHistograms])
+	s.P.Forward.SetHistograms(s.SelfMetrics.Get().Resolved()[groupHistograms])
 }
 
 const groupHistograms = "destination_histograms"

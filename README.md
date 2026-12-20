@@ -112,11 +112,11 @@ docker run --rm -p 4317:4317 -p 4318:4318 -p 8080:8080 \
 
 2. Set your exporters to send to `localhost:4317` (gRPC) or `http://localhost:4318` (HTTP).
 3. Open http://127.0.0.1:8080.
-4. To produce test traffic, run `go run ./cmd/otlpgen`.
+4. To produce test traffic, run `otel-swissknife loadgen` (`-signals traces,metrics,logs,profiles`, `-rate`, `-duration`).
 
 For example configuration files (forward, fan-out, load balancing, black hole, Docker Compose, Helm), see [examples/](examples/README.md). To see all flags, use `--help`.
 
-The UI uses Preact and TypeScript. The source is in [web/](web/). The built UI in `web/dist` is in the repository and in the binary, thus `go build` does not need Node. If you change `web/src`, run `make web-build`.
+The UI uses Preact and TypeScript. The source is in [web/](web/). The binary embeds the built UI. Git does not keep the build: `make build` builds the UI (Node) and then the binary. A plain `go build` gives a binary without the UI.
 
 ## Docs
 

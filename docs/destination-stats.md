@@ -13,14 +13,12 @@ The histograms are off by default. When they are on, the proxy adds a small quan
 ## Configuration
 
 ```yaml
-destination_stats:
-  histograms: true   # keep the histograms, and show them in the UI and the API
 self_metrics:
   groups:
-    destination_histograms: true   # also put them in the self-metrics (/metrics and OTLP)
+    destination_histograms: true   # keep the histograms: UI, API, /metrics and OTLP
 ```
 
-The group `destination_histograms` also turns on the histograms, also when `histograms` is `false`. See [Self-metrics](self-metrics.md). A change of the group in the UI or the API applies at once. **Reload from file** applies `histograms` at once. When you add or edit a destination, its histograms start empty. When you turn the histograms off, the proxy deletes their values.
+The self-metric group `destination_histograms` is the only switch. See [Self-metrics](self-metrics.md). A change of the group in the UI or the API applies at once, and **Reload from file** applies it too. When you add or edit a destination, its histograms start empty. When you turn the histograms off, the proxy deletes their values.
 
 ## The UI
 

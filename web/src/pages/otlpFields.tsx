@@ -154,7 +154,7 @@ function Transport({ f, set, lbOn }: { f: DestConfig; set: Set; lbOn: boolean })
         />
       </label>
       {!lbOn && (
-        <label class="field" style={{ gridColumn: "span 2" }}>
+        <label class="field span-2">
           <span>
             Endpoint
             <Lock />
@@ -208,7 +208,7 @@ function Balance({ lb, setLb }: { lb: LBForm; setLb: (lb: LBForm) => void }): JS
         load balance over several backends
       </Check>
       {lb.on && (
-        <div class="form-grid" style={{ marginTop: "8px" }}>
+        <div class="form-grid mt-2">
           <label class="field">
             Routing
             <Select
@@ -247,7 +247,7 @@ function Balance({ lb, setLb }: { lb: LBForm; setLb: (lb: LBForm) => void }): JS
               />
             </label>
           )}
-          <label class="field" style={{ gridColumn: "span 2" }}>
+          <label class="field span-2">
             …or static endpoints (one per line)
             <textarea
               rows={3}
@@ -293,7 +293,7 @@ export function OTLPFields({ f, set, lb, setLb, headers, setHeaders }: Props): J
       </div>
       {f.type !== "arrow" && <Balance lb={lb} setLb={setLb} />}
       <div class="form-grid">
-        <label class="field" style={{ gridColumn: "span 2" }}>
+        <label class="field span-2">
           <span>
             Headers (one &quot;key: value&quot; per line)
             <Lock />
@@ -309,7 +309,7 @@ export function OTLPFields({ f, set, lb, setLb, headers, setHeaders }: Props): J
             }}
           />
         </label>
-        <label class="field" style={{ gridColumn: "span 2" }}>
+        <label class="field span-2">
           Forward inbound headers (comma separated)
           <input
             class="mono"

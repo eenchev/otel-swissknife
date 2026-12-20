@@ -8,7 +8,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
-	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/arrow"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -37,12 +36,9 @@ func newArrowSender(cfg config.Destination) (*arrowSender, error) {
 }
 
 func (a *arrowSender) send(ctx context.Context, p *Payload) Outcome {
-	raw := p.Raw
-	if raw == nil {
-		var err error
-		if raw, err = proto.Marshal(p.Msg); err != nil {
-			return grpcFailure(fmt.Errorf("encode: %w", err))
-		}
+	raw, err := p.protobuf()
+	if err != nil {
+		return grpcFailure(fmt.Errorf("encode: %w", err))
 	}
 	h := outgoingHeaders(config.Destination{ForwardHeaders: a.cfg.ForwardHeaders}, p.Headers)
 	if err := a.exp.Send(ctx, p.Signal, raw, h); err != nil {

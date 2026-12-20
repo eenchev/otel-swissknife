@@ -66,7 +66,7 @@ export function TopFlows(props: {
     <>
       <Flows rep={props.rep} flows={props.all ? props.flows : props.flows.slice(0, TOP)} />
       {more > 0 && (
-        <div class="inline" style={{ padding: "10px 16px" }}>
+        <div class="inline pad-wide">
           <button
             class="ghost small"
             onClick={() => {

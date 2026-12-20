@@ -91,12 +91,8 @@ function AttemptRow({ a, signal }: { a: Attempt; signal: string }): JSX.Element 
             {a.rejected} items rejected{a.partial_message ? ": " + a.partial_message : ""}
           </div>
         ) : null}
-        {a.error && <div style={{ color: "var(--bad)", wordBreak: "break-word" }}>{a.error}</div>}
-        {a.response_body && (
-          <pre class="json" style={{ marginTop: "4px" }}>
-            {a.response_body}
-          </pre>
-        )}
+        {a.error && <div class="text-bad break-word">{a.error}</div>}
+        {a.response_body && <pre class="json mt-1">{a.response_body}</pre>}
       </td>
     </tr>
   );
@@ -106,14 +102,8 @@ function Reproduce({ cmd }: { cmd: string }): JSX.Element {
   return (
     <>
       <div class="section-title">Reproduce</div>
-      <pre class="json" style={{ maxHeight: "140px", overflow: "auto" }}>
-        {cmd}
-      </pre>
-      <button
-        class="ghost"
-        style={{ marginTop: "4px" }}
-        onClick={() => void navigator.clipboard.writeText(cmd)}
-      >
+      <pre class="json scroll-140">{cmd}</pre>
+      <button class="ghost mt-1" onClick={() => void navigator.clipboard.writeText(cmd)}>
         Copy command
       </button>
     </>
@@ -136,7 +126,7 @@ function StepsTable({ steps }: { steps: StepStatus[] }): JSX.Element {
                 {st.disabled
                   ? "disabled"
                   : `${String(st.items)} items · ${String(st.dropped)} dropped · ${String(st.errors)} errors`}
-                {st.last_error && <div style={{ color: "var(--bad)" }}>{st.last_error}</div>}
+                {st.last_error && <div class="text-bad">{st.last_error}</div>}
               </td>
             </tr>
           ))}
@@ -151,7 +141,7 @@ function SendDetail({ r }: { r: SendResult }): JSX.Element {
   return (
     <div>
       <h2>Send #{r.id}</h2>
-      <div class="kv" style={{ marginTop: "10px" }}>
+      <div class="kv mt-3">
         <span>route</span>
         <span>{r.route}</span>
         <span>target</span>
@@ -190,11 +180,7 @@ function SendDetail({ r }: { r: SendResult }): JSX.Element {
       >
         {showBody ? "Hide" : "Show"} OTLP/JSON body
       </button>
-      {showBody && (
-        <pre class="json" style={{ marginTop: "6px" }}>
-          {prettyJSON(r.body)}
-        </pre>
-      )}
+      {showBody && <pre class="json mt-2">{prettyJSON(r.body)}</pre>}
     </div>
   );
 }

@@ -26,7 +26,7 @@ func TestPIIScanAndRedact(t *testing.T) {
 		}
 	}
 	send()
-	url := proxy.api.URL + "/api/v1/pii/traces"
+	url := proxy.api.URL + "/api/v1/pii?signal=traces"
 	var rep pii.Report
 	eventually(t, "the finding", func() bool {
 		getJSON(t, url, &rep)
@@ -50,14 +50,14 @@ func TestPIIScanAndRedact(t *testing.T) {
 	// The backend scans in the background: wait for its scan of the first
 	// (not redacted) span, so that the reset below does not race with it.
 	eventually(t, "the first scan at the backend", func() bool {
-		return len(backend.p.PII[model.Traces].Report().Findings) == 1
+		return len(backend.p.PII.Report(model.Traces).Findings) == 1
 	})
-	backend.p.PII[model.Traces].Reset()
+	backend.p.PII.Reset(model.Traces)
 	send()
 	eventually(t, "the redacted span at the backend", func() bool {
 		return backend.p.Stats.Get(model.Traces).Summary().Items >= 4
 	})
-	if r := backend.p.PII[model.Traces].Report(); len(r.Findings) != 0 {
+	if r := backend.p.PII.Report(model.Traces); len(r.Findings) != 0 {
 		t.Errorf("the backend got PII: %+v", r.Findings)
 	}
 	if !strings.Contains(get(t, proxy.api.URL+"/metrics"), `otel_swissknife_pii_findings_total{signal="traces",kind="email"} 2`) {

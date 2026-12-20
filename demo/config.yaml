@@ -75,12 +75,6 @@ captures:
       - { field: body, op: json }
     limits: { max_items: 500 }
 
-# Show the destination histograms on the Destinations page. The demo CI
-# runs the released image, so keys newer than the release wait for it
-# (Settings > Self-metrics shows the self-metric groups).
-destination_stats:
-  histograms: true
-
 # The own metrics go to the own OTLP receiver, so the Metrics page shows
 # them, and Settings > Own logs and OTLP export can turn them off
 # (docs/operations.md).

@@ -111,31 +111,35 @@ func (ch *Chain) Active(sig model.Signal) bool { return ch != nil && len(ch.step
 func (ch *Chain) Apply(
 	sig model.Signal, msg proto.Message, raw []byte,
 ) (out proto.Message, outRaw []byte, err error) {
-	if raw == nil {
-		if raw, err = proto.Marshal(msg); err != nil {
-			return nil, nil, err
-		}
-	}
-	if outRaw, err = ch.run(context.Background(), sig, raw); err != nil {
+	outRaw, n, err := ch.ApplyRaw(sig, msg, raw)
+	if err != nil || n == 0 {
 		return nil, nil, err
 	}
 	res := model.NewRequest(sig)
 	if err := proto.Unmarshal(outRaw, res); err != nil {
 		return nil, nil, err
 	}
-	if model.CountItems(res) == 0 {
-		return nil, nil, nil
-	}
 	return res, outRaw, nil
 }
 
-func (ch *Chain) run(ctx context.Context, sig model.Signal, raw []byte) ([]byte, error) {
+// ApplyRaw is Apply without the decode of the result: it returns the
+// protobuf encoding of the result and its item count.
+func (ch *Chain) ApplyRaw(sig model.Signal, msg proto.Message, raw []byte) (outRaw []byte, items int, err error) {
+	if raw == nil {
+		if raw, err = proto.Marshal(msg); err != nil {
+			return nil, 0, err
+		}
+	}
+	return ch.run(context.Background(), sig, raw)
+}
+
+func (ch *Chain) run(ctx context.Context, sig model.Signal, raw []byte) (out []byte, items int, err error) {
 	steps := ch.steps[sig]
 	switch sig {
 	case model.Traces:
 		td, err := (&ptrace.ProtoUnmarshaler{}).UnmarshalTraces(raw)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		for _, s := range steps {
 			s.traces(ctx, td)
@@ -143,11 +147,12 @@ func (ch *Chain) run(ctx context.Context, sig model.Signal, raw []byte) ([]byte,
 				pruneTraces(td)
 			}
 		}
-		return (&ptrace.ProtoMarshaler{}).MarshalTraces(td)
+		b, err := (&ptrace.ProtoMarshaler{}).MarshalTraces(td)
+		return b, td.SpanCount(), err
 	case model.Metrics:
 		md, err := (&pmetric.ProtoUnmarshaler{}).UnmarshalMetrics(raw)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		for _, s := range steps {
 			s.metrics(ctx, md)
@@ -155,11 +160,12 @@ func (ch *Chain) run(ctx context.Context, sig model.Signal, raw []byte) ([]byte,
 				pruneMetrics(md)
 			}
 		}
-		return (&pmetric.ProtoMarshaler{}).MarshalMetrics(md)
+		b, err := (&pmetric.ProtoMarshaler{}).MarshalMetrics(md)
+		return b, md.DataPointCount(), err
 	default:
 		ld, err := (&plog.ProtoUnmarshaler{}).UnmarshalLogs(raw)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		for _, s := range steps {
 			s.logs(ctx, ld)
@@ -167,7 +173,8 @@ func (ch *Chain) run(ctx context.Context, sig model.Signal, raw []byte) ([]byte,
 				pruneLogs(ld)
 			}
 		}
-		return (&plog.ProtoMarshaler{}).MarshalLogs(ld)
+		b, err := (&plog.ProtoMarshaler{}).MarshalLogs(ld)
+		return b, ld.LogRecordCount(), err
 	}
 }
 

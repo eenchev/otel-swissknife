@@ -66,7 +66,7 @@ The **Destinations** stage of the **Pipeline** page has a **Backend limits** for
 
 - `GET /api/v1/limits` gives the current limits.
 - `PUT /api/v1/limits` sets the limits. The body has the keys of the table above. A key that is not in the body is off. A negative value gives the error 400.
-- `GET /api/v1/checks/{signal}` gives the problems. A limit problem has `"level": "limit"` and the field `max`.
+- `GET /api/v1/checks?signal=traces` gives the problems. A limit problem has `"level": "limit"` and the field `max`.
 
 ## MCP
 

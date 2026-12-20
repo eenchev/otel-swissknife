@@ -16,7 +16,7 @@ import (
 func TestCaptureDiff(t *testing.T) {
 	proxy := start(t, "async")
 	base := proxy.api.URL + "/api/v1/captures/diff"
-	tail := proxy.p.Captures.Tail(model.Metrics)
+	tail := tailOf(t, proxy.p.Captures, model.Metrics)
 	exportMetrics(t, proxy.grpcAddr, testutil.Gauge("api", "requests", 3))
 	eventually(t, "3 points in the tail", func() bool { return tail.Info().Buffered == 3 })
 	time.Sleep(5 * time.Millisecond)

@@ -1,7 +1,10 @@
 package model_test
 
 import (
+	"slices"
 	"testing"
+
+	"google.golang.org/protobuf/proto"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
@@ -46,3 +49,29 @@ func TestSeverityClass(t *testing.T) {
 }
 
 func logsSev(n int32) logspb.SeverityNumber { return logspb.SeverityNumber(n) }
+
+func TestScanReusesOneView(t *testing.T) {
+	reqs := []proto.Message{
+		testutil.Gauge("svc", "cpu", 3),
+		testutil.Logs("svc", logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "a", "b"),
+		testutil.Traces("svc", testutil.Span(1, 1, 0, "a", 0, 10, false), testutil.Span(1, 2, 1, "b", 0, 5, false)),
+		testutil.Profiles("svc", "cpu", 1, testutil.Stack{Frames: []string{"main"}, Value: 1}),
+	}
+	for _, req := range reqs {
+		var walked, scanned []string
+		var ptrs []*model.View
+		model.Walk(req, func(v *model.View) { walked = append(walked, v.Name) })
+		model.Scan(req, func(v *model.View) {
+			scanned = append(scanned, v.Name)
+			ptrs = append(ptrs, v)
+		})
+		if !slices.Equal(walked, scanned) || len(scanned) == 0 {
+			t.Errorf("walk %v, scan %v", walked, scanned)
+		}
+		for _, p := range ptrs {
+			if p != ptrs[0] {
+				t.Error("Scan made a second view")
+			}
+		}
+	}
+}

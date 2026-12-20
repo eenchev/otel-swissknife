@@ -1,21 +1,15 @@
 // Types of the capture diff (POST /api/v1/captures/diff).
 import type { Signal } from "./types";
 
+import type { components } from "./api.gen";
+
+type Schemas = components["schemas"];
+
 export type DiffChange = "missing" | "new" | "changed";
 
-export interface DiffWindow {
-  capture: string;
-  source?: "memory" | "store";
-  from?: string;
-  to?: string;
-}
+export type DiffWindow = Schemas["api.diffWindow"];
 
-export interface DiffSide {
-  items: number;
-  names: number;
-  scopes: number;
-  keys: number;
-}
+export type DiffSide = Schemas["capdiff.Side"];
 
 export interface DiffAttribute {
   level: "resource" | "scope" | "item";

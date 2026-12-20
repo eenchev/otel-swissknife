@@ -354,7 +354,7 @@ func tag(o Outcome, backend string) Outcome {
 	return o
 }
 
-func walk(p *Payload, fn func(*model.View)) { model.Walk(p.Msg, fn) }
+func walk(p *Payload, fn func(*model.View)) { model.Walk(p.message(), fn) }
 
 // close stops the DNS refresh and closes the backends after their sends.
 // A send after close gets "no backends".

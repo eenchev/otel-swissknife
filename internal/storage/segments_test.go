@@ -154,36 +154,6 @@ func TestSegmentsRange(t *testing.T) {
 	}
 }
 
-// A capture file of the format before the segments loads, and the next
-// save moves it to segments.
-func TestSegmentsMigrate(t *testing.T) {
-	dir := t.TempDir()
-	old, _ := Encode(capture("a", 3, 2, 1))
-	if err := os.WriteFile(filepath.Join(dir, "a.json"), old, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	f := NewFile(dir)
-	if s, err := f.Stats(); err != nil || len(s.Captures) != 1 || !s.Captures[0].Legacy || s.Captures[0].Bytes != int64(len(old)) {
-		t.Errorf("legacy stats %+v %v", s, err)
-	}
-	if got := load(t, f); fmt.Sprint(seqs(got["a"])) != "[3 2 1]" {
-		t.Fatalf("legacy %v", got)
-	}
-	if c, err := f.GetRange("a", time.Time{}, time.Date(2026, 1, 1, 0, 0, 3, 0, time.UTC)); err != nil ||
-		fmt.Sprint(seqs(c)) != "[2 1]" {
-		t.Errorf("legacy range %v %v", seqs(c), err)
-	}
-	if err := f.Save(capture("a", 4, 3, 2, 1)); err != nil {
-		t.Fatal(err)
-	}
-	if got := files(t, dir); len(got) != 2 || got[0] != "a/manifest.json" {
-		t.Errorf("files %v", got)
-	}
-	if got := load(t, NewFile(dir)); fmt.Sprint(seqs(got["a"])) != "[4 3 2 1]" {
-		t.Errorf("migrated %v", got)
-	}
-}
-
 // Load removes the segments that no manifest lists.
 func TestSegmentsOrphans(t *testing.T) {
 	dir := t.TempDir()

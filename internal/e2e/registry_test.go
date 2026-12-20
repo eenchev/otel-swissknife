@@ -44,7 +44,7 @@ func TestContractRegistry(t *testing.T) {
 	t.Cleanup(srv.Close)
 	base := srv.URL + "/api/v1"
 
-	tail := n.p.Captures.Tail(model.Traces)
+	tail := tailOf(t, n.p.Captures, model.Traces)
 	exportTraces(t, n.grpcAddr, testutil.Traces("shop",
 		testutil.Span(1, 1, 0, "GET /a", tracepb.Span_SPAN_KIND_SERVER, 3, false, testutil.Int("shop.old_items", 2))))
 	eventually(t, "1 span in the tail", func() bool { return tail.Info().Buffered == 1 })

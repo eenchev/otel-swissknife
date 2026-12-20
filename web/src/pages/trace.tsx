@@ -292,8 +292,7 @@ export function TracePage(props: { query: URLSearchParams; live: boolean }): JSX
       >
         <b>Trace</b>
         <input
-          class="mono"
-          style={{ width: "300px" }}
+          class="mono w-300"
           placeholder="trace id (hex)"
           value={text}
           onInput={(e) => {

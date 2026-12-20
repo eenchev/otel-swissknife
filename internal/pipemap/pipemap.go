@@ -7,7 +7,6 @@ package pipemap
 import (
 	"cmp"
 	"net"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +14,7 @@ import (
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
+	"github.com/eenchev/otel-swissknife/internal/findings"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -80,9 +80,8 @@ type Report struct {
 
 // Map keeps the flows.
 type Map struct {
-	mu       sync.Mutex
-	flows    map[key]*Flow
-	overflow uint64
+	mu    sync.Mutex
+	flows findings.Table[key, Flow]
 }
 
 type key struct {
@@ -91,7 +90,7 @@ type key struct {
 }
 
 // New returns an empty map.
-func New() *Map { return &Map{flows: map[key]*Flow{}} }
+func New() *Map { return &Map{flows: findings.New[key, Flow](maxFlows)} }
 
 // Request is the receive data of one request.
 type Request struct {
@@ -169,17 +168,14 @@ func (s *Session) Done() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for k, n := range s.count {
-		f := m.flows[k]
-		if f == nil {
-			if len(m.flows) >= maxFlows {
-				m.overflow += n
-				continue
-			}
-			f = &Flow{
+		f := m.flows.Row(k, n, func() *Flow {
+			return &Flow{
 				Signal: k.signal, Service: k.service, Namespace: k.namespace, SDK: k.sdk,
 				Agent: k.agent, Peer: k.peer, Transport: k.transport, FirstSeen: s.req.Received,
 			}
-			m.flows[k] = f
+		})
+		if f == nil {
+			continue
 		}
 		f.Items += n
 		f.add(n, s.req.Received)
@@ -192,20 +188,17 @@ func (s *Session) Done() {
 func (m *Map) Report(sig model.Signal, now time.Time) Report {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := Report{Flows: []Flow{}, Overflow: m.overflow}
-	for _, f := range m.flows {
-		if sig == "" || f.Signal == sig {
-			cp := *f
-			cp.Active = now.Sub(f.LastSeen) < Active
-			cp.Rate = f.rate(now)
-			out.Flows = append(out.Flows, cp)
-		}
-	}
-	slices.SortFunc(out.Flows, func(a, b Flow) int {
-		return cmp.Or(cmp.Compare(b.Items, a.Items), cmp.Compare(a.Service, b.Service),
-			cmp.Compare(a.Signal, b.Signal), cmp.Compare(a.Transport, b.Transport))
-	})
-	return out
+	flows := m.flows.Rows(func(f *Flow) bool { return sig == "" || f.Signal == sig },
+		func(f Flow) Flow {
+			f.Active = now.Sub(f.LastSeen) < Active
+			f.Rate = f.rate(now)
+			return f
+		},
+		func(a, b Flow) int {
+			return cmp.Or(cmp.Compare(b.Items, a.Items), cmp.Compare(a.Service, b.Service),
+				cmp.Compare(a.Signal, b.Signal), cmp.Compare(a.Transport, b.Transport))
+		})
+	return Report{Flows: flows, Overflow: m.flows.Overflow()}
 }
 
 // Services returns the number of services with an active flow of a
@@ -214,17 +207,21 @@ func (m *Map) Services(sig model.Signal, now time.Time) int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	seen := map[string]bool{}
-	for _, f := range m.flows {
+	m.flows.Each(func(f *Flow) {
 		if f.Signal == sig && now.Sub(f.LastSeen) < Active {
 			seen[f.Namespace+"/"+f.Service] = true
 		}
-	}
+	})
 	return len(seen)
 }
 
-// Reset forgets the flows.
-func (m *Map) Reset() {
+// Reset forgets the flows of sig, or all flows when sig is "".
+func (m *Map) Reset(sig model.Signal) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.flows, m.overflow = map[key]*Flow{}, 0
+	if sig != "" {
+		m.flows.Remove(func(f *Flow) bool { return f.Signal == sig })
+		return
+	}
+	m.flows.Reset()
 }

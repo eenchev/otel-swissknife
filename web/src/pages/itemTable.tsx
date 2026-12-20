@@ -65,9 +65,8 @@ function ItemRow(props: {
         return (
           <td
             key={l}
-            class={l === "Attributes" ? "small trunc attrs" : "small trunc"}
+            class={`small trunc${l === "Attributes" ? " attrs" : ""}${r.error ? " text-bad" : ""}`}
             title={v}
-            style={r.error ? { color: "var(--bad)" } : undefined}
           >
             {v}
           </td>

@@ -133,10 +133,6 @@ const fieldSeries = "series"
 // attrGroups are the field prefixes of attribute fields.
 var attrGroups = []string{"resource.", "scope.attributes.", "attributes."}
 
-// Parse reads a contract from YAML or JSON and checks it. Registry rules
-// need ParseWith.
-func Parse(data []byte) (*Contract, error) { return ParseWith(data, Options{}) }
-
 // ParseWith reads a contract and loads the registries of its rules.
 func ParseWith(data []byte, o Options) (*Contract, error) {
 	var c Contract

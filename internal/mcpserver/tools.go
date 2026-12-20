@@ -231,10 +231,10 @@ var readTools = []tool{
 		desc: "The metrics with the most time series, and the labels that make them.",
 	},
 	{
-		name: "get_checks", title: "Schema and limit checks", method: http.MethodGet, path: "/checks/{signal}",
-		desc: "The problems that the checks found in a signal: schema problems (for example missing service.name) " +
-			"and data over a backend limit (level \"limit\", with the largest value seen in max).",
-		params: []param{signalParam()},
+		name: "get_checks", title: "Schema and limit checks", method: http.MethodGet, path: "/checks",
+		desc: "The problems that the checks found, in one signal or in all: schema problems (for example " +
+			"missing service.name) and data over a backend limit (level \"limit\", with the largest value seen in max).",
+		params: []param{signalQuery()},
 	},
 	{
 		name: "simulate_tail_sampling", title: "Simulate tail sampling", method: http.MethodPost,
@@ -334,10 +334,10 @@ var readTools = []tool{
 		params: []param{idParam("The instance id of the agent, from list_opamp_agents.")},
 	},
 	{
-		name: "get_pii_findings", title: "PII findings", method: http.MethodGet, path: "/pii/{signal}",
-		desc: "Values that look like personal data or secrets in a signal (e-mail, card number, token, " +
-			"a key such as password with a value), with masked examples. Redact one with redact_pii.",
-		params: []param{signalParam()},
+		name: "get_pii_findings", title: "PII findings", method: http.MethodGet, path: "/pii",
+		desc: "Values that look like personal data or secrets, in one signal or in all (e-mail, card number, " +
+			"token, a key such as password with a value), with masked examples. Redact one with redact_pii.",
+		params: []param{signalQuery()},
 	},
 	{
 		name: "get_limits", title: "Backend limits", method: http.MethodGet, path: "/limits",
@@ -590,12 +590,12 @@ var writeTools = []tool{
 	{
 		name: "reset_clock_skew", title: "Reset clock skew", write: true, destructive: true,
 		method: http.MethodDelete, path: "/clockskew",
-		desc: "Forget the clock-skew rows of all signals.",
+		desc: "Forget the clock-skew rows of one signal, or of all signals.", params: []param{signalQuery()},
 	},
 	{
 		name: "reset_pipeline_map", title: "Reset pipeline map", write: true, destructive: true,
 		method: http.MethodDelete, path: "/map",
-		desc: "Forget the flows of the pipeline map.",
+		desc: "Forget the flows of the pipeline map, of one signal or of all.", params: []param{signalQuery()},
 	},
 	{
 		name: "set_duplicate_settings", title: "Set duplicate window", write: true,
@@ -606,7 +606,8 @@ var writeTools = []tool{
 	{
 		name: "reset_duplicates", title: "Reset duplicates", write: true, destructive: true,
 		method: http.MethodDelete, path: "/duplicates",
-		desc: "Forget the remembered items and the duplicate rows of all signals.",
+		desc:   "Forget the duplicate rows of one signal, or the remembered items and the rows of all signals.",
+		params: []param{signalQuery()},
 	},
 	{
 		name: "reset_arrow_sizes", title: "Reset OTel Arrow sizes", write: true, destructive: true,
@@ -644,8 +645,8 @@ var writeTools = []tool{
 	},
 	{
 		name: "reset_pii", title: "Reset PII findings", write: true, destructive: true,
-		method: http.MethodDelete, path: "/pii/{signal}",
-		desc: "Forget the PII findings of a signal.", params: []param{signalParam()},
+		method: http.MethodDelete, path: "/pii",
+		desc: "Forget the PII findings of one signal, or of all signals.", params: []param{signalQuery()},
 	},
 	{
 		name: "set_limits", title: "Set backend limits", write: true, method: http.MethodPut, path: "/limits",

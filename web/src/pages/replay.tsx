@@ -56,7 +56,7 @@ function SpecFields(props: {
             { value: "store", label: "the store (all saved items)", disabled: !props.stored },
           ]}
           onChange={(v) => {
-            set({ source: v as ReplaySpec["source"] });
+            set({ source: v });
           }}
         />
       </label>

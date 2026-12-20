@@ -56,7 +56,7 @@ export function TraceInline(props: {
   const t = buildTrace(data.items);
   const sel = t.rows.find((s) => s.id === open);
   return (
-    <div class="stack" style={{ marginTop: "10px" }}>
+    <div class="stack mt-3">
       <div class="spread">
         <span class="hint">
           {t.rows.length} {t.rows.length === 1 ? "span" : "spans"} · {fmtMs(t.total)}
@@ -105,7 +105,7 @@ export function TraceLogs(props: { traceId: string; onSpan: (id: string) => void
   }
   const t = buildTrace(data.items);
   return (
-    <div class="stack" style={{ marginTop: "10px" }}>
+    <div class="stack mt-3">
       <div class="spread">
         <span class="hint">Click a log record to see its span.</span>
         <a href={signalHref("logs", traceId)}>Open in Logs</a>

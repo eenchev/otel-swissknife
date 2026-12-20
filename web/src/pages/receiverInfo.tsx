@@ -202,11 +202,7 @@ function ReceiverForm(props: {
           </label>
         )}
       </div>
-      {(error ?? r.error) && (
-        <div class="banner error" style={{ marginTop: "10px" }}>
-          {error ?? r.error}
-        </div>
-      )}
+      {(error ?? r.error) && <div class="banner error mt-3">{error ?? r.error}</div>}
       {props.extra}
       <div class="inline card-actions">
         <button

@@ -29,9 +29,11 @@ Tests make sure of this:
 - `TestOpenAPIDocument` fails when a route is not in the document, has no summary, or when a reference has no schema.
 - `TestAnswersMatchOpenAPI` sends traffic through a proxy and validates the real answers of the API against the schemas.
 - `TestToolsMatchOpenAPI` fails when a tool of the [MCP server](mcp.md) calls a path that is not in the document.
+- `TestEveryAPIOperationHasATool` fails when an operation of the document has no MCP tool and no reason in its `notTools` list.
+- The UI's API types, `web/src/lib/api.gen.ts`, are made from the document with [openapi-typescript](https://openapi-ts.dev/). The UI's type files (`web/src/lib/*Types.ts`) take their types from it where the two agree. CI fails when the file is not the build of the document.
 - `make openapi-lint` checks the document with the recommended rules of [Redocly](https://redocly.com/docs/cli/). CI runs it.
 
-After you change the API, write the file again and commit it:
+After you change the API, write the files again (the document and the UI's API types) and commit them:
 
 ```bash
 make openapi

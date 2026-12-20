@@ -116,7 +116,7 @@ function CheckLine({ signal, text }: { signal: Signal; text: string }): JSX.Elem
 
 function EditorFooter(): JSX.Element {
   return (
-    <div class="hint" style={{ marginTop: "6px" }}>
+    <div class="hint mt-2">
       OTLP/JSON (hex trace/span ids). Placeholders:{" "}
       {"{{now}}, {{now-5s}}, {{trace_id}}, {{span_id}}, {{span_id:name}}, {{seq}}"}.
     </div>
@@ -211,7 +211,7 @@ function SendRow(props: {
   send: () => void;
 }): JSX.Element {
   return (
-    <div class="inline" style={{ marginTop: "12px" }}>
+    <div class="inline mt-3">
       <button class="primary" disabled={props.busy || props.noTarget} onClick={props.send}>
         {props.busy ? "Sending…" : "Send"}
       </button>
@@ -278,9 +278,7 @@ interface ComposerProps {
   live: boolean;
   signal: Signal;
   mode?: SendMode;
-  how?: SendHow;
   capture?: string | null;
-  resend?: boolean; // load the capture into the editor (an old Resend link)
 }
 
 const HOWS = [
@@ -316,28 +314,17 @@ export function Composer({
   live,
   signal,
   mode = "compose",
-  how: firstHow = "once",
   capture = null,
-  resend = false,
 }: ComposerProps): JSX.Element {
   const [loaded] = useState(takeComposerLoad);
   const [ed, setEd] = useState<Editor>(() => editorOf(signal, loaded));
   const [opts, setOpts] = useState<SendOptions>(() => defaultOptions(!!loaded));
-  const [how, setHow] = useState<SendHow>(firstHow);
-  useEffect(() => {
-    setHow(firstHow);
-  }, [firstHow]);
+  const [how, setHow] = useState<SendHow>("once");
   const dests = useDests(live);
   const target = targetText(opts);
   const noTarget = opts.route === "direct" && !opts.dest;
   const { busy, error, setError, open, setOpen, results, send } = useSend(live, ed, opts);
   const fromCap = useCaptureLoad(signal, setEd, setOpts, setError);
-  useEffect(() => {
-    if (resend && capture) {
-      fromCap(capture);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- first render only
-  }, []);
   const tabs = <SendTabs signal={signal} mode={mode} />;
   if (mode === "replay") {
     return (

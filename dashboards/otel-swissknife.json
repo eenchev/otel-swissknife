@@ -1493,7 +1493,7 @@
         {
           "type": "timeseries",
           "title": "Send latency p50, p95, p99",
-          "description": "Latency of each send attempt. Needs destination_stats.histograms and export.",
+          "description": "Latency of each send attempt. Needs the self-metric group destination_histograms.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"

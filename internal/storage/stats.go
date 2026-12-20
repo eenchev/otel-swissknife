@@ -31,9 +31,6 @@ type CaptureStats struct {
 	// From and To are the capture times of the oldest and newest item.
 	From time.Time `json:"from,omitzero"`
 	To   time.Time `json:"to,omitzero"`
-	// Legacy: stored in the format before segments; the next save
-	// migrates it. Items and times are not known without a full read.
-	Legacy bool `json:"legacy,omitempty"`
 	// Error tells why the capture did not read, for example a wrong key.
 	Error string `json:"error,omitempty"`
 }
@@ -48,10 +45,7 @@ func (s *Segments) Stats() (Stats, error) {
 	ids, _, _ := groupBlobs(list)
 	size := map[string]int64{}
 	for _, b := range list {
-		id, _, inDir := strings.Cut(b.key, "/")
-		if !inDir {
-			id = strings.TrimSuffix(id, ".json")
-		}
+		id, _, _ := strings.Cut(b.key, "/")
 		size[id] += b.size
 	}
 	s.mu.Lock()
@@ -62,8 +56,6 @@ func (s *Segments) Stats() (Stats, error) {
 		switch {
 		case err != nil:
 			cs.Error = err.Error()
-		case st.legacy:
-			cs.Legacy = true
 		case !st.found:
 			continue
 		default:

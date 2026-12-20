@@ -120,10 +120,13 @@ func (h *destHists) snapshot() *DestHistograms {
 func f64bits(f float64) uint64     { return math.Float64bits(f) }
 func f64frombits(b uint64) float64 { return math.Float64frombits(b) }
 
-// size is the payload's protobuf size: the bytes as received, or computed.
+// size is the payload's protobuf size: the bytes as received, the shared
+// encoding (made now if needed; the senders use it later), or computed.
 func (p *Payload) size() int {
-	if p.Raw != nil {
-		return len(p.Raw)
+	if p.Raw != nil || p.enc != nil {
+		if b, err := p.protobuf(); err == nil {
+			return len(b)
+		}
 	}
-	return proto.Size(p.Msg)
+	return proto.Size(p.message())
 }

@@ -17,19 +17,8 @@ import { chartOpen } from "./chartStrip";
 import { ERROR_NOTE, RateChart } from "./signalChart";
 import { SpanMetrics } from "./spanMetrics";
 
-// The view of the page is the "tab" of the URL. The analyses are lenses of
-// the Insights view: their old tab names open their lens.
-const LENSES = ["checks", "clock", "duplicates", "pii", "arrow", "diff"];
-
-// tabOf is the view in the URL, when the signal has it. The old cardinality
-// tab and lens open Breakdown, which has the cardinality now.
-export function tabOf(s: Signal, q: string | null, lens: string | null = null): string {
-  if (q === "cardinality" || (q === "insights" && lens === "cardinality")) {
-    return "breakdown";
-  }
-  if (q && LENSES.includes(q)) {
-    return "insights";
-  }
+// tabOf is the view in the URL (its "tab"), when the signal has it.
+export function tabOf(s: Signal, q: string | null): string {
   return viewsOf(s).find((v) => v.key === q)?.key ?? "captures";
 }
 
@@ -53,9 +42,8 @@ export function SignalPage(props: {
   const { signal, query, live } = props;
   // The view is in the URL: links and the back button work, and a view
   // that the next signal does not have falls back to the items.
-  const tab = tabOf(signal, query.get("tab"), query.get("lens"));
-  const lens =
-    query.get("lens") ?? (LENSES.includes(query.get("tab") ?? "") ? query.get("tab") : null);
+  const tab = tabOf(signal, query.get("tab"));
+  const lens = query.get("lens");
   const [detail] = usePoll(() => api<SignalDetail>(`/stats/${signal}`), [signal], 2000, live);
   return (
     <div class="stack">
@@ -124,7 +112,7 @@ function Tiles({ signal, d }: { signal: Signal; d: SignalDetail }): JSX.Element 
       <Tile label="rejected" value={fmtNum(d.rejected)} sub="requests not decoded" />
       <div class="tile">
         <div class="label">by transport</div>
-        <div class="sub" style={{ marginTop: "4px" }}>
+        <div class="sub mt-1">
           {transports.map(([k, v]) => (
             <div key={k}>
               {k}: <b>{fmtNum(v)}</b>
@@ -188,10 +176,8 @@ function TopTable({
                   <div class="bar" style={{ width: String((r.count / max) * 100) + "%" }} />
                   <span>{r.key}</span>
                 </td>
-                <td class="num" style={{ width: "90px" }}>
-                  {fmtNum(r.count)}
-                </td>
-                <td class="num hint" style={{ width: "60px" }}>
+                <td class="num w-90">{fmtNum(r.count)}</td>
+                <td class="num hint w-60">
                   {total ? ((r.count / total) * 100).toFixed(1) + "%" : ""}
                 </td>
               </tr>
@@ -260,11 +246,7 @@ function AttrTable({
       {rows.length === 0 ? (
         <div class="empty">No data yet.</div>
       ) : (
-        <div
-          class="table-wrap"
-          style={{ maxHeight: "420px", overflow: "auto" }}
-          {...scrollRegion(title)}
-        >
+        <div class="table-wrap scroll-420" {...scrollRegion(title)}>
           <table>
             <thead>
               <tr>
@@ -283,7 +265,7 @@ function AttrTable({
                   <td class="num">{fmtNum(r.count)}</td>
                   <td class="small">
                     {r.values.slice(0, 6).map((v) => (
-                      <code key={v.key} style={{ marginRight: "8px" }}>
+                      <code key={v.key} class="mr-2">
                         {v.key}
                       </code>
                     ))}

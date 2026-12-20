@@ -1,8 +1,8 @@
 import preact from "@preact/preset-vite";
 import { defineConfig } from "vitest/config";
 
-// The build goes to web/dist, which is committed and embedded in the Go
-// binary (web/embed.go), so `go build` needs no Node. `npm run dev` proxies
+// The build goes to web/dist, which the Go binary embeds (web/embed.go).
+// Git keeps only dist/.gitkeep, which the build copies from public/. `npm run dev` proxies
 // the API to a proxy running on :8080.
 export default defineConfig({
   plugins: [preact()],

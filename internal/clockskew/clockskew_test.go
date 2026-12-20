@@ -74,7 +74,7 @@ func TestClockSkew(t *testing.T) {
 	if tr.Settings().MaxDelay.D() != 5*time.Minute {
 		t.Errorf("default max delay %+v", tr.Settings())
 	}
-	tr.Reset()
+	tr.Reset("")
 	feed(tr, span, base)
 	if s := find(tr.Report(""), model.Traces, "ahead"); s == nil || s.Status != StatusOK {
 		t.Errorf("after reset and tolerance: %+v", s)

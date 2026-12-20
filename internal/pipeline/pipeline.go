@@ -5,6 +5,7 @@ package pipeline
 
 import (
 	"log/slog"
+	"runtime"
 	"sync"
 	"sync/atomic"
 
@@ -48,10 +49,10 @@ type Pipeline struct {
 	Captures *capture.Manager
 	Forward  *forwarder.Manager
 	Requests map[model.Signal]*flow.Log
-	// Checks has each signal's schema and semantic-convention issues.
-	Checks map[model.Signal]*checks.Checker
-	// PII has each signal's personal data and secret findings.
-	PII map[model.Signal]*pii.Scanner
+	// Checks has the schema and semantic-convention issues.
+	Checks *checks.Checker
+	// PII has the personal data and secret findings.
+	PII *pii.Scanner
 	// Cardinality tracks the series and attribute values of every metric.
 	Cardinality *cardinality.Tracker
 	// Clock finds services whose clocks do not agree with the proxy.
@@ -79,22 +80,20 @@ type job struct {
 	noCapture bool
 }
 
-// New creates a pipeline with `workers` inspection workers.
+// New creates a pipeline with `workers` inspection workers. With 0, it
+// starts one worker for each CPU (at least 2).
 func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, requestLog, workers int) *Pipeline {
 	if workers <= 0 {
-		workers = 2
+		workers = max(2, runtime.GOMAXPROCS(0))
 	}
 	p := &Pipeline{
 		Stats: st, Captures: cm, Forward: fm,
-		Requests: map[model.Signal]*flow.Log{}, Checks: map[model.Signal]*checks.Checker{},
-		PII:         map[model.Signal]*pii.Scanner{},
+		Requests: map[model.Signal]*flow.Log{}, Checks: checks.New(), PII: pii.New(),
 		Cardinality: cardinality.New(), Clock: clockskew.New(), Dups: duplicates.New(), Map: pipemap.New(),
 		jobs: make(chan job, 4096),
 	}
 	for _, s := range model.AllSignals {
 		p.Requests[s] = flow.NewLog(requestLog)
-		p.Checks[s] = checks.New()
-		p.PII[s] = pii.New()
 	}
 	_ = p.SetProcessors(nil) // an empty chain cannot fail
 	for range workers {
@@ -119,21 +118,19 @@ func (p *Pipeline) Handle(
 ) (req *flow.Request, reply <-chan forwarder.Outcome) {
 	req = flow.NewRequest(sig, meta.Transport, meta.Peer, meta.UserAgent, meta.Size, model.CountItems(msg))
 	req.Headers = flow.Redact(meta.Headers)
-	fwdMsg, fwdRaw := msg, raw
+	fwd := &forwarder.Payload{Signal: sig, Msg: msg, Raw: raw, Headers: meta.Headers, Items: req.Items, Request: req}
 	if !meta.SelfTelemetry {
-		fwdMsg, fwdRaw = p.process(sig, msg, raw, req)
-		if fwdMsg != nil {
-			fwdMsg, fwdRaw = p.sample(sig, fwdMsg, fwdRaw, req)
+		fwd = p.process(fwd)
+		if fwd != nil {
+			fwd = p.sample(fwd)
 		}
 	}
 	p.Requests[sig].Add(req)
 	switch {
 	case meta.SelfTelemetry:
 		meta.NoCapture = true
-	case fwdMsg != nil:
-		reply = p.Forward.Dispatch(&forwarder.Payload{
-			Signal: sig, Msg: fwdMsg, Raw: fwdRaw, Headers: meta.Headers, Items: model.CountItems(fwdMsg), Request: req,
-		})
+	case fwd != nil:
+		reply = p.Forward.Dispatch(fwd)
 	}
 	p.closeMu.RLock()
 	defer p.closeMu.RUnlock()
@@ -168,35 +165,36 @@ func (p *Pipeline) SetLimits(l config.Limits) error {
 	if err := l.Validate(); err != nil {
 		return err
 	}
-	for _, c := range p.Checks {
-		c.SetLimits(l)
-	}
+	p.Checks.SetLimits(l)
 	return nil
 }
 
 // Limits returns the backend limits that the checks use.
-func (p *Pipeline) Limits() config.Limits { return p.Checks[model.Traces].Limits() }
+func (p *Pipeline) Limits() config.Limits { return p.Checks.Limits() }
 
 // Processors returns the current chain (nil before SetProcessors).
 func (p *Pipeline) Processors() *transform.Chain { return p.procs.Load() }
 
 // process runs the chain on what is forwarded; stats and captures keep
-// seeing the request as received. A nil message means nothing is left.
-func (p *Pipeline) process(
-	sig model.Signal, msg proto.Message, raw []byte, req *flow.Request,
-) (out proto.Message, outRaw []byte) {
+// seeing the request as received. nil means nothing is left. The result
+// has only its protobuf bytes: the forwarder decodes them only for a
+// destination that needs the message.
+func (p *Pipeline) process(in *forwarder.Payload) *forwarder.Payload {
 	ch := p.procs.Load()
-	if !ch.Active(sig) {
-		return msg, raw
+	if !ch.Active(in.Signal) {
+		return in
 	}
-	out, outRaw, err := ch.Apply(sig, msg, raw)
+	raw, n, err := ch.ApplyRaw(in.Signal, in.Msg, in.Raw)
 	if err != nil {
-		slog.Warn("processors failed, forwarding the request unchanged", "signal", sig, "err", err)
-		return msg, raw
+		slog.Warn("processors failed, forwarding the request unchanged", "signal", in.Signal, "err", err)
+		return in
 	}
-	n := model.CountItems(out)
-	req.Forwarded = &n
-	return out, outRaw
+	in.Request.Forwarded = &n
+	if n == 0 {
+		return nil
+	}
+	in.Msg, in.Raw, in.Items = nil, raw, n
+	return in
 }
 
 // Rejected counts a request that the proxy refused, with the reason (see
@@ -214,9 +212,9 @@ func (p *Pipeline) worker() {
 
 func (p *Pipeline) inspect(j job) {
 	rec := p.Stats.Get(j.sig).Begin(j.req.Transport, j.req.Bytes)
-	chk := p.Checks[j.sig].Begin(j.req.Bytes)
+	chk := p.Checks.Begin(j.req.Bytes)
 	card := p.Cardinality.Begin()
-	scan := p.PII[j.sig].Begin()
+	scan := p.PII.Begin()
 	dup := p.Dups.Begin(j.req.Received)
 	flows := p.Map.Begin(pipemap.Request{
 		Signal: j.sig, Transport: j.req.Transport, Peer: j.req.Peer, UserAgent: j.req.UserAgent, Received: j.req.Received,
@@ -233,7 +231,7 @@ func (p *Pipeline) inspect(j job) {
 			p.Captures.Offer(v, j.req)
 		}
 	}
-	model.Walk(j.msg, fn)
+	model.Scan(j.msg, fn) // the inspectors copy what they keep
 	rec.Done()
 	chk.Done()
 	scan.Done()

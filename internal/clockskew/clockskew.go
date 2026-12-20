@@ -5,12 +5,12 @@ package clockskew
 
 import (
 	"cmp"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/findings"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -55,16 +55,15 @@ type Report struct {
 type Tracker struct {
 	settings atomic.Pointer[config.ClockSkew]
 
-	mu       sync.Mutex
-	sources  map[string]*Source
-	noTime   uint64
-	overflow uint64
-	totals   map[model.Signal]*[2]uint64 // ahead, late; Reset keeps them
+	mu      sync.Mutex
+	sources findings.Table[string, Source]
+	noTime  uint64
+	totals  map[model.Signal]*[2]uint64 // ahead, late; Reset keeps them
 }
 
 // New returns a tracker with the default thresholds.
 func New() *Tracker {
-	t := &Tracker{sources: map[string]*Source{}, totals: map[model.Signal]*[2]uint64{}}
+	t := &Tracker{sources: findings.New[string, Source](maxSources), totals: map[model.Signal]*[2]uint64{}}
 	for _, s := range model.AllSignals {
 		t.totals[s] = &[2]uint64{}
 	}
@@ -107,14 +106,11 @@ func (t *Tracker) Observe(v *model.View, recv time.Time) {
 	offMs := (recv.UnixNano() - int64(ts)) / 1e6 //nolint:gosec // nanoseconds fit until 2262
 	svc := v.Service()
 	key := string(v.Signal) + "\x00" + svc
-	src := t.sources[key]
+	src := t.sources.Row(key, 1, func() *Source {
+		return &Source{Signal: v.Signal, Service: svc, MinOffsetMs: offMs, MaxOffsetMs: offMs}
+	})
 	if src == nil {
-		if len(t.sources) >= maxSources {
-			t.overflow++
-			return
-		}
-		src = &Source{Signal: v.Signal, Service: svc, MinOffsetMs: offMs, MaxOffsetMs: offMs}
-		t.sources[key] = src
+		return
 	}
 	src.Items++
 	src.sumMs += float64(offMs)
@@ -147,26 +143,28 @@ func status(s *Source) string {
 func (t *Tracker) Report(sig model.Signal) Report {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	out := Report{Settings: t.Settings(), Sources: []Source{}, NoTime: t.noTime, Overflow: t.overflow}
-	for _, s := range t.sources {
-		if sig != "" && s.Signal != sig {
-			continue
-		}
-		cp := *s
-		cp.Status = status(s)
-		cp.AvgOffsetMs = int64(s.sumMs / float64(s.Items))
-		out.Sources = append(out.Sources, cp)
-	}
-	slices.SortFunc(out.Sources, func(a, b Source) int {
-		return cmp.Or(cmp.Compare(b.Ahead+b.Late, a.Ahead+a.Late), cmp.Compare(a.Service, b.Service),
-			cmp.Compare(a.Signal, b.Signal))
-	})
-	return out
+	sources := t.sources.Rows(func(s *Source) bool { return sig == "" || s.Signal == sig },
+		func(s Source) Source {
+			s.Status = status(&s)
+			s.AvgOffsetMs = int64(s.sumMs / float64(s.Items))
+			return s
+		},
+		func(a, b Source) int {
+			return cmp.Or(cmp.Compare(b.Ahead+b.Late, a.Ahead+a.Late), cmp.Compare(a.Service, b.Service),
+				cmp.Compare(a.Signal, b.Signal))
+		})
+	return Report{Settings: t.Settings(), Sources: sources, NoTime: t.noTime, Overflow: t.sources.Overflow()}
 }
 
-// Reset forgets the sources. The totals stay, as they are counters.
-func (t *Tracker) Reset() {
+// Reset forgets the sources of sig, or all sources when sig is "". The
+// totals stay, as they are counters.
+func (t *Tracker) Reset(sig model.Signal) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.sources, t.noTime, t.overflow = map[string]*Source{}, 0, 0
+	if sig != "" {
+		t.sources.Remove(func(s *Source) bool { return s.Signal == sig })
+		return
+	}
+	t.sources.Reset()
+	t.noTime = 0
 }

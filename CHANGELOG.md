@@ -10,6 +10,10 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ### Fixed
 
+- Batching: requests of profiles that came with their protobuf bytes were
+  joined as bytes. The second request then kept the indices of its own
+  dictionary, so the backend got wrong strings and stacks. Now the proxy
+  merges the profiles and shifts the indices.
 - Demo: the requests that the app sends in the background (the JSON of an
   open item, the remote config lint of an agent, a lint while you type)
   no longer show the "Not available in the demo" notice. The notice
@@ -38,6 +42,44 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   demo". Each refused change shows a notice under the demo bar, so a
   click never seems to do nothing. The demo also shows the Weaver
   registry, the own metrics over OTLP and a capture of JSON log bodies.
+
+- Faster with captures on: the proxy makes the JSON of a captured item
+  only when you read it. A 100-span request takes 103 µs instead of
+  268 µs, and the inspection queue drops 5% instead of 20% of the requests
+  at full load with one worker. The proxy starts one inspection worker for
+  each CPU (at least 2).
+- The forwarder encodes a request once for all destinations, joins the
+  bytes of a batch without a new encoding, and decodes the result of the
+  transforms only for a destination that needs it (JSON, Kafka JSON, load
+  balancing).
+- API: a `GET` answer has an ETag, and an unchanged answer is `304` with no
+  body. Large answers and the UI files are compressed with gzip. Browsers
+  keep the UI files under `assets/` for one year (their names change with
+  each build).
+- UI: a page polls again only after the last answer, waits while its tab
+  is hidden, and does not draw the page again when the answer is the
+  same.
+- `web/dist` is no longer in git. The image, the release binaries and
+  `make build` build the UI (Node). A binary from a plain `go build` shows
+  a page that tells how to build the UI.
+- `cmd/otlpgen` is now `otel-swissknife loadgen` (same flags). See
+  [operations](docs/operations.md#test-traffic).
+- Config: `destination_stats` is removed. The self-metric group
+  `self_metrics.groups.destination_histograms` is now the only switch of
+  the destination histograms (UI, API and self-metrics).
+- Capture store: the proxy no longer reads the `<id>.json` capture format
+  from before the segments. Load such a capture with 0.1.5 one time to
+  move it to segments.
+- API: the checks and the PII findings use the same shape as the other
+  detectors: `GET` and `DELETE /api/v1/checks` and `/api/v1/pii` take an
+  optional `?signal=`, and each row has its `signal`. `/checks/{signal}`
+  and `/pii/{signal}` are removed. `DELETE` of `/clockskew`, `/duplicates`
+  and `/map` also takes `?signal=`, and the Insights page clears only the
+  signal that it shows. The MCP tools follow.
+- Removed: the old UI links. `#/map`, `#/lint`, `#/send`, `#/destinations`,
+  `#/processors`, `#/traces?tab=sampling`, the old Insights tab names
+  (`?tab=pii`, `?tab=cardinality` and the others) and the Send modes
+  `resend` and `load` no longer open their new place.
 
 ### New
 

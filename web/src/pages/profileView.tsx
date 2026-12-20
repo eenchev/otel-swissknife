@@ -162,7 +162,7 @@ export function ProfileView(props: {
           type="search"
           placeholder="Search functions…"
           value={search}
-          style={{ flex: "1 1 160px", minWidth: "120px" }}
+          class="grow"
           onInput={(e) => {
             setSearch(inputValue(e));
             setFn("");

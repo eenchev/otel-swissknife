@@ -55,10 +55,11 @@ type Record struct {
 	ExemplarTraceIDs []string `json:"exemplar_trace_ids,omitempty"`
 	// SampleRatio is the probability an item like this was kept (1 when
 	// the capture does not sample probabilistically).
-	SampleRatio float64        `json:"sample_ratio"`
-	Resource    map[string]any `json:"resource"`
-	Scope       map[string]any `json:"scope"`
-	Item        map[string]any `json:"item"`
+	SampleRatio float64 `json:"sample_ratio"`
+	// maps are the resource, scope and item as JSON maps. They are made
+	// at the first read, not when the item is captured: most captured
+	// items are never read. Copies of the record share them.
+	maps *recordMaps
 
 	// Request is the export request the item came in, with what every
 	// destination answered. Shared by all items of the request.
@@ -70,6 +71,48 @@ type Record struct {
 	view *model.View
 	otlp json.RawMessage
 }
+
+// recordMaps are the JSON maps of a record, made once from its view.
+type recordMaps struct {
+	once                  sync.Once
+	view                  *model.View
+	resource, scope, item map[string]any
+}
+
+func (m *recordMaps) get() *recordMaps {
+	m.once.Do(func() {
+		if v := m.view; v != nil {
+			m.resource, m.scope, m.item = model.AttrsToMap(v.Resource.GetAttributes()), v.ScopeMap(), v.Item()
+		}
+		m.view = nil
+	})
+	return m
+}
+
+// readyMaps are maps that need no view, such as the maps of a saved record.
+func readyMaps(resource, scope, item map[string]any) *recordMaps {
+	m := &recordMaps{resource: resource, scope: scope, item: item}
+	m.once.Do(func() {})
+	return m
+}
+
+var noMaps = readyMaps(nil, nil, nil)
+
+func (r *Record) lazy() *recordMaps {
+	if r.maps == nil {
+		return noMaps
+	}
+	return r.maps.get()
+}
+
+// Resource returns the resource attributes as a JSON map.
+func (r *Record) Resource() map[string]any { return r.lazy().resource }
+
+// Scope returns the scope (name, version, attributes) as a JSON map.
+func (r *Record) Scope() map[string]any { return r.lazy().scope }
+
+// Item returns the item as a JSON map.
+func (r *Record) Item() map[string]any { return r.lazy().item }
 
 // OTLP returns the item as a single-item export request.
 func (r *Record) OTLP() (proto.Message, error) {
@@ -114,10 +157,14 @@ func (r *Record) MarshalJSON() ([]byte, error) {
 	} else if len(r.requestJSON) > 0 {
 		req = r.requestJSON
 	}
+	m := r.lazy()
 	return json.Marshal(struct {
 		*alias
-		Request any `json:"request,omitempty"`
-	}{(*alias)(r), req})
+		Resource map[string]any `json:"resource"`
+		Scope    map[string]any `json:"scope"`
+		Item     map[string]any `json:"item"`
+		Request  any            `json:"request,omitempty"`
+	}{(*alias)(r), m.resource, m.scope, m.item, req})
 }
 
 // savedRecord is a record with its OTLP data, for persistence.
@@ -141,12 +188,16 @@ func (r *Record) UnmarshalJSON(b []byte) error {
 	type alias Record
 	aux := struct {
 		*alias
-		Request json.RawMessage `json:"request"`
-		OTLP    json.RawMessage `json:"otlp"`
+		Resource map[string]any  `json:"resource"`
+		Scope    map[string]any  `json:"scope"`
+		Item     map[string]any  `json:"item"`
+		Request  json.RawMessage `json:"request"`
+		OTLP     json.RawMessage `json:"otlp"`
 	}{alias: (*alias)(r)}
 	if err := json.Unmarshal(b, &aux); err != nil {
 		return err
 	}
+	r.maps = readyMaps(aux.Resource, aux.Scope, aux.Item)
 	r.requestJSON = aux.Request
 	r.otlp = aux.OTLP
 	return nil
@@ -190,10 +241,8 @@ func newRecord(v *model.View, req *flow.Request) *Record {
 		Name:     v.Name,
 		Type:     v.Type,
 		Error:    v.Error,
-		Resource: model.AttrsToMap(v.Resource.GetAttributes()),
-		Scope:    v.ScopeMap(),
-		Item:     v.Item(),
 		Request:  req,
+		maps:     &recordMaps{view: &vc},
 
 		SampleRatio: 1,
 	}
@@ -330,13 +379,25 @@ func (s *Session) clear() {
 // records returns the buffered records, newest first.
 func (s *Session) records() []*Record {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	out := make([]*Record, 0, s.size)
-	for i := range s.size {
-		idx := (s.next - 1 - i + len(s.ring)) % len(s.ring)
-		out = append(out, s.ring[idx])
-	}
+	s.mu.Unlock()
+	s.each(func(r *Record) bool {
+		out = append(out, r)
+		return true
+	})
 	return out
+}
+
+// each calls fn for the buffered records, newest first, until fn returns
+// false. It holds the lock: fn must be fast.
+func (s *Session) each(fn func(*Record) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.size {
+		if !fn(s.ring[(s.next-1-i+len(s.ring))%len(s.ring)]) {
+			return
+		}
+	}
 }
 
 func (s *Session) load(recs []*Record) {
@@ -385,34 +446,48 @@ const maxPage = 1000
 
 // Find runs a query, newest first.
 func (s *Session) Find(q Query) Page {
-	recs := s.records()
 	if q.Limit <= 0 {
 		q.Limit = 100
 	}
 	q.Limit = min(q.Limit, maxPage) // a larger limit gets the largest page, not the default
 	text := strings.ToLower(strings.TrimSpace(q.Text))
-	page := Page{Items: []*Record{}, Total: len(recs)}
-	for _, r := range recs {
+	page := Page{Items: []*Record{}}
+	visit := func(r *Record) bool {
 		if !q.matches(r, text) {
-			continue
+			return true
 		}
 		if len(page.Items) == q.Limit {
 			page.NextBefore = page.Items[len(page.Items)-1].Seq
-			break
+			return false
 		}
 		page.Items = append(page.Items, r)
+		return true
 	}
+	if text != "" {
+		// The text search encodes each record: not under the lock.
+		recs := s.records()
+		page.Total = len(recs)
+		for _, r := range recs {
+			if !visit(r) {
+				break
+			}
+		}
+		return page
+	}
+	s.each(visit)
+	page.Total = s.Info().Buffered
 	return page
 }
 
 // Get returns one record by seq.
-func (s *Session) Get(seq uint64) *Record {
-	for _, r := range s.records() {
+func (s *Session) Get(seq uint64) (found *Record) {
+	s.each(func(r *Record) bool {
 		if r.Seq == seq {
-			return r
+			found = r
 		}
-	}
-	return nil
+		return found == nil
+	})
+	return found
 }
 
 // MarshalJSON adds the OTLP data to the record's JSON (the embedded

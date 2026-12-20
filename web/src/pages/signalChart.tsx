@@ -417,7 +417,7 @@ export function RateChart(props: {
         </div>
       </div>
       {err && (
-        <p class="hint" role="alert" style={{ color: "var(--bad)", margin: "0 0 8px" }}>
+        <p class="hint text-bad m-0 mb-2" role="alert">
           {err}
         </p>
       )}

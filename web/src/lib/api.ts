@@ -21,6 +21,28 @@ function errorText(data: unknown, fallback: string): string {
   return fallback;
 }
 
+// lastGet keeps the newest GET answers by path. An answer with the same
+// text gives the same object again, so a poll that brings nothing new
+// does not render the page again.
+const lastGet = new Map<string, { text: string; data: unknown }>();
+const lastGetSize = 50;
+
+function sameAnswer(path: string, text: string, data: unknown): unknown {
+  const old = lastGet.get(path);
+  if (old?.text === text) {
+    return old.data;
+  }
+  lastGet.delete(path);
+  lastGet.set(path, { text, data });
+  if (lastGet.size > lastGetSize) {
+    const oldest = lastGet.keys().next().value;
+    if (oldest !== undefined) {
+      lastGet.delete(oldest);
+    }
+  }
+  return data;
+}
+
 export async function api<T>(path: string, opts: APIOptions = {}): Promise<T> {
   const hasBody = opts.body !== undefined;
   const res = await fetch("/api/v1" + path, {
@@ -42,6 +64,9 @@ export async function api<T>(path: string, opts: APIOptions = {}): Promise<T> {
   }
   if (!res.ok) {
     throw new APIError(errorText(data, res.statusText), res.status);
+  }
+  if ((opts.method ?? "GET") === "GET") {
+    data = sameAnswer(path, text, data);
   }
   return data as T;
 }

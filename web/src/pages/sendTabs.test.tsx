@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/preact";
 
-import { howOf, modeOf, sendHref } from "../lib/sendMode";
+import { modeOf, sendHref } from "../lib/sendMode";
 import { ReplayTab } from "./sendTabs";
 
 const CAPS = {
@@ -33,11 +33,6 @@ describe("Send tabs", () => {
     expect(modeOf("replay")).toBe("replay");
     expect(modeOf("bad")).toBe("compose");
     expect(modeOf(null)).toBe("compose");
-    // The old Resend and Load tabs open Compose; Load starts as a load run.
-    expect(modeOf("resend")).toBe("compose");
-    expect(modeOf("load")).toBe("compose");
-    expect(howOf("load")).toBe("load");
-    expect(howOf("compose")).toBe("once");
     expect(sendHref("logs", "replay", "a b")).toBe(
       "#/composer?signal=logs&mode=replay&capture=a%20b",
     );

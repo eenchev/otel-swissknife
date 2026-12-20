@@ -20,7 +20,7 @@ func TestInclude(t *testing.T) {
 	if code, _, _ := run(t, "", "check", "-contract", example+"cart.yaml", example+"fixtures/bad-traces.json"); code != ExitFail {
 		t.Errorf("bad: exit %d", code)
 	}
-	if _, err := Parse([]byte("include: [x.yaml]\nrules: [{signal: traces, min_items: 1}]")); err == nil ||
+	if _, err := parse([]byte("include: [x.yaml]\nrules: [{signal: traces, min_items: 1}]")); err == nil ||
 		!strings.Contains(err.Error(), "only a contract file") {
 		t.Errorf("API include: %v", err)
 	}

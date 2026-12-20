@@ -19,11 +19,7 @@ export function SignalCard({ s }: { s: SignalSummary }): JSX.Element {
     fmtBytes(s.bytes) + " received",
   ].filter(Boolean);
   return (
-    <a
-      class="card signal-card"
-      href={"#/" + s.signal}
-      style={{ color: "inherit", textDecoration: "none" }}
-    >
+    <a class="card signal-card plain-link" href={"#/" + s.signal}>
       <div class="head">
         <h2 class="lead">{SIGNAL_TITLES[s.signal]}</h2>
         <span class="hint">{s.last_seen ? "last: " + ago(s.last_seen) : "no data yet"}</span>
@@ -46,7 +42,7 @@ export function SignalCard({ s }: { s: SignalSummary }): JSX.Element {
           <div class="value">{fmtNum(s.items)}</div>
         </div>
       </div>
-      <div style={{ marginTop: "10px" }}>
+      <div class="mt-3">
         <TimeChart
           points={s.history}
           value={(p) => p.items}
@@ -56,9 +52,7 @@ export function SignalCard({ s }: { s: SignalSummary }): JSX.Element {
           label={s.item_noun + " per second, last minute"}
         />
       </div>
-      <div class="hint" style={{ marginTop: "6px" }}>
-        {footer.join(" · ")}
-      </div>
+      <div class="hint mt-2">{footer.join(" · ")}</div>
     </a>
   );
 }
@@ -105,7 +99,7 @@ export function Receivers({ receivers }: { receivers: ReceiverStatus[] }): JSX.E
             </tr>,
             r.error && (
               <tr key={r.kind + "-err"}>
-                <td colSpan={3} class="small" style={{ color: "var(--bad)" }}>
+                <td colSpan={3} class="small text-bad">
                   {r.error}
                 </td>
               </tr>
@@ -148,7 +142,7 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
       </div>
       <PipelineMap live={live} />
       <div class="row">
-        <div class="card flush" style={{ flex: "1 1 340px" }}>
+        <div class="card flush grow-wide">
           <div class="head">
             <h2 class="lead">Destinations</h2>
             <span class="head-tools">

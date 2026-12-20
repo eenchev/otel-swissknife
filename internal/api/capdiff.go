@@ -74,8 +74,8 @@ func (s *Server) diffItems(side string, w diffWindow) (model.Signal, []capdiff.I
 	}
 	items := make([]capdiff.Item, len(recs))
 	for i, rec := range recs {
-		attrs, _ := rec.Item["attributes"].(map[string]any)
-		items[i] = capdiff.Item{Name: rec.Name, Type: rec.Type, Resource: rec.Resource, Scope: rec.Scope, Attrs: attrs}
+		attrs, _ := rec.Item()["attributes"].(map[string]any)
+		items[i] = capdiff.Item{Name: rec.Name, Type: rec.Type, Resource: rec.Resource(), Scope: rec.Scope(), Attrs: attrs}
 	}
 	return sig, items, nil
 }

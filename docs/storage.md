@@ -41,7 +41,7 @@ capture:
     s3:
       endpoint: http://minio:9000 # default: s3.amazonaws.com (https)
       bucket: otel-swissknife     # the bucket must exist
-      prefix: dev/                # optional; objects are <prefix>captures/<id>.json
+      prefix: dev/                # optional; objects are <prefix>captures/<id>/...
       region: us-east-1
       path_style: true            # most self-hosted servers need this
       access_key: ${env:S3_ACCESS_KEY}
@@ -71,7 +71,7 @@ captures/<id>/seg-<first seq>-<last seq>.jsonl.gz
 
 ## Migration
 
-The proxy reads the format before the segments: one `<id>.json` file (or object) for each capture. At the next save of the capture, the proxy writes its segments and its manifest, and removes the `<id>.json` file. You do not have to do anything. To move a capture from the `file` store to the `s3` store, or the other way, copy the `<id>/` folder with all its files.
+The proxy does not read the format before the segments (one `<id>.json` file for each capture, before 0.1.5). To keep such a capture, load it with release 0.1.5 one time: its next save writes the segments. To move a capture from the `file` store to the `s3` store, or the other way, copy the `<id>/` folder with all its files.
 
 SQLite has no segments. A move from SQLite to another store type is not automatic: export the captures as [bundles](bundles.md), change the store, then import the bundles.
 
@@ -112,7 +112,6 @@ To see what the store holds, use `GET /api/v1/storage` or the MCP tool `get_stor
 - `type`: `file`, `sqlite`, `s3`, or `memory` when there is no store.
 - `encrypted`: `true` when the store writes with an encryption key.
 - For each stored capture: `items`, `segments`, `bytes` (the stored size), and `from` and `to` (the capture times of the oldest and the newest item).
-- `legacy: true` for a capture in the format before segments. The next save migrates it.
 - `error` for a capture that does not read, for example because of a wrong key.
 
 The answer comes from the manifests (or from the SQLite rows). The proxy does not read the items for it. In the file and S3 stores, `items` can include expired items until their segment expires.

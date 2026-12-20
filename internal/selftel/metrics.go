@@ -205,7 +205,7 @@ func findingFamilies(p *pipeline.Pipeline) []*Family {
 	}
 	for _, sig := range model.AllSignals {
 		s := string(sig)
-		found := p.PII[sig].Totals()
+		found := p.PII.Totals(sig)
 		for _, kind := range pii.Kinds {
 			piiF.add(float64(found[kind]), "signal", s, "kind", kind)
 		}
@@ -214,7 +214,7 @@ func findingFamilies(p *pipeline.Pipeline) []*Family {
 		skew.add(float64(late), "signal", s, "kind", clockskew.StatusLate)
 		dup.add(float64(p.Dups.Total(sig)), "signal", s)
 		svcs.add(float64(p.Map.Services(sig, time.Now())), "signal", s)
-		hits := p.Checks[sig].LimitCounts()
+		hits := p.Checks.LimitCounts(sig)
 		for _, rule := range checks.LimitRules {
 			lim.add(float64(hits[rule]), "signal", s, "rule", rule)
 		}
