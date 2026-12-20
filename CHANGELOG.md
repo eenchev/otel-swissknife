@@ -8,6 +8,14 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+### Fixed
+
+- Demo: the requests that the app sends in the background (the JSON of an
+  open item, the remote config lint of an agent, a lint while you type)
+  no longer show the "Not available in the demo" notice. The notice
+  replaces the red error box of the app, so a refused change shows only
+  the yellow notice.
+
 ### What changed for you
 
 - Overview, **Data flow**: the role and value lists are one joined

@@ -6,6 +6,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage",
     "record": "tsx record/record.ts",
+    "check": "tsx record/check.ts",
     "deploy": "wrangler deploy",
     "dev": "wrangler dev"
   },

@@ -113,6 +113,10 @@ header.top {
   color: inherit;
   text-decoration: underline;
 }
+/* The error box of the app for a refusal: the notice shows it instead. */
+.osk-demo-hidden {
+  display: none !important;
+}
 /* A control that is not available in the demo (notice.ts). */
 .osk-demo-off {
   opacity: 0.5;

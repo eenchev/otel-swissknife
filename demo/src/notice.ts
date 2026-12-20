@@ -9,6 +9,9 @@ export const NOTICE_PATH = "/__demo/notice.js";
 /** REFUSED_HEADER marks the answers of the demo that refuse a change. */
 export const REFUSED_HEADER = "X-Demo-Refused";
 
+/** RECORDED_START is the start of the refusal text of the handler. */
+export const RECORDED_START = "This is a recorded demo";
+
 export const NOTICE_SCRIPT = `<script src="${NOTICE_PATH}" defer></script>`;
 
 // The script does two things. It shows the notice for 5 seconds when the
@@ -42,14 +45,27 @@ export const NOTICE_JS = `(() => {
     clearTimeout(timer);
     timer = setTimeout(() => { box.hidden = true; }, 5000);
   }
+  // The app sends these in the background (a lint while you type, the
+  // JSON of an open item, the remote config of an agent). A refusal of
+  // them is no answer to a click, so it shows no notice.
+  const QUIET = ["/api/v1/compose/from-capture", "/api/v1/lint/collector", "/api/v1/lint/ottl", "/api/v1/processors/preview"];
   const orig = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const res = await orig(input, init);
-    if (res.headers.get("${REFUSED_HEADER}")) {
+    const path = new URL(input instanceof Request ? input.url : String(input), location.href).pathname;
+    if (res.headers.get("${REFUSED_HEADER}") && !QUIET.includes(path)) {
       show();
     }
     return res;
   };
+  // The yellow notice replaces the error box of the app for a refusal.
+  function hideRefusals() {
+    for (const el of document.querySelectorAll(".banner.error:not(.osk-demo-hidden)")) {
+      if ((el.textContent || "").startsWith("${RECORDED_START}")) {
+        el.classList.add("osk-demo-hidden");
+      }
+    }
+  }
   // The controls that change the proxy at once.
   function live() {
     const out = [...document.querySelectorAll('.seg[aria-label="Response mode"] button, label.check.group-row')];
@@ -71,7 +87,7 @@ export const NOTICE_JS = `(() => {
   function later() {
     if (!queued) {
       queued = true;
-      requestAnimationFrame(() => { queued = false; mark(); });
+      requestAnimationFrame(() => { queued = false; mark(); hideRefusals(); });
     }
   }
   function stop(e) {

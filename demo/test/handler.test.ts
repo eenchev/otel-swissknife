@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { BANNER_CSS, BANNER_PATH } from "../src/banner";
-import { NOTICE_JS, NOTICE_PATH, REFUSED_HEADER } from "../src/notice";
+import { NOTICE_JS, NOTICE_PATH, RECORDED_START, REFUSED_HEADER } from "../src/notice";
 import {
   type Deps,
   MANIFEST_PATH,
@@ -172,6 +172,8 @@ describe("pages", () => {
     expect(await res.text()).toBe(NOTICE_JS);
     expect(res.headers.get("Content-Type")).toContain("text/javascript");
     expect(NOTICE_JS).toContain(`res.headers.get("${REFUSED_HEADER}")`);
+    expect(RECORDED.startsWith(RECORDED_START)).toBe(true);
+    expect(NOTICE_JS).toContain('"/api/v1/compose/from-capture"');
   });
 
   it("does not mark a missing view as a refused change", async () => {

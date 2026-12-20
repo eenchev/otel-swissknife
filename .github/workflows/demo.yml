@@ -82,6 +82,14 @@ jobs:
           WARMUP_S: ${{ github.event_name == 'pull_request' && '20' || '60' }}
           FRAMES: ${{ github.event_name == 'pull_request' && '3' || '30' }}
         run: npm run record
+      # Opens every page and detail of the recording like a visitor: no
+      # demo notice or error box without a click, no missing answer.
+      - name: Check the recording
+        working-directory: demo
+        env:
+          OUT: dist
+          PW_CHANNEL: chrome
+        run: npm run check
       - name: Build the Worker
         if: github.event_name == 'pull_request'
         working-directory: demo
