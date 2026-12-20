@@ -19,6 +19,12 @@ func (s *Server) compare(r *http.Request) (compare.Result, error) {
 	if err := decode(r, &spec); err != nil {
 		return compare.Result{}, err
 	}
+	// A comparison sends up to 10000 items to each of 8 backends: one at a
+	// time.
+	if !s.comparing.CompareAndSwap(false, true) {
+		return compare.Result{}, httpError{http.StatusConflict, "a comparison is running; try again when it ends"}
+	}
+	defer s.comparing.Store(false)
 	res, err := compare.Run(r.Context(), spec, s.P.Captures.Items, s.P.Forward.Config)
 	if errors.Is(err, capture.ErrNotFound) {
 		return res, err

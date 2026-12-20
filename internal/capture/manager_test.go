@@ -21,3 +21,16 @@ func TestCreateRefusesTailIDs(t *testing.T) {
 		}
 	}
 }
+
+// An id is a folder of the capture store: no path parts, no leading dot.
+func TestCreateRefusesPathIDs(t *testing.T) {
+	m := NewManager(10, "")
+	for _, id := range []string{".", "..", ".hidden", "a/b", `a\b`, "a b"} {
+		if _, err := m.Create(Spec{ID: id, Signal: model.Traces}); err == nil {
+			t.Errorf("capture %q was created", id)
+		}
+	}
+	if _, err := m.Create(Spec{ID: "rec.v2-a_1", Signal: model.Traces}); err != nil {
+		t.Error(err)
+	}
+}

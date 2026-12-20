@@ -21,7 +21,7 @@ The comparison sends each request one time. It does not retry. It does not use t
 
 Each request has the header (or gRPC metadata) `x-otel-swissknife-compare: 1`. The requests do not go into the captures or the request log.
 
-The comparison stops after 2 minutes. The requests that are not sent then count as failed.
+The comparison stops after 2 minutes. The requests that are not sent then count as failed. Only one comparison runs at a time. A second request while one runs gets 409 Conflict.
 
 **CAUTION:** The comparison sends real data to the backends. A backend can charge for the data.
 

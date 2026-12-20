@@ -232,6 +232,42 @@ func TestSegmentsCorrupt(t *testing.T) {
 	}
 }
 
+// An id is one folder, and a manifest names only segments of its capture:
+// nothing reads, writes or deletes outside the store folder.
+func TestSegmentsKeys(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "captures")
+	f := NewFile(dir)
+	for _, id := range []string{"..", ".", "a/b", `a\b`} {
+		if err := f.Save(capture(id, 1)); err == nil {
+			t.Errorf("saved %q", id)
+		}
+		if _, err := f.Get(id); err == nil {
+			t.Errorf("read %q", id)
+		}
+		if err := f.Delete(id); err == nil {
+			t.Errorf("deleted %q", id)
+		}
+	}
+	if got := files(t, root); len(got) != 0 {
+		t.Errorf("files %v", got)
+	}
+	victim := filepath.Join(root, "victim")
+	_ = os.WriteFile(victim, []byte("x"), 0o600)
+	_ = os.MkdirAll(filepath.Join(dir, "a"), 0o750)
+	m := `{"version":1,"meta":{},"segments":[{"name":"a/../../victim","first_seq":1,"last_seq":1,"items":1,"bytes":1}]}`
+	_ = os.WriteFile(filepath.Join(dir, "a", manifestName), []byte(m), 0o600)
+	if _, err := NewFile(dir).Get("a"); err == nil || !strings.Contains(err.Error(), "not a segment") {
+		t.Errorf("foreign segment: %v", err)
+	}
+	if err := NewFile(dir).Save(capture("a", 5)); err == nil {
+		t.Error("saved over a foreign segment")
+	}
+	if _, err := os.Stat(victim); err != nil {
+		t.Errorf("victim: %v", err)
+	}
+}
+
 func newKey(t *testing.T) string {
 	t.Helper()
 	k := make([]byte, 32)

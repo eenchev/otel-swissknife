@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -65,6 +66,8 @@ type Server struct {
 	UI             fs.FS
 	started        time.Time
 	health         health
+	// comparing is set while a destination comparison runs: one at a time.
+	comparing atomic.Bool
 	// endpoints and raw are the routes, for the OpenAPI document.
 	endpoints []namedEndpoint
 	raw       []rawRoute
