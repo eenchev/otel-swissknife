@@ -11,7 +11,7 @@ Both workflows publish with their own `GITHUB_TOKEN`. You do not have to set a s
 
 ## CI must pass first
 
-CI (`.github/workflows/ci.yml`) runs for each push to `main` and for each pull request. Its `ci-passed` job is the only check to require in branch protection.
+CI (`.github/workflows/ci.yml`) runs for each push to `main` and for each pull request. Its `ci-passed` job is the only check to require in branch protection. [CI](ci.md) tells which jobs it runs and how it caches builds.
 
 A release publishes nothing if CI did not pass on the commit of the tag. Each release workflow starts with a `preflight` job. This job examines the format of the tag and runs `tools/ci-passed.py`. The script reads the `ci.yml` runs of that commit through the GitHub API. CI passed when these two conditions are true:
 
@@ -49,8 +49,8 @@ Then `release.yml` does these steps. The sequence makes sure that a failure leav
 1. These jobs run in parallel:
    - `preflight` waits until CI passed on the commit. The release does not run the tests again, because CI ran them on this commit.
    - `version` examines the tag and reads the release notes.
-   - `archives` builds the archives of the proxy (`otel-swissknife`) and of the MCP server (`otel-swissknife-mcp`) for linux, darwin (amd64, arm64) and windows (amd64). Each platform is one job.
-   - `images` builds the two images for `linux/amd64` and `linux/arm64`, but does not push them. It starts from the BuildKit cache of the CI image job on `main` and writes its own cache. The MCP server image is the target `mcp` of the `Dockerfile`.
+   - `archives` builds the archives of the proxy (`otel-swissknife`) and of the MCP server (`otel-swissknife-mcp`) for linux, darwin (amd64, arm64) and windows (amd64). Each platform is one job. They start from the Go build cache of the CI `build` job on `main`.
+   - `images` builds the two images for `linux/amd64` and `linux/arm64`, but does not push them. It starts from the BuildKit cache and the Go build cache of the CI image job on `main`, and writes its own BuildKit cache. The MCP server image is the target `mcp` of the `Dockerfile`.
 2. When all jobs passed, `publish` writes one `otel-swissknife-<version>-sha256sums.txt` for all archives. It pushes the images as `ghcr.io/eenchev/otel-swissknife:<version>` and `ghcr.io/eenchev/otel-swissknife-mcp:<version>`, with an SBOM and build provenance. The push uses the cache of the `images` job, thus it builds nothing again.
 3. It signs the images (by digest) and the checksums file with keyless cosign, and verifies them.
 4. It makes the GitHub Release "otel-swissknife v<version>" as a draft with all assets. Then it publishes the Release.

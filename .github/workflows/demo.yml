@@ -25,7 +25,9 @@ permissions:
 
 concurrency:
   group: demo-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
-  cancel-in-progress: false
+  # A newer push to a pull request ends the run of the one before it. A
+  # deploy is never cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   demo:
@@ -42,6 +44,9 @@ jobs:
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a stable tag: $tag"; exit 1; }
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-go
+        with:
+          cache: test
+          save: 'false'
       # The Kafka broker with made-up messages and the fake OpAMP agents
       # (cmd/demofeed). All of it uses only 127.0.0.1 of the runner.
       - name: Start the demo feed

@@ -1,0 +1,49 @@
+name: Go build cache of the image
+description: >-
+  Puts the Go build cache into the cache mount of the Dockerfile's go build
+  (RUN --mount=type=cache), which the BuildKit layer cache does not keep.
+  A push run on main takes the cache out of BuildKit again and saves it.
+inputs:
+  builder:
+    description: The name of the buildx builder (setup-buildx-action output name).
+    required: true
+  save:
+    description: "'false' only restores the cache, also on main."
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - name: Read the cache key
+      id: key
+      shell: bash
+      env:
+        SAVE: ${{ inputs.save == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      run: |
+        echo "save=$SAVE" >> "$GITHUB_OUTPUT"
+        echo "prefix=image-go-${{ hashFiles('Dockerfile', 'go.sum') }}-" >> "$GITHUB_OUTPUT"
+    - name: Restore and save the cache
+      if: steps.key.outputs.save == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: image-go-cache
+        key: ${{ steps.key.outputs.prefix }}${{ github.sha }}
+        restore-keys: |
+          ${{ steps.key.outputs.prefix }}
+          image-go-
+    - name: Restore the cache
+      if: steps.key.outputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: image-go-cache
+        key: ${{ steps.key.outputs.prefix }}${{ github.sha }}
+        restore-keys: |
+          ${{ steps.key.outputs.prefix }}
+          image-go-
+    # Its post step, which runs before the one of actions/cache, copies the
+    # cache mount back to image-go-cache.
+    - uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
+      with:
+        builder: ${{ inputs.builder }}
+        cache-map: |
+          {"image-go-cache": "/root/.cache/go-build"}
+        skip-extraction: ${{ steps.key.outputs.save != 'true' }}

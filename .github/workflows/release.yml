@@ -98,7 +98,11 @@ jobs:
         target: [linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The cache of the CI build job on main, which builds every platform.
       - uses: ./.github/actions/setup-go
+        with:
+          cache: build
+          save: 'false'
 
       - name: Build the release archives
         id: build
@@ -168,11 +172,18 @@ jobs:
       # Go build stage runs on the runner's platform and cross-compiles, and
       # the final stages only copy files, so no QEMU is needed.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        id: buildx
         with:
           driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
           buildkitd-config-inline: |
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
+
+      # The Go build cache of the CI image job on main.
+      - uses: ./.github/actions/image-go-cache
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          save: 'false'
 
       - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
