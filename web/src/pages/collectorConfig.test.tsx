@@ -27,9 +27,21 @@ const targetAnswer = {
   diagnostics: [{ severity: "error", message: "not in otelcol", line: 2, col: 3, end_col: 7 }],
 };
 
+let canValidate = false;
+
 function answerFor(url: string, init: RequestInit | undefined, body: unknown): unknown {
   if (url.endsWith("/lint/collector/targets")) {
-    return targets;
+    return canValidate
+      ? {
+          ...targets,
+          validate: true,
+          validator: {
+            path: "/usr/bin/otelcol-contrib",
+            command: "otelcol-contrib",
+            version: "0.167.0",
+          },
+        }
+      : targets;
   }
   if (url.endsWith("/lint/collector")) {
     return typeof init?.body === "string" && init.body.includes('"target"')
@@ -57,6 +69,7 @@ function stub(body: unknown, status = 200): ReturnType<typeof vi.fn<Fetch>> {
 }
 
 afterEach(() => {
+  canValidate = false;
   resetTargets();
   vi.unstubAllGlobals();
   localStorage.clear();
@@ -106,6 +119,32 @@ describe("CollectorConfigPage", () => {
     pick(screen.getByLabelText("Collector distribution"), "");
     await screen.findByText("0 errors, 1 warning.");
     expect(localStorage.getItem("osk-collector-target")).toBeNull();
+  });
+  it("hides Validate with otelcol when the proxy has no Collector binary", async () => {
+    stub(answer);
+    render(<CollectorConfigPage />);
+    await screen.findByLabelText("Collector distribution");
+    expect(screen.queryByLabelText("Validate with otelcol")).toBeNull();
+  });
+  it("also runs otelcol validate when chosen and keeps the choice", async () => {
+    canValidate = true;
+    const fetch = stub(answer);
+    const { unmount } = render(<CollectorConfigPage />);
+    const box = await screen.findByLabelText<HTMLInputElement>("Validate with otelcol");
+    expect(box.checked).toBe(false);
+    screen.getByText("/usr/bin/otelcol-contrib");
+    screen.getByText(/runs otelcol-contrib 0\.167\.0/);
+    expect(screen.queryByRole("textbox", { name: /otelcol/i })).toBeNull(); // read only
+    fireEvent.click(box);
+    await screen.findByText("1 error, 0 warnings.");
+    expect(lintBody(fetch)).toContain('"validate":true');
+    unmount();
+    render(<CollectorConfigPage />);
+    const again = await screen.findByLabelText<HTMLInputElement>("Validate with otelcol");
+    expect(again.checked).toBe(true);
+    fireEvent.click(again);
+    await screen.findByText("0 errors, 1 warning.");
+    expect(localStorage.getItem("osk-otelcol-validate")).toBeNull();
   });
   it("shows an error", async () => {
     stub({ error: "boom" }, 500);

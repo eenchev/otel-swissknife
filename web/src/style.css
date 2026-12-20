@@ -610,6 +610,9 @@ main {
   color: var(--text-muted);
   font-size: var(--fs-sm);
 }
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+}
 
 /* The tiles fill the row, so a long value (11.9 KiB/s) has room. */
 .tiles {

@@ -20,18 +20,48 @@ interface Distribution {
 
 const KEY = "osk-collector-target";
 
-let cache: Promise<Distribution[]> | null = null;
+// ValidatorInfo is the Collector binary of otelcol validate, set by the
+// proxy's startup flag --otelcol-validate. The UI cannot change it.
+export interface ValidatorInfo {
+  path: string;
+  command: string;
+  version: string;
+}
+
+interface Targets {
+  distributions: Distribution[];
+  // validate: the proxy runs with --otelcol-validate.
+  validate?: boolean;
+  validator?: ValidatorInfo;
+}
+
+let cache: Promise<Targets> | null = null;
 
 // loadTargets gets the catalog once per page load.
-function loadTargets(): Promise<Distribution[]> {
-  cache ??= api<{ distributions: Distribution[] }>("/lint/collector/targets").then(
-    (r) => r.distributions,
-    () => {
-      cache = null;
-      return [];
-    },
-  );
+function loadTargets(): Promise<Targets> {
+  cache ??= api<Targets>("/lint/collector/targets").catch(() => {
+    cache = null;
+    return { distributions: [] };
+  });
   return cache;
+}
+
+// useValidator gives the Collector binary of otelcol validate, or null
+// when the lint cannot run it.
+export function useValidator(): ValidatorInfo | null {
+  const [info, setInfo] = useState<ValidatorInfo | null>(null);
+  useEffect(() => {
+    let stale = false;
+    void loadTargets().then((t) => {
+      if (!stale && t.validate === true) {
+        setInfo(t.validator ?? { path: "", command: "otelcol", version: "" });
+      }
+    });
+    return () => {
+      stale = true;
+    };
+  }, []);
+  return info;
 }
 
 // resetTargets clears the cache, for tests.
@@ -55,9 +85,9 @@ export function useTarget(): [Target | null, (t: Target | null) => void, Distrib
   const [dists, setDists] = useState<Distribution[]>([]);
   useEffect(() => {
     let stale = false;
-    void loadTargets().then((d) => {
+    void loadTargets().then((t) => {
       if (!stale) {
-        setDists(d);
+        setDists(t.distributions);
       }
     });
     return () => {

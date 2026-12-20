@@ -68,7 +68,9 @@ The checks above know only some components. A real Collector binary knows all of
 otel-swissknife --config config.yaml --otelcol-validate /usr/local/bin/otelcol-contrib
 ```
 
-Then the lint request can also run `otelcol validate` on the config. The findings start with `otelcol validate:`, at the line of the bad key or of its component. The flag `--otelcol-validate-timeout` sets the time limit of one run (default 15s).
+Then the lint request can also run `otelcol validate` on the config. On the **Collector** page, select **Validate with otelcol** in the row of **Format**. The box shows only when the proxy has the flag. The browser keeps the choice. A note under the editor shows the binary: its distribution, version and path. You cannot change the binary in the UI.
+
+At startup, the proxy runs `components` of the binary. If the output does not name a Collector build with receivers and exporters, the proxy logs an error and stops (exit code 1). `GET /api/v1/lint/collector/targets` gives the binary in `validator` (`path`, `command`, `description`, `version`, `components`). The findings start with `otelcol validate:`, at the line of the bad key or of its component. The flag `--otelcol-validate-timeout` sets the time limit of one run (default 15s).
 
 Use the same distribution and version as your Collectors. Get a release binary with `tools/get-otelcol.sh`, or use your own build.
 
