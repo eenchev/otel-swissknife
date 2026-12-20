@@ -29,6 +29,11 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   strict}` in a rule. For the API, UI and MCP, set `contracts.registry`
   in the proxy config. `GET /api/v1/contracts/registry` and the MCP tool
   `get_contract_registry` show the loaded registry.
+- New: compare destinations. `POST /api/v1/compare` and the MCP tool
+  `compare_destinations` send the same captured items to 2 to 8
+  configured destinations, one attempt per request, and compare the
+  answers: accepted and rejected items, codes, errors and latency, with a
+  list of the differences. See docs/compare-destinations.md.
 - New OTLP conformance suite. CI tests each receiver transport, payload
   form, compression and signal, the refused requests, partial success and
   retries. It also sends data through real Collectors of several versions.
