@@ -62,10 +62,14 @@ type RuleResult struct {
 	Checked    int `json:"checked"`
 	Failed     int `json:"failed"`
 	Violations int `json:"violations"`
+	// Known counts the violations that the baseline has. They do not fail
+	// the rule.
+	Known int `json:"known,omitempty"`
 	// Problems are the distinct problems (check and field), each with its
 	// first violation as the example and a count.
 	Problems []Problem `json:"problems"`
 	index    map[string]int
+	known    map[string]bool
 }
 
 // Problem is one distinct problem of a rule: the first violation, and
@@ -84,6 +88,8 @@ type Result struct {
 	Errors   int          `json:"errors"`   // failed error rules
 	Warnings int          `json:"warnings"` // failed warning rules
 	Rules    []RuleResult `json:"rules"`
+	// File is the contract file, for the SARIF locations.
+	File string `json:"-"`
 }
 
 type getter = func(*model.View) []string
@@ -221,6 +227,12 @@ func seriesKey(v *model.View) []string {
 // Check runs the contract on the items. Items of other signals than a
 // rule's are not checked by that rule.
 func Check(c *Contract, items []Item) (Result, error) {
+	return CheckWith(c, items, nil)
+}
+
+// CheckWith is Check with a baseline: the problems that the baseline has
+// are counted as known and do not fail a rule. The baseline can be nil.
+func CheckWith(c *Contract, items []Item, b *Baseline) (Result, error) {
 	res := Result{Contract: c.Name, Passed: true, Items: len(items), Rules: make([]RuleResult, 0, len(c.Rules))}
 	seen := map[model.Signal]bool{}
 	for _, it := range items {
@@ -231,7 +243,7 @@ func Check(c *Contract, items []Item) (Result, error) {
 		if err != nil {
 			return Result{}, fmt.Errorf("rule %q: %w", c.Rules[i].Name, err)
 		}
-		rr := cr.run(items, seen[cr.rule.Signal])
+		rr := cr.run(items, seen[cr.rule.Signal], b.forRule(c.Name, cr.rule.Name))
 		if rr.Status == StatusFail {
 			if rr.Severity == SevError {
 				res.Errors++
@@ -245,11 +257,11 @@ func Check(c *Contract, items []Item) (Result, error) {
 	return res, nil
 }
 
-func (c *compiled) run(items []Item, present bool) RuleResult {
+func (c *compiled) run(items []Item, present bool, known map[string]bool) RuleResult {
 	r := c.rule
 	rr := RuleResult{
 		Name: r.Name, Description: r.Description, Signal: r.Signal, Severity: r.Severity,
-		Problems: []Problem{}, index: map[string]int{},
+		Problems: []Problem{}, index: map[string]int{}, known: known,
 	}
 	groups := make([]map[string]map[string]struct{}, len(c.limits))
 	for i := range groups {
@@ -260,11 +272,9 @@ func (c *compiled) run(items []Item, present bool) RuleResult {
 			continue
 		}
 		rr.Checked++
-		vs := c.checkItem(it)
-		if len(vs) > 0 {
+		if rr.add(c.checkItem(it)...) > 0 {
 			rr.Failed++
 		}
-		rr.add(vs...)
 		for i, l := range c.limits {
 			l.count(groups[i], it.View)
 		}
@@ -288,13 +298,17 @@ func (c *compiled) run(items []Item, present bool) RuleResult {
 	return rr
 }
 
-func (rr *RuleResult) add(vs ...Violation) {
-	rr.Violations += len(vs)
+// add adds the violations that the baseline does not have, and gives
+// their count.
+func (rr *RuleResult) add(vs ...Violation) int {
+	n := 0
 	for _, v := range vs {
-		key := v.Check + "\x00" + v.Field
-		if v.Check == "cardinality" {
-			key += "\x00" + v.Item
+		key := problemKey(v)
+		if rr.known[key] {
+			rr.Known++
+			continue
 		}
+		n++
 		if i, ok := rr.index[key]; ok {
 			rr.Problems[i].Count++
 		} else if len(rr.Problems) < maxProblems {
@@ -302,6 +316,18 @@ func (rr *RuleResult) add(vs ...Violation) {
 			rr.Problems = append(rr.Problems, Problem{Violation: v, Count: 1})
 		}
 	}
+	rr.Violations += n
+	return n
+}
+
+// problemKey is the key of a problem: the check and the field, and the
+// item for a cardinality check.
+func problemKey(v Violation) string {
+	key := v.Check + "\x00" + v.Field
+	if v.Check == "cardinality" {
+		key += "\x00" + v.Item
+	}
+	return key
 }
 
 func (c *compiled) checkItem(it Item) []Violation {

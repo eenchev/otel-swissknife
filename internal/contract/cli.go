@@ -21,20 +21,29 @@ const (
 	ExitUsage = 2 // bad flags, contract or input
 )
 
-const usage = `Usage: otel-swissknife contract check -contract FILE [flags] [INPUT ...]
+const usage = `Usage:
+  otel-swissknife contract check -contract FILE [flags] [INPUT ...]
+  otel-swissknife contract run -contract FILE [flags] -- COMMAND [ARG ...]
 
-Checks telemetry against contracts. An INPUT is a capture bundle or an
-OTLP/JSON file (one export request, or one per line). "-" reads stdin.
-With -proxy, the items of a capture of a running proxy are checked too.
-The password for -username comes from the OTEL_SWISSKNIFE_PASSWORD
+check: checks telemetry against contracts. An INPUT is a capture bundle
+or an OTLP/JSON file (one export request, or one per line). "-" reads
+stdin. With -proxy, the items of a capture of a running proxy are checked
+too. The password for -username comes from the OTEL_SWISSKNIFE_PASSWORD
 variable or from -password-file. The TLS flags set the CA and an optional
 client certificate (mTLS) for an https proxy.
 
-Exit code: 0 when all contracts pass, 1 when a contract fails, 2 for an
-error.
+run: starts an OTLP receiver on 127.0.0.1, runs COMMAND with
+OTEL_EXPORTER_OTLP_ENDPOINT and OTEL_EXPORTER_OTLP_PROTOCOL set to it,
+and checks all items that COMMAND sends. The output of COMMAND goes to
+stderr.
+
+Exit code: 0 when all contracts pass, 1 when a contract fails (or, for
+run, when COMMAND fails), 2 for an error.
 
 Flags:
 `
+
+var formats = []string{"text", "json", "junit", "markdown", "sarif"}
 
 type multi []string
 
@@ -45,38 +54,64 @@ type cliFlags struct {
 	contracts     multi
 	format, proxy string
 	capture       string
+	baseline      string
+	reports       multi
 	strict        bool
 	timeout       time.Duration
 	conn          proxyConn
+	run           runFlags
+}
+
+// common adds the flags of check and run.
+func (f *cliFlags) common(fs *flag.FlagSet) {
+	fs.Var(&f.contracts, "contract", "contract file (YAML or JSON), repeatable")
+	fs.StringVar(&f.format, "format", "text", "output format: "+strings.Join(formats, ", "))
+	fs.BoolVar(&f.strict, "strict", false, "fail also when a warning rule fails")
+	fs.StringVar(&f.baseline, "baseline", "", "JSON output of an earlier check: fail only for new problems")
+	fs.Var(&f.reports, "report", "also write FORMAT:FILE, such as sarif:results.sarif, repeatable")
 }
 
 // Main runs the contract command with its arguments (after "contract")
 // and returns the exit code.
 func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	if len(args) == 0 || args[0] != "check" {
+	if len(args) == 0 || (args[0] != "check" && args[0] != "run") {
 		fmt.Fprint(stderr, usage)
 		return ExitUsage
 	}
-	fs := flag.NewFlagSet("contract check", flag.ContinueOnError)
+	fs := flag.NewFlagSet("contract "+args[0], flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() { fmt.Fprint(stderr, usage); fs.PrintDefaults() }
 	var f cliFlags
-	fs.Var(&f.contracts, "contract", "contract file (YAML or JSON), repeatable")
-	fs.StringVar(&f.format, "format", "text", "output format: text, json or junit")
-	fs.BoolVar(&f.strict, "strict", false, "fail also when a warning rule fails")
-	fs.StringVar(&f.proxy, "proxy", "", "URL of a running proxy UI/API, such as http://localhost:8080")
-	fs.StringVar(&f.capture, "capture", "", "with -proxy: the capture id, such as tail-traces")
-	fs.DurationVar(&f.timeout, "timeout", 30*time.Second, "with -proxy: timeout of the download")
-	f.conn.flags(fs)
+	f.common(fs)
+	if args[0] == "run" {
+		f.run.flags(fs)
+	} else {
+		fs.StringVar(&f.proxy, "proxy", "", "URL of a running proxy UI/API, such as http://localhost:8080")
+		fs.StringVar(&f.capture, "capture", "", "with -proxy: the capture id, such as tail-traces")
+		fs.DurationVar(&f.timeout, "timeout", 30*time.Second, "with -proxy: timeout of the download")
+		f.conn.flags(fs)
+	}
 	if err := fs.Parse(args[1:]); err != nil {
 		return ExitUsage
 	}
-	results, err := runCheck(f, fs.Args(), stdin)
-	if err != nil {
-		fmt.Fprintln(stderr, "contract:", err)
-		return ExitUsage
+	if args[0] == "run" {
+		return mainRun(f, fs.Args(), stdin, stdout, stderr)
 	}
-	if err := write(stdout, f.format, results); err != nil {
+	results, err := runCheck(f, fs.Args(), stdin)
+	return finish(f, results, err, stdout, stderr)
+}
+
+// finish writes the results and gives the exit code.
+func finish(f cliFlags, results []Result, err error, stdout, stderr io.Writer) int {
+	if err == nil {
+		err = write(stdout, f.format, results)
+	}
+	for _, rep := range f.reports {
+		if err == nil {
+			err = writeReport(rep, results)
+		}
+	}
+	if err != nil {
 		fmt.Fprintln(stderr, "contract:", err)
 		return ExitUsage
 	}
@@ -88,12 +123,40 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return ExitPass
 }
 
-func runCheck(f cliFlags, inputs []string, stdin io.Reader) ([]Result, error) {
+// validate checks the flags of check and run.
+func (f cliFlags) validate() error {
 	if len(f.contracts) == 0 {
-		return nil, errors.New("-contract is required")
+		return errors.New("-contract is required")
 	}
-	if !slices.Contains([]string{"text", "json", "junit"}, f.format) {
-		return nil, fmt.Errorf("-format must be text, json or junit, not %q", f.format)
+	if !slices.Contains(formats, f.format) {
+		return fmt.Errorf("-format must be one of %s, not %q", strings.Join(formats, ", "), f.format)
+	}
+	for _, rep := range f.reports {
+		format, path, ok := strings.Cut(rep, ":")
+		if !ok || path == "" || !slices.Contains(formats, format) {
+			return fmt.Errorf("-report must be FORMAT:FILE with a format of %s, not %q", strings.Join(formats, ", "), rep)
+		}
+	}
+	return nil
+}
+
+// writeReport writes one -report FORMAT:FILE.
+func writeReport(rep string, results []Result) error {
+	format, path, _ := strings.Cut(rep, ":")
+	out, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	if err := write(out, format, results); err != nil {
+		_ = out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+func runCheck(f cliFlags, inputs []string, stdin io.Reader) ([]Result, error) {
+	if err := f.validate(); err != nil {
+		return nil, err
 	}
 	if (f.proxy == "") != (f.capture == "") {
 		return nil, errors.New("-proxy and -capture go together")
@@ -115,6 +178,18 @@ func runCheck(f cliFlags, inputs []string, stdin io.Reader) ([]Result, error) {
 		}
 		items = append(items, more...)
 	}
+	return checkAll(f, items)
+}
+
+// checkAll checks the items against each contract file.
+func checkAll(f cliFlags, items []Item) ([]Result, error) {
+	var base *Baseline
+	if f.baseline != "" {
+		var err error
+		if base, err = ReadBaseline(f.baseline); err != nil {
+			return nil, err
+		}
+	}
 	var out []Result
 	for _, path := range f.contracts {
 		data, err := os.ReadFile(path)
@@ -128,10 +203,11 @@ func runCheck(f cliFlags, inputs []string, stdin io.Reader) ([]Result, error) {
 		if c.Name == "" {
 			c.Name = path
 		}
-		res, err := Check(c, items)
+		res, err := CheckWith(c, items, base)
 		if err != nil {
 			return nil, err
 		}
+		res.File = path
 		out = append(out, res)
 	}
 	return out, nil
@@ -153,7 +229,7 @@ func readInput(in string, stdin io.Reader) ([]Item, error) {
 	if in == "-" {
 		return Read(stdin, in)
 	}
-	f, err := os.Open(in)
+	f, err := os.Open(in) //nolint:gosec // an input file that the user gave
 	if err != nil {
 		return nil, err
 	}
@@ -169,6 +245,10 @@ func write(w io.Writer, format string, results []Result) error {
 		return enc.Encode(results)
 	case "junit":
 		return writeJUnit(w, results)
+	case "markdown":
+		return writeMarkdown(w, results)
+	case "sarif":
+		return writeSARIF(w, results)
 	}
 	for _, r := range results {
 		writeText(w, r)
