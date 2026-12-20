@@ -115,7 +115,8 @@ async function fillSelects(page: Page): Promise<void> {
     const first = page.locator('.listbox [role=option]:not([data-value=""]):not([aria-disabled])').first();
     if (cur === "" && (await first.count()) > 0) {
       // A DOM click: in app 0.0.9 a list that opens above its button can be off screen.
-      await first.dispatchEvent("click");
+      // A poll can redraw the list between the count and the click: then skip it.
+      await first.dispatchEvent("click", undefined, { timeout: 3000 }).catch(() => undefined);
     } else {
       await page.keyboard.press("Escape");
     }
