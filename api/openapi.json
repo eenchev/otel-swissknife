@@ -793,6 +793,9 @@
       "api.overviewAnswer": {
         "type": "object",
         "properties": {
+          "role": {
+            "type": "string"
+          },
           "version": {
             "type": "string"
           },
@@ -847,6 +850,7 @@
           }
         },
         "required": [
+          "role",
           "version",
           "revision",
           "started",
@@ -5094,168 +5098,6 @@
           "samples",
           "destinations",
           "events"
-        ],
-        "additionalProperties": false
-      },
-      "ingest.LabelCounts": {
-        "type": "object",
-        "properties": {
-          "published": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "failed": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "published",
-          "failed"
-        ],
-        "additionalProperties": false
-      },
-      "ingest.Status": {
-        "type": "object",
-        "properties": {
-          "role": {
-            "type": "string"
-          },
-          "published": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "published_bytes": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "publish_failed": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "too_large": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "offloaded_payloads": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "publish_seconds_total": {
-            "type": "number"
-          },
-          "by_protocol": {
-            "type": [
-              "null",
-              "object"
-            ],
-            "additionalProperties": {
-              "$ref": "#/components/schemas/ingest.LabelCounts"
-            }
-          },
-          "consumed": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "duplicates": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "invalid": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "handle_failed": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "commits": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "commit_failed": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "archived_objects": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "archived_bytes": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "archive_failed": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "source_commits": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "last_error": {
-            "type": "string"
-          },
-          "last_error_at": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "topics": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/ingest.TopicDurability"
-            }
-          }
-        },
-        "required": [
-          "role",
-          "published",
-          "published_bytes",
-          "publish_failed",
-          "too_large",
-          "offloaded_payloads",
-          "publish_seconds_total",
-          "by_protocol",
-          "consumed",
-          "duplicates",
-          "invalid",
-          "handle_failed",
-          "commits",
-          "commit_failed",
-          "archived_objects",
-          "archived_bytes",
-          "archive_failed",
-          "source_commits"
-        ],
-        "additionalProperties": false
-      },
-      "ingest.TopicDurability": {
-        "type": "object",
-        "properties": {
-          "topic": {
-            "type": "string"
-          },
-          "replication_factor": {
-            "type": "integer"
-          },
-          "min_insync_replicas": {
-            "type": "integer"
-          },
-          "weak": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "topic",
-          "replication_factor",
-          "min_insync_replicas",
-          "weak"
         ],
         "additionalProperties": false
       },
@@ -10330,44 +10172,6 @@
           }
         },
         "summary": "Set the duplicate detector"
-      }
-    },
-    "/api/v1/ingest": {
-      "get": {
-        "operationId": "getIngest",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ingest.Status"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "4XX": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "A wrong request, no access, or not found"
-          },
-          "5XX": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "An error of the proxy or of a backend"
-          }
-        },
-        "summary": "Get the ingest role and the counters of the ingestion boundary, the publisher and the worker: published and failed events by source protocol, duplicates, archive writes and commits"
       }
     },
     "/api/v1/limits": {

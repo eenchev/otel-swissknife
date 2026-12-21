@@ -79,7 +79,8 @@ The proxy sends all data to your backends with no changes, and the client gets t
 - [Collector config generator](docs/collector-config-generator.md), [lint](docs/collector-lint.md) and [compatibility per release](docs/collector-compatibility.md)
 - [Protocol bridges](docs/protocol-bridges.md): Zipkin, Jaeger, Prometheus remote write
 - [Kafka](docs/kafka.md), [OTel Arrow](docs/arrow.md), [OpAMP agents](docs/opamp.md)
-- [Distributed ingestion](docs/ingest.md): all receivers feed one versioned ingress event to an internal Kafka, with the original payload, the OTLP data and the source identity; workers archive it to S3
+- [Runtime roles](docs/roles.md): `standalone` (default, complete), or the distributed `main`, `ingestor` and `analyzer` that communicate only through shared storage (S3)
+- [Distributed ingestion](docs/ingest.md): all receivers feed one versioned ingress event to the shared-storage archive before a request is accepted, with the original payload, the OTLP data and the source identity
 
 **Run it safely**
 

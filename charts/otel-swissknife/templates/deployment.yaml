@@ -1,6 +1,11 @@
 {{- $configMap := include "otel-swissknife.configMapName" . }}
 {{- $uiTLS := include "otel-swissknife.uiTLSMode" . }}
 {{- $mcpTLS := include "otel-swissknife.mcpTLSMode" . }}
+{{- include "otel-swissknife.checkRole" . }}
+{{- $receives := include "otel-swissknife.receives" . }}
+{{- $hasUI := include "otel-swissknife.hasUI" . }}
+{{- $healthPort := include "otel-swissknife.healthPort" . }}
+{{- $probeTLS := ternary $uiTLS "" (eq $healthPort "ui") }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -67,13 +72,22 @@ spec:
           image: {{ include "otel-swissknife.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
+            {{- if ne .Values.role "standalone" }}
+            - --role={{ .Values.role }}
+            {{- end }}
+            {{- if $receives }}
             - --grpc-listen=0.0.0.0:{{ .Values.ports.otlpGrpc }}
             - --http-listen=0.0.0.0:{{ .Values.ports.otlpHttp }}
+            {{- end }}
             {{- if .Values.arrow.enabled }}
             - --arrow-listen=0.0.0.0:{{ .Values.ports.arrow }}
             - --arrow-max-streams={{ .Values.arrow.maxStreams }}
             {{- end }}
+            {{- if $hasUI }}
             - --ui-listen=0.0.0.0:{{ .Values.ports.ui }}
+            {{- else }}
+            - --metrics-listen=0.0.0.0:{{ .Values.ports.metrics }}
+            {{- end }}
             {{- if .Values.opamp.enabled }}
             - --opamp-listen=0.0.0.0:{{ .Values.ports.opamp }}
             {{- end }}
@@ -87,20 +101,28 @@ spec:
             - {{ . | quote }}
             {{- end }}
           ports:
+            {{- if $receives }}
             - name: otlp-grpc
               containerPort: {{ .Values.ports.otlpGrpc }}
               protocol: TCP
             - name: otlp-http
               containerPort: {{ .Values.ports.otlpHttp }}
               protocol: TCP
+            {{- end }}
             {{- if .Values.arrow.enabled }}
             - name: arrow
               containerPort: {{ .Values.ports.arrow }}
               protocol: TCP
             {{- end }}
+            {{- if $hasUI }}
             - name: ui
               containerPort: {{ .Values.ports.ui }}
               protocol: TCP
+            {{- else }}
+            - name: metrics
+              containerPort: {{ .Values.ports.metrics }}
+              protocol: TCP
+            {{- end }}
             {{- if .Values.opamp.enabled }}
             - name: opamp
               containerPort: {{ .Values.ports.opamp }}
@@ -130,15 +152,15 @@ spec:
           {{- end }}
           {{- with .Values.startupProbe }}
           startupProbe:
-            {{- include "otel-swissknife.uiProbe" (dict "probe" . "mode" $uiTLS) | nindent 12 }}
+            {{- include "otel-swissknife.uiProbe" (dict "probe" . "mode" $probeTLS "port" $healthPort) | nindent 12 }}
           {{- end }}
           {{- with .Values.livenessProbe }}
           livenessProbe:
-            {{- include "otel-swissknife.uiProbe" (dict "probe" . "mode" $uiTLS) | nindent 12 }}
+            {{- include "otel-swissknife.uiProbe" (dict "probe" . "mode" $probeTLS "port" $healthPort) | nindent 12 }}
           {{- end }}
           {{- with .Values.readinessProbe }}
           readinessProbe:
-            {{- include "otel-swissknife.uiProbe" (dict "probe" . "mode" $uiTLS) | nindent 12 }}
+            {{- include "otel-swissknife.uiProbe" (dict "probe" . "mode" $probeTLS "port" $healthPort) | nindent 12 }}
           {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}

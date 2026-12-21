@@ -24,29 +24,43 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   one instance only.
 - The retention removes only whole partitions of this instance (older
   boots) and the data from before partitions.
-- **Shared storage contracts** (not used by a role yet): the raw ingress
+- **Shared storage contracts**: the raw ingress
   archive (immutable segments, completion manifests as commit markers,
   checksums, payload references, partition leases, checkpoints, backlog,
   compaction and retention that never remove pending data) and the
   instance-status registry (versioned snapshots of each process, stale
   and offline detection), on a folder or an S3 bucket with conditional
   writes. See [shared storage](docs/shared-storage.md).
-- **Distributed ingestion** (`ingest.role`, off by default): in the
-  `ingestor` role, every receiver (OTLP/gRPC, OTLP/HTTP protobuf and
-  JSON, OTel Arrow, Kafka, Zipkin, Jaeger, Prometheus remote write) puts
-  each request into one versioned ingress event and publishes it to an
-  internal Kafka (`otel-swissknife.ingress.v1.<signal>`, `acks=all`,
-  idempotent). The client gets OK only after the broker acknowledged the
-  event; if Kafka fails, it gets a retryable error. The event keeps the
-  original payload, the canonical OTLP data and the source identity. A
-  `worker` archives the events (S3 or a folder), then inspects and
-  captures them with the identity of the ingestor, and commits after the
-  archive write. See [distributed ingestion](docs/ingest.md).
-- The Kafka receiver commits its offsets only after each record is in
-  the internal Kafka (ingestor role). In the standalone role it commits
-  automatically, as before.
-- `GET /api/v1/ingest`, the MCP tool `get_ingest_status`, the metrics
-  group and dashboard row `ingest`, and the rejected reason `ingest`.
+- **Runtime roles** (`runtime.role`, or `--role`): `standalone` (the
+  default: the complete app, with no infrastructure), and the
+  distributed roles `main` (UI and API only), `ingestor` (receivers and
+  forwarding, no UI) and `analyzer` (reads the shared storage, no UI).
+  The distributed roles communicate only through `shared_storage` (S3,
+  or a folder for tests). A role refuses the settings that it does not
+  use. The `ingestor` and `analyzer` roles serve only `/metrics`,
+  `/livez` and `/readyz`, on `telemetry.metrics.prometheus.listen`
+  (default `0.0.0.0:9464`, or `--metrics-listen`). This listener can also
+  move the metrics off the UI port in the other roles. The metric
+  `otel_swissknife_role` shows the role. See [roles](docs/roles.md).
+- **Distributed ingestion**: in the `ingestor` role, every receiver
+  (OTLP/gRPC, OTLP/HTTP protobuf and JSON, OTel Arrow, Kafka, Zipkin,
+  Jaeger, Prometheus remote write) puts each request into one versioned
+  ingress event and writes it to the ingress archive in the shared
+  storage. The client gets OK only after the segment of the event is
+  committed; if the storage fails, it gets a retryable error. The event
+  keeps the original payload, the canonical OTLP data and the source
+  identity. The Kafka receiver of an ingestor commits its offsets only
+  after its records are committed. The `ingest` section sets the timeout,
+  the event and pending limits and the segment limits. The `ingest`
+  metrics group and dashboard row show the counters, and the receivers
+  count the rejected reason `ingest`. See
+  [distributed ingestion](docs/ingest.md).
+- The analyzer processing of the archive, the status registry and the
+  distributed Main UI come in the next versions.
+- Chart: the `role` value installs one role for each release. The
+  `ingestor` and `analyzer` roles get the metrics port (9464) for the
+  probes and the ServiceMonitor, and no UI port.
+- The overview API (`GET /api/v1/stats/overview`) has the `role`.
 
 ### Upgrade
 

@@ -3,6 +3,7 @@ package selftel
 import (
 	"testing"
 
+	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/config"
 )
 
@@ -53,5 +54,28 @@ func TestRuntimeFamilies(t *testing.T) {
 		if !seen[n] {
 			t.Errorf("%s missing", n)
 		}
+	}
+}
+
+func TestIngestFamilies(t *testing.T) {
+	if IngestFamilies(nil) != nil {
+		t.Error("families without a writer")
+	}
+	w := &archive.WriterStats{}
+	w.Segments.Add(2)
+	got := map[string]float64{}
+	for _, f := range IngestFamilies(w) {
+		if GroupOf(f.Name) != "ingest" {
+			t.Errorf("%s is not in the ingest group", f.Name)
+		}
+		for _, s := range f.Samples {
+			got[f.Name] += s.Value
+		}
+	}
+	if got["otel_swissknife_ingest_archive_segments_total"] != 2 {
+		t.Errorf("segments %v", got)
+	}
+	if r := RoleFamily("ingestor"); GroupOf(r.Name) != "core" || len(r.Samples) != 1 {
+		t.Errorf("role family %+v", r)
 	}
 }

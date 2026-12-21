@@ -16,6 +16,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -53,6 +54,9 @@ type Server struct {
 	OpAMP *opamp.Server
 	// MetricsPath serves Prometheus metrics there; empty disables it.
 	MetricsPath string
+	// Writer are the counters of the archive writer of an ingestor; nil
+	// in the other roles.
+	Writer *archive.WriterStats
 	// SelfMetrics are the self-metric groups that are on; nil has the defaults.
 	SelfMetrics *selftel.Groups
 	// Telemetry has the log level and the own OTLP export settings that
@@ -86,15 +90,8 @@ type namedEndpoint struct {
 
 // Handler returns the HTTP handler.
 func (s *Server) Handler() http.Handler {
-	s.started = time.Now()
+	s.init()
 	s.endpoints, s.raw = nil, nil
-	if s.SelfMetrics == nil {
-		s.SelfMetrics = selftel.NewGroups(config.SelfMetrics{})
-	}
-	if s.Telemetry == nil {
-		s.Telemetry = s.defaultTelemetry()
-	}
-	s.syncHistograms()
 	mux := http.NewServeMux()
 	h := func(pattern string, e endpoint) {
 		s.endpoints = append(s.endpoints, namedEndpoint{pattern, e})
@@ -110,7 +107,7 @@ func (s *Server) Handler() http.Handler {
 	for _, add := range []func(route){
 		s.statsRoutes, s.historyRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
 		s.insightRoutes, s.piiRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
-		s.loadRoutes, s.lintRoutes, s.configFileRoutes, arrowRoutes, ingestRoutes, s.profileRoutes, s.bundleRoutes,
+		s.loadRoutes, s.lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
 		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes, s.contractRoutes, s.compareRoutes,
 	} {
 		add(h)
@@ -139,6 +136,32 @@ func (s *Server) Handler() http.Handler {
 	})
 	if s.UI != nil {
 		mux.Handle("/", spa(s.UI))
+	}
+	return mux
+}
+
+// init sets the defaults of the fields that the handlers need.
+func (s *Server) init() {
+	s.started = time.Now()
+	if s.SelfMetrics == nil {
+		s.SelfMetrics = selftel.NewGroups(config.SelfMetrics{})
+	}
+	if s.Telemetry == nil {
+		s.Telemetry = s.defaultTelemetry()
+	}
+	s.syncHistograms()
+}
+
+// OpsHandler serves only /livez, /readyz and the metrics on metricsPath
+// (empty: no metrics). It is the handler of the separate metrics listener
+// (telemetry.metrics.prometheus.listen), the only HTTP server of the
+// ingestor and analyzer roles: no UI, no API.
+func (s *Server) OpsHandler(metricsPath string) http.Handler {
+	s.init()
+	mux := http.NewServeMux()
+	s.healthRoutes(func(r rawRoute, fn http.HandlerFunc) { mux.HandleFunc(r.pattern, fn) })
+	if metricsPath != "" {
+		mux.HandleFunc("GET "+metricsPath, s.metrics)
 	}
 	return mux
 }
@@ -283,7 +306,7 @@ func (s *Server) overview(*http.Request) (overviewAnswer, error) {
 	}
 	depth, capacity := s.P.InspectionQueue()
 	return overviewAnswer{
-		Version: s.Version, Revision: s.Revision, Started: s.started, Signals: sigs,
+		Role: s.role(), Version: s.Version, Revision: s.Revision, Started: s.started, Signals: sigs,
 		Destinations: s.P.Forward.List(), Receivers: s.Receivers.Status(), Mode: s.P.Forward.Mode(),
 		Captures:   s.P.Captures.List(""),
 		Inspection: inspection{Dropped: s.P.InspectionDropped(), QueueDepth: depth, QueueCapacity: capacity},

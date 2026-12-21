@@ -68,6 +68,36 @@ application has no flags for them). Empty when there is nothing to write.
 {{- end }}
 {{- end }}
 
+{{/* "true" when the role receives telemetry (standalone, ingestor). */}}
+{{- define "otel-swissknife.receives" -}}
+{{- if has .Values.role (list "standalone" "ingestor") }}true{{ end -}}
+{{- end }}
+
+{{/* "true" when the role has the UI and the API (standalone, main). */}}
+{{- define "otel-swissknife.hasUI" -}}
+{{- if has .Values.role (list "standalone" "main") }}true{{ end -}}
+{{- end }}
+
+{{/* The port name of the health probes and the metrics: ui or metrics. */}}
+{{- define "otel-swissknife.healthPort" -}}
+{{- if include "otel-swissknife.hasUI" . }}ui{{ else }}metrics{{ end -}}
+{{- end }}
+
+{{/*
+The settings that the role cannot have stop the install with an error.
+*/}}
+{{- define "otel-swissknife.checkRole" -}}
+{{- if not (include "otel-swissknife.hasUI" .) }}
+{{- if .Values.ingress.enabled }}{{ fail (printf "ingress.enabled: the %s role has no UI" .Values.role) }}{{ end }}
+{{- if .Values.mcp.enabled }}{{ fail (printf "mcp.enabled: the %s role has no API; run the MCP server with main" .Values.role) }}{{ end }}
+{{- if .Values.opamp.enabled }}{{ fail (printf "opamp.enabled: the %s role has no management endpoints" .Values.role) }}{{ end }}
+{{- end }}
+{{- if not (include "otel-swissknife.receives" .) }}
+{{- if .Values.arrow.enabled }}{{ fail (printf "arrow.enabled: the %s role does not receive telemetry" .Values.role) }}{{ end }}
+{{- if .Values.jaeger.enabled }}{{ fail (printf "jaeger.enabled: the %s role does not receive telemetry" .Values.role) }}{{ end }}
+{{- end }}
+{{- end }}
+
 {{/* The ConfigMap holding config.yaml, or empty when no config file is passed. */}}
 {{- define "otel-swissknife.configMapName" -}}
 {{- if .Values.existingConfigMap }}
@@ -100,6 +130,9 @@ Call with (dict "probe" .Values.livenessProbe "mode" $uiTLSMode).
 */}}
 {{- define "otel-swissknife.uiProbe" -}}
 {{- $probe := deepCopy .probe -}}
+{{- if and $probe.httpGet .port (ne .port "ui") -}}
+{{- $_ := set $probe.httpGet "port" .port -}}
+{{- end -}}
 {{- if and $probe.httpGet .mode -}}
 {{- if eq .mode "require" -}}
 {{- $_ := set $probe "tcpSocket" (dict "port" $probe.httpGet.port) -}}

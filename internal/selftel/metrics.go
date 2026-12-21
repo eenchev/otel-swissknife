@@ -162,7 +162,6 @@ func Collect(p *pipeline.Pipeline, version, revision string) []*Family {
 	out = append(out, processorFamilies(p)...)
 	out = append(out, samplingFamilies(p)...)
 	out = append(out, arrowFamilies()...)
-	out = append(out, ingestFamilies()...)
 	out = append(out, destHistograms(dests)...)
 	out = append(out, runtimeFamilies()...)
 

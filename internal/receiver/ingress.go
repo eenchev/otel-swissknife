@@ -38,7 +38,7 @@ type intake struct {
 func (r *Receivers) SetBoundary(b *ingest.Boundary) { r.boundary = b }
 
 // ingest is the one way into the pipeline for every adapter. In the
-// ingestor role it publishes the event first: the request reaches the
+// ingestor role it writes the event first: the request reaches the
 // pipeline only after the event crossed the durable boundary. An error
 // means the request was not accepted (see ingestError and
 // ingestHTTPError).

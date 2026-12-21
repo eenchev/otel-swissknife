@@ -1,0 +1,116 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/ingest"
+	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/storage"
+)
+
+// distributed is what the distributed roles add: the shared storage, the
+// ingress archive and, for an ingestor, its writer (docs/roles.md).
+type distributed struct {
+	archive *archive.Archive
+	writer  *archive.Writer
+}
+
+// openTimeout limits the first contact with the shared storage.
+const openTimeout = 30 * time.Second
+
+// openStore opens the shared storage of c.
+func openStore(c *config.SharedStorage) (objstore.Store, error) {
+	if c.Type == "s3" {
+		return objstore.NewS3(*c.S3, "")
+	}
+	return objstore.NewFile(c.Dir)
+}
+
+// startRole opens the shared storage of a distributed role. The ingestor
+// gets the archive writer, and its boundary goes on the receivers before
+// they start; the other roles do not receive telemetry.
+func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
+	role := cfg.Runtime.Role
+	if !cfg.Runtime.Distributed() {
+		return nil
+	}
+	if role != config.RoleIngestor {
+		a.recv.SetOff("the " + role + " role does not receive telemetry")
+	}
+	st, err := openStore(cfg.SharedStorage)
+	if err != nil {
+		return fmt.Errorf("shared_storage: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), openTimeout)
+	defer cancel()
+	ar, err := archive.Open(ctx, st, id.Tenant, cfg.SharedStorage.Partitions)
+	if err != nil {
+		return fmt.Errorf("shared_storage: %w", err)
+	}
+	a.dist.archive = ar
+	slog.Info("shared storage open", "role", role, "type", cfg.SharedStorage.Type, "partitions", ar.Partitions(),
+		"tenant_id", id.Tenant)
+	if role != config.RoleIngestor {
+		return nil
+	}
+	in := cfg.Ingest
+	w, err := ar.NewWriter(archive.Instance{ID: id.Ingestor, Boot: id.Boot}, archive.WriterConfig{
+		MaxSegmentBytes: int(in.Segment.MaxSize), MaxSegmentEvents: in.Segment.MaxEvents,
+		MaxSegmentAge: in.Segment.MaxAge.D(), MaxPendingBytes: int(in.MaxPending), MaxEventBytes: int(in.MaxEventSize),
+	})
+	if err != nil {
+		return err
+	}
+	a.dist.writer = w
+	a.recv.SetBoundary(ingest.NewBoundary(w, in.RawOn(), in.Timeout.D()))
+	return nil
+}
+
+// writerStats are the counters of the ingestor's writer; nil otherwise.
+func (d *distributed) writerStats() *archive.WriterStats {
+	if d.writer == nil {
+		return nil
+	}
+	return &d.writer.Stats
+}
+
+// closeWriter commits the open segments: the receivers are stopped, thus
+// no new events arrive.
+func (d *distributed) closeWriter(ctx context.Context) {
+	if d.writer != nil {
+		d.writer.Close(ctx)
+	}
+}
+
+// startOps serves /livez, /readyz and the metrics on
+// telemetry.metrics.prometheus.listen, when it is set.
+func (a *app) startOps(cfg *config.Config) error {
+	p := cfg.Telemetry.Metrics.Prometheus
+	if p.Listen == "" {
+		return nil
+	}
+	path := p.Path
+	if p.Disabled {
+		path = ""
+	}
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", p.Listen)
+	if err != nil {
+		return fmt.Errorf("telemetry.metrics.prometheus.listen: %w", err)
+	}
+	a.ops = &http.Server{Handler: a.api.OpsHandler(path), ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		if err := a.ops.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("metrics server", "err", err)
+		}
+	}()
+	slog.Info("metrics listener started", "address", ln.Addr().String(), "path", path)
+	return nil
+}

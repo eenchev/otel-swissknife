@@ -41,7 +41,7 @@ type kafkaConsumer struct {
 	// signal order.
 	patterns []topicPattern
 	done     chan struct{}
-	// quit stops the poll and the publish retries of the manual mode;
+	// quit stops the poll and the write retries of the manual mode;
 	// cancel cancels ctx, the context of the poll.
 	quit   chan struct{}
 	ctx    context.Context
@@ -63,6 +63,9 @@ const regexRefresh = 5 * time.Second
 // ApplyKafka starts, restarts or (nil or disabled) stops the Kafka
 // consumer.
 func (r *Receivers) ApplyKafka(cfg *config.KafkaReceiver) error {
+	if r.off != "" && cfg != nil && !cfg.Disabled {
+		return fmt.Errorf("kafka receiver: %s", r.off)
+	}
 	r.mu.Lock()
 	old := r.kafka
 	r.kafka, r.kafkaCfg = nil, cfg
@@ -70,9 +73,10 @@ func (r *Receivers) ApplyKafka(cfg *config.KafkaReceiver) error {
 	if old != nil {
 		old.stop()
 	}
-	if cfg == nil || cfg.Disabled || r.off {
+	if cfg == nil || cfg.Disabled {
 		return nil
 	}
+
 	c, err := r.startKafka(*cfg)
 	if err != nil {
 		return fmt.Errorf("kafka receiver: %w", err)
@@ -242,17 +246,17 @@ func (c *kafkaConsumer) findCluster() bool {
 	}
 }
 
-// sourceRetry is the first wait before a record is published again; it
+// sourceRetry is the first wait before a record is written again; it
 // doubles up to 10 s.
 var sourceRetry = 200 * time.Millisecond
 
-// consumeManual publishes each record, with retries, and then commits
+// consumeManual writes each record, with retries, and then commits
 // them all. A record is never committed before its event crossed the
 // boundary. False when the consumer stops first.
 func (r *Receivers) consumeManual(c *kafkaConsumer, recs []*kgo.Record) bool {
 	defer c.client.AllowRebalance()
 	for i, rec := range recs {
-		if !r.publishRecord(c, rec) {
+		if !r.admitRecord(c, rec) {
 			// Commit the records that crossed the boundary: fewer
 			// duplicates after the restart.
 			c.commit(recs[:i])
@@ -264,9 +268,9 @@ func (r *Receivers) consumeManual(c *kafkaConsumer, recs []*kgo.Record) bool {
 	return true
 }
 
-// publishRecord sends one record through the boundary, with retries;
+// admitRecord sends one record through the boundary, with retries;
 // false when the consumer stops first.
-func (r *Receivers) publishRecord(c *kafkaConsumer, rec *kgo.Record) bool {
+func (r *Receivers) admitRecord(c *kafkaConsumer, rec *kgo.Record) bool {
 	for wait := sourceRetry; ; wait = min(2*wait, 10*time.Second) {
 		err := r.handleKafka(c, rec)
 		if err == nil || errors.Is(err, ingest.ErrTooLarge) {

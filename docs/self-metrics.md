@@ -8,7 +8,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 
 | Group | Default | Metrics |
 |---|---|---|
-| `core` | Always on | Build info, received requests, items, bytes and error items, rejected requests by reason, requests not inspected, profile requests and bytes |
+| `core` | Always on | Build info, the runtime role (`otel_swissknife_role`), received requests, items, bytes and error items, rejected requests by reason, requests not inspected, profile requests and bytes |
 | `runtime` | On | `go_goroutines`, `go_memstats_*`, `go_gc_cycles_total`, `process_cpu_seconds_total`, `process_start_time_seconds`, `process_resident_memory_bytes` (Linux only) |
 | `destinations` | On | Sent, failed and dropped requests and items, retries, queue depth, latency, batches, `otel_swissknife_destination_health`, `otel_swissknife_destination_injected_faults_total` |
 | `destination_histograms` | Off | Send latency, payload size and items per request histograms. This group is the only switch of the histograms: when it is on, the proxy keeps them, shows them in the UI and puts them in the self-metrics (see [Destination stats](destination-stats.md)). |
@@ -21,7 +21,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 | `duplicates` | On | Items that the proxy received again in the duplicate window |
 | `pipeline_map` | On | Services that sent items in the last minute |
 | `arrow` | On | OTel Arrow bytes, batches and receiver streams |
-| `ingest` | On | Distributed ingestion: published and failed events by source protocol, worker events, duplicates, archive writes and offset commits (see [distributed ingestion](ingest.md)) |
+| `ingest` | On | Ingestor role only: accepted and failed events by source protocol, the commit wait, archive segments, retries, backpressure and source offset commits (see [distributed ingestion](ingest.md)) |
 | `opamp` | On | OpAMP agents and messages |
 
 A group shows only the metrics of the features that you use. For example, the `sampling` group has no series if there is no `sampling` section.

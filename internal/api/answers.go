@@ -21,6 +21,9 @@ import (
 // from them.
 
 type overviewAnswer struct {
+	// Role is the runtime role: standalone or main (the other roles have
+	// no API).
+	Role         string             `json:"role"`
 	Version      string             `json:"version"`
 	Revision     string             `json:"revision"`
 	Started      time.Time          `json:"started"`

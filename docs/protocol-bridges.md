@@ -56,4 +56,4 @@ The `emitZipkinBatch` call of the agent is not supported. Current Jaeger and Zip
 
 ## Distributed ingestion
 
-Each bridge is an adapter of the common ingestion boundary. In the `ingestor` role of the [distributed ingestion](ingest.md), a bridge request is published to the internal Kafka before the proxy accepts it, with its original body and the converted OTLP data. No bridge goes around the boundary. The Jaeger agent UDP ports have no answer: a datagram that the proxy cannot publish is lost, logged and counted (`protocol="jaeger_udp"`).
+Each bridge is an adapter of the common ingestion boundary. In the `ingestor` role of the [distributed ingestion](ingest.md), a bridge request is written to the shared storage before the proxy accepts it, with its original body and the converted OTLP data. No bridge goes around the boundary. The Jaeger agent UDP ports have no answer: a datagram that the proxy cannot write is lost, logged and counted (`protocol="jaeger_udp"`).

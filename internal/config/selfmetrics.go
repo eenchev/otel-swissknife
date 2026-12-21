@@ -26,7 +26,7 @@ const GroupCore = "core"
 
 // MetricGroups are all groups, in the order of the dashboard rows.
 var MetricGroups = []MetricGroup{
-	{GroupCore, true, true, "Build info, received requests, items, bytes and error items, rejected requests " +
+	{GroupCore, true, true, "Build info, role, received requests, items, bytes and error items, rejected requests " +
 		"by reason, requests not inspected."},
 	{"runtime", true, false, "Go runtime and process: goroutines, memory, GC cycles, CPU, start time."},
 	{"destinations", true, false, "Sent, failed and dropped requests and items, retries, queue, latency, " +
@@ -42,8 +42,8 @@ var MetricGroups = []MetricGroup{
 	{"duplicates", true, false, "Items received again in the duplicate window."},
 	{"pipeline_map", true, false, "Services that sent items in the last minute."},
 	{"arrow", true, false, "OTel Arrow bytes, batches and receiver streams."},
-	{"ingest", true, false, "Distributed ingestion: published and failed events by source protocol, worker " +
-		"events, duplicates, archive writes and offset commits."},
+	{"ingest", true, false, "Ingestor role: accepted and failed events by source protocol, durable write " +
+		"waits, archive segments, retries, backpressure and source offset commits."},
 	{"opamp", true, false, "OpAMP agents and messages."},
 }
 

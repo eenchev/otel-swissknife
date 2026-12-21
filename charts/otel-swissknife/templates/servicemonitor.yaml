@@ -13,7 +13,7 @@ spec:
     matchLabels:
       {{- include "otel-swissknife.selectorLabels" . | nindent 6 }}
   endpoints:
-    - port: ui
+    - port: {{ include "otel-swissknife.healthPort" . }}
       path: {{ .Values.serviceMonitor.path }}
       interval: {{ .Values.serviceMonitor.interval }}
       scrapeTimeout: {{ .Values.serviceMonitor.scrapeTimeout }}

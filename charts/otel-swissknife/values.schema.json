@@ -40,6 +40,11 @@
         "automount": { "type": "boolean" }
       }
     },
+    "role": {
+      "type": "string",
+      "enum": ["standalone", "main", "ingestor", "analyzer"],
+      "description": "The runtime role of the release (docs/roles.md)."
+    },
     "ports": {
       "type": "object",
       "additionalProperties": false,
@@ -50,7 +55,8 @@
         "ui": { "$ref": "#/$defs/port" },
         "opamp": { "$ref": "#/$defs/port" },
         "jaegerCompact": { "$ref": "#/$defs/port" },
-        "jaegerBinary": { "$ref": "#/$defs/port" }
+        "jaegerBinary": { "$ref": "#/$defs/port" },
+        "metrics": { "$ref": "#/$defs/port" }
       }
     },
     "arrow": {
@@ -107,7 +113,8 @@
         "mcpPort": { "$ref": "#/$defs/port" },
         "opampPort": { "$ref": "#/$defs/port" },
         "jaegerCompactPort": { "$ref": "#/$defs/port" },
-        "jaegerBinaryPort": { "$ref": "#/$defs/port" }
+        "jaegerBinaryPort": { "$ref": "#/$defs/port" },
+        "metricsPort": { "$ref": "#/$defs/port" }
       }
     },
     "ingress": {

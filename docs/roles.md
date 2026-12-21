@@ -1,0 +1,83 @@
+# Runtime roles
+
+One binary has four roles. `runtime.role` sets the role. A role change needs a restart.
+
+```yaml
+runtime:
+  role: standalone   # standalone | main | ingestor | analyzer
+```
+
+| Role | Receivers | Forwards | Analyzes, captures | UI and API | Shared storage |
+|---|---|---|---|---|---|
+| `standalone` (default) | yes | yes | yes | yes | no |
+| `main` | no | no | no | yes: the only operator UI and API | yes |
+| `ingestor` | yes | yes | no | no | yes: writes the ingress archive |
+| `analyzer` | no | no | yes | no | yes: reads the ingress archive |
+
+- **standalone** is the complete app in one process. It needs no external infrastructure. It is the first-class mode for a laptop, a sidecar, Docker and Kubernetes.
+- **main** serves the UI and the API of a distributed setup. It does not receive, forward or analyze telemetry. The data plane does not need it: the ingestors and the analyzers continue to work when Main is down.
+- **ingestor** receives telemetry, forwards it to the destinations, and writes each request to the shared storage before it accepts the request ([distributed ingestion](ingest.md)).
+- **analyzer** reads the ingress archive, and captures and inspects the telemetry.
+
+The roles communicate only through the shared storage ([shared storage](shared-storage.md)). No role calls the HTTP endpoints of another role. The other executable, `otel-swissknife-mcp`, connects only to the API of Main (or of a standalone process).
+
+> **Status:** in this version, the analyzer opens the archive and serves its health and metrics. The processing of the archive (checkpoints, leases, captures), the status registry and the distributed Main UI come in the next versions.
+
+## Shared storage
+
+The `main`, `ingestor` and `analyzer` roles need `shared_storage`. The `standalone` role refuses it.
+
+```yaml
+runtime:
+  role: ingestor
+shared_storage:
+  type: s3                # s3 | file
+  partitions: 8           # 1 to 1024; the first process writes the layout
+  s3:
+    endpoint: minio:9000
+    bucket: otel-swissknife
+    prefix: shared/
+    access_key: osk-ingestor
+    secret_key: ${S3_SECRET_KEY}
+```
+
+Use `type: file` with `dir` only for tests and development: all processes must see the same folder. SQLite is never shared storage. Give each role its own S3 credentials with the least privilege (see [shared storage](shared-storage.md#security)).
+
+## Settings that each role accepts
+
+The proxy refuses a setting that the role does not use. It does not ignore it.
+
+| Section | standalone | main | ingestor | analyzer |
+|---|---|---|---|---|
+| `receivers` | yes | no | yes | no |
+| `destinations` | yes | no | yes | no |
+| `captures` | yes | yes | no | yes |
+| `ui`, `config` (autosave, reload endpoint) | yes | yes | no | no |
+| `opamp` | yes | yes | no | no |
+| `ingest` | no | no | yes | no |
+| `shared_storage` | no | yes | yes | yes |
+
+The default receivers (OTLP/gRPC on 4317, OTLP/HTTP on 4318) are on only in the `standalone` and `ingestor` roles. In the `main` and `analyzer` roles, the receivers stay off, also when the UI tries to start one.
+
+## Health and metrics of the headless roles
+
+The `ingestor` and `analyzer` roles have no UI port. They serve only `/livez`, `/readyz` and the Prometheus metrics, on a separate listener:
+
+```yaml
+telemetry:
+  metrics:
+    prometheus:
+      listen: 0.0.0.0:9464   # the default of the headless roles
+      path: /metrics
+      # disabled: true       # no metrics; /livez and /readyz stay
+```
+
+The metrics listener has no authentication and no UI routes. The metrics have no secrets and no telemetry payloads. Limit the access to it with the network (for example a Kubernetes NetworkPolicy), separately from the access to the UI of Main.
+
+In the `standalone` and `main` roles, `listen` is optional. When it is set, the metrics move from the UI port to this listener. `/livez` and `/readyz` are on both.
+
+`otel_swissknife_role{role="..."}` is 1 for the role of the process.
+
+## Examples
+
+[examples/distributed](../examples/distributed/ingestor.yaml) has a configuration for each distributed role: [main.yaml](../examples/distributed/main.yaml), [ingestor.yaml](../examples/distributed/ingestor.yaml) and [analyzer.yaml](../examples/distributed/analyzer.yaml). One Helm release runs one role.

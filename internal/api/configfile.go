@@ -208,6 +208,15 @@ func (s *Server) Reload() error {
 	return err
 }
 
+// checkRole refuses a reloaded config with another role.
+func (s *Server) checkRole(cfg *config.Config) error {
+	if s.Config != nil && cfg.Runtime.Role != s.Config.Runtime.Role {
+		return fmt.Errorf("runtime.role changed from %s to %s: a role change needs a restart",
+			s.Config.Runtime.Role, cfg.Runtime.Role)
+	}
+	return nil
+}
+
 func (s *Server) reload() error {
 	f, err := s.file()
 	if err != nil {
@@ -215,6 +224,9 @@ func (s *Server) reload() error {
 	}
 	cfg, err := f.Reload()
 	if err != nil {
+		return badRequest(err)
+	}
+	if err := s.checkRole(cfg); err != nil {
 		return badRequest(err)
 	}
 	f.SetAutosave(cfg.File.Autosave)

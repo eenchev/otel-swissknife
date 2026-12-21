@@ -23,6 +23,13 @@ serviceAccount:
   name: ""
   automount: false
 
+# The runtime role of the release (docs/roles.md): standalone (the complete
+# app), or one distributed role: main (UI and API only), ingestor
+# (receivers and forwarding, no UI) or analyzer (no receivers, no UI). The
+# distributed roles need shared_storage in config. Install one release for
+# each role.
+role: standalone
+
 # Listen ports inside the pod.
 ports:
   otlpGrpc: 4317
@@ -37,6 +44,9 @@ ports:
   # jaeger.enabled is true.
   jaegerCompact: 6831
   jaegerBinary: 6832
+  # /metrics, /livez and /readyz of the ingestor and analyzer roles, which
+  # have no UI port.
+  metrics: 9464
 
 # Opens the OTel Arrow receiver (docs/arrow.md) on ports.arrow and on the
 # Service port service.arrowPort. Point an OTel Arrow exporter at
@@ -108,6 +118,8 @@ service:
   # Used only when jaeger.enabled is true (UDP).
   jaegerCompactPort: 6831
   jaegerBinaryPort: 6832
+  # Used only by the ingestor and analyzer roles.
+  metricsPort: 9464
 
 # Exposes the web UI. Captured telemetry can hold sensitive attributes: put
 # authentication in front of it (an auth proxy annotation, say) before you

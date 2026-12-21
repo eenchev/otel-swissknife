@@ -2980,7 +2980,7 @@
     {
       "type": "row",
       "id": 76,
-      "title": "ingest: distributed ingestion (needs ingest.role)",
+      "title": "ingest: durable ingestion (ingestor role)",
       "collapsed": true,
       "gridPos": {
         "h": 1,
@@ -2991,8 +2991,8 @@
       "panels": [
         {
           "type": "timeseries",
-          "title": "Published events by protocol",
-          "description": "Events that crossed the durable ingestion boundary: the broker acknowledged them (ingestor). See docs/ingest.md.",
+          "title": "Accepted events by protocol",
+          "description": "Events that crossed the durable ingestion boundary: their segment is committed in the shared storage. See docs/ingest.md.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -3022,7 +3022,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum by (protocol) (rate(otel_swissknife_ingest_published_events_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "expr": "sum by (protocol) (rate(otel_swissknife_ingest_accepted_events_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "{{protocol}}"
             }
           ],
@@ -3036,7 +3036,7 @@
         },
         {
           "type": "timeseries",
-          "title": "Publish failures by protocol",
+          "title": "Failures by protocol",
           "description": "Events that did not cross the boundary. The client got a retryable error; for jaeger_udp the datagram is lost.",
           "datasource": {
             "type": "prometheus",
@@ -3067,7 +3067,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum by (protocol) (rate(otel_swissknife_ingest_publish_failures_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "expr": "sum by (protocol) (rate(otel_swissknife_ingest_failures_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "{{protocol}}"
             },
             {
@@ -3090,8 +3090,8 @@
         },
         {
           "type": "timeseries",
-          "title": "Publish wait",
-          "description": "Mean wait for the broker acknowledgement of one event.",
+          "title": "Commit wait",
+          "description": "Mean wait of a request for the durable commit of its segment.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -3121,8 +3121,8 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum(rate(otel_swissknife_ingest_publish_seconds_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) / (sum(rate(otel_swissknife_ingest_published_events_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) + sum(rate(otel_swissknife_ingest_publish_failures_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
-              "legendFormat": "mean"
+              "expr": "sum(rate(otel_swissknife_ingest_wait_seconds_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) / (sum(rate(otel_swissknife_ingest_accepted_events_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) + sum(rate(otel_swissknife_ingest_failures_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+              "legendFormat": "mean wait"
             }
           ],
           "id": 79,
@@ -3135,8 +3135,8 @@
         },
         {
           "type": "timeseries",
-          "title": "Published bytes and offloaded payloads",
-          "description": "Bytes of the published events, and payloads that went to the payload store because the event was over ingest.max_event_size.",
+          "title": "Archive bytes and offloaded payloads",
+          "description": "Bytes of the committed segments, and payloads that went to payload objects because the event was over ingest.max_event_size.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -3166,8 +3166,8 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum(rate(otel_swissknife_ingest_published_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "bytes"
+              "expr": "sum(rate(otel_swissknife_ingest_archive_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "segment bytes"
             },
             {
               "refId": "B",
@@ -3176,7 +3176,7 @@
                 "uid": "${datasource}"
               },
               "expr": "sum(rate(otel_swissknife_ingest_offloaded_payloads_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "offloaded payloads/s"
+              "legendFormat": "offloaded payloads"
             }
           ],
           "id": 80,
@@ -3189,8 +3189,8 @@
         },
         {
           "type": "timeseries",
-          "title": "Worker events",
-          "description": "Events that the worker handled, dropped as duplicates, could not read, or could not inspect.",
+          "title": "Segments",
+          "description": "Committed segments, the events in them, and segments that the writer could not commit.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -3220,8 +3220,8 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum(rate(otel_swissknife_ingest_consumed_events_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "consumed"
+              "expr": "sum(rate(otel_swissknife_ingest_archive_segments_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "segments"
             },
             {
               "refId": "B",
@@ -3229,8 +3229,8 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum(rate(otel_swissknife_ingest_duplicate_events_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "duplicates"
+              "expr": "sum(rate(otel_swissknife_ingest_archive_events_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "events"
             },
             {
               "refId": "C",
@@ -3238,17 +3238,8 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum(rate(otel_swissknife_ingest_invalid_events_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "invalid"
-            },
-            {
-              "refId": "D",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "sum(rate(otel_swissknife_ingest_handle_failures_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "handle failures"
+              "expr": "sum(rate(otel_swissknife_ingest_archive_failures_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "failed events"
             }
           ],
           "id": 81,
@@ -3261,8 +3252,8 @@
         },
         {
           "type": "timeseries",
-          "title": "Offset commits",
-          "description": "Commits of the worker (internal) and of the Kafka receiver of an ingestor (source), and failed worker commits.",
+          "title": "Source offset commits",
+          "description": "Offset commits of the Kafka receiver, after its records were committed in the shared storage.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -3292,17 +3283,8 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum by (stream) (rate(otel_swissknife_ingest_commits_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "{{stream}}"
-            },
-            {
-              "refId": "B",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "sum(rate(otel_swissknife_ingest_commit_failures_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "failed"
+              "expr": "sum(rate(otel_swissknife_ingest_source_commits_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "commits"
             }
           ],
           "id": 82,
@@ -3315,8 +3297,8 @@
         },
         {
           "type": "timeseries",
-          "title": "Archive",
-          "description": "Objects and bytes that the worker wrote to the archive, and failed writes (the worker tries again and does not commit).",
+          "title": "Retries and backpressure",
+          "description": "Storage writes that the writer tried again, and events refused because ingest.max_pending bytes wait.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -3346,8 +3328,8 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum(rate(otel_swissknife_ingest_archived_objects_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "objects"
+              "expr": "sum(rate(otel_swissknife_ingest_archive_retries_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "retries"
             },
             {
               "refId": "B",
@@ -3355,17 +3337,8 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum(rate(otel_swissknife_ingest_archived_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "bytes"
-            },
-            {
-              "refId": "C",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "sum(rate(otel_swissknife_ingest_archive_failures_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "failures"
+              "expr": "sum(rate(otel_swissknife_ingest_archive_backpressure_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "backpressure"
             }
           ],
           "id": 83,
@@ -3378,8 +3351,8 @@
         },
         {
           "type": "timeseries",
-          "title": "Role and weak topics",
-          "description": "The ingest role of each instance, and the internal topics with replication under 3 or min.insync.replicas under 2.",
+          "title": "Pending bytes and role",
+          "description": "Bytes that wait for their write, and the runtime role of each instance.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -3409,8 +3382,8 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max by (instance, role) (otel_swissknife_ingest_role{job=~\"$job\", instance=~\"$instance\"})",
-              "legendFormat": "{{instance}} {{role}}"
+              "expr": "sum(otel_swissknife_ingest_archive_pending_bytes{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "pending bytes"
             },
             {
               "refId": "B",
@@ -3418,8 +3391,8 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "max(otel_swissknife_ingest_weak_topics{job=~\"$job\", instance=~\"$instance\"})",
-              "legendFormat": "weak topics"
+              "expr": "max by (instance, role) (otel_swissknife_role{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{instance}} {{role}}"
             }
           ],
           "id": 84,

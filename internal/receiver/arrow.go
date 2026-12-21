@@ -55,7 +55,7 @@ func (r *Receivers) arrowBatch(ctx context.Context, b *arrow.Batch) error {
 	return nil
 }
 
-// admitArrow publishes the event of a batch.
+// admitArrow writes the event of a batch.
 func (r *Receivers) admitArrow(ctx context.Context, b *arrow.Batch, bd *ingest.Boundary) (*flow.Source, error) {
 	meta := grpcMeta(ctx, Arrow, 0)
 	if len(b.Headers) > 0 {

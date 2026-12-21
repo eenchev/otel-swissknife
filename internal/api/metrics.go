@@ -19,7 +19,17 @@ func (s *Server) metrics(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) SelfMetricFamilies() []*selftel.Family {
 	all := append(selftel.Collect(s.P, s.Version, s.Revision), selftel.OpAMPFamilies(s.OpAMP)...)
 	all = append(all, selftel.HistoryFamilies(s.History)...)
+	all = append(all, selftel.IngestFamilies(s.Writer)...)
+	all = append(all, selftel.RoleFamily(s.role()))
 	return selftel.Filter(all, s.SelfMetrics.Get())
+}
+
+// role is the runtime role of the process.
+func (s *Server) role() string {
+	if s.Config == nil || s.Config.Runtime.Role == "" {
+		return config.RoleStandalone
+	}
+	return s.Config.Runtime.Role
 }
 
 // metricGroup is a self-metric group with its state.

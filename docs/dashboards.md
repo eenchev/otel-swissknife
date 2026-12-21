@@ -28,7 +28,7 @@ Each row is one self-metric group (see [Self-metrics](self-metrics.md)). The tit
 | `duplicates` | Duplicate items and the duplicate ratio, by signal |
 | `pipeline_map` | Active services, by signal |
 | `arrow` | Arrow bytes and OTLP bytes, the size ratios, the Arrow batches and the receiver streams. Needs `receivers.arrow` or a destination of type `arrow`. |
-| `ingest` | Published events and publish failures by source protocol, the publish wait, offloaded payloads, the worker events, the offset commits, the archive, the role and the weak topics. Needs `ingest.role`. See [distributed ingestion](ingest.md). |
+| `ingest` | Accepted events and failures by source protocol, the commit wait, offloaded payloads, the archive segments, retries and backpressure, the pending bytes and the source offset commits. Only the `ingestor` role has these metrics. See [distributed ingestion](ingest.md). |
 | `opamp` | Connected and disconnected agents, and the OpAMP messages. Needs `opamp.listen`. |
 
 To hide a row that you do not use, collapse it and save the dashboard. To remove a row, open the row menu and select **Remove**.

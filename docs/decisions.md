@@ -41,6 +41,7 @@ Decisions (Evgeni):
 - The proxy is for tests and troubleshooting only. By default it runs as one replica, and the Helm chart deploys exactly one replica.
 - Decided (Evgeni, 2026-12-21): an opt-in distributed ingestion mode. All receivers feed one versioned ingress event to an internal Kafka before a request is accepted; workers archive and inspect the stream. Standalone stays the default and needs no Kafka. See [distributed ingestion](ingest.md).
 - Decided (Evgeni, 2026-12-21): shared storage replaces the internal Kafka as the only internal communication of a distributed deployment, with four roles (`standalone`, `main`, `ingestor`, `analyzer`). Standalone stays complete and needs no infrastructure. The first step adds the storage contracts only. See [shared storage](shared-storage.md).
+- Decided (Evgeni, 2026-12-21): the internal Kafka bus is removed with no compatibility. `runtime.role` selects the role, and each role starts only its own components: the `ingestor` and `analyzer` roles never start the UI, the API or OpAMP, and refuse their settings. See [roles](roles.md).
 - Captures are in memory. Persistence in a store is optional.
 - The proxy runs on a laptop, in Docker, as a Kubernetes sidecar and as a Kubernetes Deployment.
 - Clients see the real answer of the backend (the primary destination). By default, the exporter of the client does the retries of the primary.

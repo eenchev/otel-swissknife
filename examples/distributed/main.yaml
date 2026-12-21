@@ -1,0 +1,27 @@
+# Distributed setup: Main (docs/roles.md). Main is the only UI and API of
+# the setup. It does not receive, forward or analyze telemetry, and the
+# ingestors and analyzers do not need it to work.
+#
+# To start:
+#   export S3_SECRET_KEY=... OSK_ADMIN_PASSWORD=...
+#   otel-swissknife --config examples/distributed/main.yaml
+
+runtime:
+  role: main
+
+shared_storage:
+  type: s3
+  s3:
+    endpoint: minio:9000
+    bucket: otel-swissknife
+    prefix: shared/
+    access_key: osk-main
+    secret_key: ${S3_SECRET_KEY}
+    path_style: true
+
+ui:
+  listen: 0.0.0.0:8080
+  auth:
+    basic:
+      users:
+        - { username: admin, password: "${OSK_ADMIN_PASSWORD}" }

@@ -1,0 +1,251 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"reflect"
+	"strings"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/eenchev/otel-swissknife/internal/storage"
+)
+
+// Roles of the process (docs/roles.md).
+const (
+	// RoleStandalone is the complete app in one process, with no shared
+	// storage (the default).
+	RoleStandalone = "standalone"
+	// RoleMain serves the UI and the API of a distributed setup. It does
+	// not receive or analyze telemetry.
+	RoleMain = "main"
+	// RoleIngestor receives and forwards telemetry and writes each
+	// request to the shared storage before it accepts the request. It has
+	// no UI and no API.
+	RoleIngestor = "ingestor"
+	// RoleAnalyzer reads the shared storage and captures and inspects the
+	// telemetry. It has no UI and no API.
+	RoleAnalyzer = "analyzer"
+)
+
+// Runtime is the role of the process. Change it with a restart only.
+type Runtime struct {
+	Role string `yaml:"role,omitempty" json:"role"`
+}
+
+// Headless tells whether the role has no UI and no API.
+func (r Runtime) Headless() bool { return r.Role == RoleIngestor || r.Role == RoleAnalyzer }
+
+// Distributed tells whether the role uses the shared storage.
+func (r Runtime) Distributed() bool { return r.Role != RoleStandalone && r.Role != "" }
+
+// SharedStorage is the storage that the distributed roles share: an
+// S3-compatible bucket, or a folder for tests and development. The roles
+// communicate only through it.
+type SharedStorage struct {
+	Type string `yaml:"type" json:"type"` // s3 | file
+	// Dir is the folder of type file.
+	Dir string            `yaml:"dir,omitempty" json:"dir,omitempty"`
+	S3  *storage.S3Config `yaml:"s3,omitempty" json:"s3,omitempty"`
+	// Partitions is the number of archive partitions. The first process
+	// that opens the archive writes it; later processes use that value.
+	Partitions int `yaml:"partitions,omitempty" json:"partitions,omitempty"`
+}
+
+// Ingest configures how an ingestor writes the requests to the shared
+// storage. Only the ingestor role uses it.
+type Ingest struct {
+	// Raw keeps the original payload in each event (default true).
+	Raw *bool `yaml:"raw,omitempty" json:"raw,omitempty"`
+	// Timeout is the longest wait for the durable write of one request.
+	// When it expires, the client gets a retryable error.
+	Timeout Duration `yaml:"timeout,omitempty" json:"timeout"`
+	// MaxEventSize is the largest event in a segment. The payloads of a
+	// larger event go to a payload object; the event keeps a reference.
+	MaxEventSize ByteSize `yaml:"max_event_size,omitempty" json:"max_event_size"`
+	// MaxPending is the most bytes that wait for their write. More
+	// requests get a retryable error (backpressure).
+	MaxPending ByteSize `yaml:"max_pending,omitempty" json:"max_pending"`
+	// Segment sets when a segment is sealed and written.
+	Segment Segment `yaml:"segment,omitempty" json:"segment"`
+}
+
+// Segment sets the limits of one archive segment: the first limit that a
+// segment reaches seals it.
+type Segment struct {
+	MaxSize   ByteSize `yaml:"max_size,omitempty" json:"max_size"`
+	MaxEvents int      `yaml:"max_events,omitempty" json:"max_events"`
+	MaxAge    Duration `yaml:"max_age,omitempty" json:"max_age"`
+}
+
+// RawOn tells whether the events keep the original payload.
+func (in Ingest) RawOn() bool { return in.Raw == nil || *in.Raw }
+
+func (in *Ingest) defaults() {
+	orDefault(&in.Timeout, Duration(10*time.Second))
+	orDefault(&in.MaxEventSize, ByteSize(4<<20))
+	orDefault(&in.MaxPending, ByteSize(64<<20))
+	orDefault(&in.Segment.MaxSize, ByteSize(8<<20))
+	orDefault(&in.Segment.MaxEvents, 10000)
+	orDefault(&in.Segment.MaxAge, Duration(200*time.Millisecond))
+}
+
+// DefaultPrometheusListen is the metrics listener of the headless roles.
+const DefaultPrometheusListen = "0.0.0.0:9464"
+
+// peekRole reads runtime.role before the full decode: the defaults
+// depend on the role.
+func peekRole(raw []byte) string {
+	var doc struct {
+		Runtime Runtime `yaml:"runtime"`
+	}
+	_ = yaml.Unmarshal(raw, &doc) // the strict decode reports errors
+	return doc.Runtime.Role
+}
+
+// DefaultFor returns the configuration of a role without a file. Only
+// the standalone and ingestor roles receive telemetry, and only the
+// standalone and main roles have a UI.
+func DefaultFor(role string) *Config {
+	c := Default()
+	c.Runtime.Role = role
+	switch role {
+	case RoleMain:
+		c.Receivers = Receivers{}
+	case RoleIngestor:
+		c.UI = UI{}
+		c.Telemetry.Metrics.Prometheus.Listen = DefaultPrometheusListen
+	case RoleAnalyzer:
+		c.Receivers, c.UI = Receivers{}, UI{}
+		c.Telemetry.Metrics.Prometheus.Listen = DefaultPrometheusListen
+	}
+	return c
+}
+
+// validateRole checks the role and the sections that each role may
+// have. A section that the role does not use is an error, not ignored.
+func (c *Config) validateRole() error {
+	switch c.Runtime.Role {
+	case "":
+		c.Runtime.Role = RoleStandalone
+	case RoleStandalone, RoleMain, RoleIngestor, RoleAnalyzer:
+	default:
+		return errors.New("runtime.role must be standalone, main, ingestor or analyzer")
+	}
+	role := c.Runtime.Role
+	if role != RoleIngestor && !reflect.ValueOf(c.Ingest).IsZero() {
+		return fmt.Errorf("ingest: only the ingestor role uses it, not the %s role", role)
+	}
+	if !c.Runtime.Distributed() {
+		if c.SharedStorage != nil {
+			return errors.New("shared_storage: the standalone role does not use it")
+		}
+		return nil
+	}
+	if c.SharedStorage == nil {
+		return fmt.Errorf("shared_storage is required for the %s role", role)
+	}
+	if err := c.SharedStorage.validate(); err != nil {
+		return err
+	}
+	if role == RoleIngestor {
+		c.Ingest.defaults()
+	}
+	return errors.Join(c.checkHeadless(), c.checkNoData())
+}
+
+// checkHeadless refuses the UI, API and management settings in the
+// ingestor and analyzer roles.
+func (c *Config) checkHeadless() error {
+	if !c.Runtime.Headless() {
+		return nil
+	}
+	role := c.Runtime.Role
+	switch {
+	case !reflect.ValueOf(c.UI).IsZero():
+		return fmt.Errorf("ui: the %s role has no UI and no API; remove the ui section", role)
+	case !reflect.ValueOf(c.File).IsZero():
+		return fmt.Errorf("config: the %s role has no UI; autosave and the reload endpoint are off (SIGHUP reloads)",
+			role)
+	case c.OpAMP.Listen != "":
+		return fmt.Errorf("opamp: the %s role has no management endpoints", role)
+	case c.Telemetry.Metrics.Prometheus.Listen == "" && !c.Telemetry.Metrics.Prometheus.Disabled:
+		return fmt.Errorf("telemetry.metrics.prometheus.listen: the %s role serves its metrics only there", role)
+	}
+	return nil
+}
+
+// checkNoData refuses the receivers and destinations in the main and
+// analyzer roles, and the captures in the ingestor role.
+func (c *Config) checkNoData() error {
+	role := c.Runtime.Role
+	if role == RoleIngestor {
+		if len(c.Captures) > 0 {
+			return errors.New("captures: the analyzer role captures, not the ingestor role")
+		}
+		return nil
+	}
+	for kind, l := range c.Receivers.Listeners() {
+		if l.Listen != "" {
+			return fmt.Errorf("receivers.%s: the %s role does not receive telemetry", kind, role)
+		}
+	}
+	switch {
+	case c.Receivers.Kafka != nil:
+		return fmt.Errorf("receivers.kafka: the %s role does not receive telemetry", role)
+	case len(c.Destinations) > 0:
+		return fmt.Errorf("destinations: the %s role does not forward telemetry", role)
+	}
+	return nil
+}
+
+func (s *SharedStorage) validate() error {
+	switch s.Type {
+	case "file":
+		if s.Dir == "" {
+			return errors.New("shared_storage: type file needs dir")
+		}
+	case "s3":
+		if s.S3 == nil || s.S3.Bucket == "" {
+			return errors.New("shared_storage: type s3 needs s3.bucket")
+		}
+	default:
+		return errors.New("shared_storage.type must be s3 or file")
+	}
+	if s.Partitions < 0 || s.Partitions > 1024 {
+		return errors.New("shared_storage.partitions must be from 1 to 1024 (0: default 8)")
+	}
+	return nil
+}
+
+// redacted hides the S3 secret key.
+func (s *SharedStorage) redacted() *SharedStorage {
+	if s == nil || s.S3 == nil || s.S3.SecretKey == "" {
+		return s
+	}
+	x, s3 := *s, *s.S3
+	s3.SecretKey = redactedValue
+	x.S3 = &s3
+	return &x
+}
+
+// checkListen checks a host:port listen address; empty is off.
+func checkListen(field, addr string) error {
+	if addr == "" {
+		return nil
+	}
+	if _, _, err := net.SplitHostPort(addr); err != nil || strings.HasSuffix(addr, ":") {
+		return fmt.Errorf("%s: %q is not host:port", field, addr)
+	}
+	return nil
+}
+
+// validateUI checks the UI section of the roles that have a UI.
+func (c *Config) validateUI() error {
+	if c.Runtime.Headless() {
+		return nil
+	}
+	return c.UI.validate()
+}
