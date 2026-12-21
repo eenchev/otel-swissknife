@@ -741,9 +741,10 @@ var writeTools = []tool{
 			{name: "destination", typ: tString, in: inBody, desc: "A configured destination. Empty: the pipeline."},
 			{name: "speed", typ: "number", in: inBody, desc: "1 is real time, 0 is as fast as possible."},
 			{name: "rate", typ: "number", in: inBody, desc: "The maximum requests per second (0: no limit)."},
-			{name: "loops", typ: tInt, in: inBody, desc: "The number of passes; 0 repeats until stopped."},
+			{name: "loops", typ: tInt, in: inBody, desc: "The number of passes; 0 repeats until stopped (Main: 1 to 1000)."},
 			{name: "time_shift", typ: tBool, in: inBody, desc: "Move the timestamps to the send time."},
 			{name: "new_ids", typ: tBool, in: inBody, desc: "New trace and span ids for each pass."},
+			instanceOfDest(),
 		},
 	},
 	{
@@ -757,6 +758,7 @@ var writeTools = []tool{
 			{name: "destinations", typ: tArray, in: inBody, required: true, desc: "2 to 8 configured destinations."},
 			{name: "limit", typ: tInt, in: inBody, desc: "The maximum number of items (newest), default 1000, max 10000."},
 			{name: "batch_size", typ: tInt, in: inBody, desc: "Items per request, default 100, max 1000."},
+			instanceOfDest(),
 		},
 	},
 	{
@@ -764,8 +766,11 @@ var writeTools = []tool{
 		method: http.MethodPost, path: "/loads",
 		desc: "Send a composed OTLP request again and again at a rate (requests/s), with workers, for a duration " +
 			"or a number of requests. Placeholders such as {{trace_id}} and {{now}} make each request new.",
-		params: []param{bodyParam("signal, otlp (OTLP JSON), route (direct or proxy), target {destination}, " +
-			"rate, duration_s, requests, workers, capture, edits, processors (custom steps, route direct only).")},
+		params: []param{
+			bodyParam("signal, otlp (OTLP JSON), route (direct or proxy), target {destination}, " +
+				"rate, duration_s, requests, workers, capture, edits, processors (custom steps, route direct only)."),
+			instanceOfDest(),
+		},
 	},
 	{
 		name: "stop_load", title: "Stop a load test", write: true,

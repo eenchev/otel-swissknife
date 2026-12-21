@@ -6,6 +6,7 @@ import { useState } from "preact/hooks";
 import { Help } from "../components/popover";
 import { Check, ErrorBanner, NumberField, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
+import { ofIngestor, onMain } from "../lib/features";
 import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { CaptureInfo, DestStatus, ReplaySpec, ReplayStatus } from "../lib/types";
@@ -97,14 +98,16 @@ function Timing({ s, set }: { s: ReplaySpec; set: (p: Partial<ReplaySpec>) => vo
         }}
       />
       <div class="stack">
-        <Check
-          checked={s.loops === 0}
-          onChange={(loop) => {
-            set({ loops: loop ? 0 : 1 });
-          }}
-        >
-          loop until stopped (the Passes field is off)
-        </Check>
+        {!onMain() && (
+          <Check
+            checked={s.loops === 0}
+            onChange={(loop) => {
+              set({ loops: loop ? 0 : 1 });
+            }}
+          >
+            loop until stopped (the Passes field is off)
+          </Check>
+        )}
         <Check
           checked={!!s.time_shift}
           onChange={(v) => {
@@ -143,6 +146,7 @@ function RunRow({ r, onStop }: { r: ReplayStatus; onStop: () => void }): JSX.Ele
       <td>
         pass {r.pass} · {fmtNum(r.requests)} requests · {fmtNum(r.items)} items
         {r.errors > 0 && <span title={r.error}> · {fmtNum(r.errors)} errors</span>}
+        {r.ingestor && <div class="hint">via ingestor {r.ingestor}</div>}
       </td>
       <td>{r.state === "running" && <button onClick={onStop}>Stop</button>}</td>
     </tr>
@@ -160,7 +164,11 @@ export function ReplayPanel({
 }): JSX.Element {
   const [s, setS] = useState(() => blankReplay(capture));
   const [err, setErr] = useState<string | null>(null);
-  const [dests] = usePoll(() => api<{ destinations: DestStatus[] }>("/destinations"), [], 10000);
+  const [dests] = usePoll(
+    () => api<{ destinations: DestStatus[] }>(ofIngestor("/destinations")),
+    [],
+    10000,
+  );
   const [runs, , reload] = usePoll(() => api<{ replays: ReplayStatus[] }>("/replays"), [], 1000);
   const set = (p: Partial<ReplaySpec>): void => {
     setS({ ...s, ...p });
@@ -168,7 +176,7 @@ export function ReplayPanel({
   const start = async (): Promise<void> => {
     try {
       setErr(null);
-      await api("/replays", { method: "POST", body: s });
+      await api(ofIngestor("/replays"), { method: "POST", body: s });
       reload();
     } catch (e) {
       setErr(message(e));

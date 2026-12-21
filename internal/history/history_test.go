@@ -203,3 +203,22 @@ func TestGaugeTop(t *testing.T) {
 		t.Errorf("gauge keeps the highest: %v", got)
 	}
 }
+
+// A query that ends just after a step boundary sees the step that
+// starts at the boundary.
+func TestQueryAtStepBoundary(t *testing.T) {
+	reg := stats.NewRegistry()
+	e, err := New(reg, storage.NewMemHistory(), []Level{{time.Minute, time.Hour}}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := time.Now().Truncate(time.Minute)
+	e.Start(m.Add(-time.Minute))
+	e.Tick(m) // the step before m is written; the step at m is in progress
+	traffic(reg, 7)
+	res, err := e.Query(Query{Signal: model.Traces, From: m.Add(-10 * time.Minute), To: m.Add(100 * time.Millisecond)},
+		time.Now())
+	if err != nil || res.Totals.Items != 7 {
+		t.Fatalf("boundary: %+v %v", res.Totals, err)
+	}
+}
