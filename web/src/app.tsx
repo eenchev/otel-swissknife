@@ -59,7 +59,7 @@ function Page(props: {
     case "agents":
       return <Agents live={live} />;
     case "cluster":
-      return <Cluster live={live} />;
+      return <Cluster live={live} tab={query.get("tab")} />;
     case "settings":
       return <Settings live={live} />;
     default:

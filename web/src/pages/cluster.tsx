@@ -314,8 +314,12 @@ function Partitions({ live }: { live: boolean }): JSX.Element {
   );
 }
 
-export function Cluster(props: { live: boolean }): JSX.Element {
-  const [tab, setTab] = useState<"instances" | "partitions" | "settings">("instances");
+type ClusterTab = "instances" | "partitions" | "settings";
+
+export function Cluster(props: { live: boolean; tab?: string | null }): JSX.Element {
+  const first: ClusterTab =
+    props.tab === "partitions" || props.tab === "settings" ? props.tab : "instances";
+  const [tab, setTab] = useState<ClusterTab>(first);
   const [sum, err] = usePoll(() => api<ClusterSummary>("/cluster"), [], STATUS_POLL, props.live);
   return (
     <div class="stack">

@@ -251,6 +251,12 @@ func TestMainShowsPipelineOfIngestors(t *testing.T) {
 	if code, _ := deleteReq(t, ts.URL+"/api/v1/destinations/backend"); code != http.StatusBadRequest {
 		t.Fatalf("a change on Main: %d", code)
 	}
+	// Main forwards nothing: its answer mode is not the one of the
+	// ingestors, so a change of it is refused (Cluster > Settings has it).
+	code, out := putJSON(t, ts.URL+"/api/v1/settings", map[string]any{"response_mode": "async"})
+	if code != http.StatusBadRequest || !strings.Contains(string(out), "cluster/settings") {
+		t.Fatalf("answer mode on Main: %d %s", code, out)
+	}
 }
 
 // Main has no destinations: it must not start a replay, a load or a
