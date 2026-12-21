@@ -273,13 +273,14 @@ func (c *Config) checkHeadless() error {
 }
 
 // checkNoData refuses the receivers and destinations in the main and
-// analyzer roles, and the captures in the ingestor role.
+// analyzer roles, and the captures in the ingestor and analyzer roles:
+// Main owns the captures (docs/cluster.md).
 func (c *Config) checkNoData() error {
 	role := c.Runtime.Role
+	if role != RoleMain && len(c.Captures) > 0 {
+		return fmt.Errorf("captures: the %s role takes its captures from Main; set them in the config of Main", role)
+	}
 	if role == RoleIngestor {
-		if len(c.Captures) > 0 {
-			return errors.New("captures: the analyzer role captures, not the ingestor role")
-		}
 		return nil
 	}
 	for kind, l := range c.Receivers.Listeners() {

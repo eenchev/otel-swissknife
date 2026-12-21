@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/registry"
@@ -29,7 +32,30 @@ func (a *app) startView(cfg *config.Config, id storage.Identity) error {
 		return err
 	}
 	a.dist.view = cluster.NewView(reg, a.dist.archive, min(cfg.SharedStorage.StatusInterval.D(), 10*time.Second))
-	return nil
+	ctx, cancel := context.WithTimeout(context.Background(), openTimeout)
+	defer cancel()
+	return a.adoptCatalog(ctx)
+}
+
+// adoptCatalog gives Main the captures of the shared catalog that its
+// config does not have, as the stored captures of a standalone process:
+// the catalog keeps the captures made in the UI across restarts. Then it
+// reads the items that the analyzers saved.
+func (a *app) adoptCatalog(ctx context.Context) error {
+	cat, _, err := a.dist.cats.Read(ctx)
+	if err != nil {
+		return fmt.Errorf("capture catalog: %w", err)
+	}
+	defs := a.caps.Definitions()
+	for _, d := range cat.Definitions {
+		if !slices.ContainsFunc(defs, func(o capture.Definition) bool { return o.ID == d.ID }) {
+			defs = append(defs, d)
+		}
+	}
+	if _, err := a.caps.Sync(defs); err != nil {
+		return fmt.Errorf("capture catalog: %w", err)
+	}
+	return a.caps.Refresh()
 }
 
 // startStatus starts the publisher of a distributed process. It starts
@@ -54,6 +80,7 @@ func (a *app) startStatus(cfg *config.Config, id storage.Identity) error {
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for {
+			a.syncDefinitions(role, every)
 			pub.Update(a.snapshot(role, s))
 			select {
 			case <-s.stop:
@@ -74,21 +101,67 @@ func (a *app) snapshot(role string, s *status) registry.Status {
 	var d cluster.Details
 	var errs uint64
 	switch role {
+	case config.RoleMain:
+		d.Main = &cluster.MainDetails{DefinitionsRevision: a.dist.rev, Captures: len(a.caps.Definitions())}
 	case config.RoleIngestor:
 		d.Ingestor = cluster.IngestorOf(a.recv.Status(), a.fwd.List(), a.dist.writerStats())
 		errs = d.Ingestor.Writer.Failed
 	case config.RoleAnalyzer:
 		d.Analyzer = cluster.AnalyzerOf(a.dist.analyzer)
+		d.Analyzer.DefinitionsRevision, d.Analyzer.DefinitionsError = a.dist.rev, a.dist.syncErr
+		d.Analyzer.Captures = len(a.caps.Definitions())
 		errs = d.Analyzer.Errors
 	}
 	if errs > s.errs {
 		out.State, out.Reason = registry.StateDegraded, "storage or processing errors since the last status"
 	}
 	s.errs = errs
-	if b, err := json.Marshal(d); err == nil && (d.Ingestor != nil || d.Analyzer != nil) {
+	if b, err := json.Marshal(d); err == nil {
 		out.Details = b
 	}
 	return out
+}
+
+// syncDefinitions publishes the capture catalog (Main) or applies it
+// (analyzer), within one interval.
+func (a *app) syncDefinitions(role string, every time.Duration) {
+	ctx, cancel := context.WithTimeout(context.Background(), every)
+	defer cancel()
+	switch role {
+	case config.RoleMain:
+		rev, err := a.dist.cats.Publish(ctx, a.caps.Definitions(), time.Now())
+		if err != nil {
+			slog.WarnContext(ctx, "capture catalog: publish", "err", err)
+			return
+		}
+		a.dist.rev = rev
+	case config.RoleAnalyzer:
+		if err := a.applyCatalog(ctx); err != nil {
+			slog.WarnContext(ctx, "capture catalog: read", "err", err)
+		}
+	}
+}
+
+// applyCatalog applies a new revision of the capture catalog. It returns
+// the read errors; a sync error goes in the status, and the revision
+// stays until Main publishes a new one.
+func (a *app) applyCatalog(ctx context.Context) error {
+	cat, changed, err := a.dist.cats.Read(ctx)
+	if err != nil {
+		return fmt.Errorf("capture catalog: %w", err)
+	}
+	if !changed || cat.Revision == a.dist.rev {
+		return nil
+	}
+	n, err := a.caps.Sync(cat.Definitions)
+	if err != nil {
+		a.dist.syncErr = err.Error()
+		slog.WarnContext(ctx, "capture catalog: apply", "revision", cat.Revision, "err", err)
+		return nil
+	}
+	a.dist.rev, a.dist.syncErr = cat.Revision, ""
+	slog.InfoContext(ctx, "capture catalog applied", "revision", cat.Revision, "changed", n)
+	return nil
 }
 
 // closeStatus writes the last snapshot, with the state stopped.

@@ -23,7 +23,7 @@ The roles communicate only through the shared storage ([shared storage](shared-s
 
 Each distributed process publishes its status to the shared storage, and Main shows the status of all processes ([cluster status](cluster.md)).
 
-> **Status:** in this version, Main has the Cluster page, the cluster API and the MCP tools. The sync of the capture definitions and the consolidated captures in Main are not available yet.
+Main has the Cluster page, the cluster API and the MCP tools. Main owns the capture definitions. The analyzers apply them, and Main shows the items that the analyzers saved ([capture definitions](cluster.md#capture-definitions)).
 
 ## Shared storage
 
@@ -71,7 +71,7 @@ The proxy refuses a setting that the role does not use. It does not ignore it.
 |---|---|---|---|---|
 | `receivers` | yes | no | yes | no |
 | `destinations` | yes | no | yes | no |
-| `captures` | yes | yes | no | yes |
+| `captures` | yes | yes | no | no (from Main) |
 | `ui`, `config` (autosave, reload endpoint) | yes | yes | no | no |
 | `opamp` | yes | yes | no | no |
 | `ingest` | no | no | yes | no |

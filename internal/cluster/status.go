@@ -23,8 +23,17 @@ import (
 // Details is the role-specific part of a status snapshot. Only the
 // part of the role is set.
 type Details struct {
+	Main     *MainDetails     `json:"main,omitempty"`
 	Ingestor *IngestorDetails `json:"ingestor,omitempty"`
 	Analyzer *AnalyzerDetails `json:"analyzer,omitempty"`
+}
+
+// MainDetails is what Main publishes.
+type MainDetails struct {
+	// DefinitionsRevision is the revision of the capture catalog that
+	// Main wrote last.
+	DefinitionsRevision uint64 `json:"definitions_revision"`
+	Captures            int    `json:"captures"`
 }
 
 // IngestorDetails is what an ingestor publishes.
@@ -83,6 +92,12 @@ type AnalyzerDetails struct {
 	Compacted  uint64  `json:"compacted_segments"`
 	Expired    uint64  `json:"expired_segments"`
 	LagSeconds int64   `json:"lag_seconds"`
+	// DefinitionsRevision is the revision of the capture catalog that the
+	// analyzer applied; behind Main's while it syncs.
+	DefinitionsRevision uint64 `json:"definitions_revision"`
+	Captures            int    `json:"captures"`
+	// DefinitionsError is the last error of the sync, if any.
+	DefinitionsError string `json:"definitions_error,omitempty"`
 }
 
 // Lease is a partition lease that an analyzer holds.

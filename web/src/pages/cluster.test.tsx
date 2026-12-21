@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { Instance } from "../lib/clusterTypes";
 import { Cluster, healthState, instancesQuery, stateNote } from "./cluster";
+import { InstanceDetail } from "./clusterDetail";
 
 const now = new Date().toISOString();
 
@@ -66,6 +67,9 @@ const analyzer: Instance = {
       compacted_segments: 0,
       expired_segments: 0,
       lag_seconds: 2,
+      captures: 3,
+      definitions_revision: 4,
+      definitions_error: "capture x: bad",
     },
   },
 };
@@ -136,6 +140,8 @@ describe("Cluster", () => {
     fireEvent.click(screen.getByText("ana-x"));
     expect(await screen.findByText(/this state can be old/)).toBeTruthy();
     expect(screen.getByText("partition 0")).toBeTruthy();
+    expect(screen.getByText("3 · catalog revision 4")).toBeTruthy();
+    expect(screen.getByText("Capture catalog: capture x: bad")).toBeTruthy();
     expect(screen.getByText("1–50 of 120")).toBeTruthy();
     fireEvent.click(screen.getByText("Next"));
     await vi.waitFor(() => {
@@ -171,5 +177,18 @@ describe("cluster helpers", () => {
     expect(instancesQuery("ingestor", "up", true, 50)).toBe(
       "/cluster/instances?offset=50&limit=50&role=ingestor&health=up&current=true",
     );
+  });
+});
+
+describe("InstanceDetail", () => {
+  it("shows the capture catalog of Main", () => {
+    const main: Instance = {
+      ...ingestor,
+      role: "main",
+      details: { main: { captures: 2, definitions_revision: 7 } },
+    };
+    render(<InstanceDetail i={main} onClose={vi.fn()} />);
+    expect(screen.getByText("Capture catalog")).toBeTruthy();
+    expect(screen.getByText("7")).toBeTruthy();
   });
 });

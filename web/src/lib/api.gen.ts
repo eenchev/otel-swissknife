@@ -2307,6 +2307,9 @@ export interface components {
             compacted_segments: number;
             expired_segments: number;
             lag_seconds: number;
+            definitions_revision: number;
+            captures: number;
+            definitions_error?: string;
         };
         "cluster.Destination": {
             name: string;
@@ -2317,6 +2320,7 @@ export interface components {
             queue_depth: number;
         };
         "cluster.Details": {
+            main?: components["schemas"]["cluster.MainDetails"] | null;
             ingestor?: components["schemas"]["cluster.IngestorDetails"] | null;
             analyzer?: components["schemas"]["cluster.AnalyzerDetails"] | null;
         };
@@ -2359,6 +2363,10 @@ export interface components {
             epoch: number;
             /** Format: date-time */
             expires: string;
+        };
+        "cluster.MainDetails": {
+            definitions_revision: number;
+            captures: number;
         };
         "cluster.Partition": {
             partition: number;

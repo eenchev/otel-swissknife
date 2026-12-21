@@ -484,6 +484,10 @@ func (s *Segments) ReadPartition(id string, p Part, from, to time.Time) (Capture
 func (s *Segments) read(k pkey, from, to time.Time) (Capture, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if k.p != s.w.Part {
+		// Another writer changes its manifest: read it again.
+		delete(s.known, k)
+	}
 	st, err := s.state(k)
 	if err != nil {
 		return Capture{}, err

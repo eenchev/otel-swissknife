@@ -13,3 +13,4 @@ export type PartitionList = Schemas["api.partitionList"];
 export type Backlog = Schemas["archive.Backlog"];
 export type IngestorDetails = Schemas["cluster.IngestorDetails"];
 export type AnalyzerDetails = Schemas["cluster.AnalyzerDetails"];
+export type MainDetails = Schemas["cluster.MainDetails"];

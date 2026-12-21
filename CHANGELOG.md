@@ -78,8 +78,16 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   pages, role and health filters, a detail with the role details and a
   note when the state can be old) and the partitions (lease holder and
   stream backlog).
-- The sync of the capture definitions and the consolidated captures in
-  Main come in the next versions.
+- **Capture definitions from Main**: Main writes its captures to the
+  shared catalog (`defs/v1/<tenant>/captures.json`); each analyzer
+  applies a new revision as one step (create, change, delete) and shows
+  the applied revision in its status. The `analyzer` role refuses a
+  `captures` section. Main shows the items that all analyzers saved to
+  the shared capture store, in one capture. In the distributed roles,
+  the stats history is at `stats/<instance_id>/`. See
+  [capture definitions](docs/cluster.md#capture-definitions).
+- Fix: a capture store read the manifest of another writer only once, so
+  a reader did not see the later saves of that writer.
 - Chart: the `role` value installs one role for each release. The
   `ingestor` and `analyzer` roles get the metrics port (9464) for the
   probes and the ServiceMonitor, and no UI port.
