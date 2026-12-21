@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/cached"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
@@ -50,39 +50,31 @@ type Snapshot struct {
 type View struct {
 	reg *registry.Registry
 	ar  *archive.Archive
-	ttl time.Duration
 	// ForgetAfter removes the offline snapshots that are older (0: keep).
 	ForgetAfter time.Duration
 	// BacklogLimit is the most pending segments that one stream reads.
 	BacklogLimit int
-	mu           sync.Mutex
-	last         *Snapshot
-	pruned       time.Time
+	last         cached.Value[*Snapshot]
+	pruned       time.Time // only the reads use it, one at a time
 }
 
 // NewView makes the view; ttl is the longest age of a cached read.
 func NewView(reg *registry.Registry, ar *archive.Archive, ttl time.Duration) *View {
-	return &View{reg: reg, ar: ar, ttl: ttl, ForgetAfter: 24 * time.Hour, BacklogLimit: 100}
+	return &View{reg: reg, ar: ar, last: cached.Value[*Snapshot]{TTL: ttl}, ForgetAfter: 24 * time.Hour, BacklogLimit: 100}
 }
 
 // Get returns the newest snapshot, read again when it is older than the
 // TTL. A failed read keeps the old snapshot, with the error in Errors.
 func (v *View) Get(ctx context.Context, now time.Time) (*Snapshot, error) {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	if v.last != nil && now.Sub(v.last.Read) < v.ttl {
-		return v.last, nil
+	s, ok, err := v.last.Get(ctx, now, func(ctx context.Context) (*Snapshot, error) { return v.read(ctx, now) })
+	if !ok {
+		return nil, err
 	}
-	s, err := v.read(ctx, now)
 	if err != nil {
-		if v.last == nil {
-			return nil, err
-		}
-		old := *v.last
+		old := *s
 		old.Errors = append(slices.Clone(old.Errors), "read: "+err.Error())
-		return &old, nil
+		return &old, nil //nolint:nilerr // the error is in Errors
 	}
-	v.last = s
 	return s, nil
 }
 

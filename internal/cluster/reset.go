@@ -185,20 +185,16 @@ func (v *LiveView) resets(ctx context.Context, now time.Time) (Resets, error) {
 	if v.Resets == nil {
 		return Resets{}, nil
 	}
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	if !v.resetRead.IsZero() && now.Sub(v.resetRead) < v.ttl {
-		return v.lastResets, nil
-	}
-	r, _, err := v.Resets.Read(ctx)
-	if err != nil {
-		slog.WarnContext(ctx, "resets: read", "err", err)
-		if !v.resetOK {
-			return Resets{}, fmt.Errorf("resets: %w", err)
+	r, ok, err := v.lastResets.Get(ctx, now, func(ctx context.Context) (Resets, error) {
+		r, _, err := v.Resets.Read(ctx)
+		if err != nil {
+			slog.WarnContext(ctx, "resets: read", "err", err)
 		}
-		return v.lastResets, nil
+		return r, err
+	})
+	if !ok {
+		return Resets{}, fmt.Errorf("resets: %w", err)
 	}
-	v.resetRead, v.lastResets, v.resetOK = now, r, true
 	return r, nil
 }
 
@@ -209,11 +205,7 @@ func (v *LiveView) findingResets(ctx context.Context) Resets {
 	return r
 }
 
-func (v *LiveView) forgetResets() {
-	v.mu.Lock()
-	v.resetRead = time.Time{}
-	v.mu.Unlock()
-}
+func (v *LiveView) forgetResets() { v.lastResets.Forget() }
 
 // adjust takes the baseline of the stats reset off the detail of one
 // ingestor boot. ok is false when the boot has counts from before the

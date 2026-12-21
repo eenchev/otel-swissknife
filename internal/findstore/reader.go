@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/cached"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 )
@@ -68,22 +69,25 @@ type Reader struct {
 	// StaleAfter is how long the findings of a partition with waiting
 	// segments can go without a commit before they are stale.
 	StaleAfter time.Duration
-	// TTL is how long a read stays current.
-	TTL time.Duration
-
-	mu    sync.Mutex
-	read  time.Time
-	parts []Partition
-	sets  []*pipeline.Detectors
+	last       cached.Value[reading]
 	// cacheMu guards cache: the partitions are read in parallel.
 	cacheMu sync.Mutex
-	cache   map[int]cached
+	cache   map[int]decoded
 }
+
+// readTTL is how long a read stays current.
+const readTTL = 5 * time.Second
 
 // readParallel is the most partitions read at the same time.
 const readParallel = 8
 
-type cached struct {
+// reading is one read of all partitions.
+type reading struct {
+	parts []Partition
+	sets  []*pipeline.Detectors
+}
+
+type decoded struct {
 	key   string
 	det   *pipeline.Detectors
 	usage Usage
@@ -95,19 +99,22 @@ func NewReader(st objstore.Store, ar *archive.Archive, tenant string) (*Reader, 
 		return nil, err
 	}
 	return &Reader{
-		st: st, ar: ar, prefix: Prefix(tenant), StaleAfter: 2 * time.Minute, TTL: 5 * time.Second,
-		cache: map[int]cached{},
+		st: st, ar: ar, prefix: Prefix(tenant), StaleAfter: 2 * time.Minute, last: cached.Value[reading]{TTL: readTTL},
+		cache: map[int]decoded{},
 	}, nil
 }
 
 // Read returns the state of each partition and the detector sets of the
 // partitions with findings (ok or stale).
 func (r *Reader) Read(ctx context.Context, now time.Time) ([]Partition, []*pipeline.Detectors) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if !r.read.IsZero() && now.Sub(r.read) < r.TTL {
-		return r.parts, r.sets
+	got, ok, _ := r.last.Get(ctx, now, func(ctx context.Context) (reading, error) { return r.read(ctx, now), nil })
+	if !ok { // only the end of ctx: the caller is gone
+		return []Partition{}, nil
 	}
+	return got.parts, got.sets
+}
+
+func (r *Reader) read(ctx context.Context, now time.Time) reading {
 	parts := make([]Partition, r.ar.Partitions())
 	dets := make([]*pipeline.Detectors, len(parts))
 	sem := make(chan struct{}, readParallel)
@@ -126,8 +133,7 @@ func (r *Reader) Read(ctx context.Context, now time.Time) ([]Partition, []*pipel
 			sets = append(sets, d)
 		}
 	}
-	r.read, r.parts, r.sets = now, parts, sets
-	return parts, sets
+	return reading{parts, sets}
 }
 
 func (r *Reader) partition(ctx context.Context, p int, now time.Time) (Partition, *pipeline.Detectors) {
@@ -170,7 +176,7 @@ func (r *Reader) partition(ctx context.Context, p int, now time.Time) (Partition
 // analyzer removes a snapshot right after the next commit: when the
 // snapshot is gone, commit reads the record again. err is a failed read
 // of the record, snapErr one of the snapshot.
-func (r *Reader) commit(ctx context.Context, p int) (c Commit, found bool, snap cached, snapErr, err error) {
+func (r *Reader) commit(ctx context.Context, p int) (c Commit, found bool, snap decoded, snapErr, err error) {
 	for range 3 {
 		last := c.Snapshot
 		if c, _, found, err = ReadCommit(ctx, r.st, r.prefix+PartDir(p)+"commit.json"); err != nil || c.Snapshot == "" {
@@ -213,7 +219,7 @@ func (r *Reader) positions(ctx context.Context, p int, c Commit, out *Partition)
 
 // snapshot is the decoded snapshot key of partition p, from the cache
 // when it is the same key.
-func (r *Reader) snapshot(ctx context.Context, p int, key string) (cached, error) {
+func (r *Reader) snapshot(ctx context.Context, p int, key string) (decoded, error) {
 	r.cacheMu.Lock()
 	c, ok := r.cache[p]
 	r.cacheMu.Unlock()
@@ -222,10 +228,10 @@ func (r *Reader) snapshot(ctx context.Context, p int, key string) (cached, error
 	}
 	snap, err := ReadSnapshot(ctx, r.st, key)
 	if err != nil {
-		return cached{}, err
+		return decoded{}, err
 	}
 	if snap.Partition != p {
-		return cached{}, fmt.Errorf("%w %s: it is of partition %d", errBad, key, snap.Partition)
+		return decoded{}, fmt.Errorf("%w %s: it is of partition %d", errBad, key, snap.Partition)
 	}
 	det := pipeline.NewDetectors(1) // the snapshot has at most its share
 	det.Checks.Restore(snap.Checks)
@@ -233,7 +239,7 @@ func (r *Reader) snapshot(ctx context.Context, p int, key string) (cached, error
 	det.Dups.Restore(snap.Duplicates)
 	det.Clock.Restore(snap.ClockSkew)
 	det.Cardinality.Restore(snap.Cardinality)
-	c = cached{key: key, det: det, usage: snap.Usage}
+	c = decoded{key: key, det: det, usage: snap.Usage}
 	r.cacheMu.Lock()
 	r.cache[p] = c
 	r.cacheMu.Unlock()

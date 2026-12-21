@@ -42,6 +42,11 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   the name and the signal tabs keep their place when you change pages; ☰
   is grey on a page with no sidebar. On a phone, ☰ and the links of the
   top bar also close the open sidebar.
+- **Main stays fast when the shared storage does not**: one slow or failed
+  read no longer makes all API calls of Main wait in a queue. Main answers
+  with the last view and reads again later, and a browser that closes its
+  request no longer stops the read for the others
+  ([docs/cluster.md](docs/cluster.md#health)).
 - **Reset on Main**: on Main, Reset counters and Clear of the detectors
   work again, as a logical reset of what Main shows. The counters show
   the change since the reset (a baseline per ingestor boot); the

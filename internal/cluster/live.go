@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/cached"
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 
 	"github.com/eenchev/otel-swissknife/internal/flow"
@@ -175,7 +176,6 @@ func (s *LiveStore) read(ctx context.Context, k string) (*Live, error) {
 // shared storage at most once per TTL.
 type LiveView struct {
 	s      *LiveStore
-	ttl    time.Duration
 	maxAge time.Duration
 	// ForgetAfter removes the records that are older, at most once per
 	// hour (0: keep). A process that stops without a clean shutdown, or
@@ -188,37 +188,35 @@ type LiveView struct {
 	// live records of the analyzers.
 	Durable *findstore.Reader
 
-	mu         sync.Mutex
-	read       time.Time
-	last       []Live
-	pruned     time.Time
-	resetRead  time.Time
-	lastResets Resets
-	resetOK    bool
+	last       cached.Value[[]Live]
+	lastResets cached.Value[Resets]
+	pruned     time.Time // only the reads of last use it, one at a time
 }
 
 // NewLiveView makes the view. A record older than maxAge is from an
 // ingestor that stopped: the view leaves it out.
 func NewLiveView(s *LiveStore, ttl, maxAge time.Duration) *LiveView {
-	return &LiveView{s: s, ttl: ttl, maxAge: maxAge, ForgetAfter: 24 * time.Hour}
+	return &LiveView{
+		s: s, maxAge: maxAge, ForgetAfter: 24 * time.Hour,
+		last: cached.Value[[]Live]{TTL: ttl}, lastResets: cached.Value[Resets]{TTL: ttl},
+	}
 }
 
 // Get returns the live records, read again when they are older than the
 // TTL. A failed read keeps the old records.
 func (v *LiveView) Get(ctx context.Context, now time.Time) ([]Live, error) {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	if !v.read.IsZero() && now.Sub(v.read) < v.ttl {
-		return v.last, nil
+	lives, ok, err := v.last.Get(ctx, now, func(ctx context.Context) ([]Live, error) { return v.load(ctx, now) })
+	if !ok {
+		return nil, err
 	}
+	return lives, nil
+}
+
+func (v *LiveView) load(ctx context.Context, now time.Time) ([]Live, error) {
 	lives, _, err := v.s.Load(ctx, now, v.maxAge)
 	if err != nil {
-		if v.read.IsZero() {
-			return nil, err
-		}
-		return v.last, nil
+		return nil, err
 	}
-	v.read, v.last = now, lives
 	if v.ForgetAfter > 0 && now.Sub(v.pruned) >= time.Hour {
 		v.pruned = now
 		_, _ = v.s.Prune(ctx, now.Add(-v.ForgetAfter))

@@ -141,7 +141,6 @@ func TestMainReadsCommittedFindings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rd.TTL = time.Millisecond
 	ts := mainAPI(t, sh, func(s *api.Server) {
 		s.Live = cluster.NewLiveView(ls, time.Millisecond, time.Minute)
 		s.Live.Durable = rd
