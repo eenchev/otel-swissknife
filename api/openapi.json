@@ -694,55 +694,6 @@
         ],
         "additionalProperties": false
       },
-      "api.mapDest": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "protocol": {
-            "type": "string"
-          },
-          "signals": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            }
-          },
-          "disabled": {
-            "type": "boolean"
-          },
-          "health": {
-            "type": "string"
-          },
-          "sent_items": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "failed_items": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "dropped_requests": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "name",
-          "protocol",
-          "signals",
-          "disabled",
-          "health",
-          "sent_items",
-          "failed_items",
-          "dropped_requests"
-        ],
-        "additionalProperties": false
-      },
       "api.metaAnswer": {
         "type": "object",
         "properties": {
@@ -1002,7 +953,7 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/api.mapDest"
+              "$ref": "#/components/schemas/pipemap.Destination"
             }
           }
         },
@@ -6314,6 +6265,55 @@
           "where",
           "key",
           "kind"
+        ],
+        "additionalProperties": false
+      },
+      "pipemap.Destination": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "signals": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "health": {
+            "type": "string"
+          },
+          "sent_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dropped_requests": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "protocol",
+          "signals",
+          "disabled",
+          "health",
+          "sent_items",
+          "failed_items",
+          "dropped_requests"
         ],
         "additionalProperties": false
       },

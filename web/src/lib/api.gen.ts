@@ -1734,16 +1734,6 @@ export interface components {
         "api.loadsAnswer": {
             loads: null | components["schemas"]["loadgen.Status"][];
         };
-        "api.mapDest": {
-            name: string;
-            protocol: string;
-            signals: null | string[];
-            disabled: boolean;
-            health: string;
-            sent_items: number;
-            failed_items: number;
-            dropped_requests: number;
-        };
         "api.metaAnswer": {
             signal: string;
             item_noun: string;
@@ -1792,7 +1782,7 @@ export interface components {
         "api.pipelineMap": {
             flows: null | components["schemas"]["pipemap.Flow"][];
             overflow: number;
-            destinations: null | components["schemas"]["api.mapDest"][];
+            destinations: null | components["schemas"]["pipemap.Destination"][];
         };
         "api.pipesimBody": {
             capture: string;
@@ -3001,6 +2991,16 @@ export interface components {
             where: string;
             key: string;
             kind: string;
+        };
+        "pipemap.Destination": {
+            name: string;
+            protocol: string;
+            signals: null | string[];
+            disabled: boolean;
+            health: string;
+            sent_items: number;
+            failed_items: number;
+            dropped_requests: number;
         };
         "pipemap.Flow": {
             signal: string;

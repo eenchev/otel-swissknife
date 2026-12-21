@@ -5,6 +5,7 @@ import { type ComponentChildren, Fragment, type JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { api, message } from "../lib/api";
+import { onMain } from "../lib/features";
 import { inputValue, useAttempt, usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
 import { ErrorBanner, HeadAction, Loading } from "./ui";
@@ -45,13 +46,15 @@ export function FindingsCard<T>(props: {
       <div class="head">
         <h2>{props.title}</h2>
         {props.tools}
-        <HeadAction
-          icon="clear"
-          label="Clear"
-          onClick={() => {
-            attempt(props.clear);
-          }}
-        />
+        {!onMain() && (
+          <HeadAction
+            icon="clear"
+            label="Clear"
+            onClick={() => {
+              attempt(props.clear);
+            }}
+          />
+        )}
       </div>
       <ErrorBanner text={err} />
       {props.children}
@@ -115,6 +118,8 @@ export function SettingsForm(props: {
       setErr(message(e));
     }
   };
+  // On Main the settings are the ones of the analyzers: their config sets them.
+  const main = onMain();
   return (
     <div class="inline pad">
       {props.fields.map(([label, k]) => (
@@ -122,15 +127,20 @@ export function SettingsForm(props: {
           {label}
           <input
             value={vals[k]}
+            readOnly={main}
             onInput={(e) => {
               setVals({ ...vals, [k]: inputValue(e) });
             }}
           />
         </label>
       ))}
-      <button class="ghost small" onClick={() => void apply()}>
-        Apply
-      </button>
+      {main ? (
+        <span class="hint">Set in the analyzer config</span>
+      ) : (
+        <button class="ghost small" onClick={() => void apply()}>
+          Apply
+        </button>
+      )}
       {err && <span class="hint">{err}</span>}
     </div>
   );

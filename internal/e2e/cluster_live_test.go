@@ -6,12 +6,18 @@ import (
 	"testing"
 	"time"
 
+	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
+
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/pii"
+	"github.com/eenchev/otel-swissknife/internal/pipemap"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/stats"
+	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
 // publishLive writes a live record of an ingestor with n trace requests.
@@ -98,5 +104,72 @@ func TestMainShowsTrafficOfIngestors(t *testing.T) {
 		if resp.StatusCode != http.StatusBadRequest {
 			t.Fatalf("%s %s on Main: %d", method, u, resp.StatusCode)
 		}
+	}
+}
+
+// TestMainShowsFindings: Main merges the findings of the analyzers and
+// the pipeline maps of the ingestors.
+func TestMainShowsFindings(t *testing.T) {
+	sh := newShared(t)
+	ls, err := cluster.NewLiveStore(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	node := start(t, "primary")
+	req := testutil.Traces("checkout",
+		testutil.Span(1, 1, 0, "GET /pay", tracepb.Span_SPAN_KIND_SERVER, 30, true, testutil.Str("user.email", "jane@example.com")))
+	for range 2 {
+		if _, err := exportTraces(t, node.grpcAddr, req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	eventually(t, "the PII finding", func() bool { return len(node.p.PII.Report("").Findings) > 0 })
+	for _, id := range []string{"an-1", "an-2"} {
+		l := cluster.AnalyzerLive(node.p, time.Now())
+		l.Instance, l.Boot = id, "b1"
+		if err := ls.Publish(t.Context(), l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l := cluster.IngestorLive(node.p, time.Now())
+	l.Instance, l.Boot = "ing-1", "b1"
+	if err := ls.Publish(t.Context(), l); err != nil {
+		t.Fatal(err)
+	}
+	ts := mainAPI(t, sh, func(s *api.Server) { s.Live = cluster.NewLiveView(ls, time.Millisecond, time.Minute) })
+
+	var p pii.Report
+	getStatus(t, ts.URL+"/api/v1/pii?signal=traces", &p)
+	want := node.p.PII.Report("traces")
+	if len(p.Findings) != len(want.Findings) || p.Findings[0].Count != 2*want.Findings[0].Count || p.Scanned != 2*want.Scanned {
+		t.Fatalf("pii: %+v, one analyzer: %+v", p, want)
+	}
+	getStatus(t, ts.URL+"/api/v1/pii?signal=logs", &p)
+	if len(p.Findings) != 0 || p.Scanned != 0 {
+		t.Fatalf("pii of logs: %+v", p)
+	}
+	var c checks.Report
+	getStatus(t, ts.URL+"/api/v1/checks", &c)
+	if c.Checked != 2*node.p.Checks.Report("").Checked {
+		t.Fatalf("checks: %+v", c)
+	}
+	var m struct {
+		Flows        []pipemap.Flow        `json:"flows"`
+		Destinations []pipemap.Destination `json:"destinations"`
+	}
+	getStatus(t, ts.URL+"/api/v1/map", &m)
+	if len(m.Flows) != 1 || m.Flows[0].Service != "checkout" || len(m.Destinations) != len(node.p.Forward.List()) {
+		t.Fatalf("map: %+v", m)
+	}
+	for _, path := range []string{"/api/v1/duplicates", "/api/v1/clockskew", "/api/v1/cardinality"} {
+		if code := getStatus(t, ts.URL+path, nil); code != http.StatusOK {
+			t.Fatalf("%s: %d", path, code)
+		}
+	}
+	if code := getStatus(t, ts.URL+"/api/v1/cardinality/metric?name=none", nil); code != http.StatusNotFound {
+		t.Fatalf("an unknown metric: %d", code)
+	}
+	if code, _ := deleteReq(t, ts.URL+"/api/v1/pii"); code != http.StatusBadRequest {
+		t.Fatalf("delete on Main: %d", code)
 	}
 }

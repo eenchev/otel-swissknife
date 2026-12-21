@@ -11,8 +11,6 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
-	"github.com/eenchev/otel-swissknife/internal/flow"
-	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -172,26 +170,22 @@ func (a *app) applyCatalog(ctx context.Context) error {
 	return nil
 }
 
-// publishLive writes the traffic record of an ingestor, within one
-// interval: Main shows the stats and requests of all ingestors.
+// publishLive writes the live record of an ingestor (its traffic and
+// pipeline map) or of an analyzer (its findings), within one interval:
+// Main shows them merged.
 func (a *app) publishLive(role string, id storage.Identity, every time.Duration) {
-	if role != config.RoleIngestor {
+	var l *cluster.Live
+	switch role {
+	case config.RoleIngestor:
+		l = cluster.IngestorLive(a.pipe, time.Now())
+	case config.RoleAnalyzer:
+		l = cluster.AnalyzerLive(a.pipe, time.Now())
+	default:
 		return
 	}
+	l.Instance, l.Boot = id.Ingestor, id.Boot
 	ctx, cancel := context.WithTimeout(context.Background(), every)
 	defer cancel()
-	l := &cluster.Live{
-		Instance: id.Ingestor, Boot: id.Boot, Updated: time.Now().UTC(), Signals: map[model.Signal]cluster.LiveSignal{},
-	}
-	for _, sig := range model.AllSignals {
-		st := a.pipe.Stats.Get(sig)
-		reqs := a.pipe.Requests[sig].Recent(cluster.LiveRequests)
-		views := make([]flow.RequestView, len(reqs))
-		for i, r := range reqs {
-			views[i] = r.View()
-		}
-		l.Signals[sig] = cluster.LiveSignal{Detail: st.Detail(20), Attributes: st.Attributes(), Requests: views}
-	}
 	if err := a.dist.live.Publish(ctx, l); err != nil {
 		slog.WarnContext(ctx, "live: publish", "err", err)
 	}
@@ -204,7 +198,7 @@ func (d *distributed) closeStatus(ctx context.Context) {
 	}
 	close(d.status.stop)
 	<-d.status.done
-	if d.status.role == config.RoleIngestor {
+	if d.status.role != config.RoleMain {
 		// Main stops to show the traffic of this process at once.
 		if err := d.live.Remove(ctx, d.status.instance); err != nil {
 			slog.WarnContext(ctx, "live: remove", "err", err)

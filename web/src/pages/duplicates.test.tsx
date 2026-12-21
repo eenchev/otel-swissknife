@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
+import { setMain } from "../lib/features";
 import { cause, type DupReport, type DupSource, Duplicates } from "./duplicates";
 
 const src: DupSource = {
@@ -62,6 +63,18 @@ describe("Duplicates", () => {
     fireEvent.click(await screen.findByText("Apply"));
     await screen.findByText(/bad window/);
     expect(screen.getByText("No items yet.")).toBeTruthy();
+  });
+
+  it("shows the settings of the analyzers read-only on Main, with no Clear", async () => {
+    setMain(true);
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify(report))));
+    render(<Duplicates signal="traces" live={false} />);
+    await screen.findByText("checkout");
+    expect(screen.queryByText("Apply")).toBeNull();
+    expect(screen.queryByText("Clear")).toBeNull();
+    expect(screen.getByText("Set in the analyzer config")).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>(/Window/).readOnly).toBe(true);
+    setMain(false);
   });
 
   it("tells the cause", () => {

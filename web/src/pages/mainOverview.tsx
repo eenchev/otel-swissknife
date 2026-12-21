@@ -13,6 +13,7 @@ import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { CaptureInfo } from "../lib/types";
 import { ClusterTiles } from "./clusterTiles";
+import { PipelineMap } from "./pipelineMap";
 import { STATUS_POLL, healthState } from "./clusterShared";
 
 interface Sample {
@@ -192,6 +193,7 @@ export function MainOverview(props: { live: boolean; captures: CaptureInfo[] }):
         <Ingestors list={running("ingestor")} rates={rates} />
         <Analyzers list={running("analyzer")} rates={rates} />
       </div>
+      <PipelineMap live={props.live} />
       <div class="card flush">
         <div class="head">
           <h2 class="lead">Captures</h2>
