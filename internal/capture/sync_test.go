@@ -130,6 +130,15 @@ func TestRefresh(t *testing.T) {
 			if got := sortedNames(s.Records()); !slices.Equal(got, []string{"c-a1", "c-b1", "c-b2"}) {
 				t.Errorf("items = %v", got)
 			}
+			// The analyzer saves again: Main reads the new manifest.
+			offerTraces(a, flowReq(), spanNamed("c-a2"))
+			mustSave(t, a)
+			if err := main.Refresh(); err != nil {
+				t.Fatal(err)
+			}
+			if got := sortedNames(s.Records()); !slices.Equal(got, []string{"c-a1", "c-a2", "c-b1", "c-b2"}) {
+				t.Errorf("items after a new save = %v", got)
+			}
 			if got := ids(main); !slices.Equal(got, []string{"c"}) {
 				t.Errorf("captures = %v, want only the catalog", got)
 			}

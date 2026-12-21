@@ -170,3 +170,20 @@ func TestOpenHistoryMemory(t *testing.T) {
 		t.Error("bad key accepted")
 	}
 }
+
+// In a distributed role, each process has its own stats next to the
+// shared captures.
+func TestInstanceHistory(t *testing.T) {
+	dir := t.TempDir()
+	id := Identity{Tenant: DefaultTenant, Part: Part{Ingestor: "an-1", Boot: "b1"}}
+	h, err := OpenHistory(Config{Type: TypeFile, InstanceStats: true}, dir, NewFile(dir, id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Append(time.Minute, []HistoryRow{hrow(0, "a")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "stats", "an-1", "60")); err != nil {
+		t.Errorf("stats of the instance: %v", err)
+	}
+}

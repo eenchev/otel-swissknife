@@ -84,8 +84,10 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   the applied revision in its status. The `analyzer` role refuses a
   `captures` section. Main shows the items that all analyzers saved to
   the shared capture store, in one capture. In the distributed roles,
-  the S3 stats history is at `stats/<instance_id>/`. See
+  the stats history is at `stats/<instance_id>/`. See
   [capture definitions](docs/cluster.md#capture-definitions).
+- Fix: a capture store read the manifest of another writer only once, so
+  a reader did not see the later saves of that writer.
 - Chart: the `role` value installs one role for each release. The
   `ingestor` and `analyzer` roles get the metrics port (9464) for the
   probes and the ServiceMonitor, and no UI port.

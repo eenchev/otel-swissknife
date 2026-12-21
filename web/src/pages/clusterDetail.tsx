@@ -4,7 +4,7 @@ import type { JSX } from "preact";
 
 import { DetailPane } from "../components/detailPane";
 import { ErrorBanner, Pill } from "../components/ui";
-import type { AnalyzerDetails, IngestorDetails, Instance } from "../lib/clusterTypes";
+import type { AnalyzerDetails, IngestorDetails, Instance, MainDetails } from "../lib/clusterTypes";
 import { fmtBytes, fmtNum, fmtTime, orDash } from "../lib/format";
 import { healthState, stateNote } from "./clusterShared";
 
@@ -69,6 +69,20 @@ function IngestorPart({ d }: { d: IngestorDetails }): JSX.Element {
   );
 }
 
+function MainPart({ d }: { d: MainDetails }): JSX.Element {
+  return (
+    <>
+      <div class="section-title">Capture catalog</div>
+      <div class="kv">
+        <span>Captures</span>
+        <span>{d.captures}</span>
+        <span>Revision</span>
+        <span>{d.definitions_revision}</span>
+      </div>
+    </>
+  );
+}
+
 function AnalyzerPart({ d }: { d: AnalyzerDetails }): JSX.Element {
   const leases = d.leases ?? [];
   return (
@@ -91,7 +105,12 @@ function AnalyzerPart({ d }: { d: AnalyzerDetails }): JSX.Element {
         </span>
         <span>Lag</span>
         <span>{d.lag_seconds} s</span>
+        <span>Captures</span>
+        <span>
+          {d.captures} · catalog revision {d.definitions_revision}
+        </span>
       </div>
+      {d.definitions_error && <ErrorBanner text={`Capture catalog: ${d.definitions_error}`} />}
       <div class="section-title">Leases ({leases.length})</div>
       {leases.length === 0 ? (
         <div class="hint">No leases.</div>
@@ -148,6 +167,7 @@ export function InstanceDetail(props: { i: Instance; onClose: () => void }): JSX
       </div>
       {i.details?.ingestor && <IngestorPart d={i.details.ingestor} />}
       {i.details?.analyzer && <AnalyzerPart d={i.details.analyzer} />}
+      {i.details?.main && <MainPart d={i.details.main} />}
     </DetailPane>
   );
 }

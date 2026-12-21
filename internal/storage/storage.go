@@ -115,7 +115,8 @@ type Config struct {
 	// memory. The proxy sets it from storage.raw.max_size. Zero:
 	// DefaultMaxObject.
 	MaxObject int64 `yaml:"-" json:"-"`
-	// InstanceStats puts the S3 stats history under stats/<instance>/:
+	// InstanceStats puts the stats history (S3 or file) under
+	// stats/<instance>/:
 	// the processes of a distributed setup share one capture store
 	// (docs/cluster.md), each has its own stats.
 	InstanceStats bool `yaml:"-" json:"-"`

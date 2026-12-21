@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -64,19 +65,19 @@ func OpenHistory(c Config, dataDir string, st Store) (History, error) {
 	if err != nil {
 		return nil, err
 	}
+	own := ""
+	if c.InstanceStats && st != nil {
+		own = st.Writer().Ingestor
+	}
 	switch {
 	case c.Type == TypeS3:
-		prefix := "stats/"
-		if c.InstanceStats && st != nil {
-			prefix += st.Writer().Ingestor + "/"
-		}
-		b, err := newS3Blobs(*c.S3, prefix)
+		b, err := newS3Blobs(*c.S3, path.Join("stats", own)+"/")
 		if err != nil {
 			return nil, err
 		}
 		return newBlobHistory(b, seal), nil
 	case dataDir != "":
-		return newBlobHistory(&fileBlobs{dir: filepath.Join(dataDir, "stats")}, seal), nil
+		return newBlobHistory(&fileBlobs{dir: filepath.Join(dataDir, "stats", own)}, seal), nil
 	default:
 		return NewMemHistory(), nil
 	}
