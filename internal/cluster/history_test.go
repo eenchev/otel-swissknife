@@ -21,16 +21,16 @@ var testLevels = []history.Level{{Step: time.Minute, Keep: 48 * time.Hour}, {Ste
 
 // writeHistory writes one step of traffic of a process to its history in
 // the shared storage: items items, one send of the latency.
-func writeHistory(t testing.TB, st objstore.Store, role, id string, items int, latency time.Duration, now time.Time) {
-	t.Helper()
+func writeHistory(tb testing.TB, st objstore.Store, role, id string, items int, latency time.Duration, now time.Time) {
+	tb.Helper()
 	b, err := StatsBlobs(st, "default", role, id)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	reg := stats.NewRegistry()
 	e, err := history.New(reg, storage.SharedHistory(b), testLevels, 10)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	e.Start(now)
 	s := reg.Get(model.Traces)
@@ -41,11 +41,11 @@ func writeHistory(t testing.TB, st objstore.Store, role, id string, items int, l
 	e.Tick(now.Add(2 * time.Minute))
 }
 
-func mainEngine(t testing.TB, h storage.History) *history.Engine {
-	t.Helper()
+func mainEngine(tb testing.TB, h storage.History) *history.Engine {
+	tb.Helper()
 	e, err := history.New(stats.NewRegistry(), h, testLevels, 10)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	e.Start(time.Now())
 	return e
