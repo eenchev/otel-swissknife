@@ -53,7 +53,9 @@ const (
 
 // Status is a replay and its progress.
 type Status struct {
-	ID       string    `json:"id"`
+	ID string `json:"id"`
+	// Ingestor is the ingestor that runs it (Main only).
+	Ingestor string    `json:"ingestor,omitempty"`
 	Spec     Spec      `json:"spec"`
 	Signal   string    `json:"signal"`
 	State    string    `json:"state"`

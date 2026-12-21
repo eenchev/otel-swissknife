@@ -4,8 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/compare"
+	"github.com/eenchev/otel-swissknife/internal/registry"
 
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
@@ -237,6 +243,8 @@ func TestMainShowsPipelineOfIngestors(t *testing.T) {
 // Main has no destinations: it must not start a replay, a load or a
 // backend compare in its own pipeline (before, a replay sent tens of
 // thousands of requests to nowhere and filled the stats history of Main).
+// Without the command store, Main refuses the runs: it has no
+// destinations of its own.
 func TestMainRefusesLocalRuns(t *testing.T) {
 	sh := newShared(t)
 	ls, err := cluster.NewLiveStore(sh.st, "default")
@@ -263,4 +271,152 @@ func TestMainRefusesLocalRuns(t *testing.T) {
 	if code := getStatus(t, ts.URL+"/api/v1/replays", &list); code != http.StatusOK || len(list.Replays) != 0 {
 		t.Errorf("replay list on Main: %d %+v", code, list)
 	}
+}
+
+// Main starts a load, a replay and a compare on the ingestor that has the
+// destination, shows the runs from the live record and stops a run.
+func TestMainRunsOnIngestor(t *testing.T) {
+	sh := newShared(t)
+	var ingSrv *api.Server
+	ing2 := startWith(t, "async", func(s *api.Server) { ingSrv = s },
+		config.Destination{Name: "sink", Type: config.TypeBlackhole}, config.Destination{Name: "sink2", Type: config.TypeBlackhole})
+	publishIngestor(t, sh, "ing-a", "sink", "sink2")
+	cmds, err := cluster.NewCommands(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &cluster.Runner{
+		C: cmds, Ingestor: "ing-a", Exec: api.NewExecutor(func() *api.Server { return ingSrv }),
+		Poll: 5 * time.Millisecond,
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go r.Run(ctx)
+	ls, err := cluster.NewLiveStore(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	publish := func() {
+		if err := ls.Publish(t.Context(), &cluster.Live{
+			Instance: "ing-a", Boot: "b1", Updated: time.Now().UTC(), Pipeline: ingSrv.PipelineParts(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var mainSrv *api.Server
+	ts := mainAPI(t, sh, func(s *api.Server) {
+		mainSrv = s
+		s.Live = cluster.NewLiveView(ls, time.Millisecond, time.Minute)
+		s.Remote = &cluster.Remote{C: cmds, View: s.Cluster, Poll: 5 * time.Millisecond}
+		s.Replays = &replay.Manager{P: s.P, Caps: s.P.Captures}
+		s.Loads = &loadgen.Manager{P: s.P}
+	})
+	// Main has a capture with 3 spans (the analyzers saved it).
+	if _, err := exportTraces(t, ing2.grpcAddr, sampleTraces()); err != nil {
+		t.Fatal(err)
+	}
+	var recs []*capture.Record
+	eventually(t, "the spans in the tail", func() bool {
+		_, recs, _ = ing2.p.Captures.Items("tail-traces", "", time.Time{}, time.Time{})
+		return len(recs) > 0
+	})
+	slices.Reverse(recs)
+	info, err := mainSrv.P.Captures.Import(capture.Definition{Name: "c", Signal: model.Traces}, recs, capture.Counts{},
+		capture.Imported{Bundled: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := ts.URL + "/api/v1"
+
+	var tpl struct {
+		OTLP string `json:"otlp"`
+	}
+	getJSON(t, ing2.api.URL+"/api/v1/compose/template?signal=traces", &tpl)
+	code, out := postJSON(t, base+"/loads", map[string]any{
+		"signal": "traces", "otlp": tpl.OTLP, "rate": 50, "duration_s": 30, "target": map[string]any{"destination": "sink"},
+	})
+	var load loadgen.Status
+	if code != http.StatusOK || json.Unmarshal(out, &load) != nil || load.Ingestor != "ing-a" || load.ID == "" {
+		t.Fatalf("load %d %s", code, out)
+	}
+	code, out = postJSON(t, base+"/replays", map[string]any{"capture": info.ID, "destination": "sink", "loops": 1})
+	var rep replay.Status
+	if code != http.StatusOK || json.Unmarshal(out, &rep) != nil || rep.Ingestor != "ing-a" {
+		t.Fatalf("replay %d %s", code, out)
+	}
+	if code, out := postJSON(t, base+"/replays", map[string]any{"capture": info.ID, "destination": "sink"}); code != http.StatusBadRequest {
+		t.Errorf("a replay without end: %d %s", code, out)
+	}
+	code, out = postJSON(t, base+"/compare", map[string]any{"capture": info.ID, "destinations": []string{"sink", "sink2"}})
+	var cmp compare.Result
+	if code != http.StatusOK || json.Unmarshal(out, &cmp) != nil || cmp.Ingestor != "ing-a" || cmp.Items != len(recs) {
+		t.Fatalf("compare %d %s", code, out)
+	}
+	// The runs show from the live record; Main stops the load.
+	publish()
+	var loads struct {
+		Loads []loadgen.Status `json:"loads"`
+	}
+	eventually(t, "the load in the list of Main", func() bool {
+		return getStatus(t, base+"/loads", &loads) == http.StatusOK && len(loads.Loads) == 1
+	})
+	if loads.Loads[0].Ingestor != "ing-a" {
+		t.Errorf("loads %+v", loads.Loads)
+	}
+	code, out = postJSON(t, base+"/loads/"+load.ID+"/stop", nil)
+	if code != http.StatusOK || !strings.Contains(string(out), `"ingestor":"ing-a"`) {
+		t.Fatalf("stop %d %s", code, out)
+	}
+	if st, err := ingSrv.Loads.Get(load.ID); err != nil || st.State == loadgen.StateRunning {
+		t.Errorf("the load still runs: %+v %v", st, err)
+	}
+	var audit struct {
+		Records []cluster.AuditRecord `json:"records"`
+	}
+	getStatus(t, base+"/cluster/commands", &audit)
+	kinds := map[string]bool{}
+	for _, a := range audit.Records {
+		kinds[a.Kind] = true
+	}
+	for _, k := range []string{cluster.KindLoadStart, cluster.KindReplayStart, cluster.KindCompare, cluster.KindRunStop} {
+		if !kinds[k] {
+			t.Errorf("no audit record of %s: %+v", k, audit.Records)
+		}
+	}
+	// The imported items do not stay on the ingestor.
+	for _, c := range ingSrv.P.Captures.List(model.Traces) {
+		if c.Name == "Command of Main" {
+			t.Errorf("capture %s kept", c.ID)
+		}
+	}
+}
+
+// publishIngestor publishes a running ingestor with the destinations.
+func publishIngestor(t *testing.T, sh *shared, id string, dests ...string) {
+	t.Helper()
+	d := &cluster.IngestorDetails{}
+	for _, n := range dests {
+		d.Destinations = append(d.Destinations, cluster.Destination{Name: n})
+	}
+	b, err := json.Marshal(cluster.Details{Ingestor: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, err := registry.NewPublisher(sh.st, registry.Status{
+		Tenant: "default", Instance: id, Role: "ingestor", Boot: "boot-1", Started: time.Now().Add(-time.Hour),
+		Live: true, Ready: true, State: registry.StateReady, Details: b,
+	}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pub.Close(context.Background()) })
+	reg, err := registry.NewRegistry(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The publisher writes in the background: wait for the first status.
+	eventually(t, "the status of "+id, func() bool {
+		es, _, err := reg.Load(t.Context(), time.Now())
+		return err == nil && slices.ContainsFunc(es, func(e registry.Entry) bool { return e.Instance == id })
+	})
 }

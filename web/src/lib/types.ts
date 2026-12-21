@@ -446,6 +446,8 @@ export type ReplaySpec = Schemas["replay.Spec"];
 
 export interface ReplayStatus {
   id: string;
+  /** On Main: the ingestor that runs the replay. */
+  ingestor?: string;
   spec: ReplaySpec;
   signal: Signal;
   state: "running" | "done" | "stopped" | "failed";

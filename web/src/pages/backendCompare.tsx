@@ -6,6 +6,7 @@ import { useState } from "preact/hooks";
 import { Help } from "../components/popover";
 import { ErrorBanner, Pill, SignalChecks } from "../components/ui";
 import { api, message } from "../lib/api";
+import { ofIngestor, onMain } from "../lib/features";
 import type { CompareDest, CompareResult } from "../lib/compareTypes";
 import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
@@ -58,6 +59,7 @@ export function CompareResultView({ res }: { res: CompareResult }): JSX.Element 
       <div class="card">
         <div class="head">
           <h2>Differences</h2>
+          {res.ingestor && <span class="hint">via ingestor {res.ingestor}</span>}
         </div>
         {res.differences.length === 0 ? (
           <p class="hint">The destinations gave the same answers.</p>
@@ -120,13 +122,26 @@ function numField(label: string, value: number, set: (n: number) => void): JSX.E
   );
 }
 
-export function BackendCompare({ signal }: { signal: Signal }): JSX.Element {
-  const captures = useCaptures(signal);
-  const [all] = usePoll(() => api<{ destinations: DestStatus[] }>("/destinations"), [], 10000);
-  const names = (all?.destinations ?? [])
+// useDestNames lists the destinations of the signal (on Main: of the
+// selected ingestor).
+function useDestNames(signal: Signal): string[] {
+  const [all] = usePoll(
+    () => api<{ destinations: DestStatus[] }>(ofIngestor("/destinations")),
+    [],
+    10000,
+  );
+  return (all?.destinations ?? [])
     .filter((d) => d.config.signals.includes(signal))
     .map((d) => d.config.name);
-  const [win, setWin] = useState<WindowForm>({ capture: `tail-${signal}`, from: "", to: "" });
+}
+
+export function BackendCompare({ signal }: { signal: Signal }): JSX.Element {
+  const captures = useCaptures(signal);
+  const names = useDestNames(signal);
+  // Main has no live tails: it compares a consolidated capture.
+  const first = onMain() ? "" : `tail-${signal}`;
+  const [win, setWin] = useState<WindowForm>({ capture: first, from: "", to: "" });
+
   const [picked, setPicked] = useState<string[] | null>(null);
   const [limit, setLimit] = useState(1000);
   const [batch, setBatch] = useState(100);
@@ -137,8 +152,9 @@ export function BackendCompare({ signal }: { signal: Signal }): JSX.Element {
   const run = async (): Promise<void> => {
     setBusy(true);
     try {
-      const body = { ...toWindow(win), destinations: chosen, limit, batch_size: batch };
-      setRes(await api<CompareResult>("/compare", { method: "POST", body }));
+      const w = toWindow({ ...win, capture: win.capture || (captures[0]?.id ?? "") });
+      const body = { ...w, destinations: chosen, limit, batch_size: batch };
+      setRes(await api<CompareResult>(ofIngestor("/compare"), { method: "POST", body }));
       setErr("");
     } catch (e) {
       setRes(null);

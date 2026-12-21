@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -221,6 +222,8 @@ type app struct {
 	// ui serves the UI and the API; nil in the headless roles.
 	ui  *http.Server
 	api *api.Server
+	// ready is api once it is complete: the command runner reads it.
+	ready atomic.Pointer[api.Server]
 	// ops is the separate metrics listener; nil when it is off.
 	ops *http.Server
 	// opamp is the OpAMP server; nil when opamp.listen is empty.
@@ -390,6 +393,7 @@ func (a *app) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live 
 	if p := cfg.Telemetry.Metrics.Prometheus; !p.Disabled && p.Listen == "" {
 		a.api.MetricsPath = p.Path
 	}
+	a.ready.Store(a.api)
 	if !cfg.Runtime.Headless() {
 		if err := a.startUI(cfg); err != nil {
 			return err

@@ -6,6 +6,7 @@ import { useState } from "preact/hooks";
 
 import { Check, ErrorBanner, NumberField, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
+import { ofIngestor } from "../lib/features";
 import { fmtBytes, fmtMs, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { LoadStatus } from "../lib/loadTypes";
@@ -94,6 +95,7 @@ function LoadRow({ r, onStop }: { r: LoadStatus; onStop: () => void }): JSX.Elem
       </td>
       <td>
         {r.spec.signal} to {to}
+        {r.ingestor && ` via ingestor ${r.ingestor}`}
         <div class="hint">
           {fmtNum(r.spec.rate)}/s target · {fmtNum(r.rate_actual)}/s actual
         </div>
@@ -138,7 +140,7 @@ export function LoadCard({
     try {
       setErr(null);
       const b = body() as Record<string, unknown>;
-      await api("/loads", { method: "POST", body: { ...b, ...l } });
+      await api(ofIngestor("/loads"), { method: "POST", body: { ...b, ...l } });
       reload();
     } catch (e) {
       setErr(message(e));
