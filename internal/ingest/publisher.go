@@ -89,6 +89,8 @@ type KafkaPublisher struct {
 	timeout  time.Duration
 	max      int
 	payloads Payloads
+	// quit stops the topic check.
+	quit chan struct{}
 }
 
 // batchSlack is the room for the record key, headers and batch header
@@ -120,7 +122,9 @@ func NewKafkaPublisher(cfg config.Ingest, payloads Payloads) (*KafkaPublisher, e
 	if err != nil {
 		return nil, err
 	}
-	p := &KafkaPublisher{c: c, cfg: cfg, timeout: cfg.Timeout.D(), max: maxBytes, payloads: payloads}
+	p := &KafkaPublisher{
+		c: c, cfg: cfg, timeout: cfg.Timeout.D(), max: maxBytes, payloads: payloads, quit: make(chan struct{}),
+	}
 	go p.warnWeakTopics()
 	return p, nil
 }
@@ -261,5 +265,15 @@ func (p *KafkaPublisher) Publish(ctx context.Context, ev *Event) error {
 	return nil
 }
 
-// Close flushes and stops the client.
-func (p *KafkaPublisher) Close() { p.c.Close() }
+// closeWait is the longest wait for the events in flight at Close.
+const closeWait = 5 * time.Second
+
+// Close waits a short time for the events in flight, then stops the
+// client. The receivers stop first, thus no new events arrive.
+func (p *KafkaPublisher) Close() {
+	close(p.quit)
+	ctx, cancel := context.WithTimeout(context.Background(), closeWait)
+	defer cancel()
+	_ = p.c.Flush(ctx) // at the timeout, the waiting clients get a retryable error
+	p.c.Close()
+}

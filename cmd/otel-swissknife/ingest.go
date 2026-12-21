@@ -2,6 +2,7 @@ package main
 
 import (
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -18,6 +19,8 @@ type distributed struct {
 	// with a max_age.
 	stores  []expiring
 	expired time.Time
+	// expiring is true while a retention run is in progress.
+	expiring atomic.Bool
 }
 
 type expiring struct {
@@ -93,23 +96,31 @@ func openPayloadReader(c *config.IngestStore) (ingest.Payloads, error) {
 }
 
 // expireArchive removes old objects of the archive and the payload
-// store, at most once an hour.
+// store, at most once an hour. It runs in the background: a listing of a
+// large bucket must not hold up the tick. One run at a time.
 func (d *distributed) expireArchive(now time.Time) {
-	if len(d.stores) == 0 || now.Sub(d.expired) < time.Hour {
+	if len(d.stores) == 0 || now.Sub(d.expired) < time.Hour || !d.expiring.CompareAndSwap(false, true) {
 		return
 	}
 	d.expired = now
-	for _, st := range d.stores {
-		if st.maxAge <= 0 {
-			continue
+	go func() {
+		defer d.expiring.Store(false)
+		for _, st := range d.stores {
+			expireStore(st, now)
 		}
-		n, err := st.store.Expire(st.maxAge, now)
-		if err != nil {
-			slog.Warn("ingest retention", "store", st.name, "err", err)
-		}
-		if n > 0 {
-			slog.Info("ingest retention", "store", st.name, "removed", n)
-		}
+	}()
+}
+
+func expireStore(st expiring, now time.Time) {
+	if st.maxAge <= 0 {
+		return
+	}
+	n, err := st.store.Expire(st.maxAge, now)
+	if err != nil {
+		slog.Warn("ingest retention", "store", st.name, "err", err)
+	}
+	if n > 0 {
+		slog.Info("ingest retention", "store", st.name, "removed", n)
 	}
 }
 
