@@ -69,13 +69,15 @@ function stub(): void {
     vi.fn((url: string) => {
       const body = url.includes("/cluster/instances")
         ? { total: 2, offset: 0, limit: 500, instances: list, read: now }
-        : {
-            read: now,
-            instances: { main: { up: 1 }, ingestor: { up: 1 }, analyzer: { up: 1, offline: 1 } },
-            partitions: 4,
-            leased_partitions: 4,
-            pending_events: 7,
-          };
+        : url.includes("/map")
+          ? { flows: [], overflow: 0, destinations: [] }
+          : {
+              read: now,
+              instances: { main: { up: 1 }, ingestor: { up: 1 }, analyzer: { up: 1, offline: 1 } },
+              partitions: 4,
+              leased_partitions: 4,
+              pending_events: 7,
+            };
       return Promise.resolve(new Response(JSON.stringify(body)));
     }),
   );
