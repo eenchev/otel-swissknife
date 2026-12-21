@@ -110,6 +110,7 @@ function LiveSwitch(props: { live: boolean; onToggle: () => void }): JSX.Element
     <button
       role="switch"
       aria-checked={live}
+      aria-label="Live refresh"
       class={live ? "live-switch on" : "live-switch off"}
       title={
         live
@@ -198,7 +199,7 @@ function SidebarButton(props: { menu: Pair; fold: Pair; side: boolean }): JSX.El
         }
       }}
     >
-      ☰
+      <span aria-hidden="true">☰</span>
     </button>
   );
 }

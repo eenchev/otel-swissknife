@@ -38,7 +38,12 @@ export function Banner({
   error?: boolean;
   children: ComponentChildren;
 }): JSX.Element {
-  return <div class={error ? "banner error" : "banner"}>{children}</div>;
+  // A screen reader reads an error at once, and a note when it is idle.
+  return (
+    <div class={error ? "banner error" : "banner"} role={error ? "alert" : "status"}>
+      {children}
+    </div>
+  );
 }
 
 // linkify makes the https links of a text clickable.

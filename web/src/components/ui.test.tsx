@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
-import { CloseButton, HeadAction, KV, NumberField, ThemeToggle } from "./ui";
+import { Banner, CloseButton, ErrorBanner, HeadAction, KV, NumberField, ThemeToggle } from "./ui";
 
 describe("ThemeToggle", () => {
   beforeEach(() => {
@@ -81,5 +81,14 @@ describe("NumberField", () => {
     fireEvent.input(input, { target: { value: "30" } });
     fireEvent.input(input, { target: { value: "-1" } });
     expect(got).toEqual([30, 0]);
+  });
+});
+
+describe("Banner", () => {
+  it("is an alert for an error and a status for a note", () => {
+    render(<ErrorBanner text="it failed" />);
+    expect(screen.getByRole("alert").textContent).toBe("it failed");
+    render(<Banner>a note</Banner>);
+    expect(screen.getByRole("status").textContent).toBe("a note");
   });
 });

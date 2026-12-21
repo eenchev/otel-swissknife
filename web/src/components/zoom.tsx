@@ -231,7 +231,7 @@ export function ZoomBar(props: { vp: Viewport; label: string }): JSX.Element {
           vp.zoomBy(1 / STEP);
         }}
       >
-        −
+        <span aria-hidden="true">−</span>
       </button>
       {k > 1 && (
         <span class="zoom-size" aria-live="polite">
@@ -248,7 +248,7 @@ export function ZoomBar(props: { vp: Viewport; label: string }): JSX.Element {
           vp.zoomBy(STEP);
         }}
       >
-        +
+        <span aria-hidden="true">+</span>
       </button>
       <button
         type="button"

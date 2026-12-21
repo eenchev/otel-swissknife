@@ -30,7 +30,7 @@ describe("responsive layout", () => {
   });
   it("shows the open detail on the full screen when there is one column", () => {
     const m = media("(max-width: 1000px)");
-    expect(m).toMatch(/\.split,[^{]*\{[^}]*grid-template-columns: 1fr/);
+    expect(m).toMatch(/\.split,[^{]*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
     expect(m).toMatch(/\.detail\.open \{[^}]*position: fixed;[^}]*inset: 0/);
     expect(m).toMatch(
       /\.detail\.open > \.detail-back \{[^}]*display: flex;[^}]*position: sticky;[^}]*top: 0/,

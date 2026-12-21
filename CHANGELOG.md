@@ -78,6 +78,11 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   pages, role and health filters, a detail with the role details and a
   note when the state can be old) and the partitions (lease holder and
   stream backlog).
+- Accessibility: error banners are read at once by screen readers
+  (`role="alert"`), icon buttons read only their name, the detail-pane
+  handle shows the focus ring, and Send a sample and Test a Collector no
+  longer scroll sideways at 320 px. See
+  [Accessibility](docs/accessibility.md#check-the-ui).
 - **Pipeline on Main**: the Pipeline page of Main shows the receivers,
   transforms, sampling, destinations and backend limits of the selected
   ingestor, read-only (`?instance=` on the GET routes). See
