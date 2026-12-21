@@ -30,6 +30,8 @@ type Sink interface {
 // with its own buffer, counters and sequence numbers.
 type Manager struct {
 	defs *Catalog
+	// persistAll saves the captures without persist: true too.
+	persistAll atomic.Bool
 	// seq numbers the records of this manager.
 	seq atomic.Uint64
 	// origin is the identity of this process, shared by the records it

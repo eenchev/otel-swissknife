@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-const shared = "shared_storage: {type: file, dir: /tmp/osk}\nstorage: {data_dir: /tmp/osk-captures}\n"
+const shared = "shared_storage: {type: file, dir: /tmp/osk}\n"
 
 func TestRoles(t *testing.T) {
 	cases := []struct {
@@ -63,12 +63,19 @@ func TestRoles(t *testing.T) {
 			"partitions",
 		},
 		{
-			"analyzer without capture store", "runtime: {role: analyzer}\nshared_storage: {type: file, dir: d}\n",
-			"never sees the captured items",
+			"main with sqlite", "runtime: {role: main}\n" + shared + "storage: {type: sqlite, data_dir: d}\n",
+			"keeps its captures in shared_storage",
 		},
-		{"main with sqlite", "runtime: {role: main}\nshared_storage: {type: file, dir: d}\n" +
-			"storage: {type: sqlite, data_dir: d}\n", "belongs to one process"},
-		{"ingestor without capture store", "runtime: {role: ingestor}\nshared_storage: {type: file, dir: d}\n", ""},
+		{
+			"analyzer with s3 store", "runtime: {role: analyzer}\n" + shared + "storage: {s3: {bucket: b}}\n",
+			"keeps its captures in shared_storage",
+		},
+		{
+			"ingestor with file type", "runtime: {role: ingestor}\n" + shared + "storage: {type: file}\n",
+			"keeps its captures in shared_storage",
+		},
+		{"analyzer retention", "runtime: {role: analyzer}\n" + shared +
+			"storage: {data_dir: d, raw: {max_age: 1h}, stats: {enabled: false}}\n", ""},
 		{"bad listen", "telemetry: {metrics: {prometheus: {listen: nope}}}\n", "host:port"},
 	}
 	for _, tc := range cases {
@@ -114,8 +121,7 @@ func TestRoleDefaults(t *testing.T) {
 }
 
 func TestSharedStorageRedacted(t *testing.T) {
-	c, err := parse([]byte("runtime: {role: main}\nshared_storage: {type: s3, s3: {bucket: b, secret_key: s}}\n" +
-		"storage: {data_dir: /tmp/c}\n"))
+	c, err := parse([]byte("runtime: {role: main}\nshared_storage: {type: s3, s3: {bucket: b, secret_key: s}}\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,8 +137,7 @@ func TestSharedStorageRedacted(t *testing.T) {
 func TestSharedStorageEncryption(t *testing.T) {
 	key := "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 	c, err := parse([]byte("runtime: {role: main}\nshared_storage: {type: s3, encryption_key: " + key +
-		", previous_encryption_keys: [" + key + "], s3: {bucket: b, sse: aws:kms, sse_kms_key_id: k}}\n" +
-		"storage: {data_dir: /tmp/c}\n"))
+		", previous_encryption_keys: [" + key + "], s3: {bucket: b, sse: aws:kms, sse_kms_key_id: k}}\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

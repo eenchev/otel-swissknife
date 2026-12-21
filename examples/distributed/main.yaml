@@ -30,18 +30,11 @@ captures:
     signal: traces
     persist: true # the analyzers save the items; Main shows them
 
-# The shared capture store: the analyzers write the items, Main only reads
-# them.
+# The captured items are in shared_storage (captures/v1/<tenant>/): the
+# analyzers write them, Main only reads them. No storage section is
+# needed; storage.raw sets how long Main shows them.
 storage:
-  type: s3
-  s3:
-    endpoint: minio:9000
-    bucket: otel-swissknife
-    prefix: captures/
-    access_key: osk-main
-    secret_key: ${S3_SECRET_KEY}
-    path_style: true
-    sse: AES256
+  raw: { max_age: 24h }
 
 ui:
   listen: 0.0.0.0:8080

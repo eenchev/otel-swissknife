@@ -179,16 +179,22 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   partitions (up to `partitions / live analyzers`), and give them back
   when it returns. Before, its partitions stayed without a holder and
   their backlog grew.
-- The `main` and `analyzer` roles refuse a capture store that Main cannot
-  read: `storage.type: sqlite`, or a file store without `data_dir`. Use
-  `type: s3`, or `type: file` with `data_dir` on one host. Before, such a
-  setup started, moved the checkpoints, and Main never showed the items.
-  A `type: file` shared storage or capture store logs a "one host" warning.
+- **Capture store in the shared storage.** In the distributed roles, the
+  captures are in `shared_storage` under `captures/v1/<tenant>/`, and the
+  stats history of each process under `stats/v1/<tenant>/<instance_id>/`,
+  apart from the ingress archive. There is no separate capture store to
+  set, thus Main always reads what the analyzers save. An analyzer saves
+  all its captures (also without `persist: true`) before it moves a
+  checkpoint. `storage.raw` stays the retention of the captured items,
+  apart from `analyzer.retention` of the raw archive. A `type: file`
+  shared storage logs a "one host" warning.
 
 ### Upgrade
 
-- Distributed `main` and `analyzer` configs need `storage` with `type: s3`,
-  or `data_dir` on one host.
+- Distributed configs refuse `storage.type`, `storage.s3`,
+  `storage.sqlite_path` and the `storage` encryption settings: remove
+  them. The captures are now in `shared_storage`; captures of an older
+  separate capture store are not read.
 - The proxy reads the old layout `captures/<id>/manifest.json` and the
   old SQLite schema. SQLite migrates in place at the first start (schema
   version 2). Back up the database first: an older release cannot read

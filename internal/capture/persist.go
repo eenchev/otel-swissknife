@@ -87,6 +87,11 @@ func (m *Manager) SetStore(st storage.Store) {
 	m.persist.store, m.persist.saved, m.persist.base = st, map[string]savedState{}, map[string]base{}
 }
 
+// SetPersistAll saves every capture, also without persist: true: the
+// analyzers of a distributed setup save all results before they move a
+// checkpoint (docs/analyzer.md).
+func (m *Manager) SetPersistAll(on bool) { m.persistAll.Store(on) }
+
 // Store returns the store, or nil.
 func (m *Manager) Store() storage.Store { return m.persist.getStore() }
 
@@ -139,8 +144,9 @@ func stateOf(c storage.Capture) savedState {
 // other partitions (sweep).
 func (m *Manager) Save() error {
 	var list []*Session
+	all := m.persistAll.Load()
 	for _, s := range m.all() {
-		if !s.tail && s.def().Persist {
+		if !s.tail && (all || s.def().Persist) {
 			list = append(list, s)
 		}
 	}

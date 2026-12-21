@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -17,11 +19,15 @@ const historyTick = 10 * time.Second
 
 // startHistory starts the stats history in the store of the captures;
 // nil when storage.stats is off.
-func startHistory(c config.StorageSettings, store storage.Store, p *pipeline.Pipeline) (*history.Engine, error) {
+// In the distributed roles, the history of each instance is in the
+// shared storage: stats/v1/<tenant>/<instance>/.
+func startHistory(
+	c config.StorageSettings, store storage.Store, shared objstore.Store, id storage.Identity, p *pipeline.Pipeline,
+) (*history.Engine, error) {
 	if !c.Stats.On() {
 		return nil, nil //nolint:nilnil // off
 	}
-	h, err := storage.OpenHistory(c.Config, c.DataDir, store)
+	h, err := openHistory(c, store, shared, id)
 	if err != nil {
 		return nil, fmt.Errorf("storage.stats: %w", err)
 	}
@@ -31,6 +37,19 @@ func startHistory(c config.StorageSettings, store storage.Store, p *pipeline.Pip
 	}
 	e.Start(time.Now())
 	return e, nil
+}
+
+func openHistory(
+	c config.StorageSettings, store storage.Store, shared objstore.Store, id storage.Identity,
+) (storage.History, error) {
+	if shared == nil {
+		return storage.OpenHistory(c.Config, c.DataDir, store)
+	}
+	b, err := cluster.StatsBlobs(shared, id.Tenant, id.Ingestor)
+	if err != nil {
+		return nil, err
+	}
+	return storage.SharedHistory(b), nil
 }
 
 // topSources are the top lists of the history: services, names, the

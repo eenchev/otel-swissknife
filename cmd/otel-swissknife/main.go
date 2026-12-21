@@ -21,6 +21,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/api"
 	"github.com/eenchev/otel-swissknife/internal/auth"
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/contract"
@@ -29,6 +30,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/lint"
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
 	"github.com/eenchev/otel-swissknife/internal/otlpgen"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -232,7 +234,9 @@ type app struct {
 
 // startCaptures makes the capture manager with its store, retention,
 // configured captures and stored captures.
-func startCaptures(cfg *config.Config) (*capture.Manager, error) {
+// In the distributed roles, shared is the shared storage: the captures
+// and the stats history are there (docs/roles.md#capture-store).
+func startCaptures(cfg *config.Config, shared objstore.Store) (*capture.Manager, error) {
 	caps := capture.NewManager(cfg.Capture.TailSize, "")
 	sc := cfg.Storage.Config
 	if m := int64(cfg.Storage.Raw.MaxSize); m > 0 {
@@ -244,11 +248,15 @@ func startCaptures(cfg *config.Config) (*capture.Manager, error) {
 	}
 	slog.Info("instance identity", "tenant_id", id.Tenant, "ingestor_id", id.Ingestor, "boot_id", id.Boot)
 	caps.SetIdentity(id)
-	store, err := storage.Open(sc, cfg.Storage.DataDir, id)
-	if err != nil {
-		return nil, fmt.Errorf("storage: %w", err)
+	var store storage.Store
+	if cfg.Runtime.Role != config.RoleIngestor { // an ingestor captures nothing
+		if store, err = openCaptureStore(sc, cfg.Storage.DataDir, id, shared); err != nil {
+			return nil, fmt.Errorf("storage: %w", err)
+		}
 	}
 	caps.SetStore(store)
+	// Durable before the checkpoint: an analyzer saves all its results.
+	caps.SetPersistAll(cfg.Runtime.Role == config.RoleAnalyzer)
 	caps.SetRetention(cfg.Storage.Raw.MaxAge.D(), int64(cfg.Storage.Raw.MaxSize))
 	for _, spec := range cfg.Captures {
 		if _, err := caps.Create(spec); err != nil {
@@ -265,8 +273,40 @@ func startCaptures(cfg *config.Config) (*capture.Manager, error) {
 	return caps, nil
 }
 
+// openCaptureStore opens the capture store: in the shared storage for
+// the distributed roles, else the store of the storage section.
+func openCaptureStore(
+	sc storage.Config, dataDir string, id storage.Identity, shared objstore.Store,
+) (storage.Store, error) {
+	if shared == nil {
+		return storage.Open(sc, dataDir, id)
+	}
+	b, err := cluster.CaptureBlobs(shared, id.Tenant)
+	if err != nil {
+		return nil, err
+	}
+	return storage.OpenShared(b, id, sc.MaxObject), nil
+}
+
+// openShared opens the shared storage of a distributed role; nil in the
+// standalone role.
+func openShared(cfg *config.Config) (objstore.Store, error) {
+	if !cfg.Runtime.Distributed() {
+		return nil, nil //nolint:nilnil // standalone
+	}
+	st, err := openStore(cfg.SharedStorage)
+	if err != nil {
+		return nil, fmt.Errorf("shared_storage: %w", err)
+	}
+	return st, nil
+}
+
 func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live) (*app, error) {
-	caps, err := startCaptures(cfg)
+	shared, err := openShared(cfg)
+	if err != nil {
+		return nil, err
+	}
+	caps, err := startCaptures(cfg, shared)
 	if err != nil {
 		return nil, err
 	}
@@ -279,25 +319,16 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	fwd.SetStats(st)
 	a := &app{caps: caps, fwd: fwd, role: cfg.Runtime.Role}
 	a.pipe = pipeline.New(st, caps, fwd, cfg.Capture.RequestLogSize, 0)
-	if err := a.pipe.SetProcessors(cfg.Processors); err != nil {
-		return nil, err
-	}
-	if err := a.pipe.SetLimits(cfg.Limits); err != nil {
-		return nil, err
-	}
-	if err := a.pipe.SetSampling(cfg.Sampling); err != nil {
-		return nil, err
-	}
-	if err := errors.Join(a.pipe.Clock.SetSettings(cfg.ClockSkew), a.pipe.Dups.SetSettings(cfg.Duplicates)); err != nil {
+	if err := setPipeline(a.pipe, cfg); err != nil {
 		return nil, err
 	}
 	sc := cfg.Storage
 	sc.InstanceStats = cfg.Runtime.Distributed()
-	if a.hist, err = startHistory(sc, caps.Store(), a.pipe); err != nil {
+	if a.hist, err = startHistory(sc, caps.Store(), shared, caps.Identity(), a.pipe); err != nil {
 		return nil, err
 	}
 	a.recv = receiver.New(a.pipe)
-	if err := a.startRole(cfg, caps.Identity()); err != nil {
+	if err := a.startRole(cfg, caps.Identity(), shared); err != nil {
 		return nil, err
 	}
 	if err := a.startReceivers(cfg.Receivers); err != nil {
@@ -314,6 +345,12 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 		slog.Warn("no destinations configured: clients get OK and data is only inspected (implicit black hole)")
 	}
 	return a, nil
+}
+
+// setPipeline applies the processing settings of cfg to p.
+func setPipeline(p *pipeline.Pipeline, cfg *config.Config) error {
+	return errors.Join(p.SetProcessors(cfg.Processors), p.SetLimits(cfg.Limits), p.SetSampling(cfg.Sampling),
+		p.Clock.SetSettings(cfg.ClockSkew), p.Dups.SetSettings(cfg.Duplicates))
 }
 
 // startReceivers starts the receivers of the config.

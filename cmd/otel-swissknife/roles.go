@@ -77,17 +77,13 @@ func openStore(c *config.SharedStorage) (objstore.Store, error) {
 // startRole opens the shared storage of a distributed role. The ingestor
 // gets the archive writer, and its boundary goes on the receivers before
 // they start; the other roles do not receive telemetry.
-func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
+func (a *app) startRole(cfg *config.Config, id storage.Identity, st objstore.Store) error {
 	role := cfg.Runtime.Role
 	if !cfg.Runtime.Distributed() {
 		return nil
 	}
 	if role != config.RoleIngestor {
 		a.recv.SetOff("the " + role + " role does not receive telemetry")
-	}
-	st, err := openStore(cfg.SharedStorage)
-	if err != nil {
-		return fmt.Errorf("shared_storage: %w", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), openTimeout)
 	defer cancel()
@@ -152,10 +148,6 @@ func warnOneHost(cfg *config.Config) {
 	const why = "all processes of the setup must see the same folder (one host or one shared volume)"
 	if cfg.SharedStorage.Type == "file" {
 		slog.Warn("shared_storage: type file: "+why, "dir", cfg.SharedStorage.Dir)
-	}
-	role := cfg.Runtime.Role
-	if (role == config.RoleMain || role == config.RoleAnalyzer) && cfg.Storage.Type == storage.TypeFile {
-		slog.Warn("storage: type file: "+why, "data_dir", cfg.Storage.DataDir)
 	}
 }
 
