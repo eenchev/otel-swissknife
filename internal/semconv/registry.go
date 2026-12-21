@@ -597,6 +597,13 @@ type Info struct {
 	Summary Summary  `json:"summary"`
 }
 
+// Paths returns the paths of the loaded registry (nil: none).
+func (s *Store) Paths() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return slices.Clone(s.paths)
+}
+
 // Info describes the loaded registry.
 func (s *Store) Info() Info {
 	if s == nil {
