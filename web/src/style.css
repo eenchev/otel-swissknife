@@ -202,6 +202,9 @@ header.top .brand {
   header.top .signal-chips {
     order: 3;
     width: 100%;
+    /* Main has one more tab: the row scrolls sideways when it is full. */
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   /* A smaller logo, in line with the name and the row of signals under it.
      The hidden ☰ of a page with no sidebar takes no room here. */

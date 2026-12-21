@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"net/http"
+	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/selftel"
@@ -11,7 +13,7 @@ import (
 // only the groups that are on.
 func (s *Server) metrics(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-	selftel.WritePrometheus(w, s.SelfMetricFamilies())
+	selftel.WritePrometheus(w, s.SelfMetricFamilies()) //nolint:contextcheck // the cluster read has its own timeout
 }
 
 // SelfMetricFamilies are the self-metrics of the groups that are on, for
@@ -22,8 +24,28 @@ func (s *Server) SelfMetricFamilies() []*selftel.Family {
 	all = append(all, selftel.IngestFamilies(s.Writer)...)
 	all = append(all, selftel.AnalyzerFamilies(s.Analyzer)...)
 	all = append(all, selftel.RoleFamily(s.role()))
+	all = append(all, s.clusterFamilies()...)
 	return selftel.Filter(all, s.SelfMetrics.Get())
 }
+
+// clusterFamilies are the cluster gauges of Main, from the view that the
+// API also uses: a scrape reads the shared storage at most once per view
+// interval.
+func (s *Server) clusterFamilies() []*selftel.Family {
+	if s.Cluster == nil || !s.SelfMetrics.Get().Enabled("cluster") {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), clusterReadTimeout)
+	defer cancel()
+	snap, err := s.Cluster.Get(ctx, time.Now())
+	if err != nil {
+		return nil
+	}
+	return selftel.ClusterFamilies(snap, time.Now())
+}
+
+// clusterReadTimeout limits the read of the cluster view for a scrape.
+const clusterReadTimeout = 10 * time.Second
 
 // role is the runtime role of the process.
 func (s *Server) role() string {

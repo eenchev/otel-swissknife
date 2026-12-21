@@ -44,7 +44,7 @@ var Dashboards = []Dashboard{
 	{
 		Path: "distributed/main.json", Role: "main", UID: "otel-swissknife-main",
 		Title:  "OTEL SwissKnife distributed: main",
-		Groups: []string{core, runtime, "captures", "opamp"},
+		Groups: []string{core, runtime, "captures", "cluster", "opamp"},
 	},
 	{
 		Path: "distributed/ingestor.json", Role: "ingestor", UID: "otel-swissknife-ingestor",

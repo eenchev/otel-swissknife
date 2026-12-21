@@ -13,6 +13,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/analyzer"
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/dashgen"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
@@ -84,6 +85,7 @@ func selfMetricNames(t *testing.T) map[string]bool {
 	fams = append(fams, IngestFamilies(&archive.WriterStats{})...)
 	fams = append(fams, AnalyzerFamilies(&analyzer.Stats{})...)
 	fams = append(fams, RoleFamily("standalone"))
+	fams = append(fams, ClusterFamilies(&cluster.Snapshot{}, time.Now())...)
 	for _, f := range append(fams, HistoryFamilies(hist)...) {
 		if f.Hists == nil {
 			names[f.Name] = true

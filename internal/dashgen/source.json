@@ -3795,6 +3795,389 @@
     },
     {
       "type": "row",
+      "id": 94,
+      "title": "cluster: distributed setup (main role)",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 257
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Processes by role and health",
+          "description": "Current boots of each role by health, from the status registry (Cluster page).",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (role, health) (otel_swissknife_cluster_instances{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{role}} {{health}}"
+            }
+          ],
+          "id": 95,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 258
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Oldest heartbeat by role",
+          "description": "Age of the oldest heartbeat of the running processes. Stale after 3 intervals, offline after 10.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (role) (otel_swissknife_cluster_heartbeat_age_seconds{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{role}}"
+            }
+          ],
+          "id": 96,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 258
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Partitions and leases",
+          "description": "Archive partitions, and the partitions with a valid analyzer lease.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max(otel_swissknife_cluster_partitions{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "partitions"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max(otel_swissknife_cluster_leased_partitions{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "leased"
+            }
+          ],
+          "id": 97,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 266
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Pending events",
+          "description": "Archived events that no analyzer checkpointed yet.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max(otel_swissknife_cluster_pending_events{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "events"
+            }
+          ],
+          "id": 98,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 266
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Pending bytes",
+          "description": "Bytes of the pending archive segments.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max(otel_swissknife_cluster_pending_bytes{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "bytes"
+            }
+          ],
+          "id": 99,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 266
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Oldest pending event",
+          "description": "Age of the oldest event that waits for an analyzer.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max(otel_swissknife_cluster_oldest_pending_seconds{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "age"
+            }
+          ],
+          "id": 100,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 274
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Analyzers behind the catalog",
+          "description": "Running analyzers that did not apply the last capture catalog of Main yet.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max(otel_swissknife_cluster_analyzers_behind_catalog{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "analyzers"
+            }
+          ],
+          "id": 101,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 274
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Read errors",
+          "description": "Errors of the last read of the registry and the archive by Main.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max(otel_swissknife_cluster_read_errors{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "errors"
+            }
+          ],
+          "id": 102,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 274
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
       "id": 68,
       "title": "opamp: OpAMP agents (needs opamp.listen)",
       "collapsed": true,
@@ -3802,7 +4185,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 257
+        "y": 282
       },
       "panels": [
         {
@@ -3847,7 +4230,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 258
+            "y": 283
           }
         },
         {
@@ -3892,7 +4275,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 258
+            "y": 283
           }
         }
       ]
