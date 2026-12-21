@@ -18,7 +18,17 @@ type runner[Sp, St any] interface {
 }
 
 // runDocs are the summaries of the routes of one runner.
-type runDocs struct{ list, start, get, stop, off string }
+type runDocs struct {
+	list, start, get, stop, off string
+	// main tells whether the process is Main: it has no destinations,
+	// thus it does not start a run in its own pipeline.
+	main func() bool
+}
+
+// errRunOnMain refuses the runs that need the destinations of an
+// ingestor on Main.
+var errRunOnMain = badRequest(errors.New("main has no destinations: " +
+	"replay, load generation and backend compare run on an ingestor, which this version cannot do from Main yet"))
 
 // runRoutes adds list, start, get and stop under base. get returns nil
 // when the runner is off; list wraps the statuses in the list answer.
@@ -42,6 +52,9 @@ func runRoutes[Sp, St, L any](h route, base string, d runDocs, get func() runner
 		r, err := m()
 		if err != nil {
 			return zero, err
+		}
+		if d.main != nil && d.main() {
+			return zero, errRunOnMain
 		}
 		var spec Sp
 		if err := decode(req, &spec); err != nil {
@@ -84,7 +97,7 @@ func runRoutes[Sp, St, L any](h route, base string, d runDocs, get func() runner
 func (s *Server) loadRoutes(h route) {
 	runRoutes(h, "/api/v1/loads", runDocs{
 		"List the load-generator runs", "Start a load-generator run", "Get a load-generator run",
-		"Stop a load-generator run", "the load generator is not enabled",
+		"Stop a load-generator run", "the load generator is not enabled", s.isMain,
 	}, func() runner[loadgen.Spec, loadgen.Status] {
 		if s.Loads == nil {
 			return nil
@@ -96,6 +109,7 @@ func (s *Server) loadRoutes(h route) {
 func (s *Server) replayRoutes(h route) {
 	runRoutes(h, "/api/v1/replays", runDocs{
 		"List the replays", "Start a replay of a capture", "Get a replay", "Stop a replay", "replay is not enabled",
+		s.isMain,
 	}, func() runner[replay.Spec, replay.Status] {
 		if s.Replays == nil {
 			return nil
@@ -103,3 +117,6 @@ func (s *Server) replayRoutes(h route) {
 		return s.Replays
 	}, func(l []replay.Status) replaysAnswer { return replaysAnswer{Replays: l} })
 }
+
+// isMain tells whether the process is Main of a distributed setup.
+func (s *Server) isMain() bool { return s.Live != nil }
