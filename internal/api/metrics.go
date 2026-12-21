@@ -20,6 +20,7 @@ func (s *Server) SelfMetricFamilies() []*selftel.Family {
 	all := append(selftel.Collect(s.P, s.Version, s.Revision), selftel.OpAMPFamilies(s.OpAMP)...)
 	all = append(all, selftel.HistoryFamilies(s.History)...)
 	all = append(all, selftel.IngestFamilies(s.Writer)...)
+	all = append(all, selftel.AnalyzerFamilies(s.Analyzer)...)
 	all = append(all, selftel.RoleFamily(s.role()))
 	return selftel.Filter(all, s.SelfMetrics.Get())
 }

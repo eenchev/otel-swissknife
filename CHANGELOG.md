@@ -55,8 +55,19 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   metrics group and dashboard row show the counters, and the receivers
   count the rejected reason `ingest`. See
   [distributed ingestion](docs/ingest.md).
-- The analyzer processing of the archive, the status registry and the
-  distributed Main UI come in the next versions.
+- **Analyzer processing**: the `analyzer` role takes the leases of the
+  archive partitions, reads the committed segments, inspects and
+  captures each event, saves the captures and then moves the
+  checkpoints (at least once, with a dedup window). It also compacts
+  the processed segments and removes them after `retention.max_age`.
+  The `analyzer` section sets the leases, batches, parallel reads,
+  checkpoint interval, compaction and retention; `max_partitions` shares
+  the partitions between analyzers. New `analyzer` metrics group and
+  dashboard row. See [analyzer processing](docs/analyzer.md).
+- Fix: the archive retention now also removes the compacted segments of
+  a stream that has no original segments left.
+- The status registry and the distributed Main UI come in the next
+  versions.
 - Chart: the `role` value installs one role for each release. The
   `ingestor` and `analyzer` roles get the metrics port (9464) for the
   probes and the ServiceMonitor, and no UI port.

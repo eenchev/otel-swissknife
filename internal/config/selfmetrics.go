@@ -44,6 +44,8 @@ var MetricGroups = []MetricGroup{
 	{"arrow", true, false, "OTel Arrow bytes, batches and receiver streams."},
 	{"ingest", true, false, "Ingestor role: accepted and failed events by source protocol, durable write " +
 		"waits, archive segments, retries, backpressure and source offset commits."},
+	{"analyzer", true, false, "Analyzer role: handled, duplicate and bad events, processed, compacted and " +
+		"expired segments, leases, lost leases, failed steps and processing lag."},
 	{"opamp", true, false, "OpAMP agents and messages."},
 }
 

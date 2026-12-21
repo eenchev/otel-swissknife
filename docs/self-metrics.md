@@ -22,6 +22,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 | `pipeline_map` | On | Services that sent items in the last minute |
 | `arrow` | On | OTel Arrow bytes, batches and receiver streams |
 | `ingest` | On | Ingestor role only: accepted and failed events by source protocol, the commit wait, archive segments, retries, backpressure and source offset commits (see [distributed ingestion](ingest.md)) |
+| `analyzer` | On | Analyzer role only: handled, duplicate and bad events, processed, compacted and expired segments, leases, lost leases, failed steps and the processing lag (see [analyzer processing](analyzer.md)) |
 | `opamp` | On | OpAMP agents and messages |
 
 A group shows only the metrics of the features that you use. For example, the `sampling` group has no series if there is no `sampling` section.

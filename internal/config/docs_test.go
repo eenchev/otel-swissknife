@@ -20,7 +20,7 @@ var proxyKeys = map[string]bool{
 	"receivers": true, "ui": true, "config": true, "response_mode": true, "destinations": true,
 	"processors": true, "capture": true, "captures": true, "telemetry": true,
 	"self_metrics": true, "limits": true, "sampling": true, "clock_skew": true, "duplicates": true, "opamp": true, "ingest": true,
-	"runtime": true, "shared_storage": true,
+	"runtime": true, "shared_storage": true, "analyzer": true,
 }
 
 // TestDocsExamplesLoad loads each YAML example in docs/ that is a proxy

@@ -337,7 +337,7 @@ func (a *app) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live 
 		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
 		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp,
 		File: file, ReloadEndpoint: cfg.File.Reload, SelfMetrics: selftel.NewGroups(cfg.SelfMetrics),
-		Telemetry: live, History: a.hist, Writer: a.dist.writerStats(),
+		Telemetry: live, History: a.hist, Writer: a.dist.writerStats(), Analyzer: a.dist.analyzerStats(),
 	}
 	if p := cfg.Telemetry.Metrics.Prometheus; !p.Disabled && p.Listen == "" {
 		a.api.MetricsPath = p.Path
@@ -490,9 +490,10 @@ func (a *app) shutdown() {
 		_ = a.opamp.Stop(ctx)
 	}
 	// The receivers wait for their requests, thus for the writes of the
-	// ingestor; then the writer commits what is left.
+	// ingestor; then the writer commits what is left. The analyzer stops
+	// before the pipeline.
 	a.recv.Close(ctx)
-	a.dist.closeWriter(ctx)
+	a.dist.closeRole(ctx)
 	a.pipe.Close()
 	a.fwd.Close()
 	a.save()

@@ -3407,6 +3407,290 @@
     },
     {
       "type": "row",
+      "title": "analyzer: archive processing (analyzer role)",
+      "collapsed": true,
+      "id": 90,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 230
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Events",
+          "description": "Events that the analyzers inspected and captured, and the duplicates and bad events that they skipped. See docs/analyzer.md.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(rate(otel_swissknife_analyzer_events_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "handled"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(rate(otel_swissknife_analyzer_duplicate_events_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "duplicates"
+            },
+            {
+              "refId": "C",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(rate(otel_swissknife_analyzer_bad_events_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "bad"
+            }
+          ],
+          "id": 85,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 231
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Processing lag",
+          "description": "Age of the oldest event in the last processing step of each analyzer. It grows when the analyzers are slower than the ingestors.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (instance) (otel_swissknife_analyzer_lag_seconds{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "id": 86,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 231
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Leases",
+          "description": "Partition leases that each analyzer holds, and the leases that expired or another analyzer took.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (instance) (otel_swissknife_analyzer_leases{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{instance}}"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(increase(otel_swissknife_analyzer_leases_lost_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "lost"
+            }
+          ],
+          "id": 87,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 231
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Segments",
+          "description": "Archive segments processed, merged by the compaction and removed by the retention.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(rate(otel_swissknife_analyzer_segments_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "processed"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(rate(otel_swissknife_analyzer_compacted_segments_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "compacted"
+            },
+            {
+              "refId": "C",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(rate(otel_swissknife_analyzer_expired_segments_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "expired"
+            }
+          ],
+          "id": 88,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 239
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Failed steps",
+          "description": "Analyzer steps that failed (storage errors, failed saves). The analyzer tries them again.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(rate(otel_swissknife_analyzer_errors_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "errors"
+            }
+          ],
+          "id": 89,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 239
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
       "id": 68,
       "title": "opamp: OpAMP agents (needs opamp.listen)",
       "collapsed": true,
@@ -3414,7 +3698,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 230
+        "y": 248
       },
       "panels": [
         {
@@ -3459,7 +3743,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 231
+            "y": 249
           }
         },
         {
@@ -3504,7 +3788,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 231
+            "y": 249
           }
         }
       ]

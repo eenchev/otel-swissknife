@@ -93,7 +93,7 @@ Set the lease TTL much longer than the slowest store call that you expect (for e
 
 | Function | Result |
 |---|---|
-| `Streams(p)` | The streams of partition `p` that have committed segments. |
+| `Streams(p)` | The streams of partition `p` that have committed or compacted segments. |
 | `Committed(p, s, after, limit)` | The manifests of stream `s` after sequence number `after`. It lists from `after` only. It does not read the older history. |
 | `Read(m)` | The events of a segment. It checks the size, the sha256 and the event count against the manifest (`ErrCorrupt`). |
 | `Resolve(ev)` | Reads the canonical payload of an event that has a reference, from the payloads of its ingestor, and checks its sha256. |

@@ -16,6 +16,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/eenchev/otel-swissknife/internal/analyzer"
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/compose"
@@ -57,6 +58,8 @@ type Server struct {
 	// Writer are the counters of the archive writer of an ingestor; nil
 	// in the other roles.
 	Writer *archive.WriterStats
+	// Analyzer are the counters of an analyzer; nil in the other roles.
+	Analyzer *analyzer.Stats
 	// SelfMetrics are the self-metric groups that are on; nil has the defaults.
 	SelfMetrics *selftel.Groups
 	// Telemetry has the log level and the own OTLP export settings that

@@ -1,5 +1,7 @@
 # Distributed setup: an analyzer (docs/roles.md). It reads the ingress
-# archive in the shared storage. It has no receivers, no destinations, no
+# archive in the shared storage (docs/analyzer.md): it takes the leases of
+# free partitions, captures and inspects each event, saves the captures,
+# then moves the checkpoints. It has no receivers, no destinations, no
 # UI and no API: only the metrics listener (/metrics, /livez, /readyz).
 #
 # To start:
@@ -22,9 +24,23 @@ shared_storage:
     path_style: true
     sse: AES256
 
+analyzer:
+  lease_ttl: 30s
+  checkpoint_interval: 5s
+  # With two analyzers and 8 partitions, each takes 4.
+  max_partitions: 4
+  retention: { max_age: 24h }
+
+# The captures are saved before each checkpoint move: keep them in a
+# durable store.
+storage:
+  type: file
+  data_dir: /var/lib/otel-swissknife
+
 captures:
   - name: errors
     signal: traces
+    persist: true
 
 telemetry:
   metrics:
