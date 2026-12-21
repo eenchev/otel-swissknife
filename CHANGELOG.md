@@ -11,6 +11,10 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Bad events on Main**: each analyzer publishes its last 10 bad
+  (skipped) events with the event id, the source ingestor and the error,
+  never the payload. The analyzer detail on the Cluster page lists them
+  ([docs/cluster.md](docs/cluster.md)).
 - **Commands from Main**: on Main, **Test** and **Batches** of a
   destination run on one ingestor (`?instance=`, or an ingestor that has
   the destination), as **Send a sample** does. Each command has a kind

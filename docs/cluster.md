@@ -23,7 +23,7 @@ shared_storage:
 | `self_metrics` | The self-metrics groups that are on. |
 | `details.ingestor` | The receivers that are on (kind, address, TLS), the accepted and failed events of each source protocol, each destination (name, health, primary, sent and failed requests, queue depth) and the archive writes. |
 | `details.main` | The revision of the capture catalog that Main wrote last, and the count of captures. |
-| `details.analyzer` | The leases that it holds (partition, epoch, expiry), the handled, duplicate and bad events, the segments, errors, lost leases, compacted and expired segments, the processing lag, and the revision of the capture catalog that it applied (with the last sync error). |
+| `details.analyzer` | The leases that it holds (partition, epoch, expiry), the handled, duplicate and bad events, the last 10 bad events (`recent_bad`: event id, source ingestor, signal, protocol, times and the error, at most 200 characters, never the payload), the segments, errors, lost leases, compacted and expired segments, the processing lag, and the revision of the capture catalog that it applied (with the last sync error). |
 
 A snapshot never has credentials, tokens, headers, endpoint URLs, configuration values or telemetry payloads. The registry also removes, as a second protection, each field whose name looks like a secret.
 

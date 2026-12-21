@@ -220,6 +220,9 @@ func TestBadEvent(t *testing.T) {
 	if a.Stats.Failed.Load() != 1 || h.count() != 4 {
 		t.Errorf("failed %d, handled %d", a.Stats.Failed.Load(), h.count())
 	}
+	if b := a.BadEvents(); len(b) != 1 || b[0].ID != ids[2] || b[0].Error == "" {
+		t.Errorf("bad events %+v", b)
+	}
 	if got := f.checkpointed(t); got != 4 {
 		t.Errorf("checkpoint counts %d, want 4: the bad event is skipped", got)
 	}

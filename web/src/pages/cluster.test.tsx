@@ -70,6 +70,17 @@ const analyzer: Instance = {
       captures: 3,
       definitions_revision: 4,
       definitions_error: "capture x: bad",
+      recent_bad: [
+        {
+          event_id: "ev-9",
+          ingestor_id: "ing-a",
+          signal: "traces",
+          protocol: "otlp_http",
+          received: now,
+          skipped: now,
+          error: "decode: proto: bad wire type",
+        },
+      ],
     },
   },
 };
@@ -141,6 +152,7 @@ describe("Cluster", () => {
     expect(screen.getByText("partition 0")).toBeTruthy();
     expect(screen.getByText("3 · catalog revision 4")).toBeTruthy();
     expect(screen.getByText("Capture catalog: capture x: bad")).toBeTruthy();
+    expect(screen.getByText(/from ing-a · ev-9: decode: proto: bad wire type/)).toBeTruthy();
     expect(screen.getByText("1–50 of 120")).toBeTruthy();
     fireEvent.click(screen.getByText("Next"));
     await vi.waitFor(() => {

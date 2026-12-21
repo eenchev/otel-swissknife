@@ -83,6 +83,25 @@ function MainPart({ d }: { d: MainDetails }): JSX.Element {
   );
 }
 
+// BadEvents lists the last events that the analyzer skipped.
+function BadEvents({ d }: { d: AnalyzerDetails }): JSX.Element | null {
+  const bad = d.recent_bad ?? [];
+  if (bad.length === 0) return null;
+  return (
+    <>
+      <div class="section-title">Last bad events ({bad.length})</div>
+      <div class="kv">
+        {bad.map((b) => [
+          <span key={b.event_id}>{fmtTime(b.skipped)}</span>,
+          <span key={b.event_id + "="}>
+            {b.signal} · {b.protocol} · from {b.ingestor_id} · {b.event_id}: {b.error}
+          </span>,
+        ])}
+      </div>
+    </>
+  );
+}
+
 function AnalyzerPart({ d }: { d: AnalyzerDetails }): JSX.Element {
   const leases = d.leases ?? [];
   return (
@@ -111,6 +130,7 @@ function AnalyzerPart({ d }: { d: AnalyzerDetails }): JSX.Element {
         </span>
       </div>
       {d.definitions_error && <ErrorBanner text={`Capture catalog: ${d.definitions_error}`} />}
+      <BadEvents d={d} />
       <div class="section-title">Leases ({leases.length})</div>
       {leases.length === 0 ? (
         <div class="hint">No leases.</div>
