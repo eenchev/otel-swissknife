@@ -19,8 +19,11 @@ import (
 // shared storage that changes only what Main shows. The ingestors and the
 // analyzers keep their counters, their history and their self-metrics.
 
-// The detectors that a findings reset can name.
-var ResetDetectors = []string{"checks", "pii", "duplicates", "clockskew", "cardinality"}
+// detCardinality is the detector without a signal.
+const detCardinality = "cardinality"
+
+// ResetDetectors are the detectors that a findings reset can name.
+var ResetDetectors = []string{"checks", "pii", "duplicates", "clockskew", detCardinality}
 
 // resetsMaxBytes is the largest reset record.
 const resetsMaxBytes = 4 << 20
@@ -152,7 +155,7 @@ func (v *LiveView) ResetFindings(ctx context.Context, detector string, sig model
 		return fmt.Errorf("no detector %q", detector)
 	}
 	keys := []string{detector + "/"}
-	if detector != "cardinality" {
+	if detector != detCardinality {
 		keys = keys[:0]
 		for _, s := range model.AllSignals {
 			if sig == "" || s == sig {
@@ -217,7 +220,7 @@ func (v *LiveView) forgetResets() {
 // reset that Main cannot take off.
 func (r StatsReset) adjust(l *Live, d *stats.Detail) bool {
 	if b, found := r.Baselines[l.Instance+"/"+l.Boot]; found {
-		d.Summary = d.Summary.Minus(b)
+		d.Summary = d.Minus(b)
 		return true
 	}
 	// A boot that started after the reset counted only after it.
@@ -228,9 +231,9 @@ func (r StatsReset) adjust(l *Live, d *stats.Detail) bool {
 // when there is none. For all signals ("") it is the newest reset of a
 // signal.
 func (r Resets) findingsEpoch(detector string, sig model.Signal) (Epoch, bool) {
-	if detector == "cardinality" || sig != "" {
+	if detector == detCardinality || sig != "" {
 		k := detector + "/"
-		if detector != "cardinality" {
+		if detector != detCardinality {
 			k += string(sig)
 		}
 		e, ok := r.Findings[k]
@@ -252,6 +255,15 @@ func (r Resets) resetAt(detector string, sig model.Signal) *time.Time {
 		return &e.Time
 	}
 	return nil
+}
+
+// shown keeps the rows of sig ("" is all signals) that the findings reset
+// of detector does not hide, with the time of the reset.
+func shown[R any](list []R, sig model.Signal, res Resets, detector string,
+	of func(*R) (model.Signal, time.Time),
+) ([]R, *time.Time) {
+	list = keep(list, sig, func(r *R) model.Signal { s, _ := of(r); return s })
+	return since(list, res, detector, of), res.resetAt(detector, sig)
 }
 
 // since keeps the rows last seen at or after the epoch of their signal.

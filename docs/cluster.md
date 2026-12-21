@@ -215,7 +215,7 @@ Main receives no telemetry. Its signal pages (the rate strip, **Requests** and *
 2. Main reads the records (at most each 5 seconds) and adds them up: `GET /api/v1/stats/{signal}`, `GET /api/v1/stats/{signal}/attributes`, `GET /api/v1/requests/{signal}` and the signals of `GET /api/v1/stats/overview`. The counters, the rates and the top lists add up. A merged percentile is the largest percentile of the ingestors (an upper bound).
 3. Main leaves out a record that is older than 3 times `status_interval`. An ingestor removes its record when it stops. Main removes the records that are older than 24 hours, for example of a process that stopped without a clean shutdown.
 
-Each request on Main shows its ingestor, and has an id that is unique over the ingestors. On Main, `POST /api/v1/stats/{signal}/reset` and `DELETE /api/v1/requests/{signal}` return 400: reset the stats on the ingestors (a restart).
+Each request on Main shows its ingestor, and has an id that is unique over the ingestors. On Main, `POST /api/v1/stats/{signal}/reset` is a logical reset (see [Reset on Main](#reset-on-main)). `DELETE /api/v1/requests/{signal}` returns 400.
 
 ## Findings on Main
 
@@ -225,7 +225,20 @@ The detectors of Main (**Insights**: clock skew, duplicates, checks, PII, the ca
 2. Each ingestor adds its pipeline map to its live record: its flows and its destinations, by name only (no endpoints, no headers).
 3. Main adds them up (`GET /api/v1/checks`, `/pii`, `/duplicates`, `/clockskew`, `/cardinality`, `/cardinality/metric` and `/map`). Two analyzers can see the same metric series: a merged series or distinct-value count is the largest count of one analyzer (a lower bound). The data points and the item counts add up.
 
-On Main, the `DELETE` routes of the findings return 400. The `PUT` routes of the detector settings publish to the analyzers (see [Settings of the analyzers](#settings-of-the-analyzers)); Main shows the settings of the first analyzer.
+On Main, the `DELETE` routes of the findings are a logical clear (see [Reset on Main](#reset-on-main)). The `PUT` routes of the detector settings publish to the analyzers (see [Settings of the analyzers](#settings-of-the-analyzers)); Main shows the settings of the first analyzer.
+
+## Reset on Main
+
+Main receives nothing and keeps no counters. Thus a reset on Main is logical: it changes only what Main shows. The ingestors and the analyzers keep their counters, their findings, the stats history and their self-metrics. Main keeps the resets in `resets/v1/<tenant>/resets.json` (a write with a version check), with the actor and the time of each reset. Only `shared_storage.settings_editors` and `traffic_editors` can reset.
+
+| Category | Reset on Main |
+|---|---|
+| Counters (requests, items, bytes, error items, refused requests, by transport and by reason) | `POST /api/v1/stats/{signal}/reset` keeps a baseline: the counters of each ingestor boot at the reset. Main shows the counters minus the baseline. A boot that started after the reset counts in full. |
+| Rates | Rates come from the adjusted counters, thus they do not change. |
+| Top lists, attribute catalog, last seen, history window values (history, events, p95 latency, span duration percentiles, destination failures) | Not reset. The detail tells it in `reset.not_reset`. The live records have percentiles of the history window, not cumulative buckets: a bucket baseline is not possible. |
+| Findings (checks, PII, duplicates, clock skew, cardinality) | `DELETE` of the detector starts a new epoch for the signal (all signals without `?signal=`). Main hides the rows last seen before the epoch and sets `reset_at`. A row seen again shows again with its full count. |
+
+A clear of the findings does not mean that an issue is resolved: it only hides the old rows on Main. The detail of a signal after a reset has `reset` with the time, the actor and `approximate`. `approximate` is true when an ingestor boot has counts from before the reset that Main cannot take off: the boot had no live record at the reset (for example, it was offline). If Main cannot read the reset record and has no earlier copy, the stats routes return an error: Main never shows the counters as if no reset happened.
 
 ## Pipeline on Main
 
