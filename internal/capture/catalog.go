@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 )
 
 // Catalog keeps capture definitions, in the order they were made. It
@@ -65,7 +66,22 @@ func (c *Catalog) Update(id string, d Definition) (Definition, error) {
 	if !ok {
 		return Definition{}, ErrNotFound
 	}
-	d.Version = old.Version + 1
+	d.Version, d.Cleared = old.Version+1, old.Cleared
+	c.defs[id] = d
+	return d.Clone(), nil
+}
+
+// Clear records in the definition that the items captured before now are
+// gone: a new version of the definition.
+func (c *Catalog) Clear(id string, now time.Time) (Definition, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	d, ok := c.defs[id]
+	if !ok {
+		return Definition{}, ErrNotFound
+	}
+	d.Version++
+	d.Cleared = now.UTC().Round(0) // equal to its JSON copy
 	c.defs[id] = d
 	return d.Clone(), nil
 }

@@ -1,0 +1,76 @@
+package capture
+
+import (
+	"cmp"
+	"log/slog"
+	"slices"
+
+	"github.com/eenchev/otel-swissknife/internal/storage"
+)
+
+// Refresh loads the stored partitions of the captures that m has, for
+// Main: the analyzers write the items, Main shows all of them. Each
+// refresh replaces the items in one step, so a reader never sees half of
+// them. A stored capture that the catalog does not have stays out, and an
+// imported capture keeps the items of its bundle.
+func (m *Manager) Refresh() error {
+	st := m.Store()
+	if st == nil {
+		return nil
+	}
+	m.refreshing.Lock()
+	defer m.refreshing.Unlock()
+	caps, err := st.Load()
+	if err != nil && len(caps) == 0 {
+		return err
+	}
+	if err != nil {
+		slog.Warn("skipping unreadable stored captures", "err", err)
+	}
+	stored := map[string][]storage.Capture{}
+	for _, parts := range byCapture(caps) {
+		stored[parts[0].ID] = parts
+	}
+	for _, d := range m.Definitions() {
+		s, serr := m.Session(d.ID)
+		if serr != nil || s.Info().Imported != nil {
+			continue
+		}
+		if mg, ok := merge(stored[d.ID]); ok {
+			m.refresh(s, mg)
+		} else if err == nil {
+			s.clear() // the store has nothing more, for example after the retention
+		}
+	}
+	return nil
+}
+
+// refresh gives s the records of all partitions. Each analyzer counts its
+// records on its own, so two records can have the same seq. A new record
+// gets a seq of Main: its capture time in microseconds, or the next number
+// when that is taken or in the past. Thus the numbers go up in the order
+// in which Main got the records, a record keeps its number, and most
+// numbers are the same after a restart of Main.
+func (m *Manager) refresh(s *Session, mg merged) {
+	have := map[storedKey]*Record{}
+	for _, r := range s.records() {
+		have[r.key()] = r
+	}
+	recs, _ := m.collect(s, mg, have)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	recs = recs[:min(len(recs), len(s.ring))] // the newest
+	for _, r := range slices.Backward(recs) {
+		if r.stored == 0 {
+			s.viewSeq = max(s.viewSeq+1, uint64(max(r.Captured.UnixMicro(), 1)))
+			r.stored, r.Seq = r.Seq, s.viewSeq
+		}
+	}
+	slices.SortFunc(recs, func(a, b *Record) int { return cmp.Compare(b.Seq, a.Seq) })
+	if at := s.def().Cleared; !at.IsZero() { // a clear during the load
+		recs = slices.DeleteFunc(recs, func(r *Record) bool { return r.Captured.Before(at) })
+	}
+	s.clearLocked()
+	sv := mg.saved
+	s.restoreLocked(recs, Counts{Created: sv.Created, Matched: sv.Matched, Stored: sv.Stored, Skipped: sv.Skipped}, nil)
+}

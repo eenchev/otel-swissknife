@@ -66,7 +66,9 @@ func (a *app) adoptCatalog(ctx context.Context) error {
 	}
 	defs := a.caps.Definitions()
 	for _, d := range cat.Definitions {
-		if !slices.ContainsFunc(defs, func(o capture.Definition) bool { return o.ID == d.ID }) {
+		if i := slices.IndexFunc(defs, func(o capture.Definition) bool { return o.ID == d.ID }); i >= 0 {
+			defs[i].Cleared = d.Cleared // not in the config
+		} else {
 			defs = append(defs, d)
 		}
 	}

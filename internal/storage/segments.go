@@ -481,9 +481,24 @@ func (s *Segments) ReadPartition(id string, p Part, from, to time.Time) (Capture
 	return s.read(pkey{id: id, p: p}, from, to)
 }
 
+// readTries is how often a read of the partition of another writer starts
+// again when a segment is gone: the writer replaced its manifest and
+// deleted the segment after this process read the old manifest.
+const readTries = 3
+
 func (s *Segments) read(k pkey, from, to time.Time) (Capture, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	for try := 1; ; try++ {
+		c, err := s.readOnce(k, from, to)
+		if k.p == s.w.Part || try == readTries || !errors.Is(err, errNoBlob) {
+			return c, err
+		}
+	}
+}
+
+// readOnce reads a partition; the caller holds s.mu.
+func (s *Segments) readOnce(k pkey, from, to time.Time) (Capture, error) {
 	if k.p != s.w.Part {
 		// Another writer changes its manifest: read it again.
 		delete(s.known, k)

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -39,6 +40,8 @@ type Manager struct {
 	origin *storage.Identity
 	// persist saves and loads the captures with persist: true.
 	persist persister
+	// refreshing makes one Refresh at a time.
+	refreshing sync.Mutex
 
 	mu       sync.RWMutex
 	sessions map[string]*Session
@@ -220,14 +223,26 @@ func (m *Manager) SetPaused(id string, paused bool) error {
 	return ErrNotFound
 }
 
-// Clear empties a capture's buffer.
+// Clear removes the items of a capture, also those in the store: its
+// definition gets the time (Definition.Cleared), and no instance loads
+// older items. A live tail has only its buffer.
 func (m *Manager) Clear(id string) error {
-	s, err := m.Session(id)
-	if err != nil {
-		return err
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if d, err := m.defs.Clear(id, time.Now()); err == nil {
+		if _, err := m.run(d); err != nil {
+			return err
+		}
+		m.sessions[id].clear()
+		return nil
 	}
-	s.clear()
-	return nil
+	for _, t := range m.tails {
+		if t.def().ID == id {
+			t.clear()
+			return nil
+		}
+	}
+	return ErrNotFound
 }
 
 // List returns all captures (optionally of one signal), live tails first.
@@ -262,23 +277,19 @@ func (m *Manager) all() []*Session {
 // FindTrace returns the items of one trace from every capture and live
 // tail, all signals, each item once, oldest first.
 func (m *Manager) FindTrace(traceID string, limit int) []*Record {
-	// A record is unique by its origin and seq: records loaded from the
-	// partitions of other processes can have the same seq.
-	type key struct {
-		origin *storage.Identity
-		seq    uint64
-	}
-	seen := map[key]bool{}
+	seen := map[storedKey]bool{}
 	out := []*Record{}
 	for _, s := range m.all() {
 		for _, r := range s.Find(Query{TraceID: traceID, Limit: limit}).Items {
-			if k := (key{r.origin, r.Seq}); !seen[k] && len(out) < limit {
+			if k := r.key(); !seen[k] && len(out) < limit {
 				seen[k] = true
 				out = append(out, r)
 			}
 		}
 	}
-	slices.SortFunc(out, func(a, b *Record) int { return cmp.Compare(a.Seq, b.Seq) })
+	slices.SortFunc(out, func(a, b *Record) int {
+		return cmp.Or(a.Captured.Compare(b.Captured), cmp.Compare(a.Seq, b.Seq))
+	})
 	return out
 }
 
