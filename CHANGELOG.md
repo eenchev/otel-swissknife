@@ -88,6 +88,18 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   [capture definitions](docs/cluster.md#capture-definitions).
 - Fix: a capture store read the manifest of another writer only once, so
   a reader did not see the later saves of that writer.
+- **Dashboards by setup**: `dashboards/standalone/` (the standalone
+  dashboard), `dashboards/distributed/` (one dashboard for each of the
+  `main`, `ingestor` and `analyzer` roles, with only the rows of the
+  groups of the role, and the job and instance variables of the role)
+  and `dashboards/mcp/`. `make dashboards` makes them from
+  `internal/dashgen/source.json`. Grafana provisioning loads each folder
+  as a Grafana folder.
+- New self-metric group `checks`:
+  `otel_swissknife_check_issues_total{signal, rule, level}` counts the
+  schema and semantic-convention problems, next to the limit, clock skew,
+  PII and duplicate metrics. See
+  [detected problems](docs/dashboards.md#detected-problems).
 - Chart: the `role` value installs one role for each release. The
   `ingestor` and `analyzer` roles get the metrics port (9464) for the
   probes and the ServiceMonitor, and no UI port.

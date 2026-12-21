@@ -30,6 +30,10 @@ const (
 	InvalidID          = "invalid_id"
 )
 
+// CheckRules lists the schema and semantic-convention rules in a fixed
+// order.
+var CheckRules = []string{MissingServiceName, WrongType, Deprecated, BadName, BadMetricName, InvalidID}
+
 const (
 	maxIssues = 500 // distinct issues kept per signal
 )
@@ -70,16 +74,16 @@ type Checker struct {
 	mu      sync.Mutex
 	issues  findings.Table[string, Issue]
 	checked map[model.Signal]uint64
-	// limitHits counts hits per signal and limit rule; Reset keeps it.
-	limitHits map[model.Signal]map[string]uint64
-	limits    atomic.Pointer[config.Limits]
+	// hits counts the hits per signal and rule; Reset keeps it.
+	hits   map[model.Signal]map[string]uint64
+	limits atomic.Pointer[config.Limits]
 }
 
 // New returns an empty checker.
 func New() *Checker {
 	return &Checker{
 		issues: findings.New[string, Issue](maxIssues), checked: map[model.Signal]uint64{},
-		limitHits: map[model.Signal]map[string]uint64{},
+		hits: map[model.Signal]map[string]uint64{},
 	}
 }
 
@@ -215,7 +219,8 @@ func kind(v *commonpb.AnyValue) string {
 	return "empty"
 }
 
-func level(rule string) string {
+// Level is the level of a rule: error, warning or limit.
+func Level(rule string) string {
 	switch {
 	case rule == Deprecated || rule == BadName:
 		return "warning"
@@ -236,15 +241,13 @@ func (s *Session) addMax(v *model.View, rule, where, subject, detail string, siz
 	now := time.Now()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if size > 0 {
-		if c.limitHits[v.Signal] == nil {
-			c.limitHits[v.Signal] = map[string]uint64{}
-		}
-		c.limitHits[v.Signal][rule]++
+	if c.hits[v.Signal] == nil {
+		c.hits[v.Signal] = map[string]uint64{}
 	}
+	c.hits[v.Signal][rule]++
 	is := c.issues.Row(key, 1, func() *Issue {
 		return &Issue{
-			Signal: v.Signal, Rule: rule, Level: level(rule), Where: where, Subject: subject, Detail: detail,
+			Signal: v.Signal, Rule: rule, Level: Level(rule), Where: where, Subject: subject, Detail: detail,
 			FirstSeen: now,
 		}
 	})

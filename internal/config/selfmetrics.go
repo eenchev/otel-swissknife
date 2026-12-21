@@ -36,6 +36,7 @@ var MetricGroups = []MetricGroup{
 	{"transforms", true, false, "Items, dropped items and errors of each transform and filter step."},
 	{"captures", true, false, "Matched and buffered items of each capture."},
 	{"sampling", true, false, "Spans and traces that the head and tail samplers kept or dropped."},
+	{"checks", true, false, "Schema and semantic-convention problems, by signal, rule and level."},
 	{"limits", true, false, "Items and requests over a backend limit."},
 	{"clock_skew", true, false, "Items ahead of the proxy clock, or late."},
 	{"pii", true, false, "Values that look like personal data or secrets."},
