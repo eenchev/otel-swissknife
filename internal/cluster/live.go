@@ -1,0 +1,250 @@
+package cluster
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"hash/fnv"
+	"sort"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/flow"
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/stats"
+)
+
+// LiveVersion is the schema version of the live records.
+const LiveVersion = 1
+
+// maxLive is the largest live record.
+const maxLive = 16 << 20
+
+// LiveRequests is the most recent requests per signal in a live record.
+const LiveRequests = 50
+
+// liveParallel is the most live records that Main reads at the same time.
+const liveParallel = 16
+
+// Live is what an ingestor shows of its traffic: the stats and the newest
+// requests of each signal, with the headers redacted and no payloads. Each
+// ingestor writes only its own record: live/v1/<tenant>/<ingestor>.json.
+type Live struct {
+	Version  int                         `json:"version"`
+	Instance string                      `json:"instance_id"`
+	Boot     string                      `json:"boot_id"`
+	Updated  time.Time                   `json:"updated"`
+	Signals  map[model.Signal]LiveSignal `json:"signals"`
+}
+
+// LiveSignal is the live part of one signal.
+type LiveSignal struct {
+	Detail     stats.Detail       `json:"detail"`
+	Attributes stats.Attributes   `json:"attributes"`
+	Requests   []flow.RequestView `json:"requests"`
+}
+
+// LiveStore reads and writes the live records of one tenant.
+type LiveStore struct {
+	st     objstore.Store
+	tenant string
+}
+
+// NewLiveStore returns the live store of tenant.
+func NewLiveStore(st objstore.Store, tenant string) (*LiveStore, error) {
+	if err := objstore.CheckPart("tenant", tenant); err != nil {
+		return nil, err
+	}
+	return &LiveStore{st: st, tenant: tenant}, nil
+}
+
+func (s *LiveStore) prefix() string { return "live/v1/" + s.tenant + "/" }
+
+func (s *LiveStore) key(instance string) string { return s.prefix() + instance + ".json" }
+
+// Publish writes the record of l.Instance (the ingestor only).
+func (s *LiveStore) Publish(ctx context.Context, l *Live) error {
+	if err := objstore.CheckPart("instance", l.Instance); err != nil {
+		return err
+	}
+	l.Version = LiveVersion
+	data, err := json.Marshal(l)
+	if err != nil {
+		return err
+	}
+	if len(data) > maxLive {
+		return fmt.Errorf("live: %d bytes, the limit is %d", len(data), maxLive)
+	}
+	_, err = s.st.Put(ctx, s.key(l.Instance), data)
+	return err
+}
+
+// Remove removes the record of instance, when the ingestor stops.
+func (s *LiveStore) Remove(ctx context.Context, instance string) error {
+	return s.st.Delete(ctx, s.key(instance))
+}
+
+// Load reads the records that are newer than now - maxAge, in parallel.
+func (s *LiveStore) Load(ctx context.Context, now time.Time, maxAge time.Duration) ([]Live, []error, error) {
+	objs, err := s.st.List(ctx, s.prefix(), "", 1000)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := make([]*Live, len(objs))
+	errs := make([]error, len(objs))
+	sem := make(chan struct{}, liveParallel)
+	var wg sync.WaitGroup
+	for i, o := range objs {
+		if now.Sub(o.Modified) > maxAge {
+			continue
+		}
+		sem <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-sem }()
+			out[i], errs[i] = s.read(ctx, o.Key)
+		})
+	}
+	wg.Wait()
+	var lives []Live
+	var bad []error
+	for i, l := range out {
+		switch {
+		case errs[i] != nil && !errors.Is(errs[i], objstore.ErrNotFound):
+			bad = append(bad, errs[i])
+		case l != nil && now.Sub(l.Updated) <= maxAge:
+			lives = append(lives, *l)
+		}
+	}
+	sort.Slice(lives, func(i, j int) bool { return lives[i].Instance < lives[j].Instance })
+	return lives, bad, nil
+}
+
+func (s *LiveStore) read(ctx context.Context, k string) (*Live, error) {
+	data, _, err := s.st.Get(ctx, k, maxLive)
+	if err != nil {
+		return nil, err
+	}
+	var l Live
+	if err := json.Unmarshal(data, &l); err != nil {
+		return nil, fmt.Errorf("live: %s: %w", k, err)
+	}
+	if l.Version != LiveVersion || k != s.key(l.Instance) {
+		// A record must name the key that it is in: an ingestor cannot
+		// speak for another one.
+		return nil, fmt.Errorf("live: %s: not a live record of version %d", k, LiveVersion)
+	}
+	return &l, nil
+}
+
+// LiveView is Main's view of the traffic of the ingestors. It reads the
+// shared storage at most once per TTL.
+type LiveView struct {
+	s      *LiveStore
+	ttl    time.Duration
+	maxAge time.Duration
+
+	mu   sync.Mutex
+	read time.Time
+	last []Live
+	errs []error
+}
+
+// NewLiveView makes the view. A record older than maxAge is from an
+// ingestor that stopped: the view leaves it out.
+func NewLiveView(s *LiveStore, ttl, maxAge time.Duration) *LiveView {
+	return &LiveView{s: s, ttl: ttl, maxAge: maxAge}
+}
+
+// Get returns the live records, read again when they are older than the
+// TTL. A failed read keeps the old records.
+func (v *LiveView) Get(ctx context.Context, now time.Time) ([]Live, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if !v.read.IsZero() && now.Sub(v.read) < v.ttl {
+		return v.last, nil
+	}
+	lives, bad, err := v.s.Load(ctx, now, v.maxAge)
+	if err != nil {
+		if v.read.IsZero() {
+			return nil, err
+		}
+		return v.last, nil
+	}
+	v.read, v.last, v.errs = now, lives, bad
+	return lives, nil
+}
+
+// Detail is the merged detail of sig over the ingestors.
+func (v *LiveView) Detail(ctx context.Context, sig model.Signal, top int) (stats.Detail, error) {
+	lives, err := v.Get(ctx, time.Now())
+	if err != nil {
+		return stats.Detail{}, err
+	}
+	ds := make([]stats.Detail, 0, len(lives))
+	for i := range lives {
+		if s, ok := lives[i].Signals[sig]; ok {
+			ds = append(ds, s.Detail)
+		}
+	}
+	d := stats.MergeDetails(ds, top)
+	if len(ds) == 0 {
+		d.Summary = stats.Summary{Signal: sig, ItemNoun: sig.ItemNoun()}
+	}
+	return d, nil
+}
+
+// Attributes is the merged attribute catalog of sig.
+func (v *LiveView) Attributes(ctx context.Context, sig model.Signal) (stats.Attributes, error) {
+	lives, err := v.Get(ctx, time.Now())
+	if err != nil {
+		return stats.Attributes{}, err
+	}
+	as := make([]stats.Attributes, 0, len(lives))
+	for i := range lives {
+		as = append(as, lives[i].Signals[sig].Attributes)
+	}
+	return stats.MergeAttributes(as), nil
+}
+
+// Requests is the newest requests of sig over the ingestors, newest
+// first. status keeps only the requests with that status; limit <= 0 keeps
+// all. Each request gets an id that is unique over the ingestors, and the
+// ingestor in its source.
+func (v *LiveView) Requests(
+	ctx context.Context, sig model.Signal, status string, limit int,
+) ([]flow.RequestView, error) {
+	lives, err := v.Get(ctx, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	out := []flow.RequestView{}
+	for i := range lives {
+		l := &lives[i]
+		for _, r := range l.Signals[sig].Requests {
+			if status != "" && r.Status != status {
+				continue
+			}
+			r.ID = requestID(l.Instance, l.Boot, r.ID)
+			if r.Source == nil {
+				r.Source = &flow.Source{Ingestor: l.Instance, Boot: l.Boot}
+			}
+			out = append(out, r)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Received.After(out[j].Received) })
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+// requestID is a stable id of a request of one ingestor boot, below 2^53:
+// JavaScript reads it without a loss.
+func requestID(instance, boot string, id uint64) uint64 {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(instance + "/" + boot + "/" + strconv.FormatUint(id, 10)))
+	return h.Sum64() & (1<<53 - 1)
+}

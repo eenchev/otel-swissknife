@@ -1881,7 +1881,7 @@ export interface components {
             replays: null | components["schemas"]["replay.Status"][];
         };
         "api.requestsAnswer": {
-            requests: null | (components["schemas"]["flow.Request"] | null)[];
+            requests: null | components["schemas"]["flow.RequestView"][];
         };
         "api.resultsAnswer": {
             results: null | (components["schemas"]["compose.Result"] | null)[];
@@ -2736,7 +2736,8 @@ export interface components {
                 bytes: number;
             };
         };
-        "flow.Request": {
+        "flow.Request": components["schemas"]["flow.RequestView"];
+        "flow.RequestView": {
             id: number;
             signal: string;
             /** Format: date-time */

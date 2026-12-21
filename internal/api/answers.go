@@ -44,7 +44,7 @@ type inspection struct {
 }
 
 type requestsAnswer struct {
-	Requests []*flow.Request `json:"requests"`
+	Requests []flow.RequestView `json:"requests"`
 }
 
 type metaAnswer struct {

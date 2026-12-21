@@ -182,12 +182,17 @@ type RequestView struct {
 	Source *Source `json:"source,omitempty"`
 }
 
-// MarshalJSON includes the destination results.
-func (r *Request) MarshalJSON() ([]byte, error) {
-	return json.Marshal(RequestView{
+// View is the record as the API shows it, with its destination results.
+func (r *Request) View() RequestView {
+	return RequestView{
 		r.ID, r.Signal, r.Received, r.Transport, r.Peer, r.UserAgent,
 		r.Bytes, r.Items, r.Forwarded, r.Headers, r.Overall(), r.Results(), r.Source,
-	})
+	}
+}
+
+// MarshalJSON includes the destination results.
+func (r *Request) MarshalJSON() ([]byte, error) {
+	return json.Marshal(r.View())
 }
 
 // secretHeaders are shown as "<redacted>" in the UI, with each header

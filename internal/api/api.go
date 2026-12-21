@@ -22,6 +22,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/lint"
@@ -64,6 +65,9 @@ type Server struct {
 	// Cluster is Main's view of the distributed setup; nil in the other
 	// roles.
 	Cluster *cluster.View
+	// Live is Main's view of the traffic of the ingestors: the stats and
+	// requests pages read it; nil in the other roles.
+	Live *cluster.LiveView
 	// Remote sends the Composer requests of Main through an ingestor; nil
 	// in the other roles.
 	Remote *cluster.Remote
@@ -257,6 +261,10 @@ type httpError struct {
 
 func (e httpError) Error() string { return e.msg }
 
+// errOnIngestors refuses a change of the traffic stats on Main: they are
+// the ones of the ingestors.
+var errOnIngestors = httpError{http.StatusBadRequest, "main shows the stats of the ingestors: reset them there"}
+
 func badRequest(err error) error { return httpError{http.StatusBadRequest, err.Error()} }
 
 func writeErr(w http.ResponseWriter, err error) {
@@ -307,12 +315,15 @@ func intParam(r *http.Request, name string, def int) int {
 
 // --- stats ---
 
-func (s *Server) overview(*http.Request) (overviewAnswer, error) {
+func (s *Server) overview(r *http.Request) (overviewAnswer, error) {
 	sigs := make([]stats.Detail, 0, len(model.AllSignals))
 	for _, sig := range model.AllSignals {
 		d := s.P.Stats.Get(sig).Detail(5)
+		if s.Live != nil {
+			d, _ = s.Live.Detail(r.Context(), sig, 5)
+		}
 		// Only the last 60 s of history for sparklines.
-		d.History = d.History[len(d.History)-60:]
+		d.History = d.History[max(0, len(d.History)-60):]
 		sigs = append(sigs, d)
 	}
 	depth, capacity := s.P.InspectionQueue()
@@ -329,6 +340,9 @@ func (s *Server) signalStats(r *http.Request) (stats.Detail, error) {
 	if err != nil {
 		return stats.Detail{}, err
 	}
+	if s.Live != nil {
+		return s.Live.Detail(r.Context(), sig, intParam(r, "top", 20))
+	}
 	return s.P.Stats.Get(sig).Detail(intParam(r, "top", 20)), nil
 }
 
@@ -337,6 +351,9 @@ func (s *Server) attributes(r *http.Request) (stats.Attributes, error) {
 	if err != nil {
 		return stats.Attributes{}, err
 	}
+	if s.Live != nil {
+		return s.Live.Attributes(r.Context(), sig)
+	}
 	return s.P.Stats.Get(sig).Attributes(), nil
 }
 
@@ -344,6 +361,9 @@ func (s *Server) resetStats(r *http.Request) (okAnswer, error) {
 	sig, err := signalOf(r)
 	if err != nil {
 		return okAnswer{}, err
+	}
+	if s.Live != nil {
+		return okAnswer{}, errOnIngestors
 	}
 	s.P.Stats.Get(sig).Reset()
 	return okResult, nil
@@ -356,24 +376,34 @@ func (s *Server) requests(r *http.Request) (requestsAnswer, error) {
 	}
 	limit := intParam(r, "limit", 100)
 	st := r.URL.Query().Get("status")
-	if st == "" {
-		return requestsAnswer{Requests: s.P.Requests[sig].Recent(limit)}, nil
+	if s.Live != nil {
+		reqs, err := s.Live.Requests(r.Context(), sig, st, limit)
+		return requestsAnswer{Requests: reqs}, err
 	}
 	// The status filter looks at all records, then keeps the newest limit.
-	reqs := s.P.Requests[sig].Recent(0)
-	filtered := reqs[:0]
-	for _, q := range reqs {
-		if q.Overall() == st && (limit <= 0 || len(filtered) < limit) {
-			filtered = append(filtered, q)
+	all := 0
+	if st == "" {
+		all = limit
+	}
+	out := []flow.RequestView{}
+	for _, q := range s.P.Requests[sig].Recent(all) {
+		if limit > 0 && len(out) >= limit {
+			break
+		}
+		if st == "" || q.Overall() == st {
+			out = append(out, q.View())
 		}
 	}
-	return requestsAnswer{Requests: filtered}, nil
+	return requestsAnswer{Requests: out}, nil
 }
 
 func (s *Server) clearRequests(r *http.Request) (okAnswer, error) {
 	sig, err := signalOf(r)
 	if err != nil {
 		return okAnswer{}, err
+	}
+	if s.Live != nil {
+		return okAnswer{}, errOnIngestors
 	}
 	s.P.Requests[sig].Clear()
 	return okResult, nil

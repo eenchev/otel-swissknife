@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
+import { setMain } from "../lib/features";
 import type { RequestInfo } from "../lib/types";
 import { RequestDetail, Requests, matches } from "./requests";
 
@@ -17,6 +18,7 @@ const req = (id: number, peer: string, ua: string): RequestInfo =>
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  setMain(false);
 });
 
 describe("matches", () => {
@@ -46,6 +48,18 @@ describe("Requests", () => {
     expect(screen.queryByText("a:1")).toBeNull();
     expect(screen.getByText("b:2")).toBeTruthy();
     expect(screen.getByText("Filters")).toBeTruthy();
+  });
+});
+
+describe("Requests on Main", () => {
+  it("shows the ingestor of each request and has no Clear", async () => {
+    setMain(true);
+    const r = { ...req(1, "a:1", "curl/8"), source: { ingestor_id: "ing-a", event_id: "" } };
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ requests: [r] }))));
+    render(<Requests signal="traces" live={false} />);
+    expect(await screen.findByText("ing-a")).toBeTruthy();
+    expect(screen.getByText("Ingestor")).toBeTruthy();
+    expect(screen.queryByText("Clear")).toBeNull();
   });
 });
 

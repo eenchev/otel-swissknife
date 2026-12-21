@@ -10,6 +10,7 @@ import { TimeChart, timeText, type Overlay } from "../components/chart";
 import { HeadAction } from "../components/ui";
 import { chartOpen, RateStrip, setChartOpen } from "./chartStrip";
 import { api, message } from "../lib/api";
+import { onMain } from "../lib/features";
 import { fmtBytes, fmtMs, fmtNum } from "../lib/format";
 import { rangeLabel } from "../lib/statsRange";
 import { LIVE_RANGE, RangeSelect, type ChartRange } from "./chartRange";
@@ -418,12 +419,14 @@ export function RateChart(props: {
           {props.range && <RangeSelect range={range} />}
         </div>
         <div class="head-acts">
-          <HeadAction
-            icon="reset"
-            label="Reset"
-            title="Reset counters"
-            onClick={() => void reset()}
-          />
+          {!onMain() && (
+            <HeadAction
+              icon="reset"
+              label="Reset"
+              title="Reset counters"
+              onClick={() => void reset()}
+            />
+          )}
           <HeadAction
             icon="collapse"
             label="Fold"
