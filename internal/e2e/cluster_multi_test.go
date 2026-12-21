@@ -211,7 +211,12 @@ func TestSlowSharedStorage(t *testing.T) {
 	startAnalyzerNode(t, sh, capDir, "an-a", fastAnalyzer(2))
 	startAnalyzerNode(t, sh, capDir, "an-b", fastAnalyzer(2))
 	sendSpans(t, in.addr[receiver.GRPC], "slow", 40)
-	eventuallyWithin(t, 20*time.Second, "all events checkpointed", func() bool {
+	// The race detector makes each step slower: give it more time.
+	wait := 20 * time.Second
+	if raceOn {
+		wait *= 3
+	}
+	eventuallyWithin(t, wait, "all events checkpointed", func() bool {
 		return checkpointEvents(t, sh.ar) == 40
 	})
 	checkOnce(t, spansIn(t, capDir), []string{"slow"}, 40)
