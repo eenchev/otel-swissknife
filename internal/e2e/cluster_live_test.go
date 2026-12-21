@@ -14,10 +14,12 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/flow"
+	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pii"
 	"github.com/eenchev/otel-swissknife/internal/pipemap"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
+	"github.com/eenchev/otel-swissknife/internal/replay"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
@@ -225,5 +227,36 @@ func TestMainShowsPipelineOfIngestors(t *testing.T) {
 	}
 	if code, _ := deleteReq(t, ts.URL+"/api/v1/destinations/backend"); code != http.StatusBadRequest {
 		t.Fatalf("a change on Main: %d", code)
+	}
+}
+
+// Main has no destinations: it must not start a replay, a load or a
+// backend compare in its own pipeline (before, a replay sent tens of
+// thousands of requests to nowhere and filled the stats history of Main).
+func TestMainRefusesLocalRuns(t *testing.T) {
+	sh := newShared(t)
+	ls, err := cluster.NewLiveStore(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := mainAPI(t, sh, func(s *api.Server) {
+		s.Live = cluster.NewLiveView(ls, time.Millisecond, time.Minute)
+		s.Replays = &replay.Manager{P: s.P, Caps: s.P.Captures}
+		s.Loads = &loadgen.Manager{P: s.P}
+	})
+	for u, body := range map[string]any{
+		"/api/v1/replays": map[string]any{"capture": "all"},
+		"/api/v1/loads":   map[string]any{"signal": "traces", "rate": 1},
+		"/api/v1/compare": map[string]any{"capture": "all"},
+	} {
+		if code, resp := postJSON(t, ts.URL+u, body); code != http.StatusBadRequest {
+			t.Errorf("POST %s on Main: %d %s", u, code, resp)
+		}
+	}
+	var list struct {
+		Replays []replay.Status `json:"replays"`
+	}
+	if code := getStatus(t, ts.URL+"/api/v1/replays", &list); code != http.StatusOK || len(list.Replays) != 0 {
+		t.Errorf("replay list on Main: %d %+v", code, list)
 	}
 }

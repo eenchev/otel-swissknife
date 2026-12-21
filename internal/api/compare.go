@@ -15,6 +15,9 @@ func (s *Server) compareRoutes(h route) {
 }
 
 func (s *Server) compare(r *http.Request) (compare.Result, error) {
+	if s.isMain() {
+		return compare.Result{}, errRunOnMain
+	}
 	var spec compare.Spec
 	if err := decode(r, &spec); err != nil {
 		return compare.Result{}, err
