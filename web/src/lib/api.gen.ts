@@ -1604,6 +1604,7 @@ export interface components {
             leased_partitions: number;
             pending_events: number;
             errors?: null | string[];
+            warnings?: null | string[];
         };
         "api.configFileBody": {
             path: string;

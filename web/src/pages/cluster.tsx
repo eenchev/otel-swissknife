@@ -31,6 +31,9 @@ function Summary({ s }: { s: ClusterSummary }): JSX.Element {
         <span class="hint">read {fmtTime(s.read)}</span>
       </div>
       <ClusterTiles s={s} />
+      {(s.warnings ?? []).map((w) => (
+        <ErrorBanner key={w} text={w} />
+      ))}
       {(s.errors ?? []).map((e) => (
         <ErrorBanner key={e} text={e} />
       ))}

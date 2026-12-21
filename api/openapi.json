@@ -121,6 +121,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "warnings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

@@ -127,7 +127,11 @@ func TestMainShowsFindings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	eventually(t, "the PII finding", func() bool { return len(node.p.PII.Report("").Findings) > 0 })
+	// Wait for both requests: the two analyzers must publish the same report.
+	eventually(t, "the PII finding", func() bool {
+		r := node.p.PII.Report("")
+		return len(r.Findings) > 0 && r.Findings[0].Count == 2
+	})
 	for _, id := range []string{"an-1", "an-2"} {
 		l := cluster.AnalyzerLive(node.p, time.Now())
 		l.Instance, l.Boot = id, "b1"

@@ -71,5 +71,5 @@ analyzer:
     - secretRef: { name: osk-analyzer }
   config:
     shared_storage: { s3: { access_key: osk-analyzer } }
-    # With two analyzers and 8 partitions, each takes 4.
-    analyzer: { max_partitions: 4, retention: { max_age: 24h } }
+    # The analyzers share the partitions: with two and 8 partitions, each takes 4.
+    analyzer: { retention: { max_age: 24h } }

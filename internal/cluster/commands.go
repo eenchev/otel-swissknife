@@ -248,6 +248,10 @@ type Remote struct {
 	C    *Commands
 	View *View
 	Poll time.Duration
+	// Settle prefers the ingestors whose boot runs for at least this time:
+	// a boot that flaps does not get the commands while a settled one has
+	// the destination.
+	Settle time.Duration
 
 	mu      sync.Mutex
 	results []*compose.Result
@@ -255,11 +259,12 @@ type Remote struct {
 
 // Send runs req on an ingestor.
 func (m *Remote) Send(ctx context.Context, req compose.SendRequest) (*compose.Result, error) {
-	snap, err := m.View.Get(ctx, time.Now())
+	now := time.Now()
+	snap, err := m.View.Get(ctx, now)
 	if err != nil {
 		return nil, err
 	}
-	ing, err := pickIngestor(snap, req)
+	ing, err := pickIngestor(snap, req, now.Add(-m.Settle))
 	if err != nil {
 		return nil, err
 	}
@@ -302,16 +307,28 @@ func (m *Remote) Results() []*compose.Result {
 }
 
 // pickIngestor is the first running ingestor that has the destination of
-// req (any running ingestor for the proxy route).
-func pickIngestor(s *Snapshot, req compose.SendRequest) (string, error) {
+// req (any running ingestor for the proxy route). It prefers a boot that
+// started before settled; a newer boot gets the command only when no
+// settled boot has the destination.
+func pickIngestor(s *Snapshot, req compose.SendRequest, settled time.Time) (string, error) {
 	dest := req.Target.Destination
+	fresh := ""
 	for _, in := range s.Instances {
 		if in.Older || in.Health != registry.HealthUp || in.Details == nil || in.Details.Ingestor == nil {
 			continue
 		}
-		if req.Route == "proxy" || hasDestination(in.Details.Ingestor, dest) {
+		if req.Route != "proxy" && !hasDestination(in.Details.Ingestor, dest) {
+			continue
+		}
+		if !in.Started.After(settled) {
 			return in.Instance, nil
 		}
+		if fresh == "" {
+			fresh = in.Instance
+		}
+	}
+	if fresh != "" {
+		return fresh, nil
 	}
 	if dest == "" {
 		return "", errors.New("no running ingestor")

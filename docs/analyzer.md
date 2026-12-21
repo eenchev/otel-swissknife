@@ -6,7 +6,7 @@ The `analyzer` [role](roles.md) reads the ingress archive that the ingestors wri
 
 At each `poll_interval`, the analyzer does these steps:
 
-1. **Leases.** It renews the leases that it holds after a third of `lease_ttl`. It takes the lease of each free or expired partition, up to `max_partitions`.
+1. **Leases.** It renews the leases that it holds after a third of `lease_ttl`. It takes the lease of each free or expired partition, up to its share (see [Many analyzers](#many-analyzers)).
 2. **Read.** For each stream (`<ingestor>.<boot>`) of a held partition, it reads at most `batch_segments` committed segments after its position. It reads at most `read_parallelism` segments at the same time. At start, the position is the checkpoint.
 3. **Handle.** It gives each event to the pipeline and waits until the inspection and the capture of the event are complete.
 4. **Commit.** After each `checkpoint_interval`, it saves the captures (the capture store, [storage](storage.md)), then it moves the checkpoint of each stream. A failed save moves no checkpoint; the next commit tries again.
@@ -31,7 +31,7 @@ analyzer:
   poll_interval: 1s         # time between two reads of the archive
   batch_segments: 16        # most segments of one stream in one step
   read_parallelism: 4       # most segment reads at the same time
-  max_partitions: 0         # share of the partitions (0: all free partitions)
+  max_partitions: 0         # most leases of this analyzer (0: no limit)
   checkpoint_interval: 5s   # time between two saves and checkpoint moves
   dedup_window: 100000      # recent event ids that drop duplicates
   compaction:
@@ -57,10 +57,11 @@ The captures come from Main ([capture definitions](cluster.md#capture-definition
 
 Each partition has one lease holder at a time. Each new holder has a higher epoch. A holder checks its lease before each checkpoint move, compaction and retention step. An old holder whose lease expired gets "the lease is lost": it stops the work on the partition and forgets its position.
 
-- With `max_partitions: 0`, the first analyzer takes all partitions. The other analyzers wait, and take the partitions when the leases of the first analyzer expire (a hot standby).
-- To share the work, set `max_partitions` to about `partitions / analyzers`, rounded up.
-- `max_partitions` is the share while all analyzers run. Each analyzer counts the live analyzers in the [status registry](cluster.md) once per `lease_ttl`. When an analyzer stops or crashes, its status goes stale. Then the other analyzers take its partitions when its leases expire: each one can hold up to `partitions / live analyzers`, rounded up. When the analyzer comes back, they give the extra leases back after their next commit, and the analyzer takes them.
-- When the registry cannot be read, the share stays at `max_partitions`.
+- The analyzers share the partitions by themselves. Each analyzer counts the live analyzers in the [status registry](cluster.md) once per `lease_ttl`, itself included. Its share is `partitions / live analyzers`, rounded up.
+- When an analyzer joins, the busy analyzers give the leases over their share back after their next commit, and the new analyzer takes them. When an analyzer stops or crashes, its status goes stale. Then the other analyzers take its partitions when its leases expire.
+- A new count of live analyzers counts only after it stays for `shared_storage.settle_time` (default 1m). Thus an analyzer that flaps up and down (a crash loop, late heartbeats) moves no leases. The partitions of a crashed analyzer wait for its leases to expire and for the settle time.
+- `max_partitions` is a limit on the leases of one analyzer (0: no limit). When the live analyzers times `max_partitions` is less than the partition count, some partitions wait.
+- When the registry cannot be read, the share does not change. Before the first count, the analyzer takes all free partitions up to `max_partitions`.
 
 The partition count (`shared_storage.partitions`) is the most analyzers that can work at the same time.
 

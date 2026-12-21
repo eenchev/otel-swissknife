@@ -349,13 +349,13 @@ func (p *peers) count(context.Context) (int, error) {
 }
 
 // An analyzer that crashes keeps its leases until they expire. With a
-// share of 2 of 4 partitions, the other analyzer must still take them,
+// fair share of 2 of 4 partitions, the other analyzer must still take them,
 // and give them back when a new boot of the first one comes up.
 func TestTakeOverOfCrashedShare(t *testing.T) {
 	f := newFixture(t, 4)
 	f.write(t, 40)
 	live := &peers{n: 2}
-	cfg := Config{CommitEvery: time.Nanosecond, MaxPartitions: 2, LeaseTTL: time.Second, Peers: live.count}
+	cfg := Config{CommitEvery: time.Nanosecond, LeaseTTL: time.Second, Peers: live.count}
 	hx, hy := &handler{}, &handler{}
 	x := New(f.ar, anaX, hx, cfg)
 	y := New(f.ar, anaY, hy, cfg)
@@ -393,7 +393,8 @@ func TestTakeOverOfCrashedShare(t *testing.T) {
 	}
 }
 
-// Without a count of the live analyzers (an error), the share stays.
+// Without a count of the live analyzers (an error), the analyzer takes
+// all partitions up to max_partitions.
 func TestShareWithoutPeers(t *testing.T) {
 	f := newFixture(t, 4)
 	cfg := Config{MaxPartitions: 2, Peers: func(context.Context) (int, error) { return 0, errors.New("storage down") }}
@@ -404,5 +405,85 @@ func TestShareWithoutPeers(t *testing.T) {
 	}
 	if x.Stats.Errors.Load() == 0 {
 		t.Error("the failed count is not counted as an error")
+	}
+}
+
+// An analyzer that joins later gets its fair share without a config
+// change: the busy analyzer gives leases back once the new count settled.
+func TestJoinedAnalyzerGetsFairShare(t *testing.T) {
+	f := newFixture(t, 4)
+	live := &peers{n: 1}
+	cfg := Config{CommitEvery: time.Nanosecond, LeaseTTL: time.Second, Peers: live.count, Settle: time.Minute}
+	x := New(f.ar, anaX, &handler{}, cfg)
+	now := time.Now()
+	x.Step(t.Context(), now)
+	if x.Stats.Leases.Load() != 4 {
+		t.Fatalf("x alone holds %d leases, want 4", x.Stats.Leases.Load())
+	}
+	live.set(2)
+	y := New(f.ar, anaY, &handler{}, cfg)
+	at := now
+	for range 3 { // y is new: it starts with the count of 2
+		at = at.Add(2 * time.Second)
+		x.Step(t.Context(), at)
+		y.Step(t.Context(), at)
+	}
+	if x.Stats.Leases.Load() != 4 || y.Stats.Leases.Load() != 0 {
+		t.Fatalf("before the settle time: x %d, y %d, want 4 and 0", x.Stats.Leases.Load(), y.Stats.Leases.Load())
+	}
+	at = at.Add(time.Minute)
+	x.Step(t.Context(), at)
+	y.Step(t.Context(), at)
+	if x.Stats.Leases.Load() != 2 || y.Stats.Leases.Load() != 2 {
+		t.Fatalf("after the settle time: x %d, y %d, want 2 each", x.Stats.Leases.Load(), y.Stats.Leases.Load())
+	}
+}
+
+// An analyzer that flaps up and down faster than the settle time moves
+// no leases.
+func TestFlappingAnalyzerMovesNoLeases(t *testing.T) {
+	f := newFixture(t, 4)
+	live := &peers{n: 1}
+	cfg := Config{CommitEvery: time.Nanosecond, LeaseTTL: time.Second, Peers: live.count, Settle: time.Minute}
+	x := New(f.ar, anaX, &handler{}, cfg)
+	at := time.Now()
+	for i := range 40 { // 80 seconds: up 10 s, down 10 s
+		live.set(1 + i/5%2)
+		x.Step(t.Context(), at)
+		if x.Stats.Leases.Load() != 4 {
+			t.Fatalf("step %d: x holds %d leases, want 4", i, x.Stats.Leases.Load())
+		}
+		at = at.Add(2 * time.Second)
+	}
+}
+
+// With max_partitions, the share is capped.
+func TestShareCap(t *testing.T) {
+	f := newFixture(t, 4)
+	x := New(f.ar, anaX, &handler{}, Config{MaxPartitions: 3, Peers: (&peers{n: 1}).count})
+	x.Step(t.Context(), time.Now())
+	if x.Stats.Leases.Load() != 3 {
+		t.Errorf("x holds %d leases, want 3", x.Stats.Leases.Load())
+	}
+}
+
+func TestSettled(t *testing.T) {
+	var s Settled
+	t0 := time.Now()
+	if s.Observe(2, t0, time.Minute) != 2 {
+		t.Fatal("the first value counts at once")
+	}
+	if s.Observe(3, t0.Add(10*time.Second), time.Minute) != 2 || s.Observe(2, t0.Add(20*time.Second), time.Minute) != 2 {
+		t.Fatal("a flap changed the value")
+	}
+	s.Observe(3, t0.Add(30*time.Second), time.Minute)
+	if s.Observe(3, t0.Add(80*time.Second), time.Minute) != 2 {
+		t.Fatal("changed before the settle time")
+	}
+	if s.Observe(3, t0.Add(91*time.Second), time.Minute) != 3 {
+		t.Fatal("not changed after the settle time")
+	}
+	if s.Observe(1, t0.Add(92*time.Second), 0) != 1 {
+		t.Fatal("settle 0 changes at once")
 	}
 }

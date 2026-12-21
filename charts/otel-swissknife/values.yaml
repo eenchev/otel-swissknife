@@ -62,8 +62,8 @@ ingestor:
   # Collector loadbalancing exporter at it.
   headlessService: false
 
-# The analyzers share the archive partitions (analyzer.max_partitions in
-# config). Same instance id rule as the ingestors.
+# The analyzers share the archive partitions by themselves (docs/analyzer.md).
+# Same instance id rule as the ingestors.
 analyzer:
   replicas: 1
 
