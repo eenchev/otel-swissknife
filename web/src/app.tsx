@@ -173,17 +173,18 @@ function useFoldSlide(side: boolean, folded: boolean): { current: HTMLDivElement
 
 // SidebarButton opens the sidebar on a narrow screen, and folds or shows it
 // on a wide one.
-// On a page with no sidebar the button keeps its place, but it is hidden.
-function SidebarButton(props: { menu: Pair; fold: Pair; side: boolean }): JSX.Element {
+// On a page with no sidebar the button keeps its place, but it is grey and off.
+export function SidebarButton(props: { menu: Pair; fold: Pair; side: boolean }): JSX.Element {
   const [menu, setMenu] = props.menu;
   const [folded, setFolded] = props.fold;
   return (
     <button
-      class={"icon-btn menu-btn" + (props.side ? "" : " placeholder")}
+      class="icon-btn menu-btn"
+      disabled={!props.side}
       aria-label="Show or hide the sidebar"
-      title="Show or hide the sidebar"
+      title={props.side ? "Show or hide the sidebar" : "This page has no sidebar"}
       aria-controls="nav-pages"
-      aria-expanded={narrow() ? menu : !folded}
+      aria-expanded={props.side && (narrow() ? menu : !folded)}
       onClick={(e) => {
         if (narrow()) {
           // The links of the open sidebar stay under the sticky top bar.
