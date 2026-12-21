@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { RequestInfo } from "../lib/types";
-import { Requests, matches } from "./requests";
+import { RequestDetail, Requests, matches } from "./requests";
 
 const req = (id: number, peer: string, ua: string): RequestInfo =>
   ({
@@ -46,5 +46,25 @@ describe("Requests", () => {
     expect(screen.queryByText("a:1")).toBeNull();
     expect(screen.getByText("b:2")).toBeTruthy();
     expect(screen.getByText("Filters")).toBeTruthy();
+  });
+});
+
+describe("RequestDetail", () => {
+  it("shows the ingestor that admitted the request", () => {
+    const r = {
+      ...req(3, "c:3", "curl/8"),
+      destinations: [],
+      source: {
+        event_id: "e1",
+        ingestor_id: "ing-a",
+        boot_id: "boot-1",
+        protocol: "otlp",
+        transport: "http",
+        encoding: "protobuf",
+      },
+    } as RequestInfo;
+    render(<RequestDetail r={r} />);
+    expect(screen.getByText("ing-a")).toBeTruthy();
+    expect(screen.getByText("otlp / http / protobuf")).toBeTruthy();
   });
 });

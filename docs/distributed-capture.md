@@ -1,6 +1,6 @@
 # Distributed capture: design note
 
-> **Future, not supported.** OTEL SwissKnife runs as one replica only. This note tells how the split of capture definitions from sessions (step 1) and the partitioned storage (step 2) prepare a possible later version with more than one ingestor. Do not run more than one replica.
+> **Design note.** This note tells how the split of capture definitions from sessions (step 1) and the partitioned storage (step 2) prepare more than one ingestor. Step 3, the common [distributed ingestion](ingest.md) through an internal Kafka, is done. The synchronization of definitions between processes (the model below) is not done yet.
 
 ## What the split gives
 
@@ -67,3 +67,7 @@ Before and after the split, on the same machine, with alternating runs (`benchst
 | `capture` `BenchmarkOffer` (1 span, live tail and 3 captures, 4 goroutines) | 1.19 µs, 6 allocs | 1.19 µs, 6 allocs | none (p=0.99) |
 | `e2e` `BenchmarkHandle` (one request with 100 spans) | 112 µs | 107 µs | none (p=0.23) |
 | `capture` `BenchmarkFind` (newest, text, errors) | 4.8 / 15.8 / 24.6 µs | 4.9 / 16.0 / 26.1 µs | none (p≥0.1) |
+
+## Step 3: common ingestion
+
+All receivers feed one versioned ingress event to the internal Kafka in the `ingestor` role ([distributed ingestion](ingest.md)). A `worker` consumes the stream and writes the captured items to its own partition. Each item keeps the identity of the ingestor that received it in `request.source`. The partition of the item has the identity of the worker, which is only the storage writer.

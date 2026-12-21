@@ -1,6 +1,7 @@
 package receiver
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/bridge"
 	"github.com/eenchev/otel-swissknife/internal/flow"
+	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/otlpgrpc"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -48,7 +50,15 @@ func (r *Receivers) jaegerPostSpans(ctx context.Context, dec func(any) error) (a
 	if p, ok := peer.FromContext(ctx); ok {
 		meta.Peer = p.Addr.String()
 	}
-	_, reply := r.p.Handle(model.Traces, msg, nil, meta)
+	in := &intake{sig: model.Traces, msg: msg, meta: meta}
+	in.ev = ingest.Event{
+		Protocol: ingest.ProtocolJaeger, Transport: ingest.TransportGRPC, Encoding: ingest.EncodingProtobuf,
+		Raw: grpcRaw(frame.Data, nil),
+	}
+	reply, err := r.ingest(ctx, in)
+	if err != nil {
+		return nil, ingestError(err)
+	}
 	out, err := wait(ctx, reply)
 	if err != nil && !errors.Is(err, errNoPrimary) {
 		return nil, status.FromContextError(err).Err()
@@ -87,7 +97,17 @@ func (r *Receivers) datagram(transport string, b []byte, addr net.Addr, compact 
 		slog.Debug("bad Jaeger agent datagram", "from", addr, "err", err)
 		return
 	}
-	r.p.Handle(model.Traces, msg, nil, pipeline.Meta{Transport: transport, Peer: addr.String(), Size: len(b)})
+	enc := map[bool]string{true: ingest.EncodingThriftCompact, false: ingest.EncodingThriftBinary}[compact]
+	meta := pipeline.Meta{Transport: transport, Peer: addr.String(), Size: len(b)}
+	in := &intake{sig: model.Traces, msg: msg, meta: meta}
+	in.ev = ingest.Event{Protocol: ingest.ProtocolJaeger, Transport: ingest.TransportUDP, Encoding: enc}
+	if r.boundary.KeepsRaw() {
+		// The read buffer is used again for the next datagram.
+		in.ev.Raw = &ingest.Raw{Data: bytes.Clone(b), Boundary: ingest.BoundaryUDPDatagram}
+	}
+	// UDP has no answer: a datagram that the boundary refuses is lost. The
+	// boundary counts it (protocol jaeger_udp) and logs it.
+	_, _ = r.ingest(context.Background(), in)
 }
 
 func (r *Receivers) setErr(kind string, err error) {

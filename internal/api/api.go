@@ -110,7 +110,7 @@ func (s *Server) Handler() http.Handler {
 	for _, add := range []func(route){
 		s.statsRoutes, s.historyRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
 		s.insightRoutes, s.piiRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
-		s.loadRoutes, s.lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
+		s.loadRoutes, s.lintRoutes, s.configFileRoutes, arrowRoutes, ingestRoutes, s.profileRoutes, s.bundleRoutes,
 		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes, s.contractRoutes, s.compareRoutes,
 	} {
 		add(h)

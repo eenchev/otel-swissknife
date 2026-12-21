@@ -1,0 +1,130 @@
+// The ingress event of OTEL SwissKnife, version 1 (docs/ingest.md).
+//
+// An ingestor writes one event for each accepted request (one for each
+// batch of an OTel Arrow stream) to the internal Kafka topic
+// <ingest.topic_prefix>.<signal>. The code writes and reads this schema with
+// protowire (internal/ingest/wire.go); this file is the reference.
+//
+// Compatibility: a new field in version 1 gets a new number, and readers
+// skip the fields that they do not know. A change that old readers cannot
+// read gets a new major version: a new `version` value and a new topic
+// prefix (otel-swissknife.ingress.v2). Field numbers are never used again.
+syntax = "proto3";
+
+package otelswissknife.ingress.v1;
+
+message IngressEvent {
+  // The major version of this schema: 1.
+  uint32 version = 1;
+  // Unique id. OTLP, bridges and Arrow: 32 hex digits, the first 12 the
+  // time in milliseconds. Kafka source: "k" + sha256 of the source cluster
+  // id, topic, partition and offset (stable when the record comes again).
+  string event_id = 2;
+  string tenant_id = 3;
+  // The identity of the ingestor that received the request (its
+  // storage.instance_id) and of its process start.
+  string source_ingestor_id = 4;
+  string source_boot_id = 5;
+  // The request: "<stream id>/<batch seq>" for Arrow,
+  // "<topic>/<partition>/<offset>" for Kafka, else the event id.
+  string request_id = 6;
+  // When the ingestor received the request, in Unix nanoseconds.
+  fixed64 receive_time_unix_nano = 7;
+  // traces, metrics, logs or profiles.
+  string signal = 8;
+  // otlp, otel_arrow, kafka_otlp, zipkin, jaeger or prometheus_remote_write.
+  string protocol = 9;
+  // grpc, http, kafka or udp.
+  string transport = 10;
+  // raw_encoding: protobuf, json, arrow, thrift_compact, thrift_binary,
+  // prometheus_remote_write_v1 or prometheus_remote_write_v2.
+  string encoding = 11;
+  // The transport label of the receiver stats (grpc, http/json, arrow,
+  // zipkin, jaeger-udp-binary and so on).
+  string receiver = 12;
+  RawPayload raw = 13;
+  // otlp_payload: the canonical data, one OTLP protobuf export request of
+  // the signal. For Arrow, the requests of the batch, merged.
+  bytes otlp_payload = 14;
+  // Spans, data points, log records or profiles in otlp_payload.
+  uint64 items = 15;
+  string peer = 16;
+  string user_agent = 17;
+  // The request headers or gRPC metadata, secret values redacted.
+  repeated Header headers = 18;
+  // The request has the resend marker header: count and inspect, do not
+  // capture.
+  bool no_capture = 19;
+  // The own telemetry of another OTEL SwissKnife.
+  bool self_telemetry = 20;
+  // source_metadata, one of them for its protocol.
+  KafkaSource kafka = 21;
+  ArrowSource arrow = 22;
+  // Why raw is not in the event: "disabled" (ingest.raw: false).
+  string raw_omitted = 23;
+  // Set when the payload is in the payload store (the event was over
+  // ingest.max_event_size); the bytes field is empty then.
+  PayloadRef raw_ref = 24;
+  PayloadRef otlp_payload_ref = 25;
+}
+
+// The original payload, as the adapter received it.
+message RawPayload {
+  // raw_payload. See `boundary` for what the bytes are.
+  bytes payload = 1;
+  string content_type = 2;
+  // The Content-Encoding (HTTP) or grpc-encoding of the request.
+  string content_encoding = 3;
+  // True when the adapter removed content_encoding before it kept payload:
+  // payload is then not compressed.
+  bool decoded = 4;
+  // http_body_decoded, grpc_message, arrow_batch, kafka_value or
+  // udp_datagram (docs/ingest.md, "Preservation boundaries").
+  string boundary = 5;
+}
+
+message Header {
+  string key = 1;
+  string value = 2;
+}
+
+message KafkaSource {
+  string topic = 1;
+  int32 partition = 2;
+  int64 offset = 3;
+  bytes key = 4;
+  repeated KafkaHeader headers = 5;
+  fixed64 timestamp_unix_nano = 6;
+  string group = 7;
+  // The cluster id of the source brokers (their sorted addresses when the
+  // brokers have no id).
+  string cluster = 8;
+}
+
+message KafkaHeader {
+  string key = 1;
+  bytes value = 2;
+}
+
+message ArrowSource {
+  // Made by the ingestor for each Arrow stream.
+  string stream_id = 1;
+  // The id that the client gave the batch.
+  int64 batch_id = 2;
+  // The place of the batch in its stream, from 1. A batch can need the
+  // schemas and dictionaries of the batches before it.
+  uint64 seq = 3;
+  // OTLP requests in the batch.
+  uint64 requests = 4;
+}
+
+message PayloadRef {
+  // file or s3.
+  string store = 1;
+  // The object key in the payload store:
+  // payloads/v1/<signal>/<yyyy>/<mm>/<dd>/<event id>.raw or .otlp.
+  string key = 2;
+  uint64 size = 3;
+  // Hex sha256 of the payload; the worker checks it.
+  string sha256 = 4;
+}

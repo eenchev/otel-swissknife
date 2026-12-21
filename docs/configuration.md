@@ -4,6 +4,8 @@
 
 The proxy uses one YAML file (`--config`). The proxy refuses unknown keys. It expands `${env:VAR}` to the value of an environment variable and `${file:/path}` to the content of a file. Use them for credentials. See [credentials](credentials.md). [`examples/config.yaml`](../examples/config.yaml) shows all sections.
 
+The `ingest` section sets the [distributed ingestion](ingest.md) role. The default is `standalone`, with no Kafka. A role change needs a restart.
+
 The [OpAMP server](opamp.md) (`opamp`) is off by default. `--opamp-listen` sets its listen address. Set the other OpAMP settings in the file.
 
 Flags set the usual settings: `--grpc-listen`, `--http-listen`, `--arrow-listen`, `--ui-listen`, `--response-mode`, `--data-dir`, `--log-level`, `--log-format`, `--metrics-path`, `--opamp-listen`, and `--forward <url>`, which you can use more than one time. `--otelcol-validate PATH` and `--otelcol-validate-timeout` turn on the `otelcol validate` run of the Collector lint ([Collector config lint](collector-lint.md)). The config file has no key for it. A flag is stronger than the file. `--version` shows the version.
@@ -48,6 +50,7 @@ By default, the UI listens only on localhost (`127.0.0.1:8080`), because a perso
 - `GET /api/v1/receivers`, `PUT /api/v1/receivers/{kind}` (the address cannot change; a body without `listen` keeps it), `POST /api/v1/receivers/{kind}/{enable|disable}`
 - `GET /api/v1/destinations`, `POST /api/v1/destinations` (black hole only), `PUT` and `DELETE /api/v1/destinations/{name}` (the identity cannot change), `POST /api/v1/destinations/{name}/{enable|disable|test}`, `GET /api/v1/destinations/{name}/batches` (see [Compression and batching](batching.md))
 - `GET /api/v1/arrow`, `DELETE /api/v1/arrow`: the Arrow and the OTLP sizes of the OTel Arrow receiver and destinations (see [OTel Arrow](arrow.md))
+- `GET /api/v1/ingest`: the ingest role and its counters (see [distributed ingestion](ingest.md))
 - `GET /api/v1/opamp/agents`, `GET /api/v1/opamp/agents/{id}`, `PUT /api/v1/opamp/agents/{id}/config`, `POST /api/v1/opamp/agents/{id}/restart`: the OpAMP agents, a remote config and a restart (see [OpAMP agents](opamp.md))
 - `GET /api/v1/config/file/download`: the file as Save writes it, with the UI changes and with the secrets redacted
 - `GET /api/v1/config/file`: the file status (path, writable or the reason why not, modified, diff against the file, autosave, last autosave error)

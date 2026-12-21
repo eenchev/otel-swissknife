@@ -216,6 +216,8 @@ type app struct {
 	opamp *opamp.Server
 	// hist writes the stats history; nil when it is off.
 	hist *history.Engine
+	// dist is the ingest role (docs/ingest.md).
+	dist distributed
 }
 
 // startCaptures makes the capture manager with its store, retention,
@@ -279,6 +281,9 @@ func start(cfg *config.Config, configPath string, val *lint.Validator, live *sel
 		return nil, err
 	}
 	a.recv = receiver.New(a.pipe)
+	if err := a.startIngest(cfg.Ingest); err != nil {
+		return nil, fmt.Errorf("ingest: %w", err)
+	}
 	for _, kind := range receiver.Kinds {
 		if err := a.recv.Apply(kind, *cfg.Receivers.Listeners()[kind]); err != nil {
 			return nil, err
@@ -290,7 +295,7 @@ func start(cfg *config.Config, configPath string, val *lint.Validator, live *sel
 	if err := a.startUI(cfg, configPath, val, live); err != nil {
 		return nil, err
 	}
-	if len(cfg.Destinations) == 0 {
+	if len(cfg.Destinations) == 0 && cfg.Ingest.Role != config.RoleWorker {
 		slog.Warn("no destinations configured: clients get OK and data is only inspected (implicit black hole)")
 	}
 	return a, nil
@@ -421,6 +426,7 @@ func (a *app) reload(ctx context.Context) {
 // tick drops the expired raw items and writes the stats history.
 func (a *app) tick(now time.Time) {
 	a.caps.Expire(now)
+	a.dist.expireArchive(now)
 	if a.hist != nil {
 		a.hist.Tick(now)
 	}
@@ -449,6 +455,8 @@ func (a *app) shutdown() {
 		_ = a.opamp.Stop(ctx)
 	}
 	a.recv.Close(ctx)
+	a.dist.boundary.Close()
+	a.dist.stopWorker()
 	a.pipe.Close()
 	a.fwd.Close()
 	a.save()

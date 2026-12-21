@@ -112,10 +112,11 @@ const (
 	ReasonDecode          = "decode"          // the request could not be read or decoded
 	ReasonTooLarge        = "too_large"       // over the size limit of the receiver
 	ReasonUnauthenticated = "unauthenticated" // no valid bearer token
+	ReasonIngest          = "ingest"          // not published to the internal Kafka (ingestor role)
 )
 
 // RejectReasons are all reasons, in a fixed order.
-var RejectReasons = []string{ReasonDecode, ReasonTooLarge, ReasonUnauthenticated}
+var RejectReasons = []string{ReasonDecode, ReasonTooLarge, ReasonUnauthenticated, ReasonIngest}
 
 // Rejected counts a request that the proxy refused, with the reason.
 func (s *Signal) Rejected(transport, reason string) {

@@ -24,6 +24,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/otlpgrpc"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -75,7 +76,18 @@ type Receivers struct {
 	// kafka is the running Kafka consumer, if any.
 	kafka    *kafkaConsumer
 	kafkaCfg *config.KafkaReceiver
+	// boundary publishes each request in the ingestor role; nil otherwise.
+	boundary *ingest.Boundary
+	// off keeps every receiver stopped (the worker role).
+	off bool
 }
+
+// errWorkerRole is the state of a receiver in the worker role.
+const errWorkerRole = "off in the worker role: a worker consumes the internal Kafka only"
+
+// SetWorker keeps all receivers stopped: a worker takes data only from the
+// internal Kafka, thus nothing can go around the ingestion boundary.
+func (r *Receivers) SetWorker() { r.off = true }
 
 // New creates the receivers (not started).
 func New(p *pipeline.Pipeline) *Receivers {
@@ -104,6 +116,10 @@ func (r *Receivers) Apply(kind string, cfg config.Listener) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	l := r.ls[kind]
+	if r.off {
+		l.cfg, l.err, l.addr = cfg, errWorkerRole, ""
+		return nil
+	}
 	if cfg.Disabled || cfg.Listen == "" {
 		l.close()
 		l.cfg, l.err, l.addr = cfg, "", ""
@@ -172,7 +188,7 @@ func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.C
 	}
 	if kind == Arrow {
 		arrow.Streams.SetMax(cfg.MaxStreams)
-		arrow.Register(srv, r.arrowExport)
+		arrow.RegisterBatches(srv, r.arrowBatch, r.boundary.KeepsRaw())
 	} else {
 		srv.RegisterService(r.jaegerService(), struct{}{})
 	}

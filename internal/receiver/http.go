@@ -16,6 +16,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/compression"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/otlpjson"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -78,20 +79,49 @@ func (r *Receivers) httpExport(w http.ResponseWriter, req *http.Request, sig mod
 		writeStatus(w, isJSON, http.StatusBadRequest, fmt.Sprintf("decode %s: %v", sig, err))
 		return
 	}
-	headers := make(map[string][]string, len(req.Header))
-	for k, v := range req.Header {
-		headers[strings.ToLower(k)] = v
-	}
+	headers := lowerHeaders(req.Header)
 	marker, marked := headers[forwarder.MarkerHeader]
-	_, reply := r.p.Handle(sig, msg, raw, pipeline.Meta{
+	in := &intake{sig: sig, msg: msg, raw: raw, meta: pipeline.Meta{
 		Transport: transport, Peer: req.RemoteAddr, UserAgent: req.UserAgent(), Headers: headers, Size: len(data),
 		NoCapture: marked, SelfTelemetry: marked && len(marker) > 0 && marker[0] == "self",
-	})
+	}}
+	enc := ingest.EncodingProtobuf
+	if isJSON {
+		enc = ingest.EncodingJSON
+	}
+	in.ev = ingest.Event{
+		Protocol: ingest.ProtocolOTLP, Transport: ingest.TransportHTTP, Encoding: enc, Raw: httpRaw(req, data),
+	}
+	reply, err := r.ingest(req.Context(), in)
+	if err != nil {
+		code, text := ingestHTTPError(w, err)
+		writeStatus(w, isJSON, code, text)
+		return
+	}
 	out, err := wait(req.Context(), reply)
 	if err != nil && !errors.Is(err, errNoPrimary) {
 		return // client went away
 	}
 	writeOutcome(w, isJSON, sig, out)
+}
+
+// lowerHeaders copies the headers with lower-case names.
+func lowerHeaders(h http.Header) map[string][]string {
+	out := make(map[string][]string, len(h))
+	for k, v := range h {
+		out[strings.ToLower(k)] = v
+	}
+	return out
+}
+
+// httpRaw is the raw payload of an HTTP request: the body after the
+// Content-Encoding is removed, with the content type and encoding.
+func httpRaw(req *http.Request, body []byte) *ingest.Raw {
+	ce := req.Header.Get("Content-Encoding")
+	return &ingest.Raw{
+		Data: body, ContentType: req.Header.Get("Content-Type"), ContentEncoding: ce,
+		Decoded: ce != "" && !strings.EqualFold(ce, "identity"), Boundary: ingest.BoundaryHTTPBody,
+	}
 }
 
 var errTooLarge = errors.New("request too large")
