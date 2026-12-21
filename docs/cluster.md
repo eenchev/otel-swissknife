@@ -39,7 +39,7 @@ Main decides the health of each snapshot from the age of its last heartbeat:
 
 A boot of an instance that has a newer boot has `older_boot: true`. Main removes the offline snapshots that are older than 24 hours.
 
-Main reads the registry and the archive at most once each 10 seconds (or each `status_interval`, when it is shorter). Many API calls share one read. When a read fails, Main keeps the last view and adds the error to `errors`.
+Main reads the registry and the archive at most once each 10 seconds (or each `status_interval`, when it is shorter). Many API calls share one read. When a read fails, Main keeps the last view, adds the error to `errors`, and reads again after the same time. When a read is slow, a caller waits at most 2 seconds and then gets the last view, so Main stays fast when the shared storage does not. The traffic, the findings and the resets on Main obey the same rules.
 
 When no ingestor or no analyzer runs (up or stale), the summary (`GET /api/v1/cluster`) has `warnings` and the Cluster page shows them. Without an analyzer, the warning tells the events that wait: the archive grows, because the analyzers run its retention. An instance goes offline only after 10 missed heartbeats, so a short gap does not show a warning.
 

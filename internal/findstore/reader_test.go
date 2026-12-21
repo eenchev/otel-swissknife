@@ -109,7 +109,7 @@ func TestReaderStates(t *testing.T) {
 	}
 
 	// Without a newer commit, a fresh read is current (not stale).
-	r.read = time.Time{}
+	r.last.Forget()
 	parts, _ = r.Read(t.Context(), time.Now())
 	if parts[1].State != StateOK || parts[3].State != StateEmpty {
 		t.Errorf("states now %s %s, want ok and empty", parts[1].State, parts[3].State)
@@ -127,7 +127,7 @@ func TestReaderStates(t *testing.T) {
 	if _, err := e.st.Put(t.Context(), c3.Snapshot, []byte("junk")); err != nil {
 		t.Fatal(err)
 	}
-	r.read = time.Time{}
+	r.last.Forget()
 	if parts, _ = r.Read(t.Context(), time.Now()); parts[3].State != StateBad {
 		t.Errorf("state %s, want bad", parts[3].State)
 	}

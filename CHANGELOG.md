@@ -18,6 +18,11 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   when it reads during a commit. One unreadable segment stops only its
   own stream, and a payload with a bad checksum counts as one bad event
   ([docs/analyzer.md](docs/analyzer.md#durable-findings)).
+- **Main stays fast when the shared storage does not**: one slow or failed
+  read no longer makes all API calls of Main wait in a queue. Main answers
+  with the last view and reads again later, and a browser that closes its
+  request no longer stops the read for the others
+  ([docs/cluster.md](docs/cluster.md#health)).
 - **Durable findings**: in the distributed setup, the findings of the
   analyzers (checks, PII, duplicates, clock skew, cardinality) are in
   `shared_storage`, one snapshot for each partition. A restart, a lease
