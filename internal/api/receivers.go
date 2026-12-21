@@ -18,7 +18,8 @@ func (s *Server) receiverRoutes(h route) {
 	h("POST /api/v1/receivers/{kind}/{action}",
 		do("Enable or disable a receiver (action: enable, disable)", onIngestors(s, autosaved(s, s.receiverAction))))
 	h("GET /api/v1/settings", do("Get the answer mode", s.settings).withQuery("instance"))
-	h("PUT /api/v1/settings", withBody[settingsBody](do("Set the answer mode", autosaved(s, s.updateSettings))))
+	h("PUT /api/v1/settings", withBody[settingsBody](
+		do("Set the answer mode", orDesired(s, s.mainSettings, autosaved(s, s.updateSettings)))))
 }
 
 func (s *Server) receiverList() receiversAnswer {

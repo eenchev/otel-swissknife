@@ -11,6 +11,13 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Safer config changes**: edits, a reload and the settings of Main now
+  apply one at a time. A reload that fails part-way puts the previous
+  settings back, and a later save does not write over your edited file.
+  With autosave, edits at the same time no longer lose each other in the
+  file. **Save to config file** and autosave now also keep the settings
+  of the duplicate detector
+  ([docs/config-reload.md](docs/config-reload.md#reload-the-config)).
 - **Durable findings**: in the distributed setup, the findings of the
   analyzers (checks, PII, duplicates, clock skew, cardinality) are in
   `shared_storage`, one snapshot for each partition. A restart, a lease

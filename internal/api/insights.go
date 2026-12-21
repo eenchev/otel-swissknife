@@ -66,29 +66,33 @@ func findingRoutes[R any](
 }
 
 // settingsRoute adds PUT <path> for the settings of an analyser: set
-// checks and applies them, get returns them as they apply now.
-// settingsRoute sets a detector setting. On Main it publishes the next
-// version of the cluster-wide settings of the analyzers with field, as
-// PUT /api/v1/cluster/analyzer-settings does.
+// checks and applies them, get returns them as they apply now. On Main it
+// publishes the next version of the cluster-wide settings of the analyzers
+// with field, as PUT /api/v1/cluster/analyzer-settings does.
 func settingsRoute[C any](s *Server, h route, path, summary string, set func(C) error, get func() C,
 	field func(*config.DesiredSettings, C),
 ) {
-	h("PUT "+path, withBody[C](do(summary, autosaved(s, func(r *http.Request) (C, error) {
+	onMain := func(r *http.Request) (C, error) {
 		var c C
 		if err := decode(r, &c); err != nil {
 			var zero C
 			return zero, err
 		}
-		if s.Live != nil {
-			err := s.publishRole(r, s.analyzerSettings(), func(d *config.DesiredSettings) { field(d, c) })
-			return c, err
+		return c, s.publishRole(r, s.analyzerSettings(), func(d *config.DesiredSettings) { field(d, c) })
+	}
+	local := func(r *http.Request) (C, error) {
+		var c C
+		if err := decode(r, &c); err != nil {
+			var zero C
+			return zero, err
 		}
 		if err := set(c); err != nil {
 			var zero C
 			return zero, badRequest(err)
 		}
 		return get(), nil
-	}))))
+	}
+	h("PUT "+path, withBody[C](do(summary, orDesired(s, onMain, autosaved(s, local)))))
 }
 
 // insightRoutes are the checks, backend limits, cardinality, clock-skew,
