@@ -26,7 +26,7 @@ export function versionText(c: Convergence): string {
   return a ? `${want} (applied ${String(a.cluster_version)}.${String(a.instance_version)})` : want;
 }
 
-function States({ rows }: { rows: Convergence[] }): JSX.Element {
+export function States({ rows }: { rows: Convergence[] }): JSX.Element {
   if (rows.length === 0) {
     return <p class="hint">No ingestor runs.</p>;
   }
