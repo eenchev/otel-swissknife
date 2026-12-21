@@ -1,5 +1,6 @@
 # Grafana loads the dashboards in dashboards/ of the repository
-# (docs/dashboards.md). compose.yaml mounts that folder.
+# (docs/dashboards.md). compose.yaml mounts that folder. Each subfolder
+# (standalone, distributed, mcp) is a Grafana folder.
 apiVersion: 1
 providers:
   - name: otel-swissknife
@@ -7,3 +8,4 @@ providers:
     type: file
     options:
       path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: true

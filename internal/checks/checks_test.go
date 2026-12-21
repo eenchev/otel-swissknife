@@ -69,6 +69,11 @@ func TestSpanChecks(t *testing.T) {
 	if r := c.Report(""); len(r.Issues) != 0 || r.Checked != 0 {
 		t.Errorf("after reset %+v", r)
 	}
+	// The counters of the self-metrics stay after a reset.
+	hits := c.CheckCounts(model.Traces)
+	if hits[WrongType] != 2 || hits[MissingServiceName] != 1 || hits[BadMetricName] != 0 || len(hits) != len(CheckRules) {
+		t.Errorf("check counts %v", hits)
+	}
 }
 
 func TestMetricAndLogChecks(t *testing.T) {

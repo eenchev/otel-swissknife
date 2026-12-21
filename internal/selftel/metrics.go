@@ -219,6 +219,11 @@ func findingFamilies(p *pipeline.Pipeline) []*Family {
 		Name: "otel_swissknife_active_services",
 		Help: "Services that sent items in the last minute, by signal.",
 	}
+	chk := &Family{
+		Name: "otel_swissknife_check_issues_total", Counter: true,
+		Help: "Schema and semantic-convention problems (missing service.name, wrong types, deprecated or " +
+			"bad names, invalid ids), by signal, rule and level.",
+	}
 	lim := &Family{
 		Name: "otel_swissknife_limit_violations_total", Counter: true,
 		Help: "Items and requests over a configured backend limit, by signal and rule.",
@@ -238,8 +243,12 @@ func findingFamilies(p *pipeline.Pipeline) []*Family {
 		for _, rule := range checks.LimitRules {
 			lim.add(float64(hits[rule]), "signal", s, "rule", rule)
 		}
+		issues := p.Checks.CheckCounts(sig)
+		for _, rule := range checks.CheckRules {
+			chk.add(float64(issues[rule]), "signal", s, "rule", rule, "level", checks.Level(rule))
+		}
 	}
-	return []*Family{piiF, skew, dup, svcs, lim}
+	return []*Family{piiF, skew, dup, svcs, chk, lim}
 }
 
 // arrowFamilies compare the Arrow and the OTLP bytes of the OTel Arrow
