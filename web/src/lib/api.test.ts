@@ -59,6 +59,6 @@ describe("api", () => {
 
   it("throws the API error", async () => {
     answer('{"error":"nope"}', 404);
-    await expect(api("/bad")).rejects.toEqual(new APIError("nope", 404));
+    await expect(api("/bad")).rejects.toEqual(new APIError("nope", 404, { error: "nope" }));
   });
 });
