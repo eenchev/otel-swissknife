@@ -95,3 +95,34 @@ func TestSharedStorageRedacted(t *testing.T) {
 		t.Error("nil")
 	}
 }
+
+func TestSharedStorageEncryption(t *testing.T) {
+	key := "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+	c, err := parse([]byte("runtime: {role: main}\nshared_storage: {type: s3, encryption_key: " + key +
+		", previous_encryption_keys: [" + key + "], s3: {bucket: b, sse: aws:kms, sse_kms_key_id: k}}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ci, err := c.SharedStorage.Cipher(); err != nil || ci == nil {
+		t.Errorf("cipher %v", err)
+	}
+	r := c.Redacted().SharedStorage
+	if r.EncryptionKey != redactedValue || r.PreviousEncryptionKeys[0] != redactedValue || c.SharedStorage.EncryptionKey != key {
+		t.Errorf("keys not redacted: %+v", r)
+	}
+	for body, want := range map[string]string{
+		"encryption_key: nope":                            "encryption_key",
+		"s3: {bucket: b, sse: x}":                         "s3.sse",
+		"s3: {bucket: b, sse_kms_key_id: k}":              "sse_kms_key_id",
+		"s3: {bucket: b, sse: AES256, sse_kms_key_id: k}": "sse_kms_key_id",
+	} {
+		typ := "file, dir: d"
+		if strings.HasPrefix(body, "s3") {
+			typ = "s3"
+		}
+		_, err := parse([]byte("runtime: {role: main}\nshared_storage: {type: " + typ + ", " + body + "}\n"))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", body, err, want)
+		}
+	}
+}

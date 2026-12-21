@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,6 +53,21 @@ type SharedStorage struct {
 	// Partitions is the number of archive partitions. The first process
 	// that opens the archive writes it; later processes use that value.
 	Partitions int `yaml:"partitions,omitempty" json:"partitions,omitempty"`
+	// EncryptionKey (base64, 32 bytes) encrypts every object with
+	// AES-256-GCM before it leaves the process. All processes need the
+	// same key.
+	EncryptionKey string `yaml:"encryption_key,omitempty" json:"encryption_key,omitempty"`
+	// PreviousEncryptionKeys only decrypt: the keys before a rotation.
+	PreviousEncryptionKeys []string `yaml:"previous_encryption_keys,omitempty" json:"previous_encryption_keys,omitempty"`
+	// EncryptionAllowPlaintext reads objects without encryption while a
+	// key is set, to migrate.
+	EncryptionAllowPlaintext bool `yaml:"encryption_allow_plaintext,omitempty" json:"encryption_allow_plaintext,omitempty"`
+}
+
+// Cipher is the client-side encryption of the shared storage; nil when
+// no key is set.
+func (s *SharedStorage) Cipher() (*storage.Cipher, error) {
+	return storage.NewCipher("shared_storage", s.EncryptionKey, s.PreviousEncryptionKeys, s.EncryptionAllowPlaintext)
 }
 
 // Ingest configures how an ingestor writes the requests to the shared
@@ -217,17 +233,32 @@ func (s *SharedStorage) validate() error {
 	if s.Partitions < 0 || s.Partitions > 1024 {
 		return errors.New("shared_storage.partitions must be from 1 to 1024 (0: default 8)")
 	}
-	return nil
+	if s.S3 != nil {
+		if _, err := s.S3.ServerSide(); err != nil {
+			return fmt.Errorf("shared_storage: %w", err)
+		}
+	}
+	_, err := s.Cipher()
+	return err
 }
 
-// redacted hides the S3 secret key.
+// redacted hides the S3 secret key and the encryption keys.
 func (s *SharedStorage) redacted() *SharedStorage {
-	if s == nil || s.S3 == nil || s.S3.SecretKey == "" {
-		return s
+	if s == nil {
+		return nil
 	}
-	x, s3 := *s, *s.S3
-	s3.SecretKey = redactedValue
-	x.S3 = &s3
+	x := *s
+	if s.S3 != nil && s.S3.SecretKey != "" {
+		s3 := *s.S3
+		s3.SecretKey = redactedValue
+		x.S3 = &s3
+	}
+	if x.EncryptionKey != "" {
+		x.EncryptionKey = redactedValue
+	}
+	if n := len(x.PreviousEncryptionKeys); n > 0 {
+		x.PreviousEncryptionKeys = slices.Repeat([]string{redactedValue}, n)
+	}
 	return &x
 }
 

@@ -156,6 +156,9 @@ func (c *Config) Validate(dataDir string) error {
 		if c.S3 == nil || c.S3.Bucket == "" {
 			return errors.New("storage: s3 needs s3.bucket")
 		}
+		if _, err := c.S3.ServerSide(); err != nil {
+			return fmt.Errorf("storage: %w", err)
+		}
 	default:
 		return fmt.Errorf("storage.type must be file, sqlite or s3, got %q", c.Type)
 	}

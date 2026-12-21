@@ -55,12 +55,15 @@ storage:
     path_style: true            # most self-hosted servers need this
     access_key: ${env:S3_ACCESS_KEY}
     secret_key: ${env:S3_SECRET_KEY}
+    sse: aws:kms                # optional: AES256 (SSE-S3) or aws:kms (SSE-KMS)
+    sse_kms_key_id: alias/osk   # optional, only with aws:kms; default: the KMS key of the bucket
 ```
 
 - `endpoint` is a host with an optional port, or a URL. With a host, set `insecure: true` to use `http://`.
 - When `access_key` is empty, the proxy uses the `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (or `MINIO_*`) environment variables, or the IAM role of the instance.
 - The UI and the API show the secret key as `<redacted>`.
 - The objects use the same format as the files of the file store.
+- `sse` asks the server to encrypt each object at rest. Without it, the default encryption of the bucket applies. For encryption before the data leaves the process, use `encryption_key` (see [encryption](#encryption)). You can use both.
 
 ## Instance identity
 

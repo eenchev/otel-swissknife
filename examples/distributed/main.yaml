@@ -11,6 +11,8 @@ runtime:
 
 shared_storage:
   type: s3
+  # Encrypts each object before upload; the same key in all roles.
+  encryption_key: ${OSK_SHARED_KEY}
   s3:
     endpoint: minio:9000
     bucket: otel-swissknife
@@ -18,6 +20,7 @@ shared_storage:
     access_key: osk-main
     secret_key: ${S3_SECRET_KEY}
     path_style: true
+    sse: AES256
 
 ui:
   listen: 0.0.0.0:8080

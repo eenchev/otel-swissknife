@@ -26,12 +26,23 @@ type distributed struct {
 // openTimeout limits the first contact with the shared storage.
 const openTimeout = 30 * time.Second
 
-// openStore opens the shared storage of c.
+// openStore opens the shared storage of c, with its client-side
+// encryption when a key is set.
 func openStore(c *config.SharedStorage) (objstore.Store, error) {
-	if c.Type == "s3" {
-		return objstore.NewS3(*c.S3, "")
+	ci, err := c.Cipher()
+	if err != nil {
+		return nil, err
 	}
-	return objstore.NewFile(c.Dir)
+	var st objstore.Store
+	if c.Type == "s3" {
+		st, err = objstore.NewS3(*c.S3, "")
+	} else {
+		st, err = objstore.NewFile(c.Dir)
+	}
+	if err != nil || ci == nil {
+		return st, err
+	}
+	return objstore.Seal(st, ci), nil
 }
 
 // startRole opens the shared storage of a distributed role. The ingestor
@@ -57,7 +68,7 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
 	}
 	a.dist.archive = ar
 	slog.Info("shared storage open", "role", role, "type", cfg.SharedStorage.Type, "partitions", ar.Partitions(),
-		"tenant_id", id.Tenant)
+		"tenant_id", id.Tenant, "encrypted", cfg.SharedStorage.EncryptionKey != "")
 	if role != config.RoleIngestor {
 		return nil
 	}

@@ -51,14 +51,51 @@ func keyID(k []byte) [keyIDLen]byte {
 
 // newSealer makes a sealer from the config; nil when no key is set.
 func newSealer(c Config) (*sealer, error) {
-	if c.EncryptionKey == "" && len(c.PreviousEncryptionKeys) == 0 {
+	return newSealerAt("storage", c.EncryptionKey, c.PreviousEncryptionKeys, c.EncryptionAllowPlaintext)
+}
+
+// Cipher encrypts and decrypts blobs with AES-256-GCM, with the same keys
+// and format as the capture store. A nil Cipher does nothing.
+type Cipher struct{ s *sealer }
+
+// Overhead is the number of bytes that Seal adds: 0 without a write key.
+func (c *Cipher) Overhead() int {
+	if c.s.write == nil {
+		return 0
+	}
+	return len(sealMagic) + keyIDLen + c.s.write.NonceSize() + c.s.write.Overhead()
+}
+
+// NewCipher makes a cipher from a key (base64, 32 bytes), the keys
+// before a rotation (decrypt only) and whether data without encryption
+// can be read. where names the config section in errors. nil when no key
+// is set.
+func NewCipher(where, key string, previous []string, allowPlaintext bool) (*Cipher, error) {
+	s, err := newSealerAt(where, key, previous, allowPlaintext)
+	if err != nil || s == nil {
+		return nil, err
+	}
+	return &Cipher{s: s}, nil
+}
+
+// Seal encrypts data with the current key (no key: data unchanged).
+func (c *Cipher) Seal(data []byte) ([]byte, error) { return c.s.seal(data) }
+
+// Open decrypts data.
+func (c *Cipher) Open(data []byte) ([]byte, error) {
+	plain, _, err := c.s.open(data)
+	return plain, err
+}
+
+func newSealerAt(where, key string, previous []string, allowPlaintext bool) (*sealer, error) {
+	if key == "" && len(previous) == 0 {
 		return nil, nil //nolint:nilnil // no encryption
 	}
-	s := &sealer{keys: map[[keyIDLen]byte]cipher.AEAD{}, plaintext: c.EncryptionAllowPlaintext}
+	s := &sealer{keys: map[[keyIDLen]byte]cipher.AEAD{}, plaintext: allowPlaintext}
 	add := func(name, v string) ([keyIDLen]byte, cipher.AEAD, error) {
 		k, err := parseKey(v)
 		if err != nil {
-			return [keyIDLen]byte{}, nil, fmt.Errorf("storage.%s: %w", name, err)
+			return [keyIDLen]byte{}, nil, fmt.Errorf("%s.%s: %w", where, name, err)
 		}
 		b, err := aes.NewCipher(k)
 		if err != nil {
@@ -72,13 +109,13 @@ func newSealer(c Config) (*sealer, error) {
 		s.keys[id] = g
 		return id, g, nil
 	}
-	for _, v := range c.PreviousEncryptionKeys {
+	for _, v := range previous {
 		if _, _, err := add("previous_encryption_keys", v); err != nil {
 			return nil, err
 		}
 	}
-	if c.EncryptionKey != "" {
-		id, g, err := add("encryption_key", c.EncryptionKey)
+	if key != "" {
+		id, g, err := add("encryption_key", key)
 		if err != nil {
 			return nil, err
 		}
