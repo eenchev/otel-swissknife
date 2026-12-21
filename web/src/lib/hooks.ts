@@ -8,9 +8,25 @@ type Poll<T> = [data: T | null, error: string | null, reload: () => void];
 const SLOW_FACTOR = 3;
 const MAX_WAIT = 30_000;
 
+/**
+ * MAIN_POLL is the shortest poll of Main (the main role): its data comes
+ * from the shared storage, which the other processes write every few
+ * seconds, so a faster poll shows nothing new. A standalone process uses
+ * the poll of each view.
+ */
+export const MAIN_POLL = 5000;
+
+let pollFloor = 0;
+
+/** setPollFloor sets the shortest poll of all views, from the role. */
+export function setPollFloor(ms: number): void {
+  pollFloor = ms;
+}
+
 /** pollWait is the wait before the next poll: `ms`, or longer after a slow call. */
 export function pollWait(ms: number, took: number): number {
-  return Math.min(Math.max(ms, took * SLOW_FACTOR), Math.max(ms, MAX_WAIT));
+  const wait = Math.max(ms, pollFloor);
+  return Math.min(Math.max(wait, took * SLOW_FACTOR), Math.max(wait, MAX_WAIT));
 }
 
 /**

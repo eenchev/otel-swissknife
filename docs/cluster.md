@@ -76,9 +76,13 @@ A capture that Main deletes is deleted on each analyzer, with its stored items. 
 
 ## Consolidated captures
 
-Each analyzer saves the items of the captures with `persist: true` in its own partitions of the capture store ([storage](storage.md)). Use one S3 capture store for Main and all analyzers (the same bucket and prefix). Main reads all partitions of each capture in its catalog when it saves, after each `storage.save_interval`, and shows the items of all analyzers in one capture. Each item keeps its source identity (`ingestor_id`, `boot_id`). Main never writes items. A capture without `persist: true` keeps its items in the memory of each analyzer, and Main does not show them.
+Each analyzer saves the items of the captures with `persist: true` in its own partitions of the capture store ([storage](storage.md)). Use one S3 capture store for Main and all analyzers (the same bucket and prefix). Main reads all partitions of each capture in its catalog each 10 seconds (Main saves nothing, so it does not use `storage.save_interval`), and shows the items of all analyzers in one capture. Each item keeps its source identity (`ingestor_id`, `boot_id`). Main never writes items. A capture without `persist: true` keeps its items in the memory of each analyzer, and Main does not show them.
 
 In a distributed role, the stats history of each process (S3 or file) is at `stats/<instance_id>/`, so that the processes can share one capture store.
+
+## UI refresh
+
+The views of Main refresh at most each 5 seconds when they are live, and the Cluster page each 10 seconds (the default `status_interval`). The data of Main comes from the shared storage, which the other processes write each few seconds: a faster refresh shows nothing new. A standalone process refreshes each view at its own rate (1 to 5 seconds).
 
 ## Identities
 

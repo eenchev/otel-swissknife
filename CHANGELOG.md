@@ -88,6 +88,12 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   [capture definitions](docs/cluster.md#capture-definitions).
 - Fix: a capture store read the manifest of another writer only once, so
   a reader did not see the later saves of that writer.
+- The live views of Main refresh at most each 5 seconds, and the Cluster
+  page each 10 seconds. Main reads the captures of the analyzers each 10
+  seconds. A standalone process keeps the refresh of each view.
+- Cluster page on phones: the partitions table hides the lease column and
+  fits the screen; the self-metric groups of an instance break between
+  words.
 - Chart: the `role` value installs one role for each release. The
   `ingestor` and `analyzer` roles get the metrics port (9464) for the
   probes and the ServiceMonitor, and no UI port.
