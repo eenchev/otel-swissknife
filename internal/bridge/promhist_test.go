@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"errors"
 	"math"
 	"testing"
 
@@ -109,5 +110,23 @@ func TestRemoteWriteV2(t *testing.T) {
 	bad := msg(sym("a"), bytesField(5, msg(packed(1, 0, 9))))
 	if _, _, err := PrometheusRemoteWrite(s2.EncodeSnappy(nil, bad), 1<<20, true); err == nil {
 		t.Error("bad symbol reference accepted")
+	}
+}
+
+// A histogram of a few bytes must not ask for GiB of buckets, through a
+// long span or a wide gap between two spans.
+func TestNativeHistogramBucketLimit(t *testing.T) {
+	for name, spans := range map[string][]func([]byte) []byte{
+		"length": {bytesField(11, msg(varintField(2, math.MaxUint32)))},
+		"gap": {
+			bytesField(8, msg(varintField(2, 1))),
+			bytesField(8, msg(varintField(1, zz(math.MaxInt32)), varintField(2, 1))),
+		},
+	} {
+		ts := msg(bytesField(4, msg(spans...)))
+		_, _, err := PrometheusRemoteWrite(s2.EncodeSnappy(nil, msg(bytesField(1, ts))), 1<<20, false)
+		if !errors.Is(err, errBuckets) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

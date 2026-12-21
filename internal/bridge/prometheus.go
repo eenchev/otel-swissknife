@@ -71,6 +71,9 @@ func PrometheusRemoteWrite(compressed []byte, maxBytes int, version2 bool) (
 	if err != nil {
 		return nil, WriteStats{}, fmt.Errorf("remote write: %w", err)
 	}
+	if err := checkBuckets(series); err != nil {
+		return nil, WriteStats{}, fmt.Errorf("remote write: %w", err)
+	}
 	req, st := promToOTLP(series)
 	return req, st, nil
 }

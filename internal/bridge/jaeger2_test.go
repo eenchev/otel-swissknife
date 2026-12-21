@@ -3,6 +3,7 @@ package bridge
 import (
 	"encoding/binary"
 	"encoding/hex"
+	"slices"
 	"testing"
 
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
@@ -156,5 +157,28 @@ func TestJaegerProto(t *testing.T) {
 	}
 	if _, err := JaegerProto([]byte{0x0a, 0x05, 1}); err == nil {
 		t.Error("truncated request accepted")
+	}
+}
+
+// Two hosts of one service in one request stay two resources.
+func TestJaegerProtoTwoHosts(t *testing.T) {
+	batch := func(host string) func([]byte) []byte {
+		proc := msg(bytesField(1, []byte("api")), bytesField(2, msg(bytesField(1, []byte("host")), bytesField(3, []byte(host)))))
+		return bytesField(1, msg(bytesField(1, msg(bytesField(3, []byte("on "+host)))), bytesField(2, proc)))
+	}
+	h1, h2 := batch("h1"), batch("h2")
+	req, err := JaegerProto(slices.Concat(h1(nil), h2(nil), h1(nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(req.GetResourceSpans()); n != 2 {
+		t.Fatalf("%d resources, want 2", n)
+	}
+	for i, host := range []string{"h1", "h2"} {
+		rs := req.GetResourceSpans()[i]
+		sp := rs.GetScopeSpans()[0].GetSpans()
+		if get(rs.GetResource().GetAttributes(), "host").GetStringValue() != host || sp[0].GetName() != "on "+host || len(sp) != 2-i {
+			t.Errorf("resource %d: %v", i, rs)
+		}
 	}
 }

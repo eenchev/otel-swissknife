@@ -73,3 +73,16 @@ func TestGroupAndStop(t *testing.T) {
 		t.Errorf("state %s", st.State)
 	}
 }
+
+// The send that a stop ends is not an error of the replay.
+func TestStopDuringSend(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	r := run{jobs.NewRun("1", Status{Spec: Spec{Speed: 1}}, nil)}
+	r.play(ctx, model.Traces, group(records(t, 1, 0)), func(ctx context.Context, _ proto.Message, _ []byte, _ int) error {
+		cancel()
+		return ctx.Err()
+	})
+	if st := r.Status(); st.State != StateStopped || st.Errors != 0 || st.Error != "" {
+		t.Errorf("status %+v", st)
+	}
+}

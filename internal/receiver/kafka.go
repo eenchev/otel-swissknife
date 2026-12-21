@@ -97,7 +97,6 @@ func (r *Receivers) startKafka(cfg config.KafkaReceiver) (*kafkaConsumer, error)
 		cfg: cfg, topics: map[string]model.Signal{}, done: make(chan struct{}), quit: make(chan struct{}),
 		since: time.Now(), manual: r.boundary.Active(),
 	}
-	c.ctx, c.cancel = context.WithCancel(context.Background())
 	names, err := c.routeTopics()
 	if err != nil {
 		return nil, err
@@ -117,6 +116,7 @@ func (r *Receivers) startKafka(cfg config.KafkaReceiver) (*kafkaConsumer, error)
 	if c.client, err = kgo.NewClient(opts...); err != nil {
 		return nil, err
 	}
+	c.ctx, c.cancel = context.WithCancel(context.Background())
 	go r.consume(c)
 	return c, nil
 }

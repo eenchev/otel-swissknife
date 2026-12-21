@@ -397,15 +397,12 @@ func TestMainRunsOnIngestor(t *testing.T) {
 	var audit struct {
 		Records []cluster.AuditRecord `json:"records"`
 	}
-	getStatus(t, base+"/cluster/commands", &audit)
-	kinds := map[string]bool{}
-	for _, a := range audit.Records {
-		kinds[a.Kind] = true
-	}
+	// The ingestor writes the audit record after the result.
 	for _, k := range []string{cluster.KindLoadStart, cluster.KindReplayStart, cluster.KindCompare, cluster.KindRunStop} {
-		if !kinds[k] {
-			t.Errorf("no audit record of %s: %+v", k, audit.Records)
-		}
+		eventually(t, "the audit record of "+k, func() bool {
+			getStatus(t, base+"/cluster/commands", &audit)
+			return slices.ContainsFunc(audit.Records, func(a cluster.AuditRecord) bool { return a.Kind == k })
+		})
 	}
 	// The imported items do not stay on the ingestor.
 	for _, c := range ingSrv.P.Captures.List(model.Traces) {

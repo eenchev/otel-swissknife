@@ -91,6 +91,7 @@ Only the text of the configuration file can read an environment variable or a fi
 
 - OTLP/HTTP and the HTTP bridges: at most `receivers.http.max_request_mib` (default 16 MiB), also after decompression (gzip, zstd or snappy).
 - OTLP/gRPC: at most `receivers.grpc.max_request_mib` (default 16 MiB) after decompression.
+- Prometheus remote write: at most 4,194,304 native histogram buckets in one request, with the empty buckets of the gaps.
 - API request bodies: at most 1 MiB, or 32 MiB for the Composer.
 - Jaeger UDP datagrams: at most 64 KiB, the UDP limit.
 - Kafka messages: at most 16 MiB. The receiver does not decode a larger message, and counts it as rejected (`too_large`).

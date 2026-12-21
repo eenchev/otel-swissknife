@@ -199,17 +199,24 @@ func (r run) pass(ctx context.Context, sig model.Signal, batches []batch, send c
 		if err != nil {
 			return err
 		}
-		sendErr := send(ctx, msg, raw, items)
-		r.Update(func(s *Status) {
-			s.Requests++
-			s.Items += items
-			if sendErr != nil {
-				s.Errors++
-				s.Error = sendErr.Error()
-			}
-		})
+		r.sent(ctx, items, send(ctx, msg, raw, items))
 	}
 	return nil
+}
+
+// sent counts one send. A send that the stop ended does not count.
+func (r run) sent(ctx context.Context, items int, err error) {
+	if err != nil && ctx.Err() != nil {
+		return
+	}
+	r.Update(func(s *Status) {
+		s.Requests++
+		s.Items += items
+		if err != nil {
+			s.Errors++
+			s.Error = err.Error()
+		}
+	})
 }
 
 func later(a, b time.Time) time.Time {

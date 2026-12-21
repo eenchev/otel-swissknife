@@ -95,3 +95,27 @@ func TestGRPCZstdWindow(t *testing.T) {
 		t.Errorf("a %d-byte message with a 512 MiB window was decoded", len(bomb))
 	}
 }
+
+// A client that streams zstd uses a big window, also for a small body: a
+// low limit must not refuse it. A body over the limit is too large, not bad.
+func TestZstdStreamUnderLowLimit(t *testing.T) {
+	var buf bytes.Buffer
+	w, err := zstd.NewWriter(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		_, _ = w.Write(text)
+		_ = w.Flush()
+	}
+	_ = w.Close()
+	if out, err := Decode(Zstd, &buf, 1<<20); err != nil || len(out) != 2*len(text) {
+		t.Errorf("stream: %d bytes, %v", len(out), err)
+	}
+	for _, size := range []int{3 << 20, 20 << 20} {
+		big, _ := Encode(Zstd, make([]byte, size))
+		if out, err := Decode(Zstd, bytes.NewReader(big), 1<<20); err != nil || len(out) != 1<<20+1 {
+			t.Errorf("%d bytes: %d, %v", size, len(out), err)
+		}
+	}
+}
