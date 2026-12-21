@@ -142,7 +142,8 @@ var readTools = []tool{
 		name: "get_stats_history", title: "Stats history", method: http.MethodGet, path: "/stats/{signal}/history",
 		desc: "The stats history of a signal, kept after the raw items expire: one point per step (counts are " +
 			"step totals), the range totals (items, errors, failed, p95 latency, span duration, per destination, " +
-			"events) and the top services, names, flows and metric series. raw_horizon: the oldest raw item time.",
+			"events) and the top services, names, flows and metric series. raw_horizon: the oldest raw item time. " +
+			"On Main: the sums of the ingestors (instances); missing: ingestors not read.",
 		params: []param{
 			signalParam(),
 			{name: "range", typ: tString, in: inQuery, desc: "How far back from now, for example 1h, 24h or 7d. Default 1h."},
@@ -151,6 +152,8 @@ var readTools = []tool{
 			{name: "step", typ: tString, in: inQuery, desc: "A configured step, for example 1m or 1h. Default: the " +
 				"smallest step that keeps the range and gives at most 1500 points."},
 			{name: "top", typ: tInt, in: inQuery, desc: "The length of each top list. Default 20."},
+			{name: "instance", typ: tString, in: inQuery, desc: "Main only: the id of one ingestor. Default: the sum " +
+				"of all ingestors."},
 		},
 	},
 	{

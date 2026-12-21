@@ -9,8 +9,11 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
+	"github.com/eenchev/otel-swissknife/internal/stats"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
@@ -61,7 +64,7 @@ func TestStatsHistory(t *testing.T) {
 	if h.Totals.Items != 2 || len(h.Points) > 12 {
 		t.Errorf("from: %d points %+v", len(h.Points), h.Totals)
 	}
-	for _, bad := range []string{"step=2m", "range=x", "from=yesterday", "to=x", "from=" + from + "&to=" + from} {
+	for _, bad := range []string{"step=2m", "instance=ing-a", "range=x", "from=yesterday", "to=x", "from=" + from + "&to=" + from} {
 		code, body := sendJSON(t, http.MethodGet, base+"/stats/traces/history?"+bad, nil)
 		if code != http.StatusBadRequest {
 			t.Errorf("%s: %d %s", bad, code, body)
@@ -117,5 +120,52 @@ func TestStatsHistoryOff(t *testing.T) {
 	getJSON(t, base+"/storage", &st)
 	if _, ok := st["history"]; ok {
 		t.Errorf("storage has a history: %s", st["history"])
+	}
+}
+
+// Main answers the summed history of the ingestors, one ingestor with
+// ?instance=, and refuses a delete: each ingestor keeps its own history.
+func TestClusterStatsHistory(t *testing.T) {
+	st := objstoretest.Backends(t)["file"]()
+	at := time.Now().Add(-5 * time.Minute).Truncate(time.Minute)
+	for id, items := range map[string]uint64{"ing-a": 7, "ing-b": 3} {
+		b, err := cluster.StatsBlobs(st, "default", "ingestor", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		row, err := json.Marshal(history.Row{Signals: map[model.Signal]*history.SignalRow{
+			model.Traces: {Window: stats.Window{Requests: 1, Items: items}},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := storage.SharedHistory(b).Append(time.Minute, []storage.HistoryRow{{Time: at, Data: row}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	proxy := startWith(t, "async", func(s *api.Server) {
+		eng, err := history.New(s.P.Stats, cluster.NewHistory(st, "default"),
+			[]history.Level{{Step: time.Minute, Keep: time.Hour}, {Step: time.Hour, Keep: 24 * time.Hour}}, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		eng.Start(time.Now())
+		s.History = eng
+	})
+	base := proxy.api.URL + "/api/v1/stats"
+	var h historyAnswer
+	getJSON(t, base+"/traces/history?range=1h", &h)
+	if h.Totals.Items != 10 || h.Totals.Requests != 2 || len(h.Instances) != 2 || h.Missing != nil {
+		t.Fatalf("all: %+v %v", h.Totals, h.Instances)
+	}
+	getJSON(t, base+"/traces/history?range=1h&instance=ing-b", &h)
+	if h.Totals.Items != 3 || len(h.Instances) != 1 {
+		t.Fatalf("ing-b: %+v %v", h.Totals, h.Instances)
+	}
+	if code, body := sendJSON(t, http.MethodGet, base+"/traces/history?instance=nope", nil); code != http.StatusBadRequest {
+		t.Errorf("unknown instance: %d %s", code, body)
+	}
+	if code, body := deleteReq(t, base+"/history"); code != http.StatusBadRequest || !strings.Contains(string(body), "read-only") {
+		t.Errorf("delete on main: %d %s", code, body)
 	}
 }
