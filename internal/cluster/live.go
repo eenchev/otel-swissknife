@@ -98,7 +98,7 @@ func (s *LiveStore) Remove(ctx context.Context, instance string) error {
 // Prune removes the records that were written before cutoff (Main only)
 // and returns their count.
 func (s *LiveStore) Prune(ctx context.Context, cutoff time.Time) (int, error) {
-	objs, err := s.st.List(ctx, s.prefix(), "", 1000)
+	objs, err := objstore.ListAll(ctx, s.st, s.prefix())
 	if err != nil {
 		return 0, err
 	}
@@ -116,7 +116,7 @@ func (s *LiveStore) Prune(ctx context.Context, cutoff time.Time) (int, error) {
 
 // Load reads the records that are newer than now - maxAge, in parallel.
 func (s *LiveStore) Load(ctx context.Context, now time.Time, maxAge time.Duration) ([]Live, []error, error) {
-	objs, err := s.st.List(ctx, s.prefix(), "", 1000)
+	objs, err := objstore.ListAll(ctx, s.st, s.prefix())
 	if err != nil {
 		return nil, nil, err
 	}
