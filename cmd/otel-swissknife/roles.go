@@ -41,6 +41,11 @@ type distributed struct {
 	syncErr string
 	// remote sends the requests of Main through an ingestor (Main only).
 	remote *cluster.Remote
+	// desired keeps the desired settings of the ingestors; applier
+	// applies them in an ingestor (nil in the other roles, and with
+	// shared_storage.disable_settings).
+	desired *cluster.DesiredStore
+	applier *cluster.Applier
 	// live keeps the traffic records of the ingestors: an ingestor writes
 	// its own, liveView is Main's view of them.
 	live     *cluster.LiveStore
@@ -91,19 +96,11 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity, st objstore.Sto
 	if err != nil {
 		return fmt.Errorf("shared_storage: %w", err)
 	}
-	cats, err := cluster.NewCatalogs(st, id.Tenant)
+	a.dist.archive, a.dist.store = ar, st
+	cmds, err := a.dist.openStores(st, id.Tenant)
 	if err != nil {
 		return err
 	}
-	cmds, err := cluster.NewCommands(st, id.Tenant)
-	if err != nil {
-		return err
-	}
-	live, err := cluster.NewLiveStore(st, id.Tenant)
-	if err != nil {
-		return err
-	}
-	a.dist.archive, a.dist.store, a.dist.cats, a.dist.live = ar, st, cats, live
 	slog.Info("shared storage open", "role", role, "type", cfg.SharedStorage.Type, "partitions", ar.Partitions(),
 		"tenant_id", id.Tenant, "encrypted", cfg.SharedStorage.EncryptionKey != "")
 	warnOneHost(cfg)
@@ -139,7 +136,19 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity, st objstore.Sto
 	if !cfg.SharedStorage.DisableCommands {
 		a.startCommands(cmds, id.Ingestor, cfg.SharedStorage.CommandPoll.D())
 	}
+	if !cfg.SharedStorage.DisableSettings {
+		a.dist.applier = &cluster.Applier{Store: a.dist.desired, Instance: id.Ingestor, Apply: a.applyDesired}
+	}
 	return nil
+}
+
+// applyDesired applies the desired settings of Main in an ingestor.
+func (a *app) applyDesired(clusterWide, own config.DesiredSettings) error {
+	s := a.ready.Load()
+	if s == nil {
+		return errors.New("the ingestor is starting")
+	}
+	return s.ApplyDesired(clusterWide, own)
 }
 
 // warnOneHost warns that a folder works as shared storage only when all
@@ -284,4 +293,29 @@ func (a *app) startOps(cfg *config.Config) error {
 	}()
 	slog.Info("metrics listener started", "address", ln.Addr().String(), "path", path)
 	return nil
+}
+
+// mainDesired is the desired settings store for the API of Main; nil in
+// the other roles.
+func (d *distributed) mainDesired(cfg *config.Config) *cluster.DesiredStore {
+	if cfg.Runtime.Role != config.RoleMain {
+		return nil
+	}
+	return d.desired
+}
+
+// openStores opens the catalog, live and desired settings stores, and
+// returns the commands.
+func (d *distributed) openStores(st objstore.Store, tenant string) (*cluster.Commands, error) {
+	var err error
+	if d.cats, err = cluster.NewCatalogs(st, tenant); err != nil {
+		return nil, err
+	}
+	if d.live, err = cluster.NewLiveStore(st, tenant); err != nil {
+		return nil, err
+	}
+	if d.desired, err = cluster.NewDesiredStore(st, tenant); err != nil {
+		return nil, err
+	}
+	return cluster.NewCommands(st, tenant)
 }

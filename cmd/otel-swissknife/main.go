@@ -388,7 +388,7 @@ func (a *app) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live 
 		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp,
 		File: file, ReloadEndpoint: cfg.File.Reload, SelfMetrics: selftel.NewGroups(cfg.SelfMetrics),
 		Telemetry: live, History: a.hist, Writer: a.dist.writerStats(), Analyzer: a.dist.analyzerStats(),
-		Cluster: a.dist.view, Remote: a.dist.remote, Live: a.dist.liveView,
+		Cluster: a.dist.view, Remote: a.dist.remote, Live: a.dist.liveView, Desired: a.dist.mainDesired(cfg),
 	}
 	if p := cfg.Telemetry.Metrics.Prometheus; !p.Disabled && p.Listen == "" {
 		a.api.MetricsPath = p.Path
@@ -521,6 +521,9 @@ func (a *app) reload(ctx context.Context) {
 		return
 	}
 	slog.InfoContext(ctx, "config reloaded", "by", "SIGHUP")
+	if a.dist.applier != nil {
+		a.dist.applier.Again() // the settings of Main go on top of the new config file
+	}
 }
 
 // tick drops the expired raw items and writes the stats history.

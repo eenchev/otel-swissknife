@@ -682,8 +682,8 @@ type Remote struct {
 	results []*compose.Result
 }
 
-// actor is the signed-in user of the request of Main.
-func actor(ctx context.Context) string {
+// Actor is the signed-in user of the request of Main.
+func Actor(ctx context.Context) string {
 	if u := auth.UserOf(ctx); u != nil {
 		return u.Method + ":" + u.Name
 	}
@@ -693,7 +693,7 @@ func actor(ctx context.Context) string {
 // Do writes cmd for ingestor ing and waits for its result. A failed
 // command is an error.
 func (m *Remote) Do(ctx context.Context, ing string, cmd Command) (CommandResult, error) {
-	cmd.Actor = actor(ctx)
+	cmd.Actor = Actor(ctx)
 	id, err := m.C.Submit(ctx, ing, cmd, time.Now())
 	if err != nil {
 		return CommandResult{}, err

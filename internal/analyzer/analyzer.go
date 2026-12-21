@@ -129,6 +129,7 @@ type Analyzer struct {
 	peersAt time.Time
 	// leases is a copy of the held leases for other goroutines.
 	leases atomic.Pointer[[]archive.Lease]
+	badEvs badRing
 	Stats  Stats
 }
 
@@ -442,6 +443,7 @@ func (a *Analyzer) event(ev *ingest.Event, wg *sync.WaitGroup) (bool, error) {
 
 func (a *Analyzer) bad(ev *ingest.Event, err error) {
 	a.Stats.Failed.Add(1)
+	a.badEvs.add(ev, err, time.Now())
 	slog.Warn("analyzer: event skipped", "event_id", ev.ID, "ingestor_id", ev.Ingestor, "err", err)
 }
 

@@ -12,6 +12,44 @@
           "error"
         ]
       },
+      "analyzer.BadEvent": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "ingestor_id": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "received": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "skipped": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "ingestor_id",
+          "signal",
+          "protocol",
+          "received",
+          "skipped",
+          "error"
+        ],
+        "additionalProperties": false
+      },
       "api.arrowReport": {
         "type": "object",
         "properties": {
@@ -239,6 +277,64 @@
         "required": [
           "contract",
           "capture"
+        ],
+        "additionalProperties": false
+      },
+      "api.desiredBody": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "settings": {
+            "$ref": "#/components/schemas/config.DesiredSettings"
+          }
+        },
+        "required": [
+          "version",
+          "settings"
+        ],
+        "additionalProperties": false
+      },
+      "api.desiredView": {
+        "type": "object",
+        "properties": {
+          "cluster": {
+            "$ref": "#/components/schemas/cluster.Desired"
+          },
+          "overrides": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "ingestors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/cluster.Convergence"
+            }
+          },
+          "editor": {
+            "type": "boolean"
+          },
+          "traffic_editor": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cluster",
+          "overrides",
+          "ingestors",
+          "editor",
+          "traffic_editor"
         ],
         "additionalProperties": false
       },
@@ -3369,6 +3465,15 @@
             "type": "integer",
             "minimum": 0
           },
+          "recent_bad": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/analyzer.BadEvent"
+            }
+          },
           "segments": {
             "type": "integer",
             "minimum": 0
@@ -3464,6 +3569,161 @@
           "status",
           "created",
           "done"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.Change": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "actor": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "affected": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "version",
+          "actor",
+          "time",
+          "fields",
+          "affected"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.Convergence": {
+        "type": "object",
+        "properties": {
+          "instance": {
+            "type": "string"
+          },
+          "health": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "want_cluster_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "want_instance_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "applied": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/cluster.DesiredState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance",
+          "health",
+          "state",
+          "want_cluster_version",
+          "want_instance_version"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.Desired": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scope": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/config.DesiredSettings"
+          }
+        },
+        "required": [
+          "version",
+          "scope",
+          "settings"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.DesiredState": {
+        "type": "object",
+        "properties": {
+          "cluster_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "instance_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rejected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/cluster.Rejection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "cluster_version",
+          "instance_version"
         ],
         "additionalProperties": false
       },
@@ -3568,6 +3828,16 @@
           },
           "writer": {
             "$ref": "#/components/schemas/cluster.Writer"
+          },
+          "desired": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/cluster.DesiredState"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3796,6 +4066,33 @@
           "kind",
           "running",
           "tls"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.Rejection": {
+        "type": "object",
+        "properties": {
+          "cluster_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "instance_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "cluster_version",
+          "instance_version",
+          "error",
+          "time"
         ],
         "additionalProperties": false
       },
@@ -4297,6 +4594,106 @@
         ],
         "additionalProperties": false
       },
+      "config.DesiredSettings": {
+        "type": "object",
+        "properties": {
+          "response_mode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "processors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "signal": {
+                  "type": "string"
+                },
+                "context": {
+                  "type": "string"
+                },
+                "statements": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "conditions": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "disabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "type",
+                "signal"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "sampling": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.Sampling"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "self_metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.SelfMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receivers": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/config.ReceiverSwitch"
+            }
+          },
+          "destinations": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/config.DestinationTuning"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "config.Destination": {
         "type": "object",
         "properties": {
@@ -4459,6 +4856,71 @@
           "queue",
           "retry"
         ],
+        "additionalProperties": false
+      },
+      "config.DestinationTuning": {
+        "type": "object",
+        "properties": {
+          "disabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "timeout": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "a duration, for example 10s or 5m"
+          },
+          "compression": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "retry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.Retry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.Queue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.Batch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "faults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.Faults"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
         "additionalProperties": false
       },
       "config.Duplicates": {
@@ -4736,6 +5198,18 @@
         ],
         "additionalProperties": false
       },
+      "config.ReceiverSwitch": {
+        "type": "object",
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "disabled"
+        ],
+        "additionalProperties": false
+      },
       "config.Retry": {
         "type": "object",
         "properties": {
@@ -4764,6 +5238,32 @@
           "max",
           "max_elapsed"
         ],
+        "additionalProperties": false
+      },
+      "config.Sampling": {
+        "type": "object",
+        "properties": {
+          "head": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.HeadSampling"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.TailSampling"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
         "additionalProperties": false
       },
       "config.SelfMetrics": {
@@ -4828,6 +5328,35 @@
           "cert_file",
           "key_file",
           "insecure_skip_verify"
+        ],
+        "additionalProperties": false
+      },
+      "config.TailSampling": {
+        "type": "object",
+        "properties": {
+          "decision_wait": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          },
+          "num_traces": {
+            "type": "integer"
+          },
+          "policies": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "policies"
         ],
         "additionalProperties": false
       },
@@ -9970,6 +10499,247 @@
           }
         },
         "summary": "List the archive partitions with their lease holder and the backlog of each stream (Main only)"
+      }
+    },
+    "/api/v1/cluster/settings": {
+      "get": {
+        "operationId": "getClusterSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.desiredView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Get the cluster-wide desired settings of the ingestors and the state of each ingestor: applied, pending, rejected or offline (Main only)"
+      },
+      "put": {
+        "operationId": "putClusterSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.desiredBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cluster.Desired"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Publish a new version of the cluster-wide settings: response mode, processors, sampling, self-metric groups (Main only)"
+      }
+    },
+    "/api/v1/cluster/settings/changes": {
+      "get": {
+        "operationId": "getClusterSettingsChanges",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "$ref": "#/components/schemas/cluster.Change"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "List the changes of the desired settings, newest first: who, when, version, fields and ingestors; no values (Main only)"
+      }
+    },
+    "/api/v1/cluster/settings/{instance}": {
+      "get": {
+        "operationId": "getClusterSettingsInstance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cluster.Desired"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Get the overrides of one ingestor (Main only)"
+      },
+      "put": {
+        "operationId": "putClusterSettingsInstance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.desiredBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cluster.Desired"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Publish a new version of the overrides of one ingestor: receivers on or off, destination tuning, faults (Main only)"
       }
     },
     "/api/v1/collector-config": {
