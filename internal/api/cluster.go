@@ -1,0 +1,122 @@
+package api
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/cluster"
+)
+
+// clusterSummary counts the instances and the backlog of a distributed
+// setup.
+type clusterSummary struct {
+	Read time.Time `json:"read"`
+	// Instances counts the current boots by role and health.
+	Instances map[string]map[string]int `json:"instances"`
+	// Partitions is the partition count; Leased have a valid lease.
+	Partitions    int      `json:"partitions"`
+	Leased        int      `json:"leased_partitions"`
+	PendingEvents int      `json:"pending_events"`
+	Errors        []string `json:"errors,omitempty"`
+}
+
+// instancePage is one page of instances.
+type instancePage struct {
+	Total     int                `json:"total"`
+	Offset    int                `json:"offset"`
+	Limit     int                `json:"limit"`
+	Instances []cluster.Instance `json:"instances"`
+	Read      time.Time          `json:"read"`
+}
+
+// partitionList is the state of each archive partition.
+type partitionList struct {
+	Read       time.Time           `json:"read"`
+	Partitions []cluster.Partition `json:"partitions"`
+	Errors     []string            `json:"errors,omitempty"`
+}
+
+// clusterRoutes are the routes of Main's cluster view (docs/cluster.md).
+func (s *Server) clusterRoutes(h route) {
+	h("GET /api/v1/cluster", do("Count the instances by role and health, and the leased partitions and "+
+		"pending events of the archive (Main only)", s.clusterSummary))
+	h("GET /api/v1/cluster/instances", do("List the instance boots from the status registry, a page at a time "+
+		"(Main only). Older boots of an instance have older_boot", s.instances).
+		withQuery("role", "health", "instance", "current", "offset", "limit"))
+	h("GET /api/v1/cluster/instances/{instance}", do("Get all boots of one instance, newest first, with "+
+		"their details (Main only)", s.instance))
+	h("GET /api/v1/cluster/partitions", do("List the archive partitions with their lease holder and the "+
+		"backlog of each stream (Main only)", s.partitions))
+}
+
+var errNoCluster = httpError{http.StatusNotFound, "the cluster view is only in the main role"}
+
+func (s *Server) snapshot(r *http.Request) (*cluster.Snapshot, error) {
+	if s.Cluster == nil {
+		return nil, errNoCluster
+	}
+	return s.Cluster.Get(r.Context(), time.Now())
+}
+
+func (s *Server) clusterSummary(r *http.Request) (clusterSummary, error) {
+	snap, err := s.snapshot(r)
+	if err != nil {
+		return clusterSummary{}, err
+	}
+	out := clusterSummary{
+		Read: snap.Read, Instances: map[string]map[string]int{}, Partitions: len(snap.Partitions), Errors: snap.Errors,
+	}
+	for _, in := range snap.Instances {
+		if in.Older {
+			continue
+		}
+		if out.Instances[in.Role] == nil {
+			out.Instances[in.Role] = map[string]int{}
+		}
+		out.Instances[in.Role][string(in.Health)]++
+	}
+	for _, p := range snap.Partitions {
+		if p.Leased {
+			out.Leased++
+		}
+		out.PendingEvents += p.PendingEvents
+	}
+	return out, nil
+}
+
+func (s *Server) instances(r *http.Request) (instancePage, error) {
+	snap, err := s.snapshot(r)
+	if err != nil {
+		return instancePage{}, err
+	}
+	q := r.URL.Query()
+	f := cluster.Filter{
+		Role: q.Get("role"), Health: q.Get("health"), Instance: q.Get("instance"), Current: q.Get("current") == "true",
+	}
+	offset, limit := max(intParam(r, "offset", 0), 0), min(max(intParam(r, "limit", 50), 1), 500)
+	list, total := snap.Select(f, offset, limit)
+	if list == nil {
+		list = []cluster.Instance{}
+	}
+	return instancePage{Total: total, Offset: offset, Limit: limit, Instances: list, Read: snap.Read}, nil
+}
+
+func (s *Server) instance(r *http.Request) ([]cluster.Instance, error) {
+	snap, err := s.snapshot(r)
+	if err != nil {
+		return nil, err
+	}
+	list, _ := snap.Select(cluster.Filter{Instance: r.PathValue("instance")}, 0, 0)
+	if len(list) == 0 {
+		return nil, httpError{http.StatusNotFound, "no status of instance " + r.PathValue("instance")}
+	}
+	return list, nil
+}
+
+func (s *Server) partitions(r *http.Request) (partitionList, error) {
+	snap, err := s.snapshot(r)
+	if err != nil {
+		return partitionList{}, err
+	}
+	return partitionList{Read: snap.Read, Partitions: snap.Partitions, Errors: snap.Errors}, nil
+}

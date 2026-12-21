@@ -191,7 +191,7 @@ func TestReadOnlyTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Tools()) != len(readTools)+len(moreReadTools) || !strings.Contains(instructions(true), "read-only") {
+	if len(s.Tools()) != len(readTools)+len(moreReadTools)+len(clusterTools) || !strings.Contains(instructions(true), "read-only") {
 		t.Errorf("read-only tools: %v", s.Tools())
 	}
 	rec := httptest.NewRecorder()

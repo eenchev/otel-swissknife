@@ -35,6 +35,7 @@ var areaGroups = map[string][]string{
 	groupConfig:  {groupConfig, "settings", "self-metrics", "self-telemetry", "collector-config", "lint", "openapi.json"},
 	"send":       {"compose", "replays", "loads", "compare"},
 	"opamp":      {"opamp"},
+	"cluster":    {"cluster"},
 }
 
 // area gives the area group of a tool, or "" when its path has none.

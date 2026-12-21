@@ -4,7 +4,7 @@
 
 The proxy uses one YAML file (`--config`). The proxy refuses unknown keys. It expands `${env:VAR}` to the value of an environment variable and `${file:/path}` to the content of a file. Use them for credentials. See [credentials](credentials.md). [`examples/config.yaml`](../examples/config.yaml) shows all sections.
 
-`runtime.role` sets the [role](roles.md) of the process. The default is `standalone`, with no shared storage. The distributed roles need `shared_storage`; only the `ingestor` role uses the `ingest` section ([distributed ingestion](ingest.md)). A role change needs a restart.
+`runtime.role` sets the [role](roles.md) of the process. The default is `standalone`, with no shared storage. The distributed roles need `shared_storage`; only the `ingestor` role uses the `ingest` section ([distributed ingestion](ingest.md)), and only the `analyzer` role uses the `analyzer` section ([analyzer processing](analyzer.md)). `shared_storage.status_interval` sets the heartbeat of the [cluster status](cluster.md). A role change needs a restart.
 
 The [OpAMP server](opamp.md) (`opamp`) is off by default. `--opamp-listen` sets its listen address. Set the other OpAMP settings in the file.
 

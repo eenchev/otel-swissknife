@@ -82,6 +82,56 @@
         ],
         "additionalProperties": false
       },
+      "api.clusterSummary": {
+        "type": "object",
+        "properties": {
+          "read": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "instances": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "additionalProperties": {
+                "type": "integer"
+              }
+            }
+          },
+          "partitions": {
+            "type": "integer"
+          },
+          "leased_partitions": {
+            "type": "integer"
+          },
+          "pending_events": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "read",
+          "instances",
+          "partitions",
+          "leased_partitions",
+          "pending_events"
+        ],
+        "additionalProperties": false
+      },
       "api.configFileBody": {
         "type": "object",
         "properties": {
@@ -461,6 +511,41 @@
           "dropped",
           "queue_depth",
           "queue_capacity"
+        ],
+        "additionalProperties": false
+      },
+      "api.instancePage": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "instances": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/cluster.Instance"
+            }
+          },
+          "read": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "total",
+          "offset",
+          "limit",
+          "instances",
+          "read"
         ],
         "additionalProperties": false
       },
@@ -860,6 +945,38 @@
           "mode",
           "captures",
           "inspection"
+        ],
+        "additionalProperties": false
+      },
+      "api.partitionList": {
+        "type": "object",
+        "properties": {
+          "read": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "partitions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/cluster.Partition"
+            }
+          },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "read",
+          "partitions"
         ],
         "additionalProperties": false
       },
@@ -1695,6 +1812,46 @@
         "required": [
           "trace_id",
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "archive.Backlog": {
+        "type": "object",
+        "properties": {
+          "ingestor_id": {
+            "type": "string"
+          },
+          "boot_id": {
+            "type": "string"
+          },
+          "checkpoint_seq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pending_segments": {
+            "type": "integer"
+          },
+          "pending_events": {
+            "type": "integer"
+          },
+          "pending_bytes": {
+            "type": "integer"
+          },
+          "oldest_pending": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ingestor_id",
+          "boot_id",
+          "checkpoint_seq",
+          "pending_segments",
+          "pending_events",
+          "pending_bytes"
         ],
         "additionalProperties": false
       },
@@ -3161,6 +3318,415 @@
           "avg_offset_ms",
           "example",
           "last_seen"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.AnalyzerDetails": {
+        "type": "object",
+        "properties": {
+          "leases": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/cluster.Lease"
+            }
+          },
+          "events": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "duplicates": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bad_events": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "segments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "leases_lost": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "compacted_segments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expired_segments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lag_seconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "leases",
+          "events",
+          "duplicates",
+          "bad_events",
+          "segments",
+          "errors",
+          "leases_lost",
+          "compacted_segments",
+          "expired_segments",
+          "lag_seconds"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.Destination": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "health": {
+            "type": "string"
+          },
+          "primary": {
+            "type": "boolean"
+          },
+          "sent_requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed_requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "queue_depth": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "health",
+          "sent_requests",
+          "failed_requests",
+          "queue_depth"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.Details": {
+        "type": "object",
+        "properties": {
+          "ingestor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/cluster.IngestorDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "analyzer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/cluster.AnalyzerDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "cluster.IngestorDetails": {
+        "type": "object",
+        "properties": {
+          "receivers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/cluster.Receiver"
+            }
+          },
+          "protocols": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/cluster.ProtocolCount"
+            }
+          },
+          "destinations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/cluster.Destination"
+            }
+          },
+          "writer": {
+            "$ref": "#/components/schemas/cluster.Writer"
+          }
+        },
+        "required": [
+          "receivers",
+          "protocols",
+          "destinations",
+          "writer"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.Instance": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "tenant_id": {
+            "type": "string"
+          },
+          "instance_id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "boot_id": {
+            "type": "string"
+          },
+          "app_version": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "started": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "interval_ns": {
+            "type": "integer"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "self_metrics": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          },
+          "health": {
+            "type": "string"
+          },
+          "age_ns": {
+            "type": "integer"
+          },
+          "older_boot": {
+            "type": "boolean"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/cluster.Details"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partial": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "tenant_id",
+          "instance_id",
+          "role",
+          "boot_id",
+          "app_version",
+          "started",
+          "updated",
+          "interval_ns",
+          "live",
+          "ready",
+          "state",
+          "health",
+          "age_ns"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.Lease": {
+        "type": "object",
+        "properties": {
+          "partition": {
+            "type": "integer"
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expires": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "partition",
+          "epoch",
+          "expires"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.Partition": {
+        "type": "object",
+        "properties": {
+          "partition": {
+            "type": "integer"
+          },
+          "holder": {
+            "type": "string"
+          },
+          "holder_boot": {
+            "type": "string"
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "leased": {
+            "type": "boolean"
+          },
+          "expires": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "streams": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/archive.Backlog"
+            }
+          },
+          "pending_events": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "partition",
+          "leased",
+          "streams",
+          "pending_events"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.ProtocolCount": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "accepted",
+          "failed"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.Receiver": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "address": {
+            "type": "string"
+          },
+          "tls": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "running",
+          "tls"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.Writer": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "segments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed_events": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "retries": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "backpressure": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pending_bytes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "events",
+          "segments",
+          "bytes",
+          "failed_events",
+          "retries",
+          "backpressure",
+          "pending_bytes"
         ],
         "additionalProperties": false
       },
@@ -8963,6 +9529,218 @@
           }
         },
         "summary": "Set the clock-skew thresholds"
+      }
+    },
+    "/api/v1/cluster": {
+      "get": {
+        "operationId": "getCluster",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.clusterSummary"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Count the instances by role and health, and the leased partitions and pending events of the archive (Main only)"
+      }
+    },
+    "/api/v1/cluster/instances": {
+      "get": {
+        "operationId": "getClusterInstances",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "role",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "health",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "current",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.instancePage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "List the instance boots from the status registry, a page at a time (Main only). Older boots of an instance have older_boot"
+      }
+    },
+    "/api/v1/cluster/instances/{instance}": {
+      "get": {
+        "operationId": "getClusterInstancesInstance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "$ref": "#/components/schemas/cluster.Instance"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Get all boots of one instance, newest first, with their details (Main only)"
+      }
+    },
+    "/api/v1/cluster/partitions": {
+      "get": {
+        "operationId": "getClusterPartitions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.partitionList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "List the archive partitions with their lease holder and the backlog of each stream (Main only)"
       }
     },
     "/api/v1/collector-config": {

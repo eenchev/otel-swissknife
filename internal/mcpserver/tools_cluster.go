@@ -1,0 +1,43 @@
+package mcpserver
+
+import "net/http"
+
+// clusterTools read Main's view of a distributed setup
+// (docs/cluster.md). In the other roles they get 404.
+var clusterTools = []tool{
+	{
+		name: "get_cluster", title: "Cluster summary", method: http.MethodGet, path: "/cluster",
+		desc: "Main only: the count of the current instance boots by role (main, ingestor, analyzer) and " +
+			"health (up, stale, offline), the archive partitions, the leased partitions and the pending events. " +
+			"errors lists the status snapshots that Main could not read.",
+	},
+	{
+		name: "list_instances", title: "Cluster instances", method: http.MethodGet, path: "/cluster/instances",
+		desc: "Main only: the instance boots from the shared status registry, a page at a time, with their " +
+			"health, state, version, heartbeat age and role details (ingestor: receivers, protocols, " +
+			"destinations, archive writes; analyzer: leases, events, errors, lag). stale and offline mean the " +
+			"heartbeat stopped: the state can be old.",
+		params: []param{
+			{name: "role", typ: tString, in: inQuery, enum: []string{"main", "ingestor", "analyzer"}, desc: "Only this role."},
+			{name: "health", typ: tString, in: inQuery, enum: []string{"up", "stale", "offline"}, desc: "Only this health."},
+			{name: "instance", typ: tString, in: inQuery, desc: "Only this instance id."},
+			{name: "current", typ: tString, in: inQuery, enum: []string{"true"}, desc: "Leave out older boots."},
+			{name: "offset", typ: tInt, in: inQuery, desc: "The first entry of the page (default 0)."},
+			{name: argLimit, typ: tInt, in: inQuery, desc: "The page size (default 50, at most 500)."},
+		},
+	},
+	{
+		name: "get_instance", title: "Cluster instance", method: http.MethodGet, path: "/cluster/instances/{instance}",
+		desc: "Main only: all boots of one instance, newest first, with their status and details.",
+		params: []param{{
+			name: "instance", typ: tString, in: inPath, required: true,
+			desc: "The instance id, from list_instances.",
+		}},
+	},
+	{
+		name: "list_partitions", title: "Archive partitions", method: http.MethodGet, path: "/cluster/partitions",
+		desc: "Main only: each archive partition with its lease holder (analyzer, boot, epoch, expiry) and " +
+			"the backlog of each ingestor stream: checkpoint, pending segments, events and bytes, oldest pending " +
+			"event. more is true when a stream has more pending segments than Main read.",
+	},
+}

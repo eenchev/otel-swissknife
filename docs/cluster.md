@@ -1,0 +1,66 @@
+# Cluster status
+
+In a distributed setup ([roles](roles.md)), each `main`, `ingestor` and `analyzer` process publishes a status snapshot to the shared storage ([instance-status registry](shared-storage.md#instance-status-registry)). Main reads all snapshots and the archive state (leases, checkpoints, backlog), and serves them in its API, its MCP tools and its UI. Main never calls the HTTP endpoints of the other processes, and the other processes do not need Main.
+
+## Status snapshots
+
+Each process writes its snapshot at start and after each `shared_storage.status_interval` (default 10s). The snapshot is also the heartbeat. At a normal stop, the process writes a last snapshot with the state `stopped`.
+
+```yaml
+runtime:
+  role: ingestor
+shared_storage:
+  type: file
+  dir: /tmp/osk-shared
+  status_interval: 10s
+```
+
+| Field | Meaning |
+|---|---|
+| `instance_id`, `boot_id`, `role` | The identity of the process boot. A new start has a new boot id. |
+| `app_version`, `revision` | The build of the process. |
+| `state` | `starting`, `ready`, `degraded` (new storage or processing errors since the last snapshot), `stopping` or `stopped`. |
+| `self_metrics` | The self-metrics groups that are on. |
+| `details.ingestor` | The receivers that are on (kind, address, TLS), the accepted and failed events of each source protocol, each destination (name, health, primary, sent and failed requests, queue depth) and the archive writes. |
+| `details.analyzer` | The leases that it holds (partition, epoch, expiry), the handled, duplicate and bad events, the segments, errors, lost leases, compacted and expired segments, and the processing lag. |
+
+A snapshot never has credentials, tokens, headers, endpoint URLs, configuration values or telemetry payloads. The registry also removes, as a second protection, each field whose name looks like a secret.
+
+## Health
+
+Main decides the health of each snapshot from the age of its last heartbeat:
+
+| Health | When |
+|---|---|
+| `up` | The heartbeat is less than 3 intervals old. |
+| `stale` | The heartbeat is 3 to 10 intervals old. The state can be old. |
+| `offline` | The heartbeat is more than 10 intervals old, or the process stopped. |
+
+A boot of an instance that has a newer boot has `older_boot: true`. Main removes the offline snapshots that are older than 24 hours.
+
+Main reads the registry and the archive at most once each 10 seconds (or each `status_interval`, when it is shorter). Many API calls share one read. When a read fails, Main keeps the last view and adds the error to `errors`.
+
+## API
+
+These endpoints are only in the `main` role. The other roles answer 404.
+
+| Endpoint | Answer |
+|---|---|
+| `GET /api/v1/cluster` | The count of the current boots by role and health, the partition count, the leased partitions and the pending events. |
+| `GET /api/v1/cluster/instances` | The boots, a page at a time: `offset` and `limit` (default 50, at most 500), with `total`. Filters: `role`, `health`, `instance`, `current=true` (no older boots). |
+| `GET /api/v1/cluster/instances/{instance}` | All boots of one instance, newest first. |
+| `GET /api/v1/cluster/partitions` | Each partition with its lease holder (analyzer id and boot, epoch, expiry, `leased`) and the backlog of each ingestor stream (checkpoint, pending segments, events and bytes, oldest pending event). |
+
+The backlog of one stream reads at most 100 pending segments. `more: true` tells that the stream has more.
+
+The MCP tools `get_cluster`, `list_instances`, `get_instance` and `list_partitions` (group `cluster`) call these endpoints ([MCP](mcp.md)).
+
+## Identities
+
+The archive keeps two identities apart. The source identity is the ingestor that received a request (`ingestor_id`, `boot_id` of the stream). The processing identity is the analyzer that holds the lease and moves the checkpoint (`analyzer` in the lease and in the checkpoint). The partitions answer shows both.
+
+## Security
+
+- Main shows only what the snapshots and the archive metadata hold: no telemetry payloads.
+- Authenticate the UI and the API of Main ([UI authentication](ui-auth.md)).
+- Give each role its own storage credentials with least privilege ([shared storage security](shared-storage.md#security)). Only Main may delete the status keys of other processes.

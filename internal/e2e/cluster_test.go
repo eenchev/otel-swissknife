@@ -1,0 +1,127 @@
+package e2e
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/cluster"
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/pipeline"
+	"github.com/eenchev/otel-swissknife/internal/registry"
+	"github.com/eenchev/otel-swissknife/internal/semconv"
+	"github.com/eenchev/otel-swissknife/internal/stats"
+)
+
+// mainAPI is the API of a Main process with the cluster view of sh.
+func mainAPI(t *testing.T, sh *shared) *httptest.Server {
+	t.Helper()
+	fwd, err := forwarder.NewManager("primary", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := pipeline.New(stats.NewRegistry(), capture.NewManager(10, ""), fwd, 10, 1)
+	t.Cleanup(func() { p.Close(); fwd.Close() })
+	reg, err := registry.NewRegistry(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.DefaultFor(config.RoleMain)
+	srv := &api.Server{P: p, Config: cfg, Registry: &semconv.Store{}, Cluster: cluster.NewView(reg, sh.ar, time.Millisecond)}
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	return ts
+}
+
+func getStatus(t *testing.T, url string, v any) int {
+	t.Helper()
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, url, http.NoBody)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if v != nil {
+		_ = json.NewDecoder(resp.Body).Decode(v)
+	}
+	return resp.StatusCode
+}
+
+// An ingestor publishes its status to the shared storage; Main lists it,
+// with its details, and the partitions with their backlog. Main never
+// calls the ingestor.
+func TestClusterView(t *testing.T) {
+	sh := newShared(t)
+	in := startIngestor(t, sh)
+	if _, err := exportTraces(t, in.addr["grpc"], sampleTraces()); err != nil {
+		t.Fatal(err)
+	}
+	d := cluster.Details{Ingestor: cluster.IngestorOf(in.recv.Status(), nil, nil)}
+	b, err := json.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, err := registry.NewPublisher(sh.st, registry.Status{
+		Tenant: "default", Instance: "ing-a", Role: "ingestor", Boot: "boot-1", Started: time.Now(),
+		Live: true, Ready: true, State: registry.StateReady, Details: b,
+	}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pub.Close(context.Background()) })
+	ts := mainAPI(t, sh)
+
+	var page struct {
+		Total     int                `json:"total"`
+		Instances []cluster.Instance `json:"instances"`
+	}
+	eventually(t, "the ingestor in the registry", func() bool {
+		return getStatus(t, ts.URL+"/api/v1/cluster/instances?role=ingestor", &page) == http.StatusOK && page.Total == 1
+	})
+	got := page.Instances[0]
+	if got.Health != registry.HealthUp || got.Details == nil || got.Details.Ingestor == nil ||
+		len(got.Details.Ingestor.Receivers) == 0 {
+		t.Errorf("instance %+v", got)
+	}
+	var sum struct {
+		Instances     map[string]map[string]int `json:"instances"`
+		Partitions    int                       `json:"partitions"`
+		PendingEvents int                       `json:"pending_events"`
+	}
+	getStatus(t, ts.URL+"/api/v1/cluster", &sum)
+	if sum.Instances["ingestor"]["up"] != 1 || sum.Partitions != 4 ||
+		sum.PendingEvents != 1 {
+		t.Errorf("summary %+v", sum)
+	}
+	var boots []cluster.Instance
+	if code := getStatus(t, ts.URL+"/api/v1/cluster/instances/ing-a", &boots); code != http.StatusOK || len(boots) != 1 {
+		t.Errorf("instance ing-a: %d %+v", code, boots)
+	}
+	if code := getStatus(t, ts.URL+"/api/v1/cluster/instances/nope", nil); code != http.StatusNotFound {
+		t.Errorf("unknown instance: %d", code)
+	}
+	var parts struct {
+		Partitions []cluster.Partition `json:"partitions"`
+	}
+	getStatus(t, ts.URL+"/api/v1/cluster/partitions", &parts)
+	if len(parts.Partitions) != 4 {
+		t.Errorf("partitions %+v", parts)
+	}
+}
+
+func TestClusterOffOutsideMain(t *testing.T) {
+	fwd, _ := forwarder.NewManager("primary", nil)
+	p := pipeline.New(stats.NewRegistry(), capture.NewManager(10, ""), fwd, 10, 1)
+	t.Cleanup(func() { p.Close(); fwd.Close() })
+	ts := httptest.NewServer((&api.Server{P: p, Config: config.Default(), Registry: &semconv.Store{}}).Handler())
+	t.Cleanup(ts.Close)
+	if code := getStatus(t, ts.URL+"/api/v1/cluster", nil); code != http.StatusNotFound {
+		t.Errorf("cluster in standalone: %d", code)
+	}
+}
