@@ -67,6 +67,20 @@ The findings (checks, PII, duplicates, clock skew, cardinality) of each partitio
 
 Keys, under `findings/v1/<tenant>/p<NNN>/`: `commit.json` (the commit record, written with a compare-and-swap) and `snap/<epoch>-<time>.json.gz` (the snapshots). The [encryption](shared-storage.md) of `shared_storage` applies to them.
 
+### On Main
+
+Main shows only committed findings: the Insights pages (checks, PII, duplicates, clock skew, cardinality) merge the committed snapshots of all partitions. A snapshot is complete when Main reads it: the analyzer saved the captures of its events before the commit. Main reads the commit records each 5 s and decodes a snapshot only when its key changes. Each page tells the age of the oldest snapshot, and each partition with a problem:
+
+| State | Meaning |
+|---|---|
+| `ok` | Main has the committed snapshot, and no segment waits after its marks for longer than the stale time. |
+| `empty` | No analyzer committed findings for the partition yet. |
+| `stale` | Segments wait after the marks, and no commit came for the stale time: `max(2m, 3 × shared_storage.status_interval)`. Main still shows the old findings, with this warning. |
+| `missing` | The commit points to a snapshot that is gone, or the storage cannot be read. The partition has no findings on Main. It does not count as zero. |
+| `bad` | The snapshot does not decode. The partition has no findings on Main. |
+
+`GET /api/v1/cluster/findings` (MCP `list_finding_snapshots`) lists each partition: the state, the snapshot time, the writer (analyzer, boot, epoch), the mark and the checkpoint of each stream, and the rows, the cap and the overflow of each detector. A mark can be ahead of the checkpoint for a short time, because the analyzer commits the findings before it moves the checkpoints. The live records of the analyzers give only the backend limits to Main.
+
 ### Duplicate window
 
 A snapshot keeps the duplicate counts of each source, not the window of recent item keys. After each claim (restart, takeover, new analyzer), the window of the partition starts empty. Thus the detector does not find a duplicate pair that spans a claim: the first item arrived before the claim and the second one after it. The counts of the snapshot never go back or up because of a claim. The counter `otel_swissknife_analyzer_duplicate_window_resets_total` counts the claims.
@@ -109,5 +123,5 @@ The `analyzer` [self-metrics group](self-metrics.md) has these metrics, and the 
 
 ## Limits
 
-- Main shows the findings from the live records of the analyzers (each analyzer merges its sets). Main does not read the committed snapshots yet.
+- The findings on Main are as old as the last commit of each partition: at most `checkpoint_interval` plus the read time (5 s) when the analyzers keep up.
 - After a claim, the duplicate window of the partition is empty ([Duplicate window](#duplicate-window)).

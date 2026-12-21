@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/findstore"
+
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
@@ -181,6 +183,10 @@ type LiveView struct {
 	ForgetAfter time.Duration
 	// Resets keeps the logical resets of Main; nil: no resets.
 	Resets *ResetStore
+	// Durable reads the committed findings of the partitions
+	// (docs/analyzer.md#durable-findings); nil: the findings come from the
+	// live records of the analyzers.
+	Durable *findstore.Reader
 
 	mu         sync.Mutex
 	read       time.Time

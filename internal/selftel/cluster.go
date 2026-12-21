@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/cluster"
+	"github.com/eenchev/otel-swissknife/internal/findstore"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
@@ -118,4 +119,39 @@ func countInstances(ins []cluster.Instance, now time.Time) (
 		}
 	}
 	return count, oldest, mainRev
+}
+
+// findingStates are the label values of the findings gauge.
+var findingStates = []string{
+	findstore.StateOK, findstore.StateEmpty, findstore.StateStale, findstore.StateMissing, findstore.StateBad,
+}
+
+// FindingFamilies are the gauges of the committed findings that Main
+// reads (docs/analyzer.md#on-main): the partitions by state and the age
+// of the oldest snapshot that Main shows.
+func FindingFamilies(parts []findstore.Partition, now time.Time) []*Family {
+	if parts == nil {
+		return nil
+	}
+	count := map[string]int{}
+	var oldest float64
+	for _, p := range parts {
+		count[p.State]++
+		if (p.State == findstore.StateOK || p.State == findstore.StateStale) && !p.Committed.IsZero() {
+			oldest = max(oldest, now.Sub(p.Committed).Seconds())
+		}
+	}
+	states := &Family{
+		Name: "otel_swissknife_cluster_finding_partitions",
+		Help: "Partitions by the state of their committed findings: ok, empty, stale, missing or bad.",
+	}
+	for _, s := range findingStates {
+		states.add(float64(count[s]), "state", s)
+	}
+	age := &Family{
+		Name: "otel_swissknife_cluster_findings_age_seconds",
+		Help: "Age of the oldest committed findings snapshot that Main shows; 0 without one.",
+	}
+	age.add(oldest)
+	return []*Family{states, age}
 }

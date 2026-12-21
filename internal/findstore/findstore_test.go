@@ -19,8 +19,11 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/capture"
-	"github.com/eenchev/otel-swissknife/internal/cluster"
+	"github.com/eenchev/otel-swissknife/internal/cardinality"
+	"github.com/eenchev/otel-swissknife/internal/checks"
+	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/duplicates"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
@@ -426,32 +429,43 @@ func TestRoundTrip(t *testing.T) {
 	if _, err := b.Claim(t.Context(), lease(0, 2, "an-b")); err != nil {
 		t.Fatal(err)
 	}
-	before, after := cluster.FindingsOf(a.Detectors(0)), cluster.FindingsOf(b.Detectors(0))
+	before, after := reports(a.Detectors(0)), reports(b.Detectors(0))
 	// The window of recent keys starts empty: the counts stay.
 	if after.Duplicates.Remembered != 0 || before.Duplicates.Remembered == 0 {
 		t.Errorf("remembered %d before, %d after the claim", before.Duplicates.Remembered, after.Duplicates.Remembered)
 	}
 	before.Duplicates.Remembered = 0
-	for name, pair := range map[string][2]any{
-		"checks": {before.Checks, after.Checks}, "pii": {before.PII, after.PII},
-		"duplicates": {before.Duplicates, after.Duplicates}, "clock skew": {before.ClockSkew, after.ClockSkew},
-		"cardinality": {before.Cardinality, after.Cardinality}, "metrics": {before.Metrics, after.Metrics},
-		"checked": {before.Checked, after.Checked},
-	} {
-		x, err := json.Marshal(pair[0])
-		if err != nil {
-			t.Fatal(err)
-		}
-		y, err := json.Marshal(pair[1])
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(x, y) {
-			t.Errorf("%s changed:\n%s\n%s", name, x, y)
-		}
+	x, err := json.Marshal(before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	y, err := json.Marshal(after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(x, y) {
+		t.Errorf("the findings changed:\n%s\n%s", x, y)
 	}
 	if len(before.Checks.Issues) == 0 || len(before.Duplicates.Sources) == 0 || len(before.ClockSkew.Sources) == 0 ||
 		len(before.Cardinality.Metrics) == 0 {
 		t.Errorf("the test data must find something in each detector: %+v", before)
+	}
+}
+
+// allReports are the reports of all detectors of a set.
+type allReports struct {
+	Checks      checks.Report
+	PII         pii.Report
+	Duplicates  duplicates.Report
+	ClockSkew   clockskew.Report
+	Cardinality cardinality.Overview
+	Metric      cardinality.Detail
+}
+
+func reports(d *pipeline.Detectors) allReports {
+	m, _ := d.Cardinality.Detail("queue.size")
+	return allReports{
+		Checks: d.Checks.Report(""), PII: d.PII.Report(""), Duplicates: d.Dups.Report(""),
+		ClockSkew: d.Clock.Report(""), Cardinality: d.Cardinality.Overview(), Metric: m,
 	}
 }

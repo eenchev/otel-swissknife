@@ -88,6 +88,8 @@ The `cluster` self-metrics group (on by default, `main` role only) exports the v
 | `otel_swissknife_cluster_oldest_pending_seconds` | Age of the oldest pending event (0 without backlog). |
 | `otel_swissknife_cluster_analyzers_behind_catalog` | Running analyzers that did not apply the last capture catalog yet. |
 | `otel_swissknife_cluster_read_errors` | Errors of the last read of the registry and the archive. |
+| `otel_swissknife_cluster_finding_partitions` | Partitions by the state of their committed findings (`state`: ok, empty, stale, missing, bad; see [On Main](analyzer.md#on-main)). |
+| `otel_swissknife_cluster_findings_age_seconds` | Age of the oldest committed findings snapshot that Main shows. |
 
 A scrape uses the same cached view as the API: it does not read the shared storage more than once each view interval. The `main` dashboard has the `cluster` row ([dashboards](dashboards.md)). The per-process metrics stay in the groups of each role (`ingest`, `analyzer`).
 
@@ -221,7 +223,7 @@ Each request on Main shows its ingestor, and has an id that is unique over the i
 
 The detectors of Main (**Insights**: clock skew, duplicates, checks, PII, the cardinality explorer) show the findings of all analyzers, and the **Data flow** map on the Overview of Main shows the flows of all ingestors:
 
-1. Each `status_interval`, each analyzer adds the findings of its detectors to its live record, `live/v1/<tenant>/<analyzer_id>.json`. An analyzer has one detector set for each partition that it holds ([durable findings](analyzer.md#durable-findings)); the record has their merged findings. The PII examples are masked, as in the standalone role. The record has the attribute details of the 50 metrics with the most series.
+1. At each checkpoint, each analyzer commits a snapshot of the findings of each partition that it holds to `findings/v1/<tenant>/` ([durable findings](analyzer.md#durable-findings)). Main reads the committed snapshots only, and tells their age and the partitions that are stale, missing or bad ([On Main](analyzer.md#on-main)). The PII examples are masked, as in the standalone role. The live record of an analyzer (`live/v1/<tenant>/<analyzer_id>.json`) also has its merged findings, and Main reads the backend limits from it.
 2. Each ingestor adds its pipeline map to its live record: its flows and its destinations, by name only (no endpoints, no headers).
 3. Main adds them up (`GET /api/v1/checks`, `/pii`, `/duplicates`, `/clockskew`, `/cardinality`, `/cardinality/metric` and `/map`). Two analyzers can see the same metric series: a merged series or distinct-value count is the largest count of one analyzer (a lower bound). The data points and the item counts add up.
 

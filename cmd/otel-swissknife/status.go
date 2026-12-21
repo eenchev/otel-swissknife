@@ -8,6 +8,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/findstore"
+
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -44,6 +46,10 @@ func (a *app) startView(cfg *config.Config, id storage.Identity) error {
 	if a.dist.liveView.Resets, err = cluster.NewResetStore(a.dist.store, id.Tenant); err != nil {
 		return err
 	}
+	if a.dist.liveView.Durable, err = findstore.NewReader(a.dist.store, a.dist.archive, id.Tenant); err != nil {
+		return err
+	}
+	a.dist.liveView.Durable.StaleAfter = max(2*time.Minute, 3*every)
 	ctx, cancel := context.WithTimeout(context.Background(), openTimeout)
 	defer cancel()
 	return a.adoptCatalog(ctx)

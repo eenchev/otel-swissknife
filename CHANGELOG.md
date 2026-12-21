@@ -25,7 +25,10 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   Each partition has its own detectors with a share of the row caps, so
   the total memory stays bounded. After a claim, the duplicate window of
   the partition starts empty; new metrics count the commits, the window
-  resets and the replayed segments
+  resets and the replayed segments. Main shows only the committed
+  findings, with the age of the oldest snapshot and a warning for each
+  partition that is stale, missing or bad. New route
+  `GET /api/v1/cluster/findings` and MCP tool `list_finding_snapshots`
   ([docs/analyzer.md](docs/analyzer.md#durable-findings)).
 - **Steady top bar**: the sidebar starts below the top bar on all pages
   and all screen sizes, also on phones, where it covered the top bar. ☰,
