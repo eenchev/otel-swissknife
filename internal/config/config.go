@@ -4,7 +4,6 @@ package config
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -14,13 +13,13 @@ import (
 	"os"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"go.yaml.in/yaml/v3"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/confval"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -250,7 +249,7 @@ func parse(raw []byte) (*Config, error) { return parseAs(raw, "") }
 
 // parseAs is parse with a role that overrides runtime.role of the file.
 func parseAs(raw []byte, roleFlag string) (*Config, error) {
-	expanded, err := expandDoc(raw)
+	expanded, err := confval.ExpandYAML(raw)
 	if err != nil {
 		return nil, err
 	}
@@ -517,59 +516,6 @@ func (c *Config) Redacted() *Config {
 		cp.Receivers.Kafka = &x
 	}
 	return &cp
-}
-
-// Duration is a time.Duration written as "10s" in YAML and JSON.
-type Duration time.Duration
-
-// D returns the value as time.Duration.
-func (d Duration) D() time.Duration { return time.Duration(d) }
-
-func (d Duration) String() string { return time.Duration(d).String() }
-
-// MarshalJSON implements json.Marshaler.
-func (d Duration) MarshalJSON() ([]byte, error) { return json.Marshal(d.String()) }
-
-// UnmarshalJSON accepts "10s" or a number of nanoseconds.
-func (d *Duration) UnmarshalJSON(b []byte) error {
-	var s string
-	if err := json.Unmarshal(b, &s); err != nil {
-		var n int64
-		if err2 := json.Unmarshal(b, &n); err2 != nil {
-			return err
-		}
-		*d = Duration(n)
-		return nil
-	}
-	if s == "" {
-		*d = 0
-		return nil
-	}
-	v, err := parseDuration(s)
-	*d = Duration(v)
-	return err
-}
-
-// parseDuration is time.ParseDuration, plus whole days such as "7d".
-func parseDuration(s string) (time.Duration, error) {
-	if days, ok := strings.CutSuffix(s, "d"); ok {
-		n, err := strconv.Atoi(days)
-		if err != nil {
-			return 0, fmt.Errorf("invalid duration %q", s)
-		}
-		return time.Duration(n) * 24 * time.Hour, nil
-	}
-	return time.ParseDuration(s)
-}
-
-// MarshalYAML implements yaml.Marshaler.
-func (d Duration) MarshalYAML() (any, error) { return d.String(), nil }
-
-// UnmarshalYAML implements yaml.Unmarshaler.
-func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
-	v, err := parseDuration(n.Value)
-	*d = Duration(v)
-	return err
 }
 
 // Response modes and the gRPC protocol name.

@@ -39,6 +39,7 @@ flowchart LR
 | `internal/otlpgen` | `otel-swissknife loadgen`: a small traffic generator for tests and demos |
 | `cmd/demofeed` | The Kafka broker with made-up messages and the fake OpAMP agents of the demo (docs/demo.md) |
 | `internal/config` | YAML configuration, flags, `${env:}` and `${file:}` references, validation |
+| `internal/confval` | The config values that the MCP server also uses: durations, TLS, host names, references. The MCP server imports no other package of the application except `internal/hostguard` |
 | `internal/receiver`, `internal/bridge`, `internal/kafkaotlp` | OTLP gRPC and HTTP listeners, protocol bridges, Kafka |
 | `internal/model` | Signals, a `View` of each item in the OTLP protobuf structs, functions that walk and count items |
 | `internal/pipeline` | Gets a decoded request, makes the request record, runs the transforms and the sampling, gives the request to the forwarders, then to stats and captures |

@@ -50,6 +50,9 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   pages tell what a reset does not change; a clear does not resolve an
   issue. Settings editors only
   ([docs/cluster.md](docs/cluster.md#reset-on-main)).
+- **Smaller MCP server**: the `otel-swissknife-mcp` binary is half the
+  size (about 16 MB, before 32 MB). It no longer contains the SQLite, S3
+  and capture code, which it never used.
 - **Detector settings on Main**: on Main, the Backend limits, the
   duplicate window and the clock-skew thresholds publish a new version of
   the settings of the analyzers, which run the checks and detectors.

@@ -1,4 +1,4 @@
-package config
+package confval
 
 import (
 	"bytes"
@@ -43,9 +43,9 @@ func expandRefs(s string) (string, error) {
 	return out, err
 }
 
-// expandEnv is expandRefs without the error, to compare a file's text with
+// ExpandEnv is expandRefs without the error, to compare a file's text with
 // a live value.
-func expandEnv(s string) string {
+func ExpandEnv(s string) string {
 	out, err := expandRefs(s)
 	if err != nil {
 		return s
@@ -90,10 +90,13 @@ func retag(v string) string {
 	return x.Content[0].Tag
 }
 
-// expandDoc parses raw, expands its references and encodes it again.
+// strTag is the YAML tag of a string.
+const strTag = "!!str"
+
+// ExpandYAML expands the references of a YAML document.
 // Text that is YAML only after the expansion (such as an unquoted
 // ${env:VAR} in a { } mapping) is expanded as text, as before.
-func expandDoc(raw []byte) ([]byte, error) {
+func ExpandYAML(raw []byte) ([]byte, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		s, rerr := expandRefs(string(raw))
@@ -118,8 +121,3 @@ func expandDoc(raw []byte) ([]byte, error) {
 	}
 	return buf.Bytes(), nil
 }
-
-// ExpandYAML expands the ${env:VAR}, ${VAR} and ${file:/path} references
-// of a YAML document, as Load does. Other programs (the MCP server) use it
-// for their own config files.
-func ExpandYAML(raw []byte) ([]byte, error) { return expandDoc(raw) }

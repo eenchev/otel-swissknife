@@ -3,8 +3,9 @@ package config
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/confval"
 )
 
 // UI configures the web UI / API listener.
@@ -148,17 +149,5 @@ func (u *UI) validate() error {
 	if u.ListRateLimit < 0 {
 		return errors.New("ui.list_rate_limit must be 0 (no limit) or more")
 	}
-	return ValidateHosts("ui.allowed_hosts", u.AllowedHosts)
-}
-
-// ValidateHosts checks a list of allowed host names: a name, or "*." and
-// a domain, without a port or a scheme.
-func ValidateHosts(field string, hosts []string) error {
-	for _, h := range hosts {
-		name := strings.TrimPrefix(h, "*.")
-		if name == "" || strings.ContainsAny(name, ":/*@ ") {
-			return fmt.Errorf("%s: %q is not a host name (example: osk.example.com or *.example.com)", field, h)
-		}
-	}
-	return nil
+	return confval.ValidateHosts("ui.allowed_hosts", u.AllowedHosts)
 }

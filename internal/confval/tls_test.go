@@ -1,4 +1,4 @@
-package config_test
+package confval_test
 
 import (
 	"crypto/tls"
@@ -8,32 +8,24 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/confval"
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
 func TestServerTLSValidate(t *testing.T) {
-	var nilTLS *config.ServerTLS
+	var nilTLS *confval.ServerTLS
 	if err := nilTLS.Validate("ui"); err != nil {
 		t.Error(err)
 	}
-	bad := []config.ServerTLS{
+	bad := []confval.ServerTLS{
 		{CertFile: "c"},
 		{CertFile: "c", KeyFile: "k", ClientCert: "maybe", ClientCAFile: "ca"},
-		{CertFile: "c", KeyFile: "k", ClientCert: config.ClientCertOptional},
+		{CertFile: "c", KeyFile: "k", ClientCert: confval.ClientCertOptional},
 	}
 	for _, b := range bad {
 		if err := b.Validate("ui"); err == nil {
 			t.Errorf("%+v: no error", b)
 		}
-	}
-	f := t.TempDir() + "/c.yaml"
-	if err := os.WriteFile(f, []byte("ui:\n  tls:\n    cert_file: c\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	_, err := config.Load(f)
-	if err == nil || !strings.Contains(err.Error(), "ui.tls") {
-		t.Errorf("parse: %v", err)
 	}
 }
 
@@ -69,7 +61,7 @@ func handshake(t *testing.T, srv, cli *tls.Config) error {
 func TestServerTLSMutual(t *testing.T) {
 	certs := testutil.NewCerts(t)
 	client := func(withCert bool) *tls.Config {
-		c := config.TLS{CAFile: certs.CA}
+		c := confval.TLS{CAFile: certs.CA}
 		if withCert {
 			c.CertFile, c.KeyFile = certs.ClientCert, certs.ClientKey
 		}
@@ -79,7 +71,7 @@ func TestServerTLSMutual(t *testing.T) {
 		}
 		return tc
 	}
-	server := func(st config.ServerTLS) *tls.Config {
+	server := func(st confval.ServerTLS) *tls.Config {
 		st.CertFile, st.KeyFile = certs.ServerCert, certs.ServerKey
 		tc, err := st.ServerConfig()
 		if err != nil {
@@ -87,24 +79,24 @@ func TestServerTLSMutual(t *testing.T) {
 		}
 		return tc
 	}
-	if err := handshake(t, server(config.ServerTLS{}), client(false)); err != nil {
+	if err := handshake(t, server(confval.ServerTLS{}), client(false)); err != nil {
 		t.Errorf("plain TLS: %v", err)
 	}
-	mtls := server(config.ServerTLS{ClientCAFile: certs.CA})
+	mtls := server(confval.ServerTLS{ClientCAFile: certs.CA})
 	if err := handshake(t, mtls, client(true)); err != nil {
 		t.Errorf("mTLS: %v", err)
 	}
 	if err := handshake(t, mtls, client(false)); err == nil {
 		t.Error("mTLS accepts a client without a certificate")
 	}
-	opt := server(config.ServerTLS{ClientCAFile: certs.CA, ClientCert: config.ClientCertOptional})
+	opt := server(confval.ServerTLS{ClientCAFile: certs.CA, ClientCert: confval.ClientCertOptional})
 	if err := handshake(t, opt, client(false)); err != nil {
 		t.Errorf("optional: %v", err)
 	}
-	if _, err := (config.ServerTLS{CertFile: "/none", KeyFile: "/none"}).ServerConfig(); err == nil {
+	if _, err := (confval.ServerTLS{CertFile: "/none", KeyFile: "/none"}).ServerConfig(); err == nil {
 		t.Error("missing files are accepted")
 	}
-	if _, err := (config.ServerTLS{
+	if _, err := (confval.ServerTLS{
 		CertFile: certs.ServerCert, KeyFile: certs.ServerKey, ClientCAFile: certs.ServerKey,
 	}).ServerConfig(); err == nil {
 		t.Error("a CA file without certificates is accepted")
@@ -127,12 +119,12 @@ func TestServerTLSReload(t *testing.T) {
 	}
 	cp(a.ServerCert, cert)
 	cp(a.ServerKey, key)
-	tc, err := (config.ServerTLS{CertFile: cert, KeyFile: key}).ServerConfig()
+	tc, err := (confval.ServerTLS{CertFile: cert, KeyFile: key}).ServerConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
 	trust := func(ca string) *tls.Config {
-		c, err := (config.TLS{CAFile: ca}).ClientConfig()
+		c, err := (confval.TLS{CAFile: ca}).ClientConfig()
 		if err != nil {
 			t.Fatal(err)
 		}

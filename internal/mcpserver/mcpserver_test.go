@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/confval"
 )
 
 func TestLoadConfig(t *testing.T) {
@@ -63,7 +63,7 @@ func TestValidate(t *testing.T) {
 		"bad path":          func(c *Config) { c.Path = "mcp" },
 		"same paths":        func(c *Config) { c.Metrics.Path = c.Path },
 		"cert only":         func(c *Config) { c.Proxy.TLS.CertFile = "x" },
-		"tls no key":        func(c *Config) { c.TLS = &config.ServerTLS{CertFile: "x"} },
+		"tls no key":        func(c *Config) { c.TLS = &confval.ServerTLS{CertFile: "x"} },
 	}
 	for name, mut := range cases {
 		c := DefaultConfig()
@@ -179,7 +179,7 @@ func TestClientErrors(t *testing.T) {
 	if result(errors.New("x")) != resultError {
 		t.Error("result of a plain error")
 	}
-	if _, err := newClient(Proxy{URL: api.URL, TLS: config.TLS{CAFile: "/nonexistent"}}); err == nil {
+	if _, err := newClient(Proxy{URL: api.URL, TLS: confval.TLS{CAFile: "/nonexistent"}}); err == nil {
 		t.Error("a missing CA file is accepted")
 	}
 }

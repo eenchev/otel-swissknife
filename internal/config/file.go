@@ -12,6 +12,8 @@ import (
 	"sync"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/eenchev/otel-swissknife/internal/confval"
 )
 
 // ErrConflict means the file changed on disk since it was loaded or saved.
@@ -423,7 +425,7 @@ func merge(old, nv, def *yaml.Node) *yaml.Node {
 	case nv.Kind == yaml.SequenceNode:
 		return mergeSequence(old, nv, def)
 	case old != nil && old.Kind == yaml.ScalarNode && nv.Kind == yaml.ScalarNode &&
-		expandEnv(old.Value) == nv.Value:
+		confval.ExpandEnv(old.Value) == nv.Value:
 		return old
 	}
 	if old != nil {
@@ -496,7 +498,7 @@ func matchItem(old, item *yaml.Node, i int) *yaml.Node {
 	}
 	if name := lookup(item, "name"); name != nil {
 		for _, o := range old.Content {
-			if n := lookup(o, "name"); n != nil && expandEnv(n.Value) == name.Value {
+			if n := lookup(o, "name"); n != nil && confval.ExpandEnv(n.Value) == name.Value {
 				return o
 			}
 		}

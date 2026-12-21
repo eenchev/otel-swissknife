@@ -1,4 +1,4 @@
-package config
+package confval
 
 import (
 	"crypto/tls"
@@ -8,6 +8,15 @@ import (
 	"sync"
 	"time"
 )
+
+// TLS is the TLS of a client: a destination, or the MCP server to Main.
+type TLS struct {
+	Insecure           bool   `yaml:"insecure" json:"insecure"` // plaintext
+	CAFile             string `yaml:"ca_file" json:"ca_file"`
+	CertFile           string `yaml:"cert_file" json:"cert_file"`
+	KeyFile            string `yaml:"key_file" json:"key_file"`
+	InsecureSkipVerify bool   `yaml:"insecure_skip_verify" json:"insecure_skip_verify"`
+}
 
 // ClientConfig builds the TLS client config: an optional CA bundle and
 // client certificate (mTLS).
