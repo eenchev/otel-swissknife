@@ -16,6 +16,9 @@ type EventOptions struct {
 	Detectors *Detectors
 	// NoDetect keeps the event from all detectors.
 	NoDetect bool
+	// NoCapture keeps the event out of the captures: this process has its
+	// items already.
+	NoCapture bool
 	// Done, when not nil, gets Done() when the inspection and the capture
 	// of the event are complete.
 	Done *sync.WaitGroup
@@ -43,7 +46,8 @@ func (p *Pipeline) HandleEvent(ev *ingest.Event, o EventOptions) error {
 	}
 	p.Handle(ev.Signal, msg, ev.Canonical, Meta{
 		Transport: ev.Receiver, Peer: ev.Peer, UserAgent: ev.UserAgent, Headers: headers, Size: size,
-		NoCapture: ev.NoCapture || ev.SelfTelemetry, NoForward: true, Source: ev.Source(), Received: ev.Received, Wait: true,
+		NoCapture: o.NoCapture || ev.NoCapture || ev.SelfTelemetry, NoForward: true, Source: ev.Source(),
+		Received: ev.Received, Wait: true,
 		Done: o.Done, Detectors: o.Detectors, NoDetect: o.NoDetect,
 	})
 	return nil

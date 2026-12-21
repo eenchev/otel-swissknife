@@ -30,6 +30,13 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   partition that is stale, missing or bad. New route
   `GET /api/v1/cluster/findings` and MCP tool `list_finding_snapshots`
   ([docs/analyzer.md](docs/analyzer.md#durable-findings)).
+- **Findings survive storage trouble**: an unclear answer of the shared
+  storage to a findings commit no longer deletes the committed snapshot.
+  An analyzer that loses its lease and takes it again counts the events
+  after its last commit. Main no longer shows a partition as `missing`
+  when it reads during a commit. One unreadable segment stops only its
+  own stream, and a payload with a bad checksum counts as one bad event
+  ([docs/analyzer.md](docs/analyzer.md#durable-findings)).
 - **Steady top bar**: the sidebar starts below the top bar on all pages
   and all screen sizes, also on phones, where it covered the top bar. ☰,
   the name and the signal tabs keep their place when you change pages; ☰

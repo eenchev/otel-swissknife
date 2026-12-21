@@ -31,6 +31,7 @@ type handler struct {
 	failSync bool
 	bad      map[string]bool
 	detected int // events with Work.Detect
+	captured int // events without Work.Captured
 }
 
 func (h *handler) Handle(ev *ingest.Event, w Work) error {
@@ -42,6 +43,9 @@ func (h *handler) Handle(ev *ingest.Event, w Work) error {
 	}
 	if w.Detect {
 		h.detected++
+	}
+	if !w.Captured {
+		h.captured++
 	}
 	done.Add(1)
 	go func() { // the results come later, as in the pipeline
@@ -333,11 +337,14 @@ func TestRunReleases(t *testing.T) {
 
 func TestWindow(t *testing.T) {
 	w := newWindow(2)
-	if w.add("a") || w.add("b") || !w.add("a") {
-		t.Fatal("window does not remember")
+	w.put("a", handled{1, 1})
+	w.put("b", handled{1, 1})
+	w.put("a", handled{1, 2}) // a new place, not a new entry
+	if at, ok := w.get("a"); !ok || at.gen != 2 {
+		t.Fatalf("window does not remember: %+v %v", at, ok)
 	}
-	w.add("c") // evicts a
-	if w.add("a") {
+	w.put("c", handled{}) // evicts a
+	if _, ok := w.get("a"); ok || len(w.ids) != 2 {
 		t.Error("window kept more than its size")
 	}
 }

@@ -132,7 +132,7 @@ func (r *Reader) Read(ctx context.Context, now time.Time) ([]Partition, []*pipel
 
 func (r *Reader) partition(ctx context.Context, p int, now time.Time) (Partition, *pipeline.Detectors) {
 	out := Partition{Partition: p, Positions: []Position{}}
-	c, _, found, err := ReadCommit(ctx, r.st, r.prefix+PartDir(p)+"commit.json")
+	c, found, snap, snapErr, err := r.commit(ctx, p)
 	if err != nil {
 		out.State, out.Error = StateMissing, err.Error()
 		return out, nil
@@ -150,21 +150,40 @@ func (r *Reader) partition(ctx context.Context, p int, now time.Time) (Partition
 		}
 		return out, nil
 	}
-	det, usage, err := r.snapshot(ctx, p, c.Snapshot)
 	switch {
-	case errors.Is(err, errBad):
-		out.State, out.Error = StateBad, err.Error()
+	case errors.Is(snapErr, errBad):
+		out.State, out.Error = StateBad, snapErr.Error()
 		return out, nil
-	case err != nil:
-		out.State, out.Error = StateMissing, err.Error()
+	case snapErr != nil:
+		out.State, out.Error = StateMissing, snapErr.Error()
 		return out, nil
 	}
-	out.Usage = &usage
+	out.Usage = &snap.usage
 	out.State = StateOK
 	if waiting && now.Sub(c.Committed) > r.StaleAfter {
 		out.State = StateStale
 	}
-	return out, det
+	return out, snap.det
+}
+
+// commit reads the commit record of partition p and its snapshot. The
+// analyzer removes a snapshot right after the next commit: when the
+// snapshot is gone, commit reads the record again. err is a failed read
+// of the record, snapErr one of the snapshot.
+func (r *Reader) commit(ctx context.Context, p int) (c Commit, found bool, snap cached, snapErr, err error) {
+	for range 3 {
+		last := c.Snapshot
+		if c, _, found, err = ReadCommit(ctx, r.st, r.prefix+PartDir(p)+"commit.json"); err != nil || c.Snapshot == "" {
+			return c, found, snap, nil, err
+		}
+		if c.Snapshot == last {
+			break // the same record: its snapshot is really gone
+		}
+		if snap, snapErr = r.snapshot(ctx, p, c.Snapshot); !errors.Is(snapErr, objstore.ErrNotFound) {
+			break
+		}
+	}
+	return c, found, snap, snapErr, nil
 }
 
 // positions fills the positions of the streams of partition p; true when
@@ -194,19 +213,19 @@ func (r *Reader) positions(ctx context.Context, p int, c Commit, out *Partition)
 
 // snapshot is the decoded snapshot key of partition p, from the cache
 // when it is the same key.
-func (r *Reader) snapshot(ctx context.Context, p int, key string) (*pipeline.Detectors, Usage, error) {
+func (r *Reader) snapshot(ctx context.Context, p int, key string) (cached, error) {
 	r.cacheMu.Lock()
 	c, ok := r.cache[p]
 	r.cacheMu.Unlock()
 	if ok && c.key == key {
-		return c.det, c.usage, nil
+		return c, nil
 	}
 	snap, err := ReadSnapshot(ctx, r.st, key)
 	if err != nil {
-		return nil, Usage{}, err
+		return cached{}, err
 	}
 	if snap.Partition != p {
-		return nil, Usage{}, fmt.Errorf("%w %s: it is of partition %d", errBad, key, snap.Partition)
+		return cached{}, fmt.Errorf("%w %s: it is of partition %d", errBad, key, snap.Partition)
 	}
 	det := pipeline.NewDetectors(1) // the snapshot has at most its share
 	det.Checks.Restore(snap.Checks)
@@ -214,8 +233,9 @@ func (r *Reader) snapshot(ctx context.Context, p int, key string) (*pipeline.Det
 	det.Dups.Restore(snap.Duplicates)
 	det.Clock.Restore(snap.ClockSkew)
 	det.Cardinality.Restore(snap.Cardinality)
+	c = cached{key: key, det: det, usage: snap.Usage}
 	r.cacheMu.Lock()
-	r.cache[p] = cached{key: key, det: det, usage: snap.Usage}
+	r.cache[p] = c
 	r.cacheMu.Unlock()
-	return det, snap.Usage, nil
+	return c, nil
 }

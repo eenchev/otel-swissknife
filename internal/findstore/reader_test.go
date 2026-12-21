@@ -1,6 +1,8 @@
 package findstore
 
 import (
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -133,5 +135,43 @@ func TestReaderStates(t *testing.T) {
 	before := parts
 	if again, _ := r.Read(t.Context(), time.Now()); &again[0] != &before[0] {
 		t.Error("a read within the TTL must not read again")
+	}
+}
+
+// The analyzer commits and removes the old snapshot while Main is between
+// the commit record and the snapshot: Main reads the new one.
+func TestReaderDuringCommit(t *testing.T) {
+	e := newEnv(t)
+	ar, err := archive.Open(t.Context(), e.st, "default", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, pa := e.store(t)
+	l := lease(0, 1, "an-a")
+	if _, err := a.Claim(t.Context(), l); err != nil {
+		t.Fatal(err)
+	}
+	feed(t, pa, a, 0)
+	if err := a.Commit(t.Context(), l, nil); err != nil {
+		t.Fatal(err)
+	}
+	var once sync.Once
+	e.st.SetFail(func(op, key string) error {
+		if op == "get" && strings.Contains(key, "/snap/") {
+			once.Do(func() {
+				if err := a.Commit(t.Context(), l, nil); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		return nil
+	})
+	r, err := NewReader(e.st, ar, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts, sets := r.Read(t.Context(), time.Now())
+	if parts[0].State != StateOK || len(sets) != 1 {
+		t.Errorf("state %s (%s), want ok", parts[0].State, parts[0].Error)
 	}
 }
