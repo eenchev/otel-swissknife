@@ -179,6 +179,11 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   partitions (up to `partitions / live analyzers`), and give them back
   when it returns. Before, its partitions stayed without a holder and
   their backlog grew.
+- Compaction fencing: a new lease holder writes its epoch into the
+  compaction state before it changes anything. Before, an old holder
+  whose lease expired during a slow storage call could commit a
+  compaction whose segment the new holder had just removed, and the
+  range was then lost from the archive history.
 - Main refuses to start a replay, a load-generator run or a backend
   compare (400). Main has no destinations: before, a replay ran in its
   own pipeline, sent its requests to nowhere and filled the stats
