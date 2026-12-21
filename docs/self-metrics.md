@@ -21,6 +21,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 | `duplicates` | On | Items that the proxy received again in the duplicate window |
 | `pipeline_map` | On | Services that sent items in the last minute |
 | `arrow` | On | OTel Arrow bytes, batches and receiver streams |
+| `ingest` | On | Distributed ingestion: published and failed events by source protocol, worker events, duplicates, archive writes and offset commits (see [distributed ingestion](ingest.md)) |
 | `opamp` | On | OpAMP agents and messages |
 
 A group shows only the metrics of the features that you use. For example, the `sampling` group has no series if there is no `sampling` section.

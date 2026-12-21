@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -41,6 +42,17 @@ type Meta struct {
 	// counted only, neither forwarded nor captured, so exporting them to
 	// the proxy itself cannot loop.
 	SelfTelemetry bool
+	// NoForward inspects and captures the request only: a worker gets
+	// requests that an ingestor forwarded already.
+	NoForward bool
+	// Source is the provenance of a request that crossed the ingestion
+	// boundary; nil in the standalone role.
+	Source *flow.Source
+	// Received is when the ingestor received the request; zero: now.
+	Received time.Time
+	// Wait waits for room in the inspection queue, never drops: a worker
+	// has no client to answer quickly.
+	Wait bool
 }
 
 // Pipeline wires stats, captures and forwarders together.
@@ -122,8 +134,14 @@ func (p *Pipeline) Handle(
 ) (req *flow.Request, reply <-chan forwarder.Outcome) {
 	req = flow.NewRequest(sig, meta.Transport, meta.Peer, meta.UserAgent, meta.Size, model.CountItems(msg))
 	req.Headers = flow.Redact(meta.Headers)
+	req.Source = meta.Source
+	if !meta.Received.IsZero() {
+		req.Received = meta.Received
+	}
 	fwd := &forwarder.Payload{Signal: sig, Msg: msg, Raw: raw, Headers: meta.Headers, Items: req.Items, Request: req}
-	if !meta.SelfTelemetry {
+	if meta.NoForward {
+		fwd = nil
+	} else if !meta.SelfTelemetry {
 		fwd = p.process(fwd)
 		if fwd != nil {
 			fwd = p.sample(fwd)
@@ -141,8 +159,13 @@ func (p *Pipeline) Handle(
 	if p.closed {
 		return req, reply
 	}
+	j := job{sig: sig, msg: msg, req: req, noCapture: meta.NoCapture}
+	if meta.Wait {
+		p.jobs <- j
+		return req, reply
+	}
 	select {
-	case p.jobs <- job{sig: sig, msg: msg, req: req, noCapture: meta.NoCapture}:
+	case p.jobs <- j:
 	default:
 		p.dropped.Add(1)
 		// Still count the request, without per-item breakdowns.

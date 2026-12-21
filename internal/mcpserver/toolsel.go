@@ -29,7 +29,7 @@ const (
 var areaGroups = map[string][]string{
 	"stats":      {"stats", "requests", "meta", "readyz"},
 	"capture":    {"captures", "traces", "profiles", "storage"},
-	"pipeline":   {"receivers", "destinations", "map"},
+	"pipeline":   {"receivers", "destinations", "map", "ingest"},
 	"analysis":   {"cardinality", "checks", "contracts", "clockskew", "duplicates", "arrow", "pii"},
 	"processing": {"processors", "sampling", "limits", "pipeline"},
 	groupConfig:  {groupConfig, "settings", "self-metrics", "self-telemetry", "collector-config", "lint", "openapi.json"},

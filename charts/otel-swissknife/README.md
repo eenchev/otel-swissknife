@@ -8,6 +8,8 @@ See the UI with synthetic data in the [live demo](https://otel-swissknife.intere
 
 OTEL SwissKnife is a tool for tests and troubleshooting. It is not a distributed production component. The chart always runs one replica, and you cannot change this. Each replica has its own captures, stats and UI, and the replicas do not share data. If you set `replicaCount`, the chart stops with an error.
 
+The optional distributed ingestion ([docs/ingest.md](../../docs/ingest.md)) does not change this. To run an ingestor or a worker, install one release for each role and set `config.ingest.role`. Each release has one replica.
+
 Do not put OTEL SwissKnife in the production path of your telemetry for a long time. Put it in the flow while you troubleshoot, then remove it.
 
 ## Install

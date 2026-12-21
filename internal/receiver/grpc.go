@@ -19,6 +19,7 @@ import (
 	_ "github.com/eenchev/otel-swissknife/internal/compression" // accept gzip, zstd and snappy
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/otlpgrpc"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -100,7 +101,25 @@ func (r *Receivers) grpcExport(ctx context.Context, sig model.Signal, dec func(a
 		r.p.Rejected(sig, "grpc", stats.ReasonDecode)
 		return nil, status.Errorf(codes.InvalidArgument, "decode %s: %v", sig, err)
 	}
-	return r.handleGRPC(ctx, sig, msg, frame.Data, grpcMeta(ctx, "grpc", len(frame.Data)))
+	in := &intake{sig: sig, msg: msg, raw: frame.Data, meta: grpcMeta(ctx, "grpc", len(frame.Data))}
+	in.ev = ingest.Event{
+		Protocol: ingest.ProtocolOTLP, Transport: ingest.TransportGRPC, Encoding: ingest.EncodingProtobuf,
+		Raw: grpcRaw(frame.Data, in.meta.Headers),
+	}
+	return r.handleGRPC(ctx, in)
+}
+
+// grpcRaw is the raw payload of a gRPC message: the bytes after gRPC
+// removed its framing and compression.
+func grpcRaw(data []byte, md map[string][]string) *ingest.Raw {
+	raw := &ingest.Raw{Data: data, ContentType: "application/grpc", Decoded: true, Boundary: ingest.BoundaryGRPCMessage}
+	if ce := md["grpc-encoding"]; len(ce) > 0 {
+		raw.ContentEncoding = ce[0]
+	}
+	if ct := md["content-type"]; len(ct) > 0 {
+		raw.ContentType = ct[0]
+	}
+	return raw
 }
 
 // grpcMeta reads the peer and the metadata of a gRPC request.
@@ -121,21 +140,22 @@ func grpcMeta(ctx context.Context, transport string, size int) pipeline.Meta {
 	return meta
 }
 
-// handleGRPC sends a decoded request into the pipeline and returns the
-// answer of the primary destination.
-func (r *Receivers) handleGRPC(
-	ctx context.Context, sig model.Signal, msg proto.Message, raw []byte, meta pipeline.Meta,
-) (proto.Message, error) {
-	marker, marked := meta.Headers[forwarder.MarkerHeader]
-	meta.NoCapture = marked
-	meta.SelfTelemetry = marked && len(marker) > 0 && marker[0] == "self"
-	_, reply := r.p.Handle(sig, msg, raw, meta)
+// handleGRPC sends a decoded request through the ingestion boundary into
+// the pipeline and returns the answer of the primary destination.
+func (r *Receivers) handleGRPC(ctx context.Context, in *intake) (proto.Message, error) {
+	marker, marked := in.meta.Headers[forwarder.MarkerHeader]
+	in.meta.NoCapture = marked
+	in.meta.SelfTelemetry = marked && len(marker) > 0 && marker[0] == "self"
+	reply, err := r.ingest(ctx, in)
+	if err != nil {
+		return nil, ingestError(err)
+	}
 	out, err := wait(ctx, reply)
 	if err != nil && !errors.Is(err, errNoPrimary) {
 		return nil, status.FromContextError(err).Err()
 	}
 	if out == nil || out.State == flow.StateOK || out.State == flow.StatePartial {
-		return newResponse(sig, out), nil
+		return newResponse(in.sig, out), nil
 	}
 	return nil, grpcError(out)
 }

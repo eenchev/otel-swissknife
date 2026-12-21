@@ -42,6 +42,8 @@ var MetricGroups = []MetricGroup{
 	{"duplicates", true, false, "Items received again in the duplicate window."},
 	{"pipeline_map", true, false, "Services that sent items in the last minute."},
 	{"arrow", true, false, "OTel Arrow bytes, batches and receiver streams."},
+	{"ingest", true, false, "Distributed ingestion: published and failed events by source protocol, worker " +
+		"events, duplicates, archive writes and offset commits."},
 	{"opamp", true, false, "OpAMP agents and messages."},
 }
 

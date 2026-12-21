@@ -53,3 +53,7 @@ In the Helm chart, set `jaeger.enabled: true`. The chart then opens the two UDP 
 **Prometheus remote write 2.0:** The proxy reads the request as 2.0 when the `Content-Type` has `proto=io.prometheus.write.v2.Request`. If not, it reads the request as 1.0. For 2.0, the metadata type sets the metric kind: a counter becomes a cumulative monotonic sum. The metadata help and unit become the description and the unit of the metric. The answer has the `X-Prometheus-Remote-Write-Samples-Written`, `-Histograms-Written` and `-Exemplars-Written` headers. To send 2.0, set `protobuf_message: io.prometheus.write.v2.Request` in the `remote_write` block of Prometheus.
 
 The `emitZipkinBatch` call of the agent is not supported. Current Jaeger and Zipkin collectors accept OTLP directly. Thus these bridges are mainly for older clients.
+
+## Distributed ingestion
+
+Each bridge is an adapter of the common ingestion boundary. In the `ingestor` role of the [distributed ingestion](ingest.md), a bridge request is published to the internal Kafka before the proxy accepts it, with its original body and the converted OTLP data. No bridge goes around the boundary. The Jaeger agent UDP ports have no answer: a datagram that the proxy cannot publish is lost, logged and counted (`protocol="jaeger_udp"`).

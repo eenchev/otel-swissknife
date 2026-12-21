@@ -10,7 +10,7 @@ import { fmtBytes, fmtNum, fmtTime } from "../lib/format";
 import { useAttempt, usePoll } from "../lib/hooks";
 import { rowKey } from "../lib/keys";
 import type { BatchInfo } from "../lib/batchTypes";
-import type { DestAnswer, RequestInfo, Signal } from "../lib/types";
+import type { DestAnswer, RequestInfo, RequestSource, Signal } from "../lib/types";
 import { Select } from "../components/select";
 
 export function StatusSelect(props: {
@@ -279,6 +279,7 @@ export function RequestDetail({ r }: { r: RequestInfo }): JSX.Element {
         <span>size</span>
         <span>{fmtBytes(r.bytes)}</span>
       </div>
+      {r.source && <SourceRows s={r.source} />}
       <div class="section-title">Destinations</div>
       <DestAnswers r={r} />
       {r.headers && (
@@ -288,5 +289,24 @@ export function RequestDetail({ r }: { r: RequestInfo }): JSX.Element {
         </>
       )}
     </div>
+  );
+}
+
+/** SourceRows shows the ingestor that admitted a request in distributed mode. */
+function SourceRows({ s }: { s: RequestSource }): JSX.Element {
+  return (
+    <>
+      <div class="section-title">Ingest source</div>
+      <div class="kv">
+        <span>ingestor</span>
+        <span>{s.ingestor_id}</span>
+        <span>boot</span>
+        <span>{s.boot_id ?? "–"}</span>
+        <span>event id</span>
+        <span class="mono">{s.event_id}</span>
+        <span>protocol</span>
+        <span>{[s.protocol, s.transport, s.encoding].filter(Boolean).join(" / ") || "–"}</span>
+      </div>
+    </>
   );
 }

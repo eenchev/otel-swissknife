@@ -12,7 +12,7 @@ OTEL SwissKnife is one Go binary. You put it in the middle of an OTLP flow. Expo
 
 The proxy is a troubleshooting tool. It is not a Collector distribution and has no component framework. By default, it does not change the forwarded data. Only the opt-in [transforms and filters](transforms-and-filters.md) and [sampling](sampling.md) change it.
 
-**Scope:** The proxy is for tests and troubleshooting only. It is not a distributed tool. It always runs as one instance (one replica). The proxy does not share captures, stats or UI state between instances. Do not use it as a permanent part of a production pipeline.
+**Scope:** The proxy is for tests and troubleshooting only. By default it runs as one instance (one replica). The proxy does not share captures, stats or UI state between instances. The opt-in [distributed ingestion](ingest.md) roles (`ingestor`, `worker`) share only the internal Kafka stream and the archive. Do not use it as a permanent part of a production pipeline.
 
 Target environments: a developer laptop, Docker, a Kubernetes sidecar next to an application or a Collector, and a Kubernetes Deployment with one replica for a troubleshooting session. See [operations](operations.md).
 

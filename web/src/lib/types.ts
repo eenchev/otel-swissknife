@@ -226,6 +226,19 @@ export interface RequestInfo {
   status: string;
   destinations: DestAnswer[];
   headers?: Record<string, string>;
+  source?: RequestSource;
+}
+
+/** RequestSource is where a distributed ingestor admitted the request (flow.Source). */
+export interface RequestSource {
+  event_id: string;
+  tenant_id?: string;
+  ingestor_id: string;
+  boot_id?: string;
+  request_id?: string;
+  protocol?: string;
+  transport?: string;
+  encoding?: string;
 }
 
 export interface CapturedItem {

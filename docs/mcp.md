@@ -244,6 +244,7 @@ Read tools (always available):
 | `get_pipeline_map` | The live map of the flows from the services, through the senders, to the receivers and destinations (see [Pipeline map](pipeline-map.md)). |
 | `get_duplicates` | The services that send the same items more than one time (see [Duplicate detector](duplicates.md)). |
 | `get_arrow_sizes` | The Arrow bytes and the OTLP bytes of the same data, for the OTel Arrow receiver and destinations (see [OTel Arrow](arrow.md)). |
+| `get_ingest_status` | The ingest role and its counters: published and failed events by source protocol, the replication of the internal topics, and for a worker the duplicates, archive writes and commits (see [distributed ingestion](ingest.md)). |
 | `list_opamp_agents`, `get_opamp_agent` | The Collectors and SDKs that connect over OpAMP, and one agent with its health and effective config (see [OpAMP agents](opamp.md)). |
 | `get_pii_findings` | The personal data and secrets that the scanner found (see [PII scanner](pii.md)). |
 | `get_limits` | The backend limits that the checks use (see [Backend limits](limits.md)). |

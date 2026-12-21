@@ -172,3 +172,16 @@ telemetry:
     # otlp: { endpoint: collector:4317, protocol: grpc }
     # interval: 30s
     # otlp_disabled: false
+
+# Distributed ingestion (docs/ingest.md). The default role, standalone,
+# needs no Kafka. See examples/distributed-ingest for an ingestor and a
+# worker. A role change needs a restart.
+ingest:
+  role: standalone
+  # role: ingestor
+  # kafka: { brokers: [kafka:9092] }
+  # topic_prefix: otel-swissknife.ingress.v1
+  # acks: all
+  # timeout: 10s
+  # max_event_size: 8MiB
+  # payload_store: { type: file, max_age: 168h }

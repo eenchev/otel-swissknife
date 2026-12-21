@@ -19,7 +19,7 @@
 
 OTEL SwissKnife is a proxy for OTLP troubleshooting. Set your exporters to send data to the proxy. The proxy sends all data, with no changes, to one or more backends. A web UI shows the data that goes through the proxy and the answers from the backends.
 
-OTEL SwissKnife is for tests and troubleshooting only. It always runs as one instance. It is not a distributed tool or a permanent production component.
+OTEL SwissKnife is for tests and troubleshooting. By default it runs as one instance and needs no other infrastructure. An optional [distributed ingestion](docs/ingest.md) mode puts every request into a durable Kafka audit stream before it accepts it, and lets workers archive and inspect the stream.
 
 ## How it works
 
@@ -79,6 +79,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 - [Collector config generator](docs/collector-config-generator.md), [lint](docs/collector-lint.md) and [compatibility per release](docs/collector-compatibility.md)
 - [Protocol bridges](docs/protocol-bridges.md): Zipkin, Jaeger, Prometheus remote write
 - [Kafka](docs/kafka.md), [OTel Arrow](docs/arrow.md), [OpAMP agents](docs/opamp.md)
+- [Distributed ingestion](docs/ingest.md): all receivers feed one versioned ingress event to an internal Kafka, with the original payload, the OTLP data and the source identity; workers archive it to S3
 
 **Run it safely**
 

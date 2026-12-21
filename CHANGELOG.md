@@ -23,6 +23,22 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   one instance only.
 - The retention removes only whole partitions of this instance (older
   boots) and the data from before partitions.
+- **Distributed ingestion** (`ingest.role`, off by default): in the
+  `ingestor` role, every receiver (OTLP/gRPC, OTLP/HTTP protobuf and
+  JSON, OTel Arrow, Kafka, Zipkin, Jaeger, Prometheus remote write) puts
+  each request into one versioned ingress event and publishes it to an
+  internal Kafka (`otel-swissknife.ingress.v1.<signal>`, `acks=all`,
+  idempotent). The client gets OK only after the broker acknowledged the
+  event; if Kafka fails, it gets a retryable error. The event keeps the
+  original payload, the canonical OTLP data and the source identity. A
+  `worker` archives the events (S3 or a folder), then inspects and
+  captures them with the identity of the ingestor, and commits after the
+  archive write. See [distributed ingestion](docs/ingest.md).
+- The Kafka receiver commits its offsets only after each record is in
+  the internal Kafka (ingestor role). In the standalone role it commits
+  automatically, as before.
+- `GET /api/v1/ingest`, the MCP tool `get_ingest_status`, the metrics
+  group and dashboard row `ingest`, and the rejected reason `ingest`.
 
 ### Upgrade
 

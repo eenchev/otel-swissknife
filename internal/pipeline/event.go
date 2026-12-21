@@ -1,0 +1,36 @@
+package pipeline
+
+import (
+	"fmt"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/eenchev/otel-swissknife/internal/ingest"
+	"github.com/eenchev/otel-swissknife/internal/model"
+)
+
+// HandleEvent is the handler of a worker: it inspects and captures the
+// canonical data of an event. It does not forward: the ingestor did. The
+// requests keep the source of the event.
+func (p *Pipeline) HandleEvent(ev *ingest.Event) error {
+	if _, err := model.ParseSignal(string(ev.Signal)); err != nil {
+		return fmt.Errorf("event %s: %w", ev.ID, err)
+	}
+	msg := model.NewRequest(ev.Signal)
+	if err := proto.Unmarshal(ev.Canonical, msg); err != nil {
+		return fmt.Errorf("event %s: %w", ev.ID, err)
+	}
+	headers := make(map[string][]string, len(ev.Headers))
+	for k, v := range ev.Headers {
+		headers[k] = []string{v}
+	}
+	size := len(ev.Canonical)
+	if ev.Raw != nil {
+		size = len(ev.Raw.Data)
+	}
+	p.Handle(ev.Signal, msg, ev.Canonical, Meta{
+		Transport: ev.Receiver, Peer: ev.Peer, UserAgent: ev.UserAgent, Headers: headers, Size: size,
+		NoCapture: ev.NoCapture || ev.SelfTelemetry, NoForward: true, Source: ev.Source(), Received: ev.Received, Wait: true,
+	})
+	return nil
+}

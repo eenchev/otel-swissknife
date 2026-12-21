@@ -67,10 +67,29 @@ type Request struct {
 	// Headers are the inbound HTTP headers or gRPC metadata, with secret
 	// values redacted.
 	Headers map[string]string `json:"headers,omitempty"`
+	// Source is the provenance of a request that came through the
+	// distributed ingestion boundary (docs/ingest.md): the ingestor that
+	// received it, which can be another process than this one. nil in the
+	// standalone role.
+	Source *Source `json:"source,omitempty"`
 
 	mu      sync.Mutex
 	results map[string]*Result
 	order   []string
+}
+
+// Source is where an ingestion event came from. It stays with the event
+// and with each item captured from it, also when another process (a
+// worker) stores the item.
+type Source struct {
+	EventID   string `json:"event_id"`
+	Tenant    string `json:"tenant_id"`
+	Ingestor  string `json:"ingestor_id"`
+	Boot      string `json:"boot_id"`
+	RequestID string `json:"request_id,omitempty"`
+	Protocol  string `json:"protocol"`
+	Transport string `json:"transport"`
+	Encoding  string `json:"encoding"`
 }
 
 var nextID atomic.Uint64
@@ -159,13 +178,15 @@ type RequestView struct {
 	Headers   map[string]string `json:"headers,omitempty"`
 	Status    string            `json:"status"`
 	Results   []DestResult      `json:"destinations"`
+	// Source is the provenance of a request of the distributed ingestion.
+	Source *Source `json:"source,omitempty"`
 }
 
 // MarshalJSON includes the destination results.
 func (r *Request) MarshalJSON() ([]byte, error) {
 	return json.Marshal(RequestView{
 		r.ID, r.Signal, r.Received, r.Transport, r.Peer, r.UserAgent,
-		r.Bytes, r.Items, r.Forwarded, r.Headers, r.Overall(), r.Results(),
+		r.Bytes, r.Items, r.Forwarded, r.Headers, r.Overall(), r.Results(), r.Source,
 	})
 }
 

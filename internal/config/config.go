@@ -63,6 +63,8 @@ type Config struct {
 	OpAMP OpAMP `yaml:"opamp,omitempty" json:"opamp"`
 	// Contracts are the settings of the contract checks.
 	Contracts Contracts `yaml:"contracts,omitempty" json:"contracts"`
+	// Ingest is the distributed ingestion role (docs/ingest.md).
+	Ingest Ingest `yaml:"ingest,omitempty" json:"ingest"`
 }
 
 // Contracts are the settings of the contract checks of the API and UI.
@@ -331,7 +333,7 @@ func (c *Config) Validate() error {
 	if err := c.Telemetry.validate(); err != nil {
 		return err
 	}
-	if err := c.validateDestinations(); err != nil {
+	if err := c.validateOutputs(); err != nil {
 		return err
 	}
 	for i := range c.Captures {
@@ -450,6 +452,7 @@ func (c *Config) Redacted() *Config {
 		x.SecretKey = redactedValue
 		cp.Storage.S3 = &x
 	}
+	cp.Ingest = c.Ingest.redacted()
 	if c.Storage.EncryptionKey != "" {
 		cp.Storage.EncryptionKey = redactedValue
 	}

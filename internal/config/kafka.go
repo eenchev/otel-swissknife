@@ -141,15 +141,7 @@ func (k *Kafka) normalize(where string) error {
 	default:
 		return fmt.Errorf("%s: kafka.encoding must be otlp_proto or otlp_json", where)
 	}
-	if s := k.SASL; s != nil {
-		s.Mechanism = strings.ToUpper(s.Mechanism)
-		switch s.Mechanism {
-		case "PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-512":
-		default:
-			return fmt.Errorf("%s: kafka.sasl.mechanism must be PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512", where)
-		}
-	}
-	return nil
+	return k.checkSASL(where)
 }
 
 // Redacted returns a copy with the SASL password hidden.
