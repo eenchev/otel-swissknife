@@ -184,6 +184,11 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   whose lease expired during a slow storage call could commit a
   compaction whose segment the new holder had just removed, and the
   range was then lost from the archive history.
+- Each captured item of the distributed roles has the `event_id` of its
+  ingress event. A reader of a capture (Main) keeps the items of each
+  event from one analyzer partition only: after a lease takeover, the old
+  and the new holder can both save the items of one event, and before,
+  Main showed them two times.
 - **Capture store in the shared storage.** In the distributed roles, the
   captures are in `shared_storage` under `captures/v1/<tenant>/`, and the
   stats history of each process under `stats/v1/<tenant>/<role>/<instance_id>/`,
