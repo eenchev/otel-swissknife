@@ -178,6 +178,7 @@ func (a *app) publishLive(role string, id storage.Identity, every time.Duration)
 	switch role {
 	case config.RoleIngestor:
 		l = cluster.IngestorLive(a.pipe, time.Now())
+		l.Pipeline = a.api.PipelineParts()
 	case config.RoleAnalyzer:
 		l = cluster.AnalyzerLive(a.pipe, time.Now())
 	default:

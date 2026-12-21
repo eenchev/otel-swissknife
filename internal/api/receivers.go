@@ -11,11 +11,12 @@ import (
 )
 
 func (s *Server) receiverRoutes(h route) {
-	h("GET /api/v1/receivers", do("List the receivers", s.listReceivers))
+	h("GET /api/v1/receivers", do("List the receivers", s.listReceivers).withQuery("instance"))
 	h("PUT /api/v1/receivers/{kind}", withBody[config.Listener](
-		do("Change a receiver, not its address (Kafka: a config.KafkaReceiver body)", autosaved(s, s.updateReceiver))))
+		do("Change a receiver, not its address (Kafka: a config.KafkaReceiver body)",
+			onIngestors(s, autosaved(s, s.updateReceiver)))))
 	h("POST /api/v1/receivers/{kind}/{action}",
-		do("Enable or disable a receiver (action: enable, disable)", autosaved(s, s.receiverAction)))
+		do("Enable or disable a receiver (action: enable, disable)", onIngestors(s, autosaved(s, s.receiverAction))))
 	h("GET /api/v1/settings", do("Get the answer mode", s.settings))
 	h("PUT /api/v1/settings", withBody[settingsBody](do("Set the answer mode", autosaved(s, s.updateSettings))))
 }
@@ -24,7 +25,10 @@ func (s *Server) receiverList() receiversAnswer {
 	return receiversAnswer{Receivers: s.Receivers.Status()}
 }
 
-func (s *Server) listReceivers(*http.Request) (receiversAnswer, error) {
+func (s *Server) listReceivers(r *http.Request) (receiversAnswer, error) {
+	if a, ok, err := fromIngestor[receiversAnswer](s, r, partReceivers); ok {
+		return a, err
+	}
 	return s.receiverList(), nil
 }
 

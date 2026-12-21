@@ -9,7 +9,10 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
 
-func (s *Server) listProcessors(*http.Request) (processorsAnswer, error) {
+func (s *Server) listProcessors(r *http.Request) (processorsAnswer, error) {
+	if a, ok, err := fromIngestor[processorsAnswer](s, r, partProcessors); ok {
+		return a, err
+	}
 	return processorsAnswer{Processors: s.P.Processors().Status(), Contexts: transform.Contexts}, nil
 }
 

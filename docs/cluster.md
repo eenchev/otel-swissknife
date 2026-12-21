@@ -138,6 +138,16 @@ The detectors of Main (**Insights**: clock skew, duplicates, checks, PII, the ca
 
 On Main, the `DELETE` routes of the findings and the `PUT` routes of the detector settings return 400. The settings are the ones of the analyzer config; Main shows the settings of the first analyzer, read-only.
 
+## Pipeline on Main
+
+The pipeline of a distributed setup is the one of each ingestor: its receivers, transforms, sampling, destinations and backend limits come from the ingestor config. The **Pipeline** page of Main shows the pipeline of one ingestor, read-only. Select the ingestor at the top of the page.
+
+1. Each ingestor adds the API answers of `GET /api/v1/receivers`, `/processors`, `/sampling`, `/destinations` and `/limits` to its live record. The answers are redacted as in the API: no header values, tokens or passwords.
+2. On Main, these routes take `?instance=<ingestor_id>` (default: the first running ingestor) and return 404 for an ingestor that does not run.
+3. On Main, the routes that change the pipeline return 400. Change the ingestor config, then restart or reload the ingestors.
+
+The **Simulation** stage works on Main: it runs the consolidated captures through a draft pipeline and sends nothing.
+
 ## UI refresh
 
 The views of Main refresh at most each 5 seconds when they are live, and the Cluster page each 10 seconds (the default `status_interval`). The data of Main comes from the shared storage, which the other processes write each few seconds: a faster refresh shows nothing new. A standalone process refreshes each view at its own rate (1 to 5 seconds).

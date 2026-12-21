@@ -4,6 +4,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { ofIngestor } from "../lib/features";
 import { api, message } from "../lib/api";
 import { hashQuery, inputValue } from "../lib/hooks";
 import { openSimulation } from "../lib/simDraft";
@@ -61,7 +62,7 @@ export function LimitsForm(): JSX.Element {
     }
   }, [loaded]);
   useEffect(() => {
-    api<Limits>("/limits").then(
+    api<Limits>(ofIngestor("/limits")).then(
       (l) => {
         setDraft(toDraft(l));
       },

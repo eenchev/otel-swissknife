@@ -198,9 +198,9 @@ func (s *Server) statsRoutes(h route) {
 }
 
 func (s *Server) processorRoutes(h route) {
-	h("GET /api/v1/processors", do("List the transform and filter steps", s.listProcessors))
+	h("GET /api/v1/processors", do("List the transform and filter steps", s.listProcessors).withQuery("instance"))
 	h("PUT /api/v1/processors", withBody[processorsBody](
-		do("Set the transform and filter steps", autosaved(s, s.updateProcessors))))
+		do("Set the transform and filter steps", onIngestors(s, autosaved(s, s.updateProcessors)))))
 	h("POST /api/v1/processors/preview", withBody[previewBody](
 		do("Test transform and filter steps on captured items", s.previewProcessors)))
 	h("GET /api/v1/pipeline/simulate/draft",
@@ -209,9 +209,9 @@ func (s *Server) processorRoutes(h route) {
 		do("Run captured items through the live and a draft pipeline, sending nothing", s.simulatePipeline)))
 	h("POST /api/v1/sampling/simulate", withBody[simulateBody](
 		do("Run tail-sampling policies on captured traces", s.simulateSampling)))
-	h("GET /api/v1/sampling", do("Get the sampling of the forwarded traces", s.getSampling))
+	h("GET /api/v1/sampling", do("Get the sampling of the forwarded traces", s.getSampling).withQuery("instance"))
 	h("PUT /api/v1/sampling", withBody[samplingBody](
-		do("Set the sampling of the forwarded traces", autosaved(s, s.updateSampling))))
+		do("Set the sampling of the forwarded traces", onIngestors(s, autosaved(s, s.updateSampling)))))
 }
 
 // extraRoutes adds the metrics and the reload endpoints, when set.

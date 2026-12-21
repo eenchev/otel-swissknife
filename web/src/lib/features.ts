@@ -27,8 +27,8 @@ let mainRole = false;
 
 /**
  * onMain tells if the UI is the one of Main (the main role). Main receives
- * nothing: the views of local traffic (requests, rates, detectors, the
- * pipeline) are off there.
+ * nothing: its views of traffic show the ingestors and analyzers, and its
+ * pipeline is the one of an ingestor, read-only.
  */
 export function onMain(): boolean {
   return mainRole;
@@ -48,4 +48,21 @@ export function useFeatures(): Features {
     setMain(ov.role === "main");
   }
   return featuresOf(ov, op);
+}
+
+let ingestor = "";
+
+/** setPipelineIngestor selects the ingestor whose pipeline Main shows ("" is the first). */
+export function setPipelineIngestor(id: string): void {
+  ingestor = id;
+}
+
+/** pipelineIngestor is the ingestor whose pipeline Main shows. */
+export function pipelineIngestor(): string {
+  return ingestor;
+}
+
+/** ofIngestor adds the selected ingestor to a pipeline path on Main. */
+export function ofIngestor(path: string): string {
+  return mainRole && ingestor ? `${path}?instance=${encodeURIComponent(ingestor)}` : path;
 }

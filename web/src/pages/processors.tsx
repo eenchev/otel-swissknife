@@ -6,6 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 import { Help, More } from "../components/popover";
 import { ErrorBanner, Loading, Pill } from "../components/ui";
 import { LintEditor } from "../components/lintEditor";
+import { ofIngestor } from "../lib/features";
 import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { inputChecked, inputValue, usePoll } from "../lib/hooks";
@@ -206,7 +207,12 @@ function Toolbar(props: {
 }
 
 export function Processors({ live }: { live: boolean }): JSX.Element {
-  const [list, err, reload] = usePoll(() => api<ProcessorList>("/processors"), [], 3000, live);
+  const [list, err, reload] = usePoll(
+    () => api<ProcessorList>(ofIngestor("/processors")),
+    [],
+    3000,
+    live,
+  );
   const [draft, setDraft] = useState<Processor[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const server = list?.processors.map(toConfig) ?? [];

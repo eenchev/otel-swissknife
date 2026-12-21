@@ -10510,6 +10510,15 @@
     "/api/v1/destinations": {
       "get": {
         "operationId": "getDestinations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -10990,6 +10999,15 @@
     "/api/v1/limits": {
       "get": {
         "operationId": "getLimits",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11970,6 +11988,15 @@
     "/api/v1/processors": {
       "get": {
         "operationId": "getProcessors",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -12224,6 +12251,15 @@
     "/api/v1/receivers": {
       "get": {
         "operationId": "getReceivers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -12664,6 +12700,15 @@
     "/api/v1/sampling": {
       "get": {
         "operationId": "getSampling",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

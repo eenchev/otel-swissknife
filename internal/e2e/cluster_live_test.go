@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/api"
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
+	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pii"
@@ -171,5 +173,57 @@ func TestMainShowsFindings(t *testing.T) {
 	}
 	if code, _ := deleteReq(t, ts.URL+"/api/v1/pii"); code != http.StatusBadRequest {
 		t.Fatalf("delete on Main: %d", code)
+	}
+}
+
+// TestMainShowsPipelineOfIngestors: Main shows the pipeline of each
+// ingestor read-only, with the destination headers redacted.
+func TestMainShowsPipelineOfIngestors(t *testing.T) {
+	sh := newShared(t)
+	ls, err := cluster.NewLiveStore(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var srv *api.Server
+	d := httpDest("backend", "http://127.0.0.1:1")
+	d.Headers = map[string]string{"x-api-key": "s3cr3t-value"}
+	node := startWith(t, "primary", func(s *api.Server) { srv = s }, d)
+	l := cluster.IngestorLive(node.p, time.Now())
+	l.Instance, l.Boot, l.Pipeline = "ing-1", "b1", srv.PipelineParts()
+	if err := ls.Publish(t.Context(), l); err != nil {
+		t.Fatal(err)
+	}
+	ts := mainAPI(t, sh, func(s *api.Server) { s.Live = cluster.NewLiveView(ls, time.Millisecond, time.Minute) })
+
+	var ds struct {
+		Destinations []struct {
+			Config config.Destination `json:"config"`
+		} `json:"destinations"`
+	}
+	for _, q := range []string{"", "?instance=ing-1"} {
+		if code := getStatus(t, ts.URL+"/api/v1/destinations"+q, &ds); code != http.StatusOK || len(ds.Destinations) != 1 {
+			t.Fatalf("destinations%s: %d %+v", q, code, ds)
+		}
+	}
+	if h := ds.Destinations[0].Config.Headers["x-api-key"]; h != "<redacted>" {
+		t.Fatalf("the header must be redacted: %q", h)
+	}
+	var rs struct {
+		Receivers []json.RawMessage `json:"receivers"`
+	}
+	getStatus(t, ts.URL+"/api/v1/receivers", &rs)
+	if len(rs.Receivers) == 0 {
+		t.Fatal("no receivers")
+	}
+	for _, p := range []string{"/api/v1/processors", "/api/v1/sampling", "/api/v1/limits"} {
+		if code := getStatus(t, ts.URL+p, nil); code != http.StatusOK {
+			t.Fatalf("%s: %d", p, code)
+		}
+	}
+	if code := getStatus(t, ts.URL+"/api/v1/destinations?instance=ing-9", nil); code != http.StatusNotFound {
+		t.Fatalf("an unknown ingestor: %d", code)
+	}
+	if code, _ := deleteReq(t, ts.URL+"/api/v1/destinations/backend"); code != http.StatusBadRequest {
+		t.Fatalf("a change on Main: %d", code)
 	}
 }
