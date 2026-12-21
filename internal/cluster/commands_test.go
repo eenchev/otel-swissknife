@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -122,7 +123,18 @@ func publishUp(t *testing.T, st objstore.Store, role, id string, d Details) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = p.Close(context.Background()) })
-	time.Sleep(20 * time.Millisecond) // the first write
+	// Wait for the first write: a fixed sleep is too short under -race.
+	reg, err := registry.NewRegistry(st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		es, _, err := reg.Load(t.Context(), time.Now())
+		if err == nil && slices.ContainsFunc(es, func(e registry.Entry) bool { return e.Instance == id }) {
+			return
+		}
+	}
+	t.Fatalf("the status of %s is not in the registry", id)
 }
 
 // Main sends through the running ingestor that has the destination.
