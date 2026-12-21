@@ -50,6 +50,10 @@ Esc closes only the top item. For example, when a menu is open over the trace in
 - Each input, dropdown and text area has a label or an `aria-label`.
 - The dropdowns are not the native browser `select`. They use the app style on all browsers and on phones. Each one is a `button` with `role="combobox"` and a `listbox` of `option` items (the WAI-ARIA select-only combobox pattern). The list opens below its button, or above it when there is not sufficient space below. The code is in `web/src/components/select.tsx`.
 - Help (ⓘ) buttons are not inside a `summary`, because a control inside a control is not clear to a screen reader.
+- The symbol of an icon button (☰, ⋯, −, +) is `aria-hidden`. A screen reader reads only the `aria-label` of the button.
+- An error banner has `role="alert"`: a screen reader reads it at once. Other banners have `role="status"`.
+- The **Live** switch has the name "Live refresh". Its state (on or off) is `aria-checked`; the visible text changes between Live and Paused.
+- On Main, the stages of the **Pipeline** page are in a disabled `fieldset`: a screen reader tells that each control is off ([Pipeline on Main](cluster.md#pipeline-on-main)).
 
 ## Contrast
 
@@ -69,5 +73,13 @@ The unit tests check the focus helpers (`web/src/lib/focus.ts`), the row keys, t
 1. Start the proxy with traffic, for example with `demo/config.yaml` and `otel-swissknife loadgen`.
 2. Run [axe-core](https://github.com/dequelabs/axe-core) on each page, in the light theme and in the dark theme, at a desktop width (1440 px) and a phone width (390 px). Also run it with an item detail and an open dropdown.
 3. Push Tab on each page. Make sure that each stop shows the focus ring.
+4. Make the window 320 px wide. Make sure that the page does not scroll sideways. Only tables, code and the tab rows scroll in their own box (WCAG 1.4.10 Reflow).
 
-The last review (before 0.1.0) ran axe-core 4 on 18 pages, the Agents page with an open agent, at 1440 px in the dark theme and at 390 px in the light theme. Earlier reviews also covered the item detail and an open dropdown in both themes. It found no problems, also no best-practice problems. A keyboard test of the dropdowns found no problems: ↓ opens, ↓ moves, Enter selects, Space opens, Esc closes, Tab goes to the next control.
+The last review (2026-12-21) ran axe-core 4 on a standalone process and on Main of a distributed setup (Overview, Cluster, the signal pages, Insights, Pipeline, Send a sample, Settings), in both themes, at 1280 px and at 390 px. It found no violations. Then:
+
+- A Tab walk found one stop without a clear ring: the handle of the detail pane. It now has the focus ring.
+- At 320 px, Send a sample and Test a Collector scrolled sideways. The split layout, the check lines with a text field and the segmented controls now get narrower or wrap.
+- axe asks for a manual check of the icon buttons (☰, ⋯): their name is not their visible symbol. This is correct for a symbol (WCAG 2.5.3 is about text labels).
+- axe cannot check the focus of the Destinations table inside the disabled `fieldset` of Pipeline on Main. The browser focuses it, because a disabled `fieldset` turns off only the form controls.
+
+The review before 0.1.0 ran axe-core 4 on 18 pages, the Agents page with an open agent, at 1440 px in the dark theme and at 390 px in the light theme. Earlier reviews also covered the item detail and an open dropdown in both themes. It found no problems, also no best-practice problems. A keyboard test of the dropdowns found no problems: ↓ opens, ↓ moves, Enter selects, Space opens, Esc closes, Tab goes to the next control.
