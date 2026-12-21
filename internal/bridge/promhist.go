@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"errors"
 	"math"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -112,6 +113,32 @@ func bucketSpan(b []byte) (promSpan, error) {
 	return s, err
 }
 
+// maxBuckets is the most histogram buckets of one request, with the empty
+// ones. A span of a few bytes can ask for 4 billion buckets.
+const maxBuckets = 1 << 22
+
+var errBuckets = errors.New("the native histograms have too many buckets")
+
+// checkBuckets adds up the buckets that the spans of a request ask for.
+func checkBuckets(series []promSeries) error {
+	var n int64
+	for i := range series {
+		for _, h := range series[i].histograms {
+			for _, spans := range [][]promSpan{h.pos, h.neg} {
+				for j, s := range spans {
+					if j > 0 { // the first offset makes no empty buckets
+						n += max(int64(s.offset), 0)
+					}
+					if n += int64(s.length); n > maxBuckets {
+						return errBuckets
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // buckets turns spans plus delta-encoded (integer) or absolute (float)
 // counts into the first bucket index and dense counts, gaps as zeros.
 func buckets(spans []promSpan, deltas []int64, counts []float64) (first int32, dense []uint64) {
@@ -124,7 +151,7 @@ func buckets(spans []promSpan, deltas []int64, counts []float64) (first int32, d
 			first = idx
 		}
 		for range s.length {
-			for int32(len(dense)) < idx-first { //nolint:gosec // bounded by the spans
+			for int32(len(dense)) < idx-first { //nolint:gosec // at most maxBuckets
 				dense = append(dense, 0)
 			}
 			var c uint64

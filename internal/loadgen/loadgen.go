@@ -96,7 +96,7 @@ func (s *Spec) normalize() error {
 	if s.Workers < 0 || s.Workers > MaxWorkers {
 		return fmt.Errorf("workers must be 1 to %d", MaxWorkers)
 	}
-	if s.DurationS < 0 || s.Requests < 0 || time.Duration(s.DurationS*float64(time.Second)) > MaxDuration {
+	if s.DurationS < 0 || s.Requests < 0 || s.DurationS > MaxDuration.Seconds() {
 		return fmt.Errorf("duration_s must be 0 to %.0f, and requests not negative", MaxDuration.Seconds())
 	}
 	if s.DurationS == 0 && s.Requests == 0 {

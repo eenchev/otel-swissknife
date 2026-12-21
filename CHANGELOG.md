@@ -11,6 +11,19 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Fixes of a bug review**:
+  - A small remote-write request with a crafted native histogram could
+    use all the memory of the proxy. A request now has at most 4,194,304
+    histogram buckets, and the proxy refuses more with an error.
+  - Jaeger gRPC: the spans of two hosts of one service in one request
+    keep their own resource attributes.
+  - Zstd over HTTP: a receiver with a `max_request_mib` below 8 accepts
+    the small bodies of clients that stream. A body that is too large
+    gets the status 413, not 400.
+  - A partial success that rejects no items is a warning. It does not
+    make the destination `failing`.
+  - A replay that you stop does not count the stopped send as an error.
+  - The load generator refuses a very large `duration_s`.
 - **Durable findings**: in the distributed setup, the findings of the
   analyzers (checks, PII, duplicates, clock skew, cardinality) are in
   `shared_storage`, one snapshot for each partition. A restart, a lease

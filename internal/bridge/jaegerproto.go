@@ -3,12 +3,16 @@ package bridge
 import (
 	"fmt"
 	"math"
+	"strconv"
+	"strings"
 
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/encoding/protowire"
+
+	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
 // JaegerProto converts a jaeger.api_v2.PostSpansRequest, the body of the
@@ -33,7 +37,16 @@ type protoProcess struct {
 	tags    []*commonpb.KeyValue
 }
 
-func (p protoProcess) key() string { return p.service }
+// key is the same only for the same service with the same tags: two hosts
+// of one service are two resources.
+func (p protoProcess) key() string {
+	var b strings.Builder
+	b.WriteString(strconv.Quote(p.service))
+	for _, t := range p.tags {
+		b.WriteString(strconv.Quote(t.GetKey()) + strconv.Quote(model.AnyToString(t.GetValue())))
+	}
+	return b.String()
+}
 
 func protoBatch(b []byte, g *groupSpans) error {
 	var batchProc protoProcess

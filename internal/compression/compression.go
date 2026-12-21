@@ -75,12 +75,19 @@ func Decode(enc string, r io.Reader, limit int64) ([]byte, error) {
 		defer func() { _ = zr.Close() }()
 		return io.ReadAll(io.LimitReader(zr, limit+1))
 	case Zstd:
-		zr, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(uint64(max(limit, 1))+1))
+		// Clients that stream use a window of up to 8 MiB, also for a small
+		// body: a lower limit must not refuse them.
+		mem := uint64(max(limit+1, maxWindow))
+		zr, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(mem))
 		if err != nil {
 			return nil, err
 		}
 		defer zr.Close()
-		return io.ReadAll(io.LimitReader(zr, limit+1))
+		out, err := io.ReadAll(io.LimitReader(zr, limit+1))
+		if errors.Is(err, zstd.ErrDecoderSizeExceeded) {
+			return make([]byte, limit+1), nil // too large; the caller rejects it
+		}
+		return out, err
 	case Snappy:
 		return decodeSnappyBlock(r, limit)
 	case SnappyFramed:
@@ -140,13 +147,13 @@ func (grpcZstd) Compress(w io.Writer) (io.WriteCloser, error) {
 	return &zstdWriter{w: w}, nil
 }
 
-// maxGRPCWindow limits the zstd window of a gRPC message. Without it, a
+// maxWindow limits the zstd window of a gRPC message. Without it, a
 // small message can ask for a window of 512 MiB, and the decoder
 // allocates it. 8 MiB is the largest window of the usual levels.
-const maxGRPCWindow = 8 << 20
+const maxWindow = 8 << 20
 
 func (grpcZstd) Decompress(r io.Reader) (io.Reader, error) {
-	zr, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxWindow(maxGRPCWindow))
+	zr, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxWindow(maxWindow))
 	if err != nil {
 		return nil, err
 	}

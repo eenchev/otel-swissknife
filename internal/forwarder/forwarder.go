@@ -381,11 +381,15 @@ func (d *Destination) record(p *Payload, out Outcome) {
 		d.st.sentReqs.Add(1)
 		d.st.sentItems.Add(numutil.U64(int64(p.Items)))
 		d.st.rejectedItems.Add(numutil.U64(out.Rejected))
-		d.st.mu.Lock()
-		d.st.lastOKAt = time.Now()
-		d.st.mu.Unlock()
 		if out.State == flow.StatePartial {
 			d.setErr("partial success: " + out.ErrorMessage)
+		}
+		// Rejected items keep the health at failing; a warning without
+		// rejected items does not.
+		if out.State == flow.StateOK || out.Rejected == 0 {
+			d.st.mu.Lock()
+			d.st.lastOKAt = time.Now()
+			d.st.mu.Unlock()
 		}
 	default:
 		d.st.failedReqs.Add(1)
@@ -626,9 +630,10 @@ func (m *Manager) Update(name string, cfg config.Destination) (Status, error) {
 		m.clearPrimaryLocked(name)
 	}
 	m.dests[name] = d
+	st := d.status() // under the lock: SetDisabled changes d.cfg
 	m.mu.Unlock()
 	go old.stop()
-	return d.status(), nil
+	return st, nil
 }
 
 // SetDisabled switches a destination off or on without losing its stats.

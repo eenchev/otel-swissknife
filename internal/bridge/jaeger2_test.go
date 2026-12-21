@@ -158,3 +158,26 @@ func TestJaegerProto(t *testing.T) {
 		t.Error("truncated request accepted")
 	}
 }
+
+// Two hosts of one service in one request stay two resources.
+func TestJaegerProtoTwoHosts(t *testing.T) {
+	batch := func(host string) func([]byte) []byte {
+		proc := msg(bytesField(1, []byte("api")), bytesField(2, msg(bytesField(1, []byte("host")), bytesField(3, []byte(host)))))
+		return bytesField(1, msg(bytesField(1, msg(bytesField(3, []byte("on "+host)))), bytesField(2, proc)))
+	}
+	first := batch("h1")
+	req, err := JaegerProto(msg(first, batch("h2"), first))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(req.GetResourceSpans()); n != 2 {
+		t.Fatalf("%d resources, want 2", n)
+	}
+	for i, host := range []string{"h1", "h2"} {
+		rs := req.GetResourceSpans()[i]
+		sp := rs.GetScopeSpans()[0].GetSpans()
+		if get(rs.GetResource().GetAttributes(), "host").GetStringValue() != host || sp[0].GetName() != "on "+host || len(sp) != 2-i {
+			t.Errorf("resource %d: %v", i, rs)
+		}
+	}
+}

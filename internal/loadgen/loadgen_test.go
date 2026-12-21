@@ -48,6 +48,10 @@ func TestNormalize(t *testing.T) {
 	if s.Workers != defaultWorkers || s.DurationS != defaultSeconds || s.Target.Destination != "" || s.Origin != "loadgen" {
 		t.Errorf("spec %+v", s)
 	}
+	s.DurationS = 1e300 // more than a time.Duration can hold
+	if err := s.normalize(); err == nil {
+		t.Error("a duration over the limit was accepted")
+	}
 }
 
 func TestManagerClose(t *testing.T) {
