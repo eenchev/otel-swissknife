@@ -129,9 +129,8 @@ describe("Cluster", () => {
   it("shows the summary, the instances, one detail and pages", async () => {
     const urls = stub();
     render(<Cluster live={false} />);
-    expect(
-      await screen.findByText("1 of 2 leased · 5 pending events", { exact: false }),
-    ).toBeTruthy();
+    expect(await screen.findByText("some without an analyzer")).toBeTruthy();
+    expect(screen.getByText("1/2")).toBeTruthy();
     expect(screen.getByText("1 stale")).toBeTruthy();
     expect(screen.getByText("registry: status/v1/x.json: bad")).toBeTruthy();
     fireEvent.click(await screen.findByText("ing-a"));
@@ -147,7 +146,7 @@ describe("Cluster", () => {
     await vi.waitFor(() => {
       expect(urls.some((u) => u.includes("offset=50"))).toBe(true);
     });
-    fireEvent.click(screen.getByText("Analyzers"));
+    fireEvent.click(screen.getByRole("button", { name: "Analyzers" }));
     await vi.waitFor(() => {
       expect(urls.some((u) => u.includes("role=analyzer") && u.includes("offset=0"))).toBe(true);
     });

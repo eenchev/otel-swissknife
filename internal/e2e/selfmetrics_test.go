@@ -25,7 +25,9 @@ func TestSelfMetricGroups(t *testing.T) {
 		}
 	}
 	getJSON(t, base, &list)
-	if len(list.Groups) != len(config.MetricGroups) || list.Groups[0].Name != config.GroupCore || !list.Groups[0].Always {
+	// Only the groups of the role: the standalone role has no ingest, analyzer
+	// and cluster groups.
+	if len(list.Groups) != len(config.GroupsOf(config.RoleStandalone)) || list.Groups[0].Name != config.GroupCore || !list.Groups[0].Always {
 		t.Fatalf("groups %+v", list.Groups)
 	}
 	if body := metricsBody(t, proxy.api.URL); !strings.Contains(body, "go_goroutines ") {

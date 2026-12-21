@@ -195,6 +195,29 @@ function EditForm(props: {
   );
 }
 
+// NoCapture is the page of a signal with no capture: only on Main, which
+// has no live tails.
+function NoCapture(props: { signal: Signal; onEdit: (e: Editing) => void }): JSX.Element {
+  return (
+    <div class="card stack">
+      <div class="empty">
+        No capture filter for {props.signal} yet. The analyzers capture the items that match a
+        filter, and this page shows them.
+      </div>
+      <div>
+        <button
+          class="primary"
+          onClick={() => {
+            props.onEdit("new");
+          }}
+        >
+          + New capture filter
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // useCaptureInURL keeps the chosen capture in the URL, for a shared link.
 function useCaptureInURL(cur: CaptureInfo | undefined, tail: string): void {
   const id = cur?.id;
@@ -244,6 +267,7 @@ export function Captures(props: {
           }}
         />
       )}
+      {caps && !cur && <NoCapture signal={signal} onEdit={setEditing} />}
       {cur && (
         <ItemBrowser
           key={cur.id + (props.trace ?? "")}

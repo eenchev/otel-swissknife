@@ -6,6 +6,7 @@ import { useState } from "preact/hooks";
 import { Help } from "../components/popover";
 import { ErrorBanner, Loading } from "../components/ui";
 import { api, message } from "../lib/api";
+import { onMain } from "../lib/features";
 import { usePoll } from "../lib/hooks";
 
 export interface MetricGroup {
@@ -56,6 +57,12 @@ export function SelfMetricsCard({ live }: { live: boolean }): JSX.Element {
           </Help>
         </h2>
       </div>
+      {onMain() && (
+        <div class="hint">
+          The groups of this Main process only. Each ingestor and analyzer sets its own groups in
+          its config file (self_metrics.groups).
+        </div>
+      )}
       <div class="group-grid">
         {data.groups.map((g) => (
           <label key={g.name} class="check group-row">
