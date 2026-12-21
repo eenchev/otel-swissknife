@@ -55,6 +55,7 @@ export function Checks(props: { signal: Signal; live: boolean }): JSX.Element {
   }
   return (
     <FindingsCard
+      resetAt={rep.reset_at}
       title={
         <>
           Schema, semantic-convention & limit checks · {fmtNum(rep.checked)} items checked

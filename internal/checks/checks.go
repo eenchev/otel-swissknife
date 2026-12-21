@@ -67,6 +67,9 @@ type Report struct {
 	// not listed because maxIssues distinct ones were already kept.
 	Checked  uint64 `json:"checked"`
 	Overflow uint64 `json:"overflow"`
+	// ResetAt is the logical reset of Main: it hides the rows last seen
+	// before it. The counts of a row seen again stay whole.
+	ResetAt *time.Time `json:"reset_at,omitempty"`
 }
 
 // Checker keeps the issues of all signals.

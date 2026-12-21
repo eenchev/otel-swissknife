@@ -3241,6 +3241,13 @@
           "since": {
             "type": "string",
             "format": "date-time"
+          },
+          "reset_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -3350,6 +3357,13 @@
           "overflow": {
             "type": "integer",
             "minimum": 0
+          },
+          "reset_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -3381,6 +3395,13 @@
           "overflow": {
             "type": "integer",
             "minimum": 0
+          },
+          "reset_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -5680,6 +5701,13 @@
           "overflow": {
             "type": "integer",
             "minimum": 0
+          },
+          "reset_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -6922,6 +6950,13 @@
           "overflow": {
             "type": "integer",
             "minimum": 0
+          },
+          "reset_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -8384,6 +8419,16 @@
             "items": {
               "$ref": "#/components/schemas/stats.DestFailed"
             }
+          },
+          "reset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/stats.ResetInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -8500,6 +8545,35 @@
           "errors",
           "rejected",
           "failed"
+        ],
+        "additionalProperties": false
+      },
+      "stats.ResetInfo": {
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "approximate": {
+            "type": "boolean"
+          },
+          "not_reset": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "time",
+          "not_reset"
         ],
         "additionalProperties": false
       },

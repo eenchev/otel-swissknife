@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/cardinality"
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/clockskew"
+	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/duplicates"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -33,10 +36,12 @@ func signalQuery(r *http.Request) (model.Signal, error) {
 }
 
 // findingRoutes adds GET and DELETE <path> for one analyser; what names
-// its findings in the summaries.
+// its findings in the summaries. On Main, DELETE starts a new findings
+// epoch of the detector, which only hides what Main shows.
 func findingRoutes[R any](
 	s *Server, h route, path, what string, report func(model.Signal) R, reset func(model.Signal),
 ) {
+	detector := strings.TrimPrefix(path, "/api/v1/")
 	h("GET "+path, do("Get "+what+" of one signal or of all", func(r *http.Request) (R, error) {
 		sig, err := signalQuery(r)
 		if err != nil {
@@ -51,7 +56,9 @@ func findingRoutes[R any](
 			return okAnswer{}, err
 		}
 		if s.Live != nil {
-			return okAnswer{}, errOnMain
+			return s.mainReset(r, func(actor string) error {
+				return s.Live.ResetFindings(r.Context(), detector, sig, actor, time.Now())
+			})
 		}
 		reset(sig)
 		return okResult, nil
@@ -133,9 +140,11 @@ func (s *Server) insightRoutes(h route) {
 		}))
 	h("GET /api/v1/cardinality/metric",
 		do("Get the attributes and top values of one metric", s.cardinalityMetric).withQuery("name"))
-	h("DELETE /api/v1/cardinality", do("Remove the cardinality data", func(*http.Request) (okAnswer, error) {
+	h("DELETE /api/v1/cardinality", do("Remove the cardinality data", func(r *http.Request) (okAnswer, error) {
 		if s.Live != nil {
-			return okAnswer{}, errOnMain
+			return s.mainReset(r, func(actor string) error {
+				return s.Live.ResetFindings(r.Context(), "cardinality", "", actor, time.Now())
+			})
 		}
 		s.P.Cardinality.Reset()
 		return okResult, nil
@@ -163,4 +172,16 @@ func (s *Server) limits(r *http.Request) (config.Limits, error) {
 		return a, err
 	}
 	return s.P.Limits(), nil
+}
+
+// mainReset runs a logical reset of Main for a settings editor
+// (docs/cluster.md#reset-on-main).
+func (s *Server) mainReset(r *http.Request, reset func(actor string) error) (okAnswer, error) {
+	if err := s.mayChange(r, config.DesiredSettings{}); err != nil {
+		return okAnswer{}, err
+	}
+	if err := reset(cluster.Actor(r.Context())); err != nil {
+		return okAnswer{}, err
+	}
+	return okResult, nil
 }

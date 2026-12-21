@@ -65,13 +65,13 @@ describe("Duplicates", () => {
     expect(screen.getByText("No items yet.")).toBeTruthy();
   });
 
-  it("shows the settings of the analyzers read-only on Main, with no Clear", async () => {
+  it("shows the settings of the analyzers read-only on Main, with Clear", async () => {
     setMain(true);
     vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify(report))));
     render(<Duplicates signal="traces" live={false} />);
     await screen.findByText("checkout");
     expect(screen.queryByText("Apply")).toBeNull();
-    expect(screen.queryByText("Clear")).toBeNull();
+    expect(screen.getByText("Clear")).toBeTruthy(); // a clear of the view of Main
     expect(screen.getByText("Set in the analyzer config")).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>(/Window/).readOnly).toBe(true);
     setMain(false);

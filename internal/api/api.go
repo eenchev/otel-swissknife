@@ -383,7 +383,9 @@ func (s *Server) resetStats(r *http.Request) (okAnswer, error) {
 		return okAnswer{}, err
 	}
 	if s.Live != nil {
-		return okAnswer{}, errOnIngestors
+		return s.mainReset(r, func(actor string) error {
+			return s.Live.ResetStats(r.Context(), sig, actor, time.Now())
+		})
 	}
 	s.P.Stats.Get(sig).Reset()
 	return okResult, nil

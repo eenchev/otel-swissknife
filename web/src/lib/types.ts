@@ -376,6 +376,8 @@ export interface CheckIssue {
 export type Limits = Schemas["config.Limits"];
 
 export interface CheckReport {
+  /** reset_at is the clear of Main, if any. */
+  reset_at?: string;
   issues: CheckIssue[];
   checked: number;
   overflow: number;
@@ -392,6 +394,8 @@ export interface CardMetric {
 }
 
 export interface CardOverview {
+  /** reset_at is the clear of Main, if any. */
+  reset_at?: string;
   metrics: CardMetric[];
   dropped: number;
   since: string;

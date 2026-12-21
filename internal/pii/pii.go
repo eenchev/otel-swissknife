@@ -52,6 +52,9 @@ type Report struct {
 	Findings []Finding `json:"findings"`
 	Scanned  uint64    `json:"scanned"` // items
 	Overflow uint64    `json:"overflow"`
+	// ResetAt is the logical reset of Main: it hides the rows last seen
+	// before it. The counts of a row seen again stay whole.
+	ResetAt *time.Time `json:"reset_at,omitempty"`
 }
 
 // Scanner keeps the findings of one signal.

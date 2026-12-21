@@ -22,6 +22,8 @@ interface SkewSource {
 }
 
 export interface SkewReport {
+  /** reset_at is the clear of Main, if any. */
+  reset_at?: string;
   settings: { future_tolerance: string; max_delay: string };
   sources: SkewSource[];
   no_time: number;
@@ -70,6 +72,7 @@ export function ClockSkew(props: { signal: Signal; live: boolean }): JSX.Element
   }
   return (
     <FindingsCard
+      resetAt={rep.reset_at}
       title={
         <>
           Clock skew by service · offset = receive time − item time

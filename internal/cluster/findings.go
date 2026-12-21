@@ -88,6 +88,11 @@ func (v *LiveView) Checks(ctx context.Context, sig model.Signal) checks.Report {
 	}
 	r := checks.Merge(rs)
 	r.Issues = keep(r.Issues, sig, func(is *checks.Issue) model.Signal { return is.Signal })
+	res := v.findingResets(ctx)
+	r.Issues = since(r.Issues, res, "checks", func(is *checks.Issue) (model.Signal, time.Time) {
+		return is.Signal, is.LastSeen
+	})
+	r.ResetAt = res.resetAt("checks", sig)
 	return r
 }
 
@@ -101,6 +106,11 @@ func (v *LiveView) PII(ctx context.Context, sig model.Signal) pii.Report {
 	}
 	r := pii.Merge(rs)
 	r.Findings = keep(r.Findings, sig, func(f *pii.Finding) model.Signal { return f.Signal })
+	res := v.findingResets(ctx)
+	r.Findings = since(r.Findings, res, "pii", func(f *pii.Finding) (model.Signal, time.Time) {
+		return f.Signal, f.LastSeen
+	})
+	r.ResetAt = res.resetAt("pii", sig)
 	return r
 }
 
@@ -113,6 +123,11 @@ func (v *LiveView) Duplicates(ctx context.Context, sig model.Signal) duplicates.
 	}
 	r := duplicates.Merge(rs)
 	r.Sources = keep(r.Sources, sig, func(s *duplicates.Source) model.Signal { return s.Signal })
+	res := v.findingResets(ctx)
+	r.Sources = since(r.Sources, res, "duplicates", func(s *duplicates.Source) (model.Signal, time.Time) {
+		return s.Signal, s.LastSeen
+	})
+	r.ResetAt = res.resetAt("duplicates", sig)
 	return r
 }
 
@@ -125,6 +140,11 @@ func (v *LiveView) ClockSkew(ctx context.Context, sig model.Signal) clockskew.Re
 	}
 	r := clockskew.Merge(rs)
 	r.Sources = keep(r.Sources, sig, func(s *clockskew.Source) model.Signal { return s.Signal })
+	res := v.findingResets(ctx)
+	r.Sources = since(r.Sources, res, "clockskew", func(s *clockskew.Source) (model.Signal, time.Time) {
+		return s.Signal, s.LastSeen
+	})
+	r.ResetAt = res.resetAt("clockskew", sig)
 	return r
 }
 
@@ -135,7 +155,13 @@ func (v *LiveView) Cardinality(ctx context.Context) cardinality.Overview {
 	for i, f := range fs {
 		os[i] = f.Cardinality
 	}
-	return cardinality.MergeOverviews(os)
+	o := cardinality.MergeOverviews(os)
+	res := v.findingResets(ctx)
+	o.Metrics = since(o.Metrics, res, "cardinality", func(m *cardinality.Metric) (model.Signal, time.Time) {
+		return "", m.LastSeen
+	})
+	o.ResetAt = res.resetAt("cardinality", "")
+	return o
 }
 
 // Metric is the merged detail of one metric; ok is false when no

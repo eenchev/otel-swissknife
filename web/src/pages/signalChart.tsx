@@ -318,7 +318,10 @@ function useReset(signal: Signal): [string, () => Promise<void>] {
     if (
       !(await askConfirm({
         title: `Reset the ${signal} counters?`,
-        text: "All counters and the rate history of this signal go back to zero.",
+        text: onMain()
+          ? "Main shows the counters of this signal from now on. The ingestors keep their " +
+            "counters; the history, the top lists and the percentiles stay."
+          : "All counters and the rate history of this signal go back to zero.",
         ok: "Reset",
         danger: true,
       }))
@@ -388,14 +391,12 @@ export function RateChart(props: {
           {props.range && <RangeSelect range={range} />}
         </div>
         <div class="head-acts">
-          {!onMain() && (
-            <HeadAction
-              icon="reset"
-              label="Reset"
-              title="Reset counters"
-              onClick={() => void reset()}
-            />
-          )}
+          <HeadAction
+            icon="reset"
+            label="Reset"
+            title="Reset counters"
+            onClick={() => void reset()}
+          />
           <HeadAction
             icon="collapse"
             label="Fold"
