@@ -95,6 +95,25 @@ func (s *LiveStore) Remove(ctx context.Context, instance string) error {
 	return s.st.Delete(ctx, s.key(instance))
 }
 
+// Prune removes the records that were written before cutoff (Main only)
+// and returns their count.
+func (s *LiveStore) Prune(ctx context.Context, cutoff time.Time) (int, error) {
+	objs, err := s.st.List(ctx, s.prefix(), "", 1000)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, o := range objs {
+		if o.Modified.Before(cutoff) {
+			if err := s.st.Delete(ctx, o.Key); err != nil {
+				return n, err
+			}
+			n++
+		}
+	}
+	return n, nil
+}
+
 // Load reads the records that are newer than now - maxAge, in parallel.
 func (s *LiveStore) Load(ctx context.Context, now time.Time, maxAge time.Duration) ([]Live, []error, error) {
 	objs, err := s.st.List(ctx, s.prefix(), "", 1000)
@@ -153,17 +172,21 @@ type LiveView struct {
 	s      *LiveStore
 	ttl    time.Duration
 	maxAge time.Duration
+	// ForgetAfter removes the records that are older, at most once per
+	// hour (0: keep). A process that stops without a clean shutdown, or
+	// that gets a new id at each start, leaves its record.
+	ForgetAfter time.Duration
 
-	mu   sync.Mutex
-	read time.Time
-	last []Live
-	errs []error
+	mu     sync.Mutex
+	read   time.Time
+	last   []Live
+	pruned time.Time
 }
 
 // NewLiveView makes the view. A record older than maxAge is from an
 // ingestor that stopped: the view leaves it out.
 func NewLiveView(s *LiveStore, ttl, maxAge time.Duration) *LiveView {
-	return &LiveView{s: s, ttl: ttl, maxAge: maxAge}
+	return &LiveView{s: s, ttl: ttl, maxAge: maxAge, ForgetAfter: 24 * time.Hour}
 }
 
 // Get returns the live records, read again when they are older than the
@@ -174,14 +197,18 @@ func (v *LiveView) Get(ctx context.Context, now time.Time) ([]Live, error) {
 	if !v.read.IsZero() && now.Sub(v.read) < v.ttl {
 		return v.last, nil
 	}
-	lives, bad, err := v.s.Load(ctx, now, v.maxAge)
+	lives, _, err := v.s.Load(ctx, now, v.maxAge)
 	if err != nil {
 		if v.read.IsZero() {
 			return nil, err
 		}
 		return v.last, nil
 	}
-	v.read, v.last, v.errs = now, lives, bad
+	v.read, v.last = now, lives
+	if v.ForgetAfter > 0 && now.Sub(v.pruned) >= time.Hour {
+		v.pruned = now
+		_, _ = v.s.Prune(ctx, now.Add(-v.ForgetAfter))
+	}
 	return lives, nil
 }
 

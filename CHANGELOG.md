@@ -78,6 +78,9 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   pages, role and health filters, a detail with the role details and a
   note when the state can be old) and the partitions (lease holder and
   stream backlog).
+- Main removes the live records that are older than 24 hours, for
+  example of an ingestor that got a new id at each start. Main needs
+  delete access to `live/v1/<tenant>/`.
 - Accessibility: error banners are read at once by screen readers
   (`role="alert"`), icon buttons read only their name, the detail-pane
   handle shows the focus ring, and Send a sample and Test a Collector no

@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"sync"
 	"testing"
 	"time"
 
@@ -109,5 +110,59 @@ func TestLiveRefusesForeignKeys(t *testing.T) {
 	}
 	if _, err := NewLiveStore(st, "a/b"); err == nil {
 		t.Fatal("a bad tenant must be refused")
+	}
+}
+
+func TestLivePrune(t *testing.T) {
+	st := store(t)
+	ls, _ := NewLiveStore(st, "default")
+	if err := ls.Publish(t.Context(), liveOf("ing-a", time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := ls.Prune(t.Context(), time.Now().Add(-time.Hour)); err != nil || n != 0 {
+		t.Fatalf("a new record stays: %d %v", n, err)
+	}
+	v := NewLiveView(ls, time.Millisecond, time.Minute)
+	v.ForgetAfter = time.Nanosecond
+	time.Sleep(time.Millisecond)
+	if _, err := v.Get(t.Context(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if objs, _ := st.List(t.Context(), "live/v1/default/", "", 10); len(objs) != 0 {
+		t.Fatalf("the old record must be gone: %v", objs)
+	}
+}
+
+// The API reads the view from many requests at the same time: the merges
+// must not change the cached records.
+func TestLiveViewConcurrentReads(t *testing.T) {
+	st := store(t)
+	ls, _ := NewLiveStore(st, "default")
+	now := time.Now()
+	for _, id := range []string{"ing-a", "ing-b"} {
+		l := liveOf(id, now, flow.RequestView{ID: 1, Received: now, Status: "ok"})
+		l.Findings = &Findings{}
+		l.Map = &LiveMap{}
+		if err := ls.Publish(t.Context(), l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v := NewLiveView(ls, time.Hour, time.Minute)
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			_, _ = v.Detail(t.Context(), model.Traces, 5)
+			_, _ = v.Requests(t.Context(), model.Traces, "", 0)
+			_ = v.Checks(t.Context(), "")
+			_, _ = v.Map(t.Context(), "")
+		})
+	}
+	wg.Wait()
+	reqs, _ := v.Requests(t.Context(), model.Traces, "", 0)
+	if len(reqs) != 2 || reqs[0].ID == 1 {
+		t.Fatalf("requests: %+v", reqs)
+	}
+	if got, _ := v.Get(t.Context(), now); got[0].Signals[model.Traces].Requests[0].ID != 1 {
+		t.Fatal("a merge changed the cached record")
 	}
 }
