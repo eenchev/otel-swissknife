@@ -5,14 +5,8 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "global": {
-      "type": "object",
-      "description": "The global values of a parent chart. The chart does not read them."
-    },
-    "enabled": {
-      "type": "boolean",
-      "description": "The condition key of a parent chart. The chart does not read it."
-    },
+    "global": { "type": "object", "description": "The global values of a parent chart. The chart does not read them." },
+    "enabled": { "type": "boolean", "description": "The condition key of a parent chart. The chart does not read it." },
     "image": {
       "type": "object",
       "additionalProperties": false,
@@ -40,24 +34,96 @@
         "automount": { "type": "boolean" }
       }
     },
-    "role": {
+    "mode": {
       "type": "string",
-      "enum": ["standalone", "main", "ingestor", "analyzer"],
-      "description": "The runtime role of the release (docs/roles.md)."
+      "enum": ["standalone", "distributed"],
+      "description": "standalone: one pod with the complete app. distributed: main, ingestor and analyzer Deployments that share sharedStorage (docs/roles.md)."
+    },
+    "sharedStorage": {
+      "type": "object",
+      "description": "The shared_storage section of all distributed roles (docs/roles.md)."
+    },
+    "main": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "config": { "$ref": "#/properties/config" },
+        "existingConfigMap": { "$ref": "#/properties/existingConfigMap" },
+        "resources": { "$ref": "#/properties/resources" },
+        "env": { "$ref": "#/properties/env" },
+        "extraEnv": { "$ref": "#/properties/extraEnv" },
+        "envFrom": { "$ref": "#/properties/envFrom" },
+        "extraArgs": { "$ref": "#/properties/extraArgs" },
+        "persistence": { "$ref": "#/properties/persistence" },
+        "service": { "$ref": "#/properties/service" },
+        "startupProbe": { "$ref": "#/properties/startupProbe" },
+        "livenessProbe": { "$ref": "#/properties/livenessProbe" },
+        "readinessProbe": { "$ref": "#/properties/readinessProbe" },
+        "podAnnotations": { "$ref": "#/properties/podAnnotations" },
+        "podLabels": { "$ref": "#/properties/podLabels" },
+        "nodeSelector": { "$ref": "#/properties/nodeSelector" },
+        "tolerations": { "$ref": "#/properties/tolerations" },
+        "affinity": { "$ref": "#/properties/affinity" },
+        "topologySpreadConstraints": { "$ref": "#/properties/topologySpreadConstraints" },
+        "ingress": { "$ref": "#/properties/ingress" },
+        "mcp": { "$ref": "#/properties/mcp" },
+        "opamp": { "$ref": "#/properties/opamp" }
+      }
     },
     "ingestor": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "replicas": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The pod count of the ingestor role; the other roles always run one."
-        },
+        "config": { "$ref": "#/properties/config" },
+        "existingConfigMap": { "$ref": "#/properties/existingConfigMap" },
+        "resources": { "$ref": "#/properties/resources" },
+        "env": { "$ref": "#/properties/env" },
+        "extraEnv": { "$ref": "#/properties/extraEnv" },
+        "envFrom": { "$ref": "#/properties/envFrom" },
+        "extraArgs": { "$ref": "#/properties/extraArgs" },
+        "persistence": { "$ref": "#/properties/persistence" },
+        "service": { "$ref": "#/properties/service" },
+        "startupProbe": { "$ref": "#/properties/startupProbe" },
+        "livenessProbe": { "$ref": "#/properties/livenessProbe" },
+        "readinessProbe": { "$ref": "#/properties/readinessProbe" },
+        "podAnnotations": { "$ref": "#/properties/podAnnotations" },
+        "podLabels": { "$ref": "#/properties/podLabels" },
+        "nodeSelector": { "$ref": "#/properties/nodeSelector" },
+        "tolerations": { "$ref": "#/properties/tolerations" },
+        "affinity": { "$ref": "#/properties/affinity" },
+        "topologySpreadConstraints": { "$ref": "#/properties/topologySpreadConstraints" },
+        "arrow": { "$ref": "#/properties/arrow" },
+        "jaeger": { "$ref": "#/properties/jaeger" },
+        "replicas": { "type": "integer", "minimum": 1, "description": "The pod count of the role." },
         "headlessService": {
           "type": "boolean",
           "description": "Adds a headless Service for the dns resolver of the Collector loadbalancing exporter."
         }
+      }
+    },
+    "analyzer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "config": { "$ref": "#/properties/config" },
+        "existingConfigMap": { "$ref": "#/properties/existingConfigMap" },
+        "resources": { "$ref": "#/properties/resources" },
+        "env": { "$ref": "#/properties/env" },
+        "extraEnv": { "$ref": "#/properties/extraEnv" },
+        "envFrom": { "$ref": "#/properties/envFrom" },
+        "extraArgs": { "$ref": "#/properties/extraArgs" },
+        "persistence": { "$ref": "#/properties/persistence" },
+        "service": { "$ref": "#/properties/service" },
+        "startupProbe": { "$ref": "#/properties/startupProbe" },
+        "livenessProbe": { "$ref": "#/properties/livenessProbe" },
+        "readinessProbe": { "$ref": "#/properties/readinessProbe" },
+        "podAnnotations": { "$ref": "#/properties/podAnnotations" },
+        "podLabels": { "$ref": "#/properties/podLabels" },
+        "nodeSelector": { "$ref": "#/properties/nodeSelector" },
+        "tolerations": { "$ref": "#/properties/tolerations" },
+        "affinity": { "$ref": "#/properties/affinity" },
+        "topologySpreadConstraints": { "$ref": "#/properties/topologySpreadConstraints" },
+        "replicas": { "type": "integer", "minimum": 1, "description": "The pod count of the role." }
       }
     },
     "ports": {
@@ -87,9 +153,7 @@
       "type": "object",
       "additionalProperties": false,
       "description": "Opens the Jaeger agent UDP receivers on ports.jaegerCompact and ports.jaegerBinary, and writes their listen addresses into the config.",
-      "properties": {
-        "enabled": { "type": "boolean" }
-      }
+      "properties": { "enabled": { "type": "boolean" } }
     },
     "config": {
       "type": "object",
@@ -105,14 +169,22 @@
     },
     "extraEnv": {
       "type": "array",
-      "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } } }
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string", "minLength": 1 } }
+      }
     },
     "envFrom": {
       "type": "array",
       "items": {
         "type": "object",
         "minProperties": 1,
-        "properties": { "prefix": { "type": "string" }, "secretRef": { "type": "object" }, "configMapRef": { "type": "object" } }
+        "properties": {
+          "prefix": { "type": "string" },
+          "secretRef": { "type": "object" },
+          "configMapRef": { "type": "object" }
+        }
       }
     },
     "service": {
@@ -224,7 +296,11 @@
             "items": {
               "type": "object",
               "required": ["key", "path"],
-              "properties": { "key": { "type": "string" }, "path": { "type": "string" }, "mode": { "type": "integer" } }
+              "properties": {
+                "key": { "type": "string" },
+                "path": { "type": "string" },
+                "mode": { "type": "integer" }
+              }
             }
           },
           "defaultMode": { "type": "integer", "minimum": 0, "maximum": 511 },
@@ -246,17 +322,21 @@
     },
     "extraVolumes": {
       "type": "array",
-      "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } } }
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string", "minLength": 1 } }
+      }
     },
     "initContainers": {
       "type": "array",
-      "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } } }
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string", "minLength": 1 } }
+      }
     },
-    "opamp": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": { "enabled": { "type": "boolean" } }
-    },
+    "opamp": { "type": "object", "additionalProperties": false, "properties": { "enabled": { "type": "boolean" } } },
     "mcp": {
       "type": "object",
       "additionalProperties": false,
@@ -356,21 +436,18 @@
       "items": {
         "type": "object",
         "required": ["name", "mountPath"],
-        "properties": { "name": { "type": "string", "minLength": 1 }, "mountPath": { "type": "string", "pattern": "^/" } }
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "mountPath": { "type": "string", "pattern": "^/" }
+        }
       }
     }
   },
   "$defs": {
-    "stringMap": {
-      "type": "object",
-      "additionalProperties": { "type": "string" }
-    },
+    "stringMap": { "type": "object", "additionalProperties": { "type": "string" } },
     "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
     "secretKey": { "type": "string", "pattern": "^[-._a-zA-Z0-9]+$" },
     "duration": { "type": "string", "pattern": "^([0-9]+(ms|s|m|h))+$" },
-    "probe": {
-      "description": "A Kubernetes probe. null removes it.",
-      "type": ["object", "null"]
-    }
+    "probe": { "description": "A Kubernetes probe. null removes it.", "type": ["object", "null"] }
   }
 }

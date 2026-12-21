@@ -1,17 +1,10 @@
-{{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: {{ include "otel-swissknife.fullname" . }}
-  labels:
-    {{- include "otel-swissknife.labels" . | nindent 4 }}
-spec:
-  accessModes:
-    {{- toYaml .Values.persistence.accessModes | nindent 4 }}
-  {{- with .Values.persistence.storageClassName }}
-  storageClassName: {{ . }}
-  {{- end }}
-  resources:
-    requests:
-      storage: {{ .Values.persistence.size }}
+{{- /* One document for each role of the release (_pvc.tpl). */}}
+{{- $cs := dict }}
+{{- $_ := include "otel-swissknife.contexts" (dict "root" . "out" $cs) }}
+{{- range $cs.items }}
+{{- $doc := include "otel-swissknife.pvc.yaml" . }}
+{{- if trim $doc }}
+---
+{{ trim $doc }}
+{{- end }}
 {{- end }}

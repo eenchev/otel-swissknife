@@ -156,6 +156,8 @@ hooks:
 vulncheck:
 	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 
+DIST = --set mode=distributed --set sharedStorage.type=file --set sharedStorage.dir=/data/shared
+
 helm-test:
 	helm lint $(CHART)
 	helm lint $(CHART) -f $(CHART)/ci/full-values.yaml
@@ -163,7 +165,8 @@ helm-test:
 	helm template test $(CHART) -f $(CHART)/ci/full-values.yaml > /dev/null
 	helm lint $(CHART) -f examples/kubernetes/values.yaml
 	helm template test $(CHART) -f examples/kubernetes/values.yaml > /dev/null
-	helm template test $(CHART) -f examples/distributed/ingestor-values.yaml | grep -q 'clusterIP: None'
+	helm lint $(CHART) -f examples/distributed/values.yaml
+	helm template test $(CHART) -f examples/distributed/values.yaml | grep -q 'clusterIP: None'
 	@# values.schema.json must refuse unknown values and wrong types.
 	! helm template test $(CHART) --set replicaCount=2 > /dev/null 2>&1
 	! helm template test $(CHART) --set ports.ui=0 > /dev/null 2>&1
@@ -203,25 +206,36 @@ helm-test:
 	helm template test $(CHART) --set jaeger.enabled=true | grep -q 'targetPort: jaeger-compact'
 	helm template test $(CHART) --set jaeger.enabled=true --set existingConfigMap=mine | grep -q 'name: mine'
 	helm template test $(CHART) --set-json 'initContainers=[{"name":"i","image":"busybox"}]' | grep -q 'initContainers:'
-	@# The roles: the headless roles have no UI port, only the metrics port.
-	! helm template test $(CHART) --set role=worker > /dev/null 2>&1
-	helm template test $(CHART) --set role=ingestor | grep -q -- '--metrics-listen=0.0.0.0:9464'
-	! helm template test $(CHART) --set role=ingestor | grep -q -- '--ui-listen'
-	helm template test $(CHART) --set role=ingestor | grep -q 'port: metrics'
-	helm template test $(CHART) --set role=analyzer | grep -q 'targetPort: metrics'
-	! helm template test $(CHART) --set role=analyzer | grep -q -- '--grpc-listen'
-	helm template test $(CHART) --set role=main | grep -q -- '--ui-listen'
-	! helm template test $(CHART) --set role=main | grep -q 'otlp-grpc'
-	! helm template test $(CHART) --set role=ingestor --set ingress.enabled=true > /dev/null 2>&1
-	! helm template test $(CHART) --set role=analyzer --set mcp.enabled=true --set mcp.noAuth=true > /dev/null 2>&1
-	! helm template test $(CHART) --set role=main --set jaeger.enabled=true > /dev/null 2>&1
-	@# Many ingestors behind a load balancer; the other roles run one pod.
-	helm template test $(CHART) --set role=ingestor --set ingestor.replicas=3 | grep -q 'replicas: 3'
-	! helm template test $(CHART) --set role=analyzer --set ingestor.replicas=2 > /dev/null 2>&1
-	! helm template test $(CHART) --set role=ingestor --set ingestor.replicas=2 --set persistence.enabled=true > /dev/null 2>&1
-	! helm template test $(CHART) --set role=ingestor --set ingestor.replicas=2 --set config.storage.instance_id=a > /dev/null 2>&1
-	helm template test $(CHART) --set role=ingestor --set ingestor.headlessService=true | grep -q 'clusterIP: None'
-	! helm template test $(CHART) --set ingestor.headlessService=true | grep -q 'clusterIP: None'
+	@# The distributed mode: one Deployment for each role; the headless
+	@# roles have no UI port, only the metrics port.
+	! helm template test $(CHART) --set role=ingestor > /dev/null 2>&1
+	! helm template test $(CHART) --set mode=cluster > /dev/null 2>&1
+	! helm template test $(CHART) --set mode=distributed > /dev/null 2>&1
+	! helm template test $(CHART) --set ingestor.replicas=2 > /dev/null 2>&1
+	helm template test $(CHART) $(DIST) | grep -q -- '--role=main'
+	test "$$(helm template test $(CHART) $(DIST) | grep -c '^kind: Deployment')" = 3
+	test "$$(helm template test $(CHART) $(DIST) | grep -c -- '--ui-listen')" = 1
+	test "$$(helm template test $(CHART) $(DIST) | grep -c -- '--grpc-listen')" = 1
+	test "$$(helm template test $(CHART) $(DIST) | grep -c -- '--metrics-listen=0.0.0.0:9464')" = 2
+	helm template test $(CHART) $(DIST) | grep -q 'name: test-otel-swissknife-analyzer'
+	helm template test $(CHART) $(DIST) | grep -q 'app.kubernetes.io/component: ingestor'
+	helm template test $(CHART) $(DIST) | grep -q 'type: file'
+	helm template test $(CHART) $(DIST) --set analyzer.config.shared_storage.type=s3 | grep -q 'type: s3'
+	@# Main alone has ingress, mcp and opamp; the ingestors alone have arrow and jaeger.
+	test "$$(helm template test $(CHART) $(DIST) --set mcp.enabled=true --set mcp.noAuth=true | grep -c -- '--config=/etc/otel-swissknife-mcp')" = 1
+	helm template test $(CHART) $(DIST) --set ingress.enabled=true | grep -A3 'service:' | grep -q 'name: test-otel-swissknife-main'
+	test "$$(helm template test $(CHART) $(DIST) --set arrow.enabled=true | grep -c 'arrow-listen')" = 1
+	! helm template test $(CHART) $(DIST) --set analyzer.config.x=1 --set-json 'analyzer.mcp={"enabled":true}' > /dev/null 2>&1
+	! helm template test $(CHART) $(DIST) --set-json 'main.arrow={"enabled":true}' > /dev/null 2>&1
+	@# Many ingestors and analyzers; Main runs one pod.
+	helm template test $(CHART) $(DIST) --set ingestor.replicas=3 | grep -q 'replicas: 3'
+	helm template test $(CHART) $(DIST) --set analyzer.replicas=2 | grep -q 'replicas: 2'
+	! helm template test $(CHART) $(DIST) --set main.replicas=2 > /dev/null 2>&1
+	! helm template test $(CHART) $(DIST) --set ingestor.replicas=2 --set persistence.enabled=true > /dev/null 2>&1
+	! helm template test $(CHART) $(DIST) --set analyzer.replicas=2 --set config.storage.instance_id=a > /dev/null 2>&1
+	helm template test $(CHART) $(DIST) --set main.persistence.enabled=true | grep -q 'claimName: test-otel-swissknife-main'
+	helm template test $(CHART) $(DIST) --set ingestor.headlessService=true | grep -q 'name: test-otel-swissknife-ingestor-headless'
+	! helm template test $(CHART) | grep -q 'clusterIP: None'
 	sh tools/check-artifacthub.sh
 	sh tools/check-chart-images.sh
 

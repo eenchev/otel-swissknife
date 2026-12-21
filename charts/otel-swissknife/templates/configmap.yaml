@@ -1,12 +1,10 @@
-{{- $config := include "otel-swissknife.config" . }}
-{{- if and $config (not .Values.existingConfigMap) }}
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: {{ include "otel-swissknife.fullname" . }}
-  labels:
-    {{- include "otel-swissknife.labels" . | nindent 4 }}
-data:
-  config.yaml: |
-    {{- $config | nindent 4 }}
+{{- /* One document for each role of the release (_configmap.tpl). */}}
+{{- $cs := dict }}
+{{- $_ := include "otel-swissknife.contexts" (dict "root" . "out" $cs) }}
+{{- range $cs.items }}
+{{- $doc := include "otel-swissknife.configmap.yaml" . }}
+{{- if trim $doc }}
+---
+{{ trim $doc }}
+{{- end }}
 {{- end }}

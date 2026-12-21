@@ -1,6 +1,6 @@
-# The chart always runs one replica. OTEL SwissKnife is a tool for tests and
-# troubleshooting, not a distributed production component. Each replica has
-# its own captures and stats, thus there is no replica count to set.
+# In the standalone mode the chart runs one replica: each replica has its
+# own captures and stats, thus there is no replica count to set. The
+# distributed mode (mode, below) sets the replicas of each role.
 
 image:
   repository: ghcr.io/eenchev/otel-swissknife
@@ -23,24 +23,49 @@ serviceAccount:
   name: ""
   automount: false
 
-# The runtime role of the release (docs/roles.md): standalone (the complete
-# app), or one distributed role: main (UI and API only), ingestor
-# (receivers and forwarding, no UI) or analyzer (no receivers, no UI). The
-# distributed roles need shared_storage in config. Install one release for
-# each role.
-role: standalone
+# standalone: one pod with the complete app (the default).
+# distributed: one release deploys the three distributed roles
+# (docs/roles.md): main (UI and API), ingestor (receivers, forwarding,
+# durable writes) and analyzer (archive processing). They share only the
+# storage in sharedStorage. Each role has its own Deployment, Service and
+# ConfigMap, named <release>-otel-swissknife-<role>.
+mode: standalone
 
-# The ingestor role only (docs/roles.md#load-balancing). Ingestors share
-# nothing but the shared storage, thus you can run many behind a load
-# balancer, such as the Collector loadbalancing exporter. Each pod gets its
-# own instance id: do not set persistence or config.storage.instance_id with
-# more than one replica. The other roles always run one replica.
+# The shared_storage section of all distributed roles (docs/roles.md),
+# for example:
+#   type: s3
+#   s3: {endpoint: s3.eu-west-1.amazonaws.com, bucket: osk-shared}
+# Use a Secret and extraEnv or envFrom for the credentials, never values
+# here. config.shared_storage and <role>.config.shared_storage win over it.
+sharedStorage: {}
+
+# Settings for each distributed role. Each one can also set config,
+# existingConfigMap, resources, env, extraEnv, envFrom, extraArgs,
+# persistence, service, the probes, podAnnotations, podLabels,
+# nodeSelector, tolerations, affinity and topologySpreadConstraints: they
+# replace the values at the top level for that role (maps merge). config
+# merges into the top-level config.
+#
+# Main has the UI, the API, ingress, mcp and opamp. It always runs one
+# replica.
+main: {}
+
+# The ingestors have the receivers (arrow, jaeger). They share nothing but
+# the shared storage, thus you can run many behind a load balancer
+# (docs/roles.md#load-balancing). Each pod gets its own instance id: do
+# not set persistence or config.storage.instance_id with more than one
+# replica.
 ingestor:
   replicas: 1
-  # Adds a headless Service, <release>-otel-swissknife-headless, with one DNS
-  # record for each ready pod. Point the dns resolver of the Collector
-  # loadbalancing exporter at it.
+  # Adds a headless Service, <release>-otel-swissknife-ingestor-headless,
+  # with one DNS record for each ready pod. Point the dns resolver of the
+  # Collector loadbalancing exporter at it.
   headlessService: false
+
+# The analyzers share the archive partitions (analyzer.max_partitions in
+# config). Same instance id rule as the ingestors.
+analyzer:
+  replicas: 1
 
 # Listen ports inside the pod.
 ports:
