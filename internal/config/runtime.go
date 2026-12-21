@@ -256,6 +256,22 @@ func (c *Config) validateRole() error {
 	return errors.Join(c.checkHeadless(), c.checkNoData())
 }
 
+// checkCaptureStore refuses a capture store of its own in the distributed
+// roles: their captures and stats history are in the shared storage
+// (docs/roles.md#capture-store), thus the analyzers save their results
+// where Main reads them. storage.data_dir keeps only the instance id
+// there; storage.raw and storage.stats still set the retention.
+func (c *Config) checkCaptureStore() error {
+	sc := c.Storage.Config
+	if sc.Type != "" || sc.S3 != nil || sc.SQLitePath != "" || sc.EncryptionKey != "" ||
+		len(sc.PreviousEncryptionKeys) > 0 || sc.EncryptionAllowPlaintext {
+		return fmt.Errorf("storage: the %s role keeps its captures in shared_storage (captures/v1/): "+
+			"remove storage.type, s3, sqlite_path and the encryption settings (use shared_storage.encryption_key)",
+			c.Runtime.Role)
+	}
+	return nil
+}
+
 // checkHeadless refuses the UI, API and management settings in the
 // ingestor and analyzer roles.
 func (c *Config) checkHeadless() error {

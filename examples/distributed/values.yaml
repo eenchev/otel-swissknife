@@ -41,17 +41,7 @@ main:
       - name: errors
         signal: traces
         persist: true
-    # The shared capture store: the analyzers write, Main only reads.
-    storage:
-      type: s3
-      s3:
-        endpoint: minio:9000
-        bucket: otel-swissknife
-        prefix: captures/
-        access_key: osk-main
-        secret_key: ${S3_SECRET_KEY}
-        path_style: true
-        sse: AES256
+    # The captured items are in shared_storage (captures/v1/).
     ui:
       auth:
         basic:
@@ -83,13 +73,3 @@ analyzer:
     shared_storage: { s3: { access_key: osk-analyzer } }
     # With two analyzers and 8 partitions, each takes 4.
     analyzer: { max_partitions: 4, retention: { max_age: 24h } }
-    storage:
-      type: s3
-      s3:
-        endpoint: minio:9000
-        bucket: otel-swissknife
-        prefix: captures/
-        access_key: osk-analyzer
-        secret_key: ${S3_SECRET_KEY}
-        path_style: true
-        sse: AES256

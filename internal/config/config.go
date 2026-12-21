@@ -324,6 +324,22 @@ func (r *Receivers) defaults() {
 	}
 }
 
+// validateStorage checks the storage section. The distributed roles keep
+// their captures in the shared storage (checkCaptureStore).
+func (c *Config) validateStorage() error {
+	if !c.Runtime.Distributed() {
+		return c.Storage.validate()
+	}
+	if err := c.checkCaptureStore(); err != nil {
+		return err
+	}
+	if err := c.Storage.validate(); err != nil {
+		return err
+	}
+	c.Storage.Type = "" // the shared storage: a later check sees the same config
+	return nil
+}
+
 // Validate applies defaults and validates.
 func (c *Config) Validate() error {
 	switch c.ResponseMode {
@@ -340,7 +356,7 @@ func (c *Config) Validate() error {
 	c.Receivers.defaults()
 	orDefault(&c.Capture.TailSize, 1000)
 	orDefault(&c.Capture.RequestLogSize, 500)
-	if err := c.Storage.validate(); err != nil {
+	if err := c.validateStorage(); err != nil {
 		return err
 	}
 	if err := c.validateRole(); err != nil {
