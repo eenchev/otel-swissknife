@@ -40,6 +40,18 @@ func TestRoles(t *testing.T) {
 		{"analyzer", "runtime: {role: analyzer}\n" + shared, ""},
 		{"analyzer with kafka", "runtime: {role: analyzer}\n" + shared +
 			"receivers: {kafka: {brokers: [b:9092]}}\n", "receivers.kafka"},
+		{"analyzer section", "runtime: {role: analyzer}\n" + shared + "analyzer: {max_partitions: 2}\n", ""},
+		{
+			"ingestor with analyzer", "runtime: {role: ingestor}\n" + shared + "analyzer: {max_partitions: 2}\n",
+			"only the analyzer",
+		},
+		{
+			"short lease", "runtime: {role: analyzer}\n" + shared + "analyzer: {lease_ttl: 2s, poll_interval: 1s}\n",
+			"lease_ttl",
+		},
+		{"negative batch", "runtime: {role: analyzer}\n" + shared + "analyzer: {batch_segments: -1}\n", "negative"},
+		{"one segment compaction", "runtime: {role: analyzer}\n" + shared +
+			"analyzer: {compaction: {max_segments: 1}}\n", "max_segments"},
 		{"bad shared type", "runtime: {role: analyzer}\nshared_storage: {type: x}\n", "shared_storage.type"},
 		{"file without dir", "runtime: {role: analyzer}\nshared_storage: {type: file}\n", "needs dir"},
 		{"s3 without bucket", "runtime: {role: analyzer}\nshared_storage: {type: s3}\n", "s3.bucket"},
@@ -76,6 +88,15 @@ func TestRoleDefaults(t *testing.T) {
 	}
 	if c.Receivers.GRPC.Listen != "" || c.UI.Listen == "" || c.Runtime.Headless() || !c.Runtime.Distributed() {
 		t.Errorf("main defaults %+v", c)
+	}
+	c, err = parse([]byte("runtime: {role: analyzer}\n" + shared))
+	if err != nil {
+		t.Fatal(err)
+	}
+	an := c.Analyzer
+	if an.LeaseTTL.D() != 30*time.Second || an.CheckpointInterval.D() != 5*time.Second || an.BatchSegments != 16 ||
+		an.Compaction.Interval.D() != time.Minute || an.Retention.MaxAge.D() != 24*time.Hour {
+		t.Errorf("analyzer defaults %+v", an)
 	}
 	if c, _ := parse(nil); c.Runtime.Role != RoleStandalone || c.Runtime.Distributed() {
 		t.Errorf("standalone %q", c.Runtime.Role)

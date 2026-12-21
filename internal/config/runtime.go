@@ -108,6 +108,74 @@ func (in *Ingest) defaults() {
 	orDefault(&in.Segment.MaxAge, Duration(200*time.Millisecond))
 }
 
+// Analyzer configures how an analyzer processes the shared archive. Only
+// the analyzer role uses it.
+type Analyzer struct {
+	// LeaseTTL is how long a partition lease stays valid without a
+	// renewal. Another analyzer takes the partition after it.
+	LeaseTTL Duration `yaml:"lease_ttl,omitempty" json:"lease_ttl"`
+	// PollInterval is the time between two reads of the archive.
+	PollInterval Duration `yaml:"poll_interval,omitempty" json:"poll_interval"`
+	// BatchSegments is the most segments of one stream in one step.
+	BatchSegments int `yaml:"batch_segments,omitempty" json:"batch_segments"`
+	// ReadParallelism is the most segment reads at the same time.
+	ReadParallelism int `yaml:"read_parallelism,omitempty" json:"read_parallelism"`
+	// MaxPartitions is the most partitions that the analyzer holds (0:
+	// all that are free).
+	MaxPartitions int `yaml:"max_partitions,omitempty" json:"max_partitions"`
+	// CheckpointInterval is the time between two saves of the results,
+	// each followed by the checkpoint moves.
+	CheckpointInterval Duration `yaml:"checkpoint_interval,omitempty" json:"checkpoint_interval"`
+	// DedupWindow is the count of recent event ids that drop duplicates.
+	DedupWindow int `yaml:"dedup_window,omitempty" json:"dedup_window"`
+	// Compaction merges the processed segments.
+	Compaction Compaction `yaml:"compaction,omitempty" json:"compaction"`
+	// Retention removes the processed segments after MaxAge.
+	Retention ArchiveRetention `yaml:"retention,omitempty" json:"retention"`
+}
+
+// Compaction sets how often and how much the analyzer compacts.
+type Compaction struct {
+	Disabled    bool     `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+	Interval    Duration `yaml:"interval,omitempty" json:"interval"`
+	MaxSize     ByteSize `yaml:"max_size,omitempty" json:"max_size"`
+	MaxSegments int      `yaml:"max_segments,omitempty" json:"max_segments"`
+}
+
+// ArchiveRetention is the age after which the processed segments go.
+type ArchiveRetention struct {
+	MaxAge Duration `yaml:"max_age,omitempty" json:"max_age"`
+}
+
+func (an *Analyzer) defaults() {
+	orDefault(&an.LeaseTTL, Duration(30*time.Second))
+	orDefault(&an.PollInterval, Duration(time.Second))
+	orDefault(&an.BatchSegments, 16)
+	orDefault(&an.ReadParallelism, 4)
+	orDefault(&an.DedupWindow, 100000)
+	orDefault(&an.CheckpointInterval, Duration(5*time.Second))
+	orDefault(&an.Compaction.Interval, Duration(time.Minute))
+	orDefault(&an.Compaction.MaxSize, ByteSize(64<<20))
+	orDefault(&an.Compaction.MaxSegments, 100)
+	orDefault(&an.Retention.MaxAge, Duration(24*time.Hour))
+}
+
+// validate checks the counts, sets the defaults and checks the times.
+func (an *Analyzer) validate() error {
+	if an.BatchSegments < 0 || an.ReadParallelism < 0 || an.MaxPartitions < 0 || an.DedupWindow < 0 ||
+		an.Compaction.MaxSegments < 0 {
+		return errors.New("analyzer: counts must not be negative")
+	}
+	an.defaults()
+	switch {
+	case an.LeaseTTL.D() < 3*an.PollInterval.D():
+		return errors.New("analyzer.lease_ttl must be at least 3 poll_interval")
+	case an.Compaction.MaxSegments == 1:
+		return errors.New("analyzer.compaction.max_segments must be at least 2")
+	}
+	return nil
+}
+
 // DefaultPrometheusListen is the metrics listener of the headless roles.
 const DefaultPrometheusListen = "0.0.0.0:9464"
 
@@ -154,6 +222,9 @@ func (c *Config) validateRole() error {
 	if role != RoleIngestor && !reflect.ValueOf(c.Ingest).IsZero() {
 		return fmt.Errorf("ingest: only the ingestor role uses it, not the %s role", role)
 	}
+	if role != RoleAnalyzer && !reflect.ValueOf(c.Analyzer).IsZero() {
+		return fmt.Errorf("analyzer: only the analyzer role uses it, not the %s role", role)
+	}
 	if !c.Runtime.Distributed() {
 		if c.SharedStorage != nil {
 			return errors.New("shared_storage: the standalone role does not use it")
@@ -166,8 +237,13 @@ func (c *Config) validateRole() error {
 	if err := c.SharedStorage.validate(); err != nil {
 		return err
 	}
-	if role == RoleIngestor {
+	switch role {
+	case RoleIngestor:
 		c.Ingest.defaults()
+	case RoleAnalyzer:
+		if err := c.Analyzer.validate(); err != nil {
+			return err
+		}
 	}
 	return errors.Join(c.checkHeadless(), c.checkNoData())
 }

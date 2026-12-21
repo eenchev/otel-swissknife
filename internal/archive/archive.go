@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -232,18 +233,23 @@ func sha(data []byte) string {
 }
 
 // Streams returns the writer streams of partition p that have committed
-// segments.
+// or compacted segments, in name order.
 func (a *Archive) Streams(ctx context.Context, p int) ([]Stream, error) {
-	names, err := a.st.Dirs(ctx, a.key("man", part(p))+"/")
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Stream, 0, len(names))
-	for _, n := range names {
-		if s, ok := parseStream(n); ok {
-			out = append(out, s)
+	seen := map[string]bool{}
+	var out []Stream
+	for _, dir := range []string{"man", "cmp"} {
+		names, err := a.st.Dirs(ctx, a.key(dir, part(p))+"/")
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range names {
+			if s, ok := parseStream(n); ok && !seen[n] {
+				seen[n] = true
+				out = append(out, s)
+			}
 		}
 	}
+	slices.SortFunc(out, func(x, y Stream) int { return strings.Compare(x.String(), y.String()) })
 	return out, nil
 }
 

@@ -17,11 +17,11 @@ runtime:
 - **standalone** is the complete app in one process. It needs no external infrastructure. It is the first-class mode for a laptop, a sidecar, Docker and Kubernetes.
 - **main** serves the UI and the API of a distributed setup. It does not receive, forward or analyze telemetry. The data plane does not need it: the ingestors and the analyzers continue to work when Main is down.
 - **ingestor** receives telemetry, forwards it to the destinations, and writes each request to the shared storage before it accepts the request ([distributed ingestion](ingest.md)).
-- **analyzer** reads the ingress archive, and captures and inspects the telemetry.
+- **analyzer** reads the ingress archive, and captures and inspects the telemetry ([analyzer processing](analyzer.md)).
 
 The roles communicate only through the shared storage ([shared storage](shared-storage.md)). No role calls the HTTP endpoints of another role. The other executable, `otel-swissknife-mcp`, connects only to the API of Main (or of a standalone process).
 
-> **Status:** in this version, the analyzer opens the archive and serves its health and metrics. The processing of the archive (checkpoints, leases, captures), the status registry and the distributed Main UI come in the next versions.
+> **Status:** in this version, the status registry and the distributed Main UI are not available yet.
 
 ## Shared storage
 

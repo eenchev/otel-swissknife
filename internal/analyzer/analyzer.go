@@ -1,0 +1,457 @@
+// Package analyzer processes the ingress archive in the analyzer role
+// (docs/analyzer.md). An analyzer takes the leases of free partitions,
+// reads the committed segments after each checkpoint, gives each event to
+// its handler, makes the results durable and then moves the checkpoint.
+// It also compacts the processed segments and removes the expired ones.
+//
+// The delivery is at least once: after a crash, the events after the last
+// checkpoint are processed again. A window of recent event ids drops the
+// duplicates that one process sees.
+package analyzer
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/ingest"
+	"github.com/eenchev/otel-swissknife/internal/objstore"
+)
+
+// Handler processes the events and keeps the results.
+type Handler interface {
+	// Handle processes one event. done gets Done() when the results of
+	// the event are complete in memory. An error means that the event is
+	// bad and cannot be processed: the analyzer counts and skips it.
+	Handle(ev *ingest.Event, done *sync.WaitGroup) error
+	// Sync makes the results of all handled events durable. The
+	// analyzer moves the checkpoints only after Sync returns nil.
+	Sync() error
+}
+
+// Config sets the work of an analyzer.
+type Config struct {
+	// LeaseTTL is how long a lease stays valid without a renewal. Keep it
+	// much longer than the storage latency and the clock skew.
+	LeaseTTL time.Duration
+	// Poll is the time between two steps.
+	Poll time.Duration
+	// Batch is the most segments of one stream in one step.
+	Batch int
+	// Parallel is the most segment reads at the same time.
+	Parallel int
+	// MaxPartitions is the most leases that the analyzer holds (0: all).
+	// Use it to share the partitions between analyzers.
+	MaxPartitions int
+	// Dedup is the size of the window of recent event ids.
+	Dedup int
+	// CompactEvery is the time between two compaction and retention runs
+	// (0: never).
+	CompactEvery time.Duration
+	// Compact bounds one compacted segment.
+	Compact archive.CompactLimits
+	// MaxAge removes the processed segments that are older (0: keep).
+	MaxAge time.Duration
+	// CommitEvery is the time between two saves of the results, each
+	// followed by the checkpoint moves. A short time saves big captures
+	// often; a long time processes more events again after a crash.
+	CommitEvery time.Duration
+	// StepTimeout limits the storage calls of one step.
+	StepTimeout time.Duration
+}
+
+func (c *Config) defaults() {
+	orDefault(&c.LeaseTTL, 30*time.Second)
+	orDefault(&c.Poll, time.Second)
+	orDefault(&c.Batch, 16)
+	orDefault(&c.Parallel, 4)
+	orDefault(&c.Dedup, 100000)
+	orDefault(&c.CommitEvery, 5*time.Second)
+	orDefault(&c.StepTimeout, c.LeaseTTL/2)
+	orDefault(&c.Compact.MaxBytes, 64<<20)
+	orDefault(&c.Compact.MaxSegments, 100)
+}
+
+func orDefault[T comparable](v *T, d T) {
+	var zero T
+	if *v == zero {
+		*v = d
+	}
+}
+
+// Stats are the counters of an analyzer.
+type Stats struct {
+	Events     atomic.Uint64 // events handled
+	Duplicates atomic.Uint64 // events dropped by the dedup window
+	Failed     atomic.Uint64 // bad events, skipped
+	Segments   atomic.Uint64 // segments processed
+	Errors     atomic.Uint64 // failed steps (retried)
+	LeasesLost atomic.Uint64
+	Compacted  atomic.Uint64 // segments merged
+	Expired    atomic.Uint64 // segments removed by the retention
+	Leases     atomic.Int64  // leases held now
+	// Lag is the age in seconds of the oldest event of the last step, or 0.
+	Lag atomic.Int64
+}
+
+// Analyzer processes the partitions that it holds.
+type Analyzer struct {
+	ar   *archive.Archive
+	id   archive.Instance
+	cfg  Config
+	h    Handler
+	seen *window
+	held map[int]*archive.Lease
+	// pos is the last handled seq of each stream; pending is the
+	// checkpoint moves that wait for the next commit.
+	pos     map[streamKey]uint64
+	pending map[streamKey]*advance
+	maint   time.Time
+	commit  time.Time
+	Stats   Stats
+}
+
+type streamKey struct {
+	p int
+	s archive.Stream
+}
+
+// New makes an analyzer for the boot id of the analyzer instance.
+func New(ar *archive.Archive, id archive.Instance, h Handler, cfg Config) *Analyzer {
+	cfg.defaults()
+	return &Analyzer{
+		ar: ar, id: id, cfg: cfg, h: h, seen: newWindow(cfg.Dedup), held: map[int]*archive.Lease{},
+		pos: map[streamKey]uint64{}, pending: map[streamKey]*advance{}, commit: time.Now(),
+	}
+}
+
+// Run does a step at each poll until ctx ends, then gives up the leases.
+func (a *Analyzer) Run(ctx context.Context) {
+	t := time.NewTicker(a.cfg.Poll)
+	defer t.Stop()
+	for {
+		a.Step(ctx, time.Now())
+		select {
+		case <-ctx.Done():
+			stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.cfg.StepTimeout)
+			a.flush(stop)
+			cancel()
+			a.release(context.WithoutCancel(ctx))
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// Step takes and renews leases, processes the new segments of the held
+// partitions, and compacts and expires them when it is time.
+func (a *Analyzer) Step(parent context.Context, now time.Time) {
+	ctx, cancel := context.WithTimeout(parent, a.cfg.StepTimeout)
+	defer cancel()
+	a.lease(ctx, now)
+	var lag time.Duration
+	for _, l := range a.held {
+		oldest, err := a.partition(ctx, l)
+		a.fail("process", l, err)
+		if !oldest.IsZero() {
+			lag = max(lag, now.Sub(oldest))
+		}
+	}
+	a.Stats.Lag.Store(int64(lag.Seconds()))
+	if now.Sub(a.commit) >= a.cfg.CommitEvery {
+		a.flush(ctx)
+	}
+	if a.cfg.CompactEvery > 0 && now.Sub(a.maint) >= a.cfg.CompactEvery {
+		a.maint = now
+		a.maintain(ctx)
+	}
+	a.Stats.Leases.Store(int64(len(a.held)))
+}
+
+// lease renews the held leases after a third of their TTL, and takes free
+// partitions up to MaxPartitions.
+func (a *Analyzer) lease(ctx context.Context, now time.Time) {
+	for _, l := range a.held {
+		if now.Sub(l.Renewed) >= a.cfg.LeaseTTL/3 {
+			a.fail("renew", l, a.ar.Renew(ctx, l, a.cfg.LeaseTTL, now))
+		}
+	}
+	for p := range a.ar.Partitions() {
+		if a.cfg.MaxPartitions > 0 && len(a.held) >= a.cfg.MaxPartitions {
+			return
+		}
+		if a.held[p] != nil {
+			continue
+		}
+		l, err := a.ar.Acquire(ctx, p, a.id, a.cfg.LeaseTTL, now)
+		if errors.Is(err, archive.ErrLeased) {
+			continue
+		}
+		if err != nil {
+			a.Stats.Errors.Add(1)
+			slog.WarnContext(ctx, "analyzer: lease", "partition", p, "err", err)
+			return // the storage fails: try again at the next step
+		}
+		slog.InfoContext(ctx, "analyzer: lease taken", "partition", p, "epoch", l.Epoch)
+		a.held[p] = l
+	}
+}
+
+// fail counts and logs err. A lost lease is dropped with the progress
+// on its partition: the new holder starts from the checkpoints.
+func (a *Analyzer) fail(what string, l *archive.Lease, err error) {
+	if err == nil {
+		return
+	}
+	if errors.Is(err, archive.ErrLeaseLost) {
+		a.Stats.LeasesLost.Add(1)
+		a.drop(l.Partition)
+		slog.Warn("analyzer: lease lost", "partition", l.Partition, "err", err)
+		return
+	}
+	a.Stats.Errors.Add(1)
+	slog.Warn("analyzer: "+what, "partition", l.Partition, "err", err)
+}
+
+// drop forgets a partition: its lease, its progress and its pending
+// checkpoint moves.
+func (a *Analyzer) drop(p int) {
+	delete(a.held, p)
+	for k := range a.pos {
+		if k.p == p {
+			delete(a.pos, k)
+			delete(a.pending, k)
+		}
+	}
+}
+
+// advance is a checkpoint move that waits for the Sync of the results.
+type advance struct {
+	l      *archive.Lease
+	seq    uint64
+	events uint64
+}
+
+// partition processes the new segments of each stream of a partition. It
+// returns when the oldest new event arrived.
+func (a *Analyzer) partition(ctx context.Context, l *archive.Lease) (time.Time, error) {
+	streams, err := a.ar.Streams(ctx, l.Partition)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var oldest time.Time
+	for _, s := range streams {
+		first, err := a.stream(ctx, l, s)
+		if err != nil {
+			return oldest, err
+		}
+		if !first.IsZero() && (oldest.IsZero() || first.Before(oldest)) {
+			oldest = first
+		}
+	}
+	return oldest, nil
+}
+
+// after is where the work on a stream goes on: the last handled seq, or
+// the checkpoint.
+func (a *Analyzer) after(ctx context.Context, k streamKey) (uint64, error) {
+	if seq, ok := a.pos[k]; ok {
+		return seq, nil
+	}
+	cp, err := a.ar.Checkpoint(ctx, k.p, k.s)
+	if err != nil {
+		return 0, err
+	}
+	a.pos[k] = cp.Seq
+	return cp.Seq, nil
+}
+
+// stream handles the next segments of s, at most Batch.
+func (a *Analyzer) stream(ctx context.Context, l *archive.Lease, s archive.Stream) (time.Time, error) {
+	k := streamKey{l.Partition, s}
+	after, err := a.after(ctx, k)
+	if err != nil {
+		return time.Time{}, err
+	}
+	ms, err := a.ar.Committed(ctx, l.Partition, s, after, a.cfg.Batch)
+	if err != nil || len(ms) == 0 {
+		return time.Time{}, err
+	}
+	segs, err := a.read(ctx, ms)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var wg sync.WaitGroup
+	var n uint64
+	for _, evs := range segs {
+		for _, ev := range evs {
+			ok, err := a.event(ev, &wg)
+			if err != nil {
+				wg.Wait()
+				return time.Time{}, err
+			}
+			if ok {
+				n++
+			}
+		}
+	}
+	wg.Wait()
+	a.Stats.Segments.Add(uint64(len(ms)))
+	last := ms[len(ms)-1].Last
+	a.pos[k] = last
+	ad := a.pending[k]
+	if ad == nil {
+		ad = &advance{l: l}
+		a.pending[k] = ad
+	}
+	ad.seq, ad.events = last, ad.events+n
+	return ms[0].FirstReceived, nil
+}
+
+// event handles one event, unless the window has it. An error is a
+// storage error (retry); a bad event is counted and skipped.
+func (a *Analyzer) event(ev *ingest.Event, wg *sync.WaitGroup) (bool, error) {
+	if a.seen.add(ev.ID) {
+		a.Stats.Duplicates.Add(1)
+		return false, nil
+	}
+	if err := a.ar.Resolve(ev); err != nil {
+		if !errors.Is(err, objstore.ErrNotFound) {
+			a.seen.remove(ev.ID)
+			return false, err
+		}
+		a.bad(ev, err)
+		return false, nil
+	}
+	if err := a.h.Handle(ev, wg); err != nil {
+		a.bad(ev, err)
+		return false, nil
+	}
+	a.Stats.Events.Add(1)
+	return true, nil
+}
+
+func (a *Analyzer) bad(ev *ingest.Event, err error) {
+	a.Stats.Failed.Add(1)
+	slog.Warn("analyzer: event skipped", "event_id", ev.ID, "ingestor_id", ev.Ingestor, "err", err)
+}
+
+// read reads the segments, at most Parallel at the same time, and keeps
+// their order.
+func (a *Analyzer) read(ctx context.Context, ms []archive.Manifest) ([][]*ingest.Event, error) {
+	out := make([][]*ingest.Event, len(ms))
+	errs := make([]error, len(ms))
+	sem := make(chan struct{}, a.cfg.Parallel)
+	var wg sync.WaitGroup
+	for i, m := range ms {
+		wg.Go(func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			out[i], errs[i] = a.ar.Read(ctx, m)
+		})
+	}
+	wg.Wait()
+	return out, errors.Join(errs...)
+}
+
+// flush makes the results durable, then moves the checkpoints. A move
+// that fails stays pending for the next flush.
+func (a *Analyzer) flush(ctx context.Context) {
+	a.commit = time.Now()
+	if len(a.pending) == 0 {
+		return
+	}
+	if err := a.h.Sync(); err != nil {
+		a.Stats.Errors.Add(1)
+		slog.WarnContext(ctx, "analyzer: save results; the checkpoints stay", "err", err)
+		return
+	}
+	for k, ad := range a.pending {
+		if a.held[k.p] != ad.l {
+			delete(a.pending, k) // the lease is lost
+			continue
+		}
+		err := a.ar.Advance(ctx, ad.l, k.s, ad.seq, ad.events, time.Now())
+		if err == nil {
+			delete(a.pending, k)
+		}
+		a.fail("checkpoint", ad.l, err)
+	}
+}
+
+// maintain compacts the processed segments of each held stream and
+// removes the expired ones.
+func (a *Analyzer) maintain(ctx context.Context) {
+	for _, l := range a.held {
+		a.fail("compact", l, a.compact(ctx, l))
+		if a.cfg.MaxAge <= 0 || a.held[l.Partition] == nil {
+			continue
+		}
+		res, err := a.ar.Expire(ctx, l, a.cfg.MaxAge, time.Now())
+		a.Stats.Expired.Add(uint64(max(res.Deleted+res.Orphans, 0)))
+		a.fail("retention", l, err)
+	}
+}
+
+func (a *Analyzer) compact(ctx context.Context, l *archive.Lease) error {
+	streams, err := a.ar.Streams(ctx, l.Partition)
+	if err != nil {
+		return err
+	}
+	for _, s := range streams {
+		n, err := a.ar.Compact(ctx, l, s, a.cfg.Compact, time.Now())
+		a.Stats.Compacted.Add(uint64(max(n, 0)))
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// release gives up all leases, so another analyzer can take them now.
+func (a *Analyzer) release(parent context.Context) {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	defer cancel()
+	for p, l := range a.held {
+		if err := a.ar.Release(ctx, l, time.Now()); err != nil {
+			slog.WarnContext(ctx, "analyzer: release lease", "partition", p, "err", err)
+		}
+		a.drop(p)
+	}
+	a.Stats.Leases.Store(0)
+}
+
+// window remembers the last n event ids.
+type window struct {
+	n    int
+	ids  map[string]struct{}
+	ring []string
+	next int
+}
+
+func newWindow(n int) *window {
+	return &window{n: max(n, 1), ids: make(map[string]struct{}, min(n, 1<<16))}
+}
+
+// add records id; true when the window has it already.
+func (w *window) add(id string) bool {
+	if _, ok := w.ids[id]; ok {
+		return true
+	}
+	if len(w.ring) < w.n {
+		w.ring = append(w.ring, id)
+	} else {
+		delete(w.ids, w.ring[w.next])
+		w.ring[w.next] = id
+		w.next = (w.next + 1) % w.n
+	}
+	w.ids[id] = struct{}{}
+	return false
+}
+
+// remove forgets id, so a retry handles the event.
+func (w *window) remove(id string) { delete(w.ids, id) }

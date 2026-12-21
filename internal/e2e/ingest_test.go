@@ -238,7 +238,7 @@ func (r *reader) pollStream(t *testing.T, p int, s archive.Stream) {
 			if err := r.ar.Resolve(ev); err != nil {
 				t.Fatal(err)
 			}
-			if err := r.p.HandleEvent(ev); err != nil {
+			if err := r.p.HandleEvent(ev, nil); err != nil {
 				t.Fatal(err)
 			}
 			r.mu.Lock()

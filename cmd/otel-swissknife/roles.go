@@ -7,8 +7,10 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/analyzer"
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
@@ -21,6 +23,10 @@ import (
 type distributed struct {
 	archive *archive.Archive
 	writer  *archive.Writer
+	// analyzer runs until stop; done closes when it gave up its leases.
+	analyzer *analyzer.Analyzer
+	stop     context.CancelFunc
+	done     chan struct{}
 }
 
 // openTimeout limits the first contact with the shared storage.
@@ -69,6 +75,9 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
 	a.dist.archive = ar
 	slog.Info("shared storage open", "role", role, "type", cfg.SharedStorage.Type, "partitions", ar.Partitions(),
 		"tenant_id", id.Tenant, "encrypted", cfg.SharedStorage.EncryptionKey != "")
+	if role == config.RoleAnalyzer {
+		a.startAnalyzer(cfg.Analyzer, id)
+	}
 	if role != config.RoleIngestor {
 		return nil
 	}
@@ -85,6 +94,50 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
 	return nil
 }
 
+// results is the analyzer's handler: the pipeline inspects and captures
+// each event, and the capture store keeps the results.
+type results struct{ a *app }
+
+func (r results) Handle(ev *ingest.Event, done *sync.WaitGroup) error {
+	return r.a.pipe.HandleEvent(ev, done)
+}
+
+func (r results) Sync() error { return r.a.caps.Save() }
+
+// startAnalyzer starts the processing of the archive (docs/analyzer.md).
+func (a *app) startAnalyzer(c config.Analyzer, id storage.Identity) {
+	d := &a.dist
+	d.analyzer = analyzer.New(d.archive, archive.Instance{ID: id.Ingestor, Boot: id.Boot}, results{a}, analyzer.Config{
+		LeaseTTL: c.LeaseTTL.D(), Poll: c.PollInterval.D(), Batch: c.BatchSegments, Parallel: c.ReadParallelism,
+		MaxPartitions: c.MaxPartitions, Dedup: c.DedupWindow, CommitEvery: c.CheckpointInterval.D(),
+		CompactEvery: compactEvery(c.Compaction), MaxAge: c.Retention.MaxAge.D(),
+		Compact: archive.CompactLimits{MaxBytes: int64(c.Compaction.MaxSize), MaxSegments: c.Compaction.MaxSegments},
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	d.stop, d.done = cancel, make(chan struct{})
+	go func() {
+		defer close(d.done)
+		d.analyzer.Run(ctx)
+	}()
+	slog.Info("analyzer started", "partitions", d.archive.Partitions(), "max_partitions", c.MaxPartitions,
+		"lease_ttl", c.LeaseTTL.D())
+}
+
+func compactEvery(c config.Compaction) time.Duration {
+	if c.Disabled {
+		return 0
+	}
+	return c.Interval.D()
+}
+
+// analyzerStats are the counters of the analyzer; nil in other roles.
+func (d *distributed) analyzerStats() *analyzer.Stats {
+	if d.analyzer == nil {
+		return nil
+	}
+	return &d.analyzer.Stats
+}
+
 // writerStats are the counters of the ingestor's writer; nil otherwise.
 func (d *distributed) writerStats() *archive.WriterStats {
 	if d.writer == nil {
@@ -93,11 +146,19 @@ func (d *distributed) writerStats() *archive.WriterStats {
 	return &d.writer.Stats
 }
 
-// closeWriter commits the open segments: the receivers are stopped, thus
-// no new events arrive.
-func (d *distributed) closeWriter(ctx context.Context) {
+// closeRole commits the open segments of the ingestor (the receivers
+// are stopped, thus no new events arrive), and stops the analyzer: it
+// saves its results, moves its checkpoints and gives up its leases.
+func (d *distributed) closeRole(ctx context.Context) {
 	if d.writer != nil {
 		d.writer.Close(ctx)
+	}
+	if d.stop != nil {
+		d.stop()
+		select {
+		case <-d.done:
+		case <-ctx.Done():
+		}
 	}
 }
 

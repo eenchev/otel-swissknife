@@ -29,6 +29,7 @@ Each row is one self-metric group (see [Self-metrics](self-metrics.md)). The tit
 | `pipeline_map` | Active services, by signal |
 | `arrow` | Arrow bytes and OTLP bytes, the size ratios, the Arrow batches and the receiver streams. Needs `receivers.arrow` or a destination of type `arrow`. |
 | `ingest` | Accepted events and failures by source protocol, the commit wait, offloaded payloads, the archive segments, retries and backpressure, the pending bytes and the source offset commits. Only the `ingestor` role has these metrics. See [distributed ingestion](ingest.md). |
+| `analyzer` | Handled, duplicate and bad events, the processing lag of each analyzer, the leases held and lost, the processed, compacted and expired segments, and the failed steps. Only the `analyzer` role has these metrics. See [analyzer processing](analyzer.md). |
 | `opamp` | Connected and disconnected agents, and the OpAMP messages. Needs `opamp.listen`. |
 
 To hide a row that you do not use, collapse it and save the dashboard. To remove a row, open the row menu and select **Remove**.

@@ -53,6 +53,9 @@ type Meta struct {
 	// Wait waits for room in the inspection queue, never drops: a worker
 	// has no client to answer quickly.
 	Wait bool
+	// Done, when set, gets Done() after the inspection and the capture of
+	// the request: the analyzer waits for it before it saves its results.
+	Done *sync.WaitGroup
 }
 
 // Pipeline wires stats, captures and forwarders together.
@@ -94,6 +97,7 @@ type job struct {
 	msg       proto.Message
 	req       *flow.Request
 	noCapture bool
+	done      *sync.WaitGroup
 }
 
 // New creates a pipeline with `workers` inspection workers. With 0, it
@@ -159,7 +163,10 @@ func (p *Pipeline) Handle(
 	if p.closed {
 		return req, reply
 	}
-	j := job{sig: sig, msg: msg, req: req, noCapture: meta.NoCapture}
+	if meta.Done != nil {
+		meta.Done.Add(1)
+	}
+	j := job{sig: sig, msg: msg, req: req, noCapture: meta.NoCapture, done: meta.Done}
 	if meta.Wait {
 		p.jobs <- j
 		return req, reply
@@ -167,6 +174,9 @@ func (p *Pipeline) Handle(
 	select {
 	case p.jobs <- j:
 	default:
+		if j.done != nil {
+			j.done.Done()
+		}
 		p.dropped.Add(1)
 		// Still count the request, without per-item breakdowns.
 		r := p.Stats.Get(sig).Begin(meta.Transport, meta.Size)
@@ -234,6 +244,9 @@ func (p *Pipeline) worker() {
 	defer p.wg.Done()
 	for j := range p.jobs {
 		p.inspect(j)
+		if j.done != nil {
+			j.done.Done()
+		}
 	}
 }
 

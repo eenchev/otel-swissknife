@@ -3,6 +3,7 @@ package selftel
 import (
 	"testing"
 
+	"github.com/eenchev/otel-swissknife/internal/analyzer"
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/config"
 )
@@ -77,5 +78,26 @@ func TestIngestFamilies(t *testing.T) {
 	}
 	if r := RoleFamily("ingestor"); GroupOf(r.Name) != "core" || len(r.Samples) != 1 {
 		t.Errorf("role family %+v", r)
+	}
+}
+
+func TestAnalyzerFamilies(t *testing.T) {
+	if AnalyzerFamilies(nil) != nil {
+		t.Error("families without an analyzer")
+	}
+	s := &analyzer.Stats{}
+	s.Events.Add(3)
+	s.Leases.Store(2)
+	got := map[string]float64{}
+	for _, f := range AnalyzerFamilies(s) {
+		if GroupOf(f.Name) != "analyzer" {
+			t.Errorf("%s is not in the analyzer group", f.Name)
+		}
+		for _, x := range f.Samples {
+			got[f.Name] += x.Value
+		}
+	}
+	if got["otel_swissknife_analyzer_events_total"] != 3 || got["otel_swissknife_analyzer_leases"] != 2 {
+		t.Errorf("families %v", got)
 	}
 }

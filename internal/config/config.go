@@ -71,6 +71,9 @@ type Config struct {
 	// Ingest sets how an ingestor writes to the shared storage
 	// (docs/ingest.md).
 	Ingest Ingest `yaml:"ingest,omitempty" json:"ingest"`
+	// Analyzer sets how an analyzer processes the shared archive
+	// (docs/analyzer.md). Only the analyzer role uses it.
+	Analyzer Analyzer `yaml:"analyzer,omitempty" json:"analyzer"`
 }
 
 // Contracts are the settings of the contract checks of the API and UI.

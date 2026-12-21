@@ -673,8 +673,11 @@ func TestInterruptedCompaction(t *testing.T) {
 				if got := readAll(t, a); len(got) != len(ids) {
 					t.Fatalf("history after compaction: %d of %d events", len(got), len(ids))
 				}
-				// The pending (last) segment is not compacted.
-				if left, _ := a.Committed(ctx, 0, s, 0, 100); len(left) != 1 || left[0].Last != ms[len(ms)-1].Last {
+				// The pending (last) segment is not compacted. A compaction
+				// merges at least 2 segments, thus one processed segment can
+				// stay before it, by the segment count of the run.
+				left, _ := a.Committed(ctx, 0, s, 0, 100)
+				if len(left) == 0 || len(left) > 2 || left[len(left)-1].Last != ms[len(ms)-1].Last {
 					t.Fatalf("originals left: %+v", left)
 				}
 				// Compacted segments expire like originals.
@@ -769,4 +772,36 @@ func BenchmarkAppend(b *testing.B) {
 	b.StopTimer()
 	w.Close(ctx)
 	b.ReportMetric(float64(w.Stats.Events.Load())/float64(max(w.Stats.Segments.Load(), 1)), "events/segment")
+}
+
+// A stream whose segments are all compacted stays in Streams, and the
+// retention removes its compacted segments.
+func TestExpireCompacted(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		w, _ := a.NewWriter(ingA, fastCfg)
+		appendAll(t, w, 30)
+		w.Close(ctx)
+		s := Stream{"ing-a", "boot-1"}
+		now := time.Now()
+		l, _ := a.Acquire(ctx, 0, anaX, time.Hour, now)
+		ms, _ := a.Committed(ctx, 0, s, 0, 100)
+		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 30, now); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := a.Compact(ctx, l, s, CompactLimits{MaxBytes: 1 << 20, MaxSegments: 100}, now); err != nil || n != len(ms) {
+			t.Fatalf("compacted %d of %d: %v", n, len(ms), err)
+		}
+		if streams, _ := a.Streams(ctx, 0); len(streams) != 1 {
+			t.Fatalf("streams after a full compaction: %+v", streams)
+		}
+		res, err := a.Expire(ctx, l, time.Minute, now.Add(10*time.Minute))
+		if err != nil || res.Deleted != 1 {
+			t.Fatalf("expire: %+v %v", res, err)
+		}
+		if h, _ := a.History(ctx, 0, s, 0, 10); len(h) != 0 {
+			t.Fatalf("history after the retention: %d segments", len(h))
+		}
+	})
 }
