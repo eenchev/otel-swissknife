@@ -29,7 +29,7 @@ analyzer:
   poll_interval: 1s         # time between two reads of the archive
   batch_segments: 16        # most segments of one stream in one step
   read_parallelism: 4       # most segment reads at the same time
-  max_partitions: 0         # most leases (0: all free partitions)
+  max_partitions: 0         # share of the partitions (0: all free partitions)
   checkpoint_interval: 5s   # time between two saves and checkpoint moves
   dedup_window: 100000      # recent event ids that drop duplicates
   compaction:
@@ -57,6 +57,8 @@ Each partition has one lease holder at a time. Each new holder has a higher epoc
 
 - With `max_partitions: 0`, the first analyzer takes all partitions. The other analyzers wait, and take the partitions when the leases of the first analyzer expire (a hot standby).
 - To share the work, set `max_partitions` to about `partitions / analyzers`, rounded up.
+- `max_partitions` is the share while all analyzers run. Each analyzer counts the live analyzers in the [status registry](cluster.md) once per `lease_ttl`. When an analyzer stops or crashes, its status goes stale. Then the other analyzers take its partitions when its leases expire: each one can hold up to `partitions / live analyzers`, rounded up. When the analyzer comes back, they give the extra leases back after their next commit, and the analyzer takes them.
+- When the registry cannot be read, the share stays at `max_partitions`.
 
 The partition count (`shared_storage.partitions`) is the most analyzers that can work at the same time.
 

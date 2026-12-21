@@ -17,6 +17,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/registry"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
@@ -115,7 +116,11 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
 		if err := a.applyCatalog(ctx); err != nil {
 			return err
 		}
-		a.startAnalyzer(cfg.Analyzer, id)
+		reg, err := registry.NewRegistry(st, id.Tenant)
+		if err != nil {
+			return err
+		}
+		a.startAnalyzer(cfg.Analyzer, id, liveAnalyzers(reg))
 	case config.RoleMain:
 		a.dist.remote = &cluster.Remote{C: cmds, Poll: commandWait}
 		return a.startView(cfg, id)
@@ -166,11 +171,11 @@ func (r results) Handle(ev *ingest.Event, done *sync.WaitGroup) error {
 func (r results) Sync() error { return r.a.caps.Save() }
 
 // startAnalyzer starts the processing of the archive (docs/analyzer.md).
-func (a *app) startAnalyzer(c config.Analyzer, id storage.Identity) {
+func (a *app) startAnalyzer(c config.Analyzer, id storage.Identity, peers func(context.Context) (int, error)) {
 	d := &a.dist
 	d.analyzer = analyzer.New(d.archive, archive.Instance{ID: id.Ingestor, Boot: id.Boot}, results{a}, analyzer.Config{
 		LeaseTTL: c.LeaseTTL.D(), Poll: c.PollInterval.D(), Batch: c.BatchSegments, Parallel: c.ReadParallelism,
-		MaxPartitions: c.MaxPartitions, Dedup: c.DedupWindow, CommitEvery: c.CheckpointInterval.D(),
+		MaxPartitions: c.MaxPartitions, Peers: peers, Dedup: c.DedupWindow, CommitEvery: c.CheckpointInterval.D(),
 		CompactEvery: compactEvery(c.Compaction), MaxAge: c.Retention.MaxAge.D(),
 		Compact: archive.CompactLimits{MaxBytes: int64(c.Compaction.MaxSize), MaxSegments: c.Compaction.MaxSegments},
 	})
@@ -182,6 +187,24 @@ func (a *app) startAnalyzer(c config.Analyzer, id storage.Identity) {
 	}()
 	slog.Info("analyzer started", "partitions", d.archive.Partitions(), "max_partitions", c.MaxPartitions,
 		"lease_ttl", c.LeaseTTL.D())
+}
+
+// liveAnalyzers counts the analyzers whose status is current: the
+// analyzers then share the partitions of the ones that are gone.
+func liveAnalyzers(reg *registry.Registry) func(context.Context) (int, error) {
+	return func(ctx context.Context) (int, error) {
+		es, _, err := reg.Load(ctx, time.Now())
+		if err != nil {
+			return 0, err
+		}
+		n := 0
+		for _, e := range es {
+			if e.Role == config.RoleAnalyzer && e.Health == registry.HealthUp && !e.Older {
+				n++
+			}
+		}
+		return n, nil
+	}
 }
 
 func compactEvery(c config.Compaction) time.Duration {

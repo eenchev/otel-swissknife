@@ -201,6 +201,34 @@ func TestAnalyzerSplitTakeOver(t *testing.T) {
 	checkOnce(t, spansIn(t, capDir), []string{"before", "after"}, 30)
 }
 
+// Two analyzers share the partitions (max_partitions: 2 of 4). One
+// crashes (a network split, its leases stay until they expire, its status
+// goes stale). The other takes all partitions, although its share is 2,
+// and no event waits for ever.
+func TestCrashedShareIsTakenOver(t *testing.T) {
+	sh := newShared(t)
+	capDir := t.TempDir()
+	in := startIngestorAs(t, sh, "ing-0", nil)
+	var live atomic.Int64
+	live.Store(2)
+	cfg := fastAnalyzer(2)
+	cfg.Peers = func(context.Context) (int, error) { return int(live.Load()), nil }
+	a := startAnalyzerNode(t, sh, capDir, "an-a", cfg)
+	b := startAnalyzerNode(t, sh, capDir, "an-b", cfg)
+	sendSpans(t, in.addr[receiver.GRPC], "before", 30)
+	eventuallyWithin(t, 10*time.Second, "shared and checkpointed", func() bool {
+		return checkpointEvents(t, sh.ar) == 30 && a.an.Stats.Leases.Load() == 2 && b.an.Stats.Leases.Load() == 2
+	})
+	a.st.SetFail(func(string, string) error { return errors.New("crashed") })
+	live.Store(1)
+	sendSpans(t, in.addr[receiver.GRPC], "after", 30)
+	eventuallyWithin(t, 15*time.Second, "an-b took the share of an-a", func() bool {
+		return checkpointEvents(t, sh.ar) == 60 && b.an.Stats.Leases.Load() == int64(sh.ar.Partitions())
+	})
+	a.halt()
+	checkOnce(t, spansIn(t, capDir), []string{"before", "after"}, 30)
+}
+
 // The storage is slow (S3 latency spikes): the ingestors still accept,
 // the analyzers still keep up, and nothing is lost.
 func TestSlowSharedStorage(t *testing.T) {

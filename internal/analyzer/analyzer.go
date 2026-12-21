@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -45,9 +46,15 @@ type Config struct {
 	Batch int
 	// Parallel is the most segment reads at the same time.
 	Parallel int
-	// MaxPartitions is the most leases that the analyzer holds (0: all).
-	// Use it to share the partitions between analyzers.
+	// MaxPartitions is the share of the partitions that the analyzer
+	// takes while all analyzers run (0: all partitions). With Peers, an
+	// analyzer takes more when other analyzers are gone, and gives the
+	// extra leases back when they return.
 	MaxPartitions int
+	// Peers counts the live analyzers, this one included (nil: the share
+	// stays at MaxPartitions). The analyzer asks at most once per
+	// LeaseTTL.
+	Peers func(context.Context) (int, error)
 	// Dedup is the size of the window of recent event ids.
 	Dedup int
 	// CompactEvery is the time between two compaction and retention runs
@@ -113,6 +120,10 @@ type Analyzer struct {
 	pending map[streamKey]*advance
 	maint   time.Time
 	commit  time.Time
+	// peers is the last count of live analyzers (0: not known), read at
+	// peersAt.
+	peers   int
+	peersAt time.Time
 	// leases is a copy of the held leases for other goroutines.
 	leases atomic.Pointer[[]archive.Lease]
 	Stats  Stats
@@ -168,16 +179,77 @@ func (a *Analyzer) Step(parent context.Context, now time.Time) {
 	if now.Sub(a.commit) >= a.cfg.CommitEvery {
 		a.flush(ctx)
 	}
+	a.shed(ctx, now)
 	if a.cfg.CompactEvery > 0 && now.Sub(a.maint) >= a.cfg.CompactEvery {
 		a.maint = now
 		a.maintain(ctx)
 	}
 	a.Stats.Leases.Store(int64(len(a.held)))
-	a.share()
+	a.publish()
 }
 
-// share copies the held leases for Leases.
-func (a *Analyzer) share() {
+// share is how many leases the analyzer may hold: MaxPartitions, or more
+// when fewer analyzers are live than the shares need. Without the count
+// of live analyzers, it stays at MaxPartitions.
+func (a *Analyzer) share(ctx context.Context, now time.Time) int {
+	parts := a.ar.Partitions()
+	if a.cfg.MaxPartitions <= 0 || a.cfg.MaxPartitions >= parts {
+		return parts
+	}
+	if a.cfg.Peers != nil && (a.peersAt.IsZero() || now.Sub(a.peersAt) >= a.cfg.LeaseTTL) {
+		a.peersAt = now
+		n, err := a.cfg.Peers(ctx)
+		if err != nil {
+			a.Stats.Errors.Add(1)
+			slog.WarnContext(ctx, "analyzer: count the live analyzers", "err", err)
+		} else {
+			a.peers = max(n, 1) // this one is live
+		}
+	}
+	if a.peers <= 0 {
+		return a.cfg.MaxPartitions
+	}
+	return max(a.cfg.MaxPartitions, (parts+a.peers-1)/a.peers)
+}
+
+// shed gives up the leases over the share, the highest partitions first,
+// once their results are saved and their checkpoints moved: another
+// analyzer came back and takes them.
+func (a *Analyzer) shed(ctx context.Context, now time.Time) {
+	limit := a.share(ctx, now)
+	if len(a.held) <= limit {
+		return
+	}
+	ps := slices.Sorted(maps.Keys(a.held))
+	for _, p := range slices.Backward(ps) {
+		if len(a.held) <= limit {
+			return
+		}
+		if a.waiting(p) {
+			continue // the next commit moves its checkpoints first
+		}
+		if err := a.ar.Release(ctx, a.held[p], now); err != nil {
+			a.fail("release", a.held[p], err)
+			continue
+		}
+		slog.InfoContext(ctx, "analyzer: lease given back", "partition", p)
+		a.drop(p)
+	}
+}
+
+// waiting reports whether partition p has checkpoint moves that wait for
+// a commit.
+func (a *Analyzer) waiting(p int) bool {
+	for k := range a.pending {
+		if k.p == p {
+			return true
+		}
+	}
+	return false
+}
+
+// publish copies the held leases for Leases.
+func (a *Analyzer) publish() {
 	ls := make([]archive.Lease, 0, len(a.held))
 	for _, l := range a.held {
 		ls = append(ls, *l)
@@ -196,15 +268,16 @@ func (a *Analyzer) Leases() []archive.Lease {
 }
 
 // lease renews the held leases after a third of their TTL, and takes free
-// partitions up to MaxPartitions.
+// partitions up to the share.
 func (a *Analyzer) lease(ctx context.Context, now time.Time) {
 	for _, l := range a.held {
 		if now.Sub(l.Renewed) >= a.cfg.LeaseTTL/3 {
 			a.fail("renew", l, a.ar.Renew(ctx, l, a.cfg.LeaseTTL, now))
 		}
 	}
+	limit := a.share(ctx, now)
 	for p := range a.ar.Partitions() {
-		if a.cfg.MaxPartitions > 0 && len(a.held) >= a.cfg.MaxPartitions {
+		if len(a.held) >= limit {
 			return
 		}
 		if a.held[p] != nil {
@@ -446,7 +519,7 @@ func (a *Analyzer) release(parent context.Context) {
 		a.drop(p)
 	}
 	a.Stats.Leases.Store(0)
-	a.share()
+	a.publish()
 }
 
 // window remembers the last n event ids.
