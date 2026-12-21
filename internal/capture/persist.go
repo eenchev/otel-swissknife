@@ -442,12 +442,51 @@ func (m *Manager) restore(parts []storage.Capture) {
 		}
 		recs = append(recs, m.decodePart(p.c, saved.Imported != nil)...)
 	}
+	recs = onePartitionPerEvent(recs, saved.Spec.ID)
 	sortNewest(recs)
 	counts := Counts{Created: saved.Created, Matched: saved.Matched, Stored: saved.Stored, Skipped: saved.Skipped}
 	s.restore(recs, counts, saved.Imported)
 	m.persist.mu.Lock()
 	m.persist.base[saved.Spec.ID] = base{s: s, c: others}
 	m.persist.mu.Unlock()
+}
+
+// onePartitionPerEvent keeps the items of each ingress event from one
+// partition only. The delivery of the analyzers is at least once: after
+// a lease takeover, the old and the new holder can both save the items of
+// one event, each in its own partition. The items of one processing are
+// in one partition, thus this drops the second processing and nothing
+// else. The partition with the lowest key wins, the same at each load.
+func onePartitionPerEvent(recs []*Record, capture string) []*Record {
+	first := map[string]storage.Part{}
+	for _, r := range recs {
+		if r.EventID == "" || r.origin == nil {
+			continue
+		}
+		if p, ok := first[r.EventID]; !ok || partLess(r.origin.Part, p) {
+			first[r.EventID] = r.origin.Part
+		}
+	}
+	out := recs[:0]
+	dropped := 0
+	for _, r := range recs {
+		if r.EventID != "" && r.origin != nil && r.origin.Part != first[r.EventID] {
+			dropped++
+			continue
+		}
+		out = append(out, r)
+	}
+	if dropped > 0 {
+		slog.Info("dropped the items of events that two analyzers processed", "capture", capture, "items", dropped)
+	}
+	return out
+}
+
+func partLess(a, b storage.Part) bool {
+	if a.Ingestor != b.Ingestor {
+		return a.Ingestor < b.Ingestor
+	}
+	return a.Boot < b.Boot
 }
 
 // decodePart decodes the unexpired records of one partition (all records

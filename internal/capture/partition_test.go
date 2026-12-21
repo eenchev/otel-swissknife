@@ -17,6 +17,8 @@ import (
 	"github.com/johannesboyne/gofakes3"
 	"github.com/johannesboyne/gofakes3/backend/s3mem"
 
+	"github.com/eenchev/otel-swissknife/internal/flow"
+	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
@@ -382,5 +384,45 @@ func TestLegacyCapture(t *testing.T) {
 	parts, _ = third.Store().Partitions("c")
 	if len(parts) != 2 || parts[0].IsZero() || parts[1].IsZero() {
 		t.Errorf("after expiry %+v", parts)
+	}
+}
+
+// After a lease takeover, two analyzers can save the items of one
+// ingress event, each in its own partition. A reader keeps the items of
+// each event from one partition only; items of other events stay.
+func TestTakeoverDuplicatesDropped(t *testing.T) {
+	for name, open := range sharedStores(t) {
+		t.Run(name, func(t *testing.T) {
+			old, next := ingestor(t, open, "an-a"), ingestor(t, open, "an-b")
+			def := Definition{ID: "c", Signal: model.Traces, Persist: true}
+			for _, m := range []*Manager{old, next} {
+				if _, err := m.Create(def); err != nil {
+					t.Fatal(err)
+				}
+			}
+			event := func(id string) *flow.Request {
+				r := flowReq()
+				r.Source = &flow.Source{EventID: id, Ingestor: "ing-1", Boot: "b1"}
+				return r
+			}
+			shared := event("ev-twice")
+			offerTraces(old, shared, spanNamed("twice-1"), spanNamed("twice-2"))
+			offerTraces(old, event("ev-old"), spanNamed("old-only"))
+			offerTraces(next, event("ev-twice"), spanNamed("twice-1"), spanNamed("twice-2"))
+			offerTraces(next, event("ev-next"), spanNamed("next-only"))
+			offerTraces(next, flowReq(), spanNamed("standalone"))
+			mustSave(t, old)
+			mustSave(t, next)
+			main := ingestor(t, open, "main")
+			s, err := main.Session("c")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := sortedNames(s.Records())
+			want := []string{"next-only", "old-only", "standalone", "twice-1", "twice-2"}
+			if !slices.Equal(got, want) {
+				t.Fatalf("items %v, want %v", got, want)
+			}
+		})
 	}
 }

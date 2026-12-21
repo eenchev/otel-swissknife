@@ -2154,6 +2154,7 @@ export interface components {
             error: boolean;
             trace_id?: string;
             exemplar_trace_ids?: null | string[];
+            event_id?: string;
             sample_ratio: number;
             tenant_id: string;
             ingestor_id?: string;
