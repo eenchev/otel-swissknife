@@ -190,7 +190,7 @@ func (s *Server) sharedStorage() config.SharedStorage {
 	return *s.Config.SharedStorage
 }
 
-func (s *Server) instanceSettings(of func() settingsSet) func(*http.Request) (cluster.Desired, error) {
+func (*Server) instanceSettings(of func() settingsSet) func(*http.Request) (cluster.Desired, error) {
 	return func(r *http.Request) (cluster.Desired, error) {
 		set := of()
 		if set.d == nil {
@@ -366,7 +366,7 @@ func checkOverrides(snap *cluster.Snapshot, id string, set config.DesiredSetting
 	return nil
 }
 
-func (s *Server) writeNoted(r *http.Request, set settingsSet, id string, b desiredBody, note cluster.Note,
+func (*Server) writeNoted(r *http.Request, set settingsSet, id string, b desiredBody, note cluster.Note,
 ) (cluster.Desired, error) {
 	note.Actor = cluster.Actor(r.Context())
 	out, err := set.d.WriteNoted(r.Context(), id, b.Version, b.Settings, note, time.Now())

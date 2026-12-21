@@ -338,15 +338,6 @@ func (d *distributed) mainSettings(cfg *config.Config, s *api.Server) {
 	s.Desired, s.Preflight, s.AnalyzerDesired, s.AnalyzerPreflight = d.desired, d.preflight, d.anDesired, d.anPreflight
 }
 
-// mainPreflight is the preflight store for the API of Main; nil in the
-// other roles.
-func (d *distributed) mainPreflight(cfg *config.Config) *cluster.PreflightStore {
-	if cfg.Runtime.Role != config.RoleMain {
-		return nil
-	}
-	return d.preflight
-}
-
 // openStores opens the catalog, live and desired settings stores, and
 // returns the commands.
 func (d *distributed) openStores(st objstore.Store, tenant string) (*cluster.Commands, error) {

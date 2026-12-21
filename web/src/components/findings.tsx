@@ -6,6 +6,7 @@ import { useState } from "preact/hooks";
 
 import { api, message } from "../lib/api";
 import { onMain } from "../lib/features";
+import { type MainField, useMainPublish } from "../pages/clusterPublish";
 import { inputValue, useAttempt, usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
 import { ErrorBanner, HeadAction, Loading } from "./ui";
@@ -95,9 +96,13 @@ export function Waiting(props: { err: string | null }): JSX.Element {
   return props.err ? <ErrorBanner text={props.err} /> : <Loading />;
 }
 
-/** SettingsForm edits the settings of a detector with PUT path. */
+/**
+ * SettingsForm edits the settings of a detector with PUT path. On Main it
+ * publishes field in the settings of the analyzers, with their preflight.
+ */
 export function SettingsForm(props: {
   path: string;
+  field: MainField;
   fields: readonly (readonly [label: string, key: string, kind?: "number"])[];
   values: Record<string, string | number>;
   reload: () => void;
@@ -111,37 +116,38 @@ export function SettingsForm(props: {
       props.fields.map(([, k, kind]) => [k, kind === "number" ? Number(vals[k]) : vals[k]]),
     );
     try {
-      await api(props.path, { method: "PUT", body });
-      setErr("");
+      if (pub.main) {
+        setErr((await pub.publish(body)) ?? "");
+      } else {
+        await api(props.path, { method: "PUT", body });
+        setErr("");
+      }
       props.reload();
     } catch (e) {
       setErr(message(e));
     }
   };
-  // On Main the settings are the ones of the analyzers: their config sets them.
-  const main = onMain();
+  const pub = useMainPublish(props.field);
   return (
-    <div class="inline pad">
-      {props.fields.map(([label, k]) => (
-        <label key={k} class="field">
-          {label}
-          <input
-            value={vals[k]}
-            readOnly={main}
-            onInput={(e) => {
-              setVals({ ...vals, [k]: inputValue(e) });
-            }}
-          />
-        </label>
-      ))}
-      {main ? (
-        <span class="hint">Set in the analyzer config</span>
-      ) : (
-        <button class="ghost small" onClick={() => void apply()}>
-          Apply
+    <div class="stack tight">
+      <div class="inline pad">
+        {props.fields.map(([label, k]) => (
+          <label key={k} class="field">
+            {label}
+            <input
+              value={vals[k]}
+              onInput={(e) => {
+                setVals({ ...vals, [k]: inputValue(e) });
+              }}
+            />
+          </label>
+        ))}
+        <button class="ghost small" disabled={pub.busy} onClick={() => void apply()}>
+          {pub.main ? "Publish to analyzers" : "Apply"}
         </button>
-      )}
-      {err && <span class="hint">{err}</span>}
+        {err && <span class="hint">{err}</span>}
+      </div>
+      {pub.view}
     </div>
   );
 }

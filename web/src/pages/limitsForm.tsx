@@ -4,11 +4,11 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { ofIngestor } from "../lib/features";
 import { api, message } from "../lib/api";
 import { hashQuery, inputValue } from "../lib/hooks";
 import { openSimulation } from "../lib/simDraft";
 import type { Limits } from "../lib/types";
+import { useMainPublish } from "./clusterPublish";
 
 interface Field {
   key: keyof Limits;
@@ -62,7 +62,7 @@ export function LimitsForm(): JSX.Element {
     }
   }, [loaded]);
   useEffect(() => {
-    api<Limits>(ofIngestor("/limits")).then(
+    api<Limits>("/limits").then(
       (l) => {
         setDraft(toDraft(l));
       },
@@ -71,11 +71,17 @@ export function LimitsForm(): JSX.Element {
       },
     );
   }, []);
+  const pub = useMainPublish("limits");
   if (!draft) {
     return <div class="card">{msg?.text ?? "Loading limits…"}</div>;
   }
   const save = async (): Promise<void> => {
     try {
+      if (pub.main) {
+        const err = await pub.publish(toLimits(draft));
+        setMsg(err ? { error: true, text: err } : null);
+        return;
+      }
       setDraft(toDraft(await api<Limits>("/limits", { method: "PUT", body: toLimits(draft) })));
       setMsg({ error: false, text: "Limits applied to new data." });
     } catch (e) {
@@ -106,9 +112,10 @@ export function LimitsForm(): JSX.Element {
         “limit”. Empty turns a limit off.
       </div>
       {msg && <div class={`banner mt-3 ${msg.error ? "error" : ""}`}>{msg.text}</div>}
+      {pub.view}
       <div class="inline mt-3">
-        <button class="primary" onClick={() => void save()}>
-          Apply
+        <button class="primary" disabled={pub.busy} onClick={() => void save()}>
+          {pub.main ? "Publish to analyzers" : "Apply"}
         </button>
         <button
           onClick={() => {

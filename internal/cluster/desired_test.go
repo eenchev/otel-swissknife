@@ -72,6 +72,50 @@ func TestDesiredStoreVersions(t *testing.T) {
 	}
 }
 
+// The settings of the analyzers have their own keys and scopes.
+func TestAnalyzerDesiredStore(t *testing.T) {
+	st := store(t)
+	ds, err := NewDesiredStore(st, "default", registry.RoleAnalyzer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewDesiredStore(st, "default", registry.RoleMain); err == nil {
+		t.Fatal("main has no desired settings")
+	}
+	lim := config.DesiredSettings{Limits: &config.Limits{MaxAttributes: 5}}
+	if _, err := ds.Write(t.Context(), "", 0, mode("async"), "a", nil, time.Now()); err == nil {
+		t.Fatal("the analyzers take no answer mode")
+	}
+	d, err := ds.Write(t.Context(), "", 0, lim, "a", nil, time.Now())
+	if err != nil || d.Scope != config.ScopeAnalyzerCluster {
+		t.Fatalf("write %+v %v", d, err)
+	}
+	if _, err := ds.Write(t.Context(), "an-1", 0, lim, "a", nil, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"desired/v1/default/analyzer-cluster.json", "desired/v1/default/analyzer/an-1.json"} {
+		if _, err := st.Head(t.Context(), k); err != nil {
+			t.Errorf("%s: %v", k, err)
+		}
+	}
+	ids, err := ds.Overrides(t.Context())
+	if err != nil || len(ids) != 1 || ids[0] != "an-1" {
+		t.Fatalf("overrides %v %v", ids, err)
+	}
+	ch, err := ds.Changes(t.Context(), 10, time.Now())
+	if err != nil || len(ch) != 2 || ch[1].Fields[0] != "limits" {
+		t.Fatalf("changes %+v %v", ch, err)
+	}
+	// The ingestor settings stay apart.
+	ing, err := NewDesiredStore(st, "default", registry.RoleIngestor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, _, err := ing.Read(t.Context(), ""); err != nil || c.Version != 0 {
+		t.Fatalf("ingestor settings %+v %v", c, err)
+	}
+}
+
 func TestApplier(t *testing.T) {
 	st := store(t)
 	ds, err := NewDesiredStore(st, "default", registry.RoleIngestor)
@@ -145,8 +189,14 @@ func TestConverge(t *testing.T) {
 		ing("bad", registry.HealthStale, &DesiredState{Cluster: 2, Rejected: &Rejection{Cluster: 3, Error: "boom"}}),
 		ing("gone", registry.HealthOffline, &DesiredState{Cluster: 3}),
 		ing("none", registry.HealthUp, nil),
-		{Entry: registry.Entry{Status: registry.Status{Instance: "an", Role: registry.RoleAnalyzer}}},
+		{
+			Entry:   registry.Entry{Status: registry.Status{Instance: "an", Role: registry.RoleAnalyzer}, Health: registry.HealthUp},
+			Details: &Details{Analyzer: &AnalyzerDetails{Desired: &DesiredState{Cluster: 3}}},
+		},
 	}}
+	if an := Converge(snap, registry.RoleAnalyzer, 3, nil); len(an) != 1 || an[0].State != ConvApplied {
+		t.Errorf("analyzers %+v", an)
+	}
 	got := map[string]Convergence{}
 	for _, c := range Converge(snap, registry.RoleIngestor, 3, map[string]uint64{"ok": 1}) {
 		got[c.Instance] = c
