@@ -40,6 +40,14 @@ A boot of an instance that has a newer boot has `older_boot: true`. Main removes
 
 Main reads the registry and the archive at most once each 10 seconds (or each `status_interval`, when it is shorter). Many API calls share one read. When a read fails, Main keeps the last view and adds the error to `errors`.
 
+## UI
+
+In the `main` role, the cog menu has the **Cluster** page:
+
+- The summary: the current boots of each role by health, the leased partitions and the pending events, and the read errors.
+- **Instances**: a table of the boots, one page of 50 at a time from the server, with filters for the role and the health, and "Current boots only". Click a row to open its detail: the identity, the state, the heartbeat, the self-metrics groups, and the details of the role. A stale or offline boot has a note that its state can be old.
+- **Partitions**: each partition with its lease (leased or free), its analyzer (the processing identity, with the epoch and the expiry), its pending events, and the backlog of each ingestor stream (the source identity).
+
 ## API
 
 These endpoints are only in the `main` role. The other roles answer 404.

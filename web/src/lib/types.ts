@@ -196,6 +196,8 @@ export interface CaptureInfo extends CaptureSpec {
 
 export interface Overview {
   mode: "primary" | "async";
+  // role is the runtime role of the process (docs/roles.md).
+  role?: string;
   inspection: { dropped: number };
   signals: SignalSummary[];
   destinations: DestStatus[];

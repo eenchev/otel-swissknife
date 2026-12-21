@@ -23,7 +23,7 @@ The roles communicate only through the shared storage ([shared storage](shared-s
 
 Each distributed process publishes its status to the shared storage, and Main shows the status of all processes ([cluster status](cluster.md)).
 
-> **Status:** in this version, Main has the cluster API and MCP tools. The cluster pages of the UI, the sync of the capture definitions and the consolidated captures in Main are not available yet.
+> **Status:** in this version, Main has the Cluster page, the cluster API and the MCP tools. The sync of the capture definitions and the consolidated captures in Main are not available yet.
 
 ## Shared storage
 

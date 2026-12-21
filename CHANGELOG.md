@@ -74,8 +74,12 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   (leases and backlog), and the MCP tools `get_cluster`,
   `list_instances`, `get_instance` and `list_partitions`. Main marks
   late heartbeats stale or offline. See [cluster status](docs/cluster.md).
-- The cluster pages of the Main UI and the sync of the capture
-  definitions come in the next versions.
+- **Cluster page** (Main UI, cog menu): the summary, the instances (server
+  pages, role and health filters, a detail with the role details and a
+  note when the state can be old) and the partitions (lease holder and
+  stream backlog).
+- The sync of the capture definitions and the consolidated captures in
+  Main come in the next versions.
 - Chart: the `role` value installs one role for each release. The
   `ingestor` and `analyzer` roles get the metrics port (9464) for the
   probes and the ServiceMonitor, and no UI port.

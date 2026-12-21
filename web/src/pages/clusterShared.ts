@@ -1,0 +1,43 @@
+// Helpers of the Cluster page.
+import type { Instance } from "../lib/clusterTypes";
+import { ago, fmtTime } from "../lib/format";
+
+export const PAGE_SIZE = 50;
+
+// healthState is the pill class of a health.
+export function healthState(h: string): string {
+  return h === "up" ? "ok" : h === "stale" ? "warn" : "disabled";
+}
+
+// stateNote tells that the state of a stale or offline boot can be old.
+export function stateNote(i: Instance): string | null {
+  if (i.health === "stale") {
+    return `No heartbeat for ${ago(i.updated)}: this state can be old.`;
+  }
+  if (i.health === "offline") {
+    return i.state === "stopped"
+      ? "The process stopped."
+      : `No heartbeat since ${fmtTime(i.updated)}.`;
+  }
+  return null;
+}
+
+// instancesQuery is the query of a page of instances.
+export function instancesQuery(
+  role: string,
+  health: string,
+  current: boolean,
+  offset: number,
+): string {
+  const q = new URLSearchParams({ offset: String(offset), limit: String(PAGE_SIZE) });
+  if (role) {
+    q.set("role", role);
+  }
+  if (health) {
+    q.set("health", health);
+  }
+  if (current) {
+    q.set("current", "true");
+  }
+  return "/cluster/instances?" + q.toString();
+}

@@ -64,20 +64,27 @@ describe("SignalChips", () => {
 
 describe("featuresOf", () => {
   it("turns on Arrow and OpAMP from the config", () => {
-    expect(featuresOf(null, null)).toEqual(ALL_ON);
+    expect(featuresOf(null, null)).toEqual({ ...ALL_ON, cluster: false });
     const ov = {
       receivers: [{ kind: "arrow", running: false, config: { listen: "" } }],
       destinations: [{ config: { type: "arrow" } }],
     } as unknown as Overview;
     const op = { enabled: false, agents: [] } as OpAMPAgents;
-    expect(featuresOf(ov, op)).toEqual({ arrow: true, opamp: false });
+    expect(featuresOf(ov, op)).toEqual({ arrow: true, opamp: false, cluster: false });
     expect(featuresOf({ ...ov, destinations: [] }, op).arrow).toBe(false);
+    expect(featuresOf({ ...ov, role: "main" }, op).cluster).toBe(true);
   });
 });
 
 describe("SettingsMenu", () => {
   it("lists the settings of all signals behind the cog and marks the page", () => {
-    render(<SettingsMenu page="settings" signal="logs" features={{ arrow: false, opamp: true }} />);
+    render(
+      <SettingsMenu
+        page="settings"
+        signal="logs"
+        features={{ arrow: false, opamp: true, cluster: false }}
+      />,
+    );
     const cog = screen.getByRole("button", { name: "Settings menu" });
     expect(cog.classList.contains("on")).toBe(true);
     fireEvent.click(cog);
@@ -92,7 +99,11 @@ describe("SettingsMenu", () => {
 
   it("hides Agents when OpAMP is off", () => {
     render(
-      <SettingsMenu page="overview" signal="traces" features={{ arrow: false, opamp: false }} />,
+      <SettingsMenu
+        page="overview"
+        signal="traces"
+        features={{ arrow: false, opamp: false, cluster: false }}
+      />,
     );
     const cog = screen.getByRole("button", { name: "Settings menu" });
     expect(cog.classList.contains("on")).toBe(false);
