@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -9,7 +10,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -23,57 +24,50 @@ import (
 
 // desiredState is the deployment config of an ingestor (its config
 // file) and the desired settings of Main that it applied on top.
+// Server.changing guards cluster and own.
 type desiredState struct {
-	mu      sync.Mutex
-	base    *config.Config
+	// base is nil until the first reload: Server.Config then applies.
+	base    atomic.Pointer[config.Config]
 	cluster config.DesiredSettings
 	own     config.DesiredSettings
 }
 
 // withDesired is cfg (a reloaded config file) with the applied desired
-// settings, or cfg alone when they do not fit it any more. The caller
-// holds s.desired.mu.
-func (s *Server) withDesired(cfg *config.Config) *config.Config {
-	s.desired.base = cfg
+// settings, or cfg alone and false when they do not fit it any more. The
+// caller holds s.changing.
+func (s *Server) withDesired(cfg *config.Config) (out *config.Config, fits bool) {
 	d := &s.desired
 	if d.cluster.Empty() && d.own.Empty() {
-		return cfg
+		return cfg, true
 	}
 	out, err := config.ApplyDesired(cfg, s.role(), d.cluster, d.own)
 	if err != nil {
 		slog.Warn("the desired settings do not fit the reloaded config; the config file applies", "err", err)
-		d.cluster, d.own = config.DesiredSettings{}, config.DesiredSettings{}
-		return cfg
+		return cfg, false
 	}
-	return out
+	return out, true
+}
+
+// deployment is the deployment config: the config file as the process
+// last loaded it.
+func (s *Server) deployment() *config.Config {
+	return cmp.Or(s.desired.base.Load(), s.Config)
 }
 
 // ApplyDesired applies the desired settings of Main on top of the
 // deployment config, all or nothing: on an error the previous settings
 // stay active (docs/cluster.md#settings-from-main).
 func (s *Server) ApplyDesired(clusterWide, own config.DesiredSettings) error {
-	d := &s.desired
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	base := d.base
-	if base == nil {
-		base = s.Config
-	}
-	cfg, err := config.ApplyDesired(base, s.role(), clusterWide, own)
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	cfg, err := config.ApplyDesired(s.deployment(), s.role(), clusterWide, own)
 	if err != nil {
 		return err
 	}
-	if _, err := transform.Compile(cfg.Processors); err != nil {
+	if err := s.applyOrRestore(cfg); err != nil {
 		return err
 	}
-	prev := s.liveConfig()
-	if err := s.applyRuntime(cfg); err != nil {
-		if rerr := s.applyRuntime(prev); rerr != nil {
-			slog.Error("desired settings: restoring the previous settings", "err", rerr)
-		}
-		return err
-	}
-	d.cluster, d.own = clusterWide, own
+	s.desired.cluster, s.desired.own = clusterWide, own
 	s.P.Stats.Event(stats.EventReload, "desired settings of Main applied")
 	return nil
 }
@@ -380,13 +374,7 @@ func (*Server) writeNoted(r *http.Request, set settingsSet, id string, b desired
 // ApplyDesired does, without applying them: for the preflight of Main.
 // It returns a fingerprint of the deployment config.
 func (s *Server) CheckDesired(clusterWide, own config.DesiredSettings) (string, error) {
-	d := &s.desired
-	d.mu.Lock()
-	base := d.base
-	d.mu.Unlock()
-	if base == nil {
-		base = s.Config
-	}
+	base := s.deployment()
 	fp := fingerprint(base)
 	cfg, err := config.ApplyDesired(base, s.role(), clusterWide, own)
 	if err != nil {

@@ -11,19 +11,13 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
-- **Captures on Main**: with two or more analyzers, Main could open the
-  wrong item, skip items in a page and drop the newest ones, because each
-  analyzer counts its items separately. Main now gives each item its own
-  `seq` (`stored_by.seq` is the one in the store). Imported bundles no
-  longer lose their items on Main, the item list is never empty for a
-  moment during a refresh, and a save of an analyzer during the read no
-  longer hides its items ([docs/cluster.md](docs/cluster.md)).
-- **Clear of a capture is final**: the items no longer come back after a
-  restart, or on Main at the next refresh. A capture that changed its
-  signal does not load the items of the old signal, and a capture that
-  you delete during a save stays deleted.
-- **Status of the backend**: an error text that is not UTF-8 no longer
-  changes the status of the backend (for example 503) to 500.
+- **Safer config changes**: edits, a reload and the settings of Main now
+  apply one at a time. A reload that fails part-way puts the previous
+  settings back, and a later save does not write over your edited file.
+  With autosave, edits at the same time no longer lose each other in the
+  file. **Save to config file** and autosave now also keep the settings
+  of the duplicate detector
+  ([docs/config-reload.md](docs/config-reload.md#reload-the-config)).
 - **Durable findings**: in the distributed setup, the findings of the
   analyzers (checks, PII, duplicates, clock skew, cardinality) are in
   `shared_storage`, one snapshot for each partition. A restart, a lease
@@ -59,17 +53,30 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   `/api/v1/cluster/analyzer-settings` and MCP tools; the desired settings
   view lists `instances` (was `ingestors`)
   ([docs/cluster.md](docs/cluster.md#settings-of-the-analyzers)).
+- **Captures on Main**: with two or more analyzers, Main could open the
+  wrong item, skip items in a page and drop the newest ones, because each
+  analyzer counts its items separately. Main now gives each item its own
+  `seq` (`stored_by.seq` is the one in the store). Imported bundles no
+  longer lose their items on Main, the item list is never empty for a
+  moment during a refresh, and a save of an analyzer during the read no
+  longer hides its items ([docs/cluster.md](docs/cluster.md)).
 - **Preflight of cluster settings**: before Main publishes cluster-wide
   settings, each running ingestor checks them on its own config and code,
   without applying them. Main publishes only when all of them say ok (or
   an editor publishes anyway, which the audit records). A failed check
   names the ingestors and why; new `shared_storage.preflight_timeout`
   (default 10s) ([docs/cluster.md](docs/cluster.md#preflight)).
+- **Status of the backend**: an error text that is not UTF-8 no longer
+  changes the status of the backend (for example 503) to 500.
 - **Edit the pipeline on Main**: on Main, the Transforms and Sampling
   pages and the answer mode work as in standalone. A change publishes a
   new version of the cluster-wide settings, which all ingestors apply
   (same editors, checks and audit as **Cluster** > **Settings**). Before,
   the answer mode changed only Main, which forwards nothing.
+- **Clear of a capture is final**: the items no longer come back after a
+  restart, or on Main at the next refresh. A capture that changed its
+  signal does not load the items of the old signal, and a capture that
+  you delete during a save stays deleted.
 - **Bad events on Main**: each analyzer publishes its last 10 bad
   (skipped) events with the event id, the source ingestor and the error,
   never the payload. The analyzer detail on the Cluster page lists them
