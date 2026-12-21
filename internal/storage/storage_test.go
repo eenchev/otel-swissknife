@@ -268,3 +268,44 @@ func checkStats(t *testing.T, st Store) {
 		t.Errorf("stats b %+v", b)
 	}
 }
+
+func TestServerSide(t *testing.T) {
+	for _, c := range []S3Config{{}, {SSE: SSES3}, {SSE: SSEKMS}, {SSE: SSEKMS, SSEKMSKeyID: "k"}} {
+		if _, err := c.ServerSide(); err != nil {
+			t.Errorf("%+v: %v", c, err)
+		}
+	}
+	for _, c := range []S3Config{{SSE: "x"}, {SSEKMSKeyID: "k"}, {SSE: SSES3, SSEKMSKeyID: "k"}} {
+		if _, err := c.ServerSide(); err == nil {
+			t.Errorf("%+v: no error", c)
+		}
+	}
+	if err := (&Config{Type: TypeS3, S3: &S3Config{Bucket: "b", SSE: "x"}}).Validate(""); err == nil {
+		t.Error("bad sse accepted")
+	}
+}
+
+func TestCipher(t *testing.T) {
+	if c, err := NewCipher("x", "", nil, false); c != nil || err != nil {
+		t.Errorf("no key: %v %v", c, err)
+	}
+	k := "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+	c, err := NewCipher("x", k, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enc, _ := c.Seal([]byte("abc"))
+	if len(enc) != 3+c.Overhead() {
+		t.Errorf("overhead %d, sealed %d", c.Overhead(), len(enc))
+	}
+	if p, err := c.Open(enc); err != nil || string(p) != "abc" {
+		t.Errorf("open %q %v", p, err)
+	}
+	if _, err := NewCipher("shared_storage", "bad", nil, false); err == nil ||
+		!strings.Contains(err.Error(), "shared_storage.encryption_key") {
+		t.Errorf("bad key: %v", err)
+	}
+	if r, _ := NewCipher("x", "", []string{k}, false); r.Overhead() != 0 {
+		t.Error("read-only cipher has overhead")
+	}
+}

@@ -6,8 +6,11 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
@@ -69,11 +72,21 @@ type shared struct {
 
 func newShared(t *testing.T) *shared {
 	t.Helper()
-	f, err := objstore.NewFile(t.TempDir())
+	return newSharedWith(t, t.TempDir(), nil)
+}
+
+// newSharedWith uses the folder dir; c encrypts the objects (nil: none).
+func newSharedWith(t *testing.T, dir string, c *storage.Cipher) *shared {
+	t.Helper()
+	f, err := objstore.NewFile(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := &objstoretest.Faulty{Store: f}
+	var inner objstore.Store = f
+	if c != nil {
+		inner = objstore.Seal(f, c)
+	}
+	st := &objstoretest.Faulty{Store: inner}
 	ar, err := archive.Open(t.Context(), st, storage.DefaultTenant, 4)
 	if err != nil {
 		t.Fatal(err)
@@ -522,6 +535,40 @@ func TestIngestKafkaSource(t *testing.T) {
 	}
 	second := ingest.KafkaID(ev.Kafka.Cluster, sourceTopic, 0, 1)
 	wk.find(t, "second", func(e *ingest.Event) bool { return e.ID == second })
+}
+
+// With shared_storage.encryption_key, no telemetry is in the clear in
+// the storage, and a reader with the key reads it.
+func TestIngestEncrypted(t *testing.T) {
+	c, err := storage.NewCipher("shared_storage", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=", nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	sh := newSharedWith(t, dir, c)
+	in := startIngestor(t, sh)
+	wk := startReader(t, sh)
+	want := sampleTraces()
+	if _, err := exportTraces(t, in.addr[receiver.GRPC], want); err != nil {
+		t.Fatal(err)
+	}
+	ev := wk.event(t, ingest.ProtocolOTLP, ingest.EncodingProtobuf)
+	checkCanonical(t, ev, want)
+	wk.checkCaptured(t, ev)
+	pb, _ := proto.Marshal(want)
+	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(path)
+		if err == nil && (bytes.Contains(b, pb[len(pb)/2:]) || bytes.Contains(b, []byte("ing-a"))) {
+			t.Errorf("%s has plaintext", path)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 // failures are the events of all protocols that did not cross the

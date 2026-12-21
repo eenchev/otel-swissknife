@@ -68,6 +68,12 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   [load balancing](docs/roles.md#load-balancing) and the Collector config
   in `examples/distributed/collector-loadbalancing.yaml`.
 - The overview API (`GET /api/v1/stats/overview`) has the `role`.
+- Encryption by config: `shared_storage.encryption_key` (and
+  `previous_encryption_keys`, `encryption_allow_plaintext`) encrypts each
+  object of the shared storage with AES-256-GCM before upload, as the
+  capture store does. `s3.sse` (`AES256` or `aws:kms`) and
+  `s3.sse_kms_key_id` turn on S3 server-side encryption, for the shared
+  storage and the capture store.
 
 ### Upgrade
 

@@ -3,12 +3,15 @@ package storage
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
+	"github.com/minio/minio-go/v7/pkg/encrypt"
 )
 
 // S3Config is an S3-compatible bucket (AWS S3, MinIO, Ceph, R2, GCS
@@ -29,6 +32,38 @@ type S3Config struct {
 	// PathStyle puts the bucket in the path, not in the host name (most
 	// self-hosted servers need it).
 	PathStyle bool `yaml:"path_style,omitempty" json:"path_style,omitempty"`
+	// SSE asks the server to encrypt each object: AES256 (SSE-S3) or
+	// aws:kms (SSE-KMS, with SSEKMSKeyID or the default key of the
+	// bucket). Empty: the default encryption of the bucket.
+	SSE string `yaml:"sse,omitempty" json:"sse,omitempty"`
+	// SSEKMSKeyID is the KMS key of SSE aws:kms.
+	SSEKMSKeyID string `yaml:"sse_kms_key_id,omitempty" json:"sse_kms_key_id,omitempty"`
+}
+
+// SSE types of S3Config.SSE.
+const (
+	SSES3  = "AES256"
+	SSEKMS = "aws:kms"
+)
+
+// ServerSide is the server-side encryption of the puts; nil for the
+// default of the bucket.
+func (c S3Config) ServerSide() (encrypt.ServerSide, error) {
+	switch c.SSE {
+	case "":
+		if c.SSEKMSKeyID != "" {
+			return nil, errors.New("s3.sse_kms_key_id needs s3.sse: aws:kms")
+		}
+		return nil, nil //nolint:nilnil // the bucket default
+	case SSES3:
+		if c.SSEKMSKeyID != "" {
+			return nil, errors.New("s3.sse_kms_key_id needs s3.sse: aws:kms")
+		}
+		return encrypt.NewSSE(), nil
+	case SSEKMS:
+		return encrypt.NewSSEKMS(c.SSEKMSKeyID, nil)
+	}
+	return nil, fmt.Errorf("s3.sse must be AES256 or aws:kms, got %q", c.SSE)
 }
 
 // s3Blobs keeps the blobs as objects <prefix><sub><key> in a bucket:
@@ -37,6 +72,7 @@ type s3Blobs struct {
 	c      *minio.Client
 	bucket string
 	prefix string
+	sse    encrypt.ServerSide
 }
 
 // s3Timeout bounds one bucket call.
@@ -54,11 +90,15 @@ func OpenS3(cfg S3Config, w Identity) (*Segments, error) {
 
 // newS3Blobs keeps the blobs under <prefix><sub> in the bucket.
 func newS3Blobs(cfg S3Config, sub string) (*s3Blobs, error) {
+	sse, err := cfg.ServerSide()
+	if err != nil {
+		return nil, err
+	}
 	c, err := S3Client(cfg)
 	if err != nil {
 		return nil, err
 	}
-	return &s3Blobs{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + sub}, nil
+	return &s3Blobs{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + sub, sse: sse}, nil
 }
 
 // S3Client connects to the S3-compatible server of cfg. It does not make
@@ -88,7 +128,7 @@ func (s *s3Blobs) put(key string, data []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), s3Timeout)
 	defer cancel()
 	_, err := s.c.PutObject(ctx, s.bucket, s.prefix+key, bytes.NewReader(data), int64(len(data)),
-		minio.PutObjectOptions{ContentType: "application/octet-stream"})
+		minio.PutObjectOptions{ContentType: "application/octet-stream", ServerSideEncryption: s.sse})
 	return err
 }
 

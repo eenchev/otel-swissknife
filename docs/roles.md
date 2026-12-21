@@ -41,6 +41,24 @@ shared_storage:
     secret_key: ${S3_SECRET_KEY}
 ```
 
+To encrypt the shared storage, set one or both:
+
+```yaml
+runtime:
+  role: analyzer
+shared_storage:
+  type: s3
+  encryption_key: ${S3_DATA_KEY}  # AES-256-GCM before upload; base64, 32 bytes; the same in all roles
+  # previous_encryption_keys: []  # decrypt only, for a key rotation
+  # encryption_allow_plaintext: false
+  s3:
+    bucket: otel-swissknife
+    sse: aws:kms                  # server-side: AES256 or aws:kms
+    sse_kms_key_id: alias/osk
+```
+
+`encryption_key` encrypts every object (segments, manifests, payloads, leases, checkpoints, status snapshots) with the same format and key rules as the [capture store](storage.md#encryption). All roles of a setup need the same key. Put a new key in `encryption_key` and the old key in `previous_encryption_keys` to rotate: old objects stay readable. `sse` uses the encryption of the S3 server. The UI, the API and the logs show the keys as `<redacted>`.
+
 Use `type: file` with `dir` only for tests and development: all processes must see the same folder. SQLite is never shared storage. Give each role its own S3 credentials with the least privilege (see [shared storage](shared-storage.md#security)).
 
 ## Settings that each role accepts

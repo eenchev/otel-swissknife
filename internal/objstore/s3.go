@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/minio/minio-go/v7"
+	"github.com/minio/minio-go/v7/pkg/encrypt"
 
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -21,6 +22,9 @@ type S3 struct {
 	c      *minio.Client
 	bucket string
 	prefix string
+	// sse is the server-side encryption of the puts; nil: the bucket
+	// default.
+	sse encrypt.ServerSide
 }
 
 // s3Timeout bounds one bucket call without a body. A call with a body
@@ -36,11 +40,15 @@ func bodyTimeout(size int64) time.Duration {
 // NewS3 connects to the bucket of cfg; sub (for example "shared/") goes
 // after cfg.Prefix. It does not make the bucket.
 func NewS3(cfg storage.S3Config, sub string) (*S3, error) {
+	sse, err := cfg.ServerSide()
+	if err != nil {
+		return nil, err
+	}
 	c, err := storage.S3Client(cfg)
 	if err != nil {
 		return nil, err
 	}
-	return &S3{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + sub}, nil
+	return &S3{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + sub, sse: sse}, nil
 }
 
 func s3Err(err error) error {
@@ -113,6 +121,7 @@ func (s *S3) put(ctx context.Context, key string, data []byte, opts minio.PutObj
 	ctx, cancel := context.WithTimeout(ctx, bodyTimeout(int64(len(data))))
 	defer cancel()
 	opts.ContentType = "application/octet-stream"
+	opts.ServerSideEncryption = s.sse
 	// The server checks the MD5 of the body: a damaged upload fails.
 	opts.SendContentMd5 = true
 	info, err := s.c.PutObject(ctx, s.bucket, s.prefix+key, bytes.NewReader(data), int64(len(data)), opts)
