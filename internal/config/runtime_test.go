@@ -62,6 +62,20 @@ func TestRoles(t *testing.T) {
 			"bad partitions", "runtime: {role: analyzer}\nshared_storage: {type: file, dir: d, partitions: 2000}\n",
 			"partitions",
 		},
+		{
+			"main with sqlite", "runtime: {role: main}\n" + shared + "storage: {type: sqlite, data_dir: d}\n",
+			"keeps its captures in shared_storage",
+		},
+		{
+			"analyzer with s3 store", "runtime: {role: analyzer}\n" + shared + "storage: {s3: {bucket: b}}\n",
+			"keeps its captures in shared_storage",
+		},
+		{
+			"ingestor with file type", "runtime: {role: ingestor}\n" + shared + "storage: {type: file}\n",
+			"keeps its captures in shared_storage",
+		},
+		{"analyzer retention", "runtime: {role: analyzer}\n" + shared +
+			"storage: {data_dir: d, raw: {max_age: 1h}, stats: {enabled: false}}\n", ""},
 		{"bad listen", "telemetry: {metrics: {prometheus: {listen: nope}}}\n", "host:port"},
 	}
 	for _, tc := range cases {

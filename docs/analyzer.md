@@ -24,6 +24,8 @@ runtime:
 shared_storage:
   type: file
   dir: /tmp/osk-shared
+storage:
+  raw: { max_age: 24h }     # retention of the captured items
 analyzer:
   lease_ttl: 30s            # a lease without renewal expires after this
   poll_interval: 1s         # time between two reads of the archive
@@ -49,7 +51,7 @@ The retention never removes a segment after the checkpoint, also when it is old:
 
 The delivery is at least once. The analyzer moves a checkpoint only after the results of all events before it are saved. After a crash or a lease takeover, the next holder of the partition processes the events after the checkpoint again, and both holders can save the items of such an event, each in its own partition. Each captured item has the `event_id` of its ingress event. When Main (or any reader) loads a capture, it keeps the items of each event from one partition only (the lowest partition key), thus such duplicates do not show. The capture counters (matched, stored) can still count such an event two times. In one process, the dedup window drops the events that it saw before, by their event id.
 
-The captures come from Main ([capture definitions](cluster.md#capture-definitions)). Save them to a durable store (S3, shared with Main) and set `persist: true` on the captures. Without a durable store, the results stay in memory, and a restart loses them, although the checkpoints moved.
+The captures come from Main ([capture definitions](cluster.md#capture-definitions)). The analyzer saves all of them, also without `persist: true`, in `shared_storage` ([capture store](roles.md#capture-store)) before it moves a checkpoint. A failed save moves no checkpoint. The findings (checks, PII, clock skew, duplicates, cardinality) stay in memory: a restart loses the findings of events before the checkpoint.
 
 ## Many analyzers
 
@@ -82,4 +84,4 @@ The `analyzer` [self-metrics group](self-metrics.md) has these metrics, and the 
 
 ## Limits
 
-- A capture without `persist: true` keeps its items only in the memory of the analyzer.
+- The findings are not durable: they come again only from new events.
