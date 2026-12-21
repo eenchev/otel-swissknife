@@ -12,6 +12,8 @@ import { api, message } from "../lib/api";
 import { fromCapture, takeComposerLoad } from "../lib/compose";
 import { otlpCheck } from "../lib/otlpCheck";
 import { usePoll } from "../lib/hooks";
+import type { Instance, InstancePage } from "../lib/clusterTypes";
+import { onMain } from "../lib/features";
 import type { CaptureInfo, ComposeLoad, DestStatus, SendResult, Signal } from "../lib/types";
 import type { SendOptions } from "./sendOptions";
 import { SendOptionsCard, defaultOptions, sendBody, targetText } from "./sendOptions";
@@ -24,9 +26,34 @@ import { Select } from "../components/select";
 
 type Drafts = Record<string, { signal: Signal; otlp: string }>;
 
+// useDests are the destinations to send to. On Main they are the ones of
+// the running ingestors: Main writes a command, an ingestor sends.
 function useDests(live: boolean): DestStatus[] {
-  const [d] = usePoll(() => api<{ destinations: DestStatus[] }>("/destinations"), [], 5000, live);
+  const [d] = usePoll(
+    () =>
+      onMain()
+        ? api<InstancePage>("/cluster/instances?role=ingestor&current=true&limit=500").then(
+            (p) => ({ destinations: ingestorDests(p.instances ?? []) }),
+          )
+        : api<{ destinations: DestStatus[] }>("/destinations"),
+    [],
+    5000,
+    live,
+  );
   return d?.destinations ?? [];
+}
+
+/** ingestorDests are the destination names of the running ingestors, once each. */
+export function ingestorDests(list: Instance[]): DestStatus[] {
+  const names = new Set<string>();
+  for (const i of list) {
+    if (i.health === "up") {
+      for (const x of i.details?.ingestor?.destinations ?? []) {
+        names.add(x.name);
+      }
+    }
+  }
+  return [...names].sort().map((name) => ({ config: { name } }) as unknown as DestStatus);
 }
 
 function loadDrafts(): Drafts {

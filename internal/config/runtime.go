@@ -65,6 +65,11 @@ type SharedStorage struct {
 	// StatusInterval is the time between two status snapshots of the
 	// process (the heartbeat that Main reads). Default 10s.
 	StatusInterval Duration `yaml:"status_interval,omitempty" json:"status_interval,omitempty"`
+	// CommandPoll is how often an ingestor reads the commands of Main
+	// (the Send page of Main, docs/cluster.md). Default 1s.
+	CommandPoll Duration `yaml:"command_poll,omitempty" json:"command_poll,omitempty"`
+	// DisableCommands stops an ingestor from running the commands of Main.
+	DisableCommands bool `yaml:"disable_commands,omitempty" json:"disable_commands,omitempty"`
 }
 
 // Cipher is the client-side encryption of the shared storage; nil when
@@ -311,6 +316,7 @@ func (s *SharedStorage) validate() error {
 		return errors.New("shared_storage.type must be s3 or file")
 	}
 	orDefault(&s.StatusInterval, Duration(10*time.Second))
+	orDefault(&s.CommandPoll, Duration(time.Second))
 	if s.Partitions < 0 || s.Partitions > 1024 {
 		return errors.New("shared_storage.partitions must be from 1 to 1024 (0: default 8)")
 	}

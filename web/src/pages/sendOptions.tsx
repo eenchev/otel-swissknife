@@ -1,4 +1,5 @@
 // Where a composed request goes and how it is changed before sending.
+import { onMain } from "../lib/features";
 import type { ComponentChildren, JSX } from "preact";
 
 import { Help } from "../components/popover";
@@ -13,6 +14,9 @@ import { Select } from "../components/select";
 // protocol or endpoint to show.
 export function targetLabel(d: DestStatus): string {
   const c = d.config;
+  if (onMain()) {
+    return `${c.name} (on an ingestor)`;
+  }
   return c.type === "blackhole"
     ? `${c.name} (black hole)`
     : `${c.name} (${c.protocol} ${c.endpoint})`;

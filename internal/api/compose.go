@@ -26,6 +26,9 @@ func (s *Server) composeRoutes(h route) {
 func templates(*http.Request) (map[model.Signal][]string, error) { return compose.TemplateKinds, nil }
 
 func (s *Server) composeResults(*http.Request) (resultsAnswer, error) {
+	if s.Remote != nil {
+		return resultsAnswer{Results: s.Remote.Results()}, nil
+	}
 	return resultsAnswer{Results: s.Composer.Results()}, nil
 }
 
@@ -104,7 +107,11 @@ func (s *Server) send(r *http.Request) (*compose.Result, error) {
 	if err := dec.Decode(&req); err != nil {
 		return nil, badRequest(fmt.Errorf("bad JSON body: %w", err))
 	}
-	res, err := s.Composer.Send(r.Context(), req)
+	send := s.Composer.Send
+	if s.Remote != nil {
+		send = s.Remote.Send
+	}
+	res, err := send(r.Context(), req)
 	if err != nil {
 		return nil, badRequest(err)
 	}

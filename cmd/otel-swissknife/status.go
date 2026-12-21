@@ -32,6 +32,7 @@ func (a *app) startView(cfg *config.Config, id storage.Identity) error {
 		return err
 	}
 	a.dist.view = cluster.NewView(reg, a.dist.archive, min(cfg.SharedStorage.StatusInterval.D(), 10*time.Second))
+	a.dist.remote.View = a.dist.view
 	ctx, cancel := context.WithTimeout(context.Background(), openTimeout)
 	defer cancel()
 	return a.adoptCatalog(ctx)

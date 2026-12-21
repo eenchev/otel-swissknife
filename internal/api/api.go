@@ -64,6 +64,9 @@ type Server struct {
 	// Cluster is Main's view of the distributed setup; nil in the other
 	// roles.
 	Cluster *cluster.View
+	// Remote sends the Composer requests of Main through an ingestor; nil
+	// in the other roles.
+	Remote *cluster.Remote
 	// SelfMetrics are the self-metric groups that are on; nil has the defaults.
 	SelfMetrics *selftel.Groups
 	// Telemetry has the log level and the own OTLP export settings that

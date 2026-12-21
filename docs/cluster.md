@@ -107,6 +107,17 @@ Each analyzer saves the items of the captures with `persist: true` in its own pa
 
 In a distributed role, the stats history of each process (S3 or file) is at `stats/<instance_id>/`, so that the processes can share one capture store.
 
+## Send from Main
+
+Main has no destinations and does not call the other processes. On Main, **Send a sample** (`POST /api/v1/compose/send`, the MCP send tool) goes through an ingestor:
+
+1. Main selects a running ingestor that has the destination of the request (any running ingestor for the proxy route).
+2. Main writes a command to `cmd/v1/<tenant>/<ingestor_id>/<id>.json`. Only Main writes commands.
+3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s). It sends each command one time, with its own config destinations, and writes the result to `res/v1/<tenant>/<ingestor_id>/<id>.json`.
+4. Main reads the result, removes the command and shows the result. The target is `<destination> via ingestor <ingestor_id>`.
+
+An ingestor does not run a command that is older than 1 minute, and Main stops to wait after 1 minute. The ingestor removes its old results. The request can use only the destinations of the ingestor config: as in the standalone role, there are no other endpoints. Set `shared_storage.disable_commands: true` on an ingestor that must not send for Main. The Target list of Main shows the destinations of the running ingestors.
+
 ## UI refresh
 
 The views of Main refresh at most each 5 seconds when they are live, and the Cluster page each 10 seconds (the default `status_interval`). The data of Main comes from the shared storage, which the other processes write each few seconds: a faster refresh shows nothing new. A standalone process refreshes each view at its own rate (1 to 5 seconds).

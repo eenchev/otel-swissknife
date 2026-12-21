@@ -78,6 +78,12 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   pages, role and health filters, a detail with the role details and a
   note when the state can be old) and the partitions (lease holder and
   stream backlog).
+- **Send a sample from Main**: Main writes a command to the shared
+  storage, a running ingestor with the destination sends the request
+  with its own config destinations and writes the result back
+  (`shared_storage.command_poll`, `shared_storage.disable_commands`).
+  The Target list of Main shows the destinations of the ingestors. See
+  [Send from Main](docs/cluster.md#send-from-main).
 - **Main Overview**: in the `main` role, Overview shows the distributed
   setup: the processes by role and health, the partitions, the pending
   events, the ingestors (events/s, failures, pending bytes, failing
