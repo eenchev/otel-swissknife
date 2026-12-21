@@ -39,7 +39,6 @@ export function configure(f: Features): View[] {
     { key: "collector", label: "Test a Collector" },
     { key: "pipeline", label: "Pipeline" },
     ...(f.opamp ? [{ key: "agents", label: "Agents" }] : []),
-    ...(f.cluster ? [{ key: "cluster", label: "Cluster" }] : []),
     { key: "settings", label: "Settings" },
   ];
 }
@@ -141,9 +140,18 @@ export function Sidebar(props: {
   );
 }
 
-/** SignalChips are the top tabs: Overview, then the signals. The view stays when the next signal has it. */
-export function SignalChips(props: { page: string; signal: Signal; tab: string }): JSX.Element {
+/**
+ * SignalChips are the top tabs: Overview, Cluster (Main of a distributed
+ * setup only), then the signals. The view stays when the next signal has it.
+ */
+export function SignalChips(props: {
+  page: string;
+  signal: Signal;
+  tab: string;
+  cluster?: boolean;
+}): JSX.Element {
   const overview = props.page === "overview";
+  const cluster = props.page === "cluster";
   return (
     <nav class="signal-chips" aria-label="Signal">
       <a
@@ -153,6 +161,15 @@ export function SignalChips(props: { page: string; signal: Signal; tab: string }
       >
         Overview
       </a>
+      {props.cluster && (
+        <a
+          href="#/cluster"
+          class={cluster ? "chip-link on" : "chip-link"}
+          aria-current={cluster ? "page" : undefined}
+        >
+          Cluster
+        </a>
+      )}
       {SIGNALS.map((s) => {
         const tab = viewsOf(s).some((v) => v.key === props.tab) ? props.tab : "captures";
         const on = props.page === s;
@@ -173,6 +190,7 @@ export function SignalChips(props: { page: string; signal: Signal; tab: string }
 
 const TITLES: Record<string, string> = {
   overview: "Overview",
+  cluster: "Cluster",
   trace: "Trace",
   ...Object.fromEntries(configure(ALL_ON).map((v) => [v.key, v.label])),
 };

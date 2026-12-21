@@ -235,7 +235,7 @@ export function App(): JSX.Element {
           <img src="/logo.svg" alt="" width="24" height="24" />
           OTEL SwissKnife
         </a>
-        <SignalChips page={page} signal={signal} tab={tab} />
+        <SignalChips page={page} signal={signal} tab={tab} cluster={features.cluster} />
         <div class="top-controls">
           <UnsavedPill live={live} />
           <LiveSwitch

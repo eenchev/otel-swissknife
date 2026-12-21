@@ -47,6 +47,8 @@ var MetricGroups = []MetricGroup{
 		"waits, archive segments, retries, backpressure and source offset commits."},
 	{"analyzer", true, false, "Analyzer role: handled, duplicate and bad events, processed, compacted and " +
 		"expired segments, leases, lost leases, failed steps and processing lag."},
+	{"cluster", true, false, "Main role: the processes by role and health, the heartbeat age, the archive " +
+		"backlog (partitions, leases, pending events and bytes, oldest pending event) and the capture catalog sync."},
 	{"opamp", true, false, "OpAMP agents and messages."},
 }
 

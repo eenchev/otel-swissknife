@@ -20,7 +20,7 @@ import (
 )
 
 // mainAPI is the API of a Main process with the cluster view of sh.
-func mainAPI(t *testing.T, sh *shared) *httptest.Server {
+func mainAPI(t *testing.T, sh *shared, mut ...func(*api.Server)) *httptest.Server {
 	t.Helper()
 	fwd, err := forwarder.NewManager("primary", nil)
 	if err != nil {
@@ -34,6 +34,9 @@ func mainAPI(t *testing.T, sh *shared) *httptest.Server {
 	}
 	cfg := config.DefaultFor(config.RoleMain)
 	srv := &api.Server{P: p, Config: cfg, Registry: &semconv.Store{}, Cluster: cluster.NewView(reg, sh.ar, time.Millisecond)}
+	for _, m := range mut {
+		m(srv)
+	}
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	return ts

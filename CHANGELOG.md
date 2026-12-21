@@ -74,10 +74,16 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   (leases and backlog), and the MCP tools `get_cluster`,
   `list_instances`, `get_instance` and `list_partitions`. Main marks
   late heartbeats stale or offline. See [cluster status](docs/cluster.md).
-- **Cluster page** (Main UI, cog menu): the summary, the instances (server
+- **Cluster page** (Main UI, a top tab after Overview): the summary, the instances (server
   pages, role and health filters, a detail with the role details and a
   note when the state can be old) and the partitions (lease holder and
   stream backlog).
+- **Cluster metrics**: new `cluster` self-metrics group (Main role): the
+  processes by role and health, the heartbeat age, the archive backlog
+  (partitions, leases, pending events and bytes, oldest pending event),
+  the analyzers behind the capture catalog and the read errors, with a
+  row in the `main` dashboard. The state on the Cluster page does not
+  depend on the self-metric groups. See [cluster status](docs/cluster.md#metrics).
 - **Capture definitions from Main**: Main writes its captures to the
   shared catalog (`defs/v1/<tenant>/captures.json`); each analyzer
   applies a new revision as one step (create, change, delete) and shows

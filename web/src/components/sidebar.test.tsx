@@ -59,6 +59,15 @@ describe("SignalChips", () => {
     expect(links[0]?.textContent).toBe("Overview");
     expect(links[0]?.getAttribute("aria-current")).toBe("page");
     expect(screen.getByText("Logs").getAttribute("aria-current")).toBeNull();
+    expect(screen.queryByText("Cluster")).toBeNull();
+  });
+
+  it("puts Cluster after Overview on Main", () => {
+    render(<SignalChips page="cluster" signal="logs" tab="" cluster />);
+    const links = screen.getAllByRole("link");
+    expect(links[1]?.textContent).toBe("Cluster");
+    expect(links[1]?.getAttribute("aria-current")).toBe("page");
+    expect(pageTitle("cluster", "")).toBe("Cluster");
   });
 });
 

@@ -1,0 +1,114 @@
+package e2e
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/analyzer"
+	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/cluster"
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/ingest"
+	"github.com/eenchev/otel-swissknife/internal/receiver"
+	"github.com/eenchev/otel-swissknife/internal/registry"
+	"github.com/eenchev/otel-swissknife/internal/selftel"
+)
+
+// allOff switches off every self-metric group that can be switched off.
+func allOff() config.SelfMetrics {
+	c := config.SelfMetrics{Groups: map[string]bool{}}
+	for _, g := range config.MetricGroups {
+		if !g.Always {
+			c.Groups[g.Name] = false
+		}
+	}
+	return c
+}
+
+// failFirst refuses the first event: the analyzer counts it as bad.
+type failFirst struct{ n atomic.Int32 }
+
+func (h *failFirst) Handle(_ *ingest.Event, _ *sync.WaitGroup) error {
+	if h.n.Add(1) == 1 {
+		return errors.New("bad event")
+	}
+	return nil
+}
+
+func (*failFirst) Sync() error { return nil }
+
+// The operational state that Main shows (health, backlog, bad events,
+// lag) does not come from the self-metrics: with all optional groups off
+// in every process, Main still shows it, and /metrics has none of it.
+func TestClusterStateWithoutSelfMetrics(t *testing.T) {
+	sh := newShared(t)
+	off := selftel.NewGroups(allOff())
+	var srv *api.Server
+	ts := mainAPI(t, sh, func(s *api.Server) { s.SelfMetrics, srv = off, s })
+	in := startIngestor(t, sh)
+	for range 2 {
+		if _, err := exportTraces(t, in.addr[receiver.GRPC], sampleTraces()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sum struct {
+		PendingEvents int `json:"pending_events"`
+	}
+	eventually(t, "the backlog of 2 events", func() bool {
+		return getStatus(t, ts.URL+"/api/v1/cluster", &sum) == http.StatusOK && sum.PendingEvents == 2
+	})
+
+	an := analyzer.New(sh.ar, archive.Instance{ID: "ana-a", Boot: "boot-1"}, &failFirst{},
+		analyzer.Config{Poll: 10 * time.Millisecond, CommitEvery: 10 * time.Millisecond})
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { an.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	eventually(t, "1 bad and 1 handled event", func() bool {
+		return an.Stats.Failed.Load() == 1 && an.Stats.Events.Load() == 1
+	})
+	publishAnalyzer(t, sh, an)
+
+	var page struct {
+		Instances []cluster.Instance `json:"instances"`
+	}
+	eventually(t, "the analyzer in the registry", func() bool {
+		return getStatus(t, ts.URL+"/api/v1/cluster/instances?role=analyzer", &page) == http.StatusOK &&
+			len(page.Instances) == 1
+	})
+	got := page.Instances[0]
+	if got.Health != registry.HealthUp || got.Details == nil || got.Details.Analyzer == nil ||
+		got.Details.Analyzer.Bad != 1 || got.Details.Analyzer.Events != 1 || len(got.Details.Analyzer.Leases) == 0 {
+		t.Errorf("analyzer %+v", got)
+	}
+	for _, f := range srv.SelfMetricFamilies() {
+		if strings.HasPrefix(f.Name, "otel_swissknife_analyzer_") || strings.HasPrefix(f.Name, "otel_swissknife_cluster_") {
+			t.Errorf("family %s with its group off", f.Name)
+		}
+	}
+}
+
+// publishAnalyzer publishes the status of an as the analyzer role does.
+func publishAnalyzer(t *testing.T, sh *shared, an *analyzer.Analyzer) {
+	t.Helper()
+	b, err := json.Marshal(cluster.Details{Analyzer: cluster.AnalyzerOf(an)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, err := registry.NewPublisher(sh.st, registry.Status{
+		Tenant: "default", Instance: "ana-a", Role: config.RoleAnalyzer, Boot: "boot-1", Started: time.Now(),
+		Live: true, Ready: true, State: registry.StateReady, Details: b, SelfMetrics: allOff().Resolved(),
+	}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pub.Close(context.Background()) })
+}

@@ -43,7 +43,7 @@ Main reads the registry and the archive at most once each 10 seconds (or each `s
 
 ## UI
 
-In the `main` role, the cog menu has the **Cluster** page:
+In the `main` role, the top bar has the **Cluster** tab, after **Overview**:
 
 - The summary: the current boots of each role by health, the leased partitions and the pending events, and the read errors.
 - **Instances**: a table of the boots, one page of 50 at a time from the server, with filters for the role and the health, and "Current boots only". Click a row to open its detail: the identity, the state, the heartbeat, the self-metrics groups, and the details of the role. A stale or offline boot has a note that its state can be old.
@@ -63,6 +63,26 @@ These endpoints are only in the `main` role. The other roles answer 404.
 The backlog of one stream reads at most 100 pending segments. `more: true` tells that the stream has more.
 
 The MCP tools `get_cluster`, `list_instances`, `get_instance` and `list_partitions` (group `cluster`) call these endpoints ([MCP](mcp.md)).
+
+## Metrics
+
+The `cluster` self-metrics group (on by default, `main` role only) exports the view of Main as gauges. The labels have fixed values only (`role`, `health`). They have no instance ids.
+
+| Metric | Value |
+|---|---|
+| `otel_swissknife_cluster_instances{role,health}` | Current boots by role and health. Each series is there, also at 0. |
+| `otel_swissknife_cluster_heartbeat_age_seconds{role}` | Age of the oldest heartbeat of the running boots (up or stale). |
+| `otel_swissknife_cluster_partitions` | Partitions of the archive. |
+| `otel_swissknife_cluster_leased_partitions` | Partitions with a valid lease. |
+| `otel_swissknife_cluster_pending_events` | Events that no analyzer checkpointed yet. |
+| `otel_swissknife_cluster_pending_bytes` | Bytes of the pending segments. |
+| `otel_swissknife_cluster_oldest_pending_seconds` | Age of the oldest pending event (0 without backlog). |
+| `otel_swissknife_cluster_analyzers_behind_catalog` | Running analyzers that did not apply the last capture catalog yet. |
+| `otel_swissknife_cluster_read_errors` | Errors of the last read of the registry and the archive. |
+
+A scrape uses the same cached view as the API: it does not read the shared storage more than once each view interval. The `main` dashboard has the `cluster` row ([dashboards](dashboards.md)). The per-process metrics stay in the groups of each role (`ingest`, `analyzer`).
+
+The state that Main shows does not come from the self-metrics. The status snapshots, the health and the backlog are always there. If you turn off self-metric groups (for example the histograms or the `analyzer` group), the Cluster page and the API still show the backlog, the bad events, the errors and the health of each process.
 
 ## Capture definitions
 

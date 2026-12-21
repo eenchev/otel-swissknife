@@ -24,6 +24,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 | `arrow` | On | OTel Arrow bytes, batches and receiver streams |
 | `ingest` | On | Ingestor role only: accepted and failed events by source protocol, the commit wait, archive segments, retries, backpressure and source offset commits (see [distributed ingestion](ingest.md)) |
 | `analyzer` | On | Analyzer role only: handled, duplicate and bad events, processed, compacted and expired segments, leases, lost leases, failed steps and the processing lag (see [analyzer processing](analyzer.md)) |
+| `cluster` | On | Main role only: the processes by role and health, the heartbeat age, the archive backlog and the capture catalog sync (see [cluster status](cluster.md#metrics)) |
 | `opamp` | On | OpAMP agents and messages |
 
 A group shows only the metrics of the features that you use. For example, the `sampling` group has no series if there is no `sampling` section.

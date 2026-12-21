@@ -20,8 +20,8 @@ A dashboard has only the rows of the groups that its role has:
 
 | Dashboard | Rows |
 |---|---|
-| standalone | All rows, but not `ingest` and `analyzer` |
-| main | `core`, `runtime`, `captures`, `opamp` |
+| standalone | All rows, but not `ingest`, `analyzer` and `cluster` |
+| main | `core`, `runtime`, `captures`, `cluster`, `opamp` |
 | ingestor | `core`, `runtime`, `destinations`, `destination_histograms`, `transforms`, `sampling`, `arrow`, `ingest` |
 | analyzer | `core`, `runtime`, `captures`, `checks`, `limits`, `clock_skew`, `pii`, `duplicates`, `pipeline_map`, `analyzer` |
 
@@ -57,6 +57,7 @@ The labels have a fixed set of values: no service names, attribute keys or value
 | `arrow` | Arrow bytes and OTLP bytes, the size ratios, the Arrow batches and the receiver streams. Needs `receivers.arrow` or a destination of type `arrow`. |
 | `ingest` | Accepted events and failures by source protocol, the commit wait, offloaded payloads, the archive segments, retries and backpressure, the pending bytes and the source offset commits. Only the `ingestor` role has these metrics. See [distributed ingestion](ingest.md). |
 | `analyzer` | Handled, duplicate and bad events, the processing lag of each analyzer, the leases held and lost, the processed, compacted and expired segments, and the failed steps. Only the `analyzer` role has these metrics. See [analyzer processing](analyzer.md). |
+| `cluster` | The processes by role and health, the oldest heartbeat, the partitions and the leased partitions, the pending events and bytes, the oldest pending event, the analyzers behind the capture catalog and the read errors. Only the `main` role has these metrics. See [cluster status](cluster.md#metrics). |
 | `opamp` | Connected and disconnected agents, and the OpAMP messages. Needs `opamp.listen`. |
 
 To hide a row that you do not use, collapse it and save the dashboard. To remove a row, open the row menu and select **Remove**.
