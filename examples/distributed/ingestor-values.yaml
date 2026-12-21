@@ -1,0 +1,15 @@
+# Helm values for three ingestors behind a load balancer
+# (docs/roles.md#load-balancing). Install:
+#
+#   kubectl -n observability create configmap osk-ingestor \
+#     --from-file=config.yaml=examples/distributed/ingestor.yaml
+#   helm install ingest oci://ghcr.io/eenchev/charts/otel-swissknife \
+#     -n observability -f examples/distributed/ingestor-values.yaml
+#
+# Each pod makes its own instance id at start, thus do not set persistence
+# or storage.instance_id. Each pod writes only its own archive streams.
+role: ingestor
+existingConfigMap: osk-ingestor
+ingestor:
+  replicas: 3
+  headlessService: true

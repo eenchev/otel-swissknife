@@ -159,6 +159,7 @@ helm-test:
 	helm template test $(CHART) -f $(CHART)/ci/full-values.yaml > /dev/null
 	helm lint $(CHART) -f examples/kubernetes/values.yaml
 	helm template test $(CHART) -f examples/kubernetes/values.yaml > /dev/null
+	helm template test $(CHART) -f examples/distributed/ingestor-values.yaml | grep -q 'clusterIP: None'
 	@# values.schema.json must refuse unknown values and wrong types.
 	! helm template test $(CHART) --set replicaCount=2 > /dev/null 2>&1
 	! helm template test $(CHART) --set ports.ui=0 > /dev/null 2>&1
@@ -210,6 +211,13 @@ helm-test:
 	! helm template test $(CHART) --set role=ingestor --set ingress.enabled=true > /dev/null 2>&1
 	! helm template test $(CHART) --set role=analyzer --set mcp.enabled=true --set mcp.noAuth=true > /dev/null 2>&1
 	! helm template test $(CHART) --set role=main --set jaeger.enabled=true > /dev/null 2>&1
+	@# Many ingestors behind a load balancer; the other roles run one pod.
+	helm template test $(CHART) --set role=ingestor --set ingestor.replicas=3 | grep -q 'replicas: 3'
+	! helm template test $(CHART) --set role=analyzer --set ingestor.replicas=2 > /dev/null 2>&1
+	! helm template test $(CHART) --set role=ingestor --set ingestor.replicas=2 --set persistence.enabled=true > /dev/null 2>&1
+	! helm template test $(CHART) --set role=ingestor --set ingestor.replicas=2 --set config.storage.instance_id=a > /dev/null 2>&1
+	helm template test $(CHART) --set role=ingestor --set ingestor.headlessService=true | grep -q 'clusterIP: None'
+	! helm template test $(CHART) --set ingestor.headlessService=true | grep -q 'clusterIP: None'
 	sh tools/check-artifacthub.sh
 	sh tools/check-chart-images.sh
 

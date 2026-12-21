@@ -1,0 +1,43 @@
+# An OpenTelemetry Collector in front of many ingestors (docs/roles.md#load-balancing).
+# This is a Collector config, not an otel-swissknife config.
+#
+#   apps ──> Collector (loadbalancing exporter) ──┬──> ingestor pod 1 ──┐
+#                                                 ├──> ingestor pod 2 ──┼──> shared storage
+#                                                 └──> ingestor pod 3 ──┘
+#
+# The ingestors share nothing but the shared storage. Install them with the
+# chart values in ingestor-values.yaml: the headless Service gives one DNS
+# record for each ready pod.
+
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+
+exporters:
+  loadbalancing:
+    # traceID keeps all spans of a trace on one ingestor; service keeps the
+    # metrics and logs of one service on one ingestor.
+    routing_key: traceID
+    protocol:
+      otlp:
+        tls: { insecure: true }   # use TLS outside a trusted network
+        # Retries and a queue protect the data when an ingestor stops or the
+        # shared storage is slow: the ingestor answers UNAVAILABLE then.
+        retry_on_failure: { enabled: true }
+        sending_queue: { enabled: true }
+    resolver:
+      dns:
+        hostname: ingest-otel-swissknife-headless.observability.svc.cluster.local
+        port: 4317
+      # Or the k8s resolver (needs RBAC to read EndpointSlices):
+      # k8s:
+      #   service: ingest-otel-swissknife.observability
+      #   ports: [4317]
+
+service:
+  pipelines:
+    traces:  { receivers: [otlp], exporters: [loadbalancing] }
+    metrics: { receivers: [otlp], exporters: [loadbalancing] }
+    logs:    { receivers: [otlp], exporters: [loadbalancing] }

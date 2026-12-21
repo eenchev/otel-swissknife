@@ -30,6 +30,18 @@ serviceAccount:
 # each role.
 role: standalone
 
+# The ingestor role only (docs/roles.md#load-balancing). Ingestors share
+# nothing but the shared storage, thus you can run many behind a load
+# balancer, such as the Collector loadbalancing exporter. Each pod gets its
+# own instance id: do not set persistence or config.storage.instance_id with
+# more than one replica. The other roles always run one replica.
+ingestor:
+  replicas: 1
+  # Adds a headless Service, <release>-otel-swissknife-headless, with one DNS
+  # record for each ready pod. Point the dns resolver of the Collector
+  # loadbalancing exporter at it.
+  headlessService: false
+
 # Listen ports inside the pod.
 ports:
   otlpGrpc: 4317
