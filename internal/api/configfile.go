@@ -230,6 +230,15 @@ func (s *Server) reload() error {
 		return badRequest(err)
 	}
 	f.SetAutosave(cfg.File.Autosave)
+	s.desired.mu.Lock()
+	defer s.desired.mu.Unlock()
+	return s.applyRuntime(s.withDesired(cfg))
+}
+
+// applyRuntime applies the runtime settings of cfg: receivers, response
+// mode, destinations, processors, limits, sampling, detectors and the
+// self-metrics.
+func (s *Server) applyRuntime(cfg *config.Config) error {
 	for kind, l := range cfg.Receivers.Listeners() {
 		if !reflect.DeepEqual(s.Receivers.Config(kind), *l) {
 			if err := s.Receivers.Apply(kind, *l); err != nil {

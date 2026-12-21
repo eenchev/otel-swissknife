@@ -74,6 +74,16 @@ type SharedStorage struct {
 	// ingestor must stay before the cluster acts on it: the analyzers move
 	// leases, Main sends its commands to a new ingestor boot. Default 1m.
 	SettleTime Duration `yaml:"settle_time,omitempty" json:"settle_time,omitempty"`
+	// DisableSettings stops an ingestor from applying the desired
+	// settings of Main (docs/cluster.md#settings-from-main).
+	DisableSettings bool `yaml:"disable_settings,omitempty" json:"disable_settings,omitempty"`
+	// SettingsEditors are the users of Main (basic:<name>, oidc:<email>
+	// or anonymous) that can change the desired settings of the
+	// ingestors. Empty: nobody, the settings are read-only.
+	SettingsEditors []string `yaml:"settings_editors,omitempty" json:"settings_editors,omitempty"`
+	// TrafficEditors can also switch receivers and destinations on or
+	// off and inject faults: changes that can stop production traffic.
+	TrafficEditors []string `yaml:"traffic_editors,omitempty" json:"traffic_editors,omitempty"`
 }
 
 // Cipher is the client-side encryption of the shared storage; nil when

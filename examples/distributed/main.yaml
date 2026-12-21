@@ -21,6 +21,11 @@ shared_storage:
     secret_key: ${S3_SECRET_KEY}
     path_style: true
     sse: AES256
+  # The users that can change the desired settings of the ingestors
+  # (docs/cluster.md#settings-from-main). traffic_editors can also switch
+  # receivers and destinations and inject faults. Empty: read-only.
+  settings_editors: ["basic:admin"]
+  traffic_editors: []
 
 # Main owns the captures: it writes them to the shared catalog, and each
 # analyzer applies them (docs/cluster.md). The captures that you make in

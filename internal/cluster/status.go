@@ -42,6 +42,9 @@ type IngestorDetails struct {
 	Protocols    map[string]ProtocolCount `json:"protocols"`
 	Destinations []Destination            `json:"destinations"`
 	Writer       Writer                   `json:"writer"`
+	// Desired are the versions of the desired settings that the ingestor
+	// applied (docs/cluster.md#settings-from-main).
+	Desired *DesiredState `json:"desired,omitempty"`
 }
 
 // Receiver is the state of one receiver, without its settings.
