@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -12,7 +13,7 @@ import (
 func (s *Server) historyRoutes(h route) {
 	h("GET /api/v1/stats/{signal}/history",
 		do("Get the stats history of one signal: points of one step, totals and top lists", s.statsHistory).
-			withQuery("range", "from", "to", "step", "top"))
+			withQuery("range", "from", "to", "step", "top", "instance"))
 	h("DELETE /api/v1/stats/history", do("Remove the stats history of all signals", s.clearHistory))
 }
 
@@ -63,7 +64,7 @@ func (*Server) historyQuery(r *http.Request) (history.Query, error) {
 	if err != nil {
 		return history.Query{}, err
 	}
-	q := history.Query{Signal: sig, Top: intParam(r, "top", 20)}
+	q := history.Query{Signal: sig, Top: intParam(r, "top", 20), Instance: r.URL.Query().Get("instance")}
 	if q.From, err = queryTime(r, "from"); err != nil {
 		return q, err
 	}
@@ -101,7 +102,7 @@ func (s *Server) statsHistory(r *http.Request) (historyAnswer, error) {
 	now := time.Now()
 	res, err := s.History.Query(q, now)
 	if err != nil {
-		if errors.Is(err, history.ErrStep) || res.StepSeconds == 0 {
+		if errors.Is(err, history.ErrStep) || errors.Is(err, history.ErrInstance) || res.StepSeconds == 0 {
 			return historyAnswer{}, badRequest(err)
 		}
 		return historyAnswer{}, err
@@ -118,6 +119,9 @@ func (s *Server) clearHistory(*http.Request) (okAnswer, error) {
 		return okAnswer{}, errNoHistory
 	}
 	if err := s.History.Clear(); err != nil {
+		if errors.Is(err, cluster.ErrHistoryReadOnly) {
+			return okAnswer{}, badRequest(err)
+		}
 		return okAnswer{}, err
 	}
 	return okAnswer{OK: true}, nil

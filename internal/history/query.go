@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -23,6 +24,20 @@ type Query struct {
 	Step time.Duration
 	// Top is the length of each top list; 0 is 20.
 	Top int
+	// Instance is one process of a store of many (Main's cluster
+	// history); empty for all.
+	Instance string
+}
+
+// Many is a store with the histories of many processes (Main's cluster
+// history). Its Read returns the rows of all of them: rows with the same
+// time are summed.
+type Many interface {
+	storage.History
+	// Instances are the processes whose rows Read returns.
+	Instances() ([]string, error)
+	// For is the store of one process.
+	For(instance string) storage.History
 }
 
 // Result is the history of one signal.
@@ -45,6 +60,12 @@ type Result struct {
 	// HistoryFrom is the oldest stored row of the step; zero when the step
 	// has no rows yet.
 	HistoryFrom time.Time `json:"history_from,omitzero"`
+	// Instances are the processes whose histories are summed (Main: the
+	// ingestors); absent in the other roles.
+	Instances []string `json:"instances,omitempty"`
+	// Missing are the processes whose rows could not be read: the sums do
+	// not have their counts.
+	Missing []string `json:"missing,omitempty"`
 }
 
 // Totals are the sums of a range.
@@ -109,7 +130,11 @@ func (e *Engine) Query(q Query, now time.Time) (Result, error) {
 		return Result{}, fmt.Errorf("the range has more than %d steps of %v: use a larger step", 10*MaxPoints, l.Step)
 	}
 	res := Result{Signal: q.Signal, From: time.Unix(from, 0).UTC(), To: q.To.UTC(), StepSeconds: sec}
-	byTime, err := e.windows(l.Step, q.Signal, from, to)
+	store, err := e.storeOf(q, &res)
+	if err != nil {
+		return res, err
+	}
+	byTime, err := windows(store, l.Step, q.Signal, from, to, &res)
 	if err != nil {
 		return res, err
 	}
@@ -127,33 +152,84 @@ func (e *Engine) Query(q Query, now time.Time) (Result, error) {
 		total.Add(w)
 	}
 	res.Totals = totalsOf(total)
-	res.Top, err = e.tops(q)
+	res.Top, err = e.tops(store, q, &res)
 	if err != nil {
 		return res, err
 	}
-	res.HistoryFrom = e.historyFrom(l.Step)
+	res.HistoryFrom = historyFrom(store, l.Step)
 	return res, nil
 }
 
-// windows reads the stored steps of one signal, by start time.
-func (e *Engine) windows(step time.Duration, sig model.Signal, from, to int64) (map[int64]stats.Window, error) {
-	rows, err := e.store.Read(step, time.Unix(from, 0), time.Unix(to, 0))
+// ErrInstance is returned for a query of one instance in a store of
+// one process, or of an unknown instance.
+var ErrInstance = errors.New("no stats history of this instance")
+
+// storeOf is the store of the query: one instance of a store of many.
+func (e *Engine) storeOf(q Query, res *Result) (storage.History, error) {
+	m, ok := e.store.(Many)
+	if !ok {
+		if q.Instance != "" {
+			return nil, fmt.Errorf("%w: %s (this process keeps only its own)", ErrInstance, q.Instance)
+		}
+		return e.store, nil
+	}
+	ids, err := m.Instances()
+	if err != nil && len(ids) == 0 {
+		return nil, err
+	}
+	if q.Instance == "" {
+		res.Instances = ids
+		return m, nil
+	}
+	if !slices.Contains(ids, q.Instance) {
+		return nil, fmt.Errorf("%w: %s", ErrInstance, q.Instance)
+	}
+	res.Instances = []string{q.Instance}
+	return m.For(q.Instance), nil
+}
+
+// windows reads the stored steps of one signal, by start time. Rows with
+// the same time (of many processes) are summed. The processes that a
+// partial read missed go to res.Missing.
+func windows(
+	store storage.History, step time.Duration, sig model.Signal, from, to int64, res *Result,
+) (map[int64]stats.Window, error) {
+	rows, err := readRows(store, step, time.Unix(from, 0), time.Unix(to, 0), res)
 	if err != nil {
 		return nil, err
 	}
 	byTime := map[int64]stats.Window{}
 	for _, r := range rows {
 		if sr := signalRow(r, sig); sr != nil {
-			byTime[r.Time.Unix()] = sr.Window
+			w := byTime[r.Time.Unix()]
+			w.Add(sr.Window)
+			byTime[r.Time.Unix()] = w
 		}
 	}
 	return byTime, nil
 }
 
+// readRows reads the rows of a range; a partial read is no error, its
+// missing processes go to res.Missing.
+func readRows(
+	store storage.History, step time.Duration, from, to time.Time, res *Result,
+) ([]storage.HistoryRow, error) {
+	rows, err := store.Read(step, from, to)
+	if pe, ok := errors.AsType[*storage.PartialError](err); ok {
+		for _, id := range pe.Missing {
+			if !slices.Contains(res.Missing, id) {
+				res.Missing = append(res.Missing, id)
+			}
+		}
+		return rows, nil
+	}
+	return rows, err
+}
+
 // historyFrom is the time of the oldest stored step of a level.
-func (e *Engine) historyFrom(step time.Duration) time.Time {
-	us, err := e.store.Usage()
-	if err != nil {
+func historyFrom(store storage.History, step time.Duration) time.Time {
+	us, err := store.Usage()
+	if err != nil && len(us) == 0 {
 		return time.Time{}
 	}
 	for _, u := range us {
@@ -210,7 +286,7 @@ func (e *Engine) pending(l Level, sig model.Signal, now time.Time) (int64, stats
 
 // tops sums the top lists of the first level that keeps them, over the
 // hours of the range, with the hour in progress.
-func (e *Engine) tops(q Query) (map[string][]stats.Count, error) {
+func (e *Engine) tops(store storage.History, q Query, res *Result) (map[string][]stats.Count, error) {
 	out := map[string][]stats.Count{}
 	var a *accum
 	for _, x := range e.acc {
@@ -226,7 +302,7 @@ func (e *Engine) tops(q Query) (map[string][]stats.Count, error) {
 	for _, src := range e.srcs {
 		sum.gauge[src.Dim] = src.Gauge
 	}
-	rows, err := e.store.Read(a.level.Step, time.Unix(floorTo(q.From.Unix(), a.level.Step), 0), q.To)
+	rows, err := readRows(store, a.level.Step, time.Unix(floorTo(q.From.Unix(), a.level.Step), 0), q.To, res)
 	if err != nil {
 		return out, err
 	}

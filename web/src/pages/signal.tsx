@@ -5,6 +5,7 @@ import { useState } from "preact/hooks";
 import { viewsOf } from "../components/sidebar";
 import { Loading, scrollRegion } from "../components/ui";
 import { api } from "../lib/api";
+import { onMain } from "../lib/features";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import { useMorph } from "../lib/morph";
@@ -87,12 +88,14 @@ function useRange(
   d: SignalDetail | null,
 ): [ChartRange, SignalDetail | null] {
   const [value, setValue] = useState(chartRange);
+  const [instance, setInstance] = useState("");
+  const of = instance ? `&instance=${encodeURIComponent(instance)}` : "";
   const [hist, err] = usePoll(
     () =>
       value === LIVE
         ? Promise.resolve(null)
-        : api<HistoryAnswer>(`/stats/${signal}/history?range=${value}&top=20`),
-    [signal, value],
+        : api<HistoryAnswer>(`/stats/${signal}/history?range=${value}&top=20${of}`),
+    [signal, value, instance],
     HISTORY_POLL,
     live,
   );
@@ -107,6 +110,10 @@ function useRange(
     step: on ? hist.step_seconds : 1,
     horizon: on ? horizonOf(hist.raw_horizon) : undefined,
     err: value === LIVE ? null : err,
+    instances: on && instance === "" ? (hist.instances ?? undefined) : undefined,
+    missing: on ? (hist.missing ?? undefined) : undefined,
+    instance,
+    setInstance: onMain() && value !== LIVE ? setInstance : undefined,
   };
   return [range, d && on ? withHistory(d, hist) : d];
 }

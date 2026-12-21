@@ -466,6 +466,24 @@
             "type": "string",
             "format": "date-time"
           },
+          "instances": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "missing": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
           "raw_horizon": {
             "type": [
               "null",
@@ -13579,6 +13597,13 @@
           {
             "in": "query",
             "name": "top",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
             "schema": {
               "type": "string"
             }
