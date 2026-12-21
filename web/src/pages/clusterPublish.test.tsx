@@ -35,7 +35,7 @@ describe("publish on Main", () => {
   it("keeps the other fields and the loaded version", async () => {
     const bodies: unknown[] = [];
     vi.stubGlobal("fetch", (_url: string, init?: RequestInit) => {
-      bodies.push(JSON.parse(String(init?.body)));
+      bodies.push(JSON.parse(init?.body as string));
       return Promise.resolve(
         new Response(JSON.stringify({ version: 4, scope: "cluster", settings: {} })),
       );
