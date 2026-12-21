@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -618,9 +619,7 @@ func TestInterruptedCompaction(t *testing.T) {
 		"after the compacted segment": func(op, key string) bool {
 			return op == "create" && strings.Contains(key, "/cmp/") && strings.HasSuffix(key, ".json")
 		},
-		"before the commit point": func(op, key string) bool {
-			return (op == "create" || op == "replace") && strings.Contains(key, "/cmpstate/")
-		},
+		"before the commit point": stateWrite(2), // the first one is the claim
 		"while it removes the originals": func(op, key string) bool {
 			return op == "delete" && strings.Contains(key, "/man/")
 		},
@@ -688,6 +687,74 @@ func TestInterruptedCompaction(t *testing.T) {
 			})
 		})
 	}
+}
+
+// stateWrite matches the nth write of a compaction state and the later
+// ones.
+func stateWrite(nth int) func(op, key string) bool {
+	var n atomic.Int32
+	return func(op, key string) bool {
+		if (op == "create" || op == "replace") && strings.Contains(key, "/cmpstate/") {
+			return int(n.Add(1)) >= nth
+		}
+		return false
+	}
+}
+
+// An old holder checks its lease, and just before it commits its
+// compaction, a new holder takes the lease and starts to compact: it
+// removes the compacted segment of the old holder (after the commit
+// point, thus the rest of an interrupted run) and then fails. The commit
+// of the old holder must fail, or the range would be in neither form.
+func TestCompactionOfOldHolderIsFenced(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		old := open(t, st, 1)
+		nst := &objstoretest.Faulty{Store: st.Store}
+		next := open(t, nst, 1)
+		w, _ := old.NewWriter(ingA, fastCfg)
+		ids := appendAll(t, w, 60)
+		w.Close(ctx)
+		s := Stream{"ing-a", "boot-1"}
+		now := time.Now()
+		lo, _ := old.Acquire(ctx, 0, anaX, time.Hour, now)
+		ms, _ := old.Committed(ctx, 0, s, 0, 100)
+		if err := old.Advance(ctx, lo, s, ms[len(ms)-2].Last, 0, now); err != nil {
+			t.Fatal(err)
+		}
+		lim := CompactLimits{MaxBytes: 1 << 20, MaxSegments: 3}
+		commit := stateWrite(2)
+		var once sync.Once
+		st.SetFail(func(op, key string) error {
+			if commit(op, key) {
+				once.Do(func() {
+					ln, err := next.Acquire(ctx, 0, anaY, time.Hour, now.Add(2*time.Hour))
+					if err != nil {
+						t.Error(err)
+						return
+					}
+					nst.SetFail(func(op, key string) error {
+						if op == "create" && strings.Contains(key, "/cmp/") {
+							return objstoretest.ErrInjected
+						}
+						return nil
+					})
+					if _, err := next.Compact(ctx, ln, s, lim, now.Add(2*time.Hour)); err == nil {
+						t.Error("the new holder did not fail")
+					}
+					nst.SetFail(nil)
+				})
+			}
+			return nil
+		})
+		if _, err := old.Compact(ctx, lo, s, lim, now); !errors.Is(err, ErrLeaseLost) {
+			t.Fatalf("the old holder committed: %v", err)
+		}
+		st.SetFail(nil)
+		if got := readAll(t, next); len(got) != len(ids) {
+			t.Fatalf("history after the overlap: %d of %d events", len(got), len(ids))
+		}
+	})
 }
 
 func TestPartitionStable(t *testing.T) {

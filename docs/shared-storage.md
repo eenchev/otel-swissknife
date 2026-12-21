@@ -133,6 +133,7 @@ It never removes a segment after the checkpoint, also when the segment is old. I
 
 `Compact(lease, stream, limits)` merges the oldest processed segments of a stream into one compacted segment. It never touches a pending segment. Each step is safe to interrupt:
 
+0. It writes its lease epoch into `cmpstate` (compare and swap), when the state has an older epoch. After this claim, the commit of an older holder fails, also when that holder checked its lease a moment before (`TestCompactionOfOldHolderIsFenced`).
 1. It removes the compacted segments after the commit point (the rest of an interrupted run), and the originals at or before the commit point.
 2. It writes the compacted segment and its manifest. The same range gives the same data, thus a repeated run finds equal objects.
 3. It moves the commit point in `cmpstate` (compare and swap). Now the compacted segment is valid, and the originals are not.
@@ -188,7 +189,7 @@ It also marks the older boots of an instance. `Prune` removes snapshots that are
 `go test ./internal/objstore/... ./internal/archive ./internal/registry` runs each suite on the folder backend and on an in-process S3 server:
 
 - Object store: conditional writes, concurrent `Create` and `Replace` (exactly one winner), listing order, start key and limit, bad keys.
-- Archive: write and read, segment order without gaps, incomplete writes (no manifest), a lost manifest answer, changed, longer and shorter segments, payload references, backpressure, concurrent writers, leases (expiry, takeover, fencing, a race for a free lease), checkpoints that never move back, restart recovery, retention that keeps pending segments, compaction interrupted at each step, and a slow store.
+- Archive: write and read, segment order without gaps, incomplete writes (no manifest), a lost manifest answer, changed, longer and shorter segments, payload references, backpressure, concurrent writers, leases (expiry, takeover, fencing, a race for a free lease), checkpoints that never move back, restart recovery, retention that keeps pending segments, compaction interrupted at each step, a compaction of an old holder that overlaps a new holder, and a slow store.
 - Registry: publish and load, health over time, prune, a failing store with bounded backoff, refused snapshots (wrong key, version, size).
 
 `go test -bench BenchmarkAppend ./internal/archive` measures durable appends to a folder, with 64 parallel clients.
