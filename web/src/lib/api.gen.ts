@@ -351,6 +351,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cluster/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the audit records of the commands that Main sent to the ingestors (who, what, when, outcome; no payloads), newest first (Main only) */
+        get: operations["getClusterCommands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cluster/instances": {
         parameters: {
             query?: never;
@@ -700,7 +717,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the recent batches of a destination with the backend's answer, newest first */
+        /** List the recent batches of a destination with the backend's answer, newest first. On Main: of the ingestor in instance, or of a running ingestor that has the destination */
         get: operations["getDestinationsNameBatches"];
         put?: never;
         post?: never;
@@ -719,7 +736,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Test the connection to a destination, step by step */
+        /** Test the connection to a destination, step by step. On Main: from the ingestor in instance, or from a running ingestor that has the destination */
         post: operations["postDestinationsNameTest"];
         delete?: never;
         options?: never;
@@ -1583,11 +1600,16 @@ export interface components {
             rows: null | components["schemas"]["arrow.SizeRow"][];
             streams: components["schemas"]["arrow.StreamReport"];
         };
+        "api.auditPage": {
+            records: null | components["schemas"]["cluster.AuditRecord"][];
+            errors?: null | string[];
+        };
         "api.autosaveBody": {
             enabled: boolean;
         };
         "api.batchesAnswer": {
             batches: null | components["schemas"]["forwarder.BatchRecord"][];
+            ingestor?: string;
         };
         "api.capturesAnswer": {
             captures: null | components["schemas"]["capture.Info"][];
@@ -2305,6 +2327,21 @@ export interface components {
             captures: number;
             definitions_error?: string;
         };
+        "cluster.AuditRecord": {
+            id: string;
+            ingestor: string;
+            kind: string;
+            actor: string;
+            target?: string;
+            status: string;
+            /** Format: date-time */
+            created: string;
+            /** Format: date-time */
+            started?: string;
+            /** Format: date-time */
+            done: string;
+            error?: string;
+        };
         "cluster.Destination": {
             name: string;
             health: string;
@@ -2646,6 +2683,7 @@ export interface components {
             destination: string;
             ok: boolean;
             steps: null | components["schemas"]["conntest.Step"][];
+            ingestor?: string;
         };
         "conntest.Step": {
             name: string;
@@ -4492,6 +4530,47 @@ export interface operations {
             };
         };
     };
+    getClusterCommands: {
+        parameters: {
+            query?: {
+                instance?: string;
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api.auditPage"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getClusterInstances: {
         parameters: {
             query?: {
@@ -5383,7 +5462,9 @@ export interface operations {
     };
     getDestinationsNameBatches: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 name: string;
@@ -5423,7 +5504,9 @@ export interface operations {
     };
     postDestinationsNameTest: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 name: string;

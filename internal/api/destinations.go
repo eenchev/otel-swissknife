@@ -2,11 +2,14 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"reflect"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/conntest"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
@@ -21,9 +24,12 @@ func (s *Server) destinationRoutes(h route) {
 		do("Change a destination (not its address or credentials)", onIngestors(s, autosaved(s, s.updateDestination)))))
 	h("DELETE /api/v1/destinations/{name}", do("Remove a destination", onIngestors(s, autosaved(s, s.deleteDestination))))
 	h("GET /api/v1/destinations/{name}/batches",
-		do("List the recent batches of a destination with the backend's answer, newest first", s.destinationBatches))
+		do("List the recent batches of a destination with the backend's answer, newest first. On Main: of the "+
+			"ingestor in instance, or of a running ingestor that has the destination", s.destinationBatches).
+			withQuery("instance"))
 	h("POST /api/v1/destinations/{name}/test",
-		do("Test the connection to a destination, step by step", onIngestors(s, s.testDestination)))
+		do("Test the connection to a destination, step by step. On Main: from the ingestor in instance, or "+
+			"from a running ingestor that has the destination", s.testDestination).withQuery("instance"))
 	h("POST /api/v1/destinations/{name}/{action}",
 		do("Enable or disable a destination (action: enable, disable)", onIngestors(s, autosaved(s, s.destinationAction))))
 }
@@ -36,8 +42,27 @@ func (s *Server) listDestinations(r *http.Request) (destinationsAnswer, error) {
 }
 
 func (s *Server) destinationBatches(r *http.Request) (batchesAnswer, error) {
+	if s.Remote != nil {
+		var a batchesAnswer
+		ing, err := s.remoteDestination(r, cluster.KindDestinationBatches, &a)
+		a.Ingestor = ing
+		return a, err
+	}
 	b, err := s.P.Forward.Batches(r.PathValue("name"))
 	return batchesAnswer{Batches: b}, err
+}
+
+// remoteDestination runs a destination command on an ingestor (Main) and
+// decodes its report into out. It returns the ingestor.
+func (s *Server) remoteDestination(r *http.Request, kind string, out any) (string, error) {
+	ing, rep, err := s.Remote.Destination(r.Context(), kind, r.URL.Query().Get("instance"), r.PathValue("name"))
+	if err != nil {
+		return ing, badRequest(err)
+	}
+	if err := json.Unmarshal(rep, out); err != nil {
+		return ing, fmt.Errorf("the answer of ingestor %s: %w", ing, err)
+	}
+	return ing, nil
 }
 
 // errLocked is the answer to a change of an endpoint: endpoints come only
@@ -152,6 +177,12 @@ func (s *Server) keepSecrets(name string, d *config.Destination) {
 // testDestination checks the connection to a configured destination,
 // step by step.
 func (s *Server) testDestination(r *http.Request) (conntest.Report, error) {
+	if s.Remote != nil {
+		var rep conntest.Report
+		ing, err := s.remoteDestination(r, cluster.KindDestinationTest, &rep)
+		rep.Ingestor = ing
+		return rep, err
+	}
 	d, ok := s.P.Forward.Config(r.PathValue("name"))
 	if !ok {
 		return conntest.Report{}, forwarder.ErrNotFound

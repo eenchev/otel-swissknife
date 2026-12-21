@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/cluster"
@@ -49,6 +50,9 @@ func (s *Server) clusterRoutes(h route) {
 		withQuery("role", "health", "instance", "current", "offset", "limit"))
 	h("GET /api/v1/cluster/instances/{instance}", do("Get all boots of one instance, newest first, with "+
 		"their details (Main only)", s.instance))
+	h("GET /api/v1/cluster/commands", do("List the audit records of the commands that Main sent to the "+
+		"ingestors (who, what, when, outcome; no payloads), newest first (Main only)", s.commandAudit).
+		withQuery("instance", "limit"))
 	h("GET /api/v1/cluster/partitions", do("List the archive partitions with their lease holder and the "+
 		"backlog of each stream (Main only)", s.partitions))
 }
@@ -143,4 +147,42 @@ func (s *Server) partitions(r *http.Request) (partitionList, error) {
 		return partitionList{}, err
 	}
 	return partitionList{Read: snap.Read, Partitions: snap.Partitions, Errors: snap.Errors}, nil
+}
+
+// auditPage is the audit records of the commands of Main.
+type auditPage struct {
+	Records []cluster.AuditRecord `json:"records"`
+	Errors  []string              `json:"errors,omitempty"`
+}
+
+// commandAudit reads the audit records of each ingestor in the registry
+// (or of one), newest first.
+func (s *Server) commandAudit(r *http.Request) (auditPage, error) {
+	snap, err := s.snapshot(r)
+	if err != nil {
+		return auditPage{}, err
+	}
+	if s.Remote == nil {
+		return auditPage{}, errNoCluster
+	}
+	limit := min(max(intParam(r, "limit", 100), 1), 1000)
+	only := r.URL.Query().Get("instance")
+	out := auditPage{Records: []cluster.AuditRecord{}}
+	seen := map[string]bool{}
+	for _, in := range snap.Instances {
+		if in.Role != registry.RoleIngestor || seen[in.Instance] || (only != "" && in.Instance != only) {
+			continue
+		}
+		seen[in.Instance] = true
+		recs, err := s.Remote.C.Audit(r.Context(), in.Instance, limit)
+		if err != nil {
+			out.Errors = append(out.Errors, in.Instance+": "+err.Error())
+		}
+		out.Records = append(out.Records, recs...)
+	}
+	slices.SortFunc(out.Records, func(a, b cluster.AuditRecord) int { return b.Done.Compare(a.Done) })
+	if len(out.Records) > limit {
+		out.Records = out.Records[:limit]
+	}
+	return out, nil
 }

@@ -179,8 +179,9 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
           );
         })}
       </nav>
-      {main ? (
-        // A disabled fieldset turns off every control of the stage.
+      {main && stage !== "destinations" ? (
+        // A disabled fieldset turns off every control of the stage. The
+        // destinations keep Test and Batches: they run on the ingestor.
         <fieldset
           key={ing}
           class="plain"

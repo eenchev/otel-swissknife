@@ -127,3 +127,16 @@ func TestOffAnswersMeWithNoContent(t *testing.T) {
 		}
 	}
 }
+
+// The handler sees the signed-in user (for the actor of a command).
+func TestUserInContext(t *testing.T) {
+	var got *User
+	h := basicAuth(t).Wrap(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = UserOf(r.Context()) }))
+	do(h, "/api/v1/stats", func(r *http.Request) { r.SetBasicAuth("plain", "plain-pw") })
+	if got == nil || got.Name != "plain" || got.Method != "basic" {
+		t.Fatalf("user %+v", got)
+	}
+	if UserOf(t.Context()) != nil {
+		t.Error("a context without sign-in has a user")
+	}
+}
