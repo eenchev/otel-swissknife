@@ -14,7 +14,7 @@ func mode(m string) config.DesiredSettings { return config.DesiredSettings{Respo
 
 func TestDesiredStoreVersions(t *testing.T) {
 	st := store(t)
-	ds, err := NewDesiredStore(st, "default")
+	ds, err := NewDesiredStore(st, "default", registry.RoleIngestor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestDesiredStoreVersions(t *testing.T) {
 
 func TestApplier(t *testing.T) {
 	st := store(t)
-	ds, err := NewDesiredStore(st, "default")
+	ds, err := NewDesiredStore(st, "default", registry.RoleIngestor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestConverge(t *testing.T) {
 		{Entry: registry.Entry{Status: registry.Status{Instance: "an", Role: registry.RoleAnalyzer}}},
 	}}
 	got := map[string]Convergence{}
-	for _, c := range Converge(snap, 3, map[string]uint64{"ok": 1}) {
+	for _, c := range Converge(snap, registry.RoleIngestor, 3, map[string]uint64{"ok": 1}) {
 		got[c.Instance] = c
 	}
 	want := map[string]string{

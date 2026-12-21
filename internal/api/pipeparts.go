@@ -19,7 +19,6 @@ const (
 	partProcessors   = "processors"
 	partSampling     = "sampling"
 	partDestinations = "destinations"
-	partLimits       = "limits"
 	partDraft        = "pipesim_draft"
 	partLoads        = cluster.RunLoads
 	partReplays      = cluster.RunReplays
@@ -53,8 +52,6 @@ func (s *Server) PipelineParts() map[string]json.RawMessage {
 	add(partSampling, sm, err)
 	d, err := s.listDestinations(req)
 	add(partDestinations, d, err)
-	l, err := s.limits(req)
-	add(partLimits, l, err)
 	dr, err := s.pipesimDraft(req)
 	add(partDraft, dr, err)
 	if s.Loads != nil {

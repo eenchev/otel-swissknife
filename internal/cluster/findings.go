@@ -7,6 +7,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/cardinality"
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/clockskew"
+	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/duplicates"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
@@ -31,6 +32,8 @@ type Findings struct {
 	ClockSkew   clockskew.Report              `json:"clock_skew"`
 	Cardinality cardinality.Overview          `json:"cardinality"`
 	Metrics     map[string]cardinality.Detail `json:"metrics"`
+	// Limits are the backend limits that the checks use.
+	Limits *config.Limits `json:"limits,omitempty"`
 }
 
 // LiveMap is the pipeline map of an ingestor: the flows that it receives
@@ -114,6 +117,17 @@ func (v *LiveView) Duplicates(ctx context.Context, sig model.Signal) duplicates.
 	r := duplicates.Merge(rs)
 	r.Sources = keep(r.Sources, sig, func(s *duplicates.Source) model.Signal { return s.Signal })
 	return r
+}
+
+// Limits are the backend limits of the first analyzer that tells them,
+// and false when none does.
+func (v *LiveView) Limits(ctx context.Context) (config.Limits, bool) {
+	for _, f := range v.findings(ctx) {
+		if f.Limits != nil {
+			return *f.Limits, true
+		}
+	}
+	return config.Limits{}, false
 }
 
 // ClockSkew is the merged clock-skew report of sig.
@@ -202,7 +216,7 @@ func IngestorLive(p *pipeline.Pipeline, now time.Time) *Live {
 func AnalyzerLive(p *pipeline.Pipeline, now time.Time) *Live {
 	f := &Findings{
 		Checks: p.Checks.Report(""), PII: p.PII.Report(""), Duplicates: p.Dups.Report(""),
-		ClockSkew: p.Clock.Report(""), Cardinality: p.Cardinality.Overview(),
+		ClockSkew: p.Clock.Report(""), Cardinality: p.Cardinality.Overview(), Limits: new(p.Limits()),
 		Checked: map[model.Signal]uint64{}, Scanned: map[model.Signal]uint64{}, Metrics: map[string]cardinality.Detail{},
 	}
 	for _, sig := range model.AllSignals {

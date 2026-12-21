@@ -60,7 +60,12 @@ func findingRoutes[R any](
 
 // settingsRoute adds PUT <path> for the settings of an analyser: set
 // checks and applies them, get returns them as they apply now.
-func settingsRoute[C any](s *Server, h route, path, summary string, set func(C) error, get func() C) {
+// settingsRoute sets a detector setting. On Main it publishes the next
+// version of the cluster-wide settings of the analyzers with field, as
+// PUT /api/v1/cluster/analyzer-settings does.
+func settingsRoute[C any](s *Server, h route, path, summary string, set func(C) error, get func() C,
+	field func(*config.DesiredSettings, C),
+) {
 	h("PUT "+path, withBody[C](do(summary, autosaved(s, func(r *http.Request) (C, error) {
 		var c C
 		if err := decode(r, &c); err != nil {
@@ -68,8 +73,8 @@ func settingsRoute[C any](s *Server, h route, path, summary string, set func(C) 
 			return zero, err
 		}
 		if s.Live != nil {
-			var zero C
-			return zero, errOnMain
+			err := s.publishRole(r, s.analyzerSettings(), func(d *config.DesiredSettings) { field(d, c) })
+			return c, err
 		}
 		if err := set(c); err != nil {
 			var zero C
@@ -109,7 +114,8 @@ func (s *Server) insightRoutes(h route) {
 		func(sig model.Signal) { s.P.Dups.Reset(sig) })
 	settingsRoute(s, h, "/api/v1/duplicates/settings", "Set the duplicate detector",
 		func(c config.Duplicates) error { return s.P.Dups.SetSettings(c) },
-		func() config.Duplicates { return s.P.Dups.Settings() })
+		func() config.Duplicates { return s.P.Dups.Settings() },
+		func(d *config.DesiredSettings, c config.Duplicates) { d.Duplicates = &c })
 	findingRoutes(s, h, "/api/v1/clockskew", "the services with a clock skew",
 		func(sig model.Signal) clockskew.Report {
 			if s.Live != nil {
@@ -120,10 +126,12 @@ func (s *Server) insightRoutes(h route) {
 		func(sig model.Signal) { s.P.Clock.Reset(sig) })
 	settingsRoute(s, h, "/api/v1/clockskew/settings", "Set the clock-skew thresholds",
 		func(c config.ClockSkew) error { return s.P.Clock.SetSettings(c) },
-		func() config.ClockSkew { return s.P.Clock.Settings() })
-	h("GET /api/v1/limits", do("Get the backend limits", s.limits).withQuery("instance"))
+		func() config.ClockSkew { return s.P.Clock.Settings() },
+		func(d *config.DesiredSettings, c config.ClockSkew) { d.ClockSkew = &c })
+	h("GET /api/v1/limits", do("Get the backend limits", s.limits))
 	settingsRoute(s, h, "/api/v1/limits", "Set the backend limits",
-		func(l config.Limits) error { return s.P.SetLimits(l) }, func() config.Limits { return s.P.Limits() })
+		func(l config.Limits) error { return s.P.SetLimits(l) }, func() config.Limits { return s.P.Limits() },
+		func(d *config.DesiredSettings, l config.Limits) { d.Limits = &l })
 	h("GET /api/v1/cardinality", do("List the metrics by series count",
 		func(r *http.Request) (cardinality.Overview, error) {
 			if s.Live != nil {
@@ -158,9 +166,12 @@ func (s *Server) cardinalityMetric(r *http.Request) (cardinality.Detail, error) 
 	return d, nil
 }
 
+// limits are the limits of the checks: on Main, the ones of the
+// analyzers, which run the checks.
 func (s *Server) limits(r *http.Request) (config.Limits, error) {
-	if a, ok, err := fromIngestor[config.Limits](s, r, partLimits); ok {
-		return a, err
+	if s.Live != nil {
+		l, _ := s.Live.Limits(r.Context())
+		return l, nil
 	}
 	return s.P.Limits(), nil
 }

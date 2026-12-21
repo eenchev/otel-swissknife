@@ -22,19 +22,24 @@ func orDesired[A any](s *Server, onMain, local func(*http.Request) (A, error)) f
 	}
 }
 
-// publishCluster reads the cluster-wide desired settings, changes them
-// with set and publishes the next version.
-func (s *Server) publishCluster(r *http.Request, set func(*config.DesiredSettings)) error {
-	if s.Desired == nil {
+// publishCluster reads the cluster-wide desired settings of the
+// ingestors, changes them with change and publishes the next version.
+func (s *Server) publishCluster(r *http.Request, change func(*config.DesiredSettings)) error {
+	return s.publishRole(r, s.ingestorSettings(), change)
+}
+
+// publishRole is publishCluster for the settings of a role.
+func (s *Server) publishRole(r *http.Request, set settingsSet, change func(*config.DesiredSettings)) error {
+	if set.d == nil {
 		return errNoSettings
 	}
-	cur, _, err := s.Desired.Read(r.Context(), "")
+	cur, _, err := set.d.Read(r.Context(), "")
 	if err != nil {
 		return err
 	}
 	b := desiredBody{Version: cur.Version, Settings: cur.Settings}
-	set(&b.Settings)
-	_, err = s.publishClusterBody(r, b)
+	change(&b.Settings)
+	_, err = s.publishClusterBody(r, set, b)
 	return err
 }
 

@@ -41,7 +41,7 @@ func TestApplyDesired(t *testing.T) {
 			"b": {Disabled: ptr(true)},
 		},
 	}
-	got, err := ApplyDesired(base, cl, own)
+	got, err := ApplyDesired(base, RoleIngestor, cl, own)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestApplyDesiredRefuses(t *testing.T) {
 		"bad response mode": {cl: DesiredSettings{ResponseMode: ptr("fast")}, want: "response_mode"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := ApplyDesired(base, c.cl, c.own)
+			_, err := ApplyDesired(base, RoleIngestor, c.cl, c.own)
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("err %v, want %q", err, c.want)
 			}

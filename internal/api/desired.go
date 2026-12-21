@@ -16,6 +16,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/registry"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
@@ -38,7 +39,7 @@ func (s *Server) withDesired(cfg *config.Config) *config.Config {
 	if d.cluster.Empty() && d.own.Empty() {
 		return cfg
 	}
-	out, err := config.ApplyDesired(cfg, d.cluster, d.own)
+	out, err := config.ApplyDesired(cfg, s.role(), d.cluster, d.own)
 	if err != nil {
 		slog.Warn("the desired settings do not fit the reloaded config; the config file applies", "err", err)
 		d.cluster, d.own = config.DesiredSettings{}, config.DesiredSettings{}
@@ -58,7 +59,7 @@ func (s *Server) ApplyDesired(clusterWide, own config.DesiredSettings) error {
 	if base == nil {
 		base = s.Config
 	}
-	cfg, err := config.ApplyDesired(base, clusterWide, own)
+	cfg, err := config.ApplyDesired(base, s.role(), clusterWide, own)
 	if err != nil {
 		return err
 	}
@@ -89,12 +90,13 @@ type desiredBody struct {
 }
 
 // desiredView is the desired settings of the cluster and the state of
-// each ingestor.
+// each instance of the role: the ingestors or the analyzers.
 type desiredView struct {
+	Role    string          `json:"role"`
 	Cluster cluster.Desired `json:"cluster"`
-	// Overrides are the override versions by ingestor.
+	// Overrides are the override versions by instance.
 	Overrides map[string]uint64     `json:"overrides"`
-	Ingestors []cluster.Convergence `json:"ingestors"`
+	Instances []cluster.Convergence `json:"instances"`
 	// Editor and TrafficEditor tell what the signed-in user can change.
 	Editor        bool `json:"editor"`
 	TrafficEditor bool `json:"traffic_editor"`
@@ -102,46 +104,79 @@ type desiredView struct {
 
 var errNoSettings = httpError{http.StatusNotFound, "the desired settings are only in the main role"}
 
-// settingsRoutes are the desired settings of the ingestors (Main only).
-func (s *Server) settingsRoutes(h route) {
-	h("GET /api/v1/cluster/settings", do("Get the cluster-wide desired settings of the ingestors and the state "+
-		"of each ingestor: applied, pending, rejected or offline (Main only)", s.desiredSettings))
-	h("PUT /api/v1/cluster/settings", withBody[desiredBody](do("Publish a new version of the cluster-wide "+
-		"settings: response mode, processors, sampling, self-metric groups (Main only)", s.putSettings)))
-	h("GET /api/v1/cluster/settings/changes", do("List the changes of the desired settings, newest first: "+
-		"who, when, version, fields and ingestors; no values (Main only)", s.settingsChanges).withQuery("limit"))
-	h("GET /api/v1/cluster/settings/{instance}", do("Get the overrides of one ingestor (Main only)",
-		s.instanceSettings))
-	h("PUT /api/v1/cluster/settings/{instance}", withBody[desiredBody](do("Publish a new version of the "+
-		"overrides of one ingestor: receivers on or off, destination tuning, faults (Main only)",
-		s.putInstanceSettings)))
+// settingsSet is the desired settings of one role: the ingestors or the
+// analyzers. Its stores are nil when Main has no settings.
+type settingsSet struct {
+	role string
+	d    *cluster.DesiredStore
+	pf   *cluster.PreflightStore
 }
 
-func (s *Server) desiredSettings(r *http.Request) (desiredView, error) {
-	if s.Desired == nil {
+func (s *Server) ingestorSettings() settingsSet {
+	return settingsSet{registry.RoleIngestor, s.Desired, s.Preflight}
+}
+
+func (s *Server) analyzerSettings() settingsSet {
+	return settingsSet{registry.RoleAnalyzer, s.AnalyzerDesired, s.AnalyzerPreflight}
+}
+
+// settingsRoutes are the desired settings of the ingestors and of the
+// analyzers (Main only).
+func (s *Server) settingsRoutes(h route) {
+	ing, an := s.ingestorSettings, s.analyzerSettings
+	h("GET /api/v1/cluster/settings", do("Get the cluster-wide desired settings of the ingestors and the state "+
+		"of each ingestor: applied, pending, rejected or offline (Main only)", s.desiredSettings(ing)))
+	h("PUT /api/v1/cluster/settings", withBody[desiredBody](do("Publish a new version of the cluster-wide "+
+		"settings: response mode, processors, sampling, self-metric groups (Main only)", s.putSettings(ing))))
+	h("GET /api/v1/cluster/settings/changes", do("List the changes of the desired settings of the ingestors "+
+		"and analyzers, newest first: who, when, version, fields and instances; no values (Main only)",
+		s.settingsChanges).withQuery("limit"))
+	h("GET /api/v1/cluster/settings/{instance}", do("Get the overrides of one ingestor (Main only)",
+		s.instanceSettings(ing)))
+	h("PUT /api/v1/cluster/settings/{instance}", withBody[desiredBody](do("Publish a new version of the "+
+		"overrides of one ingestor: receivers on or off, destination tuning, faults (Main only)",
+		s.putInstanceSettings(ing))))
+	h("GET /api/v1/cluster/analyzer-settings", do("Get the cluster-wide detector settings of the analyzers and "+
+		"the state of each analyzer: applied, pending, rejected or offline (Main only)", s.desiredSettings(an)))
+	h("PUT /api/v1/cluster/analyzer-settings", withBody[desiredBody](do("Publish a new version of the "+
+		"cluster-wide detector settings: limits, duplicates, clock skew (Main only)", s.putSettings(an))))
+	h("GET /api/v1/cluster/analyzer-settings/{instance}", do("Get the overrides of one analyzer (Main only)",
+		s.instanceSettings(an)))
+	h("PUT /api/v1/cluster/analyzer-settings/{instance}", withBody[desiredBody](do("Publish a new version of "+
+		"the detector settings of one analyzer (Main only)", s.putInstanceSettings(an))))
+}
+
+func (s *Server) desiredSettings(of func() settingsSet) func(*http.Request) (desiredView, error) {
+	return func(r *http.Request) (desiredView, error) {
+		return s.desiredView(r, of())
+	}
+}
+
+func (s *Server) desiredView(r *http.Request, set settingsSet) (desiredView, error) {
+	if set.d == nil {
 		return desiredView{}, errNoSettings
 	}
 	snap, err := s.snapshot(r)
 	if err != nil {
 		return desiredView{}, err
 	}
-	c, _, err := s.Desired.Read(r.Context(), "")
+	c, _, err := set.d.Read(r.Context(), "")
 	if err != nil {
 		return desiredView{}, err
 	}
-	ids, err := s.Desired.Overrides(r.Context())
+	ids, err := set.d.Overrides(r.Context())
 	if err != nil {
 		return desiredView{}, err
 	}
-	out := desiredView{Cluster: c, Overrides: map[string]uint64{}}
+	out := desiredView{Role: set.role, Cluster: c, Overrides: map[string]uint64{}}
 	for _, id := range ids {
-		d, _, err := s.Desired.Read(r.Context(), id)
+		d, _, err := set.d.Read(r.Context(), id)
 		if err != nil {
 			return desiredView{}, err
 		}
 		out.Overrides[id] = d.Version
 	}
-	out.Ingestors = cluster.Converge(snap, c.Version, out.Overrides)
+	out.Instances = cluster.Converge(snap, set.role, c.Version, out.Overrides)
 	a := cluster.Actor(r.Context())
 	out.TrafficEditor = slices.Contains(s.sharedStorage().TrafficEditors, a)
 	out.Editor = out.TrafficEditor || slices.Contains(s.sharedStorage().SettingsEditors, a)
@@ -155,15 +190,18 @@ func (s *Server) sharedStorage() config.SharedStorage {
 	return *s.Config.SharedStorage
 }
 
-func (s *Server) instanceSettings(r *http.Request) (cluster.Desired, error) {
-	if s.Desired == nil {
-		return cluster.Desired{}, errNoSettings
+func (s *Server) instanceSettings(of func() settingsSet) func(*http.Request) (cluster.Desired, error) {
+	return func(r *http.Request) (cluster.Desired, error) {
+		set := of()
+		if set.d == nil {
+			return cluster.Desired{}, errNoSettings
+		}
+		d, _, err := set.d.Read(r.Context(), r.PathValue("instance"))
+		if err != nil {
+			return cluster.Desired{}, badRequest(err)
+		}
+		return d, nil
 	}
-	d, _, err := s.Desired.Read(r.Context(), r.PathValue("instance"))
-	if err != nil {
-		return cluster.Desired{}, badRequest(err)
-	}
-	return d, nil
 }
 
 func (s *Server) settingsChanges(r *http.Request) ([]cluster.Change, error) {
@@ -194,85 +232,111 @@ func (s *Server) mayChange(r *http.Request, set config.DesiredSettings) error {
 	return nil
 }
 
-func (s *Server) putSettings(r *http.Request) (cluster.Desired, error) {
-	if s.Desired == nil {
-		return cluster.Desired{}, errNoSettings
+func (s *Server) putSettings(of func() settingsSet) func(*http.Request) (cluster.Desired, error) {
+	return func(r *http.Request) (cluster.Desired, error) {
+		set := of()
+		if set.d == nil {
+			return cluster.Desired{}, errNoSettings
+		}
+		var b desiredBody
+		if err := decode(r, &b); err != nil {
+			return cluster.Desired{}, err
+		}
+		return s.publishClusterBody(r, set, b)
 	}
-	var b desiredBody
-	if err := decode(r, &b); err != nil {
-		return cluster.Desired{}, err
-	}
-	return s.publishClusterBody(r, b)
 }
 
 // publishClusterBody checks and publishes a version of the cluster-wide
-// settings.
-func (s *Server) publishClusterBody(r *http.Request, b desiredBody) (cluster.Desired, error) {
+// settings of a role.
+func (s *Server) publishClusterBody(r *http.Request, set settingsSet, b desiredBody) (cluster.Desired, error) {
 	if err := s.mayChange(r, b.Settings); err != nil {
 		return cluster.Desired{}, err
 	}
-	if err := b.Settings.Check(config.ScopeCluster); err != nil {
-		return cluster.Desired{}, badRequest(err)
+	// Main checks the settings on the default config: the scope, the
+	// processors compile, and the other fields are valid.
+	if err := checkOnDefault(set.role, b.Settings, config.DesiredSettings{}); err != nil {
+		return cluster.Desired{}, err
 	}
-	// Main checks the settings on the default config: the processors
-	// compile, and the sampling and the groups are valid.
-	cfg, err := config.ApplyDesired(config.Default(), b.Settings, config.DesiredSettings{})
+	note, err := s.checkCandidate(r, set, b)
+	if err != nil {
+		return cluster.Desired{}, err
+	}
+	snap, err := s.snapshot(r)
+	if err != nil {
+		return cluster.Desired{}, err
+	}
+	for _, c := range cluster.Converge(snap, set.role, 0, nil) {
+		note.Affected = append(note.Affected, c.Instance)
+	}
+	return s.writeNoted(r, set, "", b, note)
+}
+
+// checkOnDefault applies settings of a role on the default config.
+func checkOnDefault(role string, clusterWide, own config.DesiredSettings) error {
+	cfg, err := config.ApplyDesired(config.Default(), role, clusterWide, own)
 	if err == nil {
 		_, err = transform.Compile(cfg.Processors)
 	}
 	if err != nil {
-		return cluster.Desired{}, badRequest(err)
+		return badRequest(err)
 	}
-	note, err := s.checkCandidate(r, b)
-	if err != nil {
-		return cluster.Desired{}, err
-	}
-	snap, err := s.snapshot(r)
-	if err != nil {
-		return cluster.Desired{}, err
-	}
-	for _, c := range cluster.Converge(snap, 0, nil) {
-		note.Affected = append(note.Affected, c.Instance)
-	}
-	return s.writeNoted(r, "", b, note)
+	return nil
 }
 
 // checkCandidate runs the preflight of cluster-wide settings, or notes a
 // publish anyway.
-func (s *Server) checkCandidate(r *http.Request, b desiredBody) (cluster.Note, error) {
-	if s.Preflight == nil {
+func (s *Server) checkCandidate(r *http.Request, set settingsSet, b desiredBody) (cluster.Note, error) {
+	if set.pf == nil {
 		return cluster.Note{}, nil
 	}
 	if b.Force {
-		return s.forcedNote(r, b.Preflight)
+		return s.forcedNote(r, set, b.Preflight)
 	}
-	pf, err := s.preflight(r, b)
+	pf, err := s.preflight(r, set, b)
 	return cluster.Note{Preflight: pf.ID}, err
 }
 
-func (s *Server) putInstanceSettings(r *http.Request) (cluster.Desired, error) {
-	if s.Desired == nil {
-		return cluster.Desired{}, errNoSettings
+func (s *Server) putInstanceSettings(of func() settingsSet) func(*http.Request) (cluster.Desired, error) {
+	return func(r *http.Request) (cluster.Desired, error) {
+		set := of()
+		if set.d == nil {
+			return cluster.Desired{}, errNoSettings
+		}
+		id := r.PathValue("instance")
+		var b desiredBody
+		if err := decode(r, &b); err != nil {
+			return cluster.Desired{}, err
+		}
+		if err := s.mayChange(r, b.Settings); err != nil {
+			return cluster.Desired{}, err
+		}
+		_, scope := config.ScopesOf(set.role)
+		if err := b.Settings.Check(scope); err != nil {
+			return cluster.Desired{}, badRequest(err)
+		}
+		snap, err := s.snapshot(r)
+		if err != nil {
+			return cluster.Desired{}, err
+		}
+		if set.role == registry.RoleAnalyzer {
+			err = checkAnalyzer(snap, id, b.Settings)
+		} else {
+			err = checkOverrides(snap, id, b.Settings)
+		}
+		if err != nil {
+			return cluster.Desired{}, err
+		}
+		return s.writeNoted(r, set, id, b, cluster.Note{Affected: []string{id}})
 	}
-	id := r.PathValue("instance")
-	var b desiredBody
-	if err := decode(r, &b); err != nil {
-		return cluster.Desired{}, err
+}
+
+// checkAnalyzer checks the overrides of an analyzer that has a status.
+func checkAnalyzer(snap *cluster.Snapshot, id string, set config.DesiredSettings) error {
+	list, _ := snap.Select(cluster.Filter{Instance: id, Current: true}, 0, 1)
+	if len(list) == 0 || list[0].Role != registry.RoleAnalyzer {
+		return httpError{http.StatusNotFound, "no status of analyzer " + id}
 	}
-	if err := s.mayChange(r, b.Settings); err != nil {
-		return cluster.Desired{}, err
-	}
-	if err := b.Settings.Check(config.ScopeInstance); err != nil {
-		return cluster.Desired{}, badRequest(err)
-	}
-	snap, err := s.snapshot(r)
-	if err != nil {
-		return cluster.Desired{}, err
-	}
-	if err := checkOverrides(snap, id, b.Settings); err != nil {
-		return cluster.Desired{}, err
-	}
-	return s.writeSettings(r, id, b, []string{id})
+	return checkOnDefault(registry.RoleAnalyzer, config.DesiredSettings{}, set)
 }
 
 // checkOverrides checks the overrides on the status of the ingestor: its
@@ -302,13 +366,10 @@ func checkOverrides(snap *cluster.Snapshot, id string, set config.DesiredSetting
 	return nil
 }
 
-func (s *Server) writeSettings(r *http.Request, id string, b desiredBody, affected []string) (cluster.Desired, error) {
-	return s.writeNoted(r, id, b, cluster.Note{Affected: affected})
-}
-
-func (s *Server) writeNoted(r *http.Request, id string, b desiredBody, note cluster.Note) (cluster.Desired, error) {
+func (s *Server) writeNoted(r *http.Request, set settingsSet, id string, b desiredBody, note cluster.Note,
+) (cluster.Desired, error) {
 	note.Actor = cluster.Actor(r.Context())
-	out, err := s.Desired.WriteNoted(r.Context(), id, b.Version, b.Settings, note, time.Now())
+	out, err := set.d.WriteNoted(r.Context(), id, b.Version, b.Settings, note, time.Now())
 	if errors.Is(err, cluster.ErrStale) {
 		return cluster.Desired{}, httpError{http.StatusConflict, err.Error()}
 	}
@@ -327,7 +388,7 @@ func (s *Server) CheckDesired(clusterWide, own config.DesiredSettings) (string, 
 		base = s.Config
 	}
 	fp := fingerprint(base)
-	cfg, err := config.ApplyDesired(base, clusterWide, own)
+	cfg, err := config.ApplyDesired(base, s.role(), clusterWide, own)
 	if err != nil {
 		return fp, err
 	}
