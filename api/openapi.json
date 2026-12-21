@@ -34,6 +34,33 @@
         ],
         "additionalProperties": false
       },
+      "api.auditPage": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/cluster.AuditRecord"
+            }
+          },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "additionalProperties": false
+      },
       "api.autosaveBody": {
         "type": "object",
         "properties": {
@@ -57,6 +84,9 @@
             "items": {
               "$ref": "#/components/schemas/forwarder.BatchRecord"
             }
+          },
+          "ingestor": {
+            "type": "string"
           }
         },
         "required": [
@@ -3351,6 +3381,54 @@
         ],
         "additionalProperties": false
       },
+      "cluster.AuditRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ingestor": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "started": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "done": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ingestor",
+          "kind",
+          "actor",
+          "status",
+          "created",
+          "done"
+        ],
+        "additionalProperties": false
+      },
       "cluster.Destination": {
         "type": "object",
         "properties": {
@@ -4764,6 +4842,9 @@
             "items": {
               "$ref": "#/components/schemas/conntest.Step"
             }
+          },
+          "ingestor": {
+            "type": "string"
           }
         },
         "required": [
@@ -9616,6 +9697,60 @@
         "summary": "Count the instances by role and health, and the leased partitions and pending events of the archive (Main only)"
       }
     },
+    "/api/v1/cluster/commands": {
+      "get": {
+        "operationId": "getClusterCommands",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.auditPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "List the audit records of the commands that Main sent to the ingestors (who, what, when, outcome; no payloads), newest first (Main only)"
+      }
+    },
     "/api/v1/cluster/instances": {
       "get": {
         "operationId": "getClusterInstances",
@@ -10727,6 +10862,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10761,7 +10903,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "List the recent batches of a destination with the backend's answer, newest first"
+        "summary": "List the recent batches of a destination with the backend's answer, newest first. On Main: of the ingestor in instance, or of a running ingestor that has the destination"
       }
     },
     "/api/v1/destinations/{name}/test": {
@@ -10772,6 +10914,13 @@
             "in": "path",
             "name": "name",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
             "schema": {
               "type": "string"
             }
@@ -10809,7 +10958,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Test the connection to a destination, step by step"
+        "summary": "Test the connection to a destination, step by step. On Main: from the ingestor in instance, or from a running ingestor that has the destination"
       }
     },
     "/api/v1/destinations/{name}/{action}": {

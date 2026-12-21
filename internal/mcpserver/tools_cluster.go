@@ -20,7 +20,7 @@ var clusterTools = []tool{
 		params: []param{
 			{name: "role", typ: tString, in: inQuery, enum: []string{"main", "ingestor", "analyzer"}, desc: "Only this role."},
 			{name: "health", typ: tString, in: inQuery, enum: []string{"up", "stale", "offline"}, desc: "Only this health."},
-			{name: "instance", typ: tString, in: inQuery, desc: "Only this instance id."},
+			{name: paramInstance, typ: tString, in: inQuery, desc: "Only this instance id."},
 			{name: "current", typ: tString, in: inQuery, enum: []string{"true"}, desc: "Leave out older boots."},
 			{name: "offset", typ: tInt, in: inQuery, desc: "The first entry of the page (default 0)."},
 			{name: argLimit, typ: tInt, in: inQuery, desc: "The page size (default 50, at most 500)."},
@@ -30,9 +30,18 @@ var clusterTools = []tool{
 		name: "get_instance", title: "Cluster instance", method: http.MethodGet, path: "/cluster/instances/{instance}",
 		desc: "Main only: all boots of one instance, newest first, with their status and details.",
 		params: []param{{
-			name: "instance", typ: tString, in: inPath, required: true,
+			name: paramInstance, typ: tString, in: inPath, required: true,
 			desc: "The instance id, from list_instances.",
 		}},
+	},
+	{
+		name: "list_command_audit", title: "Command audit", method: http.MethodGet, path: "/cluster/commands",
+		desc: "Main only: the audit records of the commands that Main sent to the ingestors, newest first: id, " +
+			"ingestor, kind, actor, target, status (ok, failed, refused, expired), times and error. No payloads.",
+		params: []param{
+			{name: paramInstance, typ: tString, in: inQuery, desc: "Only this ingestor."},
+			{name: "limit", typ: tInt, in: inQuery, desc: "Most records (default 100, at most 1000)."},
+		},
 	},
 	{
 		name: "list_partitions", title: "Archive partitions", method: http.MethodGet, path: "/cluster/partitions",

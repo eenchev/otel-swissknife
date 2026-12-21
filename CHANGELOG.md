@@ -11,6 +11,13 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Commands from Main**: on Main, **Test** and **Batches** of a
+  destination run on one ingestor (`?instance=`, or an ingestor that has
+  the destination), as **Send a sample** does. Each command has a kind
+  from a closed list, the actor, an expiry and a time limit, and runs at
+  most once (the ingestor claims it). Each ingestor keeps an audit record
+  of each command for 7 days: `GET /api/v1/cluster/commands`, MCP
+  `list_command_audit` ([docs/cluster.md](docs/cluster.md#commands-from-main)).
 - **Analyzers rebalance by themselves**: each analyzer holds its fair
   share (partitions / live analyzers, rounded up), so an analyzer that
   joins later gets work without a config change. `analyzer.max_partitions`

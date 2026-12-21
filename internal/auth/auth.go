@@ -3,6 +3,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -70,6 +71,19 @@ type User struct {
 	Method string `json:"method"` // basic or oidc
 }
 
+type userKey struct{}
+
+// WithUser returns ctx with the signed-in user.
+func WithUser(ctx context.Context, u *User) context.Context {
+	return context.WithValue(ctx, userKey{}, u)
+}
+
+// UserOf is the signed-in user of a request; nil without sign-in.
+func UserOf(ctx context.Context) *User {
+	u, _ := ctx.Value(userKey{}).(*User)
+	return u
+}
+
 // Wrap guards next: signed-in requests pass, others get a 401 or, for
 // browser pages with OIDC on, a redirect to the sign-in.
 func (a *Auth) Wrap(next http.Handler) http.Handler {
@@ -87,7 +101,9 @@ func (a *Auth) Wrap(next http.Handler) http.Handler {
 		case strings.HasPrefix(r.URL.Path, pathPrefix):
 			mux.ServeHTTP(w, r)
 		default:
-			a.guard(w, r, func(*User) { next.ServeHTTP(w, r) })
+			a.guard(w, r, func(u *User) { //nolint:contextcheck // the context of r, with the user
+				next.ServeHTTP(w, r.WithContext(WithUser(r.Context(), u)))
+			})
 		}
 	})
 }

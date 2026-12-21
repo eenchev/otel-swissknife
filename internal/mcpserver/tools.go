@@ -181,7 +181,7 @@ var readTools = []tool{
 		path: "/destinations/{name}/batches",
 		desc: "The recent batches of a destination that batches, newest first: the request ids in each batch, " +
 			"its size and the backend's answer to it. Each request record also shows its batch.",
-		params: []param{nameParam()},
+		params: []param{nameParam(), instanceOfDest()},
 	},
 	{
 		name: "list_captures", title: "Captures", method: http.MethodGet, path: "/captures",
@@ -519,8 +519,8 @@ var readTools = []tool{
 		name: "test_destination", title: "Test a destination", method: http.MethodPost, path: "/destinations/{name}/test",
 		network: true,
 		desc: "Check the connection to a destination step by step (DNS, TCP, TLS, authentication, OTLP), with " +
-			"an explanation of each failure.",
-		params: []param{nameParam()},
+			"an explanation of each failure. On Main, an ingestor runs it (a command with an audit record).",
+		params: []param{nameParam(), instanceOfDest()},
 	},
 }
 
@@ -798,3 +798,14 @@ var writeTools = []tool{
 		desc: "Write the running config to the config file (comments and references stay).",
 	},
 }
+
+// instanceOfDest selects the ingestor of a destination tool on Main.
+func instanceOfDest() param {
+	return param{
+		name: paramInstance, typ: tString, in: inQuery,
+		desc: "Main only: the ingestor that runs it. Default: a running ingestor that has the destination.",
+	}
+}
+
+// paramInstance is the query parameter that selects one instance on Main.
+const paramInstance = "instance"
