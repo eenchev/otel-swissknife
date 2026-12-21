@@ -18,6 +18,11 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   most once (the ingestor claims it). Each ingestor keeps an audit record
   of each command for 7 days: `GET /api/v1/cluster/commands`, MCP
   `list_command_audit` ([docs/cluster.md](docs/cluster.md#commands-from-main)).
+- **Item identity**: the identity of the process that stored a captured
+  item is now `stored_by` (`tenant_id`, `instance_id`, `boot_id`), not
+  the top-level `tenant_id`, `ingestor_id` and `boot_id`. In a distributed
+  setup this is the analyzer; `request.source` is the ingestor that
+  received the item ([docs/storage.md](docs/storage.md)).
 - **Load, replay and compare from Main**: on Main, the load generator,
   replay and backend compare run on one ingestor as commands, with the
   destinations of that ingestor. Main puts the captured items (at most
