@@ -1,0 +1,175 @@
+import { fireEvent, render, screen } from "@testing-library/preact";
+
+import type { Instance } from "../lib/clusterTypes";
+import { Cluster, healthState, instancesQuery, stateNote } from "./cluster";
+
+const now = new Date().toISOString();
+
+const ingestor: Instance = {
+  version: 1,
+  tenant_id: "default",
+  instance_id: "ing-a",
+  role: "ingestor",
+  boot_id: "20261221T100000Z-aaaaaa",
+  app_version: "0.2.0",
+  started: now,
+  updated: now,
+  interval_ns: 10e9,
+  live: true,
+  ready: true,
+  state: "ready",
+  self_metrics: { core: true, ingest: true, runtime: false },
+  health: "up",
+  age_ns: 1e9,
+  details: {
+    ingestor: {
+      receivers: [{ kind: "grpc", running: true, address: "[::]:4317", tls: true }],
+      protocols: { otlp: { accepted: 42, failed: 1 } },
+      destinations: [
+        {
+          name: "backend",
+          health: "ok",
+          primary: true,
+          sent_requests: 40,
+          failed_requests: 0,
+          queue_depth: 0,
+        },
+      ],
+      writer: {
+        events: 42,
+        segments: 3,
+        bytes: 4096,
+        failed_events: 0,
+        retries: 0,
+        backpressure: 0,
+        pending_bytes: 0,
+      },
+    },
+  },
+};
+
+const analyzer: Instance = {
+  ...ingestor,
+  instance_id: "ana-x",
+  role: "analyzer",
+  health: "stale",
+  updated: new Date(Date.now() - 60000).toISOString(),
+  details: {
+    analyzer: {
+      leases: [{ partition: 0, epoch: 2, expires: now }],
+      events: 40,
+      duplicates: 1,
+      bad_events: 0,
+      segments: 3,
+      errors: 0,
+      leases_lost: 0,
+      compacted_segments: 0,
+      expired_segments: 0,
+      lag_seconds: 2,
+    },
+  },
+};
+
+function stub(): string[] {
+  const urls: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) => {
+      urls.push(url);
+      let body: unknown;
+      if (url.includes("/cluster/instances")) {
+        body = { total: 120, offset: 0, limit: 50, instances: [ingestor, analyzer], read: now };
+      } else if (url.includes("/cluster/partitions")) {
+        body = {
+          read: now,
+          partitions: [
+            {
+              partition: 0,
+              holder: "ana-x",
+              holder_boot: "b1",
+              epoch: 2,
+              leased: true,
+              expires: now,
+              pending_events: 5,
+              streams: [
+                {
+                  ingestor_id: "ing-a",
+                  boot_id: "b1",
+                  checkpoint_seq: 7,
+                  pending_segments: 2,
+                  pending_events: 5,
+                  pending_bytes: 2048,
+                },
+              ],
+            },
+            { partition: 1, leased: false, pending_events: 0, streams: [] },
+          ],
+        };
+      } else {
+        body = {
+          read: now,
+          instances: { ingestor: { up: 1 }, analyzer: { stale: 1 } },
+          partitions: 2,
+          leased_partitions: 1,
+          pending_events: 5,
+          errors: ["registry: status/v1/x.json: bad"],
+        };
+      }
+      return Promise.resolve(new Response(JSON.stringify(body)));
+    }),
+  );
+  return urls;
+}
+
+describe("Cluster", () => {
+  it("shows the summary, the instances, one detail and pages", async () => {
+    const urls = stub();
+    render(<Cluster live={false} />);
+    expect(
+      await screen.findByText("1 of 2 leased · 5 pending events", { exact: false }),
+    ).toBeTruthy();
+    expect(screen.getByText("1 stale")).toBeTruthy();
+    expect(screen.getByText("registry: status/v1/x.json: bad")).toBeTruthy();
+    fireEvent.click(await screen.findByText("ing-a"));
+    expect(await screen.findByText(/42 accepted · 1 failed/)).toBeTruthy();
+    expect(screen.getByText("backend (primary)")).toBeTruthy();
+    fireEvent.click(screen.getByText("ana-x"));
+    expect(await screen.findByText(/this state can be old/)).toBeTruthy();
+    expect(screen.getByText("partition 0")).toBeTruthy();
+    expect(screen.getByText("1–50 of 120")).toBeTruthy();
+    fireEvent.click(screen.getByText("Next"));
+    await vi.waitFor(() => {
+      expect(urls.some((u) => u.includes("offset=50"))).toBe(true);
+    });
+    fireEvent.click(screen.getByText("Analyzers"));
+    await vi.waitFor(() => {
+      expect(urls.some((u) => u.includes("role=analyzer") && u.includes("offset=0"))).toBe(true);
+    });
+  });
+
+  it("shows the partitions with their holder and the stream backlog", async () => {
+    stub();
+    render(<Cluster live={false} />);
+    fireEvent.click(await screen.findByText("Partitions"));
+    expect(await screen.findByText("leased")).toBeTruthy();
+    expect(screen.getByText("free")).toBeTruthy();
+    expect(screen.getByText(/cp 7 · 2 segments/)).toBeTruthy();
+  });
+});
+
+describe("cluster helpers", () => {
+  it("maps health, notes and queries", () => {
+    expect(healthState("up")).toBe("ok");
+    expect(healthState("stale")).toBe("warn");
+    expect(healthState("offline")).toBe("disabled");
+    expect(stateNote(ingestor)).toBeNull();
+    expect(stateNote({ ...ingestor, health: "offline", state: "stopped" })).toBe(
+      "The process stopped.",
+    );
+    expect(stateNote({ ...ingestor, health: "offline" })).toMatch(/No heartbeat since/);
+    expect(instancesQuery("", "", false, 0)).toBe("/cluster/instances?offset=0&limit=50");
+    expect(instancesQuery("ingestor", "up", true, 50)).toBe(
+      "/cluster/instances?offset=50&limit=50&role=ingestor&health=up&current=true",
+    );
+  });
+});

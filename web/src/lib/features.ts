@@ -8,17 +8,19 @@ import type { Overview } from "./types";
 export interface Features {
   arrow: boolean;
   opamp: boolean;
+  // cluster is the Cluster page of Main (the main role only).
+  cluster: boolean;
 }
 
-export const ALL_ON: Features = { arrow: true, opamp: true };
+export const ALL_ON: Features = { arrow: true, opamp: true, cluster: true };
 
 export function featuresOf(ov: Overview | null, op: OpAMPAgents | null): Features {
   if (!ov || !op) {
-    return ALL_ON;
+    return { ...ALL_ON, cluster: false };
   }
   const arrowRx = ov.receivers.some((r) => r.kind === "arrow" && Boolean(r.config.listen));
   const arrowDest = ov.destinations.some((d) => d.config.type === "arrow");
-  return { arrow: arrowRx || arrowDest, opamp: op.enabled };
+  return { arrow: arrowRx || arrowDest, opamp: op.enabled, cluster: ov.role === "main" };
 }
 
 /** useFeatures reads the features now and every 30 seconds. Until it knows, all are on. */
