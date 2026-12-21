@@ -174,6 +174,11 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   capture store does. `s3.sse` (`AES256` or `aws:kms`) and
   `s3.sse_kms_key_id` turn on S3 server-side encryption, for the shared
   storage and the capture store.
+- Compaction fencing: a new lease holder writes its epoch into the
+  compaction state before it changes anything. Before, an old holder
+  whose lease expired during a slow storage call could commit a
+  compaction whose segment the new holder had just removed, and the
+  range was then lost from the archive history.
 
 ### Upgrade
 
