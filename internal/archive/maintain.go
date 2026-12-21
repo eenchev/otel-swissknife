@@ -94,7 +94,7 @@ func (a *Archive) Expire(ctx context.Context, l *Lease, maxAge time.Duration, no
 // stream that has no segments any more, when the checkpoint is older
 // than cut: the ingestor boot ended long ago.
 func (a *Archive) expireCheckpoints(ctx context.Context, p int, cut time.Time) error {
-	objs, err := a.st.List(ctx, a.key("cp", part(p))+"/", "", listPage)
+	objs, err := objstore.ListAll(ctx, a.st, a.key("cp", part(p))+"/")
 	if err != nil {
 		return err
 	}

@@ -19,6 +19,11 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   (skipped) events with the event id, the source ingestor and the error,
   never the payload. The analyzer detail on the Cluster page lists them
   ([docs/cluster.md](docs/cluster.md)).
+- **Long lists in the shared storage**: the analyzer retention, the live
+  records on Main and the capture store read all pages of a listing. Before,
+  they read only the first 1000 keys, so the checkpoints of more than 1000
+  ingestor boots in one partition, or more than 1000 live records, were not
+  seen.
 - **Commands from Main**: on Main, **Test** and **Batches** of a
   destination run on one ingestor (`?instance=`, or an ingestor that has
   the destination), as **Send a sample** does. Each command has a kind

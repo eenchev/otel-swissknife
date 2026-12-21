@@ -64,23 +64,11 @@ func (p prefixed) Delete(ctx context.Context, key string) error {
 	return p.st.Delete(ctx, p.prefix+key)
 }
 
-// listPage is the page size of List.
-const listPage = 1000
-
 func (p prefixed) List(ctx context.Context, prefix string) ([]storage.Blob, error) {
-	var out []storage.Blob
-	after := ""
-	for {
-		objs, err := p.st.List(ctx, p.prefix+prefix, after, listPage)
-		if err != nil {
-			return out, err
-		}
-		for _, o := range objs {
-			out = append(out, storage.Blob{Key: strings.TrimPrefix(o.Key, p.prefix), Size: o.Size, Modified: o.Modified})
-		}
-		if len(objs) < listPage {
-			return out, nil
-		}
-		after = objs[len(objs)-1].Key
+	objs, err := objstore.ListAll(ctx, p.st, p.prefix+prefix)
+	out := make([]storage.Blob, 0, len(objs))
+	for _, o := range objs {
+		out = append(out, storage.Blob{Key: strings.TrimPrefix(o.Key, p.prefix), Size: o.Size, Modified: o.Modified})
 	}
+	return out, err
 }
