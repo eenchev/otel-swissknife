@@ -17,6 +17,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Forwarding](forwarding.md) | fan-out, the answer to the client, retries, black hole, load balancing |
 | [Capture](capture.md) | filters, the live tail, capture sampling, buffers, definitions and sessions |
 | [Distributed capture](distributed-capture.md) | design note: capture split, partitions and common ingestion for more than one ingestor |
+| [Shared storage contracts](shared-storage.md) | raw ingress archive (segments, manifests, leases, checkpoints, compaction, retention) and instance-status registry on a folder or S3 |
 | [Distributed ingestion](ingest.md) | opt-in ingestor and worker roles: one versioned ingress event for all receivers, internal Kafka audit stream, archive, provenance |
 | [Capture diff](capture-diff.md) | compare two captures or time windows: missing attributes, changed cardinality |
 | [Capture bundles](bundles.md) | one redacted file with the items and stats of a capture, export and import |
