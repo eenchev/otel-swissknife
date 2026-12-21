@@ -61,6 +61,8 @@ func TestEngine(t *testing.T) {
 	traffic(reg, 7)
 	svc["a"], svc["b"] = 8, 2 // a counted 3 since the start, b 2
 	reg.Event(stats.EventReload, "x", model.Traces)
+	// The traffic can be in the next second: the queries see it then.
+	now = time.Now()
 
 	// Before the step ends, nothing is written, but a query sees the step
 	// in progress.
