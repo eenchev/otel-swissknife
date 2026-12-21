@@ -169,6 +169,9 @@ type Overview struct {
 	Metrics []Metric  `json:"metrics"`
 	Dropped uint64    `json:"dropped"`
 	Since   time.Time `json:"since"`
+	// ResetAt is the logical reset of Main: it hides the rows last seen
+	// before it. The counts of a row seen again stay whole.
+	ResetAt *time.Time `json:"reset_at,omitempty"`
 }
 
 // Value is one attribute value and its data points.

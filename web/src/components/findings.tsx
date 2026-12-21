@@ -6,6 +6,7 @@ import { useState } from "preact/hooks";
 
 import { api, message } from "../lib/api";
 import { onMain } from "../lib/features";
+import { fmtTime } from "../lib/format";
 import { type MainField, useMainPublish } from "../pages/clusterPublish";
 import { inputValue, useAttempt, usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
@@ -31,6 +32,8 @@ export function useReport<R>(
 export function FindingsCard<T>(props: {
   title: ComponentChildren;
   clear: () => Promise<void>;
+  /** resetAt is the clear of Main (its reset_at), if any. */
+  resetAt?: string | null;
   tools?: ComponentChildren; // in the head, before Clear
   children?: ComponentChildren; // between the head and the table
   // A column is its title, or [title, "num"] for a number column or
@@ -47,17 +50,26 @@ export function FindingsCard<T>(props: {
       <div class="head">
         <h2>{props.title}</h2>
         {props.tools}
-        {!onMain() && (
-          <HeadAction
-            icon="clear"
-            label="Clear"
-            onClick={() => {
-              attempt(props.clear);
-            }}
-          />
-        )}
+        <HeadAction
+          icon="clear"
+          label="Clear"
+          title={
+            onMain()
+              ? "Hide the findings last seen before now, on Main only. It does not resolve them."
+              : undefined
+          }
+          onClick={() => {
+            attempt(props.clear);
+          }}
+        />
       </div>
       <ErrorBanner text={err} />
+      {props.resetAt && (
+        <div class="hint pad">
+          Cleared on Main at {fmtTime(props.resetAt)}: the findings last seen before are hidden. A
+          clear does not resolve an issue; a finding seen again shows its full count.
+        </div>
+      )}
       {props.children}
       {props.rows.length === 0 ? (
         <div class="empty">{props.empty}</div>

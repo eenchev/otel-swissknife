@@ -281,10 +281,6 @@ func (e httpError) Error() string { return e.msg }
 // the ones of the ingestors.
 var errOnIngestors = httpError{http.StatusBadRequest, "main shows the stats of the ingestors: reset them there"}
 
-// errOnMain refuses a change of the findings or of the analyser settings
-// on Main: they are the ones of the analyzers and ingestors (their config).
-var errOnMain = httpError{http.StatusBadRequest, "main shows the findings of the other processes: change their config"}
-
 func badRequest(err error) error { return httpError{http.StatusBadRequest, err.Error()} }
 
 func writeErr(w http.ResponseWriter, err error) {
@@ -387,7 +383,9 @@ func (s *Server) resetStats(r *http.Request) (okAnswer, error) {
 		return okAnswer{}, err
 	}
 	if s.Live != nil {
-		return okAnswer{}, errOnIngestors
+		return s.mainReset(r, func(actor string) error {
+			return s.Live.ResetStats(r.Context(), sig, actor, time.Now())
+		})
 	}
 	s.P.Stats.Get(sig).Reset()
 	return okResult, nil

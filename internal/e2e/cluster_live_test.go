@@ -111,7 +111,10 @@ func TestMainShowsTrafficOfIngestors(t *testing.T) {
 			t.Fatal(err)
 		}
 		resp.Body.Close()
-		if resp.StatusCode != http.StatusBadRequest {
+		// The request log cannot be cleared on Main; a stats reset needs
+		// a settings editor (TestMainResets).
+		want := map[string]int{http.MethodDelete: http.StatusBadRequest, http.MethodPost: http.StatusForbidden}[method]
+		if resp.StatusCode != want {
 			t.Fatalf("%s %s on Main: %d", method, u, resp.StatusCode)
 		}
 	}
@@ -183,8 +186,8 @@ func TestMainShowsFindings(t *testing.T) {
 	if code := getStatus(t, ts.URL+"/api/v1/cardinality/metric?name=none", nil); code != http.StatusNotFound {
 		t.Fatalf("an unknown metric: %d", code)
 	}
-	if code, _ := deleteReq(t, ts.URL+"/api/v1/pii"); code != http.StatusBadRequest {
-		t.Fatalf("delete on Main: %d", code)
+	if code, _ := deleteReq(t, ts.URL+"/api/v1/pii"); code != http.StatusForbidden {
+		t.Fatalf("a findings reset needs a settings editor: %d", code)
 	}
 }
 

@@ -21,6 +21,8 @@ interface PIIFinding {
 }
 
 export interface PIIReport {
+  /** reset_at is the clear of Main, if any. */
+  reset_at?: string;
   findings: PIIFinding[];
   scanned: number;
   overflow: number;
@@ -92,6 +94,7 @@ export function PII(props: { signal: Signal; live: boolean }): JSX.Element {
   };
   return (
     <FindingsCard
+      resetAt={rep.reset_at}
       title={
         <>
           Personal data and secrets · {fmtNum(rep.scanned)} items scanned

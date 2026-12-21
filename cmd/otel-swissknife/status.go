@@ -17,6 +17,10 @@ import (
 
 // status publishes the status snapshot of a distributed process to the
 // registry, and gives Main its view of the cluster (docs/cluster.md).
+// processStart is the start of the process, before it counts anything:
+// Main tells from it whether all counts of a boot are after a reset.
+var processStart = time.Now().UTC()
+
 type status struct {
 	pub  *registry.Publisher
 	stop chan struct{}
@@ -37,6 +41,9 @@ func (a *app) startView(cfg *config.Config, id storage.Identity) error {
 	a.dist.view = cluster.NewView(reg, a.dist.archive, min(every, 10*time.Second))
 	a.dist.remote.View = a.dist.view
 	a.dist.liveView = cluster.NewLiveView(a.dist.live, min(every, 5*time.Second), 3*every)
+	if a.dist.liveView.Resets, err = cluster.NewResetStore(a.dist.store, id.Tenant); err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), openTimeout)
 	defer cancel()
 	return a.adoptCatalog(ctx)
@@ -206,7 +213,7 @@ func (a *app) publishLive(role string, id storage.Identity, every time.Duration)
 	default:
 		return
 	}
-	l.Instance, l.Boot = id.Ingestor, id.Boot
+	l.Instance, l.Boot, l.Started = id.Ingestor, id.Boot, processStart
 	ctx, cancel := context.WithTimeout(context.Background(), every)
 	defer cancel()
 	if err := a.dist.live.Publish(ctx, l); err != nil {

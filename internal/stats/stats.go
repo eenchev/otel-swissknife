@@ -304,6 +304,8 @@ type Detail struct {
 	// Destinations are the items sent to each destination and the items
 	// it failed or refused, over the history window.
 	Destinations []DestFailed `json:"destinations"`
+	// Reset is the logical reset of Main that applies, if any.
+	Reset *ResetInfo `json:"reset,omitempty"`
 }
 
 // AttrKey describes one attribute key seen in traffic.

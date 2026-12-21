@@ -2385,6 +2385,8 @@ export interface components {
             dropped: number;
             /** Format: date-time */
             since: string;
+            /** Format: date-time */
+            reset_at?: null | string;
         };
         "cardinality.Value": {
             value: string;
@@ -2410,12 +2412,16 @@ export interface components {
             issues: null | components["schemas"]["checks.Issue"][];
             checked: number;
             overflow: number;
+            /** Format: date-time */
+            reset_at?: null | string;
         };
         "clockskew.Report": {
             settings: components["schemas"]["config.ClockSkew"];
             sources: null | components["schemas"]["clockskew.Source"][];
             no_time: number;
             overflow: number;
+            /** Format: date-time */
+            reset_at?: null | string;
         };
         "clockskew.Source": {
             signal: string;
@@ -2955,6 +2961,8 @@ export interface components {
             remembered: number;
             forgotten: number;
             overflow: number;
+            /** Format: date-time */
+            reset_at?: null | string;
         };
         "duplicates.Source": {
             signal: string;
@@ -3243,6 +3251,8 @@ export interface components {
             findings: null | components["schemas"]["pii.Finding"][];
             scanned: number;
             overflow: number;
+            /** Format: date-time */
+            reset_at?: null | string;
         };
         "pii.Target": {
             signal: string;
@@ -3555,6 +3565,7 @@ export interface components {
             latency_p95_ms?: null | number;
             span_duration?: components["schemas"]["stats.Percentiles"] | null;
             destinations: null | components["schemas"]["stats.DestFailed"][];
+            reset?: components["schemas"]["stats.ResetInfo"] | null;
         };
         "stats.Event": {
             t: number;
@@ -3578,6 +3589,13 @@ export interface components {
             duration_p50_ms?: number;
             duration_p95_ms?: number;
             duration_p99_ms?: number;
+        };
+        "stats.ResetInfo": {
+            /** Format: date-time */
+            time: string;
+            actor?: string;
+            approximate?: boolean;
+            not_reset: null | string[];
         };
         "storage.CaptureStats": {
             id: string;

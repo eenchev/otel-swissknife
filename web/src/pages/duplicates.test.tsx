@@ -65,7 +65,7 @@ describe("Duplicates", () => {
     expect(screen.getByText("No items yet.")).toBeTruthy();
   });
 
-  it("publishes the settings to the analyzers on Main, with no Clear", async () => {
+  it("publishes the settings to the analyzers on Main, with Clear", async () => {
     setMain(true);
     const puts: { url: string; body: unknown }[] = [];
     const desired = {
@@ -90,7 +90,7 @@ describe("Duplicates", () => {
     });
     render(<Duplicates signal="traces" live={false} />);
     await screen.findByText("checkout");
-    expect(screen.queryByText("Clear")).toBeNull();
+    expect(screen.getByText("Clear")).toBeTruthy(); // a clear of the view of Main
     await new Promise((r) => setTimeout(r, 20)); // the analyzer settings load
     fireEvent.input(screen.getByLabelText(/Window/), { target: { value: "2m" } });
     fireEvent.click(screen.getByText("Publish to analyzers"));

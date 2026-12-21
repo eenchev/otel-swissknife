@@ -35,11 +35,14 @@ const liveParallel = 16
 // live analysers. Each process writes only its own record:
 // live/v1/<tenant>/<instance>.json.
 type Live struct {
-	Version  int                         `json:"version"`
-	Instance string                      `json:"instance_id"`
-	Boot     string                      `json:"boot_id"`
-	Updated  time.Time                   `json:"updated"`
-	Signals  map[model.Signal]LiveSignal `json:"signals,omitempty"`
+	Version  int    `json:"version"`
+	Instance string `json:"instance_id"`
+	Boot     string `json:"boot_id"`
+	// Started is the start of the boot: Main tells from it whether the
+	// counters of a boot are all after a reset.
+	Started time.Time                   `json:"started,omitzero"`
+	Updated time.Time                   `json:"updated"`
+	Signals map[model.Signal]LiveSignal `json:"signals,omitempty"`
 	// Map and Pipeline are set by an ingestor, Findings by an analyzer.
 	// Pipeline holds the API answers of the pipeline parts (receivers,
 	// processors, sampling, destinations), redacted as the API is.
@@ -176,11 +179,16 @@ type LiveView struct {
 	// hour (0: keep). A process that stops without a clean shutdown, or
 	// that gets a new id at each start, leaves its record.
 	ForgetAfter time.Duration
+	// Resets keeps the logical resets of Main; nil: no resets.
+	Resets *ResetStore
 
-	mu     sync.Mutex
-	read   time.Time
-	last   []Live
-	pruned time.Time
+	mu         sync.Mutex
+	read       time.Time
+	last       []Live
+	pruned     time.Time
+	resetRead  time.Time
+	lastResets Resets
+	resetOK    bool
 }
 
 // NewLiveView makes the view. A record older than maxAge is from an
@@ -218,15 +226,27 @@ func (v *LiveView) Detail(ctx context.Context, sig model.Signal, top int) (stats
 	if err != nil {
 		return stats.Detail{}, err
 	}
+	all, err := v.resets(ctx, time.Now())
+	if err != nil {
+		return stats.Detail{}, err
+	}
+	rs, reset := all.Stats[sig]
+	exact := true
 	ds := make([]stats.Detail, 0, len(lives))
 	for i := range lives {
 		if s, ok := lives[i].Signals[sig]; ok {
+			if reset {
+				exact = rs.adjust(&lives[i], &s.Detail) && exact
+			}
 			ds = append(ds, s.Detail)
 		}
 	}
 	d := stats.MergeDetails(ds, top)
 	if len(ds) == 0 {
 		d.Summary = stats.Summary{Signal: sig, ItemNoun: sig.ItemNoun()}
+	}
+	if reset {
+		d.Reset = &stats.ResetInfo{Time: rs.Time, Actor: rs.Actor, Approximate: !exact, NotReset: stats.NotReset}
 	}
 	return d, nil
 }

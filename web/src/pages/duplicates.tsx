@@ -18,6 +18,8 @@ export interface DupSource {
 }
 
 export interface DupReport {
+  /** reset_at is the clear of Main, if any. */
+  reset_at?: string;
   settings: { window: string; max_items: number };
   sources: DupSource[];
   remembered: number;
@@ -65,6 +67,7 @@ export function Duplicates(props: { signal: Signal; live: boolean }): JSX.Elemen
   }
   return (
     <FindingsCard
+      resetAt={rep.reset_at}
       title={
         <>
           Duplicates by service · {fmtNum(rep.remembered)} items in memory

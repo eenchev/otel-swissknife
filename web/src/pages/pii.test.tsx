@@ -20,6 +20,14 @@ const report: PIIReport = {
 };
 
 describe("PII", () => {
+  it("tells that Main hides the findings before a clear", async () => {
+    const cleared = { ...report, reset_at: new Date().toISOString() };
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify(cleared))));
+    render(<PII signal="traces" live={false} />);
+    await screen.findByText(/Cleared on Main/);
+    expect(screen.getByText(/does not resolve an issue/)).toBeTruthy();
+  });
+
   it("lists the findings and redacts one", async () => {
     const posts: string[] = [];
     let added = true;

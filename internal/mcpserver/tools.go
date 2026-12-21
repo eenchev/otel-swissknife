@@ -725,7 +725,9 @@ var writeTools = []tool{
 	{
 		name: "reset_stats", title: "Reset statistics", write: true, destructive: true,
 		method: http.MethodPost, path: "/stats/{signal}/reset",
-		desc:   "Set the counters of a signal to zero. The stats history stays.",
+		desc: "Set the counters of a signal to zero. The stats history stays. On Main it is a logical reset: Main " +
+			"shows the counts since now; the ingestors keep theirs; on Main the reset of a detector hides the " +
+			"findings last seen before it.",
 		params: []param{signalParam()},
 	},
 	{

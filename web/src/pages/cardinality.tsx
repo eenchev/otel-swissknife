@@ -158,17 +158,21 @@ export function Cardinality(props: { live: boolean }): JSX.Element {
               }}
             />
           </div>
-          {!onMain() && (
-            <HeadAction
-              icon="reset"
-              label="Reset"
-              onClick={() => {
-                attempt(reset);
-              }}
-            />
-          )}
+          <HeadAction
+            icon="reset"
+            label="Reset"
+            title={onMain() ? "Hide the metrics last seen before now, on Main only" : undefined}
+            onClick={() => {
+              attempt(reset);
+            }}
+          />
         </div>
         <ErrorBanner text={resetErr} />
+        {ov.reset_at && (
+          <div class="hint pad">
+            Reset on Main at {fmtTime(ov.reset_at)}: the metrics last seen before are hidden.
+          </div>
+        )}
         <MetricTable metrics={shown} open={open} setOpen={setOpen} />
       </div>
       {open && <MetricDetail name={open} live={props.live} />}

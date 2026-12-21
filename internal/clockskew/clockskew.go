@@ -49,6 +49,9 @@ type Report struct {
 	// sources not listed because maxSources rows were kept.
 	NoTime   uint64 `json:"no_time"`
 	Overflow uint64 `json:"overflow"`
+	// ResetAt is the logical reset of Main: it hides the rows last seen
+	// before it. The counts of a row seen again stay whole.
+	ResetAt *time.Time `json:"reset_at,omitempty"`
 }
 
 // Tracker keeps the sources.

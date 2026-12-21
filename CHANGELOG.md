@@ -11,6 +11,14 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Reset on Main**: on Main, Reset counters and Clear of the detectors
+  work again, as a logical reset of what Main shows. The counters show
+  the change since the reset (a baseline per ingestor boot); the
+  findings last seen before a clear are hidden. The ingestors, the
+  analyzers, the stats history and the self-metrics keep their data. The
+  pages tell what a reset does not change; a clear does not resolve an
+  issue. Settings editors only
+  ([docs/cluster.md](docs/cluster.md#reset-on-main)).
 - **Detector settings on Main**: on Main, the Backend limits, the
   duplicate window and the clock-skew thresholds publish a new version of
   the settings of the analyzers, which run the checks and detectors.

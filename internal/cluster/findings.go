@@ -58,6 +58,15 @@ func (v *LiveView) findings(ctx context.Context) []*Findings {
 	return out
 }
 
+// reportsOf is the report of each analyzer record.
+func reportsOf[R any](fs []*Findings, of func(*Findings) R) []R {
+	out := make([]R, len(fs))
+	for i, f := range fs {
+		out[i] = of(f)
+	}
+	return out
+}
+
 func ofSignal(sig, s model.Signal) bool { return sig == "" || s == sig }
 
 func countOf(m map[model.Signal]uint64, sig model.Signal) uint64 {
@@ -83,39 +92,33 @@ func keep[R any](list []R, sig model.Signal, of func(*R) model.Signal) []R {
 
 // Checks is the merged check report of sig ("" is all signals).
 func (v *LiveView) Checks(ctx context.Context, sig model.Signal) checks.Report {
-	fs := v.findings(ctx)
-	rs := make([]checks.Report, len(fs))
-	for i, f := range fs {
-		rs[i] = f.Checks
-		rs[i].Checked = countOf(f.Checked, sig)
-	}
-	r := checks.Merge(rs)
-	r.Issues = keep(r.Issues, sig, func(is *checks.Issue) model.Signal { return is.Signal })
+	r := checks.Merge(reportsOf(v.findings(ctx), func(f *Findings) checks.Report {
+		c := f.Checks
+		c.Checked = countOf(f.Checked, sig)
+		return c
+	}))
+	r.Issues, r.ResetAt = shown(r.Issues, sig, v.findingResets(ctx), "checks",
+		func(is *checks.Issue) (model.Signal, time.Time) { return is.Signal, is.LastSeen })
 	return r
 }
 
 // PII is the merged PII report of sig.
 func (v *LiveView) PII(ctx context.Context, sig model.Signal) pii.Report {
-	fs := v.findings(ctx)
-	rs := make([]pii.Report, len(fs))
-	for i, f := range fs {
-		rs[i] = f.PII
-		rs[i].Scanned = countOf(f.Scanned, sig)
-	}
-	r := pii.Merge(rs)
-	r.Findings = keep(r.Findings, sig, func(f *pii.Finding) model.Signal { return f.Signal })
+	r := pii.Merge(reportsOf(v.findings(ctx), func(f *Findings) pii.Report {
+		p := f.PII
+		p.Scanned = countOf(f.Scanned, sig)
+		return p
+	}))
+	r.Findings, r.ResetAt = shown(r.Findings, sig, v.findingResets(ctx), "pii",
+		func(f *pii.Finding) (model.Signal, time.Time) { return f.Signal, f.LastSeen })
 	return r
 }
 
 // Duplicates is the merged duplicate report of sig.
 func (v *LiveView) Duplicates(ctx context.Context, sig model.Signal) duplicates.Report {
-	fs := v.findings(ctx)
-	rs := make([]duplicates.Report, len(fs))
-	for i, f := range fs {
-		rs[i] = f.Duplicates
-	}
-	r := duplicates.Merge(rs)
-	r.Sources = keep(r.Sources, sig, func(s *duplicates.Source) model.Signal { return s.Signal })
+	r := duplicates.Merge(reportsOf(v.findings(ctx), func(f *Findings) duplicates.Report { return f.Duplicates }))
+	r.Sources, r.ResetAt = shown(r.Sources, sig, v.findingResets(ctx), "duplicates",
+		func(s *duplicates.Source) (model.Signal, time.Time) { return s.Signal, s.LastSeen })
 	return r
 }
 
@@ -132,13 +135,9 @@ func (v *LiveView) Limits(ctx context.Context) (config.Limits, bool) {
 
 // ClockSkew is the merged clock-skew report of sig.
 func (v *LiveView) ClockSkew(ctx context.Context, sig model.Signal) clockskew.Report {
-	fs := v.findings(ctx)
-	rs := make([]clockskew.Report, len(fs))
-	for i, f := range fs {
-		rs[i] = f.ClockSkew
-	}
-	r := clockskew.Merge(rs)
-	r.Sources = keep(r.Sources, sig, func(s *clockskew.Source) model.Signal { return s.Signal })
+	r := clockskew.Merge(reportsOf(v.findings(ctx), func(f *Findings) clockskew.Report { return f.ClockSkew }))
+	r.Sources, r.ResetAt = shown(r.Sources, sig, v.findingResets(ctx), "clockskew",
+		func(s *clockskew.Source) (model.Signal, time.Time) { return s.Signal, s.LastSeen })
 	return r
 }
 
@@ -149,7 +148,13 @@ func (v *LiveView) Cardinality(ctx context.Context) cardinality.Overview {
 	for i, f := range fs {
 		os[i] = f.Cardinality
 	}
-	return cardinality.MergeOverviews(os)
+	o := cardinality.MergeOverviews(os)
+	res := v.findingResets(ctx)
+	o.Metrics = since(o.Metrics, res, detCardinality, func(m *cardinality.Metric) (model.Signal, time.Time) {
+		return "", m.LastSeen
+	})
+	o.ResetAt = res.resetAt(detCardinality, "")
+	return o
 }
 
 // Metric is the merged detail of one metric; ok is false when no
