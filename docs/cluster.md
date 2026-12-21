@@ -118,6 +118,8 @@ Main has no destinations and does not call the other processes. On Main, **Send 
 
 An ingestor does not run a command that is older than 1 minute, and Main stops to wait after 1 minute. The ingestor removes its old results. The request can use only the destinations of the ingestor config: as in the standalone role, there are no other endpoints. Set `shared_storage.disable_commands: true` on an ingestor that must not send for Main. The Target list of Main shows the destinations of the running ingestors.
 
+Replay, the load generator and the backend compare also need the destinations of an ingestor. In this version, Main refuses to start them (HTTP 400). Run them on an ingestor's standalone copy or in the standalone role.
+
 ## Traffic on Main
 
 Main receives no telemetry. Its signal pages (the rate strip, **Requests** and **Breakdown**) show the traffic of all ingestors:
