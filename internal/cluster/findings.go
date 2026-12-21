@@ -9,6 +9,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/duplicates"
+	"github.com/eenchev/otel-swissknife/internal/findstore"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -43,8 +44,32 @@ type LiveMap struct {
 	Destinations []pipemap.Destination `json:"destinations"`
 }
 
-// findings are the findings of the analyzer records.
+// findings are the committed findings of the partitions, or the findings
+// of the analyzer records without Durable.
 func (v *LiveView) findings(ctx context.Context) []*Findings {
+	if v.Durable != nil {
+		_, sets := v.Durable.Read(ctx, time.Now())
+		out := make([]*Findings, len(sets))
+		for i, d := range sets {
+			out[i] = FindingsOf(d)
+		}
+		return out
+	}
+	return v.liveFindings(ctx)
+}
+
+// Snapshots is the state of the committed findings of each partition;
+// nil without Durable.
+func (v *LiveView) Snapshots(ctx context.Context) []findstore.Partition {
+	if v.Durable == nil {
+		return nil
+	}
+	parts, _ := v.Durable.Read(ctx, time.Now())
+	return parts
+}
+
+// liveFindings are the findings of the analyzer records.
+func (v *LiveView) liveFindings(ctx context.Context) []*Findings {
 	lives, err := v.Get(ctx, time.Now())
 	if err != nil {
 		return nil
@@ -125,7 +150,7 @@ func (v *LiveView) Duplicates(ctx context.Context, sig model.Signal) duplicates.
 // Limits are the backend limits of the first analyzer that tells them,
 // and false when none does.
 func (v *LiveView) Limits(ctx context.Context) (config.Limits, bool) {
-	for _, f := range v.findings(ctx) {
+	for _, f := range v.liveFindings(ctx) {
 		if f.Limits != nil {
 			return *f.Limits, true
 		}
@@ -158,10 +183,19 @@ func (v *LiveView) Cardinality(ctx context.Context) cardinality.Overview {
 }
 
 // Metric is the merged detail of one metric; ok is false when no
-// analyzer has its detail (only the LiveMetrics metrics with the most
-// series have one).
+// partition (or, without Durable, no analyzer record) has its detail. An
+// analyzer record has only the LiveMetrics metrics with the most series.
 func (v *LiveView) Metric(ctx context.Context, name string) (cardinality.Detail, bool) {
 	var ds []cardinality.Detail
+	if v.Durable != nil {
+		_, sets := v.Durable.Read(ctx, time.Now())
+		for _, d := range sets {
+			if dt, ok := d.Cardinality.Detail(name); ok {
+				ds = append(ds, dt)
+			}
+		}
+		return cardinality.MergeDetails(ds)
+	}
 	for _, f := range v.findings(ctx) {
 		if d, ok := f.Metrics[name]; ok {
 			ds = append(ds, d)

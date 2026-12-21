@@ -4236,6 +4236,60 @@
             "x": 16,
             "y": 274
           }
+        },
+        {
+          "type": "timeseries",
+          "title": "Committed findings",
+          "description": "Partitions by the state of their committed findings (ok, empty, stale, missing, bad), and the age of the oldest snapshot that Main shows (docs/analyzer.md#on-main).",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (state) (otel_swissknife_cluster_finding_partitions{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{state}}"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max(otel_swissknife_cluster_findings_age_seconds{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "oldest snapshot age (s)"
+            }
+          ],
+          "id": 104,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 282
+          }
         }
       ]
     },

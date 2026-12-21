@@ -2,6 +2,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { SnapshotNote } from "../components/snapshotNote";
 import { ErrorBanner, HeadAction, Loading, Pill, scrollRegion } from "../components/ui";
 import { onMain } from "../lib/features";
 import { api } from "../lib/api";
@@ -173,6 +174,7 @@ export function Cardinality(props: { live: boolean }): JSX.Element {
             Reset on Main at {fmtTime(ov.reset_at)}: the metrics last seen before are hidden.
           </div>
         )}
+        <SnapshotNote />
         <MetricTable metrics={shown} open={open} setOpen={setOpen} />
       </div>
       {open && <MetricDetail name={open} live={props.live} />}

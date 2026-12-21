@@ -1499,6 +1499,60 @@
           ],
           "title": "Read errors",
           "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Partitions by the state of their committed findings (ok, empty, stale, missing, bad), and the age of the oldest snapshot that Main shows (docs/analyzer.md#on-main).",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 10
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 100
+          },
+          "id": 104,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (state) (otel_swissknife_cluster_finding_partitions{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{state}}",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max(otel_swissknife_cluster_findings_age_seconds{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "oldest snapshot age (s)",
+              "refId": "B"
+            }
+          ],
+          "title": "Committed findings",
+          "type": "timeseries"
         }
       ],
       "title": "cluster: distributed setup (main role)",
@@ -1510,7 +1564,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 100
+        "y": 108
       },
       "id": 68,
       "panels": [
@@ -1533,7 +1587,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 101
+            "y": 109
           },
           "id": 69,
           "options": {
@@ -1578,7 +1632,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 101
+            "y": 109
           },
           "id": 70,
           "options": {

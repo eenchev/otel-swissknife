@@ -6,10 +6,12 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/analyzer"
+	"github.com/eenchev/otel-swissknife/internal/api"
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
+	"github.com/eenchev/otel-swissknife/internal/pii"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -117,5 +119,50 @@ func TestTakeoverAfterCommitCountsOnce(t *testing.T) {
 	a.an.Step(t.Context(), time.Now().Add(time.Minute))
 	if a.an.Stats.LeasesLost.Load() == 0 {
 		t.Error("the old holder must lose its leases")
+	}
+}
+
+// Main shows the committed findings of the partitions, with their state,
+// also after the analyzer that wrote them is gone.
+func TestMainReadsCommittedFindings(t *testing.T) {
+	sh := newShared(t)
+	in := startIngestor(t, sh)
+	sendPII(t, in.addr[receiver.GRPC], 3)
+	a := newDurable(t, sh, "an-a")
+	eventually(t, "3 events checkpointed", func() bool {
+		a.an.Step(t.Context(), time.Now())
+		return checkpointEvents(t, sh.ar) == 3
+	})
+	ls, err := cluster.NewLiveStore(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rd, err := findstore.NewReader(sh.st, sh.ar, storage.DefaultTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rd.TTL = time.Millisecond
+	ts := mainAPI(t, sh, func(s *api.Server) {
+		s.Live = cluster.NewLiveView(ls, time.Millisecond, time.Minute)
+		s.Live.Durable = rd
+	})
+	var p pii.Report
+	getStatus(t, ts.URL+"/api/v1/pii?signal=traces", &p)
+	if len(p.Findings) != 1 || p.Findings[0].Count != 3 {
+		t.Fatalf("pii on Main: %+v", p)
+	}
+	var list struct {
+		Partitions []findstore.Partition `json:"partitions"`
+	}
+	getStatus(t, ts.URL+"/api/v1/cluster/findings", &list)
+	states := map[string]int{}
+	for _, part := range list.Partitions {
+		states[part.State]++
+		if part.State == findstore.StateOK && (part.Committed.IsZero() || part.Usage == nil) {
+			t.Errorf("partition %+v", part)
+		}
+	}
+	if len(list.Partitions) != 4 || states[findstore.StateOK] == 0 {
+		t.Errorf("states %v", states)
 	}
 }

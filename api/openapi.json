@@ -476,6 +476,28 @@
         ],
         "additionalProperties": false
       },
+      "api.findingList": {
+        "type": "object",
+        "properties": {
+          "partitions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/findstore.Partition"
+            }
+          },
+          "stale_after": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "partitions",
+          "stale_after"
+        ],
+        "additionalProperties": false
+      },
       "api.fromCaptureAnswer": {
         "type": "object",
         "properties": {
@@ -1959,6 +1981,22 @@
           "pending_segments",
           "pending_events",
           "pending_bytes"
+        ],
+        "additionalProperties": false
+      },
+      "archive.Instance": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "boot_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "boot_id"
         ],
         "additionalProperties": false
       },
@@ -5815,6 +5853,146 @@
           "same_request",
           "example",
           "last_seen"
+        ],
+        "additionalProperties": false
+      },
+      "findings.Usage": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "integer"
+          },
+          "cap": {
+            "type": "integer"
+          },
+          "overflow": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "rows",
+          "cap",
+          "overflow"
+        ],
+        "additionalProperties": false
+      },
+      "findstore.Partition": {
+        "type": "object",
+        "properties": {
+          "partition": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "analyzer": {
+            "$ref": "#/components/schemas/archive.Instance"
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "committed": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "claimed": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "positions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/findstore.Position"
+            }
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/findstore.Usage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duplicate_window_resets": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "partition",
+          "state",
+          "analyzer",
+          "epoch",
+          "positions",
+          "duplicate_window_resets"
+        ],
+        "additionalProperties": false
+      },
+      "findstore.Position": {
+        "type": "object",
+        "properties": {
+          "ingestor_id": {
+            "type": "string"
+          },
+          "boot_id": {
+            "type": "string"
+          },
+          "mark": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checkpoint": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "waiting": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ingestor_id",
+          "boot_id",
+          "mark",
+          "checkpoint",
+          "waiting"
+        ],
+        "additionalProperties": false
+      },
+      "findstore.Usage": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "$ref": "#/components/schemas/findings.Usage"
+          },
+          "pii": {
+            "$ref": "#/components/schemas/findings.Usage"
+          },
+          "duplicates": {
+            "$ref": "#/components/schemas/findings.Usage"
+          },
+          "clock_skew": {
+            "$ref": "#/components/schemas/findings.Usage"
+          },
+          "cardinality": {
+            "$ref": "#/components/schemas/findings.Usage"
+          }
+        },
+        "required": [
+          "checks",
+          "pii",
+          "duplicates",
+          "clock_skew",
+          "cardinality"
         ],
         "additionalProperties": false
       },
@@ -10667,6 +10845,44 @@
           }
         },
         "summary": "List the audit records of the commands that Main sent to the ingestors (who, what, when, outcome; no payloads), newest first (Main only)"
+      }
+    },
+    "/api/v1/cluster/findings": {
+      "get": {
+        "operationId": "getClusterFindings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.findingList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "List the committed findings of each partition: the state (ok, empty, stale, missing, bad), the snapshot time, the stream marks and checkpoints, and the usage of the detector caps (Main only)"
       }
     },
     "/api/v1/cluster/instances": {

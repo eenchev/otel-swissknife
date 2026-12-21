@@ -404,6 +404,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cluster/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the committed findings of each partition: the state (ok, empty, stale, missing, bad), the snapshot time, the stream marks and checkpoints, and the usage of the detector caps (Main only) */
+        get: operations["getClusterFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cluster/instances": {
         parameters: {
             query?: never;
@@ -1796,6 +1813,10 @@ export interface components {
             severity: string;
             message: string;
         };
+        "api.findingList": {
+            partitions: null | components["schemas"]["findstore.Partition"][];
+            stale_after: string;
+        };
         "api.fromCaptureAnswer": {
             signal: string;
             items: number;
@@ -2096,6 +2117,10 @@ export interface components {
             /** Format: date-time */
             oldest_pending?: string;
             more?: boolean;
+        };
+        "archive.Instance": {
+            id: string;
+            boot_id: string;
         };
         "arrow.SizeRow": {
             side: string;
@@ -2976,6 +3001,39 @@ export interface components {
             example: string;
             /** Format: date-time */
             last_seen: string;
+        };
+        "findings.Usage": {
+            rows: number;
+            cap: number;
+            overflow: number;
+        };
+        "findstore.Partition": {
+            partition: number;
+            state: string;
+            error?: string;
+            analyzer: components["schemas"]["archive.Instance"];
+            epoch: number;
+            /** Format: date-time */
+            committed?: string;
+            /** Format: date-time */
+            claimed?: string;
+            positions: null | components["schemas"]["findstore.Position"][];
+            usage?: components["schemas"]["findstore.Usage"] | null;
+            duplicate_window_resets: number;
+        };
+        "findstore.Position": {
+            ingestor_id: string;
+            boot_id: string;
+            mark: number;
+            checkpoint: number;
+            waiting: boolean;
+        };
+        "findstore.Usage": {
+            checks: components["schemas"]["findings.Usage"];
+            pii: components["schemas"]["findings.Usage"];
+            duplicates: components["schemas"]["findings.Usage"];
+            clock_skew: components["schemas"]["findings.Usage"];
+            cardinality: components["schemas"]["findings.Usage"];
         };
         "flow.DestResult": {
             destination: string;
@@ -4951,6 +5009,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["api.auditPage"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getClusterFindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api.findingList"];
                 };
             };
             /** @description A wrong request, no access, or not found */
