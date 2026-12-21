@@ -389,3 +389,43 @@ func TestSealer(t *testing.T) {
 		}
 	}
 }
+
+// replacing saves with the writer after the reader got the manifest: the
+// writer deletes the small last segment that it merged.
+type replacing struct {
+	blobs
+	save func()
+}
+
+func (r *replacing) get(key string, maxBytes int64) ([]byte, error) {
+	b, err := r.blobs.get(key, maxBytes)
+	if save := r.save; save != nil && strings.HasSuffix(key, manifestName) {
+		r.save = nil
+		save()
+	}
+	return b, err
+}
+
+// A reader that has the old manifest of another writer starts again with
+// the new one.
+func TestReadDuringSave(t *testing.T) {
+	dir := t.TempDir()
+	w := NewFile(dir, testW)
+	if err := w.Save(newest(1, 2)); err != nil {
+		t.Fatal(err)
+	}
+	other, err := NewIdentity("reader", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := NewFile(dir, other)
+	r.b = &replacing{blobs: r.b, save: func() {
+		if err := w.Save(newest(1, 3)); err != nil {
+			t.Error(err)
+		}
+	}}
+	caps, err := r.Load()
+	if err != nil || len(caps) != 1 || len(caps[0].Items) != 3 {
+		t.Errorf("load during a save: %v %+v", err, caps)
+	}
+}

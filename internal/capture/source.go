@@ -66,9 +66,13 @@ func decodeStored(parts []storage.Capture) (model.Signal, []*Record, error) {
 		return "", nil, errors.New("no partition of the stored capture decodes")
 	}
 	var recs []*Record
+	cleared := mg.cleared(time.Time{})
 	for _, p := range mg.parts {
 		origin := p.c.Origin
 		for _, it := range p.c.Items {
+			if it.Time.Before(cleared) {
+				continue
+			}
 			r := &Record{}
 			if err := json.Unmarshal(it.Data, r); err != nil {
 				return "", nil, err
@@ -77,7 +81,7 @@ func decodeStored(parts []storage.Capture) (model.Signal, []*Record, error) {
 			recs = append(recs, r)
 		}
 	}
-	sortNewest(recs)
+	recs = settle(recs, mg.saved.Spec.Signal, mg.saved.Spec.ID)
 	slices.Reverse(recs)
 	return mg.saved.Spec.Signal, recs, nil
 }

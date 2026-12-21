@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
@@ -16,6 +18,10 @@ import (
 // the retention caps. It reads sessions only through Info and records, so
 // it does not depend on how a session keeps its items.
 type persister struct {
+	// writing makes one write or delete of a capture at a time: a save
+	// that runs now cannot bring back a capture that was just deleted.
+	writing sync.Mutex
+
 	mu    sync.RWMutex
 	store storage.Store
 	// saved is what the store has for each capture, to skip saves that
@@ -63,6 +69,8 @@ func (p *persister) baseOf(s *Session, id string) Counts {
 
 // forget removes a deleted capture (all its partitions) from the store.
 func (p *persister) forget(id string) {
+	p.writing.Lock()
+	defer p.writing.Unlock()
 	p.mu.Lock()
 	delete(p.saved, id)
 	delete(p.base, id)
@@ -150,10 +158,17 @@ func (m *Manager) Save() error {
 			list = append(list, s)
 		}
 	}
-	return m.persist.save(list)
+	return m.persist.save(list, m.runs)
 }
 
-func (p *persister) save(list []*Session) error {
+// runs reports whether s still runs (it is not deleted).
+func (m *Manager) runs(s *Session) bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.sessions[s.def().ID] == s
+}
+
+func (p *persister) save(list []*Session, runs func(*Session) bool) error {
 	store := p.getStore()
 	if store == nil {
 		return nil
@@ -172,28 +187,37 @@ func (p *persister) save(list []*Session) error {
 	}
 	capSize(caps, maxBytes)
 	var errs []error
-	for _, c := range caps {
-		st := stateOf(c)
-		p.mu.RLock()
-		same := p.saved[c.ID] == st
-		p.mu.RUnlock()
-		if same {
-			continue
-		}
-		if err := store.Save(c); err != nil {
-			p.savesFailed.Add(1)
+	for i, c := range caps {
+		if err := p.saveOne(store, c, func() bool { return runs(list[i]) }); err != nil {
 			errs = append(errs, err)
-			continue
 		}
-		p.savesOK.Add(1)
-		p.mu.Lock()
-		p.saved[c.ID] = st
-		p.mu.Unlock()
 	}
 	if err := p.sweep(store, list, *self, maxAge, maxBytes); err != nil {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
+}
+
+// saveOne writes a capture that changed and that still runs.
+func (p *persister) saveOne(store storage.Store, c storage.Capture, runs func() bool) error {
+	p.writing.Lock()
+	defer p.writing.Unlock()
+	st := stateOf(c)
+	p.mu.RLock()
+	same := p.saved[c.ID] == st
+	p.mu.RUnlock()
+	if same || !runs() {
+		return nil
+	}
+	if err := store.Save(c); err != nil {
+		p.savesFailed.Add(1)
+		return err
+	}
+	p.savesOK.Add(1)
+	p.mu.Lock()
+	p.saved[c.ID] = st
+	p.mu.Unlock()
+	return nil
 }
 
 // own reports whether this process (self) captured the record. A record
@@ -433,22 +457,47 @@ func (m *Manager) restore(parts []storage.Capture) {
 		}
 		s, _ = m.Session(saved.Spec.ID)
 	}
-	var recs []*Record
-	var others Counts // the counters of the partitions of other writers
-	for _, p := range mg.parts {
-		if p.c.Origin.Part != m.origin.Part {
-			others.Matched, others.Stored, others.Skipped = others.Matched+p.saved.Matched,
-				others.Stored+p.saved.Stored, others.Skipped+p.saved.Skipped
-		}
-		recs = append(recs, m.decodePart(p.c, saved.Imported != nil)...)
-	}
-	recs = onePartitionPerEvent(recs, saved.Spec.ID)
-	sortNewest(recs)
+	recs, others := m.collect(s, mg, nil)
 	counts := Counts{Created: saved.Created, Matched: saved.Matched, Stored: saved.Stored, Skipped: saved.Skipped}
 	s.restore(recs, counts, saved.Imported)
 	m.persist.mu.Lock()
 	m.persist.base[saved.Spec.ID] = base{s: s, c: others}
 	m.persist.mu.Unlock()
+}
+
+// collect gives the records of all partitions of a capture, newest first,
+// and the counters of the partitions of other writers. It leaves out the
+// items from before the last clear, and those of another signal: the
+// capture had that signal before. have are the records that s has.
+func (m *Manager) collect(s *Session, mg merged, have map[storedKey]*Record) (recs []*Record, others Counts) {
+	cleared := mg.cleared(s.def().Cleared)
+	for _, p := range mg.parts {
+		if p.c.Origin.Part != m.origin.Part {
+			others.Matched, others.Stored, others.Skipped = others.Matched+p.saved.Matched,
+				others.Stored+p.saved.Stored, others.Skipped+p.saved.Skipped
+		}
+		recs = append(recs, m.decodePart(p.c, mg.saved.Imported != nil, cleared, have)...)
+	}
+	return settle(recs, s.def().Signal, mg.saved.Spec.ID), others
+}
+
+// cleared is the time of the last clear that a partition knows, at least t.
+func (mg merged) cleared(t time.Time) time.Time {
+	for _, p := range mg.parts {
+		if c := p.saved.Spec.Cleared; c.After(t) {
+			t = c
+		}
+	}
+	return t
+}
+
+// settle makes one list, newest first, of the records of all partitions:
+// only those of the signal, each event from one partition.
+func settle(recs []*Record, sig model.Signal, capture string) []*Record {
+	recs = slices.DeleteFunc(recs, func(r *Record) bool { return r.Signal != sig })
+	recs = onePartitionPerEvent(recs, capture)
+	sortNewest(recs)
+	return recs
 }
 
 // onePartitionPerEvent keeps the items of each ingress event from one
@@ -490,9 +539,12 @@ func partLess(a, b storage.Part) bool {
 }
 
 // decodePart decodes the unexpired records of one partition (all records
-// of an imported capture), newest first. They share the origin of the
-// partition.
-func (m *Manager) decodePart(c storage.Capture, imported bool) []*Record {
+// of an imported capture) captured at cleared or later, newest first. They
+// share the origin of the partition. A record in have is not decoded
+// again: a stored item does not change.
+func (m *Manager) decodePart(
+	c storage.Capture, imported bool, cleared time.Time, have map[storedKey]*Record,
+) []*Record {
 	items := c.Items
 	if !imported {
 		items = m.unexpired(items)
@@ -500,6 +552,13 @@ func (m *Manager) decodePart(c storage.Capture, imported bool) []*Record {
 	origin := c.Origin
 	recs := make([]*Record, 0, len(items))
 	for _, it := range items {
+		if it.Time.Before(cleared) {
+			continue
+		}
+		if r := have[storedKey{origin.Part, it.Seq}]; r != nil {
+			recs = append(recs, r)
+			continue
+		}
 		r := &Record{}
 		if err := json.Unmarshal(it.Data, r); err != nil {
 			slog.Warn("skipping a stored capture item", "capture", c.ID, "err", err)

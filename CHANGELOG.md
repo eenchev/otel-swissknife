@@ -11,6 +11,19 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Captures on Main**: with two or more analyzers, Main could open the
+  wrong item, skip items in a page and drop the newest ones, because each
+  analyzer counts its items separately. Main now gives each item its own
+  `seq` (`stored_by.seq` is the one in the store). Imported bundles no
+  longer lose their items on Main, the item list is never empty for a
+  moment during a refresh, and a save of an analyzer during the read no
+  longer hides its items ([docs/cluster.md](docs/cluster.md)).
+- **Clear of a capture is final**: the items no longer come back after a
+  restart, or on Main at the next refresh. A capture that changed its
+  signal does not load the items of the old signal, and a capture that
+  you delete during a save stays deleted.
+- **Status of the backend**: an error text that is not UTF-8 no longer
+  changes the status of the backend (for example 503) to 500.
 - **Durable findings**: in the distributed setup, the findings of the
   analyzers (checks, PII, duplicates, clock skew, cardinality) are in
   `shared_storage`, one snapshot for each partition. A restart, a lease

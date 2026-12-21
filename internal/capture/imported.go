@@ -49,7 +49,7 @@ func (m *Manager) Import(d Definition, recs []*Record, counts Counts, from Impor
 			return Info{}, fmt.Errorf("item %d is %s, not %s", r.Seq, r.Signal, d.Signal)
 		}
 	}
-	d.ID, d.Paused, d.Persist = "", true, false
+	d.ID, d.Paused, d.Persist, d.Cleared = "", true, false, time.Time{}
 	d.Limits.MaxItems = max(d.Limits.MaxItems, len(recs))
 	info, err := m.Create(d)
 	if err != nil {

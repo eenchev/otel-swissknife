@@ -3,9 +3,7 @@ package capture
 import (
 	"errors"
 	"fmt"
-	"log/slog"
 	"reflect"
-	"slices"
 )
 
 // put sets d as it is, with its version: the definition comes from the
@@ -84,34 +82,5 @@ func (m *Manager) place(d Definition, isNew bool) error {
 		return err
 	}
 	m.sessions[d.ID] = s
-	return nil
-}
-
-// Refresh loads the stored partitions of the captures that m has, for
-// Main: the analyzers write the items, Main shows all of them. Each
-// refresh replaces the items. A stored capture that the catalog does not
-// have stays out.
-func (m *Manager) Refresh() error {
-	st := m.Store()
-	if st == nil {
-		return nil
-	}
-	caps, err := st.Load()
-	if err != nil && len(caps) == 0 {
-		return err
-	}
-	if err != nil {
-		slog.Warn("skipping unreadable stored captures", "err", err)
-	}
-	known := m.Definitions()
-	for _, parts := range byCapture(caps) {
-		if !slices.ContainsFunc(known, func(d Definition) bool { return d.ID == parts[0].ID }) {
-			continue
-		}
-		if s, err := m.Session(parts[0].ID); err == nil {
-			s.clear()
-		}
-		m.restore(parts)
-	}
 	return nil
 }

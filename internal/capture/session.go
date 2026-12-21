@@ -49,6 +49,9 @@ type Record struct {
 	// loaded is the request and the item of a record loaded from disk;
 	// nil for a record captured by this process.
 	loaded *loadedData
+	// stored is the seq of the record in the store, when Main gave the
+	// record another Seq (Manager.Refresh); else 0.
+	stored uint64
 	// origin is the process that captured the record: with the capture id
 	// and Seq, it makes the record unique across instances. Records of
 	// one partition share it.
@@ -181,7 +184,7 @@ func (r *Record) marshal(origin *storage.Identity) ([]byte, error) {
 		Scope    map[string]any `json:"scope"`
 		Item     map[string]any `json:"item"`
 		Request  any            `json:"request,omitempty"`
-	}{(*alias)(r), storedByOf(origin), m.resource, m.scope, m.item, req})
+	}{(*alias)(r), storedByOf(origin, r.key().seq), m.resource, m.scope, m.item, req})
 }
 
 // StoredBy is the process that stored an item: in a distributed setup,
@@ -191,13 +194,34 @@ type StoredBy struct {
 	Tenant   string `json:"tenant_id"`
 	Instance string `json:"instance_id"`
 	Boot     string `json:"boot_id"`
+	// Seq is the seq of the item in the store. On Main, the seq of the
+	// item is another number: the analyzers count on their own.
+	Seq uint64 `json:"seq"`
 }
 
-func storedByOf(id *storage.Identity) *StoredBy {
+// storedKey tells the records of all partitions apart: each writer counts
+// its records on its own.
+type storedKey struct {
+	part storage.Part
+	seq  uint64
+}
+
+func (r *Record) key() storedKey {
+	k := storedKey{seq: r.Seq}
+	if r.stored != 0 {
+		k.seq = r.stored
+	}
+	if r.origin != nil {
+		k.part = r.origin.Part
+	}
+	return k
+}
+
+func storedByOf(id *storage.Identity, seq uint64) *StoredBy {
 	if id == nil {
 		return nil
 	}
-	return &StoredBy{Tenant: id.Tenant, Instance: id.Ingestor, Boot: id.Boot}
+	return &StoredBy{Tenant: id.Tenant, Instance: id.Ingestor, Boot: id.Boot, Seq: seq}
 }
 
 // savedRecord is a record with its OTLP data, for persistence.
@@ -311,6 +335,8 @@ type Session struct {
 	skipped uint64 // matched but not kept (sampling, paused or full)
 	// imported is set for a capture made from a bundle.
 	imported *Imported
+	// viewSeq is the last seq that Refresh gave.
+	viewSeq uint64
 }
 
 func newSession(d Definition) (*Session, error) {
@@ -348,8 +374,22 @@ func (s *Session) apply(d Definition) error {
 			s.put(recs[i])
 		}
 	}
+	if c.def.Cleared.After(s.def().Cleared) {
+		s.keepLocked(func(r *Record) bool { return !r.Captured.Before(c.def.Cleared) })
+	}
 	s.cur.Store(c)
 	return nil
+}
+
+// keepLocked drops the records that keep refuses. Call with s.mu held.
+func (s *Session) keepLocked(keep func(*Record) bool) {
+	recs := s.recordsLocked()
+	s.clearLocked()
+	for i := len(recs) - 1; i >= 0; i-- {
+		if keep(recs[i]) {
+			s.put(recs[i])
+		}
+	}
 }
 
 // wants reports whether the session keeps this item. It counts matches.
@@ -440,6 +480,10 @@ func (s *Session) Counts() Counts {
 func (s *Session) restore(recs []*Record, c Counts, imported *Imported) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.restoreLocked(recs, c, imported)
+}
+
+func (s *Session) restoreLocked(recs []*Record, c Counts, imported *Imported) {
 	for i := len(recs) - 1; i >= 0; i-- {
 		s.put(recs[i])
 	}
@@ -453,6 +497,10 @@ func (s *Session) restore(recs []*Record, c Counts, imported *Imported) {
 func (s *Session) clear() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.clearLocked()
+}
+
+func (s *Session) clearLocked() {
 	s.ring = make([]*Record, len(s.ring))
 	s.next, s.size = 0, 0
 }

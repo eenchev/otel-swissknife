@@ -2139,6 +2139,10 @@
               "version": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "cleared": {
+                "type": "string",
+                "format": "date-time"
               }
             },
             "required": [
@@ -2661,6 +2665,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "cleared": {
+            "type": "string",
+            "format": "date-time"
+          },
           "tail": {
             "type": "boolean"
           },
@@ -3138,12 +3146,17 @@
           },
           "boot_id": {
             "type": "string"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
           "tenant_id",
           "instance_id",
-          "boot_id"
+          "boot_id",
+          "seq"
         ],
         "additionalProperties": false
       },
@@ -9201,6 +9214,10 @@
                   "version": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "cleared": {
+                    "type": "string",
+                    "format": "date-time"
                   }
                 },
                 "required": [
@@ -9506,6 +9523,10 @@
                   "version": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "cleared": {
+                    "type": "string",
+                    "format": "date-time"
                   }
                 },
                 "required": [

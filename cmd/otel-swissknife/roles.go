@@ -380,8 +380,5 @@ func (d *distributed) openStores(st objstore.Store, tenant string) (*cluster.Com
 	if d.anPreflight, err = cluster.NewPreflightStore(st, tenant, config.RoleAnalyzer); err != nil {
 		return nil, err
 	}
-	if d.preflight, err = cluster.NewPreflightStore(st, tenant, config.RoleIngestor); err != nil {
-		return nil, err
-	}
 	return cluster.NewCommands(st, tenant)
 }

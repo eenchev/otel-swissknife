@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
@@ -36,6 +37,10 @@ type Definition struct {
 	// Version goes up by one at each change of the definition. Not in the
 	// config file.
 	Version uint64 `json:"version,omitempty" yaml:"-"`
+	// Cleared is when the capture was cleared last: the items captured
+	// before it are gone, also in the store and on the other instances.
+	// Only Catalog.Clear sets it. Not in the config file.
+	Cleared time.Time `json:"cleared,omitzero" yaml:"-"`
 }
 
 const (

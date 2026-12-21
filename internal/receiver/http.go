@@ -219,7 +219,10 @@ func writeMessage(w http.ResponseWriter, isJSON bool, code int, m proto.Message)
 	_, _ = w.Write(b)
 }
 
+// writeStatus answers with a google.rpc.Status. The text of a backend can
+// have bytes that are not UTF-8, which protobuf and JSON refuse.
 func writeStatus(w http.ResponseWriter, isJSON bool, code int, msg string) {
+	msg = strings.ToValidUTF8(msg, "\uFFFD")
 	writeMessage(w, isJSON, code, &spb.Status{Code: statusCode(grpcCodeFor(code)), Message: msg})
 }
 

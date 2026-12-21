@@ -2156,6 +2156,8 @@ export interface components {
                 paused?: boolean;
                 persist?: boolean;
                 version?: number;
+                /** Format: date-time */
+                cleared?: string;
             };
             counts: components["schemas"]["capture.Counts"];
             stats: components["schemas"]["bundle.Stats"];
@@ -2268,6 +2270,8 @@ export interface components {
             paused?: boolean;
             persist?: boolean;
             version?: number;
+            /** Format: date-time */
+            cleared?: string;
             tail: boolean;
             /** Format: date-time */
             created: string;
@@ -2377,6 +2381,7 @@ export interface components {
             tenant_id: string;
             instance_id: string;
             boot_id: string;
+            seq: number;
         };
         "cardinality.Attribute": {
             key: string;
@@ -3875,6 +3880,8 @@ export interface operations {
                     paused?: boolean;
                     persist?: boolean;
                     version?: number;
+                    /** Format: date-time */
+                    cleared?: string;
                 };
             };
         };
@@ -4054,6 +4061,8 @@ export interface operations {
                     paused?: boolean;
                     persist?: boolean;
                     version?: number;
+                    /** Format: date-time */
+                    cleared?: string;
                 };
             };
         };
