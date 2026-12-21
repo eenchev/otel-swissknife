@@ -86,6 +86,7 @@ func (a *app) startStatus(cfg *config.Config, id storage.Identity) error {
 		defer t.Stop()
 		for {
 			a.syncDefinitions(role, every)
+			a.stepDesired(every)
 			a.publishLive(role, id, every)
 			pub.Update(a.snapshot(role, s))
 			select {
@@ -111,6 +112,10 @@ func (a *app) snapshot(role string, s *status) registry.Status {
 		d.Main = &cluster.MainDetails{DefinitionsRevision: a.dist.rev, Captures: len(a.caps.Definitions())}
 	case config.RoleIngestor:
 		d.Ingestor = cluster.IngestorOf(a.recv.Status(), a.fwd.List(), a.dist.writerStats())
+		if a.dist.applier != nil {
+			st := a.dist.applier.State()
+			d.Ingestor.Desired = &st
+		}
 		errs = d.Ingestor.Writer.Failed
 	case config.RoleAnalyzer:
 		d.Analyzer = cluster.AnalyzerOf(a.dist.analyzer)
@@ -168,6 +173,19 @@ func (a *app) applyCatalog(ctx context.Context) error {
 	a.dist.rev, a.dist.syncErr = cat.Revision, ""
 	slog.InfoContext(ctx, "capture catalog applied", "revision", cat.Revision, "changed", n)
 	return nil
+}
+
+// stepDesired applies a new version of the desired settings of Main in
+// an ingestor, within one interval.
+func (a *app) stepDesired(every time.Duration) {
+	if a.dist.applier == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), every)
+	defer cancel()
+	if err := a.dist.applier.Step(ctx, time.Now()); err != nil {
+		slog.WarnContext(ctx, "desired settings: read", "err", err)
+	}
 }
 
 // publishLive writes the live record of an ingestor (its traffic and

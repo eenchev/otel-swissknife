@@ -11,6 +11,10 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Bad events on Main**: each analyzer publishes its last 10 bad
+  (skipped) events with the event id, the source ingestor and the error,
+  never the payload. The analyzer detail on the Cluster page lists them
+  ([docs/cluster.md](docs/cluster.md)).
 - **Long lists in the shared storage**: the analyzer retention, the live
   records on Main and the capture store read all pages of a listing. Before,
   they read only the first 1000 keys, so the checkpoints of more than 1000
@@ -23,6 +27,17 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   most once (the ingestor claims it). Each ingestor keeps an audit record
   of each command for 7 days: `GET /api/v1/cluster/commands`, MCP
   `list_command_audit` ([docs/cluster.md](docs/cluster.md#commands-from-main)).
+- **Settings from Main**: Main publishes versioned desired settings of
+  the ingestors in the shared storage: cluster-wide defaults (response
+  mode, processors, sampling, self-metric groups) and the overrides of
+  one ingestor (receivers on or off, destination tuning, faults). Each
+  ingestor applies a new version all or nothing and never an older one;
+  a rejected version keeps the previous settings. The Cluster page
+  (**Settings**) shows applied, pending, rejected or offline for each
+  ingestor. Only `shared_storage.settings_editors` can change settings,
+  and only `shared_storage.traffic_editors` can switch traffic or inject
+  faults; each change has an audit record
+  ([docs/cluster.md](docs/cluster.md#settings-from-main)).
 - **Item identity**: the identity of the process that stored a captured
   item is now `stored_by` (`tenant_id`, `instance_id`, `boot_id`), not
   the top-level `tenant_id`, `ingestor_id` and `boot_id`. In a distributed

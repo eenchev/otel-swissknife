@@ -71,6 +71,12 @@ type Server struct {
 	// Remote sends the Composer requests of Main through an ingestor; nil
 	// in the other roles.
 	Remote *cluster.Remote
+	// Desired keeps the desired settings of the ingestors: Main writes
+	// them; nil in the other roles.
+	Desired *cluster.DesiredStore
+	// desired is the deployment config of an ingestor and the desired
+	// settings that it applied.
+	desired desiredState
 	// SelfMetrics are the self-metric groups that are on; nil has the defaults.
 	SelfMetrics *selftel.Groups
 	// Telemetry has the log level and the own OTLP export settings that
@@ -121,7 +127,7 @@ func (s *Server) Handler() http.Handler {
 	for _, add := range []func(route){
 		s.statsRoutes, s.historyRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
 		s.insightRoutes, s.piiRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
-		s.loadRoutes, s.lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
+		s.loadRoutes, s.settingsRoutes, s.lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
 		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes, s.contractRoutes, s.compareRoutes,
 		s.clusterRoutes,
 	} {

@@ -49,4 +49,47 @@ var clusterTools = []tool{
 			"the backlog of each ingestor stream: checkpoint, pending segments, events and bytes, oldest pending " +
 			"event. more is true when a stream has more pending segments than Main read.",
 	},
+	{
+		name: "get_cluster_settings", title: "Desired settings", method: http.MethodGet, path: "/cluster/settings",
+		desc: "Main only: the cluster-wide desired settings of the ingestors (version, actor, settings), the " +
+			"override version of each ingestor, and the state of each ingestor: applied, pending, rejected (with " +
+			"the error) or offline. editor and traffic_editor tell what the caller can change.",
+	},
+	{
+		name: "get_ingestor_settings", title: "Ingestor overrides", method: http.MethodGet,
+		path:   "/cluster/settings/{instance}",
+		desc:   "Main only: the overrides of one ingestor (receivers on or off, destination tuning and faults).",
+		params: []param{{name: paramInstance, typ: tString, in: inPath, required: true, desc: "The ingestor id."}},
+	},
+	{
+		name: "list_settings_changes", title: "Settings changes", method: http.MethodGet,
+		path: "/cluster/settings/changes",
+		desc: "Main only: the changes of the desired settings, newest first: actor, time, scope, version, changed " +
+			"fields and affected ingestors. No values.",
+		params: []param{{name: "limit", typ: tInt, in: inQuery, desc: "Most changes (default 100, at most 1000)."}},
+	},
+}
+
+// clusterWriteTools change the desired settings of the ingestors
+// (docs/cluster.md#settings-from-main).
+var clusterWriteTools = []tool{
+	{
+		name: "set_cluster_settings", title: "Publish cluster settings", write: true, method: http.MethodPut,
+		path: "/cluster/settings",
+		desc: "Main only: publish the next version of the cluster-wide settings. Give the version that you read " +
+			"(409: read again). settings: response_mode, processors, sampling, self_metrics; an absent field keeps " +
+			"the ingestor config. The caller must be in shared_storage.settings_editors.",
+		params: []param{bodyParam("version (the current version) and settings.")},
+	},
+	{
+		name: "set_ingestor_settings", title: "Publish ingestor overrides", write: true, destructive: true,
+		method: http.MethodPut, path: "/cluster/settings/{instance}",
+		desc: "Main only: publish the next version of the overrides of one ingestor. settings: receivers " +
+			"{kind: {disabled}}, destinations {name: {disabled, timeout, compression, retry, queue, batch, faults}}. " +
+			"Switches and faults can stop traffic: they need shared_storage.traffic_editors.",
+		params: []param{
+			{name: paramInstance, typ: tString, in: inPath, required: true, desc: "The ingestor id."},
+			bodyParam("version (the current version) and settings."),
+		},
+	},
 }

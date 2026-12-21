@@ -290,7 +290,7 @@ func TestCommandLimitsAndAudit(t *testing.T) {
 	}
 	expired, _ := c.Submit(t.Context(), "ing-a", sendCmd("a"), now.Add(-CommandTTL-time.Second))
 	ctx := auth.WithUser(t.Context(), &auth.User{Name: "evgeni", Method: "basic"})
-	cmd := Command{Kind: KindDestinationTest, Destination: "a", Actor: actor(ctx)}
+	cmd := Command{Kind: KindDestinationTest, Destination: "a", Actor: Actor(ctx)}
 	test, _ := c.Submit(t.Context(), "ing-a", cmd, now)
 	f := &fakeSender{}
 	r := &Runner{C: c, Ingestor: "ing-a", Exec: f}
