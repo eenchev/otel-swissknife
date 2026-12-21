@@ -54,6 +54,16 @@ func OpenS3(cfg S3Config, w Identity) (*Segments, error) {
 
 // newS3Blobs keeps the blobs under <prefix><sub> in the bucket.
 func newS3Blobs(cfg S3Config, sub string) (*s3Blobs, error) {
+	c, err := S3Client(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return &s3Blobs{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + sub}, nil
+}
+
+// S3Client connects to the S3-compatible server of cfg. It does not make
+// the bucket.
+func S3Client(cfg S3Config) (*minio.Client, error) {
 	endpoint, secure := cfg.Endpoint, !cfg.Insecure
 	if endpoint == "" {
 		endpoint = "s3.amazonaws.com"
@@ -71,11 +81,7 @@ func newS3Blobs(cfg S3Config, sub string) (*s3Blobs, error) {
 	if cfg.PathStyle {
 		opts.BucketLookup = minio.BucketLookupPath
 	}
-	c, err := minio.New(endpoint, opts)
-	if err != nil {
-		return nil, err
-	}
-	return &s3Blobs{c: c, bucket: cfg.Bucket, prefix: cfg.Prefix + sub}, nil
+	return minio.New(endpoint, opts)
 }
 
 func (s *s3Blobs) put(key string, data []byte) error {

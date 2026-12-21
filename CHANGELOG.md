@@ -4,7 +4,8 @@ Each release's GitHub Release description is its section here
 ([docs/RELEASING.md](docs/RELEASING.md#release-notes)). The application's
 sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
 `## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased`.
-The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
+The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md), and the
+releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ## Unreleased
 
@@ -23,6 +24,13 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   one instance only.
 - The retention removes only whole partitions of this instance (older
   boots) and the data from before partitions.
+- **Shared storage contracts** (not used by a role yet): the raw ingress
+  archive (immutable segments, completion manifests as commit markers,
+  checksums, payload references, partition leases, checkpoints, backlog,
+  compaction and retention that never remove pending data) and the
+  instance-status registry (versioned snapshots of each process, stale
+  and offline detection), on a folder or an S3 bucket with conditional
+  writes. See [shared storage](docs/shared-storage.md).
 - **Distributed ingestion** (`ingest.role`, off by default): in the
   `ingestor` role, every receiver (OTLP/gRPC, OTLP/HTTP protobuf and
   JSON, OTel Arrow, Kafka, Zipkin, Jaeger, Prometheus remote write) puts
@@ -593,207 +601,3 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
   mounted volume, loads. Before, the proxy found no definitions in it.
 - The new example `examples/contracts/semconv-latest.yaml` checks spans
   against the downloaded OpenTelemetry semantic conventions.
-
-## chart 0.1.4
-
-### What changed for you
-
-- The chart deploys OTEL SwissKnife 0.1.4 and the MCP server 0.1.4.
-- New values `mcp.oauth.issuer`, `.resource`, `.audience` and `.scopes`:
-  the MCP sidecar accepts OAuth 2.1 access tokens. The other values do not
-  change, so you can upgrade without changes.
-- New value `mcp.allowedHosts`: the MCP sidecar accepts only these `Host`
-  names (DNS rebinding protection). Set
-  `config.ui.allowed_hosts` for the ingress host of the UI.
-- Fix: with `mcp.noAuth: true` and no `mcp.tokensSecret`, the MCP sidecar
-  did not start.
-
-## app 0.1.4
-
-### What changed for you
-
-- The **From** and **To** fields of the item lists are now one time range
-  button. It shows the range, for example **Last 15 minutes** or
-  `17 Dec 08:30:00 → now`. Click it to open a panel with quick ranges and a
-  calendar. On a phone, the panel opens as a sheet at the bottom of the
-  screen, with large buttons.
-- A quick range applies at once. **Last 5 minutes** to **Last 24 hours**
-  move with the time: with auto-refresh, the list always shows the last
-  minutes. **Today** and **Yesterday** are also quick ranges.
-- For a custom range, choose the first day and then the last day on the
-  calendar, set the times, and click **Apply**. Type only the digits of a
-  time: the colons come by themselves, so the number keyboard of a phone
-  works.
-- Capture diff and the span metrics preview use the same picker.
-- On a 360 px phone, the top buttons wrap, so the theme button stays on
-  the screen.
-- The MCP server uses the MCP protocol version `2026-07-28` (the newest).
-  The HTTP transport is stateless: it has no sessions, and a GET to the MCP
-  path gets 405. Clients of the older versions still connect.
-- Tool results that are JSON objects are also `structuredContent`. A tool
-  refuses arguments that it does not know.
-- The MCP server can accept OAuth 2.1 access tokens of an authorization
-  server (`auth.oauth`, chart `mcp.oauth`). It shows the protected resource
-  metadata at `/.well-known/oauth-protected-resource`.
-- The MCP server sends the trace context of a request (`traceparent` in
-  `_meta`) to the proxy, and gives cache hints for its lists.
-- The new metric `otel_swissknife_mcp_requests_total` counts the requests by
-  method and protocol version. The MCP dashboard shows it.
-- Load balancing: when DNS removes an endpoint, the requests that use it
-  finish before the proxy closes it. Before, such a request could fail.
-- Load balancing: a proxy retry of a split request sends only the items of
-  the endpoints that failed. Before, the endpoints that accepted their
-  items got them again (duplicates).
-- Batching: a batch is never larger than `max_items`. A request that is
-  larger than a limit goes alone in its batch, whole.
-- Retries: gRPC `RESOURCE_EXHAUSTED` is retried only with a `RetryInfo`
-  delay, as the OTLP specification tells. A stop of a destination ends its
-  retries at once and answers each queued request.
-- Storage: a read of a stored capture (file or S3 object) stops at
-  `capture.retention.max_size` + 16 MiB; a larger capture is skipped with a
-  warning. When the metadata alone is over `max_size`, the captures stay
-  without items, with a warning.
-- DNS rebinding protection: on a loopback address, the OTLP/HTTP receiver
-  and the OpAMP server also refuse a `Host` that is not a loopback name.
-  New `ui.allowed_hosts` and MCP `allowed_hosts` keep only your names on
-  other addresses.
-- A receiver on `localhost` or another loopback address is no longer a
-  yellow **Unauthenticated** warning, and it logs no warning.
-
-## chart 0.1.3
-
-### What changed for you
-
-- The chart deploys OTEL SwissKnife 0.1.3 and the MCP server 0.1.3. The
-  values do not change, so you can upgrade without changes.
-
-## app 0.1.3
-
-### What changed for you
-
-- The corner actions of a panel, for example **Manage**, **Reset** and
-  **Clear**, stay at the top right on a phone. Legends, filters and the
-  Response choice go to the next row.
-- The **Captures** panel of Overview has a **Manage** action.
-- The Kafka and OTLP/HTTP receiver texts are in the ⓘ popup of the title,
-  not in an inline **Details** section. The Kafka destination form has the
-  same popup.
-- **Esc** closes the open item, request or agent detail.
-
-### Fixed
-
-- The item counts of the destination table stay on one line.
-- The **Target** list of **Send** names a black hole "backend (black hole)",
-  not "backend (blackhole )".
-- A gRPC backend that throttles with a `RetryInfo` delay: the proxy now
-  waits that delay before it retries, and gives the delay to gRPC clients
-  as `RetryInfo`. Before, the delay was lost.
-- `Retry-After` to HTTP clients is rounded up to whole seconds. A delay
-  under one second was sent as `0`.
-- An item list `limit` over 1000 gives 1000 items. Before, it gave 100.
-- A byte chart with no traffic shows each axis value once.
-- A long span or metric name in the **Breakdown** top tables gets an
-  ellipsis. The count and the percent stay in the card.
-
-## chart 0.1.2
-
-### What changed for you
-
-- The chart deploys OTEL SwissKnife 0.1.2 and the MCP server 0.1.2. The
-  values do not change, so you can upgrade without changes.
-
-## app 0.1.2
-
-### What changed for you
-
-- The **From** and **To** time fields are now text fields in the style of
-  the UI, not the date picker of the browser. Type `YYYY-MM-DD HH:MM:SS`,
-  or only `HH:MM` for today. **Quick range** sets the last 5 minutes to
-  24 hours.
-- After 10 wrong basic-auth passwords in one minute, a client address gets
-  `429 Too Many Requests` for the rest of that minute.
-
-### New
-
-- [examples/protocol-bridges](examples/protocol-bridges/config.yaml):
-  Zipkin, Jaeger and Prometheus remote write into OTLP.
-
-### Fixed
-
-- Basic auth takes the same time for an unknown user name as for a wrong
-  password, thus the answer time does not show which user names exist.
-- The Kafka receiver does not decode a message of more than 16 MiB. It
-  counts the message as rejected (`too_large`).
-- The duplicate detector keeps `max_items` also during one large request.
-- Capture diff and the span metrics preview use the same time fields as
-  the item list.
-- On a narrow screen, the latency, payload and batch-size table keeps each
-  value and its unit on one line.
-- The panel of the selected capture does not repeat the name of the
-  capture, which the capture card above it already shows.
-- On a touch screen, the flame graph shows the full height of each frame
-  label, and the ⋯ menu of an item stays on the line of **Edit & resend**.
-
-## chart 0.1.1
-
-### What changed for you
-
-- The chart deploys OTEL SwissKnife 0.1.1 and the MCP server 0.1.1. The
-  values do not change, so you can upgrade without changes.
-
-## app 0.1.1
-
-### What changed for you
-
-- Nothing; you can upgrade without changes.
-
-### Fixed
-
-- On a narrow screen, **← Back to the list** is a thin row at the top of
-  an open agent, item or request. It uses less space, and it stays on top
-  while the detail scrolls.
-- The demo bar stays visible when an agent, item or request is open on a
-  narrow screen.
-
-## chart 0.1.0
-
-### What changed for you
-
-- The chart deploys OTEL SwissKnife 0.1.0 and the MCP server 0.1.0. The
-  values do not change, so you can upgrade without changes.
-
-## app 0.1.0
-
-### What changed for you
-
-- The proxy lints an OpAMP remote config before it sends it to an agent.
-  A config with lint errors gets HTTP 422 with the errors, and the proxy
-  does not send it. In the UI, **Apply** is off while the config has lint
-  errors. Warnings do not stop the send. This applies to the UI, the API
-  and the MCP tool `set_opamp_remote_config` ([docs/opamp.md](docs/opamp.md)).
-- Env refs in an OpAMP remote config (`${env:VAR}`, `${VAR}`,
-  `${VAR:-default}`) are for the remote Collector. The proxy sends them as
-  they are: it does not expand them from its own environment, and the lint
-  does not check if they are set.
-
-### Added
-
-- The demo shows the Kafka receiver and the **Agents** (OpAMP) page. A new
-  demo feed (`cmd/demofeed`) runs a Kafka broker with made-up messages and
-  fake OpAMP agents while CI records the demo (docs/demo.md).
-
-### Fixed
-
-- The item list does not flicker or move when you pick a From or To time.
-  The list loads only the last time that you pick, it ignores late answers
-  to an older search, and it keeps its height when fewer items match.
-- The payload size percentiles of a destination show whole bytes
-  (`950 B`). Before, a small size showed all its decimals.
-- The links in a sentence (the banners and the small hints) are
-  underlined, so you can see them without their colour.
-- **Agents**: **Restart** is in the header of the agent detail, next to
-  the health pill. The column "Can take" is now **Capabilities**. Its pills
-  stay on one line when there is room, and the `config` pill has enough
-  contrast.
-- The `primary` and `faults` badges of a destination do not overlap in a
-  narrow Name column.

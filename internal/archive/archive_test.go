@@ -1,0 +1,770 @@
+package archive
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/ingest"
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
+)
+
+// The archive conformance suite runs on each backend.
+func forEach(t *testing.T, test func(t *testing.T, st *objstoretest.Faulty)) {
+	t.Helper()
+	for name, open := range objstoretest.Backends(t) {
+		t.Run(name, func(t *testing.T) { test(t, &objstoretest.Faulty{Store: open()}) })
+	}
+}
+
+var (
+	ctx     = context.Background()
+	ingA    = Instance{ID: "ing-a", Boot: "boot-1"}
+	anaX    = Instance{ID: "ana-x", Boot: "boot-1"}
+	anaY    = Instance{ID: "ana-y", Boot: "boot-1"}
+	fastCfg = WriterConfig{MaxSegmentEvents: 10, MaxSegmentAge: 5 * time.Millisecond, RetryMax: 20 * time.Millisecond}
+)
+
+func open(t *testing.T, st objstore.Store, partitions int) *Archive {
+	t.Helper()
+	a, err := Open(ctx, st, "default", partitions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func event(i int) *ingest.Event {
+	return &ingest.Event{
+		Signal: model.Traces, Protocol: ingest.ProtocolOTLP, Received: time.Now(),
+		Canonical: []byte(fmt.Sprintf("payload-%d", i)), Items: 1,
+	}
+}
+
+// appendAll appends n events in parallel and fails the test on an error.
+func appendAll(t *testing.T, w *Writer, n int) []string {
+	t.Helper()
+	ids := make([]string, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			ev := event(i)
+			if err := w.Append(ctx, ev); err != nil {
+				t.Error(err)
+			}
+			ids[i] = ev.ID
+		})
+	}
+	wg.Wait()
+	return ids
+}
+
+// readAll reads all committed events after the checkpoints, by id.
+func readAll(t *testing.T, a *Archive) map[string]*ingest.Event {
+	t.Helper()
+	out := map[string]*ingest.Event{}
+	for p := range a.Partitions() {
+		streams, err := a.Streams(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range streams {
+			ms, err := a.History(ctx, p, s, 0, 100000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, m := range ms {
+				evs, err := a.Read(ctx, m)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, ev := range evs {
+					if _, dup := out[ev.ID]; dup {
+						t.Errorf("event %s twice", ev.ID)
+					}
+					out[ev.ID] = ev
+				}
+			}
+		}
+	}
+	return out
+}
+
+func TestLayout(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 4)
+		if a.Partitions() != 4 || a.Tenant() != "default" {
+			t.Fatalf("layout %+v", a.layout)
+		}
+		if b := open(t, st, 0); b.Partitions() != 4 {
+			t.Fatalf("stored partitions not taken: %d", b.Partitions())
+		}
+		if _, err := Open(ctx, st, "default", 8); !errors.Is(err, ErrLayout) {
+			t.Fatalf("other partition count: %v", err)
+		}
+		if _, err := Open(ctx, st, "../x", 4); err == nil {
+			t.Fatal("bad tenant accepted")
+		}
+		if _, err := Open(ctx, st, "default", 2000); err == nil {
+			t.Fatal("too many partitions accepted")
+		}
+		if _, err := a.NewWriter(Instance{ID: "a/b", Boot: "x"}, fastCfg); err == nil {
+			t.Fatal("bad ingestor id accepted")
+		}
+	})
+}
+
+func TestWriteAndRead(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 4)
+		w, err := a.NewWriter(ingA, fastCfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := appendAll(t, w, 95)
+		w.Close(ctx)
+		got := readAll(t, a)
+		if len(got) != len(ids) {
+			t.Fatalf("read %d events, wrote %d", len(got), len(ids))
+		}
+		for _, id := range ids {
+			ev := got[id]
+			if ev == nil || ev.Ingestor != "ing-a" || ev.Boot != "boot-1" || ev.Tenant != "default" {
+				t.Fatalf("event %s: %+v", id, ev)
+			}
+		}
+		if w.Stats.Events.Load() != 95 || w.Stats.Pending.Load() != 0 || w.Stats.Segments.Load() < 10 {
+			t.Errorf("stats: events %d, pending %d, segments %d", w.Stats.Events.Load(), w.Stats.Pending.Load(),
+				w.Stats.Segments.Load())
+		}
+		if err := w.Append(ctx, event(0)); !errors.Is(err, ErrClosed) {
+			t.Errorf("append after close: %v", err)
+		}
+	})
+}
+
+// The segments of a stream are gap free and in order, and each manifest
+// matches its data.
+func TestSegmentsInOrder(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		w, _ := a.NewWriter(ingA, fastCfg)
+		appendAll(t, w, 55)
+		w.Close(ctx)
+		ms, err := a.Committed(ctx, 0, Stream{"ing-a", "boot-1"}, 0, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		events := 0
+		for i, m := range ms {
+			if m.First != uint64(i+1) || m.Last != m.First {
+				t.Fatalf("manifest %d has seq %d-%d", i, m.First, m.Last)
+			}
+			events += m.Events
+			if m.Signals["traces"] != m.Events || m.FirstReceived.IsZero() {
+				t.Errorf("manifest %+v", m)
+			}
+		}
+		if events != 55 {
+			t.Fatalf("%d events in the manifests", events)
+		}
+		if after, _ := a.Committed(ctx, 0, Stream{"ing-a", "boot-1"}, ms[1].Last, 100); len(after) != len(ms)-2 {
+			t.Fatalf("after seq 2: %d manifests, want %d", len(after), len(ms)-2)
+		}
+	})
+}
+
+// A segment without its manifest is not committed: the append fails,
+// no reader sees it, and the retention removes it.
+func TestIncompleteWrite(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		st.SetFail(func(op, key string) error {
+			if op == "create" && strings.Contains(key, "/man/") {
+				return objstoretest.ErrInjected
+			}
+			return nil
+		})
+		w, _ := a.NewWriter(ingA, fastCfg)
+		tctx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+		err := w.Append(tctx, event(1))
+		cancel()
+		if !errors.Is(err, ingest.ErrUnavailable) {
+			t.Fatalf("append with failing manifests: %v", err)
+		}
+		if got := readAll(t, a); len(got) != 0 {
+			t.Fatalf("a segment without manifest is visible: %d events", len(got))
+		}
+		w.Close(tctx) // gives up: the store still fails
+		if w.Stats.Retries.Load() == 0 || w.Stats.Failed.Load() == 0 {
+			t.Errorf("retries %d, failed %d", w.Stats.Retries.Load(), w.Stats.Failed.Load())
+		}
+		st.SetFail(nil)
+		l, err := a.Acquire(ctx, 0, anaX, 2*time.Hour, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := a.Expire(ctx, l, time.Millisecond, time.Now().Add(time.Hour))
+		if err != nil || res.Orphans != 1 {
+			t.Fatalf("expire: %+v %v", res, err)
+		}
+	})
+}
+
+// A lost answer of a manifest write: the retry finds the manifest and the
+// append succeeds once.
+func TestManifestAnswerLost(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		var once sync.Once
+		st.SetFail(func(op, key string) error {
+			if op == "create" && strings.Contains(key, "/man/") {
+				var err error
+				once.Do(func() {
+					_, _ = st.Store.Create(ctx, key, mustManifest(t, st, key))
+					err = objstoretest.ErrInjected
+				})
+				return err
+			}
+			return nil
+		})
+		w, _ := a.NewWriter(ingA, fastCfg)
+		if err := w.Append(ctx, event(1)); err != nil {
+			t.Fatalf("append: %v", err)
+		}
+		w.Close(ctx)
+		if got := readAll(t, a); len(got) != 1 {
+			t.Fatalf("%d events", len(got))
+		}
+	})
+}
+
+// mustManifest builds the manifest that the writer is about to write,
+// from its segment.
+func mustManifest(t *testing.T, st *objstoretest.Faulty, manKey string) []byte {
+	t.Helper()
+	segKey := strings.Replace(strings.Replace(manKey, "/man/", "/seg/", 1), ".json", ".seg", 1)
+	data, _, err := st.Store.Get(ctx, segKey, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs, _ := decodeSegment(data)
+	m := Manifest{Segment: segKey, SHA256: sha(data), Bytes: int64(len(data)), Events: len(recs)}
+	b, _ := jsonBytes(m)
+	return b
+}
+
+func TestChecksums(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		w, _ := a.NewWriter(ingA, fastCfg)
+		appendAll(t, w, 3)
+		w.Close(ctx)
+		ms, _ := a.Committed(ctx, 0, Stream{"ing-a", "boot-1"}, 0, 10)
+		m := ms[0]
+		data, _, _ := st.Get(ctx, m.Segment, m.Bytes)
+		bad := bytes.Clone(data)
+		bad[len(bad)-1] ^= 0xff
+		if _, err := st.Put(ctx, m.Segment, bad); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.Read(ctx, m); !errors.Is(err, ErrCorrupt) {
+			t.Fatalf("changed byte: %v", err)
+		}
+		if _, err := st.Put(ctx, m.Segment, append(bytes.Clone(data), 1)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.Read(ctx, m); !errors.Is(err, ErrCorrupt) {
+			t.Fatalf("longer segment: %v", err)
+		}
+		if _, err := st.Put(ctx, m.Segment, data[:len(data)-1]); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.Read(ctx, m); !errors.Is(err, ErrCorrupt) {
+			t.Fatalf("shorter segment: %v", err)
+		}
+		if _, err := decodeSegment([]byte("nope")); !errors.Is(err, ErrCorrupt) {
+			t.Fatalf("no header: %v", err)
+		}
+		if _, err := decodeSegment([]byte(segMagic + "\x05ab")); !errors.Is(err, ErrCorrupt) {
+			t.Fatalf("short record: %v", err)
+		}
+	})
+}
+
+func TestPayloadReference(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		cfg := fastCfg
+		cfg.MaxEventBytes = 512
+		w, _ := a.NewWriter(ingA, cfg)
+		ev := event(1)
+		ev.Canonical = bytes.Repeat([]byte("x"), 4096)
+		ev.Raw = &ingest.Raw{Data: bytes.Repeat([]byte("r"), 4096)}
+		if err := w.Append(ctx, ev); err != nil {
+			t.Fatal(err)
+		}
+		w.Close(ctx)
+		got := readAll(t, a)[ev.ID]
+		if got == nil || got.CanonicalRef == nil || got.RawRef == nil || len(got.Canonical) != 0 {
+			t.Fatalf("event %+v", got)
+		}
+		if err := a.Resolve(got); err != nil || len(got.Canonical) != 4096 {
+			t.Fatalf("resolve: %v, %d bytes", err, len(got.Canonical))
+		}
+	})
+}
+
+// Over MaxPendingBytes, Append fails at once with a retryable error.
+func TestBackpressure(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		st.SetFail(func(op, _ string) error {
+			if op == "create" {
+				return objstoretest.ErrInjected
+			}
+			return nil
+		})
+		cfg := fastCfg
+		cfg.MaxPendingBytes = 300
+		w, _ := a.NewWriter(ingA, cfg)
+		var wg sync.WaitGroup
+		errs := make(chan error, 40)
+		for i := range 40 {
+			wg.Go(func() {
+				tctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+				defer cancel()
+				errs <- w.Append(tctx, event(i))
+			})
+		}
+		wg.Wait()
+		close(errs)
+		pressure := 0
+		for err := range errs {
+			if !errors.Is(err, ingest.ErrUnavailable) {
+				t.Fatalf("not retryable: %v", err)
+			}
+			if errors.Is(err, ErrBackpressure) {
+				pressure++
+			}
+		}
+		if pressure == 0 || w.Stats.Backpressure.Load() == 0 {
+			t.Fatal("no backpressure")
+		}
+		tctx, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+		defer cancel()
+		w.Close(tctx)
+		if w.Stats.Pending.Load() != 0 {
+			t.Fatalf("pending %d after close", w.Stats.Pending.Load())
+		}
+	})
+}
+
+// Writers of many boots write the same partition at the same time: no
+// segment collides, and each event is read once.
+func TestConcurrentWriters(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 2)
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+		var all []string
+		for i := range 4 {
+			wg.Go(func() {
+				w, err := a.NewWriter(Instance{ID: "ing", Boot: fmt.Sprintf("b%d", i)}, fastCfg)
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				ids := appendAll(t, w, 60)
+				w.Close(ctx)
+				mu.Lock()
+				all = append(all, ids...)
+				mu.Unlock()
+			})
+		}
+		wg.Wait()
+		got := readAll(t, a)
+		if len(got) != len(all) || len(all) != 240 {
+			t.Fatalf("read %d of %d events", len(got), len(all))
+		}
+		streams, _ := a.Streams(ctx, 0)
+		if len(streams) != 4 {
+			t.Fatalf("streams %+v", streams)
+		}
+	})
+}
+
+func TestLeases(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 2)
+		now := time.Now()
+		lx, err := a.Acquire(ctx, 0, anaX, time.Minute, now)
+		if err != nil || lx.Epoch != 1 {
+			t.Fatalf("acquire: %+v %v", lx, err)
+		}
+		if _, err := a.Acquire(ctx, 0, anaY, time.Minute, now); !errors.Is(err, ErrLeased) {
+			t.Fatalf("second analyzer: %v", err)
+		}
+		if again, err := a.Acquire(ctx, 0, anaX, time.Minute, now); err != nil || again.Epoch != 1 {
+			t.Fatalf("same analyzer again: %+v %v", again, err)
+		}
+		lx, _ = a.Acquire(ctx, 0, anaX, time.Minute, now) // the newest etag
+		if err := a.Renew(ctx, lx, time.Minute, now.Add(30*time.Second)); err != nil {
+			t.Fatalf("renew: %v", err)
+		}
+		later := now.Add(5 * time.Minute)
+		ly, err := a.Acquire(ctx, 0, anaY, time.Minute, later)
+		if err != nil || ly.Epoch != 2 {
+			t.Fatalf("takeover after expiry: %+v %v", ly, err)
+		}
+		if err := a.Renew(ctx, lx, time.Minute, later.Add(-4*time.Minute)); !errors.Is(err, ErrLeaseLost) {
+			t.Fatalf("renew by the old holder: %v", err)
+		}
+		if err := a.Renew(ctx, lx, time.Minute, later); !errors.Is(err, ErrLeaseLost) {
+			t.Fatalf("renew after expiry: %v", err)
+		}
+		s := Stream{"ing-a", "boot-1"}
+		if err := a.Advance(ctx, lx, s, 1, 1, later.Add(-4*time.Minute)); !errors.Is(err, ErrLeaseLost) {
+			t.Fatalf("advance by the old holder: %v", err)
+		}
+		if err := a.Advance(ctx, ly, s, 1, 1, later); err != nil {
+			t.Fatal(err)
+		}
+		ls, err := a.Leases(ctx)
+		if err != nil || len(ls) != 1 || ls[0].Analyzer != anaY {
+			t.Fatalf("leases %+v %v", ls, err)
+		}
+		if err := a.Release(ctx, ly, later); err != nil {
+			t.Fatal(err)
+		}
+		if lx2, err := a.Acquire(ctx, 0, anaX, time.Minute, later.Add(time.Second)); err != nil || lx2.Epoch != 3 {
+			t.Fatalf("acquire after release: %+v %v", lx2, err)
+		}
+		if _, err := a.Acquire(ctx, 9, anaX, time.Minute, now); err == nil {
+			t.Fatal("bad partition accepted")
+		}
+		// Of many analyzers that race for a free lease, one wins.
+		var wins sync.WaitGroup
+		won := make(chan Instance, 8)
+		for i := range 8 {
+			wins.Go(func() {
+				id := Instance{ID: fmt.Sprintf("ana-%d", i), Boot: "b"}
+				if _, err := a.Acquire(ctx, 1, id, time.Minute, now); err == nil {
+					won <- id
+				} else if !errors.Is(err, ErrLeased) {
+					t.Error(err)
+				}
+			})
+		}
+		wins.Wait()
+		close(won)
+		if n := len(won); n != 1 {
+			t.Fatalf("%d analyzers got the lease", n)
+		}
+	})
+}
+
+// A checkpoint never moves back; a repeated step changes nothing.
+func TestCheckpoints(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		now := time.Now()
+		l, _ := a.Acquire(ctx, 0, anaX, time.Minute, now)
+		s := Stream{"ing-a", "boot-1"}
+		if cp, err := a.Checkpoint(ctx, 0, s); err != nil || cp.Seq != 0 {
+			t.Fatalf("new checkpoint: %+v %v", cp, err)
+		}
+		for _, seq := range []uint64{3, 3, 2, 5} {
+			if err := a.Advance(ctx, l, s, seq, 1, now); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cp, _ := a.Checkpoint(ctx, 0, s)
+		if cp.Seq != 5 || cp.Events != 2 || cp.Analyzer != anaX || cp.Ingestor != "ing-a" || cp.Epoch != 1 {
+			t.Fatalf("checkpoint %+v", cp)
+		}
+	})
+}
+
+// An analyzer stops; a new analyzer continues from the checkpoint and
+// sees every event after it once. The backlog shows the pending work.
+func TestRestartRecovery(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		w, _ := a.NewWriter(ingA, fastCfg)
+		ids := appendAll(t, w, 50)
+		w.Close(ctx)
+		s := Stream{"ing-a", "boot-1"}
+		now := time.Now()
+		l, _ := a.Acquire(ctx, 0, anaX, time.Second, now)
+		ms, _ := a.Committed(ctx, 0, s, 0, 2)
+		seen := map[string]bool{}
+		for _, m := range ms {
+			evs, _ := a.Read(ctx, m)
+			for _, ev := range evs {
+				seen[ev.ID] = true
+			}
+			if err := a.Advance(ctx, l, s, m.Last, uint64(m.Events), now); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// The analyzer reads one more segment and stops before its
+		// checkpoint: the segment stays pending.
+		bl, err := a.Backlog(ctx, 0, s, 100)
+		if err != nil || bl.Checkpoint != ms[1].Last || bl.Events != 50-len(seen) || bl.Oldest.IsZero() {
+			t.Fatalf("backlog %+v %v", bl, err)
+		}
+		later := now.Add(time.Minute)
+		l2, err := a.Acquire(ctx, 0, anaY, time.Second, later)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cp, _ := a.Checkpoint(ctx, 0, s)
+		rest, _ := a.Committed(ctx, 0, s, cp.Seq, 100)
+		for _, m := range rest {
+			evs, _ := a.Read(ctx, m)
+			for _, ev := range evs {
+				if seen[ev.ID] {
+					t.Fatalf("event %s again after the checkpoint", ev.ID)
+				}
+				seen[ev.ID] = true
+			}
+			if err := a.Advance(ctx, l2, s, m.Last, uint64(m.Events), later); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(seen) != len(ids) {
+			t.Fatalf("saw %d of %d events", len(seen), len(ids))
+		}
+		if bl, _ := a.Backlog(ctx, 0, s, 100); bl.Segments != 0 {
+			t.Fatalf("backlog after all: %+v", bl)
+		}
+	})
+}
+
+// The retention removes only processed segments, never pending ones,
+// also when they are old.
+func TestRetention(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		w, _ := a.NewWriter(ingA, fastCfg)
+		appendAll(t, w, 40)
+		w.Close(ctx)
+		s := Stream{"ing-a", "boot-1"}
+		now := time.Now()
+		l, _ := a.Acquire(ctx, 0, anaX, time.Hour, now)
+		ms, _ := a.Committed(ctx, 0, s, 0, 100)
+		half := ms[len(ms)/2-1]
+		if err := a.Advance(ctx, l, s, half.Last, 0, now); err != nil {
+			t.Fatal(err)
+		}
+		if res, err := a.Expire(ctx, l, time.Hour, now); err != nil || res.Deleted != 0 {
+			t.Fatalf("nothing old: %+v %v", res, err)
+		}
+		res, err := a.Expire(ctx, l, time.Minute, now.Add(10*time.Minute))
+		if err != nil || res.Deleted != len(ms)/2 || res.Kept != 1 {
+			t.Fatalf("expire: %+v %v (%d segments)", res, err, len(ms))
+		}
+		left, _ := a.Committed(ctx, 0, s, 0, 100)
+		if len(left) != len(ms)-len(ms)/2 || left[0].First != half.Last+1 {
+			t.Fatalf("left %d segments from %d", len(left), left[0].First)
+		}
+		// All processed: the stream goes, then its checkpoint.
+		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.Expire(ctx, l, time.Minute, now.Add(10*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		if streams, _ := a.Streams(ctx, 0); len(streams) != 0 {
+			t.Fatalf("streams %+v", streams)
+		}
+		if cp, _ := a.Checkpoint(ctx, 0, s); cp.Seq != 0 {
+			t.Fatalf("checkpoint of a removed stream: %+v", cp)
+		}
+		other, _ := a.Acquire(ctx, 0, anaY, time.Hour, now.Add(3*time.Hour))
+		if _, err := a.Expire(ctx, l, time.Minute, now.Add(3*time.Hour)); !errors.Is(err, ErrLeaseLost) {
+			t.Fatalf("expire without lease: %v (holder %+v)", err, other)
+		}
+	})
+}
+
+// A compaction that stops at any step leaves each event in the history
+// exactly once, and the next run completes it.
+func TestInterruptedCompaction(t *testing.T) {
+	steps := map[string]func(op, key string) bool{
+		"after the compacted segment": func(op, key string) bool {
+			return op == "create" && strings.Contains(key, "/cmp/") && strings.HasSuffix(key, ".json")
+		},
+		"before the commit point": func(op, key string) bool {
+			return (op == "create" || op == "replace") && strings.Contains(key, "/cmpstate/")
+		},
+		"while it removes the originals": func(op, key string) bool {
+			return op == "delete" && strings.Contains(key, "/man/")
+		},
+	}
+	for name, failAt := range steps {
+		t.Run(name, func(t *testing.T) {
+			forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+				t.Helper()
+				a := open(t, st, 1)
+				w, _ := a.NewWriter(ingA, fastCfg)
+				ids := appendAll(t, w, 60)
+				w.Close(ctx)
+				s := Stream{"ing-a", "boot-1"}
+				now := time.Now()
+				l, _ := a.Acquire(ctx, 0, anaX, time.Hour, now)
+				ms, _ := a.Committed(ctx, 0, s, 0, 100)
+				if err := a.Advance(ctx, l, s, ms[len(ms)-2].Last, 0, now); err != nil {
+					t.Fatal(err)
+				}
+				lim := CompactLimits{MaxBytes: 1 << 20, MaxSegments: 3}
+				st.SetFail(func(op, key string) error {
+					if failAt(op, key) {
+						return objstoretest.ErrInjected
+					}
+					return nil
+				})
+				if _, err := a.Compact(ctx, l, s, lim, now); err == nil {
+					t.Fatal("no error at the failure")
+				}
+				if got := readAll(t, a); len(got) != len(ids) {
+					t.Fatalf("history after the interruption: %d of %d events", len(got), len(ids))
+				}
+				st.SetFail(nil)
+				total := 0
+				for {
+					n, err := a.Compact(ctx, l, s, lim, now)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if n == 0 {
+						break
+					}
+					total += n
+				}
+				if total == 0 {
+					t.Fatal("nothing compacted")
+				}
+				if got := readAll(t, a); len(got) != len(ids) {
+					t.Fatalf("history after compaction: %d of %d events", len(got), len(ids))
+				}
+				// The pending (last) segment is not compacted.
+				if left, _ := a.Committed(ctx, 0, s, 0, 100); len(left) != 1 || left[0].Last != ms[len(ms)-1].Last {
+					t.Fatalf("originals left: %+v", left)
+				}
+				// Compacted segments expire like originals.
+				res, err := a.Expire(ctx, l, time.Minute, now.Add(time.Hour-time.Second))
+				if err != nil || res.Deleted == 0 || res.Kept != 1 {
+					t.Fatalf("expire: %+v %v", res, err)
+				}
+			})
+		})
+	}
+}
+
+func TestPartitionStable(t *testing.T) {
+	ev := &ingest.Event{Arrow: &ingest.ArrowSource{StreamID: "as-1"}}
+	p := Partition(ev, 8)
+	for range 10 {
+		if Partition(&ingest.Event{ID: "x", Arrow: &ingest.ArrowSource{StreamID: "as-1"}}, 8) != p {
+			t.Fatal("one Arrow stream in more than one partition")
+		}
+	}
+	seen := map[int]bool{}
+	for i := range 200 {
+		seen[Partition(&ingest.Event{ID: strconv.Itoa(i)}, 8)] = true
+	}
+	keys := make([]int, 0, len(seen))
+	for k := range seen {
+		keys = append(keys, k)
+	}
+	sort.Ints(keys)
+	if len(keys) != 8 {
+		t.Fatalf("events in partitions %v", keys)
+	}
+}
+
+// With a slow store, the writer groups the events into few segments and
+// uploads them in parallel: the time is not one store latency for each
+// event.
+func TestSlowStore(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		st.SetDelay(40 * time.Millisecond)
+		cfg := fastCfg
+		cfg.MaxSegmentEvents = 1000
+		w, _ := a.NewWriter(ingA, cfg)
+		start := time.Now()
+		appendAll(t, w, 300)
+		took := time.Since(start)
+		w.Close(ctx)
+		segs := w.Stats.Segments.Load()
+		if segs > 20 {
+			t.Errorf("%d segments for 300 events: no group commit", segs)
+		}
+		// One latency per event would be 12 s.
+		if took > 3*time.Second {
+			t.Errorf("300 appends took %s", took)
+		}
+		st.SetDelay(0)
+		if got := readAll(t, a); len(got) != 300 {
+			t.Fatalf("%d events", len(got))
+		}
+	})
+}
+
+// BenchmarkAppend measures the durable appends per second to a folder,
+// with many clients at the same time (as the receivers do).
+func BenchmarkAppend(b *testing.B) {
+	st, err := objstore.NewFile(b.TempDir())
+	if err != nil {
+		b.Fatal(err)
+	}
+	a, err := Open(ctx, st, "default", 4)
+	if err != nil {
+		b.Fatal(err)
+	}
+	w, err := a.NewWriter(ingA, WriterConfig{MaxSegmentAge: 2 * time.Millisecond})
+	if err != nil {
+		b.Fatal(err)
+	}
+	payload := bytes.Repeat([]byte("x"), 1024)
+	b.SetParallelism(16)
+	b.ReportAllocs()
+	b.SetBytes(int64(len(payload)))
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			ev := &ingest.Event{Signal: model.Traces, Canonical: payload}
+			if err := w.Append(ctx, ev); err != nil {
+				b.Error(err)
+			}
+		}
+	})
+	b.StopTimer()
+	w.Close(ctx)
+	b.ReportMetric(float64(w.Stats.Events.Load())/float64(max(w.Stats.Segments.Load(), 1)), "events/segment")
+}
