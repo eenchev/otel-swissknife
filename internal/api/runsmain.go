@@ -72,7 +72,7 @@ func specOf(spec any) (json.RawMessage, runSpec, error) {
 
 // start runs the start command on the ingestor of ?instance=, or on a
 // running ingestor that has the destination.
-func (m mainRuns) start(r *http.Request, typed any) (json.RawMessage, string, error) {
+func (m mainRuns) start(r *http.Request, typed any) (report json.RawMessage, ingestor string, err error) {
 	if m.s.Remote == nil {
 		return nil, "", errNoCommands
 	}
@@ -93,7 +93,9 @@ func (m mainRuns) start(r *http.Request, typed any) (json.RawMessage, string, er
 }
 
 // remoteRun writes cmd for the target ingestor and returns its report.
-func (s *Server) remoteRun(r *http.Request, cmd cluster.Command, dest string) (json.RawMessage, string, error) {
+func (s *Server) remoteRun(r *http.Request, cmd cluster.Command, dest string) (
+	rep json.RawMessage, id string, err error,
+) {
 	if s.Remote == nil {
 		return nil, "", errNoCommands
 	}
