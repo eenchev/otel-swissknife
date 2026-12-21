@@ -217,21 +217,70 @@ func IngestorLive(p *pipeline.Pipeline, now time.Time) *Live {
 	return l
 }
 
-// AnalyzerLive is the live record of an analyzer: the findings of p.
+// AnalyzerLive is the live record of an analyzer: the findings of p,
+// merged over its detector sets (one for each partition).
 func AnalyzerLive(p *pipeline.Pipeline, now time.Time) *Live {
+	sets := p.AllDetectors()
+	fs := make([]*Findings, len(sets))
+	for i, d := range sets {
+		fs[i] = FindingsOf(d)
+	}
+	f := MergeFindings(fs)
+	f.Limits = new(p.Limits())
+	return &Live{Updated: now.UTC(), Findings: f}
+}
+
+// FindingsOf are the findings of one detector set.
+func FindingsOf(d *pipeline.Detectors) *Findings {
 	f := &Findings{
-		Checks: p.Checks.Report(""), PII: p.PII.Report(""), Duplicates: p.Dups.Report(""),
-		ClockSkew: p.Clock.Report(""), Cardinality: p.Cardinality.Overview(), Limits: new(p.Limits()),
+		Checks: d.Checks.Report(""), PII: d.PII.Report(""), Duplicates: d.Dups.Report(""),
+		ClockSkew: d.Clock.Report(""), Cardinality: d.Cardinality.Overview(),
 		Checked: map[model.Signal]uint64{}, Scanned: map[model.Signal]uint64{}, Metrics: map[string]cardinality.Detail{},
 	}
 	for _, sig := range model.AllSignals {
-		f.Checked[sig] = p.Checks.Report(sig).Checked
-		f.Scanned[sig] = p.PII.Report(sig).Scanned
+		f.Checked[sig] = d.Checks.Report(sig).Checked
+		f.Scanned[sig] = d.PII.Report(sig).Scanned
 	}
 	for _, m := range f.Cardinality.Metrics[:min(len(f.Cardinality.Metrics), LiveMetrics)] {
-		if d, ok := p.Cardinality.Detail(m.Name); ok {
-			f.Metrics[m.Name] = d
+		if dt, ok := d.Cardinality.Detail(m.Name); ok {
+			f.Metrics[m.Name] = dt
 		}
 	}
-	return &Live{Updated: now.UTC(), Findings: f}
+	return f
+}
+
+// MergeFindings merges the findings of detector sets; Limits are the
+// first ones.
+func MergeFindings(fs []*Findings) *Findings {
+	out := &Findings{
+		Checks:     checks.Merge(reportsOf(fs, func(f *Findings) checks.Report { return f.Checks })),
+		PII:        pii.Merge(reportsOf(fs, func(f *Findings) pii.Report { return f.PII })),
+		Duplicates: duplicates.Merge(reportsOf(fs, func(f *Findings) duplicates.Report { return f.Duplicates })),
+		ClockSkew:  clockskew.Merge(reportsOf(fs, func(f *Findings) clockskew.Report { return f.ClockSkew })),
+		Cardinality: cardinality.MergeOverviews(reportsOf(fs, func(f *Findings) cardinality.Overview {
+			return f.Cardinality
+		})),
+		Checked: map[model.Signal]uint64{}, Scanned: map[model.Signal]uint64{}, Metrics: map[string]cardinality.Detail{},
+	}
+	details := map[string][]cardinality.Detail{}
+	for _, f := range fs {
+		for sig, n := range f.Checked {
+			out.Checked[sig] += n
+		}
+		for sig, n := range f.Scanned {
+			out.Scanned[sig] += n
+		}
+		for name, d := range f.Metrics {
+			details[name] = append(details[name], d)
+		}
+		if out.Limits == nil {
+			out.Limits = f.Limits
+		}
+	}
+	for _, m := range out.Cardinality.Metrics[:min(len(out.Cardinality.Metrics), LiveMetrics)] {
+		if d, ok := cardinality.MergeDetails(details[m.Name]); ok {
+			out.Metrics[m.Name] = d
+		}
+	}
+	return out
 }

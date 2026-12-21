@@ -126,3 +126,72 @@ func MergeServices(dst, src []string) []string {
 	}
 	return out
 }
+
+// State is the rows and the overflow of a table, for a durable snapshot
+// of the analyzer (docs/analyzer.md#durable-findings).
+type State[K comparable, R any] struct {
+	Rows     map[K]R `json:"rows"`
+	Overflow uint64  `json:"overflow"`
+}
+
+// State returns copies of the rows and the overflow.
+func (t *Table[K, R]) State() State[K, R] {
+	out := State[K, R]{Rows: make(map[K]R, len(t.rows)), Overflow: t.overflow}
+	for k, r := range t.rows {
+		out.Rows[k] = *r
+	}
+	return out
+}
+
+// Restore replaces the rows with the rows of st, at most the maximum of
+// the table: the rows over it count as overflow.
+func (t *Table[K, R]) Restore(st State[K, R]) {
+	t.rows, t.overflow = make(map[K]*R, len(st.Rows)), st.Overflow
+	for k, r := range st.Rows {
+		if len(t.rows) >= t.max {
+			t.overflow++
+			continue
+		}
+		t.rows[k] = &r
+	}
+}
+
+// Cap is the most rows that the table keeps.
+func (t *Table[K, R]) Cap() int { return t.max }
+
+// Usage is how full a table is: its rows, its maximum, and the weight of
+// the keys that did not fit.
+type Usage struct {
+	Rows     int    `json:"rows"`
+	Cap      int    `json:"cap"`
+	Overflow uint64 `json:"overflow"`
+}
+
+// Usage returns how full the table is.
+func (t *Table[K, R]) Usage() Usage {
+	return Usage{Rows: len(t.rows), Cap: t.max, Overflow: t.overflow}
+}
+
+// AddNested adds the counts of src to dst.
+func AddNested[A, B comparable](dst, src map[A]map[B]uint64) {
+	for a, m := range src {
+		if dst[a] == nil {
+			dst[a] = map[B]uint64{}
+		}
+		for b, n := range m {
+			dst[a][b] += n
+		}
+	}
+}
+
+// CloneNested is a copy of m.
+func CloneNested[A, B comparable](m map[A]map[B]uint64) map[A]map[B]uint64 {
+	out := make(map[A]map[B]uint64, len(m))
+	for a, x := range m {
+		out[a] = make(map[B]uint64, len(x))
+		for b, n := range x {
+			out[a][b] = n
+		}
+	}
+	return out
+}

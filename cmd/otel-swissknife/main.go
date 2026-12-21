@@ -353,7 +353,7 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 // setPipeline applies the processing settings of cfg to p.
 func setPipeline(p *pipeline.Pipeline, cfg *config.Config) error {
 	return errors.Join(p.SetProcessors(cfg.Processors), p.SetLimits(cfg.Limits), p.SetSampling(cfg.Sampling),
-		p.Clock.SetSettings(cfg.ClockSkew), p.Dups.SetSettings(cfg.Duplicates))
+		p.SetClockSkew(cfg.ClockSkew), p.SetDuplicates(cfg.Duplicates))
 }
 
 // startReceivers starts the receivers of the config.

@@ -32,6 +32,19 @@ func AnalyzerFamilies(s *analyzer.Stats) []*Family {
 			"otel_swissknife_analyzer_expired_segments_total", "Segments removed by the archive retention.",
 			s.Expired.Load(),
 		},
+		{
+			"otel_swissknife_analyzer_findings_commits_total",
+			"Findings snapshots of the partitions that the analyzer committed.", s.Commits.Load(),
+		},
+		{
+			"otel_swissknife_analyzer_duplicate_window_resets_total",
+			"Partition claims: each one starts the duplicate window of the partition empty.", s.Claims.Load(),
+		},
+		{
+			"otel_swissknife_analyzer_replayed_segments_total",
+			"Segments processed again after a restart or a takeover that the committed findings had already.",
+			s.Replayed.Load(),
+		},
 	}
 	out := make([]*Family, 0, len(counters)+2)
 	for _, c := range counters {

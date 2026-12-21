@@ -4,6 +4,7 @@
 package pipeline
 
 import (
+	"cmp"
 	"log/slog"
 	"runtime"
 	"sync"
@@ -13,15 +14,10 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
-	"github.com/eenchev/otel-swissknife/internal/cardinality"
-	"github.com/eenchev/otel-swissknife/internal/checks"
-	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/config"
-	"github.com/eenchev/otel-swissknife/internal/duplicates"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
-	"github.com/eenchev/otel-swissknife/internal/pii"
 	"github.com/eenchev/otel-swissknife/internal/pipemap"
 	"github.com/eenchev/otel-swissknife/internal/sampling"
 	"github.com/eenchev/otel-swissknife/internal/stats"
@@ -56,6 +52,12 @@ type Meta struct {
 	// Done, when set, gets Done() after the inspection and the capture of
 	// the request: the analyzer waits for it before it saves its results.
 	Done *sync.WaitGroup
+	// Detectors, when set, get the request in place of the detectors of
+	// the pipeline: the set of the partition of an analyzer.
+	Detectors *Detectors
+	// NoDetect keeps the request from all detectors: the committed
+	// findings of an analyzer have it already.
+	NoDetect bool
 }
 
 // Pipeline wires stats, captures and forwarders together.
@@ -66,16 +68,9 @@ type Pipeline struct {
 	Captures *capture.Manager
 	Forward  *forwarder.Manager
 	Requests map[model.Signal]*flow.Log
-	// Checks has the schema and semantic-convention issues.
-	Checks *checks.Checker
-	// PII has the personal data and secret findings.
-	PII *pii.Scanner
-	// Cardinality tracks the series and attribute values of every metric.
-	Cardinality *cardinality.Tracker
-	// Clock finds services whose clocks do not agree with the proxy.
-	Clock *clockskew.Tracker
-	// Dups finds items that the proxy receives more than one time.
-	Dups *duplicates.Detector
+	// Detectors are the detectors of the requests without a set of
+	// their own (Meta.Detectors).
+	*Detectors
 	// Map is the live map of the flows into the proxy.
 	Map *pipemap.Map
 
@@ -90,6 +85,9 @@ type Pipeline struct {
 	closed  bool
 	dropped atomic.Uint64
 	wg      sync.WaitGroup
+	// setsMu guards sets, the added detector sets.
+	setsMu sync.Mutex
+	sets   []*Detectors
 }
 
 type job struct {
@@ -98,6 +96,8 @@ type job struct {
 	req       *flow.Request
 	noCapture bool
 	done      *sync.WaitGroup
+	det       *Detectors
+	noDetect  bool
 }
 
 // New creates a pipeline with `workers` inspection workers. With 0, it
@@ -108,8 +108,7 @@ func New(st *stats.Registry, cm *capture.Manager, fm *forwarder.Manager, request
 	}
 	p := &Pipeline{
 		Stats: st, Captures: cm, sink: cm, Forward: fm,
-		Requests: map[model.Signal]*flow.Log{}, Checks: checks.New(), PII: pii.New(),
-		Cardinality: cardinality.New(), Clock: clockskew.New(), Dups: duplicates.New(), Map: pipemap.New(),
+		Requests: map[model.Signal]*flow.Log{}, Detectors: NewDetectors(1), Map: pipemap.New(),
 		jobs: make(chan job, 4096),
 	}
 	for _, s := range model.AllSignals {
@@ -166,7 +165,10 @@ func (p *Pipeline) Handle(
 	if meta.Done != nil {
 		meta.Done.Add(1)
 	}
-	j := job{sig: sig, msg: msg, req: req, noCapture: meta.NoCapture, done: meta.Done}
+	j := job{
+		sig: sig, msg: msg, req: req, noCapture: meta.NoCapture, done: meta.Done, det: meta.Detectors,
+		noDetect: meta.NoDetect,
+	}
 	if meta.Wait {
 		p.jobs <- j
 		return req, reply
@@ -202,7 +204,10 @@ func (p *Pipeline) SetLimits(l config.Limits) error {
 	if err := l.Validate(); err != nil {
 		return err
 	}
-	p.Checks.SetLimits(l)
+	for _, d := range p.lockedAll() {
+		d.Checks.SetLimits(l)
+	}
+	p.setsMu.Unlock()
 	return nil
 }
 
@@ -252,30 +257,24 @@ func (p *Pipeline) worker() {
 
 func (p *Pipeline) inspect(j job) {
 	rec := p.Stats.Get(j.sig).Begin(j.req.Transport, j.req.Bytes)
-	chk := p.Checks.Begin(j.req.Bytes)
-	card := p.Cardinality.Begin()
-	scan := p.PII.Begin()
-	dup := p.Dups.Begin(j.req.Received)
+	var det *detecting
+	if !j.noDetect {
+		det = cmp.Or(j.det, p.Detectors).begin(j.req)
+	}
 	flows := p.Map.Begin(pipemap.Request{
 		Signal: j.sig, Transport: j.req.Transport, Peer: j.req.Peer, UserAgent: j.req.UserAgent, Received: j.req.Received,
 	})
 	fn := func(v *model.View) {
 		rec.Item(v)
-		chk.Item(v)
-		card.Item(v)
-		scan.Item(v)
-		dup.Item(v)
+		det.item(v)
 		flows.Item(v)
-		p.Clock.Observe(v, j.req.Received)
 		if !j.noCapture {
 			p.sink.Offer(v, j.req)
 		}
 	}
 	model.Scan(j.msg, fn) // the inspectors copy what they keep
 	rec.Done()
-	chk.Done()
-	scan.Done()
-	dup.Done()
+	det.done()
 	flows.Done()
 }
 

@@ -228,24 +228,22 @@ func findingFamilies(p *pipeline.Pipeline) []*Family {
 		Name: "otel_swissknife_limit_violations_total", Counter: true,
 		Help: "Items and requests over a configured backend limit, by signal and rule.",
 	}
+	sets := p.AllDetectors() // an analyzer has one set for each partition
 	for _, sig := range model.AllSignals {
 		s := string(sig)
-		found := p.PII.Totals(sig)
+		t := totalsOf(sets, sig)
 		for _, kind := range pii.Kinds {
-			piiF.add(float64(found[kind]), "signal", s, "kind", kind)
+			piiF.add(float64(t.pii[kind]), "signal", s, "kind", kind)
 		}
-		ahead, late := p.Clock.Totals(sig)
-		skew.add(float64(ahead), "signal", s, "kind", clockskew.StatusAhead)
-		skew.add(float64(late), "signal", s, "kind", clockskew.StatusLate)
-		dup.add(float64(p.Dups.Total(sig)), "signal", s)
+		skew.add(float64(t.ahead), "signal", s, "kind", clockskew.StatusAhead)
+		skew.add(float64(t.late), "signal", s, "kind", clockskew.StatusLate)
+		dup.add(float64(t.dups), "signal", s)
 		svcs.add(float64(p.Map.Services(sig, time.Now())), "signal", s)
-		hits := p.Checks.LimitCounts(sig)
 		for _, rule := range checks.LimitRules {
-			lim.add(float64(hits[rule]), "signal", s, "rule", rule)
+			lim.add(float64(t.limits[rule]), "signal", s, "rule", rule)
 		}
-		issues := p.Checks.CheckCounts(sig)
 		for _, rule := range checks.CheckRules {
-			chk.add(float64(issues[rule]), "signal", s, "rule", rule, "level", checks.Level(rule))
+			chk.add(float64(t.checks[rule]), "signal", s, "rule", rule, "level", checks.Level(rule))
 		}
 	}
 	return []*Family{piiF, skew, dup, svcs, chk, lim}
@@ -557,4 +555,29 @@ func processorFamilies(p *pipeline.Pipeline) []*Family {
 		errs.add(float64(st.Errors), l...)
 	}
 	return []*Family{items, dropped, errs}
+}
+
+// totals are the totals of the detectors of one signal.
+type totals struct {
+	pii, limits, checks map[string]uint64
+	ahead, late, dups   uint64
+}
+
+// totalsOf sums the totals of the sets.
+func totalsOf(sets []*pipeline.Detectors, sig model.Signal) totals {
+	t := totals{pii: map[string]uint64{}, limits: map[string]uint64{}, checks: map[string]uint64{}}
+	for _, d := range sets {
+		for k, n := range d.PII.Totals(sig) {
+			t.pii[k] += n
+		}
+		for k, n := range d.Checks.LimitCounts(sig) {
+			t.limits[k] += n
+		}
+		for k, n := range d.Checks.CheckCounts(sig) {
+			t.checks[k] += n
+		}
+		a, l := d.Clock.Totals(sig)
+		t.ahead, t.late, t.dups = t.ahead+a, t.late+l, t.dups+d.Dups.Total(sig)
+	}
+	return t
 }

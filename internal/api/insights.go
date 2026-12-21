@@ -120,7 +120,7 @@ func (s *Server) insightRoutes(h route) {
 		},
 		func(sig model.Signal) { s.P.Dups.Reset(sig) })
 	settingsRoute(s, h, "/api/v1/duplicates/settings", "Set the duplicate detector",
-		func(c config.Duplicates) error { return s.P.Dups.SetSettings(c) },
+		func(c config.Duplicates) error { return s.P.SetDuplicates(c) },
 		func() config.Duplicates { return s.P.Dups.Settings() },
 		func(d *config.DesiredSettings, c config.Duplicates) { d.Duplicates = &c })
 	findingRoutes(s, h, "/api/v1/clockskew", "the services with a clock skew",
@@ -132,7 +132,7 @@ func (s *Server) insightRoutes(h route) {
 		},
 		func(sig model.Signal) { s.P.Clock.Reset(sig) })
 	settingsRoute(s, h, "/api/v1/clockskew/settings", "Set the clock-skew thresholds",
-		func(c config.ClockSkew) error { return s.P.Clock.SetSettings(c) },
+		func(c config.ClockSkew) error { return s.P.SetClockSkew(c) },
 		func() config.ClockSkew { return s.P.Clock.Settings() },
 		func(d *config.DesiredSettings, c config.ClockSkew) { d.ClockSkew = &c })
 	h("GET /api/v1/limits", do("Get the backend limits", s.limits))

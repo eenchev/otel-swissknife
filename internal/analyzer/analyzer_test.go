@@ -30,13 +30,18 @@ type handler struct {
 	syncs    int
 	failSync bool
 	bad      map[string]bool
+	detected int // events with Work.Detect
 }
 
-func (h *handler) Handle(ev *ingest.Event, done *sync.WaitGroup) error {
+func (h *handler) Handle(ev *ingest.Event, w Work) error {
+	done := w.Done
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.bad[ev.ID] {
 		return errors.New("bad event")
+	}
+	if w.Detect {
+		h.detected++
 	}
 	done.Add(1)
 	go func() { // the results come later, as in the pipeline

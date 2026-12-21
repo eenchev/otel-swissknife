@@ -268,7 +268,7 @@ func (s *Server) applyRuntime(cfg *config.Config) error {
 		return badRequest(err)
 	}
 	if err := errors.Join(s.Registry.Set(cfg.Contracts.Registry),
-		s.P.Clock.SetSettings(cfg.ClockSkew), s.P.Dups.SetSettings(cfg.Duplicates)); err != nil {
+		s.P.SetClockSkew(cfg.ClockSkew), s.P.SetDuplicates(cfg.Duplicates)); err != nil {
 		return badRequest(err)
 	}
 	return s.applyStats(cfg)

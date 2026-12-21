@@ -58,6 +58,9 @@ const analyzer: Instance = {
   details: {
     analyzer: {
       leases: [{ partition: 0, epoch: 2, expires: now }],
+      findings_commits: 0,
+      duplicate_window_resets: 0,
+      replayed_segments: 0,
       events: 40,
       duplicates: 1,
       bad_events: 0,

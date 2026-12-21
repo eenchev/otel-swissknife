@@ -11,6 +11,15 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Durable findings**: in the distributed setup, the findings of the
+  analyzers (checks, PII, duplicates, clock skew, cardinality) are in
+  `shared_storage`, one snapshot for each partition. A restart, a lease
+  takeover or a new analyzer keeps them and counts no event two times.
+  Each partition has its own detectors with a share of the row caps, so
+  the total memory stays bounded. After a claim, the duplicate window of
+  the partition starts empty; new metrics count the commits, the window
+  resets and the replayed segments
+  ([docs/analyzer.md](docs/analyzer.md#durable-findings)).
 - **Steady top bar**: the sidebar starts below the top bar on all pages
   and all screen sizes, also on phones, where it covered the top bar. ☰,
   the name and the signal tabs keep their place when you change pages. On

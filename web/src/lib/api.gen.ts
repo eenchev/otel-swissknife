@@ -2449,6 +2449,9 @@ export interface components {
             compacted_segments: number;
             expired_segments: number;
             lag_seconds: number;
+            findings_commits: number;
+            duplicate_window_resets: number;
+            replayed_segments: number;
             definitions_revision: number;
             captures: number;
             definitions_error?: string;

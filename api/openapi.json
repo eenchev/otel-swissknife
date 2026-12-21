@@ -3528,6 +3528,18 @@
           "lag_seconds": {
             "type": "integer"
           },
+          "findings_commits": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "duplicate_window_resets": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "replayed_segments": {
+            "type": "integer",
+            "minimum": 0
+          },
           "definitions_revision": {
             "type": "integer",
             "minimum": 0
@@ -3560,6 +3572,9 @@
           "compacted_segments",
           "expired_segments",
           "lag_seconds",
+          "findings_commits",
+          "duplicate_window_resets",
+          "replayed_segments",
           "definitions_revision",
           "captures"
         ],

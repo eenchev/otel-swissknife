@@ -9,7 +9,7 @@ At each `poll_interval`, the analyzer does these steps:
 1. **Leases.** It renews the leases that it holds after a third of `lease_ttl`. It takes the lease of each free or expired partition, up to its share (see [Many analyzers](#many-analyzers)).
 2. **Read.** For each stream (`<ingestor>.<boot>`) of a held partition, it reads at most `batch_segments` committed segments after its position. It reads at most `read_parallelism` segments at the same time. At start, the position is the checkpoint.
 3. **Handle.** It gives each event to the pipeline and waits until the inspection and the capture of the event are complete.
-4. **Commit.** After each `checkpoint_interval`, it saves the captures (the capture store, [storage](storage.md)), then it moves the checkpoint of each stream. A failed save moves no checkpoint; the next commit tries again.
+4. **Commit.** After each `checkpoint_interval`, it saves the captures (the capture store, [storage](storage.md)), then it commits the findings of each partition ([durable findings](#durable-findings)), then it moves the checkpoint of each stream. A failed save moves no checkpoint; the next commit tries again.
 5. **Maintenance.** After each `compaction.interval`, it compacts the processed segments of each held stream, and removes the processed segments that are older than `retention.max_age`.
 
 When it stops, the analyzer commits, then it releases its leases. Another analyzer can take them at once.
@@ -51,7 +51,29 @@ The retention never removes a segment after the checkpoint, also when it is old:
 
 The delivery is at least once. The analyzer moves a checkpoint only after the results of all events before it are saved. After a crash or a lease takeover, the next holder of the partition processes the events after the checkpoint again, and both holders can save the items of such an event, each in its own partition. Each captured item has the `event_id` of its ingress event. When Main (or any reader) loads a capture, it keeps the items of each event from one partition only (the lowest partition key), thus such duplicates do not show. The capture counters (matched, stored) can still count such an event two times. In one process, the dedup window drops the events that it saw before, by their event id.
 
-The captures come from Main ([capture definitions](cluster.md#capture-definitions)). The analyzer saves all of them, also without `persist: true`, in `shared_storage` ([capture store](roles.md#capture-store)) before it moves a checkpoint. A failed save moves no checkpoint. The findings (checks, PII, clock skew, duplicates, cardinality) stay in memory: a restart loses the findings of events before the checkpoint.
+The captures come from Main ([capture definitions](cluster.md#capture-definitions)). The analyzer saves all of them, also without `persist: true`, in `shared_storage` ([capture store](roles.md#capture-store)) before it moves a checkpoint. A failed save moves no checkpoint. The findings are durable too: see [Durable findings](#durable-findings).
+
+## Durable findings
+
+The findings (checks, PII, duplicates, clock skew, cardinality) of each partition are in `shared_storage`. A restart, a lease takeover or a new analyzer keeps them, and counts no event two times.
+
+- **One detector set for each partition.** The analyzer has one set of the detectors for each partition that it holds. The events of a partition go only to its set.
+- **Caps.** Each set keeps a share of the rows of the standalone detectors: the row cap divided by `shared_storage.partitions`, rounded up. Example: with 4 partitions, each set keeps at most 125 checks issues, 125 PII findings, 125 duplicate and clock-skew sources and 500 metrics. Thus all sets together use at most the memory of one standalone set plus one row for each partition, also when one analyzer holds all partitions. The series cap of one metric (10000) and the attribute caps do not change. A set does not take free rows of another set: a hot partition stops at its share and counts the rest as overflow, also when the other partitions are idle.
+- **Commit.** At each checkpoint interval, after the captures are saved, the analyzer writes a snapshot of each set with new events: the detector rows and the position (seq) of each stream. Then it writes the commit record of the partition, which points to the snapshot. Only then does it move the checkpoints. A failed snapshot or commit moves no checkpoint.
+- **Claim.** A new lease holder reads the commit record, loads the snapshot into a new set, and writes the commit record again with its lease epoch. After that, an older holder cannot commit: it gets "the lease is lost".
+- **Replay.** After a crash between a commit and the checkpoint moves, the next holder processes the segments after the checkpoint again. The captures get them again (see above). The detectors skip a segment that the committed snapshot has (its seq is at or before the stream position of the snapshot).
+- **Lost snapshot.** When the snapshot of a commit is gone or cannot be decoded, the partition starts with empty findings. The positions of the commit stay, so its events are not counted again.
+- **Clean-up.** A commit removes the snapshot before it. A claim removes the snapshots that no commit points to and that are older than 1 hour.
+
+Keys, under `findings/v1/<tenant>/p<NNN>/`: `commit.json` (the commit record, written with a compare-and-swap) and `snap/<epoch>-<time>.json.gz` (the snapshots). The [encryption](shared-storage.md) of `shared_storage` applies to them.
+
+### Duplicate window
+
+A snapshot keeps the duplicate counts of each source, not the window of recent item keys. After each claim (restart, takeover, new analyzer), the window of the partition starts empty. Thus the detector does not find a duplicate pair that spans a claim: the first item arrived before the claim and the second one after it. The counts of the snapshot never go back or up because of a claim. The counter `otel_swissknife_analyzer_duplicate_window_resets_total` counts the claims.
+
+### Cost
+
+A snapshot holds all rows of a set. Its size grows mostly with the metric series: 8 bytes for each series. The benchmark `BenchmarkCommit` (internal/findstore) commits a set with 500 metrics of 2000 series each (1 million series): about 0.25 s of CPU and a 5.4 MiB snapshot on one core. Small sets take a few milliseconds. Increase `checkpoint_interval` to write fewer snapshots.
 
 ## Many analyzers
 
@@ -81,7 +103,11 @@ The `analyzer` [self-metrics group](self-metrics.md) has these metrics, and the 
 | `otel_swissknife_analyzer_expired_segments_total` | counter | Segments removed by the retention. |
 | `otel_swissknife_analyzer_leases` | gauge | Leases held now. |
 | `otel_swissknife_analyzer_lag_seconds` | gauge | Age of the oldest event in the last step. It grows when the analyzers are slower than the ingestors. |
+| `otel_swissknife_analyzer_findings_commits_total` | counter | Findings snapshots committed ([durable findings](#durable-findings)). |
+| `otel_swissknife_analyzer_duplicate_window_resets_total` | counter | Partition claims. Each claim starts the duplicate window of the partition empty. |
+| `otel_swissknife_analyzer_replayed_segments_total` | counter | Segments processed again that the committed findings had. Only the captures processed them. |
 
 ## Limits
 
-- The findings are not durable: they come again only from new events.
+- Main shows the findings from the live records of the analyzers (each analyzer merges its sets). Main does not read the committed snapshots yet.
+- After a claim, the duplicate window of the partition is empty ([Duplicate window](#duplicate-window)).
