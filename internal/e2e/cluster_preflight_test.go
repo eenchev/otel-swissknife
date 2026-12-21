@@ -100,7 +100,7 @@ type preflightAnswer struct {
 
 func preflightMain(t *testing.T, sh *shared, timeout time.Duration) (string, *cluster.DesiredStore, *cluster.PreflightStore) {
 	t.Helper()
-	ds, err := cluster.NewDesiredStore(sh.st, "default")
+	ds, err := cluster.NewDesiredStore(sh.st, "default", registry.RoleIngestor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func waitMembers(t *testing.T, url string, n int) {
 	t.Helper()
 	eventually(t, "the ingestors in the registry", func() bool {
 		var a settingsAnswer
-		return getStatus(t, url, &a) == http.StatusOK && len(a.Ingestors) == n
+		return getStatus(t, url, &a) == http.StatusOK && len(a.Instances) == n
 	})
 }
 
@@ -183,7 +183,7 @@ func waitStateOf(t *testing.T, url, id, state string) cluster.Convergence {
 		if getStatus(t, url, &a) != http.StatusOK {
 			return false
 		}
-		for _, c := range a.Ingestors {
+		for _, c := range a.Instances {
 			if c.Instance == id && c.State == state {
 				got = c
 				return true

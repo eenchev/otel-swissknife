@@ -7,6 +7,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
 func newPreflight(t *testing.T) (*PreflightStore, *DesiredStore) {
@@ -19,7 +20,7 @@ func newPreflight(t *testing.T) (*PreflightStore, *DesiredStore) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := NewDesiredStore(st, "default")
+	d, err := NewDesiredStore(st, "default", registry.RoleIngestor)
 	if err != nil {
 		t.Fatal(err)
 	}

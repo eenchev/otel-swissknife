@@ -9,28 +9,47 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// The scopes of the settings that Main publishes for the ingestors
-// (docs/cluster.md#settings-from-main).
+// The scopes of the settings that Main publishes for the ingestors and
+// the analyzers (docs/cluster.md#settings-from-main).
 const (
 	// ScopeCluster are the defaults of all ingestors.
 	ScopeCluster = "cluster"
 	// ScopeInstance are the overrides of one ingestor.
 	ScopeInstance = "instance"
+	// ScopeAnalyzerCluster are the defaults of all analyzers.
+	ScopeAnalyzerCluster = "analyzer-cluster"
+	// ScopeAnalyzer are the overrides of one analyzer.
+	ScopeAnalyzer = "analyzer"
 )
 
+// ScopesOf are the cluster-wide and the instance scope of a role: the
+// analyzer scopes for the analyzer role, else the ingestor scopes.
+func ScopesOf(role string) (clusterWide, instance string) {
+	if role == RoleAnalyzer {
+		return ScopeAnalyzerCluster, ScopeAnalyzer
+	}
+	return ScopeCluster, ScopeInstance
+}
+
 // DesiredSettings are the runtime settings that Main publishes for the
-// ingestors. A nil (or absent) field keeps the value of the deployment
-// config. The fields are a closed list: addresses, credentials, TLS,
-// storage and the topology stay as the deployment config has them.
+// ingestors and the analyzers. A nil (or absent) field keeps the value of
+// the deployment config. The fields are a closed list: addresses,
+// credentials, TLS, storage, identity and the topology stay as the
+// deployment config has them.
 type DesiredSettings struct {
-	// Cluster-wide defaults.
+	// Cluster-wide defaults of the ingestors.
 	ResponseMode *string      `json:"response_mode,omitempty"`
 	Processors   *[]Processor `json:"processors,omitempty"`
 	Sampling     *Sampling    `json:"sampling,omitempty"`
 	SelfMetrics  *SelfMetrics `json:"self_metrics,omitempty"`
-	// Instance overrides.
+	// Instance overrides of one ingestor.
 	Receivers    map[string]ReceiverSwitch    `json:"receivers,omitempty"`
 	Destinations map[string]DestinationTuning `json:"destinations,omitempty"`
+	// Detector settings of the analyzers: the cluster-wide defaults and
+	// the overrides of one analyzer.
+	Limits     *Limits     `json:"limits,omitempty"`
+	Duplicates *Duplicates `json:"duplicates,omitempty"`
+	ClockSkew  *ClockSkew  `json:"clock_skew,omitempty"`
 }
 
 // ReceiverSwitch turns a receiver of the deployment config on or off. Its
@@ -53,8 +72,15 @@ type DestinationTuning struct {
 
 // Empty tells whether the settings change nothing.
 func (s DesiredSettings) Empty() bool {
-	return s.ResponseMode == nil && s.Processors == nil && s.Sampling == nil && s.SelfMetrics == nil &&
-		len(s.Receivers) == 0 && len(s.Destinations) == 0
+	return !s.ingestorWide() && len(s.Receivers) == 0 && len(s.Destinations) == 0 && !s.detectors()
+}
+
+func (s DesiredSettings) ingestorWide() bool {
+	return s.ResponseMode != nil || s.Processors != nil || s.Sampling != nil || s.SelfMetrics != nil
+}
+
+func (s DesiredSettings) detectors() bool {
+	return s.Limits != nil || s.Duplicates != nil || s.ClockSkew != nil
 }
 
 // Disruptive tells whether the settings switch receivers or destinations
@@ -72,17 +98,25 @@ func (s DesiredSettings) Disruptive() bool {
 }
 
 // Check refuses the fields that the scope cannot set: the cluster-wide
-// defaults have no receivers and destinations, the overrides of one
-// ingestor have only those.
+// defaults of the ingestors have no receivers and destinations, the
+// overrides of one ingestor have only those, and the analyzer scopes have
+// only the detector settings.
 func (s DesiredSettings) Check(scope string) error {
+	overrides := len(s.Receivers) > 0 || len(s.Destinations) > 0
 	switch scope {
-	case ScopeCluster:
-		if len(s.Receivers) > 0 || len(s.Destinations) > 0 {
+	case ScopeCluster, ScopeInstance:
+		if s.detectors() {
+			return errors.New("limits, duplicates and clock_skew are settings of the analyzers")
+		}
+		if scope == ScopeCluster && overrides {
 			return errors.New("receivers and destinations are overrides of one ingestor, not cluster-wide settings")
 		}
-	case ScopeInstance:
-		if s.ResponseMode != nil || s.Processors != nil || s.Sampling != nil || s.SelfMetrics != nil {
+		if scope == ScopeInstance && s.ingestorWide() {
 			return errors.New("response_mode, processors, sampling and self_metrics are cluster-wide settings")
+		}
+	case ScopeAnalyzerCluster, ScopeAnalyzer:
+		if overrides || s.ingestorWide() {
+			return errors.New("the analyzers take only limits, duplicates and clock_skew")
 		}
 	default:
 		return fmt.Errorf("unknown settings scope %q", scope)
@@ -91,10 +125,11 @@ func (s DesiredSettings) Check(scope string) error {
 }
 
 // ApplyDesired returns a copy of base with the cluster-wide defaults and
-// then the overrides of one ingestor. It validates the result as a
-// config file; base does not change.
-func ApplyDesired(base *Config, cluster, instance DesiredSettings) (*Config, error) {
-	if err := errors.Join(cluster.Check(ScopeCluster), instance.Check(ScopeInstance)); err != nil {
+// then the overrides of one instance of role. It validates the result as
+// a config file; base does not change.
+func ApplyDesired(base *Config, role string, cluster, instance DesiredSettings) (*Config, error) {
+	cs, is := ScopesOf(role)
+	if err := errors.Join(cluster.Check(cs), instance.Check(is)); err != nil {
 		return nil, err
 	}
 	c, err := clone(base)
@@ -116,10 +151,25 @@ func ApplyDesired(base *Config, cluster, instance DesiredSettings) (*Config, err
 	if err := applyOverrides(c, instance); err != nil {
 		return nil, err
 	}
+	cluster.applyDetectors(c)
+	instance.applyDetectors(c)
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
 	return c, nil
+}
+
+// applyDetectors sets the detector settings of the analyzers.
+func (s DesiredSettings) applyDetectors(c *Config) {
+	if s.Limits != nil {
+		c.Limits = *s.Limits
+	}
+	if s.Duplicates != nil {
+		c.Duplicates = *s.Duplicates
+	}
+	if s.ClockSkew != nil {
+		c.ClockSkew = *s.ClockSkew
+	}
 }
 
 // applyOverrides applies the receiver switches and the destination tuning

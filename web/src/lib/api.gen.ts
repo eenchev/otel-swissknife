@@ -351,6 +351,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cluster/analyzer-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the cluster-wide detector settings of the analyzers and the state of each analyzer: applied, pending, rejected or offline (Main only) */
+        get: operations["getClusterAnalyzerSettings"];
+        /** Publish a new version of the cluster-wide detector settings: limits, duplicates, clock skew (Main only) */
+        put: operations["putClusterAnalyzerSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster/analyzer-settings/{instance}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the overrides of one analyzer (Main only) */
+        get: operations["getClusterAnalyzerSettingsInstance"];
+        /** Publish a new version of the detector settings of one analyzer (Main only) */
+        put: operations["putClusterAnalyzerSettingsInstance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cluster/commands": {
         parameters: {
             query?: never;
@@ -444,7 +480,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the changes of the desired settings, newest first: who, when, version, fields and ingestors; no values (Main only) */
+        /** List the changes of the desired settings of the ingestors and analyzers, newest first: who, when, version, fields and instances; no values (Main only) */
         get: operations["getClusterSettingsChanges"];
         put?: never;
         post?: never;
@@ -1718,11 +1754,12 @@ export interface components {
             preflight?: string;
         };
         "api.desiredView": {
+            role: string;
             cluster: components["schemas"]["cluster.Desired"];
             overrides: null | {
                 [key: string]: number;
             };
-            ingestors: null | components["schemas"]["cluster.Convergence"][];
+            instances: null | components["schemas"]["cluster.Convergence"][];
             editor: boolean;
             traffic_editor: boolean;
         };
@@ -2415,6 +2452,7 @@ export interface components {
             definitions_revision: number;
             captures: number;
             definitions_error?: string;
+            desired?: components["schemas"]["cluster.DesiredState"] | null;
         };
         "cluster.AuditRecord": {
             id: string;
@@ -2694,6 +2732,9 @@ export interface components {
             destinations?: null | {
                 [key: string]: components["schemas"]["config.DestinationTuning"];
             };
+            limits?: components["schemas"]["config.Limits"] | null;
+            duplicates?: components["schemas"]["config.Duplicates"] | null;
+            clock_skew?: components["schemas"]["config.ClockSkew"] | null;
         };
         "config.Destination": {
             name: string;
@@ -4724,6 +4765,170 @@ export interface operations {
             };
         };
     };
+    getClusterAnalyzerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api.desiredView"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putClusterAnalyzerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["api.desiredBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["cluster.Desired"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getClusterAnalyzerSettingsInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["cluster.Desired"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putClusterAnalyzerSettingsInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["api.desiredBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["cluster.Desired"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getClusterCommands: {
         parameters: {
             query?: {
@@ -6107,9 +6312,7 @@ export interface operations {
     };
     getLimits: {
         parameters: {
-            query?: {
-                instance?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;

@@ -128,6 +128,10 @@ func (a *app) snapshot(role string, s *status) registry.Status {
 		d.Analyzer = cluster.AnalyzerOf(a.dist.analyzer)
 		d.Analyzer.DefinitionsRevision, d.Analyzer.DefinitionsError = a.dist.rev, a.dist.syncErr
 		d.Analyzer.Captures = len(a.caps.Definitions())
+		if a.dist.applier != nil {
+			st := a.dist.applier.State()
+			d.Analyzer.Desired = &st
+		}
 		errs = d.Analyzer.Errors
 	}
 	if errs > s.errs {

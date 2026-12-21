@@ -90,6 +90,7 @@ export function Duplicates(props: { signal: Signal; live: boolean }): JSX.Elemen
       row={(s) => <Row s={s} />}
     >
       <SettingsForm
+        field="duplicates"
         path="/duplicates/settings"
         fields={[
           ["Window", "window"],

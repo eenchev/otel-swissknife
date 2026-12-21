@@ -77,6 +77,10 @@ type Server struct {
 	// Preflight keeps the candidates that the ingestors check before Main
 	// publishes cluster-wide settings; nil turns the preflight off.
 	Preflight *cluster.PreflightStore
+	// AnalyzerDesired and AnalyzerPreflight are the same for the
+	// detector settings of the analyzers.
+	AnalyzerDesired   *cluster.DesiredStore
+	AnalyzerPreflight *cluster.PreflightStore
 	// desired is the deployment config of an ingestor and the desired
 	// settings that it applied.
 	desired desiredState

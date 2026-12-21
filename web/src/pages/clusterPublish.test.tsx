@@ -4,9 +4,10 @@ import type { DesiredView } from "../lib/clusterTypes";
 import { PreflightFailed, PublishState, publishSettings, staleText } from "./clusterPublish";
 
 const view: DesiredView = {
+  role: "ingestor",
   cluster: { version: 3, scope: "cluster", settings: { response_mode: "async" } },
   overrides: {},
-  ingestors: [
+  instances: [
     {
       instance: "ing-a",
       health: "up",

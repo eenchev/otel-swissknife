@@ -78,7 +78,7 @@ func (s *Server) livePipeline() pipesim.Pipeline {
 // simPipeline is the live pipeline; on Main, the one of an ingestor
 // (?instance=), read from its draft in the live record.
 func (s *Server) simPipeline(r *http.Request) (pipesim.Pipeline, error) {
-	d, ok, err := fromIngestor[draftTemplate](s, r, partDraft)
+	d, ok, err := s.mainDraft(r)
 	if !ok {
 		return s.livePipeline(), nil
 	}
@@ -88,9 +88,38 @@ func (s *Server) simPipeline(r *http.Request) (pipesim.Pipeline, error) {
 	return parseDraft(d.Draft, pipesim.Pipeline{})
 }
 
+// mainDraft is the draft of an ingestor on Main, with the limits of the
+// analyzers: they run the checks. ok is false outside Main.
+func (s *Server) mainDraft(r *http.Request) (draftTemplate, bool, error) {
+	d, ok, err := fromIngestor[draftTemplate](s, r, partDraft)
+	if !ok || err != nil {
+		return d, ok, err
+	}
+	l, found := s.Live.Limits(r.Context())
+	if !found {
+		return d, true, nil
+	}
+	var doc draftDoc
+	if err := yaml.Unmarshal([]byte(d.Draft), &doc); err != nil {
+		return d, true, err
+	}
+	doc.Limits = l
+	b, err := yaml.Marshal(doc)
+	return draftTemplate{Draft: string(b)}, true, err
+}
+
+// draftDoc is the draft YAML of the pipeline simulator.
+type draftDoc struct {
+	Processors   []config.Processor  `yaml:"processors"`
+	Sampling     config.Sampling     `yaml:"sampling"`
+	Destinations []draftDestination  `yaml:"destinations"`
+	Limits       config.Limits       `yaml:"limits"`
+	Resolve      map[string][]string `yaml:"resolve,omitempty"`
+}
+
 // pipesimDraft returns the live pipeline as draft YAML to start from.
 func (s *Server) pipesimDraft(r *http.Request) (draftTemplate, error) {
-	if d, ok, err := fromIngestor[draftTemplate](s, r, partDraft); ok {
+	if d, ok, err := s.mainDraft(r); ok {
 		return d, err
 	}
 	live := s.livePipeline()
@@ -102,13 +131,7 @@ func (s *Server) pipesimDraft(r *http.Request) (draftTemplate, error) {
 			ForwardHeaders: d.ForwardHeaders, Timeout: d.Timeout, Queue: d.Queue, Retry: d.Retry, Faults: d.Faults,
 		})
 	}
-	out := struct {
-		Processors   []config.Processor  `yaml:"processors"`
-		Sampling     config.Sampling     `yaml:"sampling"`
-		Destinations []draftDestination  `yaml:"destinations"`
-		Limits       config.Limits       `yaml:"limits"`
-		Resolve      map[string][]string `yaml:"resolve,omitempty"`
-	}{live.Processors, live.Sampling, dests, live.Limits, live.Resolve}
+	out := draftDoc{live.Processors, live.Sampling, dests, live.Limits, live.Resolve}
 	if out.Processors == nil {
 		out.Processors = []config.Processor{}
 	}

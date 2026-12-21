@@ -103,6 +103,9 @@ type AnalyzerDetails struct {
 	Captures            int    `json:"captures"`
 	// DefinitionsError is the last error of the sync, if any.
 	DefinitionsError string `json:"definitions_error,omitempty"`
+	// Desired are the versions of the desired settings that the analyzer
+	// applied.
+	Desired *DesiredState `json:"desired,omitempty"`
 }
 
 // Lease is a partition lease that an analyzer holds.

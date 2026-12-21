@@ -1,5 +1,6 @@
 // Settings of the Cluster page: the desired settings that Main publishes
-// for the ingestors, and the state of each ingestor (docs/cluster.md).
+// for the ingestors and the analyzers, and the state of each instance
+// (docs/cluster.md).
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
@@ -10,14 +11,23 @@ import { api, message } from "../lib/api";
 import type { Desired, DesiredView, Preflight, SettingsChange } from "../lib/clusterTypes";
 import { fmtTime } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
-import { preflightFailedView, type Published, publishSettings, States } from "./clusterPublish";
+import {
+  preflightFailedView,
+  type Published,
+  publishSettings,
+  settingsPath,
+  type SettingsRole,
+  States,
+} from "./clusterPublish";
 import { STATUS_POLL } from "./clusterShared";
 
 export { versionText } from "./clusterPublish";
 
 // Editor shows one settings document as JSON and publishes a new version.
+// The cluster-wide settings of a role (role set) go through the preflight.
 function Editor(props: {
   path: string;
+  role?: SettingsRole;
   doc: Desired;
   canEdit: boolean;
   onDone: () => void;
@@ -31,10 +41,10 @@ function Editor(props: {
     try {
       setErr(null);
       const settings: unknown = JSON.parse(shown);
-      if (props.path !== "/cluster/settings") {
+      if (!props.role) {
         await api(props.path, { method: "PUT", body: { version: props.doc.version, settings } });
       } else {
-        const res = await publishSettings(props.doc, settings, force ?? undefined);
+        const res = await publishSettings(props.doc, settings, force ?? undefined, props.role);
         setForce(null);
         if (res.kind === "preflight") {
           setFailed(res);
@@ -161,7 +171,7 @@ export function ClusterSettings({ live }: { live: boolean }): JSX.Element {
   if (!v) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
-  const rows = v.ingestors ?? [];
+  const rows = v.instances ?? [];
   const who = v.traffic_editor
     ? "You can change all settings."
     : v.editor
@@ -182,7 +192,13 @@ export function ClusterSettings({ live }: { live: boolean }): JSX.Element {
       <div class="card">
         <h2>Cluster-wide settings</h2>
         <div class="hint">response_mode, processors, sampling, self_metrics. {who}</div>
-        <Editor path="/cluster/settings" doc={v.cluster} canEdit={v.editor} onDone={reload} />
+        <Editor
+          path="/cluster/settings"
+          role="ingestor"
+          doc={v.cluster}
+          canEdit={v.editor}
+          onDone={reload}
+        />
       </div>
       <div class="card">
         <h2>Overrides of one ingestor</h2>
@@ -192,10 +208,45 @@ export function ClusterSettings({ live }: { live: boolean }): JSX.Element {
         </div>
         <Overrides ids={rows.map((c) => c.instance)} canEdit={v.editor} onDone={reload} />
       </div>
+      <AnalyzerSettings live={live} />
       <div class="card">
         <h2>Changes</h2>
         <Changes live={live} />
       </div>
+    </div>
+  );
+}
+
+// AnalyzerSettings are the detector settings of the analyzers: limits,
+// duplicates and clock skew.
+function AnalyzerSettings({ live }: { live: boolean }): JSX.Element | null {
+  const [v, err, reload] = usePoll(
+    () => api<DesiredView>(settingsPath("analyzer")),
+    [],
+    STATUS_POLL,
+    live,
+  );
+  if (!v) {
+    return err ? <ErrorBanner text={err} /> : null;
+  }
+  return (
+    <div class="card">
+      <h2>
+        Analyzers
+        <Help doc="cluster.md">
+          The detector settings of the analyzers. Each analyzer applies a new version all or
+          nothing; a rejected version keeps the previous settings.
+        </Help>
+      </h2>
+      <States rows={v.instances ?? []} role="analyzer" />
+      <div class="hint mt-3">limits, duplicates, clock_skew.</div>
+      <Editor
+        path={settingsPath("analyzer")}
+        role="analyzer"
+        doc={v.cluster}
+        canEdit={v.editor}
+        onDone={reload}
+      />
     </div>
   );
 }

@@ -65,15 +65,42 @@ describe("Duplicates", () => {
     expect(screen.getByText("No items yet.")).toBeTruthy();
   });
 
-  it("shows the settings of the analyzers read-only on Main, with Clear", async () => {
+  it("publishes the settings to the analyzers on Main, with Clear", async () => {
     setMain(true);
-    vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify(report))));
+    const puts: { url: string; body: unknown }[] = [];
+    const desired = {
+      role: "analyzer",
+      cluster: {
+        version: 4,
+        scope: "analyzer-cluster",
+        settings: { limits: { max_attributes: 9 } },
+      },
+      overrides: {},
+      instances: [],
+      editor: true,
+      traffic_editor: false,
+    };
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        puts.push({ url, body: JSON.parse(init.body as string) });
+        return Promise.resolve(new Response(JSON.stringify({ ...desired.cluster, version: 5 })));
+      }
+      const body = url.includes("/cluster/analyzer-settings") ? desired : report;
+      return Promise.resolve(new Response(JSON.stringify(body)));
+    });
     render(<Duplicates signal="traces" live={false} />);
     await screen.findByText("checkout");
-    expect(screen.queryByText("Apply")).toBeNull();
     expect(screen.getByText("Clear")).toBeTruthy(); // a clear of the view of Main
-    expect(screen.getByText("Set in the analyzer config")).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>(/Window/).readOnly).toBe(true);
+    await new Promise((r) => setTimeout(r, 20)); // the analyzer settings load
+    fireEvent.input(screen.getByLabelText(/Window/), { target: { value: "2m" } });
+    fireEvent.click(screen.getByText("Publish to analyzers"));
+    await screen.findByText(/Published version 5/);
+    expect(puts[0]?.url).toContain("/cluster/analyzer-settings");
+    // The other fields of the analyzer settings stay.
+    expect(puts[0]?.body).toEqual({
+      version: 4,
+      settings: { limits: { max_attributes: 9 }, duplicates: { window: "2m", max_items: 200000 } },
+    });
     setMain(false);
   });
 

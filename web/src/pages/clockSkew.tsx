@@ -97,6 +97,7 @@ export function ClockSkew(props: { signal: Signal; live: boolean }): JSX.Element
       row={(s) => <Row s={s} />}
     >
       <SettingsForm
+        field="clock_skew"
         path="/clockskew/settings"
         fields={[
           ["Future tolerance", "future_tolerance"],

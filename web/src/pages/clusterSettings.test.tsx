@@ -7,6 +7,7 @@ const now = new Date().toISOString();
 
 function view(editor: boolean): DesiredView {
   return {
+    role: "ingestor",
     cluster: {
       version: 2,
       scope: "cluster",
@@ -15,7 +16,7 @@ function view(editor: boolean): DesiredView {
       settings: { response_mode: "async" },
     },
     overrides: { "ing-b": 1 },
-    ingestors: [
+    instances: [
       {
         instance: "ing-a",
         health: "up",
