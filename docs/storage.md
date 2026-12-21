@@ -83,7 +83,7 @@ storage:
 - The log shows the identity at startup (`instance identity`).
 - Set `instance_id` for an `s3` store without `data_dir`. Otherwise, each start is a new instance, and the [retention](retention.md) does not remove the data of the old instance.
 - Give each process its own `instance_id`. Two processes with the same `instance_id` and one store are not supported.
-- Each captured item in the API and the MCP tools has `tenant_id`, `ingestor_id` and `boot_id`. An item is unique by these three ids, the capture id and its `seq`. The `seq` alone is unique only in one start of one instance.
+- Each captured item in the API and the MCP tools has `stored_by` (`tenant_id`, `instance_id`, `boot_id`): the process that stored the item. An item is unique by these three ids, the capture id and its `seq`. In a distributed setup, `stored_by` is the analyzer, and `request.source` is the ingestor that received the item. The `seq` alone is unique only in one start of one instance.
 
 ## Partitions
 
