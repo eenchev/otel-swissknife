@@ -12912,6 +12912,15 @@
     "/api/v1/pipeline/simulate": {
       "post": {
         "operationId": "postPipelineSimulate",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -12960,6 +12969,15 @@
     "/api/v1/pipeline/simulate/draft": {
       "get": {
         "operationId": "getPipelineSimulateDraft",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

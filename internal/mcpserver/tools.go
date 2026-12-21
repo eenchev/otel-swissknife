@@ -311,6 +311,7 @@ var readTools = []tool{
 		desc: "Get the live pipeline (processors, sampling, destinations without credentials, limits, and resolve: " +
 			"the backends that live DNS load balancers have now) as YAML, to change and pass to simulate_pipeline as " +
 			"the draft.",
+		params: []param{instanceOfPipeline()},
 	},
 	{
 		name: "simulate_pipeline", title: "Simulate pipeline", method: http.MethodPost,
@@ -324,6 +325,7 @@ var readTools = []tool{
 				"limits, resolve (DNS name to backends); a missing section is the live one. Empty compares the " +
 				"live pipeline with itself."},
 			{name: argCapture, typ: tString, in: inBody, desc: "The capture id; empty means all live tails."},
+			instanceOfPipeline(),
 		},
 	},
 	{
@@ -812,6 +814,14 @@ func instanceOfDest() param {
 	return param{
 		name: paramInstance, typ: tString, in: inQuery,
 		desc: "Main only: the ingestor that runs it. Default: a running ingestor that has the destination.",
+	}
+}
+
+// instanceOfPipeline selects the ingestor whose pipeline a tool uses on Main.
+func instanceOfPipeline() param {
+	return param{
+		name: paramInstance, typ: tString, in: inQuery,
+		desc: "Main only: the ingestor whose pipeline to use. Default: the first running ingestor.",
 	}
 }
 

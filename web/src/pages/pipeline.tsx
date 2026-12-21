@@ -193,7 +193,7 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
       ) : (
         stages
       )}
-      {stage === "simulate" && <PipelineSim />}
+      {stage === "simulate" && <PipelineSim key={ing} />}
     </div>
   );
 }

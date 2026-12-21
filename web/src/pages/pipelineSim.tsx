@@ -13,6 +13,7 @@ import { CapturePicker, useCaptureList } from "../components/capturePicker";
 import { Help } from "../components/popover";
 import { HeadAction, Pill, scrollRegion } from "../components/ui";
 import { api, message } from "../lib/api";
+import { ofIngestor } from "../lib/features";
 import { fmtNum } from "../lib/format";
 import {
   delta,
@@ -194,7 +195,7 @@ function useCaptures(): CaptureInfo[] {
 function useLiveDraft(): [string, (v: string) => void, () => void] {
   const [draft, setDraft] = useState("");
   const load = (handed: string | null = null): void => {
-    api<{ draft: string }>("/pipeline/simulate/draft").then(
+    api<{ draft: string }>(ofIngestor("/pipeline/simulate/draft")).then(
       (r) => {
         setDraft(handed ? mergeDraft(r.draft, handed) : r.draft);
       },
@@ -293,7 +294,10 @@ export function PipelineSim(): JSX.Element {
     setBusy(true);
     try {
       setRes(
-        await api<SimResult>("/pipeline/simulate", { method: "POST", body: { capture, draft } }),
+        await api<SimResult>(ofIngestor("/pipeline/simulate"), {
+          method: "POST",
+          body: { capture, draft },
+        }),
       );
       const c = captures.find((x) => x.id === capture);
       setDet(await details(draft, capture, c ? c.signal : null));
