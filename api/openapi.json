@@ -1578,6 +1578,24 @@
           "encrypted": {
             "type": "boolean"
           },
+          "writer": {
+            "type": "object",
+            "properties": {
+              "tenant_id": {
+                "type": "string"
+              },
+              "ingestor_id": {
+                "type": "string"
+              },
+              "boot_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tenant_id"
+            ],
+            "additionalProperties": false
+          },
           "captures": {
             "type": [
               "null",
@@ -1604,6 +1622,7 @@
         "required": [
           "type",
           "encrypted",
+          "writer",
           "captures",
           "raw"
         ],
@@ -2581,6 +2600,15 @@
           "sample_ratio": {
             "type": "number"
           },
+          "tenant_id": {
+            "type": "string"
+          },
+          "ingestor_id": {
+            "type": "string"
+          },
+          "boot_id": {
+            "type": "string"
+          },
           "resource": {
             "type": [
               "null",
@@ -2622,6 +2650,7 @@
           "type",
           "error",
           "sample_ratio",
+          "tenant_id",
           "resource",
           "scope",
           "item"
@@ -7155,10 +7184,67 @@
           },
           "error": {
             "type": "string"
+          },
+          "partitions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/storage.PartStats"
+            }
           }
         },
         "required": [
           "id",
+          "items",
+          "bytes",
+          "partitions"
+        ],
+        "additionalProperties": false
+      },
+      "storage.PartStats": {
+        "type": "object",
+        "properties": {
+          "tenant_id": {
+            "type": "string"
+          },
+          "ingestor_id": {
+            "type": "string"
+          },
+          "boot_id": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "segments": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modified": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "no_manifest": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
           "items",
           "bytes"
         ],

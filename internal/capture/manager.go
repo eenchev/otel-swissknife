@@ -32,6 +32,9 @@ type Manager struct {
 	defs *Catalog
 	// seq numbers the records of this manager.
 	seq atomic.Uint64
+	// origin is the identity of this process, shared by the records it
+	// captures. Set it (SetIdentity) before the first Offer.
+	origin *storage.Identity
 	// persist saves and loads the captures with persist: true.
 	persist persister
 
@@ -64,9 +67,11 @@ func isTailID(id string) bool {
 // there (see SetStore for other stores).
 func NewManager(tailSize int, dataDir string) *Manager {
 	m := &Manager{defs: NewCatalog(), sessions: map[string]*Session{}, tails: map[model.Signal]*Session{}}
-	m.persist.saved = map[string]savedState{}
+	m.persist.saved, m.persist.base = map[string]savedState{}, map[string]base{}
+	id, _ := storage.NewIdentity("", "") // never fails without a data directory
+	m.SetIdentity(id)
 	if dataDir != "" {
-		m.persist.store = storage.NewFile(filepath.Join(dataDir, "captures"))
+		m.persist.store = storage.NewFile(filepath.Join(dataDir, "captures"), id)
 	}
 	if tailSize <= 0 {
 		tailSize = defaultMaxItems
@@ -79,6 +84,19 @@ func NewManager(tailSize int, dataDir string) *Manager {
 	m.index()
 	return m
 }
+
+// SetIdentity sets the identity of this process (see storage.Identity).
+// Call it before the first Offer. SetStore sets the identity of the
+// store's writer.
+func (m *Manager) SetIdentity(id storage.Identity) {
+	m.origin = &id
+	m.persist.mu.Lock()
+	m.persist.self = m.origin
+	m.persist.mu.Unlock()
+}
+
+// Identity returns the identity of this process.
+func (m *Manager) Identity() storage.Identity { return *m.origin }
 
 // index makes bySignal again. Call with m.mu held, or before m is shared.
 func (m *Manager) index() {
@@ -242,12 +260,18 @@ func (m *Manager) all() []*Session {
 // FindTrace returns the items of one trace from every capture and live
 // tail, all signals, each item once, oldest first.
 func (m *Manager) FindTrace(traceID string, limit int) []*Record {
-	seen := map[uint64]bool{}
+	// A record is unique by its origin and seq: records loaded from the
+	// partitions of other processes can have the same seq.
+	type key struct {
+		origin *storage.Identity
+		seq    uint64
+	}
+	seen := map[key]bool{}
 	out := []*Record{}
 	for _, s := range m.all() {
 		for _, r := range s.Find(Query{TraceID: traceID, Limit: limit}).Items {
-			if !seen[r.Seq] && len(out) < limit {
-				seen[r.Seq] = true
+			if k := (key{r.origin, r.Seq}); !seen[k] && len(out) < limit {
+				seen[k] = true
 				out = append(out, r)
 			}
 		}
@@ -271,6 +295,7 @@ func (m *Manager) Offer(v *model.View, req *flow.Request) {
 		}
 		if rec == nil {
 			rec = newRecord(m.seq.Add(1), v, req)
+			rec.origin = m.origin
 		}
 		if r := c.sampler.ratio(); r < 1 {
 			// Records are shared between sessions; copy to carry this

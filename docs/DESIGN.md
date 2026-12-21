@@ -47,7 +47,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Load generator](load-generator.md) | send a composed request at a set rate, with workers, to a destination or the pipeline |
 | [Record and replay](replay.md) | replay captures with speed, rate, time shift and loops |
 | [Config reload and endpoint lock](config-reload.md) | identity from the file only, reload by SIGHUP or HTTP |
-| [Capture storage](storage.md) | file, SQLite and S3-compatible stores for persisted captures: segments, migration, encryption |
+| [Capture storage](storage.md) | file, SQLite and S3-compatible stores for persisted captures: instance identity, partitions, segments, migration, encryption |
 | [Raw retention](retention.md) | age and size caps for the raw items, in memory and in the store |
 | [Stats history](stats-history.md) | statistics in 1m and 1h steps, kept for weeks after the raw items expire |
 | [Connection test](connection-test.md) | step-by-step check of DNS, TCP, TLS, mTLS and credentials for a destination |

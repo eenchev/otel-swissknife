@@ -60,7 +60,7 @@ func (m *Manager) Import(d Definition, recs []*Record, counts Counts, from Impor
 		return Info{}, err
 	}
 	for i := len(recs) - 1; i >= 0; i-- {
-		recs[i].Seq = m.seq.Add(1)
+		recs[i].Seq, recs[i].origin = m.seq.Add(1), m.origin
 	}
 	s.restore(recs, counts, &from)
 	return s.Info(), nil

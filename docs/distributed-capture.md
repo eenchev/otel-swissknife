@@ -1,6 +1,6 @@
 # Distributed capture: design note
 
-> **Future, not supported.** OTEL SwissKnife runs as one replica only. This note tells how the split of capture definitions from sessions prepares a possible later version with more than one ingestor. Do not run more than one replica.
+> **Future, not supported.** OTEL SwissKnife runs as one replica only. This note tells how the split of capture definitions from sessions (step 1) and the partitioned storage (step 2) prepare a possible later version with more than one ingestor. Do not run more than one replica.
 
 ## What the split gives
 
@@ -23,13 +23,40 @@ flowchart LR
 1. One troubleshooter keeps the catalog of definitions. It sends each definition to each ingestor.
 2. Each ingestor runs the definitions in its own manager. It applies a definition only when the `version` is newer than the version it has.
 3. Each ingestor keeps its own buffers, counters and sampling state. Sampling is per ingestor. The `trace` sampling mode keeps the same traces in all ingestors, because it uses a hash of the trace ID.
-4. A later step adds a store that more than one ingestor can write. Then each item must also have the ID of its ingestor, because each manager numbers its items separately.
+4. Each ingestor writes its own [partition](storage.md#partitions) of each capture: `captures/<capture>/<ingestor_id>/<boot_id>/`. Each item has the identity of its ingestor, because each manager numbers its items separately (step 2).
+5. Each ingestor can also have its own SQLite database for local persistence and recovery after a restart. The ingestors never share one SQLite file. A later step can copy the partitions of a local database to a central store through an API.
+
+## Step 2: identity and partitions
+
+| What | How |
+|---|---|
+| Process identity | `storage.instance_id` (or the generated id in `<data_dir>/instance-id`), a new `boot_id` at each start, tenant `default` |
+| Global item id | `tenant_id`, `ingestor_id`, `boot_id`, capture id, `seq` |
+| Writer isolation | A store writes only the partition of its writer (`Store.Save`). No writer replaces the manifest of another partition. |
+| Logical reads | `Store.Load` and `Store.GetRange` return one `Capture` for each partition. The capture package combines them: the items, the sums of the counters, the definition with the highest version. |
+| Partition calls | `Store.Partitions` (metadata and sizes, no items), `Store.ReadPartition` (one partition, a time range), `Store.DeletePartition`, `Store.Delete` (all partitions) |
+| Retention | Only on the partitions of the same instance (older boots) and on the data from before partitions |
+| SQLite | The same partitions in the `parts` and `items` tables (schema version 2). One database for each process. |
+
+The ingest path did not change: `Offer` sets one pointer to the identity of the manager on each new record. All storage operations stay in the save loop, outside the forwarding path.
 
 ## Not done in this step
 
 - No new binary, mode, dependency or infrastructure.
-- No registration of ingestors, no leader election, no query across ingestors.
+- No registration of ingestors, no leader election, no synchronization of definitions, no central API or UI.
 - The definition catalog is a concrete type. An interface for a remote catalog comes when a second implementation exists.
+
+## Benchmarks of step 2
+
+Before and after the partitions, on the same machine, with alternating runs (`benchstat`, n=10):
+
+| Benchmark | Before | After | Change |
+|---|---|---|---|
+| `capture` `BenchmarkOffer` | 1.37 µs, 640 B, 6 allocs | 1.26 µs, 592 B, 6 allocs | time: none (p=0.15); bytes −7.5% |
+| `e2e` `BenchmarkHandle` (one request with 100 spans) | 87.8 µs, 1389 allocs | 86.3 µs, 1389 allocs | none (p=0.68) |
+| `capture` `BenchmarkFind` (newest, text, errors) | 4.3 / 12.7 / 19.8 µs | 4.0 / 12.6 / 20.0 µs | none (p≥0.05) |
+
+The record is smaller because the data of a loaded record (its stored request and OTLP JSON) moved behind one pointer. This makes room for the identity pointer.
 
 ## Benchmarks of the split
 

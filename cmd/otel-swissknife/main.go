@@ -226,7 +226,13 @@ func startCaptures(cfg *config.Config) (*capture.Manager, error) {
 	if m := int64(cfg.Storage.Raw.MaxSize); m > 0 {
 		sc.MaxObject = m + storage.ObjectSlack // a capture is at most the retention size
 	}
-	store, err := storage.Open(sc, cfg.Storage.DataDir)
+	id, err := storage.NewIdentity(sc.InstanceID, cfg.Storage.DataDir)
+	if err != nil {
+		return nil, fmt.Errorf("storage: %w", err)
+	}
+	slog.Info("instance identity", "tenant_id", id.Tenant, "ingestor_id", id.Ingestor, "boot_id", id.Boot)
+	caps.SetIdentity(id)
+	store, err := storage.Open(sc, cfg.Storage.DataDir, id)
 	if err != nil {
 		return nil, fmt.Errorf("storage: %w", err)
 	}

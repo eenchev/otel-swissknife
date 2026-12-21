@@ -1,8 +1,11 @@
 // Package storage keeps captures across restarts: in files, in SQLite or
-// in an S3-compatible bucket. A store keeps, for each capture, its
-// metadata and its items, in the order of their sequence numbers. The
-// file and S3 stores write immutable segments and a manifest per capture
-// (segments.go), optionally encrypted (crypt.go).
+// in an S3-compatible bucket. A store keeps each capture in partitions:
+// one for each writer (an ingestor and its boot, see Identity). A writer
+// writes only its own partition; a read can combine the partitions of
+// one logical capture. Each partition has its metadata and its items, in
+// the order of their sequence numbers. The file and S3 stores write
+// immutable segments and a manifest per partition (segments.go),
+// optionally encrypted (crypt.go).
 package storage
 
 import (
@@ -23,28 +26,41 @@ type Item struct {
 	Data json.RawMessage
 }
 
-// Capture is the stored state of one capture.
+// Capture is the stored state of one partition of a capture.
 type Capture struct {
+	// ID is the id of the logical capture.
 	ID string
+	// Origin is the writer of the partition. Save ignores it: a store
+	// writes only its own partition.
+	Origin Identity
 	// Meta is a JSON object: the capture's definition and counters.
 	Meta json.RawMessage
 	// Items are newest first.
 	Items []Item
 }
 
-// Store keeps captures.
+// Store keeps captures, in one partition for each writer.
 type Store interface {
-	// Save replaces the stored state of the capture.
+	// Writer is the identity that Save writes.
+	Writer() Identity
+	// Save replaces the state of the capture in the writer's own
+	// partition. It never changes another partition.
 	Save(c Capture) error
-	// Load returns every stored capture.
+	// Load returns every partition of every stored capture.
 	Load() ([]Capture, error)
-	// Get returns one capture, or ErrNotFound.
-	Get(id string) (Capture, error)
-	// GetRange returns one capture with only its items captured in
-	// [from, to) (a zero time is no limit), or ErrNotFound. It reads only
-	// what is in the range.
-	GetRange(id string, from, to time.Time) (Capture, error)
-	// Delete removes a capture.
+	// GetRange returns every partition of one capture with only its items
+	// captured in [from, to) (a zero time is no limit), or ErrNotFound.
+	// It reads only what is in the range.
+	GetRange(id string, from, to time.Time) ([]Capture, error)
+	// Partitions returns the metadata and the size of each partition of
+	// one capture, without reading the items. No partition is no error.
+	Partitions(id string) ([]PartStats, error)
+	// ReadPartition returns one partition with its items in [from, to),
+	// or ErrNotFound.
+	ReadPartition(id string, p Part, from, to time.Time) (Capture, error)
+	// DeletePartition removes one partition of a capture.
+	DeletePartition(id string, p Part) error
+	// Delete removes a capture: all its partitions.
 	Delete(id string) error
 	// Stats tells what the store holds, without reading the items.
 	Stats() (Stats, error)
@@ -90,6 +106,10 @@ type Config struct {
 	// EncryptionAllowPlaintext reads data without encryption while a key
 	// is set, to migrate it. The next save encrypts it.
 	EncryptionAllowPlaintext bool `yaml:"encryption_allow_plaintext,omitempty" json:"encryption_allow_plaintext,omitempty"`
+	// InstanceID identifies this process (the ingestor) in the store.
+	// Empty: the id in <data_dir>/instance-id, which the first start
+	// makes, or a new id at each start without data_dir.
+	InstanceID string `yaml:"instance_id,omitempty" json:"instance_id,omitempty"`
 	// MaxObject caps the size of one stored capture that a read accepts
 	// (file or S3 object), so that a large or wrong object cannot fill the
 	// memory. The proxy sets it from storage.raw.max_size. Zero:
@@ -139,6 +159,11 @@ func (c *Config) Validate(dataDir string) error {
 	default:
 		return fmt.Errorf("storage.type must be file, sqlite or s3, got %q", c.Type)
 	}
+	if c.InstanceID != "" {
+		if err := CheckInstanceID(c.InstanceID); err != nil {
+			return err
+		}
+	}
 	if c.Type == TypeSQLite && (c.EncryptionKey != "" || len(c.PreviousEncryptionKeys) > 0) {
 		return errors.New("storage: sqlite has no encryption; use an encrypted disk, or the file or s3 type")
 	}
@@ -146,9 +171,9 @@ func (c *Config) Validate(dataDir string) error {
 	return err
 }
 
-// Open opens the configured store; nil (no persistence) for a file store
-// without a data directory.
-func Open(c Config, dataDir string) (Store, error) {
+// Open opens the configured store, which writes the partition of w; nil
+// (no persistence) for a file store without a data directory.
+func Open(c Config, dataDir string, w Identity) (Store, error) {
 	maxObject := c.MaxObject
 	if maxObject <= 0 {
 		maxObject = DefaultMaxObject
@@ -158,7 +183,7 @@ func Open(c Config, dataDir string) (Store, error) {
 		if path == "" {
 			path = filepath.Join(dataDir, "captures.db")
 		}
-		s, err := OpenSQLite(path)
+		s, err := OpenSQLite(path, w)
 		if err != nil {
 			return nil, err
 		}
@@ -171,13 +196,13 @@ func Open(c Config, dataDir string) (Store, error) {
 	var s *Segments
 	switch {
 	case c.Type == TypeS3:
-		if s, err = OpenS3(*c.S3); err != nil {
+		if s, err = OpenS3(*c.S3, w); err != nil {
 			return nil, err
 		}
 	case dataDir == "":
 		return nil, nil //nolint:nilnil // no persistence
 	default:
-		s = NewFile(filepath.Join(dataDir, "captures"))
+		s = NewFile(filepath.Join(dataDir, "captures"), w)
 	}
 	s.max, s.seal = maxObject, seal
 	return s, nil

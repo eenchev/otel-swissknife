@@ -5,8 +5,10 @@ A capture with `persist: true` stays after a restart. The proxy keeps it in a **
 | Type | Where the data goes | Use it for |
 |---|---|---|
 | `file` (default) | A folder for each capture, in `<data_dir>/captures/`, with segments and a manifest | A laptop or one container with a volume |
-| `sqlite` | One SQLite database file | Queries on the items with SQL |
+| `sqlite` | One SQLite database file | A full install with no external database, and queries on the items with SQL |
 | `s3` | A prefix for each capture, in an S3-compatible bucket, with segments and a manifest | Kubernetes without a volume, or shared access to the data |
+
+Each type keeps each capture in [partitions](#partitions): one for each instance and each start of the process.
 
 The store also keeps the [stats history](stats-history.md): the statistics of each signal, after the raw items expire.
 
@@ -33,6 +35,13 @@ storage:
 
 The proxy uses a SQLite driver in pure Go. It does not need a C library. The database has an index on the capture and the time of each item.
 
+SQLite is a full store for one process. You do not need an external database or other infrastructure.
+
+- One database file is for one process only. Do not share one file between processes or machines, also not on a network disk.
+- The tables keep the same [partitions](#partitions) as the other stores (`parts` and `items`, with the instance and boot ids). Thus the data of each instance and start stays apart, and a later step can copy it to a central store.
+- With more instances, give each instance its own database, for example `ingestor-1/otel-swissknife.db` and `ingestor-2/otel-swissknife.db`. Each database can keep the same capture id with no conflict.
+- The schema version is in `PRAGMA user_version`. A newer schema than the release knows stops the start, and the proxy does not change the file.
+
 ## S3-compatible bucket
 
 ```yaml
@@ -53,18 +62,49 @@ storage:
 - The UI and the API show the secret key as `<redacted>`.
 - The objects use the same format as the files of the file store.
 
+## Instance identity
+
+Each process has an identity. The store uses it to keep the data of each writer apart.
+
+| Field | Value |
+|---|---|
+| `tenant_id` | `default`. There is one tenant for now. |
+| `ingestor_id` | `storage.instance_id`. When it is empty, the id in `<data_dir>/instance-id`. The first start writes this file with a random id. Without `data_dir`, each start makes a new random id. The proxy never uses the host name as the id. |
+| `boot_id` | A new id at each start: the UTC start time and a random part, for example `20261221T064500Z-a1b2c3`. |
+
+```yaml
+storage:
+  instance_id: ingest-eu-1 # 1 to 64 letters, digits, - or _
+```
+
+- The log shows the identity at startup (`instance identity`).
+- Set `instance_id` for an `s3` store without `data_dir`. Otherwise, each start is a new instance, and the [retention](retention.md) does not remove the data of the old instance.
+- Give each process its own `instance_id`. Two processes with the same `instance_id` and one store are not supported.
+- Each captured item in the API and the MCP tools has `tenant_id`, `ingestor_id` and `boot_id`. An item is unique by these three ids, the capture id and its `seq`. The `seq` alone is unique only in one start of one instance.
+
+## Partitions
+
+A **partition** is the part of a capture that one writer (one instance in one start) writes. The capture id stays the id of the logical capture. Its definition is not copied for each instance: each partition keeps the definition of its writer.
+
+- A process writes only its own partition. It never replaces the manifest or the segments of another partition.
+- A read combines the partitions of a capture: the items of all partitions, and the sums of their counters. The definition with the highest `version` is the definition of the capture.
+- At a start, the proxy loads all partitions. The items from older partitions stay in their partitions. The proxy writes only its new items to its new partition. The counters in a partition count the items of its writer only, so a sum does not count an item two times.
+- A delete of a capture removes all its partitions, of all instances.
+- The retention removes only partitions that this instance owns: its older starts, and the data from before partitions. See [raw retention](retention.md).
+
 ## Segments
 
-The `file` and `s3` stores keep each capture as a manifest and segments:
+The `file` and `s3` stores keep each partition as a manifest and segments:
 
 ```text
-captures/<id>/manifest.json
-captures/<id>/seg-<first seq>-<last seq>.jsonl.gz
+captures/<id>/<ingestor_id>/<boot_id>/manifest.json
+captures/<id>/<ingestor_id>/<boot_id>/seg-<first seq>-<last seq>.jsonl.gz
 ```
 
 - A **segment** has items in the order of their sequence numbers, one JSON object on each line, compressed with gzip. A segment does not change after the proxy writes it.
 - The **manifest** has the capture metadata and the list of segments, with the sequence numbers, the time range, the item count and the size of each segment.
-- A save writes the new items to new segments first. Then it replaces the manifest. A save that stops before the manifest leaves only segments that no manifest lists. The next start removes them.
+- A save writes the new items to new segments first. Then it replaces the manifest. A save that stops before the manifest leaves only segments that no manifest lists. The data that the manifest lists stays readable. The next save of the same writer removes the extra segments. The retention removes a partition of an older start that has no manifest.
+- The segment names are unique in a partition, and each partition has its own folder. Thus the segments of two writers cannot have the same name.
 - When the last segment is smaller than 8 MiB, the save writes it again with the new items as one new segment. Then it removes the old segment. Thus the number of segments grows with the size of the capture, not with the number of saves.
 - The [retention](retention.md) caps hide expired items at once. The proxy removes a segment when all its items are expired.
 - A read of a time range reads only the segments in the range. For example, a replay or a bundle of the last hour of a large capture reads only the last segments.
@@ -73,7 +113,11 @@ captures/<id>/seg-<first seq>-<last seq>.jsonl.gz
 
 Before 0.1.9, the store settings were in `capture` (`capture.data_dir`, `capture.save_interval`, `capture.retention` and `capture.storage`). Move them to the top-level `storage` section: `data_dir` and `save_interval` stay the same, `retention` is now `raw`, and the keys of `capture.storage` go directly into `storage`. The proxy does not start with the old keys.
 
-The proxy does not read the format before the segments (one `<id>.json` file for each capture, before 0.1.5). To keep such a capture, load it with release 0.1.5 one time: its next save writes the segments. To move a capture from the `file` store to the `s3` store, or the other way, copy the `<id>/` folder with all its files.
+Before partitions (0.1.9 and older), the `file` and `s3` stores kept `captures/<id>/manifest.json` and its segments. The proxy reads this layout as a partition without instance (`legacy` in the logs). It does not write to it. The retention removes it when all its items are older than `max_age`, or to meet `max_size`.
+
+Before partitions, SQLite had the tables `captures` and `items` without instance and boot ids (schema version 0). At the first start, the proxy moves the data into the new tables, in one transaction, as the partition without instance. Back up the database before the upgrade: an older release cannot read the new schema.
+
+The proxy does not read the format before the segments (one `<id>.json` file for each capture, before 0.1.5). To keep such a capture, load it with release 0.1.5 one time: its next save writes the segments. To move a capture from the `file` store to the `s3` store, or the other way, copy the `<id>/` folder with all its files and partitions.
 
 SQLite has no segments. It keeps the stats history in the `history` table of the same database. A move from SQLite to another store type is not automatic: export the captures as [bundles](bundles.md), change the store, then import the bundles.
 
@@ -115,7 +159,9 @@ To see what the store holds, use `GET /api/v1/storage` or the MCP tool `get_stor
 
 - `type`: `file`, `sqlite`, `s3`, or `memory` when there is no store.
 - `encrypted`: `true` when the store writes with an encryption key.
+- `writer`: the identity of this process (`tenant_id`, `ingestor_id`, `boot_id`).
 - For each stored capture: `items`, `segments`, `bytes` (the stored size), and `from` and `to` (the capture times of the oldest and the newest item).
+- `partitions` of each capture: the same values for each partition, with its `ingestor_id`, `boot_id`, `modified` (the last write) and `no_manifest` (a first save that did not finish).
 - `error` for a capture that does not read, for example because of a wrong key.
 
 The answer comes from the manifests (or from the SQLite rows). The proxy does not read the items for it. In the file and S3 stores, `items` can include expired items until their segment expires.

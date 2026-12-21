@@ -214,7 +214,7 @@ func (h *blobHistory) listLocked() error {
 	if h.segs != nil {
 		return nil
 	}
-	list, err := h.b.list()
+	list, err := h.b.list("")
 	if err != nil {
 		return err
 	}

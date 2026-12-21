@@ -35,14 +35,14 @@ func (m *Manager) Items(id, source string, from, to time.Time) (model.Signal, []
 		if st == nil {
 			return "", nil, errors.New("no capture store is configured")
 		}
-		c, err := st.GetRange(id, from, to) // reads only the segments in the range
+		parts, err := st.GetRange(id, from, to) // reads only the segments in the range
 		if errors.Is(err, storage.ErrNotFound) {
 			return "", nil, ErrNotFound
 		}
 		if err != nil {
 			return "", nil, err
 		}
-		if sig, recs, err = decodeStored(c); err != nil {
+		if sig, recs, err = decodeStored(parts); err != nil {
 			return "", nil, err
 		}
 	default:
@@ -57,21 +57,27 @@ func (m *Manager) Items(id, source string, from, to time.Time) (model.Signal, []
 	return sig, out, nil
 }
 
-// decodeStored returns the signal and the records (oldest first) of a
-// stored capture.
-func decodeStored(c storage.Capture) (model.Signal, []*Record, error) {
-	var meta savedSession
-	if err := json.Unmarshal(c.Meta, &meta); err != nil {
-		return "", nil, err
+// decodeStored returns the signal and the records (oldest first) of all
+// partitions of a stored capture. Each record has the origin of its
+// partition.
+func decodeStored(parts []storage.Capture) (model.Signal, []*Record, error) {
+	mg, ok := merge(parts)
+	if !ok {
+		return "", nil, errors.New("no partition of the stored capture decodes")
 	}
-	items := storage.Range(c.Items, time.Time{}, time.Time{})
-	recs := make([]*Record, 0, len(items))
-	for _, it := range items {
-		r := &Record{}
-		if err := json.Unmarshal(it.Data, r); err != nil {
-			return "", nil, err
+	var recs []*Record
+	for _, p := range mg.parts {
+		origin := p.c.Origin
+		for _, it := range p.c.Items {
+			r := &Record{}
+			if err := json.Unmarshal(it.Data, r); err != nil {
+				return "", nil, err
+			}
+			r.origin = &origin
+			recs = append(recs, r)
 		}
-		recs = append(recs, r)
 	}
-	return meta.Spec.Signal, recs, nil
+	sortNewest(recs)
+	slices.Reverse(recs)
+	return mg.saved.Spec.Signal, recs, nil
 }
