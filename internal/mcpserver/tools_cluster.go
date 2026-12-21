@@ -50,6 +50,13 @@ var clusterTools = []tool{
 			"event. more is true when a stream has more pending segments than Main read.",
 	},
 	{
+		name: "list_finding_snapshots", title: "Committed findings", method: http.MethodGet, path: "/cluster/findings",
+		desc: "Main only: the committed findings snapshot of each partition, which the findings on Main come " +
+			"from. state is ok, empty (no commit yet), stale (segments wait and no commit came for stale_after), " +
+			"missing or bad (a missing partition has no findings; it is not zero). Also the snapshot time, the " +
+			"writer, the mark and checkpoint of each stream, and the rows, cap and overflow of each detector.",
+	},
+	{
 		name: "get_cluster_settings", title: "Desired settings", method: http.MethodGet, path: "/cluster/settings",
 		desc: "Main only: the cluster-wide desired settings of the ingestors (version, actor, settings), the " +
 			"override version of each ingestor, and the state of each ingestor: applied, pending, rejected (with " +

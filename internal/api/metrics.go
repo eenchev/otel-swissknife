@@ -42,7 +42,11 @@ func (s *Server) clusterFamilies() []*selftel.Family {
 	if err != nil {
 		return nil
 	}
-	return selftel.ClusterFamilies(snap, time.Now())
+	out := selftel.ClusterFamilies(snap, time.Now())
+	if s.Live != nil {
+		out = append(out, selftel.FindingFamilies(s.Live.Snapshots(ctx), time.Now())...)
+	}
+	return out
 }
 
 // clusterReadTimeout limits the read of the cluster view for a scrape.

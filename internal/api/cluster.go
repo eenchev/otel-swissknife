@@ -6,6 +6,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/findstore"
+
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
@@ -55,6 +57,24 @@ func (s *Server) clusterRoutes(h route) {
 		withQuery("instance", "limit"))
 	h("GET /api/v1/cluster/partitions", do("List the archive partitions with their lease holder and the "+
 		"backlog of each stream (Main only)", s.partitions))
+	h("GET /api/v1/cluster/findings", do("List the committed findings of each partition: the state (ok, empty, "+
+		"stale, missing, bad), the snapshot time, the stream marks and checkpoints, and the usage of the "+
+		"detector caps (Main only)", s.findingSnapshots))
+}
+
+// findingList is the state of the committed findings of each partition.
+type findingList struct {
+	Partitions []findstore.Partition `json:"partitions"`
+	// StaleAfter is how long a partition with waiting segments can go
+	// without a commit before it is stale.
+	StaleAfter string `json:"stale_after"`
+}
+
+func (s *Server) findingSnapshots(r *http.Request) (findingList, error) {
+	if s.Live == nil || s.Live.Durable == nil {
+		return findingList{}, errNoCluster
+	}
+	return findingList{Partitions: s.Live.Snapshots(r.Context()), StaleAfter: s.Live.Durable.StaleAfter.String()}, nil
 }
 
 var errNoCluster = httpError{http.StatusNotFound, "the cluster view is only in the main role"}
