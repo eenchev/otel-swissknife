@@ -92,3 +92,37 @@ func AddService(list []string, svc string) []string {
 	}
 	return append(list, svc)
 }
+
+// Merge adds up the rows of more than one process (Main merges the
+// analyzers; docs/cluster.md). The rows with the same key become one row:
+// add adds src to dst. The result is sorted by cmp and is never nil.
+func Merge[R any](lists [][]R, key func(*R) string, add func(dst, src *R), cmp func(a, b R) int) []R {
+	byKey := map[string]*R{}
+	for _, l := range lists {
+		for i := range l {
+			r := &l[i]
+			k := key(r)
+			if d, ok := byKey[k]; ok {
+				add(d, r)
+				continue
+			}
+			cp := *r
+			byKey[k] = &cp
+		}
+	}
+	out := make([]R, 0, len(byKey))
+	for _, r := range byKey {
+		out = append(out, *r)
+	}
+	slices.SortFunc(out, cmp)
+	return out
+}
+
+// MergeServices adds the services of src to dst, up to MaxServices.
+func MergeServices(dst, src []string) []string {
+	out := slices.Clone(dst)
+	for _, s := range src {
+		out = AddService(out, s)
+	}
+	return out
+}

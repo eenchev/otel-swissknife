@@ -5,6 +5,7 @@ import { useState } from "preact/hooks";
 
 import { ErrorBanner, HeadAction, Loading, scrollRegion } from "../components/ui";
 import { stageStyle, useViewport, ZoomBar } from "../components/zoom";
+import { onMain } from "../lib/features";
 import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { useAttempt, usePoll } from "../lib/hooks";
@@ -294,13 +295,15 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
             }}
           />
         </span>
-        <HeadAction
-          icon="clear"
-          label="Clear"
-          onClick={() => {
-            attempt(clear);
-          }}
-        />
+        {!onMain() && (
+          <HeadAction
+            icon="clear"
+            label="Clear"
+            onClick={() => {
+              attempt(clear);
+            }}
+          />
+        )}
       </div>
       <ErrorBanner text={clearErr} />
       {rep.flows.length === 0 ? (

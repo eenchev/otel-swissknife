@@ -122,11 +122,21 @@ An ingestor does not run a command that is older than 1 minute, and Main stops t
 
 Main receives no telemetry. Its signal pages (the rate strip, **Requests** and **Breakdown**) show the traffic of all ingestors:
 
-1. Each `status_interval`, each ingestor writes its live record to `live/v1/<tenant>/<ingestor_id>.json`. The record has the stats, the attribute catalog and the 50 newest requests of each signal. The request headers are redacted, as in the standalone role. The record has no payloads.
+1. Each `status_interval`, each ingestor writes its live record to `live/v1/<tenant>/<ingestor_id>.json` ([Findings on Main](#findings-on-main) tells what an analyzer writes). The record has the stats, the attribute catalog and the 50 newest requests of each signal. The request headers are redacted, as in the standalone role. The record has no payloads.
 2. Main reads the records (at most each 5 seconds) and adds them up: `GET /api/v1/stats/{signal}`, `GET /api/v1/stats/{signal}/attributes`, `GET /api/v1/requests/{signal}` and the signals of `GET /api/v1/stats/overview`. The counters, the rates and the top lists add up. A merged percentile is the largest percentile of the ingestors (an upper bound).
 3. Main leaves out a record that is older than 3 times `status_interval`. An ingestor removes its record when it stops.
 
 Each request on Main shows its ingestor, and has an id that is unique over the ingestors. On Main, `POST /api/v1/stats/{signal}/reset` and `DELETE /api/v1/requests/{signal}` return 400: reset the stats on the ingestors (a restart).
+
+## Findings on Main
+
+The detectors of Main (**Insights**: clock skew, duplicates, checks, PII, the cardinality explorer) show the findings of all analyzers, and the **Data flow** map on the Overview of Main shows the flows of all ingestors:
+
+1. Each `status_interval`, each analyzer adds the findings of its live analysers to its live record, `live/v1/<tenant>/<analyzer_id>.json`. The PII examples are masked, as in the standalone role. The record has the attribute details of the 50 metrics with the most series.
+2. Each ingestor adds its pipeline map to its live record: its flows and its destinations, by name only (no endpoints, no headers).
+3. Main adds them up (`GET /api/v1/checks`, `/pii`, `/duplicates`, `/clockskew`, `/cardinality`, `/cardinality/metric` and `/map`). Two analyzers can see the same metric series: a merged series or distinct-value count is the largest count of one analyzer (a lower bound). The data points and the item counts add up.
+
+On Main, the `DELETE` routes of the findings and the `PUT` routes of the detector settings return 400. The settings are the ones of the analyzer config; Main shows the settings of the first analyzer, read-only.
 
 ## UI refresh
 

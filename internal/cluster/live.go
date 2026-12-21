@@ -29,15 +29,20 @@ const LiveRequests = 50
 // liveParallel is the most live records that Main reads at the same time.
 const liveParallel = 16
 
-// Live is what an ingestor shows of its traffic: the stats and the newest
-// requests of each signal, with the headers redacted and no payloads. Each
-// ingestor writes only its own record: live/v1/<tenant>/<ingestor>.json.
+// Live is what a process shows of its traffic. An ingestor writes the
+// stats and the newest requests of each signal (the headers redacted, no
+// payloads) and its pipeline map; an analyzer writes the findings of its
+// live analysers. Each process writes only its own record:
+// live/v1/<tenant>/<instance>.json.
 type Live struct {
 	Version  int                         `json:"version"`
 	Instance string                      `json:"instance_id"`
 	Boot     string                      `json:"boot_id"`
 	Updated  time.Time                   `json:"updated"`
-	Signals  map[model.Signal]LiveSignal `json:"signals"`
+	Signals  map[model.Signal]LiveSignal `json:"signals,omitempty"`
+	// Map is set by an ingestor, Findings by an analyzer.
+	Map      *LiveMap  `json:"map,omitempty"`
+	Findings *Findings `json:"findings,omitempty"`
 }
 
 // LiveSignal is the live part of one signal.
