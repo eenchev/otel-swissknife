@@ -55,7 +55,7 @@ There are three ways to reload:
 
    The endpoint is on the UI port. It is off when `config.reload` is not set. When `ui.auth` is set, the endpoint needs the same sign-in as the UI, unless `no_auth` is true.
 
-When the new file is not valid, the reload fails and the running configuration does not change. The proxy writes the error to its log, and the endpoint answers with the error.
+When the new file is not valid, or when a part of it cannot start (for example, a port is in use), the reload fails. The proxy then puts the previous settings back, thus the running configuration does not change. The file on disk stays as you wrote it: a save does not write over it unless you confirm. The proxy writes the error to its log, and the endpoint answers with the error.
 
 Each reload, also a failed reload, puts a mark on the [rate chart](rate-chart.md) of each signal.
 

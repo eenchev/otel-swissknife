@@ -11,13 +11,13 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
-- **Findings survive storage trouble**: an unclear answer of the shared
-  storage to a findings commit no longer deletes the committed snapshot.
-  An analyzer that loses its lease and takes it again counts the events
-  after its last commit. Main no longer shows a partition as `missing`
-  when it reads during a commit. One unreadable segment stops only its
-  own stream, and a payload with a bad checksum counts as one bad event
-  ([docs/analyzer.md](docs/analyzer.md#durable-findings)).
+- **Safer config changes**: edits, a reload and the settings of Main now
+  apply one at a time. A reload that fails part-way puts the previous
+  settings back, and a later save does not write over your edited file.
+  With autosave, edits at the same time no longer lose each other in the
+  file. **Save to config file** and autosave now also keep the settings
+  of the duplicate detector
+  ([docs/config-reload.md](docs/config-reload.md#reload-the-config)).
 - **Durable findings**: in the distributed setup, the findings of the
   analyzers (checks, PII, duplicates, clock skew, cardinality) are in
   `shared_storage`, one snapshot for each partition. A restart, a lease
@@ -29,6 +29,13 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   findings, with the age of the oldest snapshot and a warning for each
   partition that is stale, missing or bad. New route
   `GET /api/v1/cluster/findings` and MCP tool `list_finding_snapshots`
+  ([docs/analyzer.md](docs/analyzer.md#durable-findings)).
+- **Findings survive storage trouble**: an unclear answer of the shared
+  storage to a findings commit no longer deletes the committed snapshot.
+  An analyzer that loses its lease and takes it again counts the events
+  after its last commit. Main no longer shows a partition as `missing`
+  when it reads during a commit. One unreadable segment stops only its
+  own stream, and a payload with a bad checksum counts as one bad event
   ([docs/analyzer.md](docs/analyzer.md#durable-findings)).
 - **Steady top bar**: the sidebar starts below the top bar on all pages
   and all screen sizes, also on phones, where it covered the top bar. ☰,

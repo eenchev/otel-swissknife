@@ -12,6 +12,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/selftel"
 	"github.com/eenchev/otel-swissknife/internal/stats"
+	"github.com/eenchev/otel-swissknife/internal/transform"
 )
 
 func (s *Server) configFileRoutes(h route) {
@@ -21,11 +22,15 @@ func (s *Server) configFileRoutes(h route) {
 	h("PUT /api/v1/config/autosave", withBody[autosaveBody](do("Turn autosave on or off", s.setAutosave)))
 }
 
-// autosaved wraps a handler that changes receivers, the response mode or
-// destinations: after it succeeds, the change is saved when autosave is on.
-// An autosave failure does not fail the change; the UI shows it.
+// autosaved wraps a handler that changes the live config: after it
+// succeeds, the change is saved when autosave is on. The changes run one
+// at a time, each with its save: an older config never overwrites a newer
+// one in the file. An autosave failure does not fail the change; the UI
+// shows it.
 func autosaved[A any](s *Server, fn func(*http.Request) (A, error)) func(*http.Request) (A, error) {
 	return func(r *http.Request) (A, error) {
+		s.changing.Lock()
+		defer s.changing.Unlock()
 		v, err := fn(r)
 		if err == nil && s.File != nil {
 			if aerr := s.File.AutoSave(s.liveConfig()); aerr != nil {
@@ -51,6 +56,8 @@ func (s *Server) setAutosave(r *http.Request) (configFileBody, error) {
 	if err := decode(r, &b); err != nil {
 		return configFileBody{}, err
 	}
+	s.changing.Lock()
+	defer s.changing.Unlock()
 	f.SetAutosave(b.Enabled)
 	if err := f.Save(s.liveConfig(), "", false); err != nil {
 		f.SetAutosave(!b.Enabled)
@@ -80,6 +87,9 @@ func (s *Server) liveConfig() *config.Config {
 	cfg.Limits = s.P.Limits()
 	cfg.ClockSkew = s.P.Clock.Settings()
 	cfg.Duplicates = s.P.Dups.Settings()
+	if s.Registry != nil {
+		cfg.Contracts.Registry = s.Registry.Paths()
+	}
 	cfg.SelfMetrics = s.SelfMetrics.Get()
 	s.Telemetry.Get().Apply(&cfg.Telemetry)
 	if smp := s.P.Sampler(); smp != nil {
@@ -150,6 +160,8 @@ func (s *Server) saveConfig(r *http.Request) (configFileBody, error) {
 	if err := decode(r, &b); err != nil {
 		return configFileBody{}, err
 	}
+	s.changing.Lock()
+	defer s.changing.Unlock()
 	if err := f.Save(s.liveConfig(), b.Path, b.Force); err != nil {
 		if errors.Is(err, config.ErrConflict) {
 			return configFileBody{}, httpError{http.StatusConflict, err.Error()}
@@ -222,17 +234,46 @@ func (s *Server) reload() error {
 	if err != nil {
 		return err
 	}
-	cfg, err := f.Reload()
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	err = f.Reload(func(cfg *config.Config) error {
+		if err := s.checkRole(cfg); err != nil {
+			return err
+		}
+		full, fits := s.withDesired(cfg)
+		if err := s.applyOrRestore(full); err != nil {
+			return err
+		}
+		s.desired.base.Store(cfg)
+		if !fits {
+			s.desired.cluster, s.desired.own = config.DesiredSettings{}, config.DesiredSettings{}
+		}
+		return nil
+	})
 	if err != nil {
 		return badRequest(err)
 	}
-	if err := s.checkRole(cfg); err != nil {
-		return badRequest(err)
+	return nil
+}
+
+// applyOrRestore applies the runtime settings of cfg, all or nothing: on
+// an error it puts the previous settings back. The caller holds
+// s.changing.
+func (s *Server) applyOrRestore(cfg *config.Config) error {
+	// The processors compile before anything changes: config.Validate does
+	// not compile them.
+	if _, err := transform.Compile(cfg.Processors); err != nil {
+		return err
 	}
-	f.SetAutosave(cfg.File.Autosave)
-	s.desired.mu.Lock()
-	defer s.desired.mu.Unlock()
-	return s.applyRuntime(s.withDesired(cfg))
+	prev := s.liveConfig()
+	err := s.applyRuntime(cfg)
+	if err == nil {
+		return nil
+	}
+	if rerr := s.applyRuntime(prev); rerr != nil {
+		slog.Error("config: restoring the previous settings", "err", rerr)
+	}
+	return err
 }
 
 // applyRuntime applies the runtime settings of cfg: receivers, response
