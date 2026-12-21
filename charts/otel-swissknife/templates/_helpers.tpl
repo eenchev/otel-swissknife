@@ -84,6 +84,19 @@ application has no flags for them). Empty when there is nothing to write.
 {{- end }}
 
 {{/*
+The pod count: ingestor.replicas for the ingestor role, else 1. Each
+ingestor pod needs its own instance id and its own volume, thus more than
+one ingestor cannot have persistence or a fixed storage.instance_id.
+*/}}
+{{- define "otel-swissknife.replicas" -}}
+{{- $n := int (.Values.ingestor.replicas | default 1) }}
+{{- if and (gt $n 1) (ne .Values.role "ingestor") }}{{ fail "ingestor.replicas: only the ingestor role can have more than one replica" }}{{ end }}
+{{- if and (gt $n 1) .Values.persistence.enabled }}{{ fail "ingestor.replicas: more than one replica cannot share one persistence volume" }}{{ end }}
+{{- if and (gt $n 1) (dig "storage" "instance_id" "" (.Values.config | default dict)) }}{{ fail "ingestor.replicas: more than one replica cannot share one storage.instance_id" }}{{ end }}
+{{- if eq .Values.role "ingestor" }}{{ $n }}{{ else }}1{{ end -}}
+{{- end }}
+
+{{/*
 The settings that the role cannot have stop the install with an error.
 */}}
 {{- define "otel-swissknife.checkRole" -}}

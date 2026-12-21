@@ -4,11 +4,11 @@ This chart deploys [OTEL SwissKnife](https://github.com/eenchev/otel-swissknife)
 
 See the UI with synthetic data in the [live demo](https://otel-swissknife.interesting.services).
 
-## One replica only
+## Replicas
 
-OTEL SwissKnife is a tool for tests and troubleshooting. It is not a distributed production component. The chart always runs one replica, and you cannot change this. Each replica has its own captures, stats and UI, and the replicas do not share data. If you set `replicaCount`, the chart stops with an error.
+The `standalone` role always runs one replica, and you cannot change this. Each replica would have its own captures, stats and UI, and the replicas would not share data. If you set `replicaCount`, the chart stops with an error.
 
-The optional distributed [roles](../../docs/roles.md) do not change this. Install one release for each role and set `role` (`standalone`, `main`, `ingestor` or `analyzer`). Each release has one replica. Put `shared_storage` in `config` for the distributed roles. The `ingestor` and `analyzer` roles have no UI port: the chart opens `ports.metrics` (9464) for `/metrics`, `/livez` and `/readyz`, and the probes and the ServiceMonitor use it. The chart refuses `ingress`, `mcp` and `opamp` for these roles, and `arrow` and `jaeger` for the `main` and `analyzer` roles.
+For the optional distributed [roles](../../docs/roles.md), install one release for each role and set `role` (`standalone`, `main`, `ingestor` or `analyzer`). The `main` and `analyzer` releases have one replica. The `ingestor` release can have more: set `ingestor.replicas`, and put a load balancer in front of the pods ([load balancing](../../docs/roles.md#load-balancing)). `ingestor.headlessService: true` adds the Service `<release>-otel-swissknife-headless` for the `dns` resolver of the Collector `loadbalancing` exporter. With more than one ingestor replica, the chart refuses `persistence.enabled` and `config.storage.instance_id`: each pod must have its own instance id. Put `shared_storage` in `config` for the distributed roles. The `ingestor` and `analyzer` roles have no UI port: the chart opens `ports.metrics` (9464) for `/metrics`, `/livez` and `/readyz`, and the probes and the ServiceMonitor use it. The chart refuses `ingress`, `mcp` and `opamp` for these roles, and `arrow` and `jaeger` for the `main` and `analyzer` roles.
 
 ```bash
 helm install osk-ingestor charts/otel-swissknife --set role=ingestor -f ingestor-values.yaml
