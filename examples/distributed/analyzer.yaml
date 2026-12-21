@@ -1,0 +1,28 @@
+# Distributed setup: an analyzer (docs/roles.md). It reads the ingress
+# archive in the shared storage. It has no receivers, no destinations, no
+# UI and no API: only the metrics listener (/metrics, /livez, /readyz).
+#
+# To start:
+#   export S3_SECRET_KEY=...
+#   otel-swissknife --config examples/distributed/analyzer.yaml
+
+runtime:
+  role: analyzer
+
+shared_storage:
+  type: s3
+  s3:
+    endpoint: minio:9000
+    bucket: otel-swissknife
+    prefix: shared/
+    access_key: osk-analyzer
+    secret_key: ${S3_SECRET_KEY}
+    path_style: true
+
+captures:
+  - name: errors
+    signal: traces
+
+telemetry:
+  metrics:
+    prometheus: { listen: 0.0.0.0:9464, path: /metrics }

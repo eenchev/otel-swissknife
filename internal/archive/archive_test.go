@@ -647,14 +647,16 @@ func TestInterruptedCompaction(t *testing.T) {
 					}
 					return nil
 				})
-				if _, err := a.Compact(ctx, l, s, lim, now); err == nil {
+				// After the commit point the run counts its segments: a
+				// full queue can put all eligible events in one run.
+				total, err := a.Compact(ctx, l, s, lim, now)
+				if err == nil {
 					t.Fatal("no error at the failure")
 				}
 				if got := readAll(t, a); len(got) != len(ids) {
 					t.Fatalf("history after the interruption: %d of %d events", len(got), len(ids))
 				}
 				st.SetFail(nil)
-				total := 0
 				for {
 					n, err := a.Compact(ctx, l, s, lim, now)
 					if err != nil {

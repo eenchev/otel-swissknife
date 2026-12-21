@@ -154,3 +154,17 @@ func (k *Kafka) Redacted() *Kafka {
 	x.SASL = &s
 	return &x
 }
+
+// checkSASL checks the SASL mechanism, as normalize does.
+func (k *Kafka) checkSASL(where string) error {
+	s := k.SASL
+	if s == nil {
+		return nil
+	}
+	s.Mechanism = strings.ToUpper(s.Mechanism)
+	switch s.Mechanism {
+	case "PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-512":
+		return nil
+	}
+	return fmt.Errorf("%s: kafka.sasl.mechanism must be PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512", where)
+}

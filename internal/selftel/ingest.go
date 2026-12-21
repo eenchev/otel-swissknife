@@ -4,85 +4,75 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 )
 
-// ingestFamilies are the counters of the distributed ingestion role
-// (docs/ingest.md). In the standalone role they stay at zero.
-func ingestFamilies() []*Family {
-	s := ingest.Stats.Status()
+// RoleFamily is the role of the process (runtime.role): 1 for its role.
+func RoleFamily(role string) *Family {
+	f := &Family{Name: "otel_swissknife_role", Help: "The runtime role of the process: 1 for the role it has."}
+	f.add(1, "role", role)
+	return f
+}
+
+// IngestFamilies are the counters of the ingestion boundary and the
+// archive writer of an ingestor (docs/ingest.md); nil without a writer.
+func IngestFamilies(w *archive.WriterStats) []*Family {
+	if w == nil {
+		return nil
+	}
 	var out []*Family
 	fam := func(name string, counter bool, help string) *Family {
 		f := &Family{Name: name, Counter: counter, Help: help}
 		out = append(out, f)
 		return f
 	}
-	fam("otel_swissknife_ingest_role", false, "The ingest role of the process: 1 for the role it has.").
-		add(1, "role", s.Role)
-	pub := fam("otel_swissknife_ingest_published_events_total", true,
-		"Events that crossed the durable ingestion boundary (the broker acknowledged them), by source protocol.")
-	fail := fam("otel_swissknife_ingest_publish_failures_total", true,
+	byProto := ingest.Stats.ByProtocol()
+	acc := fam("otel_swissknife_ingest_accepted_events_total", true,
+		"Events that crossed the durable ingestion boundary (committed in the shared storage), by source protocol.")
+	fail := fam("otel_swissknife_ingest_failures_total", true,
 		"Events that did not cross the boundary, by source protocol. For jaeger_udp each one is a lost datagram.")
-	for _, p := range slices.Sorted(maps.Keys(s.ByProtocol)) {
-		pub.add(float64(s.ByProtocol[p].Published), "protocol", p)
-		fail.add(float64(s.ByProtocol[p].Failed), "protocol", p)
+	for _, p := range slices.Sorted(maps.Keys(byProto)) {
+		acc.add(float64(byProto[p].Accepted), "protocol", p)
+		fail.add(float64(byProto[p].Failed), "protocol", p)
 	}
+	s := ingest.Stats
 	counters := []struct {
 		name, help string
 		v          uint64
 	}{
-		{"otel_swissknife_ingest_published_bytes_total", "Bytes of the published events.", s.PublishedBytes},
-		{
-			"otel_swissknife_ingest_too_large_total",
-			"Requests refused because their event is over ingest.max_event_size.",
-			s.TooLarge,
-		},
+		{"otel_swissknife_ingest_too_large_total", "Requests refused because their event is too large.", s.TooLarge.Load()},
 		{
 			"otel_swissknife_ingest_offloaded_payloads_total",
-			"Payloads written to the payload store because the event was too large.",
-			s.Offloaded,
-		},
-		{"otel_swissknife_ingest_consumed_events_total", "Events that the worker handled.", s.Consumed},
-		{
-			"otel_swissknife_ingest_duplicate_events_total",
-			"Events that the worker dropped because it saw their id before.",
-			s.Duplicates,
+			"Payloads written to payload objects because the event was over ingest.max_event_size.",
+			s.Offloaded.Load(),
 		},
 		{
-			"otel_swissknife_ingest_invalid_events_total",
-			"Records of the internal topics that are not events of this version.",
-			s.Invalid,
+			"otel_swissknife_ingest_source_commits_total",
+			"Offset commits of the Kafka receiver, after the records were written.",
+			s.SourceCommits.Load(),
 		},
+		{"otel_swissknife_ingest_archive_events_total", "Events in committed segments.", w.Events.Load()},
+		{"otel_swissknife_ingest_archive_segments_total", "Committed segments.", w.Segments.Load()},
+		{"otel_swissknife_ingest_archive_bytes_total", "Bytes of the committed segments.", w.Bytes.Load()},
+		{"otel_swissknife_ingest_archive_retries_total", "Storage writes that were tried again.", w.Retries.Load()},
 		{
-			"otel_swissknife_ingest_handle_failures_total",
-			"Events that the worker could not inspect (canonical data or payload).",
-			s.HandleFailed,
+			"otel_swissknife_ingest_archive_backpressure_total",
+			"Events refused because ingest.max_pending bytes wait for their write.",
+			w.Backpressure.Load(),
 		},
-		{"otel_swissknife_ingest_commit_failures_total", "Offset commits of the worker that failed.", s.CommitFailed},
-		{"otel_swissknife_ingest_archived_objects_total", "Objects that the worker wrote to the archive.", s.Archived},
-		{"otel_swissknife_ingest_archived_bytes_total", "Bytes that the worker wrote to the archive.", s.ArchivedBytes},
 		{
 			"otel_swissknife_ingest_archive_failures_total",
-			"Archive writes that failed (the worker tries again).",
-			s.ArchiveFailed,
+			"Segments that the writer could not commit (the clients got a retryable error).",
+			w.Failed.Load(),
 		},
 	}
 	for _, c := range counters {
 		fam(c.name, true, c.help).add(float64(c.v))
 	}
-	commits := fam("otel_swissknife_ingest_commits_total", true,
-		"Offset commits: stream internal (the worker) or source (the Kafka receiver of an ingestor).")
-	commits.add(float64(s.Commits), "stream", "internal")
-	commits.add(float64(s.SourceCommits), "stream", "source")
-	fam("otel_swissknife_ingest_publish_seconds_total", true, "Time spent waiting for broker acknowledgements.").
-		add(s.PublishSeconds)
-	weak := 0
-	for _, t := range s.Topics {
-		if t.Weak {
-			weak++
-		}
-	}
-	fam("otel_swissknife_ingest_weak_topics", false,
-		"Internal topics with replication under 3 or min.insync.replicas under 2.").add(float64(weak))
+	fam("otel_swissknife_ingest_wait_seconds_total", true, "Time spent waiting for durable writes.").
+		add(float64(s.WaitNanos.Load()) / 1e9)
+	fam("otel_swissknife_ingest_archive_pending_bytes", false, "Bytes that wait for their write.").
+		add(float64(w.Pending.Load()))
 	return out
 }

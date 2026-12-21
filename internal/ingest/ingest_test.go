@@ -12,11 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/twmb/franz-go/pkg/kgo"
 	"google.golang.org/protobuf/encoding/protowire"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
-	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
 func fullEvent() *Event {
@@ -101,6 +99,18 @@ func TestIDs(t *testing.T) {
 	}
 }
 
+type memPayloads map[string][]byte
+
+func (m memPayloads) Put(key string, data []byte) error { m[key] = data; return nil }
+
+func (m memPayloads) Get(key string, _ int64) ([]byte, error) {
+	b, ok := m[key]
+	if !ok {
+		return nil, errors.New("not found")
+	}
+	return b, nil
+}
+
 func TestEncodeOffload(t *testing.T) {
 	big := bytes.Repeat([]byte("x"), 4000)
 	ev := func() *Event {
@@ -112,10 +122,7 @@ func TestEncodeOffload(t *testing.T) {
 	if _, err := Encode(ev(), 1000, nil, ""); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("no store: %v", err)
 	}
-	store, err := storage.OpenArchive("file", t.TempDir(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := memPayloads{}
 	e := ev()
 	b, err := Encode(e, 1000, store, "file")
 	if err != nil || len(b) > 1000 || e.RawRef == nil || e.CanonicalRef == nil || e.Canonical != nil {
@@ -153,81 +160,51 @@ func TestEncodeOffload(t *testing.T) {
 	}
 }
 
-func TestWindow(t *testing.T) {
-	w := newWindow(2)
-	if w.add("a") || w.add("b") || !w.add("a") {
-		t.Error("window")
-	}
-	w.add("c") // a goes
-	if w.add("a") {
-		t.Error("a was not forgotten")
-	}
+type fakeApp struct {
+	got []*Event
+	err error
 }
 
-func TestArchiveFormat(t *testing.T) {
-	ts := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
-	e1, e2 := &Event{Version: Version, ID: "1"}, &Event{Version: Version, ID: "2"}
-	recs := []*kgo.Record{
-		{Topic: "t", Partition: 0, Offset: 5, Value: e1.Marshal(), Timestamp: ts},
-		{Topic: "u", Partition: 1, Offset: 7, Value: e2.Marshal(), Timestamp: ts},
-		{Topic: "t", Partition: 0, Offset: 6, Value: e2.Marshal(), Timestamp: ts},
-	}
-	objs := ArchiveObjects(recs)
-	if len(objs) != 2 || objs[0].Key != "v1/t/2026/12/21/0/00000000000000000005-00000000000000000006.events" {
-		t.Fatalf("%+v", objs)
-	}
-	evs, err := ReadArchive(objs[0].Data)
-	if err != nil || len(evs) != 2 || evs[0].ID != "1" || evs[1].ID != "2" {
-		t.Errorf("%v %+v", err, evs)
-	}
-	if _, err := ReadArchive([]byte("nope")); err == nil {
-		t.Error("bad magic read")
-	}
-	if _, err := ReadArchive(append([]byte(archiveMagic), 0xff)); err == nil {
-		t.Error("bad length read")
-	}
+func (f *fakeApp) Append(_ context.Context, ev *Event) error {
+	f.got = append(f.got, ev)
+	return f.err
 }
-
-type fakePub struct{ got []*Event }
-
-func (f *fakePub) Publish(_ context.Context, ev *Event) error { f.got = append(f.got, ev); return nil }
-func (*fakePub) Close()                                       {}
 
 func TestBoundary(t *testing.T) {
 	var none *Boundary
 	if none.Active() || none.KeepsRaw() {
 		t.Error("nil boundary is active")
 	}
-	none.Close()
-	id := storage.Identity{Tenant: "default", Part: storage.Part{Ingestor: "i", Boot: "b"}}
-	pub := &fakePub{}
-	b := NewBoundary(id, pub, false)
-	ev := &Event{Raw: &Raw{Data: []byte("x")}}
+	app := &fakeApp{}
+	b := NewBoundary(app, false, time.Second)
+	ev := &Event{Raw: &Raw{Data: []byte("x")}, Protocol: ProtocolOTLP, Transport: TransportGRPC}
 	if err := b.Admit(t.Context(), ev); err != nil {
 		t.Fatal(err)
 	}
-	if ev.Version != Version || ev.ID == "" || ev.RequestID != ev.ID || ev.Ingestor != "i" || ev.Raw != nil ||
-		ev.RawOmitted != "disabled" || ev.Received.IsZero() {
+	if ev.ID == "" || ev.RequestID != ev.ID || ev.Raw != nil || ev.RawOmitted != "disabled" || ev.Received.IsZero() ||
+		len(app.got) != 1 {
 		t.Errorf("%+v", ev)
 	}
-	if s := ev.Source(); s.EventID != ev.ID || s.Ingestor != "i" || s.Boot != "b" {
-		t.Errorf("source %+v", s)
+	if !NewBoundary(app, true, time.Second).KeepsRaw() {
+		t.Error("raw")
 	}
-}
-
-func TestStats(t *testing.T) {
-	c := &Counters{}
-	if c.Role() != "standalone" {
-		t.Error(c.Role())
+	app.err = errors.New("down")
+	if err := b.Admit(t.Context(), &Event{Protocol: ProtocolJaeger, Transport: TransportUDP}); !errors.Is(err,
+		ErrUnavailable) {
+		t.Errorf("not unavailable: %v", err)
 	}
-	c.SetRole("ingestor")
-	ev := &Event{Protocol: ProtocolJaeger, Transport: TransportUDP}
-	c.published(ev, 10)
-	c.failed(ev, errors.New("down"))
-	s := c.Status()
-	if s.Role != "ingestor" || s.Published != 1 || s.PublishFailed != 1 || s.LastError != "down" ||
-		s.ByProtocol["jaeger_udp"] != (LabelCounts{Published: 1, Failed: 1}) {
-		t.Errorf("%+v", s)
+	app.err = ErrTooLarge
+	if err := b.Admit(t.Context(), &Event{}); !errors.Is(err, ErrTooLarge) || errors.Is(err, ErrUnavailable) {
+		t.Errorf("too large: %v", err)
+	}
+	if c := Stats.ByProtocol()["jaeger_udp"]; c.Failed == 0 {
+		t.Errorf("jaeger_udp %+v", c)
+	}
+	if c := Stats.ByProtocol()["otlp_grpc"]; c.Accepted == 0 {
+		t.Errorf("otlp_grpc %+v", c)
+	}
+	if msg, at := Stats.LastError(); msg == "" || at.IsZero() {
+		t.Error("last error")
 	}
 }
 

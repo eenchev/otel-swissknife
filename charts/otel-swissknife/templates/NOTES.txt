@@ -1,13 +1,14 @@
 {{- $r := .Values.config.receivers | default dict }}
 {{- $g := $r.grpc | default dict }}
 {{- $h := $r.http | default dict }}
-OTEL SwissKnife is running as {{ include "otel-swissknife.fullname" . }} in {{ .Release.Namespace }}.
+OTEL SwissKnife is running as {{ include "otel-swissknife.fullname" . }} in {{ .Release.Namespace }} (role {{ .Values.role }}).
+{{- $svc := printf "%s.%s.svc" (include "otel-swissknife.fullname" .) .Release.Namespace }}
+{{- if include "otel-swissknife.receives" . }}
 
 Point your OTLP exporters at it instead of their backend:
 
   gRPC: {{ include "otel-swissknife.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.otlpGrpcPort }}
   HTTP: http{{ if $h.tls }}s{{ end }}://{{ include "otel-swissknife.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.otlpHttpPort }}
-{{- $svc := printf "%s.%s.svc" (include "otel-swissknife.fullname" .) .Release.Namespace }}
 {{- if .Values.arrow.enabled }}
   OTel Arrow: {{ $svc }}:{{ .Values.service.arrowPort }}
 {{- end }}
@@ -31,6 +32,14 @@ The OTLP receivers have no authentication: every pod that can reach the
 Service can send data. To add bearer tokens or mTLS, see "Receiver
 authentication" in the chart README.
 {{- end }}
+{{- end }}
+{{- if not (include "otel-swissknife.hasUI" .) }}
+
+This role has no UI and no API. /metrics, /livez and /readyz are at
+  http://{{ $svc }}:{{ .Values.service.metricsPort }}
+Limit the access to this port with a NetworkPolicy. The UI is on the release
+of the main role.
+{{- else }}
 
 Open the web UI:
 {{- if .Values.ingress.enabled }}
@@ -44,3 +53,4 @@ Open the web UI:
 
 The UI shows captured telemetry, which can hold sensitive attributes: keep it
 behind authentication when it is reachable by others.
+{{- end }}

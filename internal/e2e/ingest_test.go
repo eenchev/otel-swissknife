@@ -5,15 +5,15 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	arrowpb "github.com/open-telemetry/otel-arrow/go/api/experimental/arrow/v1"
-	"github.com/twmb/franz-go/pkg/kerr"
 	"github.com/twmb/franz-go/pkg/kfake"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/kmsg"
@@ -23,12 +23,15 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/arrow"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
 	"github.com/eenchev/otel-swissknife/internal/otlpgrpc"
 	"github.com/eenchev/otel-swissknife/internal/otlpjson"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -37,69 +40,59 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
-// The distributed ingestion path (docs/ingest.md): an ingestor publishes
-// each request to an in-process Kafka, a worker consumes it and captures
-// the items with the source identity of the ingestor.
+// The distributed ingestion path (docs/ingest.md): an ingestor writes
+// each request to the ingress archive in the shared storage before it
+// accepts the request. A reader (as an analyzer does) reads the events
+// back and captures the items with the source identity of the ingestor.
 
 const sourceTopic = "otlp_spans"
 
-// broker is an in-process Kafka with the internal topics, the source
-// topic, and a switch that fails every produce request.
-type broker struct {
-	c    *kfake.Cluster
-	down atomic.Bool
-}
+// broker is an in-process Kafka with the source topic.
+type broker struct{ c *kfake.Cluster }
 
 func newBroker(t *testing.T) *broker {
 	t.Helper()
-	topics := make([]string, 0, 1+len(model.AllSignals))
-	topics = append(topics, sourceTopic)
-	for _, s := range model.AllSignals {
-		topics = append(topics, config.DefaultIngestTopicPrefix+"."+string(s))
-	}
-	c, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(1, topics...))
+	c, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(1, sourceTopic))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
-	b := &broker{c: c}
-	c.ControlKey(int16(kmsg.Produce), b.control)
-	return b
+	return &broker{c: c}
 }
 
-// control answers NOT_ENOUGH_REPLICAS (retryable) to every produce
-// request while the broker is down.
-func (b *broker) control(req kmsg.Request) (kmsg.Response, error, bool) { //nolint:revive // the kfake control signature
-	b.c.KeepControl()
-	pr, ok := req.(*kmsg.ProduceRequest)
-	if !b.down.Load() || !ok {
-		return nil, nil, false //nolint:nilnil // not handled: kfake answers
-	}
-	resp, _ := pr.ResponseKind().(*kmsg.ProduceResponse)
-	for _, t := range pr.Topics {
-		rt := kmsg.NewProduceResponseTopic()
-		rt.Topic, rt.TopicID = t.Topic, t.TopicID
-		for _, p := range t.Partitions {
-			rp := kmsg.NewProduceResponseTopicPartition()
-			rp.Partition, rp.ErrorCode = p.Partition, kerr.NotEnoughReplicas.Code
-			rt.Partitions = append(rt.Partitions, rp)
-		}
-		resp.Topics = append(resp.Topics, rt)
-	}
-	return resp, nil, true
+// shared is the shared storage of a test: a folder, with switchable
+// faults.
+type shared struct {
+	st *objstoretest.Faulty
+	ar *archive.Archive
 }
 
-func (b *broker) ingestConfig(t *testing.T, role string) config.Ingest {
+func newShared(t *testing.T) *shared {
 	t.Helper()
-	c := config.Default()
-	c.Ingest = config.Ingest{Role: role, Kafka: &config.Kafka{Brokers: b.c.ListenAddrs()}, Timeout: config.Duration(time.Second)}
-	if role == config.RoleWorker {
-		c.Ingest.Archive = &config.IngestStore{Type: "file", Dir: t.TempDir()}
-	}
-	if err := c.Validate(); err != nil {
+	f, err := objstore.NewFile(t.TempDir())
+	if err != nil {
 		t.Fatal(err)
 	}
-	return c.Ingest
+	st := &objstoretest.Faulty{Store: f}
+	ar, err := archive.Open(t.Context(), st, storage.DefaultTenant, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &shared{st: st, ar: ar}
+}
+
+// down makes every write of the shared storage fail (or work again).
+func (s *shared) down(on bool) {
+	if !on {
+		s.st.SetFail(nil)
+		return
+	}
+	s.st.SetFail(func(op, _ string) error {
+		if op == "get" || op == "head" || op == "list" {
+			return nil
+		}
+		return objstoretest.ErrInjected
+	})
 }
 
 // ingestor is a proxy in the ingestor role, with every receiver.
@@ -109,22 +102,33 @@ type ingestor struct {
 	addr map[string]string
 }
 
-var ingestorID = storage.Identity{Tenant: storage.DefaultTenant, Part: storage.Part{Ingestor: "ing-a", Boot: "boot-1"}}
-
-func startIngestor(t *testing.T, b *broker) *ingestor {
+func ingestConfig(t *testing.T) config.Ingest {
 	t.Helper()
-	return startIngestorWith(t, b, nil, nil)
+	c := config.DefaultFor(config.RoleIngestor)
+	c.SharedStorage = &config.SharedStorage{Type: "file", Dir: "unused"}
+	c.Ingest.Timeout = config.Duration(time.Second)
+	c.Ingest.Segment.MaxAge = config.Duration(10 * time.Millisecond)
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	return c.Ingest
 }
 
-// startIngestorWith changes the config with mut and uses the payload
-// store payloads.
-func startIngestorWith(t *testing.T, b *broker, mut func(*config.Ingest), payloads ingest.Payloads) *ingestor {
+func startIngestor(t *testing.T, sh *shared) *ingestor {
 	t.Helper()
-	cfg := b.ingestConfig(t, config.RoleIngestor)
+	return startIngestorWith(t, sh, nil)
+}
+
+// startIngestorWith changes the config with mut.
+func startIngestorWith(t *testing.T, sh *shared, mut func(*config.Ingest)) *ingestor {
+	t.Helper()
+	cfg := ingestConfig(t)
 	if mut != nil {
 		mut(&cfg)
 	}
-	pub, err := ingest.NewKafkaPublisher(cfg, payloads)
+	w, err := sh.ar.NewWriter(archive.Instance{ID: "ing-a", Boot: "boot-1"}, archive.WriterConfig{
+		MaxSegmentAge: cfg.Segment.MaxAge.D(), MaxEventBytes: int(cfg.MaxEventSize), RetryMax: 100 * time.Millisecond,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,11 +136,9 @@ func startIngestorWith(t *testing.T, b *broker, mut func(*config.Ingest), payloa
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg := stats.NewRegistry()
-	p := pipeline.New(reg, capture.NewManager(100, ""), fwd, 100, 1)
+	p := pipeline.New(stats.NewRegistry(), capture.NewManager(100, ""), fwd, 100, 1)
 	r := receiver.New(p)
-	bd := ingest.NewBoundary(ingestorID, pub, true)
-	r.SetBoundary(bd)
+	r.SetBoundary(ingest.NewBoundary(w, cfg.RawOn(), cfg.Timeout.D()))
 	in := &ingestor{p: p, recv: r, addr: map[string]string{}}
 	for _, k := range receiver.Kinds {
 		if err := r.Apply(k, config.Listener{Listen: "127.0.0.1:0"}); err != nil {
@@ -148,92 +150,122 @@ func startIngestorWith(t *testing.T, b *broker, mut func(*config.Ingest), payloa
 	}
 	t.Cleanup(func() {
 		r.Close(context.Background())
-		bd.Close()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		w.Close(ctx)
 		p.Close()
 		fwd.Close()
 	})
 	return in
 }
 
-// worker is a proxy in the worker role; it records each event too.
-type worker struct {
+// reader reads the committed events of the archive, as an analyzer
+// does, and gives them to its own pipeline.
+type reader struct {
+	ar     *archive.Archive
 	p      *pipeline.Pipeline
-	w      *ingest.Worker
 	mu     sync.Mutex
+	next   map[string]uint64
 	events []*ingest.Event
 }
 
-// startWorker starts a worker; archive nil uses a new folder.
-func startWorker(t *testing.T, b *broker, archive ingest.Archive) *worker {
+func startReader(t *testing.T, sh *shared) *reader {
 	t.Helper()
-	return startWorkerWith(t, b, archive, nil)
-}
-
-func startWorkerWith(t *testing.T, b *broker, archive ingest.Archive, payloads ingest.Payloads) *worker {
-	t.Helper()
-	if archive == nil {
-		ar, err := storage.OpenArchive("file", t.TempDir(), nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		archive = ar
-	}
 	fwd, err := forwarder.NewManager("async", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	caps := capture.NewManager(100, "")
 	caps.SetIdentity(storage.Identity{Tenant: storage.DefaultTenant, Part: storage.Part{Ingestor: "work-b", Boot: "boot-9"}})
-	wk := &worker{p: pipeline.New(stats.NewRegistry(), caps, fwd, 100, 1)}
-	cfg := b.ingestConfig(t, config.RoleWorker)
-	wk.w, err = ingest.NewWorker(cfg, func(ev *ingest.Event) error {
-		wk.mu.Lock()
-		wk.events = append(wk.events, ev)
-		wk.mu.Unlock()
-		return wk.p.HandleEvent(ev)
-	}, archive, payloads)
+	r := &reader{ar: sh.ar, p: pipeline.New(stats.NewRegistry(), caps, fwd, 100, 1), next: map[string]uint64{}}
+	t.Cleanup(func() {
+		r.p.Close()
+		fwd.Close()
+	})
+	return r
+}
+
+// poll reads the segments that are new since the last poll.
+func (r *reader) poll(t *testing.T) {
+	t.Helper()
+	ctx := t.Context()
+	for p := range r.ar.Partitions() {
+		streams, err := r.ar.Streams(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range streams {
+			r.pollStream(t, p, s)
+		}
+	}
+}
+
+func (r *reader) pollStream(t *testing.T, p int, s archive.Stream) {
+	t.Helper()
+	key := fmt.Sprint(s, "/", p)
+	ms, err := r.ar.Committed(t.Context(), p, s, r.next[key], 100)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		wk.w.Close()
-		wk.p.Close()
-		fwd.Close()
-	})
-	return wk
+	for _, m := range ms {
+		evs, err := r.ar.Read(t.Context(), m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ev := range evs {
+			if err := r.ar.Resolve(ev); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.p.HandleEvent(ev); err != nil {
+				t.Fatal(err)
+			}
+			r.mu.Lock()
+			r.events = append(r.events, ev)
+			r.mu.Unlock()
+		}
+		r.next[key] = m.Last
+	}
 }
 
-func (w *worker) all() []*ingest.Event {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return append([]*ingest.Event(nil), w.events...)
+func (r *reader) all(t *testing.T) []*ingest.Event {
+	t.Helper()
+	r.poll(t)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.events)
 }
 
 // event waits for the first event with the protocol and encoding.
-func (w *worker) event(t *testing.T, protocol, encoding string) *ingest.Event {
+func (r *reader) event(t *testing.T, protocol, encoding string) *ingest.Event {
+	t.Helper()
+	return r.find(t, protocol+"/"+encoding, func(ev *ingest.Event) bool {
+		return ev.Protocol == protocol && ev.Encoding == encoding
+	})
+}
+
+// find waits for the first event that ok accepts.
+func (r *reader) find(t *testing.T, what string, ok func(*ingest.Event) bool) *ingest.Event {
 	t.Helper()
 	var got *ingest.Event
-	eventuallyWithin(t, kafkaWait, "event "+protocol+"/"+encoding, func() bool {
-		for _, ev := range w.all() {
-			if ev.Protocol == protocol && ev.Encoding == encoding {
-				got = ev
-				return true
-			}
+	eventually(t, "event "+what, func() bool {
+		i := slices.IndexFunc(r.all(t), ok)
+		if i >= 0 {
+			got = r.events[i]
 		}
-		return false
+		return i >= 0
 	})
 	return got
 }
 
-// checkCaptured checks that the worker captured the event's items with
-// the ingestor as their source and the worker as their storage writer.
-func (w *worker) checkCaptured(t *testing.T, ev *ingest.Event) {
+// checkCaptured checks that the reader captured the event's items with
+// the ingestor as their source and the reader as their storage writer.
+func (r *reader) checkCaptured(t *testing.T, ev *ingest.Event) {
 	t.Helper()
 	var rec *capture.Record
 	eventually(t, "captured item of "+ev.ID, func() bool {
-		for _, r := range tailOf(t, w.p.Captures, ev.Signal).Find(capture.Query{Limit: 1000}).Items {
-			if r.Request != nil && r.Request.Source != nil && r.Request.Source.EventID == ev.ID {
-				rec = r
+		for _, x := range tailOf(t, r.p.Captures, ev.Signal).Find(capture.Query{Limit: 1000}).Items {
+			if x.Request != nil && x.Request.Source != nil && x.Request.Source.EventID == ev.ID {
+				rec = x
 				return true
 			}
 		}
@@ -283,11 +315,11 @@ func checkRaw(t *testing.T, ev *ingest.Event, boundary string, data []byte) {
 	}
 }
 
-// Every OTLP variant goes through the internal Kafka to the worker.
+// Every OTLP variant goes through the archive to the reader.
 func TestIngestOTLP(t *testing.T) {
-	b := newBroker(t)
-	in := startIngestor(t, b)
-	wk := startWorker(t, b, nil)
+	sh := newShared(t)
+	in := startIngestor(t, sh)
+	wk := startReader(t, sh)
 	want := sampleTraces()
 
 	if _, err := exportTraces(t, in.addr[receiver.GRPC], want, "x-tenant", "acme"); err != nil {
@@ -310,15 +342,8 @@ func TestIngestOTLP(t *testing.T) {
 	if code := post(t, base+"/v1/traces", "application/json", js); code != http.StatusOK {
 		t.Fatalf("http/json: %d", code)
 	}
-	var evPB *ingest.Event
-	eventuallyWithin(t, kafkaWait, "http/protobuf event", func() bool {
-		for _, e := range wk.all() {
-			if e.Transport == ingest.TransportHTTP && e.Encoding == ingest.EncodingProtobuf {
-				evPB = e
-				return true
-			}
-		}
-		return false
+	evPB := wk.find(t, "http/protobuf", func(e *ingest.Event) bool {
+		return e.Transport == ingest.TransportHTTP && e.Encoding == ingest.EncodingProtobuf
 	})
 	checkRaw(t, evPB, ingest.BoundaryHTTPBody, pb)
 	if evPB.Raw.ContentType != "application/x-protobuf" || evPB.Receiver != "http/protobuf" {
@@ -338,9 +363,9 @@ func TestIngestOTLP(t *testing.T) {
 // An Arrow stream: each batch is one event with the batch as it arrived
 // (before its decode), the stream id and the batch sequence.
 func TestIngestArrow(t *testing.T) {
-	b := newBroker(t)
-	in := startIngestor(t, b)
-	wk := startWorker(t, b, nil)
+	sh := newShared(t)
+	in := startIngestor(t, sh)
+	wk := startReader(t, sh)
 	conn, err := grpc.NewClient(in.addr[receiver.Arrow], grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
@@ -356,9 +381,9 @@ func TestIngestArrow(t *testing.T) {
 		}
 	}
 	var evs []*ingest.Event
-	eventuallyWithin(t, kafkaWait, "two arrow events", func() bool {
+	eventually(t, "two arrow events", func() bool {
 		evs = nil
-		for _, e := range wk.all() {
+		for _, e := range wk.all(t) {
 			if e.Protocol == ingest.ProtocolArrow {
 				evs = append(evs, e)
 			}
@@ -392,9 +417,9 @@ func TestIngestArrow(t *testing.T) {
 // The bridges (Zipkin, Jaeger HTTP, gRPC and UDP, remote write) use the
 // same boundary.
 func TestIngestBridges(t *testing.T) {
-	b := newBroker(t)
-	in := startIngestor(t, b)
-	wk := startWorker(t, b, nil)
+	sh := newShared(t)
+	in := startIngestor(t, sh)
+	wk := startReader(t, sh)
 	base := "http://" + in.addr[receiver.HTTP]
 	zipkin := []byte(`[{"traceId":"463ac35c9f6413ad48485a3953bb6124","id":"a2fb4a1d1a96d312","name":"get",` +
 		`"timestamp":1700000000000000,"duration":10,"localEndpoint":{"serviceName":"web"}}]`)
@@ -429,15 +454,8 @@ func TestIngestBridges(t *testing.T) {
 		{ingest.ProtocolJaeger, ingest.EncodingThriftBinary, ingest.TransportUDP, ingest.BoundaryUDPDatagram, udp},
 	}
 	for _, tc := range cases {
-		var ev *ingest.Event
-		eventuallyWithin(t, kafkaWait, tc.protocol+" "+tc.transport, func() bool {
-			for _, e := range wk.all() {
-				if e.Protocol == tc.protocol && e.Encoding == tc.encoding && e.Transport == tc.transport {
-					ev = e
-					return true
-				}
-			}
-			return false
+		ev := wk.find(t, tc.protocol+" "+tc.transport, func(e *ingest.Event) bool {
+			return e.Protocol == tc.protocol && e.Encoding == tc.encoding && e.Transport == tc.transport
 		})
 		checkRaw(t, ev, tc.boundary, tc.raw)
 		if len(ev.Canonical) == 0 || ev.Items == 0 {
@@ -448,11 +466,11 @@ func TestIngestBridges(t *testing.T) {
 }
 
 // A Kafka source record keeps its position, key and headers; its offset
-// is committed only after the event is in the internal Kafka.
+// is committed only after the event is committed in the archive.
 func TestIngestKafkaSource(t *testing.T) {
-	b := newBroker(t)
-	in := startIngestor(t, b)
-	wk := startWorker(t, b, nil)
+	b, sh := newBroker(t), newShared(t)
+	in := startIngestor(t, sh)
+	wk := startReader(t, sh)
 	pb, _ := proto.Marshal(sampleTraces())
 	produceSource(t, b, &kgo.Record{
 		Topic: sourceTopic, Key: []byte("k1"), Value: pb,
@@ -471,79 +489,48 @@ func TestIngestKafkaSource(t *testing.T) {
 	checkRaw(t, ev, ingest.BoundaryKafkaValue, pb)
 	wk.checkCaptured(t, ev)
 	commits := ingest.Stats.SourceCommits.Load()
-	eventually(t, "source offset committed", func() bool { return committed(t, b, rc.GroupID) == 1 })
+	eventuallyWithin(t, kafkaWait, "source offset committed", func() bool { return committed(t, b, rc.GroupID) == 1 })
 
-	// The broker fails: the record is not committed and is published
+	// The storage fails: the record is not committed and is written
 	// again until it works.
 	if err := in.recv.ApplyKafka(nil); err != nil {
 		t.Fatal(err)
 	}
 	produceSource(t, b, &kgo.Record{Topic: sourceTopic, Value: pb})
-	failed := ingest.Stats.PublishFailed.Load()
-	b.down.Store(true)
+	failed := failures()
+	sh.down(true)
 	if err := in.recv.ApplyKafka(rc); err != nil {
 		t.Fatal(err)
 	}
-	eventuallyWithin(t, kafkaWait, "publish retries", func() bool { return ingest.Stats.PublishFailed.Load() >= failed+2 })
+	eventuallyWithin(t, kafkaWait, "write retries", func() bool { return failures() >= failed+2 })
 	if got := committed(t, b, rc.GroupID); got != 1 {
-		t.Errorf("committed %d while the broker is down, want 1", got)
+		t.Errorf("committed %d while the storage is down, want 1", got)
 	}
-	// A restart while the record is not published gives the record again.
-	if err := in.recv.ApplyKafka(nil); err != nil {
-		t.Fatal(err)
-	}
-	b.down.Store(false)
-	if err := in.recv.ApplyKafka(rc); err != nil {
-		t.Fatal(err)
-	}
-	eventuallyWithin(t, kafkaWait, "second record after the restart", func() bool { return committed(t, b, rc.GroupID) == 2 })
+	sh.down(false)
+	eventuallyWithin(t, kafkaWait, "second record committed", func() bool { return committed(t, b, rc.GroupID) == 2 })
 	if ingest.Stats.SourceCommits.Load() <= commits {
 		t.Error("no source commit counted")
 	}
 	second := ingest.KafkaID(ev.Kafka.Cluster, sourceTopic, 0, 1)
-	eventuallyWithin(t, kafkaWait, "second event", func() bool {
-		for _, e := range wk.all() {
-			if e.ID == second {
-				return true
-			}
-		}
-		return false
-	})
+	wk.find(t, "second", func(e *ingest.Event) bool { return e.ID == second })
 }
 
-// The same event published twice reaches the worker's pipeline once.
-func TestIngestDuplicates(t *testing.T) {
-	b := newBroker(t)
-	wk := startWorker(t, b, nil)
-	pub, err := ingest.NewKafkaPublisher(b.ingestConfig(t, config.RoleIngestor), nil)
-	if err != nil {
-		t.Fatal(err)
+// failures are the events of all protocols that did not cross the
+// boundary.
+func failures() uint64 {
+	var n uint64
+	for _, c := range ingest.Stats.ByProtocol() {
+		n += c.Failed
 	}
-	defer pub.Close()
-	bd := ingest.NewBoundary(ingestorID, pub, true)
-	pb, _ := proto.Marshal(sampleTraces())
-	dups := ingest.Stats.Duplicates.Load()
-	for range 2 {
-		ev := &ingest.Event{ID: "dup-1", Signal: model.Traces, Protocol: ingest.ProtocolOTLP, Canonical: pb, Receiver: "grpc"}
-		if err := bd.Admit(t.Context(), ev); err != nil {
-			t.Fatal(err)
-		}
-	}
-	eventuallyWithin(t, kafkaWait, "duplicate dropped", func() bool { return ingest.Stats.Duplicates.Load() == dups+1 })
-	if n := len(wk.all()); n != 1 {
-		t.Errorf("handled %d events, want 1", n)
-	}
-	if got := tailOf(t, wk.p.Captures, model.Traces).Find(capture.Query{Limit: 100}).Items; len(got) != 2 {
-		t.Errorf("captured %d spans, want 2", len(got))
-	}
+	return n
 }
 
-// While the internal Kafka fails, OTLP and Arrow clients get a retryable
+// While the shared storage fails, OTLP and Arrow clients get a retryable
 // error, never an OK; they succeed again when it is back.
-func TestIngestBrokerFailure(t *testing.T) {
-	b := newBroker(t)
-	in := startIngestor(t, b)
-	b.down.Store(true)
+func TestIngestStorageFailure(t *testing.T) {
+	sh := newShared(t)
+	in := startIngestor(t, sh)
+	sh.down(true)
 	_, err := exportTraces(t, in.addr[receiver.GRPC], sampleTraces())
 	if status.Code(err) != codes.Unavailable {
 		t.Errorf("grpc: %v, want Unavailable", err)
@@ -570,14 +557,12 @@ func TestIngestBrokerFailure(t *testing.T) {
 	if got := in.p.Stats.Get(model.Traces).Summary(); got.Items != 0 || got.RejectedBy[stats.ReasonIngest] < 3 {
 		t.Errorf("not accepted requests reached the pipeline: %+v", got)
 	}
-	// Back up: a client retry gets OK (the producer can still be in its
-	// retry backoff for the first one).
-	b.down.Store(false)
-	eventuallyWithin(t, kafkaWait, "grpc after recovery", func() bool {
+	sh.down(false)
+	eventually(t, "grpc after recovery", func() bool {
 		_, err := exportTraces(t, in.addr[receiver.GRPC], sampleTraces())
 		return err == nil
 	})
-	eventuallyWithin(t, kafkaWait, "arrow after recovery", func() bool {
+	eventually(t, "arrow after recovery", func() bool {
 		return exp.Send(t.Context(), model.Traces, pb, nil) == nil
 	})
 	if got := in.p.Stats.Get(model.Traces).Summary().Items; got < 4 {
@@ -585,32 +570,41 @@ func TestIngestBrokerFailure(t *testing.T) {
 	}
 }
 
-// The worker archives each fetch before it commits; the archive keeps the
-// events as they were published.
-func TestIngestArchive(t *testing.T) {
-	b := newBroker(t)
-	in := startIngestor(t, b)
-	ar, err := storage.OpenArchive("file", t.TempDir(), nil)
-	if err != nil {
-		t.Fatal(err)
+// An event over max_event_size goes to the archive with references to
+// payload objects of the ingestor; the reader resolves them.
+func TestIngestOversize(t *testing.T) {
+	sh := newShared(t)
+	in := startIngestorWith(t, sh, func(c *config.Ingest) { c.MaxEventSize = 3000 })
+	wk := startReader(t, sh)
+	big := sampleTraces()
+	ss := big.ResourceSpans[0].ScopeSpans[0]
+	for range 6 { // about 5 KB
+		ss.Spans = append(ss.Spans, ss.Spans...)
 	}
-	wk := startWorker(t, b, ar)
-	if _, err := exportTraces(t, in.addr[receiver.GRPC], sampleTraces()); err != nil {
+	pb, _ := proto.Marshal(big)
+	if _, err := exportTraces(t, in.addr[receiver.GRPC], big); err != nil {
 		t.Fatal(err)
 	}
 	ev := wk.event(t, ingest.ProtocolOTLP, ingest.EncodingProtobuf)
-	var objs []storage.ArchiveObject
-	eventuallyWithin(t, kafkaWait, "archive object", func() bool {
-		objs, _ = ar.List("")
-		return len(objs) == 1
-	})
-	data, err := ar.Get(objs[0].Key, 1<<20)
-	if err != nil {
-		t.Fatal(err)
+	if ev.RawRef == nil || ev.RawRef.Store != "archive" || len(ev.Raw.Data) != 0 || ev.CanonicalRef == nil {
+		t.Fatalf("refs %+v %+v", ev.RawRef, ev.CanonicalRef)
 	}
-	evs, err := ingest.ReadArchive(data)
-	if err != nil || len(evs) != 1 || evs[0].ID != ev.ID || !bytes.Equal(evs[0].Raw.Data, ev.Raw.Data) {
-		t.Fatalf("archive %v: %+v", err, evs)
+	key := "ingress/v1/default/payloads/ing-a.boot-1/" + ev.RawRef.Key
+	raw, _, err := sh.st.Get(t.Context(), key, 1<<20)
+	if err != nil || !bytes.Equal(raw, pb) {
+		t.Errorf("raw payload %s: %v", key, err)
+	}
+	checkCanonical(t, ev, big) // read back from the payload object
+	wk.checkCaptured(t, ev)
+	// Even without its payloads, an event can be too large: a request
+	// that can never fit gets a non-retryable error.
+	small := startIngestorWith(t, newShared(t), func(c *config.Ingest) { c.MaxEventSize = 10 })
+	if _, err := exportTraces(t, small.addr[receiver.GRPC], big); status.Code(err) != codes.InvalidArgument {
+		t.Errorf("grpc: %v, want InvalidArgument", err)
+	}
+	if code := post(t, "http://"+small.addr[receiver.HTTP]+"/v1/traces", "application/x-protobuf", pb); code !=
+		http.StatusRequestEntityTooLarge {
+		t.Errorf("http: %d, want 413", code)
 	}
 }
 
@@ -699,48 +693,4 @@ func postJaegerGRPC(t *testing.T, addr string) {
 		&otlpgrpc.Frame{Data: pbBytes(nil, 1, batch)}, &otlpgrpc.Frame{}, grpc.ForceCodec(otlpgrpc.Codec{})); err != nil {
 		t.Fatalf("PostSpans: %v", err)
 	}
-}
-
-// An event over max_event_size goes to Kafka with references to the
-// payload store; without a store the request is refused, not dropped.
-func TestIngestOversize(t *testing.T) {
-	b := newBroker(t)
-	small := func(c *config.Ingest) { c.MaxEventSize = 3000 }
-	refused := startIngestorWith(t, b, small, nil)
-	big := sampleTraces()
-	ss := big.ResourceSpans[0].ScopeSpans[0]
-	for range 6 { // about 5 KB
-		ss.Spans = append(ss.Spans, ss.Spans...)
-	}
-	pb, _ := proto.Marshal(big)
-	if _, err := exportTraces(t, refused.addr[receiver.GRPC], big); status.Code(err) != codes.InvalidArgument {
-		t.Errorf("grpc without a payload store: %v, want InvalidArgument", err)
-	}
-	if code := post(t, "http://"+refused.addr[receiver.HTTP]+"/v1/traces", "application/x-protobuf", pb); code !=
-		http.StatusRequestEntityTooLarge {
-		t.Errorf("http without a payload store: %d, want 413", code)
-	}
-
-	store, err := storage.OpenArchive("file", t.TempDir(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	in := startIngestorWith(t, b, func(c *config.Ingest) {
-		small(c)
-		c.PayloadStore = &config.IngestStore{Type: "file", Dir: "x"}
-	}, store)
-	wk := startWorkerWith(t, b, nil, store)
-	if _, err := exportTraces(t, in.addr[receiver.GRPC], big); err != nil {
-		t.Fatal(err)
-	}
-	ev := wk.event(t, ingest.ProtocolOTLP, ingest.EncodingProtobuf)
-	if ev.RawRef == nil || ev.RawRef.Store != "file" || len(ev.Raw.Data) != 0 || ev.CanonicalRef == nil {
-		t.Fatalf("refs %+v %+v", ev.RawRef, ev.CanonicalRef)
-	}
-	raw, err := store.Get(ev.RawRef.Key, 1<<20)
-	if err != nil || !bytes.Equal(raw, pb) {
-		t.Errorf("raw payload in the store: %v", err)
-	}
-	checkCanonical(t, ev, big) // read back from the store
-	wk.checkCaptured(t, ev)
 }

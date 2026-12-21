@@ -173,15 +173,16 @@ telemetry:
     # interval: 30s
     # otlp_disabled: false
 
-# Distributed ingestion (docs/ingest.md). The default role, standalone,
-# needs no Kafka. See examples/distributed-ingest for an ingestor and a
-# worker. A role change needs a restart.
-ingest:
+# The runtime role (docs/roles.md): standalone (the default) is the
+# complete app in one process, with no shared storage. The distributed
+# roles main, ingestor and analyzer need shared_storage. See
+# examples/distributed. A role change needs a restart.
+runtime:
   role: standalone
-  # role: ingestor
-  # kafka: { brokers: [kafka:9092] }
-  # topic_prefix: otel-swissknife.ingress.v1
-  # acks: all
-  # timeout: 10s
-  # max_event_size: 8MiB
-  # payload_store: { type: file, max_age: 168h }
+# shared_storage: { type: s3, s3: { bucket: otel-swissknife, prefix: shared/ } }
+# Only the ingestor role uses the ingest settings:
+# ingest:
+#   timeout: 10s
+#   max_event_size: 4MiB
+#   max_pending: 64MiB
+#   segment: { max_size: 8MiB, max_events: 10000, max_age: 200ms }

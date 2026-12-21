@@ -711,23 +711,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/ingest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get the ingest role and the counters of the ingestion boundary, the publisher and the worker: published and failed events by source protocol, duplicates, archive writes and commits */
-        get: operations["getIngest"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/limits": {
         parameters: {
             query?: never;
@@ -1699,6 +1682,7 @@ export interface components {
             diagnostics: null | components["schemas"]["api.exprDiag"][];
         };
         "api.overviewAnswer": {
+            role: string;
             version: string;
             revision: string;
             /** Format: date-time */
@@ -2660,42 +2644,6 @@ export interface components {
             span_duration?: components["schemas"]["stats.Percentiles"] | null;
             destinations: null | components["schemas"]["stats.DestFailed"][];
             events: null | components["schemas"]["stats.Event"][];
-        };
-        "ingest.LabelCounts": {
-            published: number;
-            failed: number;
-        };
-        "ingest.Status": {
-            role: string;
-            published: number;
-            published_bytes: number;
-            publish_failed: number;
-            too_large: number;
-            offloaded_payloads: number;
-            publish_seconds_total: number;
-            by_protocol: null | {
-                [key: string]: components["schemas"]["ingest.LabelCounts"];
-            };
-            consumed: number;
-            duplicates: number;
-            invalid: number;
-            handle_failed: number;
-            commits: number;
-            commit_failed: number;
-            archived_objects: number;
-            archived_bytes: number;
-            archive_failed: number;
-            source_commits: number;
-            last_error?: string;
-            /** Format: date-time */
-            last_error_at?: null | string;
-            topics?: null | components["schemas"]["ingest.TopicDurability"][];
-        };
-        "ingest.TopicDurability": {
-            topic: string;
-            replication_factor: number;
-            min_insync_replicas: number;
-            weak: boolean;
         };
         "lint.BinaryInfo": {
             path: string;
@@ -5278,44 +5226,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["config.Duplicates"];
-                };
-            };
-            /** @description A wrong request, no access, or not found */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description An error of the proxy or of a backend */
-            "5XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    getIngest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ingest.Status"];
                 };
             };
             /** @description A wrong request, no access, or not found */

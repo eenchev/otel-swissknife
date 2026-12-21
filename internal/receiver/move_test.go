@@ -64,3 +64,21 @@ func TestMoveReceiver(t *testing.T) {
 		t.Errorf("disable: %v %s", err, addr(r, JaegerCompact))
 	}
 }
+
+// SetOff refuses every receiver that is on; off receivers are fine.
+func TestReceiversOff(t *testing.T) {
+	r := newReceivers(t)
+	r.SetOff("the main role does not receive telemetry")
+	if err := r.Apply(HTTP, config.Listener{Listen: "127.0.0.1:0"}); err == nil {
+		t.Error("a receiver started")
+	}
+	if err := r.Apply(HTTP, config.Listener{}); err != nil {
+		t.Errorf("off receiver: %v", err)
+	}
+	if err := r.ApplyKafka(&config.KafkaReceiver{Kafka: config.Kafka{Brokers: []string{"b:9092"}}}); err == nil {
+		t.Error("the Kafka receiver started")
+	}
+	if err := r.ApplyKafka(nil); err != nil {
+		t.Errorf("no kafka: %v", err)
+	}
+}

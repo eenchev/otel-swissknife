@@ -1,0 +1,59 @@
+# Distributed setup: an ingestor (docs/roles.md, docs/ingest.md).
+#
+#   exporters ──> ingestor ──> backend (primary: the client gets its answer)
+#                    │
+#                    └──> shared storage (S3): ingress archive
+#                                │
+#                                ├──> analyzer (analyzer.yaml): capture, inspect
+#                                └──> main (main.yaml): UI and API
+#
+# The ingestor accepts a request only after its event is committed in the
+# shared storage (the manifest of its segment is written). If the storage
+# fails, OTLP clients get a retryable error (gRPC UNAVAILABLE, HTTP 503).
+# The ingestor has no UI and no API: only the receivers and the metrics
+# listener (/metrics, /livez, /readyz).
+#
+# To start:
+#   export KAFKA_PASSWORD=... S3_SECRET_KEY=...
+#   otel-swissknife --config examples/distributed/ingestor.yaml
+
+runtime:
+  role: ingestor
+
+shared_storage:
+  type: s3
+  partitions: 8
+  s3:
+    endpoint: minio:9000
+    bucket: otel-swissknife
+    prefix: shared/
+    access_key: osk-ingestor
+    secret_key: ${S3_SECRET_KEY}
+    path_style: true
+
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+  arrow: { listen: 0.0.0.0:4319 }
+  # A Kafka source: the offsets are committed only after each record is
+  # committed in the shared storage.
+  kafka:
+    brokers: [kafka:9092]
+    topics: { traces: otlp_spans }
+    group_id: otel-swissknife-ingestors
+
+destinations:
+  - name: backend
+    protocol: grpc
+    endpoint: collector:4317
+    primary: true
+
+ingest:
+  timeout: 10s
+  max_event_size: 4MiB
+  max_pending: 64MiB
+  segment: { max_size: 8MiB, max_events: 10000, max_age: 200ms }
+
+telemetry:
+  metrics:
+    prometheus: { listen: 0.0.0.0:9464, path: /metrics }

@@ -26,8 +26,13 @@ import (
 
 // Config is the whole configuration file.
 type Config struct {
-	Receivers Receivers `yaml:"receivers" json:"receivers"`
-	UI        UI        `yaml:"ui" json:"ui"`
+	// Runtime is the role of the process (docs/roles.md).
+	Runtime Runtime `yaml:"runtime,omitempty" json:"runtime"`
+	// SharedStorage is the storage of the distributed roles; the
+	// standalone role does not use it.
+	SharedStorage *SharedStorage `yaml:"shared_storage,omitempty" json:"shared_storage,omitempty"`
+	Receivers     Receivers      `yaml:"receivers" json:"receivers"`
+	UI            UI             `yaml:"ui" json:"ui"`
 	// File is about the config file itself.
 	File FileSettings `yaml:"config" json:"config"`
 	// ResponseMode decides what inbound clients get back:
@@ -63,7 +68,8 @@ type Config struct {
 	OpAMP OpAMP `yaml:"opamp,omitempty" json:"opamp"`
 	// Contracts are the settings of the contract checks.
 	Contracts Contracts `yaml:"contracts,omitempty" json:"contracts"`
-	// Ingest is the distributed ingestion role (docs/ingest.md).
+	// Ingest sets how an ingestor writes to the shared storage
+	// (docs/ingest.md).
 	Ingest Ingest `yaml:"ingest,omitempty" json:"ingest"`
 }
 
@@ -103,6 +109,10 @@ type MetricsTelemetry struct {
 type Prometheus struct {
 	Disabled bool   `yaml:"disabled" json:"disabled"`
 	Path     string `yaml:"path" json:"path"`
+	// Listen is a separate listener for the metrics, /livez and /readyz;
+	// the metrics are then not on the UI port. The ingestor and analyzer
+	// roles have no UI port: they have only this listener.
+	Listen string `yaml:"listen,omitempty" json:"listen,omitempty"`
 }
 
 // Receivers configures the OTLP listeners.
@@ -210,15 +220,22 @@ func Default() *Config {
 }
 
 // Load reads a config file on top of the defaults.
-func Load(path string) (*Config, error) {
+func Load(path string) (*Config, error) { return LoadAs(path, "") }
+
+// LoadAs reads a config file on top of the defaults of role; an empty
+// role takes runtime.role of the file.
+func LoadAs(path, role string) (*Config, error) {
+	var raw []byte
+	if path != "" {
+		var err error
+		if raw, err = os.ReadFile(path); err != nil {
+			return nil, err
+		}
+	}
+	cfg, err := parseAs(raw, role)
 	if path == "" {
-		return parse(nil)
+		return cfg, err
 	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	cfg, err := parse(raw)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
@@ -226,20 +243,28 @@ func Load(path string) (*Config, error) {
 }
 
 // parse decodes a config file's content on top of the defaults.
-func parse(raw []byte) (*Config, error) {
-	cfg := Default()
+func parse(raw []byte) (*Config, error) { return parseAs(raw, "") }
+
+// parseAs is parse with a role that overrides runtime.role of the file.
+func parseAs(raw []byte, roleFlag string) (*Config, error) {
 	expanded, err := expandDoc(raw)
 	if err != nil {
 		return nil, err
 	}
+	role := peekRole(expanded)
+	if roleFlag != "" {
+		role = roleFlag
+	}
+	cfg := DefaultFor(role)
 	if err := decodeStrict(expanded, cfg); err != nil {
 		// The expanded text has other line numbers: give the error of the
 		// file's own text when it has the same problem.
-		if orig := decodeStrict(raw, Default()); orig != nil {
+		if orig := decodeStrict(raw, DefaultFor(role)); orig != nil {
 			return nil, orig
 		}
 		return nil, err
 	}
+	cfg.Runtime.Role = role
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -315,10 +340,10 @@ func (c *Config) Validate() error {
 	if err := c.Storage.validate(); err != nil {
 		return err
 	}
-	if err := c.File.Reload.validate(); err != nil {
+	if err := c.validateRole(); err != nil {
 		return err
 	}
-	if err := c.UI.validate(); err != nil {
+	if err := errors.Join(c.File.Reload.validate(), c.validateUI()); err != nil {
 		return err
 	}
 	if k := c.Receivers.Kafka; k != nil {
@@ -333,7 +358,7 @@ func (c *Config) Validate() error {
 	if err := c.Telemetry.validate(); err != nil {
 		return err
 	}
-	if err := c.validateOutputs(); err != nil {
+	if err := c.validateDestinations(); err != nil {
 		return err
 	}
 	for i := range c.Captures {
@@ -370,6 +395,9 @@ func (t *Telemetry) validate() error {
 	}
 	if !strings.HasPrefix(t.Metrics.Prometheus.Path, "/") || strings.HasPrefix(t.Metrics.Prometheus.Path, "/api/") {
 		return errors.New("telemetry.metrics.prometheus.path must start with / and not be under /api/")
+	}
+	if err := checkListen("telemetry.metrics.prometheus.listen", t.Metrics.Prometheus.Listen); err != nil {
+		return err
 	}
 	orDefault(&t.Metrics.Interval, Duration(30*time.Second))
 	if iv := t.Metrics.Interval.D(); iv < time.Second || iv > time.Hour {
@@ -452,7 +480,7 @@ func (c *Config) Redacted() *Config {
 		x.SecretKey = redactedValue
 		cp.Storage.S3 = &x
 	}
-	cp.Ingest = c.Ingest.redacted()
+	cp.SharedStorage = c.SharedStorage.redacted()
 	if c.Storage.EncryptionKey != "" {
 		cp.Storage.EncryptionKey = redactedValue
 	}

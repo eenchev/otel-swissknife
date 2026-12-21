@@ -59,7 +59,7 @@ The receiver reads in its own consumer group. Thus, it gets a copy of all messag
 - `latest`: read only new messages.
 - `earliest`: read all messages that Kafka keeps.
 
-In the standalone role, the receiver commits the offsets automatically. In the `ingestor` role of the [distributed ingestion](ingest.md), it commits the records of a fetch only after each record is in the internal Kafka. It publishes a record again until that works. Each record gets an event id from the source cluster id, topic, partition and offset, thus a record that comes again after a restart has the same id. A message that the proxy cannot decode is counted as rejected and the proxy goes to the next message. A message of more than 16 MiB is counted as rejected with the reason `too_large`, and the proxy does not decode it.
+In the standalone role, the receiver commits the offsets automatically. In the `ingestor` role of the [distributed ingestion](ingest.md), it commits the records of a fetch only after each record is committed in the shared storage. It writes a record again until that works. Each record gets an event id from the source cluster id, topic, partition and offset, thus a record that comes again after a restart has the same id. A message that the proxy cannot decode is counted as rejected and the proxy goes to the next message. A message of more than 16 MiB is counted as rejected with the reason `too_large`, and the proxy does not decode it.
 
 The proxy forwards each message as a request with the transport `kafka`. The peer is `<topic>/<partition>`. The Kafka record headers become the request headers. Kafka has no answer to the producer. Thus, the receiver does not wait for the primary destination, also in `primary` mode.
 

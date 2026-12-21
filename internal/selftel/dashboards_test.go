@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
@@ -78,6 +79,8 @@ func selfMetricNames(t *testing.T) map[string]bool {
 		t.Fatal(err)
 	}
 	fams := append(Collect(p, "v", "r"), OpAMPFamilies(nil)...)
+	fams = append(fams, IngestFamilies(&archive.WriterStats{})...)
+	fams = append(fams, RoleFamily("standalone"))
 	for _, f := range append(fams, HistoryFamilies(hist)...) {
 		if f.Hists == nil {
 			names[f.Name] = true

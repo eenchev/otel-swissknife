@@ -51,7 +51,7 @@ exporters:
 
 ### Distributed ingestion
 
-In the `ingestor` role of the [distributed ingestion](ingest.md), each batch is one ingress event. The event keeps the `BatchArrowRecords` message before the decode, the stream id, the batch sequence and the decoded OTLP requests. The client gets the status of a batch only after the broker acknowledged its event.
+In the `ingestor` role of the [distributed ingestion](ingest.md), each batch is one ingress event. The event keeps the `BatchArrowRecords` message before the decode, the stream id, the batch sequence and the decoded OTLP requests. The client gets the status of a batch only after its event is committed in the shared storage.
 
 ## Arrow destination
 

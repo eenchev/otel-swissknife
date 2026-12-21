@@ -2,7 +2,7 @@
 
 These documents tell how OTEL SwissKnife operates. They agree with the code. Tests load the configuration examples in the documents and in `examples/`.
 
-**Scope:** OTEL SwissKnife is a tool for tests and troubleshooting only. It is not for permanent production pipelines. By default it runs as one instance (one replica). Its captures, stats and UI are in the memory of that instance. The only exception is the opt-in [distributed ingestion](ingest.md): ingestor and worker processes that share an internal Kafka. Do not run more than one replica of a standalone proxy. Use the tool for a limited time to examine or test a flow, then remove it.
+**Scope:** OTEL SwissKnife is a tool for tests and troubleshooting only. It is not for permanent production pipelines. By default it runs as one instance (one replica). Its captures, stats and UI are in the memory of that instance. The only exception is the opt-in distributed [roles](roles.md): main, ingestor and analyzer processes that share only the shared storage. Do not run more than one replica of a standalone proxy. Use the tool for a limited time to examine or test a flow, then remove it.
 
 All documents use ASD-STE100 Simplified Technical English. When you add or change a feature, update these items in the same change:
 
@@ -18,7 +18,8 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Capture](capture.md) | filters, the live tail, capture sampling, buffers, definitions and sessions |
 | [Distributed capture](distributed-capture.md) | design note: capture split, partitions and common ingestion for more than one ingestor |
 | [Shared storage contracts](shared-storage.md) | raw ingress archive (segments, manifests, leases, checkpoints, compaction, retention) and instance-status registry on a folder or S3 |
-| [Distributed ingestion](ingest.md) | opt-in ingestor and worker roles: one versioned ingress event for all receivers, internal Kafka audit stream, archive, provenance |
+| [Runtime roles](roles.md) | standalone, main, ingestor and analyzer: what each role runs, the settings it accepts, the metrics listener of the headless roles |
+| [Distributed ingestion](ingest.md) | the ingestor boundary: one versioned ingress event for all receivers, durable commit to the ingress archive, provenance |
 | [Capture diff](capture-diff.md) | compare two captures or time windows: missing attributes, changed cardinality |
 | [Capture bundles](bundles.md) | one redacted file with the items and stats of a capture, export and import |
 | [Profiles](profiles.md) | the development OTLP profiles signal: receive, forward, filter by function, the function table |

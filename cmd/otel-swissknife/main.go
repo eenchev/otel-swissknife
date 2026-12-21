@@ -70,6 +70,7 @@ func main() {
 // flags are the command-line overrides; an empty value keeps the config's.
 type flags struct {
 	config, grpcListen, httpListen, arrowListen, uiListen, mode string
+	role, metricsListen                                         string
 	dataDir, logLevel, logFormat, metricsPath, opampListen      string
 	otelcolValidate                                             string
 	otelcolTimeout                                              time.Duration
@@ -81,6 +82,10 @@ type flags struct {
 func parseFlags() *flags {
 	f := &flags{}
 	flag.StringVar(&f.config, "config", "", "path to the YAML config file")
+	flag.StringVar(&f.role, "role", "", "runtime role, over runtime.role of the config: standalone, main, ingestor "+
+		"or analyzer")
+	flag.StringVar(&f.metricsListen, "metrics-listen", "",
+		"separate listener for /metrics, /livez and /readyz (default for the ingestor and analyzer roles 0.0.0.0:9464)")
 	flag.StringVar(&f.grpcListen, "grpc-listen", "",
 		"OTLP/gRPC listen address (default 0.0.0.0:4317; empty string in config disables)")
 	flag.StringVar(&f.httpListen, "http-listen", "", "OTLP/HTTP listen address (default 0.0.0.0:4318)")
@@ -114,7 +119,7 @@ func override(dst *string, v string) {
 }
 
 func loadConfig(f *flags) (*config.Config, error) {
-	cfg, err := config.Load(f.config)
+	cfg, err := config.LoadAs(f.config, f.role)
 	if err != nil {
 		return nil, err
 	}
@@ -131,6 +136,7 @@ func loadConfig(f *flags) (*config.Config, error) {
 	override(&cfg.Telemetry.Logs.Level, f.logLevel)
 	override(&cfg.Telemetry.Logs.Format, f.logFormat)
 	override(&cfg.Telemetry.Metrics.Prometheus.Path, f.metricsPath)
+	override(&cfg.Telemetry.Metrics.Prometheus.Listen, f.metricsListen)
 	for _, u := range f.forwards {
 		if err := cfg.AddForward(u); err != nil {
 			return nil, err
@@ -175,7 +181,7 @@ func run() error {
 		slog.Error("bad Collector binary", "error", err)
 		return err
 	}
-	a, err := start(cfg, f.config, val, live)
+	a, err := start(cfg, f, val, live)
 	if err != nil {
 		return err
 	}
@@ -210,13 +216,16 @@ type app struct {
 	fwd  *forwarder.Manager
 	pipe *pipeline.Pipeline
 	recv *receiver.Receivers
-	ui   *http.Server
-	api  *api.Server
+	// ui serves the UI and the API; nil in the headless roles.
+	ui  *http.Server
+	api *api.Server
+	// ops is the separate metrics listener; nil when it is off.
+	ops *http.Server
 	// opamp is the OpAMP server; nil when opamp.listen is empty.
 	opamp *opamp.Server
 	// hist writes the stats history; nil when it is off.
 	hist *history.Engine
-	// dist is the ingest role (docs/ingest.md).
+	// dist is the shared storage of the distributed roles (docs/roles.md).
 	dist distributed
 }
 
@@ -251,7 +260,7 @@ func startCaptures(cfg *config.Config) (*capture.Manager, error) {
 	return caps, nil
 }
 
-func start(cfg *config.Config, configPath string, val *lint.Validator, live *selftel.Live) (*app, error) {
+func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live) (*app, error) {
 	caps, err := startCaptures(cfg)
 	if err != nil {
 		return nil, err
@@ -281,24 +290,69 @@ func start(cfg *config.Config, configPath string, val *lint.Validator, live *sel
 		return nil, err
 	}
 	a.recv = receiver.New(a.pipe)
-	if err := a.startIngest(cfg.Ingest); err != nil {
-		return nil, fmt.Errorf("ingest: %w", err)
-	}
-	for _, kind := range receiver.Kinds {
-		if err := a.recv.Apply(kind, *cfg.Receivers.Listeners()[kind]); err != nil {
-			return nil, err
-		}
-	}
-	if err := a.recv.ApplyKafka(cfg.Receivers.Kafka); err != nil {
+	if err := a.startRole(cfg, caps.Identity()); err != nil {
 		return nil, err
 	}
-	if err := a.startUI(cfg, configPath, val, live); err != nil {
+	if err := a.startReceivers(cfg.Receivers); err != nil {
 		return nil, err
 	}
-	if len(cfg.Destinations) == 0 && cfg.Ingest.Role != config.RoleWorker {
+	if err := a.startHTTP(cfg, f, val, live); err != nil {
+		return nil, err
+	}
+	role := cfg.Runtime.Role
+	if len(cfg.Destinations) == 0 && (role == config.RoleStandalone || role == config.RoleIngestor) {
 		slog.Warn("no destinations configured: clients get OK and data is only inspected (implicit black hole)")
 	}
 	return a, nil
+}
+
+// startReceivers starts the receivers of the config.
+func (a *app) startReceivers(c config.Receivers) error {
+	for _, kind := range receiver.Kinds {
+		if err := a.recv.Apply(kind, *c.Listeners()[kind]); err != nil {
+			return err
+		}
+	}
+	return a.recv.ApplyKafka(c.Kafka)
+}
+
+// startHTTP makes the API server, then serves the UI and the API (the
+// standalone and main roles) and the separate metrics listener (when
+// set). The headless roles use the API server only for the health and
+// metrics handlers.
+func (a *app) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live) error {
+	if err := a.startOpAMP(cfg.OpAMP); err != nil {
+		return err
+	}
+	reg := &semconv.Store{}
+	if err := reg.Set(cfg.Contracts.Registry); err != nil {
+		return err
+	}
+	file := config.NewFile(f.config)
+	file.SetAutosave(cfg.File.Autosave)
+	file.SetRole(f.role)
+	a.api = &api.Server{
+		Registry: reg, Validator: val,
+		P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
+		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
+		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp,
+		File: file, ReloadEndpoint: cfg.File.Reload, SelfMetrics: selftel.NewGroups(cfg.SelfMetrics),
+		Telemetry: live, History: a.hist, Writer: a.dist.writerStats(),
+	}
+	if p := cfg.Telemetry.Metrics.Prometheus; !p.Disabled && p.Listen == "" {
+		a.api.MetricsPath = p.Path
+	}
+	if !cfg.Runtime.Headless() {
+		if err := a.startUI(cfg); err != nil {
+			return err
+		}
+	}
+	if err := a.startOps(cfg); err != nil {
+		return err
+	}
+	slog.Info("otel-swissknife started", "version", version, "role", cfg.Runtime.Role,
+		"destinations", len(cfg.Destinations), "response_mode", cfg.ResponseMode)
+	return nil
 }
 
 // startOpAMP starts the OpAMP server when opamp.listen is set.
@@ -322,28 +376,9 @@ func (a *app) startOpAMP(c config.OpAMP) error {
 	return nil
 }
 
-func (a *app) startUI(cfg *config.Config, configPath string, val *lint.Validator, live *selftel.Live) error {
-	if err := a.startOpAMP(cfg.OpAMP); err != nil {
-		return err
-	}
-	file := config.NewFile(configPath)
-	file.SetAutosave(cfg.File.Autosave)
-	reg := &semconv.Store{}
-	if err := reg.Set(cfg.Contracts.Registry); err != nil {
-		return err
-	}
-	srv := &api.Server{
-		Registry: reg, Validator: val,
-		P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
-		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
-		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp,
-		File: file, ReloadEndpoint: cfg.File.Reload, SelfMetrics: selftel.NewGroups(cfg.SelfMetrics),
-		Telemetry: live, History: a.hist,
-	}
-	if !cfg.Telemetry.Metrics.Prometheus.Disabled {
-		srv.MetricsPath = cfg.Telemetry.Metrics.Prometheus.Path
-	}
-	a.api = srv
+// startUI serves the UI and the API on ui.listen.
+func (a *app) startUI(cfg *config.Config) error {
+	srv := a.api
 	handler := srv.Handler()
 	if cfg.UI.Auth != nil {
 		open := []string{"/livez", "/readyz", srv.MetricsPath}
@@ -379,8 +414,7 @@ func (a *app) startUI(cfg *config.Config, configPath string, val *lint.Validator
 			slog.Error("ui server", "err", err)
 		}
 	}()
-	slog.Info("otel-swissknife started", "version", version, "ui", scheme+"://"+ln.Addr().String(),
-		"destinations", len(cfg.Destinations), "response_mode", cfg.ResponseMode)
+	slog.Info("ui started", "ui", scheme+"://"+ln.Addr().String())
 	return nil
 }
 
@@ -426,7 +460,6 @@ func (a *app) reload(ctx context.Context) {
 // tick drops the expired raw items and writes the stats history.
 func (a *app) tick(now time.Time) {
 	a.caps.Expire(now)
-	a.dist.expireArchive(now)
 	if a.hist != nil {
 		a.hist.Tick(now)
 	}
@@ -450,13 +483,16 @@ func (a *app) shutdown() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	// The UI stops first: its Composer sends go through the pipeline.
-	_ = a.ui.Shutdown(ctx)
+	if a.ui != nil {
+		_ = a.ui.Shutdown(ctx)
+	}
 	if a.opamp != nil {
 		_ = a.opamp.Stop(ctx)
 	}
+	// The receivers wait for their requests, thus for the writes of the
+	// ingestor; then the writer commits what is left.
 	a.recv.Close(ctx)
-	a.dist.boundary.Close()
-	a.dist.stopWorker()
+	a.dist.closeWriter(ctx)
 	a.pipe.Close()
 	a.fwd.Close()
 	a.save()
@@ -465,5 +501,10 @@ func (a *app) shutdown() {
 	}
 	if st := a.caps.Store(); st != nil {
 		_ = st.Close()
+	}
+	// The metrics listener stops last: /readyz says "shutting down" until
+	// then.
+	if a.ops != nil {
+		_ = a.ops.Shutdown(ctx)
 	}
 }

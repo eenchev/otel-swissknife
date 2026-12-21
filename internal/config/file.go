@@ -26,6 +26,16 @@ type File struct {
 	sum      [sha256.Size]byte // of the file as last loaded or saved
 	autosave bool
 	autoErr  string // why the last autosave failed, "" when it worked
+	// role is the --role flag, which overrides runtime.role of the file.
+	role string
+}
+
+// SetRole sets the role that a reload uses instead of runtime.role of
+// the file (the --role flag).
+func (f *File) SetRole(role string) {
+	f.mu.Lock()
+	f.role = role
+	f.mu.Unlock()
 }
 
 // FileStatus describes the file for the UI.
@@ -230,7 +240,7 @@ func (f *File) Reload() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg, err := parse(b)
+	cfg, err := parseAs(b, f.role)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", f.path, err)
 	}

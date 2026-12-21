@@ -10,7 +10,7 @@
 | [transforms](transforms/config.yaml) | Changes and filters data with OTTL before the proxy forwards it. |
 | [protocol-bridges](protocol-bridges/config.yaml) | Receives Zipkin, Jaeger (HTTP, gRPC and agent UDP) and Prometheus remote write, and forwards them as OTLP. |
 | [kafka](kafka/config.yaml) | Reads OTLP from Kafka topics, forwards it to a backend and writes a copy to other Kafka topics. |
-| [distributed-ingest](distributed-ingest/config.yaml) | An ingestor that publishes each request to an internal Kafka before it accepts it, and a [worker](distributed-ingest/worker.yaml) that archives the events to S3 and captures them with the identity of the ingestor. |
+| [distributed](distributed/ingestor.yaml) | The distributed roles: an [ingestor](distributed/ingestor.yaml) that writes each request to the shared storage (S3) before it accepts it, an [analyzer](distributed/analyzer.yaml) that reads it, and [Main](distributed/main.yaml), the only UI and API. |
 | [opamp](opamp/config.yaml) | Runs the OpAMP server. The Agents page shows the Collectors and SDKs that connect, and sends remote configs and restarts. [supervisor.yaml](opamp/supervisor.yaml) is a supervisor config for it. |
 | [arrow](arrow/config.yaml) | Receives OTel Arrow streams and sends a copy over OTel Arrow. The UI compares the Arrow size with the OTLP size of the same data. |
 | [tail-sampling](tail-sampling/config.yaml) | Forwards a part of the traces with head and tail sampling. [policies.yaml](tail-sampling/policies.yaml) has policies to test with the pipeline simulation. |

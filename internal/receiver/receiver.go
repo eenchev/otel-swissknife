@@ -76,18 +76,29 @@ type Receivers struct {
 	// kafka is the running Kafka consumer, if any.
 	kafka    *kafkaConsumer
 	kafkaCfg *config.KafkaReceiver
-	// boundary publishes each request in the ingestor role; nil otherwise.
+	// boundary writes each request to the shared storage in the ingestor
+	// role; nil otherwise.
 	boundary *ingest.Boundary
-	// off keeps every receiver stopped (the worker role).
-	off bool
+	// off, when set, is why no receiver can start (the main and analyzer
+	// roles do not receive telemetry).
+	off string
 }
 
-// errWorkerRole is the state of a receiver in the worker role.
-const errWorkerRole = "off in the worker role: a worker consumes the internal Kafka only"
+// SetOff keeps every receiver stopped: Apply and ApplyKafka refuse a
+// receiver that is on, with the reason why.
+func (r *Receivers) SetOff(reason string) { r.off = reason }
 
-// SetWorker keeps all receivers stopped: a worker takes data only from the
-// internal Kafka, thus nothing can go around the ingestion boundary.
-func (r *Receivers) SetWorker() { r.off = true }
+// listenerDefaults sets the request size limit and the Arrow stream
+// limit.
+func listenerDefaults(kind string, cfg config.Listener) config.Listener {
+	if cfg.MaxRequestMiB <= 0 && kind != JaegerCompact && kind != JaegerBinary {
+		cfg.MaxRequestMiB = 16
+	}
+	if kind == Arrow && cfg.MaxStreams == 0 {
+		cfg.MaxStreams = arrow.DefaultMaxStreams
+	}
+	return cfg
+}
 
 // New creates the receivers (not started).
 func New(p *pipeline.Pipeline) *Receivers {
@@ -107,19 +118,13 @@ func (r *Receivers) Apply(kind string, cfg config.Listener) error {
 	if _, ok := r.ls[kind]; !ok {
 		return fmt.Errorf("unknown receiver %q", kind)
 	}
-	if cfg.MaxRequestMiB <= 0 && kind != JaegerCompact && kind != JaegerBinary {
-		cfg.MaxRequestMiB = 16
-	}
-	if kind == Arrow && cfg.MaxStreams == 0 {
-		cfg.MaxStreams = arrow.DefaultMaxStreams
+	cfg = listenerDefaults(kind, cfg)
+	if r.off != "" && !cfg.Disabled && cfg.Listen != "" {
+		return fmt.Errorf("receiver %s: %s", kind, r.off)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	l := r.ls[kind]
-	if r.off {
-		l.cfg, l.err, l.addr = cfg, errWorkerRole, ""
-		return nil
-	}
 	if cfg.Disabled || cfg.Listen == "" {
 		l.close()
 		l.cfg, l.err, l.addr = cfg, "", ""

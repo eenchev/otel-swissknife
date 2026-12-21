@@ -7,7 +7,6 @@ import { Help, More } from "../components/popover";
 import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
 import { APIError, api, message } from "../lib/api";
 import { inputValue, usePoll } from "../lib/hooks";
-import { IngestStatusCard } from "./ingestStatus";
 import { KafkaReceiverCard } from "./kafkaFields";
 import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
 import { ReceiverSummary, receiverTitle } from "./receiverSummary";
@@ -64,7 +63,6 @@ export function Receivers({ live }: { live: boolean }): JSX.Element {
         })}
       </div>
       <OffReceivers kinds={off} />
-      <IngestStatusCard live={live} />
     </div>
   );
 }

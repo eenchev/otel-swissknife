@@ -1,6 +1,6 @@
 # Shared storage contracts
 
-**Status:** contracts only. The roles do not use them yet. This page describes the storage layer of the distributed architecture: the raw ingress archive and the instance-status registry. Later steps connect them to the `ingestor`, `analyzer` and `main` roles and remove the internal Kafka of [distributed ingestion](ingest.md). The `standalone` role does not use shared storage.
+**Status:** the `ingestor` [role](roles.md) writes the raw ingress archive ([distributed ingestion](ingest.md)). The analyzer processing and the instance-status registry are not connected to the roles yet. This page describes the storage layer of the distributed architecture: the raw ingress archive and the instance-status registry. The `standalone` role does not use shared storage.
 
 ```mermaid
 flowchart LR

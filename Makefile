@@ -198,6 +198,18 @@ helm-test:
 	helm template test $(CHART) --set jaeger.enabled=true | grep -q 'targetPort: jaeger-compact'
 	helm template test $(CHART) --set jaeger.enabled=true --set existingConfigMap=mine | grep -q 'name: mine'
 	helm template test $(CHART) --set-json 'initContainers=[{"name":"i","image":"busybox"}]' | grep -q 'initContainers:'
+	@# The roles: the headless roles have no UI port, only the metrics port.
+	! helm template test $(CHART) --set role=worker > /dev/null 2>&1
+	helm template test $(CHART) --set role=ingestor | grep -q -- '--metrics-listen=0.0.0.0:9464'
+	! helm template test $(CHART) --set role=ingestor | grep -q -- '--ui-listen'
+	helm template test $(CHART) --set role=ingestor | grep -q 'port: metrics'
+	helm template test $(CHART) --set role=analyzer | grep -q 'targetPort: metrics'
+	! helm template test $(CHART) --set role=analyzer | grep -q -- '--grpc-listen'
+	helm template test $(CHART) --set role=main | grep -q -- '--ui-listen'
+	! helm template test $(CHART) --set role=main | grep -q 'otlp-grpc'
+	! helm template test $(CHART) --set role=ingestor --set ingress.enabled=true > /dev/null 2>&1
+	! helm template test $(CHART) --set role=analyzer --set mcp.enabled=true --set mcp.noAuth=true > /dev/null 2>&1
+	! helm template test $(CHART) --set role=main --set jaeger.enabled=true > /dev/null 2>&1
 	sh tools/check-artifacthub.sh
 	sh tools/check-chart-images.sh
 

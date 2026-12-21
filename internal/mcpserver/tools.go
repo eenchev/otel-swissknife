@@ -375,13 +375,6 @@ var readTools = []tool{
 		params: []param{signalQuery()},
 	},
 	{
-		name: "get_ingest_status", title: "Ingest status", method: http.MethodGet, path: "/ingest",
-		desc: "The distributed ingestion role (standalone, ingestor or worker) and its counters: events " +
-			"published to the internal Kafka and failed, by source protocol (otlp_grpc, otel_arrow, kafka_otlp, " +
-			"jaeger_udp and so on), oversized payloads in the payload store, the replication of the internal " +
-			"topics; for a worker the consumed events, duplicates, archive writes and offset commits.",
-	},
-	{
 		name: "list_opamp_agents", title: "OpAMP agents", method: http.MethodGet, path: "/opamp/agents",
 		desc: "The Collectors and SDKs that connect to the proxy's OpAMP server (opamp.listen): instance id, " +
 			"service name and version, host, OS, capabilities, health, connected or not, last seen and the status " +

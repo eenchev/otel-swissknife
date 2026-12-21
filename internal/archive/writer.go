@@ -26,6 +26,8 @@ var (
 type WriterConfig struct {
 	// A segment is sealed when it reaches MaxSegmentBytes or
 	// MaxSegmentEvents, or when its first event is MaxSegmentAge old.
+	// While the queue of a partition is full, an open segment can get
+	// more than MaxSegmentEvents events, but never more bytes.
 	MaxSegmentBytes  int
 	MaxSegmentEvents int
 	MaxSegmentAge    time.Duration

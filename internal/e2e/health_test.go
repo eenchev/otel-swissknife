@@ -3,8 +3,12 @@ package e2e
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -14,6 +18,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
+	"github.com/eenchev/otel-swissknife/internal/semconv"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
@@ -115,5 +120,85 @@ func TestUnknownPath(t *testing.T) {
 		if resp.StatusCode != want {
 			t.Errorf("%s: %d, want %d", path, resp.StatusCode, want)
 		}
+	}
+}
+
+// The headless roles serve only the health endpoints and the metrics.
+func TestOpsHandler(t *testing.T) {
+	fwd, err := forwarder.NewManager("primary", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := pipeline.New(stats.NewRegistry(), capture.NewManager(10, ""), fwd, 10, 1)
+	t.Cleanup(func() { p.Close(); fwd.Close() })
+	cfg := config.DefaultFor(config.RoleIngestor)
+	srv := &api.Server{P: p, Receivers: receiver.New(p), Config: cfg}
+	ts := httptest.NewServer(srv.OpsHandler("/metrics"))
+	t.Cleanup(ts.Close)
+	for path, want := range map[string]int{
+		"/livez": http.StatusOK, "/readyz": http.StatusOK, "/metrics": http.StatusOK,
+		"/api/v1/stats/overview": http.StatusNotFound, "/": http.StatusNotFound,
+	} {
+		if code, _ := probe(t, ts.URL+path); code != want {
+			t.Errorf("%s: %d, want %d", path, code, want)
+		}
+	}
+	res, err := http.Get(ts.URL + "/metrics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(body), `otel_swissknife_role{role="ingestor"} 1`) {
+		t.Errorf("no role metric in %.300s", body)
+	}
+	off := httptest.NewServer(srv.OpsHandler(""))
+	t.Cleanup(off.Close)
+	if code, _ := probe(t, off.URL+"/metrics"); code != http.StatusNotFound {
+		t.Errorf("metrics off: %d", code)
+	}
+}
+
+// A reload cannot change the role; the --role flag stays over the file.
+func TestReloadKeepsRole(t *testing.T) {
+	fwd, err := forwarder.NewManager("primary", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := pipeline.New(stats.NewRegistry(), capture.NewManager(10, ""), fwd, 10, 1)
+	r := receiver.New(p)
+	t.Cleanup(func() { r.Close(context.Background()); p.Close(); fwd.Close() })
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	write := func(s string) {
+		if err := os.WriteFile(path, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("receivers: {grpc: {listen: ''}, http: {listen: ''}}\n")
+	cfg, err := config.LoadAs(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := config.NewFile(path)
+	srv := &api.Server{P: p, Receivers: r, Config: cfg, File: file, Registry: &semconv.Store{}}
+	srv.Handler() // sets the defaults
+	if err := srv.Reload(); err != nil {
+		t.Fatalf("same role: %v", err)
+	}
+	write("runtime: {role: main}\nshared_storage: {type: file, dir: /tmp/x}\n")
+	if err := srv.Reload(); err == nil || !strings.Contains(err.Error(), "restart") {
+		t.Errorf("role change: %v", err)
+	}
+	// With --role main, the file of a main is fine, also without
+	// runtime.role.
+	write("shared_storage: {type: file, dir: /tmp/x}\n")
+	main, err := config.LoadAs(path, config.RoleMain)
+	if err != nil || main.Runtime.Role != config.RoleMain {
+		t.Fatalf("--role main: %v", err)
+	}
+	file.SetRole(config.RoleMain)
+	srv.Config = main
+	if err := srv.Reload(); err != nil {
+		t.Errorf("reload with --role: %v", err)
 	}
 }
