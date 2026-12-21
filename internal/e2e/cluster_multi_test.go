@@ -208,8 +208,13 @@ func TestSlowSharedStorage(t *testing.T) {
 	sh.st.SetDelay(30 * time.Millisecond)
 	capDir := t.TempDir()
 	in := startIngestorAs(t, sh, "ing-0", nil)
-	startAnalyzerNode(t, sh, capDir, "an-a", fastAnalyzer(2))
-	startAnalyzerNode(t, sh, capDir, "an-b", fastAnalyzer(2))
+	// The lease TTL must be much longer than the storage latency
+	// (docs/analyzer.md): with 600 ms, a slow CI machine renews too late,
+	// and the leases move between the analyzers all the time.
+	cfg := fastAnalyzer(2)
+	cfg.LeaseTTL = 5 * time.Second
+	startAnalyzerNode(t, sh, capDir, "an-a", cfg)
+	startAnalyzerNode(t, sh, capDir, "an-b", cfg)
 	sendSpans(t, in.addr[receiver.GRPC], "slow", 40)
 	// The race detector makes each step slower: give it more time.
 	wait := 20 * time.Second
