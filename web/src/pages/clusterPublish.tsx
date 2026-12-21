@@ -5,7 +5,7 @@
 // preflight blocks the publish until an editor publishes anyway
 // (docs/cluster.md).
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "preact/hooks";
 
 import { api, APIError } from "../lib/api";
 import type { Convergence, Desired, DesiredView, Preflight } from "../lib/clusterTypes";
@@ -14,6 +14,14 @@ import { usePoll } from "../lib/hooks";
 import { Pill } from "../components/ui";
 import { STATUS_POLL } from "./clusterShared";
 
+/** The role whose settings Main publishes. */
+export type SettingsRole = "ingestor" | "analyzer";
+
+/** settingsPath is the API path of the cluster-wide settings of a role. */
+export function settingsPath(role: SettingsRole): string {
+  return role === "analyzer" ? "/cluster/analyzer-settings" : "/cluster/settings";
+}
+
 const pills: Record<string, string> = {
   applied: "ok",
   pending: "warn",
@@ -21,23 +29,29 @@ const pills: Record<string, string> = {
   offline: "disabled",
 };
 
-/** versionText is the wanted and the applied versions of an ingestor. */
+/** versionText is the wanted and the applied versions of an instance. */
 export function versionText(c: Convergence): string {
   const want = `${String(c.want_cluster_version)}.${String(c.want_instance_version)}`;
   const a = c.applied;
   return a ? `${want} (applied ${String(a.cluster_version)}.${String(a.instance_version)})` : want;
 }
 
-export function States({ rows }: { rows: Convergence[] }): JSX.Element {
+export function States({
+  rows,
+  role = "ingestor",
+}: {
+  rows: Convergence[];
+  role?: SettingsRole;
+}): JSX.Element {
   if (rows.length === 0) {
-    return <p class="hint">No ingestor runs.</p>;
+    return <p class="hint">No {role} runs.</p>;
   }
   return (
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Ingestor</th>
+            <th>{role === "analyzer" ? "Analyzer" : "Ingestor"}</th>
             <th>State</th>
             <th title="cluster.instance versions">Version</th>
           </tr>
@@ -77,12 +91,13 @@ export async function publishSettings(
   base: ClusterBase,
   settings: unknown,
   force?: Preflight,
+  role: SettingsRole = "ingestor",
 ): Promise<Published> {
   const body = force
     ? { version: base.version, settings, force: true, preflight: force.id }
     : { version: base.version, settings };
   try {
-    const d = await api<Desired>("/cluster/settings", { method: "PUT", body });
+    const d = await api<Desired>(settingsPath(role), { method: "PUT", body });
     return { kind: "ok", version: d.version };
   } catch (e) {
     if (e instanceof APIError && e.status === 409) {
@@ -100,19 +115,22 @@ export async function publishSettings(
 }
 
 /** useClusterBase loads the cluster-wide settings on Main (null elsewhere). */
-export function useClusterBase(main: boolean): [ClusterBase | null, () => Promise<ClusterBase>] {
+export function useClusterBase(
+  main: boolean,
+  role: SettingsRole = "ingestor",
+): [ClusterBase | null, () => Promise<ClusterBase>] {
   const [base, setBase] = useState<ClusterBase | null>(null);
-  const load = async (): Promise<ClusterBase> => {
-    const v = await api<DesiredView>("/cluster/settings");
+  const load = useCallback(async (): Promise<ClusterBase> => {
+    const v = await api<DesiredView>(settingsPath(role));
     const b = { version: v.cluster.version, settings: v.cluster.settings };
     setBase(b);
     return b;
-  };
+  }, [role]);
   useEffect(() => {
     if (main) {
       load().catch(() => undefined);
     }
-  }, [main]);
+  }, [main, load]);
   return [base, load];
 }
 
@@ -129,6 +147,7 @@ export function PreflightFailed(props: {
   text: string;
   preflight: Preflight;
   force: () => void;
+  role?: SettingsRole;
 }): JSX.Element {
   const [sure, setSure] = useState(false);
   const p = props.preflight;
@@ -152,8 +171,8 @@ export function PreflightFailed(props: {
       {sure ? (
         <span class="inline">
           <span>
-            The ingestors that rejected it keep their settings and show rejected. The audit records
-            this.
+            The {props.role ?? "ingestor"}s that rejected it keep their settings and show rejected.
+            The audit records this.
           </span>
           <button class="danger" onClick={props.force}>
             Publish anyway
@@ -181,17 +200,23 @@ export function PreflightFailed(props: {
   );
 }
 
-/** PublishState shows what each ingestor did with a published version. */
-export function PublishState({ version }: { version: number }): JSX.Element | null {
-  const [v] = usePoll(() => api<DesiredView>("/cluster/settings"), [version], STATUS_POLL);
-  const rows = v?.ingestors ?? [];
+/** PublishState shows what each instance did with a published version. */
+export function PublishState({
+  version,
+  role = "ingestor",
+}: {
+  version: number;
+  role?: SettingsRole;
+}): JSX.Element | null {
+  const [v] = usePoll(() => api<DesiredView>(settingsPath(role)), [version, role], STATUS_POLL);
+  const rows = v?.instances ?? [];
   const n = (s: string): number => rows.filter((c) => c.state === s).length;
   const done = n("applied");
   const rejected = n("rejected");
   const text =
     rows.length === 0
-      ? `Published version ${String(version)}. No ingestor runs.`
-      : `Published version ${String(version)}: applied on ${String(done)} of ${String(rows.length)} ingestors` +
+      ? `Published version ${String(version)}. No ${role} runs.`
+      : `Published version ${String(version)}: applied on ${String(done)} of ${String(rows.length)} ${role}s` +
         (rejected > 0 ? `, rejected on ${String(rejected)}` : "") +
         (n("pending") > 0 ? `, ${String(n("pending"))} pending` : "") +
         (n("offline") > 0 ? `, ${String(n("offline"))} offline` : "") +
@@ -199,7 +224,7 @@ export function PublishState({ version }: { version: number }): JSX.Element | nu
   return (
     <div class="card pad stack tight" role="status">
       <div class={rejected > 0 ? "bad-text" : undefined}>{text}</div>
-      {rows.length > 0 && <States rows={rows} />}
+      {rows.length > 0 && <States rows={rows} role={role} />}
     </div>
   );
 }
@@ -215,10 +240,15 @@ export interface MainPublish {
   publish: (value: unknown) => Promise<string | null>;
 }
 
+/** The fields that the pages of Main publish, by role. */
+export type MainField = "processors" | "sampling" | "limits" | "duplicates" | "clock_skew";
+
 /** useMainPublish publishes one field of the cluster settings on Main. */
-export function useMainPublish(field: "processors" | "sampling"): MainPublish {
+export function useMainPublish(field: MainField): MainPublish {
   const main = onMain();
-  const [base, load] = useClusterBase(main);
+  const role: SettingsRole =
+    field === "processors" || field === "sampling" ? "ingestor" : "analyzer";
+  const [base, load] = useClusterBase(main, role);
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<Published | null>(null);
   const [value, setValue] = useState<unknown>(null);
@@ -229,7 +259,7 @@ export function useMainPublish(field: "processors" | "sampling"): MainPublish {
     setBusy(true);
     setValue(v);
     try {
-      const res = await publishSettings(base, { ...base.settings, [field]: v }, force);
+      const res = await publishSettings(base, { ...base.settings, [field]: v }, force, role);
       await load();
       setLast(res);
       return res.kind === "stale" ? staleText : null;
@@ -239,15 +269,16 @@ export function useMainPublish(field: "processors" | "sampling"): MainPublish {
   };
   let view: JSX.Element | null = null;
   if (busy) {
-    view = <div class="hint">Checking the change on the running ingestors…</div>;
+    view = <div class="hint">Checking the change on the running {role}s…</div>;
   } else if (last?.kind === "ok") {
-    view = <PublishState version={last.version} />;
+    view = <PublishState version={last.version} role={role} />;
   } else if (last?.kind === "preflight") {
     const pf = last.preflight;
     view = (
       <PreflightFailed
         text={last.text}
         preflight={pf}
+        role={role}
         force={() => {
           void run(value, pf);
         }}

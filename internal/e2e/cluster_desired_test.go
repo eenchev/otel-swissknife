@@ -74,7 +74,7 @@ func (d *desiredIngestor) step(t *testing.T) {
 
 type settingsAnswer struct {
 	Cluster   cluster.Desired       `json:"cluster"`
-	Ingestors []cluster.Convergence `json:"ingestors"`
+	Instances []cluster.Convergence `json:"instances"`
 	Editor    bool                  `json:"editor"`
 	Traffic   bool                  `json:"traffic_editor"`
 }
@@ -85,10 +85,10 @@ func waitState(t *testing.T, url, state string) cluster.Convergence {
 	var c cluster.Convergence
 	eventually(t, "ing-a "+state, func() bool {
 		var a settingsAnswer
-		if getStatus(t, url, &a) != http.StatusOK || len(a.Ingestors) != 1 {
+		if getStatus(t, url, &a) != http.StatusOK || len(a.Instances) != 1 {
 			return false
 		}
-		c = a.Ingestors[0]
+		c = a.Instances[0]
 		return c.State == state
 	})
 	return c
@@ -98,7 +98,7 @@ func waitState(t *testing.T, url, state string) cluster.Convergence {
 // nothing, and Main shows applied, pending and rejected.
 func TestDesiredSettings(t *testing.T) {
 	sh := newShared(t)
-	ds, err := cluster.NewDesiredStore(sh.st, "default")
+	ds, err := cluster.NewDesiredStore(sh.st, "default", registry.RoleIngestor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestDesiredSettings(t *testing.T) {
 // Without editors, the settings are read-only.
 func TestDesiredSettingsReadOnly(t *testing.T) {
 	sh := newShared(t)
-	ds, err := cluster.NewDesiredStore(sh.st, "default")
+	ds, err := cluster.NewDesiredStore(sh.st, "default", registry.RoleIngestor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestDesiredSettingsReadOnly(t *testing.T) {
 // cluster-wide desired settings: the ingestors apply them.
 func TestMainPagesPublishSettings(t *testing.T) {
 	sh := newShared(t)
-	ds, err := cluster.NewDesiredStore(sh.st, "default")
+	ds, err := cluster.NewDesiredStore(sh.st, "default", registry.RoleIngestor)
 	if err != nil {
 		t.Fatal(err)
 	}

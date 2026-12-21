@@ -76,33 +76,48 @@ type Note struct {
 	Failing   []string
 }
 
-// DesiredStore keeps the desired settings in the shared storage.
+// DesiredStore keeps the desired settings of one role (the ingestors or
+// the analyzers) in the shared storage. The two roles share the audit of
+// the changes.
 type DesiredStore struct {
 	st     objstore.Store
 	tenant string
+	role   string
 }
 
-// NewDesiredStore opens the desired settings of tenant.
-func NewDesiredStore(st objstore.Store, tenant string) (*DesiredStore, error) {
+// NewDesiredStore opens the desired settings of a role (ingestor or
+// analyzer) of tenant.
+func NewDesiredStore(st objstore.Store, tenant, role string) (*DesiredStore, error) {
 	if err := objstore.CheckPart("tenant", tenant); err != nil {
 		return nil, err
 	}
-	return &DesiredStore{st: st, tenant: tenant}, nil
+	if role != registry.RoleIngestor && role != registry.RoleAnalyzer {
+		return nil, fmt.Errorf("desired settings: no settings for the %q role", role)
+	}
+	return &DesiredStore{st: st, tenant: tenant, role: role}, nil
 }
+
+// Role is the role whose settings the store keeps.
+func (d *DesiredStore) Role() string { return d.role }
 
 func (d *DesiredStore) prefix() string { return "desired/v1/" + d.tenant + "/" }
 
+// key is cluster.json and ingestor/<id>.json for the ingestors,
+// analyzer-cluster.json and analyzer/<id>.json for the analyzers.
 func (d *DesiredStore) key(instance string) string {
-	if instance == "" {
-		return d.prefix() + "cluster.json"
+	if instance != "" {
+		return d.prefix() + d.role + "/" + instance + ".json"
 	}
-	return d.prefix() + "ingestor/" + instance + ".json"
+	if d.role == registry.RoleAnalyzer {
+		return d.prefix() + "analyzer-cluster.json"
+	}
+	return d.prefix() + "cluster.json"
 }
 
 // Read returns the settings of the cluster (instance "") or of one
 // ingestor, and the ETag. No settings are version 0.
 func (d *DesiredStore) Read(ctx context.Context, instance string) (Desired, string, error) {
-	scope := scopeOf(instance)
+	scope := d.scopeOf(instance)
 	if instance != "" {
 		if err := objstore.CheckPart("instance", instance); err != nil {
 			return Desired{}, "", err
@@ -127,12 +142,12 @@ func (d *DesiredStore) Overrides(ctx context.Context) ([]string, error) {
 	var out []string
 	after := ""
 	for {
-		objs, err := d.st.List(ctx, d.prefix()+"ingestor/", after, changePage)
+		objs, err := d.st.List(ctx, d.prefix()+d.role+"/", after, changePage)
 		if err != nil {
 			return nil, err
 		}
 		for _, o := range objs {
-			name := strings.TrimSuffix(strings.TrimPrefix(o.Key, d.prefix()+"ingestor/"), ".json")
+			name := strings.TrimSuffix(strings.TrimPrefix(o.Key, d.prefix()+d.role+"/"), ".json")
 			out = append(out, name)
 		}
 		if len(objs) < changePage {
@@ -142,11 +157,12 @@ func (d *DesiredStore) Overrides(ctx context.Context) ([]string, error) {
 	}
 }
 
-func scopeOf(instance string) string {
+func (d *DesiredStore) scopeOf(instance string) string {
+	cs, is := config.ScopesOf(d.role)
 	if instance == "" {
-		return config.ScopeCluster
+		return cs
 	}
-	return config.ScopeInstance
+	return is
 }
 
 // Write publishes s as the next version of the cluster (instance "") or
@@ -164,7 +180,7 @@ func (d *DesiredStore) WriteNoted(ctx context.Context, instance string, base uin
 	note Note, now time.Time,
 ) (Desired, error) {
 	actor := note.Actor
-	if err := s.Check(scopeOf(instance)); err != nil {
+	if err := s.Check(d.scopeOf(instance)); err != nil {
 		return Desired{}, err
 	}
 	cur, etag, err := d.Read(ctx, instance)
@@ -175,7 +191,7 @@ func (d *DesiredStore) WriteNoted(ctx context.Context, instance string, base uin
 		return Desired{}, ErrStale
 	}
 	next := Desired{
-		Version: base + 1, Scope: scopeOf(instance), Instance: instance, Actor: actor, Updated: now.UTC(), Settings: s,
+		Version: base + 1, Scope: d.scopeOf(instance), Instance: instance, Actor: actor, Updated: now.UTC(), Settings: s,
 	}
 	b, err := json.Marshal(next)
 	if err != nil {
@@ -249,6 +265,15 @@ func fieldMap(s config.DesiredSettings) map[string]string {
 	}
 	for k, v := range s.Destinations {
 		put("destinations."+k, v)
+	}
+	if s.Limits != nil {
+		put("limits", s.Limits)
+	}
+	if s.Duplicates != nil {
+		put("duplicates", s.Duplicates)
+	}
+	if s.ClockSkew != nil {
+		put("clock_skew", s.ClockSkew)
 	}
 	return out
 }
@@ -427,24 +452,38 @@ type Convergence struct {
 	Error        string        `json:"error,omitempty"`
 }
 
-// Converge tells the state of each running ingestor (the newest boot of
-// each). overrides are the override versions by ingestor.
-func Converge(snap *Snapshot, cluster uint64, overrides map[string]uint64) []Convergence {
+// Converge tells the state of each running instance of role (the newest
+// boot of each): ingestor or analyzer. overrides are the override
+// versions by instance.
+func Converge(snap *Snapshot, role string, cluster uint64, overrides map[string]uint64) []Convergence {
 	out := []Convergence{}
 	for _, in := range snap.Instances {
-		if in.Role != registry.RoleIngestor || in.Older {
+		if in.Role != role || in.Older {
 			continue
 		}
 		c := Convergence{
 			Instance: in.Instance, Health: string(in.Health), WantCluster: cluster, WantInstance: overrides[in.Instance],
 		}
-		if in.Details != nil && in.Details.Ingestor != nil {
-			c.Applied = in.Details.Ingestor.Desired
-		}
+		c.Applied = appliedOf(in.Details)
+
 		c.State, c.Error = convergence(in.Health == registry.HealthOffline || in.State == registry.StateStopped, c)
 		out = append(out, c)
 	}
 	return out
+}
+
+// appliedOf is the desired state in the details of an ingestor or an
+// analyzer.
+func appliedOf(d *Details) *DesiredState {
+	switch {
+	case d == nil:
+		return nil
+	case d.Ingestor != nil:
+		return d.Ingestor.Desired
+	case d.Analyzer != nil:
+		return d.Analyzer.Desired
+	}
+	return nil
 }
 
 func convergence(offline bool, c Convergence) (state, reason string) {
@@ -453,7 +492,7 @@ func convergence(offline bool, c Convergence) (state, reason string) {
 	}
 	a := c.Applied
 	if a == nil {
-		return ConvPending, "the ingestor reports no settings version"
+		return ConvPending, "the instance reports no settings version"
 	}
 	if r := a.Rejected; r != nil && r.Cluster == c.WantCluster && r.Instance == c.WantInstance {
 		return ConvRejected, r.Error

@@ -41,7 +41,7 @@ func TestApplyDesired(t *testing.T) {
 			"b": {Disabled: ptr(true)},
 		},
 	}
-	got, err := ApplyDesired(base, cl, own)
+	got, err := ApplyDesired(base, RoleIngestor, cl, own)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestApplyDesiredRefuses(t *testing.T) {
 		"bad response mode": {cl: DesiredSettings{ResponseMode: ptr("fast")}, want: "response_mode"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := ApplyDesired(base, c.cl, c.own)
+			_, err := ApplyDesired(base, RoleIngestor, c.cl, c.own)
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("err %v, want %q", err, c.want)
 			}
@@ -117,5 +117,44 @@ func TestDesiredFlags(t *testing.T) {
 	}
 	if err := CheckTuning("a", DestinationTuning{Batch: &Batch{Enabled: true}}); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestApplyDesiredAnalyzer(t *testing.T) {
+	base := Default()
+	cl := DesiredSettings{Limits: &Limits{MaxAttributes: 5}, Duplicates: &Duplicates{Window: Duration(time.Minute)}}
+	own := DesiredSettings{Limits: &Limits{MaxAttributes: 7}, ClockSkew: &ClockSkew{MaxDelay: Duration(time.Hour)}}
+	got, err := ApplyDesired(base, RoleAnalyzer, cl, own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The override of one analyzer goes on top of the cluster-wide value.
+	if got.Limits.MaxAttributes != 7 || got.Duplicates.Window.D() != time.Minute || got.ClockSkew.MaxDelay.D() != time.Hour {
+		t.Errorf("analyzer settings: %+v %+v %+v", got.Limits, got.Duplicates, got.ClockSkew)
+	}
+	if base.Limits.MaxAttributes != 0 {
+		t.Error("base changed")
+	}
+	for name, c := range map[string]struct {
+		role    string
+		cl, own DesiredSettings
+		want    string
+	}{
+		"ingestor field": {RoleAnalyzer, DesiredSettings{ResponseMode: ptr(ModeAsync)}, DesiredSettings{}, "only limits"},
+		"receivers":      {RoleAnalyzer, DesiredSettings{}, DesiredSettings{Receivers: map[string]ReceiverSwitch{"http": {}}}, "only limits"},
+		"limits on ingestors": {
+			RoleIngestor, DesiredSettings{Limits: &Limits{}}, DesiredSettings{}, "settings of the analyzers",
+		},
+		"bad limits": {RoleAnalyzer, DesiredSettings{Limits: &Limits{MaxAttributes: -1}}, DesiredSettings{}, "limits.max_attributes"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := ApplyDesired(base, c.role, c.cl, c.own)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("err %v, want %q", err, c.want)
+			}
+		})
+	}
+	if (DesiredSettings{ClockSkew: &ClockSkew{}}).Empty() {
+		t.Error("detector settings are not empty")
 	}
 }

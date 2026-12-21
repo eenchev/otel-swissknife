@@ -64,9 +64,22 @@ var clusterTools = []tool{
 	{
 		name: "list_settings_changes", title: "Settings changes", method: http.MethodGet,
 		path: "/cluster/settings/changes",
-		desc: "Main only: the changes of the desired settings, newest first: actor, time, scope, version, changed " +
-			"fields and affected ingestors. No values.",
+		desc: "Main only: the changes of the desired settings of the ingestors and the analyzers, newest first: " +
+			"actor, time, scope, version, changed fields and affected instances. No values.",
 		params: []param{{name: "limit", typ: tInt, in: inQuery, desc: "Most changes (default 100, at most 1000)."}},
+	},
+	{
+		name: "get_analyzer_settings", title: "Analyzer settings", method: http.MethodGet,
+		path: "/cluster/analyzer-settings",
+		desc: "Main only: the cluster-wide detector settings of the analyzers (limits, duplicates, clock_skew), " +
+			"the override version of each analyzer, and the state of each analyzer: applied, pending, rejected " +
+			"(with the error) or offline.",
+	},
+	{
+		name: "get_analyzer_overrides", title: "Analyzer overrides", method: http.MethodGet,
+		path:   "/cluster/analyzer-settings/{instance}",
+		desc:   "Main only: the detector settings of one analyzer, on top of the cluster-wide ones.",
+		params: []param{{name: paramInstance, typ: tString, in: inPath, required: true, desc: "The analyzer id."}},
 	},
 }
 
@@ -90,6 +103,24 @@ var clusterWriteTools = []tool{
 			"Switches and faults can stop traffic: they need shared_storage.traffic_editors.",
 		params: []param{
 			{name: paramInstance, typ: tString, in: inPath, required: true, desc: "The ingestor id."},
+			bodyParam("version (the current version) and settings."),
+		},
+	},
+	{
+		name: "set_analyzer_settings", title: "Publish analyzer settings", write: true, method: http.MethodPut,
+		path: "/cluster/analyzer-settings",
+		desc: "Main only: publish the next detector settings version of the analyzers (give the version you read; " +
+			"409: read again): limits, duplicates, clock_skew. The running analyzers check it first; 422 names the " +
+			"ones that failed. Publish anyway: force true, preflight <id>.",
+		params: []param{bodyParam("version (the current version), settings, and for a publish anyway force and preflight.")},
+	},
+	{
+		name: "set_analyzer_overrides", title: "Publish analyzer overrides", write: true, method: http.MethodPut,
+		path: "/cluster/analyzer-settings/{instance}",
+		desc: "Main only: publish the next version of the detector settings of one analyzer: limits, duplicates, " +
+			"clock_skew.",
+		params: []param{
+			{name: paramInstance, typ: tString, in: inPath, required: true, desc: "The analyzer id."},
 			bodyParam("version (the current version) and settings."),
 		},
 	},

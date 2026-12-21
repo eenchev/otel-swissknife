@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/cluster"
-	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
 // preflightPoll is how often Main reads the answers of a preflight.
@@ -30,28 +29,28 @@ func (s *Server) preflightTimeout() time.Duration {
 	return 10 * time.Second
 }
 
-// preflight checks a candidate on each running ingestor before Main
+// preflight checks a candidate on each running instance of the role before Main
 // publishes it (docs/cluster.md#preflight). It returns the passed
 // preflight, or preflightError with the members that did not say ok. A
 // storage error is an error, never a pass.
-func (s *Server) preflight(r *http.Request, b desiredBody) (cluster.Preflight, error) {
+func (s *Server) preflight(r *http.Request, set settingsSet, b desiredBody) (cluster.Preflight, error) {
 	snap, err := s.snapshot(r)
 	if err != nil {
 		return cluster.Preflight{}, err
 	}
-	if _, err := s.Preflight.Cleanup(r.Context(), time.Now()); err != nil {
+	if _, err := set.pf.Cleanup(r.Context(), time.Now()); err != nil {
 		return cluster.Preflight{}, err
 	}
-	members, offline, _ := cluster.Members(snap, registry.RoleIngestor)
+	members, offline, _ := cluster.Members(snap, set.role)
 	c := cluster.NewCandidate(b.Version, b.Settings, cluster.Actor(r.Context()), members, offline, time.Now(),
 		s.preflightTimeout())
-	if err := s.Preflight.Create(r.Context(), c); err != nil {
+	if err := set.pf.Create(r.Context(), c); err != nil {
 		return cluster.Preflight{}, err
 	}
 	t := time.NewTicker(preflightPoll)
 	defer t.Stop()
 	for {
-		pf, err := s.evaluate(r, c)
+		pf, err := s.evaluate(r, set, c)
 		if err != nil {
 			return cluster.Preflight{}, err
 		}
@@ -71,8 +70,8 @@ func (s *Server) preflight(r *http.Request, b desiredBody) (cluster.Preflight, e
 }
 
 // evaluate reads the answers of a candidate, with the boots that run now.
-func (s *Server) evaluate(r *http.Request, c cluster.Candidate) (cluster.Preflight, error) {
-	as, err := s.Preflight.Answers(r.Context(), c.ID)
+func (s *Server) evaluate(r *http.Request, set settingsSet, c cluster.Candidate) (cluster.Preflight, error) {
+	as, err := set.pf.Answers(r.Context(), c.ID)
 	if err != nil {
 		return cluster.Preflight{}, err
 	}
@@ -80,22 +79,22 @@ func (s *Server) evaluate(r *http.Request, c cluster.Candidate) (cluster.Preflig
 	if err != nil {
 		return cluster.Preflight{}, err
 	}
-	_, _, current := cluster.Members(snap, registry.RoleIngestor)
+	_, _, current := cluster.Members(snap, set.role)
 	return cluster.Evaluate(c, as, current, time.Now()), nil
 }
 
 // forcedNote is the audit of a publish anyway: the members of the failed
 // preflight that did not say ok.
-func (s *Server) forcedNote(r *http.Request, id string) (cluster.Note, error) {
+func (s *Server) forcedNote(r *http.Request, set settingsSet, id string) (cluster.Note, error) {
 	n := cluster.Note{Forced: true, Preflight: id}
 	if id == "" {
 		return n, nil
 	}
-	c, err := s.Preflight.Get(r.Context(), id)
+	c, err := set.pf.Get(r.Context(), id)
 	if err != nil {
 		return n, badRequest(errors.New("no preflight " + id))
 	}
-	pf, err := s.evaluate(r, c)
+	pf, err := s.evaluate(r, set, c)
 	if err != nil {
 		return n, err
 	}

@@ -180,7 +180,7 @@ The precedence is: the cluster-wide defaults, then the overrides of the ingestor
 
 Only some users can change the settings. Set them on Main: `shared_storage.settings_editors` can change the settings; `shared_storage.traffic_editors` can also switch receivers and destinations on or off and inject faults, which can stop production traffic. The names are `basic:<name>`, `oidc:<email>` or `anonymous` (no UI auth). Empty lists (the default) make the settings read-only. A change that has a switch or a fault in it needs a traffic editor.
 
-Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. Set `shared_storage.disable_settings: true` on an ingestor that must use only its config file.
+Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. Set `shared_storage.disable_settings: true` on an ingestor or an analyzer that must use only its config file.
 
 ### Preflight
 
@@ -193,6 +193,19 @@ Main cannot see the config file or the code version of each ingestor. Thus, befo
 5. A settings editor can publish anyway: send the same body with `"force": true` and `"preflight": "<id>"`. The UI asks for a confirmation first. The audit record has `forced`, the candidate id and the members that did not say ok.
 
 The preflight does not replace the check when an ingestor applies a version: the ingestor checks again, and a version that it cannot apply shows as `rejected`. Thus a forced publish, or a change of the local config after the preflight, still shows the true state. The candidates and the answers are removed after 1 hour.
+
+### Settings of the analyzers
+
+The analyzers run the detectors. Main publishes their settings in the same way, in a separate namespace:
+
+| Scope | Key | Fields |
+|---|---|---|
+| Cluster-wide defaults | `desired/v1/<tenant>/analyzer-cluster.json` | `limits`, `duplicates`, `clock_skew` |
+| Overrides of one analyzer | `desired/v1/<tenant>/analyzer/<analyzer_id>.json` | `limits`, `duplicates`, `clock_skew` |
+
+The rules are the same as for the ingestors: versions with 409 on a stale version, the same editors and audit, all-or-nothing apply, the previous settings stay after a rejection, and the state of each analyzer (`GET /api/v1/cluster/analyzer-settings`: applied, pending, rejected or offline). The preflight candidates are in `desired/v1/<tenant>/preflight/analyzer/`, and each running analyzer checks them. Main cannot change the infrastructure settings of an analyzer: its leases, compaction, retention, storage, identity and topology come only from its config file. PII and cardinality have no runtime settings.
+
+On Main, the detector settings in their own pages publish to the analyzers: **Backend limits** (`PUT /api/v1/limits`), the duplicate window (`PUT /api/v1/duplicates/settings`) and the clock-skew thresholds (`PUT /api/v1/clockskew/settings`). Each page keeps the other fields and shows the state of each analyzer after the publish. `GET /api/v1/limits` on Main returns the limits of the analyzers, and the **Simulation** stage of Main uses these limits.
 
 ## Traffic on Main
 
@@ -212,13 +225,13 @@ The detectors of Main (**Insights**: clock skew, duplicates, checks, PII, the ca
 2. Each ingestor adds its pipeline map to its live record: its flows and its destinations, by name only (no endpoints, no headers).
 3. Main adds them up (`GET /api/v1/checks`, `/pii`, `/duplicates`, `/clockskew`, `/cardinality`, `/cardinality/metric` and `/map`). Two analyzers can see the same metric series: a merged series or distinct-value count is the largest count of one analyzer (a lower bound). The data points and the item counts add up.
 
-On Main, the `DELETE` routes of the findings and the `PUT` routes of the detector settings return 400. The settings are the ones of the analyzer config; Main shows the settings of the first analyzer, read-only.
+On Main, the `DELETE` routes of the findings return 400. The `PUT` routes of the detector settings publish to the analyzers (see [Settings of the analyzers](#settings-of-the-analyzers)); Main shows the settings of the first analyzer.
 
 ## Pipeline on Main
 
-The pipeline of a distributed setup is the one of each ingestor: its receivers, transforms, sampling, destinations and backend limits come from the ingestor config. The **Pipeline** page of Main shows the pipeline of one ingestor, read-only. Select the ingestor at the top of the page.
+The pipeline of a distributed setup is the one of each ingestor: its receivers, transforms, sampling and destinations come from the ingestor config. The backend limits are settings of the analyzers, which run the checks. The **Pipeline** page of Main shows the pipeline of one ingestor, read-only. Select the ingestor at the top of the page.
 
-1. Each ingestor adds the API answers of `GET /api/v1/receivers`, `/processors`, `/sampling`, `/destinations` and `/limits` to its live record. The answers are redacted as in the API: no header values, tokens or passwords.
+1. Each ingestor adds the API answers of `GET /api/v1/receivers`, `/processors`, `/sampling` and `/destinations` to its live record. The answers are redacted as in the API: no header values, tokens or passwords.
 2. On Main, these routes take `?instance=<ingestor_id>` (default: the first running ingestor) and return 404 for an ingestor that does not run.
 3. On Main, the **Transforms** and **Sampling** stages and the answer mode (`PUT /api/v1/processors`, `/sampling`, `/settings` with `response_mode`) publish a new version of the cluster-wide desired settings, as `PUT /api/v1/cluster/settings` does: the same editors (`settings_editors`), checks and audit (see [Settings from Main](#settings-from-main)). All ingestors apply it. The UI pages keep the version of the cluster settings that they loaded, change only their field, and publish with `PUT /api/v1/cluster/settings` and that version. If an other change was published first (409), the page loads the new settings again and asks you to apply your change again. After a publish, the page shows the state of each ingestor: a version that only some ingestors applied shows how many applied it and which rejected it, with the error. The API routes read the newest version when they get the request. The other routes that change the pipeline return 400: switch receivers and tune destinations in **Cluster** > **Settings** (`#/cluster?tab=settings`), and change the rest in the ingestor config.
 

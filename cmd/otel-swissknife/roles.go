@@ -49,6 +49,10 @@ type distributed struct {
 	// preflight keeps the candidates of the cluster-wide settings: Main
 	// writes them, each ingestor checks them.
 	preflight *cluster.PreflightStore
+	// anDesired and anPreflight are the same for the detector settings of
+	// the analyzers.
+	anDesired   *cluster.DesiredStore
+	anPreflight *cluster.PreflightStore
 	// live keeps the traffic records of the ingestors: an ingestor writes
 	// its own, liveView is Main's view of them.
 	live     *cluster.LiveStore
@@ -118,6 +122,7 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity, st objstore.Sto
 			return err
 		}
 		a.startAnalyzer(cfg.Analyzer, cfg.SharedStorage.SettleTime.D(), id, liveAnalyzers(reg, id.Ingestor))
+		a.startSettings(cfg.SharedStorage, id, a.dist.anDesired, a.dist.anPreflight)
 	case config.RoleMain:
 		a.dist.remote = &cluster.Remote{C: cmds, Poll: commandWait, Settle: cfg.SharedStorage.SettleTime.D()}
 		return a.startView(cfg, id)
@@ -139,34 +144,42 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity, st objstore.Sto
 	if !cfg.SharedStorage.DisableCommands {
 		a.startCommands(cmds, id.Ingestor, cfg.SharedStorage.CommandPoll.D())
 	}
-	if !cfg.SharedStorage.DisableSettings {
-		a.dist.applier = &cluster.Applier{Store: a.dist.desired, Instance: id.Ingestor, Apply: a.applyDesired}
-		v := &cluster.Validator{
-			Store: a.dist.preflight, Desired: a.dist.desired, Instance: id.Ingestor, Boot: id.Boot,
-			AppVersion: version, Check: a.checkDesired,
-		}
-		// The validator runs for the life of the process; it reads only
-		// the preflight namespace, never the traffic path.
-		go v.Run(context.Background(), cfg.SharedStorage.CommandPoll.D())
-	}
+	a.startSettings(cfg.SharedStorage, id, a.dist.desired, a.dist.preflight)
 	return nil
 }
 
-// checkDesired checks the desired settings of a preflight in an
-// ingestor, without applying them.
+// startSettings applies the desired settings of Main in an ingestor or an
+// analyzer, and checks the candidates of the preflight.
+func (a *app) startSettings(c *config.SharedStorage, id storage.Identity, d *cluster.DesiredStore,
+	pf *cluster.PreflightStore,
+) {
+	if c.DisableSettings {
+		return
+	}
+	a.dist.applier = &cluster.Applier{Store: d, Instance: id.Ingestor, Apply: a.applyDesired}
+	v := &cluster.Validator{
+		Store: pf, Desired: d, Instance: id.Ingestor, Boot: id.Boot, AppVersion: version, Check: a.checkDesired,
+	}
+	// The validator runs for the life of the process; it reads only the
+	// preflight namespace, never the traffic path.
+	go v.Run(context.Background(), c.CommandPoll.D())
+}
+
+// checkDesired checks the desired settings of a preflight, without
+// applying them.
 func (a *app) checkDesired(clusterWide, own config.DesiredSettings) (string, error) {
 	s := a.ready.Load()
 	if s == nil {
-		return "", errors.New("the ingestor is starting")
+		return "", errors.New("the process is starting")
 	}
 	return s.CheckDesired(clusterWide, own)
 }
 
-// applyDesired applies the desired settings of Main in an ingestor.
+// applyDesired applies the desired settings of Main.
 func (a *app) applyDesired(clusterWide, own config.DesiredSettings) error {
 	s := a.ready.Load()
 	if s == nil {
-		return errors.New("the ingestor is starting")
+		return errors.New("the process is starting")
 	}
 	return s.ApplyDesired(clusterWide, own)
 }
@@ -315,22 +328,14 @@ func (a *app) startOps(cfg *config.Config) error {
 	return nil
 }
 
-// mainDesired is the desired settings store for the API of Main; nil in
-// the other roles.
-func (d *distributed) mainDesired(cfg *config.Config) *cluster.DesiredStore {
-	if cfg.Runtime.Role != config.RoleMain {
-		return nil
-	}
-	return d.desired
-}
-
-// mainPreflight is the preflight store for the API of Main; nil in the
+// mainSettings sets the desired settings and preflight stores of the
+// ingestors and the analyzers in the API of Main; they stay nil in the
 // other roles.
-func (d *distributed) mainPreflight(cfg *config.Config) *cluster.PreflightStore {
+func (d *distributed) mainSettings(cfg *config.Config, s *api.Server) {
 	if cfg.Runtime.Role != config.RoleMain {
-		return nil
+		return
 	}
-	return d.preflight
+	s.Desired, s.Preflight, s.AnalyzerDesired, s.AnalyzerPreflight = d.desired, d.preflight, d.anDesired, d.anPreflight
 }
 
 // openStores opens the catalog, live and desired settings stores, and
@@ -343,7 +348,16 @@ func (d *distributed) openStores(st objstore.Store, tenant string) (*cluster.Com
 	if d.live, err = cluster.NewLiveStore(st, tenant); err != nil {
 		return nil, err
 	}
-	if d.desired, err = cluster.NewDesiredStore(st, tenant); err != nil {
+	if d.desired, err = cluster.NewDesiredStore(st, tenant, config.RoleIngestor); err != nil {
+		return nil, err
+	}
+	if d.preflight, err = cluster.NewPreflightStore(st, tenant, config.RoleIngestor); err != nil {
+		return nil, err
+	}
+	if d.anDesired, err = cluster.NewDesiredStore(st, tenant, config.RoleAnalyzer); err != nil {
+		return nil, err
+	}
+	if d.anPreflight, err = cluster.NewPreflightStore(st, tenant, config.RoleAnalyzer); err != nil {
 		return nil, err
 	}
 	if d.preflight, err = cluster.NewPreflightStore(st, tenant, config.RoleIngestor); err != nil {
