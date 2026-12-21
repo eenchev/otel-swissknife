@@ -929,6 +929,8 @@ textarea:disabled {
 /* A segmented control: a sunken track, the chosen segment raised. */
 .seg {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 2px;
   padding: 2px;
   background: var(--surface-2);
@@ -1091,6 +1093,12 @@ label.check {
   gap: 6px;
   align-items: center;
   font-size: var(--fs);
+  max-width: 100%;
+}
+/* A text field in a check line gets narrower on a small screen. */
+label.check input:not([type="checkbox"]) {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 /* Every checkbox is a switch (style A: the radius and the border of the
    inputs). An on/off choice also has role="switch"; the row picks of the
@@ -1506,12 +1514,16 @@ td.trunc.host {
 .resizer:hover,
 .resizer:focus-visible {
   background: var(--surface-2);
-  outline: none;
+}
+/* The keyboard sees the same focus ring as on the other controls. */
+.resizer:focus-visible {
+  outline-offset: -2px;
 }
 @media (max-width: 1000px) {
   .split,
   .split:not(:has(> .resizer)) {
-    grid-template-columns: 1fr;
+    /* minmax(0, ...): a wide child scrolls in its card, not the page. */
+    grid-template-columns: minmax(0, 1fr);
   }
   .resizer {
     display: none;

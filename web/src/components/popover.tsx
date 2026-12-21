@@ -192,7 +192,7 @@ export function More(props: {
           setOpen(!open);
         }}
       >
-        {props.icon ?? "⋯"}
+        <span aria-hidden="true">{props.icon ?? "⋯"}</span>
       </button>
       {open && (
         <span

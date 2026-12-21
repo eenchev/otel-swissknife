@@ -81,6 +81,11 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 - Main removes the live records that are older than 24 hours, for
   example of an ingestor that got a new id at each start. Main needs
   delete access to `live/v1/<tenant>/`.
+- Accessibility: error banners are read at once by screen readers
+  (`role="alert"`), icon buttons read only their name, the detail-pane
+  handle shows the focus ring, and Send a sample and Test a Collector no
+  longer scroll sideways at 320 px. See
+  [Accessibility](docs/accessibility.md#check-the-ui).
 - **Pipeline on Main**: the Pipeline page of Main shows the receivers,
   transforms, sampling, destinations and backend limits of the selected
   ingestor, read-only (`?instance=` on the GET routes). See
