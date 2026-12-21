@@ -78,7 +78,13 @@ describe("featuresOf", () => {
 
 describe("SettingsMenu", () => {
   it("lists the settings of all signals behind the cog and marks the page", () => {
-    render(<SettingsMenu page="settings" signal="logs" features={{ arrow: false, opamp: true, cluster: false }} />);
+    render(
+      <SettingsMenu
+        page="settings"
+        signal="logs"
+        features={{ arrow: false, opamp: true, cluster: false }}
+      />,
+    );
     const cog = screen.getByRole("button", { name: "Settings menu" });
     expect(cog.classList.contains("on")).toBe(true);
     fireEvent.click(cog);
@@ -93,7 +99,11 @@ describe("SettingsMenu", () => {
 
   it("hides Agents when OpAMP is off", () => {
     render(
-      <SettingsMenu page="overview" signal="traces" features={{ arrow: false, opamp: false, cluster: false }} />,
+      <SettingsMenu
+        page="overview"
+        signal="traces"
+        features={{ arrow: false, opamp: false, cluster: false }}
+      />,
     );
     const cog = screen.getByRole("button", { name: "Settings menu" });
     expect(cog.classList.contains("on")).toBe(false);
