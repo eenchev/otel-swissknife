@@ -166,7 +166,10 @@ func TestMainDestinationCommands(t *testing.T) {
 	var audit struct {
 		Records []cluster.AuditRecord `json:"records"`
 	}
-	getStatus(t, base+"/cluster/commands", &audit)
+	// The ingestor writes the audit record after the result: wait for it.
+	eventually(t, "2 audit records", func() bool {
+		return getStatus(t, base+"/cluster/commands", &audit) == http.StatusOK && len(audit.Records) >= 2
+	})
 	if len(audit.Records) < 2 || audit.Records[0].Kind != cluster.KindDestinationTest ||
 		audit.Records[0].Actor != "anonymous" || audit.Records[0].Status != cluster.StatusOK {
 		t.Errorf("audit %+v", audit.Records)

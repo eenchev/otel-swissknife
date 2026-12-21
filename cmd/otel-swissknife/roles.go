@@ -46,6 +46,9 @@ type distributed struct {
 	// shared_storage.disable_settings).
 	desired *cluster.DesiredStore
 	applier *cluster.Applier
+	// preflight keeps the candidates of the cluster-wide settings: Main
+	// writes them, each ingestor checks them.
+	preflight *cluster.PreflightStore
 	// live keeps the traffic records of the ingestors: an ingestor writes
 	// its own, liveView is Main's view of them.
 	live     *cluster.LiveStore
@@ -138,8 +141,25 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity, st objstore.Sto
 	}
 	if !cfg.SharedStorage.DisableSettings {
 		a.dist.applier = &cluster.Applier{Store: a.dist.desired, Instance: id.Ingestor, Apply: a.applyDesired}
+		v := &cluster.Validator{
+			Store: a.dist.preflight, Desired: a.dist.desired, Instance: id.Ingestor, Boot: id.Boot,
+			AppVersion: version, Check: a.checkDesired,
+		}
+		// The validator runs for the life of the process; it reads only
+		// the preflight namespace, never the traffic path.
+		go v.Run(context.Background(), cfg.SharedStorage.CommandPoll.D())
 	}
 	return nil
+}
+
+// checkDesired checks the desired settings of a preflight in an
+// ingestor, without applying them.
+func (a *app) checkDesired(clusterWide, own config.DesiredSettings) (string, error) {
+	s := a.ready.Load()
+	if s == nil {
+		return "", errors.New("the ingestor is starting")
+	}
+	return s.CheckDesired(clusterWide, own)
 }
 
 // applyDesired applies the desired settings of Main in an ingestor.
@@ -304,6 +324,15 @@ func (d *distributed) mainDesired(cfg *config.Config) *cluster.DesiredStore {
 	return d.desired
 }
 
+// mainPreflight is the preflight store for the API of Main; nil in the
+// other roles.
+func (d *distributed) mainPreflight(cfg *config.Config) *cluster.PreflightStore {
+	if cfg.Runtime.Role != config.RoleMain {
+		return nil
+	}
+	return d.preflight
+}
+
 // openStores opens the catalog, live and desired settings stores, and
 // returns the commands.
 func (d *distributed) openStores(st objstore.Store, tenant string) (*cluster.Commands, error) {
@@ -315,6 +344,9 @@ func (d *distributed) openStores(st objstore.Store, tenant string) (*cluster.Com
 		return nil, err
 	}
 	if d.desired, err = cluster.NewDesiredStore(st, tenant); err != nil {
+		return nil, err
+	}
+	if d.preflight, err = cluster.NewPreflightStore(st, tenant, config.RoleIngestor); err != nil {
 		return nil, err
 	}
 	return cluster.NewCommands(st, tenant)

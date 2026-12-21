@@ -182,6 +182,18 @@ Only some users can change the settings. Set them on Main: `shared_storage.setti
 
 Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. Set `shared_storage.disable_settings: true` on an ingestor that must use only its config file.
 
+### Preflight
+
+Main cannot see the config file or the code version of each ingestor. Thus, before Main publishes cluster-wide settings, each running ingestor checks them (the preflight). The check has no side effects: it does not apply the settings, restart a component or touch the traffic.
+
+1. Main checks the candidate on its own schema (step 2 above). Then it writes an immutable candidate to `desired/v1/<tenant>/preflight/ingestor/<id>.json`: the id, the base version, a content hash (SHA-256 of the settings), the actor, the deadline and the members. The members are the running ingestors when Main makes the candidate (instance and boot). Main lists the offline ingestors separately; it does not check them.
+2. Each ingestor reads the open candidates each `shared_storage.command_poll` (default 1s). For a candidate that names it, it builds the full config (its deployment config, the candidate, its overrides), validates it and compiles the processors with its own code. It writes one answer to `preflight/ingestor/<id>/<instance>.<boot>.json`: the candidate id and hash, its instance and boot, its app version, a fingerprint of its local config, and the result: `ok`, `rejected` (the check failed) or `error` (it could not check, for example a storage error).
+3. Main reads the answers until all members answered or `shared_storage.preflight_timeout` (default 10s) ends. An answer counts only for the same candidate, the same hash and the boot that runs now: an answer of an older candidate or of an earlier boot does not count. A member without an answer is `timed_out`. A storage error on Main stops the publish; it is never a pass.
+4. Main publishes only when all members answered `ok`. Else `PUT /api/v1/cluster/settings` returns 422 with the state of each member, and nothing is published.
+5. A settings editor can publish anyway: send the same body with `"force": true` and `"preflight": "<id>"`. The UI asks for a confirmation first. The audit record has `forced`, the candidate id and the members that did not say ok.
+
+The preflight does not replace the check when an ingestor applies a version: the ingestor checks again, and a version that it cannot apply shows as `rejected`. Thus a forced publish, or a change of the local config after the preflight, still shows the true state. The candidates and the answers are removed after 1 hour.
+
 ## Traffic on Main
 
 Main receives no telemetry. Its signal pages (the rate strip, **Requests** and **Breakdown**) show the traffic of all ingestors:
@@ -208,7 +220,7 @@ The pipeline of a distributed setup is the one of each ingestor: its receivers, 
 
 1. Each ingestor adds the API answers of `GET /api/v1/receivers`, `/processors`, `/sampling`, `/destinations` and `/limits` to its live record. The answers are redacted as in the API: no header values, tokens or passwords.
 2. On Main, these routes take `?instance=<ingestor_id>` (default: the first running ingestor) and return 404 for an ingestor that does not run.
-3. On Main, the routes that change the pipeline return 400, and so does a change of the answer mode (`PUT /api/v1/settings` with `response_mode`): Main forwards nothing. Change the processors, the sampling, the answer mode, the receivers on or off and the destination tuning in [Settings from Main](#settings-from-main) (**Cluster** > **Settings**, `#/cluster?tab=settings`). Change the other settings in the ingestor config, then restart or reload the ingestors.
+3. On Main, the **Transforms** and **Sampling** stages and the answer mode (`PUT /api/v1/processors`, `/sampling`, `/settings` with `response_mode`) publish a new version of the cluster-wide desired settings, as `PUT /api/v1/cluster/settings` does: the same editors (`settings_editors`), checks and audit (see [Settings from Main](#settings-from-main)). All ingestors apply it. The UI pages keep the version of the cluster settings that they loaded, change only their field, and publish with `PUT /api/v1/cluster/settings` and that version. If an other change was published first (409), the page loads the new settings again and asks you to apply your change again. After a publish, the page shows the state of each ingestor: a version that only some ingestors applied shows how many applied it and which rejected it, with the error. The API routes read the newest version when they get the request. The other routes that change the pipeline return 400: switch receivers and tune destinations in **Cluster** > **Settings** (`#/cluster?tab=settings`), and change the rest in the ingestor config.
 
 The **Simulation** stage works on Main: it runs the consolidated captures through the pipeline of the selected ingestor and through a draft pipeline, and sends nothing. The ingestor adds its draft YAML (`GET /api/v1/pipeline/simulate/draft`, no secrets) to its live record; on Main, `/pipeline/simulate/draft` and `POST /pipeline/simulate` take `?instance=`.
 

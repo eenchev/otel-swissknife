@@ -1,0 +1,266 @@
+// On Main, the pipeline pages publish the cluster-wide desired settings:
+// they keep the version that they loaded, change one field, publish with
+// that version, and show what each ingestor did. Before Main publishes,
+// each running ingestor checks the candidate (the preflight); a failed
+// preflight blocks the publish until an editor publishes anyway
+// (docs/cluster.md).
+import type { JSX } from "preact";
+import { useEffect, useState } from "preact/hooks";
+
+import { api, APIError } from "../lib/api";
+import type { Convergence, Desired, DesiredView, Preflight } from "../lib/clusterTypes";
+import { onMain } from "../lib/features";
+import { usePoll } from "../lib/hooks";
+import { Pill } from "../components/ui";
+import { STATUS_POLL } from "./clusterShared";
+
+const pills: Record<string, string> = {
+  applied: "ok",
+  pending: "warn",
+  rejected: "error",
+  offline: "disabled",
+};
+
+/** versionText is the wanted and the applied versions of an ingestor. */
+export function versionText(c: Convergence): string {
+  const want = `${String(c.want_cluster_version)}.${String(c.want_instance_version)}`;
+  const a = c.applied;
+  return a ? `${want} (applied ${String(a.cluster_version)}.${String(a.instance_version)})` : want;
+}
+
+export function States({ rows }: { rows: Convergence[] }): JSX.Element {
+  if (rows.length === 0) {
+    return <p class="hint">No ingestor runs.</p>;
+  }
+  return (
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ingestor</th>
+            <th>State</th>
+            <th title="cluster.instance versions">Version</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((c) => (
+            <tr key={c.instance}>
+              <td class="mono">{c.instance}</td>
+              <td>
+                <Pill state={pills[c.state] ?? "idle"}>{c.state}</Pill>
+                {c.error && <div class="hint bad">{c.error}</div>}
+              </td>
+              <td class="small">{versionText(c)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The cluster-wide settings that a page loaded, with their version. */
+export type ClusterBase = Pick<Desired, "version" | "settings">;
+
+/** staleText tells the user that someone else published first. */
+export const staleText =
+  "Someone published other cluster settings first. The page reloaded them: apply your change again.";
+
+/** The result of a publish. */
+export type Published =
+  | { kind: "ok"; version: number }
+  | { kind: "stale" }
+  | { kind: "preflight"; text: string; preflight: Preflight };
+
+/** publishSettings publishes cluster-wide settings; force skips the preflight. */
+export async function publishSettings(
+  base: ClusterBase,
+  settings: unknown,
+  force?: Preflight,
+): Promise<Published> {
+  const body = force
+    ? { version: base.version, settings, force: true, preflight: force.id }
+    : { version: base.version, settings };
+  try {
+    const d = await api<Desired>("/cluster/settings", { method: "PUT", body });
+    return { kind: "ok", version: d.version };
+  } catch (e) {
+    if (e instanceof APIError && e.status === 409) {
+      return { kind: "stale" };
+    }
+    if (e instanceof APIError && e.status === 422 && typeof e.data === "object" && e.data) {
+      return {
+        kind: "preflight",
+        text: e.message,
+        preflight: (e.data as { preflight: Preflight }).preflight,
+      };
+    }
+    throw e;
+  }
+}
+
+/** useClusterBase loads the cluster-wide settings on Main (null elsewhere). */
+export function useClusterBase(main: boolean): [ClusterBase | null, () => Promise<ClusterBase>] {
+  const [base, setBase] = useState<ClusterBase | null>(null);
+  const load = async (): Promise<ClusterBase> => {
+    const v = await api<DesiredView>("/cluster/settings");
+    const b = { version: v.cluster.version, settings: v.cluster.settings };
+    setBase(b);
+    return b;
+  };
+  useEffect(() => {
+    if (main) {
+      load().catch(() => undefined);
+    }
+  }, [main]);
+  return [base, load];
+}
+
+const preflightStates: Record<string, string> = {
+  ok: "can apply it",
+  rejected: "rejected it",
+  error: "could not check it",
+  waiting: "did not answer yet",
+  timed_out: "did not answer in time",
+};
+
+/** PreflightFailed shows a failed preflight and offers publish anyway. */
+export function PreflightFailed(props: {
+  text: string;
+  preflight: Preflight;
+  force: () => void;
+}): JSX.Element {
+  const [sure, setSure] = useState(false);
+  const p = props.preflight;
+  return (
+    <div class="banner error stack tight" role="alert">
+      <div>{props.text}</div>
+      <ul class="small">
+        {p.members.map((m) => (
+          <li key={m.instance_id}>
+            <span class="mono">{m.instance_id}</span> {preflightStates[m.state] ?? m.state}
+            {m.app_version && ` (version ${m.app_version})`}
+            {m.error && `: ${m.error}`}
+          </li>
+        ))}
+        {(p.offline ?? []).map((id) => (
+          <li key={id}>
+            <span class="mono">{id}</span> is offline: not checked
+          </li>
+        ))}
+      </ul>
+      {sure ? (
+        <span class="inline">
+          <span>
+            The ingestors that rejected it keep their settings and show rejected. The audit records
+            this.
+          </span>
+          <button class="danger" onClick={props.force}>
+            Publish anyway
+          </button>
+          <button
+            onClick={() => {
+              setSure(false);
+            }}
+          >
+            Cancel
+          </button>
+        </span>
+      ) : (
+        <span>
+          <button
+            onClick={() => {
+              setSure(true);
+            }}
+          >
+            Publish anyway…
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** PublishState shows what each ingestor did with a published version. */
+export function PublishState({ version }: { version: number }): JSX.Element | null {
+  const [v] = usePoll(() => api<DesiredView>("/cluster/settings"), [version], STATUS_POLL);
+  const rows = v?.ingestors ?? [];
+  const n = (s: string): number => rows.filter((c) => c.state === s).length;
+  const done = n("applied");
+  const rejected = n("rejected");
+  const text =
+    rows.length === 0
+      ? `Published version ${String(version)}. No ingestor runs.`
+      : `Published version ${String(version)}: applied on ${String(done)} of ${String(rows.length)} ingestors` +
+        (rejected > 0 ? `, rejected on ${String(rejected)}` : "") +
+        (n("pending") > 0 ? `, ${String(n("pending"))} pending` : "") +
+        (n("offline") > 0 ? `, ${String(n("offline"))} offline` : "") +
+        ".";
+  return (
+    <div class="card pad stack tight" role="status">
+      <div class={rejected > 0 ? "bad-text" : undefined}>{text}</div>
+      {rows.length > 0 && <States rows={rows} />}
+    </div>
+  );
+}
+
+/** A page's publish on Main: main is false outside Main. */
+export interface MainPublish {
+  main: boolean;
+  /** busy is true while the ingestors check the candidate. */
+  busy: boolean;
+  /** The state of the last publish, to show under the form. */
+  view: JSX.Element | null;
+  /** publish returns an error text, or null. */
+  publish: (value: unknown) => Promise<string | null>;
+}
+
+/** useMainPublish publishes one field of the cluster settings on Main. */
+export function useMainPublish(field: "processors" | "sampling"): MainPublish {
+  const main = onMain();
+  const [base, load] = useClusterBase(main);
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState<Published | null>(null);
+  const [value, setValue] = useState<unknown>(null);
+  const run = async (v: unknown, force?: Preflight): Promise<string | null> => {
+    if (!base) {
+      return "The cluster settings are not loaded yet.";
+    }
+    setBusy(true);
+    setValue(v);
+    try {
+      const res = await publishSettings(base, { ...base.settings, [field]: v }, force);
+      await load();
+      setLast(res);
+      return res.kind === "stale" ? staleText : null;
+    } finally {
+      setBusy(false);
+    }
+  };
+  let view: JSX.Element | null = null;
+  if (busy) {
+    view = <div class="hint">Checking the change on the running ingestors…</div>;
+  } else if (last?.kind === "ok") {
+    view = <PublishState version={last.version} />;
+  } else if (last?.kind === "preflight") {
+    const pf = last.preflight;
+    view = (
+      <PreflightFailed
+        text={last.text}
+        preflight={pf}
+        force={() => {
+          void run(value, pf);
+        }}
+      />
+    );
+  }
+  return { main, busy, view, publish: (v) => run(v) };
+}
+
+/** preflightFailedView shows a failed preflight; force asks to publish anyway. */
+export function preflightFailedView(
+  f: Extract<Published, { kind: "preflight" }>,
+  force: () => void,
+): JSX.Element {
+  return <PreflightFailed text={f.text} preflight={f.preflight} force={force} />;
+}

@@ -1,6 +1,8 @@
 package api
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -9,6 +11,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -78,6 +82,10 @@ func (s *Server) ApplyDesired(clusterWide, own config.DesiredSettings) error {
 type desiredBody struct {
 	Version  uint64                 `json:"version"`
 	Settings config.DesiredSettings `json:"settings"`
+	// Force publishes without the preflight (cluster-wide only), after
+	// the failed Preflight, for the audit.
+	Force     bool   `json:"force,omitempty"`
+	Preflight string `json:"preflight,omitempty"`
 }
 
 // desiredView is the desired settings of the cluster and the state of
@@ -194,6 +202,12 @@ func (s *Server) putSettings(r *http.Request) (cluster.Desired, error) {
 	if err := decode(r, &b); err != nil {
 		return cluster.Desired{}, err
 	}
+	return s.publishClusterBody(r, b)
+}
+
+// publishClusterBody checks and publishes a version of the cluster-wide
+// settings.
+func (s *Server) publishClusterBody(r *http.Request, b desiredBody) (cluster.Desired, error) {
 	if err := s.mayChange(r, b.Settings); err != nil {
 		return cluster.Desired{}, err
 	}
@@ -209,15 +223,31 @@ func (s *Server) putSettings(r *http.Request) (cluster.Desired, error) {
 	if err != nil {
 		return cluster.Desired{}, badRequest(err)
 	}
+	note, err := s.checkCandidate(r, b)
+	if err != nil {
+		return cluster.Desired{}, err
+	}
 	snap, err := s.snapshot(r)
 	if err != nil {
 		return cluster.Desired{}, err
 	}
-	var affected []string
 	for _, c := range cluster.Converge(snap, 0, nil) {
-		affected = append(affected, c.Instance)
+		note.Affected = append(note.Affected, c.Instance)
 	}
-	return s.writeSettings(r, "", b, affected)
+	return s.writeNoted(r, "", b, note)
+}
+
+// checkCandidate runs the preflight of cluster-wide settings, or notes a
+// publish anyway.
+func (s *Server) checkCandidate(r *http.Request, b desiredBody) (cluster.Note, error) {
+	if s.Preflight == nil {
+		return cluster.Note{}, nil
+	}
+	if b.Force {
+		return s.forcedNote(r, b.Preflight)
+	}
+	pf, err := s.preflight(r, b)
+	return cluster.Note{Preflight: pf.ID}, err
 }
 
 func (s *Server) putInstanceSettings(r *http.Request) (cluster.Desired, error) {
@@ -273,10 +303,44 @@ func checkOverrides(snap *cluster.Snapshot, id string, set config.DesiredSetting
 }
 
 func (s *Server) writeSettings(r *http.Request, id string, b desiredBody, affected []string) (cluster.Desired, error) {
-	out, err := s.Desired.Write(r.Context(), id, b.Version, b.Settings, cluster.Actor(r.Context()), affected,
-		time.Now())
+	return s.writeNoted(r, id, b, cluster.Note{Affected: affected})
+}
+
+func (s *Server) writeNoted(r *http.Request, id string, b desiredBody, note cluster.Note) (cluster.Desired, error) {
+	note.Actor = cluster.Actor(r.Context())
+	out, err := s.Desired.WriteNoted(r.Context(), id, b.Version, b.Settings, note, time.Now())
 	if errors.Is(err, cluster.ErrStale) {
 		return cluster.Desired{}, httpError{http.StatusConflict, err.Error()}
 	}
 	return out, err
+}
+
+// CheckDesired validates settings on the deployment config as
+// ApplyDesired does, without applying them: for the preflight of Main.
+// It returns a fingerprint of the deployment config.
+func (s *Server) CheckDesired(clusterWide, own config.DesiredSettings) (string, error) {
+	d := &s.desired
+	d.mu.Lock()
+	base := d.base
+	d.mu.Unlock()
+	if base == nil {
+		base = s.Config
+	}
+	fp := fingerprint(base)
+	cfg, err := config.ApplyDesired(base, clusterWide, own)
+	if err != nil {
+		return fp, err
+	}
+	_, err = transform.Compile(cfg.Processors)
+	return fp, err
+}
+
+// fingerprint identifies a config without its secrets.
+func fingerprint(cfg *config.Config) string {
+	b, err := yaml.Marshal(cfg.Redacted())
+	if err != nil {
+		return ""
+	}
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:8])
 }

@@ -74,6 +74,9 @@ type Server struct {
 	// Desired keeps the desired settings of the ingestors: Main writes
 	// them; nil in the other roles.
 	Desired *cluster.DesiredStore
+	// Preflight keeps the candidates that the ingestors check before Main
+	// publishes cluster-wide settings; nil turns the preflight off.
+	Preflight *cluster.PreflightStore
 	// desired is the deployment config of an ingestor and the desired
 	// settings that it applied.
 	desired desiredState
@@ -206,7 +209,8 @@ func (s *Server) statsRoutes(h route) {
 func (s *Server) processorRoutes(h route) {
 	h("GET /api/v1/processors", do("List the transform and filter steps", s.listProcessors).withQuery("instance"))
 	h("PUT /api/v1/processors", withBody[processorsBody](
-		do("Set the transform and filter steps", onIngestors(s, autosaved(s, s.updateProcessors)))))
+		do("Set the transform and filter steps (Main: publish them to the ingestors)",
+			orDesired(s, s.mainProcessors, autosaved(s, s.updateProcessors)))))
 	h("POST /api/v1/processors/preview", withBody[previewBody](
 		do("Test transform and filter steps on captured items", s.previewProcessors)))
 	h("GET /api/v1/pipeline/simulate/draft",
@@ -218,7 +222,8 @@ func (s *Server) processorRoutes(h route) {
 		do("Run tail-sampling policies on captured traces", s.simulateSampling)))
 	h("GET /api/v1/sampling", do("Get the sampling of the forwarded traces", s.getSampling).withQuery("instance"))
 	h("PUT /api/v1/sampling", withBody[samplingBody](
-		do("Set the sampling of the forwarded traces", onIngestors(s, autosaved(s, s.updateSampling)))))
+		do("Set the sampling of the forwarded traces (Main: publish it to the ingestors)",
+			orDesired(s, s.mainSampling, autosaved(s, s.updateSampling)))))
 }
 
 // extraRoutes adds the metrics and the reload endpoints, when set.
@@ -281,9 +286,13 @@ func badRequest(err error) error { return httpError{http.StatusBadRequest, err.E
 func writeErr(w http.ResponseWriter, err error) {
 	code := http.StatusInternalServerError
 	var he httpError
+	var pe preflightError
 	switch {
 	case errors.As(err, &he):
 		code = he.code
+	case errors.As(err, &pe):
+		writeJSON(w, http.StatusUnprocessableEntity, preflightAnswer{Error: pe.msg, Preflight: pe.pf})
+		return
 	case errors.Is(err, capture.ErrNotFound), errors.Is(err, forwarder.ErrNotFound):
 		code = http.StatusNotFound
 	}
@@ -442,8 +451,16 @@ type settingsBody struct {
 	ServiceAttributes []string `json:"service_attributes"`
 }
 
-func (s *Server) settings(*http.Request) (settingsBody, error) {
-	return settingsBody{ResponseMode: s.P.Forward.Mode(), ServiceAttributes: serviceAttrs()}, nil
+func (s *Server) settings(r *http.Request) (settingsBody, error) {
+	b := settingsBody{ResponseMode: s.P.Forward.Mode(), ServiceAttributes: serviceAttrs()}
+	// On Main, the answer mode is the one of an ingestor: Main forwards
+	// nothing.
+	if d, ok, err := fromIngestor[struct {
+		Mode string `json:"mode"`
+	}](s, r, partDestinations); ok && err == nil && d.Mode != "" {
+		b.ResponseMode = d.Mode
+	}
+	return b, nil
 }
 
 func (s *Server) updateSettings(r *http.Request) (settingsBody, error) {
@@ -453,7 +470,7 @@ func (s *Server) updateSettings(r *http.Request) (settingsBody, error) {
 	}
 	if b.ResponseMode != "" {
 		if s.Live != nil {
-			return settingsBody{}, errPipelineOnMain
+			return s.mainMode(r, b)
 		}
 		if err := s.P.Forward.SetMode(b.ResponseMode); err != nil {
 			return settingsBody{}, badRequest(err)

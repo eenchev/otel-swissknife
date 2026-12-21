@@ -90,18 +90,27 @@ func (s *Server) getSampling(r *http.Request) (samplingBody, error) {
 	return b, nil
 }
 
+// samplingOf is the sampling config of a body.
+func samplingOf(b samplingBody) (config.Sampling, error) {
+	cfg := config.Sampling{Head: b.Head}
+	if t := b.Tail; t != nil {
+		ps, err := sampling.PolicyMaps(t.PoliciesYAML)
+		if err != nil {
+			return config.Sampling{}, badRequest(err)
+		}
+		cfg.Tail = &config.TailSampling{DecisionWait: t.DecisionWait, NumTraces: t.NumTraces, Policies: ps}
+	}
+	return cfg, nil
+}
+
 func (s *Server) updateSampling(r *http.Request) (samplingBody, error) {
 	var b samplingBody
 	if err := decode(r, &b); err != nil {
 		return samplingBody{}, err
 	}
-	cfg := config.Sampling{Head: b.Head}
-	if t := b.Tail; t != nil {
-		ps, err := sampling.PolicyMaps(t.PoliciesYAML)
-		if err != nil {
-			return samplingBody{}, badRequest(err)
-		}
-		cfg.Tail = &config.TailSampling{DecisionWait: t.DecisionWait, NumTraces: t.NumTraces, Policies: ps}
+	cfg, err := samplingOf(b)
+	if err != nil {
+		return samplingBody{}, err
 	}
 	if err := s.P.SetSampling(cfg); err != nil {
 		return samplingBody{}, badRequest(err)

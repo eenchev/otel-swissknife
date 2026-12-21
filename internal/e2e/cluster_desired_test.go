@@ -207,3 +207,73 @@ func TestDesiredSettingsReadOnly(t *testing.T) {
 		t.Fatalf("standalone: %d", code)
 	}
 }
+
+// On Main, the Transforms, Sampling and answer-mode pages publish the
+// cluster-wide desired settings: the ingestors apply them.
+func TestMainPagesPublishSettings(t *testing.T) {
+	sh := newShared(t)
+	ds, err := cluster.NewDesiredStore(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ls, err := cluster.NewLiveStore(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ing := newDesiredIngestor(t, sh, ds)
+	editors := []string{}
+	ts := mainAPI(t, sh, func(s *api.Server) {
+		s.Desired, s.Live = ds, cluster.NewLiveView(ls, time.Millisecond, time.Minute)
+		s.Config.SharedStorage = &config.SharedStorage{SettingsEditors: editors}
+	})
+	procs := map[string]any{"processors": []map[string]any{
+		{"name": "p", "type": "transform", "signal": "traces", "statements": []string{`set(attributes["x"], "1")`}},
+	}}
+	if code, out := putJSON(t, ts.URL+"/api/v1/processors", procs); code != http.StatusForbidden {
+		t.Fatalf("not an editor: %d %s", code, out)
+	}
+	ts = mainAPI(t, sh, func(s *api.Server) {
+		s.Desired, s.Live = ds, cluster.NewLiveView(ls, time.Millisecond, time.Minute)
+		s.Config.SharedStorage = &config.SharedStorage{SettingsEditors: []string{"anonymous"}}
+	})
+	bad := map[string]any{"processors": []map[string]any{
+		{"name": "p", "type": "transform", "signal": "traces", "statements": []string{"set(("}},
+	}}
+	if code, _ := putJSON(t, ts.URL+"/api/v1/processors", bad); code != http.StatusBadRequest {
+		t.Fatalf("bad processor: %d", code)
+	}
+	if code, out := putJSON(t, ts.URL+"/api/v1/processors", procs); code != http.StatusOK ||
+		!strings.Contains(string(out), `"name":"p"`) {
+		t.Fatalf("processors on Main: %d %s", code, out)
+	}
+	smp := map[string]any{"head": map[string]any{"sampling_percentage": 50}}
+	if code, out := putJSON(t, ts.URL+"/api/v1/sampling", smp); code != http.StatusOK {
+		t.Fatalf("sampling on Main: %d %s", code, out)
+	}
+	if code, out := putJSON(t, ts.URL+"/api/v1/settings", map[string]any{"response_mode": "async"}); code != http.StatusOK {
+		t.Fatalf("answer mode on Main: %d %s", code, out)
+	}
+	// Three versions, each keeps the fields of the one before.
+	cur, _, err := ds.Read(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cur.Version != 3 || cur.Settings.Processors == nil || len(*cur.Settings.Processors) != 1 ||
+		cur.Settings.Sampling == nil || cur.Settings.ResponseMode == nil || *cur.Settings.ResponseMode != "async" {
+		t.Fatalf("desired %+v", cur)
+	}
+	ing.step(t)
+	if got := ing.n.p.Forward.Mode(); got != "async" {
+		t.Errorf("the ingestor answer mode is %q", got)
+	}
+	if got := ing.n.p.Processors().Config(); len(got) != 1 || got[0].Name != "p" {
+		t.Errorf("the ingestor processors %+v", got)
+	}
+	if ing.n.p.Sampler() == nil {
+		t.Error("the ingestor has no sampling")
+	}
+	changes, err := ds.Changes(t.Context(), 10, time.Now())
+	if err != nil || len(changes) != 3 || changes[0].Actor != "anonymous" {
+		t.Fatalf("audit %+v %v", changes, err)
+	}
+}

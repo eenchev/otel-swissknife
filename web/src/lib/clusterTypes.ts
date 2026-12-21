@@ -18,3 +18,23 @@ export type DesiredView = Schemas["api.desiredView"];
 export type Desired = Schemas["cluster.Desired"];
 export type Convergence = Schemas["cluster.Convergence"];
 export type SettingsChange = Schemas["cluster.Change"];
+
+/** The state of one instance in a preflight (docs/cluster.md#preflight). */
+export interface PreflightMember {
+  instance_id: string;
+  boot_id: string;
+  state: "ok" | "rejected" | "error" | "waiting" | "timed_out";
+  error?: string;
+  app_version?: string;
+  fingerprint?: string;
+}
+
+/** A preflight of cluster-wide settings that blocked a publish. */
+export interface Preflight {
+  id: string;
+  hash: string;
+  passed: boolean;
+  done: boolean;
+  members: PreflightMember[];
+  offline?: string[];
+}

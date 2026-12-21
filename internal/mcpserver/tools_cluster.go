@@ -76,10 +76,11 @@ var clusterWriteTools = []tool{
 	{
 		name: "set_cluster_settings", title: "Publish cluster settings", write: true, method: http.MethodPut,
 		path: "/cluster/settings",
-		desc: "Main only: publish the next version of the cluster-wide settings. Give the version that you read " +
-			"(409: read again). settings: response_mode, processors, sampling, self_metrics; an absent field keeps " +
-			"the ingestor config. The caller must be in shared_storage.settings_editors.",
-		params: []param{bodyParam("version (the current version) and settings.")},
+		desc: "Main only: publish the next cluster-wide settings version (give the version you read; 409: read " +
+			"again): response_mode, processors, sampling, self_metrics. Needs shared_storage.settings_editors. The " +
+			"running ingestors check it first; 422 names the ones that failed, nothing is published. Publish " +
+			"anyway: force true, preflight <id>.",
+		params: []param{bodyParam("version (the current version), settings, and for a publish anyway force and preflight.")},
 	},
 	{
 		name: "set_ingestor_settings", title: "Publish ingestor overrides", write: true, destructive: true,

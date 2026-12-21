@@ -5,57 +5,15 @@ import { useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
 import { Select } from "../components/select";
-import { ErrorBanner, Loading, Pill } from "../components/ui";
+import { ErrorBanner, Loading } from "../components/ui";
 import { api, message } from "../lib/api";
-import type { Convergence, Desired, DesiredView, SettingsChange } from "../lib/clusterTypes";
+import type { Desired, DesiredView, Preflight, SettingsChange } from "../lib/clusterTypes";
 import { fmtTime } from "../lib/format";
 import { inputValue, usePoll } from "../lib/hooks";
+import { preflightFailedView, type Published, publishSettings, States } from "./clusterPublish";
 import { STATUS_POLL } from "./clusterShared";
 
-const pills: Record<string, string> = {
-  applied: "ok",
-  pending: "warn",
-  rejected: "error",
-  offline: "disabled",
-};
-
-/** versionText is the wanted and the applied versions of an ingestor. */
-export function versionText(c: Convergence): string {
-  const want = `${String(c.want_cluster_version)}.${String(c.want_instance_version)}`;
-  const a = c.applied;
-  return a ? `${want} (applied ${String(a.cluster_version)}.${String(a.instance_version)})` : want;
-}
-
-function States({ rows }: { rows: Convergence[] }): JSX.Element {
-  if (rows.length === 0) {
-    return <p class="hint">No ingestor runs.</p>;
-  }
-  return (
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Ingestor</th>
-            <th>State</th>
-            <th title="cluster.instance versions">Version</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((c) => (
-            <tr key={c.instance}>
-              <td class="mono">{c.instance}</td>
-              <td>
-                <Pill state={pills[c.state] ?? "idle"}>{c.state}</Pill>
-                {c.error && <div class="hint bad">{c.error}</div>}
-              </td>
-              <td class="small">{versionText(c)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+export { versionText } from "./clusterPublish";
 
 // Editor shows one settings document as JSON and publishes a new version.
 function Editor(props: {
@@ -66,12 +24,28 @@ function Editor(props: {
 }): JSX.Element {
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [failed, setFailed] = useState<Extract<Published, { kind: "preflight" }> | null>(null);
+  const [force, setForce] = useState<Preflight | null>(null);
   const shown = text ?? JSON.stringify(props.doc.settings, null, 2);
   const publish = async (): Promise<void> => {
     try {
       setErr(null);
       const settings: unknown = JSON.parse(shown);
-      await api(props.path, { method: "PUT", body: { version: props.doc.version, settings } });
+      if (props.path !== "/cluster/settings") {
+        await api(props.path, { method: "PUT", body: { version: props.doc.version, settings } });
+      } else {
+        const res = await publishSettings(props.doc, settings, force ?? undefined);
+        setForce(null);
+        if (res.kind === "preflight") {
+          setFailed(res);
+          return;
+        }
+        if (res.kind === "stale") {
+          setErr("Someone published first: reload the page and apply your change again.");
+          return;
+        }
+      }
+      setFailed(null);
       setText(null);
       props.onDone();
     } catch (e) {
@@ -95,6 +69,15 @@ function Editor(props: {
         }}
       />
       <ErrorBanner text={err} />
+      {failed &&
+        preflightFailedView(failed, () => {
+          setForce(failed.preflight);
+        })}
+      {force && (
+        <button class="danger" onClick={() => void publish()}>
+          Publish version {props.doc.version + 1} anyway
+        </button>
+      )}
       {props.canEdit && (
         <div class="inline">
           <button class="primary" disabled={text === null} onClick={() => void publish()}>

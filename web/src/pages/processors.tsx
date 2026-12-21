@@ -15,6 +15,7 @@ import type { Processor, ProcessorList, StepStatus, StepType } from "../lib/proc
 import { EXAMPLES, clean, move, newStep, toConfig } from "../lib/processors";
 import { SIGNALS, SIGNAL_TITLES, type Signal } from "../lib/types";
 import { openSimulation } from "../lib/simDraft";
+import { useMainPublish } from "./clusterPublish";
 import { Select } from "../components/select";
 
 interface StepProps {
@@ -206,6 +207,16 @@ function Toolbar(props: {
   );
 }
 
+function NoSteps(): JSX.Element {
+  return (
+    <div class="empty">
+      No steps: the proxy forwards everything unchanged. Add a filter to drop data (for example
+      health checks) or a transform to change it (for example to remove an attribute). Then test the
+      draft on captured items with Simulate this change before you apply it.
+    </div>
+  );
+}
+
 export function Processors({ live }: { live: boolean }): JSX.Element {
   const [list, err, reload] = usePoll(
     () => api<ProcessorList>(ofIngestor("/processors")),
@@ -215,6 +226,7 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
   );
   const [draft, setDraft] = useState<Processor[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const pub = useMainPublish("processors");
   const server = list?.processors.map(toConfig) ?? [];
   const dirty = draft !== null && JSON.stringify(clean(draft)) !== JSON.stringify(clean(server));
   useEffect(() => {
@@ -227,6 +239,10 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
   }
   const apply = async (): Promise<void> => {
     try {
+      if (pub.main) {
+        setMsg(await pub.publish(clean(draft)));
+        return;
+      }
       const res = await api<ProcessorList>("/processors", {
         method: "PUT",
         body: { processors: clean(draft) },
@@ -258,13 +274,8 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
         }}
       />
       <ErrorBanner text={msg} />
-      {draft.length === 0 && (
-        <div class="empty">
-          No steps: the proxy forwards everything unchanged. Add a filter to drop data (for example
-          health checks) or a transform to change it (for example to remove an attribute). Then test
-          the draft on captured items with Simulate this change before you apply it.
-        </div>
-      )}
+      {pub.view}
+      {draft.length === 0 && <NoSteps />}
       {draft.map((p, i) => (
         <StepCard
           key={i}

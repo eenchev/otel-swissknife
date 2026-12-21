@@ -1,0 +1,262 @@
+package e2e
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/cluster"
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/registry"
+)
+
+// fakeIngestor publishes a status, answers the preflights with its check
+// and applies the settings with the same check: like an ingestor whose
+// code does not know the async answer mode (an older version).
+type fakeIngestor struct {
+	id  string
+	pub *registry.Publisher
+	val *cluster.Validator
+	app *cluster.Applier
+
+	mu     sync.Mutex
+	refuse string // an answer mode that this ingestor refuses
+}
+
+func (f *fakeIngestor) check(c, _ config.DesiredSettings) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if c.ResponseMode != nil && *c.ResponseMode == f.refuse {
+		return "fp-" + f.refuse, errors.New("this version has no answer mode " + f.refuse)
+	}
+	return "fp", nil
+}
+
+func (f *fakeIngestor) setRefuse(m string) {
+	f.mu.Lock()
+	f.refuse = m
+	f.mu.Unlock()
+}
+
+func newFakeIngestor(t *testing.T, sh *shared, ds *cluster.DesiredStore, pf *cluster.PreflightStore,
+	id, refuse string,
+) *fakeIngestor {
+	t.Helper()
+	f := &fakeIngestor{id: id, refuse: refuse}
+	f.val = &cluster.Validator{Store: pf, Desired: ds, Instance: id, Boot: "b1", AppVersion: "1.0", Check: f.check}
+	f.app = &cluster.Applier{Store: ds, Instance: id, Apply: func(c, o config.DesiredSettings) error {
+		_, err := f.check(c, o)
+		return err
+	}}
+	pub, err := registry.NewPublisher(sh.st, f.status(), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pub.Close(context.Background()) })
+	f.pub = pub
+	return f
+}
+
+func (f *fakeIngestor) status() registry.Status {
+	st := f.app.State()
+	b, err := json.Marshal(cluster.Details{Ingestor: &cluster.IngestorDetails{Desired: &st}})
+	if err != nil {
+		panic(err)
+	}
+	return registry.Status{
+		Tenant: "default", Instance: f.id, Role: "ingestor", Boot: "b1", Started: time.Now().Add(-time.Hour),
+		Live: true, Ready: true, State: registry.StateReady, Details: b,
+	}
+}
+
+// run answers the preflights until the test ends.
+func (f *fakeIngestor) run(t *testing.T) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { f.val.Run(ctx, 20*time.Millisecond); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+}
+
+// applyNow applies the published settings and publishes the status.
+func (f *fakeIngestor) applyNow(t *testing.T) {
+	t.Helper()
+	if err := f.app.Step(t.Context(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	f.pub.Update(f.status())
+}
+
+type preflightAnswer struct {
+	Error     string            `json:"error"`
+	Preflight cluster.Preflight `json:"preflight"`
+}
+
+func preflightMain(t *testing.T, sh *shared, timeout time.Duration) (string, *cluster.DesiredStore, *cluster.PreflightStore) {
+	t.Helper()
+	ds, err := cluster.NewDesiredStore(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pf, err := cluster.NewPreflightStore(sh.st, "default", "ingestor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := mainAPI(t, sh, func(s *api.Server) {
+		s.Desired, s.Preflight = ds, pf
+		s.Config.SharedStorage = &config.SharedStorage{
+			SettingsEditors: []string{"anonymous"}, PreflightTimeout: config.Duration(timeout),
+		}
+	})
+	return ts.URL + "/api/v1/cluster/settings", ds, pf
+}
+
+func waitMembers(t *testing.T, url string, n int) {
+	t.Helper()
+	eventually(t, "the ingestors in the registry", func() bool {
+		var a settingsAnswer
+		return getStatus(t, url, &a) == http.StatusOK && len(a.Ingestors) == n
+	})
+}
+
+// One ingestor rejects the candidate: Main publishes nothing and names
+// it; publish anyway is audited and the convergence stays truthful.
+func TestPreflightRejectAndPublishAnyway(t *testing.T) {
+	sh := newShared(t)
+	url, ds, pf := preflightMain(t, sh, 5*time.Second)
+	a := newFakeIngestor(t, sh, ds, pf, "ing-a", "")
+	b := newFakeIngestor(t, sh, ds, pf, "ing-b", "async")
+	a.run(t)
+	b.run(t)
+	waitMembers(t, url, 2)
+
+	body := map[string]any{"version": 0, "settings": map[string]any{"response_mode": "async"}}
+	code, out := putJSON(t, url, body)
+	var ans preflightAnswer
+	if err := json.Unmarshal(out, &ans); err != nil {
+		t.Fatal(err)
+	}
+	if code != http.StatusUnprocessableEntity || ans.Preflight.Passed || len(ans.Preflight.Members) != 2 {
+		t.Fatalf("one rejects: %d %s", code, out)
+	}
+	for _, m := range ans.Preflight.Members {
+		want := map[string]string{"ing-a": cluster.PreflightOK, "ing-b": cluster.PreflightRejected}[m.Instance]
+		if m.State != want || m.AppVersion != "1.0" || m.Fingerprint == "" {
+			t.Errorf("member %+v", m)
+		}
+	}
+	if cur, _, _ := ds.Read(t.Context(), ""); cur.Version != 0 {
+		t.Fatalf("published after a failed preflight: %+v", cur)
+	}
+
+	// Publish anyway: audited with the failing ingestor.
+	body["force"], body["preflight"] = true, ans.Preflight.ID
+	if code, out := putJSON(t, url, body); code != http.StatusOK {
+		t.Fatalf("publish anyway: %d %s", code, out)
+	}
+	ch, err := ds.Changes(t.Context(), 10, time.Now())
+	if err != nil || len(ch) != 1 || !ch[0].Forced || ch[0].Preflight != ans.Preflight.ID ||
+		len(ch[0].Failing) != 1 || !strings.HasPrefix(ch[0].Failing[0], "ing-b") {
+		t.Fatalf("audit %+v %v", ch, err)
+	}
+	a.applyNow(t)
+	b.applyNow(t)
+	c := waitStateOf(t, url, "ing-b", cluster.ConvRejected)
+	if !strings.Contains(c.Error, "no answer mode async") {
+		t.Errorf("ing-b %+v", c)
+	}
+	waitStateOf(t, url, "ing-a", cluster.ConvApplied)
+}
+
+// waitStateOf waits until Main shows the state of one ingestor.
+func waitStateOf(t *testing.T, url, id, state string) cluster.Convergence {
+	t.Helper()
+	var got cluster.Convergence
+	eventually(t, id+" "+state, func() bool {
+		var a settingsAnswer
+		if getStatus(t, url, &a) != http.StatusOK {
+			return false
+		}
+		for _, c := range a.Ingestors {
+			if c.Instance == id && c.State == state {
+				got = c
+				return true
+			}
+		}
+		return false
+	})
+	return got
+}
+
+// An ingestor that does not answer times out: nothing is published.
+func TestPreflightTimeout(t *testing.T) {
+	sh := newShared(t)
+	url, ds, pf := preflightMain(t, sh, 300*time.Millisecond)
+	a := newFakeIngestor(t, sh, ds, pf, "ing-a", "")
+	newFakeIngestor(t, sh, ds, pf, "ing-slow", "") // registered, never answers
+	a.run(t)
+	waitMembers(t, url, 2)
+	code, out := putJSON(t, url, map[string]any{"version": 0, "settings": map[string]any{"response_mode": "async"}})
+	var ans preflightAnswer
+	_ = json.Unmarshal(out, &ans)
+	if code != http.StatusUnprocessableEntity || !strings.Contains(ans.Error, "ing-slow (timed_out)") {
+		t.Fatalf("timeout: %d %s", code, out)
+	}
+	if code, out := putJSON(t, url, map[string]any{"version": 0, "settings": map[string]any{}}); code !=
+		http.StatusUnprocessableEntity {
+		t.Fatalf("still a member that does not answer: %d %s", code, out)
+	}
+}
+
+// The ingestors say ok; one changes its local config before it applies:
+// it rejects the version when it applies it, and Main shows that.
+func TestPreflightLocalChangeBeforeApply(t *testing.T) {
+	sh := newShared(t)
+	url, ds, pf := preflightMain(t, sh, 5*time.Second)
+	a := newFakeIngestor(t, sh, ds, pf, "ing-a", "")
+	a.run(t)
+	waitMembers(t, url, 1)
+	if code, out := putJSON(t, url, map[string]any{"version": 0, "settings": map[string]any{"response_mode": "async"}}); code != http.StatusOK {
+		t.Fatalf("publish: %d %s", code, out)
+	}
+	ch, _ := ds.Changes(t.Context(), 1, time.Now())
+	if len(ch) != 1 || ch[0].Preflight == "" || ch[0].Forced {
+		t.Fatalf("audit %+v", ch)
+	}
+	a.setRefuse("async") // the local config changed after the preflight
+	a.applyNow(t)
+	waitStateOf(t, url, "ing-a", cluster.ConvRejected)
+}
+
+// Shared storage fails while Main reads the answers: an error, never a
+// pass, and nothing is published.
+func TestPreflightStorageDown(t *testing.T) {
+	sh := newShared(t)
+	url, ds, pf := preflightMain(t, sh, 2*time.Second)
+	a := newFakeIngestor(t, sh, ds, pf, "ing-a", "")
+	waitMembers(t, url, 1)
+	sh.st.SetFail(func(op, key string) error {
+		if op == "list" && strings.Contains(key, "/preflight/") {
+			return errors.New("storage down")
+		}
+		return nil
+	})
+	code, out := putJSON(t, url, map[string]any{"version": 0, "settings": map[string]any{"response_mode": "async"}})
+	if code != http.StatusInternalServerError {
+		t.Fatalf("storage down: %d %s", code, out)
+	}
+	sh.st.SetFail(nil)
+	if cur, _, _ := ds.Read(t.Context(), ""); cur.Version != 0 {
+		t.Fatalf("published while the storage was down: %+v", cur)
+	}
+	a.run(t) // the storage is back: the preflight passes
+	if code, out := putJSON(t, url, map[string]any{"version": 0, "settings": map[string]any{"response_mode": "async"}}); code != http.StatusOK {
+		t.Fatalf("after the storage is back: %d %s", code, out)
+	}
+}

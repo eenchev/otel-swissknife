@@ -26,6 +26,9 @@ shared_storage:
   # receivers and destinations and inject faults. Empty: read-only.
   settings_editors: ["basic:admin"]
   traffic_editors: []
+  # How long Main waits for the running ingestors to check cluster-wide
+  # settings before it publishes them (docs/cluster.md#preflight).
+  preflight_timeout: 10s
 
 # Main owns the captures: it writes them to the shared catalog, and each
 # analyzer applies them (docs/cluster.md). The captures that you make in

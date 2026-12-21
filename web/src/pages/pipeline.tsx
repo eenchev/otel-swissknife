@@ -130,8 +130,9 @@ function IngestorPick(props: {
           "No ingestor is running."
         ) : (
           <>
-            Read-only: change processors, sampling and destination tuning in{" "}
-            <a href="#/cluster?tab=settings">Cluster settings</a>, the rest in the ingestor config.
+            Changes of the transforms, the sampling and the answer mode go to all ingestors (
+            <a href="#/cluster?tab=settings">Cluster settings</a>). The rest comes from the ingestor
+            config.
           </>
         )}
       </span>
@@ -184,9 +185,10 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
           );
         })}
       </nav>
-      {main && stage !== "destinations" ? (
-        // A disabled fieldset turns off every control of the stage. The
-        // destinations keep Test and Batches: they run on the ingestor.
+      {main && stage === "receivers" ? (
+        // A disabled fieldset turns off every control of the stage. On
+        // Main, the transforms, the sampling and the answer mode publish
+        // the cluster settings; the destinations keep Test and Batches.
         <fieldset
           key={ing}
           class="plain"

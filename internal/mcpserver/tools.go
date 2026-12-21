@@ -629,7 +629,7 @@ var writeTools = []tool{
 		name: "set_processors", title: "Set transforms and filters", write: true, destructive: true,
 		method: http.MethodPut, path: "/processors",
 		desc: "Replace the OTTL transform and filter steps of the pipeline. Check them first with lint_ottl " +
-			"and preview_processors.",
+			"and preview_processors. On Main, this publishes them to all ingestors as cluster settings.",
 		params: []param{bodyParam("The steps: {\"processors\": [...]}.")},
 	},
 	{
@@ -637,7 +637,8 @@ var writeTools = []tool{
 		method: http.MethodPut, path: "/sampling",
 		desc: "Replace the sampling of the forwarded traces. head: {sampling_percentage, hash_salt}; tail: " +
 			"{decision_wait, num_traces, policies_yaml} with Collector tail_sampling policies. Omit a stage to turn " +
-			"it off. Test tail policies first with simulate_tail_sampling.",
+			"it off. Test tail policies first with simulate_tail_sampling. On Main, this publishes it to all " +
+			"ingestors as cluster settings.",
 		params: []param{bodyParam("The sampling, for example {\"head\": {\"sampling_percentage\": 25}}.")},
 	},
 	{

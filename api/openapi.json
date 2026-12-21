@@ -289,6 +289,12 @@
           },
           "settings": {
             "$ref": "#/components/schemas/config.DesiredSettings"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "preflight": {
+            "type": "string"
           }
         },
         "required": [
@@ -3605,6 +3611,21 @@
             }
           },
           "affected": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "preflight": {
+            "type": "string"
+          },
+          "forced": {
+            "type": "boolean"
+          },
+          "failing": {
             "type": [
               "null",
               "array"
@@ -13103,7 +13124,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Set the transform and filter steps"
+        "summary": "Set the transform and filter steps (Main: publish them to the ingestors)"
       }
     },
     "/api/v1/processors/preview": {
@@ -13847,7 +13868,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Set the sampling of the forwarded traces"
+        "summary": "Set the sampling of the forwarded traces (Main: publish it to the ingestors)"
       }
     },
     "/api/v1/sampling/simulate": {
@@ -14102,6 +14123,15 @@
     "/api/v1/settings": {
       "get": {
         "operationId": "getSettings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

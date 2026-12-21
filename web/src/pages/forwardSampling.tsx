@@ -15,6 +15,7 @@ import { fmtNum } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type { ForwardSampling as FS } from "../lib/samplingTypes";
 import { openSimulation } from "../lib/simDraft";
+import { useMainPublish } from "./clusterPublish";
 
 export const EXAMPLE = `policies:
   - name: errors
@@ -146,19 +147,25 @@ function useSampling() {
       },
     );
   }, []);
+  const pub = useMainPublish("sampling");
   const apply = async (): Promise<void> => {
     try {
+      if (pub.main) {
+        const err = await pub.publish(toBody(draft, policies));
+        setMsg(err ? { error: true, text: err } : null);
+        return;
+      }
       show(await api<FS>("/sampling", { method: "PUT", body: toBody(draft, policies) }));
       setMsg({ error: false, text: "Applied to the forwarded traces." });
     } catch (e) {
       setMsg({ error: true, text: message(e) });
     }
   };
-  return { cur, draft, setDraft, policies, setPolicies, msg, apply };
+  return { cur, draft, setDraft, policies, setPolicies, msg, apply, view: pub.view };
 }
 
 export function ForwardSampling(): JSX.Element {
-  const { cur, draft, setDraft, policies, setPolicies, msg, apply } = useSampling();
+  const { cur, draft, setDraft, policies, setPolicies, msg, apply, view } = useSampling();
   const on = Boolean(cur?.head ?? cur?.tail);
   return (
     <div class="card">
@@ -215,6 +222,7 @@ export function ForwardSampling(): JSX.Element {
       </label>
       {cur && <StatsLine s={cur} />}
       {msg && <div class={`banner mt-3 ${msg.error ? "error" : ""}`}>{msg.text}</div>}
+      {view}
     </div>
   );
 }
