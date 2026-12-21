@@ -1,0 +1,85 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/transform"
+)
+
+// On Main, a change of the processors or the sampling in their own pages
+// publishes a new version of the cluster-wide desired settings, as
+// PUT /api/v1/cluster/settings does: the same editors, checks and audit
+// (docs/cluster.md#settings-from-main).
+
+// orDesired runs onMain on Main and local elsewhere.
+func orDesired[A any](s *Server, onMain, local func(*http.Request) (A, error)) func(*http.Request) (A, error) {
+	return func(r *http.Request) (A, error) {
+		if s.Live != nil {
+			return onMain(r)
+		}
+		return local(r)
+	}
+}
+
+// publishCluster reads the cluster-wide desired settings, changes them
+// with set and publishes the next version.
+func (s *Server) publishCluster(r *http.Request, set func(*config.DesiredSettings)) error {
+	if s.Desired == nil {
+		return errNoSettings
+	}
+	cur, _, err := s.Desired.Read(r.Context(), "")
+	if err != nil {
+		return err
+	}
+	b := desiredBody{Version: cur.Version, Settings: cur.Settings}
+	set(&b.Settings)
+	_, err = s.publishClusterBody(r, b)
+	return err
+}
+
+func (s *Server) mainProcessors(r *http.Request) (processorsAnswer, error) {
+	var body processorsBody
+	if err := decode(r, &body); err != nil {
+		return processorsAnswer{}, err
+	}
+	ps := body.Processors
+	if ps == nil {
+		ps = []config.Processor{}
+	}
+	ch, err := transform.Compile(ps)
+	if err != nil {
+		return processorsAnswer{}, badRequest(err)
+	}
+	if err := s.publishCluster(r, func(d *config.DesiredSettings) { d.Processors = &ps }); err != nil {
+		return processorsAnswer{}, err
+	}
+	return processorsAnswer{Processors: ch.Status(), Contexts: transform.Contexts}, nil
+}
+
+func (s *Server) mainSampling(r *http.Request) (samplingBody, error) {
+	var b samplingBody
+	if err := decode(r, &b); err != nil {
+		return samplingBody{}, err
+	}
+	cfg, err := samplingOf(b)
+	if err != nil {
+		return samplingBody{}, err
+	}
+	if err := s.publishCluster(r, func(d *config.DesiredSettings) { d.Sampling = &cfg }); err != nil {
+		return samplingBody{}, err
+	}
+	b.Stats = nil
+	return b, nil
+}
+
+// mainMode publishes the answer mode of the ingestors.
+func (s *Server) mainMode(r *http.Request, b settingsBody) (settingsBody, error) {
+	mode := b.ResponseMode
+	if err := s.publishCluster(r, func(d *config.DesiredSettings) { d.ResponseMode = &mode }); err != nil {
+		return settingsBody{}, err
+	}
+	out, err := s.settings(r)
+	out.ResponseMode = mode
+	return out, err
+}

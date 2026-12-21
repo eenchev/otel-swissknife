@@ -194,6 +194,12 @@ func (s *Server) putSettings(r *http.Request) (cluster.Desired, error) {
 	if err := decode(r, &b); err != nil {
 		return cluster.Desired{}, err
 	}
+	return s.publishClusterBody(r, b)
+}
+
+// publishClusterBody checks and publishes a version of the cluster-wide
+// settings.
+func (s *Server) publishClusterBody(r *http.Request, b desiredBody) (cluster.Desired, error) {
 	if err := s.mayChange(r, b.Settings); err != nil {
 		return cluster.Desired{}, err
 	}

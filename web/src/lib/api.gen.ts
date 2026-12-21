@@ -1168,7 +1168,7 @@ export interface paths {
         };
         /** List the transform and filter steps */
         get: operations["getProcessors"];
-        /** Set the transform and filter steps */
+        /** Set the transform and filter steps (Main: publish them to the ingestors) */
         put: operations["putProcessors"];
         post?: never;
         delete?: never;
@@ -1358,7 +1358,7 @@ export interface paths {
         };
         /** Get the sampling of the forwarded traces */
         get: operations["getSampling"];
-        /** Set the sampling of the forwarded traces */
+        /** Set the sampling of the forwarded traces (Main: publish it to the ingestors) */
         put: operations["putSampling"];
         post?: never;
         delete?: never;
@@ -7848,7 +7848,9 @@ export interface operations {
     };
     getSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

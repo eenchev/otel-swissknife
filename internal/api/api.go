@@ -206,7 +206,8 @@ func (s *Server) statsRoutes(h route) {
 func (s *Server) processorRoutes(h route) {
 	h("GET /api/v1/processors", do("List the transform and filter steps", s.listProcessors).withQuery("instance"))
 	h("PUT /api/v1/processors", withBody[processorsBody](
-		do("Set the transform and filter steps", onIngestors(s, autosaved(s, s.updateProcessors)))))
+		do("Set the transform and filter steps (Main: publish them to the ingestors)",
+			orDesired(s, s.mainProcessors, autosaved(s, s.updateProcessors)))))
 	h("POST /api/v1/processors/preview", withBody[previewBody](
 		do("Test transform and filter steps on captured items", s.previewProcessors)))
 	h("GET /api/v1/pipeline/simulate/draft",
@@ -218,7 +219,8 @@ func (s *Server) processorRoutes(h route) {
 		do("Run tail-sampling policies on captured traces", s.simulateSampling)))
 	h("GET /api/v1/sampling", do("Get the sampling of the forwarded traces", s.getSampling).withQuery("instance"))
 	h("PUT /api/v1/sampling", withBody[samplingBody](
-		do("Set the sampling of the forwarded traces", onIngestors(s, autosaved(s, s.updateSampling)))))
+		do("Set the sampling of the forwarded traces (Main: publish it to the ingestors)",
+			orDesired(s, s.mainSampling, autosaved(s, s.updateSampling)))))
 }
 
 // extraRoutes adds the metrics and the reload endpoints, when set.
@@ -442,8 +444,16 @@ type settingsBody struct {
 	ServiceAttributes []string `json:"service_attributes"`
 }
 
-func (s *Server) settings(*http.Request) (settingsBody, error) {
-	return settingsBody{ResponseMode: s.P.Forward.Mode(), ServiceAttributes: serviceAttrs()}, nil
+func (s *Server) settings(r *http.Request) (settingsBody, error) {
+	b := settingsBody{ResponseMode: s.P.Forward.Mode(), ServiceAttributes: serviceAttrs()}
+	// On Main, the answer mode is the one of an ingestor: Main forwards
+	// nothing.
+	if d, ok, err := fromIngestor[struct {
+		Mode string `json:"mode"`
+	}](s, r, partDestinations); ok && err == nil && d.Mode != "" {
+		b.ResponseMode = d.Mode
+	}
+	return b, nil
 }
 
 func (s *Server) updateSettings(r *http.Request) (settingsBody, error) {
@@ -453,7 +463,7 @@ func (s *Server) updateSettings(r *http.Request) (settingsBody, error) {
 	}
 	if b.ResponseMode != "" {
 		if s.Live != nil {
-			return settingsBody{}, errPipelineOnMain
+			return s.mainMode(r, b)
 		}
 		if err := s.P.Forward.SetMode(b.ResponseMode); err != nil {
 			return settingsBody{}, badRequest(err)

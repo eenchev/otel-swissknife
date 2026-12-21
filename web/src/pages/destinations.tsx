@@ -95,9 +95,7 @@ function DestCard(props: {
       <div class="head">
         <h2 class="lead">Destinations</h2>
         <span class="head-tools">
-          <fieldset class="plain" disabled={onMain()}>
-            <ResponseMode mode={props.mode} onChange={props.onMode} />
-          </fieldset>
+          <ResponseMode mode={props.mode} onChange={props.onMode} />
         </span>
         {!onMain() && <HeadAction icon="add" label="Add black hole" onClick={props.onAdd} />}
       </div>
