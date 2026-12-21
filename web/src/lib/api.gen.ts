@@ -2773,7 +2773,7 @@ export interface components {
             protocol: string;
             signals: null | string[];
             primary: boolean;
-            tls: components["schemas"]["config.TLS"];
+            tls: components["schemas"]["confval.TLS"];
             headers: null | {
                 [key: string]: string;
             };
@@ -2790,7 +2790,7 @@ export interface components {
                 topics: components["schemas"]["config.KafkaTopics"];
                 encoding: string;
                 client_id?: string;
-                tls?: components["schemas"]["config.TLS"] | null;
+                tls?: components["schemas"]["confval.TLS"] | null;
                 sasl?: components["schemas"]["config.KafkaSASL"] | null;
             };
         };
@@ -2831,7 +2831,7 @@ export interface components {
             topics: components["schemas"]["config.KafkaTopics"];
             encoding: string;
             client_id?: string;
-            tls?: components["schemas"]["config.TLS"] | null;
+            tls?: components["schemas"]["confval.TLS"] | null;
             sasl?: components["schemas"]["config.KafkaSASL"] | null;
             group_id: string;
             initial_offset: string;
@@ -2863,7 +2863,7 @@ export interface components {
             listen: string;
             max_request_mib: number;
             max_streams?: number;
-            tls?: components["schemas"]["config.ServerTLS"] | null;
+            tls?: components["schemas"]["confval.ServerTLS"] | null;
             cors?: components["schemas"]["config.CORS"] | null;
         };
         "config.LoadBalance": {
@@ -2898,19 +2898,6 @@ export interface components {
                 [key: string]: boolean;
             };
         };
-        "config.ServerTLS": {
-            cert_file: string;
-            key_file: string;
-            client_ca_file?: string;
-            client_cert?: string;
-        };
-        "config.TLS": {
-            insecure: boolean;
-            ca_file: string;
-            cert_file: string;
-            key_file: string;
-            insecure_skip_verify: boolean;
-        };
         "config.TailSampling": {
             /** @description a duration, for example 10s or 5m */
             decision_wait?: string;
@@ -2918,6 +2905,19 @@ export interface components {
             policies: null | (null | {
                 [key: string]: unknown;
             })[];
+        };
+        "confval.ServerTLS": {
+            cert_file: string;
+            key_file: string;
+            client_ca_file?: string;
+            client_cert?: string;
+        };
+        "confval.TLS": {
+            insecure: boolean;
+            ca_file: string;
+            cert_file: string;
+            key_file: string;
+            insecure_skip_verify: boolean;
         };
         "conntest.Cert": {
             subject: string;

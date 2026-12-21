@@ -23,6 +23,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/confval"
 )
 
 func TestAuthorized(t *testing.T) {
@@ -157,7 +158,7 @@ func TestSecurityOf(t *testing.T) {
 	if !m.TLS || !m.MTLS {
 		t.Errorf("mtls: %+v", m)
 	}
-	o := securityOf(config.Listener{TLS: &config.ServerTLS{ClientCAFile: "ca.pem", ClientCert: config.ClientCertOptional}})
+	o := securityOf(config.Listener{TLS: &config.ServerTLS{ClientCAFile: "ca.pem", ClientCert: confval.ClientCertOptional}})
 	if o.MTLS {
 		t.Errorf("optional client cert is not mTLS: %+v", o)
 	}

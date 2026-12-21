@@ -11,6 +11,9 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Smaller MCP server**: the `otel-swissknife-mcp` binary is half the
+  size (about 16 MB, before 32 MB). It no longer contains the SQLite, S3
+  and capture code, which it never used.
 - **Durable findings**: in the distributed setup, the findings of the
   analyzers (checks, PII, duplicates, clock skew, cardinality) are in
   `shared_storage`, one snapshot for each partition. A restart, a lease

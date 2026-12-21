@@ -15,6 +15,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/api"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/confval"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -83,7 +84,7 @@ func TestGuardAllowedHosts(t *testing.T) {
 			t.Errorf("Host %q: %d, want %d", host, res.StatusCode, want)
 		}
 	}
-	if err := config.ValidateHosts("ui.allowed_hosts", []string{"osk.example.com:8080"}); err == nil {
+	if err := confval.ValidateHosts("ui.allowed_hosts", []string{"osk.example.com:8080"}); err == nil {
 		t.Error("a port in allowed_hosts is accepted")
 	}
 }

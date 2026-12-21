@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/eenchev/otel-swissknife/internal/confval"
 )
 
 const pem = "-----BEGIN TOKEN-----\nab\"c: d\n-----END TOKEN-----\n"
@@ -93,7 +95,14 @@ func TestRefErrors(t *testing.T) {
 	if _, err := parse([]byte("ui: { listen: ${file:/does/not/exist} }\n")); err == nil {
 		t.Error("flow: a missing file is accepted")
 	}
-	if expandEnv("${file:/does/not/exist}") != "${file:/does/not/exist}" {
-		t.Error("expandEnv changed a failed reference")
+	if confval.ExpandEnv("${file:/does/not/exist}") != "${file:/does/not/exist}" {
+		t.Error("ExpandEnv changed a failed reference")
+	}
+}
+
+// The server TLS is checked when the file loads.
+func TestServerTLSInFile(t *testing.T) {
+	if _, err := parse([]byte("ui:\n  tls:\n    cert_file: c\n")); err == nil || !strings.Contains(err.Error(), "ui.tls") {
+		t.Errorf("parse: %v", err)
 	}
 }

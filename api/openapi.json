@@ -4874,7 +4874,7 @@
             "type": "boolean"
           },
           "tls": {
-            "$ref": "#/components/schemas/config.TLS"
+            "$ref": "#/components/schemas/confval.TLS"
           },
           "headers": {
             "type": [
@@ -4954,7 +4954,7 @@
               "tls": {
                 "anyOf": [
                   {
-                    "$ref": "#/components/schemas/config.TLS"
+                    "$ref": "#/components/schemas/confval.TLS"
                   },
                   {
                     "type": "null"
@@ -5153,7 +5153,7 @@
           "tls": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/config.TLS"
+                "$ref": "#/components/schemas/confval.TLS"
               },
               {
                 "type": "null"
@@ -5271,7 +5271,7 @@
           "tls": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/config.ServerTLS"
+                "$ref": "#/components/schemas/confval.ServerTLS"
               },
               {
                 "type": "null"
@@ -5420,56 +5420,6 @@
         },
         "additionalProperties": false
       },
-      "config.ServerTLS": {
-        "type": "object",
-        "properties": {
-          "cert_file": {
-            "type": "string"
-          },
-          "key_file": {
-            "type": "string"
-          },
-          "client_ca_file": {
-            "type": "string"
-          },
-          "client_cert": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "cert_file",
-          "key_file"
-        ],
-        "additionalProperties": false
-      },
-      "config.TLS": {
-        "type": "object",
-        "properties": {
-          "insecure": {
-            "type": "boolean"
-          },
-          "ca_file": {
-            "type": "string"
-          },
-          "cert_file": {
-            "type": "string"
-          },
-          "key_file": {
-            "type": "string"
-          },
-          "insecure_skip_verify": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "insecure",
-          "ca_file",
-          "cert_file",
-          "key_file",
-          "insecure_skip_verify"
-        ],
-        "additionalProperties": false
-      },
       "config.TailSampling": {
         "type": "object",
         "properties": {
@@ -5496,6 +5446,56 @@
         },
         "required": [
           "policies"
+        ],
+        "additionalProperties": false
+      },
+      "confval.ServerTLS": {
+        "type": "object",
+        "properties": {
+          "cert_file": {
+            "type": "string"
+          },
+          "key_file": {
+            "type": "string"
+          },
+          "client_ca_file": {
+            "type": "string"
+          },
+          "client_cert": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cert_file",
+          "key_file"
+        ],
+        "additionalProperties": false
+      },
+      "confval.TLS": {
+        "type": "object",
+        "properties": {
+          "insecure": {
+            "type": "boolean"
+          },
+          "ca_file": {
+            "type": "string"
+          },
+          "cert_file": {
+            "type": "string"
+          },
+          "key_file": {
+            "type": "string"
+          },
+          "insecure_skip_verify": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "insecure",
+          "ca_file",
+          "cert_file",
+          "key_file",
+          "insecure_skip_verify"
         ],
         "additionalProperties": false
       },

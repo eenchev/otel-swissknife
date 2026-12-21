@@ -15,7 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/confval"
 	"github.com/eenchev/otel-swissknife/internal/hostguard"
 )
 
@@ -42,7 +42,7 @@ type Config struct {
 	// Metrics is the Prometheus endpoint of the MCP server's own metrics.
 	Metrics Metrics `yaml:"metrics"`
 	// TLS serves MCP over HTTPS, with optional mTLS for the clients.
-	TLS *config.ServerTLS `yaml:"tls"`
+	TLS *confval.ServerTLS `yaml:"tls"`
 }
 
 // Proxy is how the MCP server reaches the proxy's API.
@@ -53,10 +53,10 @@ type Proxy struct {
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
 	// Timeout of one API call.
-	Timeout config.Duration `yaml:"timeout"`
+	Timeout confval.Duration `yaml:"timeout"`
 	// TLS for an https URL: the CA of the proxy, and a client certificate
 	// for mTLS (the proxy's ui.tls.client_ca_file).
-	TLS config.TLS `yaml:"tls"`
+	TLS confval.TLS `yaml:"tls"`
 }
 
 // Auth is the authentication of MCP clients: a bearer token, static or
@@ -90,7 +90,7 @@ const (
 func DefaultConfig() Config {
 	return Config{
 		Listen: DefaultListen, Path: DefaultPath,
-		Proxy:   Proxy{URL: DefaultProxy, Timeout: config.Duration(30e9)},
+		Proxy:   Proxy{URL: DefaultProxy, Timeout: confval.Duration(30e9)},
 		Metrics: Metrics{Path: "/metrics"},
 	}
 }
@@ -104,7 +104,7 @@ func LoadConfig(path string) (Config, error) {
 		if err != nil {
 			return cfg, err
 		}
-		raw, err = config.ExpandYAML(raw)
+		raw, err = confval.ExpandYAML(raw)
 		if err != nil {
 			return cfg, fmt.Errorf("%s: %w", path, err)
 		}
@@ -126,7 +126,7 @@ func (c *Config) Validate(stdio bool) error {
 	}
 	c.Proxy.URL = strings.TrimRight(c.Proxy.URL, "/")
 	if c.Proxy.Timeout <= 0 {
-		c.Proxy.Timeout = config.Duration(30e9)
+		c.Proxy.Timeout = confval.Duration(30e9)
 	}
 	if (c.Proxy.Username == "") != (c.Proxy.Password == "") {
 		return errors.New("proxy: give both username and password, or neither")
@@ -148,7 +148,7 @@ func (c *Config) validateHTTP() error {
 	if err := c.TLS.Validate("mcp"); err != nil {
 		return err
 	}
-	if err := config.ValidateHosts("allowed_hosts", c.AllowedHosts); err != nil {
+	if err := confval.ValidateHosts("allowed_hosts", c.AllowedHosts); err != nil {
 		return err
 	}
 	if !strings.HasPrefix(c.Path, "/") || (!c.Metrics.Disabled && !strings.HasPrefix(c.Metrics.Path, "/")) {

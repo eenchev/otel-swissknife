@@ -17,6 +17,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/confval"
 	"github.com/eenchev/otel-swissknife/internal/hostguard"
 )
 
@@ -32,7 +33,7 @@ func securityOf(c config.Listener) Security {
 	s := Security{Tokens: len(c.Tokens)}
 	if c.TLS != nil {
 		s.TLS = true
-		s.MTLS = c.TLS.ClientCAFile != "" && c.TLS.ClientCert != config.ClientCertOptional
+		s.MTLS = c.TLS.ClientCAFile != "" && c.TLS.ClientCert != confval.ClientCertOptional
 	}
 	return s
 }
