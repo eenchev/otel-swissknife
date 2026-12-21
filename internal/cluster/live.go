@@ -40,9 +40,12 @@ type Live struct {
 	Boot     string                      `json:"boot_id"`
 	Updated  time.Time                   `json:"updated"`
 	Signals  map[model.Signal]LiveSignal `json:"signals,omitempty"`
-	// Map is set by an ingestor, Findings by an analyzer.
-	Map      *LiveMap  `json:"map,omitempty"`
-	Findings *Findings `json:"findings,omitempty"`
+	// Map and Pipeline are set by an ingestor, Findings by an analyzer.
+	// Pipeline holds the API answers of the pipeline parts (receivers,
+	// processors, sampling, destinations), redacted as the API is.
+	Map      *LiveMap                   `json:"map,omitempty"`
+	Pipeline map[string]json.RawMessage `json:"pipeline,omitempty"`
+	Findings *Findings                  `json:"findings,omitempty"`
 }
 
 // LiveSignal is the live part of one signal.
@@ -252,4 +255,26 @@ func requestID(instance, boot string, id uint64) uint64 {
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(instance + "/" + boot + "/" + strconv.FormatUint(id, 10)))
 	return h.Sum64() & (1<<53 - 1)
+}
+
+// Pipeline is part of the pipeline of the ingestor instance ("" is the
+// first ingestor).
+func (v *LiveView) Pipeline(ctx context.Context, instance, part string) (json.RawMessage, error) {
+	lives, err := v.Get(ctx, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	for i := range lives {
+		l := &lives[i]
+		if l.Pipeline == nil || (instance != "" && l.Instance != instance) {
+			continue
+		}
+		if raw, ok := l.Pipeline[part]; ok {
+			return raw, nil
+		}
+	}
+	if instance == "" {
+		return nil, errors.New("no running ingestor shows its pipeline")
+	}
+	return nil, fmt.Errorf("ingestor %q is not running", instance)
 }

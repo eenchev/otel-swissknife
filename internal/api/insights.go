@@ -121,9 +121,7 @@ func (s *Server) insightRoutes(h route) {
 	settingsRoute(s, h, "/api/v1/clockskew/settings", "Set the clock-skew thresholds",
 		func(c config.ClockSkew) error { return s.P.Clock.SetSettings(c) },
 		func() config.ClockSkew { return s.P.Clock.Settings() })
-	h("GET /api/v1/limits", do("Get the backend limits", func(*http.Request) (config.Limits, error) {
-		return s.P.Limits(), nil
-	}))
+	h("GET /api/v1/limits", do("Get the backend limits", s.limits).withQuery("instance"))
 	settingsRoute(s, h, "/api/v1/limits", "Set the backend limits",
 		func(l config.Limits) error { return s.P.SetLimits(l) }, func() config.Limits { return s.P.Limits() })
 	h("GET /api/v1/cardinality", do("List the metrics by series count",
@@ -158,4 +156,11 @@ func (s *Server) cardinalityMetric(r *http.Request) (cardinality.Detail, error) 
 		return cardinality.Detail{}, httpError{http.StatusNotFound, fmt.Sprintf("metric %q not seen", name)}
 	}
 	return d, nil
+}
+
+func (s *Server) limits(r *http.Request) (config.Limits, error) {
+	if a, ok, err := fromIngestor[config.Limits](s, r, partLimits); ok {
+		return a, err
+	}
+	return s.P.Limits(), nil
 }

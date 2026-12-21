@@ -3276,3 +3276,11 @@ button.filter-chip .dim {
 .inline.align-end {
   align-items: flex-end;
 }
+
+/* A fieldset that only groups controls (to disable them all), with no box. */
+fieldset.plain {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}

@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -69,6 +70,8 @@ func TestStatsHistory(t *testing.T) {
 	if code, _ := sendJSON(t, http.MethodGet, base+"/stats/nope/history", nil); code < 400 {
 		t.Errorf("bad signal: %d", code)
 	}
+	// The tick can also close an hour (near the end of an hour): then the
+	// engine writes the hour row too.
 	eng.Tick(time.Now().Add(2 * time.Minute))
 	var st struct {
 		Type string `json:"type"`
@@ -83,11 +86,11 @@ func TestStatsHistory(t *testing.T) {
 	}
 	getJSON(t, base+"/storage", &st)
 	if st.Type != "memory" || st.Raw.Horizon == nil || len(st.History.Levels) != 2 || st.History.Levels[0].Rows != 1 ||
-		st.History.Writes != 1 {
+		st.History.Writes == 0 || st.History.Writes > 2 {
 		t.Errorf("storage %+v", st)
 	}
 	code, metrics := sendJSON(t, http.MethodGet, proxy.api.URL+"/metrics", nil)
-	if code != http.StatusOK || !strings.Contains(string(metrics), `otel_swissknife_stats_history_writes_total{result="ok"} 1`) ||
+	if code != http.StatusOK || !strings.Contains(string(metrics), fmt.Sprintf(`otel_swissknife_stats_history_writes_total{result="ok"} %d`, st.History.Writes)) ||
 		!strings.Contains(string(metrics), `otel_swissknife_stats_history_bytes{step="1m"}`) {
 		t.Errorf("metrics %d: %s", code, metrics)
 	}

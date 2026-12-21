@@ -78,6 +78,10 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   pages, role and health filters, a detail with the role details and a
   note when the state can be old) and the partitions (lease holder and
   stream backlog).
+- **Pipeline on Main**: the Pipeline page of Main shows the receivers,
+  transforms, sampling, destinations and backend limits of the selected
+  ingestor, read-only (`?instance=` on the GET routes). See
+  [Pipeline on Main](docs/cluster.md#pipeline-on-main).
 - **Findings on Main**: the detectors of Main (clock skew, duplicates,
   checks, PII, cardinality) show the findings of all analyzers, and the
   Overview of Main has the **Data flow** map of all ingestors. Each

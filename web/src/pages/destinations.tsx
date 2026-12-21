@@ -8,6 +8,7 @@ import { DestHistTable } from "../components/destHist";
 import { More } from "../components/popover";
 import { DestTable } from "../components/tables";
 import { ErrorBanner, HeadAction, Loading } from "../components/ui";
+import { ofIngestor } from "../lib/features";
 import { api, message } from "../lib/api";
 import { usePoll } from "../lib/hooks";
 import type { DestConfig, DestStatus } from "../lib/types";
@@ -91,7 +92,8 @@ function DestCard(props: {
 
 export function Destinations({ live }: { live: boolean }): JSX.Element {
   const [data, err, reload] = usePoll(
-    () => api<{ mode: "primary" | "async"; destinations: DestStatus[] }>("/destinations"),
+    () =>
+      api<{ mode: "primary" | "async"; destinations: DestStatus[] }>(ofIngestor("/destinations")),
     [],
     2000,
     live,

@@ -13,20 +13,25 @@ import (
 )
 
 func (s *Server) destinationRoutes(h route) {
-	h("GET /api/v1/destinations", do("List the destinations and the answer mode", s.listDestinations))
+	h("GET /api/v1/destinations",
+		do("List the destinations and the answer mode", s.listDestinations).withQuery("instance"))
 	h("POST /api/v1/destinations", withBody[config.Destination](
-		do("Add a black hole destination", autosaved(s, s.createDestination))))
+		do("Add a black hole destination", onIngestors(s, autosaved(s, s.createDestination)))))
 	h("PUT /api/v1/destinations/{name}", withBody[config.Destination](
-		do("Change a destination (not its address or credentials)", autosaved(s, s.updateDestination))))
-	h("DELETE /api/v1/destinations/{name}", do("Remove a destination", autosaved(s, s.deleteDestination)))
+		do("Change a destination (not its address or credentials)", onIngestors(s, autosaved(s, s.updateDestination)))))
+	h("DELETE /api/v1/destinations/{name}", do("Remove a destination", onIngestors(s, autosaved(s, s.deleteDestination))))
 	h("GET /api/v1/destinations/{name}/batches",
 		do("List the recent batches of a destination with the backend's answer, newest first", s.destinationBatches))
-	h("POST /api/v1/destinations/{name}/test", do("Test the connection to a destination, step by step", s.testDestination))
+	h("POST /api/v1/destinations/{name}/test",
+		do("Test the connection to a destination, step by step", onIngestors(s, s.testDestination)))
 	h("POST /api/v1/destinations/{name}/{action}",
-		do("Enable or disable a destination (action: enable, disable)", autosaved(s, s.destinationAction)))
+		do("Enable or disable a destination (action: enable, disable)", onIngestors(s, autosaved(s, s.destinationAction))))
 }
 
-func (s *Server) listDestinations(*http.Request) (destinationsAnswer, error) {
+func (s *Server) listDestinations(r *http.Request) (destinationsAnswer, error) {
+	if a, ok, err := fromIngestor[destinationsAnswer](s, r, partDestinations); ok {
+		return a, err
+	}
 	return destinationsAnswer{Destinations: s.P.Forward.List(), Mode: s.P.Forward.Mode()}, nil
 }
 

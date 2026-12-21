@@ -6,6 +6,7 @@ import { useState } from "preact/hooks";
 import { Help, More } from "../components/popover";
 import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
 import { APIError, api, message } from "../lib/api";
+import { ofIngestor } from "../lib/features";
 import { inputValue, usePoll } from "../lib/hooks";
 import { KafkaReceiverCard } from "./kafkaFields";
 import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
@@ -19,7 +20,7 @@ import type { ConfigFile, ReceiverStatus } from "../lib/types";
 // Receivers are the receiver cards, and the receivers that are off.
 export function Receivers({ live }: { live: boolean }): JSX.Element {
   const [data, err, reload] = usePoll(
-    () => api<{ receivers: ReceiverStatus[] }>("/receivers"),
+    () => api<{ receivers: ReceiverStatus[] }>(ofIngestor("/receivers")),
     [],
     3000,
     live,

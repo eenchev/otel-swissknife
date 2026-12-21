@@ -68,7 +68,10 @@ type tailBody struct {
 	PoliciesYAML string          `json:"policies_yaml"`
 }
 
-func (s *Server) getSampling(*http.Request) (samplingBody, error) {
+func (s *Server) getSampling(r *http.Request) (samplingBody, error) {
+	if a, ok, err := fromIngestor[samplingBody](s, r, partSampling); ok {
+		return a, err
+	}
 	smp := s.P.Sampler()
 	b := samplingBody{}
 	if smp == nil {

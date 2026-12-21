@@ -9,6 +9,7 @@ import { parse } from "yaml";
 import { LintEditor } from "../components/lintEditor";
 import { Help } from "../components/popover";
 import { Pill } from "../components/ui";
+import { ofIngestor } from "../lib/features";
 import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { inputValue } from "../lib/hooks";
@@ -133,7 +134,7 @@ function useSampling() {
     setDraft(toDraft(s));
   };
   useEffect(() => {
-    api<FS>("/sampling").then(
+    api<FS>(ofIngestor("/sampling")).then(
       (s) => {
         show(s);
         if (s.tail?.policies_yaml) {
