@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+
+	"github.com/eenchev/otel-swissknife/internal/cluster"
 )
 
 // The pipeline of a distributed setup is the one of each ingestor: Main
@@ -18,6 +20,8 @@ const (
 	partSampling     = "sampling"
 	partDestinations = "destinations"
 	partLimits       = "limits"
+	partLoads        = cluster.RunLoads
+	partReplays      = cluster.RunReplays
 )
 
 // errPipelineOnMain refuses a change of the pipeline on Main.
@@ -49,6 +53,12 @@ func (s *Server) PipelineParts() map[string]json.RawMessage {
 	add(partDestinations, d, err)
 	l, err := s.limits(req)
 	add(partLimits, l, err)
+	if s.Loads != nil {
+		add(partLoads, s.Loads.List(), nil)
+	}
+	if s.Replays != nil {
+		add(partReplays, s.Replays.List(), nil)
+	}
 	return out
 }
 

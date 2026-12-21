@@ -3,15 +3,11 @@ package e2e
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/eenchev/otel-swissknife/internal/compose"
-	"github.com/eenchev/otel-swissknife/internal/conntest"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
 	"github.com/eenchev/otel-swissknife/internal/capture"
@@ -135,54 +131,18 @@ func TestClusterOffOutsideMain(t *testing.T) {
 	}
 }
 
-// e2eExec runs the destination commands on the forwarder of a test
-// ingestor, as the ingestor role does.
-type e2eExec struct{ fwd *forwarder.Manager }
-
-func (e2eExec) Send(context.Context, compose.SendRequest) (*compose.Result, error) {
-	return nil, errors.New("not in this test")
-}
-
-func (e e2eExec) TestDestination(ctx context.Context, name string) (any, error) {
-	d, ok := e.fwd.Config(name)
-	if !ok {
-		return nil, forwarder.ErrNotFound
-	}
-	return conntest.Run(ctx, d), nil
-}
-
-func (e e2eExec) DestinationBatches(name string) (any, error) {
-	b, err := e.fwd.Batches(name)
-	return map[string]any{"batches": b}, err
-}
-
 // Main tests a destination and reads its batches through the ingestor
 // that has it, and lists the audit record of each command.
 func TestMainDestinationCommands(t *testing.T) {
 	sh := newShared(t)
-	fwd, err := forwarder.NewManager("primary", []config.Destination{{Name: "sink", Type: config.TypeBlackhole}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(fwd.Close)
-	d := cluster.Details{Ingestor: &cluster.IngestorDetails{Destinations: []cluster.Destination{{Name: "sink"}}}}
-	b, err := json.Marshal(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pub, err := registry.NewPublisher(sh.st, registry.Status{
-		Tenant: "default", Instance: "ing-a", Role: "ingestor", Boot: "boot-1", Started: time.Now().Add(-time.Hour),
-		Live: true, Ready: true, State: registry.StateReady, Details: b,
-	}, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = pub.Close(context.Background()) })
+	var ingSrv *api.Server
+	startWith(t, "primary", func(s *api.Server) { ingSrv = s }, config.Destination{Name: "sink", Type: config.TypeBlackhole})
+	publishIngestor(t, sh, "ing-a", "sink")
 	cmds, err := cluster.NewCommands(sh.st, "default")
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &cluster.Runner{C: cmds, Ingestor: "ing-a", Exec: e2eExec{fwd}, Poll: 5 * time.Millisecond}
+	r := &cluster.Runner{C: cmds, Ingestor: "ing-a", Exec: api.NewExecutor(func() *api.Server { return ingSrv }), Poll: 5 * time.Millisecond}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go r.Run(ctx)

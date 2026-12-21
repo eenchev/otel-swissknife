@@ -15,6 +15,8 @@ interface LoadSpec {
 
 export interface LoadStatus {
   id: string;
+  /** On Main: the ingestor that runs the load. */
+  ingestor?: string;
   spec: LoadSpec;
   state: "running" | "done" | "stopped" | "failed";
   started: string;

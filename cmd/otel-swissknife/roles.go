@@ -11,12 +11,10 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/analyzer"
+	"github.com/eenchev/otel-swissknife/internal/api"
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
-	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
-	"github.com/eenchev/otel-swissknife/internal/conntest"
-	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/registry"
@@ -159,33 +157,13 @@ const commandWait = 200 * time.Millisecond
 // startCommands runs the commands of Main in an ingestor: it sends each
 // request to its own destinations (docs/cluster.md).
 func (a *app) startCommands(c *cluster.Commands, ingestor string, poll time.Duration) {
-	r := &cluster.Runner{C: c, Ingestor: ingestor, Exec: executor{&compose.Sender{P: a.pipe}, a.fwd}, Poll: poll}
+	r := &cluster.Runner{C: c, Ingestor: ingestor, Exec: api.NewExecutor(a.ready.Load), Poll: poll}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.dist.stop, a.dist.done = cancel, make(chan struct{})
 	go func() {
 		defer close(a.dist.done)
 		r.Run(ctx)
 	}()
-}
-
-// executor runs the commands of Main with the config destinations of the
-// ingestor, as the standalone API does.
-type executor struct {
-	*compose.Sender
-	fwd *forwarder.Manager
-}
-
-func (e executor) TestDestination(ctx context.Context, name string) (any, error) {
-	d, ok := e.fwd.Config(name)
-	if !ok {
-		return nil, forwarder.ErrNotFound
-	}
-	return conntest.Run(ctx, d), nil
-}
-
-func (e executor) DestinationBatches(name string) (any, error) {
-	b, err := e.fwd.Batches(name)
-	return map[string]any{"batches": b}, err
 }
 
 // results is the analyzer's handler: the pipeline inspects and captures

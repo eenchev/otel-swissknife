@@ -133,10 +133,14 @@ Main has no destinations and does not call the other processes. On Main, these a
 | **Send a sample** (Composer, the MCP send tool) | `POST /api/v1/compose/send` | `send` |
 | **Test** a destination | `POST /api/v1/destinations/{name}/test` | `destination_test` |
 | **Batches** of a destination | `GET /api/v1/destinations/{name}/batches` | `destination_batches` |
+| Start the **load generator** | `POST /api/v1/loads` | `load_start` |
+| Start a **replay** | `POST /api/v1/replays` | `replay_start` |
+| Run a **backend compare** | `POST /api/v1/compare` | `compare` |
+| **Stop** a load or a replay | `POST /api/v1/{loads,replays}/{id}/stop` | `run_stop` |
 
 1. Main selects one ingestor: the `instance` query parameter (on the Pipeline page, the ingestor list), or a running ingestor that has the destination (any running ingestor for the proxy route). It prefers a boot that runs for at least `shared_storage.settle_time` (default 1m): a new boot, which can flap, gets the command only when no other ingestor has the destination. Main never sends one action to many ingestors.
 2. Main writes the command to `cmd/v1/<tenant>/<ingestor_id>/<id>.json`, with the kind, the actor (the signed-in user of Main, `basic:<name>` or `oidc:<name>`, else `anonymous`) and the expiry (1 minute). Only Main writes commands. The kinds are a closed list: an ingestor refuses other kinds. A command has no endpoint and no config: the ingestor uses only its own config destinations, as in the standalone role.
-3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s) and runs them one at a time. Before it runs a command, it writes the result `res/v1/<tenant>/<ingestor_id>/<id>.json` with the status `running`, only when no result exists. Thus a command runs at most one time, also when Main writes it again or the ingestor restarts. Each kind has a time limit (send 1 minute, test 30 seconds, batches 10 seconds).
+3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s) and runs them one at a time. Before it runs a command, it writes the result `res/v1/<tenant>/<ingestor_id>/<id>.json` with the status `running`, only when no result exists. Thus a command runs at most one time, also when Main writes it again or the ingestor restarts. Each kind has a time limit to start (send 1 minute, test 30 seconds, batches 10 seconds, load and stop 10 seconds, replay 30 seconds, compare 1 minute).
 4. The ingestor writes the outcome (`ok`, `failed`, `refused` or `expired`) to the result, and an audit record to `audit/v1/<tenant>/<ingestor_id>/<id>.json`: id, kind, actor, target, status, times and the start of the error. The audit record has no payload and no credentials.
 5. Main reads the result, removes the command and shows the result, with the ingestor (`<destination> via ingestor <ingestor_id>`).
 
@@ -144,7 +148,16 @@ An ingestor does not start a command after its expiry, and Main stops to wait af
 
 `GET /api/v1/cluster/commands` (MCP `list_command_audit`) lists the audit records of all ingestors, newest first (`?instance=` for one ingestor).
 
-Replay, the load generator and the backend compare also need the destinations of an ingestor. In this version, Main refuses to start them (HTTP 400). Use the standalone role for them.
+### Runs on an ingestor
+
+A load, a replay and a compare run on the ingestor that Main selects, with the destinations of that ingestor:
+
+1. For a replay or a compare, Main reads the items from the consolidated captures (the `capture`, `from`, `to` and `limit` of the spec) and puts them in the command. The items of one command are at most 24 MiB: use a smaller time range or `limit` for more items.
+2. The ingestor keeps the items as a temporary paused capture, runs the replay or the compare on it, and removes the capture when the run stops.
+3. A replay from Main needs `loops` from 1 to 1000. Main refuses a replay without an end.
+4. A load and a replay run on after the command. Each ingestor adds its runs to its live record each `status_interval`. `GET /api/v1/loads` and `GET /api/v1/replays` on Main list the runs of all ingestors, each with its `ingestor`. A stop goes to the ingestor of the run.
+
+The answers have the `ingestor` field. Use `?instance=<ingestor_id>` to select the ingestor.
 
 ## Traffic on Main
 

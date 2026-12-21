@@ -43,6 +43,25 @@ func (f *fakeSender) DestinationBatches(name string) (any, error) {
 	return map[string]any{"batches": []string{name}}, f.err
 }
 
+func (f *fakeSender) Call(_ context.Context, method, path string, body []byte) (code int, out []byte) {
+	f.n.Add(1)
+	if f.err != nil {
+		return 400, []byte(`{"error":"` + f.err.Error() + `"}`)
+	}
+	return 200, []byte(`{"method":"` + method + `","path":"` + path + `","body":` + string(append([]byte(nil), orNull(body)...)) + `}`)
+}
+
+func orNull(b []byte) []byte {
+	if len(b) == 0 {
+		return []byte("null")
+	}
+	return b
+}
+
+func (*fakeSender) Import(ItemSet) (string, error) { return "imp-1", nil }
+
+func (*fakeSender) Drop(string) {}
+
 func sendCmd(dest string) Command {
 	return Command{Kind: KindSend, Send: &compose.SendRequest{Target: compose.Target{Destination: dest}}}
 }
@@ -328,5 +347,52 @@ func TestRemoteDestination(t *testing.T) {
 	}
 	if _, _, err := m.Destination(t.Context(), KindDestinationTest, "", "nope"); err == nil {
 		t.Error("no ingestor has nope")
+	}
+}
+
+// The run kinds call the API of the ingestor with a path from the kind,
+// and the items as a capture of the ingestor.
+func TestRunKinds(t *testing.T) {
+	st := store(t)
+	c, _ := NewCommands(st, "default")
+	now := time.Now()
+	items := &ItemSet{Signal: "traces", Records: []json.RawMessage{json.RawMessage(`{}`)}}
+	ids := map[string]string{}
+	for kind, cmd := range map[string]Command{
+		KindLoadStart:   {Kind: KindLoadStart, Spec: json.RawMessage(`{"rate":1}`)},
+		KindReplayStart: {Kind: KindReplayStart, Spec: json.RawMessage(`{"capture":"c","from":"2026-01-01T00:00:00Z"}`), Items: items},
+		KindCompare:     {Kind: KindCompare, Spec: json.RawMessage(`{"capture":"c"}`), Items: items},
+		KindRunStop:     {Kind: KindRunStop, Run: RunLoads, RunID: "7"},
+	} {
+		id, err := c.Submit(t.Context(), "ing-a", cmd, now)
+		if err != nil {
+			t.Fatal(kind, err)
+		}
+		ids[kind] = id
+	}
+	for _, bad := range []Command{
+		{Kind: KindReplayStart, Spec: json.RawMessage(`{}`)},
+		{Kind: KindLoadStart},
+		{Kind: KindRunStop, Run: "jobs", RunID: "1"},
+		{Kind: KindRunStop, Run: RunLoads, RunID: "../x"},
+	} {
+		if _, err := c.Submit(t.Context(), "ing-a", bad, now); err == nil {
+			t.Errorf("accepted %+v", bad)
+		}
+	}
+	r := &Runner{C: c, Ingestor: "ing-a", Exec: &fakeSender{}}
+	if err := r.Step(t.Context(), now); err != nil {
+		t.Fatal(err)
+	}
+	for kind, want := range map[string]string{
+		KindLoadStart:   `"path":"/api/v1/loads"`,
+		KindReplayStart: `"path":"/api/v1/replays","body":{"capture":"imp-1","source":"memory"}`,
+		KindCompare:     `"path":"/api/v1/compare","body":{"capture":"imp-1","source":"memory"}`,
+		KindRunStop:     `"path":"/api/v1/loads/7/stop"`,
+	} {
+		res, err := c.Result(t.Context(), "ing-a", ids[kind])
+		if err != nil || res.Status != StatusOK || !strings.Contains(string(res.Report), want) {
+			t.Errorf("%s: %+v %s %v", kind, res, res.Report, err)
+		}
 	}
 }

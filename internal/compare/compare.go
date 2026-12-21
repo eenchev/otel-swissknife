@@ -90,9 +90,11 @@ type Dest struct {
 
 // Result is the outcome of a comparison.
 type Result struct {
-	Signal   model.Signal `json:"signal"`
-	Items    int          `json:"items"`
-	Requests int          `json:"requests"`
+	Signal model.Signal `json:"signal"`
+	// Ingestor is the ingestor that ran it (Main only).
+	Ingestor string `json:"ingestor,omitempty"`
+	Items    int    `json:"items"`
+	Requests int    `json:"requests"`
 	// Skipped is the number of capture items over the limit.
 	Skipped      int       `json:"skipped"`
 	DurationMs   float64   `json:"duration_ms"`
