@@ -6889,7 +6889,9 @@ export interface operations {
     };
     postPipelineSimulate: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6931,7 +6933,9 @@ export interface operations {
     };
     getPipelineSimulateDraft: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

@@ -235,6 +235,19 @@ func TestMainShowsPipelineOfIngestors(t *testing.T) {
 	if code := getStatus(t, ts.URL+"/api/v1/destinations?instance=ing-9", nil); code != http.StatusNotFound {
 		t.Fatalf("an unknown ingestor: %d", code)
 	}
+	// The pipeline simulation on Main starts from the pipeline of the
+	// ingestor, without its secrets.
+	var dr struct {
+		Draft string `json:"draft"`
+	}
+	if code := getStatus(t, ts.URL+"/api/v1/pipeline/simulate/draft?instance=ing-1", &dr); code != http.StatusOK ||
+		!strings.Contains(dr.Draft, "name: backend") || strings.Contains(dr.Draft, "s3cr3t") {
+		t.Fatalf("draft on Main: %d %q", code, dr.Draft)
+	}
+	code, resp := postJSON(t, ts.URL+"/api/v1/pipeline/simulate", map[string]any{"draft": "processors: []"})
+	if code != http.StatusOK || !strings.Contains(string(resp), `"current"`) {
+		t.Fatalf("simulation on Main: %d %s", code, resp)
+	}
 	if code, _ := deleteReq(t, ts.URL+"/api/v1/destinations/backend"); code != http.StatusBadRequest {
 		t.Fatalf("a change on Main: %d", code)
 	}

@@ -75,8 +75,24 @@ func (s *Server) livePipeline() pipesim.Pipeline {
 	return p
 }
 
+// simPipeline is the live pipeline; on Main, the one of an ingestor
+// (?instance=), read from its draft in the live record.
+func (s *Server) simPipeline(r *http.Request) (pipesim.Pipeline, error) {
+	d, ok, err := fromIngestor[draftTemplate](s, r, partDraft)
+	if !ok {
+		return s.livePipeline(), nil
+	}
+	if err != nil {
+		return pipesim.Pipeline{}, err
+	}
+	return parseDraft(d.Draft, pipesim.Pipeline{})
+}
+
 // pipesimDraft returns the live pipeline as draft YAML to start from.
-func (s *Server) pipesimDraft(*http.Request) (draftTemplate, error) {
+func (s *Server) pipesimDraft(r *http.Request) (draftTemplate, error) {
+	if d, ok, err := fromIngestor[draftTemplate](s, r, partDraft); ok {
+		return d, err
+	}
 	live := s.livePipeline()
 	dests := make([]draftDestination, 0, len(live.Destinations))
 	for _, d := range live.Destinations {
@@ -136,7 +152,10 @@ func (s *Server) simulatePipeline(r *http.Request) (pipesimResult, error) {
 	if err := decode(r, &b); err != nil {
 		return pipesimResult{}, err
 	}
-	live := s.livePipeline()
+	live, err := s.simPipeline(r)
+	if err != nil {
+		return pipesimResult{}, err
+	}
 	draft, err := parseDraft(b.Draft, live)
 	if err != nil {
 		return pipesimResult{}, badRequest(err)
