@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,6 +43,20 @@ const (
 	KindDestinationTest = "destination_test"
 	// KindDestinationBatches reads the recent batches of a destination.
 	KindDestinationBatches = "destination_batches"
+	// KindLoadStart starts a load-generator run (Spec: loadgen.Spec).
+	KindLoadStart = "load_start"
+	// KindReplayStart starts a replay of Items (Spec: replay.Spec).
+	KindReplayStart = "replay_start"
+	// KindCompare compares destinations on Items (Spec: compare.Spec).
+	KindCompare = "compare"
+	// KindRunStop stops a run (Run, RunID).
+	KindRunStop = "run_stop"
+)
+
+// The runs of KindRunStop.
+const (
+	RunLoads   = "loads"
+	RunReplays = "replays"
 )
 
 // kindDeadline limits the run of each kind.
@@ -49,6 +64,10 @@ var kindDeadline = map[string]time.Duration{
 	KindSend:               CommandTTL,
 	KindDestinationTest:    30 * time.Second,
 	KindDestinationBatches: 10 * time.Second,
+	KindLoadStart:          10 * time.Second,
+	KindReplayStart:        30 * time.Second,
+	KindCompare:            CommandTTL,
+	KindRunStop:            10 * time.Second,
 }
 
 // The states of a result.
@@ -77,6 +96,22 @@ type Command struct {
 	Send *compose.SendRequest `json:"send,omitempty"`
 	// Destination is the config destination of the destination kinds.
 	Destination string `json:"destination,omitempty"`
+	// Spec is the body of the API call of the run kinds, as in the
+	// standalone role (it names only config destinations).
+	Spec json.RawMessage `json:"spec,omitempty"`
+	// Items are the captured items of a replay or a compare: Main has the
+	// captures, the ingestor has the destinations.
+	Items *ItemSet `json:"items,omitempty"`
+	// Run and RunID name the run of KindRunStop.
+	Run   string `json:"run,omitempty"`
+	RunID string `json:"run_id,omitempty"`
+}
+
+// ItemSet are captured items, oldest first, each as the capture store
+// keeps it (capture.Record Saved).
+type ItemSet struct {
+	Signal  string            `json:"signal"`
+	Records []json.RawMessage `json:"records"`
 }
 
 // maxName is the longest destination name in a command.
@@ -87,20 +122,58 @@ func (c Command) check() error {
 	if _, ok := kindDeadline[c.Kind]; !ok {
 		return fmt.Errorf("unknown command kind %q", c.Kind)
 	}
-	if c.Kind == KindSend {
+	switch c.Kind {
+	case KindSend:
 		if c.Send == nil {
 			return errors.New("a send command needs send")
 		}
-		return nil
+	case KindDestinationTest, KindDestinationBatches:
+		return checkName(c.Destination)
+	case KindLoadStart, KindReplayStart, KindCompare:
+		return c.checkSpec()
+	case KindRunStop:
+		if (c.Run != RunLoads && c.Run != RunReplays) || objstore.CheckPart("run", c.RunID) != nil {
+			return errors.New("the command needs a run (loads or replays) and a run id")
+		}
 	}
-	if c.Destination == "" || len(c.Destination) > maxName || strings.ContainsAny(c.Destination, "\x00\n") {
+	return nil
+}
+
+// checkName tells whether name is a usable destination name.
+func checkName(name string) error {
+	if name == "" || len(name) > maxName || strings.ContainsAny(name, "\x00\n") {
 		return errors.New("the command needs a destination name")
+	}
+	return nil
+}
+
+// checkSpec tells whether a run command has its spec and items.
+func (c Command) checkSpec() error {
+	if len(c.Spec) == 0 || !json.Valid(c.Spec) {
+		return errors.New("the command needs a spec")
+	}
+	if c.Kind != KindLoadStart && (c.Items == nil || len(c.Items.Records) == 0) {
+		return errors.New("the command needs the items")
 	}
 	return nil
 }
 
 // target names what the command acts on, for the audit.
 func (c Command) target() string {
+	if c.Run != "" {
+		return c.Run + "/" + c.RunID
+	}
+	if len(c.Spec) > 0 {
+		var d struct {
+			Destination  string   `json:"destination"`
+			Destinations []string `json:"destinations"`
+		}
+		_ = json.Unmarshal(c.Spec, &d)
+		if len(d.Destinations) > 0 {
+			return strings.Join(d.Destinations, ",")
+		}
+		return d.Destination
+	}
 	if c.Send != nil {
 		if c.Send.Route == "proxy" {
 			return "proxy route"
@@ -334,6 +407,14 @@ type Executor interface {
 	// standalone role.
 	TestDestination(ctx context.Context, name string) (any, error)
 	DestinationBatches(name string) (any, error)
+	// Call runs one call of the standalone API of the ingestor, in the
+	// process. The runner builds the method and the path from the kind:
+	// they are never from the command.
+	Call(ctx context.Context, method, path string, body []byte) (status int, answer []byte)
+	// Import keeps items as a new paused capture and returns its id; Drop
+	// removes it.
+	Import(items ItemSet) (string, error)
+	Drop(id string)
 }
 
 // Runner runs the commands of one ingestor: it reads them each Poll and
@@ -494,12 +575,65 @@ func (r *Runner) exec(ctx context.Context, cmd Command, out *CommandResult) erro
 		rep, err = r.Exec.TestDestination(ctx, cmd.Destination)
 	case KindDestinationBatches:
 		rep, err = r.Exec.DestinationBatches(cmd.Destination)
+	case KindLoadStart:
+		out.Report, err = r.call(ctx, http.MethodPost, "/api/v1/loads", cmd.Spec)
+		return err
+	case KindRunStop:
+		out.Report, err = r.call(ctx, http.MethodPost, "/api/v1/"+cmd.Run+"/"+cmd.RunID+"/stop", nil)
+		return err
+	case KindReplayStart, KindCompare:
+		out.Report, err = r.onItems(ctx, cmd)
+		return err
 	}
 	if err != nil {
 		return err
 	}
 	out.Report, err = json.Marshal(rep)
 	return err
+}
+
+// onItems keeps the items of the command as a capture of the ingestor
+// for the call of a replay or a compare, then removes it: the replay
+// reads its items when it starts.
+func (r *Runner) onItems(ctx context.Context, cmd Command) (json.RawMessage, error) {
+	id, err := r.Exec.Import(*cmd.Items)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Exec.Drop(id)
+	var spec map[string]any
+	if err := json.Unmarshal(cmd.Spec, &spec); err != nil {
+		return nil, fmt.Errorf("spec: %w", err)
+	}
+	// The items are the range of Main: the ingestor reads all of them.
+	spec["capture"], spec["source"] = id, "memory"
+	delete(spec, "from")
+	delete(spec, "to")
+	body, err := json.Marshal(spec)
+	if err != nil {
+		return nil, err
+	}
+	path := "/api/v1/compare"
+	if cmd.Kind == KindReplayStart {
+		path = "/api/v1/replays"
+	}
+	return r.call(ctx, http.MethodPost, path, body)
+}
+
+// call runs an API call of the ingestor; an answer that is not 2xx is an
+// error with the message of the answer.
+func (r *Runner) call(ctx context.Context, method, path string, body []byte) (json.RawMessage, error) {
+	code, ans := r.Exec.Call(ctx, method, path, body)
+	if code < 200 || code > 299 {
+		var e struct {
+			Error string `json:"error"`
+		}
+		if json.Unmarshal(ans, &e) != nil || e.Error == "" {
+			e.Error = strings.TrimSpace(string(ans))
+		}
+		return nil, fmt.Errorf("HTTP %d: %s", code, e.Error)
+	}
+	return ans, nil
 }
 
 func (r *Runner) finish(ctx context.Context, cmd Command, out CommandResult, status string, err error) {
@@ -556,9 +690,9 @@ func actor(ctx context.Context) string {
 	return "anonymous"
 }
 
-// do writes cmd for ingestor ing and waits for its result. A failed
+// Do writes cmd for ingestor ing and waits for its result. A failed
 // command is an error.
-func (m *Remote) do(ctx context.Context, ing string, cmd Command) (CommandResult, error) {
+func (m *Remote) Do(ctx context.Context, ing string, cmd Command) (CommandResult, error) {
 	cmd.Actor = actor(ctx)
 	id, err := m.C.Submit(ctx, ing, cmd, time.Now())
 	if err != nil {
@@ -587,7 +721,7 @@ func (m *Remote) Send(ctx context.Context, req compose.SendRequest) (*compose.Re
 	if err != nil {
 		return nil, err
 	}
-	out, err := m.do(ctx, ing, Command{Kind: KindSend, Send: &req})
+	out, err := m.Do(ctx, ing, Command{Kind: KindSend, Send: &req})
 	if err != nil {
 		return nil, err
 	}
@@ -610,20 +744,31 @@ func (m *Remote) Send(ctx context.Context, req compose.SendRequest) (*compose.Re
 // has the destination when ing is empty. It returns the ingestor and
 // the report (the JSON of the standalone answer).
 func (m *Remote) Destination(ctx context.Context, kind, ing, name string) (string, json.RawMessage, error) {
-	if ing == "" {
-		now := time.Now()
-		snap, err := m.View.Get(ctx, now)
-		if err != nil {
-			return "", nil, err
-		}
-		var req compose.SendRequest
-		req.Target.Destination = name
-		if ing, err = pickIngestor(snap, req, now.Add(-m.Settle)); err != nil {
-			return "", nil, err
-		}
+	ing, err := m.Target(ctx, ing, name)
+	if err != nil {
+		return "", nil, err
 	}
-	out, err := m.do(ctx, ing, Command{Kind: kind, Destination: name})
+	out, err := m.Do(ctx, ing, Command{Kind: kind, Destination: name})
 	return ing, out.Report, err
+}
+
+// Target is the ingestor of a command: ing when it is set, else a running
+// ingestor that has the destination dest (any one for an empty dest).
+func (m *Remote) Target(ctx context.Context, ing, dest string) (string, error) {
+	if ing != "" {
+		return ing, objstore.CheckPart("instance", ing)
+	}
+	now := time.Now()
+	snap, err := m.View.Get(ctx, now)
+	if err != nil {
+		return "", err
+	}
+	var req compose.SendRequest
+	req.Target.Destination = dest
+	if dest == "" {
+		req.Route = "proxy"
+	}
+	return pickIngestor(snap, req, now.Add(-m.Settle))
 }
 
 // Results are the newest results, newest first.

@@ -18,6 +18,12 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   most once (the ingestor claims it). Each ingestor keeps an audit record
   of each command for 7 days: `GET /api/v1/cluster/commands`, MCP
   `list_command_audit` ([docs/cluster.md](docs/cluster.md#commands-from-main)).
+- **Load, replay and compare from Main**: on Main, the load generator,
+  replay and backend compare run on one ingestor as commands, with the
+  destinations of that ingestor. Main puts the captured items (at most
+  24 MiB) in the command; a replay from Main needs `loops` 1 to 1000.
+  `GET /api/v1/loads` and `/replays` on Main list the runs of all
+  ingestors ([docs/cluster.md](docs/cluster.md#runs-on-an-ingestor)).
 - **Analyzers rebalance by themselves**: each analyzer holds its fair
   share (partitions / live analyzers, rounded up), so an analyzer that
   joins later gets work without a config change. `analyzer.max_partitions`

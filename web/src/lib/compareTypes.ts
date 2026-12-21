@@ -22,6 +22,8 @@ export interface CompareDest {
 }
 
 export interface CompareResult {
+  /** On Main: the ingestor that ran the compare. */
+  ingestor?: string;
   signal: Signal;
   items: number;
   requests: number;

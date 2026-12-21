@@ -2456,6 +2456,7 @@ export interface components {
         };
         "compare.Result": {
             signal: string;
+            ingestor?: string;
             items: number;
             requests: number;
             skipped: number;
@@ -2928,6 +2929,7 @@ export interface components {
         };
         "loadgen.Status": {
             id: string;
+            ingestor?: string;
             spec: components["schemas"]["loadgen.Spec"];
             state: string;
             /** Format: date-time */
@@ -3138,6 +3140,7 @@ export interface components {
         };
         "replay.Status": {
             id: string;
+            ingestor?: string;
             spec: components["schemas"]["replay.Spec"];
             signal: string;
             state: string;
@@ -5911,7 +5914,9 @@ export interface operations {
     };
     getLoads: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5949,7 +5954,9 @@ export interface operations {
     };
     postLoads: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5991,7 +5998,9 @@ export interface operations {
     };
     getLoadsId: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -6031,7 +6040,9 @@ export interface operations {
     };
     postLoadsIdStop: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -6917,7 +6928,9 @@ export interface operations {
     };
     getReplays: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6955,7 +6968,9 @@ export interface operations {
     };
     postReplays: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6997,7 +7012,9 @@ export interface operations {
     };
     getReplaysId: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -7037,7 +7054,9 @@ export interface operations {
     };
     postReplaysIdStop: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 id: string;

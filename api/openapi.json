@@ -3940,6 +3940,9 @@
           "signal": {
             "type": "string"
           },
+          "ingestor": {
+            "type": "string"
+          },
           "items": {
             "type": "integer"
           },
@@ -5930,6 +5933,9 @@
           "id": {
             "type": "string"
           },
+          "ingestor": {
+            "type": "string"
+          },
           "spec": {
             "$ref": "#/components/schemas/loadgen.Spec"
           },
@@ -6813,6 +6819,9 @@
         "type": "object",
         "properties": {
           "id": {
+            "type": "string"
+          },
+          "ingestor": {
             "type": "string"
           },
           "spec": {
@@ -11387,6 +11396,15 @@
     "/api/v1/loads": {
       "get": {
         "operationId": "getLoads",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11423,6 +11441,15 @@
       },
       "post": {
         "operationId": "postLoads",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -11479,6 +11506,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11524,6 +11558,13 @@
             "in": "path",
             "name": "id",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
             "schema": {
               "type": "string"
             }
@@ -12573,6 +12614,15 @@
     "/api/v1/replays": {
       "get": {
         "operationId": "getReplays",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -12609,6 +12659,15 @@
       },
       "post": {
         "operationId": "postReplays",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -12665,6 +12724,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12710,6 +12776,13 @@
             "in": "path",
             "name": "id",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
             "schema": {
               "type": "string"
             }

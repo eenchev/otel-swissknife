@@ -53,6 +53,8 @@ const (
 // Status is a run and its counters.
 type Status struct {
 	ID string `json:"id"`
+	// Ingestor is the ingestor that runs it (Main only).
+	Ingestor string `json:"ingestor,omitempty"`
 	// Spec is the spec without the request text.
 	Spec     Spec      `json:"spec"`
 	State    string    `json:"state"`
