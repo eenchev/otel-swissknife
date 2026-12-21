@@ -11,6 +11,10 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Pipeline simulation on Main**: the simulation on Main starts from the
+  pipeline of the selected ingestor (`?instance=`). Before, Main used its
+  own empty pipeline, so the draft had no destinations and the current
+  result showed nothing useful ([docs/cluster.md](docs/cluster.md#pipeline-on-main)).
 - **Commands from Main**: on Main, **Test** and **Batches** of a
   destination run on one ingestor (`?instance=`, or an ingestor that has
   the destination), as **Send a sample** does. Each command has a kind

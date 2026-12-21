@@ -204,9 +204,10 @@ func (s *Server) processorRoutes(h route) {
 	h("POST /api/v1/processors/preview", withBody[previewBody](
 		do("Test transform and filter steps on captured items", s.previewProcessors)))
 	h("GET /api/v1/pipeline/simulate/draft",
-		do("Get the live pipeline as draft YAML for the pipeline simulation", s.pipesimDraft))
+		do("Get the live pipeline as draft YAML for the pipeline simulation", s.pipesimDraft).withQuery("instance"))
 	h("POST /api/v1/pipeline/simulate", withBody[pipesimBody](
-		do("Run captured items through the live and a draft pipeline, sending nothing", s.simulatePipeline)))
+		do("Run captured items through the live and a draft pipeline, sending nothing",
+			s.simulatePipeline)).withQuery("instance"))
 	h("POST /api/v1/sampling/simulate", withBody[simulateBody](
 		do("Run tail-sampling policies on captured traces", s.simulateSampling)))
 	h("GET /api/v1/sampling", do("Get the sampling of the forwarded traces", s.getSampling).withQuery("instance"))
