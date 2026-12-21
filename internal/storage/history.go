@@ -225,20 +225,26 @@ func (h *blobHistory) listLocked() error {
 	}
 	h.segs, h.size = map[time.Duration][]int64{}, map[string]int64{}
 	for _, b := range list {
-		dir, name, ok := strings.Cut(b.key, "/")
-		sec, err1 := strconv.ParseInt(dir, 10, 64)
-		start, err2 := strconv.ParseInt(strings.TrimSuffix(name, ".jsonl.gz"), 10, 64)
-		if !ok || err1 != nil || err2 != nil || sec <= 0 || !strings.HasSuffix(name, ".jsonl.gz") {
-			continue
-		}
-		step := time.Duration(sec) * time.Second
-		h.segs[step] = append(h.segs[step], start)
-		h.size[b.key] = b.size
+		h.addKey(b.key, b.size)
 	}
 	for _, s := range h.segs {
 		slices.Sort(s)
 	}
 	return nil
+}
+
+// addKey adds a stored segment to the list (not sorted); other keys are
+// ignored.
+func (h *blobHistory) addKey(key string, size int64) {
+	dir, name, ok := strings.Cut(key, "/")
+	sec, err1 := strconv.ParseInt(dir, 10, 64)
+	start, err2 := strconv.ParseInt(strings.TrimSuffix(name, ".jsonl.gz"), 10, 64)
+	if !ok || err1 != nil || err2 != nil || sec <= 0 || !strings.HasSuffix(name, ".jsonl.gz") {
+		return
+	}
+	step := time.Duration(sec) * time.Second
+	h.segs[step] = append(h.segs[step], start)
+	h.size[key] = size
 }
 
 func (h *blobHistory) readSeg(step time.Duration, start int64) ([]HistoryRow, error) {

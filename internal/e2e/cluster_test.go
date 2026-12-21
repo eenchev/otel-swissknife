@@ -3,11 +3,15 @@ package e2e
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/compose"
+	"github.com/eenchev/otel-swissknife/internal/conntest"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
 	"github.com/eenchev/otel-swissknife/internal/capture"
@@ -128,5 +132,83 @@ func TestClusterOffOutsideMain(t *testing.T) {
 	t.Cleanup(ts.Close)
 	if code := getStatus(t, ts.URL+"/api/v1/cluster", nil); code != http.StatusNotFound {
 		t.Errorf("cluster in standalone: %d", code)
+	}
+}
+
+// e2eExec runs the destination commands on the forwarder of a test
+// ingestor, as the ingestor role does.
+type e2eExec struct{ fwd *forwarder.Manager }
+
+func (e2eExec) Send(context.Context, compose.SendRequest) (*compose.Result, error) {
+	return nil, errors.New("not in this test")
+}
+
+func (e e2eExec) TestDestination(ctx context.Context, name string) (any, error) {
+	d, ok := e.fwd.Config(name)
+	if !ok {
+		return nil, forwarder.ErrNotFound
+	}
+	return conntest.Run(ctx, d), nil
+}
+
+func (e e2eExec) DestinationBatches(name string) (any, error) {
+	b, err := e.fwd.Batches(name)
+	return map[string]any{"batches": b}, err
+}
+
+// Main tests a destination and reads its batches through the ingestor
+// that has it, and lists the audit record of each command.
+func TestMainDestinationCommands(t *testing.T) {
+	sh := newShared(t)
+	fwd, err := forwarder.NewManager("primary", []config.Destination{{Name: "sink", Type: config.TypeBlackhole}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(fwd.Close)
+	d := cluster.Details{Ingestor: &cluster.IngestorDetails{Destinations: []cluster.Destination{{Name: "sink"}}}}
+	b, err := json.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, err := registry.NewPublisher(sh.st, registry.Status{
+		Tenant: "default", Instance: "ing-a", Role: "ingestor", Boot: "boot-1", Started: time.Now().Add(-time.Hour),
+		Live: true, Ready: true, State: registry.StateReady, Details: b,
+	}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pub.Close(context.Background()) })
+	cmds, err := cluster.NewCommands(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &cluster.Runner{C: cmds, Ingestor: "ing-a", Exec: e2eExec{fwd}, Poll: 5 * time.Millisecond}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go r.Run(ctx)
+	ts := mainAPI(t, sh, func(s *api.Server) {
+		s.Remote = &cluster.Remote{C: cmds, View: s.Cluster, Poll: 5 * time.Millisecond}
+	})
+	base := ts.URL + "/api/v1"
+	var batches struct {
+		Ingestor string `json:"ingestor"`
+	}
+	eventually(t, "the batches through ing-a", func() bool {
+		return getStatus(t, base+"/destinations/sink/batches", &batches) == http.StatusOK && batches.Ingestor == "ing-a"
+	})
+	code, out := postJSON(t, base+"/destinations/sink/test", nil)
+	if code != http.StatusOK || !strings.Contains(string(out), `"ingestor":"ing-a"`) {
+		t.Fatalf("test %d %s", code, out)
+	}
+	if code, out := postJSON(t, base+"/destinations/nope/test", nil); code != http.StatusBadRequest {
+		t.Errorf("unknown destination %d %s", code, out)
+	}
+	var audit struct {
+		Records []cluster.AuditRecord `json:"records"`
+	}
+	getStatus(t, base+"/cluster/commands", &audit)
+	if len(audit.Records) < 2 || audit.Records[0].Kind != cluster.KindDestinationTest ||
+		audit.Records[0].Actor != "anonymous" || audit.Records[0].Status != cluster.StatusOK {
+		t.Errorf("audit %+v", audit.Records)
 	}
 }

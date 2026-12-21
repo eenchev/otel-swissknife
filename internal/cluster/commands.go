@@ -13,13 +13,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/auth"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
 // CommandVersion is the schema version of the command and result records.
-const CommandVersion = 1
+const CommandVersion = 2
 
 // maxCommand is the largest command or result object: the largest body of
 // a send request.
@@ -29,25 +30,122 @@ const maxCommand = 32 << 20
 // older one, and Main gives up on it.
 const CommandTTL = time.Minute
 
-// Command asks one ingestor to send a request (the Send page of Main).
+// AuditKeep is how long an ingestor keeps the audit records of the
+// commands that it ran.
+const AuditKeep = 7 * 24 * time.Hour
+
+// The command kinds: a closed list. An ingestor refuses other kinds.
+const (
+	// KindSend sends a request (Send a sample on Main).
+	KindSend = "send"
+	// KindDestinationTest tests the connection to a destination.
+	KindDestinationTest = "destination_test"
+	// KindDestinationBatches reads the recent batches of a destination.
+	KindDestinationBatches = "destination_batches"
+)
+
+// kindDeadline limits the run of each kind.
+var kindDeadline = map[string]time.Duration{
+	KindSend:               CommandTTL,
+	KindDestinationTest:    30 * time.Second,
+	KindDestinationBatches: 10 * time.Second,
+}
+
+// The states of a result.
+const (
+	StatusRunning = "running"
+	StatusOK      = "ok"
+	StatusFailed  = "failed"
+	StatusRefused = "refused"
+	StatusExpired = "expired"
+)
+
+// Command asks one ingestor to do one thing of a closed list of kinds.
 // Only Main writes commands, each under the ingestor that runs it:
-// cmd/v1/<tenant>/<ingestor>/<id>.json.
+// cmd/v1/<tenant>/<ingestor>/<id>.json. The id makes a command run at
+// most once, also when Main writes it again or the ingestor restarts.
 type Command struct {
-	Version int                 `json:"version"`
-	ID      string              `json:"id"`
-	Created time.Time           `json:"created"`
-	Send    compose.SendRequest `json:"send"`
+	Version int    `json:"version"`
+	ID      string `json:"id"`
+	Kind    string `json:"kind"`
+	// Actor is the user of Main that asked ("anonymous" without sign-in).
+	Actor   string    `json:"actor"`
+	Created time.Time `json:"created"`
+	// Expires is the last time that the ingestor starts the command.
+	Expires time.Time `json:"expires"`
+	// Send is the request of KindSend.
+	Send *compose.SendRequest `json:"send,omitempty"`
+	// Destination is the config destination of the destination kinds.
+	Destination string `json:"destination,omitempty"`
+}
+
+// maxName is the longest destination name in a command.
+const maxName = 256
+
+// check tells whether the ingestor can run the command.
+func (c Command) check() error {
+	if _, ok := kindDeadline[c.Kind]; !ok {
+		return fmt.Errorf("unknown command kind %q", c.Kind)
+	}
+	if c.Kind == KindSend {
+		if c.Send == nil {
+			return errors.New("a send command needs send")
+		}
+		return nil
+	}
+	if c.Destination == "" || len(c.Destination) > maxName || strings.ContainsAny(c.Destination, "\x00\n") {
+		return errors.New("the command needs a destination name")
+	}
+	return nil
+}
+
+// target names what the command acts on, for the audit.
+func (c Command) target() string {
+	if c.Send != nil {
+		if c.Send.Route == "proxy" {
+			return "proxy route"
+		}
+		return c.Send.Target.Destination
+	}
+	return c.Destination
 }
 
 // CommandResult is the answer of the ingestor, in its own namespace:
-// res/v1/<tenant>/<ingestor>/<id>.json.
+// res/v1/<tenant>/<ingestor>/<id>.json. The ingestor writes it first with
+// the status running (only when no result exists: the claim), then with
+// the outcome.
 type CommandResult struct {
-	Version  int             `json:"version"`
-	ID       string          `json:"id"`
-	Ingestor string          `json:"ingestor"`
-	Done     time.Time       `json:"done"`
-	Result   *compose.Result `json:"result,omitempty"`
-	Error    string          `json:"error,omitempty"`
+	Version  int       `json:"version"`
+	ID       string    `json:"id"`
+	Ingestor string    `json:"ingestor"`
+	Kind     string    `json:"kind"`
+	Actor    string    `json:"actor"`
+	Status   string    `json:"status"`
+	Created  time.Time `json:"created"`
+	Started  time.Time `json:"started,omitzero"`
+	Done     time.Time `json:"done,omitzero"`
+	// Result is the answer of KindSend.
+	Result *compose.Result `json:"result,omitempty"`
+	// Report is the answer of the destination kinds (the JSON of the API
+	// answer of the standalone role).
+	Report json.RawMessage `json:"report,omitempty"`
+	Error  string          `json:"error,omitempty"`
+}
+
+// AuditRecord tells who asked an ingestor for what, and the outcome, with
+// no payload: audit/v1/<tenant>/<ingestor>/<id>.json, kept AuditKeep.
+type AuditRecord struct {
+	ID       string    `json:"id"`
+	Ingestor string    `json:"ingestor"`
+	Kind     string    `json:"kind"`
+	Actor    string    `json:"actor"`
+	Target   string    `json:"target,omitempty"`
+	Status   string    `json:"status"`
+	Created  time.Time `json:"created"`
+	Started  time.Time `json:"started,omitzero"`
+	Done     time.Time `json:"done"`
+	// Error is the start of the error (at most 300 bytes).
+	Error string `json:"error,omitempty"`
 }
 
 // Commands reads and writes the commands of one tenant.
@@ -72,6 +170,10 @@ func (c *Commands) resPrefix(ingestor string) string {
 	return "res/v1/" + c.tenant + "/" + ingestor + "/"
 }
 
+func (c *Commands) auditPrefix(ingestor string) string {
+	return "audit/v1/" + c.tenant + "/" + ingestor + "/"
+}
+
 // newID is sortable by time and unique: <unix nanos>-<random>.
 func newID(now time.Time) string {
 	b := make([]byte, 4)
@@ -79,14 +181,36 @@ func newID(now time.Time) string {
 	return strconv.FormatInt(now.UnixNano(), 10) + "-" + hex.EncodeToString(b)
 }
 
-// Submit writes a command for ingestor (Main only) and returns its id.
-func (c *Commands) Submit(
-	ctx context.Context, ingestor string, req compose.SendRequest, now time.Time,
-) (string, error) {
+// idTime is the time in an id; zero for another key.
+func idTime(id string) time.Time {
+	n, err := strconv.ParseInt(strings.SplitN(id, "-", 2)[0], 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return time.Unix(0, n)
+}
+
+// Submit writes a command for ingestor (Main only) and returns its id. It
+// sets the version, a new id (when cmd has none), the times and the
+// actor "anonymous" when cmd has none. Submit of a command id that exists
+// changes nothing: the command runs once.
+func (c *Commands) Submit(ctx context.Context, ingestor string, cmd Command, now time.Time) (string, error) {
 	if err := objstore.CheckPart("instance", ingestor); err != nil {
 		return "", err
 	}
-	cmd := Command{Version: CommandVersion, ID: newID(now), Created: now.UTC(), Send: req}
+	if err := cmd.check(); err != nil {
+		return "", err
+	}
+	cmd.Version, cmd.Created, cmd.Expires = CommandVersion, now.UTC(), now.UTC().Add(CommandTTL)
+	if cmd.ID == "" {
+		cmd.ID = newID(now)
+	}
+	if err := objstore.CheckPart("command", cmd.ID); err != nil {
+		return "", err
+	}
+	if cmd.Actor == "" {
+		cmd.Actor = "anonymous"
+	}
 	data, err := json.Marshal(cmd)
 	if err != nil {
 		return "", err
@@ -94,14 +218,15 @@ func (c *Commands) Submit(
 	if len(data) > maxCommand {
 		return "", fmt.Errorf("command: %d bytes, the limit is %d", len(data), maxCommand)
 	}
-	if _, err := c.st.Create(ctx, c.cmdPrefix(ingestor)+cmd.ID+".json", data); err != nil {
+	if _, err := c.st.Create(ctx, c.cmdPrefix(ingestor)+cmd.ID+".json", data); err != nil &&
+		!errors.Is(err, objstore.ErrExists) {
 		return "", err
 	}
 	return cmd.ID, nil
 }
 
-// Wait reads the result of a command until it is there or ctx ends. Then
-// it removes the command (Main owns it), also when it gives up.
+// Wait reads the result of a command until it is complete or ctx ends.
+// Then it removes the command (Main owns it), also when it gives up.
 func (c *Commands) Wait(ctx context.Context, ingestor, id string, poll time.Duration) (CommandResult, error) {
 	defer func() {
 		del, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
@@ -111,15 +236,11 @@ func (c *Commands) Wait(ctx context.Context, ingestor, id string, poll time.Dura
 	t := time.NewTicker(poll)
 	defer t.Stop()
 	for {
-		data, _, err := c.st.Get(ctx, c.resPrefix(ingestor)+id+".json", maxCommand)
-		if err == nil {
-			var r CommandResult
-			if err := json.Unmarshal(data, &r); err != nil {
-				return CommandResult{}, fmt.Errorf("command result: %w", err)
-			}
+		r, err := c.Result(ctx, ingestor, id)
+		if err == nil && r.Status != StatusRunning {
 			return r, nil
 		}
-		if !errors.Is(err, objstore.ErrNotFound) {
+		if err != nil && !errors.Is(err, objstore.ErrNotFound) {
 			return CommandResult{}, err
 		}
 		select {
@@ -130,9 +251,49 @@ func (c *Commands) Wait(ctx context.Context, ingestor, id string, poll time.Dura
 	}
 }
 
+// Result reads the result of a command: objstore.ErrNotFound before the
+// ingestor claims it.
+func (c *Commands) Result(ctx context.Context, ingestor, id string) (CommandResult, error) {
+	data, _, err := c.st.Get(ctx, c.resPrefix(ingestor)+id+".json", maxCommand)
+	if err != nil {
+		return CommandResult{}, err
+	}
+	var r CommandResult
+	if err := json.Unmarshal(data, &r); err != nil {
+		return CommandResult{}, fmt.Errorf("command result: %w", err)
+	}
+	return r, nil
+}
+
+// Audit reads the audit records of ingestor, newest first, at most limit.
+func (c *Commands) Audit(ctx context.Context, ingestor string, limit int) ([]AuditRecord, error) {
+	keys, err := c.keys(ctx, c.auditPrefix(ingestor))
+	if err != nil {
+		return nil, err
+	}
+	out := []AuditRecord{}
+	for i := len(keys) - 1; i >= 0 && len(out) < limit; i-- {
+		data, _, err := c.st.Get(ctx, c.auditPrefix(ingestor)+keys[i]+".json", 64<<10)
+		if errors.Is(err, objstore.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return out, err
+		}
+		var a AuditRecord
+		if json.Unmarshal(data, &a) == nil {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+// pendingMax is the most commands that one read of an ingestor lists.
+const pendingMax = 100
+
 // pending lists the commands of ingestor, oldest first.
 func (c *Commands) pending(ctx context.Context, ingestor string) ([]string, error) {
-	objs, err := c.st.List(ctx, c.cmdPrefix(ingestor), "", 100)
+	objs, err := c.st.List(ctx, c.cmdPrefix(ingestor), "", pendingMax)
 	if err != nil {
 		return nil, err
 	}
@@ -143,26 +304,54 @@ func (c *Commands) pending(ctx context.Context, ingestor string) ([]string, erro
 	return out, nil
 }
 
-// Sender sends one request: compose.Sender in the ingestor.
-type Sender interface {
-	Send(ctx context.Context, req compose.SendRequest) (*compose.Result, error)
+// commandListPage is the page size of keys.
+const commandListPage = 1000
+
+// keys lists the ids under prefix, oldest first (all pages).
+func (c *Commands) keys(ctx context.Context, prefix string) ([]string, error) {
+	var out []string
+	after := ""
+	for {
+		objs, err := c.st.List(ctx, prefix, after, commandListPage)
+		if err != nil {
+			return out, err
+		}
+		for _, o := range objs {
+			out = append(out, strings.TrimSuffix(strings.TrimPrefix(o.Key, prefix), ".json"))
+		}
+		if len(objs) < commandListPage {
+			return out, nil
+		}
+		after = objs[len(objs)-1].Key
+	}
 }
 
-// Runner runs the commands of one ingestor: it reads them each Poll,
-// sends each one once and writes its result.
+// Executor does the commands in the ingestor, with its own config
+// destinations only.
+type Executor interface {
+	Send(ctx context.Context, req compose.SendRequest) (*compose.Result, error)
+	// TestDestination and DestinationBatches return the API answer of the
+	// standalone role.
+	TestDestination(ctx context.Context, name string) (any, error)
+	DestinationBatches(name string) (any, error)
+}
+
+// Runner runs the commands of one ingestor: it reads them each Poll and
+// runs them one at a time, each once.
 type Runner struct {
 	C        *Commands
 	Ingestor string
-	Sender   Sender
+	Exec     Executor
 	Poll     time.Duration
 	// done are the commands that this process ran or skipped, with the
-	// time, to forget them after CommandTTL.
+	// time, to read each one once.
 	done map[string]time.Time
+	// swept is the time of the last removal of old records.
+	swept time.Time
 }
 
 // Run reads and runs the commands until ctx ends.
 func (r *Runner) Run(ctx context.Context) {
-	r.done = map[string]time.Time{}
 	t := time.NewTicker(r.Poll)
 	defer t.Stop()
 	for {
@@ -177,7 +366,7 @@ func (r *Runner) Run(ctx context.Context) {
 	}
 }
 
-// Step runs the new commands once, and removes the old results.
+// Step runs the new commands once, and removes the old records.
 func (r *Runner) Step(ctx context.Context, now time.Time) error {
 	if r.done == nil {
 		r.done = map[string]time.Time{}
@@ -196,14 +385,44 @@ func (r *Runner) Step(ctx context.Context, now time.Time) error {
 	for id, at := range r.done {
 		if now.Sub(at) > 2*CommandTTL {
 			delete(r.done, id)
-			_ = r.C.st.Delete(ctx, r.C.resPrefix(r.Ingestor)+id+".json")
 		}
+	}
+	if now.Sub(r.swept) >= CommandTTL {
+		r.swept = now
+		r.sweep(ctx, now)
 	}
 	return nil
 }
 
-// run sends one command and writes its result. A command older than
-// CommandTTL is skipped: Main gave up on it.
+// sweep removes the results older than 2 CommandTTL, the commands that
+// Main left (it crashed) and the audit records older than AuditKeep. The
+// ids hold the time: it reads no objects.
+func (r *Runner) sweep(ctx context.Context, now time.Time) {
+	for _, s := range []struct {
+		prefix string
+		keep   time.Duration
+	}{
+		{r.C.resPrefix(r.Ingestor), 2 * CommandTTL},
+		{r.C.cmdPrefix(r.Ingestor), 2 * CommandTTL},
+		{r.C.auditPrefix(r.Ingestor), AuditKeep},
+	} {
+		ids, err := r.C.keys(ctx, s.prefix)
+		if err != nil {
+			slog.WarnContext(ctx, "commands: list old records", "err", err)
+			continue
+		}
+		for _, id := range ids {
+			if t := idTime(id); t.IsZero() || now.Sub(t) <= s.keep {
+				break // oldest first
+			}
+			_ = r.C.st.Delete(ctx, s.prefix+id+".json")
+		}
+	}
+}
+
+// run claims one command, runs it and writes its result and audit record.
+// A command that a result exists for ran before (or runs in another boot
+// of this ingestor): it is not run again.
 func (r *Runner) run(ctx context.Context, id string, now time.Time) {
 	if objstore.CheckPart("command", id) != nil {
 		return
@@ -212,33 +431,105 @@ func (r *Runner) run(ctx context.Context, id string, now time.Time) {
 	if err != nil {
 		return
 	}
+	out := CommandResult{ID: id, Ingestor: r.Ingestor, Created: idTime(id).UTC()}
 	var cmd Command
 	if err := json.Unmarshal(data, &cmd); err != nil || cmd.Version != CommandVersion {
-		r.finish(ctx, CommandResult{ID: id, Error: "the command cannot be read"})
+		r.finish(ctx, cmd, out, StatusRefused, errors.New("the command cannot be read"))
 		return
 	}
-	if now.Sub(cmd.Created) > CommandTTL {
+	out.Kind, out.Actor, out.Created = cmd.Kind, cmd.Actor, cmd.Created
+	switch {
+	case cmd.ID != id:
+		r.finish(ctx, cmd, out, StatusRefused, errors.New("the command id does not match its key"))
+		return
+	case now.Sub(cmd.Expires) > CommandTTL:
+		return // Main gave up long ago; the sweep removes it
+	case now.After(cmd.Expires):
+		r.finish(ctx, cmd, out, StatusExpired, errors.New("the command expired before it started"))
 		return
 	}
-	send, cancel := context.WithTimeout(ctx, CommandTTL)
+	if err := cmd.check(); err != nil {
+		r.finish(ctx, cmd, out, StatusRefused, err)
+		return
+	}
+	out.Status, out.Started = StatusRunning, time.Now().UTC()
+	if !r.claim(ctx, out) {
+		return
+	}
+	run, cancel := context.WithTimeout(ctx, kindDeadline[cmd.Kind])
 	defer cancel()
-	res, err := r.Sender.Send(send, cmd.Send)
-	out := CommandResult{ID: id, Result: res}
+	err = r.exec(run, cmd, &out)
+	status := StatusOK
+	if err != nil {
+		status = StatusFailed
+	}
+	r.finish(ctx, cmd, out, status, err)
+}
+
+// claim writes the running result if no result exists.
+func (r *Runner) claim(ctx context.Context, out CommandResult) bool {
+	out.Version = CommandVersion
+	data, err := json.Marshal(out)
+	if err == nil {
+		_, err = r.C.st.Create(ctx, r.C.resPrefix(r.Ingestor)+out.ID+".json", data)
+	}
+	if errors.Is(err, objstore.ErrExists) {
+		return false
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "commands: claim", "command", out.ID, "err", err)
+		return false
+	}
+	return true
+}
+
+func (r *Runner) exec(ctx context.Context, cmd Command, out *CommandResult) error {
+	var rep any
+	var err error
+	switch cmd.Kind {
+	case KindSend:
+		out.Result, err = r.Exec.Send(ctx, *cmd.Send)
+		return err
+	case KindDestinationTest:
+		rep, err = r.Exec.TestDestination(ctx, cmd.Destination)
+	case KindDestinationBatches:
+		rep, err = r.Exec.DestinationBatches(cmd.Destination)
+	}
+	if err != nil {
+		return err
+	}
+	out.Report, err = json.Marshal(rep)
+	return err
+}
+
+func (r *Runner) finish(ctx context.Context, cmd Command, out CommandResult, status string, err error) {
+	out.Version, out.Status, out.Done = CommandVersion, status, time.Now().UTC()
 	if err != nil {
 		out.Error = err.Error()
 	}
-	r.finish(ctx, out)
-}
-
-func (r *Runner) finish(ctx context.Context, out CommandResult) {
-	out.Version, out.Ingestor, out.Done = CommandVersion, r.Ingestor, time.Now().UTC()
-	data, err := json.Marshal(out)
-	if err == nil {
-		_, err = r.C.st.Put(ctx, r.C.resPrefix(r.Ingestor)+out.ID+".json", data)
+	data, merr := json.Marshal(out)
+	if merr == nil {
+		_, merr = r.C.st.Put(ctx, r.C.resPrefix(r.Ingestor)+out.ID+".json", data)
 	}
-	if err != nil {
-		slog.WarnContext(ctx, "commands: write the result", "command", out.ID, "err", err)
+	if merr != nil {
+		slog.WarnContext(ctx, "commands: write the result", "command", out.ID, "err", merr)
 	}
+	a := AuditRecord{
+		ID: out.ID, Ingestor: r.Ingestor, Kind: out.Kind, Actor: out.Actor, Target: cmd.target(), Status: status,
+		Created: out.Created, Started: out.Started, Done: out.Done, Error: out.Error,
+	}
+	if len(a.Error) > 300 {
+		a.Error = a.Error[:300]
+	}
+	data, merr = json.Marshal(a)
+	if merr == nil {
+		_, merr = r.C.st.Put(ctx, r.C.auditPrefix(r.Ingestor)+out.ID+".json", data)
+	}
+	if merr != nil {
+		slog.WarnContext(ctx, "commands: write the audit record", "command", out.ID, "err", merr)
+	}
+	slog.InfoContext(ctx, "command", "id", out.ID, "kind", out.Kind, "actor", out.Actor, "target", a.Target,
+		"status", status)
 }
 
 // Remote sends the requests of Main through an ingestor: it picks a
@@ -257,6 +548,34 @@ type Remote struct {
 	results []*compose.Result
 }
 
+// actor is the signed-in user of the request of Main.
+func actor(ctx context.Context) string {
+	if u := auth.UserOf(ctx); u != nil {
+		return u.Method + ":" + u.Name
+	}
+	return "anonymous"
+}
+
+// do writes cmd for ingestor ing and waits for its result. A failed
+// command is an error.
+func (m *Remote) do(ctx context.Context, ing string, cmd Command) (CommandResult, error) {
+	cmd.Actor = actor(ctx)
+	id, err := m.C.Submit(ctx, ing, cmd, time.Now())
+	if err != nil {
+		return CommandResult{}, err
+	}
+	wait, cancel := context.WithTimeout(ctx, CommandTTL+5*time.Second)
+	defer cancel()
+	out, err := m.C.Wait(wait, ing, id, m.Poll)
+	if err != nil {
+		return out, err
+	}
+	if out.Status != StatusOK {
+		return out, fmt.Errorf("ingestor %s: %s: %s", ing, out.Status, out.Error)
+	}
+	return out, nil
+}
+
 // Send runs req on an ingestor.
 func (m *Remote) Send(ctx context.Context, req compose.SendRequest) (*compose.Result, error) {
 	now := time.Now()
@@ -268,18 +587,9 @@ func (m *Remote) Send(ctx context.Context, req compose.SendRequest) (*compose.Re
 	if err != nil {
 		return nil, err
 	}
-	id, err := m.C.Submit(ctx, ing, req, time.Now())
+	out, err := m.do(ctx, ing, Command{Kind: KindSend, Send: &req})
 	if err != nil {
 		return nil, err
-	}
-	wait, cancel := context.WithTimeout(ctx, CommandTTL)
-	defer cancel()
-	out, err := m.C.Wait(wait, ing, id, m.Poll)
-	if err != nil {
-		return nil, err
-	}
-	if out.Error != "" {
-		return nil, fmt.Errorf("ingestor %s: %s", ing, out.Error)
 	}
 	if out.Result == nil {
 		return nil, fmt.Errorf("ingestor %s: no result", ing)
@@ -293,6 +603,27 @@ func (m *Remote) Send(ctx context.Context, req compose.SendRequest) (*compose.Re
 	}
 	m.mu.Unlock()
 	return res, nil
+}
+
+// Destination runs a destination kind (KindDestinationTest,
+// KindDestinationBatches) on ingestor ing, or on a running ingestor that
+// has the destination when ing is empty. It returns the ingestor and
+// the report (the JSON of the standalone answer).
+func (m *Remote) Destination(ctx context.Context, kind, ing, name string) (id string, rep json.RawMessage, err error) {
+	if ing == "" {
+		now := time.Now()
+		snap, err := m.View.Get(ctx, now)
+		if err != nil {
+			return "", nil, err
+		}
+		var req compose.SendRequest
+		req.Target.Destination = name
+		if ing, err = pickIngestor(snap, req, now.Add(-m.Settle)); err != nil {
+			return "", nil, err
+		}
+	}
+	out, err := m.do(ctx, ing, Command{Kind: kind, Destination: name})
+	return ing, out.Report, err
 }
 
 // Results are the newest results, newest first.

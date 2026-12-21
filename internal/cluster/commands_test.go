@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/auth"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/registry"
@@ -31,6 +33,20 @@ func (f *fakeSender) Send(_ context.Context, req compose.SendRequest) (*compose.
 	return &compose.Result{Target: req.Target.Destination, Items: 1}, nil
 }
 
+func (f *fakeSender) TestDestination(_ context.Context, name string) (any, error) {
+	f.n.Add(1)
+	return map[string]any{"destination": name, "ok": true}, f.err
+}
+
+func (f *fakeSender) DestinationBatches(name string) (any, error) {
+	f.n.Add(1)
+	return map[string]any{"batches": []string{name}}, f.err
+}
+
+func sendCmd(dest string) Command {
+	return Command{Kind: KindSend, Send: &compose.SendRequest{Target: compose.Target{Destination: dest}}}
+}
+
 func TestRunnerRunsEachCommandOnce(t *testing.T) {
 	st := store(t)
 	c, err := NewCommands(st, "default")
@@ -38,14 +54,14 @@ func TestRunnerRunsEachCommandOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	id, err := c.Submit(t.Context(), "ing-a", compose.SendRequest{Target: compose.Target{Destination: "backend"}}, now)
+	id, err := c.Submit(t.Context(), "ing-a", sendCmd("backend"), now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	old, _ := c.Submit(t.Context(), "ing-a", compose.SendRequest{}, now.Add(-2*CommandTTL))
-	other, _ := c.Submit(t.Context(), "ing-b", compose.SendRequest{}, now)
+	old, _ := c.Submit(t.Context(), "ing-a", sendCmd(""), now.Add(-3*CommandTTL))
+	other, _ := c.Submit(t.Context(), "ing-b", sendCmd(""), now)
 	f := &fakeSender{}
-	r := &Runner{C: c, Ingestor: "ing-a", Sender: f}
+	r := &Runner{C: c, Ingestor: "ing-a", Exec: f}
 	for range 2 {
 		if err := r.Step(t.Context(), now); err != nil {
 			t.Fatal(err)
@@ -78,7 +94,7 @@ func TestRunnerRunsEachCommandOnce(t *testing.T) {
 	if _, err := c.Wait(short, "ing-a", old, time.Millisecond); err == nil {
 		t.Error("an old command was run")
 	}
-	if _, err := c.Submit(t.Context(), "../x", compose.SendRequest{}, now); err == nil {
+	if _, err := c.Submit(t.Context(), "../x", sendCmd(""), now); err == nil {
 		t.Error("a bad ingestor id was accepted")
 	}
 }
@@ -86,24 +102,25 @@ func TestRunnerRunsEachCommandOnce(t *testing.T) {
 func TestRunnerReportsErrors(t *testing.T) {
 	st := store(t)
 	c, _ := NewCommands(st, "default")
-	id, _ := c.Submit(t.Context(), "ing-a", compose.SendRequest{}, time.Now())
-	r := &Runner{C: c, Ingestor: "ing-a", Sender: &fakeSender{err: errors.New("unknown destination")}}
+	id, _ := c.Submit(t.Context(), "ing-a", sendCmd(""), time.Now())
+	r := &Runner{C: c, Ingestor: "ing-a", Exec: &fakeSender{err: errors.New("unknown destination")}}
 	if err := r.Step(t.Context(), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	res, err := c.Wait(t.Context(), "ing-a", id, time.Millisecond)
-	if err != nil || res.Error != "unknown destination" {
+	if err != nil || res.Error != "unknown destination" || res.Status != StatusFailed {
 		t.Fatalf("result %+v %v", res, err)
 	}
 	// A command that cannot be read gets an error result.
-	if _, err := st.Put(t.Context(), "cmd/v1/default/ing-a/1-bad.json", []byte("{")); err != nil {
+	bad := strconv.FormatInt(time.Now().UnixNano(), 10) + "-bad"
+	if _, err := st.Put(t.Context(), "cmd/v1/default/ing-a/"+bad+".json", []byte("{")); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.Step(t.Context(), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	data, _, err := st.Get(t.Context(), "res/v1/default/ing-a/1-bad.json", 1<<20)
-	if err != nil || !strings.Contains(string(data), "cannot be read") {
+	data, _, err := st.Get(t.Context(), "res/v1/default/ing-a/"+bad+".json", 1<<20)
+	if err != nil || !strings.Contains(string(data), "cannot be read") || !strings.Contains(string(data), StatusRefused) {
 		t.Fatalf("bad command result %s %v", data, err)
 	}
 }
@@ -151,7 +168,7 @@ func TestRemoteSend(t *testing.T) {
 	m := &Remote{C: c, View: NewView(reg, ar, time.Millisecond), Poll: time.Millisecond}
 	runners := map[string]*Runner{}
 	for _, id := range []string{"ing-a", "ing-b"} {
-		runners[id] = &Runner{C: c, Ingestor: id, Sender: &fakeSender{}, Poll: time.Millisecond}
+		runners[id] = &Runner{C: c, Ingestor: id, Exec: &fakeSender{}, Poll: time.Millisecond}
 		ctx, cancel := context.WithCancel(t.Context())
 		t.Cleanup(cancel)
 		go runners[id].Run(ctx)
@@ -203,5 +220,113 @@ func TestPickSettledIngestor(t *testing.T) {
 	}
 	if _, err := pickIngestor(snap, req("c"), settled); err == nil {
 		t.Error("no ingestor has c")
+	}
+}
+
+// A command runs once: also when Main writes it again, or a new boot of
+// the ingestor reads it (the result is the claim).
+func TestCommandRunsOnce(t *testing.T) {
+	st := store(t)
+	c, _ := NewCommands(st, "default")
+	now := time.Now()
+	cmd := sendCmd("a")
+	cmd.ID = newID(now)
+	for range 2 {
+		if _, err := c.Submit(t.Context(), "ing-a", cmd, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := &fakeSender{}
+	for range 2 { // two boots: each has an empty memory
+		r := &Runner{C: c, Ingestor: "ing-a", Exec: f}
+		if err := r.Step(t.Context(), now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if f.n.Load() != 1 {
+		t.Fatalf("%d runs, want 1", f.n.Load())
+	}
+}
+
+// The ingestor refuses unknown kinds and expired commands, writes an
+// audit record for each command, and removes old records.
+func TestCommandLimitsAndAudit(t *testing.T) {
+	st := store(t)
+	c, _ := NewCommands(st, "default")
+	now := time.Now()
+	if _, err := c.Submit(t.Context(), "ing-a", Command{Kind: "exec"}, now); err == nil {
+		t.Error("Main wrote an unknown kind")
+	}
+	if _, err := c.Submit(t.Context(), "ing-a", Command{Kind: KindDestinationTest}, now); err == nil {
+		t.Error("Main wrote a test with no destination")
+	}
+	// A record of an unknown kind from the storage is refused.
+	id := newID(now)
+	raw, err := json.Marshal(Command{Version: CommandVersion, ID: id, Kind: "exec", Created: now, Expires: now.Add(time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Put(t.Context(), "cmd/v1/default/ing-a/"+id+".json", raw); err != nil {
+		t.Fatal(err)
+	}
+	expired, _ := c.Submit(t.Context(), "ing-a", sendCmd("a"), now.Add(-CommandTTL-time.Second))
+	ctx := auth.WithUser(t.Context(), &auth.User{Name: "evgeni", Method: "basic"})
+	cmd := Command{Kind: KindDestinationTest, Destination: "a", Actor: actor(ctx)}
+	test, _ := c.Submit(t.Context(), "ing-a", cmd, now)
+	f := &fakeSender{}
+	r := &Runner{C: c, Ingestor: "ing-a", Exec: f}
+	if err := r.Step(t.Context(), now); err != nil {
+		t.Fatal(err)
+	}
+	for want, id := range map[string]string{StatusRefused: id, StatusExpired: expired, StatusOK: test} {
+		res, err := c.Result(t.Context(), "ing-a", id)
+		if err != nil || res.Status != want {
+			t.Errorf("%s: %+v %v", want, res, err)
+		}
+	}
+	if f.n.Load() != 1 {
+		t.Errorf("%d runs, want 1", f.n.Load())
+	}
+	recs, err := c.Audit(t.Context(), "ing-a", 10)
+	if err != nil || len(recs) != 3 {
+		t.Fatalf("audit %+v %v", recs, err)
+	}
+	for _, a := range recs {
+		if a.ID == test && (a.Actor != "basic:evgeni" || a.Target != "a" || a.Kind != KindDestinationTest) {
+			t.Errorf("audit of the test %+v", a)
+		}
+	}
+	// After the keep times, the sweep removes the records.
+	if err := r.Step(t.Context(), now.Add(AuditKeep+time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"cmd/v1/", "res/v1/", "audit/v1/"} {
+		if objs, _ := st.List(t.Context(), p, "", 10); len(objs) != 0 {
+			t.Errorf("%s kept %d records", p, len(objs))
+		}
+	}
+}
+
+// Main runs a destination test on the ingestor that has the destination.
+func TestRemoteDestination(t *testing.T) {
+	st := store(t)
+	ar, err := archive.Open(t.Context(), st, "default", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publishUp(t, st, "ingestor", "ing-a", Details{Ingestor: &IngestorDetails{Destinations: []Destination{{Name: "a"}}}})
+	reg, _ := registry.NewRegistry(st, "default")
+	c, _ := NewCommands(st, "default")
+	m := &Remote{C: c, View: NewView(reg, ar, time.Millisecond), Poll: time.Millisecond}
+	r := &Runner{C: c, Ingestor: "ing-a", Exec: &fakeSender{}, Poll: time.Millisecond}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go r.Run(ctx)
+	ing, rep, err := m.Destination(t.Context(), KindDestinationBatches, "", "a")
+	if err != nil || ing != "ing-a" || !strings.Contains(string(rep), `"batches":["a"]`) {
+		t.Fatalf("%s %s %v", ing, rep, err)
+	}
+	if _, _, err := m.Destination(t.Context(), KindDestinationTest, "", "nope"); err == nil {
+		t.Error("no ingestor has nope")
 	}
 }

@@ -38,6 +38,8 @@ type Report struct {
 	Destination string `json:"destination"`
 	OK          bool   `json:"ok"`
 	Steps       []Step `json:"steps"`
+	// Ingestor is the ingestor that ran the test (Main only).
+	Ingestor string `json:"ingestor,omitempty"`
 }
 
 const schemeHTTPS = "https"

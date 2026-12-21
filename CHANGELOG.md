@@ -11,6 +11,13 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Commands from Main**: on Main, **Test** and **Batches** of a
+  destination run on one ingestor (`?instance=`, or an ingestor that has
+  the destination), as **Send a sample** does. Each command has a kind
+  from a closed list, the actor, an expiry and a time limit, and runs at
+  most once (the ingestor claims it). Each ingestor keeps an audit record
+  of each command for 7 days: `GET /api/v1/cluster/commands`, MCP
+  `list_command_audit` ([docs/cluster.md](docs/cluster.md#commands-from-main)).
 - **Item identity**: the identity of the process that stored a captured
   item is now `stored_by` (`tenant_id`, `instance_id`, `boot_id`), not
   the top-level `tenant_id`, `ingestor_id` and `boot_id`. In a distributed
@@ -26,6 +33,12 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 - **Cluster warnings**: the Cluster page and `GET /api/v1/cluster`
   (`warnings`) tell when no ingestor or no analyzer runs, with the events
   that wait in the archive.
+- **Cluster stats history**: the history ranges of Main (1 hour and
+  more) show the sums of all ingestors, with percentiles from the summed
+  histogram buckets. `?instance=<ingestor_id>` (and an ingestor list in
+  the UI) shows one ingestor; `missing` names the ingestors that Main
+  could not read. Main reads only the segments of the range
+  ([docs/cluster.md](docs/cluster.md#cluster-stats-history)).
 - Each process has an identity: `storage.instance_id` (or a generated
   id, kept in `<data_dir>/instance-id`) and a new boot id at each start.
   The log shows them at startup. Each captured item in the API has

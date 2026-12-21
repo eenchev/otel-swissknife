@@ -2,6 +2,9 @@ package storage
 
 import (
 	"context"
+	"fmt"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -76,3 +79,59 @@ func OpenShared(b Blobs, w Identity, maxObject int64) *Segments {
 
 // SharedHistory is the stats history of one instance on b.
 func SharedHistory(b Blobs) History { return newBlobHistory(onBlobs{b}, nil) }
+
+// HistorySegmentStarts returns the starts (Unix seconds) of the history
+// segments of a step that can hold rows in [from, to), oldest first. A
+// reader of the history of another process gets the segment keys from
+// them: it lists no keys.
+func HistorySegmentStarts(step time.Duration, from, to time.Time) []int64 {
+	span := int64(step/time.Second) * segmentRows
+	var out []int64
+	for s := segStart(step, from); s < to.Unix(); s += span {
+		out = append(out, s)
+	}
+	return out
+}
+
+// HistorySegmentEnd is the end (Unix seconds) of the segment that starts
+// at start.
+func HistorySegmentEnd(step time.Duration, start int64) int64 {
+	return start + int64(step/time.Second)*segmentRows
+}
+
+// ReadHistorySegment reads one segment of the stats history on b (see
+// SharedHistory), oldest row first; no rows when it does not exist.
+func ReadHistorySegment(b Blobs, step time.Duration, start int64) ([]HistoryRow, error) {
+	return newBlobHistory(onBlobs{b}, nil).readSeg(step, start)
+}
+
+// InRows returns the rows (oldest first) that start in [from, to).
+func InRows(rows []HistoryRow, from, to time.Time) []HistoryRow { return inRows(rows, from, to) }
+
+// HistoryUsageOf tells what each step holds, from the keys of one
+// history (see SharedHistory). Rows is -1.
+func HistoryUsageOf(list []Blob) []HistoryUsage {
+	h := &blobHistory{segs: map[time.Duration][]int64{}, size: map[string]int64{}}
+	for _, b := range list {
+		h.addKey(b.Key, b.Size)
+	}
+	for _, s := range h.segs {
+		slices.Sort(s)
+	}
+	us, _ := h.Usage()
+	return us
+}
+
+// PartialError is a read of a history of many processes that missed the
+// rows of some of them. The rows of the others are in the answer.
+type PartialError struct {
+	// Missing are the processes whose rows are not in the answer.
+	Missing []string
+	Err     error
+}
+
+func (e *PartialError) Error() string {
+	return fmt.Sprintf("no history rows of %s: %v", strings.Join(e.Missing, ", "), e.Err)
+}
+
+func (e *PartialError) Unwrap() error { return e.Err }

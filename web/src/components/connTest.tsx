@@ -4,6 +4,7 @@ import type { JSX } from "preact";
 
 import { useState } from "preact/hooks";
 
+import { ofIngestor } from "../lib/features";
 import { api, message } from "../lib/api";
 import { fmtTime } from "../lib/format";
 import type { ConnReport, ConnStep, TLSInfo } from "../lib/types";
@@ -11,7 +12,9 @@ import { CloseButton, Pill } from "./ui";
 
 // testConnection tests a configured destination.
 function testConnection(name: string): Promise<ConnReport> {
-  return api<ConnReport>(`/destinations/${encodeURIComponent(name)}/test`, { method: "POST" });
+  return api<ConnReport>(ofIngestor(`/destinations/${encodeURIComponent(name)}/test`), {
+    method: "POST",
+  });
 }
 
 // useConnTest runs tests; the report or the error of the last one.

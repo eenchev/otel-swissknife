@@ -142,7 +142,8 @@ var readTools = []tool{
 		name: "get_stats_history", title: "Stats history", method: http.MethodGet, path: "/stats/{signal}/history",
 		desc: "The stats history of a signal, kept after the raw items expire: one point per step (counts are " +
 			"step totals), the range totals (items, errors, failed, p95 latency, span duration, per destination, " +
-			"events) and the top services, names, flows and metric series. raw_horizon: the oldest raw item time.",
+			"events) and the top services, names, flows and metric series. raw_horizon: the oldest raw item time. " +
+			"On Main: the sums of the ingestors (instances); missing: ingestors not read.",
 		params: []param{
 			signalParam(),
 			{name: "range", typ: tString, in: inQuery, desc: "How far back from now, for example 1h, 24h or 7d. Default 1h."},
@@ -151,6 +152,8 @@ var readTools = []tool{
 			{name: "step", typ: tString, in: inQuery, desc: "A configured step, for example 1m or 1h. Default: the " +
 				"smallest step that keeps the range and gives at most 1500 points."},
 			{name: "top", typ: tInt, in: inQuery, desc: "The length of each top list. Default 20."},
+			{name: "instance", typ: tString, in: inQuery, desc: "Main only: the id of one ingestor. Default: the sum " +
+				"of all ingestors."},
 		},
 	},
 	{
@@ -181,7 +184,7 @@ var readTools = []tool{
 		path: "/destinations/{name}/batches",
 		desc: "The recent batches of a destination that batches, newest first: the request ids in each batch, " +
 			"its size and the backend's answer to it. Each request record also shows its batch.",
-		params: []param{nameParam()},
+		params: []param{nameParam(), instanceOfDest()},
 	},
 	{
 		name: "list_captures", title: "Captures", method: http.MethodGet, path: "/captures",
@@ -519,8 +522,8 @@ var readTools = []tool{
 		name: "test_destination", title: "Test a destination", method: http.MethodPost, path: "/destinations/{name}/test",
 		network: true,
 		desc: "Check the connection to a destination step by step (DNS, TCP, TLS, authentication, OTLP), with " +
-			"an explanation of each failure.",
-		params: []param{nameParam()},
+			"an explanation of each failure. On Main, an ingestor runs it (a command with an audit record).",
+		params: []param{nameParam(), instanceOfDest()},
 	},
 }
 
@@ -798,3 +801,14 @@ var writeTools = []tool{
 		desc: "Write the running config to the config file (comments and references stay).",
 	},
 }
+
+// instanceOfDest selects the ingestor of a destination tool on Main.
+func instanceOfDest() param {
+	return param{
+		name: paramInstance, typ: tString, in: inQuery,
+		desc: "Main only: the ingestor that runs it. Default: a running ingestor that has the destination.",
+	}
+}
+
+// paramInstance is the query parameter that selects one instance on Main.
+const paramInstance = "instance"

@@ -8,7 +8,7 @@ import { DestHistTable } from "../components/destHist";
 import { More } from "../components/popover";
 import { DestTable } from "../components/tables";
 import { ErrorBanner, HeadAction, Loading } from "../components/ui";
-import { ofIngestor } from "../lib/features";
+import { ofIngestor, onMain } from "../lib/features";
 import { api, message } from "../lib/api";
 import { usePoll } from "../lib/hooks";
 import type { DestConfig, DestStatus } from "../lib/types";
@@ -27,6 +27,20 @@ export function Actions(props: {
 }): JSX.Element {
   const name = props.d.config.name;
   const toggle = props.d.config.disabled ? "enable" : "disable";
+  if (onMain()) {
+    // Main changes nothing; Test and Batches run on the ingestor.
+    return (
+      <div class="inline actions">
+        <button
+          onClick={props.onTest}
+          title="Check DNS, TCP, TLS and the credentials from the ingestor"
+        >
+          Test
+        </button>
+        {props.d.config.batch?.enabled && <button onClick={props.onBatches}>Batches</button>}
+      </div>
+    );
+  }
   return (
     <div class="inline actions">
       <button onClick={props.onEdit}>Edit</button>
@@ -81,9 +95,11 @@ function DestCard(props: {
       <div class="head">
         <h2 class="lead">Destinations</h2>
         <span class="head-tools">
-          <ResponseMode mode={props.mode} onChange={props.onMode} />
+          <fieldset class="plain" disabled={onMain()}>
+            <ResponseMode mode={props.mode} onChange={props.onMode} />
+          </fieldset>
         </span>
-        <HeadAction icon="add" label="Add black hole" onClick={props.onAdd} />
+        {!onMain() && <HeadAction icon="add" label="Add black hole" onClick={props.onAdd} />}
       </div>
       <DestTable dests={props.dests} actions={props.actions} />
     </div>
@@ -164,7 +180,9 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
         />
       )}
       <DestHistTable dests={data.destinations} />
-      <LimitsForm />
+      <fieldset class="plain" disabled={onMain()}>
+        <LimitsForm />
+      </fieldset>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 import type { JSX } from "preact";
 
 import { CloseButton, ErrorBanner, Loading, Pill } from "../components/ui";
+import { ofIngestor } from "../lib/features";
 import { api } from "../lib/api";
 import { fmtBytes } from "../lib/format";
 import { usePoll } from "../lib/hooks";
@@ -38,7 +39,7 @@ function Row({ b }: { b: BatchRecord }): JSX.Element {
 
 export function DestBatches(props: { name: string; onClose: () => void }): JSX.Element {
   const [data, err] = usePoll(
-    () => api<{ batches: BatchRecord[] }>(`/destinations/${props.name}/batches`),
+    () => api<{ batches: BatchRecord[] }>(ofIngestor(`/destinations/${props.name}/batches`)),
     [props.name],
   );
   return (

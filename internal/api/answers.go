@@ -74,6 +74,8 @@ type destinationsAnswer struct {
 
 type batchesAnswer struct {
 	Batches []forwarder.BatchRecord `json:"batches"`
+	// Ingestor is the ingestor that answered (Main only).
+	Ingestor string `json:"ingestor,omitempty"`
 }
 
 type receiversAnswer struct {

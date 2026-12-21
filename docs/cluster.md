@@ -71,7 +71,7 @@ These endpoints are only in the `main` role. The other roles answer 404.
 
 The backlog of one stream reads at most 100 pending segments. `more: true` tells that the stream has more.
 
-The MCP tools `get_cluster`, `list_instances`, `get_instance` and `list_partitions` (group `cluster`) call these endpoints ([MCP](mcp.md)).
+The MCP tools `get_cluster`, `list_instances`, `get_instance`, `list_partitions` and `list_command_audit` (group `cluster`) call these endpoints ([MCP](mcp.md)).
 
 ## Metrics
 
@@ -107,20 +107,44 @@ A capture that Main deletes is deleted on each analyzer, with its stored items. 
 
 Each analyzer saves the items of all captures in its own partitions of the capture store in `shared_storage` ([capture store](roles.md#capture-store)). Main reads all partitions of each capture in its catalog each 10 seconds (Main saves nothing, so it does not use `storage.save_interval`), and shows the items of all analyzers in one capture. Each item has two identities: `request.source` is the ingestor that received it (`ingestor_id`, `boot_id`), and `stored_by` is the analyzer that stored it (`instance_id`, `boot_id`). Main never writes items.
 
-In a distributed role, the stats history of each process is at `stats/v1/<tenant>/<role>/<instance_id>/` in `shared_storage`.
+## Cluster stats history
 
-## Send from Main
+In a distributed role, each process writes its own stats history to `stats/v1/<tenant>/<role>/<instance_id>/` in `shared_storage`. Main writes no history. Its history ranges (1 hour and more, `GET /api/v1/stats/{signal}/history`, the MCP tool `get_stats_history`) show the history of the ingestors:
 
-Main has no destinations and does not call the other processes. On Main, **Send a sample** (`POST /api/v1/compose/send`, the MCP send tool) goes through an ingestor:
+1. Main finds the ingestors from the folders under `stats/v1/<tenant>/ingestor/` (one list call, each minute).
+2. Main reads only the segments of the range, by key, at most 8 at the same time. It lists no segment keys. A segment that ended more than one step and one minute ago does not change, so Main keeps it in a cache (at most 4096 segments).
+3. Main adds the rows that have the same step time. The counters add up. The latency and span-duration percentiles come from the sums of the histogram buckets, not from an average of the percentiles of each ingestor. The top lists add up; the `metric_series` list keeps the largest value (a lower limit of the series of the cluster).
+4. The answer has `instances` (the ingestors in the sums). When Main cannot read the history of an ingestor, the answer has the others and `missing` names that ingestor. The UI shows a note.
 
-1. Main selects a running ingestor that has the destination of the request (any running ingestor for the proxy route). It prefers a boot that runs for at least `shared_storage.settle_time` (default 1m): a new boot, which can flap, gets the command only when no other ingestor has the destination.
-2. Main writes a command to `cmd/v1/<tenant>/<ingestor_id>/<id>.json`. Only Main writes commands.
-3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s). It sends each command one time, with its own config destinations, and writes the result to `res/v1/<tenant>/<ingestor_id>/<id>.json`.
-4. Main reads the result, removes the command and shows the result. The target is `<destination> via ingestor <ingestor_id>`.
+Add `?instance=<ingestor_id>` for the history of one ingestor. The UI has an ingestor list next to the time range. The history of an ingestor that stopped stays in the sums for the time that it ran, until its own retention would remove it (Main does not remove it; delete `stats/v1/<tenant>/ingestor/<id>/` by hand). The analyzers also write their history, but they count the same items again, so Main does not add them.
 
-An ingestor does not run a command that is older than 1 minute, and Main stops to wait after 1 minute. The ingestor removes its old results. The request can use only the destinations of the ingestor config: as in the standalone role, there are no other endpoints. Set `shared_storage.disable_commands: true` on an ingestor that must not send for Main. The Target list of Main shows the destinations of the running ingestors.
+Limits:
 
-Replay, the load generator and the backend compare also need the destinations of an ingestor. In this version, Main refuses to start them (HTTP 400). Run them on an ingestor's standalone copy or in the standalone role.
+- Set the same `storage.stats.levels` on Main and on the ingestors. Main reads only the steps that its own levels have.
+- The ingestor writes a step when it ends. Thus the step in progress does not show on Main (up to 1 minute with the default levels). The live 5 minutes come from the live records ([Traffic on Main](#traffic-on-main)).
+- `DELETE /api/v1/stats/history` returns 400 on Main: each ingestor keeps its own history.
+
+## Commands from Main
+
+Main has no destinations and does not call the other processes. On Main, these actions go to one ingestor as a command:
+
+| Action | API on Main | Kind |
+|---|---|---|
+| **Send a sample** (Composer, the MCP send tool) | `POST /api/v1/compose/send` | `send` |
+| **Test** a destination | `POST /api/v1/destinations/{name}/test` | `destination_test` |
+| **Batches** of a destination | `GET /api/v1/destinations/{name}/batches` | `destination_batches` |
+
+1. Main selects one ingestor: the `instance` query parameter (on the Pipeline page, the ingestor list), or a running ingestor that has the destination (any running ingestor for the proxy route). It prefers a boot that runs for at least `shared_storage.settle_time` (default 1m): a new boot, which can flap, gets the command only when no other ingestor has the destination. Main never sends one action to many ingestors.
+2. Main writes the command to `cmd/v1/<tenant>/<ingestor_id>/<id>.json`, with the kind, the actor (the signed-in user of Main, `basic:<name>` or `oidc:<name>`, else `anonymous`) and the expiry (1 minute). Only Main writes commands. The kinds are a closed list: an ingestor refuses other kinds. A command has no endpoint and no config: the ingestor uses only its own config destinations, as in the standalone role.
+3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s) and runs them one at a time. Before it runs a command, it writes the result `res/v1/<tenant>/<ingestor_id>/<id>.json` with the status `running`, only when no result exists. Thus a command runs at most one time, also when Main writes it again or the ingestor restarts. Each kind has a time limit (send 1 minute, test 30 seconds, batches 10 seconds).
+4. The ingestor writes the outcome (`ok`, `failed`, `refused` or `expired`) to the result, and an audit record to `audit/v1/<tenant>/<ingestor_id>/<id>.json`: id, kind, actor, target, status, times and the start of the error. The audit record has no payload and no credentials.
+5. Main reads the result, removes the command and shows the result, with the ingestor (`<destination> via ingestor <ingestor_id>`).
+
+An ingestor does not start a command after its expiry, and Main stops to wait after 1 minute. The ingestor removes the results and the commands that are older than 2 minutes, and the audit records that are older than 7 days. Set `shared_storage.disable_commands: true` on an ingestor that must not run commands for Main.
+
+`GET /api/v1/cluster/commands` (MCP `list_command_audit`) lists the audit records of all ingestors, newest first (`?instance=` for one ingestor).
+
+Replay, the load generator and the backend compare also need the destinations of an ingestor. In this version, Main refuses to start them (HTTP 400). Use the standalone role for them.
 
 ## Traffic on Main
 
