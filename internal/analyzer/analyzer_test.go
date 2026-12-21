@@ -333,3 +333,76 @@ func TestWindow(t *testing.T) {
 		t.Error("window kept more than its size")
 	}
 }
+
+// peers is a count of live analyzers that a test changes.
+type peers struct {
+	mu sync.Mutex
+	n  int
+}
+
+func (p *peers) set(n int) { p.mu.Lock(); p.n = n; p.mu.Unlock() }
+
+func (p *peers) count(context.Context) (int, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.n, nil
+}
+
+// An analyzer that crashes keeps its leases until they expire. With a
+// share of 2 of 4 partitions, the other analyzer must still take them,
+// and give them back when a new boot of the first one comes up.
+func TestTakeOverOfCrashedShare(t *testing.T) {
+	f := newFixture(t, 4)
+	f.write(t, 40)
+	live := &peers{n: 2}
+	cfg := Config{CommitEvery: time.Nanosecond, MaxPartitions: 2, LeaseTTL: time.Second, Peers: live.count}
+	hx, hy := &handler{}, &handler{}
+	x := New(f.ar, anaX, hx, cfg)
+	y := New(f.ar, anaY, hy, cfg)
+	now := time.Now()
+	x.Step(t.Context(), now)
+	y.Step(t.Context(), now)
+	if x.Stats.Leases.Load() != 2 || y.Stats.Leases.Load() != 2 {
+		t.Fatalf("leases x %d, y %d, want 2 each", x.Stats.Leases.Load(), y.Stats.Leases.Load())
+	}
+	// x crashes: no release, no more steps. Its status goes stale.
+	live.set(1)
+	f.write(t, 40)
+	later := now.Add(2 * time.Second)
+	y.Step(t.Context(), later)
+	if y.Stats.Leases.Load() != 4 {
+		t.Fatalf("y holds %d leases after x crashed, want 4", y.Stats.Leases.Load())
+	}
+	if got := hx.count() + hy.count(); got < 80 {
+		t.Errorf("handled %d events, want all 80", got)
+	}
+	// A new boot of x comes up.
+	live.set(2)
+	x2 := New(f.ar, archive.Instance{ID: anaX.ID, Boot: "boot-2"}, &handler{}, cfg)
+	even := later.Add(2 * time.Second)
+	y.Step(t.Context(), even)
+	if y.Stats.Leases.Load() != 2 {
+		t.Fatalf("y holds %d leases after x came back, want 2", y.Stats.Leases.Load())
+	}
+	x2.Step(t.Context(), even)
+	if x2.Stats.Leases.Load() != 2 {
+		t.Errorf("the new boot of x holds %d leases, want 2", x2.Stats.Leases.Load())
+	}
+	if f.checkpointed(t) != 80 {
+		t.Errorf("checkpoints count %d events, want 80", f.checkpointed(t))
+	}
+}
+
+// Without a count of the live analyzers (an error), the share stays.
+func TestShareWithoutPeers(t *testing.T) {
+	f := newFixture(t, 4)
+	cfg := Config{MaxPartitions: 2, Peers: func(context.Context) (int, error) { return 0, errors.New("storage down") }}
+	x := New(f.ar, anaX, &handler{}, cfg)
+	x.Step(t.Context(), time.Now())
+	if x.Stats.Leases.Load() != 2 {
+		t.Errorf("x holds %d leases, want 2", x.Stats.Leases.Load())
+	}
+	if x.Stats.Errors.Load() == 0 {
+		t.Error("the failed count is not counted as an error")
+	}
+}
