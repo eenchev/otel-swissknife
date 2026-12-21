@@ -11,6 +11,13 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Findings survive storage trouble**: an unclear answer of the shared
+  storage to a findings commit no longer deletes the committed snapshot.
+  An analyzer that loses its lease and takes it again counts the events
+  after its last commit. Main no longer shows a partition as `missing`
+  when it reads during a commit. One unreadable segment stops only its
+  own stream, and a payload with a bad checksum counts as one bad event
+  ([docs/analyzer.md](docs/analyzer.md#durable-findings)).
 - **Durable findings**: in the distributed setup, the findings of the
   analyzers (checks, PII, duplicates, clock skew, cardinality) are in
   `shared_storage`, one snapshot for each partition. A restart, a lease

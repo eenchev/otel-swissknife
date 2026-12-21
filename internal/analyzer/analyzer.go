@@ -12,6 +12,7 @@ package analyzer
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
@@ -43,6 +44,10 @@ type Work struct {
 	// partition have already: the detectors skip it, the captures do not
 	// (docs/analyzer.md#durable-findings).
 	Detect bool
+	// Captured is true for an event that this process captured before it
+	// lost the lease and took it again: only the detectors need it, their
+	// new set starts from the committed findings.
+	Captured bool
 	// Done gets Done() when the results of the event are complete.
 	Done *sync.WaitGroup
 }
@@ -161,7 +166,10 @@ type Analyzer struct {
 	pending map[streamKey]*advance
 	// marks are the watermarks of the committed findings of each claimed
 	// partition: a partition without them waits for its claim.
-	marks  map[int]map[archive.Stream]uint64
+	marks map[int]map[archive.Stream]uint64
+	// gen counts the claims; gens is the claim of each held partition.
+	gen    uint64
+	gens   map[int]uint64
 	maint  time.Time
 	commit time.Time
 	// peers is the settled count of live analyzers (0: not known yet),
@@ -185,7 +193,7 @@ func New(ar *archive.Archive, id archive.Instance, h Handler, cfg Config) *Analy
 	return &Analyzer{
 		ar: ar, id: id, cfg: cfg, h: h, seen: newWindow(cfg.Dedup), held: map[int]*archive.Lease{},
 		pos: map[streamKey]uint64{}, pending: map[streamKey]*advance{}, commit: time.Now(),
-		marks: map[int]map[archive.Stream]uint64{},
+		marks: map[int]map[archive.Stream]uint64{}, gens: map[int]uint64{},
 	}
 }
 
@@ -384,6 +392,8 @@ func (a *Analyzer) claim(ctx context.Context, l *archive.Lease) bool {
 		return false
 	}
 	a.Stats.Claims.Add(1)
+	a.gen++
+	a.gens[l.Partition] = a.gen
 	a.marks[l.Partition] = wm
 	return true
 }
@@ -396,6 +406,7 @@ func (a *Analyzer) drop(p int) {
 		a.cfg.Results.Drop(p)
 	}
 	delete(a.marks, p)
+	delete(a.gens, p)
 	for k := range a.pos {
 		if k.p == p {
 			delete(a.pos, k)
@@ -412,23 +423,30 @@ type advance struct {
 }
 
 // partition processes the new segments of each stream of a partition. It
-// returns when the oldest new event arrived.
+// returns when the oldest new event arrived. A stream that fails (for
+// example a segment that cannot be read) does not stop the other streams.
 func (a *Analyzer) partition(ctx context.Context, l *archive.Lease) (time.Time, error) {
 	streams, err := a.ar.Streams(ctx, l.Partition)
 	if err != nil {
 		return time.Time{}, err
 	}
 	var oldest time.Time
+	var errs []error
 	for _, s := range streams {
+		if ctx.Err() != nil {
+			errs = append(errs, ctx.Err())
+			break
+		}
 		first, err := a.stream(ctx, l, s)
 		if err != nil {
-			return oldest, err
+			errs = append(errs, fmt.Errorf("stream %s: %w", s, err))
+			continue
 		}
 		if !first.IsZero() && (oldest.IsZero() || first.Before(oldest)) {
 			oldest = first
 		}
 	}
-	return oldest, nil
+	return oldest, errors.Join(errs...)
 }
 
 // after is where the work on a stream goes on: the last handled seq, or
@@ -460,6 +478,12 @@ func (a *Analyzer) stream(ctx context.Context, l *archive.Lease, s archive.Strea
 	if err != nil {
 		return time.Time{}, err
 	}
+	// All payloads are read before the first event is handled: a storage
+	// error leaves no segment half processed.
+	unread, err := a.resolve(l.Partition, segs)
+	if err != nil {
+		return time.Time{}, err
+	}
 	var wg sync.WaitGroup
 	var n uint64
 	mark := a.marks[l.Partition][s]
@@ -469,12 +493,7 @@ func (a *Analyzer) stream(ctx context.Context, l *archive.Lease, s archive.Strea
 			a.Stats.Replayed.Add(1)
 		}
 		for _, ev := range evs {
-			ok, err := a.event(ev, w)
-			if err != nil {
-				wg.Wait()
-				return time.Time{}, err
-			}
-			if ok {
+			if a.event(ev, unread[ev], w) {
 				n++
 			}
 		}
@@ -492,27 +511,54 @@ func (a *Analyzer) stream(ctx context.Context, l *archive.Lease, s archive.Strea
 	return ms[0].FirstReceived, nil
 }
 
-// event handles one event, unless the window has it. An error is a
-// storage error (retry); a bad event is counted and skipped.
-func (a *Analyzer) event(ev *ingest.Event, w Work) (bool, error) {
-	if a.seen.add(ev.ID) {
-		a.Stats.Duplicates.Add(1)
-		return false, nil
-	}
-	if err := a.ar.Resolve(ev); err != nil {
-		if !errors.Is(err, objstore.ErrNotFound) {
-			a.seen.remove(ev.ID)
-			return false, err
+// resolve reads the payloads of the events that the window does not have.
+// It returns the events whose payload is gone or bad; the error is a
+// storage error (retry).
+func (a *Analyzer) resolve(p int, segs [][]*ingest.Event) (map[*ingest.Event]error, error) {
+	bad := map[*ingest.Event]error{}
+	for _, evs := range segs {
+		for _, ev := range evs {
+			if at, ok := a.seen.get(ev.ID); ok && !a.again(p, at) {
+				continue
+			}
+			err := a.ar.Resolve(ev)
+			if errors.Is(err, objstore.ErrNotFound) || errors.Is(err, ingest.ErrPayload) {
+				bad[ev] = err
+			} else if err != nil {
+				return nil, err
+			}
 		}
-		a.bad(ev, err)
-		return false, nil
+	}
+	return bad, nil
+}
+
+// again reports whether the detectors need an event of partition p that
+// the window has: it was handled under an earlier claim of p, whose
+// detector set is gone.
+func (a *Analyzer) again(p int, at handled) bool { return at.p == p && at.gen != a.gens[p] }
+
+// event handles one event, unless the window has it; false for a
+// duplicate and for a bad event (unread is why its payload is gone),
+// which is counted and skipped.
+func (a *Analyzer) event(ev *ingest.Event, unread error, w Work) bool {
+	if at, ok := a.seen.get(ev.ID); ok {
+		if !w.Detect || !a.again(w.Partition, at) {
+			a.Stats.Duplicates.Add(1)
+			return false
+		}
+		w.Captured = true
+	}
+	a.seen.put(ev.ID, handled{w.Partition, a.gens[w.Partition]})
+	if unread != nil {
+		a.bad(ev, unread)
+		return false
 	}
 	if err := a.h.Handle(ev, w); err != nil {
 		a.bad(ev, err)
-		return false, nil
+		return false
 	}
 	a.Stats.Events.Add(1)
-	return true, nil
+	return true
 }
 
 func (a *Analyzer) bad(ev *ingest.Event, err error) {
@@ -655,33 +701,39 @@ func (a *Analyzer) release(parent context.Context) {
 	a.publish()
 }
 
+// handled is where an event was handled: its partition and the claim.
+type handled struct {
+	p   int
+	gen uint64
+}
+
 // window remembers the last n event ids.
 type window struct {
 	n    int
-	ids  map[string]struct{}
+	ids  map[string]handled
 	ring []string
 	next int
 }
 
 func newWindow(n int) *window {
-	return &window{n: max(n, 1), ids: make(map[string]struct{}, min(n, 1<<16))}
+	return &window{n: max(n, 1), ids: make(map[string]handled, min(n, 1<<16))}
 }
 
-// add records id; true when the window has it already.
-func (w *window) add(id string) bool {
-	if _, ok := w.ids[id]; ok {
-		return true
-	}
-	if len(w.ring) < w.n {
-		w.ring = append(w.ring, id)
-	} else {
-		delete(w.ids, w.ring[w.next])
-		w.ring[w.next] = id
-		w.next = (w.next + 1) % w.n
-	}
-	w.ids[id] = struct{}{}
-	return false
+func (w *window) get(id string) (handled, bool) {
+	at, ok := w.ids[id]
+	return at, ok
 }
 
-// remove forgets id, so a retry handles the event.
-func (w *window) remove(id string) { delete(w.ids, id) }
+// put records id, or a new place for an id that the window has.
+func (w *window) put(id string, at handled) {
+	if _, ok := w.ids[id]; !ok {
+		if len(w.ring) < w.n {
+			w.ring = append(w.ring, id)
+		} else {
+			delete(w.ids, w.ring[w.next])
+			w.ring[w.next] = id
+			w.next = (w.next + 1) % w.n
+		}
+	}
+	w.ids[id] = at
+}

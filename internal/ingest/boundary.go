@@ -147,6 +147,10 @@ func offload(store Payloads, storeType string, ev *Event, kind string, data []by
 	return &Ref{Store: storeType, Key: key, Size: int64(len(data)), SHA256: hex.EncodeToString(sum[:])}, nil
 }
 
+// ErrPayload means that a stored payload is not the one of its event: a
+// retry reads the same bytes.
+var ErrPayload = errors.New("the sha256 does not match")
+
 // Resolve reads the canonical payload of ev from the store when the event
 // has only a reference, and checks its sha256. The raw payload stays in
 // the store: the pipeline does not need it.
@@ -163,7 +167,7 @@ func Resolve(ev *Event, store Payloads) error {
 		return fmt.Errorf("event %s: payload %s: %w", ev.ID, ref.Key, err)
 	}
 	if sum := sha256.Sum256(b); hex.EncodeToString(sum[:]) != ref.SHA256 {
-		return fmt.Errorf("event %s: payload %s: the sha256 does not match", ev.ID, ref.Key)
+		return fmt.Errorf("event %s: payload %s: %w", ev.ID, ref.Key, ErrPayload)
 	}
 	ev.Canonical = b
 	return nil

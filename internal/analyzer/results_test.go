@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/ingest"
+	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
 // fakeResults keeps the committed marks of each partition in memory, as
@@ -149,5 +151,103 @@ func TestClaimFirst(t *testing.T) {
 	a.release(t.Context())
 	if len(r.dropped) != 1 {
 		t.Errorf("dropped %v after the release", r.dropped)
+	}
+}
+
+// An analyzer loses its lease and takes it again before the commit: the
+// new detector set starts from the committed findings, thus it needs the
+// events after them again. The captures have them already.
+func TestLostLeaseTakenAgain(t *testing.T) {
+	f := newFixture(t, 1)
+	r := newResults()
+	h := &handler{}
+	a := New(f.ar, anaX, h, Config{CommitEvery: time.Hour, LeaseTTL: time.Second, Batch: 100, Results: r})
+	f.write(t, 10)
+	now := time.Now()
+	a.Step(t.Context(), now)
+	if h.detected != 10 || h.captured != 10 {
+		t.Fatalf("detected %d, captured %d", h.detected, h.captured)
+	}
+	a.Step(t.Context(), now.Add(time.Minute)) // the lease expired
+	a.Step(t.Context(), now.Add(time.Minute))
+	if a.Stats.LeasesLost.Load() != 1 || r.claims != 2 {
+		t.Fatalf("leases lost %d, claims %d", a.Stats.LeasesLost.Load(), r.claims)
+	}
+	if h.detected != 20 || h.captured != 10 {
+		t.Errorf("after the second claim: detected %d, want 20; captured %d, want 10", h.detected, h.captured)
+	}
+}
+
+// A segment that cannot be read stops only its own stream.
+func TestBadSegmentStopsOnlyItsStream(t *testing.T) {
+	f := newFixture(t, 1)
+	f.write(t, 5) // boot-1, the first stream
+	f.write(t, 5) // boot-2
+	f.st.SetFail(func(op, key string) error {
+		if op == "get" && strings.Contains(key, "/seg/") && strings.Contains(key, "boot-1") {
+			return errors.New("bad segment")
+		}
+		return nil
+	})
+	h := &handler{}
+	a := New(f.ar, anaX, h, Config{CommitEvery: time.Nanosecond, Batch: 100})
+	steps(t, a, 1)
+	if h.count() != 5 || a.Stats.Errors.Load() != 1 || f.checkpointed(t) != 5 {
+		t.Errorf("handled %d, errors %d, checkpoint %d", h.count(), a.Stats.Errors.Load(), f.checkpointed(t))
+	}
+	f.st.SetFail(nil)
+	steps(t, a, 1)
+	if h.count() != 10 {
+		t.Errorf("handled %d after the segment is back, want 10", h.count())
+	}
+}
+
+// A storage error on a payload leaves the whole step for a retry: no
+// event of the segments is handled two times. A payload with other data
+// is a bad event, not an endless retry.
+func TestPayloadErrors(t *testing.T) {
+	f := newFixture(t, 1)
+	w, err := f.ar.NewWriter(archive.Instance{ID: "ing-p", Boot: "b"},
+		archive.WriterConfig{MaxSegmentEvents: 3, MaxSegmentAge: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i, ref := range []*ingest.Ref{nil, {Key: "p1", Size: 4, SHA256: "other"}, nil} {
+		wg.Go(func() {
+			ev := &ingest.Event{
+				Signal: model.Traces, Protocol: ingest.ProtocolOTLP, Received: time.Now(), Items: 1,
+				Canonical: []byte{byte(i)}, CanonicalRef: ref,
+			}
+			if ref != nil {
+				ev.Canonical = nil
+			}
+			if err := w.Append(t.Context(), ev); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	w.Close(t.Context())
+	if _, err := f.st.Create(t.Context(), "ingress/v1/default/payloads/ing-p.b/p1", []byte("data")); err != nil {
+		t.Fatal(err)
+	}
+	h := &handler{}
+	a := New(f.ar, anaX, h, Config{CommitEvery: time.Nanosecond, Batch: 100})
+	f.st.SetFail(func(op, key string) error {
+		if op == "get" && strings.Contains(key, "/payloads/") {
+			return errors.New("timeout")
+		}
+		return nil
+	})
+	steps(t, a, 2)
+	if h.count() != 0 || a.Stats.Failed.Load() != 0 {
+		t.Fatalf("handled %d, failed %d during the storage error", h.count(), a.Stats.Failed.Load())
+	}
+	f.st.SetFail(nil)
+	steps(t, a, 2)
+	if h.count() != 2 || a.Stats.Failed.Load() != 1 || a.Stats.Duplicates.Load() != 0 {
+		t.Errorf("handled %d, failed %d, duplicates %d: want 2, 1, 0",
+			h.count(), a.Stats.Failed.Load(), a.Stats.Duplicates.Load())
 	}
 }

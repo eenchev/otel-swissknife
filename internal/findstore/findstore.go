@@ -137,6 +137,9 @@ type part struct {
 	epoch  uint64
 	etag   string // of the commit record; "" when there is none
 	commit Commit
+	// unsure are the snapshots of the commits that failed: the storage can
+	// have such a commit, thus only a later commit removes them.
+	unsure []string
 }
 
 // New returns a store that adds a detector set to p for each claimed
@@ -321,17 +324,41 @@ func (s *Store) Commit(ctx context.Context, l *archive.Lease, pos map[archive.St
 	c := pt.commit
 	c.Snapshot, c.Committed, c.Marks = key, now, marks
 	etag, err := s.write(ctx, l.Partition, c, true, pt.etag)
+	if errors.Is(err, archive.ErrLeaseLost) {
+		etag, err = s.writeAgain(ctx, l, c)
+	}
 	if err != nil {
-		_ = s.st.Delete(context.WithoutCancel(ctx), key) // best effort: the next claim removes it too
+		pt.unsure = append(pt.unsure, key)
 		return err
 	}
-	if old := pt.commit.Snapshot; old != "" {
+	for _, old := range append(pt.unsure, pt.commit.Snapshot) {
+		if old == "" {
+			continue
+		}
 		if err := s.st.Delete(ctx, old); err != nil {
 			slog.WarnContext(ctx, "findings: remove the old snapshot", "key", old, "err", err)
 		}
 	}
-	pt.commit, pt.etag = c, etag
+	pt.commit, pt.etag, pt.unsure = c, etag, nil
 	return nil
+}
+
+// writeAgain handles a conflict of the commit c. The stored record can be
+// from this holder: the storage did a write whose answer was lost. It is
+// then c itself, or an earlier commit that c replaces. Else another
+// analyzer has the partition.
+func (s *Store) writeAgain(ctx context.Context, l *archive.Lease, c Commit) (string, error) {
+	cur, obj, found, err := ReadCommit(ctx, s.st, s.commitKey(l.Partition))
+	if err != nil {
+		return "", err
+	}
+	if !found || cur.Epoch != l.Epoch || cur.Analyzer != l.Analyzer {
+		return "", fmt.Errorf("%w: another analyzer wrote the findings of partition %d", archive.ErrLeaseLost, l.Partition)
+	}
+	if cur.Snapshot != c.Snapshot {
+		return s.write(ctx, l.Partition, c, true, obj.ETag)
+	}
+	return obj.ETag, nil
 }
 
 // Drop removes the set of a partition from the pipeline.

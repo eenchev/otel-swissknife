@@ -2,6 +2,7 @@ package findstore
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -224,11 +225,14 @@ func TestStorageErrors(t *testing.T) {
 		}
 	}
 	e.st.SetFail(nil)
-	// The commit record still has the last good commit, and no snapshot is
-	// left over.
+	// The commit record still has the last good commit.
 	c, _, _, _ := ReadCommit(t.Context(), e.st, a.commitKey(0))
 	if c.Marks[0].Seq != 3 {
 		t.Errorf("marks %+v after failed commits, want 3", c.Marks)
+	}
+	// The next commit removes the snapshots of the failed ones.
+	if err := a.Commit(t.Context(), l, map[archive.Stream]uint64{stream: 9}); err != nil {
+		t.Fatal(err)
 	}
 	if objs, _ := e.st.List(t.Context(), a.snapDir(0), "", 10); len(objs) != 1 {
 		t.Errorf("snapshots %v", objs)
@@ -467,5 +471,59 @@ func reports(d *pipeline.Detectors) allReports {
 	return allReports{
 		Checks: d.Checks.Report(""), PII: d.PII.Report(""), Duplicates: d.Dups.Report(""),
 		ClockSkew: d.Clock.Report(""), Cardinality: d.Cardinality.Overview(), Metric: m,
+	}
+}
+
+// lostAnswer does the replaces, but the answer of the next one is err.
+type lostAnswer struct {
+	objstore.Store
+	err error
+}
+
+func (s *lostAnswer) Replace(ctx context.Context, key string, data []byte, etag string) (objstore.Object, error) {
+	o, err := s.Store.Replace(ctx, key, data, etag)
+	if err == nil && s.err != nil {
+		err, s.err = s.err, nil
+		return objstore.Object{}, err
+	}
+	return o, err
+}
+
+// The storage did the commit, but its answer was lost: a timeout, or a
+// conflict when the S3 client repeats the write by itself. The findings
+// must stay readable, and the holder goes on.
+func TestCommitWithLostAnswer(t *testing.T) {
+	for _, lost := range []error{context.DeadlineExceeded, objstore.ErrConflict} {
+		t.Run(lost.Error(), func(t *testing.T) {
+			e := newEnv(t)
+			ls := &lostAnswer{Store: e.st.Store}
+			e.st.Store = ls
+			a, pa := e.store(t)
+			l := lease(0, 1, "an-a")
+			if _, err := a.Claim(t.Context(), l); err != nil {
+				t.Fatal(err)
+			}
+			feed(t, pa, a, 0)
+			ls.err = lost
+			err := a.Commit(t.Context(), l, map[archive.Stream]uint64{stream: 3})
+			if errors.Is(err, archive.ErrLeaseLost) {
+				t.Fatalf("the holder lost its own partition: %v", err)
+			}
+			c, _, _, _ := ReadCommit(t.Context(), e.st, a.commitKey(0))
+			if _, err := ReadSnapshot(t.Context(), e.st, c.Snapshot); err != nil {
+				t.Fatalf("the committed snapshot is gone: %v", err)
+			}
+			if err := a.Commit(t.Context(), l, map[archive.Stream]uint64{stream: 4}); err != nil {
+				t.Fatalf("the next commit: %v", err)
+			}
+			if objs, _ := e.st.List(t.Context(), a.snapDir(0), "", 10); len(objs) != 1 {
+				t.Errorf("snapshots %v, want one", objs)
+			}
+			b, _ := e.store(t)
+			marks, err := b.Claim(t.Context(), lease(0, 2, "an-b"))
+			if err != nil || marks[stream] != 4 || piiCount(b.Detectors(0)) != 1 {
+				t.Errorf("claim: %v, marks %v", err, marks)
+			}
+		})
 	}
 }
