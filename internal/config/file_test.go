@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -143,7 +145,7 @@ func TestSaveBackupAndConflict(t *testing.T) {
 	if err := f.Save(live, "", true); err != nil {
 		t.Errorf("forced save: %v", err)
 	}
-	cfg, err := f.Reload()
+	cfg, err := reloaded(f)
 	if err != nil || cfg.ResponseMode != ModeAsync {
 		t.Errorf("reload: %v %+v", err, cfg)
 	}
@@ -249,7 +251,7 @@ func TestSaveEscapesNewReferences(t *testing.T) {
 	if err := f.Save(live, "", false); err != nil {
 		t.Fatal(err)
 	}
-	back, err := f.Reload()
+	back, err := reloaded(f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,5 +294,75 @@ func TestSaveTelemetry(t *testing.T) {
 	}
 	if strings.Contains(out, "s3cret") || strings.Contains(out, "self-telemetry") || strings.Contains(out, "format:") {
 		t.Errorf("saved more than the changes:\n%s", out)
+	}
+}
+
+// reloaded reloads f with an apply that takes every config.
+func reloaded(f *File) (cfg *Config, err error) {
+	err = f.Reload(func(c *Config) error { cfg = c; return nil })
+	return cfg, err
+}
+
+// A file whose reload fails is not the running config: a save must not
+// write over it.
+func TestFailedReloadKeepsTheFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "osk.yaml")
+	if err := os.WriteFile(path, []byte("response_mode: async\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := NewFile(path)
+	edited := "config: {autosave: true}\nresponse_mode: primary\n"
+	if err := os.WriteFile(path, []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	refused := errors.New("refused")
+	if err := f.Reload(func(*Config) error { return refused }); !errors.Is(err, refused) {
+		t.Fatalf("reload: %v", err)
+	}
+	if !f.Status().ChangedOnDisk || f.Autosave() {
+		t.Errorf("status after a failed reload: %+v", f.Status())
+	}
+	if err := f.Save(Default(), "", false); !errors.Is(err, ErrConflict) {
+		t.Errorf("save after a failed reload: %v, want a conflict", err)
+	}
+	if _, err := reloaded(f); err != nil || f.Status().ChangedOnDisk || !f.Autosave() {
+		t.Errorf("good reload: %v %+v", err, f.Status())
+	}
+}
+
+// Each section of the config is either saved back to the file or listed
+// here as one that the UI and API cannot change.
+func TestEverySectionIsSavedOrFixed(t *testing.T) {
+	fixed := []string{
+		"runtime", "shared_storage", "ingest", "analyzer", "capture", "storage", "ui", "opamp", "contracts",
+		"captures", // stored with the captures (docs/storage.md)
+	}
+	saved := map[string]bool{}
+	for _, s := range savedSections(Default(), Default()) {
+		saved[s.key] = true
+	}
+	typ := reflect.TypeFor[Config]()
+	for i := range typ.NumField() {
+		key, _, _ := strings.Cut(typ.Field(i).Tag.Get("yaml"), ",")
+		if key == "-" || key == "" {
+			continue
+		}
+		if saved[key] == slices.Contains(fixed, key) {
+			t.Errorf("section %q: saved %v, fixed %v; want exactly one", key, saved[key], !saved[key])
+		}
+	}
+}
+
+func TestSaveKeepsDuplicateSettings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "osk.yaml")
+	live := Default()
+	live.Duplicates = Duplicates{Window: Duration(5 * time.Minute), MaxItems: 1000}
+	f := NewFile("")
+	t.Chdir(filepath.Dir(path))
+	if err := f.Save(live, filepath.Base(path), false); err != nil {
+		t.Fatal(err)
+	}
+	if back, err := reloaded(f); err != nil || back.Duplicates != live.Duplicates {
+		t.Errorf("duplicates after a save: %v %+v", err, back)
 	}
 }
