@@ -1,0 +1,225 @@
+package cluster
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/history"
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
+	"github.com/eenchev/otel-swissknife/internal/registry"
+	"github.com/eenchev/otel-swissknife/internal/stats"
+	"github.com/eenchev/otel-swissknife/internal/storage"
+)
+
+var testLevels = []history.Level{{Step: time.Minute, Keep: 48 * time.Hour}, {Step: time.Hour, Keep: 30 * 24 * time.Hour}}
+
+// writeHistory writes one step of traffic of a process to its history in
+// the shared storage: items items, one send of the latency.
+func writeHistory(tb testing.TB, st objstore.Store, role, id string, items int, latency time.Duration, now time.Time) {
+	tb.Helper()
+	b, err := StatsBlobs(st, "default", role, id)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	reg := stats.NewRegistry()
+	e, err := history.New(reg, storage.SharedHistory(b), testLevels, 10)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	e.Start(now)
+	s := reg.Get(model.Traces)
+	r := s.Begin("grpc", 100)
+	r.AddItems(items)
+	r.Done()
+	s.Sent("sink", int64(items), 0, latency)
+	e.Tick(now.Add(2 * time.Minute))
+}
+
+func mainEngine(tb testing.TB, h storage.History) *history.Engine {
+	tb.Helper()
+	e, err := history.New(stats.NewRegistry(), h, testLevels, 10)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	e.Start(time.Now())
+	return e
+}
+
+// Main sums the histories of the ingestors at aligned steps and computes
+// the percentiles from the summed latency buckets. The analyzers count
+// the same items again: their histories are not in the sums.
+func TestClusterHistory(t *testing.T) {
+	for name, open := range objstoretest.Backends(t) {
+		t.Run(name, func(t *testing.T) {
+			st := open()
+			now := time.Now()
+			writeHistory(t, st, registry.RoleIngestor, "ing-a", 7, 20*time.Millisecond, now)
+			writeHistory(t, st, registry.RoleIngestor, "ing-b", 3, 900*time.Millisecond, now)
+			writeHistory(t, st, registry.RoleAnalyzer, "an-1", 10, time.Millisecond, now)
+			e := mainEngine(t, NewHistory(st, "default"))
+			q := history.Query{Signal: model.Traces, From: now.Add(-10 * time.Minute)}
+			at := now.Add(2 * time.Minute)
+			res, err := e.Query(q, at)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Totals.Items != 10 || res.Totals.Requests != 2 {
+				t.Fatalf("sums: %+v", res.Totals)
+			}
+			if !slices.Equal(res.Instances, []string{"ing-a", "ing-b"}) || res.Missing != nil {
+				t.Fatalf("instances %v, missing %v", res.Instances, res.Missing)
+			}
+			// One point has both ingestors; the p95 of the merged buckets is
+			// the slow send (an average of the two p95s would be ~460 ms).
+			n := 0
+			for _, p := range res.Points {
+				if p.Items > 0 {
+					n++
+				}
+			}
+			if n != 1 || res.Totals.LatencyP95Ms == nil || *res.Totals.LatencyP95Ms < 800 {
+				t.Fatalf("points with data %d, p95 %v", n, res.Totals.LatencyP95Ms)
+			}
+			if len(res.Totals.Destinations) != 1 || res.Totals.Destinations[0].Items != 10 {
+				t.Errorf("destinations: %+v", res.Totals.Destinations)
+			}
+
+			// Drill-down to one ingestor.
+			q.Instance = "ing-a"
+			if res, err = e.Query(q, at); err != nil || res.Totals.Items != 7 || *res.Totals.LatencyP95Ms > 100 {
+				t.Fatalf("ing-a: %+v %v", res.Totals, err)
+			}
+			q.Instance = "an-1"
+			if _, err := e.Query(q, at); !errors.Is(err, history.ErrInstance) {
+				t.Fatalf("an analyzer is no ingestor: %v", err)
+			}
+
+			us, err := e.Usage()
+			if err != nil || us[0].Bytes == 0 || us[0].From.IsZero() {
+				t.Fatalf("usage: %+v %v", us, err)
+			}
+			if err := e.Clear(); !errors.Is(err, ErrHistoryReadOnly) {
+				t.Fatalf("clear: %v", err)
+			}
+		})
+	}
+}
+
+// A segment that cannot be read leaves out its ingestor: the answer has
+// the others and names the missing one.
+func TestClusterHistoryPartial(t *testing.T) {
+	st := objstoretest.Backends(t)["file"]()
+	now := time.Now()
+	writeHistory(t, st, registry.RoleIngestor, "ing-a", 7, time.Millisecond, now)
+	writeHistory(t, st, registry.RoleIngestor, "ing-b", 3, time.Millisecond, now)
+	objs, err := st.List(t.Context(), StatsPrefix("default", registry.RoleIngestor)+"ing-b/60/", "", 10)
+	if err != nil || len(objs) == 0 {
+		t.Fatal(objs, err)
+	}
+	if _, err := st.Put(t.Context(), objs[0].Key, []byte("not gzip")); err != nil {
+		t.Fatal(err)
+	}
+	e := mainEngine(t, NewHistory(st, "default"))
+	res, err := e.Query(history.Query{Signal: model.Traces, From: now.Add(-10 * time.Minute)}, now.Add(2*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Totals.Items != 7 || !slices.Equal(res.Missing, []string{"ing-b"}) {
+		t.Fatalf("items %d, missing %v", res.Totals.Items, res.Missing)
+	}
+}
+
+// A closed segment is read once; Main reads only the segments of the
+// range.
+func TestClusterHistoryCache(t *testing.T) {
+	st := objstoretest.Backends(t)["file"]()
+	old := time.Now().Add(-5 * time.Hour).Truncate(time.Minute)
+	b, err := StatsBlobs(st, "default", registry.RoleIngestor, "ing-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err := json.Marshal(history.Row{Signals: map[model.Signal]*history.SignalRow{
+		model.Traces: {Window: stats.Window{Items: 4}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := storage.SharedHistory(b).Append(time.Minute, []storage.HistoryRow{{Time: old, Data: row}}); err != nil {
+		t.Fatal(err)
+	}
+	h := NewHistory(st, "default")
+	from, to := old.Add(-time.Minute), old.Add(time.Minute)
+	rows, err := h.Read(time.Minute, from, to)
+	if err != nil || len(rows) != 1 {
+		t.Fatal(rows, err)
+	}
+	objs, _ := st.List(t.Context(), StatsPrefix("default", registry.RoleIngestor)+"ing-a/60/", "", 10)
+	for _, o := range objs {
+		if err := st.Delete(t.Context(), o.Key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if rows, err = h.Read(time.Minute, from, to); err != nil || len(rows) != 1 {
+		t.Fatalf("closed segment not cached: %v %v", rows, err)
+	}
+	// A range without segments reads nothing and is no error.
+	if rows, err = h.Read(time.Minute, old.Add(-48*time.Hour), old.Add(-47*time.Hour)); err != nil || len(rows) != 0 {
+		t.Fatalf("empty range: %v %v", rows, err)
+	}
+}
+
+// The ingestor ids are the folders, also ids that share a prefix.
+func TestClusterHistoryInstances(t *testing.T) {
+	st := objstoretest.Backends(t)["file"]()
+	now := time.Now()
+	for _, id := range []string{"a", "a-b", "a_b", "ab", "b"} {
+		writeHistory(t, st, registry.RoleIngestor, id, 1, time.Millisecond, now)
+	}
+	ids, err := NewHistory(st, "default").Instances()
+	if err != nil || !slices.Equal(ids, []string{"a", "a-b", "a_b", "ab", "b"}) {
+		t.Fatalf("ids %v %v", ids, err)
+	}
+}
+
+var _ history.Many = (*History)(nil)
+
+// BenchmarkClusterHistory reads 24 hours of 1m steps of 10 ingestors;
+// the closed segments come from the cache after the first read.
+func BenchmarkClusterHistory(b *testing.B) {
+	st := objstoretest.Backends(b)["file"]()
+	end := time.Now().Add(-2 * time.Hour).Truncate(time.Hour)
+	row, err := json.Marshal(history.Row{Signals: map[model.Signal]*history.SignalRow{
+		model.Traces: {Window: stats.Window{Requests: 1, Items: 5, Latency: make([]uint64, 20)}},
+	}})
+	if err != nil {
+		b.Fatal(err)
+	}
+	for i := range 10 {
+		blobs, err := StatsBlobs(st, "default", registry.RoleIngestor, "ing-"+strconv.Itoa(i))
+		if err != nil {
+			b.Fatal(err)
+		}
+		var rows []storage.HistoryRow
+		for t := end.Add(-24 * time.Hour); t.Before(end); t = t.Add(time.Minute) {
+			rows = append(rows, storage.HistoryRow{Time: t, Data: row})
+		}
+		if err := storage.SharedHistory(blobs).Append(time.Minute, rows); err != nil {
+			b.Fatal(err)
+		}
+	}
+	e := mainEngine(b, NewHistory(st, "default"))
+	q := history.Query{Signal: model.Traces, From: end.Add(-24 * time.Hour), To: end, Step: time.Minute}
+	b.ResetTimer()
+	for b.Loop() {
+		res, err := e.Query(q, time.Now())
+		if err != nil || res.Totals.Items != 10*24*60*5 {
+			b.Fatal(res.Totals, err)
+		}
+	}
+}
