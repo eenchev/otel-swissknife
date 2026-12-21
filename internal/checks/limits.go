@@ -36,12 +36,18 @@ func (c *Checker) Limits() config.Limits {
 
 // LimitCounts returns how many times each backend limit was hit by sig
 // since the start. Reset does not clear them, so they work as counters.
-func (c *Checker) LimitCounts(sig model.Signal) map[string]uint64 {
+func (c *Checker) LimitCounts(sig model.Signal) map[string]uint64 { return c.counts(sig, LimitRules) }
+
+// CheckCounts returns how many times each schema and semantic-convention
+// rule found a problem in sig since the start, as LimitCounts.
+func (c *Checker) CheckCounts(sig model.Signal) map[string]uint64 { return c.counts(sig, CheckRules) }
+
+func (c *Checker) counts(sig model.Signal, rules []string) map[string]uint64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := make(map[string]uint64, len(LimitRules))
-	for _, r := range LimitRules {
-		out[r] = c.limitHits[sig][r]
+	out := make(map[string]uint64, len(rules))
+	for _, r := range rules {
+		out[r] = c.hits[sig][r]
 	}
 	return out
 }

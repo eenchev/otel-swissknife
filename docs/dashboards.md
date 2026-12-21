@@ -1,17 +1,43 @@
 # Grafana dashboards
 
-The folder [`dashboards/`](../dashboards/) contains Grafana dashboards for the self-metrics of the proxy. The proxy shows these metrics on `/metrics` (see [Operations](operations.md)).
-
-## Dashboards
+The folder [`dashboards/`](../dashboards/) contains Grafana dashboards for the self-metrics of the proxy. The proxy shows these metrics on `/metrics` (see [Operations](operations.md)). Each folder is for one setup:
 
 | File | Contents |
 |---|---|
-| [`otel-swissknife.json`](../dashboards/otel-swissknife.json) | The self-metrics of the proxy, with one row for each feature area. |
-| [`otel-swissknife-mcp.json`](../dashboards/otel-swissknife-mcp.json) | The self-metrics of the MCP server: tool calls by tool and result, call duration percentiles, refused requests, and requests by method and protocol version (see [MCP server](mcp.md)). |
+| [`standalone/otel-swissknife.json`](../dashboards/standalone/otel-swissknife.json) | The `standalone` role: all groups of a standalone process. |
+| [`distributed/main.json`](../dashboards/distributed/main.json) | The `main` role of a distributed setup ([roles](roles.md)). |
+| [`distributed/ingestor.json`](../dashboards/distributed/ingestor.json) | The `ingestor` role: receivers, destinations, forwarding and the durable ingestion. |
+| [`distributed/analyzer.json`](../dashboards/distributed/analyzer.json) | The `analyzer` role: captures, the detected problems and the archive processing. |
+| [`mcp/otel-swissknife-mcp.json`](../dashboards/mcp/otel-swissknife-mcp.json) | The MCP server (all setups): tool calls by tool and result, call duration percentiles, refused requests, and requests by method and protocol version (see [MCP server](mcp.md)). |
+
+The `job` and `instance` variables of a distributed dashboard show only the processes of its role (`otel_swissknife_role`).
 
 ## Rows
 
 Each row is one self-metric group (see [Self-metrics](self-metrics.md)). The title of a row starts with the name of its group. If you turn off a group, collapse its row or remove it. The `core` and `destinations` rows are open. The other rows are collapsed.
+
+A dashboard has only the rows of the groups that its role has:
+
+| Dashboard | Rows |
+|---|---|
+| standalone | All rows, but not `ingest` and `analyzer` |
+| main | `core`, `runtime`, `captures`, `opamp` |
+| ingestor | `core`, `runtime`, `destinations`, `destination_histograms`, `transforms`, `sampling`, `arrow`, `ingest` |
+| analyzer | `core`, `runtime`, `captures`, `checks`, `limits`, `clock_skew`, `pii`, `duplicates`, `pipeline_map`, `analyzer` |
+
+## Detected problems
+
+The proxy shows the problems that it finds as metrics, when their group is on:
+
+| Problem | Metric | Group |
+|---|---|---|
+| Schema and semantic-convention problems (missing `service.name`, wrong types, deprecated or bad names, invalid ids) | `otel_swissknife_check_issues_total{signal, rule, level}` | `checks` |
+| Data over a backend limit | `otel_swissknife_limit_violations_total{signal, rule}` | `limits` |
+| Clock skew | `otel_swissknife_clock_skew_items_total{signal, kind}` | `clock_skew` |
+| Personal data or secrets | `otel_swissknife_pii_findings_total{signal, kind}` | `pii` |
+| Duplicate items | `otel_swissknife_duplicate_items_total{signal}` | `duplicates` |
+
+The labels have a fixed set of values: no service names, attribute keys or values. A contract check (`otel-swissknife contract`, or the contract API on a capture) runs on request, not on the live data, so it has no metric.
 
 | Row | Panels |
 |---|---|
@@ -22,6 +48,7 @@ Each row is one self-metric group (see [Self-metrics](self-metrics.md)). The tit
 | `transforms` | Items, dropped items and errors of each transform and filter step |
 | `captures` | Matched items and buffered items for each capture, saves to the capture store by result, and the writes and the size of the [stats history](stats-history.md) |
 | `sampling` | Spans kept and dropped by the head and tail samplers, tail-sampled traces, traces that wait for a decision. Needs the `sampling` section (see [Sampling](sampling.md)). |
+| `checks` | Schema and semantic-convention problems by rule and level, and by signal (the Checks tab). |
 | `limits` | Limit violations by rule and by signal. Needs the `limits` section (see [Backend limits](limits.md)). |
 | `clock_skew` | Items ahead of the proxy clock, and late items, by signal |
 | `pii` | PII findings by signal and kind |
@@ -46,9 +73,9 @@ The MCP dashboard has `job` and `instance` variables for the scrape targets of t
 
 1. Make Prometheus scrape `/metrics` of the proxy.
 2. In Grafana, select **Dashboards > New > Import**.
-3. Upload a JSON file from `dashboards/`.
+3. Upload a JSON file from the folder of your setup in `dashboards/`.
 
-Alternatively, use Grafana provisioning. The Docker Compose demonstration ([`examples/docker-compose/`](../examples/docker-compose/compose.yaml)) does this. It starts Prometheus and Grafana. Open http://localhost:3000 to see the dashboards.
+Alternatively, use Grafana provisioning with `foldersFromFilesStructure: true`: each folder of `dashboards/` becomes a Grafana folder. The Docker Compose demonstration ([`examples/docker-compose/`](../examples/docker-compose/compose.yaml)) does this. It starts Prometheus and Grafana. Open http://localhost:3000 to see the dashboards.
 
 The dashboards use the Prometheus names. If you export the self-metrics over OTLP, the names use dots and have no `_total` suffix. Then the queries do not agree.
 
@@ -61,7 +88,8 @@ The dashboards use the Prometheus names. If you export the self-metrics over OTL
 - Each panel has a known type, a position in the 24-column grid and a unique ID. Each query uses `${datasource}` and `[$__rate_interval]`.
 - Each metric name in a query exists in the code. The test turns on all opt-in metrics. The MCP dashboard uses only the metrics of the MCP server, and the other dashboards use only the metrics of the proxy.
 - Each metric that the code exports is in a dashboard.
-- Each row of the proxy dashboard has the title `<group>: ...`. Its panels use only the metrics of that group and of `core`. Each group has a row.
+- Each row of the source has the title `<group>: ...`. Its panels use only the metrics of that group and of `core`. Each group has a row.
+- The files in `standalone/` and `distributed/` are the output of the generator (`internal/dashgen/dashgen_test.go`). Each has only the rows of its role, without gaps or overlaps.
 
 Thus a new metric fails the test until a dashboard shows it.
 
@@ -69,7 +97,8 @@ Thus a new metric fails the test until a dashboard shows it.
 
 When a change adds, removes or renames a self-metric, update the dashboards in the same pull request:
 
-1. Add the panels to the row of the group of the metric. For a new group, add a new row, collapsed, with the title `<group>: ...` (see [Self-metrics](self-metrics.md#add-a-metric)).
-2. Put the metrics of the MCP server in `otel-swissknife-mcp.json`.
-3. Update the table of rows in this document.
-4. Run `go test ./internal/selftel/`.
+1. Edit the source, [`internal/dashgen/source.json`](../internal/dashgen/source.json). It has one row for each group. Add the panels to the row of the group of the metric. For a new group, add a new row, collapsed, with the title `<group>: ...` (see [Self-metrics](self-metrics.md#add-a-metric)), and add the group to the roles that have it in `internal/dashgen/dashgen.go`.
+2. Run `make dashboards`. It writes the files in `standalone/` and `distributed/`. Do not edit these files.
+3. Put the metrics of the MCP server in `mcp/otel-swissknife-mcp.json`.
+4. Update the tables of rows in this document.
+5. Run `go test ./internal/selftel/ ./internal/dashgen/`.

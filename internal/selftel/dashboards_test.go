@@ -14,6 +14,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/dashgen"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/mcpserver"
@@ -59,7 +60,7 @@ type dashboard struct {
 	} `json:"templating"`
 }
 
-const mcpDashboard = "otel-swissknife-mcp.json"
+const mcpDashboard = "mcp/otel-swissknife-mcp.json"
 
 var metricName = regexp.MustCompile(`\b(?:otel_swissknife|go|process)_[a-z0-9_]+`)
 
@@ -110,7 +111,7 @@ func mcpMetricNames() map[string]bool {
 
 func loadDashboards(t *testing.T) map[string]dashboard {
 	t.Helper()
-	files, err := filepath.Glob("../../dashboards/*.json")
+	files, err := filepath.Glob("../../dashboards/*/*.json")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no dashboards: %v", err)
 	}
@@ -120,13 +121,18 @@ func loadDashboards(t *testing.T) map[string]dashboard {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var d dashboard
-		if err := json.Unmarshal(raw, &d); err != nil {
-			t.Fatalf("%s: %v", f, err)
-		}
-		out[filepath.Base(f)] = d
+		out[filepath.Base(filepath.Dir(f))+"/"+filepath.Base(f)] = decodeDashboard(t, f, raw)
 	}
 	return out
+}
+
+func decodeDashboard(t *testing.T, name string, raw []byte) dashboard {
+	t.Helper()
+	var d dashboard
+	if err := json.Unmarshal(raw, &d); err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	return d
 }
 
 func TestDashboards(t *testing.T) {
@@ -271,11 +277,12 @@ func checkPanel(t *testing.T, file string, p dashPanel) {
 	}
 }
 
-// TestDashboardRowsAreGroups checks that each row of the proxy dashboard is
-// one self-metric group: its title starts with "<group>:", and its panels
-// use only the metrics of that group. Each group has a row.
+// TestDashboardRowsAreGroups checks that each row of the source of the
+// proxy dashboards (internal/dashgen) is one self-metric group: its title
+// starts with "<group>:", and its panels use only the metrics of that
+// group. Each group has a row.
 func TestDashboardRowsAreGroups(t *testing.T) {
-	d := loadDashboards(t)["otel-swissknife.json"]
+	d := decodeDashboard(t, "source.json", dashgen.Source())
 	seen := map[string]bool{}
 	var group string
 	check := func(p dashPanel) {

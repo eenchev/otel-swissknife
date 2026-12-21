@@ -12,7 +12,7 @@ import (
 )
 
 // Metric names (Prometheus text format). Keep docs/dashboards.md and
-// dashboards/otel-swissknife-mcp.json up to date with them.
+// dashboards/mcp/otel-swissknife-mcp.json up to date with them.
 const (
 	metricBuild        = "otel_swissknife_mcp_build_info"
 	metricCalls        = "otel_swissknife_mcp_tool_calls_total"

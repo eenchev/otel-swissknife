@@ -19,7 +19,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
 OTELCOL_VERSION ?= $(shell awk '!/^\#/ && NF { print $$1; exit }' tools/otelcol-versions.txt)
 
-.PHONY: build run test bench conformance spanmetrics-parity semconv-latest openapi api-types openapi-lint catalog otelcol-update schema cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
+.PHONY: build run test bench conformance spanmetrics-parity semconv-latest openapi dashboards api-types openapi-lint catalog otelcol-update schema cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 # The binary with the UI: web-build first (needs Node).
 build: web-build
@@ -59,6 +59,10 @@ semconv-latest:
 openapi:
 	go test -count=1 -run TestOpenAPIUpToDate ./internal/api -update
 	$(MAKE) api-types
+
+# The Grafana dashboards in dashboards/ from internal/dashgen/source.json.
+dashboards:
+	go test -count=1 -run TestDashboardsUpToDate ./internal/dashgen -update
 
 # Writes the UI's API types (web/src/lib/api.gen.ts) from api/openapi.json.
 # CI fails when the file is out of date.

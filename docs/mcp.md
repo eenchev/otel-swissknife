@@ -301,7 +301,7 @@ The MCP server cannot do more than the API. For example, it cannot add a destina
 
 ## Metrics
 
-The MCP server shows Prometheus metrics on `/metrics`. The dashboard [`otel-swissknife-mcp.json`](../dashboards/otel-swissknife-mcp.json) shows them (see [Grafana dashboards](dashboards.md)).
+The MCP server shows Prometheus metrics on `/metrics`. The dashboard [`mcp/otel-swissknife-mcp.json`](../dashboards/mcp/otel-swissknife-mcp.json) shows them (see [Grafana dashboards](dashboards.md)).
 
 | Metric | Labels | Function |
 |---|---|---|

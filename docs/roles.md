@@ -96,7 +96,7 @@ The metrics listener has no authentication and no UI routes. The metrics have no
 
 In the `standalone` and `main` roles, `listen` is optional. When it is set, the metrics move from the UI port to this listener. `/livez` and `/readyz` are on both.
 
-`otel_swissknife_role{role="..."}` is 1 for the role of the process.
+`otel_swissknife_role{role="..."}` is 1 for the role of the process. Each role has its own Grafana dashboard in `dashboards/distributed/`, with only the rows of the metric groups that the role has ([Grafana dashboards](dashboards.md)). `self_metrics.groups` turns the groups on and off in each role, as in the standalone role ([self-metrics](self-metrics.md)).
 
 ## Load balancing
 

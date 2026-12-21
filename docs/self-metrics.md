@@ -15,6 +15,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 | `transforms` | On | `otel_swissknife_processor_items_total`, `otel_swissknife_processor_dropped_items_total`, `otel_swissknife_processor_errors_total` |
 | `captures` | On | Matched and buffered items of each capture, the feed rate of each capture (`otel_swissknife_capture_feed_rate`, items/s of the last 10 s; see [Item feed](item-feed.md)), saves to the [capture store](storage.md) by result (`otel_swissknife_capture_store_saves_total`), the rows written to the [stats history](stats-history.md) by result (`otel_swissknife_stats_history_writes_total`) and its size by step (`otel_swissknife_stats_history_bytes`) |
 | `sampling` | On | Spans and traces that the head and tail samplers kept or dropped |
+| `checks` | On | Schema and semantic-convention problems by signal, rule and level (`otel_swissknife_check_issues_total`; see [Detected problems](dashboards.md#detected-problems)) |
 | `limits` | On | Items and requests over a backend limit |
 | `clock_skew` | On | Items ahead of the proxy clock, and late items |
 | `pii` | On | Values that look like personal data or secrets |
@@ -64,12 +65,12 @@ The memory of the captures is in the Go heap. Use `go_memstats_heap_inuse_bytes`
 
 ## Dashboards
 
-The proxy dashboard has one row for each group, in the order of the table above. The title of a row starts with the name of its group, for example `runtime: Go runtime and process`. If a group is off, collapse its row or remove it. The `core` and `destinations` rows are open. The other rows are collapsed.
+The dashboards are in one folder for each setup: `standalone/`, and `distributed/` with one dashboard for each role. A dashboard has one row for each group of its role, in the order of the table above. The title of a row starts with the name of its group, for example `runtime: Go runtime and process`. If a group is off, collapse its row or remove it. The `core` and `destinations` rows are open. The other rows are collapsed.
 
 A test makes sure that each row uses only the metrics of its group and of `core` (see [Grafana dashboards](dashboards.md#tests)).
 
 ## Add a metric
 
 1. Start the metric name with the prefix of its group. `internal/selftel/groups.go` gives the group of a name by its prefix. A name with no known prefix is in `core`.
-2. For a new group, add it to `MetricGroups` in `internal/config/selfmetrics.go`, add its prefix, and add a row to the dashboard.
+2. For a new group, add it to `MetricGroups` in `internal/config/selfmetrics.go`, add its prefix, and add a row to the dashboard source (`internal/dashgen/source.json`, then `make dashboards`).
 3. Add a panel to the row of the group, and update this document.
