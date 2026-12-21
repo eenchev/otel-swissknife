@@ -11,6 +11,16 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Analyzers rebalance by themselves**: each analyzer holds its fair
+  share (partitions / live analyzers, rounded up), so an analyzer that
+  joins later gets work without a config change. `analyzer.max_partitions`
+  is now only a limit (0: no limit). A change of the live analyzers counts
+  after the new `shared_storage.settle_time` (default 1m), so a flapping
+  analyzer moves no leases. Main also sends its commands to an ingestor
+  boot that runs for the settle time first.
+- **Cluster warnings**: the Cluster page and `GET /api/v1/cluster`
+  (`warnings`) tell when no ingestor or no analyzer runs, with the events
+  that wait in the archive.
 - Each process has an identity: `storage.instance_id` (or a generated
   id, kept in `<data_dir>/instance-id`) and a new boot id at each start.
   The log shows them at startup. Each captured item in the API has
@@ -196,6 +206,9 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### Upgrade
 
+- `analyzer.max_partitions` was the share while all analyzers run; now
+  the analyzers share by themselves and it is only a limit. Remove it, or
+  set it to the most leases that one analyzer may hold.
 - The proxy reads the old layout `captures/<id>/manifest.json` and the
   old SQLite schema. SQLite migrates in place at the first start (schema
   version 2). Back up the database first: an older release cannot read

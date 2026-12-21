@@ -70,6 +70,10 @@ type SharedStorage struct {
 	CommandPoll Duration `yaml:"command_poll,omitempty" json:"command_poll,omitempty"`
 	// DisableCommands stops an ingestor from running the commands of Main.
 	DisableCommands bool `yaml:"disable_commands,omitempty" json:"disable_commands,omitempty"`
+	// SettleTime is how long a change of the live analyzers or of an
+	// ingestor must stay before the cluster acts on it: the analyzers move
+	// leases, Main sends its commands to a new ingestor boot. Default 1m.
+	SettleTime Duration `yaml:"settle_time,omitempty" json:"settle_time,omitempty"`
 }
 
 // Cipher is the client-side encryption of the shared storage; nil when
@@ -317,6 +321,10 @@ func (s *SharedStorage) validate() error {
 	}
 	orDefault(&s.StatusInterval, Duration(10*time.Second))
 	orDefault(&s.CommandPoll, Duration(time.Second))
+	orDefault(&s.SettleTime, Duration(time.Minute))
+	if s.SettleTime < 0 {
+		return errors.New("shared_storage.settle_time must not be negative")
+	}
 	if s.Partitions < 0 || s.Partitions > 1024 {
 		return errors.New("shared_storage.partitions must be from 1 to 1024 (0: default 8)")
 	}

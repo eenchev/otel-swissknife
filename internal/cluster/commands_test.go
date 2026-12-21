@@ -171,3 +171,37 @@ func TestRemoteSend(t *testing.T) {
 		t.Errorf("proxy route: %v", err)
 	}
 }
+
+// Main sends to a boot that runs for the settle time first: a boot that
+// just started (it can flap) gets the command only when no settled boot
+// has the destination.
+func TestPickSettledIngestor(t *testing.T) {
+	now := time.Now()
+	ing := func(id string, started time.Time, dests ...string) Instance {
+		d := &IngestorDetails{}
+		for _, n := range dests {
+			d.Destinations = append(d.Destinations, Destination{Name: n})
+		}
+		e := registry.Entry{Health: registry.HealthUp}
+		e.Instance, e.Started = id, started
+		return Instance{Entry: e, Details: &Details{Ingestor: d}}
+	}
+	snap := &Snapshot{Instances: []Instance{
+		ing("fresh", now.Add(-time.Second), "a", "b"),
+		ing("old", now.Add(-time.Hour), "a"),
+	}}
+	settled := now.Add(-time.Minute)
+	req := func(dest string) compose.SendRequest {
+		var r compose.SendRequest
+		r.Target.Destination = dest
+		return r
+	}
+	for dest, want := range map[string]string{"a": "old", "b": "fresh"} {
+		if got, err := pickIngestor(snap, req(dest), settled); err != nil || got != want {
+			t.Errorf("%s: %s %v, want %s", dest, got, err, want)
+		}
+	}
+	if _, err := pickIngestor(snap, req("c"), settled); err == nil {
+		t.Error("no ingestor has c")
+	}
+}

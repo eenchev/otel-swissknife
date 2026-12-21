@@ -60,11 +60,17 @@ func TestClusterStateWithoutSelfMetrics(t *testing.T) {
 		}
 	}
 	var sum struct {
-		PendingEvents int `json:"pending_events"`
+		PendingEvents int      `json:"pending_events"`
+		Warnings      []string `json:"warnings"`
 	}
 	eventually(t, "the backlog of 2 events", func() bool {
 		return getStatus(t, ts.URL+"/api/v1/cluster", &sum) == http.StatusOK && sum.PendingEvents == 2
 	})
+	// No analyzer runs yet: Main warns, with the backlog (the ingestor of
+	// this test publishes no status).
+	if !strings.Contains(strings.Join(sum.Warnings, "\n"), "No analyzer is running: 2 events wait") {
+		t.Errorf("warnings %q", sum.Warnings)
+	}
 
 	an := analyzer.New(sh.ar, archive.Instance{ID: "ana-a", Boot: "boot-1"}, &failFirst{},
 		analyzer.Config{Poll: 10 * time.Millisecond, CommitEvery: 10 * time.Millisecond})

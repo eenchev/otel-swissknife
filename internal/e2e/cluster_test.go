@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -96,10 +97,11 @@ func TestClusterView(t *testing.T) {
 		Instances     map[string]map[string]int `json:"instances"`
 		Partitions    int                       `json:"partitions"`
 		PendingEvents int                       `json:"pending_events"`
+		Warnings      []string                  `json:"warnings"`
 	}
 	getStatus(t, ts.URL+"/api/v1/cluster", &sum)
 	if sum.Instances["ingestor"]["up"] != 1 || sum.Partitions != 4 ||
-		sum.PendingEvents != 1 {
+		sum.PendingEvents != 1 || len(sum.Warnings) != 1 || !strings.HasPrefix(sum.Warnings[0], "No analyzer") {
 		t.Errorf("summary %+v", sum)
 	}
 	var boots []cluster.Instance

@@ -1,10 +1,12 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/cluster"
+	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
 // clusterSummary counts the instances and the backlog of a distributed
@@ -18,6 +20,8 @@ type clusterSummary struct {
 	Leased        int      `json:"leased_partitions"`
 	PendingEvents int      `json:"pending_events"`
 	Errors        []string `json:"errors,omitempty"`
+	// Warnings tell of a role that has no running instance.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // instancePage is one page of instances.
@@ -81,7 +85,27 @@ func (s *Server) clusterSummary(r *http.Request) (clusterSummary, error) {
 		}
 		out.PendingEvents += p.PendingEvents
 	}
+	out.Warnings = roleWarnings(out)
 	return out, nil
+}
+
+// roleWarnings tell of the ingestor and analyzer roles without a running
+// instance (up or stale: an instance goes offline only after 10 missed
+// heartbeats, so a short gap does not warn).
+func roleWarnings(s clusterSummary) []string {
+	running := func(role string) bool {
+		h := s.Instances[role]
+		return h[string(registry.HealthUp)]+h[string(registry.HealthStale)] > 0
+	}
+	var out []string
+	if !running(registry.RoleIngestor) {
+		out = append(out, "No ingestor is running: the cluster receives no telemetry.")
+	}
+	if !running(registry.RoleAnalyzer) {
+		out = append(out, fmt.Sprintf("No analyzer is running: %d events wait in the archive, and the archive "+
+			"grows (the analyzers run its retention). Captures and findings do not change.", s.PendingEvents))
+	}
+	return out
 }
 
 func (s *Server) instances(r *http.Request) (instancePage, error) {

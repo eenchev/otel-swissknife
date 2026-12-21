@@ -201,17 +201,16 @@ func TestAnalyzerSplitTakeOver(t *testing.T) {
 	checkOnce(t, spansIn(t, capDir), []string{"before", "after"}, 30)
 }
 
-// Two analyzers share the partitions (max_partitions: 2 of 4). One
-// crashes (a network split, its leases stay until they expire, its status
-// goes stale). The other takes all partitions, although its share is 2,
-// and no event waits for ever.
+// Two analyzers share the partitions (2 of 4 each). One crashes (a
+// network split, its leases stay until they expire, its status goes
+// stale). The other takes all partitions and no event waits for ever.
 func TestCrashedShareIsTakenOver(t *testing.T) {
 	sh := newShared(t)
 	capDir := t.TempDir()
 	in := startIngestorAs(t, sh, "ing-0", nil)
 	var live atomic.Int64
 	live.Store(2)
-	cfg := fastAnalyzer(2)
+	cfg := fastAnalyzer(0)
 	cfg.Peers = func(context.Context) (int, error) { return int(live.Load()), nil }
 	a := startAnalyzerNode(t, sh, capDir, "an-a", cfg)
 	b := startAnalyzerNode(t, sh, capDir, "an-b", cfg)

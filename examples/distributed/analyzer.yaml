@@ -27,9 +27,11 @@ shared_storage:
 analyzer:
   lease_ttl: 30s
   checkpoint_interval: 5s
-  # With two analyzers and 8 partitions, each takes 4. When one is gone,
-  # the other takes all 8 and gives 4 back when it returns.
-  max_partitions: 4
+  # The analyzers share the partitions by themselves: with two analyzers
+  # and 8 partitions, each takes 4. When one is gone, the other takes all
+  # 8 and gives 4 back when it returns. A change counts after
+  # shared_storage.settle_time (default 1m). max_partitions only limits.
+  # max_partitions: 8
   retention: { max_age: 24h }
 
 # The captures come from Main (docs/cluster.md): the analyzer config has
