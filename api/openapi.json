@@ -12,6 +12,44 @@
           "error"
         ]
       },
+      "analyzer.BadEvent": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "ingestor_id": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "received": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "skipped": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "ingestor_id",
+          "signal",
+          "protocol",
+          "received",
+          "skipped",
+          "error"
+        ],
+        "additionalProperties": false
+      },
       "api.arrowReport": {
         "type": "object",
         "properties": {
@@ -3426,6 +3464,15 @@
           "bad_events": {
             "type": "integer",
             "minimum": 0
+          },
+          "recent_bad": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/analyzer.BadEvent"
+            }
           },
           "segments": {
             "type": "integer",

@@ -93,7 +93,10 @@ func TestClusterStateWithoutSelfMetrics(t *testing.T) {
 	got := page.Instances[0]
 	if got.Health != registry.HealthUp || got.Details == nil || got.Details.Analyzer == nil ||
 		got.Details.Analyzer.Bad != 1 || got.Details.Analyzer.Events != 1 || len(got.Details.Analyzer.Leases) == 0 {
-		t.Errorf("analyzer %+v", got)
+		t.Fatalf("analyzer %+v", got)
+	}
+	if b := got.Details.Analyzer.RecentBad; len(b) != 1 || b[0].ID == "" || b[0].Error == "" {
+		t.Errorf("recent bad events on Main %+v", b)
 	}
 	for _, f := range srv.SelfMetricFamilies() {
 		if strings.HasPrefix(f.Name, "otel_swissknife_analyzer_") || strings.HasPrefix(f.Name, "otel_swissknife_cluster_") {

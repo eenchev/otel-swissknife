@@ -89,12 +89,14 @@ type AnalyzerDetails struct {
 	Events     uint64  `json:"events"`
 	Duplicates uint64  `json:"duplicates"`
 	Bad        uint64  `json:"bad_events"`
-	Segments   uint64  `json:"segments"`
-	Errors     uint64  `json:"errors"`
-	LeasesLost uint64  `json:"leases_lost"`
-	Compacted  uint64  `json:"compacted_segments"`
-	Expired    uint64  `json:"expired_segments"`
-	LagSeconds int64   `json:"lag_seconds"`
+	// RecentBad is the last bad events, newest first, without payloads.
+	RecentBad  []analyzer.BadEvent `json:"recent_bad,omitempty"`
+	Segments   uint64              `json:"segments"`
+	Errors     uint64              `json:"errors"`
+	LeasesLost uint64              `json:"leases_lost"`
+	Compacted  uint64              `json:"compacted_segments"`
+	Expired    uint64              `json:"expired_segments"`
+	LagSeconds int64               `json:"lag_seconds"`
 	// DefinitionsRevision is the revision of the capture catalog that the
 	// analyzer applied; behind Main's while it syncs.
 	DefinitionsRevision uint64 `json:"definitions_revision"`
@@ -147,6 +149,7 @@ func AnalyzerOf(a *analyzer.Analyzer) *AnalyzerDetails {
 		Leases: []Lease{}, Events: s.Events.Load(), Duplicates: s.Duplicates.Load(), Bad: s.Failed.Load(),
 		Segments: s.Segments.Load(), Errors: s.Errors.Load(), LeasesLost: s.LeasesLost.Load(),
 		Compacted: s.Compacted.Load(), Expired: s.Expired.Load(), LagSeconds: s.Lag.Load(),
+		RecentBad: a.BadEvents(),
 	}
 	for _, l := range a.Leases() {
 		d.Leases = append(d.Leases, Lease{Partition: l.Partition, Epoch: l.Epoch, Expires: l.Expires})

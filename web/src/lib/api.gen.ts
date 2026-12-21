@@ -1649,6 +1649,17 @@ export interface components {
         Error: {
             error: string;
         };
+        "analyzer.BadEvent": {
+            event_id: string;
+            ingestor_id: string;
+            signal: string;
+            protocol: string;
+            /** Format: date-time */
+            received: string;
+            /** Format: date-time */
+            skipped: string;
+            error: string;
+        };
         "api.arrowReport": {
             rows: null | components["schemas"]["arrow.SizeRow"][];
             streams: components["schemas"]["arrow.StreamReport"];
@@ -2386,6 +2397,7 @@ export interface components {
             events: number;
             duplicates: number;
             bad_events: number;
+            recent_bad?: null | components["schemas"]["analyzer.BadEvent"][];
             segments: number;
             errors: number;
             leases_lost: number;
