@@ -174,6 +174,11 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   capture store does. `s3.sse` (`AES256` or `aws:kms`) and
   `s3.sse_kms_key_id` turn on S3 server-side encryption, for the shared
   storage and the capture store.
+- Analyzer takeover: `analyzer.max_partitions` is now the share while
+  all analyzers run. When an analyzer crashes, the others take its
+  partitions (up to `partitions / live analyzers`), and give them back
+  when it returns. Before, its partitions stayed without a holder and
+  their backlog grew.
 - The `main` and `analyzer` roles refuse a capture store that Main cannot
   read: `storage.type: sqlite`, or a file store without `data_dir`. Use
   `type: s3`, or `type: file` with `data_dir` on one host. Before, such a
