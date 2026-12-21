@@ -46,15 +46,18 @@ type Config struct {
 	Batch int
 	// Parallel is the most segment reads at the same time.
 	Parallel int
-	// MaxPartitions is the share of the partitions that the analyzer
-	// takes while all analyzers run (0: all partitions). With Peers, an
-	// analyzer takes more when other analyzers are gone, and gives the
-	// extra leases back when they return.
+	// MaxPartitions caps the leases of the analyzer (0: no cap).
 	MaxPartitions int
-	// Peers counts the live analyzers, this one included (nil: the share
-	// stays at MaxPartitions). The analyzer asks at most once per
-	// LeaseTTL.
+	// Peers counts the live analyzers, this one included (nil: the
+	// analyzer takes all partitions up to MaxPartitions). The analyzer
+	// asks at most once per LeaseTTL and holds its fair share: the
+	// partitions divided by the live analyzers, rounded up. It takes more
+	// when analyzers are gone and gives leases back when analyzers join.
 	Peers func(context.Context) (int, error)
+	// Settle is how long a new count of live analyzers must stay before
+	// the share changes, so that an analyzer that flaps up and down moves
+	// no leases (0: at once).
+	Settle time.Duration
 	// Dedup is the size of the window of recent event ids.
 	Dedup int
 	// CompactEvery is the time between two compaction and retention runs
@@ -120,9 +123,9 @@ type Analyzer struct {
 	pending map[streamKey]*advance
 	maint   time.Time
 	commit  time.Time
-	// peers is the last count of live analyzers (0: not known), read at
-	// peersAt.
-	peers   int
+	// peers is the settled count of live analyzers (0: not known yet),
+	// read at peersAt.
+	peers   Settled
 	peersAt time.Time
 	// leases is a copy of the held leases for other goroutines.
 	leases atomic.Pointer[[]archive.Lease]
@@ -188,28 +191,34 @@ func (a *Analyzer) Step(parent context.Context, now time.Time) {
 	a.publish()
 }
 
-// share is how many leases the analyzer may hold: MaxPartitions, or more
-// when fewer analyzers are live than the shares need. Without the count
-// of live analyzers, it stays at MaxPartitions.
+// share is how many leases the analyzer may hold: its fair share of the
+// partitions for the settled count of live analyzers, at most
+// MaxPartitions. Without a count, it is all partitions up to
+// MaxPartitions.
 func (a *Analyzer) share(ctx context.Context, now time.Time) int {
 	parts := a.ar.Partitions()
-	if a.cfg.MaxPartitions <= 0 || a.cfg.MaxPartitions >= parts {
-		return parts
+	limit := parts
+	if a.cfg.MaxPartitions > 0 {
+		limit = min(parts, a.cfg.MaxPartitions)
 	}
-	if a.cfg.Peers != nil && (a.peersAt.IsZero() || now.Sub(a.peersAt) >= a.cfg.LeaseTTL) {
+	if a.cfg.Peers == nil {
+		return limit
+	}
+	if a.peersAt.IsZero() || now.Sub(a.peersAt) >= a.cfg.LeaseTTL {
 		a.peersAt = now
 		n, err := a.cfg.Peers(ctx)
 		if err != nil {
 			a.Stats.Errors.Add(1)
 			slog.WarnContext(ctx, "analyzer: count the live analyzers", "err", err)
-		} else {
-			a.peers = max(n, 1) // this one is live
+		} else if old := a.peers.Value(); a.peers.Observe(max(n, 1), now, a.cfg.Settle) != old && old != 0 {
+			slog.InfoContext(ctx, "analyzer: live analyzers changed", "from", old, "to", a.peers.Value())
 		}
 	}
-	if a.peers <= 0 {
-		return a.cfg.MaxPartitions
+	n := a.peers.Value()
+	if n <= 0 {
+		return limit
 	}
-	return max(a.cfg.MaxPartitions, (parts+a.peers-1)/a.peers)
+	return min(limit, (parts+n-1)/n)
 }
 
 // shed gives up the leases over the share, the highest partitions first,

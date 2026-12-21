@@ -41,6 +41,8 @@ A boot of an instance that has a newer boot has `older_boot: true`. Main removes
 
 Main reads the registry and the archive at most once each 10 seconds (or each `status_interval`, when it is shorter). Many API calls share one read. When a read fails, Main keeps the last view and adds the error to `errors`.
 
+When no ingestor or no analyzer runs (up or stale), the summary (`GET /api/v1/cluster`) has `warnings` and the Cluster page shows them. Without an analyzer, the warning tells the events that wait: the archive grows, because the analyzers run its retention. An instance goes offline only after 10 missed heartbeats, so a short gap does not show a warning.
+
 ## UI
 
 In the `main` role, **Overview** shows the distributed setup:
@@ -111,7 +113,7 @@ In a distributed role, the stats history of each process is at `stats/v1/<tenant
 
 Main has no destinations and does not call the other processes. On Main, **Send a sample** (`POST /api/v1/compose/send`, the MCP send tool) goes through an ingestor:
 
-1. Main selects a running ingestor that has the destination of the request (any running ingestor for the proxy route).
+1. Main selects a running ingestor that has the destination of the request (any running ingestor for the proxy route). It prefers a boot that runs for at least `shared_storage.settle_time` (default 1m): a new boot, which can flap, gets the command only when no other ingestor has the destination.
 2. Main writes a command to `cmd/v1/<tenant>/<ingestor_id>/<id>.json`. Only Main writes commands.
 3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s). It sends each command one time, with its own config destinations, and writes the result to `res/v1/<tenant>/<ingestor_id>/<id>.json`.
 4. Main reads the result, removes the command and shows the result. The target is `<destination> via ingestor <ingestor_id>`.
