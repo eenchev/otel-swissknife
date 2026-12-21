@@ -13,6 +13,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/analyzer"
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
+	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
@@ -37,7 +38,10 @@ type distributed struct {
 	// changes them after the start.
 	rev     uint64
 	syncErr string
+	// remote sends the requests of Main through an ingestor (Main only).
+	remote *cluster.Remote
 	// analyzer runs until stop; done closes when it gave up its leases.
+	// In an ingestor, stop and done are the ones of the command runner.
 	analyzer *analyzer.Analyzer
 	stop     context.CancelFunc
 	done     chan struct{}
@@ -90,6 +94,10 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
 	if err != nil {
 		return err
 	}
+	cmds, err := cluster.NewCommands(st, id.Tenant)
+	if err != nil {
+		return err
+	}
 	a.dist.archive, a.dist.store, a.dist.cats = ar, st, cats
 	slog.Info("shared storage open", "role", role, "type", cfg.SharedStorage.Type, "partitions", ar.Partitions(),
 		"tenant_id", id.Tenant, "encrypted", cfg.SharedStorage.EncryptionKey != "")
@@ -101,6 +109,7 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
 		}
 		a.startAnalyzer(cfg.Analyzer, id)
 	case config.RoleMain:
+		a.dist.remote = &cluster.Remote{C: cmds, Poll: commandWait}
 		return a.startView(cfg, id)
 	}
 
@@ -117,7 +126,25 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
 	}
 	a.dist.writer = w
 	a.recv.SetBoundary(ingest.NewBoundary(w, in.RawOn(), in.Timeout.D()))
+	if !cfg.SharedStorage.DisableCommands {
+		a.startCommands(cmds, id.Ingestor, cfg.SharedStorage.CommandPoll.D())
+	}
 	return nil
+}
+
+// commandWait is how often Main reads the result of a command.
+const commandWait = 200 * time.Millisecond
+
+// startCommands runs the commands of Main in an ingestor: it sends each
+// request to its own destinations (docs/cluster.md).
+func (a *app) startCommands(c *cluster.Commands, ingestor string, poll time.Duration) {
+	r := &cluster.Runner{C: c, Ingestor: ingestor, Sender: &compose.Sender{P: a.pipe}, Poll: poll}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.dist.stop, a.dist.done = cancel, make(chan struct{})
+	go func() {
+		defer close(a.dist.done)
+		r.Run(ctx)
+	}()
 }
 
 // results is the analyzer's handler: the pipeline inspects and captures

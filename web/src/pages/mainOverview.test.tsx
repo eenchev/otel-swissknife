@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/preact";
 import type { Instance } from "../lib/clusterTypes";
 import { roleSub } from "./clusterTiles";
 import { MainOverview, rateOf } from "./mainOverview";
+import { ingestorDests } from "./composer";
 
 const now = new Date().toISOString();
 
@@ -104,5 +105,13 @@ describe("MainOverview", () => {
     expect(roleSub({})).toBe("none");
     expect(roleSub({ up: 2 })).toBe("all up");
     expect(roleSub({ up: 1, stale: 1, offline: 2 })).toBe("1 stale · 2 offline");
+  });
+});
+
+describe("ingestorDests", () => {
+  it("lists the destinations of the running ingestors once", () => {
+    const down = list.map((i) => ({ ...i, instance_id: "z" + i.instance_id, health: "offline" }));
+    const d = ingestorDests([...list, ...list, ...down]);
+    expect(d.map((x) => x.config.name)).toEqual(["backend"]);
   });
 });

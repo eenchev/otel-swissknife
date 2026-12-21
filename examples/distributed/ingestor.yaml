@@ -25,6 +25,9 @@ shared_storage:
   # Encrypts each object before upload; the same key in all roles.
   encryption_key: ${OSK_SHARED_KEY}
   partitions: 8
+  # Reads the sends of Main (Send a sample) each second; the ingestor
+  # sends them with its own destinations (docs/cluster.md#send-from-main).
+  command_poll: 1s
   s3:
     endpoint: minio:9000
     bucket: otel-swissknife
