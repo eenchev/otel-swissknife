@@ -49,7 +49,7 @@ The retention never removes a segment after the checkpoint, also when it is old:
 
 The delivery is at least once. The analyzer moves a checkpoint only after the results of all events before it are saved. After a crash, the next holder of the partition processes the events after the checkpoint again. A capture can then have an item two times. In one process, the dedup window drops the events that it saw before, by their event id.
 
-Save the captures to a durable store (`storage` with a `data_dir` or S3) and set `persist: true` on the captures. Without a durable store, the results stay in memory, and a restart loses them, although the checkpoints moved.
+The captures come from Main ([capture definitions](cluster.md#capture-definitions)). Save them to a durable store (S3, shared with Main) and set `persist: true` on the captures. Without a durable store, the results stay in memory, and a restart loses them, although the checkpoints moved.
 
 ## Many analyzers
 
@@ -79,5 +79,4 @@ The `analyzer` [self-metrics group](self-metrics.md) has these metrics, and the 
 
 ## Limits
 
-- The status of each analyzer (leases, backlog) in the Main UI comes with the status registry.
-- The capture definitions are in the config of each analyzer. The sync of the definitions from Main comes with the status registry.
+- A capture without `persist: true` keeps its items only in the memory of the analyzer.

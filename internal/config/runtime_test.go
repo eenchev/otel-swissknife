@@ -38,6 +38,9 @@ func TestRoles(t *testing.T) {
 		{"ingestor with captures", "runtime: {role: ingestor}\n" + shared +
 			"captures: [{name: c, signal: traces}]\n", "captures"},
 		{"analyzer", "runtime: {role: analyzer}\n" + shared, ""},
+		{"analyzer with captures", "runtime: {role: analyzer}\n" + shared +
+			"captures: [{name: c, signal: traces}]\n", "takes its captures from Main"},
+		{"main with captures", "runtime: {role: main}\n" + shared + "captures: [{name: c, signal: traces}]\n", ""},
 		{"analyzer with kafka", "runtime: {role: analyzer}\n" + shared +
 			"receivers: {kafka: {brokers: [b:9092]}}\n", "receivers.kafka"},
 		{"analyzer section", "runtime: {role: analyzer}\n" + shared + "analyzer: {max_partitions: 2}\n", ""},

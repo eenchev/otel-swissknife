@@ -3367,6 +3367,16 @@
           },
           "lag_seconds": {
             "type": "integer"
+          },
+          "definitions_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "captures": {
+            "type": "integer"
+          },
+          "definitions_error": {
+            "type": "string"
           }
         },
         "required": [
@@ -3379,7 +3389,9 @@
           "leases_lost",
           "compacted_segments",
           "expired_segments",
-          "lag_seconds"
+          "lag_seconds",
+          "definitions_revision",
+          "captures"
         ],
         "additionalProperties": false
       },
@@ -3419,6 +3431,16 @@
       "cluster.Details": {
         "type": "object",
         "properties": {
+          "main": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/cluster.MainDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ingestor": {
             "anyOf": [
               {
@@ -3600,6 +3622,23 @@
           "partition",
           "epoch",
           "expires"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.MainDetails": {
+        "type": "object",
+        "properties": {
+          "definitions_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "captures": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "definitions_revision",
+          "captures"
         ],
         "additionalProperties": false
       },

@@ -22,6 +22,27 @@ shared_storage:
     path_style: true
     sse: AES256
 
+# Main owns the captures: it writes them to the shared catalog, and each
+# analyzer applies them (docs/cluster.md). The captures that you make in
+# the UI stay in the catalog across restarts.
+captures:
+  - name: errors
+    signal: traces
+    persist: true # the analyzers save the items; Main shows them
+
+# The shared capture store: the analyzers write the items, Main only reads
+# them.
+storage:
+  type: s3
+  s3:
+    endpoint: minio:9000
+    bucket: otel-swissknife
+    prefix: captures/
+    access_key: osk-main
+    secret_key: ${S3_SECRET_KEY}
+    path_style: true
+    sse: AES256
+
 ui:
   listen: 0.0.0.0:8080
   auth:

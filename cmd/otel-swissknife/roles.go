@@ -29,6 +29,14 @@ type distributed struct {
 	// of the cluster (nil in the other roles).
 	status *status
 	view   *cluster.View
+	// cats is the shared capture catalog: Main writes it, the analyzers
+	// apply it.
+	cats *cluster.Catalogs
+	// rev is the catalog revision written (Main) or applied (analyzer);
+	// syncErr is the last error of the sync. Only the status loop
+	// changes them after the start.
+	rev     uint64
+	syncErr string
 	// analyzer runs until stop; done closes when it gave up its leases.
 	analyzer *analyzer.Analyzer
 	stop     context.CancelFunc
@@ -78,11 +86,19 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
 	if err != nil {
 		return fmt.Errorf("shared_storage: %w", err)
 	}
-	a.dist.archive, a.dist.store = ar, st
+	cats, err := cluster.NewCatalogs(st, id.Tenant)
+	if err != nil {
+		return err
+	}
+	a.dist.archive, a.dist.store, a.dist.cats = ar, st, cats
 	slog.Info("shared storage open", "role", role, "type", cfg.SharedStorage.Type, "partitions", ar.Partitions(),
 		"tenant_id", id.Tenant, "encrypted", cfg.SharedStorage.EncryptionKey != "")
 	switch role {
 	case config.RoleAnalyzer:
+		// The captures are in place before the first event.
+		if err := a.applyCatalog(ctx); err != nil {
+			return err
+		}
 		a.startAnalyzer(cfg.Analyzer, id)
 	case config.RoleMain:
 		return a.startView(cfg, id)

@@ -66,7 +66,11 @@ func OpenHistory(c Config, dataDir string, st Store) (History, error) {
 	}
 	switch {
 	case c.Type == TypeS3:
-		b, err := newS3Blobs(*c.S3, "stats/")
+		prefix := "stats/"
+		if c.InstanceStats && st != nil {
+			prefix += st.Writer().Ingestor + "/"
+		}
+		b, err := newS3Blobs(*c.S3, prefix)
 		if err != nil {
 			return nil, err
 		}

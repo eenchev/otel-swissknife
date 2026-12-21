@@ -74,8 +74,14 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   (leases and backlog), and the MCP tools `get_cluster`,
   `list_instances`, `get_instance` and `list_partitions`. Main marks
   late heartbeats stale or offline. See [cluster status](docs/cluster.md).
-- The cluster pages of the Main UI and the sync of the capture
-  definitions come in the next versions.
+- **Capture definitions from Main**: Main writes its captures to the
+  shared catalog (`defs/v1/<tenant>/captures.json`); each analyzer
+  applies a new revision as one step (create, change, delete) and shows
+  the applied revision in its status. The `analyzer` role refuses a
+  `captures` section. Main shows the items that all analyzers saved to
+  the shared capture store, in one capture. In the distributed roles,
+  the S3 stats history is at `stats/<instance_id>/`. See
+  [capture definitions](docs/cluster.md#capture-definitions).
 - Chart: the `role` value installs one role for each release. The
   `ingestor` and `analyzer` roles get the metrics port (9464) for the
   probes and the ServiceMonitor, and no UI port.

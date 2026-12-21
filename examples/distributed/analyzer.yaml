@@ -31,16 +31,20 @@ analyzer:
   max_partitions: 4
   retention: { max_age: 24h }
 
-# The captures are saved before each checkpoint move: keep them in a
-# durable store.
+# The captures come from Main (docs/cluster.md): the analyzer config has
+# no captures section. The analyzer saves the captures with persist: true
+# before each checkpoint move, in its own partitions of the shared capture
+# store. Main reads them from the same store.
 storage:
-  type: file
-  data_dir: /var/lib/otel-swissknife
-
-captures:
-  - name: errors
-    signal: traces
-    persist: true
+  type: s3
+  s3:
+    endpoint: minio:9000
+    bucket: otel-swissknife
+    prefix: captures/
+    access_key: osk-analyzer
+    secret_key: ${S3_SECRET_KEY}
+    path_style: true
+    sse: AES256
 
 telemetry:
   metrics:

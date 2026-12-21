@@ -22,7 +22,8 @@ shared_storage:
 | `state` | `starting`, `ready`, `degraded` (new storage or processing errors since the last snapshot), `stopping` or `stopped`. |
 | `self_metrics` | The self-metrics groups that are on. |
 | `details.ingestor` | The receivers that are on (kind, address, TLS), the accepted and failed events of each source protocol, each destination (name, health, primary, sent and failed requests, queue depth) and the archive writes. |
-| `details.analyzer` | The leases that it holds (partition, epoch, expiry), the handled, duplicate and bad events, the segments, errors, lost leases, compacted and expired segments, and the processing lag. |
+| `details.main` | The revision of the capture catalog that Main wrote last, and the count of captures. |
+| `details.analyzer` | The leases that it holds (partition, epoch, expiry), the handled, duplicate and bad events, the segments, errors, lost leases, compacted and expired segments, the processing lag, and the revision of the capture catalog that it applied (with the last sync error). |
 
 A snapshot never has credentials, tokens, headers, endpoint URLs, configuration values or telemetry payloads. The registry also removes, as a second protection, each field whose name looks like a secret.
 
@@ -54,6 +55,22 @@ These endpoints are only in the `main` role. The other roles answer 404.
 The backlog of one stream reads at most 100 pending segments. `more: true` tells that the stream has more.
 
 The MCP tools `get_cluster`, `list_instances`, `get_instance` and `list_partitions` (group `cluster`) call these endpoints ([MCP](mcp.md)).
+
+## Capture definitions
+
+Main owns the capture definitions. Set the captures in the config of Main, or make them in its UI, API or MCP tools. The analyzer and ingestor roles refuse a `captures` section.
+
+1. Main writes the catalog to the shared storage, at `defs/v1/<tenant>/captures.json`, after each `status_interval`. Only a change makes a new revision. Main is the only writer of the catalog.
+2. Each analyzer reads the catalog after each `status_interval`, and at its start before it takes leases. It applies a new revision as one step: it checks all definitions first, and a bad definition changes nothing. Then it creates the new captures, applies the changed ones and deletes the captures that the catalog does not have. A changed capture keeps its items when its signal stays.
+3. The analyzer status shows the revision that it applied. An analyzer that shows an older revision than Main is still in sync, or has a sync error.
+
+A capture that Main deletes is deleted on each analyzer, with its stored items. At a restart, Main takes its captures from its config, then the catalog adds the captures that the config does not have (for example, the captures made in the UI). When Main is not available, the analyzers keep the last catalog that they applied.
+
+## Consolidated captures
+
+Each analyzer saves the items of the captures with `persist: true` in its own partitions of the capture store ([storage](storage.md)). Use one S3 capture store for Main and all analyzers (the same bucket and prefix). Main reads all partitions of each capture in its catalog when it saves, after each `storage.save_interval`, and shows the items of all analyzers in one capture. Each item keeps its source identity (`ingestor_id`, `boot_id`). Main never writes items. A capture without `persist: true` keeps its items in the memory of each analyzer, and Main does not show them.
+
+In a distributed role, the S3 stats history of each process is at `stats/<instance_id>/`, so that the processes can share one capture store.
 
 ## Identities
 

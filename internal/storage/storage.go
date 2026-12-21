@@ -115,6 +115,10 @@ type Config struct {
 	// memory. The proxy sets it from storage.raw.max_size. Zero:
 	// DefaultMaxObject.
 	MaxObject int64 `yaml:"-" json:"-"`
+	// InstanceStats puts the S3 stats history under stats/<instance>/:
+	// the processes of a distributed setup share one capture store
+	// (docs/cluster.md), each has its own stats.
+	InstanceStats bool `yaml:"-" json:"-"`
 }
 
 // DefaultMaxObject is the read cap without MaxObject: the default

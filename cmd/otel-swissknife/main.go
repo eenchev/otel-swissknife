@@ -227,6 +227,7 @@ type app struct {
 	hist *history.Engine
 	// dist is the shared storage of the distributed roles (docs/roles.md).
 	dist distributed
+	role string
 }
 
 // startCaptures makes the capture manager with its store, retention,
@@ -254,6 +255,10 @@ func startCaptures(cfg *config.Config) (*capture.Manager, error) {
 			return nil, fmt.Errorf("capture %q: %w", spec.Name, err)
 		}
 	}
+	// Main takes its captures from the shared catalog (startView).
+	if cfg.Runtime.Role == config.RoleMain {
+		return caps, nil
+	}
 	if err := caps.Load(); err != nil {
 		return nil, fmt.Errorf("loading captures: %w", err)
 	}
@@ -272,7 +277,7 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	}
 	st := stats.NewRegistry()
 	fwd.SetStats(st)
-	a := &app{caps: caps, fwd: fwd}
+	a := &app{caps: caps, fwd: fwd, role: cfg.Runtime.Role}
 	a.pipe = pipeline.New(st, caps, fwd, cfg.Capture.RequestLogSize, 0)
 	if err := a.pipe.SetProcessors(cfg.Processors); err != nil {
 		return nil, err
@@ -286,7 +291,9 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	if err := errors.Join(a.pipe.Clock.SetSettings(cfg.ClockSkew), a.pipe.Dups.SetSettings(cfg.Duplicates)); err != nil {
 		return nil, err
 	}
-	if a.hist, err = startHistory(cfg.Storage, caps.Store(), a.pipe); err != nil {
+	sc := cfg.Storage
+	sc.InstanceStats = cfg.Runtime.Distributed()
+	if a.hist, err = startHistory(sc, caps.Store(), a.pipe); err != nil {
 		return nil, err
 	}
 	a.recv = receiver.New(a.pipe)
@@ -469,7 +476,15 @@ func (a *app) tick(now time.Time) {
 	}
 }
 
+// save writes the captures. Main has no items of its own: it reads the
+// captures that the analyzers saved to the shared capture store.
 func (a *app) save() {
+	if a.role == config.RoleMain {
+		if err := a.caps.Refresh(); err != nil {
+			slog.Warn("reading the captures of the analyzers", "err", err)
+		}
+		return
+	}
 	if err := a.caps.Save(); err != nil {
 		slog.Warn("saving captures", "err", err)
 	}
