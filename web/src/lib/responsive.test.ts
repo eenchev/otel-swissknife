@@ -38,7 +38,16 @@ describe("responsive layout", () => {
   });
   it("lets the top bar scroll away on phones", () => {
     const m = media("(max-width: 760px)");
-    expect(m).toMatch(/header\.top \{[^}]*position: static/);
+    expect(m).toMatch(/header\.top \{[^}]*position: relative/);
+  });
+  it("opens the sidebar under the top bar, not over it", () => {
+    expect(css).toMatch(/\.frame \{[^}]*position: relative;[^}]*overflow-x: clip/);
+    const m = media("(max-width: 900px)");
+    expect(m).toMatch(/\.side-folded \.sidebar \{[^}]*position: absolute;[^}]*z-index: 9;/);
+    expect(m).toMatch(/\.sidebar-backdrop \{[^}]*position: absolute/);
+    // The ☰ keeps its place on all pages, so the brand does not move.
+    expect(css).toMatch(/\.menu-btn\.placeholder \{\s*visibility: hidden/);
+    expect(m).not.toContain(".menu-btn.placeholder");
   });
   it("keeps each row of tabs on one line that scrolls sideways", () => {
     expect(css).toMatch(/\.page-tabs \{[^}]*overflow-x: auto/);

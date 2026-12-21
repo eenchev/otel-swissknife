@@ -206,17 +206,13 @@ header.top .brand {
     overflow-x: auto;
     scrollbar-width: none;
   }
-  /* A smaller logo, in line with the name and the row of signals under it.
-     The hidden ☰ of a page with no sidebar takes no room here. */
+  /* A smaller logo, in line with the name. */
   header.top .brand {
     gap: 6px;
   }
   header.top .brand img {
     width: 18px;
     height: 18px;
-  }
-  .menu-btn.placeholder {
-    display: none;
   }
 }
 /* Phones: less padding in the buttons. */
@@ -231,6 +227,14 @@ header.top .brand {
 }
 /* Small phones (320 px): smaller text, so the row still fits. */
 @media (max-width: 374px) {
+  /* ☰, the name and the buttons stay on one row. */
+  header.top {
+    padding: var(--sp-2);
+    gap: 6px;
+  }
+  header.top .brand {
+    font-size: var(--fs);
+  }
   .top-controls .btn,
   .top-controls button {
     padding: 4px 5px;
@@ -254,9 +258,17 @@ header.top .brand {
    goes. On a wide screen the sidebar slides in and out over the page edge:
    only a transform moves, so the page does not flow again in each frame.
    The page takes its new width at once (app.tsx slides it when ☰ folds the
-   sidebar on the same page). */
+   sidebar on the same page). The frame cuts that slide at its edge, so no
+   scroll bar shows. --bar-h is the height of the demo bar, if there is one. */
+.layout {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--bar-h, 0px));
+}
 .frame {
-  min-height: calc(100vh - 52px);
+  flex: 1;
+  position: relative;
+  overflow-x: clip;
 }
 .content {
   min-width: 0;
@@ -336,14 +348,18 @@ header.top .brand {
   display: none;
 }
 @media (max-width: 900px) {
-  /* A narrow screen opens the sidebar over the page, with a backdrop. */
+  /* A narrow screen opens the sidebar over the page, with a backdrop. Both
+     fill the frame, so they start under the top bar, whatever its height is.
+     The links stay in view when the page scrolls (--top-h: SidebarButton). */
   .content {
     margin-left: 0;
   }
   .sidebar,
   .layout.side-folded .sidebar {
-    z-index: 50;
+    position: absolute;
+    z-index: 9;
     top: 0;
+    overflow: visible;
     visibility: hidden;
     transform: translateX(-100%);
     box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
@@ -351,7 +367,14 @@ header.top .brand {
       transform var(--slide),
       visibility 0s var(--slide-ms);
   }
-  .sidebar.open {
+  .sidebar-in {
+    position: sticky;
+    top: calc(var(--bar-h, 0px) + var(--top-h, 0px));
+    max-height: calc(100vh - var(--bar-h, 0px) - var(--top-h, 0px));
+    overflow-y: auto;
+  }
+  .sidebar.open,
+  .layout.side-folded .sidebar.open {
     visibility: visible;
     transform: none;
     transition:
@@ -360,9 +383,9 @@ header.top .brand {
   }
   .sidebar-backdrop {
     display: block;
-    position: fixed;
+    position: absolute;
     inset: 0;
-    z-index: 49;
+    z-index: 8;
     background: rgb(0 0 0 / 25%);
   }
 }
@@ -2508,9 +2531,15 @@ tr.spacer td {
   main {
     padding: var(--sp-3);
   }
-  /* The top bar is two rows here: it scrolls away, so the page has room. */
+  /* The top bar is two rows here: it scrolls away, so the page has room.
+     It stays a layer, so its menus open above the sidebar. */
   header.top {
-    position: static;
+    position: relative;
+    top: 0;
+  }
+  .sidebar-in {
+    top: var(--bar-h, 0px);
+    max-height: calc(100vh - var(--bar-h, 0px));
   }
 }
 /* Data flow card: the hint fills the free space next to the title. */
