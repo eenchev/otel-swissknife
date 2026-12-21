@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/preact";
 import type { JSX } from "preact";
 import { describe, expect, it, vi } from "vitest";
 
-import { pollWait, usePoll } from "./hooks";
+import { MAIN_POLL, pollWait, setPollFloor, usePoll } from "./hooks";
 
 function Show(props: { q: string; load: (q: string) => Promise<string> }): JSX.Element {
   const [data] = usePoll(() => props.load(props.q), [props.q], 60_000, false);
@@ -72,5 +72,13 @@ describe("pollWait", () => {
     expect(pollWait(2000, 1000)).toBe(3000);
     expect(pollWait(2000, 60_000)).toBe(30_000);
     expect(pollWait(60_000, 60_000)).toBe(60_000);
+  });
+
+  it("keeps the floor of Main", () => {
+    setPollFloor(MAIN_POLL);
+    expect(pollWait(2000, 100)).toBe(MAIN_POLL);
+    expect(pollWait(10_000, 100)).toBe(10_000);
+    setPollFloor(0);
+    expect(pollWait(2000, 100)).toBe(2000);
   });
 });

@@ -12,7 +12,7 @@ import type { ClusterSummary, Instance, InstancePage, PartitionList } from "../l
 import { ago, fmtBytes, fmtNum, fmtTime, orDash } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import { InstanceDetail } from "./clusterDetail";
-import { PAGE_SIZE, healthState, instancesQuery } from "./clusterShared";
+import { PAGE_SIZE, STATUS_POLL, healthState, instancesQuery } from "./clusterShared";
 
 export { healthState, instancesQuery, stateNote } from "./clusterShared";
 
@@ -202,7 +202,7 @@ function Instances({ live }: { live: boolean }): JSX.Element {
   const [page, err] = usePoll(
     () => api<InstancePage>(instancesQuery(role, health, current, offset)),
     [role, health, current, offset],
-    5000,
+    STATUS_POLL,
     live,
   );
   const filter = (set: (v: string) => void) => (v: string) => {
@@ -261,7 +261,12 @@ function Instances({ live }: { live: boolean }): JSX.Element {
 }
 
 function Partitions({ live }: { live: boolean }): JSX.Element {
-  const [rep, err] = usePoll(() => api<PartitionList>("/cluster/partitions"), [], 10000, live);
+  const [rep, err] = usePoll(
+    () => api<PartitionList>("/cluster/partitions"),
+    [],
+    STATUS_POLL,
+    live,
+  );
   if (!rep) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
@@ -270,63 +275,65 @@ function Partitions({ live }: { live: boolean }): JSX.Element {
       {(rep.errors ?? []).map((e) => (
         <ErrorBanner key={e} text={e} />
       ))}
-      <table>
-        <thead>
-          <tr>
-            <th>Partition</th>
-            <th>Lease</th>
-            <th>Analyzer (processing)</th>
-            <th>Pending events</th>
-            <th>Streams (source)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(rep.partitions ?? []).map((p) => (
-            <tr key={p.partition}>
-              <td>{p.partition}</td>
-              <td>
-                <Pill state={p.leased ? "ok" : "warn"}>{p.leased ? "leased" : "free"}</Pill>
-              </td>
-              <td class="small">
-                {p.holder ? (
-                  <>
-                    <span class="mono">{p.holder}</span>
-                    <div class="hint">
-                      epoch {p.epoch} · {p.leased ? "until" : "expired"} {fmtTime(p.expires)}
-                    </div>
-                  </>
-                ) : (
-                  "–"
-                )}
-              </td>
-              <td>{fmtNum(p.pending_events, 0)}</td>
-              <td class="small">
-                {(p.streams ?? []).length === 0 ? (
-                  <span class="hint">none</span>
-                ) : (
-                  (p.streams ?? []).map((s) => (
-                    <div key={s.ingestor_id + "." + s.boot_id}>
-                      <span class="mono">{s.ingestor_id}</span>{" "}
-                      <span class="hint">
-                        cp {s.checkpoint_seq} · {s.pending_segments}
-                        {s.more ? "+" : ""} segments · {fmtBytes(s.pending_bytes)}
-                        {s.oldest_pending ? ` · oldest ${ago(s.oldest_pending)}` : ""}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </td>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th title="Partition">#</th>
+              <th class="narrow-hide">Lease</th>
+              <th title="The analyzer that processes the partition">Analyzer</th>
+              <th>Pending</th>
+              <th title="The stream of each source ingestor">Streams</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(rep.partitions ?? []).map((p) => (
+              <tr key={p.partition}>
+                <td>{p.partition}</td>
+                <td class="narrow-hide">
+                  <Pill state={p.leased ? "ok" : "warn"}>{p.leased ? "leased" : "free"}</Pill>
+                </td>
+                <td class="small">
+                  {p.holder ? (
+                    <>
+                      <span class="mono">{p.holder}</span>
+                      <div class="hint">
+                        epoch {p.epoch} · {p.leased ? "until" : "expired"} {fmtTime(p.expires)}
+                      </div>
+                    </>
+                  ) : (
+                    "–"
+                  )}
+                </td>
+                <td>{fmtNum(p.pending_events, 0)}</td>
+                <td class="small">
+                  {(p.streams ?? []).length === 0 ? (
+                    <span class="hint">none</span>
+                  ) : (
+                    (p.streams ?? []).map((s) => (
+                      <div key={s.ingestor_id + "." + s.boot_id}>
+                        <span class="mono">{s.ingestor_id}</span>{" "}
+                        <span class="hint">
+                          cp {s.checkpoint_seq} · {s.pending_segments}
+                          {s.more ? "+" : ""} segments · {fmtBytes(s.pending_bytes)}
+                          {s.oldest_pending ? ` · oldest ${ago(s.oldest_pending)}` : ""}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 export function Cluster(props: { live: boolean }): JSX.Element {
   const [tab, setTab] = useState<"instances" | "partitions">("instances");
-  const [sum, err] = usePoll(() => api<ClusterSummary>("/cluster"), [], 5000, props.live);
+  const [sum, err] = usePoll(() => api<ClusterSummary>("/cluster"), [], STATUS_POLL, props.live);
   return (
     <div class="stack">
       {sum ? <Summary s={sum} /> : err ? <ErrorBanner text={err} /> : <Loading />}

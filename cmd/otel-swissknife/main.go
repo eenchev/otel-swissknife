@@ -429,6 +429,20 @@ func (a *app) startUI(cfg *config.Config) error {
 	return nil
 }
 
+// mainRefresh is how often Main reads the captures that the analyzers
+// saved. The analyzers save at each checkpoint (5s by default); a read of
+// the shared store costs more than a local save.
+const mainRefresh = 10 * time.Second
+
+// saveEvery is the save interval, or the refresh of Main, which saves
+// nothing.
+func saveEvery(cfg *config.Config) time.Duration {
+	if cfg.Runtime.Role == config.RoleMain {
+		return mainRefresh
+	}
+	return cfg.Storage.SaveInterval.D()
+}
+
 // serve runs the periodic work (capture saves, own metrics export) until
 // ctx is done.
 func (a *app) serve(ctx context.Context, cfg *config.Config) {
@@ -437,7 +451,7 @@ func (a *app) serve(ctx context.Context, cfg *config.Config) {
 		defer close(exportDone)
 		selftel.ExportMetrics(ctx, a.api.Telemetry, a.api.SelfMetricFamilies, version)
 	}()
-	save := time.NewTicker(cfg.Storage.SaveInterval.D())
+	save := time.NewTicker(saveEvery(cfg))
 	defer save.Stop()
 	tick := time.NewTicker(historyTick)
 	defer tick.Stop()

@@ -1,7 +1,7 @@
 // The optional features that are on in the config file. The UI shows the
 // pages and views of a feature only when it is on.
 import { api } from "./api";
-import { usePoll } from "./hooks";
+import { MAIN_POLL, setPollFloor, usePoll } from "./hooks";
 import type { OpAMPAgents } from "./opampTypes";
 import type { Overview } from "./types";
 
@@ -27,5 +27,6 @@ export function featuresOf(ov: Overview | null, op: OpAMPAgents | null): Feature
 export function useFeatures(): Features {
   const [ov] = usePoll(() => api<Overview>("/stats/overview"), [], 30000);
   const [op] = usePoll(() => api<OpAMPAgents>("/opamp/agents"), [], 30000);
+  setPollFloor(ov?.role === "main" ? MAIN_POLL : 0);
   return featuresOf(ov, op);
 }

@@ -1559,6 +1559,11 @@ pre.json {
   font-family: var(--mono);
   word-break: break-all;
 }
+/* A list of words (groups, capabilities) breaks between the words. */
+.kv > .break-normal {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
 
 /* Sections of the item detail that the user can close. */
 details.sec {
