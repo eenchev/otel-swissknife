@@ -116,6 +116,8 @@ type CompactLimits struct {
 // enough to merge). It needs the lease of the partition. Steps, each
 // safe to interrupt:
 //
+//  0. Claim the state: write the epoch of l into it (compare and swap),
+//     thus the commit of an older holder fails.
 //  1. Remove the compacted segments after the commit point (the rest of
 //     an interrupted run), and the originals at or before it.
 //  2. Write the compacted segment and its manifest.
@@ -129,6 +131,9 @@ func (a *Archive) Compact(ctx context.Context, l *Lease, s Stream, lim CompactLi
 	}
 	st, err := a.compactState(ctx, p, s)
 	if err != nil {
+		return 0, err
+	}
+	if st, err = a.claimState(ctx, l, st, now); err != nil {
 		return 0, err
 	}
 	if err := a.cleanCompaction(ctx, p, s, st.Last); err != nil {
@@ -164,6 +169,41 @@ func (a *Archive) Compact(ctx context.Context, l *Lease, s Stream, lim CompactLi
 		}
 	}
 	return len(ms), nil
+}
+
+// claimState writes the epoch of l into the compaction state before l
+// changes anything: the state write of an older holder then fails, also
+// when it checked its lease a moment before. Without the claim, a new
+// holder could remove the compacted segment of an older holder as the
+// rest of an interrupted run, and the older holder could then commit it
+// and remove the originals: the range would be lost.
+func (a *Archive) claimState(ctx context.Context, l *Lease, st CompactState, now time.Time) (CompactState, error) {
+	switch {
+	case st.Epoch > l.Epoch:
+		return st, fmt.Errorf("%w: the compaction state has epoch %d", ErrLeaseLost, st.Epoch)
+	case st.Epoch == l.Epoch && st.Analyzer == l.Analyzer:
+		return st, nil
+	}
+	st.Analyzer, st.Epoch, st.Updated = l.Analyzer, l.Epoch, now.UTC()
+	data, err := jsonBytes(st)
+	if err != nil {
+		return st, err
+	}
+	var o objstore.Object
+	if st.etag == "" {
+		o, err = a.st.Create(ctx, a.stateKey(st.Partition, st.Stream), data)
+	} else {
+		o, err = a.st.Replace(ctx, a.stateKey(st.Partition, st.Stream), data, st.etag)
+	}
+	if errors.Is(err, objstore.ErrExists) || errors.Is(err, objstore.ErrConflict) {
+		// An older holder committed a run just now: the next run reads it.
+		return st, fmt.Errorf("archive: claim the compaction of %s: %w", st.Stream, err)
+	}
+	if err != nil {
+		return st, err
+	}
+	st.etag = o.ETag
+	return st, nil
 }
 
 // cleanCompaction is step 1 of Compact.
