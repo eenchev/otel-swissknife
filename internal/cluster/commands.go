@@ -609,7 +609,7 @@ func (m *Remote) Send(ctx context.Context, req compose.SendRequest) (*compose.Re
 // KindDestinationBatches) on ingestor ing, or on a running ingestor that
 // has the destination when ing is empty. It returns the ingestor and
 // the report (the JSON of the standalone answer).
-func (m *Remote) Destination(ctx context.Context, kind, ing, name string) (string, json.RawMessage, error) {
+func (m *Remote) Destination(ctx context.Context, kind, ing, name string) (id string, rep json.RawMessage, err error) {
 	if ing == "" {
 		now := time.Now()
 		snap, err := m.View.Get(ctx, now)
