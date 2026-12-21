@@ -2702,6 +2702,9 @@
               "type": "string"
             }
           },
+          "event_id": {
+            "type": "string"
+          },
           "sample_ratio": {
             "type": "number"
           },

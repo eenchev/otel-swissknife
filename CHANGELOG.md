@@ -179,6 +179,11 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   partitions (up to `partitions / live analyzers`), and give them back
   when it returns. Before, its partitions stayed without a holder and
   their backlog grew.
+- Each captured item of the distributed roles has the `event_id` of its
+  ingress event. A reader of a capture (Main) keeps the items of each
+  event from one analyzer partition only: after a lease takeover, the old
+  and the new holder can both save the items of one event, and before,
+  Main showed them two times.
 
 ### Upgrade
 
