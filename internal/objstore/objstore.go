@@ -94,3 +94,24 @@ func checkKey(key string) error {
 	}
 	return nil
 }
+
+// listAllPage is the page size of ListAll.
+const listAllPage = 1000
+
+// ListAll returns all objects under prefix, in key order, one page of
+// List at a time.
+func ListAll(ctx context.Context, st Store, prefix string) ([]Object, error) {
+	var out []Object
+	after := ""
+	for {
+		objs, err := st.List(ctx, prefix, after, listAllPage)
+		if err != nil {
+			return out, err
+		}
+		out = append(out, objs...)
+		if len(objs) < listAllPage {
+			return out, nil
+		}
+		after = objs[len(objs)-1].Key
+	}
+}

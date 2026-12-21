@@ -23,13 +23,13 @@ func TestPrefixedBlobs(t *testing.T) {
 			if _, err := b.Get(t.Context(), "c/x", 10); !errors.Is(err, storage.ErrNoBlob) {
 				t.Fatalf("missing: %v", err)
 			}
-			for i := range listPage + 5 { // more than one page
+			for i := range 1000 + 5 { // more than one page
 				if err := b.Put(t.Context(), fmt.Sprintf("c/%05d", i), []byte("v")); err != nil {
 					t.Fatal(err)
 				}
 			}
 			list, err := b.List(t.Context(), "c/")
-			if err != nil || len(list) != listPage+5 || list[0].Key != "c/00000" {
+			if err != nil || len(list) != 1000+5 || list[0].Key != "c/00000" {
 				t.Fatalf("list %d %v", len(list), err)
 			}
 			if _, err := b.Get(t.Context(), "c/00000", 0); !errors.Is(err, storage.ErrTooLarge) {
