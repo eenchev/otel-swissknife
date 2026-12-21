@@ -229,23 +229,33 @@ func newConfigPath(path string) error {
 	return nil
 }
 
-// Reload reads the file again (for "discard UI changes").
-func (f *File) Reload() (*Config, error) {
+// Reload reads the file again (for "discard UI changes") and gives it to
+// apply. When apply fails, the running config is not the one of the file:
+// the file then counts as changed on disk, and a save does not write over
+// it.
+func (f *File) Reload(apply func(*Config) error) error {
+	f.mu.Lock()
+	path, role := f.path, f.role
+	f.mu.Unlock()
+	if path == "" {
+		return errors.New("no config file to reload")
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	cfg, err := parseAs(b, role)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if err := apply(cfg); err != nil { // without the lock: apply reads the file status
+		return err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.path == "" {
-		return nil, errors.New("no config file to reload")
-	}
-	b, err := os.ReadFile(f.path)
-	if err != nil {
-		return nil, err
-	}
-	cfg, err := parseAs(b, f.role)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", f.path, err)
-	}
 	f.sum = sha256.Sum256(b)
-	return cfg, nil
+	f.autosave, f.autoErr = cfg.File.Autosave, ""
+	return nil
 }
 
 func writeAtomic(path string, data []byte) error {
@@ -289,23 +299,7 @@ func render(src []byte, live *Config) ([]byte, error) {
 	if err := def.Validate(); err != nil {
 		return nil, err
 	}
-	sections := []struct {
-		key       string
-		live, def any
-	}{
-		{"receivers", live.Receivers, def.Receivers},
-		{"response_mode", live.ResponseMode, ModePrimary},
-		{"service_attributes", live.ServiceAttributes, nil},
-		{"config", live.File, def.File},
-		{"destinations", live.Destinations, destinationDefaults(live.Destinations)},
-		{"processors", live.Processors, nil},
-		{"limits", live.Limits, Limits{}},
-		{"sampling", live.Sampling, Sampling{}},
-		{"clock_skew", live.ClockSkew, DefaultClockSkew()},
-		{"self_metrics", live.SelfMetrics, SelfMetrics{}},
-		{"telemetry", live.Telemetry, telemetryDefaults(live.Telemetry, def.Telemetry)},
-	}
-	for _, s := range sections {
+	for _, s := range savedSections(live, def) {
 		if err := setSection(root, s.key, s.live, s.def); err != nil {
 			return nil, err
 		}
@@ -317,6 +311,31 @@ func render(src []byte, live *Config) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), enc.Close()
+}
+
+// section is one section of the file that a save writes: its live value
+// and its default.
+type section struct {
+	key       string
+	live, def any
+}
+
+// savedSections are the sections that the UI and API can change.
+func savedSections(live, def *Config) []section {
+	return []section{
+		{"receivers", live.Receivers, def.Receivers},
+		{"response_mode", live.ResponseMode, ModePrimary},
+		{"service_attributes", live.ServiceAttributes, nil},
+		{"config", live.File, def.File},
+		{"destinations", live.Destinations, destinationDefaults(live.Destinations)},
+		{"processors", live.Processors, nil},
+		{"limits", live.Limits, Limits{}},
+		{"sampling", live.Sampling, Sampling{}},
+		{"clock_skew", live.ClockSkew, DefaultClockSkew()},
+		{"duplicates", live.Duplicates, DefaultDuplicates()},
+		{"self_metrics", live.SelfMetrics, SelfMetrics{}},
+		{"telemetry", live.Telemetry, telemetryDefaults(live.Telemetry, def.Telemetry)},
+	}
 }
 
 // setSection merges value into root[key]. A section missing from the file

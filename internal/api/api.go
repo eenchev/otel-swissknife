@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -81,6 +82,9 @@ type Server struct {
 	// detector settings of the analyzers.
 	AnalyzerDesired   *cluster.DesiredStore
 	AnalyzerPreflight *cluster.PreflightStore
+	// changing serializes the changes of the live config: the edits of the
+	// UI and API, the reload and the desired settings of Main.
+	changing sync.Mutex
 	// desired is the deployment config of an ingestor and the desired
 	// settings that it applied.
 	desired desiredState
@@ -97,6 +101,7 @@ type Server struct {
 	// Reload serves a config reload endpoint; nil disables it.
 	ReloadEndpoint *config.ReloadEndpoint
 	UI             fs.FS
+	initOnce       sync.Once
 	started        time.Time
 	health         health
 	// comparing is set while a destination comparison runs: one at a time.
@@ -168,8 +173,12 @@ func (s *Server) Handler() http.Handler {
 	return mux
 }
 
-// init sets the defaults of the fields that the handlers need.
-func (s *Server) init() {
+// init sets the defaults of the fields that the handlers need, once: the
+// UI handler, the metrics listener and the commands of Main can each make
+// a handler, also while another one serves.
+func (s *Server) init() { s.initOnce.Do(s.setDefaults) }
+
+func (s *Server) setDefaults() {
 	s.started = time.Now()
 	if s.SelfMetrics == nil {
 		s.SelfMetrics = selftel.NewGroups(config.SelfMetrics{})
@@ -471,9 +480,6 @@ func (s *Server) updateSettings(r *http.Request) (settingsBody, error) {
 		return settingsBody{}, err
 	}
 	if b.ResponseMode != "" {
-		if s.Live != nil {
-			return s.mainMode(r, b)
-		}
 		if err := s.P.Forward.SetMode(b.ResponseMode); err != nil {
 			return settingsBody{}, badRequest(err)
 		}

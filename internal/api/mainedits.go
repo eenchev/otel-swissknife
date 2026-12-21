@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
 
@@ -78,9 +79,25 @@ func (s *Server) mainSampling(r *http.Request) (samplingBody, error) {
 	return b, nil
 }
 
-// mainMode publishes the answer mode of the ingestors.
-func (s *Server) mainMode(r *http.Request, b settingsBody) (settingsBody, error) {
+// mainSettings publishes the answer mode of the ingestors. The service
+// attributes are a setting of Main itself.
+func (s *Server) mainSettings(r *http.Request) (settingsBody, error) {
+	var b settingsBody
+	if err := decode(r, &b); err != nil {
+		return settingsBody{}, err
+	}
+	if b.ServiceAttributes != nil {
+		if _, err := autosaved(s, func(*http.Request) (okAnswer, error) {
+			model.SetServiceAttributes(b.ServiceAttributes)
+			return okResult, nil
+		})(r); err != nil {
+			return settingsBody{}, err
+		}
+	}
 	mode := b.ResponseMode
+	if mode == "" {
+		return s.settings(r)
+	}
 	if err := s.publishCluster(r, func(d *config.DesiredSettings) { d.ResponseMode = &mode }); err != nil {
 		return settingsBody{}, err
 	}
