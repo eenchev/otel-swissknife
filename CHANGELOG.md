@@ -189,6 +189,10 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   event from one analyzer partition only: after a lease takeover, the old
   and the new holder can both save the items of one event, and before,
   Main showed them two times.
+- Main refuses to start a replay, a load-generator run or a backend
+  compare (400). Main has no destinations: before, a replay ran in its
+  own pipeline, sent its requests to nowhere and filled the stats
+  history of Main. These runs will go through an ingestor.
 
 ### Upgrade
 
