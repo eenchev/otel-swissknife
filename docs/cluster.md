@@ -208,7 +208,7 @@ The pipeline of a distributed setup is the one of each ingestor: its receivers, 
 
 1. Each ingestor adds the API answers of `GET /api/v1/receivers`, `/processors`, `/sampling`, `/destinations` and `/limits` to its live record. The answers are redacted as in the API: no header values, tokens or passwords.
 2. On Main, these routes take `?instance=<ingestor_id>` (default: the first running ingestor) and return 404 for an ingestor that does not run.
-3. On Main, the routes that change the pipeline return 400. Change the ingestor config, then restart or reload the ingestors.
+3. On Main, the routes that change the pipeline return 400, and so does a change of the answer mode (`PUT /api/v1/settings` with `response_mode`): Main forwards nothing. Change the processors, the sampling, the answer mode, the receivers on or off and the destination tuning in [Settings from Main](#settings-from-main) (**Cluster** > **Settings**, `#/cluster?tab=settings`). Change the other settings in the ingestor config, then restart or reload the ingestors.
 
 The **Simulation** stage works on Main: it runs the consolidated captures through a draft pipeline and sends nothing.
 

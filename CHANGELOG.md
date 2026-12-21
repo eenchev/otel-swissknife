@@ -11,6 +11,10 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Pipeline changes on Main**: the read-only Pipeline page of Main links to
+  **Cluster** > **Settings**, and the refusal of a pipeline change names it.
+  Main refuses a change of the answer mode (`PUT /api/v1/settings`): before,
+  it changed the mode of Main, which forwards nothing.
 - **Bad events on Main**: each analyzer publishes its last 10 bad
   (skipped) events with the event id, the source ingestor and the error,
   never the payload. The analyzer detail on the Cluster page lists them

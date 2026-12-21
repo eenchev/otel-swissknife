@@ -27,7 +27,8 @@ const (
 // errPipelineOnMain refuses a change of the pipeline on Main.
 var errPipelineOnMain = httpError{
 	http.StatusBadRequest,
-	"main shows the pipeline of the ingestors: change the ingestor config",
+	"main shows the pipeline of the ingestors: change it in Cluster > Settings " +
+		"(PUT /api/v1/cluster/settings) or in the ingestor config",
 }
 
 // PipelineParts are the GET answers of the pipeline, for the live record

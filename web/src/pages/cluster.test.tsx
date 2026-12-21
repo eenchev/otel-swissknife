@@ -172,6 +172,12 @@ describe("Cluster", () => {
     expect(screen.getByText("free")).toBeTruthy();
     expect(screen.getByText(/cp 7 · 2 segments/)).toBeTruthy();
   });
+
+  it("opens the tab of the link", async () => {
+    stub();
+    render(<Cluster live={false} tab="partitions" />);
+    expect(await screen.findByText("leased")).toBeTruthy();
+  });
 });
 
 describe("cluster helpers", () => {

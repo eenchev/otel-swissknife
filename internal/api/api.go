@@ -451,6 +451,9 @@ func (s *Server) updateSettings(r *http.Request) (settingsBody, error) {
 		return settingsBody{}, err
 	}
 	if b.ResponseMode != "" {
+		if s.Live != nil {
+			return settingsBody{}, errPipelineOnMain
+		}
 		if err := s.P.Forward.SetMode(b.ResponseMode); err != nil {
 			return settingsBody{}, badRequest(err)
 		}

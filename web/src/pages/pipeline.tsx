@@ -126,9 +126,14 @@ function IngestorPick(props: {
         disabled={ids.length === 0}
       />
       <span class="hint">
-        {ids.length === 0
-          ? "No ingestor is running."
-          : "Read-only: change the pipeline in the ingestor config."}
+        {ids.length === 0 ? (
+          "No ingestor is running."
+        ) : (
+          <>
+            Read-only: change processors, sampling and destination tuning in{" "}
+            <a href="#/cluster?tab=settings">Cluster settings</a>, the rest in the ingestor config.
+          </>
+        )}
       </span>
     </div>
   );
