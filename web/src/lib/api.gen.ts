@@ -334,6 +334,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cluster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count the instances by role and health, and the leased partitions and pending events of the archive (Main only) */
+        get: operations["getCluster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the instance boots from the status registry, a page at a time (Main only). Older boots of an instance have older_boot */
+        get: operations["getClusterInstances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster/instances/{instance}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get all boots of one instance, newest first, with their details (Main only) */
+        get: operations["getClusterInstancesInstance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster/partitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the archive partitions with their lease holder and the backlog of each stream (Main only) */
+        get: operations["getClusterPartitions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/collector-config": {
         parameters: {
             query?: never;
@@ -1524,6 +1592,19 @@ export interface components {
         "api.capturesAnswer": {
             captures: null | components["schemas"]["capture.Info"][];
         };
+        "api.clusterSummary": {
+            /** Format: date-time */
+            read: string;
+            instances: null | {
+                [key: string]: null | {
+                    [key: string]: number;
+                };
+            };
+            partitions: number;
+            leased_partitions: number;
+            pending_events: number;
+            errors?: null | string[];
+        };
         "api.configFileBody": {
             path: string;
             writable: boolean;
@@ -1619,6 +1700,14 @@ export interface components {
             queue_depth: number;
             queue_capacity: number;
         };
+        "api.instancePage": {
+            total: number;
+            offset: number;
+            limit: number;
+            instances: null | components["schemas"]["cluster.Instance"][];
+            /** Format: date-time */
+            read: string;
+        };
         "api.lintAnswer": {
             diagnostics: null | components["schemas"]["lint.Diagnostic"][];
         };
@@ -1693,6 +1782,12 @@ export interface components {
             mode: string;
             captures: null | components["schemas"]["capture.Info"][];
             inspection: components["schemas"]["api.inspection"];
+        };
+        "api.partitionList": {
+            /** Format: date-time */
+            read: string;
+            partitions: null | components["schemas"]["cluster.Partition"][];
+            errors?: null | string[];
         };
         "api.pipelineMap": {
             flows: null | components["schemas"]["pipemap.Flow"][];
@@ -1859,6 +1954,17 @@ export interface components {
         "api.traceAnswer": {
             trace_id: string;
             items: null | (components["schemas"]["capture.Record"] | null)[];
+        };
+        "archive.Backlog": {
+            ingestor_id: string;
+            boot_id: string;
+            checkpoint_seq: number;
+            pending_segments: number;
+            pending_events: number;
+            pending_bytes: number;
+            /** Format: date-time */
+            oldest_pending?: string;
+            more?: boolean;
         };
         "arrow.SizeRow": {
             side: string;
@@ -2189,6 +2295,100 @@ export interface components {
             example: string;
             /** Format: date-time */
             last_seen: string;
+        };
+        "cluster.AnalyzerDetails": {
+            leases: null | components["schemas"]["cluster.Lease"][];
+            events: number;
+            duplicates: number;
+            bad_events: number;
+            segments: number;
+            errors: number;
+            leases_lost: number;
+            compacted_segments: number;
+            expired_segments: number;
+            lag_seconds: number;
+        };
+        "cluster.Destination": {
+            name: string;
+            health: string;
+            primary?: boolean;
+            sent_requests: number;
+            failed_requests: number;
+            queue_depth: number;
+        };
+        "cluster.Details": {
+            ingestor?: components["schemas"]["cluster.IngestorDetails"] | null;
+            analyzer?: components["schemas"]["cluster.AnalyzerDetails"] | null;
+        };
+        "cluster.IngestorDetails": {
+            receivers: null | components["schemas"]["cluster.Receiver"][];
+            protocols: null | {
+                [key: string]: components["schemas"]["cluster.ProtocolCount"];
+            };
+            destinations: null | components["schemas"]["cluster.Destination"][];
+            writer: components["schemas"]["cluster.Writer"];
+        };
+        "cluster.Instance": {
+            version: number;
+            tenant_id: string;
+            instance_id: string;
+            role: string;
+            boot_id: string;
+            app_version: string;
+            revision?: string;
+            /** Format: date-time */
+            started: string;
+            /** Format: date-time */
+            updated: string;
+            interval_ns: number;
+            live: boolean;
+            ready: boolean;
+            state: string;
+            reason?: string;
+            self_metrics?: null | {
+                [key: string]: boolean;
+            };
+            health: string;
+            age_ns: number;
+            older_boot?: boolean;
+            details?: components["schemas"]["cluster.Details"] | null;
+            partial?: string;
+        };
+        "cluster.Lease": {
+            partition: number;
+            epoch: number;
+            /** Format: date-time */
+            expires: string;
+        };
+        "cluster.Partition": {
+            partition: number;
+            holder?: string;
+            holder_boot?: string;
+            epoch?: number;
+            leased: boolean;
+            /** Format: date-time */
+            expires?: string;
+            streams: null | components["schemas"]["archive.Backlog"][];
+            pending_events: number;
+        };
+        "cluster.ProtocolCount": {
+            accepted: number;
+            failed: number;
+        };
+        "cluster.Receiver": {
+            kind: string;
+            running: boolean;
+            address?: string;
+            tls: boolean;
+        };
+        "cluster.Writer": {
+            events: number;
+            segments: number;
+            bytes: number;
+            failed_events: number;
+            retries: number;
+            backpressure: number;
+            pending_bytes: number;
         };
         "colgen.Result": {
             yaml: string;
@@ -4219,6 +4419,167 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["config.ClockSkew"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api.clusterSummary"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getClusterInstances: {
+        parameters: {
+            query?: {
+                role?: string;
+                health?: string;
+                instance?: string;
+                current?: string;
+                offset?: string;
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api.instancePage"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getClusterInstancesInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null | components["schemas"]["cluster.Instance"][];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getClusterPartitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api.partitionList"];
                 };
             };
             /** @description A wrong request, no access, or not found */

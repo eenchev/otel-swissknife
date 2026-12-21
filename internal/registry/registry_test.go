@@ -62,7 +62,7 @@ func TestPublishAndLoad(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := status(RoleIngestor, "other", "other")
-		s.Details = details
+		s.Details, s.AppVersion = details, ""
 		ing.Update(s)
 		waitWrites(t, ing, 2)
 		waitWrites(t, ana, 1)
@@ -72,7 +72,8 @@ func TestPublishAndLoad(t *testing.T) {
 			t.Fatalf("load: %+v %v %v", es, bad, err)
 		}
 		e := es[1]
-		if e.Role != RoleIngestor || e.Instance != "ing-a" || e.Boot != "b1" || e.Health != HealthUp {
+		if e.Role != RoleIngestor || e.Instance != "ing-a" || e.Boot != "b1" || e.Health != HealthUp ||
+			e.AppVersion != "0.1.9" {
 			t.Fatalf("ingestor entry %+v (identity must stay)", e)
 		}
 		if d := string(e.Details); strings.Contains(d, "s3cr3t") || strings.Contains(d, "password") ||

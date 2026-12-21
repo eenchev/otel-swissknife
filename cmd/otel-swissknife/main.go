@@ -299,6 +299,9 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	if err := a.startHTTP(cfg, f, val, live); err != nil {
 		return nil, err
 	}
+	if err := a.startStatus(cfg, caps.Identity()); err != nil {
+		return nil, fmt.Errorf("status: %w", err)
+	}
 	role := cfg.Runtime.Role
 	if len(cfg.Destinations) == 0 && (role == config.RoleStandalone || role == config.RoleIngestor) {
 		slog.Warn("no destinations configured: clients get OK and data is only inspected (implicit black hole)")
@@ -338,6 +341,7 @@ func (a *app) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live 
 		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp,
 		File: file, ReloadEndpoint: cfg.File.Reload, SelfMetrics: selftel.NewGroups(cfg.SelfMetrics),
 		Telemetry: live, History: a.hist, Writer: a.dist.writerStats(), Analyzer: a.dist.analyzerStats(),
+		Cluster: a.dist.view,
 	}
 	if p := cfg.Telemetry.Metrics.Prometheus; !p.Disabled && p.Listen == "" {
 		a.api.MetricsPath = p.Path

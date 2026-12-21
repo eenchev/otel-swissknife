@@ -62,6 +62,9 @@ type SharedStorage struct {
 	// EncryptionAllowPlaintext reads objects without encryption while a
 	// key is set, to migrate.
 	EncryptionAllowPlaintext bool `yaml:"encryption_allow_plaintext,omitempty" json:"encryption_allow_plaintext,omitempty"`
+	// StatusInterval is the time between two status snapshots of the
+	// process (the heartbeat that Main reads). Default 10s.
+	StatusInterval Duration `yaml:"status_interval,omitempty" json:"status_interval,omitempty"`
 }
 
 // Cipher is the client-side encryption of the shared storage; nil when
@@ -306,6 +309,7 @@ func (s *SharedStorage) validate() error {
 	default:
 		return errors.New("shared_storage.type must be s3 or file")
 	}
+	orDefault(&s.StatusInterval, Duration(10*time.Second))
 	if s.Partitions < 0 || s.Partitions > 1024 {
 		return errors.New("shared_storage.partitions must be from 1 to 1024 (0: default 8)")
 	}

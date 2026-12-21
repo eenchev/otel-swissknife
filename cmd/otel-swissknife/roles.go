@@ -12,6 +12,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/analyzer"
 	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
@@ -21,8 +22,13 @@ import (
 // distributed is what the distributed roles add: the shared storage, the
 // ingress archive and, for an ingestor, its writer (docs/roles.md).
 type distributed struct {
+	store   objstore.Store
 	archive *archive.Archive
 	writer  *archive.Writer
+	// status publishes the status of the process; view is Main's view
+	// of the cluster (nil in the other roles).
+	status *status
+	view   *cluster.View
 	// analyzer runs until stop; done closes when it gave up its leases.
 	analyzer *analyzer.Analyzer
 	stop     context.CancelFunc
@@ -72,12 +78,16 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
 	if err != nil {
 		return fmt.Errorf("shared_storage: %w", err)
 	}
-	a.dist.archive = ar
+	a.dist.archive, a.dist.store = ar, st
 	slog.Info("shared storage open", "role", role, "type", cfg.SharedStorage.Type, "partitions", ar.Partitions(),
 		"tenant_id", id.Tenant, "encrypted", cfg.SharedStorage.EncryptionKey != "")
-	if role == config.RoleAnalyzer {
+	switch role {
+	case config.RoleAnalyzer:
 		a.startAnalyzer(cfg.Analyzer, id)
+	case config.RoleMain:
+		return a.startView(cfg, id)
 	}
+
 	if role != config.RoleIngestor {
 		return nil
 	}
@@ -160,6 +170,7 @@ func (d *distributed) closeRole(ctx context.Context) {
 		case <-ctx.Done():
 		}
 	}
+	d.closeStatus(ctx)
 }
 
 // startOps serves /livez, /readyz and the metrics on

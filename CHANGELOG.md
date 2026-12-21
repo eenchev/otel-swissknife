@@ -66,8 +66,16 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   dashboard row. See [analyzer processing](docs/analyzer.md).
 - Fix: the archive retention now also removes the compacted segments of
   a stream that has no original segments left.
-- The status registry and the distributed Main UI come in the next
-  versions.
+- **Cluster status**: each `main`, `ingestor` and `analyzer` process
+  publishes a status snapshot (heartbeat, state, role details, no
+  secrets) to the shared storage each `shared_storage.status_interval`.
+  Main serves `GET /api/v1/cluster`, `/cluster/instances` (pages and
+  filters), `/cluster/instances/{instance}` and `/cluster/partitions`
+  (leases and backlog), and the MCP tools `get_cluster`,
+  `list_instances`, `get_instance` and `list_partitions`. Main marks
+  late heartbeats stale or offline. See [cluster status](docs/cluster.md).
+- The cluster pages of the Main UI and the sync of the capture
+  definitions come in the next versions.
 - Chart: the `role` value installs one role for each release. The
   `ingestor` and `analyzer` roles get the metrics port (9464) for the
   probes and the ServiceMonitor, and no UI port.

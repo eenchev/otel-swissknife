@@ -19,6 +19,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/analyzer"
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
@@ -60,6 +61,9 @@ type Server struct {
 	Writer *archive.WriterStats
 	// Analyzer are the counters of an analyzer; nil in the other roles.
 	Analyzer *analyzer.Stats
+	// Cluster is Main's view of the distributed setup; nil in the other
+	// roles.
+	Cluster *cluster.View
 	// SelfMetrics are the self-metric groups that are on; nil has the defaults.
 	SelfMetrics *selftel.Groups
 	// Telemetry has the log level and the own OTLP export settings that
@@ -112,6 +116,7 @@ func (s *Server) Handler() http.Handler {
 		s.insightRoutes, s.piiRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
 		s.loadRoutes, s.lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
 		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes, s.contractRoutes, s.compareRoutes,
+		s.clusterRoutes,
 	} {
 		add(h)
 	}

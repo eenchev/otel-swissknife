@@ -116,6 +116,7 @@ Each entry is the name of a tool or the name of a group. Each tool is in one are
 | `config` | Settings, the self-metric groups, the config file, the Collector config, lint and the API schema. |
 | `send` | The Composer, replays and load tests. |
 | `opamp` | The OpAMP agents. |
+| `cluster` | Main only: the instances, their health and the archive partitions of a distributed setup. |
 
 The server does not start when an entry is not a tool or a group, or when no tool is left.
 
@@ -245,6 +246,7 @@ Read tools (always available):
 | `get_duplicates` | The services that send the same items more than one time (see [Duplicate detector](duplicates.md)). |
 | `get_arrow_sizes` | The Arrow bytes and the OTLP bytes of the same data, for the OTel Arrow receiver and destinations (see [OTel Arrow](arrow.md)). |
 | `list_opamp_agents`, `get_opamp_agent` | The Collectors and SDKs that connect over OpAMP, and one agent with its health and effective config (see [OpAMP agents](opamp.md)). |
+| `get_cluster`, `list_instances`, `get_instance`, `list_partitions` | Main only: the instance counts by role and health, the instance boots a page at a time, one instance with all its boots, and each archive partition with its lease and backlog (see [cluster status](cluster.md)). |
 | `get_pii_findings` | The personal data and secrets that the scanner found (see [PII scanner](pii.md)). |
 | `get_limits` | The backend limits that the checks use (see [Backend limits](limits.md)). |
 | `get_processors`, `preview_processors` | The OTTL transforms and filters, and a test of draft steps on captured items. |

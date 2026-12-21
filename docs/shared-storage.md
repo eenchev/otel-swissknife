@@ -1,6 +1,6 @@
 # Shared storage contracts
 
-**Status:** the `ingestor` [role](roles.md) writes the raw ingress archive ([distributed ingestion](ingest.md)). The analyzer processing and the instance-status registry are not connected to the roles yet. This page describes the storage layer of the distributed architecture: the raw ingress archive and the instance-status registry. The `standalone` role does not use shared storage.
+**Status:** the `ingestor` [role](roles.md) writes the raw ingress archive ([distributed ingestion](ingest.md)). The `analyzer` role processes it ([analyzer processing](analyzer.md)), and each distributed process publishes its status to the registry ([cluster status](cluster.md)). This page describes the storage layer of the distributed architecture: the raw ingress archive and the instance-status registry. The `standalone` role does not use shared storage.
 
 ```mermaid
 flowchart LR

@@ -167,12 +167,12 @@ func NewPublisher(st objstore.Store, first Status, interval time.Duration) (*Pub
 	return p, nil
 }
 
-// Update sets the next snapshot. The identity fields stay as they were
-// at the start.
+// Update sets the next snapshot. The identity, the build and the start
+// time stay as they were at the start.
 func (p *Publisher) Update(s Status) {
 	p.mu.Lock()
 	s.Version, s.Tenant, s.Instance, s.Role, s.Boot = Version, p.last.Tenant, p.last.Instance, p.last.Role, p.last.Boot
-	s.Started, s.Interval = p.last.Started, p.interval
+	s.Started, s.Interval, s.AppVersion, s.Revision = p.last.Started, p.interval, p.last.AppVersion, p.last.Revision
 	p.next = &s
 	p.mu.Unlock()
 	select {

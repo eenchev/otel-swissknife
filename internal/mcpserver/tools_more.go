@@ -9,6 +9,7 @@ import "net/http"
 func allTools() []tool {
 	out := append([]tool{}, readTools...)
 	out = append(out, moreReadTools...)
+	out = append(out, clusterTools...)
 	out = append(out, writeTools...)
 	return append(out, moreWriteTools...)
 }

@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -112,7 +113,9 @@ type Analyzer struct {
 	pending map[streamKey]*advance
 	maint   time.Time
 	commit  time.Time
-	Stats   Stats
+	// leases is a copy of the held leases for other goroutines.
+	leases atomic.Pointer[[]archive.Lease]
+	Stats  Stats
 }
 
 type streamKey struct {
@@ -170,6 +173,26 @@ func (a *Analyzer) Step(parent context.Context, now time.Time) {
 		a.maintain(ctx)
 	}
 	a.Stats.Leases.Store(int64(len(a.held)))
+	a.share()
+}
+
+// share copies the held leases for Leases.
+func (a *Analyzer) share() {
+	ls := make([]archive.Lease, 0, len(a.held))
+	for _, l := range a.held {
+		ls = append(ls, *l)
+	}
+	slices.SortFunc(ls, func(x, y archive.Lease) int { return x.Partition - y.Partition })
+	a.leases.Store(&ls)
+}
+
+// Leases returns the leases that the analyzer held after its last step.
+// It is safe to call from any goroutine.
+func (a *Analyzer) Leases() []archive.Lease {
+	if p := a.leases.Load(); p != nil {
+		return *p
+	}
+	return nil
 }
 
 // lease renews the held leases after a third of their TTL, and takes free
@@ -423,6 +446,7 @@ func (a *Analyzer) release(parent context.Context) {
 		a.drop(p)
 	}
 	a.Stats.Leases.Store(0)
+	a.share()
 }
 
 // window remembers the last n event ids.

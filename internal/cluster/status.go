@@ -1,0 +1,137 @@
+// Package cluster is the status of a distributed setup (docs/cluster.md).
+// Each ingestor, analyzer and Main process publishes its status to the
+// registry in the shared storage. Main reads the registry, the leases and
+// the backlog of the archive, and serves them in its API and UI. Main
+// never calls the HTTP endpoints of the other processes.
+//
+// The details hold no secrets: no credentials, tokens, headers, endpoint
+// URLs or telemetry payloads.
+package cluster
+
+import (
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/analyzer"
+	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/ingest"
+	"github.com/eenchev/otel-swissknife/internal/receiver"
+)
+
+// Details is the role-specific part of a status snapshot. Only the
+// part of the role is set.
+type Details struct {
+	Ingestor *IngestorDetails `json:"ingestor,omitempty"`
+	Analyzer *AnalyzerDetails `json:"analyzer,omitempty"`
+}
+
+// IngestorDetails is what an ingestor publishes.
+type IngestorDetails struct {
+	Receivers    []Receiver               `json:"receivers"`
+	Protocols    map[string]ProtocolCount `json:"protocols"`
+	Destinations []Destination            `json:"destinations"`
+	Writer       Writer                   `json:"writer"`
+}
+
+// Receiver is the state of one receiver, without its settings.
+type Receiver struct {
+	Kind    string `json:"kind"`
+	Running bool   `json:"running"`
+	Address string `json:"address,omitempty"`
+	TLS     bool   `json:"tls"`
+}
+
+// ProtocolCount counts the events of one source protocol.
+type ProtocolCount struct {
+	Accepted uint64 `json:"accepted"`
+	Failed   uint64 `json:"failed"`
+}
+
+// Destination is the state of one destination: its name, never its
+// endpoint or headers.
+type Destination struct {
+	Name           string `json:"name"`
+	Health         string `json:"health"`
+	Primary        bool   `json:"primary,omitempty"`
+	SentRequests   uint64 `json:"sent_requests"`
+	FailedRequests uint64 `json:"failed_requests"`
+	QueueDepth     int    `json:"queue_depth"`
+}
+
+// Writer is the state of the archive writer of an ingestor.
+type Writer struct {
+	Events       uint64 `json:"events"`
+	Segments     uint64 `json:"segments"`
+	Bytes        uint64 `json:"bytes"`
+	Failed       uint64 `json:"failed_events"`
+	Retries      uint64 `json:"retries"`
+	Backpressure uint64 `json:"backpressure"`
+	PendingBytes int64  `json:"pending_bytes"`
+}
+
+// AnalyzerDetails is what an analyzer publishes.
+type AnalyzerDetails struct {
+	Leases     []Lease `json:"leases"`
+	Events     uint64  `json:"events"`
+	Duplicates uint64  `json:"duplicates"`
+	Bad        uint64  `json:"bad_events"`
+	Segments   uint64  `json:"segments"`
+	Errors     uint64  `json:"errors"`
+	LeasesLost uint64  `json:"leases_lost"`
+	Compacted  uint64  `json:"compacted_segments"`
+	Expired    uint64  `json:"expired_segments"`
+	LagSeconds int64   `json:"lag_seconds"`
+}
+
+// Lease is a partition lease that an analyzer holds.
+type Lease struct {
+	Partition int       `json:"partition"`
+	Epoch     uint64    `json:"epoch"`
+	Expires   time.Time `json:"expires"`
+}
+
+// IngestorOf builds the details of an ingestor.
+func IngestorOf(recv []receiver.Status, dests []forwarder.Status, w *archive.WriterStats) *IngestorDetails {
+	d := &IngestorDetails{Protocols: map[string]ProtocolCount{}, Receivers: []Receiver{}, Destinations: []Destination{}}
+	for _, r := range recv {
+		if r.Config.Listen == "" && !r.Running {
+			continue
+		}
+		d.Receivers = append(d.Receivers, Receiver{
+			Kind: r.Kind, Running: r.Running, Address: r.Address, TLS: r.Security.TLS,
+		})
+	}
+	byProto := ingest.Stats.ByProtocol()
+	for _, p := range slices.Sorted(maps.Keys(byProto)) {
+		d.Protocols[p] = ProtocolCount{Accepted: byProto[p].Accepted, Failed: byProto[p].Failed}
+	}
+	for _, s := range dests {
+		d.Destinations = append(d.Destinations, Destination{
+			Name: s.Config.Name, Health: s.Health, Primary: s.Config.Primary, SentRequests: s.SentRequests,
+			FailedRequests: s.FailedReqs, QueueDepth: s.QueueDepth,
+		})
+	}
+	if w != nil {
+		d.Writer = Writer{
+			Events: w.Events.Load(), Segments: w.Segments.Load(), Bytes: w.Bytes.Load(), Failed: w.Failed.Load(),
+			Retries: w.Retries.Load(), Backpressure: w.Backpressure.Load(), PendingBytes: w.Pending.Load(),
+		}
+	}
+	return d
+}
+
+// AnalyzerOf builds the details of an analyzer.
+func AnalyzerOf(a *analyzer.Analyzer) *AnalyzerDetails {
+	s := &a.Stats
+	d := &AnalyzerDetails{
+		Leases: []Lease{}, Events: s.Events.Load(), Duplicates: s.Duplicates.Load(), Bad: s.Failed.Load(),
+		Segments: s.Segments.Load(), Errors: s.Errors.Load(), LeasesLost: s.LeasesLost.Load(),
+		Compacted: s.Compacted.Load(), Expired: s.Expired.Load(), LagSeconds: s.Lag.Load(),
+	}
+	for _, l := range a.Leases() {
+		d.Leases = append(d.Leases, Lease{Partition: l.Partition, Epoch: l.Epoch, Expires: l.Expires})
+	}
+	return d
+}
