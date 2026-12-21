@@ -112,3 +112,29 @@ func publishAnalyzer(t *testing.T, sh *shared, an *analyzer.Analyzer) {
 	}
 	t.Cleanup(func() { _ = pub.Close(context.Background()) })
 }
+
+// Main receives nothing: it lists no live tails, and only the self-metric
+// groups of its role.
+func TestMainListsOnlyItsViews(t *testing.T) {
+	ts := mainAPI(t, newShared(t))
+	var caps struct {
+		Captures []struct {
+			Tail bool `json:"tail"`
+		} `json:"captures"`
+	}
+	getStatus(t, ts.URL+"/api/v1/captures", &caps)
+	for _, c := range caps.Captures {
+		if c.Tail {
+			t.Error("Main lists a live tail")
+		}
+	}
+	var groups struct {
+		Groups []struct {
+			Name string `json:"name"`
+		} `json:"groups"`
+	}
+	getStatus(t, ts.URL+"/api/v1/self-metrics", &groups)
+	if len(groups.Groups) != len(config.GroupsOf(config.RoleMain)) {
+		t.Errorf("groups %+v", groups.Groups)
+	}
+}

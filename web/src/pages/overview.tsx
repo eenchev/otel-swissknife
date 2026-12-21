@@ -9,6 +9,7 @@ import { ago, fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { Overview as OverviewData, ReceiverStatus, SignalSummary } from "../lib/types";
 import { SIGNAL_TITLES } from "../lib/types";
+import { MainOverview } from "./mainOverview";
 import { PipelineMap } from "./pipelineMap";
 import { ResponseMode } from "./responseMode";
 
@@ -119,6 +120,9 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
   }
   if (!data) {
     return <Loading />;
+  }
+  if (data.role === "main") {
+    return <MainOverview live={live} captures={data.captures} />;
   }
   return (
     <div class="stack">
