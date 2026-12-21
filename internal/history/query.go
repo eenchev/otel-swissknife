@@ -125,7 +125,9 @@ func (e *Engine) Query(q Query, now time.Time) (Result, error) {
 		return Result{}, err
 	}
 	sec := int64(l.Step / time.Second)
-	from, to := floorTo(q.From.Unix(), l.Step), q.To.Unix()
+	// to is the end of the second of q.To: the step that starts in it (a
+	// query at a step boundary) has its first data.
+	from, to := floorTo(q.From.Unix(), l.Step), q.To.Unix()+1
 	if (to-from)/sec > 10*MaxPoints {
 		return Result{}, fmt.Errorf("the range has more than %d steps of %v: use a larger step", 10*MaxPoints, l.Step)
 	}
