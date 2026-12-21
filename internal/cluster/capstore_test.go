@@ -42,7 +42,7 @@ func TestPrefixedBlobs(t *testing.T) {
 			if objs, _ := st.List(t.Context(), "captures/v1/default/c/", "", 1); len(objs) != 1 {
 				t.Fatalf("namespace: %+v", objs)
 			}
-			if _, err := StatsBlobs(st, "default", "../x"); err == nil {
+			if _, err := StatsBlobs(st, "default", "ingestor", "../x"); err == nil {
 				t.Fatal("a bad instance id is a key part")
 			}
 		})

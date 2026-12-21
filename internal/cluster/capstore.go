@@ -21,15 +21,21 @@ func CaptureBlobs(st objstore.Store, tenant string) (storage.Blobs, error) {
 }
 
 // StatsBlobs is the stats history of one instance in the shared storage:
-// stats/v1/<tenant>/<instance>/.
-func StatsBlobs(st objstore.Store, tenant, instance string) (storage.Blobs, error) {
-	if err := objstore.CheckPart("tenant", tenant); err != nil {
-		return nil, err
+// stats/v1/<tenant>/<role>/<instance>/. The role in the key lets Main
+// read the traffic of the ingestors only (an analyzer counts the same
+// items again).
+func StatsBlobs(st objstore.Store, tenant, role, instance string) (storage.Blobs, error) {
+	for _, p := range [][2]string{{"tenant", tenant}, {"role", role}, {"instance", instance}} {
+		if err := objstore.CheckPart(p[0], p[1]); err != nil {
+			return nil, err
+		}
 	}
-	if err := objstore.CheckPart("instance", instance); err != nil {
-		return nil, err
-	}
-	return prefixed{st: st, prefix: "stats/v1/" + tenant + "/" + instance + "/"}, nil
+	return prefixed{st: st, prefix: StatsPrefix(tenant, role) + instance + "/"}, nil
+}
+
+// StatsPrefix is the key prefix of the stats histories of one role.
+func StatsPrefix(tenant, role string) string {
+	return "stats/v1/" + tenant + "/" + role + "/"
 }
 
 // prefixed keeps the blobs under prefix in st.

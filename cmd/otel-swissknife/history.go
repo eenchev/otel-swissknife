@@ -20,14 +20,15 @@ const historyTick = 10 * time.Second
 // startHistory starts the stats history in the store of the captures;
 // nil when storage.stats is off.
 // In the distributed roles, the history of each instance is in the
-// shared storage: stats/v1/<tenant>/<instance>/.
+// shared storage: stats/v1/<tenant>/<role>/<instance>/.
 func startHistory(
-	c config.StorageSettings, store storage.Store, shared objstore.Store, id storage.Identity, p *pipeline.Pipeline,
+	c config.StorageSettings, store storage.Store, shared objstore.Store, role string, id storage.Identity,
+	p *pipeline.Pipeline,
 ) (*history.Engine, error) {
 	if !c.Stats.On() {
 		return nil, nil //nolint:nilnil // off
 	}
-	h, err := openHistory(c, store, shared, id)
+	h, err := openHistory(c, store, shared, role, id)
 	if err != nil {
 		return nil, fmt.Errorf("storage.stats: %w", err)
 	}
@@ -40,12 +41,12 @@ func startHistory(
 }
 
 func openHistory(
-	c config.StorageSettings, store storage.Store, shared objstore.Store, id storage.Identity,
+	c config.StorageSettings, store storage.Store, shared objstore.Store, role string, id storage.Identity,
 ) (storage.History, error) {
 	if shared == nil {
 		return storage.OpenHistory(c.Config, c.DataDir, store)
 	}
-	b, err := cluster.StatsBlobs(shared, id.Tenant, id.Ingestor)
+	b, err := cluster.StatsBlobs(shared, id.Tenant, role, id.Ingestor)
 	if err != nil {
 		return nil, err
 	}

@@ -68,7 +68,7 @@ Use `type: file` with `dir` only for tests and development: all processes must s
 In the distributed roles, the captures and the stats history are in `shared_storage`. You do not set a capture store:
 
 - `captures/v1/<tenant>/<capture>/<instance_id>/<boot_id>/`: the captured items. Each analyzer writes only its own partitions, and Main reads all of them. They are apart from the ingress archive (`ingress/v1/`), thus a bucket lifecycle rule can treat them differently.
-- `stats/v1/<tenant>/<instance_id>/`: the stats history of each process.
+- `stats/v1/<tenant>/<role>/<instance_id>/`: the stats history of each process.
 
 An analyzer saves all its captures, also the ones without `persist: true`, before it moves a checkpoint ([analyzer](analyzer.md#delivery-guarantee)). There is no fallback to the memory.
 

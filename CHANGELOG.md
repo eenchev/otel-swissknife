@@ -186,7 +186,7 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   range was then lost from the archive history.
 - **Capture store in the shared storage.** In the distributed roles, the
   captures are in `shared_storage` under `captures/v1/<tenant>/`, and the
-  stats history of each process under `stats/v1/<tenant>/<instance_id>/`,
+  stats history of each process under `stats/v1/<tenant>/<role>/<instance_id>/`,
   apart from the ingress archive. There is no separate capture store to
   set, thus Main always reads what the analyzers save. An analyzer saves
   all its captures (also without `persist: true`) before it moves a
