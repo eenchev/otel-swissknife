@@ -13,7 +13,13 @@ import { api, message } from "../lib/api";
 import { onMain } from "../lib/features";
 import { fmtBytes, fmtMs, fmtNum } from "../lib/format";
 import { rangeLabel } from "../lib/statsRange";
-import { LIVE_RANGE, RangeSelect, type ChartRange } from "./chartRange";
+import {
+  InstanceSelect,
+  LIVE_RANGE,
+  missingNote,
+  RangeSelect,
+  type ChartRange,
+} from "./chartRange";
 import type { DestFailed, HistoryPoint, Signal, SignalDetail } from "../lib/types";
 
 // ERROR_NOTE tells what an error item is; metrics and profiles have none.
@@ -416,6 +422,7 @@ export function RateChart(props: {
         </h2>
         <div class="head-tools">
           <Legend line={v.line} overlays={v.overlays} />
+          {props.range && <InstanceSelect range={range} />}
           {props.range && <RangeSelect range={range} />}
         </div>
         <div class="head-acts">
@@ -437,7 +444,7 @@ export function RateChart(props: {
           />
         </div>
       </div>
-      <ChartError text={err || (range.err ? "Stats history: " + range.err : "")} />
+      <ChartError text={err || (range.err ? "Stats history: " + range.err : missingNote(range))} />
       <div class="rate-chart">
         <TimeChart
           points={d.history}

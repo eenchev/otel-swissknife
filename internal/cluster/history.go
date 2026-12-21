@@ -169,7 +169,7 @@ func firstErr(a, b error) error {
 // writes it no more.
 func (h *History) segment(step time.Duration, r segRead) ([]storage.HistoryRow, error) {
 	key := r.id + "/" + step.String() + "/" + time.Unix(r.start, 0).UTC().Format(time.RFC3339)
-	closed := h.now().Add(-step - time.Minute).Unix() >= storage.HistorySegmentEnd(step, r.start)
+	closed := h.now().Add(-step-time.Minute).Unix() >= storage.HistorySegmentEnd(step, r.start)
 	if closed {
 		h.c.mu.Lock()
 		rows, ok := h.c.cache[key]

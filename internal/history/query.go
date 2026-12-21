@@ -211,7 +211,9 @@ func windows(
 
 // readRows reads the rows of a range; a partial read is no error, its
 // missing processes go to res.Missing.
-func readRows(store storage.History, step time.Duration, from, to time.Time, res *Result) ([]storage.HistoryRow, error) {
+func readRows(
+	store storage.History, step time.Duration, from, to time.Time, res *Result,
+) ([]storage.HistoryRow, error) {
 	rows, err := store.Read(step, from, to)
 	if pe, ok := errors.AsType[*storage.PartialError](err); ok {
 		for _, id := range pe.Missing {

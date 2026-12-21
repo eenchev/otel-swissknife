@@ -105,7 +105,22 @@ A capture that Main deletes is deleted on each analyzer, with its stored items. 
 
 Each analyzer saves the items of all captures in its own partitions of the capture store in `shared_storage` ([capture store](roles.md#capture-store)). Main reads all partitions of each capture in its catalog each 10 seconds (Main saves nothing, so it does not use `storage.save_interval`), and shows the items of all analyzers in one capture. Each item keeps its source identity (`ingestor_id`, `boot_id`). Main never writes items.
 
-In a distributed role, the stats history of each process is at `stats/v1/<tenant>/<role>/<instance_id>/` in `shared_storage`.
+## Cluster stats history
+
+In a distributed role, each process writes its own stats history to `stats/v1/<tenant>/<role>/<instance_id>/` in `shared_storage`. Main writes no history. Its history ranges (1 hour and more, `GET /api/v1/stats/{signal}/history`, the MCP tool `get_stats_history`) show the history of the ingestors:
+
+1. Main finds the ingestors from the folders under `stats/v1/<tenant>/ingestor/` (one list call, each minute).
+2. Main reads only the segments of the range, by key, at most 8 at the same time. It lists no segment keys. A segment that ended more than one step and one minute ago does not change, so Main keeps it in a cache (at most 4096 segments).
+3. Main adds the rows that have the same step time. The counters add up. The latency and span-duration percentiles come from the sums of the histogram buckets, not from an average of the percentiles of each ingestor. The top lists add up; the `metric_series` list keeps the largest value (a lower limit of the series of the cluster).
+4. The answer has `instances` (the ingestors in the sums). When Main cannot read the history of an ingestor, the answer has the others and `missing` names that ingestor. The UI shows a note.
+
+Add `?instance=<ingestor_id>` for the history of one ingestor. The UI has an ingestor list next to the time range. The history of an ingestor that stopped stays in the sums for the time that it ran, until its own retention would remove it (Main does not remove it; delete `stats/v1/<tenant>/ingestor/<id>/` by hand). The analyzers also write their history, but they count the same items again, so Main does not add them.
+
+Limits:
+
+- Set the same `storage.stats.levels` on Main and on the ingestors. Main reads only the steps that its own levels have.
+- The ingestor writes a step when it ends. Thus the step in progress does not show on Main (up to 1 minute with the default levels). The live 5 minutes come from the live records ([Traffic on Main](#traffic-on-main)).
+- `DELETE /api/v1/stats/history` returns 400 on Main: each ingestor keeps its own history.
 
 ## Send from Main
 

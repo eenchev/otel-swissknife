@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -16,11 +17,11 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
-var testLevels = []history.Level{{Step: time.Minute, Keep: 24 * time.Hour}, {Step: time.Hour, Keep: 30 * 24 * time.Hour}}
+var testLevels = []history.Level{{Step: time.Minute, Keep: 48 * time.Hour}, {Step: time.Hour, Keep: 30 * 24 * time.Hour}}
 
 // writeHistory writes one step of traffic of a process to its history in
 // the shared storage: items items, one send of the latency.
-func writeHistory(t *testing.T, st objstore.Store, role, id string, items int, latency time.Duration, now time.Time) {
+func writeHistory(t testing.TB, st objstore.Store, role, id string, items int, latency time.Duration, now time.Time) {
 	t.Helper()
 	b, err := StatsBlobs(st, "default", role, id)
 	if err != nil {
@@ -40,7 +41,7 @@ func writeHistory(t *testing.T, st objstore.Store, role, id string, items int, l
 	e.Tick(now.Add(2 * time.Minute))
 }
 
-func mainEngine(t *testing.T, h storage.History) *history.Engine {
+func mainEngine(t testing.TB, h storage.History) *history.Engine {
 	t.Helper()
 	e, err := history.New(stats.NewRegistry(), h, testLevels, 10)
 	if err != nil {
@@ -143,9 +144,12 @@ func TestClusterHistoryCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row, _ := json.Marshal(history.Row{Signals: map[model.Signal]*history.SignalRow{
+	row, err := json.Marshal(history.Row{Signals: map[model.Signal]*history.SignalRow{
 		model.Traces: {Window: stats.Window{Items: 4}},
 	}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := storage.SharedHistory(b).Append(time.Minute, []storage.HistoryRow{{Time: old, Data: row}}); err != nil {
 		t.Fatal(err)
 	}
@@ -182,4 +186,40 @@ func TestClusterHistoryInstances(t *testing.T) {
 		t.Fatalf("ids %v %v", ids, err)
 	}
 }
+
 var _ history.Many = (*History)(nil)
+
+// BenchmarkClusterHistory reads 24 hours of 1m steps of 10 ingestors;
+// the closed segments come from the cache after the first read.
+func BenchmarkClusterHistory(b *testing.B) {
+	st := objstoretest.Backends(b)["file"]()
+	end := time.Now().Add(-2 * time.Hour).Truncate(time.Hour)
+	row, err := json.Marshal(history.Row{Signals: map[model.Signal]*history.SignalRow{
+		model.Traces: {Window: stats.Window{Requests: 1, Items: 5, Latency: make([]uint64, 20)}},
+	}})
+	if err != nil {
+		b.Fatal(err)
+	}
+	for i := range 10 {
+		blobs, err := StatsBlobs(st, "default", registry.RoleIngestor, "ing-"+strconv.Itoa(i))
+		if err != nil {
+			b.Fatal(err)
+		}
+		var rows []storage.HistoryRow
+		for t := end.Add(-24 * time.Hour); t.Before(end); t = t.Add(time.Minute) {
+			rows = append(rows, storage.HistoryRow{Time: t, Data: row})
+		}
+		if err := storage.SharedHistory(blobs).Append(time.Minute, rows); err != nil {
+			b.Fatal(err)
+		}
+	}
+	e := mainEngine(b, NewHistory(st, "default"))
+	q := history.Query{Signal: model.Traces, From: end.Add(-24 * time.Hour), To: end, Step: time.Minute}
+	b.ResetTimer()
+	for b.Loop() {
+		res, err := e.Query(q, time.Now())
+		if err != nil || res.Totals.Items != 10*24*60*5 {
+			b.Fatal(res.Totals, err)
+		}
+	}
+}
