@@ -177,22 +177,18 @@ function useFoldSlide(side: boolean, folded: boolean): { current: HTMLDivElement
 function SidebarButton(props: { menu: Pair; fold: Pair; side: boolean }): JSX.Element {
   const [menu, setMenu] = props.menu;
   const [folded, setFolded] = props.fold;
-  if (!props.side) {
-    return (
-      <span class="icon-btn menu-btn placeholder" aria-hidden="true">
-        ☰
-      </span>
-    );
-  }
   return (
     <button
-      class="icon-btn menu-btn"
+      class={"icon-btn menu-btn" + (props.side ? "" : " placeholder")}
       aria-label="Show or hide the sidebar"
       title="Show or hide the sidebar"
       aria-controls="nav-pages"
       aria-expanded={narrow() ? menu : !folded}
-      onClick={() => {
+      onClick={(e) => {
         if (narrow()) {
+          // The links of the open sidebar stay under the sticky top bar.
+          const top = e.currentTarget.parentElement?.offsetHeight ?? 0;
+          document.documentElement.style.setProperty("--top-h", `${String(top)}px`);
           setMenu(!menu);
         } else {
           setFolded(!folded);
@@ -212,6 +208,10 @@ export function App(): JSX.Element {
   useEscape(menu, () => {
     setMenu(false);
   });
+  // A link of the top bar also closes the open sidebar.
+  useEffect(() => {
+    setMenu(false);
+  }, [hash]);
   const [path = "", qs = ""] = hash.split("?");
   const name = path.replace(/^\//, "");
   const page = name || "overview"; // the bare address is the Overview page

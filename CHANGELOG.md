@@ -11,6 +11,10 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Steady top bar**: the sidebar starts below the top bar on all pages
+  and all screen sizes, also on phones, where it covered the top bar. ☰,
+  the name and the signal tabs keep their place when you change pages. On
+  a phone, ☰ and the links of the top bar also close the open sidebar.
 - **Reset on Main**: on Main, Reset counters and Clear of the detectors
   work again, as a logical reset of what Main shows. The counters show
   the change since the reset (a baseline per ingestor boot); the
