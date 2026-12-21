@@ -673,8 +673,11 @@ func TestInterruptedCompaction(t *testing.T) {
 				if got := readAll(t, a); len(got) != len(ids) {
 					t.Fatalf("history after compaction: %d of %d events", len(got), len(ids))
 				}
-				// The pending (last) segment is not compacted.
-				if left, _ := a.Committed(ctx, 0, s, 0, 100); len(left) != 1 || left[0].Last != ms[len(ms)-1].Last {
+				// The pending (last) segment is not compacted. A compaction
+				// merges at least 2 segments, thus one processed segment can
+				// stay before it, by the segment count of the run.
+				left, _ := a.Committed(ctx, 0, s, 0, 100)
+				if len(left) == 0 || len(left) > 2 || left[len(left)-1].Last != ms[len(ms)-1].Last {
 					t.Fatalf("originals left: %+v", left)
 				}
 				// Compacted segments expire like originals.
