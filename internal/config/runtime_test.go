@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-const shared = "shared_storage: {type: file, dir: /tmp/osk}\n"
+const shared = "shared_storage: {type: file, dir: /tmp/osk}\nstorage: {data_dir: /tmp/osk-captures}\n"
 
 func TestRoles(t *testing.T) {
 	cases := []struct {
@@ -62,6 +62,13 @@ func TestRoles(t *testing.T) {
 			"bad partitions", "runtime: {role: analyzer}\nshared_storage: {type: file, dir: d, partitions: 2000}\n",
 			"partitions",
 		},
+		{
+			"analyzer without capture store", "runtime: {role: analyzer}\nshared_storage: {type: file, dir: d}\n",
+			"never sees the captured items",
+		},
+		{"main with sqlite", "runtime: {role: main}\nshared_storage: {type: file, dir: d}\n" +
+			"storage: {type: sqlite, data_dir: d}\n", "belongs to one process"},
+		{"ingestor without capture store", "runtime: {role: ingestor}\nshared_storage: {type: file, dir: d}\n", ""},
 		{"bad listen", "telemetry: {metrics: {prometheus: {listen: nope}}}\n", "host:port"},
 	}
 	for _, tc := range cases {
@@ -107,7 +114,8 @@ func TestRoleDefaults(t *testing.T) {
 }
 
 func TestSharedStorageRedacted(t *testing.T) {
-	c, err := parse([]byte("runtime: {role: main}\nshared_storage: {type: s3, s3: {bucket: b, secret_key: s}}\n"))
+	c, err := parse([]byte("runtime: {role: main}\nshared_storage: {type: s3, s3: {bucket: b, secret_key: s}}\n" +
+		"storage: {data_dir: /tmp/c}\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +131,8 @@ func TestSharedStorageRedacted(t *testing.T) {
 func TestSharedStorageEncryption(t *testing.T) {
 	key := "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 	c, err := parse([]byte("runtime: {role: main}\nshared_storage: {type: s3, encryption_key: " + key +
-		", previous_encryption_keys: [" + key + "], s3: {bucket: b, sse: aws:kms, sse_kms_key_id: k}}\n"))
+		", previous_encryption_keys: [" + key + "], s3: {bucket: b, sse: aws:kms, sse_kms_key_id: k}}\n" +
+		"storage: {data_dir: /tmp/c}\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

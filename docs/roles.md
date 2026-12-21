@@ -57,11 +57,16 @@ shared_storage:
     bucket: otel-swissknife
     sse: aws:kms                  # server-side: AES256 or aws:kms
     sse_kms_key_id: alias/osk
+storage:                          # the capture store (see below)
+  type: s3
+  s3: { bucket: otel-swissknife, prefix: captures/ }
 ```
 
 `encryption_key` encrypts every object (segments, manifests, payloads, leases, checkpoints, status snapshots) with the same format and key rules as the [capture store](storage.md#encryption). All roles of a setup need the same key. Put a new key in `encryption_key` and the old key in `previous_encryption_keys` to rotate: old objects stay readable. `sse` uses the encryption of the S3 server. The UI, the API and the logs show the keys as `<redacted>`.
 
-Use `type: file` with `dir` only for tests and development: all processes must see the same folder. SQLite is never shared storage. Give each role its own S3 credentials with the least privilege (see [shared storage](shared-storage.md#security)).
+Use `type: file` with `dir` only for tests and development: all processes must see the same folder. SQLite is never shared storage. A process with `type: file` logs a warning at start.
+
+The `main` and `analyzer` roles also need the capture store (`storage`) that they share: the analyzers save the captured items there, and Main reads them. Use `type: s3`, or `type: file` with `data_dir` on one host. They refuse `type: sqlite` (one file of one process) and a file store without `data_dir` (it keeps nothing). Before, such a setup started, moved the checkpoints, and Main never showed the items. Give each role its own S3 credentials with the least privilege (see [shared storage](shared-storage.md#security)).
 
 ## Settings that each role accepts
 

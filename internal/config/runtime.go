@@ -253,7 +253,29 @@ func (c *Config) validateRole() error {
 			return err
 		}
 	}
-	return errors.Join(c.checkHeadless(), c.checkNoData())
+	return errors.Join(c.checkHeadless(), c.checkNoData(), c.checkCaptureStore())
+}
+
+// checkCaptureStore refuses a capture store that Main cannot read in the
+// main and analyzer roles: the analyzers save the items, Main shows them
+// (docs/cluster.md). A SQLite file belongs to one process, and a file
+// store without data_dir keeps nothing.
+func (c *Config) checkCaptureStore() error {
+	role := c.Runtime.Role
+	if role != RoleMain && role != RoleAnalyzer {
+		return nil
+	}
+	switch c.Storage.Type {
+	case storage.TypeSQLite:
+		return fmt.Errorf("storage: the %s role needs the capture store that Main and the analyzers share: "+
+			"use type s3 (or type file on one host); a SQLite file belongs to one process", role)
+	case "", storage.TypeFile:
+		if c.Storage.DataDir == "" {
+			return fmt.Errorf("storage: the %s role needs the capture store that Main and the analyzers share: "+
+				"set type s3 (or storage.data_dir on one host); without it, Main never sees the captured items", role)
+		}
+	}
+	return nil
 }
 
 // checkHeadless refuses the UI, API and management settings in the

@@ -109,6 +109,7 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
 	a.dist.archive, a.dist.store, a.dist.cats, a.dist.live = ar, st, cats, live
 	slog.Info("shared storage open", "role", role, "type", cfg.SharedStorage.Type, "partitions", ar.Partitions(),
 		"tenant_id", id.Tenant, "encrypted", cfg.SharedStorage.EncryptionKey != "")
+	warnOneHost(cfg)
 	switch role {
 	case config.RoleAnalyzer:
 		// The captures are in place before the first event.
@@ -138,6 +139,19 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
 		a.startCommands(cmds, id.Ingestor, cfg.SharedStorage.CommandPoll.D())
 	}
 	return nil
+}
+
+// warnOneHost warns that a folder works as shared storage only when all
+// processes see it: on one host, or on one shared volume.
+func warnOneHost(cfg *config.Config) {
+	const why = "all processes of the setup must see the same folder (one host or one shared volume)"
+	if cfg.SharedStorage.Type == "file" {
+		slog.Warn("shared_storage: type file: "+why, "dir", cfg.SharedStorage.Dir)
+	}
+	role := cfg.Runtime.Role
+	if (role == config.RoleMain || role == config.RoleAnalyzer) && cfg.Storage.Type == storage.TypeFile {
+		slog.Warn("storage: type file: "+why, "data_dir", cfg.Storage.DataDir)
+	}
 }
 
 // commandWait is how often Main reads the result of a command.

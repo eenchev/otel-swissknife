@@ -24,6 +24,8 @@ runtime:
 shared_storage:
   type: file
   dir: /tmp/osk-shared
+storage:                    # the capture store that Main reads
+  data_dir: /tmp/osk-captures
 analyzer:
   lease_ttl: 30s            # a lease without renewal expires after this
   poll_interval: 1s         # time between two reads of the archive
