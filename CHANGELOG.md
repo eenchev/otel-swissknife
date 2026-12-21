@@ -37,10 +37,8 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 - The Kafka receiver commits its offsets only after each record is in
   the internal Kafka (ingestor role). In the standalone role it commits
   automatically, as before.
-- `GET /api/v1/ingest`, the MCP tool `get_ingest_status`, the
-  self-metrics group `ingest` and the dashboard row `ingest`.
-- Requests that the boundary refused count as rejected with the reason
-  `ingest`.
+- `GET /api/v1/ingest`, the MCP tool `get_ingest_status`, the metrics
+  group and dashboard row `ingest`, and the rejected reason `ingest`.
 
 ### Upgrade
 
