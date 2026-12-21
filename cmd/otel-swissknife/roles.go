@@ -40,6 +40,10 @@ type distributed struct {
 	syncErr string
 	// remote sends the requests of Main through an ingestor (Main only).
 	remote *cluster.Remote
+	// live keeps the traffic records of the ingestors: an ingestor writes
+	// its own, liveView is Main's view of them.
+	live     *cluster.LiveStore
+	liveView *cluster.LiveView
 	// analyzer runs until stop; done closes when it gave up its leases.
 	// In an ingestor, stop and done are the ones of the command runner.
 	analyzer *analyzer.Analyzer
@@ -98,7 +102,11 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity) error {
 	if err != nil {
 		return err
 	}
-	a.dist.archive, a.dist.store, a.dist.cats = ar, st, cats
+	live, err := cluster.NewLiveStore(st, id.Tenant)
+	if err != nil {
+		return err
+	}
+	a.dist.archive, a.dist.store, a.dist.cats, a.dist.live = ar, st, cats, live
 	slog.Info("shared storage open", "role", role, "type", cfg.SharedStorage.Type, "partitions", ar.Partitions(),
 		"tenant_id", id.Tenant, "encrypted", cfg.SharedStorage.EncryptionKey != "")
 	switch role {

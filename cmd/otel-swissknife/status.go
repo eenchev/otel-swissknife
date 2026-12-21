@@ -11,6 +11,8 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/flow"
+	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -23,6 +25,8 @@ type status struct {
 	done chan struct{}
 	// errs is the last error count: more errors make the state degraded.
 	errs uint64
+	// instance is the id of the process; role is its role.
+	instance, role string
 }
 
 // startView gives Main its view of the cluster, before the API starts.
@@ -31,8 +35,10 @@ func (a *app) startView(cfg *config.Config, id storage.Identity) error {
 	if err != nil {
 		return err
 	}
-	a.dist.view = cluster.NewView(reg, a.dist.archive, min(cfg.SharedStorage.StatusInterval.D(), 10*time.Second))
+	every := cfg.SharedStorage.StatusInterval.D()
+	a.dist.view = cluster.NewView(reg, a.dist.archive, min(every, 10*time.Second))
 	a.dist.remote.View = a.dist.view
+	a.dist.liveView = cluster.NewLiveView(a.dist.live, min(every, 5*time.Second), 3*every)
 	ctx, cancel := context.WithTimeout(context.Background(), openTimeout)
 	defer cancel()
 	return a.adoptCatalog(ctx)
@@ -74,7 +80,7 @@ func (a *app) startStatus(cfg *config.Config, id storage.Identity) error {
 	if err != nil {
 		return err
 	}
-	s := &status{pub: pub, stop: make(chan struct{}), done: make(chan struct{})}
+	s := &status{pub: pub, stop: make(chan struct{}), done: make(chan struct{}), instance: id.Ingestor, role: role}
 	a.dist.status = s
 	go func() {
 		defer close(s.done)
@@ -82,6 +88,7 @@ func (a *app) startStatus(cfg *config.Config, id storage.Identity) error {
 		defer t.Stop()
 		for {
 			a.syncDefinitions(role, every)
+			a.publishLive(role, id, every)
 			pub.Update(a.snapshot(role, s))
 			select {
 			case <-s.stop:
@@ -165,6 +172,31 @@ func (a *app) applyCatalog(ctx context.Context) error {
 	return nil
 }
 
+// publishLive writes the traffic record of an ingestor, within one
+// interval: Main shows the stats and requests of all ingestors.
+func (a *app) publishLive(role string, id storage.Identity, every time.Duration) {
+	if role != config.RoleIngestor {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), every)
+	defer cancel()
+	l := &cluster.Live{
+		Instance: id.Ingestor, Boot: id.Boot, Updated: time.Now().UTC(), Signals: map[model.Signal]cluster.LiveSignal{},
+	}
+	for _, sig := range model.AllSignals {
+		st := a.pipe.Stats.Get(sig)
+		reqs := a.pipe.Requests[sig].Recent(cluster.LiveRequests)
+		views := make([]flow.RequestView, len(reqs))
+		for i, r := range reqs {
+			views[i] = r.View()
+		}
+		l.Signals[sig] = cluster.LiveSignal{Detail: st.Detail(20), Attributes: st.Attributes(), Requests: views}
+	}
+	if err := a.dist.live.Publish(ctx, l); err != nil {
+		slog.WarnContext(ctx, "live: publish", "err", err)
+	}
+}
+
 // closeStatus writes the last snapshot, with the state stopped.
 func (d *distributed) closeStatus(ctx context.Context) {
 	if d.status == nil {
@@ -172,6 +204,12 @@ func (d *distributed) closeStatus(ctx context.Context) {
 	}
 	close(d.status.stop)
 	<-d.status.done
+	if d.status.role == config.RoleIngestor {
+		// Main stops to show the traffic of this process at once.
+		if err := d.live.Remove(ctx, d.status.instance); err != nil {
+			slog.WarnContext(ctx, "live: remove", "err", err)
+		}
+	}
 	if err := d.status.pub.Close(ctx); err != nil {
 		slog.WarnContext(ctx, "status: last snapshot", "err", err)
 	}

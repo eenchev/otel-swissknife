@@ -118,6 +118,16 @@ Main has no destinations and does not call the other processes. On Main, **Send 
 
 An ingestor does not run a command that is older than 1 minute, and Main stops to wait after 1 minute. The ingestor removes its old results. The request can use only the destinations of the ingestor config: as in the standalone role, there are no other endpoints. Set `shared_storage.disable_commands: true` on an ingestor that must not send for Main. The Target list of Main shows the destinations of the running ingestors.
 
+## Traffic on Main
+
+Main receives no telemetry. Its signal pages (the rate strip, **Requests** and **Breakdown**) show the traffic of all ingestors:
+
+1. Each `status_interval`, each ingestor writes its live record to `live/v1/<tenant>/<ingestor_id>.json`. The record has the stats, the attribute catalog and the 50 newest requests of each signal. The request headers are redacted, as in the standalone role. The record has no payloads.
+2. Main reads the records (at most each 5 seconds) and adds them up: `GET /api/v1/stats/{signal}`, `GET /api/v1/stats/{signal}/attributes`, `GET /api/v1/requests/{signal}` and the signals of `GET /api/v1/stats/overview`. The counters, the rates and the top lists add up. A merged percentile is the largest percentile of the ingestors (an upper bound).
+3. Main leaves out a record that is older than 3 times `status_interval`. An ingestor removes its record when it stops.
+
+Each request on Main shows its ingestor, and has an id that is unique over the ingestors. On Main, `POST /api/v1/stats/{signal}/reset` and `DELETE /api/v1/requests/{signal}` return 400: reset the stats on the ingestors (a restart).
+
 ## UI refresh
 
 The views of Main refresh at most each 5 seconds when they are live, and the Cluster page each 10 seconds (the default `status_interval`). The data of Main comes from the shared storage, which the other processes write each few seconds: a faster refresh shows nothing new. A standalone process refreshes each view at its own rate (1 to 5 seconds).

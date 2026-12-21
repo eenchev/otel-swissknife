@@ -78,6 +78,12 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   pages, role and health filters, a detail with the role details and a
   note when the state can be old) and the partitions (lease holder and
   stream backlog).
+- **Traffic on Main**: the rate strip, **Requests** and **Breakdown**
+  of Main show the traffic of all ingestors. Each ingestor writes its
+  stats and its 50 newest requests (headers redacted) to
+  `live/v1/<tenant>/<ingestor_id>.json` each `status_interval`, and Main
+  adds them up. Each request shows its ingestor. See
+  [Traffic on Main](docs/cluster.md#traffic-on-main).
 - **Send a sample from Main**: Main writes a command to the shared
   storage, a running ingestor with the destination sends the request
   with its own config destinations and writes the result back

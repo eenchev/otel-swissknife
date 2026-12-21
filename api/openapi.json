@@ -1449,14 +1449,7 @@
               "array"
             ],
             "items": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/flow.Request"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "#/components/schemas/flow.RequestView"
             }
           }
         },
@@ -5167,6 +5160,9 @@
         "additionalProperties": false
       },
       "flow.Request": {
+        "$ref": "#/components/schemas/flow.RequestView"
+      },
+      "flow.RequestView": {
         "type": "object",
         "properties": {
           "id": {

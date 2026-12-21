@@ -6,6 +6,7 @@ import { DetailPane } from "../components/detailPane";
 import { FilterMenu } from "../components/popover";
 import { ErrorBanner, HeadAction, Headers, Pill } from "../components/ui";
 import { api } from "../lib/api";
+import { onMain } from "../lib/features";
 import { fmtBytes, fmtNum, fmtTime } from "../lib/format";
 import { useAttempt, usePoll } from "../lib/hooks";
 import { rowKey } from "../lib/keys";
@@ -49,6 +50,7 @@ function RequestRow(props: { r: RequestInfo; selected: boolean; onOpen: () => vo
       }}
     >
       <td class="mono">{fmtTime(r.received)}</td>
+      {onMain() && <td class="small">{r.source?.ingestor_id ?? "–"}</td>}
       <td class="small">{r.transport}</td>
       <td class="small trunc" title={[r.peer, r.user_agent].filter(Boolean).join(" · ")}>
         {r.peer}
@@ -77,6 +79,7 @@ function RequestTable(props: {
         <thead>
           <tr>
             <th>Received</th>
+            {onMain() && <th>Ingestor</th>}
             <th>Transport</th>
             <th>Client</th>
             <th class="num">Items</th>
@@ -165,13 +168,15 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
       <div class="card flush">
         <div class="head">
           <h2>Recent export requests</h2>
-          <HeadAction
-            icon="clear"
-            label="Clear"
-            onClick={() => {
-              attempt(clear);
-            }}
-          />
+          {!onMain() && (
+            <HeadAction
+              icon="clear"
+              label="Clear"
+              onClick={() => {
+                attempt(clear);
+              }}
+            />
+          )}
         </div>
         <div class="request-bar">
           <RequestBar q={q} setQ={setQ} status={status} setStatus={setStatus} />
@@ -303,7 +308,7 @@ function SourceRows({ s }: { s: RequestSource }): JSX.Element {
         <span>boot</span>
         <span>{s.boot_id ?? "–"}</span>
         <span>event id</span>
-        <span class="mono">{s.event_id}</span>
+        <span class="mono">{s.event_id || "–"}</span>
         <span>protocol</span>
         <span>{[s.protocol, s.transport, s.encoding].filter(Boolean).join(" / ") || "–"}</span>
       </div>
