@@ -2823,14 +2823,15 @@
           "sample_ratio": {
             "type": "number"
           },
-          "tenant_id": {
-            "type": "string"
-          },
-          "ingestor_id": {
-            "type": "string"
-          },
-          "boot_id": {
-            "type": "string"
+          "stored_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/capture.StoredBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "resource": {
             "type": [
@@ -2873,7 +2874,6 @@
           "type",
           "error",
           "sample_ratio",
-          "tenant_id",
           "resource",
           "scope",
           "item"
@@ -3039,6 +3039,26 @@
             "type": "integer"
           }
         },
+        "additionalProperties": false
+      },
+      "capture.StoredBy": {
+        "type": "object",
+        "properties": {
+          "tenant_id": {
+            "type": "string"
+          },
+          "instance_id": {
+            "type": "string"
+          },
+          "boot_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "instance_id",
+          "boot_id"
+        ],
         "additionalProperties": false
       },
       "cardinality.Attribute": {

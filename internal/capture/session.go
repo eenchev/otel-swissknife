@@ -176,12 +176,28 @@ func (r *Record) marshal(origin *storage.Identity) ([]byte, error) {
 	m := r.lazy()
 	return json.Marshal(struct {
 		*alias
-		*storage.Identity
+		StoredBy *StoredBy      `json:"stored_by,omitempty"`
 		Resource map[string]any `json:"resource"`
 		Scope    map[string]any `json:"scope"`
 		Item     map[string]any `json:"item"`
 		Request  any            `json:"request,omitempty"`
-	}{(*alias)(r), origin, m.resource, m.scope, m.item, req})
+	}{(*alias)(r), storedByOf(origin), m.resource, m.scope, m.item, req})
+}
+
+// StoredBy is the process that stored an item: in a distributed setup,
+// the analyzer. The ingestor that received the item is in
+// request.source.
+type StoredBy struct {
+	Tenant   string `json:"tenant_id"`
+	Instance string `json:"instance_id"`
+	Boot     string `json:"boot_id"`
+}
+
+func storedByOf(id *storage.Identity) *StoredBy {
+	if id == nil {
+		return nil
+	}
+	return &StoredBy{Tenant: id.Tenant, Instance: id.Ingestor, Boot: id.Boot}
 }
 
 // savedRecord is a record with its OTLP data, for persistence.

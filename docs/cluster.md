@@ -105,7 +105,7 @@ A capture that Main deletes is deleted on each analyzer, with its stored items. 
 
 ## Consolidated captures
 
-Each analyzer saves the items of all captures in its own partitions of the capture store in `shared_storage` ([capture store](roles.md#capture-store)). Main reads all partitions of each capture in its catalog each 10 seconds (Main saves nothing, so it does not use `storage.save_interval`), and shows the items of all analyzers in one capture. Each item keeps its source identity (`ingestor_id`, `boot_id`). Main never writes items.
+Each analyzer saves the items of all captures in its own partitions of the capture store in `shared_storage` ([capture store](roles.md#capture-store)). Main reads all partitions of each capture in its catalog each 10 seconds (Main saves nothing, so it does not use `storage.save_interval`), and shows the items of all analyzers in one capture. Each item has two identities: `request.source` is the ingestor that received it (`ingestor_id`, `boot_id`), and `stored_by` is the analyzer that stored it (`instance_id`, `boot_id`). Main never writes items.
 
 ## Cluster stats history
 

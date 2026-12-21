@@ -112,7 +112,7 @@ func TestTwoIngestorsOneCapture(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if !bytes.Contains(b, []byte(`"ingestor_id":"`+r.Origin().Ingestor+`"`)) || !bytes.Contains(b, []byte(`"boot_id"`)) {
+				if !bytes.Contains(b, []byte(`"stored_by":{"tenant_id":"default","instance_id":"`+r.Origin().Ingestor+`"`)) || !bytes.Contains(b, []byte(`"boot_id"`)) {
 					t.Errorf("record json %s", b)
 				}
 			}

@@ -2245,9 +2245,7 @@ export interface components {
             exemplar_trace_ids?: null | string[];
             event_id?: string;
             sample_ratio: number;
-            tenant_id: string;
-            ingestor_id?: string;
-            boot_id?: string;
+            stored_by?: components["schemas"]["capture.StoredBy"] | null;
             resource: null | {
                 [key: string]: unknown;
             };
@@ -2299,6 +2297,11 @@ export interface components {
             max_per_key?: number;
             window?: string;
             max_items_per_request?: number;
+        };
+        "capture.StoredBy": {
+            tenant_id: string;
+            instance_id: string;
+            boot_id: string;
         };
         "cardinality.Attribute": {
             key: string;
