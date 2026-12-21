@@ -36,6 +36,7 @@ const STRIPES = "repeating-linear-gradient(-45deg, #e8b25a 0 6px, #f2c57a 6px 12
 
 export const BANNER_CSS = `body {
   padding-top: 22px;
+  --bar-h: 22px;
 }
 .osk-demo-bar {
   position: fixed;
@@ -85,13 +86,20 @@ export const BANNER_CSS = `body {
 header.top {
   top: 22px;
 }
-/* A wide screen has the sidebar under the top bar of the app (52 px). */
+/* A phone has a top bar that scrolls away with the page. */
+@media (max-width: 760px) {
+  header.top {
+    top: 0;
+  }
+}
+/* A wide screen has the sidebar under the top bar of the app (52 px). A
+   narrow one has it in the frame under the top bar. */
 .sidebar {
   top: 74px;
 }
 @media (max-width: 900px) {
   .sidebar {
-    top: 22px;
+    top: 0;
   }
 }
 /* The notice of a refused change (notice.ts), under the bar, in view
