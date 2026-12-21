@@ -268,8 +268,8 @@ func TestFlakyStorageNeverLosesAccepted(t *testing.T) {
 // requests from 12 clients. Each request is committed before its answer,
 // and all are checkpointed. It logs the rate.
 func TestDistributedLoad(t *testing.T) {
-	if testing.Short() {
-		t.Skip("load test")
+	if testing.Short() || raceOn {
+		t.Skip("load test: not with -short or -race")
 	}
 	sh := newShared(t)
 	capDir := t.TempDir()

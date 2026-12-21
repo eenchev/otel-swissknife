@@ -15,6 +15,8 @@ function boot(i: number): Instance {
     instance_id: `an-${String(i)}`,
     role: "analyzer",
     boot_id: `20261221T100000Z-${String(i)}`,
+    app_version: "dev",
+    age_ns: 0,
     started: now,
     updated: now,
     interval_ns: 10e9,
