@@ -13,9 +13,9 @@ import (
 // fileBlobs keeps the blobs as files under dir.
 type fileBlobs struct{ dir string }
 
-// NewFile returns a store in dir: a folder for each capture with its
-// manifest and segments.
-func NewFile(dir string) *Segments { return newSegments(&fileBlobs{dir: dir}, TypeFile) }
+// NewFile returns a store in dir that writes the partition of w: a
+// folder for each capture, with a folder for each partition.
+func NewFile(dir string, w Identity) *Segments { return newSegments(&fileBlobs{dir: dir}, TypeFile, w) }
 
 func (f *fileBlobs) path(key string) string { return filepath.Join(f.dir, filepath.FromSlash(key)) }
 
@@ -53,16 +53,26 @@ func (f *fileBlobs) del(key string) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if dir := filepath.Dir(f.path(key)); dir != f.dir {
-		_ = os.Remove(dir) // only when empty
-	}
+	f.removeEmpty(filepath.Dir(f.path(key)))
 	return nil
 }
 
-func (f *fileBlobs) list() ([]blob, error) {
+// removeEmpty removes dir and its parents up to f.dir while they are
+// empty (os.Remove refuses a folder with files).
+func (f *fileBlobs) removeEmpty(dir string) {
+	for ; dir != f.dir && strings.HasPrefix(dir, f.dir); dir = filepath.Dir(dir) {
+		if os.Remove(dir) != nil {
+			return
+		}
+	}
+}
+
+// list walks the folder of the prefix: a prefix ends with "/" or is "".
+func (f *fileBlobs) list(prefix string) ([]blob, error) {
 	var out []blob
-	err := filepath.WalkDir(f.dir, func(p string, d fs.DirEntry, err error) error {
-		if errors.Is(err, os.ErrNotExist) && p == f.dir {
+	root := f.path(prefix)
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if errors.Is(err, os.ErrNotExist) && p == root {
 			return filepath.SkipDir
 		}
 		if err != nil || d.IsDir() || strings.HasSuffix(p, ".tmp") {
@@ -76,7 +86,7 @@ func (f *fileBlobs) list() ([]blob, error) {
 		if err != nil {
 			return err
 		}
-		out = append(out, blob{key: filepath.ToSlash(rel), size: info.Size()})
+		out = append(out, blob{key: filepath.ToSlash(rel), size: info.Size(), mod: info.ModTime()})
 		return nil
 	})
 	return out, err

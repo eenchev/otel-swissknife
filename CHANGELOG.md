@@ -8,6 +8,29 @@ The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md).
 
 ## Unreleased
 
+### What changed for you
+
+- Each process has an identity: `storage.instance_id` (or a generated
+  id, kept in `<data_dir>/instance-id`) and a new boot id at each start.
+  The log shows them at startup. Each captured item in the API has
+  `tenant_id`, `ingestor_id` and `boot_id`.
+- The file and S3 stores keep each capture in partitions:
+  `captures/<id>/<instance_id>/<boot_id>/`. A process writes only its own
+  partition and never changes the partition of another instance. A
+  load combines all partitions of a capture. `GET /api/v1/storage` and
+  the MCP tool `get_storage` show each partition.
+- SQLite keeps the same partitions in its tables. One database is for
+  one instance only.
+- The retention removes only whole partitions of this instance (older
+  boots) and the data from before partitions.
+
+### Upgrade
+
+- The proxy reads the old layout `captures/<id>/manifest.json` and the
+  old SQLite schema. SQLite migrates in place at the first start (schema
+  version 2). Back up the database first: an older release cannot read
+  the new schema.
+
 ## chart 0.1.9
 
 ### What changed for you

@@ -13,6 +13,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/otlpjson"
+	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
 // Record is one captured item.
@@ -39,13 +40,42 @@ type Record struct {
 	// Request is the export request the item came in, with what every
 	// destination answered. Shared by all items of the request.
 	Request *flow.Request `json:"-"`
-	// requestJSON is used for records loaded from disk.
-	requestJSON json.RawMessage
-	// view keeps the original protobuf item for edit and resend; otlp is
-	// its single-item OTLP/JSON request, used for records loaded from disk.
+	// view keeps the original protobuf item for edit and resend.
 	view *model.View
-	otlp json.RawMessage
+	// loaded is the request and the item of a record loaded from disk;
+	// nil for a record captured by this process.
+	loaded *loadedData
+	// origin is the process that captured the record: with the capture id
+	// and Seq, it makes the record unique across instances. Records of
+	// one partition share it.
+	origin *storage.Identity
 }
+
+// loadedData is the stored request and the single-item OTLP/JSON request
+// of a record loaded from disk. A pointer keeps the records that this
+// process captures small.
+type loadedData struct {
+	request json.RawMessage
+	otlp    json.RawMessage
+}
+
+func (r *Record) requestJSON() json.RawMessage {
+	if r.loaded == nil {
+		return nil
+	}
+	return r.loaded.request
+}
+
+func (r *Record) otlpJSON() json.RawMessage {
+	if r.loaded == nil {
+		return nil
+	}
+	return r.loaded.otlp
+}
+
+// Origin is the identity of the process that captured the record; nil
+// for a record that was never in a manager.
+func (r *Record) Origin() *storage.Identity { return r.origin }
 
 // recordMaps are the JSON maps of a record, made once from its view.
 type recordMaps struct {
@@ -97,11 +127,11 @@ func (r *Record) OTLP() (proto.Message, error) {
 	if r.view != nil {
 		return model.BuildRequest(r.Signal, []*model.View{r.view}), nil
 	}
-	if len(r.otlp) == 0 {
+	if len(r.otlpJSON()) == 0 {
 		return nil, fmt.Errorf("item %d has no OTLP data", r.Seq)
 	}
 	m := model.NewRequest(r.Signal)
-	return m, otlpjson.Unmarshal(r.otlp, m)
+	return m, otlpjson.Unmarshal(r.otlpJSON(), m)
 }
 
 // BuildRequest groups records (of one signal) into one export request.
@@ -126,23 +156,28 @@ func BuildRequest(sig model.Signal, recs []*Record) (proto.Message, error) {
 	return out, nil
 }
 
-// MarshalJSON adds the request (live or as saved).
-func (r *Record) MarshalJSON() ([]byte, error) {
+// MarshalJSON adds the request (live or as saved) and the origin.
+func (r *Record) MarshalJSON() ([]byte, error) { return r.marshal(r.origin) }
+
+// marshal encodes the record; origin nil leaves out the origin (the
+// partition of a stored record has it).
+func (r *Record) marshal(origin *storage.Identity) ([]byte, error) {
 	type alias Record
 	var req any
 	if r.Request != nil {
 		req = r.Request
-	} else if len(r.requestJSON) > 0 {
-		req = r.requestJSON
+	} else if rj := r.requestJSON(); len(rj) > 0 {
+		req = rj
 	}
 	m := r.lazy()
 	return json.Marshal(struct {
 		*alias
+		*storage.Identity
 		Resource map[string]any `json:"resource"`
 		Scope    map[string]any `json:"scope"`
 		Item     map[string]any `json:"item"`
 		Request  any            `json:"request,omitempty"`
-	}{(*alias)(r), m.resource, m.scope, m.item, req})
+	}{(*alias)(r), origin, m.resource, m.scope, m.item, req})
 }
 
 // savedRecord is a record with its OTLP data, for persistence.
@@ -152,7 +187,7 @@ type savedRecord struct {
 }
 
 func (r *Record) saved() savedRecord {
-	sr := savedRecord{Record: r, OTLP: r.otlp}
+	sr := savedRecord{Record: r, OTLP: r.otlpJSON()}
 	if m, err := r.OTLP(); err == nil {
 		if b, err := otlpjson.Marshal(m); err == nil {
 			sr.OTLP = b
@@ -176,8 +211,9 @@ func (r *Record) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	r.maps = readyMaps(aux.Resource, aux.Scope, aux.Item)
-	r.requestJSON = aux.Request
-	r.otlp = aux.OTLP
+	if len(aux.Request) > 0 || len(aux.OTLP) > 0 {
+		r.loaded = &loadedData{request: aux.Request, otlp: aux.OTLP}
+	}
 	return nil
 }
 
@@ -189,7 +225,7 @@ func (r *Record) Status() string {
 	var s struct {
 		Status string `json:"status"`
 	}
-	_ = json.Unmarshal(r.requestJSON, &s)
+	_ = json.Unmarshal(r.requestJSON(), &s)
 	return s.Status
 }
 
@@ -202,7 +238,7 @@ func (r *Record) RequestID() uint64 {
 	var s struct {
 		ID uint64 `json:"id"`
 	}
-	_ = json.Unmarshal(r.requestJSON, &s)
+	_ = json.Unmarshal(r.requestJSON(), &s)
 	return s.ID
 }
 
@@ -437,7 +473,7 @@ func (r *Record) InTrace(id string) bool {
 // MarshalJSON adds the OTLP data to the record's JSON (the embedded
 // Record's MarshalJSON would otherwise hide it).
 func (s savedRecord) MarshalJSON() ([]byte, error) {
-	b, err := s.Record.MarshalJSON()
+	b, err := s.marshal(nil)
 	if err != nil || len(s.OTLP) == 0 {
 		return b, err
 	}

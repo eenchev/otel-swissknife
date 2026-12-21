@@ -21,7 +21,7 @@ func (c *countingStore) Save(x storage.Capture) error {
 // nothing are skipped.
 func TestSQLiteStore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "c.db")
-	db, err := storage.OpenSQLite(path)
+	db, err := storage.OpenSQLite(path, testID(t, "a"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestSQLiteStore(t *testing.T) {
 	}
 	_ = db.Close()
 
-	db, _ = storage.OpenSQLite(path)
+	db, _ = storage.OpenSQLite(path, testID(t, "a")) // a restart: a new boot
 	defer db.Close()
 	m2 := NewManager(10, "")
 	m2.SetStore(db)
@@ -64,4 +64,14 @@ func TestSQLiteStore(t *testing.T) {
 	if caps, _ := db.Load(); len(caps) != 0 {
 		t.Errorf("deleted capture still stored: %v", caps)
 	}
+}
+
+// testID is a new identity (a new boot) of instance.
+func testID(t *testing.T, instance string) storage.Identity {
+	t.Helper()
+	id, err := storage.NewIdentity(instance, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
 }

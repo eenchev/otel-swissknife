@@ -21,6 +21,11 @@ type persister struct {
 	// saved is what the store has for each capture, to skip saves that
 	// change nothing.
 	saved map[string]savedState
+	// self is the identity of this process: the partition it writes.
+	self *storage.Identity
+	// base are the counters that the other partitions of each capture
+	// had at Load: a partition keeps only the counts of its own writer.
+	base map[string]base
 	// retention caps the stored items; zero values mean no cap.
 	maxAge   time.Duration
 	maxBytes int64
@@ -40,10 +45,27 @@ func (p *persister) getStore() storage.Store {
 	return p.store
 }
 
-// forget removes a deleted capture from the store.
+// base are the counters of a session that come from other partitions.
+type base struct {
+	s *Session
+	c Counts
+}
+
+// baseOf returns the counters of s that other partitions keep.
+func (p *persister) baseOf(s *Session, id string) Counts {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	if b, ok := p.base[id]; ok && b.s == s {
+		return b.c
+	}
+	return Counts{}
+}
+
+// forget removes a deleted capture (all its partitions) from the store.
 func (p *persister) forget(id string) {
 	p.mu.Lock()
 	delete(p.saved, id)
+	delete(p.base, id)
 	store := p.store
 	p.mu.Unlock()
 	if store != nil {
@@ -54,11 +76,15 @@ func (p *persister) forget(id string) {
 }
 
 // SetStore sets where captures with persist: true are kept (nil: not
-// kept). Call it before Load.
+// kept). The manager takes the identity of the store's writer. Call it
+// before Load and before the first Offer.
 func (m *Manager) SetStore(st storage.Store) {
+	if st != nil {
+		m.SetIdentity(st.Writer())
+	}
 	m.persist.mu.Lock()
 	defer m.persist.mu.Unlock()
-	m.persist.store, m.persist.saved = st, map[string]savedState{}
+	m.persist.store, m.persist.saved, m.persist.base = st, map[string]savedState{}, map[string]base{}
 }
 
 // Store returns the store, or nil.
@@ -107,8 +133,10 @@ func stateOf(c storage.Capture) savedState {
 	return st
 }
 
-// Save writes every capture with persist: true to the store, within the
-// retention caps. Captures that did not change are not written again.
+// Save writes every capture with persist: true to the partition of this
+// process in the store, within the retention caps. Captures that did not
+// change are not written again. Then it applies the retention to the
+// other partitions (sweep).
 func (m *Manager) Save() error {
 	var list []*Session
 	for _, s := range m.all() {
@@ -125,9 +153,12 @@ func (p *persister) save(list []*Session) error {
 		return nil
 	}
 	maxAge, maxBytes := p.retention()
+	p.mu.RLock()
+	self := p.self
+	p.mu.RUnlock()
 	caps := make([]storage.Capture, 0, len(list))
 	for _, s := range list {
-		c, err := encodeSession(s, maxAge)
+		c, err := encodeSession(s, maxAge, self, p.baseOf(s, s.def().ID))
 		if err != nil {
 			return err
 		}
@@ -153,14 +184,27 @@ func (p *persister) save(list []*Session) error {
 		p.saved[c.ID] = st
 		p.mu.Unlock()
 	}
+	if err := p.sweep(store, list, *self, maxAge, maxBytes); err != nil {
+		errs = append(errs, err)
+	}
 	return errors.Join(errs...)
 }
 
-// encodeSession encodes the records not older than maxAge (0: all).
-func encodeSession(s *Session, maxAge time.Duration) (storage.Capture, error) {
+// own reports whether this process (self) captured the record. A record
+// loaded from another partition stays in that partition. A nil self owns
+// all records.
+func own(r *Record, self *storage.Identity) bool {
+	return self == nil || r.origin == nil || r.origin == self || *r.origin == *self
+}
+
+// encodeSession encodes the records of this process (self) not older than
+// maxAge (0: all), with the counters less the counters that other
+// partitions keep (b).
+func encodeSession(s *Session, maxAge time.Duration, self *storage.Identity, b Counts) (storage.Capture, error) {
 	info := s.Info()
 	meta, err := json.Marshal(savedSession{
-		Spec: info.Definition, Created: info.Created, Matched: info.Matched, Stored: info.Stored, Skipped: info.Skipped,
+		Spec: info.Definition, Created: info.Created,
+		Matched: less(info.Matched, b.Matched), Stored: less(info.Stored, b.Stored), Skipped: less(info.Skipped, b.Skipped),
 		Imported: info.Imported,
 	})
 	if err != nil {
@@ -175,6 +219,9 @@ func encodeSession(s *Session, maxAge time.Duration) (storage.Capture, error) {
 		if r.Captured.Before(cutoff) {
 			break // newest first: the rest are older
 		}
+		if !own(r, self) {
+			continue
+		}
 		b, err := json.Marshal(r.saved())
 		if err != nil {
 			slog.Warn("skipping a capture item that does not encode", "capture", info.ID, "err", err)
@@ -183,6 +230,14 @@ func encodeSession(s *Session, maxAge time.Duration) (storage.Capture, error) {
 		c.Items = append(c.Items, storage.Item{Seq: r.Seq, Time: r.Captured, Data: b})
 	}
 	return c, nil
+}
+
+// less is a - b, at least 0.
+func less(a, b uint64) uint64 {
+	if a < b {
+		return 0
+	}
+	return a - b
 }
 
 // capSize removes the oldest items of all captures until the total size
@@ -265,8 +320,9 @@ func (m *Manager) RawHorizon(now time.Time) time.Time {
 	return now.Add(-maxAge)
 }
 
-// Load restores stored captures. Captures that already exist (e.g. from
-// config) keep their definition but get the stored items.
+// Load restores stored captures: it combines the partitions of each
+// capture. Captures that already exist (e.g. from config) keep their
+// definition but get the stored items.
 func (m *Manager) Load() error {
 	st := m.Store()
 	if st == nil {
@@ -280,30 +336,123 @@ func (m *Manager) Load() error {
 	if err != nil {
 		slog.Warn("skipping unreadable stored captures", "err", err)
 	}
-	for _, c := range caps {
-		m.restore(c)
+	for _, parts := range byCapture(caps) {
+		m.restore(parts)
 	}
 	return nil
 }
 
-func (m *Manager) restore(c storage.Capture) {
-	var saved savedSession
-	if err := json.Unmarshal(c.Meta, &saved); err != nil {
-		slog.Warn("skipping a stored capture", "capture", c.ID, "err", err)
+// byCapture groups the partitions by capture, in the order of the ids.
+func byCapture(caps []storage.Capture) [][]storage.Capture {
+	var out [][]storage.Capture
+	at := map[string]int{}
+	for _, c := range caps {
+		i, ok := at[c.ID]
+		if !ok {
+			i = len(out)
+			at[c.ID] = i
+			out = append(out, nil)
+		}
+		out[i] = append(out[i], c)
+	}
+	return out
+}
+
+// storedPart is one decoded partition of a stored capture.
+type storedPart struct {
+	c     storage.Capture
+	saved savedSession
+}
+
+// merged is one logical capture made from its partitions.
+type merged struct {
+	saved savedSession // the newest definition; the sums of the counters
+	parts []storedPart
+}
+
+// merge decodes the metadata of the partitions of one capture. The
+// definition with the highest version wins (at the same version, the
+// latest boot); the counters are the sums of the partitions. ok is false
+// when no metadata decodes.
+func merge(parts []storage.Capture) (out merged, ok bool) {
+	for _, c := range parts {
+		var sv savedSession
+		if err := json.Unmarshal(c.Meta, &sv); err != nil {
+			slog.Warn("skipping a stored capture partition", "capture", c.ID, "partition", c.Origin.String(), "err", err)
+			continue
+		}
+		out.parts = append(out.parts, storedPart{c: c, saved: sv})
+	}
+	if len(out.parts) == 0 {
+		return out, false
+	}
+	best := out.parts[0]
+	for _, p := range out.parts[1:] {
+		v, bv := p.saved.Spec.Version, best.saved.Spec.Version
+		if v > bv || (v == bv && p.c.Origin.Boot > best.c.Origin.Boot) {
+			best = p
+		}
+	}
+	out.saved = savedSession{Spec: best.saved.Spec, Imported: best.saved.Imported}
+	for _, p := range out.parts {
+		out.saved.add(p.saved)
+	}
+	return out, true
+}
+
+// add adds the counters of a partition.
+func (s *savedSession) add(p savedSession) {
+	s.Matched += p.Matched
+	s.Stored += p.Stored
+	s.Skipped += p.Skipped
+	if !p.Created.IsZero() && (s.Created.IsZero() || p.Created.Before(s.Created)) {
+		s.Created = p.Created
+	}
+	if s.Imported == nil {
+		s.Imported = p.Imported
+	}
+}
+
+func (m *Manager) restore(parts []storage.Capture) {
+	mg, ok := merge(parts)
+	if !ok {
 		return
 	}
+	saved := mg.saved
 	s, err := m.Session(saved.Spec.ID)
 	if err != nil {
 		if _, err := m.Create(saved.Spec); err != nil {
-			slog.Warn("skipping a stored capture", "capture", c.ID, "err", err)
+			slog.Warn("skipping a stored capture", "capture", saved.Spec.ID, "err", err)
 			return
 		}
 		s, _ = m.Session(saved.Spec.ID)
 	}
+	var recs []*Record
+	var others Counts // the counters of the partitions of other writers
+	for _, p := range mg.parts {
+		if p.c.Origin.Part != m.origin.Part {
+			others.Matched, others.Stored, others.Skipped = others.Matched+p.saved.Matched,
+				others.Stored+p.saved.Stored, others.Skipped+p.saved.Skipped
+		}
+		recs = append(recs, m.decodePart(p.c, saved.Imported != nil)...)
+	}
+	sortNewest(recs)
+	counts := Counts{Created: saved.Created, Matched: saved.Matched, Stored: saved.Stored, Skipped: saved.Skipped}
+	s.restore(recs, counts, saved.Imported)
+	m.persist.mu.Lock()
+	m.persist.base[saved.Spec.ID] = base{s: s, c: others}
+	m.persist.mu.Unlock()
+}
+
+// decodePart decodes the unexpired records of one partition (all records
+// of an imported capture), newest first. They share the origin of the
+// partition.
+func (m *Manager) decodePart(c storage.Capture, imported bool) []*Record {
 	items := c.Items
-	if saved.Imported == nil {
+	if !imported {
 		items = m.unexpired(items)
 	}
+	origin := c.Origin
 	recs := make([]*Record, 0, len(items))
 	for _, it := range items {
 		r := &Record{}
@@ -311,11 +460,23 @@ func (m *Manager) restore(c storage.Capture) {
 			slog.Warn("skipping a stored capture item", "capture", c.ID, "err", err)
 			continue
 		}
+		r.origin = &origin
 		recs = append(recs, r)
 		m.observeSeq(r.Seq)
 	}
-	counts := Counts{Created: saved.Created, Matched: saved.Matched, Stored: saved.Stored, Skipped: saved.Skipped}
-	s.restore(recs, counts, saved.Imported)
+	return recs
+}
+
+// sortNewest sorts records of several partitions newest first: by
+// capture time, then by seq.
+func sortNewest(recs []*Record) {
+	sort.SliceStable(recs, func(i, j int) bool {
+		a, b := recs[i], recs[j]
+		if !a.Captured.Equal(b.Captured) {
+			return a.Captured.After(b.Captured)
+		}
+		return a.Seq > b.Seq
+	})
 }
 
 // unexpired returns the items (newest first) not older than the

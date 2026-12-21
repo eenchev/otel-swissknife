@@ -25,8 +25,9 @@ storage:
 - The size is the size of the items before compression, plus the metadata of each capture. The segments on disk are compressed, so they are usually smaller.
 - In memory, `limits.max_items` of each capture is also a limit.
 - The proxy always keeps the metadata of each capture: its definition and its counters. It does not remove a capture to meet `max_size`. When the metadata alone is larger than `max_size`, the captures keep no items, and the proxy logs a warning at each save. Then increase `max_size`.
-- When the proxy reads a stored capture, it reads at most `max_size` + 16 MiB of items. The manifest gives the size before the proxy reads a segment. A larger capture is not loaded: the proxy logs a warning and loads the other captures. Thus a large or wrong object cannot fill the memory.
+- When the proxy reads a partition of a stored capture, it reads at most `max_size` + 16 MiB of items. The manifest gives the size before the proxy reads a segment. A larger capture is not loaded: the proxy logs a warning and loads the other captures. Thus a large or wrong object cannot fill the memory.
 - Expired items are hidden at once. A [segment](storage.md#segments) stays on disk until all its items are expired.
+- The store keeps each capture in [partitions](storage.md#partitions), one for each instance and start. A process applies the caps only to the partitions of its own instance: it removes the items of its current partition, and whole partitions of its older starts. It never changes the partition of another instance. The size cap counts the partitions of this instance only.
 
 The caps apply to all types of [store](storage.md): files, SQLite and S3-compatible buckets.
 

@@ -20,6 +20,7 @@ import (
 type blob struct {
 	key  string
 	size int64
+	mod  time.Time // the last change
 }
 
 // blobs is where the segments and the manifests go: files or a bucket.
@@ -30,14 +31,18 @@ type blobs interface {
 	get(key string, maxBytes int64) ([]byte, error)
 	// del removes the blob; an unknown key is no error.
 	del(key string) error
-	list() ([]blob, error)
+	// list returns the blobs whose key starts with prefix.
+	list(prefix string) ([]blob, error)
 }
 
 var errNoBlob = errors.New("no such blob")
 
 const (
-	manifestName    = "manifest.json"
-	manifestVersion = 1
+	manifestName = "manifest.json"
+	// legacyManifest is the manifest version of the layout without
+	// partitions; partManifest of a partition.
+	legacyManifest = 1
+	partManifest   = 2
 	// DefaultSegmentSize is the size of the items of one segment,
 	// before compression.
 	DefaultSegmentSize = 8 << 20
@@ -56,48 +61,65 @@ type segment struct {
 	Bytes int64 `json:"bytes"`
 }
 
-// manifest lists the segments of a capture. It is the only blob that a
+// manifest lists the segments of a partition. It is the only blob that a
 // save replaces; a save writes the new segments first.
 type manifest struct {
-	Version int             `json:"version"`
-	Meta    json.RawMessage `json:"meta"`
+	Version int `json:"version"`
+	// Tenant, Ingestor and Boot name the writer (version 2).
+	Tenant   string          `json:"tenant_id,omitempty"`
+	Ingestor string          `json:"ingestor_id,omitempty"`
+	Boot     string          `json:"boot_id,omitempty"`
+	Meta     json.RawMessage `json:"meta"`
 	// MinSeq: items with a lower seq are expired. They can stay in the
 	// oldest segment until the whole segment expires.
 	MinSeq   uint64    `json:"min_seq"`
 	Segments []segment `json:"segments"` // oldest first
 }
 
-func (m *manifest) lastSeq() uint64 {
-	if n := len(m.Segments); n > 0 {
-		return m.Segments[n-1].Last
-	}
-	return 0
-}
+func (m *manifest) lastSeq() uint64 { return lastOf(m.Segments) }
 
-// capState is what the store knows of one stored capture.
+// capState is what the store knows of one stored partition.
 type capState struct {
 	m     manifest
 	found bool // a manifest is stored
 	// rewrite: a segment is not sealed with the current key, so the next
 	// save writes all segments again.
 	rewrite bool
+	// pending are segments of a save that did not finish: the next save
+	// removes those that its manifest does not list.
+	pending []string
 }
 
-// Segments keeps each capture as a manifest and immutable segments, in
-// files or in a bucket (docs/storage.md).
+// pkey is a partition of a capture.
+type pkey struct {
+	id string
+	p  Part
+}
+
+// Segments keeps each partition of a capture as a manifest and immutable
+// segments, in files or in a bucket (docs/storage.md):
+//
+//	<capture>/<ingestor>/<boot>/manifest.json and seg-<first>-<last>.jsonl.gz
+//	<capture>/manifest.json and seg-*: the layout before partitions (read only)
 type Segments struct {
 	b       blobs
 	kind    string // file or s3
+	w       Identity
 	seal    *sealer
-	max     int64 // the read cap of one capture (the items, uncompressed)
+	max     int64 // the read cap of one read (the items, uncompressed)
 	segSize int64
 	mu      sync.Mutex
-	known   map[string]*capState
+	known   map[pkey]*capState
 }
 
-func newSegments(b blobs, kind string) *Segments {
-	return &Segments{b: b, kind: kind, max: DefaultMaxObject, segSize: DefaultSegmentSize, known: map[string]*capState{}}
+func newSegments(b blobs, kind string, w Identity) *Segments {
+	return &Segments{
+		b: b, kind: kind, w: w, max: DefaultMaxObject, segSize: DefaultSegmentSize, known: map[pkey]*capState{},
+	}
 }
+
+// Writer is the identity whose partition Save writes.
+func (s *Segments) Writer() Identity { return s.w }
 
 // checkID refuses an id that is not one folder name: the id is a part of
 // each key.
@@ -108,10 +130,32 @@ func checkID(id string) error {
 	return nil
 }
 
-func manifestKey(id string) string { return id + "/" + manifestName }
+// prefix is the folder of a partition, with a "/" at the end.
+func prefix(id string, p Part) string {
+	if p.IsZero() {
+		return id + "/"
+	}
+	return id + "/" + p.Ingestor + "/" + p.Boot + "/"
+}
 
-func segmentKey(id string, first, last uint64) string {
-	return fmt.Sprintf("%s/seg-%020d-%020d.jsonl.gz", id, first, last)
+func manifestKey(id string, p Part) string { return prefix(id, p) + manifestName }
+
+func segmentKey(id string, p Part, first, last uint64) string {
+	return fmt.Sprintf("%sseg-%020d-%020d.jsonl.gz", prefix(id, p), first, last)
+}
+
+// splitKey splits a key into its capture, partition and file name. ok is
+// false for a key that is not in a capture or partition folder.
+func splitKey(key string) (k pkey, name string, ok bool) {
+	parts := strings.Split(key, "/")
+	switch len(parts) {
+	case 2:
+		return pkey{id: parts[0]}, parts[1], true
+	case 4:
+		p := Part{Ingestor: parts[1], Boot: parts[2]}
+		return pkey{id: parts[0], p: p}, parts[3], p.check() == nil
+	}
+	return pkey{}, "", false
 }
 
 // getOpen reads and decrypts a blob. current tells if it uses the write
@@ -136,46 +180,67 @@ func (s *Segments) putSealed(key string, data []byte) error {
 	return s.b.put(key, b)
 }
 
-// state returns what is stored for the capture; the caller holds s.mu.
-func (s *Segments) state(id string) (*capState, error) {
-	if st, ok := s.known[id]; ok {
+// state returns what is stored for the partition; the caller holds s.mu.
+func (s *Segments) state(k pkey) (*capState, error) {
+	if st, ok := s.known[k]; ok {
 		return st, nil
 	}
-	if err := checkID(id); err != nil {
+	if err := checkID(k.id); err != nil {
 		return nil, err
 	}
+	if !k.p.IsZero() {
+		if err := k.p.check(); err != nil {
+			return nil, err
+		}
+	}
 	st := &capState{}
-	data, current, err := s.getOpen(manifestKey(id), ObjectSlack) // the metadata
+	key := manifestKey(k.id, k.p)
+	data, current, err := s.getOpen(key, ObjectSlack) // the metadata
 	switch {
 	case errors.Is(err, errNoBlob): // not stored yet
 	case err != nil:
 		return nil, err
 	default:
 		if err := json.Unmarshal(data, &st.m); err != nil {
-			return nil, fmt.Errorf("%s: %w", manifestKey(id), err)
+			return nil, fmt.Errorf("%s: %w", key, err)
 		}
-		if st.m.Version != manifestVersion {
-			return nil, fmt.Errorf("%s: unknown manifest version %d", manifestKey(id), st.m.Version)
-		}
-		// A segment name is a key that a save can delete: it must be a
-		// segment of this capture.
-		for _, g := range st.m.Segments {
-			if g.Name != segmentKey(id, g.First, g.Last) {
-				return nil, fmt.Errorf("%s: segment %q is not a segment of the capture", manifestKey(id), g.Name)
-			}
+		if err := checkManifest(k, &st.m); err != nil {
+			return nil, fmt.Errorf("%s: %w", key, err)
 		}
 		st.found, st.rewrite = true, !current
 	}
-	s.known[id] = st
+	s.known[k] = st
 	return st, nil
 }
 
-// Save writes the new items as segments, drops the segments that only
-// hold expired items, and replaces the manifest.
+// checkManifest refuses a manifest that is not of its partition: a
+// segment name is a key that a save can delete.
+func checkManifest(k pkey, m *manifest) error {
+	switch {
+	case k.p.IsZero() && m.Version != legacyManifest,
+		!k.p.IsZero() && m.Version != partManifest:
+		return fmt.Errorf("unknown manifest version %d", m.Version)
+	case !k.p.IsZero() && (m.Ingestor != k.p.Ingestor || m.Boot != k.p.Boot):
+		return fmt.Errorf("the manifest is of partition %s/%s", m.Ingestor, m.Boot)
+	}
+	for _, g := range m.Segments {
+		if g.Name != segmentKey(k.id, k.p, g.First, g.Last) {
+			return fmt.Errorf("segment %q is not a segment of the partition", g.Name)
+		}
+	}
+	return nil
+}
+
+// Save writes the new items as segments of the writer's partition, drops
+// the segments that only hold expired items, and replaces the manifest.
 func (s *Segments) Save(c Capture) error {
+	if err := s.w.check(); err != nil {
+		return fmt.Errorf("the store has no writer: %w", err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st, err := s.state(c.ID)
+	k := pkey{id: c.ID, p: s.w.Part}
+	st, err := s.state(k)
 	if err != nil {
 		return err
 	}
@@ -194,26 +259,42 @@ func (s *Segments) Save(c Capture) error {
 		fresh = items[sort.Search(len(items), func(i int) bool { return items[i].Seq >= tail.First }):]
 		keep, drop = keep[:n-1], append(drop, tail.Name)
 	}
-	written, err := s.writeSegments(c.ID, fresh)
+	written, err := s.writeSegments(k, fresh)
+	if err == nil {
+		err = s.putManifest(k, c.Meta, minSeq, append(keep, written...))
+	}
 	if err != nil {
+		for _, g := range written {
+			st.pending = append(st.pending, g.Name)
+		}
 		return err
 	}
-	m := manifest{Version: manifestVersion, Meta: c.Meta, MinSeq: minSeq, Segments: append(keep, written...)}
+	m := s.known[k].m
+	drop = append(drop, st.pending...)
+	var errs []error
+	for _, name := range drop {
+		if !slices.ContainsFunc(m.Segments, func(g segment) bool { return g.Name == name }) {
+			errs = append(errs, s.b.del(name))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// putManifest writes the manifest of the writer's partition.
+func (s *Segments) putManifest(k pkey, meta json.RawMessage, minSeq uint64, segs []segment) error {
+	m := manifest{
+		Version: partManifest, Tenant: s.w.Tenant, Ingestor: k.p.Ingestor, Boot: k.p.Boot,
+		Meta: meta, MinSeq: minSeq, Segments: segs,
+	}
 	data, err := json.Marshal(m)
 	if err != nil {
 		return err
 	}
-	if err := s.putSealed(manifestKey(c.ID), data); err != nil {
+	if err := s.putSealed(manifestKey(k.id, k.p), data); err != nil {
 		return err
 	}
-	var errs []error
-	for _, name := range drop {
-		if !slices.ContainsFunc(written, func(g segment) bool { return g.Name == name }) {
-			errs = append(errs, s.b.del(name))
-		}
-	}
-	s.known[c.ID] = &capState{m: m, found: true}
-	return errors.Join(errs...)
+	s.known[k] = &capState{m: m, found: true}
+	return nil
 }
 
 // lastOf is the last seq of the segments, or 0.
@@ -246,8 +327,9 @@ func itemsSize(items []Item) int64 {
 }
 
 // writeSegments writes items (oldest first) in segments of up to segSize
-// bytes before compression.
-func (s *Segments) writeSegments(id string, items []Item) ([]segment, error) {
+// bytes before compression. On an error, it returns the segments that it
+// wrote before the error.
+func (s *Segments) writeSegments(k pkey, items []Item) ([]segment, error) {
 	var out []segment
 	for len(items) > 0 {
 		n, size := 0, int64(0)
@@ -255,9 +337,9 @@ func (s *Segments) writeSegments(id string, items []Item) ([]segment, error) {
 			size += int64(len(items[n].Data)) + 1
 			n++
 		}
-		g, err := s.writeSegment(id, items[:n], size)
+		g, err := s.writeSegment(k, items[:n], size)
 		if err != nil {
-			return nil, err
+			return out, err
 		}
 		out = append(out, g)
 		items = items[n:]
@@ -265,12 +347,12 @@ func (s *Segments) writeSegments(id string, items []Item) ([]segment, error) {
 	return out, nil
 }
 
-func (s *Segments) writeSegment(id string, items []Item, size int64) (segment, error) {
+func (s *Segments) writeSegment(k pkey, items []Item, size int64) (segment, error) {
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
 	for _, it := range items {
 		if bytes.ContainsAny(it.Data, "\n\r") {
-			return segment{}, fmt.Errorf("capture %s item %d: the data has a line break", id, it.Seq)
+			return segment{}, fmt.Errorf("capture %s item %d: the data has a line break", k.id, it.Seq)
 		}
 		_, _ = zw.Write(it.Data)
 		_, _ = zw.Write([]byte{'\n'})
@@ -280,93 +362,129 @@ func (s *Segments) writeSegment(id string, items []Item, size int64) (segment, e
 	}
 	first, last := items[0], items[len(items)-1]
 	g := segment{
-		Name: segmentKey(id, first.Seq, last.Seq), First: first.Seq, Last: last.Seq,
+		Name: segmentKey(k.id, k.p, first.Seq, last.Seq), First: first.Seq, Last: last.Seq,
 		From: first.Time, To: last.Time, Items: len(items), Bytes: size,
 	}
 	return g, s.putSealed(g.Name, buf.Bytes())
 }
 
-// Load reads every stored capture. It also removes the segments that no
-// manifest lists, which a stopped save can leave.
+// partFolder is what a list shows of one partition.
+type partFolder struct {
+	k           pkey
+	hasManifest bool
+	bytes       int64
+	segments    int
+	mod         time.Time
+}
+
+// folders groups the blobs into partitions, sorted by capture, then by
+// partition (the layout before partitions first).
+func folders(list []blob) []*partFolder {
+	byKey := map[pkey]*partFolder{}
+	var out []*partFolder
+	for _, b := range list {
+		k, name, ok := splitKey(b.key)
+		if !ok || checkID(k.id) != nil {
+			continue
+		}
+		f := byKey[k]
+		if f == nil {
+			f = &partFolder{k: k}
+			byKey[k] = f
+			out = append(out, f)
+		}
+		f.bytes += b.size
+		f.mod = maxTime(f.mod, b.mod)
+		if name == manifestName {
+			f.hasManifest = true
+		} else {
+			f.segments++
+		}
+	}
+	slices.SortFunc(out, func(a, b *partFolder) int {
+		return cmp.Or(cmp.Compare(a.k.id, b.k.id), cmp.Compare(a.k.p.Ingestor, b.k.p.Ingestor),
+			cmp.Compare(a.k.p.Boot, b.k.p.Boot))
+	})
+	return out
+}
+
+func maxTime(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
+// Load reads every partition of every stored capture. A partition with
+// segments but no manifest (a first save that did not finish) is not
+// read.
 func (s *Segments) Load() ([]Capture, error) {
-	list, err := s.b.list()
+	list, err := s.b.list("")
 	if err != nil {
 		return nil, err
 	}
-	ids, parts, hasManifest := groupBlobs(list)
 	var out []Capture
 	var errs []error
-	for _, id := range ids {
-		c, err := s.read(id, time.Time{}, time.Time{})
-		if errors.Is(err, ErrNotFound) {
-			continue // only segments, no manifest
+	for _, f := range folders(list) {
+		if !f.hasManifest {
+			continue
 		}
+		c, err := s.read(f.k, time.Time{}, time.Time{})
 		if err != nil {
-			errs = append(errs, fmt.Errorf("capture %s: %w", id, err))
+			errs = append(errs, fmt.Errorf("capture %s partition %s: %w", f.k.id, f.k.p, err))
 			continue
 		}
 		out = append(out, c)
 	}
-	s.removeOrphans(parts, hasManifest)
 	return out, errors.Join(errs...)
 }
 
-// groupBlobs returns the capture ids (sorted), per id the keys in its
-// folder, and the ids with a manifest.
-func groupBlobs(list []blob) (ids []string, parts map[string][]string, hasManifest map[string]bool) {
-	parts, hasManifest = map[string][]string{}, map[string]bool{}
-	seen := map[string]bool{}
-	for _, b := range list {
-		id, rest, inDir := strings.Cut(b.key, "/")
-		switch {
-		case !inDir:
-			continue
-		case rest == manifestName:
-			hasManifest[id] = true
-		default:
-			parts[id] = append(parts[id], b.key)
-		}
-		if rest == manifestName && !seen[id] {
-			seen[id] = true
-			ids = append(ids, id)
-		}
+// GetRange reads the items of every partition of one capture captured
+// in [from, to) (a zero time is no limit). It reads only the segments in
+// the range.
+func (s *Segments) GetRange(id string, from, to time.Time) ([]Capture, error) {
+	parts, err := s.capFolders(id)
+	if err != nil {
+		return nil, err
 	}
-	sort.Strings(ids)
-	return ids, parts, hasManifest
-}
-
-// removeOrphans removes the segments that the manifest of their capture
-// does not list, and the folders without a manifest. A capture whose
-// manifest did not read (for example a wrong key) keeps all its data.
-func (s *Segments) removeOrphans(parts map[string][]string, hasManifest map[string]bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for id, keys := range parts {
-		st := s.known[id]
-		if hasManifest[id] && (st == nil || !st.found) {
+	var out []Capture
+	for _, f := range parts {
+		if !f.hasManifest {
 			continue
 		}
-		for _, k := range keys {
-			if st == nil || !slices.ContainsFunc(st.m.Segments, func(g segment) bool { return g.Name == k }) {
-				_ = s.b.del(k)
-			}
+		c, err := s.read(f.k, from, to)
+		if err != nil {
+			return nil, fmt.Errorf("partition %s: %w", f.k.p, err)
 		}
+		out = append(out, c)
 	}
+	if len(out) == 0 {
+		return nil, ErrNotFound
+	}
+	return out, nil
 }
 
-// Get reads one capture.
-func (s *Segments) Get(id string) (Capture, error) { return s.read(id, time.Time{}, time.Time{}) }
-
-// GetRange reads the items of one capture captured in [from, to) (a zero
-// time is no limit). It reads only the segments in the range.
-func (s *Segments) GetRange(id string, from, to time.Time) (Capture, error) {
-	return s.read(id, from, to)
+// capFolders lists the partitions of one capture.
+func (s *Segments) capFolders(id string) ([]*partFolder, error) {
+	if err := checkID(id); err != nil {
+		return nil, err
+	}
+	list, err := s.b.list(id + "/")
+	if err != nil {
+		return nil, err
+	}
+	return folders(list), nil
 }
 
-func (s *Segments) read(id string, from, to time.Time) (Capture, error) {
+// ReadPartition reads the items of one partition captured in [from, to).
+func (s *Segments) ReadPartition(id string, p Part, from, to time.Time) (Capture, error) {
+	return s.read(pkey{id: id, p: p}, from, to)
+}
+
+func (s *Segments) read(k pkey, from, to time.Time) (Capture, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st, err := s.state(id)
+	st, err := s.state(k)
 	if err != nil {
 		return Capture{}, err
 	}
@@ -381,7 +499,7 @@ func (s *Segments) read(id string, from, to time.Time) (Capture, error) {
 	if total > s.max {
 		return Capture{}, fmt.Errorf("%w: %d bytes, cap %d (storage.raw.max_size + 16 MiB)", ErrTooLarge, total, s.max)
 	}
-	c := Capture{ID: id, Meta: st.m.Meta, Items: []Item{}}
+	c := Capture{ID: k.id, Origin: originOf(k.p, st.m.Tenant), Meta: st.m.Meta, Items: []Item{}}
 	for _, g := range segs {
 		items, current, err := s.readSegment(g)
 		if err != nil {
@@ -392,6 +510,14 @@ func (s *Segments) read(id string, from, to time.Time) (Capture, error) {
 	}
 	slices.Reverse(c.Items) // newest first
 	return c, nil
+}
+
+// originOf is the identity of a partition's writer.
+func originOf(p Part, tenant string) Identity {
+	if tenant == "" {
+		tenant = DefaultTenant
+	}
+	return Identity{Tenant: tenant, Part: p}
 }
 
 // overlapping returns the segments with items in [from, to).
@@ -448,26 +574,61 @@ func (s *Segments) readSegment(g segment) (items []Item, current bool, err error
 	return items, current, nil
 }
 
-// Delete removes the manifest first, then the segments.
+// DeletePartition removes the manifest of one partition first, then all
+// its blobs, also the segments that no manifest lists.
+func (s *Segments) DeletePartition(id string, p Part) error {
+	if err := checkID(id); err != nil {
+		return err
+	}
+	if !p.IsZero() {
+		if err := p.check(); err != nil {
+			return err
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.deleteFolder(pkey{id: id, p: p})
+}
+
+// deleteFolder removes a partition; the caller holds s.mu.
+func (s *Segments) deleteFolder(k pkey) error {
+	delete(s.known, k)
+	if err := s.b.del(manifestKey(k.id, k.p)); err != nil {
+		return err
+	}
+	list, err := s.b.list(prefix(k.id, k.p))
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, b := range list {
+		if bk, _, ok := splitKey(b.key); ok && bk == k {
+			errs = append(errs, s.b.del(b.key))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// Delete removes every partition of a capture: first all manifests, then
+// all segments.
 func (s *Segments) Delete(id string) error {
 	if err := checkID(id); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.known, id)
-	if err := s.b.del(manifestKey(id)); err != nil {
-		return err
-	}
-	list, err := s.b.list()
+	list, err := s.b.list(id + "/")
 	if err != nil {
 		return err
 	}
+	fs := folders(list)
 	var errs []error
+	for _, f := range fs {
+		delete(s.known, f.k)
+		errs = append(errs, s.b.del(manifestKey(f.k.id, f.k.p)))
+	}
 	for _, b := range list {
-		if strings.HasPrefix(b.key, id+"/") {
-			errs = append(errs, s.b.del(b.key))
-		}
+		errs = append(errs, s.b.del(b.key))
 	}
 	return errors.Join(errs...)
 }

@@ -1836,6 +1836,11 @@ export interface components {
         "api.storageAnswer": {
             type: string;
             encrypted: boolean;
+            writer: {
+                tenant_id: string;
+                ingestor_id?: string;
+                boot_id?: string;
+            };
             captures: null | components["schemas"]["storage.CaptureStats"][];
             raw: components["schemas"]["api.rawInfo"];
             history?: components["schemas"]["api.historyInfo"] | null;
@@ -2051,6 +2056,9 @@ export interface components {
             trace_id?: string;
             exemplar_trace_ids?: null | string[];
             sample_ratio: number;
+            tenant_id: string;
+            ingestor_id?: string;
+            boot_id?: string;
             resource: null | {
                 [key: string]: unknown;
             };
@@ -3100,6 +3108,23 @@ export interface components {
             from?: string;
             /** Format: date-time */
             to?: string;
+            error?: string;
+            partitions: null | components["schemas"]["storage.PartStats"][];
+        };
+        "storage.PartStats": {
+            tenant_id: string;
+            ingestor_id?: string;
+            boot_id?: string;
+            items: number;
+            segments?: number;
+            bytes: number;
+            /** Format: date-time */
+            from?: string;
+            /** Format: date-time */
+            to?: string;
+            /** Format: date-time */
+            modified?: string;
+            no_manifest?: boolean;
             error?: string;
         };
         "transform.StepStatus": {

@@ -111,7 +111,7 @@ func savedSize(t *testing.T, m *Manager) int64 {
 	t.Helper()
 	var n int64
 	for _, d := range m.Definitions() {
-		c, err := encodeSession(m.sessions[d.ID], 0)
+		c, err := encodeSession(m.sessions[d.ID], 0, nil, Counts{}) // all records
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -192,8 +192,9 @@ var readTools = []tool{
 	},
 	{
 		name: "get_storage", title: "Storage", method: http.MethodGet, path: "/storage",
-		desc: "What the store holds: its type (file, sqlite, s3, or memory for no store), if it encrypts, " +
-			"for each stored capture the items, segments, stored bytes and the time of the oldest and newest item, " +
+		desc: "What the store holds: type (file, sqlite, s3, memory), encryption, the writer identity " +
+			"(tenant_id, ingestor_id, boot_id), per capture and per partition (ingestor and boot) the items, " +
+			"segments, bytes and oldest and newest item time, " +
 			"the raw retention (max_age, max_size, horizon) and each level of the stats history (step, keep, bytes, " +
 			"oldest row).",
 	},

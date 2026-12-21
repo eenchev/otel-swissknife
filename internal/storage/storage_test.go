@@ -15,6 +15,21 @@ import (
 	"github.com/johannesboyne/gofakes3/backend/s3mem"
 )
 
+// testW is the writer of the tests that use one writer.
+var testW = Identity{Tenant: DefaultTenant, Part: Part{Ingestor: "test", Boot: "20260101T000000Z-000000"}}
+
+// one reads a capture that has one partition.
+func one(st Store, id string) (Capture, error) {
+	parts, err := st.GetRange(id, time.Time{}, time.Time{})
+	if err != nil {
+		return Capture{}, err
+	}
+	if len(parts) != 1 {
+		return Capture{}, fmt.Errorf("capture %s has %d partitions", id, len(parts))
+	}
+	return parts[0], nil
+}
+
 func item(seq uint64, at time.Time) Item {
 	return Item{Seq: seq, Time: at, Data: json.RawMessage(fmt.Sprintf(
 		`{"seq":%d,"captured":%q,"name":"n%d"}`, seq, at.Format(time.RFC3339Nano), seq))}
@@ -82,10 +97,10 @@ func contract(t *testing.T, st Store) {
 	if r := Range(a.Items, a.Items[2].Time, a.Items[0].Time); fmt.Sprint(seqs(Capture{Items: r})) != "[3 5]" {
 		t.Errorf("range %v", seqs(Capture{Items: r}))
 	}
-	if c, err := st.Get("a"); err != nil || len(c.Items) != 4 || c.ID != "a" {
+	if c, err := one(st, "a"); err != nil || len(c.Items) != 4 || c.ID != "a" {
 		t.Errorf("get: %v %v", c, err)
 	}
-	if _, err := st.Get("never"); !errors.Is(err, ErrNotFound) {
+	if _, err := one(st, "never"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("get unknown: %v", err)
 	}
 	// An empty capture keeps its metadata.
@@ -109,11 +124,11 @@ func contract(t *testing.T, st Store) {
 
 func TestFile(t *testing.T) {
 	dir := t.TempDir()
-	contract(t, NewFile(dir))
+	contract(t, NewFile(dir, testW))
 	// A manifest that does not decode is reported; the others load.
 	_ = os.MkdirAll(filepath.Join(dir, "bad"), 0o700)
 	_ = os.WriteFile(filepath.Join(dir, "bad", "manifest.json"), []byte("{"), 0o600)
-	caps, err := NewFile(dir).Load()
+	caps, err := NewFile(dir, testW).Load()
 	if err == nil || len(caps) != 1 {
 		t.Errorf("bad file: %v %v", caps, err)
 	}
@@ -121,13 +136,13 @@ func TestFile(t *testing.T) {
 
 func TestSQLite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "x", "c.db")
-	st, err := OpenSQLite(path)
+	st, err := OpenSQLite(path, testW)
 	if err != nil {
 		t.Fatal(err)
 	}
 	contract(t, st)
 	// The data stays in the file.
-	st, _ = OpenSQLite(path)
+	st, _ = OpenSQLite(path, testW)
 	defer st.Close()
 	if got := load(t, st); len(got) != 1 {
 		t.Errorf("reopened %v", got)
@@ -142,13 +157,13 @@ func TestS3(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := S3Config{Endpoint: srv.URL, Bucket: "osk", Prefix: "p/", AccessKey: "k", SecretKey: "s", PathStyle: true, Region: "us-east-1"}
-	st, err := OpenS3(cfg)
+	st, err := OpenS3(cfg, testW)
 	if err != nil {
 		t.Fatal(err)
 	}
 	contract(t, st)
 	cfg.Bucket = "missing"
-	st, _ = OpenS3(cfg)
+	st, _ = OpenS3(cfg, testW)
 	if _, err := st.Load(); err == nil {
 		t.Error("missing bucket: no error")
 	}
@@ -169,7 +184,7 @@ func TestOpen(t *testing.T) {
 		if err := tc.cfg.Validate(tc.dir); err != nil {
 			t.Fatal(err)
 		}
-		st, err := Open(tc.cfg, tc.dir)
+		st, err := Open(tc.cfg, tc.dir, testW)
 		got := fmt.Sprintf("%T", st)
 		if st == nil {
 			got = "<nil>"
@@ -183,7 +198,7 @@ func TestOpen(t *testing.T) {
 			t.Errorf("%+v accepted", bad)
 		}
 	}
-	if _, err := Open(Config{Type: TypeSQLite, SQLitePath: "/dev/null/x/c.db"}, ""); err == nil {
+	if _, err := Open(Config{Type: TypeSQLite, SQLitePath: "/dev/null/x/c.db"}, "", testW); err == nil {
 		t.Error("bad sqlite path accepted")
 	}
 }
@@ -192,7 +207,7 @@ func TestOpen(t *testing.T) {
 // others load.
 func TestReadCap(t *testing.T) {
 	dir := t.TempDir()
-	f := NewFile(dir)
+	f := NewFile(dir, testW)
 	if err := f.Save(capture("small", 1)); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +220,7 @@ func TestReadCap(t *testing.T) {
 	if !errors.Is(err, ErrTooLarge) || len(caps) != 1 || caps[0].ID != "small" {
 		t.Errorf("file load: %v %v", caps, err)
 	}
-	if _, err := f.Get("big"); !errors.Is(err, ErrTooLarge) {
+	if _, err := one(f, "big"); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("file get: %v", err)
 	}
 
@@ -215,7 +230,7 @@ func TestReadCap(t *testing.T) {
 	if err := backend.CreateBucket("osk"); err != nil {
 		t.Fatal(err)
 	}
-	st, err := OpenS3(S3Config{Endpoint: srv.URL, Bucket: "osk", AccessKey: "k", SecretKey: "s", PathStyle: true, Region: "us-east-1"})
+	st, err := OpenS3(S3Config{Endpoint: srv.URL, Bucket: "osk", AccessKey: "k", SecretKey: "s", PathStyle: true, Region: "us-east-1"}, testW)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +244,7 @@ func TestReadCap(t *testing.T) {
 	if !errors.Is(err, ErrTooLarge) || len(caps) != 1 || caps[0].ID != "small" {
 		t.Errorf("s3 load: %v %v", caps, err)
 	}
-	if _, err := st.Get("big"); !errors.Is(err, ErrTooLarge) {
+	if _, err := one(st, "big"); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("s3 get: %v", err)
 	}
 	if _, err := readCapped(strings.NewReader("123456"), -1, 5); !errors.Is(err, ErrTooLarge) {

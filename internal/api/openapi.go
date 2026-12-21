@@ -16,6 +16,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/flow"
+	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
 // endpoint is one JSON API route: its handler and what the OpenAPI
@@ -133,6 +134,9 @@ var shownAs = map[reflect.Type]reflect.Type{
 // request that brought it.
 type recordView struct {
 	recordFields
+	// The identity of the process that captured the item: with the
+	// capture id and seq, it makes the item unique across instances.
+	*storage.Identity
 	Resource map[string]any `json:"resource"`
 	Scope    map[string]any `json:"scope"`
 	Item     map[string]any `json:"item"`

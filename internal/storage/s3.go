@@ -42,13 +42,14 @@ type s3Blobs struct {
 // s3Timeout bounds one bucket call.
 const s3Timeout = time.Minute
 
-// OpenS3 connects to the bucket. It does not make the bucket.
-func OpenS3(cfg S3Config) (*Segments, error) {
+// OpenS3 connects to the bucket; the store writes the partition of w. It
+// does not make the bucket.
+func OpenS3(cfg S3Config, w Identity) (*Segments, error) {
 	b, err := newS3Blobs(cfg, "captures/")
 	if err != nil {
 		return nil, err
 	}
-	return newSegments(b, TypeS3), nil
+	return newSegments(b, TypeS3, w), nil
 }
 
 // newS3Blobs keeps the blobs under <prefix><sub> in the bucket.
@@ -112,15 +113,15 @@ func (s *s3Blobs) del(key string) error {
 	return err
 }
 
-func (s *s3Blobs) list() ([]blob, error) {
+func (s *s3Blobs) list(prefix string) ([]blob, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), s3Timeout)
 	defer cancel()
 	var out []blob
-	for obj := range s.c.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: s.prefix, Recursive: true}) {
+	for obj := range s.c.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: s.prefix + prefix, Recursive: true}) {
 		if obj.Err != nil {
 			return nil, obj.Err
 		}
-		out = append(out, blob{key: strings.TrimPrefix(obj.Key, s.prefix), size: obj.Size})
+		out = append(out, blob{key: strings.TrimPrefix(obj.Key, s.prefix), size: obj.Size, mod: obj.LastModified})
 	}
 	return out, nil
 }

@@ -132,7 +132,7 @@ func TestFileHistoryEncrypted(t *testing.T) {
 }
 
 func TestSQLiteHistory(t *testing.T) {
-	st, err := OpenSQLite(filepath.Join(t.TempDir(), "c.db"))
+	st, err := OpenSQLite(filepath.Join(t.TempDir(), "c.db"), testW)
 	if err != nil {
 		t.Fatal(err)
 	}

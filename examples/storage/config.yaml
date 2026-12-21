@@ -1,6 +1,7 @@
 # Keeps captures across restarts in an S3-compatible bucket (here MinIO),
-# as encrypted segments: objects <prefix>captures/<id>/manifest.json and
-# <prefix>captures/<id>/seg-*.jsonl.gz. The stats history goes to
+# as encrypted segments, in one partition for each instance and start:
+# objects <prefix>captures/<id>/<instance_id>/<boot_id>/manifest.json and
+# .../seg-*.jsonl.gz. The stats history goes to
 # <prefix>stats/<step seconds>/<start>.jsonl.gz.
 #
 # The raw items expire after 1 hour. The stats (rates, errors, latency,
@@ -22,6 +23,10 @@ destinations:
     type: blackhole
 
 storage:
+  # The id of this instance in the store. Set it for a bucket: without
+  # data_dir, each start makes a new id, and the retention does not
+  # remove the partitions of an old id (docs/storage.md#partitions).
+  instance_id: dev-laptop
   type: s3
   s3:
     endpoint: http://minio:9000

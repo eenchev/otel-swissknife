@@ -118,7 +118,11 @@ func TestReplayFromStore(t *testing.T) {
 			if err := cfg.Validate(dir); err != nil {
 				t.Fatal(err)
 			}
-			st, err := storage.Open(cfg, dir)
+			id, err := storage.NewIdentity("", dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			st, err := storage.Open(cfg, dir, id)
 			if err != nil {
 				t.Fatal(err)
 			}

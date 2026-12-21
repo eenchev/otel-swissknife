@@ -62,7 +62,8 @@ func TestProfileFunctionsOfLoadedRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.otlp, err = otlpjson.Marshal(m); err != nil {
+	r.loaded = &loadedData{}
+	if r.loaded.otlp, err = otlpjson.Marshal(m); err != nil {
 		t.Fatal(err)
 	}
 	r.view = nil
@@ -71,7 +72,7 @@ func TestProfileFunctionsOfLoadedRecords(t *testing.T) {
 	if err != nil || out.Profiles != 1 || len(out.Functions) != 1 || out.Functions[0].Function != "parse" {
 		t.Fatalf("functions %+v, %v", out, err)
 	}
-	r.otlp = nil
+	r.loaded = nil
 	if _, err := s.ProfileFunctions("", 0); err == nil {
 		t.Error("a record with no data gives no error")
 	}
