@@ -2,7 +2,21 @@
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
+{{/*
+The name of the release objects. In the distributed mode each role adds
+its name: <release>-otel-swissknife-main and so on.
+*/}}
 {{- define "otel-swissknife.fullname" -}}
+{{- $base := include "otel-swissknife.baseName" . }}
+{{- if .component }}
+{{- printf "%s-%s" ($base | trunc (int (sub 62 (len .component)))) .component | trimSuffix "-" }}
+{{- else }}
+{{- $base }}
+{{- end }}
+{{- end }}
+
+{{/* The name of the release, without the role. */}}
+{{- define "otel-swissknife.baseName" -}}
 {{- if .Values.fullnameOverride }}
 {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}
 {{- else }}
@@ -29,11 +43,14 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- define "otel-swissknife.selectorLabels" -}}
 app.kubernetes.io/name: {{ include "otel-swissknife.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
+{{- with .component }}
+app.kubernetes.io/component: {{ . }}
+{{- end }}
 {{- end }}
 
 {{- define "otel-swissknife.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
-{{- default (include "otel-swissknife.fullname" .) .Values.serviceAccount.name }}
+{{- default (include "otel-swissknife.baseName" .) .Values.serviceAccount.name }}
 {{- else }}
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
@@ -84,16 +101,59 @@ application has no flags for them). Empty when there is nothing to write.
 {{- end }}
 
 {{/*
-The pod count: ingestor.replicas for the ingestor role, else 1. Each
-ingestor pod needs its own instance id and its own volume, thus more than
-one ingestor cannot have persistence or a fixed storage.instance_id.
+The pod count: replicas of the ingestor and analyzer roles, else 1. Each
+pod needs its own instance id and its own volume, thus more than one pod
+cannot have persistence or a fixed storage.instance_id.
 */}}
 {{- define "otel-swissknife.replicas" -}}
-{{- $n := int (.Values.ingestor.replicas | default 1) }}
-{{- if and (gt $n 1) (ne .Values.role "ingestor") }}{{ fail "ingestor.replicas: only the ingestor role can have more than one replica" }}{{ end }}
-{{- if and (gt $n 1) .Values.persistence.enabled }}{{ fail "ingestor.replicas: more than one replica cannot share one persistence volume" }}{{ end }}
-{{- if and (gt $n 1) (dig "storage" "instance_id" "" (.Values.config | default dict)) }}{{ fail "ingestor.replicas: more than one replica cannot share one storage.instance_id" }}{{ end }}
-{{- if eq .Values.role "ingestor" }}{{ $n }}{{ else }}1{{ end -}}
+{{- $n := 1 }}
+{{- if has .Values.role (list "ingestor" "analyzer") }}{{ $n = int (.Values.replicas | default 1) }}{{ end }}
+{{- if and (gt $n 1) .Values.persistence.enabled }}{{ fail (printf "%s.replicas: more than one replica cannot share one persistence volume" .Values.role) }}{{ end }}
+{{- if and (gt $n 1) (dig "storage" "instance_id" "" (.Values.config | default dict)) }}{{ fail (printf "%s.replicas: more than one replica cannot share one storage.instance_id" .Values.role) }}{{ end }}
+{{- $n -}}
+{{- end }}
+
+{{/*
+The contexts of the release: one for each role that it deploys. Call with
+(dict "root" $ "out" $list): it appends to $list.items. Each context has
+the Values of its role (with .Values.role set) and, in the distributed
+mode, the name of the role in .component.
+*/}}
+{{- define "otel-swissknife.contexts" -}}
+{{- $root := .root }}
+{{- $v := $root.Values }}
+{{- $roles := list "standalone" }}
+{{- if eq $v.mode "distributed" }}{{ $roles = list "main" "ingestor" "analyzer" }}{{ end }}
+{{- $items := list }}
+{{- range $role := $roles }}
+{{- $vals := omit (deepCopy $v) "main" "ingestor" "analyzer" }}
+{{- $component := "" }}
+{{- if ne $role "standalone" }}
+{{- $component = $role }}
+{{- if ne $role "main" }}
+{{- $_ := set (get $vals "ingress") "enabled" false }}
+{{- $_ := set (get $vals "mcp") "enabled" false }}
+{{- $_ := set (get $vals "opamp") "enabled" false }}
+{{- end }}
+{{- if ne $role "ingestor" }}
+{{- $_ := set (get $vals "arrow") "enabled" false }}
+{{- $_ := set (get $vals "jaeger") "enabled" false }}
+{{- end }}
+{{- $vals = mergeOverwrite $vals (deepCopy (get $v $role | default dict)) }}
+{{- $c := $vals.config | default dict }}
+{{- $shared := mergeOverwrite (deepCopy ($v.sharedStorage | default dict)) ($c.shared_storage | default dict) }}
+{{- if and (not $shared) (not $vals.existingConfigMap) }}
+{{- fail "mode distributed needs sharedStorage (or config.shared_storage)" }}
+{{- end }}
+{{- if $shared }}{{ $_ := set $c "shared_storage" $shared }}{{ end }}
+{{- $_ := set $vals "config" $c }}
+{{- else if or $v.main (ne (int $v.ingestor.replicas) 1) $v.ingestor.headlessService (ne (int $v.analyzer.replicas) 1) }}
+{{- fail "main, ingestor and analyzer are for mode: distributed" }}
+{{- end }}
+{{- $_ := set $vals "role" $role }}
+{{- $items = append $items (dict "Values" $vals "Chart" $root.Chart "Release" $root.Release "Capabilities" $root.Capabilities "Template" $root.Template "Files" $root.Files "component" $component) }}
+{{- end }}
+{{- $_ := set .out "items" $items }}
 {{- end }}
 
 {{/*
@@ -101,13 +161,13 @@ The settings that the role cannot have stop the install with an error.
 */}}
 {{- define "otel-swissknife.checkRole" -}}
 {{- if not (include "otel-swissknife.hasUI" .) }}
-{{- if .Values.ingress.enabled }}{{ fail (printf "ingress.enabled: the %s role has no UI" .Values.role) }}{{ end }}
-{{- if .Values.mcp.enabled }}{{ fail (printf "mcp.enabled: the %s role has no API; run the MCP server with main" .Values.role) }}{{ end }}
-{{- if .Values.opamp.enabled }}{{ fail (printf "opamp.enabled: the %s role has no management endpoints" .Values.role) }}{{ end }}
+{{- if .Values.ingress.enabled }}{{ fail (printf "%s.ingress.enabled: the %s role has no UI" .Values.role .Values.role) }}{{ end }}
+{{- if .Values.mcp.enabled }}{{ fail (printf "%s.mcp.enabled: the %s role has no API; the MCP server runs with main" .Values.role .Values.role) }}{{ end }}
+{{- if .Values.opamp.enabled }}{{ fail (printf "%s.opamp.enabled: the %s role has no management endpoints" .Values.role .Values.role) }}{{ end }}
 {{- end }}
 {{- if not (include "otel-swissknife.receives" .) }}
-{{- if .Values.arrow.enabled }}{{ fail (printf "arrow.enabled: the %s role does not receive telemetry" .Values.role) }}{{ end }}
-{{- if .Values.jaeger.enabled }}{{ fail (printf "jaeger.enabled: the %s role does not receive telemetry" .Values.role) }}{{ end }}
+{{- if .Values.arrow.enabled }}{{ fail (printf "%s.arrow.enabled: the %s role does not receive telemetry" .Values.role .Values.role) }}{{ end }}
+{{- if .Values.jaeger.enabled }}{{ fail (printf "%s.jaeger.enabled: the %s role does not receive telemetry" .Values.role .Values.role) }}{{ end }}
 {{- end }}
 {{- end }}
 

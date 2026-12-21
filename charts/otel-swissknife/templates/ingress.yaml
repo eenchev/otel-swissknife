@@ -1,36 +1,10 @@
-{{- if .Values.ingress.enabled }}
-{{- $fullName := include "otel-swissknife.fullname" . }}
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: {{ $fullName }}
-  labels:
-    {{- include "otel-swissknife.labels" . | nindent 4 }}
-  {{- with .Values.ingress.annotations }}
-  annotations:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-spec:
-  {{- with .Values.ingress.className }}
-  ingressClassName: {{ . }}
-  {{- end }}
-  {{- with .Values.ingress.tls }}
-  tls:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  rules:
-    {{- range .Values.ingress.hosts }}
-    - host: {{ .host | quote }}
-      http:
-        paths:
-          {{- range .paths }}
-          - path: {{ .path }}
-            pathType: {{ .pathType }}
-            backend:
-              service:
-                name: {{ $fullName }}
-                port:
-                  name: ui
-          {{- end }}
-    {{- end }}
+{{- /* One document for each role of the release (_ingress.tpl). */}}
+{{- $cs := dict }}
+{{- $_ := include "otel-swissknife.contexts" (dict "root" . "out" $cs) }}
+{{- range $cs.items }}
+{{- $doc := include "otel-swissknife.ingress.yaml" . }}
+{{- if trim $doc }}
+---
+{{ trim $doc }}
+{{- end }}
 {{- end }}

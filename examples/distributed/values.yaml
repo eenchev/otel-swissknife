@@ -1,0 +1,95 @@
+# Helm values for a complete distributed setup in one release
+# (docs/roles.md): one Main, three ingestors behind a load balancer and
+# two analyzers. They share only the S3 storage. Install:
+#
+#   kubectl -n observability create secret generic osk-shared \
+#     --from-literal=OSK_SHARED_KEY=$(openssl rand -base64 32)
+#   kubectl -n observability create secret generic osk-main \
+#     --from-literal=S3_SECRET_KEY=... --from-literal=OSK_ADMIN_PASSWORD=...
+#   kubectl -n observability create secret generic osk-ingestor --from-literal=S3_SECRET_KEY=...
+#   kubectl -n observability create secret generic osk-analyzer --from-literal=S3_SECRET_KEY=...
+#   helm install osk oci://ghcr.io/eenchev/charts/otel-swissknife \
+#     -n observability -f examples/distributed/values.yaml
+#
+# Each role has its own S3 access key (least privilege) and its own Secret.
+# Each pod makes its own instance id at start, thus do not set persistence
+# or storage.instance_id for the ingestors and the analyzers.
+mode: distributed
+
+# The shared_storage section of all roles. The access key of each role is
+# in its config below.
+sharedStorage:
+  type: s3
+  encryption_key: ${OSK_SHARED_KEY}
+  partitions: 8
+  s3:
+    endpoint: minio:9000
+    bucket: otel-swissknife
+    prefix: shared/
+    secret_key: ${S3_SECRET_KEY}
+    path_style: true
+    sse: AES256
+
+main:
+  envFrom:
+    - secretRef: { name: osk-shared }
+    - secretRef: { name: osk-main }
+  config:
+    shared_storage: { s3: { access_key: osk-main } }
+    # Main owns the captures; the analyzers apply them (docs/cluster.md).
+    captures:
+      - name: errors
+        signal: traces
+        persist: true
+    # The shared capture store: the analyzers write, Main only reads.
+    storage:
+      type: s3
+      s3:
+        endpoint: minio:9000
+        bucket: otel-swissknife
+        prefix: captures/
+        access_key: osk-main
+        secret_key: ${S3_SECRET_KEY}
+        path_style: true
+        sse: AES256
+    ui:
+      auth:
+        basic:
+          users:
+            - { username: admin, password: "${OSK_ADMIN_PASSWORD}" }
+
+ingestor:
+  replicas: 3
+  # One DNS record for each ingestor pod, for the dns resolver of the
+  # Collector loadbalancing exporter (collector-loadbalancing.yaml).
+  headlessService: true
+  envFrom:
+    - secretRef: { name: osk-shared }
+    - secretRef: { name: osk-ingestor }
+  config:
+    shared_storage: { s3: { access_key: osk-ingestor } }
+    destinations:
+      - name: backend
+        protocol: grpc
+        endpoint: collector:4317
+        primary: true
+
+analyzer:
+  replicas: 2
+  envFrom:
+    - secretRef: { name: osk-shared }
+    - secretRef: { name: osk-analyzer }
+  config:
+    shared_storage: { s3: { access_key: osk-analyzer } }
+    # With two analyzers and 8 partitions, each takes 4.
+    analyzer: { max_partitions: 4, retention: { max_age: 24h } }
+    storage:
+      type: s3
+      s3:
+        endpoint: minio:9000
+        bucket: otel-swissknife
+        prefix: captures/
+        access_key: osk-analyzer
+        secret_key: ${S3_SECRET_KEY}
+        path_style: true
+        sse: AES256

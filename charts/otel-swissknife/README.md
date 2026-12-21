@@ -8,10 +8,17 @@ See the UI with synthetic data in the [live demo](https://otel-swissknife.intere
 
 The `standalone` role always runs one replica, and you cannot change this. Each replica would have its own captures, stats and UI, and the replicas would not share data. If you set `replicaCount`, the chart stops with an error.
 
-For the optional distributed [roles](../../docs/roles.md), install one release for each role and set `role` (`standalone`, `main`, `ingestor` or `analyzer`). The `main` and `analyzer` releases have one replica. The `ingestor` release can have more: set `ingestor.replicas`, and put a load balancer in front of the pods ([load balancing](../../docs/roles.md#load-balancing)). `ingestor.headlessService: true` adds the Service `<release>-otel-swissknife-headless` for the `dns` resolver of the Collector `loadbalancing` exporter. With more than one ingestor replica, the chart refuses `persistence.enabled` and `config.storage.instance_id`: each pod must have its own instance id. Put `shared_storage` in `config` for the distributed roles. The `ingestor` and `analyzer` roles have no UI port: the chart opens `ports.metrics` (9464) for `/metrics`, `/livez` and `/readyz`, and the probes and the ServiceMonitor use it. The chart refuses `ingress`, `mcp` and `opamp` for these roles, and `arrow` and `jaeger` for the `main` and `analyzer` roles.
+`mode: distributed` deploys the distributed [roles](../../docs/roles.md) in one release: Main (one pod), the ingestors and the analyzers. Each role has its own Deployment, Service and ConfigMap, named `<release>-otel-swissknife-<role>`, and the label `app.kubernetes.io/component: <role>`.
+
+- `sharedStorage` is the `shared_storage` section of all roles. The chart stops with an error when it is empty.
+- `main`, `ingestor` and `analyzer` hold the values of one role: `config` merges into the top-level `config`; `existingConfigMap`, `resources`, `env`, `extraEnv`, `envFrom`, `extraArgs`, `persistence`, `service`, the probes and the pod settings replace the top-level values.
+- `ingestor.replicas` and `analyzer.replicas` set the pod counts. Put a load balancer in front of the ingestors ([load balancing](../../docs/roles.md#load-balancing)). `ingestor.headlessService: true` adds the Service `<release>-otel-swissknife-ingestor-headless` for the `dns` resolver of the Collector `loadbalancing` exporter.
+- With more than one replica, the chart refuses `persistence.enabled` and `config.storage.instance_id`: each pod must have its own instance id.
+- The ingestors and the analyzers have no UI port: the chart opens `ports.metrics` (9464) for `/metrics`, `/livez` and `/readyz`, and the probes and the ServiceMonitor use it.
+- Only Main has `ingress`, `mcp` and `opamp`. Only the ingestors have `arrow` and `jaeger`.
 
 ```bash
-helm install osk-ingestor charts/otel-swissknife --set role=ingestor -f ingestor-values.yaml
+helm install osk charts/otel-swissknife -f examples/distributed/values.yaml
 ```
 
 Do not put OTEL SwissKnife in the production path of your telemetry for a long time. Put it in the flow while you troubleshoot, then remove it.
@@ -34,6 +41,9 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 
 | Value | Default | Description |
 |---|---|---|
+| `mode` | `standalone` | `standalone` (one pod) or `distributed` (Main, ingestors and analyzers). See [Replicas](#replicas). |
+| `sharedStorage` | `{}` | The `shared_storage` section of all distributed roles. |
+| `main`, `ingestor`, `analyzer` | | The values of each distributed role: `config`, Secrets, pod settings, `replicas` (ingestor, analyzer) and `ingestor.headlessService`. |
 | `mcp.*` | off | The MCP server sidecar. See [MCP server sidecar](#mcp-server-sidecar). |
 | `opamp.enabled` | `false` | Starts the OpAMP server ([docs/opamp.md](../../docs/opamp.md)) on `ports.opamp` (4320) and adds the `opamp` Service port (`service.opampPort`, 4320). Collectors connect to `ws://<release>-otel-swissknife.<namespace>:4320/v1/opamp`. Put agent tokens and TLS in `config.opamp`. It needs image 0.0.3 or newer. |
 | `config` | `{}` | The YAML configuration of the application. The chart writes it to a ConfigMap and gives it with `--config`. |

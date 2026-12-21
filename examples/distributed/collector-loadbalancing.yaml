@@ -6,7 +6,7 @@
 #                                                 └──> ingestor pod 3 ──┘
 #
 # The ingestors share nothing but the shared storage. Install them with the
-# chart values in ingestor-values.yaml: the headless Service gives one DNS
+# chart values in values.yaml: the headless Service gives one DNS
 # record for each ready pod.
 
 receivers:
@@ -29,7 +29,7 @@ exporters:
         sending_queue: { enabled: true }
     resolver:
       dns:
-        hostname: ingest-otel-swissknife-headless.observability.svc.cluster.local
+        hostname: osk-otel-swissknife-ingestor-headless.observability.svc.cluster.local
         port: 4317
       # Or the k8s resolver (needs RBAC to read EndpointSlices):
       # k8s:

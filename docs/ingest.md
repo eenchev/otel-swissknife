@@ -180,4 +180,4 @@ When analyzer B stores an item that ingestor A received, `request.source` has th
 - Jaeger agent UDP cannot guarantee durable acceptance (see above).
 - The Kafka source skips a record that is too large or that it cannot decode. It counts and logs the record, and commits past it. The original record stays in the source topic.
 - A Kafka source in the ingestor role blocks group rebalances while it tries a write again.
-- One Helm release runs one role. Run each role as a separate process or release.
+- The Helm chart runs all distributed roles in one release with `mode: distributed` ([Kubernetes](roles.md#kubernetes)).

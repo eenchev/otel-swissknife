@@ -108,7 +108,7 @@ The ingestors share nothing but the shared storage. Each ingestor writes only it
 - Use `routing_key: traceID` to send all spans of a trace to one ingestor. The ingestor does not need this: it keeps no state for each trace. Use it when the backend behind the ingestors needs complete traces, for example for tail sampling.
 - Enable `retry_on_failure` and `sending_queue`. An ingestor answers with a retryable error (gRPC `UNAVAILABLE`, HTTP 503) when the shared storage fails or is too slow. The retries then go again through the load balancer, which also skips an ingestor that stopped.
 
-[collector-loadbalancing.yaml](../examples/distributed/collector-loadbalancing.yaml) is a Collector config, and [ingestor-values.yaml](../examples/distributed/ingestor-values.yaml) has the chart values for three ingestors.
+[collector-loadbalancing.yaml](../examples/distributed/collector-loadbalancing.yaml) is a Collector config, and [values.yaml](../examples/distributed/values.yaml) has the chart values of a distributed release with three ingestors.
 
 Each ingestor needs its own instance id. Do not give one `storage.instance_id` or one data volume to more than one ingestor. Without these, each pod makes a new instance id at start.
 
@@ -135,4 +135,15 @@ An ingestor forwards like the standalone app, also with a [`loadbalance` destina
 
 ## Examples
 
-[examples/distributed](../examples/distributed/ingestor.yaml) has a configuration for each distributed role: [main.yaml](../examples/distributed/main.yaml), [ingestor.yaml](../examples/distributed/ingestor.yaml) and [analyzer.yaml](../examples/distributed/analyzer.yaml). One Helm release runs one role.
+[examples/distributed](../examples/distributed/ingestor.yaml) has a configuration for each distributed role: [main.yaml](../examples/distributed/main.yaml), [ingestor.yaml](../examples/distributed/ingestor.yaml) and [analyzer.yaml](../examples/distributed/analyzer.yaml).
+
+## Kubernetes
+
+The Helm chart has two modes. `mode: standalone` (the default) runs one pod with the complete app. `mode: distributed` deploys all three roles in one release: a Deployment, a Service and a ConfigMap for each role (`<release>-otel-swissknife-main`, `-ingestor`, `-analyzer`).
+
+- `sharedStorage` is the `shared_storage` section of all roles.
+- `main`, `ingestor` and `analyzer` set the values of one role: `config` (merges into the top-level `config`), `envFrom`, `resources` and other pod settings. Give each role its own S3 access key and Secret (least privilege).
+- `ingestor.replicas` and `analyzer.replicas` set the pod counts. Main always runs one pod.
+- Only Main has `ingress`, `mcp` and `opamp`. Only the ingestors have `arrow` and `jaeger`.
+
+[examples/distributed/values.yaml](../examples/distributed/values.yaml) has the values of a complete setup. See the [chart README](../charts/otel-swissknife/README.md#replicas).

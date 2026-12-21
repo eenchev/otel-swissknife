@@ -116,13 +116,17 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   schema and semantic-convention problems, next to the limit, clock skew,
   PII and duplicate metrics. See
   [detected problems](docs/dashboards.md#detected-problems).
-- Chart: the `role` value installs one role for each release. The
-  `ingestor` and `analyzer` roles get the metrics port (9464) for the
-  probes and the ServiceMonitor, and no UI port.
-- **Many ingestors behind a load balancer**: chart values
-  `ingestor.replicas` and `ingestor.headlessService` (a headless Service
-  for the `dns` resolver of the Collector `loadbalancing` exporter). Each
-  ingestor pod gets its own instance id. An ingestor also keeps its
+- **Chart modes**: `mode: standalone` (default, one pod) or
+  `mode: distributed`: one release deploys Main, the ingestors and the
+  analyzers, each with its own Deployment, Service and ConfigMap, from
+  one `sharedStorage` block. `main`, `ingestor` and `analyzer` set the
+  config, Secrets and pod settings of each role; `ingestor.replicas` and
+  `analyzer.replicas` the pod counts. The ingestors and analyzers get the
+  metrics port (9464) and no UI port. The `role` value is removed. See
+  `examples/distributed/values.yaml`.
+- **Many ingestors behind a load balancer**: `ingestor.headlessService`
+  (a headless Service for the `dns` resolver of the Collector
+  `loadbalancing` exporter). Each ingestor pod gets its own instance id. An ingestor also keeps its
   `loadbalance` destinations. See
   [load balancing](docs/roles.md#load-balancing) and the Collector config
   in `examples/distributed/collector-loadbalancing.yaml`.
