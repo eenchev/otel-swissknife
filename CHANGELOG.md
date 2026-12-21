@@ -74,6 +74,10 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   (leases and backlog), and the MCP tools `get_cluster`,
   `list_instances`, `get_instance` and `list_partitions`. Main marks
   late heartbeats stale or offline. See [cluster status](docs/cluster.md).
+- **Cluster page** (Main UI, cog menu): the summary, the instances (server
+  pages, role and health filters, a detail with the role details and a
+  note when the state can be old) and the partitions (lease holder and
+  stream backlog).
 - **Capture definitions from Main**: Main writes its captures to the
   shared catalog (`defs/v1/<tenant>/captures.json`); each analyzer
   applies a new revision as one step (create, change, delete) and shows

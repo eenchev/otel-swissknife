@@ -23,7 +23,7 @@ The roles communicate only through the shared storage ([shared storage](shared-s
 
 Each distributed process publishes its status to the shared storage, and Main shows the status of all processes ([cluster status](cluster.md)).
 
-Main owns the capture definitions. The analyzers apply them, and Main shows the items that the analyzers saved ([capture definitions](cluster.md#capture-definitions)).
+Main has the Cluster page, the cluster API and the MCP tools. Main owns the capture definitions. The analyzers apply them, and Main shows the items that the analyzers saved ([capture definitions](cluster.md#capture-definitions)).
 
 ## Shared storage
 

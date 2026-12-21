@@ -21,6 +21,7 @@ import { TracePage } from "./pages/trace";
 
 // The pages of the top bar and the tools load their code when first shown.
 const Agents = lazyPage(() => import("./pages/agents").then((m) => m.Agents));
+const Cluster = lazyPage(() => import("./pages/cluster").then((m) => m.Cluster));
 const CollectorConfigPage = lazyPage(() =>
   import("./pages/collectorConfig").then((m) => m.CollectorConfigPage),
 );
@@ -57,6 +58,8 @@ function Page(props: {
       return <CollectorConfigPage />;
     case "agents":
       return <Agents live={live} />;
+    case "cluster":
+      return <Cluster live={live} />;
     case "settings":
       return <Settings live={live} />;
     default:

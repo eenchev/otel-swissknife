@@ -39,6 +39,7 @@ export function configure(f: Features): View[] {
     { key: "collector", label: "Test a Collector" },
     { key: "pipeline", label: "Pipeline" },
     ...(f.opamp ? [{ key: "agents", label: "Agents" }] : []),
+    ...(f.cluster ? [{ key: "cluster", label: "Cluster" }] : []),
     { key: "settings", label: "Settings" },
   ];
 }
