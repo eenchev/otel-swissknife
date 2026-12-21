@@ -11,6 +11,7 @@ func allTools() []tool {
 	out = append(out, moreReadTools...)
 	out = append(out, clusterTools...)
 	out = append(out, writeTools...)
+	out = append(out, clusterWriteTools...)
 	return append(out, moreWriteTools...)
 }
 

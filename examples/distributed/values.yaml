@@ -35,7 +35,11 @@ main:
     - secretRef: { name: osk-shared }
     - secretRef: { name: osk-main }
   config:
-    shared_storage: { s3: { access_key: osk-main } }
+    shared_storage:
+      s3: { access_key: osk-main }
+      # Who can change the desired settings of the ingestors
+      # (docs/cluster.md#settings-from-main).
+      settings_editors: ["basic:admin"]
     # Main owns the captures; the analyzers apply them (docs/cluster.md).
     captures:
       - name: errors

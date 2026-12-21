@@ -14,3 +14,7 @@ export type Backlog = Schemas["archive.Backlog"];
 export type IngestorDetails = Schemas["cluster.IngestorDetails"];
 export type AnalyzerDetails = Schemas["cluster.AnalyzerDetails"];
 export type MainDetails = Schemas["cluster.MainDetails"];
+export type DesiredView = Schemas["api.desiredView"];
+export type Desired = Schemas["cluster.Desired"];
+export type Convergence = Schemas["cluster.Convergence"];
+export type SettingsChange = Schemas["cluster.Change"];

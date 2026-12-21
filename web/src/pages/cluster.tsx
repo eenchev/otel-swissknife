@@ -12,6 +12,7 @@ import type { ClusterSummary, Instance, InstancePage, PartitionList } from "../l
 import { ago, fmtBytes, fmtNum, fmtTime, orDash } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import { InstanceDetail } from "./clusterDetail";
+import { ClusterSettings } from "./clusterSettings";
 import { ClusterTiles } from "./clusterTiles";
 import { PAGE_SIZE, STATUS_POLL, healthState, instancesQuery } from "./clusterShared";
 
@@ -314,7 +315,7 @@ function Partitions({ live }: { live: boolean }): JSX.Element {
 }
 
 export function Cluster(props: { live: boolean }): JSX.Element {
-  const [tab, setTab] = useState<"instances" | "partitions">("instances");
+  const [tab, setTab] = useState<"instances" | "partitions" | "settings">("instances");
   const [sum, err] = usePoll(() => api<ClusterSummary>("/cluster"), [], STATUS_POLL, props.live);
   return (
     <div class="stack">
@@ -326,9 +327,12 @@ export function Cluster(props: { live: boolean }): JSX.Element {
         options={[
           ["instances", "Instances"],
           ["partitions", "Partitions"],
+          ["settings", "Settings"],
         ]}
       />
-      {tab === "instances" ? <Instances live={props.live} /> : <Partitions live={props.live} />}
+      {tab === "instances" && <Instances live={props.live} />}
+      {tab === "partitions" && <Partitions live={props.live} />}
+      {tab === "settings" && <ClusterSettings live={props.live} />}
     </div>
   );
 }

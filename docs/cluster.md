@@ -159,6 +159,29 @@ A load, a replay and a compare run on the ingestor that Main selects, with the d
 
 The answers have the `ingestor` field. Use `?instance=<ingestor_id>` to select the ingestor.
 
+## Settings from Main
+
+Main publishes the desired settings of the ingestors in the shared storage. Each ingestor applies them on top of its config file. Main never calls an ingestor.
+
+| Scope | Key | Fields |
+|---|---|---|
+| Cluster-wide defaults | `desired/v1/<tenant>/cluster.json` | `response_mode`, `processors`, `sampling`, `self_metrics` |
+| Overrides of one ingestor | `desired/v1/<tenant>/ingestor/<ingestor_id>.json` | `receivers` (`disabled`), `destinations` (`disabled`, `timeout`, `compression`, `retry`, `queue`, `batch`, `faults`) |
+
+The precedence is: the cluster-wide defaults, then the overrides of the ingestor, then the deployment config. The fields are a closed list: the addresses, the credentials, the TLS settings, the storage, the role and the topology come only from the deployment config. An override names only a receiver or a destination of the ingestor config, and the overrides of one ingestor never change another ingestor.
+
+1. A change gives the version that it changes (`PUT /api/v1/cluster/settings` and `PUT /api/v1/cluster/settings/{instance}`, body `{"version": n, "settings": {...}}`). Main writes version n+1 only when the stored version is n (else 409: read again). Thus two users do not lose a change.
+2. Main checks the settings before it writes them: the fields of the scope, the OTTL of the processors, the sampling, the self-metric groups, the receivers and destinations of the ingestor and the tuning values.
+3. Each `status_interval`, each ingestor reads the cluster-wide settings and its overrides. When a version is newer, it makes the full config (deployment config plus settings), validates it, and applies it all or nothing. If a step fails, the ingestor applies the previous settings again. An ingestor never applies an older version than the one that it applied.
+4. The ingestor tells the applied versions, and a rejected version with the error, in its status. It does not try a rejected version again until a new version comes, or until a reload of its config file.
+5. A restarted ingestor starts with its config file and applies the newest settings in its first status step. After a reload (SIGHUP) of the config file, the ingestor applies the settings again on top of the new file.
+
+`GET /api/v1/cluster/settings` (Cluster page, **Settings**) shows the state of each ingestor: `applied`, `pending` (a newer version is not applied yet), `rejected` (the newest version failed; the previous settings stay active) or `offline`. A rejected ingestor never shows as applied.
+
+Only some users can change the settings. Set them on Main: `shared_storage.settings_editors` can change the settings; `shared_storage.traffic_editors` can also switch receivers and destinations on or off and inject faults, which can stop production traffic. The names are `basic:<name>`, `oidc:<email>` or `anonymous` (no UI auth). Empty lists (the default) make the settings read-only. A change that has a switch or a fault in it needs a traffic editor.
+
+Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. Set `shared_storage.disable_settings: true` on an ingestor that must use only its config file.
+
 ## Traffic on Main
 
 Main receives no telemetry. Its signal pages (the rate strip, **Requests** and **Breakdown**) show the traffic of all ingestors:

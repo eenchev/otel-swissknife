@@ -419,6 +419,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cluster/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the cluster-wide desired settings of the ingestors and the state of each ingestor: applied, pending, rejected or offline (Main only) */
+        get: operations["getClusterSettings"];
+        /** Publish a new version of the cluster-wide settings: response mode, processors, sampling, self-metric groups (Main only) */
+        put: operations["putClusterSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster/settings/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the changes of the desired settings, newest first: who, when, version, fields and ingestors; no values (Main only) */
+        get: operations["getClusterSettingsChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster/settings/{instance}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the overrides of one ingestor (Main only) */
+        get: operations["getClusterSettingsInstance"];
+        /** Publish a new version of the overrides of one ingestor: receivers on or off, destination tuning, faults (Main only) */
+        put: operations["putClusterSettingsInstance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/collector-config": {
         parameters: {
             query?: never;
@@ -1647,6 +1700,19 @@ export interface components {
             /** Format: date-time */
             to?: string;
         };
+        "api.desiredBody": {
+            version: number;
+            settings: components["schemas"]["config.DesiredSettings"];
+        };
+        "api.desiredView": {
+            cluster: components["schemas"]["cluster.Desired"];
+            overrides: null | {
+                [key: string]: number;
+            };
+            ingestors: null | components["schemas"]["cluster.Convergence"][];
+            editor: boolean;
+            traffic_editor: boolean;
+        };
         "api.destinationsAnswer": {
             destinations: null | components["schemas"]["forwarder.Status"][];
             mode: string;
@@ -2345,6 +2411,40 @@ export interface components {
             done: string;
             error?: string;
         };
+        "cluster.Change": {
+            id: string;
+            scope: string;
+            instance?: string;
+            version: number;
+            actor: string;
+            /** Format: date-time */
+            time: string;
+            fields: null | string[];
+            affected: null | string[];
+        };
+        "cluster.Convergence": {
+            instance: string;
+            health: string;
+            state: string;
+            want_cluster_version: number;
+            want_instance_version: number;
+            applied?: components["schemas"]["cluster.DesiredState"] | null;
+            error?: string;
+        };
+        "cluster.Desired": {
+            version: number;
+            scope: string;
+            instance?: string;
+            actor?: string;
+            /** Format: date-time */
+            updated?: string;
+            settings: components["schemas"]["config.DesiredSettings"];
+        };
+        "cluster.DesiredState": {
+            cluster_version: number;
+            instance_version: number;
+            rejected?: components["schemas"]["cluster.Rejection"] | null;
+        };
         "cluster.Destination": {
             name: string;
             health: string;
@@ -2365,6 +2465,7 @@ export interface components {
             };
             destinations: null | components["schemas"]["cluster.Destination"][];
             writer: components["schemas"]["cluster.Writer"];
+            desired?: components["schemas"]["cluster.DesiredState"] | null;
         };
         "cluster.Instance": {
             version: number;
@@ -2422,6 +2523,13 @@ export interface components {
             running: boolean;
             address?: string;
             tls: boolean;
+        };
+        "cluster.Rejection": {
+            cluster_version: number;
+            instance_version: number;
+            error: string;
+            /** Format: date-time */
+            time: string;
         };
         "cluster.Writer": {
             events: number;
@@ -2544,6 +2652,26 @@ export interface components {
             /** @description a duration, for example 10s or 5m */
             max_delay: string;
         };
+        "config.DesiredSettings": {
+            response_mode?: null | string;
+            processors?: null | {
+                name: string;
+                type: string;
+                signal: string;
+                context?: string;
+                statements?: null | string[];
+                conditions?: null | string[];
+                disabled?: boolean;
+            }[];
+            sampling?: components["schemas"]["config.Sampling"] | null;
+            self_metrics?: components["schemas"]["config.SelfMetrics"] | null;
+            receivers?: null | {
+                [key: string]: components["schemas"]["config.ReceiverSwitch"];
+            };
+            destinations?: null | {
+                [key: string]: components["schemas"]["config.DestinationTuning"];
+            };
+        };
         "config.Destination": {
             name: string;
             type?: string;
@@ -2573,6 +2701,16 @@ export interface components {
                 tls?: components["schemas"]["config.TLS"] | null;
                 sasl?: components["schemas"]["config.KafkaSASL"] | null;
             };
+        };
+        "config.DestinationTuning": {
+            disabled?: null | boolean;
+            /** @description a duration, for example 10s or 5m */
+            timeout?: null | string;
+            compression?: null | string;
+            retry?: components["schemas"]["config.Retry"] | null;
+            queue?: components["schemas"]["config.Queue"] | null;
+            batch?: components["schemas"]["config.Batch"] | null;
+            faults?: components["schemas"]["config.Faults"] | null;
         };
         "config.Duplicates": {
             /** @description a duration, for example 10s or 5m */
@@ -2647,6 +2785,9 @@ export interface components {
             size: number;
             workers: number;
         };
+        "config.ReceiverSwitch": {
+            disabled: boolean;
+        };
         "config.Retry": {
             enabled: null | boolean;
             /** @description a duration, for example 10s or 5m */
@@ -2655,6 +2796,10 @@ export interface components {
             max: string;
             /** @description a duration, for example 10s or 5m */
             max_elapsed: string;
+        };
+        "config.Sampling": {
+            head?: components["schemas"]["config.HeadSampling"] | null;
+            tail?: components["schemas"]["config.TailSampling"] | null;
         };
         "config.SelfMetrics": {
             groups?: null | {
@@ -2673,6 +2818,14 @@ export interface components {
             cert_file: string;
             key_file: string;
             insecure_skip_verify: boolean;
+        };
+        "config.TailSampling": {
+            /** @description a duration, for example 10s or 5m */
+            decision_wait?: string;
+            num_traces?: number;
+            policies: null | (null | {
+                [key: string]: unknown;
+            })[];
         };
         "conntest.Cert": {
             subject: string;
@@ -4678,6 +4831,210 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["api.partitionList"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getClusterSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api.desiredView"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putClusterSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["api.desiredBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["cluster.Desired"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getClusterSettingsChanges: {
+        parameters: {
+            query?: {
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null | components["schemas"]["cluster.Change"][];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getClusterSettingsInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["cluster.Desired"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putClusterSettingsInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["api.desiredBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["cluster.Desired"];
                 };
             };
             /** @description A wrong request, no access, or not found */

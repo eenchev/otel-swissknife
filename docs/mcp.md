@@ -247,6 +247,7 @@ Read tools (always available):
 | `get_arrow_sizes` | The Arrow bytes and the OTLP bytes of the same data, for the OTel Arrow receiver and destinations (see [OTel Arrow](arrow.md)). |
 | `list_opamp_agents`, `get_opamp_agent` | The Collectors and SDKs that connect over OpAMP, and one agent with its health and effective config (see [OpAMP agents](opamp.md)). |
 | `get_cluster`, `list_instances`, `get_instance`, `list_partitions`, `list_command_audit` | Main only: the instance counts by role and health, the instance boots a page at a time, one instance with all its boots, each archive partition with its lease and backlog, and the audit records of the commands of Main (see [cluster status](cluster.md)). |
+| `get_cluster_settings`, `get_ingestor_settings`, `list_settings_changes`, `set_cluster_settings`, `set_ingestor_settings` | Main only: the desired settings of the ingestors, the state of each ingestor, the audit of the changes, and new versions of the settings (see [Settings from Main](cluster.md#settings-from-main)). |
 | `get_pii_findings` | The personal data and secrets that the scanner found (see [PII scanner](pii.md)). |
 | `get_limits` | The backend limits that the checks use (see [Backend limits](limits.md)). |
 | `get_processors`, `preview_processors` | The OTTL transforms and filters, and a test of draft steps on captured items. |
