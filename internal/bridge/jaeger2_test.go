@@ -3,6 +3,7 @@ package bridge
 import (
 	"encoding/binary"
 	"encoding/hex"
+	"slices"
 	"testing"
 
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
@@ -165,8 +166,8 @@ func TestJaegerProtoTwoHosts(t *testing.T) {
 		proc := msg(bytesField(1, []byte("api")), bytesField(2, msg(bytesField(1, []byte("host")), bytesField(3, []byte(host)))))
 		return bytesField(1, msg(bytesField(1, msg(bytesField(3, []byte("on "+host)))), bytesField(2, proc)))
 	}
-	first := batch("h1")
-	req, err := JaegerProto(msg(first, batch("h2"), first))
+	h1, h2 := batch("h1"), batch("h2")
+	req, err := JaegerProto(slices.Concat(h1(nil), h2(nil), h1(nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
