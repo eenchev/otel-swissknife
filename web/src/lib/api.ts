@@ -4,6 +4,8 @@ export class APIError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** data is the JSON answer of the error. */
+    readonly data?: unknown,
   ) {
     super(message);
   }
@@ -84,7 +86,7 @@ async function call(path: string, opts: APIOptions): Promise<unknown> {
     window.location.reload();
   }
   if (!res.ok) {
-    throw new APIError(errorText(data, res.statusText), res.status);
+    throw new APIError(errorText(data, res.statusText), res.status, data);
   }
   if ((opts.method ?? "GET") === "GET" && started === gen) {
     data = sameAnswer(path, text, data);

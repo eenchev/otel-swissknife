@@ -74,6 +74,9 @@ type Server struct {
 	// Desired keeps the desired settings of the ingestors: Main writes
 	// them; nil in the other roles.
 	Desired *cluster.DesiredStore
+	// Preflight keeps the candidates that the ingestors check before Main
+	// publishes cluster-wide settings; nil turns the preflight off.
+	Preflight *cluster.PreflightStore
 	// desired is the deployment config of an ingestor and the desired
 	// settings that it applied.
 	desired desiredState
@@ -283,9 +286,13 @@ func badRequest(err error) error { return httpError{http.StatusBadRequest, err.E
 func writeErr(w http.ResponseWriter, err error) {
 	code := http.StatusInternalServerError
 	var he httpError
+	var pe preflightError
 	switch {
 	case errors.As(err, &he):
 		code = he.code
+	case errors.As(err, &pe):
+		writeJSON(w, http.StatusUnprocessableEntity, preflightAnswer{Error: pe.msg, Preflight: pe.pf})
+		return
 	case errors.Is(err, capture.ErrNotFound), errors.Is(err, forwarder.ErrNotFound):
 		code = http.StatusNotFound
 	}

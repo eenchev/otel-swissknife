@@ -182,6 +182,18 @@ Only some users can change the settings. Set them on Main: `shared_storage.setti
 
 Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. Set `shared_storage.disable_settings: true` on an ingestor that must use only its config file.
 
+### Preflight
+
+Main cannot see the config file or the code version of each ingestor. Thus, before Main publishes cluster-wide settings, each running ingestor checks them (the preflight). The check has no side effects: it does not apply the settings, restart a component or touch the traffic.
+
+1. Main checks the candidate on its own schema (step 2 above). Then it writes an immutable candidate to `desired/v1/<tenant>/preflight/ingestor/<id>.json`: the id, the base version, a content hash (SHA-256 of the settings), the actor, the deadline and the members. The members are the running ingestors when Main makes the candidate (instance and boot). Main lists the offline ingestors separately; it does not check them.
+2. Each ingestor reads the open candidates each `shared_storage.command_poll` (default 1s). For a candidate that names it, it builds the full config (its deployment config, the candidate, its overrides), validates it and compiles the processors with its own code. It writes one answer to `preflight/ingestor/<id>/<instance>.<boot>.json`: the candidate id and hash, its instance and boot, its app version, a fingerprint of its local config, and the result: `ok`, `rejected` (the check failed) or `error` (it could not check, for example a storage error).
+3. Main reads the answers until all members answered or `shared_storage.preflight_timeout` (default 10s) ends. An answer counts only for the same candidate, the same hash and the boot that runs now: an answer of an older candidate or of an earlier boot does not count. A member without an answer is `timed_out`. A storage error on Main stops the publish; it is never a pass.
+4. Main publishes only when all members answered `ok`. Else `PUT /api/v1/cluster/settings` returns 422 with the state of each member, and nothing is published.
+5. A settings editor can publish anyway: send the same body with `"force": true` and `"preflight": "<id>"`. The UI asks for a confirmation first. The audit record has `forced`, the candidate id and the members that did not say ok.
+
+The preflight does not replace the check when an ingestor applies a version: the ingestor checks again, and a version that it cannot apply shows as `rejected`. Thus a forced publish, or a change of the local config after the preflight, still shows the true state. The candidates and the answers are removed after 1 hour.
+
 ## Traffic on Main
 
 Main receives no telemetry. Its signal pages (the rate strip, **Requests** and **Breakdown**) show the traffic of all ingestors:

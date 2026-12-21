@@ -15,7 +15,7 @@ import type { Processor, ProcessorList, StepStatus, StepType } from "../lib/proc
 import { EXAMPLES, clean, move, newStep, toConfig } from "../lib/processors";
 import { SIGNALS, SIGNAL_TITLES, type Signal } from "../lib/types";
 import { openSimulation } from "../lib/simDraft";
-import { PublishState, useMainPublish } from "./clusterPublish";
+import { useMainPublish } from "./clusterPublish";
 import { Select } from "../components/select";
 
 interface StepProps {
@@ -274,7 +274,7 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
         }}
       />
       <ErrorBanner text={msg} />
-      {pub.published !== null && <PublishState version={pub.published} />}
+      {pub.view}
       {draft.length === 0 && <NoSteps />}
       {draft.map((p, i) => (
         <StepCard

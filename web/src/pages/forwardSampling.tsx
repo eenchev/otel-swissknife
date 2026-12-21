@@ -15,7 +15,7 @@ import { fmtNum } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type { ForwardSampling as FS } from "../lib/samplingTypes";
 import { openSimulation } from "../lib/simDraft";
-import { PublishState, useMainPublish } from "./clusterPublish";
+import { useMainPublish } from "./clusterPublish";
 
 export const EXAMPLE = `policies:
   - name: errors
@@ -161,11 +161,11 @@ function useSampling() {
       setMsg({ error: true, text: message(e) });
     }
   };
-  return { cur, draft, setDraft, policies, setPolicies, msg, apply, published: pub.published };
+  return { cur, draft, setDraft, policies, setPolicies, msg, apply, view: pub.view };
 }
 
 export function ForwardSampling(): JSX.Element {
-  const { cur, draft, setDraft, policies, setPolicies, msg, apply, published } = useSampling();
+  const { cur, draft, setDraft, policies, setPolicies, msg, apply, view } = useSampling();
   const on = Boolean(cur?.head ?? cur?.tail);
   return (
     <div class="card">
@@ -222,7 +222,7 @@ export function ForwardSampling(): JSX.Element {
       </label>
       {cur && <StatsLine s={cur} />}
       {msg && <div class={`banner mt-3 ${msg.error ? "error" : ""}`}>{msg.text}</div>}
-      {published !== null && <PublishState version={published} />}
+      {view}
     </div>
   );
 }

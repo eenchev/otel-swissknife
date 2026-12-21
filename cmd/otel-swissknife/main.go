@@ -389,6 +389,7 @@ func (a *app) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live 
 		File: file, ReloadEndpoint: cfg.File.Reload, SelfMetrics: selftel.NewGroups(cfg.SelfMetrics),
 		Telemetry: live, History: a.hist, Writer: a.dist.writerStats(), Analyzer: a.dist.analyzerStats(),
 		Cluster: a.dist.view, Remote: a.dist.remote, Live: a.dist.liveView, Desired: a.dist.mainDesired(cfg),
+		Preflight: a.dist.mainPreflight(cfg),
 	}
 	if p := cfg.Telemetry.Metrics.Prometheus; !p.Disabled && p.Listen == "" {
 		a.api.MetricsPath = p.Path

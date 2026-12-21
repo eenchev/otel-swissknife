@@ -289,6 +289,12 @@
           },
           "settings": {
             "$ref": "#/components/schemas/config.DesiredSettings"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "preflight": {
+            "type": "string"
           }
         },
         "required": [
@@ -3605,6 +3611,21 @@
             }
           },
           "affected": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "preflight": {
+            "type": "string"
+          },
+          "forced": {
+            "type": "boolean"
+          },
+          "failing": {
             "type": [
               "null",
               "array"

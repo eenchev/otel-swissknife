@@ -1714,6 +1714,8 @@ export interface components {
         "api.desiredBody": {
             version: number;
             settings: components["schemas"]["config.DesiredSettings"];
+            force?: boolean;
+            preflight?: string;
         };
         "api.desiredView": {
             cluster: components["schemas"]["cluster.Desired"];
@@ -2433,6 +2435,9 @@ export interface components {
             time: string;
             fields: null | string[];
             affected: null | string[];
+            preflight?: string;
+            forced?: boolean;
+            failing?: null | string[];
         };
         "cluster.Convergence": {
             instance: string;

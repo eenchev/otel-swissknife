@@ -84,6 +84,9 @@ type SharedStorage struct {
 	// TrafficEditors can also switch receivers and destinations on or
 	// off and inject faults: changes that can stop production traffic.
 	TrafficEditors []string `yaml:"traffic_editors,omitempty" json:"traffic_editors,omitempty"`
+	// PreflightTimeout is how long Main waits for the running instances
+	// to check a candidate of the cluster-wide settings (default 10s).
+	PreflightTimeout Duration `yaml:"preflight_timeout,omitempty" json:"preflight_timeout,omitempty"`
 }
 
 // Cipher is the client-side encryption of the shared storage; nil when
@@ -348,6 +351,10 @@ func (s *SharedStorage) validate() error {
 	orDefault(&s.StatusInterval, Duration(10*time.Second))
 	orDefault(&s.CommandPoll, Duration(time.Second))
 	orDefault(&s.SettleTime, Duration(time.Minute))
+	orDefault(&s.PreflightTimeout, Duration(10*time.Second))
+	if s.PreflightTimeout < 0 || s.PreflightTimeout > Duration(5*time.Minute) {
+		return errors.New("shared_storage.preflight_timeout must be from 0 (default 10s) to 5m")
+	}
 	if s.SettleTime < 0 {
 		return errors.New("shared_storage.settle_time must not be negative")
 	}

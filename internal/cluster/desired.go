@@ -60,6 +60,20 @@ type Change struct {
 	Time     time.Time `json:"time"`
 	Fields   []string  `json:"fields"`
 	Affected []string  `json:"affected"`
+	// Preflight is the candidate that was checked before the publish;
+	// Forced is a publish anyway, with the instances that did not say ok.
+	Preflight string   `json:"preflight,omitempty"`
+	Forced    bool     `json:"forced,omitempty"`
+	Failing   []string `json:"failing,omitempty"`
+}
+
+// Note is who made a change and how it was checked, for the audit.
+type Note struct {
+	Actor     string
+	Affected  []string
+	Preflight string
+	Forced    bool
+	Failing   []string
 }
 
 // DesiredStore keeps the desired settings in the shared storage.
@@ -142,6 +156,14 @@ func scopeOf(instance string) string {
 func (d *DesiredStore) Write(ctx context.Context, instance string, base uint64, s config.DesiredSettings,
 	actor string, affected []string, now time.Time,
 ) (Desired, error) {
+	return d.WriteNoted(ctx, instance, base, s, Note{Actor: actor, Affected: affected}, now)
+}
+
+// WriteNoted is Write with the preflight of the change in its audit.
+func (d *DesiredStore) WriteNoted(ctx context.Context, instance string, base uint64, s config.DesiredSettings,
+	note Note, now time.Time,
+) (Desired, error) {
+	actor := note.Actor
 	if err := s.Check(scopeOf(instance)); err != nil {
 		return Desired{}, err
 	}
@@ -172,13 +194,14 @@ func (d *DesiredStore) Write(ctx context.Context, instance string, base uint64, 
 	}
 	ch := Change{
 		Scope: next.Scope, Instance: instance, Version: next.Version, Actor: actor, Time: next.Updated,
-		Fields: fieldsOf(cur.Settings, s), Affected: affected,
+		Fields: fieldsOf(cur.Settings, s), Affected: note.Affected,
+		Preflight: note.Preflight, Forced: note.Forced, Failing: note.Failing,
 	}
 	if err := d.audit(ctx, ch); err != nil {
 		slog.WarnContext(ctx, "desired settings: audit", "err", err)
 	}
 	slog.InfoContext(ctx, "desired settings published", "scope", next.Scope, "instance", instance,
-		"version", next.Version, "actor", actor, "fields", ch.Fields)
+		"version", next.Version, "actor", actor, "fields", ch.Fields, "forced", note.Forced)
 	return next, nil
 }
 

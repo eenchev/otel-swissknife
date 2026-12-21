@@ -11,6 +11,12 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Preflight of cluster settings**: before Main publishes cluster-wide
+  settings, each running ingestor checks them on its own config and code,
+  without applying them. Main publishes only when all of them say ok (or
+  an editor publishes anyway, which the audit records). A failed check
+  names the ingestors and why; new `shared_storage.preflight_timeout`
+  (default 10s) ([docs/cluster.md](docs/cluster.md#preflight)).
 - **Edit the pipeline on Main**: on Main, the Transforms and Sampling
   pages and the answer mode work as in standalone. A change publishes a
   new version of the cluster-wide settings, which all ingestors apply
