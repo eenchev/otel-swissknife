@@ -1771,6 +1771,8 @@ export interface components {
             };
             /** Format: date-time */
             history_from?: string;
+            instances?: null | string[];
+            missing?: null | string[];
             /** Format: date-time */
             raw_horizon?: null | string;
         };
@@ -8071,6 +8073,7 @@ export interface operations {
                 to?: string;
                 step?: string;
                 top?: string;
+                instance?: string;
             };
             header?: never;
             path: {
