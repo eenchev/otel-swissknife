@@ -78,6 +78,14 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   pages, role and health filters, a detail with the role details and a
   note when the state can be old) and the partitions (lease holder and
   stream backlog).
+- **Main Overview**: in the `main` role, Overview shows the distributed
+  setup: the processes by role and health, the partitions, the pending
+  events, the ingestors (events/s, failures, pending bytes, failing
+  destinations), the analyzers (events/s, lag, bad events, errors,
+  partitions) and the captures. The Cluster page summary uses the same
+  tiles. Main lists no live tails (it receives nothing); a signal with no
+  capture shows "New capture filter". Settings and
+  `GET /api/v1/self-metrics` list only the groups of the role.
 - **Cluster metrics**: new `cluster` self-metrics group (Main role): the
   processes by role and health, the heartbeat age, the archive backlog
   (partitions, leases, pending events and bytes, oldest pending event),

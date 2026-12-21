@@ -12,46 +12,25 @@ import type { ClusterSummary, Instance, InstancePage, PartitionList } from "../l
 import { ago, fmtBytes, fmtNum, fmtTime, orDash } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import { InstanceDetail } from "./clusterDetail";
+import { ClusterTiles } from "./clusterTiles";
 import { PAGE_SIZE, STATUS_POLL, healthState, instancesQuery } from "./clusterShared";
 
 export { healthState, instancesQuery, stateNote } from "./clusterShared";
 
 function Summary({ s }: { s: ClusterSummary }): JSX.Element {
-  const roles = ["main", "ingestor", "analyzer"];
   return (
     <div class="card stack">
-      <h2>
-        Cluster
-        <Help doc="cluster.md">
-          Each process publishes its status to the shared storage. Main reads it at most each 10
-          seconds and never calls the other processes.
-        </Help>
-      </h2>
-      <div class="kv">
-        {roles.map((r) => {
-          const c = s.instances?.[r] ?? {};
-          return [
-            <span key={r}>{r}</span>,
-            <span key={r + "="} class="inline">
-              {["up", "stale", "offline"].map((h) =>
-                c[h] ? (
-                  <Pill key={h} state={healthState(h)}>
-                    {`${String(c[h])} ${h}`}
-                  </Pill>
-                ) : null,
-              )}
-              {Object.keys(c).length === 0 && <span class="hint">none</span>}
-            </span>,
-          ];
-        })}
-        <span>Partitions</span>
-        <span>
-          {s.leased_partitions} of {s.partitions} leased · {fmtNum(s.pending_events, 0)} pending
-          events
-        </span>
-        <span>Read</span>
-        <span>{fmtTime(s.read)}</span>
+      <div class="head">
+        <h2>
+          Cluster
+          <Help doc="cluster.md">
+            Each process publishes its status to the shared storage. Main reads it at most each 10
+            seconds and never calls the other processes.
+          </Help>
+        </h2>
+        <span class="hint">read {fmtTime(s.read)}</span>
       </div>
+      <ClusterTiles s={s} />
       {(s.errors ?? []).map((e) => (
         <ErrorBanner key={e} text={e} />
       ))}

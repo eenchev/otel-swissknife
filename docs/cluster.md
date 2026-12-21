@@ -43,9 +43,16 @@ Main reads the registry and the archive at most once each 10 seconds (or each `s
 
 ## UI
 
-In the `main` role, the top bar has the **Cluster** tab, after **Overview**:
+In the `main` role, **Overview** shows the distributed setup:
 
-- The summary: the current boots of each role by health, the leased partitions and the pending events, and the read errors.
+- Tiles: the running processes of each role (and the stale and offline ones), the leased partitions and the pending events.
+- **Ingestors**: the health, the written events per second (from two heartbeats), the failed events, the pending bytes and the failing destinations of each ingestor.
+- **Analyzers**: the health, the handled events per second, the lag, the bad events, the errors and the leased partitions of each analyzer.
+- **Captures**: the capture filters that the analyzers fill. Main has no live tails: it receives nothing.
+
+The top bar has the **Cluster** tab, after **Overview**:
+
+- The summary tiles, the time of the last read, and the read errors.
 - **Instances**: a table of the boots, one page of 50 at a time from the server, with filters for the role and the health, and "Current boots only". Click a row to open its detail: the identity, the state, the heartbeat, the self-metrics groups, and the details of the role. A stale or offline boot has a note that its state can be old.
 - **Partitions**: each partition with its lease (leased or free), its analyzer (the processing identity, with the epoch and the expiry), its pending events, and the backlog of each ingestor stream (the source identity).
 

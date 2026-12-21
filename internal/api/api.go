@@ -316,7 +316,7 @@ func (s *Server) overview(*http.Request) (overviewAnswer, error) {
 	return overviewAnswer{
 		Role: s.role(), Version: s.Version, Revision: s.Revision, Started: s.started, Signals: sigs,
 		Destinations: s.P.Forward.List(), Receivers: s.Receivers.Status(), Mode: s.P.Forward.Mode(),
-		Captures:   s.P.Captures.List(""),
+		Captures:   s.captureList(""),
 		Inspection: inspection{Dropped: s.P.InspectionDropped(), QueueDepth: depth, QueueCapacity: capacity},
 	}, nil
 }

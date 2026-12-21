@@ -23,10 +23,29 @@ export function featuresOf(ov: Overview | null, op: OpAMPAgents | null): Feature
   return { arrow: arrowRx || arrowDest, opamp: op.enabled, cluster: ov.role === "main" };
 }
 
+let mainRole = false;
+
+/**
+ * onMain tells if the UI is the one of Main (the main role). Main receives
+ * nothing: the views of local traffic (requests, rates, detectors, the
+ * pipeline) are off there.
+ */
+export function onMain(): boolean {
+  return mainRole;
+}
+
+/** setMain sets the role of the UI; App sets it from the overview, tests directly. */
+export function setMain(on: boolean): void {
+  mainRole = on;
+  setPollFloor(on ? MAIN_POLL : 0);
+}
+
 /** useFeatures reads the features now and every 30 seconds. Until it knows, all are on. */
 export function useFeatures(): Features {
   const [ov] = usePoll(() => api<Overview>("/stats/overview"), [], 30000);
   const [op] = usePoll(() => api<OpAMPAgents>("/opamp/agents"), [], 30000);
-  setPollFloor(ov?.role === "main" ? MAIN_POLL : 0);
+  if (ov) {
+    setMain(ov.role === "main");
+  }
   return featuresOf(ov, op);
 }

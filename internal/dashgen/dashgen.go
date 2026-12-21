@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/eenchev/otel-swissknife/internal/config"
 )
 
 //go:embed source.json
@@ -36,30 +38,22 @@ type Dashboard struct {
 var Dashboards = []Dashboard{
 	{
 		Path: "standalone/otel-swissknife.json", UID: "otel-swissknife", Title: "OTEL SwissKnife",
-		Groups: []string{
-			core, runtime, "destinations", "destination_histograms", "transforms", "captures", "sampling",
-			"checks", "limits", "clock_skew", "pii", "duplicates", "pipeline_map", "arrow", "opamp",
-		},
+		Groups: config.GroupsOf(config.RoleStandalone),
 	},
 	{
 		Path: "distributed/main.json", Role: "main", UID: "otel-swissknife-main",
 		Title:  "OTEL SwissKnife distributed: main",
-		Groups: []string{core, runtime, "captures", "cluster", "opamp"},
+		Groups: config.GroupsOf(config.RoleMain),
 	},
 	{
 		Path: "distributed/ingestor.json", Role: "ingestor", UID: "otel-swissknife-ingestor",
-		Title: "OTEL SwissKnife distributed: ingestor",
-		Groups: []string{
-			core, runtime, "destinations", "destination_histograms", "transforms", "sampling", "arrow", "ingest",
-		},
+		Title:  "OTEL SwissKnife distributed: ingestor",
+		Groups: config.GroupsOf(config.RoleIngestor),
 	},
 	{
 		Path: "distributed/analyzer.json", Role: "analyzer", UID: "otel-swissknife-analyzer",
-		Title: "OTEL SwissKnife distributed: analyzer",
-		Groups: []string{
-			core, runtime, "captures", "checks", "limits", "clock_skew", "pii", "duplicates", "pipeline_map",
-			"analyzer",
-		},
+		Title:  "OTEL SwissKnife distributed: analyzer",
+		Groups: config.GroupsOf(config.RoleAnalyzer),
 	},
 }
 
@@ -80,12 +74,6 @@ func Generate() (map[string][]byte, error) {
 }
 
 type object = map[string]any
-
-// The groups that all dashboards have.
-const (
-	core    = "core"
-	runtime = "runtime"
-)
 
 func (d Dashboard) build(src []byte) ([]byte, error) {
 	dec := json.NewDecoder(bytes.NewReader(src))

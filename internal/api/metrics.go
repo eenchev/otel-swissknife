@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -74,7 +75,11 @@ func (s *Server) selfMetricRoutes(h route) {
 func (s *Server) selfMetrics(*http.Request) (selfMetricsBody, error) {
 	on := s.SelfMetrics.Get().Resolved()
 	out := selfMetricsBody{Groups: make([]metricGroup, 0, len(config.MetricGroups))}
+	has := config.GroupsOf(s.role())
 	for _, g := range config.MetricGroups {
+		if !slices.Contains(has, g.Name) {
+			continue
+		}
 		out.Groups = append(out.Groups, metricGroup{MetricGroup: g, Enabled: on[g.Name]})
 	}
 	return out, nil
