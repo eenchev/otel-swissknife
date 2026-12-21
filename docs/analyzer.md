@@ -47,7 +47,7 @@ The retention never removes a segment after the checkpoint, also when it is old:
 
 ## Delivery guarantee
 
-The delivery is at least once. The analyzer moves a checkpoint only after the results of all events before it are saved. After a crash, the next holder of the partition processes the events after the checkpoint again. A capture can then have an item two times. In one process, the dedup window drops the events that it saw before, by their event id.
+The delivery is at least once. The analyzer moves a checkpoint only after the results of all events before it are saved. After a crash or a lease takeover, the next holder of the partition processes the events after the checkpoint again, and both holders can save the items of such an event, each in its own partition. Each captured item has the `event_id` of its ingress event. When Main (or any reader) loads a capture, it keeps the items of each event from one partition only (the lowest partition key), thus such duplicates do not show. The capture counters (matched, stored) can still count such an event two times. In one process, the dedup window drops the events that it saw before, by their event id.
 
 The captures come from Main ([capture definitions](cluster.md#capture-definitions)). Save them to a durable store (S3, shared with Main) and set `persist: true` on the captures. Without a durable store, the results stay in memory, and a restart loses them, although the checkpoints moved.
 

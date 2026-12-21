@@ -29,6 +29,10 @@ type Record struct {
 	// ExemplarTraceIDs are the traces a metric data point's exemplars
 	// point to.
 	ExemplarTraceIDs []string `json:"exemplar_trace_ids,omitempty"`
+	// EventID is the ingress event that the item came in, in the
+	// distributed roles (docs/ingest.md): the same event processed two
+	// times (after a lease takeover) gives items with the same EventID.
+	EventID string `json:"event_id,omitempty"`
 	// SampleRatio is the probability an item like this was kept (1 when
 	// the capture does not sample probabilistically).
 	SampleRatio float64 `json:"sample_ratio"`
@@ -257,6 +261,9 @@ func newRecord(seq uint64, v *model.View, req *flow.Request) *Record {
 		maps:     &recordMaps{view: &vc},
 
 		SampleRatio: 1,
+	}
+	if req != nil && req.Source != nil {
+		r.EventID = req.Source.EventID
 	}
 	if v.Signal == model.Metrics {
 		r.ExemplarTraceIDs = v.ExemplarTraceIDs()
