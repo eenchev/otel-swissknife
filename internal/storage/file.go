@@ -68,17 +68,22 @@ func (f *fileBlobs) removeEmpty(dir string) {
 }
 
 // list walks the folder of the prefix: a prefix ends with "/" or is "".
+// Another process can remove a file or a folder during the walk: the list
+// is then without it.
 func (f *fileBlobs) list(prefix string) ([]blob, error) {
 	var out []blob
 	root := f.path(prefix)
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if errors.Is(err, os.ErrNotExist) && p == root {
+		if errors.Is(err, os.ErrNotExist) {
 			return filepath.SkipDir
 		}
 		if err != nil || d.IsDir() || strings.HasSuffix(p, ".tmp") {
 			return err
 		}
 		info, err := d.Info()
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}

@@ -83,6 +83,8 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   new version of the cluster-wide settings, which all ingestors apply
   (same editors, checks and audit as **Cluster** > **Settings**). Before,
   the answer mode changed only Main, which forwards nothing.
+- **Captures on Main with file storage**: a refresh of Main no longer fails
+  when an analyzer removes an old segment at the same moment.
 - **Clear of a capture is final**: the items no longer come back after a
   restart, or on Main at the next refresh. A capture that changed its
   signal does not load the items of the old signal, and a capture that
