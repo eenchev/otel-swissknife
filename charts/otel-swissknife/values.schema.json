@@ -45,6 +45,21 @@
       "enum": ["standalone", "main", "ingestor", "analyzer"],
       "description": "The runtime role of the release (docs/roles.md)."
     },
+    "ingestor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "replicas": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The pod count of the ingestor role; the other roles always run one."
+        },
+        "headlessService": {
+          "type": "boolean",
+          "description": "Adds a headless Service for the dns resolver of the Collector loadbalancing exporter."
+        }
+      }
+    },
     "ports": {
       "type": "object",
       "additionalProperties": false,

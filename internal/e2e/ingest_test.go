@@ -122,21 +122,30 @@ func startIngestor(t *testing.T, sh *shared) *ingestor {
 // startIngestorWith changes the config with mut.
 func startIngestorWith(t *testing.T, sh *shared, mut func(*config.Ingest)) *ingestor {
 	t.Helper()
+	return startIngestorAs(t, sh, "ing-a", mut)
+}
+
+// startIngestorAs starts an ingestor with the instance id id, which
+// forwards to dests.
+func startIngestorAs(t *testing.T, sh *shared, id string, mut func(*config.Ingest), dests ...config.Destination) *ingestor {
+	t.Helper()
 	cfg := ingestConfig(t)
 	if mut != nil {
 		mut(&cfg)
 	}
-	w, err := sh.ar.NewWriter(archive.Instance{ID: "ing-a", Boot: "boot-1"}, archive.WriterConfig{
+	w, err := sh.ar.NewWriter(archive.Instance{ID: id, Boot: "boot-1"}, archive.WriterConfig{
 		MaxSegmentAge: cfg.Segment.MaxAge.D(), MaxEventBytes: int(cfg.MaxEventSize), RetryMax: 100 * time.Millisecond,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fwd, err := forwarder.NewManager("async", nil)
+	fwd, err := forwarder.NewManager("primary", dests)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := pipeline.New(stats.NewRegistry(), capture.NewManager(100, ""), fwd, 100, 1)
+	reg := stats.NewRegistry()
+	fwd.SetStats(reg)
+	p := pipeline.New(reg, capture.NewManager(100, ""), fwd, 100, 1)
 	r := receiver.New(p)
 	r.SetBoundary(ingest.NewBoundary(w, cfg.RawOn(), cfg.Timeout.D()))
 	in := &ingestor{p: p, recv: r, addr: map[string]string{}}

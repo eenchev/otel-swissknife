@@ -60,6 +60,13 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 - Chart: the `role` value installs one role for each release. The
   `ingestor` and `analyzer` roles get the metrics port (9464) for the
   probes and the ServiceMonitor, and no UI port.
+- **Many ingestors behind a load balancer**: chart values
+  `ingestor.replicas` and `ingestor.headlessService` (a headless Service
+  for the `dns` resolver of the Collector `loadbalancing` exporter). Each
+  ingestor pod gets its own instance id. An ingestor also keeps its
+  `loadbalance` destinations. See
+  [load balancing](docs/roles.md#load-balancing) and the Collector config
+  in `examples/distributed/collector-loadbalancing.yaml`.
 - The overview API (`GET /api/v1/stats/overview`) has the `role`.
 
 ### Upgrade

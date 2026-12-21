@@ -78,6 +78,26 @@ In the `standalone` and `main` roles, `listen` is optional. When it is set, the 
 
 `otel_swissknife_role{role="..."}` is 1 for the role of the process.
 
+## Load balancing
+
+### Many ingestors behind a load balancer
+
+The ingestors share nothing but the shared storage. Each ingestor writes only its own archive streams (`<ingestor>.<boot>`), thus you can add and remove ingestors at any time. Put any OTLP load balancer in front of them, for example the [`loadbalancing` exporter](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/loadbalancingexporter) of the Collector:
+
+- Use the `dns` resolver with the headless Service of the chart (`ingestor.headlessService: true`), or the `k8s` resolver.
+- Use `routing_key: traceID` to send all spans of a trace to one ingestor. The ingestor does not need this: it keeps no state for each trace. Use it when the backend behind the ingestors needs complete traces, for example for tail sampling.
+- Enable `retry_on_failure` and `sending_queue`. An ingestor answers with a retryable error (gRPC `UNAVAILABLE`, HTTP 503) when the shared storage fails or is too slow. The retries then go again through the load balancer, which also skips an ingestor that stopped.
+
+[collector-loadbalancing.yaml](../examples/distributed/collector-loadbalancing.yaml) is a Collector config, and [ingestor-values.yaml](../examples/distributed/ingestor-values.yaml) has the chart values for three ingestors.
+
+Each ingestor needs its own instance id. Do not give one `storage.instance_id` or one data volume to more than one ingestor. Without these, each pod makes a new instance id at start.
+
+The trace affinity stops at the ingestor. In the archive, the events of one trace can be in different partitions and different streams ([ordering](ingest.md#ordering)).
+
+### Load-balanced destinations of an ingestor
+
+An ingestor forwards like the standalone app, also with a [`loadbalance` destination](forwarding.md#load-balancing) (static `endpoints` or `dns`, routing by `trace_id`, `service` or `round_robin`). The archive keeps each request as the ingestor received it, before the split. The client gets an answer only after the archive commit.
+
 ## Examples
 
 [examples/distributed](../examples/distributed/ingestor.yaml) has a configuration for each distributed role: [main.yaml](../examples/distributed/main.yaml), [ingestor.yaml](../examples/distributed/ingestor.yaml) and [analyzer.yaml](../examples/distributed/analyzer.yaml). One Helm release runs one role.
