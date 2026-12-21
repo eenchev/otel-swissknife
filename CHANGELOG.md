@@ -91,6 +91,10 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 - The live views of Main refresh at most each 5 seconds, and the Cluster
   page each 10 seconds. Main reads the captures of the analyzers each 10
   seconds. A standalone process keeps the refresh of each view.
+- Tests of the distributed setup: many ingestors and analyzers, an
+  analyzer that loses the storage, slow and failing storage, a load test
+  and a render test of the Cluster page with 500 boots. See
+  [tests of the distributed setup](docs/roles.md#tests-of-the-distributed-setup).
 - Cluster page on phones: the partitions table hides the lease column and
   fits the screen; the self-metric groups of an instance break between
   words.

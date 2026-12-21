@@ -118,6 +118,21 @@ The trace affinity stops at the ingestor. In the archive, the events of one trac
 
 An ingestor forwards like the standalone app, also with a [`loadbalance` destination](forwarding.md#load-balancing) (static `endpoints` or `dns`, routing by `trace_id`, `service` or `round_robin`). The archive keeps each request as the ingestor received it, before the split. The client gets an answer only after the archive commit.
 
+## Tests of the distributed setup
+
+`internal/e2e/cluster_multi_test.go` runs real ingestors and analyzers on one shared storage, in CI (also with `-race`):
+
+| Test | What it shows |
+|---|---|
+| `TestManyIngestorsManyAnalyzers` | 3 ingestors and 2 analyzers share 4 partitions. Each event is checkpointed once, and Main shows each span once. |
+| `TestAnalyzerSplitTakeOver` | An analyzer loses the storage (it cannot renew or release its leases). The other analyzer takes the partitions when the leases expire. No event is lost. |
+| `TestSlowSharedStorage` | Each storage call waits 30 ms. The ingestors accept, the analyzers keep up, nothing is lost. |
+| `TestFlakyStorageNeverLosesAccepted` | One manifest write in five fails (the writer retries), then all fail for a short time (the clients get errors). Each accepted request is in Main. |
+| `TestDistributedLoad` | 600 requests from 12 clients through 2 ingestors and 2 analyzers. It logs the rates (`go test -run DistributedLoad -v`). |
+| `TestCaptureCatalogSync` | Main publishes a capture, the analyzer applies it and saves the items, Main shows them, and a delete reaches the analyzer. |
+
+`web/src/pages/clusterPerf.test.tsx` renders the Cluster page with 500 boots and 1024 partitions, and fails when the render becomes slow.
+
 ## Examples
 
 [examples/distributed](../examples/distributed/ingestor.yaml) has a configuration for each distributed role: [main.yaml](../examples/distributed/main.yaml), [ingestor.yaml](../examples/distributed/ingestor.yaml) and [analyzer.yaml](../examples/distributed/analyzer.yaml). One Helm release runs one role.
