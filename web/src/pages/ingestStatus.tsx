@@ -74,19 +74,27 @@ function Worker({ s }: { s: IngestStatus }): JSX.Element {
   );
 }
 
-// weakText names the internal topics that lose events if one broker fails.
+// weakText names the internal topics that do not exist or lose events if
+// one broker fails.
 export function weakText(s: IngestStatus): string {
   const weak = (s.topics ?? []).filter((t) => t.weak);
-  if (weak.length === 0) {
-    return "";
-  }
-  const names = weak
+  const missing = weak.filter((t) => t.replication_factor === 0).map((t) => t.topic);
+  const low = weak
+    .filter((t) => t.replication_factor > 0)
     .map(
       (t) =>
         `${t.topic} (RF ${String(t.replication_factor)}, min ISR ${String(t.min_insync_replicas)})`,
-    )
-    .join(", ");
-  return `Weak internal topics: ${names}. Use RF 3 or more and min.insync.replicas 2 or more.`;
+    );
+  const parts = [];
+  if (missing.length > 0) {
+    parts.push(`Missing internal topics: ${missing.join(", ")}. Create them before you send data.`);
+  }
+  if (low.length > 0) {
+    parts.push(
+      `Weak internal topics: ${low.join(", ")}. Use RF 3 or more and min.insync.replicas 2 or more.`,
+    );
+  }
+  return parts.join(" ");
 }
 
 // IngestStatusCard shows nothing in standalone mode.

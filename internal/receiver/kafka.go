@@ -41,8 +41,11 @@ type kafkaConsumer struct {
 	// signal order.
 	patterns []topicPattern
 	done     chan struct{}
-	// quit stops the publish retries of the manual mode.
+	// quit stops the poll and the publish retries of the manual mode;
+	// cancel cancels ctx, the context of the poll.
 	quit   chan struct{}
+	ctx    context.Context
+	cancel context.CancelFunc
 	manual bool
 	// cluster is the id of the source cluster, for the event ids (manual
 	// mode).
@@ -90,6 +93,7 @@ func (r *Receivers) startKafka(cfg config.KafkaReceiver) (*kafkaConsumer, error)
 		cfg: cfg, topics: map[string]model.Signal{}, done: make(chan struct{}), quit: make(chan struct{}),
 		since: time.Now(), manual: r.boundary.Active(),
 	}
+	c.ctx, c.cancel = context.WithCancel(context.Background())
 	names, err := c.routeTopics()
 	if err != nil {
 		return nil, err
@@ -183,12 +187,15 @@ func (c *kafkaConsumer) signal(topic string) model.Signal {
 
 func (r *Receivers) consume(c *kafkaConsumer) {
 	defer close(c.done)
+	// In manual mode a poll blocks rebalances until AllowRebalance; the
+	// close leaves the group, which needs a rebalance.
+	defer c.client.AllowRebalance()
 	if c.manual && !c.findCluster() {
 		return
 	}
 	for {
-		fetches := c.client.PollFetches(context.Background())
-		if fetches.IsClientClosed() {
+		fetches := c.client.PollFetches(c.ctx)
+		if fetches.IsClientClosed() || c.ctx.Err() != nil {
 			return
 		}
 		fetches.EachError(func(topic string, _ int32, err error) {
@@ -244,36 +251,49 @@ var sourceRetry = 200 * time.Millisecond
 // boundary. False when the consumer stops first.
 func (r *Receivers) consumeManual(c *kafkaConsumer, recs []*kgo.Record) bool {
 	defer c.client.AllowRebalance()
-	for _, rec := range recs {
-		wait := sourceRetry
-		for {
-			err := r.handleKafka(c, rec)
-			if err == nil || errors.Is(err, ingest.ErrTooLarge) {
-				break
-			}
-			c.setErr(err.Error())
-			select {
-			case <-c.quit:
-				return false
-			case <-time.After(wait):
-			}
-			wait = min(2*wait, 10*time.Second)
+	for i, rec := range recs {
+		if !r.publishRecord(c, rec) {
+			// Commit the records that crossed the boundary: fewer
+			// duplicates after the restart.
+			c.commit(recs[:i])
+			return false
 		}
 	}
-	if len(recs) == 0 {
-		return true
-	}
 	c.setErr("")
+	c.commit(recs)
+	return true
+}
+
+// publishRecord sends one record through the boundary, with retries;
+// false when the consumer stops first.
+func (r *Receivers) publishRecord(c *kafkaConsumer, rec *kgo.Record) bool {
+	for wait := sourceRetry; ; wait = min(2*wait, 10*time.Second) {
+		err := r.handleKafka(c, rec)
+		if err == nil || errors.Is(err, ingest.ErrTooLarge) {
+			return true
+		}
+		c.setErr(err.Error())
+		select {
+		case <-c.quit:
+			return false
+		case <-time.After(wait):
+		}
+	}
+}
+
+// commit commits the offsets of recs. A failed commit gives the records
+// again after a restart or a rebalance: at least once.
+func (c *kafkaConsumer) commit(recs []*kgo.Record) {
+	if len(recs) == 0 {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := c.client.CommitRecords(ctx, recs...); err != nil {
-		// The records come again after a restart or a rebalance: at least
-		// once.
 		c.setErr("commit: " + err.Error())
-		return true
+		return
 	}
 	ingest.Stats.SourceCommits.Add(1)
-	return true
 }
 
 // maxKafkaMessage is the largest Kafka message that the receiver decodes:
@@ -360,10 +380,13 @@ func (r *Receivers) KafkaConfig() *config.KafkaReceiver {
 	return r.kafkaCfg
 }
 
+// stop ends the poll first: the consumer can still commit what crossed
+// the boundary. Then it closes the client.
 func (c *kafkaConsumer) stop() {
 	close(c.quit)
-	c.client.Close()
+	c.cancel()
 	<-c.done
+	c.client.Close()
 }
 
 // kafkaStatus is the Kafka consumer's entry; Kafka is nil when none is

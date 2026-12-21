@@ -23,8 +23,8 @@ type TopicDurability struct {
 }
 
 // describeTopics reads the replication factor and min.insync.replicas of
-// the topics. A topic that the brokers do not tell is left out.
-func describeTopics(ctx context.Context, c *kgo.Client, topics []string) []TopicDurability {
+// the topics. A topic that does not exist has replication factor 0.
+func describeTopics(ctx context.Context, c *kgo.Client, topics []string) ([]TopicDurability, error) {
 	meta := kmsg.NewPtrMetadataRequest()
 	for _, t := range topics {
 		mt := kmsg.NewMetadataRequestTopic()
@@ -33,7 +33,7 @@ func describeTopics(ctx context.Context, c *kgo.Client, topics []string) []Topic
 	}
 	mresp, err := meta.RequestWith(ctx, c)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	rf := map[string]int{}
 	for _, t := range mresp.Topics {
@@ -57,32 +57,50 @@ func describeTopics(ctx context.Context, c *kgo.Client, topics []string) []Topic
 			}
 		}
 	}
-	var out []TopicDurability
+	out := make([]TopicDurability, 0, len(topics))
 	for _, t := range topics {
-		n, ok := rf[t]
-		if !ok {
-			continue
-		}
-		d := TopicDurability{Topic: t, ReplicationFactor: n, MinInsyncReplicas: isr[t]}
-		d.Weak = n < 3 || d.MinInsyncReplicas < 2
+		d := TopicDurability{Topic: t, ReplicationFactor: rf[t], MinInsyncReplicas: isr[t]}
+		d.Weak = d.ReplicationFactor < 3 || d.MinInsyncReplicas < 2
 		out = append(out, d)
 	}
-	return out
+	return out, nil
 }
 
-// warnWeakTopics logs each internal topic that cannot keep an
-// acknowledged event when one broker fails.
+// topicRetry is the first wait before the topic check runs again when
+// the brokers do not answer; it doubles up to a minute.
+var topicRetry = time.Second
+
+// warnWeakTopics logs each internal topic that does not exist or cannot
+// keep an acknowledged event when one broker fails. When the brokers do
+// not answer, it tries again until they do or the publisher closes.
 func (p *KafkaPublisher) warnWeakTopics() {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 	topics := make([]string, 0, len(model.AllSignals))
 	for _, s := range model.AllSignals {
 		topics = append(topics, p.cfg.Topic(s))
 	}
-	ds := describeTopics(ctx, p.c, topics)
-	Stats.topics.Store(&ds)
+	for wait := topicRetry; ; wait = min(2*wait, time.Minute) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ds, err := describeTopics(ctx, p.c, topics)
+		cancel()
+		if err == nil {
+			Stats.topics.Store(&ds)
+			logWeak(ds)
+			return
+		}
+		select {
+		case <-p.quit:
+			return
+		case <-time.After(wait):
+		}
+	}
+}
+
+func logWeak(ds []TopicDurability) {
 	for _, d := range ds {
-		if d.Weak {
+		switch {
+		case d.ReplicationFactor == 0:
+			slog.Warn("ingest: an internal topic does not exist; create it before you send data", "topic", d.Topic)
+		case d.Weak:
 			slog.Warn("ingest: an internal topic is not durable against one broker failure; use replication 3 and "+
 				"min.insync.replicas 2", "topic", d.Topic, "replication_factor", d.ReplicationFactor,
 				"min_insync_replicas", d.MinInsyncReplicas)

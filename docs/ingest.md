@@ -88,7 +88,7 @@ Make the internal topics with these settings:
 | `max.message.bytes` | More than `max_event_size` (default 8 MiB) |
 | `retention.ms` | The time that a worker can be down, and more |
 
-At start, the ingestor reads the replication of the internal topics. It logs a warning for each topic with replication under 3 or `min.insync.replicas` under 2. The ingest status (`GET /api/v1/ingest`) shows the values, and `otel_swissknife_ingest_weak_topics` counts the weak topics.
+At start, the ingestor reads the replication of the internal topics. It logs a warning for each topic that does not exist (replication 0), and for each topic with replication under 3 or `min.insync.replicas` under 2. When the brokers do not answer, it tries again, with a wait that increases to 1 minute. The ingest status (`GET /api/v1/ingest`) shows the values, and `otel_swissknife_ingest_weak_topics` counts the weak topics.
 
 `acks: leader` waits for the partition leader only, without idempotence. An acknowledged event is lost if the leader fails before the replicas copy it. Do not use it for an audit.
 
@@ -117,6 +117,8 @@ The guarantee is **at least once**. It is not exactly once. These cases make dup
 - The primary destination fails after the ack. The client sends the request again.
 - A Kafka source publishes a record and stops before the commit. The record comes again after the restart.
 - A worker stops after the archive write and before the commit.
+
+At a normal stop, the ingestor waits at most 5 s for the events in flight. A Kafka source commits the records that crossed the boundary, and a worker handles and commits a fetch that it archived. This decreases the duplicates after a restart.
 
 Each event has a stable id. The worker drops an event when it saw the same id in its last `dedup` events. A source Kafka record gets the same id each time: a hash of the source cluster id, topic, partition and offset. An OTLP request gets a new id for each request, thus the retry of a client is a new event.
 
@@ -217,7 +219,7 @@ v1/<topic>/<yyyy>/<mm>/<dd>/<partition>/<first offset>-<last offset>.events
 
 The date is the time stamp of the first record. An object starts with `OSKINGRESS1` and a new line. Then, for each record, there is the length (a protobuf varint) and the event. The key has only the topic, partition and offsets. Thus a worker that archives the same records again writes the same object. In S3 the objects are under `<prefix>ingress/`.
 
-The worker removes objects older than `archive.max_age` once an hour. With `max_age: 0` it keeps them. An S3 lifecycle rule of the bucket can do the same.
+The worker removes objects older than `archive.max_age` once an hour, in the background. With `max_age: 0` it keeps them. An S3 lifecycle rule of the bucket can do the same.
 
 The archive keeps the original input representation (`raw`), not only the OTLP data. The capture store stays separate: it keeps only the items that the captures select.
 

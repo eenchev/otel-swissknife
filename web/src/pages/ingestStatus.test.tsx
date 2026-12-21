@@ -73,4 +73,11 @@ describe("weakText", () => {
   it("is empty when every topic is strong", () => {
     expect(weakText({ ...base, topics: [] })).toBe("");
   });
+
+  it("names the missing topics", () => {
+    const topics = [{ topic: "t.logs", replication_factor: 0, min_insync_replicas: 0, weak: true }];
+    expect(weakText({ ...base, topics })).toBe(
+      "Missing internal topics: t.logs. Create them before you send data.",
+    );
+  });
 });

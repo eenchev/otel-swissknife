@@ -37,6 +37,9 @@ type Worker struct {
 	seen     *window
 	quit     chan struct{}
 	done     chan struct{}
+	// ctx is the context of the poll; cancel ends it at Close.
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
 // retryWait is the wait between two attempts of an archive write.
@@ -74,15 +77,19 @@ func NewWorker(cfg config.Ingest, h Handler, archive Archive, payloads Payloads)
 		c: c, h: h, archive: archive, payloads: payloads, seen: newWindow(cfg.Dedup), quit: make(chan struct{}),
 		done: make(chan struct{}),
 	}
+	w.ctx, w.cancel = context.WithCancel(context.Background())
 	go w.run()
 	return w, nil
 }
 
 func (w *Worker) run() {
 	defer close(w.done)
+	// A poll blocks rebalances until AllowRebalance; Close leaves the
+	// group, which needs a rebalance.
+	defer w.c.AllowRebalance()
 	for {
-		fetches := w.c.PollRecords(context.Background(), 1000)
-		if fetches.IsClientClosed() {
+		fetches := w.c.PollRecords(w.ctx, 1000)
+		if fetches.IsClientClosed() || w.ctx.Err() != nil {
 			return
 		}
 		fetches.EachError(func(topic string, p int32, err error) {
@@ -165,11 +172,13 @@ func (w *Worker) store(recs []*kgo.Record) bool {
 	return true
 }
 
-// Close stops the worker; it does not commit what it did not archive.
+// Close stops the worker. A fetch that is archived already is handled
+// and committed first; the worker never commits what it did not archive.
 func (w *Worker) Close() {
 	close(w.quit)
-	w.c.Close()
+	w.cancel()
 	<-w.done
+	w.c.Close()
 }
 
 // window remembers the last n event ids.
