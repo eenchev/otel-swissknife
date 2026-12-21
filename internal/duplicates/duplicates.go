@@ -65,11 +65,12 @@ type Detector struct {
 	sources   findings.Table[string, Source]
 	forgotten uint64
 	totals    map[model.Signal]uint64 // Reset keeps them
+	rows      int                     // the most sources kept
 }
 
 // New returns a detector with the default settings.
 func New() *Detector {
-	d := &Detector{totals: map[model.Signal]uint64{}}
+	d := &Detector{totals: map[model.Signal]uint64{}, rows: maxSources}
 	d.clear()
 	def := config.DefaultDuplicates()
 	d.settings.Store(&def)
@@ -78,7 +79,7 @@ func New() *Detector {
 
 func (d *Detector) clear() {
 	d.keys, d.queue, d.head = map[uint64]int64{}, nil, 0
-	d.sources, d.forgotten = findings.New[string, Source](maxSources), 0
+	d.sources, d.forgotten = findings.New[string, Source](d.rows), 0
 }
 
 // SetSettings sets the window; zero values get the defaults.

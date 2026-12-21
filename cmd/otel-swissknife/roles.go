@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/analyzer"
@@ -15,8 +14,10 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/findstore"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -60,6 +61,8 @@ type distributed struct {
 	// analyzer runs until stop; done closes when it gave up its leases.
 	// In an ingestor, stop and done are the ones of the command runner.
 	analyzer *analyzer.Analyzer
+	// findings keeps the findings of the partitions of an analyzer.
+	findings *findstore.Store
 	stop     context.CancelFunc
 	done     chan struct{}
 }
@@ -121,7 +124,10 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity, st objstore.Sto
 		if err != nil {
 			return err
 		}
-		a.startAnalyzer(cfg.Analyzer, cfg.SharedStorage.SettleTime.D(), id, liveAnalyzers(reg, id.Ingestor))
+		peers := liveAnalyzers(reg, id.Ingestor)
+		if err := a.startAnalyzer(cfg.Analyzer, cfg.SharedStorage.SettleTime.D(), id, peers); err != nil {
+			return err
+		}
 		a.startSettings(cfg.SharedStorage, id, a.dist.anDesired, a.dist.anPreflight)
 	case config.RoleMain:
 		a.dist.remote = &cluster.Remote{C: cmds, Poll: commandWait, Settle: cfg.SharedStorage.SettleTime.D()}
@@ -209,11 +215,17 @@ func (a *app) startCommands(c *cluster.Commands, ingestor string, poll time.Dura
 }
 
 // results is the analyzer's handler: the pipeline inspects and captures
-// each event, and the capture store keeps the results.
-type results struct{ a *app }
+// each event, the detector set of its partition finds the problems, and
+// the capture store and the findings store keep the results.
+type results struct {
+	a    *app
+	sets *findstore.Store
+}
 
-func (r results) Handle(ev *ingest.Event, done *sync.WaitGroup) error {
-	return r.a.pipe.HandleEvent(ev, done)
+func (r results) Handle(ev *ingest.Event, w analyzer.Work) error {
+	return r.a.pipe.HandleEvent(ev, pipeline.EventOptions{
+		Detectors: r.sets.Detectors(w.Partition), NoDetect: !w.Detect, Done: w.Done,
+	})
 }
 
 func (r results) Sync() error { return r.a.caps.Save() }
@@ -221,14 +233,21 @@ func (r results) Sync() error { return r.a.caps.Save() }
 // startAnalyzer starts the processing of the archive (docs/analyzer.md).
 func (a *app) startAnalyzer(
 	c config.Analyzer, settle time.Duration, id storage.Identity, peers func(context.Context) (int, error),
-) {
+) error {
 	d := &a.dist
-	d.analyzer = analyzer.New(d.archive, archive.Instance{ID: id.Ingestor, Boot: id.Boot}, results{a}, analyzer.Config{
+	sets, err := findstore.New(d.store, id.Tenant, a.pipe, d.archive.Partitions())
+	if err != nil {
+		return err
+	}
+	d.findings = sets
+	self := archive.Instance{ID: id.Ingestor, Boot: id.Boot}
+	d.analyzer = analyzer.New(d.archive, self, results{a, sets}, analyzer.Config{
 		LeaseTTL: c.LeaseTTL.D(), Poll: c.PollInterval.D(), Batch: c.BatchSegments, Parallel: c.ReadParallelism,
 		MaxPartitions: c.MaxPartitions, Peers: peers, Settle: settle, Dedup: c.DedupWindow,
 		CommitEvery:  c.CheckpointInterval.D(),
 		CompactEvery: compactEvery(c.Compaction), MaxAge: c.Retention.MaxAge.D(),
 		Compact: archive.CompactLimits{MaxBytes: int64(c.Compaction.MaxSize), MaxSegments: c.Compaction.MaxSegments},
+		Results: sets,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	d.stop, d.done = cancel, make(chan struct{})
@@ -238,6 +257,7 @@ func (a *app) startAnalyzer(
 	}()
 	slog.Info("analyzer started", "partitions", d.archive.Partitions(), "max_partitions", c.MaxPartitions,
 		"lease_ttl", c.LeaseTTL.D(), "settle_time", settle)
+	return nil
 }
 
 // liveAnalyzers counts the analyzers whose status is current, and this

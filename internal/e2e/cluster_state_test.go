@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -36,7 +35,7 @@ func allOff() config.SelfMetrics {
 // failFirst refuses the first event: the analyzer counts it as bad.
 type failFirst struct{ n atomic.Int32 }
 
-func (h *failFirst) Handle(_ *ingest.Event, _ *sync.WaitGroup) error {
+func (h *failFirst) Handle(_ *ingest.Event, _ analyzer.Work) error {
 	if h.n.Add(1) == 1 {
 		return errors.New("bad event")
 	}

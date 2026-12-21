@@ -26,13 +26,40 @@ import (
 
 // Handler processes the events and keeps the results.
 type Handler interface {
-	// Handle processes one event. done gets Done() when the results of
+	// Handle processes one event. w.Done gets Done() when the results of
 	// the event are complete in memory. An error means that the event is
 	// bad and cannot be processed: the analyzer counts and skips it.
-	Handle(ev *ingest.Event, done *sync.WaitGroup) error
+	Handle(ev *ingest.Event, w Work) error
 	// Sync makes the results of all handled events durable. The
 	// analyzer moves the checkpoints only after Sync returns nil.
 	Sync() error
+}
+
+// Work tells the handler how to process one event.
+type Work struct {
+	// Partition is the partition of the event.
+	Partition int
+	// Detect is false for an event that the committed findings of the
+	// partition have already: the detectors skip it, the captures do not
+	// (docs/analyzer.md#durable-findings).
+	Detect bool
+	// Done gets Done() when the results of the event are complete.
+	Done *sync.WaitGroup
+}
+
+// Results keeps the findings of each held partition durable
+// (docs/analyzer.md#durable-findings).
+type Results interface {
+	// Claim loads the committed findings of a partition for a new lease
+	// and fences the older holders. It returns the watermark of each
+	// stream: the last seq that the committed findings have.
+	Claim(ctx context.Context, l *archive.Lease) (map[archive.Stream]uint64, error)
+	// Commit makes the findings of the partition durable, with the
+	// positions of its streams. It runs after Handler.Sync and before the
+	// checkpoint moves.
+	Commit(ctx context.Context, l *archive.Lease, pos map[archive.Stream]uint64) error
+	// Drop forgets the findings of a partition that the analyzer gave up.
+	Drop(p int)
 }
 
 // Config sets the work of an analyzer.
@@ -73,6 +100,8 @@ type Config struct {
 	CommitEvery time.Duration
 	// StepTimeout limits the storage calls of one step.
 	StepTimeout time.Duration
+	// Results keeps the findings durable (nil: in memory only).
+	Results Results
 }
 
 func (c *Config) defaults() {
@@ -107,6 +136,15 @@ type Stats struct {
 	Leases     atomic.Int64  // leases held now
 	// Lag is the age in seconds of the oldest event of the last step, or 0.
 	Lag atomic.Int64
+	// Commits counts the findings commits of the partitions.
+	Commits atomic.Uint64
+	// Claims counts the partitions whose committed findings the analyzer
+	// loaded. Each claim starts the duplicate window of the partition
+	// empty.
+	Claims atomic.Uint64
+	// Replayed counts the segments that the committed findings had: only
+	// the captures processed them again.
+	Replayed atomic.Uint64
 }
 
 // Analyzer processes the partitions that it holds.
@@ -121,8 +159,11 @@ type Analyzer struct {
 	// checkpoint moves that wait for the next commit.
 	pos     map[streamKey]uint64
 	pending map[streamKey]*advance
-	maint   time.Time
-	commit  time.Time
+	// marks are the watermarks of the committed findings of each claimed
+	// partition: a partition without them waits for its claim.
+	marks  map[int]map[archive.Stream]uint64
+	maint  time.Time
+	commit time.Time
 	// peers is the settled count of live analyzers (0: not known yet),
 	// read at peersAt.
 	peers   Settled
@@ -144,6 +185,7 @@ func New(ar *archive.Archive, id archive.Instance, h Handler, cfg Config) *Analy
 	return &Analyzer{
 		ar: ar, id: id, cfg: cfg, h: h, seen: newWindow(cfg.Dedup), held: map[int]*archive.Lease{},
 		pos: map[streamKey]uint64{}, pending: map[streamKey]*advance{}, commit: time.Now(),
+		marks: map[int]map[archive.Stream]uint64{},
 	}
 }
 
@@ -173,6 +215,9 @@ func (a *Analyzer) Step(parent context.Context, now time.Time) {
 	a.lease(ctx, now)
 	var lag time.Duration
 	for _, l := range a.held {
+		if !a.claim(ctx, l) {
+			continue
+		}
 		oldest, err := a.partition(ctx, l)
 		a.fail("process", l, err)
 		if !oldest.IsZero() {
@@ -323,10 +368,34 @@ func (a *Analyzer) fail(what string, l *archive.Lease, err error) {
 	slog.Warn("analyzer: "+what, "partition", l.Partition, "err", err)
 }
 
-// drop forgets a partition: its lease, its progress and its pending
-// checkpoint moves.
+// claim loads the committed findings of a partition once per lease;
+// false while it fails.
+func (a *Analyzer) claim(ctx context.Context, l *archive.Lease) bool {
+	if _, ok := a.marks[l.Partition]; ok {
+		return true
+	}
+	if a.cfg.Results == nil {
+		a.marks[l.Partition] = nil
+		return true
+	}
+	wm, err := a.cfg.Results.Claim(ctx, l)
+	if err != nil {
+		a.fail("claim findings", l, err)
+		return false
+	}
+	a.Stats.Claims.Add(1)
+	a.marks[l.Partition] = wm
+	return true
+}
+
+// drop forgets a partition: its lease, its progress, its pending
+// checkpoint moves and its findings.
 func (a *Analyzer) drop(p int) {
 	delete(a.held, p)
+	if _, ok := a.marks[p]; ok && a.cfg.Results != nil {
+		a.cfg.Results.Drop(p)
+	}
+	delete(a.marks, p)
 	for k := range a.pos {
 		if k.p == p {
 			delete(a.pos, k)
@@ -393,9 +462,14 @@ func (a *Analyzer) stream(ctx context.Context, l *archive.Lease, s archive.Strea
 	}
 	var wg sync.WaitGroup
 	var n uint64
-	for _, evs := range segs {
+	mark := a.marks[l.Partition][s]
+	for i, evs := range segs {
+		w := Work{Partition: l.Partition, Detect: ms[i].Last > mark, Done: &wg}
+		if !w.Detect {
+			a.Stats.Replayed.Add(1)
+		}
 		for _, ev := range evs {
-			ok, err := a.event(ev, &wg)
+			ok, err := a.event(ev, w)
 			if err != nil {
 				wg.Wait()
 				return time.Time{}, err
@@ -420,7 +494,7 @@ func (a *Analyzer) stream(ctx context.Context, l *archive.Lease, s archive.Strea
 
 // event handles one event, unless the window has it. An error is a
 // storage error (retry); a bad event is counted and skipped.
-func (a *Analyzer) event(ev *ingest.Event, wg *sync.WaitGroup) (bool, error) {
+func (a *Analyzer) event(ev *ingest.Event, w Work) (bool, error) {
 	if a.seen.add(ev.ID) {
 		a.Stats.Duplicates.Add(1)
 		return false, nil
@@ -433,7 +507,7 @@ func (a *Analyzer) event(ev *ingest.Event, wg *sync.WaitGroup) (bool, error) {
 		a.bad(ev, err)
 		return false, nil
 	}
-	if err := a.h.Handle(ev, wg); err != nil {
+	if err := a.h.Handle(ev, w); err != nil {
 		a.bad(ev, err)
 		return false, nil
 	}
@@ -477,10 +551,14 @@ func (a *Analyzer) flush(ctx context.Context) {
 		slog.WarnContext(ctx, "analyzer: save results; the checkpoints stay", "err", err)
 		return
 	}
+	committed := a.commitResults(ctx)
 	for k, ad := range a.pending {
 		if a.held[k.p] != ad.l {
 			delete(a.pending, k) // the lease is lost
 			continue
+		}
+		if !committed[k.p] {
+			continue // the next flush tries again
 		}
 		err := a.ar.Advance(ctx, ad.l, k.s, ad.seq, ad.events, time.Now())
 		if err == nil {
@@ -488,6 +566,50 @@ func (a *Analyzer) flush(ctx context.Context) {
 		}
 		a.fail("checkpoint", ad.l, err)
 	}
+}
+
+// commitResults commits the findings of each partition with pending
+// checkpoint moves. It returns the partitions whose moves can go on.
+func (a *Analyzer) commitResults(ctx context.Context) map[int]bool {
+	ok := map[int]bool{}
+	for k := range a.pending {
+		ok[k.p] = a.held[k.p] != nil
+	}
+	if a.cfg.Results == nil {
+		return ok
+	}
+	for p := range ok {
+		l := a.held[p]
+		if l == nil {
+			continue
+		}
+		pos := map[archive.Stream]uint64{}
+		for k, seq := range a.pos {
+			if k.p == p {
+				pos[k.s] = seq
+			}
+		}
+		// The marks of the streams without new events stay.
+		marks := mergeMarks(a.marks[p], pos)
+		err := a.cfg.Results.Commit(ctx, l, marks)
+		ok[p] = err == nil
+		if err == nil {
+			a.marks[p] = marks
+			a.Stats.Commits.Add(1)
+		}
+		a.fail("commit findings", l, err)
+	}
+	return ok
+}
+
+// mergeMarks is a copy of marks with the positions of pos.
+func mergeMarks(marks, pos map[archive.Stream]uint64) map[archive.Stream]uint64 {
+	out := maps.Clone(marks)
+	if out == nil {
+		out = map[archive.Stream]uint64{}
+	}
+	maps.Copy(out, pos)
+	return out
 }
 
 // maintain compacts the processed segments of each held stream and

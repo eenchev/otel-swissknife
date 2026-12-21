@@ -97,6 +97,11 @@ type AnalyzerDetails struct {
 	Compacted  uint64              `json:"compacted_segments"`
 	Expired    uint64              `json:"expired_segments"`
 	LagSeconds int64               `json:"lag_seconds"`
+	// Commits, Claims and Replayed are the counters of the durable
+	// findings (docs/analyzer.md#durable-findings).
+	Commits  uint64 `json:"findings_commits"`
+	Claims   uint64 `json:"duplicate_window_resets"`
+	Replayed uint64 `json:"replayed_segments"`
 	// DefinitionsRevision is the revision of the capture catalog that the
 	// analyzer applied; behind Main's while it syncs.
 	DefinitionsRevision uint64 `json:"definitions_revision"`
@@ -152,7 +157,7 @@ func AnalyzerOf(a *analyzer.Analyzer) *AnalyzerDetails {
 		Leases: []Lease{}, Events: s.Events.Load(), Duplicates: s.Duplicates.Load(), Bad: s.Failed.Load(),
 		Segments: s.Segments.Load(), Errors: s.Errors.Load(), LeasesLost: s.LeasesLost.Load(),
 		Compacted: s.Compacted.Load(), Expired: s.Expired.Load(), LagSeconds: s.Lag.Load(),
-		RecentBad: a.BadEvents(),
+		RecentBad: a.BadEvents(), Commits: s.Commits.Load(), Claims: s.Claims.Load(), Replayed: s.Replayed.Load(),
 	}
 	for _, l := range a.Leases() {
 		d.Leases = append(d.Leases, Lease{Partition: l.Partition, Epoch: l.Epoch, Expires: l.Expires})

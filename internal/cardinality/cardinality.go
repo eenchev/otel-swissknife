@@ -6,7 +6,6 @@ package cardinality
 
 import (
 	"cmp"
-	"hash/maphash"
 	"slices"
 	"sync"
 	"time"
@@ -25,8 +24,6 @@ const (
 	maxValues  = 1000  // distinct values counted per attribute
 	topValues  = 10    // values listed per attribute
 )
-
-var seed = maphash.MakeSeed()
 
 type keyID struct {
 	name     string
@@ -54,10 +51,16 @@ type Tracker struct {
 	// dropped counts data points of metrics not tracked (over maxMetrics).
 	dropped uint64
 	since   time.Time
+	rows    int // the most metrics tracked
 }
 
 // New returns an empty tracker.
-func New() *Tracker { return &Tracker{metrics: map[string]*metric{}, since: time.Now()} }
+func New() *Tracker { return NewSized(maxMetrics) }
+
+// NewSized returns an empty tracker that tracks at most rows metrics.
+func NewSized(rows int) *Tracker {
+	return &Tracker{metrics: map[string]*metric{}, since: time.Now(), rows: max(rows, 1)}
+}
 
 // Session tracks the data points of one request. Not safe for
 // concurrent use.
@@ -71,8 +74,18 @@ type Session struct {
 // Begin starts a request.
 func (t *Tracker) Begin() *Session { return &Session{t: t} }
 
+// attrHash is FNV-1a over key, 0 and value. It is the same in every
+// process, so a restored snapshot keeps its series
+// (docs/analyzer.md#durable-findings).
 func attrHash(kv *commonpb.KeyValue, val string) uint64 {
-	return maphash.String(seed, kv.GetKey()+"\x00"+val)
+	h := uint64(14695981039346656037)
+	for _, s := range [...]string{kv.GetKey(), "\x00", val} {
+		for i := range len(s) {
+			h ^= uint64(s[i])
+			h *= 1099511628211
+		}
+	}
+	return h
 }
 
 // setHash combines attribute hashes independent of their order.
@@ -113,7 +126,7 @@ func (s *Session) Item(v *model.View) {
 	defer t.mu.Unlock()
 	m := t.metrics[v.Name]
 	if m == nil {
-		if len(t.metrics) >= maxMetrics {
+		if len(t.metrics) >= t.rows {
 			t.dropped++
 			return
 		}

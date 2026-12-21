@@ -62,11 +62,14 @@ type Tracker struct {
 	sources findings.Table[string, Source]
 	noTime  uint64
 	totals  map[model.Signal]*[2]uint64 // ahead, late; Reset keeps them
+	rows    int                         // the most sources kept
 }
 
 // New returns a tracker with the default thresholds.
 func New() *Tracker {
-	t := &Tracker{sources: findings.New[string, Source](maxSources), totals: map[model.Signal]*[2]uint64{}}
+	t := &Tracker{
+		sources: findings.New[string, Source](maxSources), totals: map[model.Signal]*[2]uint64{}, rows: maxSources,
+	}
 	for _, s := range model.AllSignals {
 		t.totals[s] = &[2]uint64{}
 	}

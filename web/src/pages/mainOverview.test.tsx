@@ -48,6 +48,9 @@ const list = [
   inst("ana-a", "analyzer", {
     analyzer: {
       leases: [{ partition: 0, epoch: 1, expires: now }],
+      findings_commits: 0,
+      duplicate_window_resets: 0,
+      replayed_segments: 0,
       events: 9,
       duplicates: 0,
       bad_events: 2,

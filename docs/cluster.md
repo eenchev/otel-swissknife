@@ -221,7 +221,7 @@ Each request on Main shows its ingestor, and has an id that is unique over the i
 
 The detectors of Main (**Insights**: clock skew, duplicates, checks, PII, the cardinality explorer) show the findings of all analyzers, and the **Data flow** map on the Overview of Main shows the flows of all ingestors:
 
-1. Each `status_interval`, each analyzer adds the findings of its live analysers to its live record, `live/v1/<tenant>/<analyzer_id>.json`. The PII examples are masked, as in the standalone role. The record has the attribute details of the 50 metrics with the most series.
+1. Each `status_interval`, each analyzer adds the findings of its detectors to its live record, `live/v1/<tenant>/<analyzer_id>.json`. An analyzer has one detector set for each partition that it holds ([durable findings](analyzer.md#durable-findings)); the record has their merged findings. The PII examples are masked, as in the standalone role. The record has the attribute details of the 50 metrics with the most series.
 2. Each ingestor adds its pipeline map to its live record: its flows and its destinations, by name only (no endpoints, no headers).
 3. Main adds them up (`GET /api/v1/checks`, `/pii`, `/duplicates`, `/clockskew`, `/cardinality`, `/cardinality/metric` and `/map`). Two analyzers can see the same metric series: a merged series or distinct-value count is the largest count of one analyzer (a lower bound). The data points and the item counts add up.
 

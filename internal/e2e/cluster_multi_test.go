@@ -58,7 +58,7 @@ func startAnalyzerNode(t *testing.T, sh *shared, capDir, id string, cfg analyzer
 	}
 	p := pipeline.New(stats.NewRegistry(), caps, fwd, 100, 1)
 	n := &anNode{id: id, st: st, caps: caps, done: make(chan struct{})}
-	n.an = analyzer.New(ar, archive.Instance{ID: id, Boot: "boot-1"}, pipeHandler{p}, cfg)
+	n.an = analyzer.New(ar, archive.Instance{ID: id, Boot: "boot-1"}, pipeHandler{p: p}, cfg)
 	ctx, cancel := context.WithCancel(context.Background())
 	n.stop = cancel
 	go func() { n.an.Run(ctx); close(n.done) }()

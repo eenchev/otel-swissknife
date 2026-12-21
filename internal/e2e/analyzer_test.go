@@ -2,13 +2,13 @@ package e2e
 
 import (
 	"context"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/analyzer"
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/findstore"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -16,11 +16,17 @@ import (
 )
 
 // pipeHandler is the handler of the analyzer role: the pipeline captures,
-// the capture manager saves.
-type pipeHandler struct{ p *pipeline.Pipeline }
+// the capture manager saves, the detector set of the partition (sets,
+// when not nil) finds.
+type pipeHandler struct {
+	p    *pipeline.Pipeline
+	sets *findstore.Store
+}
 
-func (h pipeHandler) Handle(ev *ingest.Event, done *sync.WaitGroup) error {
-	return h.p.HandleEvent(ev, done)
+func (h pipeHandler) Handle(ev *ingest.Event, w analyzer.Work) error {
+	return h.p.HandleEvent(ev, pipeline.EventOptions{
+		Detectors: h.sets.Detectors(w.Partition), NoDetect: !w.Detect, Done: w.Done,
+	})
 }
 
 func (h pipeHandler) Sync() error { return h.p.Captures.Save() }
@@ -32,7 +38,7 @@ func TestAnalyzerProcessesArchive(t *testing.T) {
 	sh := newShared(t)
 	in := startIngestor(t, sh)
 	rd := startReader(t, sh) // only for its pipeline
-	an := analyzer.New(sh.ar, archive.Instance{ID: "work-b", Boot: "boot-9"}, pipeHandler{rd.p},
+	an := analyzer.New(sh.ar, archive.Instance{ID: "work-b", Boot: "boot-9"}, pipeHandler{p: rd.p},
 		analyzer.Config{Poll: 10 * time.Millisecond, CommitEvery: 10 * time.Millisecond})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})

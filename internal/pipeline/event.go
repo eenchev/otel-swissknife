@@ -10,11 +10,22 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
+// EventOptions are the options of HandleEvent.
+type EventOptions struct {
+	// Detectors get the event (nil: the detectors of the pipeline).
+	Detectors *Detectors
+	// NoDetect keeps the event from all detectors.
+	NoDetect bool
+	// Done, when not nil, gets Done() when the inspection and the capture
+	// of the event are complete.
+	Done *sync.WaitGroup
+}
+
 // HandleEvent is the handler of an analyzer: it inspects and captures the
 // canonical data of an event. It does not forward: the ingestor did. The
-// requests keep the source of the event. done, when not nil, gets Done()
-// when the inspection and the capture of the event are complete.
-func (p *Pipeline) HandleEvent(ev *ingest.Event, done *sync.WaitGroup) error {
+// requests keep the source of the event. o says which detectors get the
+// event.
+func (p *Pipeline) HandleEvent(ev *ingest.Event, o EventOptions) error {
 	if _, err := model.ParseSignal(string(ev.Signal)); err != nil {
 		return fmt.Errorf("event %s: %w", ev.ID, err)
 	}
@@ -33,7 +44,7 @@ func (p *Pipeline) HandleEvent(ev *ingest.Event, done *sync.WaitGroup) error {
 	p.Handle(ev.Signal, msg, ev.Canonical, Meta{
 		Transport: ev.Receiver, Peer: ev.Peer, UserAgent: ev.UserAgent, Headers: headers, Size: size,
 		NoCapture: ev.NoCapture || ev.SelfTelemetry, NoForward: true, Source: ev.Source(), Received: ev.Received, Wait: true,
-		Done: done,
+		Done: o.Done, Detectors: o.Detectors, NoDetect: o.NoDetect,
 	})
 	return nil
 }

@@ -45,7 +45,7 @@ func TestCaptureCatalogSync(t *testing.T) {
 	rd.p.Captures.SetStore(storage.NewFile(capDir, id("an-1")))
 	anCats, _ := cluster.NewCatalogs(sh.st, storage.DefaultTenant)
 	applyCatalog(t, anCats, rd.p.Captures)
-	an := analyzer.New(sh.ar, archive.Instance{ID: "an-1", Boot: "boot-1"}, pipeHandler{rd.p},
+	an := analyzer.New(sh.ar, archive.Instance{ID: "an-1", Boot: "boot-1"}, pipeHandler{p: rd.p},
 		analyzer.Config{Poll: 10 * time.Millisecond, CommitEvery: 10 * time.Millisecond})
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
