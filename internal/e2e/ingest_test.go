@@ -303,8 +303,10 @@ func (r *reader) checkCaptured(t *testing.T, ev *ingest.Event) {
 	}
 	// The JSON of the item (API, capture store) has both identities.
 	var js struct {
-		Ingestor string `json:"ingestor_id"`
-		Request  struct {
+		StoredBy struct {
+			Instance string `json:"instance_id"`
+		} `json:"stored_by"`
+		Request struct {
 			Source struct {
 				Ingestor string `json:"ingestor_id"`
 				EventID  string `json:"event_id"`
@@ -312,7 +314,7 @@ func (r *reader) checkCaptured(t *testing.T, ev *ingest.Event) {
 		} `json:"request"`
 	}
 	b, err := json.Marshal(rec)
-	if err != nil || json.Unmarshal(b, &js) != nil || js.Ingestor != "work-b" ||
+	if err != nil || json.Unmarshal(b, &js) != nil || js.StoredBy.Instance != "work-b" ||
 		js.Request.Source.Ingestor != "ing-a" || js.Request.Source.EventID != ev.ID {
 		t.Errorf("item JSON %s: %v", b, err)
 	}

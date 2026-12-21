@@ -11,6 +11,11 @@ releases 0.1.0 to 0.1.4 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Item identity**: the identity of the process that stored a captured
+  item is now `stored_by` (`tenant_id`, `instance_id`, `boot_id`), not
+  the top-level `tenant_id`, `ingestor_id` and `boot_id`. In a distributed
+  setup this is the analyzer; `request.source` is the ingestor that
+  received the item ([docs/storage.md](docs/storage.md)).
 - **Analyzers rebalance by themselves**: each analyzer holds its fair
   share (partitions / live analyzers, rounded up), so an analyzer that
   joins later gets work without a config change. `analyzer.max_partitions`
