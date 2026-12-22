@@ -1,0 +1,76 @@
+# OTEL SwissKnife as a sidecar: a manifest, not Helm values. The chart
+# deploys its own pods, thus you add the sidecar to the pod of your
+# application. The application sends to localhost, and the sidecar forwards
+# to the collector.
+#
+#   kubectl apply -f examples/kubernetes/sidecar.yaml
+#   kubectl port-forward deploy/checkout 8080:8080   # then http://127.0.0.1:8080
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: checkout-otel-swissknife
+data:
+  config.yaml: |
+    destinations:
+      - name: collector
+        endpoint: otel-collector.observability:4317
+        protocol: grpc
+        tls: { insecure: true }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+spec:
+  selector:
+    matchLabels: { app: checkout }
+  template:
+    metadata:
+      labels: { app: checkout }
+    spec:
+      # An init container with restartPolicy Always is a native sidecar
+      # (Kubernetes 1.29 or newer): it starts before the application and
+      # stops after it. On an older cluster, move it to containers and
+      # remove restartPolicy.
+      initContainers:
+        - name: otel-swissknife
+          image: ghcr.io/eenchev/otel-swissknife:latest # better: a fixed release
+          restartPolicy: Always
+          args:
+            - --config=/etc/otel-swissknife/config.yaml
+            # Only this pod can send data.
+            - --grpc-listen=127.0.0.1:4317
+            - --http-listen=127.0.0.1:4318
+            # The probes need the pod address.
+            - --ui-listen=0.0.0.0:8080
+          ports:
+            - { name: ui, containerPort: 8080 }
+          startupProbe:
+            httpGet: { path: /readyz, port: ui }
+            periodSeconds: 1
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /livez, port: ui }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: otel-swissknife, mountPath: /etc/otel-swissknife, readOnly: true }
+            - { name: otel-swissknife-tmp, mountPath: /tmp }
+      containers:
+        - name: checkout
+          image: registry.example.com/checkout:1.0.0
+          env:
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://localhost:4317" }
+            - { name: OTEL_EXPORTER_OTLP_PROTOCOL, value: grpc }
+      volumes:
+        - name: otel-swissknife
+          configMap: { name: checkout-otel-swissknife }
+        - name: otel-swissknife-tmp
+          emptyDir: {}

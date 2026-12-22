@@ -4,6 +4,32 @@ This chart deploys [OTEL SwissKnife](https://github.com/eenchev/otel-swissknife)
 
 See the UI with synthetic data in the live demos: [standalone](https://standalone.otel-swissknife.interesting.services) and [distributed](https://distributed.otel-swissknife.interesting.services).
 
+## Deployment flavors
+
+Each flavor has an example that you can use as your values:
+
+| Flavor | Example | Use it for |
+|---|---|---|
+| One pod, data in memory | the default values | A short troubleshooting session |
+| One pod, files on a volume | [values.yaml](../../examples/kubernetes/values.yaml) | Captures that stay after a restart |
+| One pod, SQLite on a volume | [sqlite.yaml](../../examples/kubernetes/sqlite.yaml) | The same, with SQL queries on the items |
+| One pod, S3 | [s3.yaml](../../examples/kubernetes/s3.yaml) | Captures that stay, without a volume |
+| Distributed, all roles in one release | [values.yaml](../../examples/distributed/values.yaml) | More traffic, on S3 or an S3-compatible store with static keys |
+| Distributed on AWS, without static keys | [values-aws.yaml](../../examples/distributed/values-aws.yaml) | One IAM role for each distributed role |
+| Distributed, one release for each role or cluster | [values-daemonset.yaml](../../examples/distributed/values-daemonset.yaml) | Ingestors in the clusters that send, Main in another cluster |
+| An ingestor on each node | [values-daemonset.yaml](../../examples/distributed/values-daemonset.yaml) | Applications that send to their own node |
+| Sidecar | [sidecar.yaml](../../examples/kubernetes/sidecar.yaml) (a manifest: the chart cannot change your pods) | The telemetry of one application |
+| Behind an Ingress, with sign-in, TLS and MCP | [ingress.yaml](../../examples/kubernetes/ingress.yaml) | Access from outside the cluster |
+| Behind a Gateway (Gateway API) | [gateway.yaml](../../examples/kubernetes/gateway.yaml) | Access from outside the cluster |
+
+You can combine them. For example, `ingress`, `httpRoute` and `mcp` also work with Main in the distributed mode.
+
+- **Separate releases**: `main.enabled`, `ingestor.enabled` and `analyzer.enabled` leave a role out of a release. Give all releases of one setup the same `sharedStorage` bucket, `prefix`, `partitions` and `encryption_key`.
+- **Cloud identity**: a role with a `serviceAccount` gets its own ServiceAccount, `<release>-otel-swissknife-<role>`. Without it, all roles use the ServiceAccount of the release. Leave out `access_key` in the S3 settings to use the identity of the pod (IRSA or EKS Pod Identity on AWS).
+- **Senders outside the cluster**: set `service.type: LoadBalancer` (for the ingestors, `ingestor.service.type`), and turn on [receiver authentication](#receiver-authentication). Use `service.extraSpec` for the other Service fields, for example `loadBalancerSourceRanges`.
+- **OpenShift**: the cluster selects the user id. Set `podSecurityContext.runAsUser`, `runAsGroup` and `fsGroup` to `null`.
+- **Shared folder**: for development, `sharedStorage` with `type: file` works with a volume that all pods mount (`extraVolumes`, `extraVolumeMounts`). Use S3 for all other setups.
+
 ## Replicas
 
 The `standalone` role always runs one replica, and you cannot change this. Each replica would have its own captures, stats and UI, and the replicas would not share data. If you set `replicaCount`, the chart stops with an error.
@@ -11,11 +37,12 @@ The `standalone` role always runs one replica, and you cannot change this. Each 
 `mode: distributed` deploys the distributed [roles](../../docs/roles.md) in one release: Main (one pod), the ingestors and the analyzers. Each role has its own Deployment, Service and ConfigMap, named `<release>-otel-swissknife-<role>`, and the label `app.kubernetes.io/component: <role>`.
 
 - `sharedStorage` is the `shared_storage` section of all roles. The chart stops with an error when it is empty.
-- `main`, `ingestor` and `analyzer` hold the values of one role: `config` merges into the top-level `config`; `existingConfigMap`, `resources`, `env`, `extraEnv`, `envFrom`, `extraArgs`, `persistence`, `service`, the probes and the pod settings replace the top-level values.
+- `main`, `ingestor` and `analyzer` hold the values of one role: `config` merges into the top-level `config`; `existingConfigMap`, `resources`, `env`, `extraEnv`, `envFrom`, `extraArgs`, `persistence`, `service`, the probes, `serviceAccount` and the pod settings replace the top-level values.
 - `ingestor.replicas` and `analyzer.replicas` set the pod counts. Put a load balancer in front of the ingestors ([load balancing](../../docs/roles.md#load-balancing)). `ingestor.headlessService: true` adds the Service `<release>-otel-swissknife-ingestor-headless` for the `dns` resolver of the Collector `loadbalancing` exporter.
-- With more than one replica, the chart refuses `persistence.enabled` and `config.storage.instance_id`: each pod must have its own instance id.
+- `ingestor.kind: DaemonSet` runs one ingestor on each node. `ingestor.replicas` has no effect then.
+- With more than one replica or a DaemonSet, the chart refuses `persistence.enabled` and `config.storage.instance_id`: each pod must have its own instance id.
 - The ingestors and the analyzers have no UI port: the chart opens `ports.metrics` (9464) for `/metrics`, `/livez` and `/readyz`, and the probes and the ServiceMonitor use it.
-- Only Main has `ingress`, `mcp` and `opamp`. Only the ingestors have `arrow` and `jaeger`.
+- Only Main has `ingress`, `httpRoute`, `mcp` and `opamp`. Only the ingestors have `arrow` and `jaeger`.
 
 ```bash
 helm install osk charts/otel-swissknife -f examples/distributed/values.yaml
@@ -43,7 +70,7 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 |---|---|---|
 | `mode` | `standalone` | `standalone` (one pod) or `distributed` (Main, ingestors and analyzers). See [Replicas](#replicas). |
 | `sharedStorage` | `{}` | The `shared_storage` section of all distributed roles. |
-| `main`, `ingestor`, `analyzer` | | The values of each distributed role: `config`, Secrets, pod settings, `replicas` (ingestor, analyzer) and `ingestor.headlessService`. |
+| `main`, `ingestor`, `analyzer` | | The values of each distributed role: `config`, Secrets, pod settings, `enabled`, `serviceAccount`, `replicas` (ingestor, analyzer), `ingestor.kind` and `ingestor.headlessService`. |
 | `mcp.*` | off | The MCP server sidecar. See [MCP server sidecar](#mcp-server-sidecar). |
 | `opamp.enabled` | `false` | Starts the OpAMP server ([docs/opamp.md](../../docs/opamp.md)) on `ports.opamp` (4320) and adds the `opamp` Service port (`service.opampPort`, 4320). Collectors connect to `ws://<release>-otel-swissknife.<namespace>:4320/v1/opamp`. Put agent tokens and TLS in `config.opamp`. It needs image 0.0.3 or newer. |
 | `config` | `{}` | The YAML configuration of the application. The chart writes it to a ConfigMap and gives it with `--config`. |
@@ -64,8 +91,9 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | `arrow.enabled` | `false` | Opens the [OTel Arrow](../../docs/arrow.md) receiver on `ports.arrow` and `service.arrowPort` (`4319`). |
 | `jaeger.enabled` | `false` | Opens the Jaeger agent UDP receivers ([protocol bridges](../../docs/protocol-bridges.md)) on `ports.jaegerCompact` (6831) and `ports.jaegerBinary` (6832), with the UDP Service ports `service.jaegerCompactPort` and `service.jaegerBinaryPort`. The chart writes the listen addresses into `config.receivers`. With `existingConfigMap`, set them in your ConfigMap. |
 | `arrow.maxStreams` | `32` | The limit of open Arrow streams (`-1`: no limit). Each stream can use up to 70 MiB of memory. |
-| `service.*` | `ClusterIP`, same ports | |
-| `ingress.*` | disabled | Makes the UI available. Put authentication in front of it, because captures can contain sensitive data. Also set `config.ui.allowed_hosts` to the Ingress host names, against DNS rebinding (see [DNS rebinding](../../docs/security.md#dns-rebinding)). |
+| `service.*` | `ClusterIP`, same ports | `service.extraSpec` adds more fields to the Service spec. |
+| `ingress.*` | disabled | Makes the UI available. Put authentication in front of it, because captures can contain sensitive data. Also set `config.ui.allowed_hosts` to the Ingress host names, against DNS rebinding (see [DNS rebinding](../../docs/security.md#dns-rebinding)). A path can set `port` to `mcp` or `opamp` (default `ui`). |
+| `httpRoute.*` | disabled | The same with the Gateway API: `parentRefs` (the Gateway), `hostnames` and `paths` (`path`, `port`). |
 | `serviceMonitor.enabled` | `false` | Prometheus Operator scrape of `/metrics` on the UI port, and on the metrics port of the ingestors and analyzers. |
 | `serviceMonitor.authorization`, `.basicAuth` | `{}` | The credentials of the scraper, when `config.telemetry.metrics.prometheus.auth` protects the metrics (see [Metrics](#metrics)). |
 | `resources` | 100m / 128Mi request, 512Mi limit | Increase the memory when you increase the capture limits. |

@@ -41,14 +41,24 @@ sharedStorage: {}
 
 # Settings for each distributed role. Each one can also set config,
 # existingConfigMap, resources, env, extraEnv, envFrom, extraArgs,
-# persistence, service, the probes, podAnnotations, podLabels,
-# nodeSelector, tolerations, affinity and topologySpreadConstraints: they
-# replace the values at the top level for that role (maps merge). config
-# merges into the top-level config.
+# persistence, service, serviceAccount, the probes, podAnnotations,
+# podLabels, nodeSelector, tolerations, affinity and
+# topologySpreadConstraints: they replace the values at the top level for
+# that role (maps merge). config merges into the top-level config.
+#
+# enabled: false leaves a role out of the release, for example to run the
+# ingestors in one cluster and Main in another one.
+#
+# A role with a serviceAccount gets its own one, named
+# <release>-otel-swissknife-<role>, for its own cloud identity:
+#   analyzer:
+#     serviceAccount:
+#       annotations: {eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/osk-analyzer}
 #
 # Main has the UI, the API, ingress, mcp and opamp. It always runs one
 # replica.
-main: {}
+main:
+  enabled: true
 
 # The ingestors have the receivers (arrow, jaeger). They share nothing but
 # the shared storage, thus you can run many behind a load balancer
@@ -56,6 +66,11 @@ main: {}
 # not set persistence or config.storage.instance_id with more than one
 # replica.
 ingestor:
+  enabled: true
+  # DaemonSet runs one ingestor on each node, and does not use replicas. Set
+  # service.extraSpec.internalTrafficPolicy to Local to keep the traffic of
+  # each pod on its node.
+  kind: Deployment
   replicas: 1
   # Adds a headless Service, <release>-otel-swissknife-ingestor-headless,
   # with one DNS record for each ready pod. Point the dns resolver of the
@@ -65,6 +80,7 @@ ingestor:
 # The analyzers share the archive partitions by themselves (docs/analyzer.md).
 # Same instance id rule as the ingestors.
 analyzer:
+  enabled: true
   replicas: 1
 
 # Listen ports inside the pod.
@@ -141,6 +157,9 @@ envFrom: []
 service:
   type: ClusterIP
   annotations: {}
+  # More fields of the Service spec, for example loadBalancerClass,
+  # loadBalancerSourceRanges or internalTrafficPolicy.
+  extraSpec: {}
   # The ports clients send OTLP to; point exporters at
   # <release>-otel-swissknife.<namespace>:4317 or :4318.
   otlpGrpcPort: 4317
@@ -160,7 +179,8 @@ service:
 
 # Exposes the web UI. Captured telemetry can hold sensitive attributes: put
 # authentication in front of it (an auth proxy annotation, say) before you
-# enable this on a shared cluster.
+# enable this on a shared cluster. A path can set port to mcp or opamp to
+# expose that port (default ui).
 ingress:
   enabled: false
   className: ""
@@ -171,6 +191,19 @@ ingress:
         - path: /
           pathType: Prefix
   tls: []
+
+# The same as ingress, for the Gateway API: an HTTPRoute on a Gateway that
+# exists. TLS is a setting of the listener of the Gateway.
+httpRoute:
+  enabled: false
+  annotations: {}
+  # For example [{name: shared, namespace: gateways, sectionName: https}].
+  parentRefs: []
+  hostnames: []
+  paths:
+    - path: /
+      # ui, mcp or opamp.
+      port: ui
 
 # Prometheus Operator ServiceMonitor for the application's own /metrics.
 serviceMonitor:

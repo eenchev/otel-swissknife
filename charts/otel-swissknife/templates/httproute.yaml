@@ -1,0 +1,10 @@
+{{- /* One document for each role of the release (_httproute.tpl). */}}
+{{- $cs := dict }}
+{{- $_ := include "otel-swissknife.contexts" (dict "root" . "out" $cs) }}
+{{- range $cs.items }}
+{{- $doc := include "otel-swissknife.httproute.yaml" . }}
+{{- if trim $doc }}
+---
+{{ trim $doc }}
+{{- end }}
+{{- end }}

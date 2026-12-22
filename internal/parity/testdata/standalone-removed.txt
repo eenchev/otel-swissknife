@@ -18,3 +18,4 @@ mcp set_analyzer_overrides # a standalone proxy does not list the cluster tools 
 mcp set_analyzer_settings # a standalone proxy does not list the cluster tools (they answered 404)
 mcp set_cluster_settings # a standalone proxy does not list the cluster tools (they answered 404)
 mcp set_ingestor_settings # a standalone proxy does not list the cluster tools (they answered 404)
+response POST /api/v1/pii/redact version # only Main filled it; the field revision replaces it
