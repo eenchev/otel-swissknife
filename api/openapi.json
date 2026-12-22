@@ -7642,6 +7642,9 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "not_forwarded": {
+            "type": "boolean"
           }
         },
         "required": [

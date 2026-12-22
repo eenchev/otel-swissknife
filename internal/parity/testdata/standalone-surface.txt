@@ -1651,6 +1651,7 @@ response GET /api/v1/map flows.first_seen
 response GET /api/v1/map flows.items
 response GET /api/v1/map flows.last_seen
 response GET /api/v1/map flows.namespace
+response GET /api/v1/map flows.not_forwarded
 response GET /api/v1/map flows.peer
 response GET /api/v1/map flows.rate
 response GET /api/v1/map flows.requests

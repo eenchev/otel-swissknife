@@ -3453,6 +3453,7 @@ export interface components {
             /** Format: date-time */
             last_seen: string;
             active: boolean;
+            not_forwarded?: boolean;
         };
         "pipesim.Backend": {
             endpoint: string;
