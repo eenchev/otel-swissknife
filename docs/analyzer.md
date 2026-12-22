@@ -41,11 +41,17 @@ analyzer:
     # disabled: true        # the retention still runs, each interval
   retention:
     max_age: 24h            # processed segments go after this age
+  tail:                     # sample of the newest items, for Main
+    max_items: 200          # for each signal
+    max_size: 1MiB          # for each signal
+    # disabled: true
 ```
 
 `lease_ttl` must be at least 3 times `poll_interval`. Keep it much longer than the latency of the storage and the clock skew between the analyzers: the expiry uses the clocks of the analyzers.
 
 When the storage is slow, `read_parallelism` divided by the time of one read is the most segments that one analyzer can read in one second. For example, 8 reads of 100 ms each give at most 80 segments in one second. If `otel_swissknife_analyzer_lag_seconds` grows and the analyzer uses little CPU, set a higher `read_parallelism` or add analyzers. A higher value uses more memory.
+
+`tail` is the sample that fills the [live tails on Main](cluster.md#live-tails-on-main). An analyzer writes it each `shared_storage.status_interval`.
 
 The retention never removes a segment after the checkpoint, also when it is old: the analyzers did not process it yet.
 

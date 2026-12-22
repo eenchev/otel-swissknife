@@ -102,6 +102,9 @@ func (d *deliveries) wait(s *Session, r *Record, req *flow.Request) {
 			d.order = d.order[1:]
 		}
 	}
+	if s.tail {
+		return // never saved
+	}
 	if !slices.ContainsFunc(a.first, func(f sessionRecord) bool { return f.s == s }) {
 		a.first = append(a.first, sessionRecord{s, r})
 	}
@@ -142,7 +145,7 @@ func (m *Manager) Deliver(ds []flow.Delivery, seen func(eventID string) bool) {
 			d.stats.Joined.Add(1)
 			a.req.Deliver(dl)
 			for _, f := range a.first {
-				if atomic.LoadInt32(&f.r.size) != 0 && !f.s.tail { // saved without the answer
+				if atomic.LoadInt32(&f.r.size) != 0 { // saved without the answer
 					f.s.addUpdate(&update{Delivery: dl, Seq: m.seq.Add(1), Captured: time.Now()})
 				}
 			}

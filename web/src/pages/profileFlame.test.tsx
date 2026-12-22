@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/preact";
 
 import type { ProfileFlame as Answer } from "../lib/flame";
-import { setMain } from "../lib/features";
 import type { CaptureInfo, CapturedItem } from "../lib/types";
 import { ItemDetail } from "./itemDetail";
 import { flameURL, ItemFlame, ProfileFlame } from "./profileFlame";
@@ -39,24 +38,6 @@ afterEach(() => {
 const table = (): HTMLElement => screen.getByRole("table");
 
 describe("ProfileFlame", () => {
-  it("starts with the newest capture on Main, which has no live tail", async () => {
-    setMain(true);
-    const urls: string[] = [];
-    vi.stubGlobal("fetch", (url: string) => {
-      urls.push(url);
-      const caps = { captures: [{ id: "old" }, { id: "new" }] };
-      return Promise.resolve(
-        new Response(JSON.stringify(url.includes("/captures") ? caps : answer)),
-      );
-    });
-    render(<ProfileFlame live={false} />);
-    await vi.waitFor(() => {
-      expect(urls.some((u) => u.includes("capture=new"))).toBe(true);
-    });
-    expect(urls.some((u) => u.includes("tail-profiles"))).toBe(false);
-    setMain(false);
-  });
-
   it("shows the table and the flame graph and changes the sample type", async () => {
     const urls = stub(answer);
     render(<ProfileFlame live={false} />);

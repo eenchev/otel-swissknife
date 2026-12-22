@@ -17,10 +17,6 @@ import (
 // ErrNotFound is returned for unknown capture ids.
 var ErrNotFound = errors.New("capture not found")
 
-// ErrNoTails is returned for a live tail of a process without them.
-var ErrNoTails = errors.New("main has no live tails, because it receives no telemetry: choose a capture " +
-	"(create one if there is none)")
-
 // Sink takes the items of the ingest path. It must not block: no network
 // and no disk.
 type Sink interface {
@@ -96,13 +92,6 @@ func NewManager(tailSize int, dataDir string) *Manager {
 	}
 	m.index()
 	return m
-}
-
-// DropTails removes the live tails: Main receives nothing that could fill
-// them. Call it before the manager is shared.
-func (m *Manager) DropTails() {
-	clear(m.tails)
-	m.index()
 }
 
 // SetIdentity sets the identity of this process (see storage.Identity).
@@ -213,9 +202,6 @@ func (m *Manager) Session(id string) (*Session, error) {
 			return t, nil
 		}
 	}
-	if isTailID(id) {
-		return nil, ErrNoTails
-	}
 	return nil, ErrNotFound
 }
 
@@ -255,9 +241,11 @@ func (m *Manager) Clear(id string) error {
 		return nil
 	}
 	for _, t := range m.tails {
-		if t.def().ID == id {
+		if d := t.Definition(); d.ID == id {
+			d.Cleared = time.Now() // Main gets no older item again
+			err := t.apply(d)
 			t.clear()
-			return nil
+			return err
 		}
 	}
 	return ErrNotFound

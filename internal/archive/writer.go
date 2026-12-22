@@ -358,7 +358,7 @@ func (w *Writer) committer(wp *wpart, ups <-chan *upload) {
 			b.err = stopped
 			w.Stats.Failed.Add(uint64(len(b.events)))
 		} else {
-			w.Stats.Events.Add(uint64(len(b.events)))
+			w.Stats.Events.Add(uint64(telemetry(b.sigs))) //nolint:gosec // a count
 			w.Stats.Segments.Add(1)
 			w.Stats.Bytes.Add(uint64(len(u.stored)))
 			w.Stats.RawBytes.Add(uint64(u.m.RawBytes)) //nolint:gosec // a length

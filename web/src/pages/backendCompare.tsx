@@ -3,7 +3,6 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { captureOr } from "../components/capturePicker";
 import { Help } from "../components/popover";
 import { ErrorBanner, Pill, SignalChecks } from "../components/ui";
 import { api, message } from "../lib/api";
@@ -140,7 +139,7 @@ export function BackendCompare({ signal }: { signal: Signal }): JSX.Element {
   const captures = useCaptures(signal);
   const names = useDestNames(signal);
   const [form, setWin] = useState<WindowForm>({ capture: "", from: "", to: "" });
-  const win = { ...form, capture: captureOr(form.capture, `tail-${signal}`, captures) };
+  const win = { ...form, capture: form.capture || `tail-${signal}` };
   const [picked, setPicked] = useState<string[] | null>(null);
   const [limit, setLimit] = useState(1000);
   const [batch, setBatch] = useState(100);

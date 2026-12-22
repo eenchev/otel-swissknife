@@ -185,6 +185,7 @@ export type Imported = Schemas["capture.Imported"];
 
 export interface CaptureInfo extends CaptureSpec {
   id: string;
+  newest?: string; // the capture time of the newest item
   imported?: Imported;
   tail: boolean;
   paused: boolean;
@@ -196,8 +197,7 @@ export interface CaptureInfo extends CaptureSpec {
 
 export interface Overview {
   mode: "primary" | "async";
-  // role is the runtime role of the process (docs/roles.md).
-  role?: string;
+  role?: string; // the runtime role of the process (docs/roles.md)
   inspection: { dropped: number };
   signals: SignalSummary[];
   destinations: DestStatus[];

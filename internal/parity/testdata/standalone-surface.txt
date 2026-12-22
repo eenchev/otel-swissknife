@@ -220,6 +220,7 @@ config ingest
 config ingest.max_event_size
 config ingest.max_pending
 config ingest.raw
+config ingest.results_interval
 config ingest.segment
 config ingest.segment.max_age
 config ingest.segment.max_events
@@ -1287,6 +1288,7 @@ response GET /api/v1/captures captures.match.value
 response GET /api/v1/captures captures.match.values
 response GET /api/v1/captures captures.matched
 response GET /api/v1/captures captures.name
+response GET /api/v1/captures captures.newest
 response GET /api/v1/captures captures.paused
 response GET /api/v1/captures captures.persist
 response GET /api/v1/captures captures.sampling
@@ -1317,6 +1319,7 @@ response GET /api/v1/captures/{id} match.value
 response GET /api/v1/captures/{id} match.values
 response GET /api/v1/captures/{id} matched
 response GET /api/v1/captures/{id} name
+response GET /api/v1/captures/{id} newest
 response GET /api/v1/captures/{id} paused
 response GET /api/v1/captures/{id} persist
 response GET /api/v1/captures/{id} sampling
@@ -1889,6 +1892,7 @@ response GET /api/v1/stats/overview captures.match.value
 response GET /api/v1/stats/overview captures.match.values
 response GET /api/v1/stats/overview captures.matched
 response GET /api/v1/stats/overview captures.name
+response GET /api/v1/stats/overview captures.newest
 response GET /api/v1/stats/overview captures.paused
 response GET /api/v1/stats/overview captures.persist
 response GET /api/v1/stats/overview captures.sampling
@@ -2160,6 +2164,7 @@ response POST /api/v1/captures match.value
 response POST /api/v1/captures match.values
 response POST /api/v1/captures matched
 response POST /api/v1/captures name
+response POST /api/v1/captures newest
 response POST /api/v1/captures paused
 response POST /api/v1/captures persist
 response POST /api/v1/captures sampling
@@ -2236,6 +2241,7 @@ response POST /api/v1/captures/import capture.match.value
 response POST /api/v1/captures/import capture.match.values
 response POST /api/v1/captures/import capture.matched
 response POST /api/v1/captures/import capture.name
+response POST /api/v1/captures/import capture.newest
 response POST /api/v1/captures/import capture.paused
 response POST /api/v1/captures/import capture.persist
 response POST /api/v1/captures/import capture.sampling
@@ -2281,6 +2287,7 @@ response POST /api/v1/captures/{id}/{action} match.value
 response POST /api/v1/captures/{id}/{action} match.values
 response POST /api/v1/captures/{id}/{action} matched
 response POST /api/v1/captures/{id}/{action} name
+response POST /api/v1/captures/{id}/{action} newest
 response POST /api/v1/captures/{id}/{action} paused
 response POST /api/v1/captures/{id}/{action} persist
 response POST /api/v1/captures/{id}/{action} sampling
@@ -2690,6 +2697,7 @@ response PUT /api/v1/captures/{id} match.value
 response PUT /api/v1/captures/{id} match.values
 response PUT /api/v1/captures/{id} matched
 response PUT /api/v1/captures/{id} name
+response PUT /api/v1/captures/{id} newest
 response PUT /api/v1/captures/{id} paused
 response PUT /api/v1/captures/{id} persist
 response PUT /api/v1/captures/{id} sampling

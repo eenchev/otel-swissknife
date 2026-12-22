@@ -63,6 +63,9 @@ type distributed struct {
 	// its own, liveView is Main's view of them.
 	live     *cluster.LiveStore
 	liveView *cluster.LiveView
+	// recent keeps the newest items of the analyzers, for the live tails
+	// of Main.
+	recent *cluster.RecentStore
 	// analyzer runs until stop; done closes when it gave up its leases.
 	// In an ingestor, stop and done are the ones of the command runner.
 	analyzer *analyzer.Analyzer
@@ -240,7 +243,9 @@ func (r results) Handle(ev *ingest.Event, w analyzer.Work) error {
 	})
 }
 
-func (r results) Deliver(ds []flow.Delivery, seen func(eventID string) bool) { r.a.caps.Deliver(ds, seen) }
+func (r results) Deliver(ds []flow.Delivery, seen func(eventID string) bool) {
+	r.a.caps.Deliver(ds, seen)
+}
 
 func (r results) Sync() error { return r.a.caps.Save() }
 
@@ -384,6 +389,9 @@ func (d *distributed) openStores(st objstore.Store, tenant string) (*cluster.Com
 		return nil, err
 	}
 	if d.live, err = cluster.NewLiveStore(st, tenant); err != nil {
+		return nil, err
+	}
+	if d.recent, err = cluster.NewRecentStore(st, tenant); err != nil {
 		return nil, err
 	}
 	if d.desired, err = cluster.NewDesiredStore(st, tenant, config.RoleIngestor); err != nil {

@@ -9,11 +9,11 @@ import { useEffect, useState } from "preact/hooks";
 import { stringify } from "yaml";
 
 import { LintEditor } from "../components/lintEditor";
-import { captureOr, CapturePicker, useCaptureList } from "../components/capturePicker";
+import { CapturePicker, useCaptureList } from "../components/capturePicker";
 import { Help } from "../components/popover";
 import { HeadAction, Pill, scrollRegion } from "../components/ui";
 import { api, message } from "../lib/api";
-import { ofIngestor, onMain } from "../lib/features";
+import { ofIngestor } from "../lib/features";
 import { fmtNum } from "../lib/format";
 import {
   delta,
@@ -284,13 +284,12 @@ function Results({ res, d }: { res: SimResult; d: Details | null }): JSX.Element
 
 export function PipelineSim(): JSX.Element {
   const [draft, setDraft, reset] = useLiveDraft();
-  const [chosen, setCapture] = useState("");
+  const [capture, setCapture] = useState("");
   const [res, setRes] = useState<SimResult | null>(null);
   const [det, setDet] = useState<Details | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const captures = useCaptures();
-  const capture = captureOr(chosen, "", captures);
   const run = async (): Promise<void> => {
     setBusy(true);
     try {
@@ -345,7 +344,7 @@ export function PipelineSim(): JSX.Element {
                 captures={captures}
                 value={capture}
                 onChange={setCapture}
-                first={onMain() ? [] : [{ value: "", label: "Live tails of all signals" }]}
+                first={[{ value: "", label: "Live tails of all signals" }]}
                 withSignal
               />
               <button class="primary" disabled={busy} aria-busy={busy} onClick={() => void run()}>

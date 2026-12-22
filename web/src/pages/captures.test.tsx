@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
+import { setMain } from "../lib/features";
 import type { CaptureInfo } from "../lib/types";
 import { pick as pickOption } from "../testPick";
 import { Captures } from "./captures";
@@ -58,6 +59,20 @@ describe("Captures", () => {
     pickOption(pick, "c1");
     expect(await screen.findByText(/status is ERROR/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Edit filter" })).toBeTruthy();
+  });
+
+  it("says on Main that the live tail is a sample, and how old it is", async () => {
+    setMain(true);
+    const captures = [{ ...LIST[0], newest: "2026-12-22T10:00:00Z" }];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ captures, items: [] })))),
+    );
+    render(<Captures signal="traces" initial={null} live={false} />);
+    expect(
+      await screen.findByText(/A sample of the last spans from all analyzers.*newest is from/),
+    ).toBeTruthy();
+    setMain(false);
   });
 
   it("links Replay to the Send page", async () => {

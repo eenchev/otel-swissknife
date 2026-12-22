@@ -163,9 +163,7 @@ func (p *Pipeline) Handle(
 	case fwd != nil:
 		reply = p.Forward.Dispatch(fwd)
 	}
-	if p.deliveries != nil && req.Source != nil && !meta.NoCapture {
-		p.deliveries.Watch(req)
-	}
+	p.watch(req, meta.NoCapture)
 	p.closeMu.RLock()
 	defer p.closeMu.RUnlock()
 	if p.closed {
@@ -195,6 +193,13 @@ func (p *Pipeline) Handle(
 		r.Done()
 	}
 	return req, reply
+}
+
+// watch gives the answers of the destinations of req to the analyzers.
+func (p *Pipeline) watch(req *flow.Request, noCapture bool) {
+	if p.deliveries != nil && req.Source != nil && !noCapture {
+		p.deliveries.Watch(req)
+	}
 }
 
 // SetProcessors compiles a new transform and filter chain and puts it in

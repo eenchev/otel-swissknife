@@ -93,7 +93,14 @@ func (m *Manager) refresh(s *Session, mg merged) {
 	for _, r := range s.records() {
 		have[r.key()] = r
 	}
-	recs, us, _ := m.collect(s, mg, have)
+	known := have
+	if s.tail {
+		known = nil // the items of a tail change (keepSeen)
+	}
+	recs, us, _ := m.collect(s, mg, known)
+	if s.tail {
+		recs = keepSeen(recs, have, time.Now())
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.storedUpdates = us
@@ -103,6 +110,7 @@ func (m *Manager) refresh(s *Session, mg merged) {
 		c = Counts{b.Created, b.Matched + c.Matched, b.Stored + c.Stored, b.Skipped + c.Skipped}
 		recs = append(recs, s.bundledLocked(m.origin)...)
 	}
+	sortNewest(recs)
 	recs = recs[:min(len(recs), len(s.ring))] // the newest
 	for _, r := range slices.Backward(recs) {
 		if r.stored == 0 && r.origin != m.origin {

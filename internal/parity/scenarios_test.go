@@ -110,6 +110,13 @@ func captureStory(d *deployment) any {
 		result = d.captured("GET /pay")
 		return len(result.Request.Destinations) == 1 && result.Request.Destinations[0].State == "ok"
 	})
+	var tail struct {
+		Items []item `json:"items"`
+	}
+	tailed := poll(absent, func() bool {
+		d.get("/captures/tail-traces/items", &tail)
+		return len(tail.Items) == 2 && len(tail.Items[0].Request.Destinations) == 1 && len(tail.Items[1].Request.Destinations) == 1
+	})
 	var failed []item
 	poll(absent, func() bool { failed = d.items("&status=error"); return len(failed) == 1 })
 	var stats struct {
@@ -120,6 +127,7 @@ func captureStory(d *deployment) any {
 		"export": ok, "export refused by the backend": refused, "service": result.Service,
 		"backend answer": answered, "failed": requests(failed), "filtered": names(d.items("&name=GET+/pay")),
 		"backend spans": len(d.backend.spans()), "stats items": stats.Items,
+		"live tail": tailed, "live tail items": requests(tail.Items),
 	}
 }
 
@@ -191,6 +199,10 @@ func errorAnswers(d *deployment) any {
 func pages(d *deployment) any {
 	d.send(traces(1, "GET /pay", testutil.Str("user.email", "jane@example.com")))
 	d.captured("GET /pay")
+	var stats struct {
+		Items int `json:"items"`
+	}
+	d.wait("the statistics", func() bool { d.get("/stats/traces", &stats); return stats.Items == 1 })
 	b, err := os.ReadFile("../../api/openapi.json")
 	if err != nil {
 		d.t.Fatal(err)

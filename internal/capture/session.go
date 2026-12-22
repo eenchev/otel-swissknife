@@ -516,6 +516,8 @@ type Info struct {
 	KeptRatio float64 `json:"kept_ratio"`
 	// Imported is set for a capture made from a bundle.
 	Imported *Imported `json:"imported,omitempty"`
+	// Newest is the capture time of the newest item in the buffer.
+	Newest time.Time `json:"newest,omitzero"`
 }
 
 // Info returns the session's definition and counters.
@@ -525,6 +527,9 @@ func (s *Session) Info() Info {
 	info := Info{
 		Definition: s.Definition(), Tail: s.tail, Created: s.created, Buffered: s.size, Capacity: len(s.ring),
 		Matched: s.matched, Stored: s.stored, Skipped: s.skipped, KeptRatio: 1, Imported: s.imported,
+	}
+	if s.size > 0 {
+		info.Newest = s.at(0).Captured
 	}
 	if s.matched > 0 {
 		info.KeptRatio = float64(s.stored) / float64(s.matched)

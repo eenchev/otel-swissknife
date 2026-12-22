@@ -16,7 +16,7 @@ A scenario does what a user does, for example: export a span, select **Redact**,
 The file `internal/parity/testdata/parity-allowed.yaml` has the known differences:
 
 ```yaml
-- {scenario: composer-proxy, field: in the capture, gap: G4, reason: a proxy-route send from Main does not go through the ingest boundary}
+- {scenario: mcp, field: fails/list_instances, gap: by-design, reason: a tool for the cluster}
 ```
 
 `field` is the path of the value. `*` agrees with one part of the path. `gap` is the number of the gap in the parity plan, or `by-design`.

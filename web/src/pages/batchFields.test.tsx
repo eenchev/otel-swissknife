@@ -116,4 +116,10 @@ describe("DestAnswers", () => {
     render(<DestAnswers r={{ ...req, destinations: [] }} />);
     expect(screen.getByText(/Not forwarded/)).toBeTruthy();
   });
+  it("says on Main that the answers did not arrive yet, or are lost", () => {
+    const { rerender } = render(<DestAnswers r={{ ...req, status: "pending", destinations: [] }} />);
+    expect(screen.getByText(/Waiting for the backend answers/)).toBeTruthy();
+    rerender(<DestAnswers r={{ ...req, status: "unknown", destinations: [] }} />);
+    expect(screen.getByText(/Not known/)).toBeTruthy();
+  });
 });

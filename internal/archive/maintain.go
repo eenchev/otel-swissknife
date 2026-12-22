@@ -45,7 +45,7 @@ func (a *Archive) Backlog(ctx context.Context, p int, s Stream, limit int) (Back
 	}
 	for _, m := range ms {
 		b.Segments++
-		b.Events += m.Events
+		b.Events += telemetry(m.Signals)
 		b.Bytes += m.Bytes
 		if b.Oldest.IsZero() || m.FirstReceived.Before(b.Oldest) {
 			b.Oldest = m.FirstReceived
