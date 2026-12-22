@@ -87,6 +87,12 @@ S3 can be slow for some time. The writer has these protections:
 - **Client deadline.** `Append` waits at most until the context of the request ends. The client then gets a retryable error. The event can still commit later. The retry of the client is a duplicate with a new event id.
 - **Parallel reads.** The readers fetch up to 8 manifests (the registry: 16 snapshots) at the same time.
 
+The readers have these protections:
+
+- **Parallel reads.** The analyzers, the compaction and Main read manifests, segments, leases and checkpoints in parallel. Thus the latency of one call does not add up over the partitions and the streams.
+- **One request for each read.** A read of an S3 object is one `GET`, without a `HEAD` before it.
+- **Read one time.** Main keeps the capture items that it read. A refresh reads only the new capture segments.
+
 Set the lease TTL much longer than the slowest store call that you expect (for example 60 s), and renew the lease at a third of its TTL.
 
 ### Read

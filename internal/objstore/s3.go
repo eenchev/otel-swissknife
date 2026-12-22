@@ -78,15 +78,11 @@ func (s *S3) Get(ctx context.Context, key string, maxBytes int64) ([]byte, Objec
 	}
 	ctx, cancel := context.WithTimeout(ctx, bodyTimeout(maxBytes))
 	defer cancel()
-	o, err := s.c.GetObject(ctx, s.bucket, s.prefix+key, minio.GetObjectOptions{})
+	o, st, err := storage.S3Get(ctx, s.c, s.bucket, s.prefix+key)
 	if err != nil {
 		return nil, Object{}, s3Err(err)
 	}
 	defer o.Close()
-	st, err := o.Stat()
-	if err != nil {
-		return nil, Object{}, s3Err(err)
-	}
 	if st.Size > maxBytes {
 		return nil, Object{}, ErrTooLarge
 	}

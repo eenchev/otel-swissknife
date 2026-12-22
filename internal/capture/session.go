@@ -25,7 +25,10 @@ type Record struct {
 	Name     string       `json:"name"`
 	Type     string       `json:"type"`
 	Error    bool         `json:"error"`
-	TraceID  string       `json:"trace_id,omitempty"`
+	// size is the size of the last encoding for the store (0: none yet).
+	// Atomic: two saves can run at the same time.
+	size    int32
+	TraceID string `json:"trace_id,omitempty"`
 	// ExemplarTraceIDs are the traces a metric data point's exemplars
 	// point to.
 	ExemplarTraceIDs []string `json:"exemplar_trace_ids,omitempty"`
@@ -229,6 +232,9 @@ type savedRecord struct {
 	*Record
 	OTLP json.RawMessage `json:"otlp,omitempty"`
 }
+
+// Encode is the record as the store keeps it.
+func (r *Record) Encode() (json.RawMessage, error) { return json.Marshal(r.saved()) }
 
 func (r *Record) saved() savedRecord {
 	sr := savedRecord{Record: r, OTLP: r.otlpJSON()}

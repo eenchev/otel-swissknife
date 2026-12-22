@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -110,11 +111,15 @@ type Segments struct {
 	segSize int64
 	mu      sync.Mutex
 	known   map[pkey]*capState
+	// given are the segments of each partition that LoadNew gave to its
+	// caller, by name: their items without the data.
+	given map[pkey]map[string][]Item
 }
 
 func newSegments(b blobs, kind string, w Identity) *Segments {
 	return &Segments{
 		b: b, kind: kind, w: w, max: DefaultMaxObject, segSize: DefaultSegmentSize, known: map[pkey]*capState{},
+		given: map[pkey]map[string][]Item{},
 	}
 }
 
@@ -259,6 +264,12 @@ func (s *Segments) Save(c Capture) error {
 		fresh = items[sort.Search(len(items), func(i int) bool { return items[i].Seq >= tail.First }):]
 		keep, drop = keep[:n-1], append(drop, tail.Name)
 	}
+	fresh = slices.Clone(fresh)
+	for i := range fresh {
+		if fresh[i].Data, err = fresh[i].data(); err != nil {
+			return fmt.Errorf("capture %s item %d: %w", c.ID, fresh[i].Seq, err)
+		}
+	}
 	written, err := s.writeSegments(k, fresh)
 	if err == nil {
 		err = s.putManifest(k, c.Meta, minSeq, append(keep, written...))
@@ -321,7 +332,7 @@ func plan(st *capState, minSeq uint64) (keep []segment, drop []string) {
 func itemsSize(items []Item) int64 {
 	var n int64
 	for _, it := range items {
-		n += int64(len(it.Data)) + 1
+		n += it.Bytes() + 1
 	}
 	return n
 }
@@ -439,6 +450,63 @@ func (s *Segments) Load() ([]Capture, error) {
 	return out, errors.Join(errs...)
 }
 
+// LoadNew is Load for a caller that keeps the items: the items of a segment
+// that an earlier LoadNew returned come without their data. A segment does
+// not change, thus Main reads each one only once. After an error in a
+// partition, the next LoadNew gives all its items with data again.
+func (s *Segments) LoadNew() ([]Capture, error) {
+	list, err := s.b.list("")
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old := s.given
+	s.given = map[pkey]map[string][]Item{}
+	var out []Capture
+	var errs []error
+	for _, f := range folders(list) {
+		if !f.hasManifest {
+			continue
+		}
+		next := map[string][]Item{}
+		c, err := s.readTry(f.k, time.Time{}, time.Time{}, func(g segment) ([]Item, bool, error) {
+			items, ok := old[f.k][g.Name]
+			if ok {
+				next[g.Name] = items
+				return slices.Clone(items), true, nil
+			}
+			items, current, err := s.readSegment(g)
+			if err == nil {
+				next[g.Name] = withoutData(items)
+			}
+			return items, current, err
+		})
+		if err != nil {
+			errs = append(errs, fmt.Errorf("capture %s partition %s: %w", f.k.id, f.k.p, err))
+			continue
+		}
+		s.given[f.k] = next
+		out = append(out, c)
+	}
+	return out, errors.Join(errs...)
+}
+
+// Forget makes the next LoadNew give all items of a capture with data.
+func (s *Segments) Forget(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	maps.DeleteFunc(s.given, func(k pkey, _ map[string][]Item) bool { return k.id == id })
+}
+
+func withoutData(items []Item) []Item {
+	out := make([]Item, len(items))
+	for i, it := range items {
+		out[i] = Item{Seq: it.Seq, Time: it.Time, Size: len(it.Data)}
+	}
+	return out
+}
+
 // GetRange reads the items of every partition of one capture captured
 // in [from, to) (a zero time is no limit). It reads only the segments in
 // the range.
@@ -489,16 +557,25 @@ const readTries = 3
 func (s *Segments) read(k pkey, from, to time.Time) (Capture, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.readTry(k, from, to, s.readSegment)
+}
+
+// readTry reads a partition, its segments with get; the caller holds s.mu.
+func (s *Segments) readTry(k pkey, from, to time.Time, get readSeg) (Capture, error) {
 	for try := 1; ; try++ {
-		c, err := s.readOnce(k, from, to)
+		c, err := s.readOnce(k, from, to, get)
 		if k.p == s.w.Part || try == readTries || !errors.Is(err, errNoBlob) {
 			return c, err
 		}
 	}
 }
 
+// readSeg reads the items of a segment; current tells if it uses the write
+// key.
+type readSeg func(g segment) (items []Item, current bool, err error)
+
 // readOnce reads a partition; the caller holds s.mu.
-func (s *Segments) readOnce(k pkey, from, to time.Time) (Capture, error) {
+func (s *Segments) readOnce(k pkey, from, to time.Time, get readSeg) (Capture, error) {
 	if k.p != s.w.Part {
 		// Another writer changes its manifest: read it again.
 		delete(s.known, k)
@@ -520,7 +597,7 @@ func (s *Segments) readOnce(k pkey, from, to time.Time) (Capture, error) {
 	}
 	c := Capture{ID: k.id, Origin: originOf(k.p, st.m.Tenant), Meta: st.m.Meta, Items: []Item{}}
 	for _, g := range segs {
-		items, current, err := s.readSegment(g)
+		items, current, err := get(g)
 		if err != nil {
 			return Capture{}, err
 		}

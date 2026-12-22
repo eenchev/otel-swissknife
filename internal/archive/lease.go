@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/par"
 )
 
 var (
@@ -158,15 +159,15 @@ func (a *Archive) Release(ctx context.Context, l *Lease, now time.Time) error {
 // Leases returns the stored lease of each partition that has one, for
 // the operator views. A lease whose Expires is in the past is free.
 func (a *Archive) Leases(ctx context.Context) ([]Lease, error) {
+	ls, errs := make([]Lease, a.layout.Partitions), make([]error, a.layout.Partitions)
+	par.Each(len(ls), ioParallel, func(p int) { errs[p] = a.getJSON(ctx, a.leaseKey(p), &ls[p]) })
 	var out []Lease
-	for p := range a.layout.Partitions {
-		var l Lease
-		err := a.getJSON(ctx, a.leaseKey(p), &l)
-		if errors.Is(err, objstore.ErrNotFound) {
+	for p, l := range ls {
+		if errors.Is(errs[p], objstore.ErrNotFound) {
 			continue
 		}
-		if err != nil {
-			return nil, err
+		if errs[p] != nil {
+			return nil, errs[p]
 		}
 		out = append(out, l)
 	}

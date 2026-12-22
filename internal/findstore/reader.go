@@ -9,6 +9,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cached"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/par"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 )
 
@@ -83,7 +84,8 @@ type Reader struct {
 // readTTL is how long a read stays current.
 const readTTL = 5 * time.Second
 
-// readParallel is the most partitions read at the same time.
+// readParallel is the most partitions, and the most streams of each, read
+// at the same time.
 const readParallel = 8
 
 // reading is one read of all partitions.
@@ -122,16 +124,7 @@ func (r *Reader) Read(ctx context.Context, now time.Time) ([]Partition, []*pipel
 func (r *Reader) read(ctx context.Context, now time.Time) reading {
 	parts := make([]Partition, r.ar.Partitions())
 	dets := make([]*pipeline.Detectors, len(parts))
-	sem := make(chan struct{}, readParallel)
-	var wg sync.WaitGroup
-	for p := range parts {
-		wg.Go(func() {
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			parts[p], dets[p] = r.partition(ctx, p, now)
-		})
-	}
-	wg.Wait()
+	par.Each(len(parts), readParallel, func(p int) { parts[p], dets[p] = r.partition(ctx, p, now) })
 	var sets []*pipeline.Detectors
 	for _, d := range dets {
 		if d != nil {
@@ -219,29 +212,40 @@ func (r *Reader) positions(ctx context.Context, p int, c Commit, out *Partition)
 		}
 		marks[m.Stream] = m
 	}
-	for _, s := range streams {
-		cp, err := r.ar.Checkpoint(ctx, p, s)
-		if err != nil {
-			return since, err
+	ps, errs := make([]Position, len(streams)), make([]error, len(streams))
+	par.Each(len(streams), readParallel, func(i int) {
+		ps[i], errs[i] = r.position(ctx, p, marks[streams[i]], streams[i])
+	})
+	if err := errors.Join(errs...); err != nil {
+		return since, err
+	}
+	out.Positions = append(out.Positions, ps...)
+	for _, pos := range ps {
+		if pos.Waiting && (since.IsZero() || pos.Since.Before(since)) {
+			since = pos.Since
 		}
-		m := marks[s]
-		next, err := r.ar.Committed(ctx, p, s, m.Seq, 1)
-		if err != nil {
-			return since, err
-		}
-		pos := Position{Stream: s, Mark: m.Seq, Checkpoint: cp.Seq, Waiting: len(next) > 0}
-		if pos.Waiting {
-			pos.Since = m.Moved
-			if first := next[0].FirstReceived; first.After(pos.Since) {
-				pos.Since = first
-			}
-			if since.IsZero() || pos.Since.Before(since) {
-				since = pos.Since
-			}
-		}
-		out.Positions = append(out.Positions, pos)
 	}
 	return since, nil
+}
+
+// position is the position of the stream s of partition p with mark m.
+func (r *Reader) position(ctx context.Context, p int, m Mark, s archive.Stream) (Position, error) {
+	cp, err := r.ar.Checkpoint(ctx, p, s)
+	if err != nil {
+		return Position{}, err
+	}
+	next, err := r.ar.Committed(ctx, p, s, m.Seq, 1)
+	if err != nil {
+		return Position{}, err
+	}
+	pos := Position{Stream: s, Mark: m.Seq, Checkpoint: cp.Seq, Waiting: len(next) > 0}
+	if pos.Waiting {
+		pos.Since = m.Moved
+		if first := next[0].FirstReceived; first.After(pos.Since) {
+			pos.Since = first
+		}
+	}
+	return pos, nil
 }
 
 // snapshot is the decoded snapshot key of partition p, from the cache

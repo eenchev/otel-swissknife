@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"log/slog"
 	"slices"
+	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -20,7 +21,7 @@ func (m *Manager) Refresh() error {
 	}
 	m.refreshing.Lock()
 	defer m.refreshing.Unlock()
-	caps, err := st.Load()
+	caps, err := m.loadNew(st)
 	if err != nil && len(caps) == 0 {
 		return err
 	}
@@ -43,6 +44,41 @@ func (m *Manager) Refresh() error {
 		}
 	}
 	return nil
+}
+
+// newLoader is a store that gives the data of an item only once.
+type newLoader interface {
+	LoadNew() ([]storage.Capture, error)
+	Forget(id string)
+}
+
+// loadNew loads the stored captures. The items that an earlier refresh got
+// can come without data: a session has them, or left them out for good (too
+// old, or over its limit). A session that is new or whose definition changed
+// needs the data of all its items again.
+func (m *Manager) loadNew(st storage.Store) ([]storage.Capture, error) {
+	nl, ok := st.(newLoader)
+	if !ok {
+		return st.Load()
+	}
+	seen := map[string]viewed{}
+	for _, s := range m.all() {
+		d := s.def()
+		v := viewed{s, d.Version, d.Cleared}
+		if m.viewed[d.ID] != v {
+			nl.Forget(d.ID)
+		}
+		seen[d.ID] = v
+	}
+	m.viewed = seen
+	return nl.LoadNew()
+}
+
+// viewed is the state of a session at a refresh.
+type viewed struct {
+	s       *Session
+	version uint64
+	cleared time.Time
 }
 
 // refresh gives s the records of all partitions. Each analyzer counts its

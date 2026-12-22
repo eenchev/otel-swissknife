@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"math/rand/v2"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -23,6 +24,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/par"
 )
 
 // Handler processes the events and keeps the results.
@@ -63,7 +65,7 @@ type Results interface {
 	Claim(ctx context.Context, l *archive.Lease) (marks map[archive.Stream]uint64, lost bool, err error)
 	// Commit makes the findings of the partition durable, with the
 	// positions of its streams. It runs after Handler.Sync and before the
-	// checkpoint moves.
+	// checkpoint moves. The commits of the partitions run at the same time.
 	Commit(ctx context.Context, l *archive.Lease, pos map[archive.Stream]uint64) error
 	// Drop forgets the findings of a partition that the analyzer gave up.
 	Drop(p int)
@@ -78,7 +80,8 @@ type Config struct {
 	Poll time.Duration
 	// Batch is the most segments of one stream in one step.
 	Batch int
-	// Parallel is the most segment reads at the same time.
+	// Parallel is the most segment reads, and the most streams, at the
+	// same time.
 	Parallel int
 	// MaxPartitions caps the leases of the analyzer (0: no cap).
 	MaxPartitions int
@@ -115,7 +118,7 @@ func (c *Config) defaults() {
 	orDefault(&c.LeaseTTL, 30*time.Second)
 	orDefault(&c.Poll, time.Second)
 	orDefault(&c.Batch, 16)
-	orDefault(&c.Parallel, 4)
+	orDefault(&c.Parallel, 8)
 	orDefault(&c.Dedup, 100000)
 	orDefault(&c.CommitEvery, 5*time.Second)
 	orDefault(&c.StepTimeout, c.LeaseTTL/2)
@@ -176,8 +179,14 @@ type Analyzer struct {
 	// gen counts the claims; gens is the claim of each held partition.
 	gen    uint64
 	gens   map[int]uint64
-	maint  time.Time
 	commit time.Time
+	// maint is the start of the last maintenance run; upkeep is the run
+	// itself, beside the steps.
+	maint  time.Time
+	upkeep sync.WaitGroup
+	busy   atomic.Bool
+	// full is set when a stream has more segments than one step reads.
+	full bool
 	// peers is the settled count of live analyzers (0: not known yet),
 	// read at peersAt.
 	peers   Settled
@@ -204,13 +213,19 @@ func New(ar *archive.Archive, id archive.Instance, h Handler, cfg Config) *Analy
 }
 
 // Run does a step at each poll until ctx ends, then gives up the leases.
+// While a stream has more segments than one step reads (a backlog, for
+// example after an outage), the next step starts at once.
 func (a *Analyzer) Run(ctx context.Context) {
 	t := time.NewTicker(a.cfg.Poll)
 	defer t.Stop()
 	for {
 		a.Step(ctx, time.Now())
+		if a.full && ctx.Err() == nil {
+			continue
+		}
 		select {
 		case <-ctx.Done():
+			a.upkeep.Wait()
 			stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.cfg.StepTimeout)
 			a.flush(stop)
 			cancel()
@@ -229,15 +244,8 @@ func (a *Analyzer) Step(parent context.Context, now time.Time) {
 	defer cancel()
 	a.lease(ctx, now)
 	var lag time.Duration
-	for _, l := range a.held {
-		if !a.claim(ctx, l) {
-			continue
-		}
-		oldest, err := a.partition(ctx, l)
-		a.fail("process", l, err)
-		if !oldest.IsZero() {
-			lag = max(lag, now.Sub(oldest))
-		}
+	if oldest := a.process(ctx); !oldest.IsZero() {
+		lag = max(now.Sub(oldest), 0)
 	}
 	a.Stats.Lag.Store(int64(lag.Seconds()))
 	a.commitStep(parent, now, now.Add(time.Since(start)))
@@ -246,21 +254,27 @@ func (a *Analyzer) Step(parent context.Context, now time.Time) {
 }
 
 // commitStep is the second part of a step that began at now: the commit,
-// the leases to give back and the maintenance. It has its own time limit:
-// a slow storage or a long backlog can use all the time of the first part,
-// and must not stop the checkpoints. It renews the leases first when they
+// the leases to give back and the maintenance. Its parts have their own time
+// limits: a slow storage or a long backlog can use all the time of the first
+// part, and must not stop the checkpoints. It renews the leases first when they
 // are due at later, the time now.
 func (a *Analyzer) commitStep(parent context.Context, now, later time.Time) {
+	rctx, stop := context.WithTimeout(parent, a.cfg.StepTimeout)
+	a.renew(rctx, later)
+	stop()
+	if now.Sub(a.commit) >= a.cfg.CommitEvery {
+		a.flush(parent)
+	}
 	ctx, cancel := context.WithTimeout(parent, a.cfg.StepTimeout)
 	defer cancel()
-	a.renew(ctx, later)
-	if now.Sub(a.commit) >= a.cfg.CommitEvery {
-		a.flush(ctx)
-	}
 	a.shed(ctx, now)
-	if a.cfg.CompactEvery > 0 && now.Sub(a.maint) >= a.cfg.CompactEvery {
+	if a.cfg.CompactEvery > 0 && now.Sub(a.maint) >= a.cfg.CompactEvery && a.busy.CompareAndSwap(false, true) {
 		a.maint = now
-		a.maintain(ctx)
+		a.publish()
+		a.upkeep.Go(func() {
+			defer a.busy.Store(false)
+			a.maintain(parent)
+		})
 	}
 }
 
@@ -351,11 +365,21 @@ func (a *Analyzer) Leases() []archive.Lease {
 
 // renew renews the held leases after a third of their TTL.
 func (a *Analyzer) renew(ctx context.Context, now time.Time) {
+	var due []*archive.Lease
 	for _, l := range a.held {
 		if now.Sub(l.Renewed) >= a.cfg.LeaseTTL/3 {
-			a.fail("renew", l, a.ar.Renew(ctx, l, a.cfg.LeaseTTL, now))
+			due = append(due, l)
 		}
 	}
+	if len(due) == 0 {
+		return
+	}
+	errs := make([]error, len(due))
+	par.Each(len(due), a.cfg.Parallel, func(i int) { errs[i] = a.ar.Renew(ctx, due[i], a.cfg.LeaseTTL, now) })
+	for i, l := range due {
+		a.fail("renew", l, errs[i])
+	}
+	a.publish() // the maintenance uses the published leases
 }
 
 // lease renews the held leases and takes free partitions up to the share.
@@ -448,80 +472,164 @@ type advance struct {
 	events uint64
 }
 
-// partition processes the new segments of each stream of a partition. It
-// returns when the oldest new event arrived. A stream that fails (for
-// example a segment that cannot be read) does not stop the other streams.
-func (a *Analyzer) partition(ctx context.Context, l *archive.Lease) (time.Time, error) {
-	streams, err := a.ar.Streams(ctx, l.Partition)
-	if err != nil {
-		return time.Time{}, err
-	}
+// batch is the next segments of one stream. A fetch fills it; the step
+// handles it.
+type batch struct {
+	k     streamKey
+	after uint64 // the segments start after this seq
+	// first is set when after comes from the checkpoint: the analyzer did
+	// not handle the stream before under this lease.
+	first bool
+	ms    []archive.Manifest
+	segs  [][]*ingest.Event
+	full  bool // the stream can have more segments now
+	late  bool // the time of the step ended before the fetch started
+	err   error
+}
+
+// process handles the new segments of the streams of all claimed
+// partitions. It returns when the oldest new event arrived. The storage
+// calls of the streams overlap (at most Parallel streams), thus the latency
+// of the storage does not add up; the events go to the handler from this
+// goroutine only. A stream that fails (for example a segment that cannot
+// be read) does not stop the other streams.
+func (a *Analyzer) process(ctx context.Context) time.Time {
+	a.full = false
+	errs := map[int][]error{}
+	batches := make(chan *batch)
+	todo := a.streams(ctx, errs)
+	reads := make(chan struct{}, a.cfg.Parallel)
+	go func() {
+		defer close(batches)
+		par.Each(len(todo), a.cfg.Parallel, func(i int) {
+			a.fetch(ctx, todo[i], reads)
+			batches <- todo[i]
+		})
+	}()
 	var oldest time.Time
-	var errs []error
-	for _, s := range streams {
-		if ctx.Err() != nil {
-			errs = append(errs, ctx.Err())
-			break
-		}
-		first, err := a.stream(ctx, l, s)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("stream %s: %w", s, err))
+	for b := range batches {
+		if b.late {
+			a.full = true
 			continue
 		}
-		if !first.IsZero() && (oldest.IsZero() || first.Before(oldest)) {
-			oldest = first
+		err := b.err
+		if err == nil {
+			err = a.handle(ctx, b)
+		}
+		if err != nil {
+			errs[b.k.p] = append(errs[b.k.p], fmt.Errorf("stream %s: %w", b.k.s, err))
+			continue
+		}
+		if len(b.ms) > 0 && (oldest.IsZero() || b.ms[0].FirstReceived.Before(oldest)) {
+			oldest = b.ms[0].FirstReceived
 		}
 	}
-	return oldest, errors.Join(errs...)
+	for p, es := range errs {
+		if l := a.held[p]; l != nil {
+			a.fail("process", l, errors.Join(es...))
+		}
+	}
+	return oldest
 }
 
-// after is where the work on a stream goes on: the last handled seq, or
-// the checkpoint.
-func (a *Analyzer) after(ctx context.Context, k streamKey) (uint64, error) {
-	if seq, ok := a.pos[k]; ok {
-		return seq, nil
+// streams claims the held partitions and returns an empty batch for each of
+// their streams, in random order: when the time of a step is over before
+// its last stream, it is not the same stream each time.
+func (a *Analyzer) streams(ctx context.Context, errs map[int][]error) []*batch {
+	var ps []int
+	for p, l := range a.held {
+		if a.claim(ctx, l) {
+			ps = append(ps, p)
+		}
 	}
-	cp, err := a.ar.Checkpoint(ctx, k.p, k.s)
-	if err != nil {
-		return 0, err
+	found, ferrs := make([][]archive.Stream, len(ps)), make([]error, len(ps))
+	par.Each(len(ps), a.cfg.Parallel, func(i int) { found[i], ferrs[i] = a.ar.Written(ctx, ps[i]) })
+	var out []*batch
+	for i, p := range ps {
+		if ferrs[i] != nil {
+			errs[p] = append(errs[p], ferrs[i])
+		}
+		for _, s := range found[i] {
+			k := streamKey{p, s}
+			seq, ok := a.pos[k]
+			out = append(out, &batch{k: k, after: seq, first: !ok})
+		}
 	}
-	if mark := a.marks[k.p][k.s]; a.cfg.Results != nil && cp.Seq > mark {
-		// The checkpoint moves only after the findings commit: the commit
-		// record of the partition was lost.
-		a.Stats.Lost.Add(1)
-		slog.WarnContext(ctx, "analyzer: the findings miss processed segments", "partition", k.p,
-			"stream", k.s.String(), "mark", mark, "checkpoint", cp.Seq)
-	}
-	a.pos[k] = cp.Seq
-	return cp.Seq, nil
+	rand.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
+	return out
 }
 
-// stream handles the next segments of s, at most Batch.
-func (a *Analyzer) stream(ctx context.Context, l *archive.Lease, s archive.Stream) (time.Time, error) {
-	k := streamKey{l.Partition, s}
-	after, err := a.after(ctx, k)
-	if err != nil {
-		return time.Time{}, err
+// batchBytes limits the segments that one step reads of one stream, after
+// the first one: with Parallel, it bounds the memory of the reads.
+const batchBytes = 32 << 20
+
+// fetch reads the next segments of the stream of b, at most Batch. It runs
+// beside the step and uses only b and the archive.
+func (a *Analyzer) fetch(ctx context.Context, b *batch, reads chan struct{}) {
+	if b.late = ctx.Err() != nil; b.late {
+		return
 	}
-	ms, err := a.ar.Committed(ctx, l.Partition, s, after, a.cfg.Batch)
-	if err != nil || len(ms) == 0 {
-		return time.Time{}, err
+	if b.first {
+		var cp archive.Checkpoint
+		if cp, b.err = a.ar.Checkpoint(ctx, b.k.p, b.k.s); b.err != nil {
+			return
+		}
+		b.after = cp.Seq
 	}
-	segs, err := a.read(ctx, ms)
-	if err != nil {
-		return time.Time{}, err
+	if b.ms, b.err = a.ar.Committed(ctx, b.k.p, b.k.s, b.after, a.cfg.Batch); b.err != nil {
+		return
+	}
+	b.full = len(b.ms) == a.cfg.Batch
+	var size int64
+	for i, m := range b.ms {
+		if size += m.Bytes; i > 0 && size > batchBytes {
+			b.ms, b.full = b.ms[:i], true
+			break
+		}
+	}
+	b.segs = make([][]*ingest.Event, len(b.ms))
+	errs := make([]error, len(b.ms))
+	par.Each(len(b.ms), a.cfg.Parallel, func(i int) {
+		reads <- struct{}{}
+		defer func() { <-reads }()
+		b.segs[i], errs[i] = a.ar.Read(ctx, b.ms[i])
+	})
+	// The segments before the first failed read are complete: the step uses
+	// them. A step that throws them away can never end a backlog on a storage
+	// that is slower than its time limit allows.
+	for i, err := range errs {
+		if err == nil {
+			continue
+		}
+		if i == 0 {
+			b.err = errors.Join(errs...)
+			return
+		}
+		b.ms, b.segs, b.full = b.ms[:i], b.segs[:i], true
+		return
+	}
+}
+
+// handle gives the events of b to the handler.
+func (a *Analyzer) handle(ctx context.Context, b *batch) error {
+	k, l := b.k, a.held[b.k.p]
+	if b.first {
+		a.start(ctx, k, b.after)
+	}
+	if len(b.ms) == 0 {
+		return nil
 	}
 	// All payloads are read before the first event is handled: a storage
 	// error leaves no segment half processed.
-	unread, err := a.resolve(l.Partition, segs)
+	unread, err := a.resolve(k.p, b.segs)
 	if err != nil {
-		return time.Time{}, err
+		return err
 	}
 	var wg sync.WaitGroup
 	var n uint64
-	mark := a.marks[l.Partition][s]
-	for i, evs := range segs {
-		w := Work{Partition: l.Partition, Detect: ms[i].Last > mark, Done: &wg}
+	mark := a.marks[k.p][k.s]
+	for i, evs := range b.segs {
+		w := Work{Partition: k.p, Detect: b.ms[i].Last > mark, Done: &wg}
 		if !w.Detect {
 			a.Stats.Replayed.Add(1)
 		}
@@ -532,8 +640,8 @@ func (a *Analyzer) stream(ctx context.Context, l *archive.Lease, s archive.Strea
 		}
 	}
 	wg.Wait()
-	a.Stats.Segments.Add(uint64(len(ms)))
-	last := ms[len(ms)-1].Last
+	a.Stats.Segments.Add(uint64(len(b.ms)))
+	last := b.ms[len(b.ms)-1].Last
 	a.pos[k] = last
 	ad := a.pending[k]
 	if ad == nil {
@@ -541,25 +649,44 @@ func (a *Analyzer) stream(ctx context.Context, l *archive.Lease, s archive.Strea
 		a.pending[k] = ad
 	}
 	ad.seq, ad.events = last, ad.events+n
-	return ms[0].FirstReceived, nil
+	a.full = a.full || b.full
+	return nil
+}
+
+// start notes the checkpoint seq as the position of a stream that is new
+// under this lease.
+func (a *Analyzer) start(ctx context.Context, k streamKey, seq uint64) {
+	if mark := a.marks[k.p][k.s]; a.cfg.Results != nil && seq > mark {
+		// The checkpoint moves only after the findings commit: the commit
+		// record of the partition was lost.
+		a.Stats.Lost.Add(1)
+		slog.WarnContext(ctx, "analyzer: the findings miss processed segments", "partition", k.p,
+			"stream", k.s.String(), "mark", mark, "checkpoint", seq)
+	}
+	a.pos[k] = seq
 }
 
 // resolve reads the payloads of the events that the window does not have.
 // It returns the events whose payload is gone or bad; the error is a
 // storage error (retry).
 func (a *Analyzer) resolve(p int, segs [][]*ingest.Event) (map[*ingest.Event]error, error) {
-	bad := map[*ingest.Event]error{}
+	var todo []*ingest.Event
 	for _, evs := range segs {
 		for _, ev := range evs {
-			if at, ok := a.seen.get(ev.ID); ok && !a.again(p, at) {
+			if at, ok := a.seen.get(ev.ID); ev.CanonicalRef == nil || (ok && !a.again(p, at)) {
 				continue
 			}
-			err := a.ar.Resolve(ev)
-			if errors.Is(err, objstore.ErrNotFound) || errors.Is(err, ingest.ErrPayload) {
-				bad[ev] = err
-			} else if err != nil {
-				return nil, err
-			}
+			todo = append(todo, ev)
+		}
+	}
+	errs := make([]error, len(todo))
+	par.Each(len(todo), a.cfg.Parallel, func(i int) { errs[i] = a.ar.Resolve(todo[i]) })
+	bad := map[*ingest.Event]error{}
+	for i, err := range errs {
+		if errors.Is(err, objstore.ErrNotFound) || errors.Is(err, ingest.ErrPayload) {
+			bad[todo[i]] = err
+		} else if err != nil {
+			return nil, err
 		}
 	}
 	return bad, nil
@@ -600,50 +727,66 @@ func (a *Analyzer) bad(ev *ingest.Event, err error) {
 	slog.Warn("analyzer: event skipped", "event_id", ev.ID, "ingestor_id", ev.Ingestor, "err", err)
 }
 
-// read reads the segments, at most Parallel at the same time, and keeps
-// their order.
-func (a *Analyzer) read(ctx context.Context, ms []archive.Manifest) ([][]*ingest.Event, error) {
-	out := make([][]*ingest.Event, len(ms))
-	errs := make([]error, len(ms))
-	sem := make(chan struct{}, a.cfg.Parallel)
-	var wg sync.WaitGroup
-	for i, m := range ms {
-		wg.Go(func() {
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			out[i], errs[i] = a.ar.Read(ctx, m)
-		})
+// sync makes the results durable. A save of big captures can take longer
+// than a lease: the leases stay renewed while it runs.
+func (a *Analyzer) sync(parent context.Context) error {
+	done := make(chan error, 1)
+	go func() { done <- a.h.Sync() }()
+	t := time.NewTicker(a.cfg.LeaseTTL / 3)
+	defer t.Stop()
+	for {
+		select {
+		case err := <-done:
+			return err
+		case now := <-t.C:
+			ctx, cancel := context.WithTimeout(parent, a.cfg.LeaseTTL/3)
+			a.renew(ctx, now)
+			cancel()
+		}
 	}
-	wg.Wait()
-	return out, errors.Join(errs...)
 }
 
 // flush makes the results durable, then moves the checkpoints. A move
-// that fails stays pending for the next flush.
-func (a *Analyzer) flush(ctx context.Context) {
+// that fails stays pending for the next flush. The commit and the moves
+// have their own time limit: else a save that takes longer than the limit
+// of the step would stop the checkpoints for ever.
+func (a *Analyzer) flush(parent context.Context) {
 	a.commit = time.Now()
 	if len(a.pending) == 0 {
 		return
 	}
-	if err := a.h.Sync(); err != nil {
+	err := a.sync(parent)
+	ctx, cancel := context.WithTimeout(parent, a.cfg.StepTimeout)
+	defer cancel()
+	if err != nil {
 		a.Stats.Errors.Add(1)
 		slog.WarnContext(ctx, "analyzer: save results; the checkpoints stay", "err", err)
 		return
 	}
 	committed := a.commitResults(ctx)
+	var ks []streamKey
 	for k, ad := range a.pending {
-		if a.held[k.p] != ad.l {
+		switch {
+		case a.held[k.p] != ad.l:
 			delete(a.pending, k) // the lease is lost
-			continue
+		case committed[k.p]: // else the next flush tries again
+			ks = append(ks, k)
 		}
-		if !committed[k.p] {
-			continue // the next flush tries again
+	}
+	errs := make([]error, len(ks))
+	par.Each(len(ks), a.cfg.Parallel, func(i int) {
+		ad := a.pending[ks[i]]
+		errs[i] = a.ar.Advance(ctx, ad.l, ks[i].s, ad.seq, ad.events, time.Now())
+	})
+	for i, k := range ks {
+		ad := a.pending[k]
+		if ad == nil {
+			continue // an earlier move of the partition lost the lease
 		}
-		err := a.ar.Advance(ctx, ad.l, k.s, ad.seq, ad.events, time.Now())
-		if err == nil {
+		if errs[i] == nil {
 			delete(a.pending, k)
 		}
-		a.fail("checkpoint", ad.l, err)
+		a.fail("checkpoint", ad.l, errs[i])
 	}
 }
 
@@ -657,26 +800,31 @@ func (a *Analyzer) commitResults(ctx context.Context) map[int]bool {
 	if a.cfg.Results == nil {
 		return ok
 	}
+	var ls []*archive.Lease
 	for p := range ok {
-		l := a.held[p]
-		if l == nil {
-			continue
+		if l := a.held[p]; l != nil {
+			ls = append(ls, l)
 		}
+	}
+	marks, errs := make([]map[archive.Stream]uint64, len(ls)), make([]error, len(ls))
+	par.Each(len(ls), a.cfg.Parallel, func(i int) {
 		pos := map[archive.Stream]uint64{}
 		for k, seq := range a.pos {
-			if k.p == p {
+			if k.p == ls[i].Partition {
 				pos[k.s] = seq
 			}
 		}
 		// The marks of the streams without new events stay.
-		marks := mergeMarks(a.marks[p], pos)
-		err := a.cfg.Results.Commit(ctx, l, marks)
-		ok[p] = err == nil
-		if err == nil {
-			a.marks[p] = marks
+		marks[i] = mergeMarks(a.marks[ls[i].Partition], pos)
+		errs[i] = a.cfg.Results.Commit(ctx, ls[i], marks[i])
+	})
+	for i, l := range ls {
+		ok[l.Partition] = errs[i] == nil
+		if errs[i] == nil {
+			a.marks[l.Partition] = marks[i]
 			a.Stats.Commits.Add(1)
 		}
-		a.fail("commit findings", l, err)
+		a.fail("commit findings", l, errs[i])
 	}
 	return ok
 }
@@ -695,33 +843,92 @@ func mergeMarks(marks, pos map[archive.Stream]uint64) map[archive.Stream]uint64 
 	return out
 }
 
+// maintParallel is the most partitions that the maintenance works on at
+// the same time. Each can hold two times the largest compacted segment in
+// memory.
+const maintParallel = 2
+
 // maintain compacts the processed segments of each held stream and
-// removes the expired ones.
+// removes the expired ones. It runs beside the steps: on a slow storage it
+// takes longer than a step. It uses the published leases, and each durable
+// step of the archive checks the lease again. A lost lease only ends its
+// work on the partition: the steps find the loss on their own.
 func (a *Analyzer) maintain(ctx context.Context) {
-	for _, l := range a.held {
-		a.fail("compact", l, a.compact(ctx, l))
-		if a.cfg.MaxAge <= 0 || a.held[l.Partition] == nil {
-			continue
+	ls := a.Leases()
+	par.Each(len(ls), maintParallel, func(i int) {
+		p := ls[i].Partition
+		if err := a.compact(ctx, p); err != nil {
+			a.upkeepFailed(ctx, "compact", p, err)
 		}
-		res, err := a.ar.Expire(ctx, l, a.cfg.MaxAge, time.Now())
-		a.Stats.Expired.Add(uint64(max(res.Deleted+res.Orphans, 0)))
-		a.fail("retention", l, err)
-	}
+		if a.cfg.MaxAge <= 0 {
+			return
+		}
+		if err := a.expire(ctx, p); err != nil {
+			a.upkeepFailed(ctx, "retention", p, err)
+		}
+	})
 }
 
-func (a *Analyzer) compact(ctx context.Context, l *archive.Lease) error {
-	streams, err := a.ar.Streams(ctx, l.Partition)
-	if err != nil {
-		return err
+func (a *Analyzer) upkeepFailed(ctx context.Context, what string, p int, err error) {
+	if ctx.Err() != nil {
+		return // the analyzer stops
 	}
-	for _, s := range streams {
-		n, err := a.ar.Compact(ctx, l, s, a.cfg.Compact, time.Now())
-		a.Stats.Compacted.Add(uint64(max(n, 0)))
-		if err != nil {
-			return err
+	a.Stats.Errors.Add(1)
+	slog.WarnContext(ctx, "analyzer: "+what, "partition", p, "err", err)
+}
+
+// leaseOf is a copy of the held lease of partition p; nil when the
+// analyzer does not hold it any more.
+func (a *Analyzer) leaseOf(p int) *archive.Lease {
+	for _, l := range a.Leases() {
+		if l.Partition == p {
+			return &l
 		}
 	}
 	return nil
+}
+
+func (a *Analyzer) expire(parent context.Context, p int) error {
+	l := a.leaseOf(p)
+	if l == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(parent, a.cfg.LeaseTTL)
+	defer cancel()
+	res, err := a.ar.Expire(ctx, l, a.cfg.MaxAge, time.Now())
+	a.Stats.Expired.Add(uint64(max(res.Deleted+res.Orphans, 0)))
+	return err
+}
+
+// compact merges the processed segments of each stream of partition p, in
+// as many runs as the limits of one compacted segment need. A stream that fails does not stop the others.
+func (a *Analyzer) compact(ctx context.Context, p int) error {
+	streams, err := a.ar.Written(ctx, p)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, s := range streams {
+		for more := true; more; {
+			if more, err = a.compactOnce(ctx, p, s); err != nil {
+				errs = append(errs, fmt.Errorf("stream %s: %w", s, err))
+				break
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (a *Analyzer) compactOnce(parent context.Context, p int, s archive.Stream) (more bool, err error) {
+	l := a.leaseOf(p)
+	if l == nil || parent.Err() != nil {
+		return false, parent.Err()
+	}
+	ctx, cancel := context.WithTimeout(parent, a.cfg.LeaseTTL)
+	defer cancel()
+	n, more, err := a.ar.Compact(ctx, l, s, a.cfg.Compact, time.Now())
+	a.Stats.Compacted.Add(uint64(max(n, 0)))
+	return more, err
 }
 
 // release gives up all leases, so another analyzer can take them now.

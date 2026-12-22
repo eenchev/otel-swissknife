@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/par"
 )
 
 // CompactState is the commit point of the compaction of one stream:
@@ -113,7 +115,8 @@ type CompactLimits struct {
 // Compact merges the oldest processed segments of stream s (at or
 // before its checkpoint) into one compacted segment, within lim, and
 // removes the originals. It returns how many segments it merged (0: not
-// enough to merge). It needs the lease of the partition. Steps, each
+// enough to merge), and more when lim stopped it: a next run can merge the
+// segments after them. It needs the lease of the partition. Steps, each
 // safe to interrupt:
 //
 //  0. Claim the state: write the epoch of l into it (compare and swap),
@@ -124,51 +127,51 @@ type CompactLimits struct {
 //  3. Move the commit point (compare and swap): now the compacted
 //     segment is valid, and the originals are not.
 //  4. Remove the originals.
-func (a *Archive) Compact(ctx context.Context, l *Lease, s Stream, lim CompactLimits, now time.Time) (int, error) {
+func (a *Archive) Compact(
+	ctx context.Context, l *Lease, s Stream, lim CompactLimits, now time.Time,
+) (n int, more bool, err error) {
 	p := l.Partition
 	if err := a.held(ctx, l, now); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	st, err := a.compactState(ctx, p, s)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	if st, err = a.claimState(ctx, l, st, now); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	if err := a.cleanCompaction(ctx, p, s, st.Last); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	cp, err := a.Checkpoint(ctx, p, s)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	ms, err := a.Committed(ctx, p, s, st.Last, max(lim.MaxSegments, 2))
+	limit := max(lim.MaxSegments, 2)
+	found, err := a.Committed(ctx, p, s, st.Last, limit)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	ms, data, err := a.merge(ctx, ms, cp.Seq, lim)
+	ms, data, err := a.merge(ctx, found, cp.Seq, lim)
 	if err != nil || len(ms) < 2 {
-		return 0, err
+		return 0, false, err
 	}
 	m := mergedManifest(ms, data)
 	m.Segment = a.cmpSegKey(p, s, m.First, m.Last)
 	if err := a.writeCompacted(ctx, m, data); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	if err := a.held(ctx, l, time.Now()); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	st.Last, st.Analyzer, st.Epoch, st.Updated = m.Last, l.Analyzer, l.Epoch, now.UTC()
 	if err := a.saveState(ctx, st); err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	for _, o := range ms {
-		if err := a.deleteSegment(ctx, o); err != nil {
-			return len(ms), err // the next run removes the rest
-		}
-	}
-	return len(ms), nil
+	n = len(ms)
+	more = n == limit || (n < len(found) && found[n].Last <= cp.Seq)
+	return n, more, a.deleteSegments(ctx, ms) // the next run removes the rest
 }
 
 // claimState writes the epoch of l into the compaction state before l
@@ -229,25 +232,34 @@ func (a *Archive) cleanCompaction(ctx context.Context, p int, s Stream, last uin
 			break
 		}
 	}
-	for {
-		ms, err := a.Committed(ctx, p, s, 0, listPage)
+	return a.cleanOriginals(ctx, p, s, last)
+}
+
+// cleanOriginals removes the original segments up to seq last. It takes
+// the sequence numbers from the keys: most runs find nothing to remove,
+// and must not read the manifests of all segments that wait.
+func (a *Archive) cleanOriginals(ctx context.Context, p int, s Stream, last uint64) error {
+	prefix := a.key("man", part(p), s.String()) + "/"
+	for last > 0 {
+		objs, err := a.st.List(ctx, prefix, "", listPage)
 		if err != nil {
 			return err
 		}
-		n := 0
-		for _, m := range ms {
-			if m.Last > last {
-				return nil
+		var old []Manifest
+		for _, o := range objs {
+			var seq uint64
+			if _, err := fmt.Sscanf(o.Key[len(prefix):], "%16x.json", &seq); err == nil && seq <= last {
+				old = append(old, Manifest{Partition: p, Stream: s, First: seq, Last: seq, Segment: a.segKey(p, s, seq)})
 			}
-			if err := a.deleteSegment(ctx, m); err != nil {
-				return err
-			}
-			n++
 		}
-		if n < listPage {
+		if err := a.deleteSegments(ctx, old); err != nil {
+			return err
+		}
+		if len(old) < listPage {
 			return nil
 		}
 	}
+	return nil
 }
 
 // merge reads the processed segments of ms in order, within lim, and
@@ -255,27 +267,34 @@ func (a *Archive) cleanCompaction(ctx context.Context, p int, s Stream, last uin
 func (a *Archive) merge(
 	ctx context.Context, ms []Manifest, cpSeq uint64, lim CompactLimits,
 ) ([]Manifest, []byte, error) {
-	var took []Manifest
-	var recs [][]byte
-	var size int64
-	for _, m := range ms {
-		if m.Last > cpSeq || (len(took) > 0 && size+m.Bytes > lim.MaxBytes) {
-			break
-		}
-		data, _, err := a.st.Get(ctx, m.Segment, m.Bytes)
-		if err != nil {
-			return nil, nil, err
-		}
-		if sha(data) != m.SHA256 {
-			return nil, nil, fmt.Errorf("%w: %s does not match its manifest", ErrCorrupt, m.Segment)
-		}
-		r, err := decodeSegment(data)
-		if err != nil {
-			return nil, nil, err
-		}
-		took, recs, size = append(took, m), append(recs, r...), size+m.Bytes
+	n, size := 0, int64(0)
+	for n < len(ms) && ms[n].Last <= cpSeq && (n == 0 || size+ms[n].Bytes <= lim.MaxBytes) {
+		size += ms[n].Bytes
+		n++
 	}
-	return took, encodeSegment(recs), nil
+	if n < 2 {
+		return nil, nil, nil // nothing to merge: read no data
+	}
+	ms = ms[:n]
+	segs := make([][][]byte, n)
+	errs := make([]error, n)
+	par.Each(n, ioParallel, func(i int) { segs[i], errs[i] = a.records(ctx, ms[i]) })
+	if err := errors.Join(errs...); err != nil {
+		return nil, nil, err
+	}
+	return ms, encodeSegment(slices.Concat(segs...)), nil
+}
+
+// records reads the encoded events of the segment of m.
+func (a *Archive) records(ctx context.Context, m Manifest) ([][]byte, error) {
+	data, _, err := a.st.Get(ctx, m.Segment, m.Bytes)
+	if err != nil {
+		return nil, err
+	}
+	if sha(data) != m.SHA256 {
+		return nil, fmt.Errorf("%w: %s does not match its manifest", ErrCorrupt, m.Segment)
+	}
+	return decodeSegment(data)
 }
 
 func mergedManifest(ms []Manifest, data []byte) Manifest {
@@ -304,12 +323,17 @@ func mergedManifest(ms []Manifest, data []byte) Manifest {
 // writeCompacted is step 2 of Compact. The data of the same range is
 // the same in each run, thus a repeated write finds equal objects.
 func (a *Archive) writeCompacted(ctx context.Context, m Manifest, data []byte) error {
-	if _, err := a.st.Create(ctx, m.Segment, data); err != nil && !errors.Is(err, objstore.ErrExists) {
+	o, err := a.st.Create(ctx, m.Segment, data)
+	if errors.Is(err, objstore.ErrExists) {
+		o, err = a.st.Head(ctx, m.Segment)
+	}
+	if err != nil {
 		return err
 	}
-	if o, err := a.st.Head(ctx, m.Segment); err != nil || o.Size != m.Bytes {
-		_ = a.st.Delete(ctx, m.Segment)
-		return fmt.Errorf("archive: compacted segment %s: %d bytes (%w), want %d", m.Segment, o.Size, err, m.Bytes)
+	// Nothing is deleted here: a new holder can have the same range
+	// committed by now. The next run removes what is not committed.
+	if o.Size != m.Bytes {
+		return fmt.Errorf("archive: compacted segment %s has %d bytes, want %d", m.Segment, o.Size, m.Bytes)
 	}
 	return a.createManifest(ctx, a.cmpManKey(m.Partition, m.Stream, m.First, m.Last), m)
 }

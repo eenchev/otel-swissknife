@@ -167,13 +167,43 @@ func (s *SQLite) Save(c Capture) (err error) {
 		return err
 	}
 	defer ins.Close()
+	have, err := storedSeqs(ctx, tx, c.ID, w.Part)
+	if err != nil {
+		return err
+	}
 	for _, it := range c.Items {
-		_, err = ins.ExecContext(ctx, c.ID, w.Ingestor, w.Boot, numutil.I64(it.Seq), it.Time.UnixNano(), []byte(it.Data))
+		if have[it.Seq] {
+			continue
+		}
+		data, derr := it.data()
+		if derr != nil {
+			return fmt.Errorf("capture %s item %d: %w", c.ID, it.Seq, derr)
+		}
+		_, err = ins.ExecContext(ctx, c.ID, w.Ingestor, w.Boot, numutil.I64(it.Seq), it.Time.UnixNano(), []byte(data))
 		if err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
+}
+
+// storedSeqs are the items of a partition that the database has.
+func storedSeqs(ctx context.Context, tx *sql.Tx, id string, p Part) (map[uint64]bool, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT seq FROM items WHERE capture = ? AND ingestor = ? AND boot = ?`,
+		id, p.Ingestor, p.Boot)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[uint64]bool{}
+	for rows.Next() {
+		var seq uint64
+		if err := rows.Scan(&seq); err != nil {
+			return nil, err
+		}
+		out[seq] = true
+	}
+	return out, rows.Err()
 }
 
 // Load reads every partition with its items.

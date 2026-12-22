@@ -9,6 +9,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cached"
+	"github.com/eenchev/otel-swissknife/internal/par"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
@@ -144,6 +145,10 @@ func decode(e registry.Entry) Instance {
 	return in
 }
 
+// partParallel is the most partitions, and the most streams of each, that
+// a read of the cluster state reads at the same time.
+const partParallel = 8
+
 // partitions reads the lease and the backlog of each partition.
 func (v *View) partitions(ctx context.Context, now time.Time) ([]Partition, error) {
 	leases, err := v.ar.Leases(ctx)
@@ -159,10 +164,8 @@ func (v *View) partitions(ctx context.Context, now time.Time) ([]Partition, erro
 		p.Holder, p.HolderBoot, p.Epoch, p.Expires = l.Analyzer.ID, l.Analyzer.Boot, l.Epoch, l.Expires
 		p.Leased = now.Before(l.Expires)
 	}
-	var errs []error
-	for i := range out {
-		errs = append(errs, v.backlog(ctx, &out[i]))
-	}
+	errs := make([]error, len(out))
+	par.Each(len(out), partParallel, func(i int) { errs[i] = v.backlog(ctx, &out[i]) })
 	return out, errors.Join(errs...)
 }
 
@@ -171,12 +174,15 @@ func (v *View) backlog(ctx context.Context, p *Partition) error {
 	if err != nil {
 		return err
 	}
-	for _, st := range streams {
-		b, err := v.ar.Backlog(ctx, p.Partition, st, v.BacklogLimit)
-		if err != nil {
-			return err
-		}
-		p.Streams = append(p.Streams, b)
+	bs, errs := make([]archive.Backlog, len(streams)), make([]error, len(streams))
+	par.Each(len(streams), partParallel, func(i int) {
+		bs[i], errs[i] = v.ar.Backlog(ctx, p.Partition, streams[i], v.BacklogLimit)
+	})
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
+	p.Streams = append(p.Streams, bs...)
+	for _, b := range bs {
 		p.PendingEvents += b.Events
 	}
 	return nil
