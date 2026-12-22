@@ -437,7 +437,10 @@ async function addCardinality(reqs: Map<string, Req>): Promise<void> {
 }
 
 /** The paths of one ingestor on Main (web/src/lib/features.ts, ofIngestor). */
-const OF_INGESTOR = ["/receivers", "/processors", "/sampling", "/destinations", "/pipeline/simulate/draft"];
+const OF_INGESTOR = ["/receivers", "/processors", "/sampling", "/destinations", "/pipeline/simulate/draft", "/collector-config"];
+
+/** The paths of each other process on Main: its config and its own metrics and logs. */
+const OF_INSTANCE = ["/config", "/self-metrics", "/self-telemetry"];
 
 /**
  * Adds the batches of each destination (its Batches button), and on Main
@@ -455,11 +458,17 @@ async function addPicks(reqs: Map<string, Req>): Promise<void> {
   const dests = await get<{ destinations: { name: string }[] }>("/destinations");
   const batches = (dests?.destinations ?? []).map((d) => `/destinations/${d.name}/batches`);
   batches.forEach(add);
-  const page = await get<{ instances: { instance_id: string }[] }>("/cluster/instances?role=ingestor&current=true");
+  const page = await get<{ instances: { instance_id: string; role: string }[] }>("/cluster/instances?current=true");
   if (!page) {
     return; // The standalone role has no cluster.
   }
-  for (const { instance_id: id } of page.instances) {
+  for (const { instance_id: id, role } of page.instances) {
+    if (role !== "main") {
+      OF_INSTANCE.forEach((p) => add(`${p}?instance=${id}`));
+    }
+    if (role !== "ingestor") {
+      continue;
+    }
     [...OF_INGESTOR, ...batches].forEach((p) => add(`${p}?instance=${id}`));
     add(`/cluster/settings/${id}`);
     for (const signal of ["traces", "metrics", "logs", "profiles"]) {
@@ -516,7 +525,9 @@ class Recorder {
     if (!res.ok) {
       return undefined;
     }
-    const value: unknown = await res.json();
+    // A YAML answer (/config) becomes a JSON string: the UI gets the same text.
+    const json = res.headers.get("Content-Type")?.startsWith("application/json");
+    const value: unknown = json ? await res.json() : await res.text();
     const text = encode(tokenize(value, t));
     const file = (await sha256(text)).slice(0, 20) + ".json";
     if (!this.written.has(file)) {
