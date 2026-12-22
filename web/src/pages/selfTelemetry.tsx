@@ -188,8 +188,18 @@ export function SelfTelemetryCard(props: OwnProps): JSX.Element {
         <IntervalField data={data} put={put} />
         {data.metrics_path ? (
           <span class="hint">
-            Prometheus endpoint <span class="mono">{data.metrics_path}</span>
-            {props.instance ? "" : " on the UI port"}. Set in the config file.
+            Prometheus endpoint{" "}
+            {props.instance ? (
+              <span class="mono">{data.metrics_path}</span>
+            ) : (
+              <>
+                <a class="mono" href={data.metrics_path} target="_blank" rel="noreferrer">
+                  {data.metrics_path}
+                </a>{" "}
+                on the UI port
+              </>
+            )}
+            . Set in the config file.
           </span>
         ) : null}
       </div>

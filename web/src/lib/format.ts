@@ -118,3 +118,22 @@ export function prettyJSON(text: string): string {
 export function orDash(s: string | undefined): string {
   return s === undefined || s === "" ? "–" : s;
 }
+
+/** duration is the time since t in its two largest units, such as "3 d 4 h". */
+export function duration(t: string, now = Date.now()): string {
+  let s = Math.max(0, Math.floor((now - Date.parse(t)) / 1000));
+  const parts: string[] = [];
+  for (const [unit, size] of [
+    ["d", 86400],
+    ["h", 3600],
+    ["min", 60],
+    ["s", 1],
+  ] as const) {
+    const n = Math.floor(s / size);
+    s -= n * size;
+    if (n > 0 || (unit === "s" && parts.length === 0)) {
+      parts.push(`${String(n)} ${unit}`);
+    }
+  }
+  return parts.slice(0, 2).join(" ");
+}

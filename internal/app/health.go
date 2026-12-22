@@ -55,6 +55,12 @@ type readiness struct {
 	Receivers []receiver.Status `json:"receivers,omitempty"`
 }
 
+// Ready tells if the process accepts OTLP, and why it does not.
+func (c *Core) Ready() (ready bool, reason string) {
+	r := c.readiness()
+	return r.Ready, r.Reason
+}
+
 func (c *Core) readiness() readiness {
 	if c.draining.Load() {
 		return readiness{Reason: "shutting down"}

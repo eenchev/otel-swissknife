@@ -50,7 +50,6 @@ function RequestRow(props: { r: RequestInfo; selected: boolean; onOpen: () => vo
       }}
     >
       <td class="mono">{fmtTime(r.received)}</td>
-      {onMain() && <td class="small">{r.source?.ingestor_id ?? "–"}</td>}
       <td class="small">{r.transport}</td>
       <td class="small trunc" title={[r.peer, r.user_agent].filter(Boolean).join(" · ")}>
         {r.peer}
@@ -79,7 +78,6 @@ function RequestTable(props: {
         <thead>
           <tr>
             <th>Received</th>
-            {onMain() && <th>Ingestor</th>}
             <th>Transport</th>
             <th>Client</th>
             <th class="num">Items</th>

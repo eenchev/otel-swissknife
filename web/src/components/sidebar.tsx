@@ -5,10 +5,12 @@
 // (SettingsMenu). Overview and the signals are tabs in the
 // top bar (SignalChips). On a narrow screen the sidebar opens over the page
 // from the ☰ button.
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 
-import { ALL_ON, type Features } from "../lib/features";
+import { ALL_ON, type Features, type SelfPage } from "../lib/features";
+import { useNeedsLook } from "../lib/selfHealth";
 import { More } from "./popover";
+import { useActiveInView } from "./ui";
 import { SIGNALS, SIGNAL_TITLES, type Signal } from "../lib/types";
 
 export interface View {
@@ -140,57 +142,75 @@ export function Sidebar(props: {
   );
 }
 
+/** SELF_TITLES are the names of the page about SwissKnife itself. */
+const SELF_TITLES: Record<SelfPage, string> = { health: "Health", cluster: "Cluster" };
+
+// LookDot says that the page about SwissKnife itself has a problem to show.
+function LookDot({ self }: { self: SelfPage }): JSX.Element | null {
+  return useNeedsLook(self) ? (
+    <>
+      <span class="look-dot" title="Something needs a look" aria-hidden="true" />
+      <span class="sr-only"> (needs a look)</span>
+    </>
+  ) : null;
+}
+
+function Chip(props: {
+  href: string;
+  on: boolean;
+  cls?: string;
+  children: ComponentChildren;
+}): JSX.Element {
+  return (
+    <a
+      href={props.href}
+      class={"chip-link" + (props.cls ?? "") + (props.on ? " on" : "")}
+      aria-current={props.on ? "page" : undefined}
+    >
+      {props.children}
+    </a>
+  );
+}
+
 /**
- * SignalChips are the top tabs: Overview, Cluster (Main of a distributed
- * setup only), then the signals. The view stays when the next signal has it.
+ * SignalChips are the top tabs: Overview and the signals for the OTLP data,
+ * then, set apart, the page about SwissKnife itself (Health, or Cluster on
+ * Main). A dot on that tab says that the page has a problem to show. The
+ * view stays when the next signal has it.
  */
 export function SignalChips(props: {
   page: string;
   signal: Signal;
   tab: string;
-  cluster?: boolean;
+  self?: SelfPage | null;
 }): JSX.Element {
-  const overview = props.page === "overview";
-  const cluster = props.page === "cluster";
+  const { page, self } = props;
   return (
-    <nav class="signal-chips" aria-label="Signal">
-      <a
-        href="#/overview"
-        class={overview ? "chip-link on" : "chip-link"}
-        aria-current={overview ? "page" : undefined}
-      >
+    <nav class="signal-chips" aria-label="Signal" ref={useActiveInView(page + (self ?? ""))}>
+      <Chip href="#/overview" on={page === "overview"}>
         Overview
-      </a>
-      {props.cluster && (
-        <a
-          href="#/cluster"
-          class={cluster ? "chip-link on" : "chip-link"}
-          aria-current={cluster ? "page" : undefined}
-        >
-          Cluster
-        </a>
-      )}
+      </Chip>
       {SIGNALS.map((s) => {
         const tab = viewsOf(s).some((v) => v.key === props.tab) ? props.tab : "captures";
-        const on = props.page === s;
         return (
-          <a
-            key={s}
-            href={`#/${s}?tab=${tab}`}
-            class={on ? "chip-link on" : "chip-link"}
-            aria-current={on ? "page" : undefined}
-          >
+          <Chip key={s} href={`#/${s}?tab=${tab}`} on={page === s}>
             {SIGNAL_TITLES[s]}
-          </a>
+          </Chip>
         );
       })}
+      {self && (
+        <Chip href={"#/" + self} on={page === self} cls=" self-link">
+          {SELF_TITLES[self]}
+          <LookDot self={self} />
+        </Chip>
+      )}
     </nav>
   );
 }
 
 const TITLES: Record<string, string> = {
   overview: "Overview",
-  cluster: "Cluster",
+  ...SELF_TITLES,
   trace: "Trace",
   ...Object.fromEntries(configure(ALL_ON).map((v) => [v.key, v.label])),
 };

@@ -63,7 +63,6 @@ describe("Overview tiles", () => {
   it("puts Manage in the head of each tile, after the other controls", async () => {
     const data = {
       mode: "primary",
-      inspection: { dropped: 0 },
       signals: [],
       destinations: [],
       receivers: [rec("grpc", true)],
@@ -104,7 +103,6 @@ describe("Overview tiles", () => {
     };
     const data = {
       mode: "primary",
-      inspection: { dropped: 0 },
       signals: [],
       destinations: [dest],
       receivers: [],

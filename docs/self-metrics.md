@@ -44,7 +44,7 @@ Set only the groups that you want to change. The proxy refuses an unknown group 
 
 ## Change the groups while the proxy runs
 
-- **UI**: open **Settings** from the ⚙ menu → **Self-metrics**. Select or clear the box of a group. The change has an effect at once. If autosave is on, the proxy also saves it to the config file (see [Configuration](configuration.md)).
+- **UI**: open **Health** > **Logs and metrics** → **Self-metrics** (on Main: **Cluster** > **Logs and metrics**). Use the switch of a group. The change has an effect at once. If autosave is on, the proxy also saves it to the config file (see [Configuration](configuration.md)).
 - **API**: `GET /api/v1/self-metrics` gives each group of the role of the process (the other groups have no series there) with `name`, `default`, `always`, `help` and `enabled`. `PUT /api/v1/self-metrics` with `{"groups": {"runtime": false}}` replaces the settings. A group that is not in the body goes back to its default.
 - **MCP**: the tools `get_self_metric_groups` and `set_self_metric_groups` (see [MCP server](mcp.md)).
 - **Distributed setup**: Main can change the groups of [each process](cluster.md#own-logs-and-metrics-of-each-process).

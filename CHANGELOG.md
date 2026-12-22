@@ -11,6 +11,15 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **The OTLP data and the health of SwissKnife are on different pages**:
+  Overview and the signal pages show only the OTLP data, on Main too. The
+  last tab of the top bar shows SwissKnife itself: the new **Health** page
+  (state, uptime, memory, storage, own logs and metrics), or **Cluster** on
+  Main, which now also has the ingestor and analyzer tables, the state of
+  the findings, and the logs and metrics of each process. These were on
+  Overview, Insights and Settings before. A red dot on the tab shows a
+  problem. New route `GET /api/v1/health` and MCP tool `get_health`
+  ([docs/health.md](docs/health.md)).
 - **Answers of the backends on Main**: the captured items on Main now show
   the answer of each destination, also in the filters, the bundles and
   the MCP tools. Before, they had none. The ingestors write the answers
@@ -63,7 +72,7 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   8 ([docs/analyzer.md](docs/analyzer.md#steps)).
 - **Service names, logs and metrics of all processes from Main**: Main
   publishes `service_attributes` for all ingestors and analyzers. The
-  Settings page of Main changes the log level, the OTLP export and the
+  Cluster page of Main changes the log level, the OTLP export and the
   self-metric groups of each process
   ([docs/cluster.md](docs/cluster.md#own-logs-and-metrics-of-each-process)).
 - **Replay from Main as in the standalone role**: a replay can repeat

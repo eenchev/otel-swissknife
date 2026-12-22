@@ -4,6 +4,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { onMain } from "../lib/features";
 import { trapTab, useRestoreFocus } from "../lib/focus";
 import { isModKey, modKey } from "../lib/keys";
 import { SIGNALS, SIGNAL_TITLES } from "../lib/types";
@@ -41,7 +42,23 @@ const PAGES: [string, string][] = [
 
 /** commands are all the entries of the palette, without the ones from the query. */
 export function commands(toggleLive: () => void): Command[] {
-  const out: Command[] = PAGES.map(([href, label]) => ({ label, href, group: "Page" }));
+  const self: [string, string][] = onMain()
+    ? [
+        ["#/cluster", "Cluster: health"],
+        ["#/cluster?tab=instances", "Cluster: instances"],
+        ["#/cluster?tab=partitions", "Cluster: partitions"],
+        ["#/cluster?tab=telemetry", "Cluster: logs and metrics"],
+        ["#/cluster?tab=settings", "Cluster: settings"],
+      ]
+    : [
+        ["#/health", "Health"],
+        ["#/health?tab=telemetry", "Health: logs and metrics"],
+      ];
+  const out: Command[] = [...PAGES, ...self].map(([href, label]) => ({
+    label,
+    href,
+    group: "Page",
+  }));
   for (const s of SIGNALS) {
     const t = SIGNAL_TITLES[s];
     for (const v of viewsOf(s)) {

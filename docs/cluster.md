@@ -45,18 +45,13 @@ When no ingestor or no analyzer runs (up or stale), the summary (`GET /api/v1/cl
 
 ## UI
 
-In the `main` role, **Overview** shows the distributed setup:
+The **Overview** and the signal pages of Main show only the OTLP data, as in the standalone role. The **Cluster** tab, the last tab of the top bar, shows the distributed setup. A red dot on it shows a [problem](health.md). The top of the page has tiles (the running processes of each role with the stale and offline ones, the leased partitions and the pending events), the time of the last read, and the read errors. Below are these tabs:
 
-- Tiles: the running processes of each role (and the stale and offline ones), the leased partitions and the pending events.
-- **Ingestors**: the health, the written events per second (from two heartbeats), the failed events, the pending bytes and the failing destinations of each ingestor.
-- **Analyzers**: the health, the handled events per second, the lag, the bad events, the errors and the leased partitions of each analyzer.
-- **Captures**: the capture filters that the analyzers fill. The live tails are a sample from all analyzers ([Live tails on Main](#live-tails-on-main)).
-
-The top bar has the **Cluster** tab, after **Overview**:
-
-- The summary tiles, the time of the last read, and the read errors.
-- **Instances**: a table of the boots, one page of 50 at a time from the server, with filters for the role and the health, and "Current boots only". Click a row to open its detail: the identity, the state, the heartbeat, the self-metrics groups, and the details of the role. A stale or offline boot has a note that its state can be old.
-- **Partitions**: each partition with its lease (leased or free), its analyzer (the processing identity, with the epoch and the expiry), its pending events, and the backlog of each ingestor stream (the source identity).
+- **Health** (`#/cluster`): for each ingestor, the health, the written events per second (from two heartbeats), the failed events and the pending bytes. For each analyzer, the health, the handled events per second, the lag, the bad events, the errors and the leased partitions.
+- **Instances**: a table of the boots, one page of 50 at a time from the server, with filters for the role and the health, and "Current boots only". Click a row to open its detail: the identity, the state, the heartbeat, the self-metrics groups, and the details of the role. The detail of an ingestor has a link to its receivers and destinations on the **Pipeline** page. A stale or offline boot has a note that its state can be old.
+- **Partitions**: each partition with its lease (leased or free), its analyzer (the processing identity, with the epoch and the expiry), its pending events, and the backlog of each ingestor stream (the source identity). Above the table is the state of the [committed findings](analyzer.md#durable-findings) that **Insights** shows.
+- **Logs and metrics**: the [own logs and metrics of each process](#own-logs-and-metrics-of-each-process), and the config file of Main.
+- **Settings**: the [settings from Main](#settings-from-main).
 
 ## API
 
@@ -256,7 +251,7 @@ The [service attributes](service-attributes.md) must be the same in all processe
 
 ### Own logs and metrics of each process
 
-On the **Settings** page of Main, select a process: Main, an ingestor or an analyzer. The cards **Self-metrics** and **Own logs and OTLP export** then show and change the settings of that process.
+In **Cluster** > **Logs and metrics** (`#/cluster?tab=telemetry`), select a process: Main, an ingestor or an analyzer. The cards **Self-metrics** and **Own logs and OTLP export** then show and change the settings of that process.
 
 - For an ingestor or an analyzer, a change is an override of that instance. It applies in one `status_interval`. The page shows its state: `pending`, `applied` or `rejected`.
 - The API is `/api/v1/self-metrics` and `/api/v1/self-telemetry` with `?instance=<id>`. Without `instance`, they are for Main itself.

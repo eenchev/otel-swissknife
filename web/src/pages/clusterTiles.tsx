@@ -1,6 +1,5 @@
 // The summary tiles of a distributed setup: the processes of each role by
-// health, the leased partitions and the pending events. The Cluster page
-// and the Overview of Main show them.
+// health, the leased partitions and the pending events.
 import type { JSX } from "preact";
 
 import type { ClusterSummary } from "../lib/clusterTypes";

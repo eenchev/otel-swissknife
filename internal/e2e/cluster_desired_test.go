@@ -321,6 +321,13 @@ func TestMainEditsIngestor(t *testing.T) {
 		t.Fatalf("a settings editor switches a destination: %d", code)
 	}
 
+	eventually(t, "Main to read the status of ing-a", func() bool {
+		var page struct {
+			Instances []cluster.Instance `json:"instances"`
+		}
+		getJSON(t, url+"/cluster/instances?instance=ing-a", &page)
+		return len(page.Instances) > 0 && page.Instances[0].Details != nil && page.Instances[0].Details.Ingestor != nil
+	})
 	post(http.StatusOK, "/destinations/sink2/disable", nil)
 	put(http.StatusOK, "/destinations/sink2", map[string]any{"type": "blackhole", "disabled": true, "primary": true, "timeout": "2s"})
 	post(http.StatusForbidden, "/destinations", map[string]any{"name": "x", "endpoint": "http://x:1"})

@@ -10,7 +10,6 @@ import { fmtTime } from "../lib/format";
 import { type MainField, useMainPublish } from "../pages/clusterPublish";
 import { inputValue, useAttempt, usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
-import { SnapshotNote } from "./snapshotNote";
 import { ErrorBanner, HeadAction, Loading } from "./ui";
 
 /** useReport polls GET path?signal= and gives the report, reload and Clear. */
@@ -71,7 +70,6 @@ export function FindingsCard<T>(props: {
           clear does not resolve an issue; a finding seen again shows its full count.
         </div>
       )}
-      <SnapshotNote />
       {props.children}
       {props.rows.length === 0 ? (
         <div class="empty">{props.empty}</div>

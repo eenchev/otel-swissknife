@@ -70,7 +70,7 @@ describe("Captures", () => {
     );
     render(<Captures signal="traces" initial={null} live={false} />);
     expect(
-      await screen.findByText(/A sample of the last spans from all analyzers.*newest is from/),
+      await screen.findByText(/A sample of the last spans, no filter.*newest is from/),
     ).toBeTruthy();
     setMain(false);
   });

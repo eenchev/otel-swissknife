@@ -221,7 +221,8 @@ export function ClusterSettings({ live }: { live: boolean }): JSX.Element {
         <div class="hint">
           The <a href="#/pipeline?stage=receivers">Pipeline</a> page changes these for you:
           receivers and destinations by name with the changed fields, and blackholes to add. The{" "}
-          <a href="#/settings">Settings</a> page changes self_metrics and telemetry.
+          <a href="#/cluster?tab=telemetry">Logs and metrics</a> tab changes self_metrics and
+          telemetry.
         </div>
         <Overrides ids={rows.map((c) => c.instance)} canEdit={v.editor} onDone={reload} />
       </div>

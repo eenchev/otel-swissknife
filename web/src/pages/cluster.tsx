@@ -3,17 +3,21 @@
 // calls the other processes: a late heartbeat makes an instance stale, and
 // its state can be old.
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
-import { Check, ErrorBanner, Loading, Pill, Seg } from "../components/ui";
+import { SnapshotNote } from "../components/snapshotNote";
+import { Check, ErrorBanner, Loading, PageTabs, Pill, Seg } from "../components/ui";
 import { api } from "../lib/api";
 import type { ClusterSummary, Instance, InstancePage, PartitionList } from "../lib/clusterTypes";
 import { ago, fmtBytes, fmtNum, fmtTime, orDash } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import { InstanceDetail } from "./clusterDetail";
+import { ClusterHealth } from "./clusterHealth";
 import { ClusterSettings } from "./clusterSettings";
 import { ClusterTiles } from "./clusterTiles";
+import { OwnSettings } from "./ownSettings";
+import { ConfigFileCard } from "./settings";
 import { PAGE_SIZE, STATUS_POLL, healthState, instancesQuery } from "./clusterShared";
 
 export { healthState, instancesQuery, stateNote } from "./clusterShared";
@@ -307,33 +311,54 @@ function Partitions({ live }: { live: boolean }): JSX.Element {
   );
 }
 
-type ClusterTab = "instances" | "partitions" | "settings";
+const TABS = [
+  ["health", "Health", "#/cluster"],
+  ["instances", "Instances", "#/cluster?tab=instances"],
+  ["partitions", "Partitions", "#/cluster?tab=partitions"],
+  ["telemetry", "Logs and metrics", "#/cluster?tab=telemetry"],
+  ["settings", "Settings", "#/cluster?tab=settings"],
+] as const;
 
 export function Cluster(props: { live: boolean; tab?: string | null }): JSX.Element {
-  const first: ClusterTab =
-    props.tab === "partitions" || props.tab === "settings" ? props.tab : "instances";
-  const [tab, setTab] = useState<ClusterTab>(first);
-  // A link to another tab works when the page is already open.
-  useEffect(() => {
-    setTab(first);
-  }, [first]);
-  const [sum, err] = usePoll(() => api<ClusterSummary>("/cluster"), [], STATUS_POLL, props.live);
+  const { live } = props;
+  const tab = TABS.find(([k]) => k === props.tab)?.[0] ?? "health";
+  const [sum, err] = usePoll(() => api<ClusterSummary>("/cluster"), [], STATUS_POLL, live);
   return (
     <div class="stack">
       {sum ? <Summary s={sum} /> : err ? <ErrorBanner text={err} /> : <Loading />}
-      <Seg
-        label="View"
-        value={tab}
-        onChange={setTab}
-        options={[
-          ["instances", "Instances"],
-          ["partitions", "Partitions"],
-          ["settings", "Settings"],
-        ]}
-      />
-      {tab === "instances" && <Instances live={props.live} />}
-      {tab === "partitions" && <Partitions live={props.live} />}
-      {tab === "settings" && <ClusterSettings live={props.live} />}
+      <PageTabs label="Cluster" value={tab} tabs={[...TABS]} />
+      {tab === "health" && <ClusterHealth live={live} />}
+      {tab === "instances" && <Instances live={live} />}
+      {tab === "partitions" && (
+        <>
+          <div class="card flush">
+            <div class="head">
+              <h2>
+                Findings of the analyzers
+                <Help doc="analyzer.md">
+                  Insights on Main shows the findings that the analyzers committed for each
+                  partition. A partition with a problem has old findings, or none.
+                </Help>
+              </h2>
+            </div>
+            <SnapshotNote />
+          </div>
+          <Partitions live={live} />
+        </>
+      )}
+      {tab === "telemetry" && (
+        <>
+          <OwnSettings live={live} />
+          {/* The file of Main has only settings of the Main process. */}
+          <ConfigFileCard
+            live={live}
+            onReloaded={() => {
+              location.reload();
+            }}
+          />
+        </>
+      )}
+      {tab === "settings" && <ClusterSettings live={live} />}
     </div>
   );
 }

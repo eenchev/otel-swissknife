@@ -34,6 +34,7 @@ api GET /api/v1/contracts/registry
 api GET /api/v1/destinations
 api GET /api/v1/destinations/{name}/batches
 api GET /api/v1/duplicates
+api GET /api/v1/health
 api GET /api/v1/limits
 api GET /api/v1/lint/collector/targets
 api GET /api/v1/loads
@@ -612,6 +613,7 @@ mcp get_config_file_redacted
 mcp get_contract_registry
 mcp get_destination_batches
 mcp get_duplicates
+mcp get_health
 mcp get_ingestor_settings
 mcp get_instance
 mcp get_limits
@@ -1540,6 +1542,19 @@ response GET /api/v1/duplicates sources.last_seen
 response GET /api/v1/duplicates sources.same_request
 response GET /api/v1/duplicates sources.service
 response GET /api/v1/duplicates sources.signal
+response GET /api/v1/health goroutines
+response GET /api/v1/health heap_bytes
+response GET /api/v1/health inspection
+response GET /api/v1/health inspection.dropped
+response GET /api/v1/health inspection.queue_capacity
+response GET /api/v1/health inspection.queue_depth
+response GET /api/v1/health ready
+response GET /api/v1/health reason
+response GET /api/v1/health resident_bytes
+response GET /api/v1/health revision
+response GET /api/v1/health role
+response GET /api/v1/health started
+response GET /api/v1/health version
 response GET /api/v1/limits max_attribute_name_length
 response GET /api/v1/limits max_attribute_value_length
 response GET /api/v1/limits max_attributes
@@ -2896,6 +2911,7 @@ ui insight pii
 ui page agents
 ui page collector
 ui page composer
+ui page health
 ui page pipeline
 ui page settings
 ui page trace
