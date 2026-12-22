@@ -187,6 +187,18 @@ type DestResult struct {
 	Result
 }
 
+// Pending reports whether a destination did not give its final answer yet.
+func (r *Request) Pending() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, res := range r.results {
+		if res.State == StatePending {
+			return true
+		}
+	}
+	return false
+}
+
 // Results returns the destination results in the order they were added.
 func (r *Request) Results() []DestResult {
 	r.mu.Lock()

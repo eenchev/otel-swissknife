@@ -90,9 +90,6 @@ func (m *manifest) lastSeq() uint64 { return lastOf(m.Segments) }
 type capState struct {
 	m     manifest
 	found bool // a manifest is stored
-	// rewrite: a segment is not sealed with the current key, so the next
-	// save writes all segments again.
-	rewrite bool
 	// pending are segments of a save that did not finish: the next save
 	// removes those that its manifest does not list.
 	pending []string
@@ -145,6 +142,10 @@ func newSegments(b blobs, kind string, w Identity) *Segments {
 // Writer is the identity whose partition Save writes.
 func (s *Segments) Writer() Identity { return s.w }
 
+// Owns is true for the partitions of all boots of the writer's instance,
+// and for the layout before partitions, from a single writer.
+func (s *Segments) Owns(p Part) bool { return p.IsZero() || p.Ingestor == s.w.Ingestor }
+
 // checkID refuses an id that is not one folder name: the id is a part of
 // each key.
 func checkID(id string) error {
@@ -182,18 +183,17 @@ func splitKey(key string) (k pkey, name string, ok bool) {
 	return pkey{}, "", false
 }
 
-// getOpen reads and decrypts a blob. current tells if it uses the write
-// key.
-func (s *Segments) getOpen(key string, maxBytes int64) (data []byte, current bool, err error) {
+// getOpen reads and decrypts a blob.
+func (s *Segments) getOpen(key string, maxBytes int64) ([]byte, error) {
 	raw, err := s.b.get(key, maxBytes)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	data, current, err = s.seal.open(raw)
+	data, _, err := s.seal.open(raw)
 	if err != nil {
-		return nil, false, fmt.Errorf("%s: %w", key, err)
+		return nil, fmt.Errorf("%s: %w", key, err)
 	}
-	return data, current, nil
+	return data, nil
 }
 
 func (s *Segments) putSealed(key string, data []byte) error {
@@ -222,7 +222,7 @@ func (s *Segments) state(k pkey) (*capState, error) {
 	}
 	st = &capState{}
 	key := manifestKey(k.id, k.p)
-	data, current, err := s.getOpen(key, ObjectSlack) // the metadata
+	data, err := s.getOpen(key, ObjectSlack) // the metadata
 	switch {
 	case errors.Is(err, errNoBlob): // not stored yet
 	case err != nil:
@@ -234,7 +234,7 @@ func (s *Segments) state(k pkey) (*capState, error) {
 		if err := checkManifest(k, &st.m); err != nil {
 			return nil, fmt.Errorf("%s: %w", key, err)
 		}
-		st.found, st.rewrite = true, !current
+		st.found = true
 	}
 	s.knownMu.Lock()
 	s.known[k] = st
@@ -343,7 +343,7 @@ func lastOf(segs []segment) uint64 {
 // plan splits the stored segments into those to keep and those to drop.
 func plan(st *capState, minSeq uint64) (keep []segment, drop []string) {
 	for _, g := range st.m.Segments {
-		if st.rewrite || g.Last < minSeq {
+		if g.Last < minSeq {
 			drop = append(drop, g.Name)
 			continue
 		}
@@ -454,7 +454,8 @@ func maxTime(a, b time.Time) time.Time {
 
 // Load reads every partition of every stored capture. A partition with
 // segments but no manifest (a first save that did not finish) is not
-// read.
+// read. After a change of the encryption, Load also writes the owned
+// partitions again with the current key.
 func (s *Segments) Load() ([]Capture, error) {
 	list, err := s.b.list("")
 	if err != nil {
@@ -473,7 +474,17 @@ func (s *Segments) Load() ([]Capture, error) {
 		}
 		out = append(out, c)
 	}
+	s.reseal(list)
 	return out, errors.Join(errs...)
+}
+
+func (s *Segments) reseal(list []blob) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	reseal(s.b, s.seal, slices.DeleteFunc(list, func(b blob) bool {
+		k, _, ok := splitKey(b.key)
+		return !ok || !s.Owns(k.p)
+	}))
 }
 
 // LoadNew is Load for a caller that keeps the items: the items of a segment
@@ -537,18 +548,18 @@ const loadParallel = 32
 // does not have.
 func (s *Segments) loadChanged(f *partFolder, had *given) (Capture, *given, error) {
 	g := &given{blobs: f.blobs, segs: map[string][]Item{}}
-	c, err := s.readTry(f.k, time.Time{}, time.Time{}, func(sg segment) ([]Item, bool, error) {
+	c, err := s.readTry(f.k, time.Time{}, time.Time{}, func(sg segment) ([]Item, error) {
 		if had != nil {
 			if items, ok := had.segs[sg.Name]; ok {
 				g.segs[sg.Name] = items
-				return slices.Clone(items), true, nil
+				return slices.Clone(items), nil
 			}
 		}
-		items, current, err := s.readSegment(sg)
+		items, err := s.readSegment(sg)
 		if err == nil {
 			g.segs[sg.Name] = withoutData(items)
 		}
-		return items, current, err
+		return items, err
 	})
 	g.c = c
 	g.c.Items = withoutData(c.Items)
@@ -636,9 +647,8 @@ func (s *Segments) readTry(k pkey, from, to time.Time, get readSeg) (Capture, er
 	}
 }
 
-// readSeg reads the items of a segment; current tells if it uses the write
-// key.
-type readSeg func(g segment) (items []Item, current bool, err error)
+// readSeg reads the items of a segment.
+type readSeg func(g segment) ([]Item, error)
 
 // readOnce reads a partition; the caller holds s.mu.
 func (s *Segments) readOnce(k pkey, from, to time.Time, get readSeg) (Capture, error) {
@@ -665,11 +675,10 @@ func (s *Segments) readOnce(k pkey, from, to time.Time, get readSeg) (Capture, e
 	}
 	c := Capture{ID: k.id, Origin: originOf(k.p, st.m.Tenant), Meta: st.m.Meta, Items: []Item{}}
 	for _, g := range segs {
-		items, current, err := get(g)
+		items, err := get(g)
 		if err != nil {
 			return Capture{}, err
 		}
-		st.rewrite = st.rewrite || !current
 		c.Items = append(c.Items, inRange(items, st.m.MinSeq, from, to)...)
 	}
 	slices.Reverse(c.Items) // newest first
@@ -709,33 +718,33 @@ func inRange(items []Item, minSeq uint64, from, to time.Time) []Item {
 
 // readSegment reads the items of a segment, up to its size in the
 // manifest.
-func (s *Segments) readSegment(g segment) (items []Item, current bool, err error) {
+func (s *Segments) readSegment(g segment) ([]Item, error) {
 	// gzip and the encryption add a little to tiny segments.
-	data, current, err := s.getOpen(g.Name, g.Bytes+g.Bytes/100+1024)
+	data, err := s.getOpen(g.Name, g.Bytes+g.Bytes/100+1024)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	zr, err := gzip.NewReader(bytes.NewReader(data))
 	if err != nil {
-		return nil, false, fmt.Errorf("%s: %w", g.Name, err)
+		return nil, fmt.Errorf("%s: %w", g.Name, err)
 	}
 	sc := bufio.NewScanner(io.LimitReader(zr, g.Bytes))
 	sc.Buffer(make([]byte, 0, 64<<10), int(min(g.Bytes, s.max))+1)
-	items = make([]Item, 0, g.Items)
+	items := make([]Item, 0, g.Items)
 	for sc.Scan() {
 		it, err := NewItem(json.RawMessage(slices.Clone(sc.Bytes())))
 		if err != nil {
-			return nil, false, fmt.Errorf("%s: %w", g.Name, err)
+			return nil, fmt.Errorf("%s: %w", g.Name, err)
 		}
 		items = append(items, it)
 	}
 	if err := sc.Err(); err != nil {
-		return nil, false, fmt.Errorf("%s: %w", g.Name, err)
+		return nil, fmt.Errorf("%s: %w", g.Name, err)
 	}
 	if len(items) != g.Items {
-		return nil, false, fmt.Errorf("%s: %d items, the manifest says %d", g.Name, len(items), g.Items)
+		return nil, fmt.Errorf("%s: %d items, the manifest says %d", g.Name, len(items), g.Items)
 	}
-	return items, current, nil
+	return items, nil
 }
 
 // DeletePartition removes the manifest of one partition first, then all

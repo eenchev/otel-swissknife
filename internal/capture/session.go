@@ -358,7 +358,11 @@ func (r *Record) RequestKey() string {
 	if s.ID == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%d/%d", s.ID, s.Received.UnixNano())
+	return requestKey(s.ID, s.Received)
+}
+
+func requestKey(id uint64, received time.Time) string {
+	return fmt.Sprintf("%d/%d", id, received.UnixNano())
 }
 
 func newRecord(seq uint64, v *model.View, req *flow.Request) *Record {
@@ -418,6 +422,9 @@ type Session struct {
 	// updates are the deliveries of saved items, the oldest first. The
 	// saves write them.
 	updates []*update
+	// unanswered are the requests, received by this process, that had no
+	// final answer at the last save.
+	unanswered []*flow.Request
 	// storedUpdates are the updates that the last Refresh found.
 	storedUpdates map[storedKey]*update
 }

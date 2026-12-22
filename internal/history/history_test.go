@@ -1,6 +1,7 @@
 package history
 
 import (
+	"encoding/json"
 	"errors"
 	"maps"
 	"testing"
@@ -296,4 +297,33 @@ func TestClearDuringQuery(t *testing.T) {
 		}
 	}
 	<-done
+}
+
+// An hour that ended while the proxy was stopped gets its row at the next
+// start, one time.
+func TestStartWritesEndedHours(t *testing.T) {
+	store := storage.NewMemHistory()
+	levels := []Level{{time.Minute, 7 * 24 * time.Hour}, {time.Hour, 90 * 24 * time.Hour}}
+	hour := time.Now().Truncate(time.Hour)
+	for _, at := range []time.Duration{-5 * time.Hour, -3*time.Hour + 10*time.Minute, -3*time.Hour + 20*time.Minute, 0} {
+		row := []byte(`{"signals":{"traces":{"items":2}}}`)
+		if err := store.Append(time.Minute, []storage.HistoryRow{{Time: hour.Add(at), Data: row}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		e, _ := New(stats.NewRegistry(), store, levels, 5)
+		e.Start(hour.Add(time.Minute))
+		rows, _ := store.Read(time.Hour, time.Time{}, time.Time{})
+		if len(rows) != 2 || !rows[0].Time.Equal(hour.Add(-5*time.Hour)) || !rows[1].Time.Equal(hour.Add(-3*time.Hour)) {
+			t.Fatalf("hour rows %+v", rows)
+		}
+		var r Row
+		if err := json.Unmarshal(rows[1].Data, &r); err != nil || r.Signals[model.Traces].Items != 4 {
+			t.Errorf("row %s %v", rows[1].Data, err)
+		}
+		if start, w := e.pending(levels[1], model.Traces, hour.Add(time.Minute)); w.Items != 2 || start != hour.Unix() {
+			t.Errorf("hour in progress: %d %+v", start, w)
+		}
+	}
 }

@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 )
 
@@ -143,8 +144,7 @@ func (s *sealer) seal(data []byte) ([]byte, error) {
 }
 
 // open decrypts data. current is false when the blob does not use the
-// write key (another key, or no encryption): the store then writes it
-// again.
+// write key (another key, or no encryption): see reseal.
 func (s *sealer) open(data []byte) (plain []byte, current bool, err error) {
 	if !bytes.HasPrefix(data, sealMagic) {
 		if s != nil && !s.plaintext {
@@ -173,4 +173,55 @@ func (s *sealer) open(data []byte) (plain []byte, current bool, err error) {
 		return nil, false, fmt.Errorf("decrypt: %w", err)
 	}
 	return plain, s.write != nil && id == s.writeID, nil
+}
+
+// changed reports whether blobs can be stored with another key than the
+// current one, or without encryption.
+func (s *sealer) changed() bool {
+	if s == nil {
+		return false
+	}
+	if s.write == nil {
+		return true
+	}
+	return s.plaintext || len(s.keys) > 1
+}
+
+// reseal writes the blobs that do not use the current key again. After it,
+// the previous keys are not necessary. A blob that does not open or write
+// stays as it is.
+func reseal(b blobs, s *sealer, list []blob) {
+	if !s.changed() {
+		return
+	}
+	n := 0
+	for _, bl := range list {
+		ok, err := resealOne(b, s, bl)
+		if err != nil {
+			slog.Warn("storage: writing with the current encryption key", "key", bl.key, "err", err)
+		} else if ok {
+			n++
+		}
+	}
+	if n > 0 {
+		slog.Info("storage: wrote the stored data again with the current encryption settings", "files", n)
+	}
+}
+
+func resealOne(b blobs, s *sealer, bl blob) (written bool, err error) {
+	raw, err := b.get(bl.key, bl.size)
+	if errors.Is(err, errNoBlob) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	data, current, err := s.open(raw)
+	if err != nil || current {
+		return false, err
+	}
+	if data, err = s.seal(data); err != nil {
+		return false, err
+	}
+	return true, b.put(bl.key, data)
 }
