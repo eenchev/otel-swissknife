@@ -260,3 +260,139 @@ func TestPreflightStorageDown(t *testing.T) {
 		t.Fatalf("after the storage is back: %d %s", code, out)
 	}
 }
+
+// A publish anyway accepts the result of one preflight: without its id,
+// or with other settings or an other version, nothing is published.
+func TestForceNeedsItsPreflight(t *testing.T) {
+	sh := newShared(t)
+	url, ds, pf := preflightMain(t, sh, 5*time.Second)
+	a := newFakeIngestor(t, sh, ds, pf, "ing-a", "async")
+	a.run(t)
+	waitMembers(t, url, 1)
+	async, primary := map[string]any{"response_mode": "async"}, map[string]any{"response_mode": "primary"}
+	code, out := putJSON(t, url, map[string]any{"version": 0, "settings": async})
+	var ans preflightAnswer
+	if err := json.Unmarshal(out, &ans); err != nil || code != http.StatusUnprocessableEntity {
+		t.Fatalf("%d %s", code, out)
+	}
+	id := ans.Preflight.ID
+	for name, body := range map[string]map[string]any{
+		"no preflight":      {"version": 0, "settings": async, "force": true},
+		"unknown preflight": {"version": 0, "settings": async, "force": true, "preflight": "x"},
+		"other settings":    {"version": 0, "settings": primary, "force": true, "preflight": id},
+		"other version":     {"version": 1, "settings": async, "force": true, "preflight": id},
+	} {
+		if code, out := putJSON(t, url, body); code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", name, code, out)
+		}
+	}
+	if cur, _, err := ds.Read(t.Context(), ""); err != nil || cur.Version != 0 {
+		t.Fatalf("published %+v %v", cur, err)
+	}
+	if code, out := putJSON(t, url, map[string]any{
+		"version": 0, "settings": async, "force": true, "preflight": id,
+	}); code != http.StatusOK {
+		t.Fatalf("publish anyway: %d %s", code, out)
+	}
+}
+
+// The view of the cluster is some seconds old: an ingestor that started
+// since then must answer, and a registry that Main cannot read stops the
+// publish.
+func TestPreflightReadsTheMembersNow(t *testing.T) {
+	sh := newShared(t)
+	reg, err := registry.NewRegistry(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ds, err := cluster.NewDesiredStore(sh.st, "default", registry.RoleIngestor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pf, err := cluster.NewPreflightStore(sh.st, "default", registry.RoleIngestor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := cluster.NewView(reg, sh.ar, time.Hour)
+	url := mainAPI(t, sh, func(s *api.Server) {
+		s.Desired, s.Preflight, s.Cluster = ds, pf, view
+		s.Config.SharedStorage = &config.SharedStorage{
+			SettingsEditors: []string{"anonymous"}, PreflightTimeout: config.Duration(5 * time.Second),
+		}
+	}).URL + "/api/v1/cluster/settings"
+	waitMembers(t, url, 0) // the view keeps this for an hour
+
+	newFakeIngestor(t, sh, ds, pf, "ing-new", "async").run(t)
+	eventually(t, "the status of ing-new", func() bool {
+		s, err := view.Fresh(t.Context(), time.Now())
+		return err == nil && len(s.Instances) == 1
+	})
+	body := map[string]any{"version": 0, "settings": map[string]any{"response_mode": "async"}}
+	if code, out := putJSON(t, url, body); code != http.StatusUnprocessableEntity ||
+		!strings.Contains(string(out), "ing-new (rejected)") {
+		t.Fatalf("a new ingestor: %d %s", code, out)
+	}
+	sh.st.SetFail(func(op, key string) error {
+		if op == "list" && strings.HasPrefix(key, "status/") {
+			return errors.New("storage down")
+		}
+		return nil
+	})
+	if code, out := putJSON(t, url, body); code != http.StatusInternalServerError {
+		t.Fatalf("the registry fails: %d %s", code, out)
+	}
+	if cur, _, err := ds.Read(t.Context(), ""); err != nil || cur.Version != 0 {
+		t.Fatalf("published %+v %v", cur, err)
+	}
+}
+
+// An ingestor says ok and restarts at once: the answer of its old boot
+// does not count, also when Main has an older view of the cluster.
+func TestPreflightAnswerOfAnOldBoot(t *testing.T) {
+	sh := newShared(t)
+	reg, err := registry.NewRegistry(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := cluster.NewView(reg, sh.ar, time.Hour)
+	ds, err := cluster.NewDesiredStore(sh.st, "default", registry.RoleIngestor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pf, err := cluster.NewPreflightStore(sh.st, "default", registry.RoleIngestor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := mainAPI(t, sh, func(s *api.Server) {
+		s.Desired, s.Preflight, s.Cluster = ds, pf, view
+		s.Config.SharedStorage = &config.SharedStorage{
+			SettingsEditors: []string{"anonymous"}, PreflightTimeout: config.Duration(time.Second),
+		}
+	}).URL + "/api/v1/cluster/settings"
+	a := newFakeIngestor(t, sh, ds, pf, "ing-a", "")
+	eventually(t, "the status of ing-a", func() bool {
+		s, err := view.Fresh(t.Context(), time.Now())
+		return err == nil && len(s.Instances) == 1
+	})
+	waitMembers(t, url, 1) // the view keeps the old boot for an hour
+	a.val.Check = func(_, _ config.DesiredSettings) (string, error) {
+		st := a.status()
+		st.Boot, st.Started = "b2", time.Now()
+		pub, err := registry.NewPublisher(sh.st, st, time.Hour)
+		if err != nil {
+			return "", err
+		}
+		t.Cleanup(func() { _ = pub.Close(context.Background()) })
+		for {
+			if s, err := view.Fresh(t.Context(), time.Now()); err != nil || len(s.Instances) == 2 {
+				return "fp", err
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	a.run(t)
+	code, out := putJSON(t, url, map[string]any{"version": 0, "settings": map[string]any{"response_mode": "async"}})
+	if code != http.StatusUnprocessableEntity || !strings.Contains(string(out), "ing-a (timed_out)") {
+		t.Fatalf("the answer of the old boot: %d %s", code, out)
+	}
+}

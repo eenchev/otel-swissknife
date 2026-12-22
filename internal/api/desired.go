@@ -226,7 +226,7 @@ func (s *Server) checkCandidate(r *http.Request, set settingsSet, b desiredBody)
 		return cluster.Note{}, nil
 	}
 	if b.Force {
-		return s.forcedNote(r, set, b.Preflight)
+		return s.forcedNote(r, set, b)
 	}
 	pf, err := s.preflight(r, set, b)
 	return cluster.Note{Preflight: pf.ID}, err

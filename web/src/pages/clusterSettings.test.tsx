@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
 
 import type { DesiredView } from "../lib/clusterTypes";
-import { ClusterSettings, versionText } from "./clusterSettings";
+import { ClusterSettings, Editor, versionText } from "./clusterSettings";
 
 const now = new Date().toISOString();
 
@@ -101,6 +101,36 @@ test("an editor publishes the next version", async () => {
       settings: { response_mode: "primary" },
     });
   });
+});
+
+test("an edit keeps the version that it started from", async () => {
+  const calls = stub(true);
+  const props = { path: "/cluster/settings/ing-a", canEdit: true, onDone: vi.fn() };
+  const doc = { version: 2, scope: "instance", settings: {} };
+  const { rerender } = render(<Editor {...props} doc={doc} />);
+  fireEvent.input(screen.getByLabelText("Settings as JSON"), { target: { value: "{ }" } });
+  rerender(<Editor {...props} doc={{ ...doc, version: 3 }} />); // someone published
+  fireEvent.click(screen.getByText("Publish version 3"));
+  await waitFor(() => {
+    expect(JSON.parse(calls[0]?.init?.body as string)).toEqual({ version: 2, settings: {} });
+  });
+});
+
+test("an edit after a failed preflight needs a new one", async () => {
+  const preflight = { id: "c1", hash: "h", passed: false, done: true, members: [] };
+  vi.stubGlobal("fetch", () =>
+    Promise.resolve(new Response(JSON.stringify({ error: "failed", preflight }), { status: 422 })),
+  );
+  const doc = { version: 2, scope: "cluster", settings: {} };
+  render(<Editor path="/cluster/settings" role="ingestor" canEdit doc={doc} onDone={vi.fn()} />);
+  const box = screen.getByLabelText("Settings as JSON");
+  fireEvent.input(box, { target: { value: "{ }" } });
+  fireEvent.click(screen.getByText("Publish version 3"));
+  fireEvent.click(await screen.findByText("Publish anyway…"));
+  fireEvent.click(screen.getByText("Publish anyway"));
+  expect(screen.getByText("Publish version 3 anyway")).toBeTruthy();
+  fireEvent.input(box, { target: { value: '{"response_mode":"async"}' } });
+  expect(screen.queryByText(/anyway/)).toBeNull();
 });
 
 test("versionText", () => {

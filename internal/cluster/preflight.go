@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -44,6 +45,9 @@ const preflightList = 100
 type Member struct {
 	Instance string `json:"instance_id"`
 	Boot     string `json:"boot_id"`
+	// Error is why Main cannot read the status of the instance. It must
+	// still answer.
+	Error string `json:"error,omitempty"`
 }
 
 // Candidate is an immutable candidate of the cluster-wide settings.
@@ -179,26 +183,34 @@ func (p *PreflightStore) Get(ctx context.Context, id string) (Candidate, error) 
 
 // Open returns the candidates whose deadline is after now, newest first.
 func (p *PreflightStore) Open(ctx context.Context, now time.Time) ([]Candidate, error) {
-	objs, err := p.st.List(ctx, p.prefix, "", preflightList)
-	if err != nil {
-		return nil, err
-	}
 	var out []Candidate
-	for _, o := range objs {
-		name := strings.TrimPrefix(o.Key, p.prefix)
-		if strings.Contains(name, "/") || !strings.HasSuffix(name, ".json") {
-			continue
-		}
-		c, err := p.Get(ctx, strings.TrimSuffix(name, ".json"))
+	after := ""
+	for {
+		objs, err := p.st.List(ctx, p.prefix, after, preflightList)
 		if err != nil {
-			continue
+			return nil, err
 		}
-		if c.Deadline.Before(now) {
-			break // the next ones are older
+		id := ""
+		for _, o := range objs {
+			name := strings.TrimPrefix(o.Key, p.prefix)
+			if strings.Contains(name, "/") || !strings.HasSuffix(name, ".json") {
+				continue
+			}
+			id = strings.TrimSuffix(name, ".json")
+			c, err := p.Get(ctx, id)
+			if err != nil {
+				continue
+			}
+			if c.Deadline.Before(now) {
+				return out, nil // the next ones are older
+			}
+			out = append(out, c)
 		}
-		out = append(out, c)
+		if len(objs) < preflightList || id == "" {
+			return out, nil
+		}
+		after = p.prefix + id + "0" // after "<id>/": the answers can fill the page
 	}
-	return out, nil
 }
 
 // Answer writes the answer of an instance boot; the first one stays.
@@ -266,7 +278,7 @@ func Evaluate(c Candidate, answers []Answer, current map[string]string, now time
 		if b, ok := current[m.Instance]; ok {
 			boot = b
 		}
-		r := MemberResult{Instance: m.Instance, Boot: boot, State: PreflightWaiting}
+		r := MemberResult{Instance: m.Instance, Boot: boot, State: PreflightWaiting, Error: m.Error}
 		i := slices.IndexFunc(answers, func(a Answer) bool {
 			return a.Candidate == c.ID && a.Hash == c.Hash && a.Instance == m.Instance && a.Boot == boot
 		})
@@ -286,6 +298,10 @@ func Evaluate(c Candidate, answers []Answer, current map[string]string, now time
 	}
 	return p
 }
+
+// ErrStarting is a CheckFunc that cannot check yet: the validator gives
+// no answer, and tries again at its next step.
+var ErrStarting = errors.New("the process is starting")
 
 // CheckFunc validates settings on the local config without applying
 // them; it returns a fingerprint of the local config.
@@ -313,11 +329,17 @@ func (v *Validator) Step(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	maps.DeleteFunc(v.done, func(id string, _ bool) bool {
+		return !slices.ContainsFunc(cands, func(c Candidate) bool { return c.ID == id })
+	})
 	for _, c := range cands {
 		if v.done[c.ID] || !slices.ContainsFunc(c.Members, func(m Member) bool { return m.Instance == v.Instance }) {
 			continue
 		}
-		a := v.answer(ctx, c, now)
+		a, err := v.answer(ctx, c, now)
+		if err != nil {
+			return err
+		}
 		if err := v.Store.Answer(ctx, a); err != nil {
 			return err
 		}
@@ -327,26 +349,29 @@ func (v *Validator) Step(ctx context.Context, now time.Time) error {
 	return nil
 }
 
-func (v *Validator) answer(ctx context.Context, c Candidate, now time.Time) Answer {
+func (v *Validator) answer(ctx context.Context, c Candidate, now time.Time) (Answer, error) {
 	a := Answer{
 		Candidate: c.ID, Hash: c.Hash, Instance: v.Instance, Boot: v.Boot, AppVersion: v.AppVersion,
 		Result: PreflightOK, Time: now,
 	}
 	if HashSettings(c.Settings) != c.Hash {
 		a.Result, a.Error = PreflightError, "the hash of the candidate does not match its settings"
-		return a
+		return a, nil
 	}
 	own, _, err := v.Desired.Read(ctx, v.Instance)
 	if err != nil {
 		a.Result, a.Error = PreflightError, "read the overrides: "+err.Error()
-		return a
+		return a, nil //nolint:nilerr // the error is in the answer
 	}
 	fp, err := v.Check(c.Settings, own.Settings)
+	if errors.Is(err, ErrStarting) {
+		return a, err
+	}
 	a.Fingerprint = fp
 	if err != nil {
 		a.Result, a.Error = PreflightRejected, err.Error()
 	}
-	return a
+	return a, nil
 }
 
 // Run answers the preflights each poll until ctx ends.
@@ -366,7 +391,9 @@ func (v *Validator) Run(ctx context.Context, poll time.Duration) {
 }
 
 // Members are the running instances of a role in snap (the newest boot
-// of each), the offline ones, and the boot of each running instance.
+// of each), the offline ones, and the boot of each running instance. An
+// instance whose status Main cannot read is also a member, unless an
+// other boot of it runs: it can be a running one.
 func Members(snap *Snapshot, role string) (members []Member, offline []string, current map[string]string) {
 	current = map[string]string{}
 	for _, in := range snap.Instances {
@@ -379,6 +406,12 @@ func Members(snap *Snapshot, role string) (members []Member, offline []string, c
 		}
 		members = append(members, Member{Instance: in.Instance, Boot: in.Boot})
 		current[in.Instance] = in.Boot
+	}
+	for _, u := range snap.Unreadable {
+		if _, ok := current[u.Instance]; u.Role == role && !ok {
+			members = append(members, Member{Instance: u.Instance, Boot: u.Boot, Error: "status: " + capText(u.Error())})
+			current[u.Instance] = u.Boot
+		}
 	}
 	return members, offline, current
 }
