@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -62,14 +63,29 @@ func exporterNames(t *testing.T, bin string) (grpcName, httpName string) {
 	return grpcName, httpName
 }
 
+// nextPort is the next port that freePort tries. The ports are below the ones
+// that the system gives to connections and to listeners on port 0: a port
+// stays free until the Collector that gets it starts.
+var nextPort atomic.Int32
+
+const firstPort, lastPort = 10000, 19999
+
+// freePort returns a local address, each one only once.
 func freePort(t *testing.T) string {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	for {
+		port := firstPort + nextPort.Add(1)
+		if port > lastPort {
+			t.Fatal("no free port")
+		}
+		addr := fmt.Sprintf("127.0.0.1:%d", port)
+		l, err := new(net.ListenConfig).Listen(t.Context(), "tcp", addr)
+		if err != nil {
+			continue
+		}
+		_ = l.Close()
+		return addr
 	}
-	defer l.Close()
-	return l.Addr().String()
 }
 
 // lockedBuffer keeps a Collector's output for the failure message.
