@@ -5,9 +5,8 @@
 
 - {scenario: pages, field: captures/all/export/fields, gap: by-design, reason: an item of the archive also has the id of its event}
 - {scenario: pages, field: stats/traces/history/fields, gap: by-design, reason: Main names the ingestors whose histories it adds}
-- {scenario: mcp, field: fails/get_analyzer_settings, gap: by-design, reason: a tool for the cluster}
-- {scenario: mcp, field: fails/list_command_audit, gap: by-design, reason: a tool for the cluster}
-- {scenario: mcp, field: fails/list_finding_snapshots, gap: by-design, reason: a tool for the cluster}
-- {scenario: mcp, field: fails/list_instances, gap: by-design, reason: a tool for the cluster}
-- {scenario: mcp, field: fails/list_partitions, gap: by-design, reason: a tool for the cluster}
-- {scenario: mcp, field: fails/list_settings_changes, gap: by-design, reason: a tool for the cluster}
+- {scenario: mcp, field: answers/compare_destinations, gap: by-design, reason: the error names the ingestor}
+- {scenario: mcp, field: answers/delete_stats_history, gap: by-design, reason: each ingestor keeps its own history and Main only adds them}
+- {scenario: mcp, field: answers/get_load unknown, gap: by-design, reason: the error tells that a new run needs some seconds}
+- {scenario: mcp, field: answers/get_replay unknown, gap: by-design, reason: the error tells that a new run needs some seconds}
+- {scenario: mcp, field: answers/set_sampling, gap: by-design, reason: the counters are of the ingestors; get_sampling shows them}

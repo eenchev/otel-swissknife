@@ -157,3 +157,44 @@ func TestReplayLease(t *testing.T) {
 		t.Errorf("stop: %d", code)
 	}
 }
+
+// Each ingestor numbers its own runs: Main stops the one that the user
+// names, and does not guess between two.
+func TestRunsWithTheSameID(t *testing.T) {
+	if testing.Short() || raceEnabled {
+		t.Skip("runs the real binary: not with -short, and the race detector does not see it")
+	}
+	t.Parallel()
+	d := newCluster(t)
+	load := m{
+		"signal": "traces", "otlp": `{"resourceSpans": []}`, "route": "direct",
+		"target": m{"destination": "backend"}, "rate": 1, "duration_s": 60,
+	}
+	states := func() map[string]string {
+		var l struct {
+			Loads []struct{ Ingestor, State string } `json:"loads"`
+		}
+		d.get("/loads", &l)
+		out := map[string]string{}
+		for _, r := range l.Loads {
+			out[r.Ingestor] = r.State
+		}
+		return out
+	}
+	for _, id := range []string{"ing-1", "ing-2"} {
+		if code, b := d.call(http.MethodPost, "/loads?instance="+id, load); code != http.StatusOK {
+			t.Fatalf("start on %s: %d %s", id, code, b)
+		}
+	}
+	d.wait("both loads", func() bool { return len(states()) == 2 })
+	if code := d.code(http.MethodPost, "/loads/1/stop", nil); code != http.StatusConflict {
+		t.Errorf("stop without an instance: %d, want 409", code)
+	}
+	if code, b := d.call(http.MethodPost, "/loads/1/stop?instance=ing-2", nil); code != http.StatusOK {
+		t.Errorf("stop on ing-2: %d %s", code, b)
+	}
+	d.wait("the stop", func() bool { return states()["ing-2"] == "stopped" })
+	if st := states()["ing-1"]; st != "running" {
+		t.Errorf("the load of ing-1 is %s, want running", st)
+	}
+}

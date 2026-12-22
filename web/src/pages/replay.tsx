@@ -6,7 +6,7 @@ import { useState } from "preact/hooks";
 import { Help } from "../components/popover";
 import { Check, ErrorBanner, NumberField, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
-import { ofIngestor } from "../lib/features";
+import { ofIngestor, runPath } from "../lib/features";
 import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { CaptureInfo, DestStatus, ReplaySpec, ReplayStatus } from "../lib/types";
@@ -181,8 +181,10 @@ export function ReplayPanel({
       setErr(message(e));
     }
   };
-  const stop = (id: string): void => {
-    void api(`/replays/${id}/stop`, { method: "POST" }).then(reload);
+  const stop = (r: ReplayStatus): void => {
+    void api(runPath("replays", r, "/stop"), { method: "POST" }).then(reload, (e: unknown) => {
+      setErr(message(e));
+    });
   };
   const mine = (runs?.replays ?? []).filter((r) => r.spec.capture === capture.id);
   return (
@@ -208,10 +210,10 @@ export function ReplayPanel({
           <tbody>
             {mine.map((r) => (
               <RunRow
-                key={r.id}
+                key={runPath("replays", r)}
                 r={r}
                 onStop={() => {
-                  stop(r.id);
+                  stop(r);
                 }}
               />
             ))}

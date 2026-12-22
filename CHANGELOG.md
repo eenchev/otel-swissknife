@@ -28,6 +28,13 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   replay on the proxy route of an ingestor now goes through the raw
   archive. Captures, checks and detectors on Main see it, as on a
   standalone process.
+- **Stop the correct run on Main**: when two ingestors have a load or a
+  replay with the same number, Stop in the UI stopped the run of the first
+  ingestor. It now stops the run that you selected. In the API and the MCP
+  tools, a stop without `instance` gets 409 in this case.
+- **MCP instructions for each role**: an agent that connects to Main now
+  learns how to work with the instances, the live tail and the settings
+  ([docs/mcp.md](docs/mcp.md)).
 - **Current hour on Main**: the top lists of the stats history on Main
   have the current hour, and not only the hours that ended.
 - **Imported bundles on Main**: an imported bundle stays on Main and no

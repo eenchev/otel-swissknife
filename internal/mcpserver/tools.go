@@ -136,7 +136,10 @@ var readTools = []tool{
 			"per-second history (items, errors, failed, rejected), the p95 send latency, the items sent " +
 			"to and failed by each destination (failed % = failed / items, total = sums) and events " +
 			"(config reloads, faults on or off, destinations down or up).",
-		params: []param{signalParam()},
+		params: []param{
+			signalParam(),
+			{name: "top", typ: tInt, in: inQuery, desc: "The length of each top list. Default 20."},
+		},
 	},
 	{
 		name: "get_stats_history", title: "Stats history", method: http.MethodGet, path: "/stats/{signal}/history",
@@ -436,11 +439,13 @@ var readTools = []tool{
 	},
 	{
 		name: "list_replays", title: "Replays", method: http.MethodGet, path: "/replays",
-		desc: "The replays of captures, newest first, with their progress.",
+		desc:   "The replays of captures, newest first, with their progress.",
+		params: []param{runInstance()},
 	},
 	{
 		name: "list_loads", title: "Load tests", method: http.MethodGet, path: "/loads",
-		desc: "The load tests, newest first: sent requests, errors, actual rate and latency.",
+		desc:   "The load tests, newest first: sent requests, errors, actual rate and latency.",
+		params: []param{runInstance()},
 	},
 	{
 		name: "lint_collector_config", title: "Lint a Collector config", method: http.MethodPost, path: "/lint/collector",
@@ -791,12 +796,12 @@ var writeTools = []tool{
 		name: "stop_load", title: "Stop a load test", write: true,
 		method: http.MethodPost, path: "/loads/{id}/stop",
 		desc:   "Stop a running load test.",
-		params: []param{idParam("The load run id.")},
+		params: []param{idParam("The load run id."), runInstance()},
 	},
 	{
 		name: "stop_replay", title: "Stop a replay", write: true, method: http.MethodPost, path: "/replays/{id}/stop",
 		desc:   "Stop a running replay.",
-		params: []param{idParam("The replay id.")},
+		params: []param{idParam("The replay id."), runInstance()},
 	},
 	{
 		name: "send_otlp", title: "Send an OTLP request", write: true, network: true,
@@ -827,6 +832,14 @@ func instanceOfDest() param {
 	return param{
 		name: paramInstance, typ: tString, in: inQuery,
 		desc: "Main only: the ingestor that runs it. Default: a running ingestor that has the destination.",
+	}
+}
+
+// runInstance selects the ingestor of a replay or a load test on Main.
+func runInstance() param {
+	return param{
+		name: paramInstance, typ: tString, in: inQuery,
+		desc: "Main only: only the runs of this ingestor. Default: the runs of all ingestors.",
 	}
 }
 

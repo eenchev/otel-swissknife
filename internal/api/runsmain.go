@@ -159,38 +159,56 @@ func (m mainRuns) list(r *http.Request) ([]liveRun, error) {
 	return out, nil
 }
 
-// find is the run with the id (on ?instance= when it is set).
+// find is the run with the id (on ?instance= when it is set). Each
+// ingestor numbers its own runs: an id alone can name two runs.
 func (m mainRuns) find(r *http.Request, id string) (liveRun, error) {
 	runs, err := m.list(r)
 	if err != nil {
 		return liveRun{}, err
 	}
 	only := r.URL.Query().Get("instance")
+	var found []liveRun
 	for _, x := range runs {
 		var v struct {
 			ID string `json:"id"`
 		}
 		if json.Unmarshal(x.raw, &v) == nil && v.ID == id && (only == "" || only == x.ingestor) {
-			return x, nil
+			found = append(found, x)
 		}
 	}
-	return liveRun{}, httpError{http.StatusNotFound, "no ingestor shows the run " + id + " (yet)"}
+	switch len(found) {
+	case 0:
+		return liveRun{}, httpError{http.StatusNotFound, "no ingestor shows the run " + id + " (yet)"}
+	case 1:
+		return found[0], nil
+	}
+	return liveRun{}, httpError{http.StatusConflict, fmt.Sprintf("%d ingestors have a run %s: set instance (%s has one)",
+		len(found), id, found[0].ingestor)}
 }
 
-// stop runs the stop command on the ingestor of the run.
+// stop runs the stop command on the ingestor of the run. With ?instance=
+// it also stops a run that is too new for the live records.
 func (m mainRuns) stop(r *http.Request, id string) (liveRun, error) {
 	if m.s.Remote == nil {
 		return liveRun{}, errNoCommands
 	}
-	x, err := m.find(r, id)
-	if err != nil {
-		return x, err
+	ing := r.URL.Query().Get("instance")
+	if ing == "" {
+		x, err := m.find(r, id)
+		if err != nil {
+			return x, err
+		}
+		ing = x.ingestor
 	}
-	out, err := m.s.Remote.Do(r.Context(), x.ingestor, cluster.Command{Kind: cluster.KindRunStop, Run: m.run, RunID: id})
+	ing, err := m.s.Remote.Target(r.Context(), ing, "")
 	if err != nil {
-		return x, badRequest(err)
+		return liveRun{}, badRequest(err)
 	}
-	return liveRun{x.ingestor, out.Report}, nil
+	out, err := m.s.Remote.Do(r.Context(), ing, cluster.Command{Kind: cluster.KindRunStop, Run: m.run, RunID: id})
+	if err != nil {
+		return liveRun{ingestor: ing}, badRequest(err)
+	}
+	return liveRun{ing, out.Report}, nil
 }
 
 // withIngestor decodes a run of an ingestor, with the ingestor set.

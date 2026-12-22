@@ -63,12 +63,12 @@ var moreReadTools = []tool{
 	{
 		name: "get_load", title: "Load test", method: http.MethodGet, path: "/loads/{id}",
 		desc:   "One load test: state, sent requests, errors, actual rate and latency.",
-		params: []param{idParam("The load run id, from start_load or list_loads.")},
+		params: []param{idParam("The load run id, from start_load or list_loads."), runInstance()},
 	},
 	{
 		name: "get_replay", title: "Replay", method: http.MethodGet, path: "/replays/{id}",
 		desc:   "One replay: state, pass, sent items and errors.",
-		params: []param{idParam("The replay id, from start_replay or list_replays.")},
+		params: []param{idParam("The replay id, from start_replay or list_replays."), runInstance()},
 	},
 	{
 		name: "get_live_config", title: "Live config", method: http.MethodGet, path: "/config",

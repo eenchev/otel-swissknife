@@ -66,3 +66,13 @@ export function pipelineIngestor(): string {
 export function ofIngestor(path: string): string {
   return mainRole && ingestor ? `${path}?instance=${encodeURIComponent(ingestor)}` : path;
 }
+
+/** runPath is the path of a replay or a load run. On Main it names the ingestor, because each ingestor numbers its own runs. */
+export function runPath(
+  kind: "loads" | "replays",
+  run: { id: string; ingestor?: string },
+  action = "",
+): string {
+  const path = `/${kind}/${run.id}${action}`;
+  return run.ingestor ? `${path}?instance=${encodeURIComponent(run.ingestor)}` : path;
+}

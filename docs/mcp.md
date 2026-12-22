@@ -295,7 +295,9 @@ Write tools (not available when `read_only: true`, or when `tools.deny` contains
 | `set_self_telemetry` | Change the log level or format, turn the OTLP export of the own logs or metrics on or off, or set the metrics interval. The export targets stay as the config has them. |
 | `reset_cardinality`, `reset_checks`, `reset_requests` | Forget the cardinality data, the check findings of a signal, and the request records of a signal. |
 
-On Main, `test_destination`, `get_destination_batches`, `start_load`, `start_replay` and `compare_destinations` run on one ingestor. The `instance` argument selects the ingestor (see [Commands from Main](cluster.md#commands-from-main)).
+On Main, `test_destination`, `get_destination_batches`, `start_load`, `start_replay` and `compare_destinations` run on one ingestor. The `instance` argument selects the ingestor (see [Commands from Main](cluster.md#commands-from-main)). Each ingestor numbers its own runs. Thus give `instance` also to `get_load`, `stop_load`, `get_replay` and `stop_replay`.
+
+When a client connects, the MCP server reads the role of the proxy. The instructions for the agent then tell how to work with that role. On Main, they explain the instances, the live tail and the state of a settings change.
 
 The tools have MCP annotations. Read tools are `readOnlyHint`. Tools that remove data or stop a flow are `destructiveHint`. Tools that connect to systems outside the proxy are `openWorldHint`. A client can ask the user before it calls such a tool.
 

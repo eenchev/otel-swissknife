@@ -57,6 +57,7 @@ type item struct {
 	Seq     uint64 `json:"seq"`
 	Name    string `json:"name"`
 	Service string `json:"service"`
+	TraceID string `json:"trace_id"`
 	Request struct {
 		Status       string `json:"status"`
 		Forwarded    *int   `json:"forwarded_items"`
