@@ -295,15 +295,14 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
             }}
           />
         </span>
-        {!onMain() && (
-          <HeadAction
-            icon="clear"
-            label="Clear"
-            onClick={() => {
-              attempt(clear);
-            }}
-          />
-        )}
+        <HeadAction
+          icon="clear"
+          label="Clear"
+          title={onMain() ? "Hide the flows last seen before now, on Main only" : undefined}
+          onClick={() => {
+            attempt(clear);
+          }}
+        />
       </div>
       <ErrorBanner text={clearErr} />
       {rep.flows.length === 0 ? (

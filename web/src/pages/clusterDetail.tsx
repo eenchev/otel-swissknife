@@ -2,9 +2,13 @@
 // details of its role.
 import type { JSX } from "preact";
 
+import { useState } from "preact/hooks";
+
+import { askConfirm } from "../components/dialog";
 import { DetailPane } from "../components/detailPane";
 import { ErrorBanner, Pill } from "../components/ui";
 import type { AnalyzerDetails, IngestorDetails, Instance, MainDetails } from "../lib/clusterTypes";
+import { api, message } from "../lib/api";
 import { fmtBytes, fmtNum, fmtTime, orDash } from "../lib/format";
 import { healthState, stateNote } from "./clusterShared";
 
@@ -157,6 +161,78 @@ function AnalyzerPart({ d }: { d: AnalyzerDetails }): JSX.Element {
   );
 }
 
+// ConfigPart shows the config that an ingestor or an analyzer runs now, and
+// makes it read its config file again.
+function ConfigPart({ i }: { i: Instance }): JSX.Element | null {
+  if (i.role === "main" || i.health === "offline" || i.older_boot) {
+    return null;
+  }
+  const off = (i.details?.ingestor ?? i.details?.analyzer)?.commands_disabled;
+  return <LiveConfig id={i.instance_id} canReload={!off} />;
+}
+
+function LiveConfig({ id, canReload }: { id: string; canReload: boolean }): JSX.Element {
+  const path = `/config?instance=${encodeURIComponent(id)}`;
+  const [yaml, setYaml] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const attempt = (p: Promise<string>): void => {
+    setMsg(null);
+    p.then(
+      (text) => {
+        setMsg(text ? { ok: true, text } : null);
+      },
+      (e: unknown) => {
+        setMsg({ ok: false, text: message(e) });
+      },
+    );
+  };
+  const show = async (): Promise<string> => {
+    setYaml(yaml === null ? await api<string>(path) : null);
+    return "";
+  };
+  const reload = async (): Promise<string> => {
+    const yes = await askConfirm({
+      title: `Reload the config file of ${id}?`,
+      text: "The settings from Main stay on top of the file. A bad file changes nothing.",
+      ok: "Reload",
+    });
+    if (!yes) {
+      return "";
+    }
+    const r = await api<{ fingerprint: string }>(
+      `/cluster/instances/${encodeURIComponent(id)}/reload`,
+      { method: "POST" },
+    );
+    return `Reloaded. Fingerprint of the file: ${r.fingerprint}.`;
+  };
+  return (
+    <>
+      <div class="section-title">Config</div>
+      <div class="inline">
+        <button
+          onClick={() => {
+            attempt(show());
+          }}
+        >
+          {yaml === null ? "Show" : "Hide"} the live config
+        </button>
+        <a href={`/api/v1${path}&download=1`}>Download</a>
+        {canReload && (
+          <button
+            onClick={() => {
+              attempt(reload());
+            }}
+          >
+            Reload the file
+          </button>
+        )}
+      </div>
+      {msg && <div class={msg.ok ? "banner ok" : "banner error"}>{msg.text}</div>}
+      {yaml !== null && <pre class="json">{yaml}</pre>}
+    </>
+  );
+}
+
 export function InstanceDetail(props: { i: Instance; onClose: () => void }): JSX.Element {
   const { i } = props;
   const note = stateNote(i);
@@ -196,6 +272,7 @@ export function InstanceDetail(props: { i: Instance; onClose: () => void }): JSX
       </div>
       {i.details?.ingestor && <IngestorPart d={i.details.ingestor} />}
       {i.details?.analyzer && <AnalyzerPart d={i.details.analyzer} />}
+      <ConfigPart i={i} />
       {i.details?.main && <MainPart d={i.details.main} />}
     </DetailPane>
   );

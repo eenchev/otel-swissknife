@@ -659,6 +659,7 @@ mcp preview_span_metrics
 mcp receiver_action
 mcp redact_pii
 mcp reload_config
+mcp reload_instance
 mcp reset_arrow_sizes
 mcp reset_cardinality
 mcp reset_checks
@@ -760,6 +761,7 @@ metric-group transforms
 param DELETE /api/v1/captures/{id} id
 param DELETE /api/v1/checks signal
 param DELETE /api/v1/clockskew signal
+param DELETE /api/v1/destinations/{name} instance
 param DELETE /api/v1/destinations/{name} name
 param DELETE /api/v1/duplicates signal
 param DELETE /api/v1/map signal
@@ -821,9 +823,11 @@ param GET /api/v1/captures/{id}/stream trace_id
 param GET /api/v1/cardinality/metric name
 param GET /api/v1/checks signal
 param GET /api/v1/clockskew signal
+param GET /api/v1/collector-config instance
 param GET /api/v1/compose/template kind
 param GET /api/v1/compose/template signal
 param GET /api/v1/config download
+param GET /api/v1/config instance
 param GET /api/v1/destinations instance
 param GET /api/v1/destinations/{name}/batches instance
 param GET /api/v1/destinations/{name}/batches name
@@ -851,6 +855,8 @@ param GET /api/v1/requests/{signal} limit
 param GET /api/v1/requests/{signal} signal
 param GET /api/v1/requests/{signal} status
 param GET /api/v1/sampling instance
+param GET /api/v1/self-metrics instance
+param GET /api/v1/self-telemetry instance
 param GET /api/v1/settings instance
 param GET /api/v1/stats/{signal} signal
 param GET /api/v1/stats/{signal} top
@@ -865,9 +871,11 @@ param GET /api/v1/stats/{signal}/history top
 param GET /api/v1/traces/{traceId} traceId
 param POST /api/v1/captures/{id}/{action} action
 param POST /api/v1/captures/{id}/{action} id
+param POST /api/v1/destinations instance
 param POST /api/v1/destinations/{name}/test instance
 param POST /api/v1/destinations/{name}/test name
 param POST /api/v1/destinations/{name}/{action} action
+param POST /api/v1/destinations/{name}/{action} instance
 param POST /api/v1/destinations/{name}/{action} name
 param POST /api/v1/loads instance
 param POST /api/v1/loads/{id}/stop id
@@ -875,15 +883,20 @@ param POST /api/v1/loads/{id}/stop instance
 param POST /api/v1/opamp/agents/{id}/restart id
 param POST /api/v1/pipeline/simulate instance
 param POST /api/v1/receivers/{kind}/{action} action
+param POST /api/v1/receivers/{kind}/{action} instance
 param POST /api/v1/receivers/{kind}/{action} kind
 param POST /api/v1/replays instance
 param POST /api/v1/replays/{id}/stop id
 param POST /api/v1/replays/{id}/stop instance
 param POST /api/v1/stats/{signal}/reset signal
 param PUT /api/v1/captures/{id} id
+param PUT /api/v1/destinations/{name} instance
 param PUT /api/v1/destinations/{name} name
 param PUT /api/v1/opamp/agents/{id}/config id
+param PUT /api/v1/receivers/{kind} instance
 param PUT /api/v1/receivers/{kind} kind
+param PUT /api/v1/self-metrics instance
+param PUT /api/v1/self-telemetry instance
 request POST /api/v1/captures any
 request POST /api/v1/captures any.field
 request POST /api/v1/captures any.op
@@ -1628,6 +1641,7 @@ response GET /api/v1/map flows.service
 response GET /api/v1/map flows.signal
 response GET /api/v1/map flows.transport
 response GET /api/v1/map overflow
+response GET /api/v1/map reset_at
 response GET /api/v1/meta/{signal} fields
 response GET /api/v1/meta/{signal} item_noun
 response GET /api/v1/meta/{signal} ops

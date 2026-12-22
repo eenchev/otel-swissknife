@@ -136,7 +136,10 @@ var readTools = []tool{
 			"per-second history (items, errors, failed, rejected), the p95 send latency, the items sent " +
 			"to and failed by each destination (failed % = failed / items, total = sums) and events " +
 			"(config reloads, faults on or off, destinations down or up).",
-		params: []param{signalParam()},
+		params: []param{
+			signalParam(),
+			{name: "top", typ: tInt, in: inQuery, desc: "The length of each top list. Default 20."},
+		},
 	},
 	{
 		name: "get_stats_history", title: "Stats history", method: http.MethodGet, path: "/stats/{signal}/history",
@@ -173,11 +176,13 @@ var readTools = []tool{
 	},
 	{
 		name: "list_receivers", title: "Receivers", method: http.MethodGet, path: "/receivers",
-		desc: "The receivers (gRPC, HTTP, Kafka and others), their addresses and state.",
+		desc:   "The receivers (gRPC, HTTP, Kafka and others), their addresses and state.",
+		params: []param{instanceOfPipeline()},
 	},
 	{
 		name: "list_destinations", title: "Destinations", method: http.MethodGet, path: "/destinations",
-		desc: "The destinations, their settings (secrets are redacted), state, counters and the answer mode.",
+		desc:   "The destinations, their settings (secrets are redacted), state, counters and the answer mode.",
+		params: []param{instanceOfPipeline()},
 	},
 	{
 		name: "get_destination_batches", title: "Destination batches", method: http.MethodGet,
@@ -350,7 +355,8 @@ var readTools = []tool{
 	},
 	{
 		name: "get_sampling", title: "Forwarding sampling", method: http.MethodGet, path: "/sampling",
-		desc: "The head and tail sampling of the forwarded traces, with counters. null means off.",
+		desc:   "The head and tail sampling of the forwarded traces, with counters. null means off.",
+		params: []param{instanceOfPipeline()},
 	},
 	{
 		name: "get_clock_skew", title: "Clock skew", method: http.MethodGet, path: "/clockskew",
@@ -403,12 +409,14 @@ var readTools = []tool{
 	},
 	{
 		name: "get_processors", title: "Transforms and filters", method: http.MethodGet, path: "/processors",
-		desc: "The OTTL transform and filter steps of the pipeline, with their counters.",
+		desc:   "The OTTL transform and filter steps of the pipeline, with their counters.",
+		params: []param{instanceOfPipeline()},
 	},
 	{
 		name: "get_settings", title: "Settings", method: http.MethodGet, path: "/settings",
 		desc: "The settings of the proxy: the answer mode (response_mode) and the service attributes " +
 			"(service_attributes).",
+		params: []param{instanceOfPipeline()},
 	},
 	{
 		name: "get_config_file", title: "Config file status", method: http.MethodGet, path: "/config/file",
@@ -427,14 +435,17 @@ var readTools = []tool{
 			"OTTL transforms and filters, sampling, batching, exporters and one pipeline per signal. The answer " +
 			"has the YAML, notes on settings without a Collector equivalent, and the lint findings. Header values " +
 			"and passwords are ${env:NAME} placeholders.",
+		params: []param{instanceOfPipeline()},
 	},
 	{
 		name: "list_replays", title: "Replays", method: http.MethodGet, path: "/replays",
-		desc: "The replays of captures, newest first, with their progress.",
+		desc:   "The replays of captures, newest first, with their progress.",
+		params: []param{runInstance()},
 	},
 	{
 		name: "list_loads", title: "Load tests", method: http.MethodGet, path: "/loads",
-		desc: "The load tests, newest first: sent requests, errors, actual rate and latency.",
+		desc:   "The load tests, newest first: sent requests, errors, actual rate and latency.",
+		params: []param{runInstance()},
 	},
 	{
 		name: "lint_collector_config", title: "Lint a Collector config", method: http.MethodPost, path: "/lint/collector",
@@ -573,7 +584,7 @@ var writeTools = []tool{
 		params: []param{{
 			name: argBody, typ: tObject, in: inWhole, required: true,
 			desc: "The destination: name, type blackhole, signals, and faults to inject.",
-		}},
+		}, changedIngestor()},
 	},
 	{
 		name: "update_destination", title: "Change a destination", write: true,
@@ -585,7 +596,7 @@ var writeTools = []tool{
 		params: []param{nameParam(), {
 			name: argBody, typ: tObject, in: inWhole, required: true,
 			desc: "The whole destination config.",
-		}},
+		}, changedIngestor()},
 	},
 	{
 		name: "destination_action", title: "Enable or disable a destination", write: true, destructive: true,
@@ -594,13 +605,13 @@ var writeTools = []tool{
 		params: []param{nameParam(), {
 			name: argAction, typ: tString, in: inPath, required: true,
 			enum: []string{"enable", "disable"}, desc: "The action.",
-		}},
+		}, changedIngestor()},
 	},
 	{
 		name: "delete_destination", title: "Remove a destination", write: true, destructive: true,
 		method: http.MethodDelete, path: "/destinations/{name}",
-		desc:   "Remove a destination. Its queue is dropped.",
-		params: []param{nameParam()},
+		desc:   "Remove a destination. Its queue is dropped. On Main: only a black hole that Main added.",
+		params: []param{nameParam(), changedIngestor()},
 	},
 	{
 		name: "update_receiver", title: "Change a receiver", write: true, destructive: true,
@@ -610,7 +621,9 @@ var writeTools = []tool{
 		params: []param{
 			{name: argKind, typ: tString, in: inPath, required: true, desc: "The receiver kind, such as grpc, http or arrow."},
 			bodyParam("The receiver: {\"listen\": \"<current address>\", \"max_request_mib\": 16, " +
-				"\"cors\": {\"allowed_origins\": [\"*\"]}}."),
+				"\"cors\": {\"allowed_origins\": [\"*\"]}}. The kafka receiver has topics, encoding, group_id and " +
+				"initial_offset."),
+			changedIngestor(),
 		},
 	},
 	{
@@ -623,6 +636,7 @@ var writeTools = []tool{
 				name: argAction, typ: tString, in: inPath, required: true,
 				enum: []string{"enable", "disable"}, desc: "The action.",
 			},
+			changedIngestor(),
 		},
 	},
 	{
@@ -719,7 +733,8 @@ var writeTools = []tool{
 		name: "update_settings", title: "Change settings", write: true, method: http.MethodPut, path: "/settings",
 		desc: "Change the settings: the answer mode (response_mode: primary or async) and the resource " +
 			"attributes that name the service (service_attributes, in order; service.name is always the last " +
-			"fallback). A field that the body leaves out keeps its value.",
+			"fallback). A field that the body leaves out keeps its value. Main publishes them for all ingestors, " +
+			"and the service attributes for all analyzers too.",
 		params: []param{bodyParam("The settings.")},
 	},
 	{
@@ -746,7 +761,7 @@ var writeTools = []tool{
 			{name: "destination", typ: tString, in: inBody, desc: "A configured destination. Empty: the pipeline."},
 			{name: "speed", typ: "number", in: inBody, desc: "1 is real time, 0 is as fast as possible."},
 			{name: "rate", typ: "number", in: inBody, desc: "The maximum requests per second (0: no limit)."},
-			{name: "loops", typ: tInt, in: inBody, desc: "The number of passes; 0 repeats until stopped (Main: 1 to 1000)."},
+			{name: "loops", typ: tInt, in: inBody, desc: "The number of passes; 0 repeats until stopped."},
 			{name: "time_shift", typ: tBool, in: inBody, desc: "Move the timestamps to the send time."},
 			{name: "new_ids", typ: tBool, in: inBody, desc: "New trace and span ids for each pass."},
 			instanceOfDest(),
@@ -781,12 +796,12 @@ var writeTools = []tool{
 		name: "stop_load", title: "Stop a load test", write: true,
 		method: http.MethodPost, path: "/loads/{id}/stop",
 		desc:   "Stop a running load test.",
-		params: []param{idParam("The load run id.")},
+		params: []param{idParam("The load run id."), runInstance()},
 	},
 	{
 		name: "stop_replay", title: "Stop a replay", write: true, method: http.MethodPost, path: "/replays/{id}/stop",
 		desc:   "Stop a running replay.",
-		params: []param{idParam("The replay id.")},
+		params: []param{idParam("The replay id."), runInstance()},
 	},
 	{
 		name: "send_otlp", title: "Send an OTLP request", write: true, network: true,
@@ -820,11 +835,28 @@ func instanceOfDest() param {
 	}
 }
 
+// runInstance selects the ingestor of a replay or a load test on Main.
+func runInstance() param {
+	return param{
+		name: paramInstance, typ: tString, in: inQuery,
+		desc: "Main only: only the runs of this ingestor. Default: the runs of all ingestors.",
+	}
+}
+
 // instanceOfPipeline selects the ingestor whose pipeline a tool uses on Main.
 func instanceOfPipeline() param {
 	return param{
 		name: paramInstance, typ: tString, in: inQuery,
 		desc: "Main only: the ingestor whose pipeline to use. Default: the first running ingestor.",
+	}
+}
+
+// changedIngestor selects the ingestor that a tool changes on Main.
+func changedIngestor() param {
+	return param{
+		name: paramInstance, typ: tString, in: inQuery,
+		desc: "Main only: the id of the ingestor to change, from list_instances. Necessary with two or more " +
+			"ingestors. The change is a new version of its overrides (get_cluster_settings shows its state).",
 	}
 }
 

@@ -144,23 +144,38 @@ Main has no destinations and does not call the other processes. On Main, these a
 
 1. Main selects one ingestor: the `instance` query parameter (on the Pipeline page, the ingestor list), or a running ingestor that has the destination (any running ingestor for the proxy route). It prefers a boot that runs for at least `shared_storage.settle_time` (default 1m): a new boot, which can flap, gets the command only when no other ingestor has the destination. Main never sends one action to many ingestors.
 2. Main writes the command to `cmd/v1/<tenant>/<ingestor_id>/<id>.json`, with the kind, the actor (the signed-in user of Main, `basic:<name>` or `oidc:<name>`, else `anonymous`) and the expiry (1 minute). Only Main writes commands. The kinds are a closed list: an ingestor refuses other kinds. A command has no endpoint and no config: the ingestor uses only its own config destinations, as in the standalone role.
-3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s) and runs them one at a time. Before it runs a command, it writes the result `res/v1/<tenant>/<ingestor_id>/<id>.json` with the status `running`, only when no result exists. Thus a command runs at most one time, also when Main writes it again or the ingestor restarts. Each kind has a time limit to start (send 1 minute, test 30 seconds, batches 10 seconds, load and stop 10 seconds, replay 30 seconds, compare 1 minute).
+3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s) and runs them one at a time. Before it runs a command, it writes the result `res/v1/<tenant>/<ingestor_id>/<id>.json` with the status `running`, only when no result exists. Thus a command runs at most one time, also when Main writes it again or the ingestor restarts. Each kind has a time limit to start (send 1 minute, test 30 seconds, batches 10 seconds, load and stop 10 seconds, replay and reload 30 seconds, compare 1 minute).
 4. The ingestor writes the outcome (`ok`, `failed`, `refused` or `expired`) to the result, and an audit record to `audit/v1/<tenant>/<ingestor_id>/<id>.json`: id, kind, actor, target, status, times and the start of the error. The audit record has no payload and no credentials.
 5. Main reads the result, removes the command and shows the result, with the ingestor (`<destination> via ingestor <ingestor_id>`).
+
+Each ingestor numbers its own runs. When two ingestors have a run with the same id, a stop without `instance` gets 409 and stops nothing. With `instance`, a stop also works for a run that started just now.
 
 When the storage fails, nothing runs two times. Main writes a command again only when it is not stored, and an ingestor recognizes its own `running` result when the answer to the write was lost. A stop of the ingestor also writes the outcome of the running command.
 
 An ingestor does not start a command after its expiry, and Main stops to wait after 1 minute. The ingestor removes the results and the commands that are older than 2 minutes, and the audit records that are older than 7 days. Set `shared_storage.disable_commands: true` on an ingestor that must not run commands for Main. Main then does not select this ingestor, and refuses a command that names it.
 
+An analyzer runs only one kind of command: `reload`. `shared_storage.disable_commands: true` turns it off.
+
 `GET /api/v1/cluster/commands` (MCP `list_command_audit`) lists the audit records of all ingestors, newest first (`?instance=` for one ingestor).
+
+### Config of an instance
+
+To see the config that an ingestor or an analyzer runs now, click the instance in **Cluster** and then **Show the live config**. It is the config file with the settings from Main on top. The secret values are redacted: each instance writes only the redacted text to its live record. `GET /api/v1/config?instance=<id>` gives the same text. The [Collector config](collector-config-generator.md) page makes a Collector config from the selected ingestor.
+
+To make an instance read its config file again, click **Reload the file** (`POST /api/v1/cluster/instances/<id>/reload`, MCP `reload_instance`). It is the same as `SIGHUP` on that instance (see [Config reload](config-reload.md)):
+
+- The user must be in `shared_storage.traffic_editors`.
+- The settings from Main stay on top of the new file.
+- A bad file changes nothing, and Main shows the error.
+- Main reloads one instance at a time. To reload Main itself, use `POST /api/v1/config/reload`.
 
 ### Runs on an ingestor
 
 A load, a replay and a compare run on the ingestor that Main selects, with the destinations of that ingestor:
 
 1. For a replay or a compare, Main reads the items from the consolidated captures (the `capture`, `from`, `to` and `limit` of the spec) and puts them in the command. The items of one command are at most 24 MiB: use a smaller time range or `limit` for more items.
-2. The ingestor keeps the items as a temporary paused capture, runs the replay or the compare on it, and removes the capture when the run stops.
-3. A replay from Main needs `loops` from 1 to 1000. Main refuses a replay without an end.
+2. The ingestor runs the replay or the compare on these items. The run shows the capture of Main.
+3. A replay that repeats until stopped (`loops` 0, or more than 1000) must not run on when Main is gone, because then nobody can stop it. While such a replay runs, Main renews a lease (`cmd/v1/<tenant>/replay-lease.json`) each `status_interval`. When the ingestor sees no renewal for 3 times `status_interval` (at least 1 minute), it stops the replay and tells the reason in its `error`. A restart of Main that is shorter does not stop the replay. A replay that ends by itself needs no lease.
 4. A send, a load or a replay through the proxy pipeline goes to the ingress archive of the ingestor first, as the requests of the clients ([ingest](ingest.md#requests-that-the-ingestor-makes)). Thus the captures on Main can have its items.
 5. A load and a replay run on after the command. Each ingestor adds its runs to its live record each `status_interval`. `GET /api/v1/loads` and `GET /api/v1/replays` on Main list the runs of all ingestors, each with its `ingestor`. A stop goes to the ingestor of the run.
 
@@ -172,10 +187,10 @@ Main publishes the desired settings of the ingestors in the shared storage. Each
 
 | Scope | Key | Fields |
 |---|---|---|
-| Cluster-wide defaults | `desired/v1/<tenant>/cluster.json` | `response_mode`, `processors`, `sampling`, `self_metrics` |
-| Overrides of one ingestor | `desired/v1/<tenant>/ingestor/<ingestor_id>.json` | `receivers` (`disabled`), `destinations` (`disabled`, `timeout`, `compression`, `retry`, `queue`, `batch`, `faults`) |
+| Cluster-wide defaults | `desired/v1/<tenant>/cluster.json` | `response_mode`, `processors`, `sampling`, `service_attributes`, `self_metrics`, `telemetry` |
+| Overrides of one ingestor | `desired/v1/<tenant>/ingestor/<ingestor_id>.json` | `receivers`, `destinations` and `blackholes` by name ([fields](#receivers-and-destinations-of-an-ingestor)); `self_metrics`, `telemetry` |
 
-The precedence is: the cluster-wide defaults, then the overrides of the ingestor, then the deployment config. The fields are a closed list: the addresses, the credentials, the TLS settings, the storage, the role and the topology come only from the deployment config. An override names only a receiver or a destination of the ingestor config, and the overrides of one ingestor never change another ingestor.
+The precedence is: the cluster-wide defaults, then the overrides of the ingestor, then the deployment config. The fields are a closed list: the addresses, the credentials, the TLS settings, the storage, the role and the topology come only from the deployment config. An override changes only a receiver or a destination of the ingestor config or its [own logs and metrics](#own-logs-and-metrics-of-each-process), or adds a black hole. The overrides of one ingestor never change another ingestor.
 
 1. A change gives the version that it changes (`PUT /api/v1/cluster/settings` and `PUT /api/v1/cluster/settings/{instance}`, body `{"version": n, "settings": {...}}`). Main writes version n+1 only when the stored version is n (else 409: read again). Thus two users do not lose a change.
 2. Main checks the settings before it writes them: the fields of the scope, the OTTL of the processors, the sampling, the self-metric groups, the receivers and destinations of the ingestor and the tuning values.
@@ -185,7 +200,7 @@ The precedence is: the cluster-wide defaults, then the overrides of the ingestor
 
 `GET /api/v1/cluster/settings` (Cluster page, **Settings**) shows the state of each ingestor: `applied`, `pending` (a newer version is not applied yet), `rejected` (the newest version failed; the previous settings stay active), `disabled` (it uses only its config file) or `offline`. A rejected ingestor never shows as applied.
 
-Only some users can change the settings. Set them on Main: `shared_storage.settings_editors` can change the settings; `shared_storage.traffic_editors` can also switch receivers and destinations on or off and inject faults, which can stop production traffic. The names are `basic:<name>`, `oidc:<email>` or `anonymous` (no UI auth). Empty lists (the default) make the settings read-only. A change that has a switch or a fault in it needs a traffic editor.
+Only some users can change the settings. Set them on Main: `shared_storage.settings_editors` can change the settings; `shared_storage.traffic_editors` can also change receivers, switch destinations on or off, change their signals, topics, forwarded headers and primary, and inject faults, which can stop production traffic. The names are `basic:<name>`, `oidc:<email>` or `anonymous` (no UI auth). Empty lists (the default) make the settings read-only. A change with one of these fields needs a traffic editor.
 
 Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. It returns an error when Main cannot read a part of the audit. Set `shared_storage.disable_settings: true` on an ingestor or an analyzer that must use only its config file. It tells this in its status. Main shows it as `disabled`, does not wait for it in the preflight and does not list it in the audit as affected.
 
@@ -228,22 +243,37 @@ The analyzers run the detectors. Main publishes their settings in the same way, 
 
 | Scope | Key | Fields |
 |---|---|---|
-| Cluster-wide defaults | `desired/v1/<tenant>/analyzer-cluster.json` | `limits`, `duplicates`, `clock_skew` |
-| Overrides of one analyzer | `desired/v1/<tenant>/analyzer/<analyzer_id>.json` | `limits`, `duplicates`, `clock_skew` |
+| Cluster-wide defaults | `desired/v1/<tenant>/analyzer-cluster.json` | `limits`, `duplicates`, `clock_skew`, `service_attributes`, `self_metrics`, `telemetry` |
+| Overrides of one analyzer | `desired/v1/<tenant>/analyzer/<analyzer_id>.json` | `limits`, `duplicates`, `clock_skew`, `self_metrics`, `telemetry` |
 
 The rules are the same as for the ingestors: versions with 409 on a stale version, the same editors and audit, all-or-nothing apply, the previous settings stay after a rejection, and the state of each analyzer (`GET /api/v1/cluster/analyzer-settings`: applied, pending, rejected, disabled or offline). The preflight candidates are in `desired/v1/<tenant>/preflight/analyzer/`, and each running analyzer checks them. Main cannot change the infrastructure settings of an analyzer: its leases, compaction, retention, storage, identity and topology come only from its config file. PII and cardinality have no runtime settings.
 
 On Main, the detector settings in their own pages publish to the analyzers: **Backend limits** (`PUT /api/v1/limits`), the duplicate window (`PUT /api/v1/duplicates/settings`) and the clock-skew thresholds (`PUT /api/v1/clockskew/settings`). Each page keeps the other fields and shows the state of each analyzer after the publish. `GET /api/v1/limits` on Main returns the limits of the analyzers, and the **Simulation** stage of Main uses these limits.
+
+### Service attributes
+
+The [service attributes](service-attributes.md) must be the same in all processes. **Service name** on the **Settings** page of Main (`PUT /api/v1/settings`) publishes them for the ingestors and then for the analyzers. Main uses them too, also after a restart. If the second publish fails, the error tells it: apply the change again.
+
+### Own logs and metrics of each process
+
+On the **Settings** page of Main, select a process: Main, an ingestor or an analyzer. The cards **Self-metrics** and **Own logs and OTLP export** then show and change the settings of that process.
+
+- For an ingestor or an analyzer, a change is an override of that instance. It applies in one `status_interval`. The page shows its state: `pending`, `applied` or `rejected`.
+- The API is `/api/v1/self-metrics` and `/api/v1/self-telemetry` with `?instance=<id>`. Without `instance`, they are for Main itself.
+- To change all ingestors or all analyzers at one time, set `self_metrics` or `telemetry` in the cluster-wide settings, for example `{"telemetry": {"log_level": "debug"}}`. The fields of `telemetry` are `log_level`, `log_format`, `logs_export`, `metrics_export` and `metrics_interval`.
+- The export targets stay as the config file of the process has them.
 
 ## Traffic on Main
 
 Main receives no telemetry. Its signal pages (the rate strip, **Requests** and **Breakdown**) show the traffic of all ingestors:
 
 1. Each `status_interval`, each ingestor writes its live record to `live/v1/<tenant>/<ingestor_id>.json` ([Findings on Main](#findings-on-main) tells what an analyzer writes). The record has the stats, the attribute catalog and the 50 newest requests of each signal. The request headers are redacted, as in the standalone role. The record has no payloads.
-2. Main reads the records (at most each 5 seconds) and adds them up: `GET /api/v1/stats/{signal}`, `GET /api/v1/stats/{signal}/attributes`, `GET /api/v1/requests/{signal}` and the signals of `GET /api/v1/stats/overview`. The counters, the rates and the top lists add up. A merged percentile is the largest percentile of the ingestors (an upper bound).
+2. Main reads the records (at most each 5 seconds) and adds them up: `GET /api/v1/stats/{signal}`, `GET /api/v1/stats/{signal}/attributes`, `GET /api/v1/requests/{signal}` and `GET /api/v1/stats/overview`. The overview joins the destinations and the receivers of the ingestors by name: the counters add up, a destination fails when it fails on one ingestor, and a receiver runs when it runs on all ingestors that have it. The counters, the rates and the top lists add up. A merged percentile is the largest percentile of the ingestors (an upper bound).
 3. Main leaves out a record that is older than 3 times `status_interval`. An ingestor removes its record when it stops. Main removes the records that are older than 24 hours, for example of a process that stopped without a clean shutdown.
 
-Each request on Main shows its ingestor, and has an id that is unique over the ingestors. On Main, `POST /api/v1/stats/{signal}/reset` is a logical reset (see [Reset on Main](#reset-on-main)). `DELETE /api/v1/requests/{signal}` returns 400.
+Each request on Main shows its ingestor, and has an id that is unique over the ingestors. On Main, `POST /api/v1/stats/{signal}/reset` is a logical reset (see [Reset on Main](#reset-on-main)). `DELETE /api/v1/requests/{signal}` is one too.
+
+`GET /api/v1/arrow` on Main adds up the OTel Arrow sizes and the receiver streams of all ingestors.
 
 ## Findings on Main
 
@@ -265,6 +295,8 @@ Main receives nothing and keeps no counters. Thus a reset on Main is logical: it
 | Rates | Rates come from the adjusted counters, thus they do not change. |
 | Top lists, attribute catalog, last seen, history window values (history, events, p95 latency, span duration percentiles, destination failures) | Not reset. The detail tells it in `reset.not_reset`. The live records have percentiles of the history window, not cumulative buckets: a bucket baseline is not possible. |
 | Findings (checks, PII, duplicates, clock skew, cardinality) | `DELETE` of the detector starts a new epoch for the signal (all signals without `?signal=`). Main hides the rows last seen before the epoch and sets `reset_at`. A row seen again shows again with its full count. |
+| Pipeline map (`DELETE /api/v1/map`) and request list (`DELETE /api/v1/requests/{signal}`) | A new epoch, as for the findings: Main hides the flows last seen and the requests received before it. |
+| OTel Arrow sizes (`DELETE /api/v1/arrow`) | A baseline, as for the counters: Main shows the sizes and the refused streams minus the baseline of each ingestor boot. |
 
 A clear of the findings does not mean that an issue is resolved: it only hides the old rows on Main. The detail of a signal after a reset has `reset` with the time, the actor and `approximate`. `approximate` is true when an ingestor boot has counts from before the reset that Main cannot take off: the boot had no live record at the reset (for example, it was offline). If Main cannot read the reset record and has no earlier copy, the stats routes return an error: Main never shows the counters as if no reset happened.
 
@@ -297,22 +329,32 @@ analyzer:
 
 ## Pipeline on Main
 
-The pipeline of a distributed setup is the one of each ingestor: its receivers, transforms, sampling and destinations come from the ingestor config. The backend limits are settings of the analyzers, which run the checks. The **Pipeline** page of Main shows the pipeline of one ingestor, read-only. Select the ingestor at the top of the page.
+The pipeline of a distributed setup is the one of each ingestor: its receivers, transforms, sampling and destinations come from the ingestor config. The backend limits are settings of the analyzers, which run the checks. The **Pipeline** page of Main shows the pipeline of one ingestor. Select the ingestor at the top of the page.
 
 1. Each ingestor adds the API answers of `GET /api/v1/receivers`, `/processors`, `/sampling` and `/destinations` to its live record. The answers are redacted as in the API: no header values, tokens or passwords.
 2. On Main, these routes take `?instance=<ingestor_id>` (default: the first running ingestor) and return 404 for an ingestor that does not run.
-3. On Main, the **Transforms** and **Sampling** stages and the answer mode (`PUT /api/v1/processors`, `/sampling`, `/settings` with `response_mode`) publish a new version of the cluster-wide desired settings, as `PUT /api/v1/cluster/settings` does: the same editors (`settings_editors`), checks and audit (see [Settings from Main](#settings-from-main)). All ingestors apply it. The UI pages keep the version of the cluster settings that they loaded, change only their field, and publish with `PUT /api/v1/cluster/settings` and that version. If an other change was published first (409), the page loads the new settings again and asks you to apply your change again. After a publish, the page shows the state of each ingestor: a version that only some ingestors applied shows how many applied it and which rejected it, with the error. The API routes read the newest version when they get the request. The other routes that change the pipeline return 400: switch receivers and tune destinations in **Cluster** > **Settings** (`#/cluster?tab=settings`), and change the rest in the ingestor config.
+3. On Main, the **Transforms** and **Sampling** stages and the answer mode (`PUT /api/v1/processors`, `/sampling`, `/settings` with `response_mode`) publish a new version of the cluster-wide desired settings, as `PUT /api/v1/cluster/settings` does: the same editors (`settings_editors`), checks and audit (see [Settings from Main](#settings-from-main)). All ingestors apply it. The UI pages keep the version of the cluster settings that they loaded, change only their field, and publish with `PUT /api/v1/cluster/settings` and that version. If an other change was published first (409), the page loads the new settings again and asks you to apply your change again. After a publish, the page shows the state of each ingestor: a version that only some ingestors applied shows how many applied it and which rejected it, with the error. The API routes read the newest version when they get the request. 
+4. The **Receivers** and **Destinations** stages change the selected ingestor only, see below.
+
+### Receivers and destinations of an ingestor
+
+On Main, the routes that change a receiver or a destination work as in the standalone role, for one ingestor. Each one publishes a new version of the overrides of that ingestor:
+
+| Route | Override |
+|---|---|
+| `PUT /api/v1/receivers/{kind}`, `POST /api/v1/receivers/{kind}/{disable or enable}` | `receivers.<kind>`: `disabled`, `max_request_mib`, `max_streams`, `cors`; for Kafka `disabled`, `topics`, `encoding`, `group_id`, `initial_offset` |
+| `PUT /api/v1/destinations/{name}`, `POST /api/v1/destinations/{name}/{disable or enable}` | `destinations.<name>`: `disabled`, `signals`, `primary`, `forward_headers`, `timeout`, `compression`, `retry`, `queue`, `batch`, `faults`, `routing`, `dns_interval`, `topics`, `encoding` |
+| `POST /api/v1/destinations` (type `blackhole`), `DELETE /api/v1/destinations/{name}` | `blackholes.<name>`: the same fields |
+
+- Give the ingestor in `?instance=<ingestor_id>`. You can leave it out only when one ingestor runs. Main never sends a change to more than one ingestor.
+- An override has only the fields that you changed. The other fields continue to come from the ingestor config.
+- The addresses, the credentials and the brokers stay locked (403), as in the standalone role.
+- When an override makes a destination primary, it replaces the primary of the ingestor config.
+- `DELETE` removes only a black hole that Main added (else 400). Disable the other destinations, or remove them from the ingestor config.
+- The answer has the wanted config. The ingestor applies it in one `status_interval`. The page shows what the ingestor runs now, and the state of the change: `pending`, `applied` or `rejected` with the error.
+- To go back to the ingestor config, remove the override in **Cluster** > **Settings** (`#/cluster?tab=settings`).
 
 The **Simulation** stage works on Main: it runs the consolidated captures through the pipeline of the selected ingestor and through a draft pipeline, and sends nothing. The ingestor adds its draft YAML (`GET /api/v1/pipeline/simulate/draft`, no secrets) to its live record; on Main, `/pipeline/simulate/draft` and `POST /pipeline/simulate` take `?instance=`.
-
-## What Main cannot do
-
-Main gives an error (400) that tells what to do, and not an empty answer, for:
-
-- **OTel Arrow sizes** (`/api/v1/arrow`): each ingestor has them in its [metrics](self-metrics.md).
-- **Clear of the pipeline map** (`DELETE /api/v1/map`): the ingestors keep it.
-- **Collector config** from the live settings (`GET /api/v1/collector-config`): the receivers and destinations are in the config of each ingestor. The lint of a pasted config works.
-- **Service attributes** (`PUT /api/v1/settings` with `service_attributes`): set them in the config of each ingestor and analyzer.
 
 ## UI refresh
 

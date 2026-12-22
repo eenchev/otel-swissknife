@@ -117,6 +117,13 @@ func (l *List[S]) Get(id string) (S, bool) {
 	return zero, false
 }
 
+// Update changes the status of one run.
+func (l *List[S]) Update(id string, fn func(*S)) {
+	if r := l.find(id); r != nil {
+		r.Update(fn)
+	}
+}
+
 // Stop cancels one run; false for an unknown id.
 func (l *List[S]) Stop(id string) bool {
 	r := l.find(id)

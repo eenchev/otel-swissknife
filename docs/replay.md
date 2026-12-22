@@ -16,7 +16,7 @@ In the UI, open **Send a sample** from the ⚙ menu and select the **Replay** ta
 | Items from | memory | `memory`: the capture buffer. `store`: all items in the capture store, also after a restart. Only for a capture with `persist: true`. |
 | Speed | 1 | 1 sends at the original timing. 10 sends 10 times faster. An empty field (0 in the API) sends as fast as possible. |
 | Rate limit | empty (no limit) | The maximum number of requests per second. |
-| Passes | 1 | The number of times to send all items. **loop until stopped** (0 in the API) sends again and again until you stop the replay. |
+| Passes | 1 | The number of times to send all items. **loop until stopped** (0 in the API) sends again and again until you stop the replay. In a distributed setup, the replay also stops when [Main is gone](cluster.md#runs-on-an-ingestor). |
 | Move timestamps to now | on | Adds to each timestamp the time between the capture and the send. Thus a backend accepts old data as new data. |
 | New ids | off | Gives each pass new trace and span ids. Spans of one trace keep one new trace id. Logs keep their link to the spans. |
 

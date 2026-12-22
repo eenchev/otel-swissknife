@@ -3,24 +3,10 @@
 # plan, or by-design. TestParity fails on a difference that is not here, and
 # on an entry with no difference left: remove the entry when you close a gap.
 
-- {scenario: destination-disable, field: code, gap: G3, reason: Main cannot manage the destinations of the ingestors}
-- {scenario: destination-disable, field: traffic stops, gap: G3, reason: Main cannot manage the destinations of the ingestors}
-- {scenario: errors, field: unknown destination, gap: G3, reason: "Main asks for an ingestor that has the destination: 400, not 404"}
-
-- {scenario: service-attributes, field: code, gap: G5, reason: Main cannot change them for the other roles}
-- {scenario: service-attributes, field: service, gap: G5, reason: Main cannot change them for the other roles}
-
-- {scenario: pages, field: arrow/*, gap: G7, reason: only the metrics of each ingestor have the Arrow sizes}
-- {scenario: mcp, field: fails/get_arrow_sizes, gap: G7, reason: only the metrics of each ingestor have the Arrow sizes}
-
-- {scenario: pages, field: collector-config/*, gap: G8, reason: Main has no pipeline to make the config from}
-- {scenario: mcp, field: fails/get_collector_config, gap: G8, reason: Main has no pipeline to make the config from}
-
 - {scenario: pages, field: captures/all/export/fields, gap: by-design, reason: an item of the archive also has the id of its event}
 - {scenario: pages, field: stats/traces/history/fields, gap: by-design, reason: Main names the ingestors whose histories it adds}
-- {scenario: mcp, field: fails/get_analyzer_settings, gap: by-design, reason: a tool for the cluster}
-- {scenario: mcp, field: fails/list_command_audit, gap: by-design, reason: a tool for the cluster}
-- {scenario: mcp, field: fails/list_finding_snapshots, gap: by-design, reason: a tool for the cluster}
-- {scenario: mcp, field: fails/list_instances, gap: by-design, reason: a tool for the cluster}
-- {scenario: mcp, field: fails/list_partitions, gap: by-design, reason: a tool for the cluster}
-- {scenario: mcp, field: fails/list_settings_changes, gap: by-design, reason: a tool for the cluster}
+- {scenario: mcp, field: answers/compare_destinations, gap: by-design, reason: the error names the ingestor}
+- {scenario: mcp, field: answers/delete_stats_history, gap: by-design, reason: each ingestor keeps its own history and Main only adds them}
+- {scenario: mcp, field: answers/get_load unknown, gap: by-design, reason: the error tells that a new run needs some seconds}
+- {scenario: mcp, field: answers/get_replay unknown, gap: by-design, reason: the error tells that a new run needs some seconds}
+- {scenario: mcp, field: answers/set_sampling, gap: by-design, reason: the counters are of the ingestors; get_sampling shows them}

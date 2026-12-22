@@ -90,7 +90,7 @@ func TestAuditSurvivesAFailedRecord(t *testing.T) {
 func TestChangesRepairTheRecord(t *testing.T) {
 	st, ds := faultyDesired(t)
 	st.SetFail(on("/changes/", "create head", errTimeout))
-	own := config.DesiredSettings{Receivers: map[string]config.ReceiverSwitch{"http": {Disabled: true}}}
+	own := config.DesiredSettings{Receivers: map[string]config.ReceiverTuning{"http": {Disabled: new(true)}}}
 	if _, err := ds.Write(t.Context(), "ing-a", 0, own, "ann", []string{"ing-a"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}

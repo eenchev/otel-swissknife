@@ -87,3 +87,45 @@ func TestStopDuringSend(t *testing.T) {
 		t.Errorf("status %+v", st)
 	}
 }
+
+// Only a running replay without an end stops with StopEndless.
+func TestEndless(t *testing.T) {
+	for _, c := range []struct {
+		st   Status
+		want bool
+	}{
+		{Status{State: StateRunning}, true},
+		{Status{State: StateRunning, Spec: Spec{Loops: manyLoops + 1}}, true},
+		{Status{State: StateRunning, Spec: Spec{Loops: 1}}, false},
+		{Status{State: StateDone}, false},
+	} {
+		if got := c.st.Endless(); got != c.want {
+			t.Errorf("%+v: %v", c.st, got)
+		}
+	}
+	var m Manager
+	start := func(loops int) string {
+		ctx, cancel := context.WithCancel(t.Context())
+		return m.runs.Start(cancel, func(id string) Status {
+			return Status{ID: id, State: StateRunning, Spec: Spec{Loops: loops}}
+		}, func(r *jobs.Run[Status]) {
+			<-ctx.Done()
+			r.Update(func(s *Status) { s.State = StateStopped })
+		}).ID
+	}
+	ends, endless := start(1), start(0)
+	m.StopEndless("no lease")
+	for {
+		if st, _ := m.Get(endless); st.State == StateStopped {
+			if st.Error != "no lease" {
+				t.Errorf("reason %q", st.Error)
+			}
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if st, _ := m.Get(ends); st.State != StateRunning {
+		t.Errorf("a replay that ends was stopped: %+v", st)
+	}
+	m.Close()
+}

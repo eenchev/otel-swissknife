@@ -6,6 +6,7 @@ import { Help } from "../components/popover";
 import { ConnTestResult, useConnTest } from "../components/connTest";
 import { CloseButton, ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
+import { ofIngestor } from "../lib/features";
 import { parseHeaders, splitList } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type { DestConfig, LoadBalance } from "../lib/types";
@@ -159,7 +160,7 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
     }
     try {
       const path = spec ? `/destinations/${spec.name}` : "/destinations";
-      await api(path, { method: spec ? "PUT" : "POST", body });
+      await api(ofIngestor(path), { method: spec ? "PUT" : "POST", body });
       onSaved();
     } catch (e) {
       setError(message(e));

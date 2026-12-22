@@ -90,7 +90,14 @@ function stub(): void {
 describe("MainOverview", () => {
   it("shows the processes, the ingestors, the analyzers and no capture", async () => {
     stub();
-    render(<MainOverview live={false} captures={[]} />);
+    render(
+      <MainOverview
+        live={false}
+        captures={[]}
+        signals={<i>signals</i>}
+        pipeline={<i>pipeline</i>}
+      />,
+    );
     expect(await screen.findByText("1 offline")).toBeTruthy();
     expect(screen.getByText("all leased")).toBeTruthy();
     expect(await screen.findByText("ing-a")).toBeTruthy();

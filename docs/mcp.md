@@ -253,7 +253,7 @@ Read tools (always available):
 | `get_pii_findings` | The personal data and secrets that the scanner found (see [PII scanner](pii.md)). |
 | `get_limits` | The backend limits that the checks use (see [Backend limits](limits.md)). |
 | `get_processors`, `preview_processors` | The OTTL transforms and filters, and a test of draft steps on captured items. |
-| `get_settings`, `get_config_file`, `get_live_config` | Settings, config file status, and the config that runs now (YAML, secrets redacted). |
+| `get_settings`, `get_config_file`, `get_live_config` | Settings, config file status, and the config that runs now (YAML, secrets redacted). On Main, `get_live_config` with `instance` gives the config of an ingestor or an analyzer. |
 | `list_replays`, `get_replay`, `list_loads`, `get_load` | The replays and the load tests, and the state of one run. |
 | `list_compose_templates`, `get_compose_template`, `compose_from_capture`, `list_compose_results` | The Composer: OTLP/JSON from a template or from captured items, to change and give to `send_otlp`, and the results of the newest sends (see [Resend and composer](resend-and-composer.md)). |
 | `get_self_metric_groups` | The self-metric groups, and if each group is on (see [Self-metrics](self-metrics.md)). |
@@ -289,12 +289,15 @@ Write tools (not available when `read_only: true`, or when `tools.deny` contains
 | `start_replay`, `stop_replay` | Replay a capture to a configured destination (see [Record and replay](replay.md)). |
 | `compare_destinations` | Send the same captured items to 2 to 8 destinations and compare the answers (see [Compare destinations](compare-destinations.md)). |
 | `send_otlp` | Send a composed OTLP request to a configured destination. |
+| `reload_instance` | Main only: make one ingestor or analyzer read its config file again (see [cluster status](cluster.md#commands-from-main)). |
 | `reload_config`, `save_config`, `set_config_autosave` | Reload or save the config file, and turn `config.autosave` on or off. |
 | `set_self_metric_groups` | Turn self-metric groups on or off. A group that is not in `groups` goes back to its default. |
 | `set_self_telemetry` | Change the log level or format, turn the OTLP export of the own logs or metrics on or off, or set the metrics interval. The export targets stay as the config has them. |
 | `reset_cardinality`, `reset_checks`, `reset_requests` | Forget the cardinality data, the check findings of a signal, and the request records of a signal. |
 
-On Main, `test_destination`, `get_destination_batches`, `start_load`, `start_replay` and `compare_destinations` run on one ingestor. The `instance` argument selects the ingestor (see [Commands from Main](cluster.md#commands-from-main)).
+On Main, `test_destination`, `get_destination_batches`, `start_load`, `start_replay` and `compare_destinations` run on one ingestor. The `instance` argument selects the ingestor (see [Commands from Main](cluster.md#commands-from-main)). Each ingestor numbers its own runs. Thus give `instance` also to `get_load`, `stop_load`, `get_replay` and `stop_replay`.
+
+When a client connects, the MCP server reads the role of the proxy. The instructions for the agent then tell how to work with that role. On Main, they explain the instances, the live tail and the state of a settings change.
 
 The tools have MCP annotations. Read tools are `readOnlyHint`. Tools that remove data or stop a flow are `destructiveHint`. Tools that connect to systems outside the proxy are `openWorldHint`. A client can ask the user before it calls such a tool.
 

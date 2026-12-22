@@ -200,6 +200,8 @@ type Analyzer struct {
 	// them for the share lookedFor.
 	looked    time.Time
 	lookedFor int
+	// scan is the next partition of the look for free ones.
+	scan int
 	// compacted is the position of each stream at the end of its last
 	// complete compaction, and expired the last retention run. Only the
 	// maintenance uses them.
@@ -417,28 +419,59 @@ func (a *Analyzer) lease(ctx context.Context, now time.Time) {
 		return
 	}
 	a.lookedFor = 0
-	for p := range a.ar.Partitions() {
-		if len(a.held) >= limit {
+	// The rest of the step is for the segments. On a slow storage, one look
+	// at all partitions can take longer than a step: the next step goes on
+	// where this one stopped.
+	ctx, cancel := context.WithTimeout(ctx, a.cfg.StepTimeout/3)
+	defer cancel()
+	for len(a.held) < limit {
+		ps := a.candidates(min(a.cfg.Parallel, limit-len(a.held)))
+		if len(ps) == 0 {
+			a.scan, a.looked, a.lookedFor = 0, now, limit
 			return
 		}
-		if a.held[p] != nil {
-			continue
+		if !a.acquire(ctx, ps, now) {
+			return // the storage fails or is slow: go on at the next step
 		}
-		l, err := a.ar.Acquire(ctx, p, a.id, a.cfg.LeaseTTL, now)
-		if errors.Is(err, archive.ErrLeased) {
-			continue
+	}
+	a.scan = 0
+}
+
+// candidates are the next partitions, at most n, that the analyzer does not
+// hold and did not look at in this scan.
+func (a *Analyzer) candidates(n int) []int {
+	var ps []int
+	for p := a.scan; p < a.ar.Partitions() && len(ps) < n; p++ {
+		if a.held[p] == nil {
+			ps = append(ps, p)
 		}
-		if err != nil {
+	}
+	return ps
+}
+
+// acquire takes the free partitions of ps, and moves the scan behind them.
+// After an error, the scan stops at the partition that failed.
+func (a *Analyzer) acquire(ctx context.Context, ps []int, now time.Time) bool {
+	ls, errs := make([]*archive.Lease, len(ps)), make([]error, len(ps))
+	par.Each(len(ps), a.cfg.Parallel, func(i int) {
+		ls[i], errs[i] = a.ar.Acquire(ctx, ps[i], a.id, a.cfg.LeaseTTL, now)
+	})
+	ok := true
+	for i, p := range ps {
+		switch err := errs[i]; {
+		case err == nil:
+			slog.InfoContext(ctx, "analyzer: lease taken", "partition", p, "epoch", ls[i].Epoch)
+			a.held[p] = ls[i]
+		case !errors.Is(err, archive.ErrLeased):
 			a.Stats.Errors.Add(1)
 			slog.WarnContext(ctx, "analyzer: lease", "partition", p, "err", err)
-			return // the storage fails: try again at the next step
+			ok = false
 		}
-		slog.InfoContext(ctx, "analyzer: lease taken", "partition", p, "epoch", l.Epoch)
-		a.held[p] = l
+		if ok {
+			a.scan = p + 1
+		}
 	}
-	if len(a.held) < limit {
-		a.looked, a.lookedFor = now, limit
-	}
+	return ok
 }
 
 // fail counts and logs err. A lost lease is dropped with the progress

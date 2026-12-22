@@ -65,7 +65,7 @@ var clusterTools = []tool{
 	{
 		name: "get_ingestor_settings", title: "Ingestor overrides", method: http.MethodGet,
 		path:   "/cluster/settings/{instance}",
-		desc:   "Main only: the overrides of one ingestor (receivers on or off, destination tuning and faults).",
+		desc:   "Main only: the overrides of one ingestor (receivers, destinations, faults and added black holes).",
 		params: []param{{name: paramInstance, typ: tString, in: inPath, required: true, desc: "The ingestor id."}},
 	},
 	{
@@ -94,10 +94,22 @@ var clusterTools = []tool{
 // (docs/cluster.md#settings-from-main).
 var clusterWriteTools = []tool{
 	{
+		name: "reload_instance", title: "Reload an instance", write: true, destructive: true, method: http.MethodPost,
+		path: "/cluster/instances/{instance}/reload",
+		desc: "Main only: make one ingestor or analyzer read its config file again, as SIGHUP does. The settings " +
+			"from Main stay on top of the file. A bad file changes nothing. The answer has the fingerprint of the " +
+			"file; get_live_config shows the result.",
+		params: []param{{
+			name: paramInstance, typ: tString, in: inPath, required: true,
+			desc: "The instance id, from list_instances.",
+		}},
+	},
+	{
 		name: "set_cluster_settings", title: "Publish cluster settings", write: true, method: http.MethodPut,
 		path: "/cluster/settings",
 		desc: "Main only: publish the next cluster-wide settings version (give the version you read; 409: read " +
-			"again): response_mode, processors, sampling, self_metrics. Needs shared_storage.settings_editors. The " +
+			"again): response_mode, processors, sampling, service_attributes, self_metrics, telemetry. " +
+			"Needs shared_storage.settings_editors. The " +
 			"running ingestors check it first; 422 names the ones that failed, nothing is published. Publish " +
 			"anyway: force true, preflight <id>.",
 		params: []param{bodyParam("version (the current version), settings, and for a publish anyway force and preflight.")},
@@ -106,8 +118,9 @@ var clusterWriteTools = []tool{
 		name: "set_ingestor_settings", title: "Publish ingestor overrides", write: true, destructive: true,
 		method: http.MethodPut, path: "/cluster/settings/{instance}",
 		desc: "Main only: publish the next version of the overrides of one ingestor. settings: receivers " +
-			"{kind: {disabled}}, destinations {name: {disabled, timeout, compression, retry, queue, batch, faults}}. " +
-			"Switches and faults can stop traffic: they need shared_storage.traffic_editors.",
+			"{kind: fields}, destinations {name: fields}, blackholes {name: fields} to add, self_metrics, " +
+			"telemetry. The fields are those of update_receiver and update_destination, which publish one change. Switches " +
+			"and faults can stop traffic: they need shared_storage.traffic_editors.",
 		params: []param{
 			{name: paramInstance, typ: tString, in: inPath, required: true, desc: "The ingestor id."},
 			bodyParam("version (the current version) and settings."),
@@ -117,7 +130,8 @@ var clusterWriteTools = []tool{
 		name: "set_analyzer_settings", title: "Publish analyzer settings", write: true, method: http.MethodPut,
 		path: "/cluster/analyzer-settings",
 		desc: "Main only: publish the next detector settings version of the analyzers (give the version you read; " +
-			"409: read again): limits, duplicates, clock_skew. The running analyzers check it first; 422 names the " +
+			"409: read again): limits, duplicates, clock_skew, service_attributes, " +
+			"self_metrics, telemetry. The running analyzers check it first; 422 names the " +
 			"ones that failed. Publish anyway: force true, preflight <id>.",
 		params: []param{bodyParam("version (the current version), settings, and for a publish anyway force and preflight.")},
 	},
@@ -125,7 +139,7 @@ var clusterWriteTools = []tool{
 		name: "set_analyzer_overrides", title: "Publish analyzer overrides", write: true, method: http.MethodPut,
 		path: "/cluster/analyzer-settings/{instance}",
 		desc: "Main only: publish the next version of the detector settings of one analyzer: limits, duplicates, " +
-			"clock_skew.",
+			"clock_skew, self_metrics, telemetry.",
 		params: []param{
 			{name: paramInstance, typ: tString, in: inPath, required: true, desc: "The analyzer id."},
 			bodyParam("version (the current version) and settings."),

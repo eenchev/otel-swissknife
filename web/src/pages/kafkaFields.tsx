@@ -7,6 +7,7 @@ import { useState } from "preact/hooks";
 import { Help, Lock } from "../components/popover";
 import { ErrorBanner, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
+import { ofIngestor } from "../lib/features";
 import { splitList } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type { Kafka, KafkaReceiver, ReceiverStatus } from "../lib/types";
@@ -125,12 +126,12 @@ export function KafkaReceiverCard({
     if (!k) {
       return;
     }
-    api("/receivers/kafka", { method: "PUT", body: { ...cleanKafka(k), disabled } }).then(
-      onDone,
-      (e: unknown) => {
-        setError(message(e));
-      },
-    );
+    api(ofIngestor("/receivers/kafka"), {
+      method: "PUT",
+      body: { ...cleanKafka(k), disabled },
+    }).then(onDone, (e: unknown) => {
+      setError(message(e));
+    });
   };
   return (
     <div class="card">

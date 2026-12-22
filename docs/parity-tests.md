@@ -16,7 +16,7 @@ A scenario does what a user does, for example: export a span, select **Redact**,
 The file `internal/parity/testdata/parity-allowed.yaml` has the known differences:
 
 ```yaml
-- {scenario: mcp, field: fails/list_instances, gap: by-design, reason: a tool for the cluster}
+- {scenario: mcp, field: answers/compare_destinations, gap: by-design, reason: the error names the ingestor}
 ```
 
 `field` is the path of the value. `*` agrees with one part of the path. `gap` is the number of the gap in the parity plan, or `by-design`.
@@ -43,7 +43,7 @@ The file `internal/parity/testdata/standalone-surface.txt` has one line for each
 | First word | Content |
 |---|---|
 | `api`, `param`, `request`, `response` | The API operations, their parameters and their fields (three levels) |
-| `mcp` | The MCP tools |
+| `mcp` | The MCP tools, the answer of each tool, and the instructions |
 | `config`, `flag` | The keys of the configuration file and the command-line flags |
 | `ui` | The pages, the sidebar views, the insights and the pipeline steps |
 | `metric`, `metric-group` | The own metrics of a new process and the metric groups |

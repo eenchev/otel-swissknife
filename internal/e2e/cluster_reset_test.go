@@ -88,6 +88,24 @@ func TestMainResets(t *testing.T) {
 	if len(p.Findings) != 0 || p.ResetAt == nil {
 		t.Fatalf("after the findings reset: %+v", p)
 	}
+	for _, path := range []string{"/requests/traces", "/map", "/arrow"} {
+		if code, out := deleteReq(t, ts.URL+"/api/v1"+path); code != http.StatusOK {
+			t.Fatalf("clear %s: %d %s", path, code, out)
+		}
+	}
+	var seen struct {
+		Requests []any `json:"requests"`
+		Flows    []any `json:"flows"`
+		Rows     []any `json:"rows"`
+	}
+	for _, path := range []string{"/requests/traces", "/map", "/arrow"} {
+		if code := getStatus(t, ts.URL+"/api/v1"+path, &seen); code != http.StatusOK {
+			t.Fatalf("%s: %d", path, code)
+		}
+	}
+	if len(seen.Requests)+len(seen.Flows)+len(seen.Rows) > 0 {
+		t.Fatalf("after the clears: %+v", seen)
+	}
 	if len(node.p.PII.Report("traces").Findings) == 0 {
 		t.Fatal("the analyzer keeps its findings")
 	}

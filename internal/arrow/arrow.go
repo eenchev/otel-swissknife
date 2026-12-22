@@ -7,8 +7,6 @@
 package arrow
 
 import (
-	"slices"
-	"strings"
 	"sync"
 
 	"github.com/eenchev/otel-swissknife/internal/compression"
@@ -102,23 +100,11 @@ func (s *SizeStats) Rows(sig model.Signal) []SizeRow {
 			Side: k.side, Name: k.name, Signal: k.sig, Batches: c.batches, ArrowBytes: c.arrow, OTLPBytes: c.otlp,
 			OTLPZstdBytes: c.otlpZstd,
 		}
-		if c.arrow > 0 {
-			r.Ratio = float64(c.otlp) / float64(c.arrow)
-			r.RatioZstd = float64(c.otlpZstd) / float64(c.arrow)
-		}
+		r.ratios()
 		out = append(out, r)
 	}
 	s.mu.Unlock()
-	order := map[model.Signal]int{model.Traces: 0, model.Metrics: 1, model.Logs: 2}
-	slices.SortFunc(out, func(a, b SizeRow) int {
-		switch {
-		case a.Side != b.Side:
-			return strings.Compare(b.Side, a.Side) // receiver first
-		case a.Name != b.Name:
-			return strings.Compare(a.Name, b.Name)
-		}
-		return order[a.Signal] - order[b.Signal]
-	})
+	sortRows(out)
 	return out
 }
 

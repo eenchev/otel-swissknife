@@ -1,5 +1,5 @@
-// The Overview of Main (the main role): Main receives nothing, thus it
-// shows the distributed setup as the status snapshots tell it
+// The Overview of Main (the main role): the overview of a standalone
+// process with the sums of all ingestors, and the distributed setup as the status snapshots tell it
 // (docs/cluster.md): the processes, the ingestion and the processing rates,
 // the backlog and the captures that the analyzers fill.
 import type { JSX } from "preact";
@@ -167,7 +167,12 @@ function Analyzers(props: { list: Instance[]; rates: Map<string, number | null> 
   );
 }
 
-export function MainOverview(props: { live: boolean; captures: CaptureInfo[] }): JSX.Element {
+export function MainOverview(props: {
+  live: boolean;
+  captures: CaptureInfo[];
+  signals: JSX.Element;
+  pipeline: JSX.Element;
+}): JSX.Element {
   const { live } = props;
   const [sum, err] = usePoll(() => api<ClusterSummary>("/cluster"), [], STATUS_POLL, live);
   const [page] = usePoll(
@@ -193,7 +198,9 @@ export function MainOverview(props: { live: boolean; captures: CaptureInfo[] }):
         <Ingestors list={running("ingestor")} rates={rates} />
         <Analyzers list={running("analyzer")} rates={rates} />
       </div>
+      {props.signals}
       <PipelineMap live={props.live} />
+      {props.pipeline}
       <div class="card flush">
         <div class="head">
           <h2 class="lead">Captures</h2>

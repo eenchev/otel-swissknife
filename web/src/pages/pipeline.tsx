@@ -1,13 +1,11 @@
 // The Pipeline page: receivers → transforms → sampling → destinations as
 // one flow. Each stage shows a summary; click it to edit the stage below.
-import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { Fragment, type JSX } from "preact";
 
-import { Select } from "../components/select";
+import { IngestorSelect, useIngestor } from "../components/ingestorSelect";
 import { useActiveInView } from "../components/ui";
 import { api } from "../lib/api";
-import type { InstancePage } from "../lib/clusterTypes";
-import { ofIngestor, onMain, pipelineIngestor, setPipelineIngestor } from "../lib/features";
+import { ofIngestor, onMain } from "../lib/features";
 import { usePoll } from "../lib/hooks";
 import type { ProcessorList } from "../lib/processors";
 import type { ForwardSampling as FS } from "../lib/samplingTypes";
@@ -18,7 +16,6 @@ import { PipelineSim } from "./pipelineSim";
 import { Processors } from "./processors";
 import { configured } from "./receiverInfo";
 import { Receivers } from "./settings";
-import { STATUS_POLL } from "./clusterShared";
 
 import { STAGES, type Stage } from "./pipelineStages";
 export { STAGES, type Stage, stageOf } from "./pipelineStages";
@@ -99,68 +96,31 @@ function useData(live: boolean, ing: string): Data {
   };
 }
 
-/** IngestorPick selects the ingestor whose pipeline Main shows, read-only. */
-function IngestorPick(props: {
-  value: string;
-  set: (v: string) => void;
-  live: boolean;
-}): JSX.Element {
-  const [page] = usePoll(
-    () => api<InstancePage>("/cluster/instances?role=ingestor&current=true&limit=500"),
-    [],
-    STATUS_POLL,
-    props.live,
-  );
-  const ids = (page?.instances ?? [])
-    .filter((i) => i.health !== "offline")
-    .map((i) => i.instance_id);
-  const value = props.value || (ids[0] ?? "");
-  return (
-    <div class="card inline pad">
-      <span>Pipeline of ingestor</span>
-      <Select
-        aria-label="Ingestor"
-        value={value}
-        options={ids.map((id) => ({ value: id, label: id }))}
-        onChange={props.set}
-        disabled={ids.length === 0}
-      />
-      <span class="hint">
-        {ids.length === 0 ? (
-          "No ingestor is running."
-        ) : (
-          <>
-            Changes of the transforms, the sampling and the answer mode go to all ingestors (
-            <a href="#/cluster?tab=settings">Cluster settings</a>). The rest comes from the ingestor
-            config.
-          </>
-        )}
-      </span>
-    </div>
-  );
-}
-
 export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
   const { stage, live } = props;
-  const [ing, setIng] = useState(pipelineIngestor());
-  const pick = (v: string): void => {
-    setPipelineIngestor(v);
-    setIng(v);
-  };
+  const [ing, pick] = useIngestor();
   const data = useData(live, ing);
   const nav = useActiveInView(stage);
   const main = onMain();
-  const stages = (
-    <>
-      {stage === "receivers" && <Receivers live={live} />}
-      {stage === "transforms" && <Processors live={live} />}
-      {stage === "sampling" && <ForwardSampling />}
-      {stage === "destinations" && <Destinations live={live} />}
-    </>
-  );
   return (
     <div class="stack">
-      {main && <IngestorPick value={ing} set={pick} live={live} />}
+      {main && (
+        <div class="card inline pad">
+          <IngestorSelect
+            label="Pipeline of ingestor"
+            value={ing}
+            set={pick}
+            live={live}
+            hint={
+              <span class="hint">
+                Changes of the transforms, the sampling and the answer mode go to all ingestors (
+                <a href="#/cluster?tab=settings">Cluster settings</a>). Changes of the receivers and
+                the destinations go to this ingestor only.
+              </span>
+            }
+          />
+        </div>
+      )}
       <nav class="page-tabs pipeline-stages" aria-label="Pipeline stages" ref={nav}>
         {STAGES.map((s, i) => {
           const [text, bad] = summaryOf(s, data);
@@ -185,21 +145,13 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
           );
         })}
       </nav>
-      {main && stage === "receivers" ? (
-        // A disabled fieldset turns off every control of the stage. On
-        // Main, the transforms, the sampling and the answer mode publish
-        // the cluster settings; the destinations keep Test and Batches.
-        <fieldset
-          key={ing}
-          class="plain"
-          disabled
-          aria-label={`Pipeline of ingestor ${ing}, read-only`}
-        >
-          {stages}
-        </fieldset>
-      ) : (
-        stages
-      )}
+      {/* Another ingestor: open forms of the last one must close. */}
+      <Fragment key={ing}>
+        {stage === "receivers" && <Receivers live={live} />}
+        {stage === "transforms" && <Processors live={live} />}
+        {stage === "sampling" && <ForwardSampling />}
+        {stage === "destinations" && <Destinations live={live} />}
+      </Fragment>
       {stage === "simulate" && <PipelineSim key={ing} />}
     </div>
   );

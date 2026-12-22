@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "preact/hooks";
 
 import { api, APIError } from "../lib/api";
 import type { Convergence, Desired, DesiredView, Preflight } from "../lib/clusterTypes";
-import { onMain } from "../lib/features";
+import { onMain, pipelineIngestor } from "../lib/features";
 import { usePoll } from "../lib/hooks";
 import { Pill } from "../components/ui";
 import { STATUS_POLL } from "./clusterShared";
@@ -21,6 +21,9 @@ export type SettingsRole = "ingestor" | "analyzer";
 export function settingsPath(role: SettingsRole): string {
   return role === "analyzer" ? "/cluster/analyzer-settings" : "/cluster/settings";
 }
+
+/** How often a page asks if an ingestor applied a change. */
+const OVERRIDE_POLL = 3000;
 
 const pills: Record<string, string> = {
   applied: "ok",
@@ -233,6 +236,45 @@ export function PublishState({
     <div class="card pad stack tight" role="status">
       <div class={rejected > 0 ? "bad-text" : undefined}>{text}</div>
       {rows.length > 0 && <States rows={rows} role={role} />}
+    </div>
+  );
+}
+
+/**
+ * OverrideState tells on Main if the selected ingestor uses the changes of
+ * its receivers and destinations: the page shows what the ingestor runs
+ * now. saved changes after each change, to read the state again.
+ */
+export function OverrideState({ saved }: { saved: number }): JSX.Element | null {
+  return onMain() ? <InstanceState id={pipelineIngestor()} role="ingestor" saved={saved} /> : null;
+}
+
+/** InstanceState tells if an instance uses its overrides from Main. */
+export function InstanceState(props: {
+  id: string;
+  role: SettingsRole;
+  saved: number;
+}): JSX.Element | null {
+  const { id, role, saved } = props;
+  const [v] = usePoll(() => api<DesiredView>(settingsPath(role)), [id, role, saved], OVERRIDE_POLL);
+  const c = v?.instances?.find((x) => x.instance === id);
+  if (!c || (c.want_instance_version === 0 && c.state !== "rejected")) {
+    return null;
+  }
+  const texts: Record<string, string> = {
+    pending: `The ${role} did not apply the last change yet.`,
+    applied: `The ${role} uses the changes from Main.`,
+    rejected: `The ${role} rejected the last change and keeps its previous settings.`,
+    offline: `The ${role} is offline. It applies the last change when it runs again.`,
+    disabled: `The ${role} uses only its config file: changes from Main have no effect.`,
+  };
+  return (
+    <div class="card inline pad" role="status">
+      <Pill state={pills[c.state] ?? "idle"}>{c.state}</Pill>
+      <span class="hint">
+        {texts[c.state]} <a href="#/cluster?tab=settings">Cluster settings</a>
+      </span>
+      {c.error && <span class="hint bad">{c.error}</span>}
     </div>
   );
 }

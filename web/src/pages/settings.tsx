@@ -8,11 +8,11 @@ import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
 import { APIError, api, message } from "../lib/api";
 import { ofIngestor } from "../lib/features";
 import { inputValue, usePoll } from "../lib/hooks";
+import { OverrideState } from "./clusterPublish";
 import { KafkaReceiverCard } from "./kafkaFields";
 import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
 import { ReceiverSummary, receiverTitle } from "./receiverSummary";
-import { SelfMetricsCard } from "./selfMetrics";
-import { SelfTelemetryCard } from "./selfTelemetry";
+import { OwnSettings } from "./ownSettings";
 import { ServiceCard } from "./serviceAttrs";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { ConfigFile, ReceiverStatus } from "../lib/types";
@@ -26,13 +26,18 @@ export function Receivers({ live }: { live: boolean }): JSX.Element {
     live,
   );
   const [editing, setEditing] = useState<string | null>(null);
+  const [saved, setSaved] = useState(0);
   if (!data) {
     return <Loading />;
   }
+  const changed = (): void => {
+    setSaved(saved + 1);
+    reload();
+  };
   const on = data.receivers.filter(configured);
   const done = (): void => {
     setEditing(null);
-    reload();
+    changed();
   };
   const cancel = (): void => {
     setEditing(null);
@@ -41,6 +46,7 @@ export function Receivers({ live }: { live: boolean }): JSX.Element {
   return (
     <div class="stack">
       <ErrorBanner text={err} />
+      <OverrideState saved={saved} />
       <div class="card-grid">
         {on.map((r) => {
           if (editing !== r.kind) {
@@ -52,7 +58,7 @@ export function Receivers({ live }: { live: boolean }): JSX.Element {
                 onEdit={() => {
                   setEditing(r.kind);
                 }}
-                onDone={reload}
+                onDone={changed}
               />
             );
           }
@@ -77,8 +83,7 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
       {/* When the OpAMP server is on, the Agents page shows it. */}
       {opamp && !opamp.enabled && <OffReceivers kinds={["opamp"]} />}
       <ServiceCard live={live} />
-      <SelfMetricsCard live={live} />
-      <SelfTelemetryCard live={live} />
+      <OwnSettings live={live} />
       <ConfigFileCard
         live={live}
         onReloaded={() => {

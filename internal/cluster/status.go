@@ -121,6 +121,8 @@ type AnalyzerDetails struct {
 	// SettingsDisabled is shared_storage.disable_settings: the process
 	// uses only its config file.
 	SettingsDisabled bool `json:"settings_disabled,omitempty"`
+	// CommandsDisabled is shared_storage.disable_commands.
+	CommandsDisabled bool `json:"commands_disabled,omitempty"`
 }
 
 // Lease is a partition lease that an analyzer holds.
@@ -134,7 +136,7 @@ type Lease struct {
 func IngestorOf(recv []receiver.Status, dests []forwarder.Status, w *archive.WriterStats) *IngestorDetails {
 	d := &IngestorDetails{Protocols: map[string]ProtocolCount{}, Receivers: []Receiver{}, Destinations: []Destination{}}
 	for _, r := range recv {
-		if r.Config.Listen == "" && !r.Running {
+		if r.Config.Listen == "" && r.Kafka == nil && !r.Running {
 			continue
 		}
 		d.Receivers = append(d.Receivers, Receiver{

@@ -12,6 +12,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/compare"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
@@ -49,6 +50,16 @@ func publishLive(t *testing.T, ls *cluster.LiveStore, instance string, n int) {
 			Requests:   reqs,
 		},
 	}}
+	dests, err := json.Marshal(app.DestinationList{Mode: config.ModeAsync, Destinations: []forwarder.Status{
+		{Config: config.Destination{Name: "backend"}, SentRequests: uint64(n)},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Pipeline = map[string]json.RawMessage{
+		app.PartDestinations: dests,
+		app.PartReceivers:    json.RawMessage(`{"receivers":[{"kind":"arrow","config":{"listen":":4319"},"running":true}]}`),
+	}
 	if err := ls.Publish(t.Context(), l); err != nil {
 		t.Fatal(err)
 	}
@@ -95,11 +106,18 @@ func TestMainShowsTrafficOfIngestors(t *testing.T) {
 		t.Fatalf("the ids must be unique: %v", ids)
 	}
 	var ov struct {
-		Signals []stats.Detail `json:"signals"`
+		Signals      []stats.Detail     `json:"signals"`
+		Destinations []forwarder.Status `json:"destinations"`
+		Receivers    []receiver.Status  `json:"receivers"`
+		Mode         string             `json:"mode"`
 	}
 	getStatus(t, ts.URL+"/api/v1/stats/overview", &ov)
 	if len(ov.Signals) == 0 || ov.Signals[0].Requests != 5 {
 		t.Fatalf("overview: %+v", ov.Signals)
+	}
+	if len(ov.Destinations) != 1 || ov.Destinations[0].SentRequests != 5 || len(ov.Receivers) != 1 ||
+		!ov.Receivers[0].Running || ov.Mode != config.ModeAsync {
+		t.Fatalf("overview of the pipeline: %+v", ov)
 	}
 	for _, u := range []string{"/api/v1/requests/traces", "/api/v1/stats/traces/reset"} {
 		method := http.MethodDelete
@@ -112,10 +130,8 @@ func TestMainShowsTrafficOfIngestors(t *testing.T) {
 			t.Fatal(err)
 		}
 		resp.Body.Close()
-		// The request log cannot be cleared on Main; a stats reset needs
-		// a settings editor (TestMainResets).
-		want := map[string]int{http.MethodDelete: http.StatusBadRequest, http.MethodPost: http.StatusForbidden}[method]
-		if resp.StatusCode != want {
+		// A reset needs a settings editor (TestMainResets).
+		if resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("%s %s on Main: %d", method, u, resp.StatusCode)
 		}
 	}
@@ -257,8 +273,8 @@ func TestMainShowsPipelineOfIngestors(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(string(resp), `"current"`) {
 		t.Fatalf("simulation on Main: %d %s", code, resp)
 	}
-	if code, _ := deleteReq(t, ts.URL+"/api/v1/destinations/backend"); code != http.StatusBadRequest {
-		t.Fatalf("a change on Main: %d", code)
+	if code, _ := deleteReq(t, ts.URL+"/api/v1/destinations/backend"); code != http.StatusNotFound {
+		t.Fatalf("a change on Main without settings: %d", code)
 	}
 	// Main forwards nothing: its answer mode is the one of the ingestor.
 	var st struct {
@@ -374,13 +390,16 @@ func TestMainRunsOnIngestor(t *testing.T) {
 	if code != http.StatusOK || json.Unmarshal(out, &rep) != nil || rep.Ingestor != "ing-a" {
 		t.Fatalf("replay %d %s", code, out)
 	}
-	if code, out := postJSON(t, base+"/replays", map[string]any{"capture": info.ID, "destination": "sink"}); code != http.StatusBadRequest {
-		t.Errorf("a replay without end: %d %s", code, out)
+	if rep.Spec.Capture != info.ID {
+		t.Errorf("the replay shows the capture %q, want the one of Main", rep.Spec.Capture)
 	}
 	code, out = postJSON(t, base+"/compare", map[string]any{"capture": info.ID, "destinations": []string{"sink", "sink2"}})
 	var cmp compare.Result
 	if code != http.StatusOK || json.Unmarshal(out, &cmp) != nil || cmp.Ingestor != "ing-a" || cmp.Items != len(recs) {
 		t.Fatalf("compare %d %s", code, out)
+	}
+	if code, out := postJSON(t, base+"/cluster/instances/ing-a/reload", nil); code != http.StatusForbidden {
+		t.Errorf("a reload by a user who is no traffic editor: %d %s", code, out)
 	}
 	// The runs show from the live record; Main stops the load.
 	publish()

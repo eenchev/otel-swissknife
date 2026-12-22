@@ -7,6 +7,7 @@ import { useState } from "preact/hooks";
 import { More } from "../components/popover";
 import { ErrorBanner, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
+import { ofIngestor } from "../lib/features";
 import type { ReceiverStatus } from "../lib/types";
 import { cleanKafka } from "./kafkaFields";
 import { RECEIVERS } from "./receiverInfo";
@@ -71,7 +72,7 @@ export function ReceiverSummary(props: {
   const [error, setError] = useState<string | null>(null);
   const toggle = (disabled: boolean): void => {
     setError(null);
-    api(`/receivers/${r.kind}`, { method: "PUT", body: toggleBody(r, disabled) }).then(
+    api(ofIngestor(`/receivers/${r.kind}`), { method: "PUT", body: toggleBody(r, disabled) }).then(
       props.onDone,
       (e: unknown) => {
         setError(message(e));

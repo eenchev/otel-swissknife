@@ -10,6 +10,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
@@ -38,6 +39,17 @@ func (c *Core) withDesired(cfg *config.Config) (out *config.Config, fits bool) {
 		return cfg, false
 	}
 	return out, true
+}
+
+// FollowAttributes sets the service attributes that Main published, else
+// the ones of the config file: Main has no other desired settings.
+func (c *Core) FollowAttributes(published *[]string) {
+	c.changing.Lock()
+	defer c.changing.Unlock()
+	if published == nil {
+		published = &c.deployment().ServiceAttributes
+	}
+	model.SetServiceAttributes(*published)
 }
 
 // deployment is the deployment config: the config file as the process

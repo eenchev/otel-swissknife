@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/preact";
+import { render, screen, waitFor } from "@testing-library/preact";
 
 import { ofIngestor, setMain, setPipelineIngestor } from "../lib/features";
 import { Pipeline } from "./pipeline";
@@ -17,7 +17,7 @@ describe("Pipeline on Main", () => {
     expect(ofIngestor("/receivers")).toBe("/receivers?instance=ing-2");
   });
 
-  it("shows the pipeline of an ingestor; only the receivers are read-only", async () => {
+  it("selects the first ingestor, and nothing is read-only", async () => {
     setMain(true);
     const urls: string[] = [];
     vi.stubGlobal("fetch", (url: string) => {
@@ -31,15 +31,14 @@ describe("Pipeline on Main", () => {
             : { processors: [], contexts: {} };
       return Promise.resolve(new Response(JSON.stringify(body)));
     });
-    const { container, unmount } = render(<Pipeline stage="receivers" live={false} />);
+    const { container } = render(<Pipeline stage="receivers" live={false} />);
     expect(await screen.findByText(/go to all ingestors/)).toBeTruthy();
     expect(screen.getAllByText("ing-1").length).toBeGreaterThan(0);
-    expect(container.querySelector("fieldset.plain")?.hasAttribute("disabled")).toBe(true);
-    expect(urls.some((u) => u.includes("/receivers"))).toBe(true);
-    unmount();
-    // The transforms publish the cluster settings: not read-only.
-    const t = render(<Pipeline stage="transforms" live={false} />);
-    expect(await screen.findByText(/go to all ingestors/)).toBeTruthy();
-    expect(t.container.querySelector("fieldset.plain[disabled]")).toBeNull();
+    expect(container.querySelector("fieldset[disabled]")).toBeNull();
+    // A change names its ingestor.
+    await waitFor(() => {
+      expect(ofIngestor("/receivers")).toBe("/receivers?instance=ing-1");
+      expect(urls.some((u) => u.endsWith("/receivers?instance=ing-1"))).toBe(true);
+    });
   });
 });

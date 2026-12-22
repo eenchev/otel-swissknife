@@ -20,10 +20,14 @@ func (s *Server) destinationRoutes(h route) {
 	h("GET /api/v1/destinations",
 		do("List the destinations and the answer mode", s.listDestinations).withQuery("instance"))
 	h("POST /api/v1/destinations", withBody[config.Destination](
-		do("Add a black hole destination", onIngestors(s, autosaved(s, s.createDestination)))))
+		do("Add a black hole destination. On Main: to the ingestor in instance",
+			orDesired(s, s.mainCreateDestination, autosaved(s, s.createDestination))).withQuery("instance")))
 	h("PUT /api/v1/destinations/{name}", withBody[config.Destination](
-		do("Change a destination (not its address or credentials)", onIngestors(s, autosaved(s, s.updateDestination)))))
-	h("DELETE /api/v1/destinations/{name}", do("Remove a destination", onIngestors(s, autosaved(s, s.deleteDestination))))
+		do("Change a destination (not its address or credentials). On Main: of the ingestor in instance",
+			orDesired(s, s.mainUpdateDestination, autosaved(s, s.updateDestination))).withQuery("instance")))
+	h("DELETE /api/v1/destinations/{name}",
+		do("Remove a destination. On Main: only a black hole that Main added to the ingestor in instance",
+			orDesired(s, s.mainDeleteDestination, autosaved(s, s.deleteDestination))).withQuery("instance"))
 	h("GET /api/v1/destinations/{name}/batches",
 		do("List the recent batches of a destination with the backend's answer, newest first. On Main: of the "+
 			"ingestor in instance, or of a running ingestor that has the destination", s.destinationBatches).
@@ -32,7 +36,8 @@ func (s *Server) destinationRoutes(h route) {
 		do("Test the connection to a destination, step by step. On Main: from the ingestor in instance, or "+
 			"from a running ingestor that has the destination", s.testDestination).withQuery("instance"))
 	h("POST /api/v1/destinations/{name}/{action}",
-		do("Enable or disable a destination (action: enable, disable)", onIngestors(s, autosaved(s, s.destinationAction))))
+		do("Enable or disable a destination (action: enable, disable). On Main: of the ingestor in instance",
+			orDesired(s, s.mainDestinationAction, autosaved(s, s.destinationAction))).withQuery("instance"))
 }
 
 func (s *Server) listDestinations(r *http.Request) (app.DestinationList, error) {
@@ -57,6 +62,9 @@ func (s *Server) destinationBatches(r *http.Request) (batchesAnswer, error) {
 // decodes its report into out. It returns the ingestor.
 func (s *Server) remoteDestination(r *http.Request, kind string, out any) (string, error) {
 	ing, rep, err := s.Remote.Destination(r.Context(), kind, r.URL.Query().Get("instance"), r.PathValue("name"))
+	if errors.Is(err, forwarder.ErrNotFound) {
+		return ing, err
+	}
 	if err != nil {
 		return ing, badRequest(err)
 	}
@@ -99,10 +107,7 @@ func (s *Server) updateDestination(r *http.Request) (forwarder.Status, error) {
 	if !ok {
 		return forwarder.Status{}, forwarder.ErrNotFound
 	}
-	// A black hole has no identity to keep, but a real destination must
-	// not become one: that would stop its data from the API alone.
-	bothBlackholes := d.Type == config.TypeBlackhole && cur.Type == config.TypeBlackhole
-	if !bothBlackholes && !sameEndpoint(cur, d) {
+	if !mayBecome(cur, d) {
 		return forwarder.Status{}, errLocked
 	}
 	st, err := s.P.Forward.Update(name, d)
@@ -110,6 +115,13 @@ func (s *Server) updateDestination(r *http.Request) (forwarder.Status, error) {
 		return forwarder.Status{}, badRequest(err)
 	}
 	return st, err
+}
+
+// mayBecome reports whether the API can change cur to d. A black hole has
+// no identity to keep, but a real destination must not become one: that
+// would stop its data from the API alone.
+func mayBecome(cur, d config.Destination) bool {
+	return (d.Type == config.TypeBlackhole && cur.Type == config.TypeBlackhole) || sameEndpoint(cur, d)
 }
 
 // sameEndpoint reports whether b has the identity of a: where it sends
@@ -198,14 +210,20 @@ func (s *Server) deleteDestination(r *http.Request) (okAnswer, error) {
 }
 
 func (s *Server) destinationAction(r *http.Request) (okAnswer, error) {
-	name := r.PathValue("name")
-	switch r.PathValue("action") {
-	case "enable":
-		return okResult, s.P.Forward.SetDisabled(name, false)
-	case "disable":
-		return okResult, s.P.Forward.SetDisabled(name, true)
+	disabled, err := disableAction(r)
+	if err != nil {
+		return okAnswer{}, err
 	}
-	return okAnswer{}, httpError{http.StatusNotFound, "unknown action (enable, disable)"}
+	return okResult, s.P.Forward.SetDisabled(r.PathValue("name"), disabled)
 }
 
-// --- receivers & settings ---
+// disableAction reads the action enable or disable.
+func disableAction(r *http.Request) (bool, error) {
+	switch r.PathValue("action") {
+	case "enable":
+		return false, nil
+	case "disable":
+		return true, nil
+	}
+	return false, httpError{http.StatusNotFound, "unknown action (enable, disable)"}
+}

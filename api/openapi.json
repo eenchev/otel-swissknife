@@ -50,28 +50,6 @@
         ],
         "additionalProperties": false
       },
-      "api.arrowReport": {
-        "type": "object",
-        "properties": {
-          "rows": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/arrow.SizeRow"
-            }
-          },
-          "streams": {
-            "$ref": "#/components/schemas/arrow.StreamReport"
-          }
-        },
-        "required": [
-          "rows",
-          "streams"
-        ],
-        "additionalProperties": false
-      },
       "api.auditPage": {
         "type": "object",
         "properties": {
@@ -1098,6 +1076,13 @@
             "type": "integer",
             "minimum": 0
           },
+          "reset_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
           "destinations": {
             "type": [
               "null",
@@ -2001,6 +1986,28 @@
         "required": [
           "id",
           "boot_id"
+        ],
+        "additionalProperties": false
+      },
+      "arrow.Report": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/arrow.SizeRow"
+            }
+          },
+          "streams": {
+            "$ref": "#/components/schemas/arrow.StreamReport"
+          }
+        },
+        "required": [
+          "rows",
+          "streams"
         ],
         "additionalProperties": false
       },
@@ -3625,6 +3632,9 @@
           },
           "settings_disabled": {
             "type": "boolean"
+          },
+          "commands_disabled": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -4240,6 +4250,18 @@
         ],
         "additionalProperties": false
       },
+      "cluster.ReloadReport": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fingerprint"
+        ],
+        "additionalProperties": false
+      },
       "cluster.Writer": {
         "type": "object",
         "properties": {
@@ -4741,6 +4763,35 @@
       "config.DesiredSettings": {
         "type": "object",
         "properties": {
+          "service_attributes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "self_metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.SelfMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "telemetry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.TelemetryTuning"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "response_mode": {
             "type": [
               "null",
@@ -4807,26 +4858,25 @@
               }
             ]
           },
-          "self_metrics": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/config.SelfMetrics"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "receivers": {
             "type": [
               "null",
               "object"
             ],
             "additionalProperties": {
-              "$ref": "#/components/schemas/config.ReceiverSwitch"
+              "$ref": "#/components/schemas/config.ReceiverTuning"
             }
           },
           "destinations": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/config.DestinationTuning"
+            }
+          },
+          "blackholes": {
             "type": [
               "null",
               "object"
@@ -5041,6 +5091,30 @@
               "boolean"
             ]
           },
+          "signals": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "primary": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "forward_headers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
           "timeout": {
             "type": [
               "null",
@@ -5092,6 +5166,35 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "routing": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dns_interval": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "a duration, for example 10s or 5m"
+          },
+          "topics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.KafkaTopics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "encoding": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         },
@@ -5372,16 +5475,66 @@
         ],
         "additionalProperties": false
       },
-      "config.ReceiverSwitch": {
+      "config.ReceiverTuning": {
         "type": "object",
         "properties": {
           "disabled": {
-            "type": "boolean"
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "max_request_mib": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "max_streams": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "cors": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.CORS"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.KafkaTopics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "encoding": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "group_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "initial_offset": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
-        "required": [
-          "disabled"
-        ],
         "additionalProperties": false
       },
       "config.Retry": {
@@ -5482,6 +5635,43 @@
         "required": [
           "policies"
         ],
+        "additionalProperties": false
+      },
+      "config.TelemetryTuning": {
+        "type": "object",
+        "properties": {
+          "log_level": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "log_format": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logs_export": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "metrics_export": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "metrics_interval": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "a duration, for example 10s or 5m"
+          }
+        },
         "additionalProperties": false
       },
       "confval.ServerTLS": {
@@ -9147,7 +9337,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api.arrowReport"
+                  "$ref": "#/components/schemas/arrow.Report"
                 }
               }
             },
@@ -11108,6 +11298,54 @@
         "summary": "Get all boots of one instance, newest first, with their details (Main only)"
       }
     },
+    "/api/v1/cluster/instances/{instance}/reload": {
+      "post": {
+        "operationId": "postClusterInstancesInstanceReload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cluster.ReloadReport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Make an ingestor or an analyzer read its config file again, as SIGHUP does (Main only)"
+      }
+    },
     "/api/v1/cluster/partitions": {
       "get": {
         "operationId": "getClusterPartitions",
@@ -11384,12 +11622,21 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Publish a new version of the overrides of one ingestor: receivers on or off, destination tuning, faults (Main only)"
+        "summary": "Publish a new version of the overrides of one ingestor: receivers, destinations, faults, added black holes (Main only)"
       }
     },
     "/api/v1/collector-config": {
       "get": {
         "operationId": "getCollectorConfig",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11422,7 +11669,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Make an OpenTelemetry Collector config from the live settings, with notes and lint findings"
+        "summary": "Make an OpenTelemetry Collector config from the live settings (Main: of an ingestor), with notes and lint findings"
       }
     },
     "/api/v1/compare": {
@@ -11811,6 +12058,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12164,6 +12418,15 @@
       },
       "post": {
         "operationId": "postDestinations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -12206,7 +12469,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Add a black hole destination"
+        "summary": "Add a black hole destination. On Main: to the ingestor in instance"
       }
     },
     "/api/v1/destinations/{name}": {
@@ -12217,6 +12480,13 @@
             "in": "path",
             "name": "name",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
             "schema": {
               "type": "string"
             }
@@ -12254,7 +12524,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Remove a destination"
+        "summary": "Remove a destination. On Main: only a black hole that Main added to the ingestor in instance"
       },
       "put": {
         "operationId": "putDestinationsName",
@@ -12263,6 +12533,13 @@
             "in": "path",
             "name": "name",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
             "schema": {
               "type": "string"
             }
@@ -12310,7 +12587,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Change a destination (not its address or credentials)"
+        "summary": "Change a destination (not its address or credentials). On Main: of the ingestor in instance"
       }
     },
     "/api/v1/destinations/{name}/batches": {
@@ -12442,6 +12719,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12476,7 +12760,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Enable or disable a destination (action: enable, disable)"
+        "summary": "Enable or disable a destination (action: enable, disable). On Main: of the ingestor in instance"
       }
     },
     "/api/v1/duplicates": {
@@ -13970,6 +14254,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -14014,7 +14305,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Change a receiver, not its address (Kafka: a config.KafkaReceiver body)"
+        "summary": "Change a receiver, not its address (Kafka: a config.KafkaReceiver body). On Main: of the ingestor in instance"
       }
     },
     "/api/v1/receivers/{kind}/{action}": {
@@ -14033,6 +14324,13 @@
             "in": "path",
             "name": "action",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
             "schema": {
               "type": "string"
             }
@@ -14070,7 +14368,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Enable or disable a receiver (action: enable, disable)"
+        "summary": "Enable or disable a receiver (action: enable, disable). On Main: of the ingestor in instance"
       }
     },
     "/api/v1/replays": {
@@ -14544,6 +14842,15 @@
     "/api/v1/self-metrics": {
       "get": {
         "operationId": "getSelfMetrics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -14576,10 +14883,19 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "List the self-metric groups and if they are on"
+        "summary": "List the self-metric groups and if they are on. On Main: of itself, or of the instance"
       },
       "put": {
         "operationId": "putSelfMetrics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -14622,12 +14938,21 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Turn self-metric groups on or off"
+        "summary": "Turn self-metric groups on or off. On Main: of itself, or of the instance"
       }
     },
     "/api/v1/self-telemetry": {
       "get": {
         "operationId": "getSelfTelemetry",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -14660,10 +14985,19 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Get the log level and format and the own OTLP export settings"
+        "summary": "Get the log level and format and the own OTLP export settings. On Main: of itself, or of the instance"
       },
       "put": {
         "operationId": "putSelfTelemetry",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -14732,7 +15066,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Change the log level and format, and turn the own OTLP export on or off"
+        "summary": "Change the log level and format, and turn the own OTLP export on or off. On Main: of itself, or of the instance"
       }
     },
     "/api/v1/settings": {
@@ -14825,7 +15159,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Set the answer mode"
+        "summary": "Set the answer mode and the service attributes. On Main: of all ingestors and analyzers"
       }
     },
     "/api/v1/stats/history": {

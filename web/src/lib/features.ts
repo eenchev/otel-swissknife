@@ -28,7 +28,7 @@ let mainRole = false;
 /**
  * onMain tells if the UI is the one of Main (the main role). Main receives
  * nothing: its views of traffic show the ingestors and analyzers, and its
- * pipeline is the one of an ingestor, read-only.
+ * pipeline is the one of an ingestor.
  */
 export function onMain(): boolean {
   return mainRole;
@@ -65,4 +65,14 @@ export function pipelineIngestor(): string {
 /** ofIngestor adds the selected ingestor to a pipeline path on Main. */
 export function ofIngestor(path: string): string {
   return mainRole && ingestor ? `${path}?instance=${encodeURIComponent(ingestor)}` : path;
+}
+
+/** runPath is the path of a replay or a load run. On Main it names the ingestor, because each ingestor numbers its own runs. */
+export function runPath(
+  kind: "loads" | "replays",
+  run: { id: string; ingestor?: string },
+  action = "",
+): string {
+  const path = `/${kind}/${run.id}${action}`;
+  return run.ingestor ? `${path}?instance=${encodeURIComponent(run.ingestor)}` : path;
 }

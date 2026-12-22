@@ -2,14 +2,18 @@ package cluster
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/arrow"
 	"github.com/eenchev/otel-swissknife/internal/checks"
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
+	"github.com/eenchev/otel-swissknife/internal/pipemap"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
@@ -143,5 +147,67 @@ func TestResetStorageErrors(t *testing.T) {
 	_, fresh := resetView(t, st)
 	if _, err := fresh.Detail(t.Context(), model.Traces, 10); err == nil {
 		t.Fatal("no reset record read: the detail must fail")
+	}
+}
+
+// The Arrow sizes of the ingestors add up. A reset takes the counts at the
+// reset off.
+func TestArrowSizesAndReset(t *testing.T) {
+	ls, v := resetView(t, store(t))
+	report := func(boot string, batches uint64) *Live {
+		return &Live{Instance: "ing-" + boot, Boot: boot, Updated: time.Now(), Arrow: &arrow.Report{Rows: []arrow.SizeRow{
+			{Side: "receiver", Signal: model.Traces, Batches: batches, ArrowBytes: 10 * batches, OTLPBytes: 40 * batches},
+		}}}
+	}
+	rows := func(want ...uint64) {
+		t.Helper()
+		r, err := v.Arrow(t.Context(), "")
+		if err != nil || len(r.Rows) != len(want) || (len(want) > 0 && r.Rows[0].Batches != want[0]) {
+			t.Fatalf("%+v %v, want %v", r, err, want)
+		}
+	}
+	rows()
+	publishAll(t, ls, report("a", 2), report("b", 3), &Live{Instance: "ing-c", Boot: "c", Updated: time.Now()})
+	rows(5)
+	if err := v.ResetArrow(t.Context(), "basic:ann", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	rows()
+	publishAll(t, ls, report("a", 6), report("d", 1)) // d is a new boot
+	rows(5)
+	v.Resets = nil
+	if v.ResetArrow(t.Context(), "a", time.Now()) == nil {
+		t.Error("a reset without a store")
+	}
+}
+
+// A clear of the requests and of the map hides what is from before it.
+func TestClearRequestsAndMap(t *testing.T) {
+	ls, v := resetView(t, store(t))
+	now := time.Now()
+	live := func(at ...time.Time) *Live {
+		l := &Live{Instance: "ing-a", Boot: "b1", Updated: time.Now(), Map: &LiveMap{}}
+		reqs := make([]flow.RequestView, 0, len(at))
+		for i, x := range at {
+			reqs = append(reqs, flow.RequestView{ID: uint64(i + 1), Received: x})
+			l.Map.Flows.Flows = append(l.Map.Flows.Flows, pipemap.Flow{
+				Signal: model.Traces, Service: strconv.Itoa(i), LastSeen: x,
+			})
+		}
+		l.Signals = map[model.Signal]LiveSignal{model.Traces: {Requests: reqs}}
+		return l
+	}
+	publishAll(t, ls, live(now.Add(-time.Minute), now.Add(time.Minute)))
+	for _, what := range []string{resetRequests, resetMap} {
+		if err := v.ResetFindings(t.Context(), what, "", "a", now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reqs, err := v.Requests(t.Context(), model.Traces, "", 0)
+	if err != nil || len(reqs) != 1 {
+		t.Errorf("requests %+v %v", reqs, err)
+	}
+	if m, _ := v.Map(t.Context(), ""); len(m.Flows) != 1 || m.Flows[0].Service != "1" || m.ResetAt == nil {
+		t.Errorf("map %+v", m)
 	}
 }

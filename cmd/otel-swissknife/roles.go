@@ -67,12 +67,14 @@ type distributed struct {
 	// of Main.
 	recent *cluster.RecentStore
 	// analyzer runs until stop; done closes when it gave up its leases.
-	// In an ingestor, stop and done are the ones of the command runner.
 	analyzer *analyzer.Analyzer
 	// findings keeps the findings of the partitions of an analyzer.
 	findings *findstore.Store
 	stop     context.CancelFunc
 	done     chan struct{}
+	// cmdStop and cmdDone are the same for the command runner.
+	cmdStop context.CancelFunc
+	cmdDone chan struct{}
 }
 
 // openTimeout limits the first contact with the shared storage.
@@ -137,6 +139,7 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 			return err
 		}
 		a.startSettings(cfg.SharedStorage, id, a.dist.anDesired, a.dist.anPreflight)
+		a.startCommands(cmds, id, cfg.SharedStorage, cluster.KindReload)
 	case config.RoleMain:
 		a.dist.remote = &cluster.Remote{C: cmds, Poll: commandWait, Settle: cfg.SharedStorage.SettleTime.D()}
 		return a.startView(cfg, id)
@@ -160,9 +163,7 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 	a.pipe.SetBoundary(b, int64(in.MaxPending)/4)
 	a.dist.deliveries = ingest.NewDeliveries(w, in.ResultsInterval.D())
 	a.pipe.SetDeliveries(a.dist.deliveries)
-	if !cfg.SharedStorage.DisableCommands {
-		a.startCommands(cmds, id, cfg.SharedStorage.CommandPoll.D())
-	}
+	a.startCommands(cmds, id, cfg.SharedStorage)
 	a.startSettings(cfg.SharedStorage, id, a.dist.desired, a.dist.preflight)
 	return nil
 }
@@ -212,19 +213,32 @@ func warnOneHost(cfg *config.Config) {
 	}
 }
 
+// waitDone waits until done closes or ctx ends.
+func waitDone(ctx context.Context, done <-chan struct{}) {
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
+}
+
 // commandWait is how often Main reads the result of a command.
 const commandWait = 200 * time.Millisecond
 
-// startCommands runs the commands of Main in an ingestor: it sends each
-// request to its own destinations (docs/cluster.md).
-func (a *proc) startCommands(c *cluster.Commands, id storage.Identity, poll time.Duration) {
+// startCommands runs the commands of Main (docs/cluster.md): all kinds in
+// an ingestor, which sends each request to its own destinations, and only
+// these kinds in an analyzer.
+func (a *proc) startCommands(c *cluster.Commands, id storage.Identity, ss *config.SharedStorage, only ...string) {
+	if ss.DisableCommands {
+		return
+	}
 	r := &cluster.Runner{
-		C: c, Ingestor: id.Ingestor, Boot: id.Boot, Exec: app.NewExecutor(a.ready.Load), Poll: poll,
+		C: c, Ingestor: id.Ingestor, Boot: id.Boot, Exec: app.NewExecutor(a.ready.Load), Poll: ss.CommandPoll.D(), Only: only,
+		LeaseTTL: cluster.RunLease(ss.StatusInterval.D()),
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	a.dist.stop, a.dist.done = cancel, make(chan struct{})
+	a.dist.cmdStop, a.dist.cmdDone = cancel, make(chan struct{})
 	go func() {
-		defer close(a.dist.done)
+		defer close(a.dist.cmdDone)
 		r.Run(ctx)
 	}()
 }
@@ -326,12 +340,13 @@ func (d *distributed) writerStats() *archive.WriterStats {
 // stopWork stops the command runner of an ingestor, or the analyzer: it
 // saves its results, moves its checkpoints and gives up its leases.
 func (d *distributed) stopWork(ctx context.Context) {
+	if d.cmdStop != nil {
+		d.cmdStop()
+		waitDone(ctx, d.cmdDone)
+	}
 	if d.stop != nil {
 		d.stop()
-		select {
-		case <-d.done:
-		case <-ctx.Done():
-		}
+		waitDone(ctx, d.done)
 	}
 }
 

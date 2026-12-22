@@ -390,7 +390,7 @@ func TestTakeOverOfCrashedShare(t *testing.T) {
 	f := newFixture(t, 4)
 	f.write(t, 40)
 	live := &peers{n: 2}
-	cfg := Config{CommitEvery: time.Nanosecond, LeaseTTL: time.Second, Peers: live.count}
+	cfg := Config{CommitEvery: time.Nanosecond, LeaseTTL: time.Second, StepTimeout: time.Minute, Peers: live.count}
 	hx, hy := &handler{}, &handler{}
 	x := New(f.ar, anaX, hx, cfg)
 	y := New(f.ar, anaY, hy, cfg)
@@ -448,7 +448,7 @@ func TestShareWithoutPeers(t *testing.T) {
 func TestJoinedAnalyzerGetsFairShare(t *testing.T) {
 	f := newFixture(t, 4)
 	live := &peers{n: 1}
-	cfg := Config{CommitEvery: time.Nanosecond, LeaseTTL: time.Second, Peers: live.count, Settle: time.Minute}
+	cfg := Config{CommitEvery: time.Nanosecond, LeaseTTL: time.Second, StepTimeout: time.Minute, Peers: live.count, Settle: time.Minute}
 	x := New(f.ar, anaX, &handler{}, cfg)
 	now := time.Now()
 	x.Step(t.Context(), now)
@@ -479,7 +479,7 @@ func TestJoinedAnalyzerGetsFairShare(t *testing.T) {
 func TestFlappingAnalyzerMovesNoLeases(t *testing.T) {
 	f := newFixture(t, 4)
 	live := &peers{n: 1}
-	cfg := Config{CommitEvery: time.Nanosecond, LeaseTTL: time.Second, Peers: live.count, Settle: time.Minute}
+	cfg := Config{CommitEvery: time.Nanosecond, LeaseTTL: time.Second, StepTimeout: time.Minute, Peers: live.count, Settle: time.Minute}
 	x := New(f.ar, anaX, &handler{}, cfg)
 	at := time.Now()
 	for i := range 40 { // 80 seconds: up 10 s, down 10 s

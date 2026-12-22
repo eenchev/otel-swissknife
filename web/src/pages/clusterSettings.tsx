@@ -205,7 +205,9 @@ export function ClusterSettings({ live }: { live: boolean }): JSX.Element {
       </div>
       <div class="card">
         <h2>Cluster-wide settings</h2>
-        <div class="hint">response_mode, processors, sampling, self_metrics. {who}</div>
+        <div class="hint">
+          response_mode, processors, sampling, service_attributes, self_metrics, telemetry. {who}
+        </div>
         <Editor
           path="/cluster/settings"
           role="ingestor"
@@ -217,8 +219,9 @@ export function ClusterSettings({ live }: { live: boolean }): JSX.Element {
       <div class="card">
         <h2>Overrides of one ingestor</h2>
         <div class="hint">
-          receivers (disabled), destinations (disabled, timeout, compression, retry, queue, batch,
-          faults).
+          The <a href="#/pipeline?stage=receivers">Pipeline</a> page changes these for you:
+          receivers and destinations by name with the changed fields, and blackholes to add. The{" "}
+          <a href="#/settings">Settings</a> page changes self_metrics and telemetry.
         </div>
         <Overrides ids={rows.map((c) => c.instance)} canEdit={v.editor} onDone={reload} />
       </div>
@@ -253,7 +256,9 @@ function AnalyzerSettings({ live }: { live: boolean }): JSX.Element | null {
         </Help>
       </h2>
       <States rows={v.instances ?? []} role="analyzer" />
-      <div class="hint mt-3">limits, duplicates, clock_skew.</div>
+      <div class="hint mt-3">
+        limits, duplicates, clock_skew, service_attributes, self_metrics, telemetry.
+      </div>
       <Editor
         path={settingsPath("analyzer")}
         role="analyzer"

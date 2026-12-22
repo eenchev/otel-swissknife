@@ -78,7 +78,7 @@ async function call(path: string, opts: APIOptions): Promise<unknown> {
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
-    data = { error: text };
+    data = res.ok ? text : { error: text }; // the live config is YAML
   }
   if (res.status === 401) {
     // The sign-in ended (for example an OIDC session expired): reload so

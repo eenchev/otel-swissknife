@@ -10,6 +10,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -124,6 +125,8 @@ func (a *proc) startStatus(cfg *config.Config, id storage.Identity) error {
 		for {
 			a.syncDefinitions(role, every)
 			a.stepDesired(every)
+			a.followAttributes(role, every)
+			a.renewReplays(role, every)
 			a.publishLive(role, id, every)
 			if role == config.RoleAnalyzer {
 				a.publishTails(id, cfg.Analyzer.Tail.MaxSize, every)
@@ -157,7 +160,7 @@ func (a *proc) snapshot(role string, s *status) registry.Status {
 			d.Ingestor.Desired = &st
 		}
 		d.Ingestor.SettingsDisabled = a.dist.applier == nil
-		d.Ingestor.CommandsDisabled = a.dist.done == nil // no command runner
+		d.Ingestor.CommandsDisabled = a.dist.cmdDone == nil // no command runner
 		errs = d.Ingestor.Writer.Failed
 	case config.RoleAnalyzer:
 		d.Analyzer = cluster.AnalyzerOf(a.dist.analyzer)
@@ -168,6 +171,7 @@ func (a *proc) snapshot(role string, s *status) registry.Status {
 			d.Analyzer.Desired = &st
 		}
 		d.Analyzer.SettingsDisabled = a.dist.applier == nil
+		d.Analyzer.CommandsDisabled = a.dist.cmdDone == nil
 		errs = d.Analyzer.Errors
 	}
 	if errs > s.errs {
@@ -235,6 +239,40 @@ func (a *proc) stepDesired(every time.Duration) {
 	}
 }
 
+// followAttributes gives Main the service attributes that it published for
+// the ingestors, else the ones of its config: Main names the services as
+// the other roles do, also after a restart.
+func (a *proc) followAttributes(role string, every time.Duration) {
+	if role != config.RoleMain {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), every)
+	defer cancel()
+	d, _, err := a.dist.desired.Read(ctx, "")
+	if err != nil {
+		slog.WarnContext(ctx, "desired settings: read", "err", err)
+		return
+	}
+	a.core.FollowAttributes(d.Settings.ServiceAttributes)
+}
+
+// renewReplays renews the lease of the replays that repeat until stopped,
+// while an ingestor shows one: also the ones from before a restart of Main.
+func (a *proc) renewReplays(role string, every time.Duration) {
+	if role != config.RoleMain {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), every)
+	defer cancel()
+	lives, err := a.dist.liveView.Get(ctx, time.Now())
+	if err == nil && app.EndlessReplay(lives) {
+		err = a.dist.remote.C.RenewRuns(ctx, time.Now())
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "replays: renew the lease", "err", err)
+	}
+}
+
 // publishLive writes the live record of an ingestor (its traffic and
 // pipeline map) or of an analyzer (its findings), within one interval:
 // Main shows them merged.
@@ -251,6 +289,11 @@ func (a *proc) publishLive(role string, id storage.Identity, every time.Duration
 		l = cluster.AnalyzerLive(a.pipe, time.Now())
 	default:
 		return
+	}
+	if b, err := a.core.ConfigYAML(); err != nil {
+		slog.Warn("live: config", "err", err)
+	} else {
+		l.Config = string(b)
 	}
 	l.Instance, l.Boot, l.Started = id.Ingestor, id.Boot, processStart
 	ctx, cancel := context.WithTimeout(context.Background(), every)

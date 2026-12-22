@@ -6,7 +6,7 @@ import { useState } from "preact/hooks";
 
 import { Check, ErrorBanner, NumberField, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
-import { ofIngestor } from "../lib/features";
+import { ofIngestor, runPath } from "../lib/features";
 import { fmtBytes, fmtMs, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { LoadStatus } from "../lib/loadTypes";
@@ -146,8 +146,10 @@ export function LoadCard({
       setErr(message(e));
     }
   };
-  const stop = (id: string): void => {
-    void api(`/loads/${id}/stop`, { method: "POST" }).then(reload);
+  const stop = (r: LoadStatus): void => {
+    void api(runPath("loads", r, "/stop"), { method: "POST" }).then(reload, (e: unknown) => {
+      setErr(message(e));
+    });
   };
   const list = runs?.loads ?? [];
   return (
@@ -176,10 +178,10 @@ export function LoadCard({
           <tbody>
             {list.map((r) => (
               <LoadRow
-                key={r.id}
+                key={runPath("loads", r)}
                 r={r}
                 onStop={() => {
-                  stop(r.id);
+                  stop(r);
                 }}
               />
             ))}
