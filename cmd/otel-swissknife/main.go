@@ -407,7 +407,8 @@ func (a *proc) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live
 		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
 		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp, History: a.hist, Registry: reg,
 		SelfMetrics: selftel.NewGroups(cfg.SelfMetrics), Telemetry: live,
-		Writer: a.dist.writerStats(), Analyzer: a.dist.analyzerStats(), Cluster: a.dist.view, Live: a.dist.liveView,
+		Writer: a.dist.writerStats(), Analyzer: a.dist.analyzerStats(), Settings: a.dist.applier,
+		Cluster: a.dist.view, Live: a.dist.liveView,
 	}
 	guard, err := auth.Metrics(cfg.Telemetry.Metrics.Prometheus)
 	if err != nil {

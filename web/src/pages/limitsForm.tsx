@@ -4,6 +4,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { Loading } from "../components/ui";
 import { api, message } from "../lib/api";
 import { hashQuery, inputValue } from "../lib/hooks";
 import { openSimulation } from "../lib/simDraft";
@@ -73,7 +74,7 @@ export function LimitsForm(): JSX.Element {
   }, []);
   const pub = useMainPublish("limits");
   if (!draft) {
-    return <div class="card">{msg?.text ?? "Loading limits…"}</div>;
+    return <div class="card">{msg ? msg.text : <Loading />}</div>;
   }
   const save = async (): Promise<void> => {
     try {

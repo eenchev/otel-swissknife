@@ -8,7 +8,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 
 | Group | Default | Metrics |
 |---|---|---|
-| `core` | Always on | Build info, the runtime role (`otel_swissknife_role`), requests not inspected |
+| `core` | Always on | Build info, the runtime role (`otel_swissknife_role`), the revision of the [settings from Main](cluster.md#revisions) (`otel_swissknife_settings_revision_info`, ingestors and analyzers), requests not inspected |
 | `runtime` | On | `go_goroutines`, `go_memstats_*`, `go_gc_cycles_total`, `process_cpu_seconds_total`, `process_start_time_seconds`, `process_resident_memory_bytes` (Linux only) |
 | `received` | On | Received requests, items, bytes and error items, rejected requests by reason, profile requests and bytes |
 | `destinations` | On | Sent, failed and dropped requests and items, retries, queue depth, latency, batches, `otel_swissknife_destination_health`, `otel_swissknife_destination_injected_faults_total` |

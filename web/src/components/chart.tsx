@@ -3,20 +3,23 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import { fmtAxis, fmtNum } from "../lib/format";
+import { fmtAxis, fmtBytesAxis, fmtNum } from "../lib/format";
 import type { ChartEvent, HistoryPoint } from "../lib/types";
 
-function niceMax(v: number): number {
+/**
+ * niceMax is the top of the axis: the first round number from v up. For
+ * bytes it is round in the unit of the label: 30 KiB, not 30,000 bytes.
+ */
+export function niceMax(v: number, bytes = false): number {
   if (v <= 0) {
     return 1;
   }
-  const p = Math.pow(10, Math.floor(Math.log10(v)));
-  for (const m of [1, 2, 2.5, 5, 10]) {
-    if (m * p >= v) {
-      return m * p;
-    }
+  if (bytes && v > 1024) {
+    const unit = Math.pow(1024, Math.floor(Math.log2(v) / 10));
+    return Math.min(niceMax(v / unit), 1024) * unit;
   }
-  return 10 * p;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  return ([1, 2, 3, 4, 5, 6, 8].find((m) => m * p >= v) ?? 10) * p;
 }
 
 // tipNum writes a plain number with up to 2 decimals.
@@ -34,6 +37,7 @@ interface Props {
   value: (p: HistoryPoint) => number;
   unit: string;
   fmt?: (v: number) => string; // writes a value: the axis and the tooltip
+  bytes?: boolean; // the values are bytes/s: the axis has round KiB/s, MiB/s
   height?: number;
   compact?: boolean;
   label?: string;
@@ -77,24 +81,37 @@ interface Geometry {
   n: number;
   max: number;
   w: number; // the width in SVG units
+  ticks: Tick[]; // the value axis; a sparkline has none
 }
+
+interface Tick {
+  v: number;
+  label: string;
+}
+
+// LABEL_CHAR is the width of one character of an axis label, in SVG units.
+const LABEL_CHAR = 7;
 
 // geometry maps n values, the highest being peak, onto the chart.
 function geometry(
   count: number,
   peak: number,
-  size: { w: number; h: number },
-  compact: boolean,
+  h: number,
+  opts: Pick<Props, "compact" | "bytes" | "fmt">,
 ): Geometry {
-  const { w, h } = size;
-  const padL = compact ? 0 : 44;
+  const { compact, bytes } = opts;
+  const w = !compact && narrow() ? W_NARROW : W;
   const padR = 8;
   const padT = 8;
   const padB = compact ? 2 : 20;
   // A sparkline keeps some room above its line: a steady rate is a line,
   // not a filled bar. It has no axis, so it needs no round maximum, and
   // its changes use the full height.
-  const max = compact ? peak * 1.25 || 1 : niceMax(peak);
+  const max = compact ? peak * 1.25 || 1 : niceMax(peak, bytes);
+  const ticks = compact ? [] : axisTicks(max, bytes ? fmtBytesAxis : (opts.fmt ?? fmtAxis));
+  // The labels start at the left edge, in line with the title of the card,
+  // and the line starts after the longest one.
+  const padL = compact ? 0 : Math.max(...ticks.map((t) => t.label.length)) * LABEL_CHAR + 8;
   const n = Math.max(count - 1, 1);
   return {
     x: (i) => padL + (i / n) * (w - padL - padR),
@@ -106,6 +123,7 @@ function geometry(
     n,
     max,
     w,
+    ticks,
   };
 }
 
@@ -153,22 +171,15 @@ function tickAnchor(i: number, span: number): string {
   return i === span - 1 ? "end" : "middle";
 }
 
-function Axes(props: {
-  g: Geometry;
-  h: number;
-  span: number;
-  step: number;
-  fmt: ((v: number) => string) | undefined;
-}): JSX.Element {
+function Axes(props: { g: Geometry; h: number; span: number; step: number }): JSX.Element {
   const { g, h, span } = props;
-  const fmt = props.fmt ?? fmtAxis;
   return (
     <>
-      {axisTicks(g.max, fmt).map(({ v, label }) => (
+      {g.ticks.map(({ v, label }) => (
         <g key={v}>
           <line class="gridline" x1={g.padL} x2={g.w - g.padR} y1={g.y(v)} y2={g.y(v)} />
           {label && (
-            <text class="axis-label" x={g.padL - 6} y={g.y(v) + 4} text-anchor="end">
+            <text class="axis-label" x={0} y={g.y(v) + 4}>
               {label}
             </text>
           )}
@@ -186,7 +197,7 @@ function Axes(props: {
 // axisTicks are the gridlines at 0, half and the top. A unit that rounds,
 // such as whole bytes, can make the half label the same as another one
 // ("1 B" at 0.5 and 1): such a label is left out.
-export function axisTicks(max: number, fmt: (v: number) => string): { v: number; label: string }[] {
+export function axisTicks(max: number, fmt: (v: number) => string): Tick[] {
   const ticks = [0, 0.5, 1].map((f) => ({ v: f * max, label: fmt(f * max) }));
   const [zero, half, top] = ticks;
   if (zero && half && top && (half.label === zero.label || half.label === top.label)) {
@@ -370,8 +381,8 @@ export function TimeChart(props: Props): JSX.Element {
   const si = shared === null ? -1 : points.findIndex((p) => p.t === shared);
   const vals = points.map(props.value);
   const extra = overlays.map((o) => points.map(o.value));
-  const w = !compact && narrow() ? W_NARROW : W;
-  const g = geometry(vals.length, Math.max(0, ...vals, ...extra.flat()), { w, h: height }, compact);
+  const peak = Math.max(0, ...vals, ...extra.flat());
+  const g = geometry(vals.length, peak, height, props);
   const { line, area } = paths(vals, g);
   const onMove = (e: MouseEvent): void => {
     const r = (e.currentTarget as SVGElement).getBoundingClientRect();
@@ -394,7 +405,7 @@ export function TimeChart(props: Props): JSX.Element {
       >
         {!compact && (
           <>
-            <Axes g={g} h={height} span={points.length} step={step} fmt={fmt} />
+            <Axes g={g} h={height} span={points.length} step={step} />
             <Expired g={g} h={height} points={points} step={step} before={props.expiredBefore} />
           </>
         )}

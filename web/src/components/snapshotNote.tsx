@@ -27,14 +27,20 @@ function lostLately(p: FindingPartition, now = Date.now()): boolean {
   return !!p.lost && now - Date.parse(p.lost.time) < LOSS_SHOWN;
 }
 
-/** SnapshotNote is nothing outside Main. */
-export function SnapshotNote(): JSX.Element | null {
+/** SnapshotNote is nothing outside Main. It polls each `every` ms while `live`. */
+export function SnapshotNote({
+  live = true,
+  every = 2 * MAIN_POLL,
+}: {
+  live?: boolean;
+  every?: number;
+}): JSX.Element | null {
   const main = onMain();
   const [list] = usePoll(
     () => (main ? api<FindingList>("/cluster/findings") : Promise.resolve(null)),
     [main],
-    2 * MAIN_POLL,
-    main,
+    every,
+    main && live,
   );
   if (!main || !list) {
     return null;

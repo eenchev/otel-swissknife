@@ -74,8 +74,9 @@ var clusterTools = []string{
 }
 
 // whereFields are the fields with which Main tells where it did something:
-// the ingestors, the version of the settings and the event in the archive.
-var whereFields = []string{"ingestor", "instances", "version", "event_id"}
+// the ingestors, the version and the revision of the settings and the event
+// in the archive.
+var whereFields = []string{"ingestor", "instances", "version", "revision", "event_id"}
 
 // timeFields come and go with the clock: history_from is there when a minute
 // ended since the start of the deployment.

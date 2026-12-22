@@ -141,7 +141,7 @@ func TestApplier(t *testing.T) {
 		}
 	}
 	step() // nothing published: nothing applied
-	if s := a.State(); s.Cluster != 0 || len(applied) != 0 {
+	if s := a.State(); s.Cluster != 0 || s.Revision != RevisionNone || len(applied) != 0 {
 		t.Fatalf("empty: %+v", s)
 	}
 	if _, err := ds.Write(t.Context(), "", 0, mode("async"), "x", nil, now); err != nil {
@@ -169,6 +169,15 @@ func TestApplier(t *testing.T) {
 	if s := a.State(); s.Cluster != 2 || s.Rejected != nil || len(applied) != 2 {
 		t.Fatalf("again: %+v %v", s, applied)
 	}
+	// The same settings in a new version: the revision stays, no apply.
+	rev := a.State().Revision
+	if _, err := ds.Write(t.Context(), "", 2, mode("primary"), "x", nil, now); err != nil {
+		t.Fatal(err)
+	}
+	step()
+	if s := a.State(); s.Cluster != 3 || s.Revision != rev || len(applied) != 2 {
+		t.Fatalf("same settings: %+v %v", s, applied)
+	}
 	// A stored version older than the applied one is never applied.
 	a.state.Cluster = 9
 	if err := a.Step(t.Context(), now); err == nil {
@@ -188,7 +197,12 @@ func TestConverge(t *testing.T) {
 		in.Details.Ingestor.SettingsDisabled = true
 		return in
 	}
+	clusterWide, own := Desired{Version: 3, raw: []byte(`{"a":1}`)}, Desired{Version: 1, raw: []byte(`{"b":1}`)}
+	rev := Revision(clusterWide, Desired{})
 	snap := &Snapshot{Instances: []Instance{
+		ing("same", registry.HealthUp, &DesiredState{Revision: rev, Cluster: 1}),
+		ing("other", registry.HealthUp, &DesiredState{Revision: RevisionNone, Cluster: 3}),
+		ing("refused", registry.HealthUp, &DesiredState{Revision: RevisionNone, Rejected: &Rejection{Revision: rev}}),
 		ing("ok", registry.HealthUp, &DesiredState{Cluster: 3, Instance: 1}),
 		ing("old", registry.HealthUp, &DesiredState{Cluster: 2}),
 		ing("bad", registry.HealthStale, &DesiredState{Cluster: 2, Rejected: &Rejection{Cluster: 3, Error: "boom"}}),
@@ -200,15 +214,16 @@ func TestConverge(t *testing.T) {
 			Details: &Details{Analyzer: &AnalyzerDetails{Desired: &DesiredState{Cluster: 3}}},
 		},
 	}}
-	if an := Converge(snap, registry.RoleAnalyzer, 3, nil); len(an) != 1 || an[0].State != ConvApplied {
+	if an := Converge(snap, registry.RoleAnalyzer, clusterWide, nil); len(an) != 1 || an[0].State != ConvApplied {
 		t.Errorf("analyzers %+v", an)
 	}
 	got := map[string]Convergence{}
-	for _, c := range Converge(snap, registry.RoleIngestor, 3, map[string]uint64{"ok": 1}) {
+	for _, c := range Converge(snap, registry.RoleIngestor, clusterWide, map[string]Desired{"ok": own}) {
 		got[c.Instance] = c
 	}
 	want := map[string]string{
 		"ok": ConvApplied, "old": ConvPending, "bad": ConvRejected, "gone": ConvOffline, "none": ConvPending,
+		"same": ConvApplied, "other": ConvPending, "refused": ConvRejected,
 		"off": ConvDisabled, "off-gone": ConvOffline,
 	}
 	if len(got) != len(want) {
@@ -221,5 +236,88 @@ func TestConverge(t *testing.T) {
 	}
 	if got["bad"].Error != "boom" {
 		t.Errorf("the rejection must show: %+v", got["bad"])
+	}
+}
+
+// The revision comes from the settings alone. The stored document, the
+// answer of the publish, the audit and the ingestor all have the same one.
+func TestRevision(t *testing.T) {
+	st := store(t)
+	ds, err := NewDesiredStore(st, "default", registry.RoleIngestor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	write := func(instance string, base uint64, s config.DesiredSettings) Desired {
+		t.Helper()
+		d, err := ds.Write(t.Context(), instance, base, s, "x", nil, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	if d, _, err := ds.Read(t.Context(), ""); err != nil || d.Revision != RevisionNone {
+		t.Fatalf("nothing published: %+v %v", d, err)
+	}
+	c := write("", 0, mode("async"))
+	if len(c.Revision) != 32 {
+		t.Fatalf("revision %q", c.Revision)
+	}
+	if d, _, err := ds.Read(t.Context(), ""); err != nil || d.Revision != c.Revision {
+		t.Fatalf("read %+v %v, want %s", d, err, c.Revision)
+	}
+	own := config.DesiredSettings{Receivers: map[string]config.ReceiverTuning{"http": {Disabled: new(true)}}}
+	in := write("ing-a", 0, own)
+	if in.Revision == c.Revision {
+		t.Fatal("the overrides must change the revision")
+	}
+	a := &Applier{Store: ds, Instance: "ing-a", Apply: func(_, _ config.DesiredSettings) error { return nil }}
+	if err := a.Step(t.Context(), now); err != nil || a.State().Revision != in.Revision {
+		t.Fatalf("applied %+v %v, want %s", a.State(), err, in.Revision)
+	}
+	// Overrides without a field are no overrides.
+	if d := write("ing-a", 1, config.DesiredSettings{}); d.Revision != c.Revision {
+		t.Errorf("cleared overrides: %s, want %s", d.Revision, c.Revision)
+	}
+	if d := write("", 1, mode("primary")); d.Revision == c.Revision {
+		t.Error("other settings must have another revision")
+	}
+	if d := write("", 2, mode("async")); d.Revision != c.Revision {
+		t.Error("the same settings must have the same revision")
+	}
+	if d := write("", 3, config.DesiredSettings{}); d.Revision != RevisionNone {
+		t.Errorf("no settings: %s", d.Revision)
+	}
+	chs, err := ds.Changes(t.Context(), 10, now)
+	if err != nil || len(chs) != 6 {
+		t.Fatalf("changes %+v %v", chs, err)
+	}
+	for _, ch := range chs {
+		if ch.Revision == "" {
+			t.Errorf("no revision in the audit: %+v", ch)
+		}
+	}
+}
+
+// The versions can be the same with other settings, for example after a
+// wipe of the storage: the revision tells it.
+func TestApplierSameVersionOtherSettings(t *testing.T) {
+	ds, err := NewDesiredStore(store(t), "default", registry.RoleIngestor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applied := 0
+	a := &Applier{Store: ds, Instance: "ing-a", Apply: func(_, _ config.DesiredSettings) error { applied++; return nil }}
+	for _, m := range []string{"async", "primary"} {
+		_ = ds.st.Delete(t.Context(), ds.key(""))
+		if _, err := ds.Write(t.Context(), "", 0, mode(m), "x", nil, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.Step(t.Context(), time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if applied != 2 {
+		t.Errorf("applied %d times, want 2", applied)
 	}
 }

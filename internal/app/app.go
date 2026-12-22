@@ -51,6 +51,9 @@ type Core struct {
 	Writer *archive.WriterStats
 	// Analyzer are the counters of an analyzer; nil in the other roles.
 	Analyzer *analyzer.Stats
+	// Settings applies the settings of Main in an ingestor or an analyzer;
+	// nil in the other roles.
+	Settings *cluster.Applier
 	// Cluster is Main's view of the distributed setup; nil in the other
 	// roles.
 	Cluster *cluster.View

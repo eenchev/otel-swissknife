@@ -29,15 +29,43 @@ const pills: Record<string, string> = {
   applied: "ok",
   pending: "warn",
   rejected: "error",
-  offline: "disabled",
+  offline: "error",
   disabled: "disabled",
 };
 
-/** versionText is the wanted and the applied versions of an instance. */
-export function versionText(c: Convergence): string {
-  const want = `${String(c.want_cluster_version)}.${String(c.want_instance_version)}`;
-  const a = c.applied;
-  return a ? `${want} (applied ${String(a.cluster_version)}.${String(a.instance_version)})` : want;
+/** The revision without settings from Main (cluster.RevisionNone). */
+const noRevision = "none";
+
+/**
+ * Revision shows a settings bundle by the first 8 characters of its digest;
+ * the title has all of them.
+ */
+export function Revision({ rev }: { rev: string }): JSX.Element {
+  return rev === noRevision ? (
+    <span class="hint" title="No settings from Main">
+      config file only
+    </span>
+  ) : (
+    <code title={rev}>{rev.slice(0, 8)}</code>
+  );
+}
+
+/** Revisions is the revision in force, and the wanted one when it differs. */
+function Revisions({ c }: { c: Convergence }): JSX.Element {
+  if (c.state === "disabled") {
+    return <Revision rev={noRevision} />;
+  }
+  const now = c.applied?.revision;
+  if (c.state === "applied" || now === c.want_revision) {
+    return <Revision rev={c.want_revision} />;
+  }
+  return (
+    <>
+      {now ? <Revision rev={now} /> : <span class="hint">unknown</span>}
+      <span aria-label="wanted"> → </span>
+      <Revision rev={c.want_revision} />
+    </>
+  );
 }
 
 export function States({
@@ -57,7 +85,7 @@ export function States({
           <tr>
             <th>{role === "analyzer" ? "Analyzer" : "Ingestor"}</th>
             <th>State</th>
-            <th title="cluster.instance versions">Version</th>
+            <th>Revision</th>
           </tr>
         </thead>
         <tbody>
@@ -69,7 +97,9 @@ export function States({
                 {c.state === "disabled" && <div class="hint">Uses only its config file.</div>}
                 {c.error && <div class="hint bad">{c.error}</div>}
               </td>
-              <td class="small">{versionText(c)}</td>
+              <td class="small">
+                <Revisions c={c} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -87,7 +117,7 @@ export const staleText =
 
 /** The result of a publish. */
 export type Published =
-  | { kind: "ok"; version: number }
+  | { kind: "ok"; revision: string }
   | { kind: "stale" }
   | { kind: "preflight"; text: string; preflight: Preflight };
 
@@ -103,7 +133,7 @@ export async function publishSettings(
     : { version: base.version, settings };
   try {
     const d = await api<Desired>(settingsPath(role), { method: "PUT", body });
-    return { kind: "ok", version: d.version };
+    return { kind: "ok", revision: d.revision ?? noRevision };
   } catch (e) {
     if (e instanceof APIError && e.status === 409) {
       return { kind: "stale" };
@@ -210,24 +240,28 @@ export function PreflightFailed(props: {
   );
 }
 
-/** PublishState shows what each instance did with a published version. */
+/** PublishState shows what each instance did with a published revision. */
 export function PublishState({
-  version,
+  revision,
   role = "ingestor",
 }: {
-  version: number;
+  revision: string;
   role?: SettingsRole;
 }): JSX.Element | null {
-  const [v] = usePoll(() => api<DesiredView>(settingsPath(role)), [version, role], STATUS_POLL);
+  const [v] = usePoll(() => api<DesiredView>(settingsPath(role)), [revision, role], STATUS_POLL);
   const rows = v?.instances ?? [];
   const n = (s: string): number => rows.filter((c) => c.state === s).length;
   const done = n("applied");
   const total = rows.length - n("disabled"); // shared_storage.disable_settings
   const rejected = n("rejected");
+  const what =
+    revision === noRevision
+      ? "Published no settings"
+      : `Published revision ${revision.slice(0, 8)}`;
   const text =
     total === 0
-      ? `Published version ${String(version)}. No ${role} uses the settings of Main.`
-      : `Published version ${String(version)}: applied on ${String(done)} of ${String(total)} ${role}s` +
+      ? `${what}. No ${role} uses the settings of Main.`
+      : `${what}: applied on ${String(done)} of ${String(total)} ${role}s` +
         (rejected > 0 ? `, rejected on ${String(rejected)}` : "") +
         (n("pending") > 0 ? `, ${String(n("pending"))} pending` : "") +
         (n("offline") > 0 ? `, ${String(n("offline"))} offline` : "") +
@@ -256,7 +290,14 @@ export function InstanceState(props: {
   saved: number;
 }): JSX.Element | null {
   const { id, role, saved } = props;
-  const [v] = usePoll(() => api<DesiredView>(settingsPath(role)), [id, role, saved], OVERRIDE_POLL);
+  const [v, err] = usePoll(
+    () => api<DesiredView>(settingsPath(role)),
+    [id, role, saved],
+    OVERRIDE_POLL,
+  );
+  if (!v && !err) {
+    return <span class="loading" hidden />; // Swap waits for it
+  }
   const c = v?.instances?.find((x) => x.instance === id);
   if (!c || (c.want_instance_version === 0 && c.state !== "rejected")) {
     return null;
@@ -323,7 +364,7 @@ export function useMainPublish(field: MainField): MainPublish {
   if (busy) {
     view = <div class="hint">Checking the change on the running {role}s…</div>;
   } else if (last?.kind === "ok") {
-    view = <PublishState version={last.version} role={role} />;
+    view = <PublishState revision={last.revision} role={role} />;
   } else if (last?.kind === "preflight") {
     const pf = last.preflight;
     view = (

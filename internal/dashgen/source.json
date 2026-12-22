@@ -3587,6 +3587,56 @@
             "x": 16,
             "y": 249
           }
+        },
+        {
+          "type": "table",
+          "title": "Settings in force",
+          "description": "The revision of the settings from Main that each instance runs (otel_swissknife_settings_revision_info). none: only the config file. See docs/cluster.md.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "cellHeight": "sm",
+            "showHeader": true
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (instance, revision) (otel_swissknife_settings_revision_info{job=~\"$job\", instance=~\"$instance\"})",
+              "format": "table",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "Value": true
+                }
+              }
+            }
+          ],
+          "id": 127,
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 257
+          }
         }
       ]
     },
@@ -3599,7 +3649,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 257
+        "y": 265
       },
       "panels": [
         {
@@ -3662,7 +3712,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 258
+            "y": 266
           }
         },
         {
@@ -3707,7 +3757,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 258
+            "y": 266
           }
         },
         {
@@ -3761,7 +3811,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 258
+            "y": 266
           }
         },
         {
@@ -3824,7 +3874,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 266
+            "y": 274
           }
         },
         {
@@ -3869,7 +3919,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 266
+            "y": 274
           }
         },
         {
@@ -3941,7 +3991,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 266
+            "y": 274
           }
         },
         {
@@ -3986,7 +4036,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 274
+            "y": 282
           }
         },
         {
@@ -4031,7 +4081,57 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 274
+            "y": 282
+          }
+        },
+        {
+          "type": "table",
+          "title": "Settings in force",
+          "description": "The revision of the settings from Main that each instance runs (otel_swissknife_settings_revision_info). none: only the config file. See docs/cluster.md.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "cellHeight": "sm",
+            "showHeader": true
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (instance, revision) (otel_swissknife_settings_revision_info{job=~\"$job\", instance=~\"$instance\"})",
+              "format": "table",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "Value": true
+                }
+              }
+            }
+          ],
+          "id": 128,
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 290
           }
         }
       ]
@@ -4045,7 +4145,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 282
+        "y": 298
       },
       "panels": [
         {
@@ -4090,7 +4190,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 283
+            "y": 299
           }
         },
         {
@@ -4135,7 +4235,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 283
+            "y": 299
           }
         },
         {
@@ -4189,7 +4289,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 291
+            "y": 307
           }
         },
         {
@@ -4234,7 +4334,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 291
+            "y": 307
           }
         },
         {
@@ -4279,7 +4379,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 291
+            "y": 307
           }
         },
         {
@@ -4324,7 +4424,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 299
+            "y": 315
           }
         },
         {
@@ -4369,7 +4469,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 299
+            "y": 315
           }
         },
         {
@@ -4414,7 +4514,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 299
+            "y": 315
           }
         },
         {
@@ -4468,7 +4568,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 307
+            "y": 323
           }
         }
       ]
@@ -4482,7 +4582,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 315
+        "y": 331
       },
       "panels": [
         {
@@ -4527,7 +4627,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 316
+            "y": 332
           }
         },
         {
@@ -4572,7 +4672,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 316
+            "y": 332
           }
         },
         {
@@ -4626,7 +4726,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 324
+            "y": 340
           }
         },
         {
@@ -4671,7 +4771,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 324
+            "y": 340
           }
         },
         {
@@ -4716,7 +4816,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 324
+            "y": 340
           }
         }
       ]
@@ -4730,7 +4830,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 332
+        "y": 348
       },
       "panels": [
         {
@@ -4775,7 +4875,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 333
+            "y": 349
           }
         },
         {
@@ -4829,7 +4929,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 333
+            "y": 349
           }
         },
         {
@@ -4874,7 +4974,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 333
+            "y": 349
           }
         },
         {
@@ -4919,7 +5019,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 341
+            "y": 357
           }
         },
         {
@@ -4973,7 +5073,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 341
+            "y": 357
           }
         },
         {
@@ -5027,7 +5127,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 341
+            "y": 357
           }
         }
       ]
@@ -5041,7 +5141,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 349
+        "y": 365
       },
       "panels": [
         {
@@ -5086,7 +5186,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 350
+            "y": 366
           }
         },
         {
@@ -5131,7 +5231,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 350
+            "y": 366
           }
         },
         {
@@ -5185,7 +5285,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 350
+            "y": 366
           }
         }
       ]
@@ -5199,7 +5299,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 358
+        "y": 374
       },
       "panels": [
         {
@@ -5244,7 +5344,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 359
+            "y": 375
           }
         },
         {
@@ -5289,7 +5389,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 359
+            "y": 375
           }
         }
       ]

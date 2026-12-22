@@ -1022,6 +1022,56 @@
           ],
           "title": "Events without a delivery result",
           "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "The revision of the settings from Main that each instance runs (otel_swissknife_settings_revision_info). none: only the config file. See docs/cluster.md.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 68
+          },
+          "id": 128,
+          "options": {
+            "cellHeight": "sm",
+            "showHeader": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (instance, revision) (otel_swissknife_settings_revision_info{job=~\"$job\", instance=~\"$instance\"})",
+              "format": "table",
+              "instant": true,
+              "range": false,
+              "refId": "A"
+            }
+          ],
+          "title": "Settings in force",
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "Value": true
+                }
+              }
+            }
+          ],
+          "type": "table"
         }
       ],
       "title": "analyzer: archive processing (analyzer role)",
@@ -1033,7 +1083,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 68
+        "y": 76
       },
       "id": 115,
       "panels": [
@@ -1056,7 +1106,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 69
+            "y": 77
           },
           "id": 110,
           "options": {
@@ -1101,7 +1151,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 69
+            "y": 77
           },
           "id": 111,
           "options": {
@@ -1146,7 +1196,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 77
+            "y": 85
           },
           "id": 112,
           "options": {
@@ -1200,7 +1250,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 77
+            "y": 85
           },
           "id": 113,
           "options": {
@@ -1245,7 +1295,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 77
+            "y": 85
           },
           "id": 114,
           "options": {
@@ -1281,7 +1331,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 85
+        "y": 93
       },
       "id": 122,
       "panels": [
@@ -1304,7 +1354,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 86
+            "y": 94
           },
           "id": 116,
           "options": {
@@ -1349,7 +1399,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 86
+            "y": 94
           },
           "id": 117,
           "options": {
@@ -1403,7 +1453,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 86
+            "y": 94
           },
           "id": 118,
           "options": {
@@ -1448,7 +1498,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 94
+            "y": 102
           },
           "id": 119,
           "options": {
@@ -1493,7 +1543,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 94
+            "y": 102
           },
           "id": 120,
           "options": {
@@ -1547,7 +1597,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 94
+            "y": 102
           },
           "id": 121,
           "options": {

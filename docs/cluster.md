@@ -37,6 +37,8 @@ Main decides the health of each snapshot from the age of its last heartbeat:
 | `stale` | The heartbeat is 3 to 10 intervals old. The state can be old. |
 | `offline` | The heartbeat is more than 10 intervals old, or the process stopped. |
 
+The Cluster page shows `up` in green, `stale` in yellow and `offline` in red.
+
 A boot of an instance that has a newer boot has `older_boot: true`. Main removes the offline snapshots that are older than 24 hours.
 
 Main reads the registry and the archive at most once each 10 seconds (or each `status_interval`, when it is shorter). Many API calls share one read. When a read fails, Main keeps the last view, adds the error to `errors`, and reads again after the same time. When a read is slow, a caller waits at most 2 seconds and then gets the last view, so Main stays fast when the shared storage does not. The traffic, the findings and the resets on Main obey the same rules.
@@ -45,7 +47,7 @@ When no ingestor or no analyzer runs (up or stale), the summary (`GET /api/v1/cl
 
 ## UI
 
-The **Overview** and the signal pages of Main show only the OTLP data, as in the standalone role. The **Cluster** tab, the last tab of the top bar, shows the distributed setup. A red dot on it shows a [problem](health.md). The top of the page has tiles (the running processes of each role with the stale and offline ones, the leased partitions and the pending events), the time of the last read, and the read errors. Below are these tabs:
+The **Overview** and the signal pages of Main show only the OTLP data, as in the standalone role. The **Cluster** tab, the first tab of the top bar, shows the distributed setup. A red dot on it shows a [problem](health.md). The top of the page has tiles (the running processes of each role with the stale and offline ones, the leased partitions and the pending events), the [refresh controls](#ui-refresh), and the read errors. Below are these tabs:
 
 - **Health** (`#/cluster`): for each ingestor, the health, the written events per second (from two heartbeats), the failed events and the pending bytes. For each analyzer, the health, the handled events per second, the lag, the bad events, the errors and the leased partitions.
 - **Instances**: a table of the boots, one page of 50 at a time from the server, with filters for the role and the health, and "Current boots only". Click a row to open its detail: the identity, the state, the heartbeat, the self-metrics groups, and the details of the role. The detail of an ingestor has a link to its receivers and destinations on the **Pipeline** page. A stale or offline boot has a note that its state can be old.
@@ -59,7 +61,7 @@ These endpoints are only in the `main` role. The other roles answer 404.
 
 | Endpoint | Answer |
 |---|---|
-| `GET /api/v1/cluster` | The count of the current boots by role and health, the partition count, the leased partitions and the pending events. |
+| `GET /api/v1/cluster` | The count of the current boots by role and health, the partition count, the leased partitions, the pending events, and the shortest heartbeat interval of the running instances (`status_interval_ns`). |
 | `GET /api/v1/cluster/instances` | The boots, a page at a time: `offset` and `limit` (default 50, at most 500), with `total`. Filters: `role`, `health`, `instance`, `current=true` (no older boots). |
 | `GET /api/v1/cluster/instances/{instance}` | All boots of one instance, newest first. |
 | `GET /api/v1/cluster/partitions` | Each partition with its lease holder (analyzer id and boot, epoch, expiry, `leased`) and the backlog of each ingestor stream (checkpoint, pending segments, events and bytes, oldest pending event). |
@@ -189,17 +191,32 @@ The precedence is: the cluster-wide defaults, then the overrides of the ingestor
 
 1. A change gives the version that it changes (`PUT /api/v1/cluster/settings` and `PUT /api/v1/cluster/settings/{instance}`, body `{"version": n, "settings": {...}}`). Main writes version n+1 only when the stored version is n (else 409: read again). Thus two users do not lose a change.
 2. Main checks the settings before it writes them: the fields of the scope, the OTTL of the processors, the sampling, the self-metric groups, the receivers and destinations of the ingestor and the tuning values.
-3. Each `status_interval`, each ingestor reads the cluster-wide settings and its overrides. When a version is newer, it makes the full config (deployment config plus settings), validates it, and applies it all or nothing. If a step fails, the ingestor applies the previous settings again. An ingestor never applies an older version than the one that it applied.
-4. The ingestor tells the applied versions, and a rejected version with the error, in its status. It does not try a rejected version again until a new version comes, or until a reload of its config file.
+3. Each `status_interval`, each ingestor reads the cluster-wide settings and its overrides. When their [revision](#revisions) is not the applied one, it makes the full config (deployment config plus settings), validates it, and applies it all or nothing. If a step fails, the ingestor applies the previous settings again. An ingestor never applies an older version than the one that it applied.
+4. The ingestor tells the applied revision and versions, and a rejected revision with the error, in its status. It does not try a rejected version again until a new version comes, or until a reload of its config file.
 5. A restarted ingestor starts with its config file and applies the newest settings in its first status step. After a reload (SIGHUP) of the config file, the ingestor applies the settings again on top of the new file.
 
-`GET /api/v1/cluster/settings` (Cluster page, **Settings**) shows the state of each ingestor: `applied`, `pending` (a newer version is not applied yet), `rejected` (the newest version failed; the previous settings stay active), `disabled` (it uses only its config file) or `offline`. A rejected ingestor never shows as applied.
+`GET /api/v1/cluster/settings` (Cluster page, **Settings**) shows the revision and the state of each ingestor: `applied`, `pending` (the published revision is not applied yet), `rejected` (the published revision failed; the previous settings stay active), `disabled` (it uses only its config file) or `offline`. A rejected ingestor never shows as applied.
 
 Only some users can change the settings. Set them on Main: `shared_storage.settings_editors` can change the settings; `shared_storage.traffic_editors` can also change receivers, switch destinations on or off, change their signals, topics, forwarded headers and primary, and inject faults, which can stop production traffic. The names are `basic:<name>`, `oidc:<email>` or `anonymous` (no UI auth). Empty lists (the default) make the settings read-only. A change with one of these fields needs a traffic editor.
 
-Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. It returns an error when Main cannot read a part of the audit. Set `shared_storage.disable_settings: true` on an ingestor or an analyzer that must use only its config file. It tells this in its status. Main shows it as `disabled`, does not wait for it in the preflight and does not list it in the audit as affected.
+Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the revision, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. It returns an error when Main cannot read a part of the audit. Set `shared_storage.disable_settings: true` on an ingestor or an analyzer that must use only its config file. It tells this in its status. Main shows it as `disabled`, does not wait for it in the preflight and does not list it in the audit as affected.
 
 An older ingestor can get settings with a field that it does not know. It rejects them, because to ignore the field would apply other settings than the published ones. An older Main does not show or replace such settings: update it.
+
+### Revisions
+
+The cluster-wide settings and the overrides of one ingestor are the settings bundle of that ingestor. The revision identifies the bundle. It is a digest (SHA-256, 32 hexadecimal digits) of the settings, thus the same settings always have the same revision.
+
+- The Cluster page shows the first 8 characters of the revision. Point to it to see all of them.
+- An ingestor that runs the published settings shows one revision, for example `8117cfab`. Else the page shows the revision that it runs and the wanted one: `8117cfab → 5d02e9a1`.
+- Ingestors without overrides have the same revision. An ingestor with overrides has a different one.
+- `none` (on the page: **config file only**) tells that the bundle has no settings: the ingestor uses only its config file. This is the state before the first publish.
+- When you publish the same settings again, the revision does not change, and the ingestors do not apply them again.
+- When you publish earlier settings again, the earlier revision comes back.
+
+`GET /api/v1/cluster/settings` gives `want_revision` and `applied.revision` for each ingestor. The metric `otel_swissknife_settings_revision_info{revision}` of each ingestor and analyzer gives the revision that it runs.
+
+The version is a counter of one settings document. It only controls the order: a publish must give the version that it changes, and an ingestor never applies an older version. An ingestor of release 0.2.0 tells no revision. Main then compares the versions, and the page shows `unknown` until the ingestor applies the last version. The analyzers have revisions in the same way.
 
 ### Publish and audit
 
@@ -241,7 +258,7 @@ The analyzers run the detectors. Main publishes their settings in the same way, 
 | Cluster-wide defaults | `desired/v1/<tenant>/analyzer-cluster.json` | `limits`, `duplicates`, `clock_skew`, `service_attributes`, `self_metrics`, `telemetry` |
 | Overrides of one analyzer | `desired/v1/<tenant>/analyzer/<analyzer_id>.json` | `limits`, `duplicates`, `clock_skew`, `self_metrics`, `telemetry` |
 
-The rules are the same as for the ingestors: versions with 409 on a stale version, the same editors and audit, all-or-nothing apply, the previous settings stay after a rejection, and the state of each analyzer (`GET /api/v1/cluster/analyzer-settings`: applied, pending, rejected, disabled or offline). The preflight candidates are in `desired/v1/<tenant>/preflight/analyzer/`, and each running analyzer checks them. Main cannot change the infrastructure settings of an analyzer: its leases, compaction, retention, storage, identity and topology come only from its config file. PII and cardinality have no runtime settings.
+The rules are the same as for the ingestors: versions with 409 on a stale version, revisions, the same editors and audit, all-or-nothing apply, the previous settings stay after a rejection, and the state of each analyzer (`GET /api/v1/cluster/analyzer-settings`: applied, pending, rejected, disabled or offline). The preflight candidates are in `desired/v1/<tenant>/preflight/analyzer/`, and each running analyzer checks them. Main cannot change the infrastructure settings of an analyzer: its leases, compaction, retention, storage, identity and topology come only from its config file. PII and cardinality have no runtime settings.
 
 On Main, the detector settings in their own pages publish to the analyzers: **Backend limits** (`PUT /api/v1/limits`), the duplicate window (`PUT /api/v1/duplicates/settings`) and the clock-skew thresholds (`PUT /api/v1/clockskew/settings`). Each page keeps the other fields and shows the state of each analyzer after the publish. `GET /api/v1/limits` on Main returns the limits of the analyzers, and the **Simulation** stage of Main uses these limits.
 
@@ -353,7 +370,15 @@ The **Simulation** stage works on Main: it runs the consolidated captures throug
 
 ## UI refresh
 
-The views of Main refresh at most each 5 seconds when they are live, and the Cluster page each 10 seconds (the default `status_interval`). The data of Main comes from the shared storage, which the other processes write each few seconds: a faster refresh shows nothing new. A standalone process refreshes each view at its own rate (1 to 5 seconds).
+The views of Main refresh at most each 5 seconds when they are live, and the **Cluster** page at its own interval (below). The data of Main comes from the shared storage, which the other processes write each few seconds: a faster refresh shows nothing new. A standalone process refreshes each view at its own rate (1 to 5 seconds).
+
+The **Cluster** page has these refresh controls at the top right:
+
+- **Refresh** reads the state now, also when the pages are paused. Main reads the shared storage at most each 10 seconds, so a second click in that time shows the same data.
+- **Auto-refresh** is `Off`, `10s`, `30s` (the default), `1m`, `5m` or `15m`. The browser keeps the choice. The page does not offer an interval that is shorter than the heartbeat of the processes (`status_interval_ns` in `GET /api/v1/cluster`): with a `status_interval` of 60s, the shortest choice is `1m`.
+- **As of** is the time when Main read the shared storage. When a refresh fails, the page keeps the data and shows the error.
+
+The **Live** switch of the top bar stops the refresh of all pages. While it shows **Paused**, the Auto-refresh list is disabled. `Off` stops the Cluster page only. The **Logs and metrics** tab, and the state of a change that you published, refresh faster than this interval, so that you can follow a change.
 
 ## Identities
 
