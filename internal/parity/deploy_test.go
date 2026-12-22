@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -69,14 +70,29 @@ type process struct {
 	url  string // answers when the process is up
 }
 
+// nextPort is the next port that freeAddr tries. The ports are below the ones
+// that the system gives to connections and to listeners on port 0: a port
+// stays free until the process that gets it starts.
+var nextPort atomic.Int32
+
+const firstPort, lastPort = 20000, 29999
+
+// freeAddr returns a local address, each one only once.
 func freeAddr(t *testing.T) string {
 	t.Helper()
-	l, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	for {
+		port := firstPort + nextPort.Add(1)
+		if port > lastPort {
+			t.Fatal("no free port")
+		}
+		addr := fmt.Sprintf("127.0.0.1:%d", port)
+		l, err := new(net.ListenConfig).Listen(t.Context(), "tcp", addr)
+		if err != nil {
+			continue
+		}
+		_ = l.Close()
+		return addr
 	}
-	defer l.Close()
-	return l.Addr().String()
 }
 
 // pipelineConfig is the part of the config that both deployments share.
