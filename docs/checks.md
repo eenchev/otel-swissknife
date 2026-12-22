@@ -15,6 +15,6 @@ Each different problem (check, location, attribute name, detail) is one row. The
 
 To check the rules of your own services, for example in CI, use [telemetry contracts](contracts.md).
 
-The **Checks** lens also shows data that is over the limits of your backend, with the level **limit**. See [Backend limits](limits.md).
+The **Checks** lens also shows data that is over the limits of your backend, with the level **limit**. See [Backend limits](limits.md). These limits include high cardinality: metrics with too many series, and attributes with too many values ([Cardinality limits](limits.md#cardinality-limits)).
 
 The type table and the rename table contain the most used stable attributes (resource, HTTP, URL, network, database, RPC, messaging, exceptions, code). They do not contain the full semantic-convention registry. The proxy examines only the name of an attribute that is not in the tables. The tables are in `internal/checks/rules.go`.

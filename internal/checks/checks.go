@@ -53,6 +53,9 @@ type Issue struct {
 	// Example is the name of the last item that had the problem.
 	Example  string   `json:"example"`
 	Services []string `json:"services"`
+	// Cause is the attribute that makes the most series, for a metric with
+	// too many series.
+	Cause string `json:"cause,omitempty"`
 	// Max is the largest size or count seen, for a limit issue.
 	Max       int       `json:"max,omitempty"`
 	Count     uint64    `json:"count"`
@@ -80,13 +83,14 @@ type Checker struct {
 	// hits counts the hits per signal and rule; Reset keeps it.
 	hits   map[model.Signal]map[string]uint64
 	limits atomic.Pointer[config.Limits]
+	window *window
 }
 
 // New returns an empty checker.
 func New() *Checker {
 	return &Checker{
 		issues: findings.New[string, Issue](maxIssues), checked: map[model.Signal]uint64{},
-		hits: map[model.Signal]map[string]uint64{},
+		hits: map[model.Signal]map[string]uint64{}, window: &window{rows: maxWindowMetrics},
 	}
 }
 
@@ -98,6 +102,8 @@ type Session struct {
 	items   uint64
 	size    int // request bytes, uncompressed
 	lim     config.Limits
+	// resHashes are of the attributes of lastRes; nil before the first use.
+	resHashes []attrHash
 }
 
 // Begin starts checking one request of size bytes (uncompressed).
@@ -118,7 +124,7 @@ func (s *Session) Item(v *model.View) {
 		s.limitRequest(v)
 	}
 	if v.Resource != s.lastRes || s.items == 1 {
-		s.lastRes = v.Resource
+		s.lastRes, s.resHashes = v.Resource, nil
 		s.resource(v)
 	}
 	s.attrs(v, itemWhere(v.Signal), v.Attrs)
@@ -234,31 +240,43 @@ func Level(rule string) string {
 }
 
 func (s *Session) add(v *model.View, rule, where, subject, detail string) {
-	s.addMax(v, rule, where, subject, detail, 0)
+	s.addIssue(v, hit{rule: rule, where: where, subject: subject, detail: detail})
 }
 
 // addMax adds one issue; size is the size or count seen, for limit rules.
 func (s *Session) addMax(v *model.View, rule, where, subject, detail string, size int) {
+	s.addIssue(v, hit{rule: rule, where: where, subject: subject, detail: detail, size: size})
+}
+
+// hit is one problem of one item. size and cause are not part of the key
+// of its issue.
+type hit struct {
+	rule, where, subject, detail, cause string
+	size                                int
+}
+
+func (s *Session) addIssue(v *model.View, h hit) {
 	c := s.c
-	key := string(v.Signal) + "\x00" + rule + "\x00" + where + "\x00" + subject + "\x00" + detail
+	key := string(v.Signal) + "\x00" + h.rule + "\x00" + h.where + "\x00" + h.subject + "\x00" + h.detail
 	now := time.Now()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.hits[v.Signal] == nil {
 		c.hits[v.Signal] = map[string]uint64{}
 	}
-	c.hits[v.Signal][rule]++
+	c.hits[v.Signal][h.rule]++
 	is := c.issues.Row(key, 1, func() *Issue {
 		return &Issue{
-			Signal: v.Signal, Rule: rule, Level: Level(rule), Where: where, Subject: subject, Detail: detail,
-			FirstSeen: now,
+			Signal: v.Signal, Rule: h.rule, Level: Level(h.rule), Where: h.where, Subject: h.subject,
+			Detail: h.detail, FirstSeen: now,
 		}
 	})
 	if is == nil {
 		return
 	}
 	is.Count++
-	is.Max = max(is.Max, size)
+	is.Max = max(is.Max, h.size)
+	is.Cause = h.cause
 	is.LastSeen = now
 	is.Example = v.Name
 	is.Services = findings.AddService(is.Services, v.Service())
@@ -289,8 +307,12 @@ func count(m map[model.Signal]uint64, sig model.Signal) uint64 {
 	return n
 }
 
-// Reset forgets the issues of sig, or all issues when sig is "".
+// Reset forgets the issues of sig, or all issues when sig is "". The
+// cardinality limits count from 0 again.
 func (c *Checker) Reset(sig model.Signal) {
+	if sig == "" || sig == model.Metrics {
+		c.window.reset()
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if sig == "" {

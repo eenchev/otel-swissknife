@@ -60,7 +60,8 @@ Each demo is a recording of the newest stable release. It has no backend.
    data comes in while the recorder clicks through the UI. Then it waits
    until 5 minutes of data are there, the time range of the live charts. The data has findings for each
    detector of **Insights**: an old semantic-convention name, an attribute
-   over the backend limit of `demo/config.yaml`, a made-up e-mail address
+   over the backend limit of `demo/config.yaml`, a metric with the id of each
+   order as an attribute (high cardinality), a made-up e-mail address
    and test card number (PII), a log record sent two times (Duplicates) and
    a log of a batch job more than 5 minutes late (Clock skew).
 4. The recorder opens the UI in a headless browser (in CI, the Chrome of

@@ -3552,6 +3552,9 @@
               "type": "string"
             }
           },
+          "cause": {
+            "type": "string"
+          },
           "max": {
             "type": "integer"
           },
@@ -5601,6 +5604,12 @@
           "max_log_body_size": {
             "type": "string",
             "description": "a size, for example 512KiB or 16MiB"
+          },
+          "max_metric_series": {
+            "type": "integer"
+          },
+          "max_attribute_values": {
+            "type": "integer"
           }
         },
         "additionalProperties": false

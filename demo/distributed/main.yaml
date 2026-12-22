@@ -50,6 +50,7 @@ self_metrics:
     control_plane: true
     api: true
     opamp_client: true
+    cardinality: true
 
 # Main exports the metrics of the pipeline of all processes; the first
 # ingestor receives them, so the Metrics page shows them.

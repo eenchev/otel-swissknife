@@ -53,7 +53,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 
 **Find problems**
 
-- [Checks](docs/checks.md) and [backend limits](docs/limits.md): missing `service.name`, wrong types, data over a limit
+- [Checks](docs/checks.md) and [backend limits](docs/limits.md): missing `service.name`, wrong types, data over a limit, high cardinality
 - [PII scanner](docs/pii.md), [duplicate detector](docs/duplicates.md), [clock-skew detector](docs/clock-skew.md), [cardinality explorer](docs/cardinality.md)
 - [Capture diff](docs/capture-diff.md): compare before and after a deploy
 - [Telemetry contracts](docs/contracts.md): rules for your telemetry, checked in CI with a non-zero exit code

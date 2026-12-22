@@ -25,6 +25,8 @@ const FIELDS: Field[] = [
   { key: "max_attributes", label: "Max attributes (resource, span, log)" },
   { key: "max_metric_labels", label: "Max data point attributes" },
   { key: "max_log_body_size", label: "Max log body size", bytes: true },
+  { key: "max_metric_series", label: "Max series of a metric (1 hour)" },
+  { key: "max_attribute_values", label: "Max values of a metric attribute (1 hour)" },
 ];
 
 type Draft = Record<keyof Limits, string>;

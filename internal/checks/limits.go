@@ -18,10 +18,14 @@ const (
 	TooManyAttrs    = "too_many_attributes"
 	TooManyLabels   = "too_many_labels"
 	BodyTooLarge    = "log_body_too_large"
+	TooManySeries   = "too_many_series"
+	TooManyValues   = "too_many_attribute_values"
 )
 
 // LimitRules lists the backend-limit rules in a fixed order.
-var LimitRules = []string{RequestTooLarge, NameTooLong, ValueTooLong, TooManyAttrs, TooManyLabels, BodyTooLarge}
+var LimitRules = []string{
+	RequestTooLarge, NameTooLong, ValueTooLong, TooManyAttrs, TooManyLabels, BodyTooLarge, TooManySeries, TooManyValues,
+}
 
 // SetLimits sets the backend limits for the next requests.
 func (c *Checker) SetLimits(l config.Limits) { c.limits.Store(&l) }
@@ -87,6 +91,7 @@ func (s *Session) limitItem(v *model.View, where string) {
 	switch v.Signal {
 	case model.Metrics:
 		s.limitAttrs(v, where, v.Attrs, TooManyLabels, s.lim.MaxMetricLabels)
+		s.limitCardinality(v)
 	case model.Logs:
 		s.limitAttrs(v, where, v.Attrs, TooManyAttrs, s.lim.MaxAttributes)
 		if m := int64(s.lim.MaxLogBodySize); m > 0 {

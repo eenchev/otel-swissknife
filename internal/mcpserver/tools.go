@@ -296,7 +296,8 @@ var readTools = []tool{
 	{
 		name: "get_checks", title: "Schema and limit checks", method: http.MethodGet, path: "/checks",
 		desc: "The problems that the checks found, in one signal or in all: schema problems (for example " +
-			"missing service.name) and data over a backend limit (level \"limit\", with the largest value seen in max).",
+			"missing service.name) and data over a backend limit (level \"limit\", with the largest value seen in max). " +
+			"The rule too_many_series has the attribute with the most values in cause.",
 		params: []param{signalQuery()},
 	},
 	{
@@ -735,7 +736,8 @@ var writeTools = []tool{
 		name: "set_limits", title: "Set backend limits", write: true, method: http.MethodPut, path: "/limits",
 		desc: "Replace the backend limits that the checks look for. Keys: max_request_size and max_log_body_size " +
 			"(sizes such as \"4MiB\"), max_attribute_name_length, max_attribute_value_length, max_attributes, " +
-			"max_metric_labels (numbers). A missing key or 0 is off.",
+			"max_metric_labels, max_metric_series and max_attribute_values (numbers; the last two count the series of " +
+			"a metric and the values of its attributes in 1 hour). A missing key or 0 is off.",
 		params: []param{bodyParam("The limits, for example {\"max_request_size\": \"4MiB\", \"max_metric_labels\": 27}.")},
 	},
 	{

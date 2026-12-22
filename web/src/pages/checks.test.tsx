@@ -20,6 +20,20 @@ const report: CheckReport = {
       first_seen: new Date().toISOString(),
       last_seen: new Date().toISOString(),
     },
+    {
+      rule: "too_many_series",
+      level: "limit",
+      where: "metric",
+      subject: "http.requests",
+      detail: "over the limit of 1000 series in 1 hour",
+      cause: "user_id",
+      max: 1001,
+      example: "http.requests",
+      services: ["checkout"],
+      count: 1,
+      first_seen: new Date().toISOString(),
+      last_seen: new Date().toISOString(),
+    },
   ],
 };
 
@@ -34,6 +48,8 @@ describe("Checks", () => {
       expect(screen.getByText("http.response.status_code")).toBeTruthy();
     });
     expect(screen.getByText("wrong type")).toBeTruthy();
+    expect(screen.getByText("too many series")).toBeTruthy();
+    expect(screen.getByText("user_id")).toBeTruthy();
     expect(screen.getByText(/12 items checked/)).toBeTruthy();
     expect(screen.getByText("Set the backend limits").closest("a")?.getAttribute("href")).toBe(
       LIMITS_HREF,
@@ -97,5 +113,7 @@ function toDraftEmpty(): Parameters<typeof toLimits>[0] {
     max_attributes: "",
     max_metric_labels: "",
     max_log_body_size: "",
+    max_metric_series: "",
+    max_attribute_values: "",
   };
 }

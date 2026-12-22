@@ -30,9 +30,40 @@ A limit of 0, or a limit that is not set, is off. All limits are off by default.
 | `max_metric_labels` | too many labels | The number of attributes on a metric data point. |
 | `max_log_body_size` | log body too large | The size of the body of a log record. Use a size such as `256KB`. |
 
+| `max_metric_series` | too many series | The number of different series of a metric in 1 hour. At most 10000. |
+| `max_attribute_values` | too many values | The number of different values of an attribute on one metric in 1 hour. At most 1000. |
+
 The name and value checks apply to the resource attributes and to the attributes of each span, data point and log record.
 
 Prometheus-type backends add labels to each series, for example `__name__`, `job` and `instance`. Thus, set `max_metric_labels` to the limit of the backend minus these added labels.
+
+## Cardinality limits
+
+`max_metric_series` and `max_attribute_values` find high cardinality without a look at the [cardinality explorer](cardinality.md). High cardinality is a frequent cause of high cost and of rejected data in a metrics backend.
+
+- **What counts as a series:** one set of resource attributes and data point attributes, as in the explorer.
+- **Too many series:** the finding has the name of the metric, and **most values** gives the attribute with the most different values. Usually this attribute causes the problem. The API field is `cause`.
+- **Too many values:** the finding has the name of the attribute, and tells if it is a data point attribute or a resource attribute. **e.g.** gives the last metric with the problem.
+- **Time:** the counts start again each hour. Thus the new pods of many days do not add up to a problem. The explorer counts from the start or the last **Reset**, thus its numbers can be higher.
+- **Count of a finding:** the number of data points that arrived while their metric was over the limit.
+- **Clear** in the Checks lens also starts the counts again. Use it after you correct the problem. On Main, **Clear** hides the findings, but the counts of the analyzers continue until the end of the hour.
+- **Maximum values:** the proxy refuses a limit above 10000 series or 1000 values, because it counts no more than this. A larger count shows as 10001 or 1001.
+- **Memory:** the proxy counts only when one of these limits is on. It counts at most 2,000 metrics in an hour, and 100 attributes of each metric.
+- **Distributed setup:** each analyzer counts the data of all its partitions together. The requests go to the partitions in turn, so data that repeats gives the full count in each analyzer. Values that never repeat, for example request IDs, are spread: with 3 analyzers, a finding can need up to 3 times the limit. A restart of an analyzer starts its counts again.
+
+When `max_attribute_values` is set, the explorer shows the tag **high** on the attributes over this limit.
+
+### Alert
+
+The self-metric `otel_swissknife_cardinality_over_limit{rule, metric, attribute}` names the metrics and the attributes over these limits. The value is the largest count of the finding. A series stays for 1 hour after the last data over the limit, or until you clear the finding. There are at most 100 series. It is in the [group](self-metrics.md#groups) `cardinality`, which is off by default:
+
+```yaml
+self_metrics:
+  groups:
+    cardinality: true
+```
+
+In a distributed setup, set the limits on the analyzers and turn the group on on Main. The alert rule is in [alerts.yaml](../examples/limits/alerts.yaml).
 
 ## Example values
 
@@ -44,7 +75,7 @@ These are the default limits of some backends. The defaults can change between v
 | Grafana Loki | Labels per stream: 15. Label name: 1024 bytes. Label value: 2048 bytes. Log line: 256 KB. |
 | gRPC servers | Received message: 4 MiB, unless the server sets a different value. |
 
-The [limits example](../examples/limits/config.yaml) uses these values.
+The [limits example](../examples/limits/config.yaml) uses these values. It also has the cardinality limits, which are not defaults of a backend.
 
 ## Configuration
 
@@ -56,6 +87,8 @@ limits:
   max_attributes: 128
   max_metric_labels: 27
   max_log_body_size: 256KB
+  max_metric_series: 5000
+  max_attribute_values: 500
 ```
 
 ## UI
@@ -65,8 +98,8 @@ The **Destinations** stage of the **Pipeline** page has a **Backend limits** for
 ## API
 
 - `GET /api/v1/limits` gives the current limits.
-- `PUT /api/v1/limits` sets the limits. The body has the keys of the table above. A key that is not in the body is off. A negative value gives the error 400.
-- `GET /api/v1/checks?signal=traces` gives the problems. A limit problem has `"level": "limit"` and the field `max`.
+- `PUT /api/v1/limits` sets the limits. The body has the keys of the table above. A key that is not in the body is off. A negative value, or a cardinality limit above its maximum, gives the error 400.
+- `GET /api/v1/checks?signal=traces` gives the problems. A limit problem has `"level": "limit"` and the field `max`. The rule `too_many_series` also has the field `cause`.
 
 ## MCP
 

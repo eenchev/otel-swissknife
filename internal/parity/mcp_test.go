@@ -270,6 +270,9 @@ func (a *aiAgent) run(get, stop string) {
 	id, _ := a.last["id"].(string)
 	one := m{"instance": "ing-1", "id": id}
 	a.use(stop, "", one)
+	// The stop does not wait: its answer has "finished" only when the run
+	// ended in time. The next answer always has it.
+	a.out[stop] = strings.Replace(a.out[stop].(string), "finished ", "", 1)
 	a.d.wait("the run", func() bool { a.use(get, "", one); return a.last["finished"] != nil })
 }
 
