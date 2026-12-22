@@ -11,7 +11,7 @@ The generator uses the settings as they are now, with the changes that you made 
 3. Read the lint findings. The generator checks the config with the [Collector config lint](collector-lint.md).
 4. Click **Copy** to get the YAML.
 
-You can change the YAML in the editor. To lint your own config, click **Paste my config**, then paste it. Click **Generate from this proxy** to go back. The editor checks the changed text while you type ([Collector config lint](collector-lint.md)). Click **Regenerate** to get the config again from the live settings.
+You can change the YAML in the editor. To lint your own config, click **Paste my config**, then paste it. Click **Generate from the live settings** to go back. The editor checks the changed text while you type ([Collector config lint](collector-lint.md)). Click **Regenerate** to get the config again from the live settings.
 
 ## Secrets
 
@@ -93,6 +93,8 @@ In the API and MCP answer, the notes are comments at the top of the YAML, and al
   "diagnostics": [{"severity": "warning", "message": "...", "line": 12, "col": 3, "end_line": 12, "end_col": 9}]
 }
 ```
+
+On Main, `?instance=<ingestor_id>` selects the ingestor (default: the first running ingestor).
 
 The MCP tool `get_collector_config` gives the same answer. See [MCP server](mcp.md).
 

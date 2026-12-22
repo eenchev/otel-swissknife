@@ -74,6 +74,10 @@ var moreReadTools = []tool{
 		name: "get_live_config", title: "Live config", method: http.MethodGet, path: "/config",
 		desc: "The config that runs now, with the UI changes, as YAML. Secret values are redacted. Compare " +
 			"with get_config_file_redacted to see what the file has.",
+		params: []param{{
+			name: paramInstance, typ: tString, in: inQuery,
+			desc: "Main only: the id of an ingestor or an analyzer, from list_instances. Default: Main itself.",
+		}},
 	},
 	{
 		name: "get_self_metric_groups", title: "Self-metric groups", method: http.MethodGet, path: "/self-metrics",

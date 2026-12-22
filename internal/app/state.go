@@ -126,6 +126,9 @@ func (c *Core) PipelineParts() map[string]json.RawMessage {
 	return out
 }
 
+// ConfigYAML is the live config as YAML, with the secrets redacted.
+func (c *Core) ConfigYAML() ([]byte, error) { return yaml.Marshal(c.LiveConfig().Redacted()) }
+
 // LivePipeline is the pipeline that runs now, for the simulator.
 func (c *Core) LivePipeline() pipesim.Pipeline {
 	p := pipesim.Pipeline{

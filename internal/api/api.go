@@ -15,8 +15,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
@@ -113,7 +111,7 @@ func (s *Server) Handler() http.Handler {
 	}, s.exportCapture)
 	raw(rawRoute{
 		"GET /api/v1/config", "Get the live config as YAML, with secrets redacted", "application/yaml",
-		[]string{"download"},
+		[]string{"download", "instance"},
 	}, s.exportConfig)
 	raw(rawRoute{"GET /api/v1/openapi.json", "Get this OpenAPI document", mimeJSON, nil}, s.openAPI)
 	s.bundleRaw(raw)
@@ -457,9 +455,10 @@ func (s *Server) updateSettings(r *http.Request) (settingsBody, error) {
 }
 
 // exportConfig returns the current runtime state as a config file, with
-// header values redacted.
+// header values redacted. On Main, ?instance= is the config of an ingestor
+// or an analyzer.
 func (s *Server) exportConfig(w http.ResponseWriter, r *http.Request) {
-	b, err := yaml.Marshal(s.LiveConfig().Redacted())
+	b, err := s.configYAML(r)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -468,5 +467,16 @@ func (s *Server) exportConfig(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("download") == "1" {
 		w.Header().Set("Content-Disposition", `attachment; filename="otel-swissknife.yaml"`)
 	}
-	_, _ = w.Write(b)
+	_, _ = w.Write(b) //nolint:gosec // G705: YAML with its content type
+}
+
+func (s *Server) configYAML(r *http.Request) ([]byte, error) {
+	if id := r.URL.Query().Get("instance"); s.isMain() && id != "" {
+		y, err := s.Live.Config(r.Context(), id)
+		if err != nil {
+			return nil, httpError{http.StatusNotFound, err.Error()}
+		}
+		return []byte(y), nil
+	}
+	return s.ConfigYAML()
 }

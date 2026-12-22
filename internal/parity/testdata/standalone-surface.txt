@@ -658,6 +658,7 @@ mcp preview_span_metrics
 mcp receiver_action
 mcp redact_pii
 mcp reload_config
+mcp reload_instance
 mcp reset_arrow_sizes
 mcp reset_cardinality
 mcp reset_checks
@@ -821,9 +822,11 @@ param GET /api/v1/captures/{id}/stream trace_id
 param GET /api/v1/cardinality/metric name
 param GET /api/v1/checks signal
 param GET /api/v1/clockskew signal
+param GET /api/v1/collector-config instance
 param GET /api/v1/compose/template kind
 param GET /api/v1/compose/template signal
 param GET /api/v1/config download
+param GET /api/v1/config instance
 param GET /api/v1/destinations instance
 param GET /api/v1/destinations/{name}/batches instance
 param GET /api/v1/destinations/{name}/batches name

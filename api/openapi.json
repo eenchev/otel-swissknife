@@ -3628,6 +3628,9 @@
           },
           "settings_disabled": {
             "type": "boolean"
+          },
+          "commands_disabled": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -4240,6 +4243,18 @@
           "instance_version",
           "error",
           "time"
+        ],
+        "additionalProperties": false
+      },
+      "cluster.ReloadReport": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fingerprint"
         ],
         "additionalProperties": false
       },
@@ -11223,6 +11238,54 @@
         "summary": "Get all boots of one instance, newest first, with their details (Main only)"
       }
     },
+    "/api/v1/cluster/instances/{instance}/reload": {
+      "post": {
+        "operationId": "postClusterInstancesInstanceReload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cluster.ReloadReport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Make an ingestor or an analyzer read its config file again, as SIGHUP does (Main only)"
+      }
+    },
     "/api/v1/cluster/partitions": {
       "get": {
         "operationId": "getClusterPartitions",
@@ -11505,6 +11568,15 @@
     "/api/v1/collector-config": {
       "get": {
         "operationId": "getCollectorConfig",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11537,7 +11609,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Make an OpenTelemetry Collector config from the live settings, with notes and lint findings"
+        "summary": "Make an OpenTelemetry Collector config from the live settings (Main: of an ingestor), with notes and lint findings"
       }
     },
     "/api/v1/compare": {
@@ -11923,6 +11995,13 @@
           {
             "in": "query",
             "name": "download",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
             "schema": {
               "type": "string"
             }

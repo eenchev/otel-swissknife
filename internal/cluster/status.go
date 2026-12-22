@@ -121,6 +121,8 @@ type AnalyzerDetails struct {
 	// SettingsDisabled is shared_storage.disable_settings: the process
 	// uses only its config file.
 	SettingsDisabled bool `json:"settings_disabled,omitempty"`
+	// CommandsDisabled is shared_storage.disable_commands.
+	CommandsDisabled bool `json:"commands_disabled,omitempty"`
 }
 
 // Lease is a partition lease that an analyzer holds.

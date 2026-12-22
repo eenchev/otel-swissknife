@@ -432,6 +432,7 @@ var readTools = []tool{
 			"OTTL transforms and filters, sampling, batching, exporters and one pipeline per signal. The answer " +
 			"has the YAML, notes on settings without a Collector equivalent, and the lint findings. Header values " +
 			"and passwords are ${env:NAME} placeholders.",
+		params: []param{instanceOfPipeline()},
 	},
 	{
 		name: "list_replays", title: "Replays", method: http.MethodGet, path: "/replays",

@@ -144,7 +144,7 @@ Main has no destinations and does not call the other processes. On Main, these a
 
 1. Main selects one ingestor: the `instance` query parameter (on the Pipeline page, the ingestor list), or a running ingestor that has the destination (any running ingestor for the proxy route). It prefers a boot that runs for at least `shared_storage.settle_time` (default 1m): a new boot, which can flap, gets the command only when no other ingestor has the destination. Main never sends one action to many ingestors.
 2. Main writes the command to `cmd/v1/<tenant>/<ingestor_id>/<id>.json`, with the kind, the actor (the signed-in user of Main, `basic:<name>` or `oidc:<name>`, else `anonymous`) and the expiry (1 minute). Only Main writes commands. The kinds are a closed list: an ingestor refuses other kinds. A command has no endpoint and no config: the ingestor uses only its own config destinations, as in the standalone role.
-3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s) and runs them one at a time. Before it runs a command, it writes the result `res/v1/<tenant>/<ingestor_id>/<id>.json` with the status `running`, only when no result exists. Thus a command runs at most one time, also when Main writes it again or the ingestor restarts. Each kind has a time limit to start (send 1 minute, test 30 seconds, batches 10 seconds, load and stop 10 seconds, replay 30 seconds, compare 1 minute).
+3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s) and runs them one at a time. Before it runs a command, it writes the result `res/v1/<tenant>/<ingestor_id>/<id>.json` with the status `running`, only when no result exists. Thus a command runs at most one time, also when Main writes it again or the ingestor restarts. Each kind has a time limit to start (send 1 minute, test 30 seconds, batches 10 seconds, load and stop 10 seconds, replay and reload 30 seconds, compare 1 minute).
 4. The ingestor writes the outcome (`ok`, `failed`, `refused` or `expired`) to the result, and an audit record to `audit/v1/<tenant>/<ingestor_id>/<id>.json`: id, kind, actor, target, status, times and the start of the error. The audit record has no payload and no credentials.
 5. Main reads the result, removes the command and shows the result, with the ingestor (`<destination> via ingestor <ingestor_id>`).
 
@@ -152,7 +152,20 @@ When the storage fails, nothing runs two times. Main writes a command again only
 
 An ingestor does not start a command after its expiry, and Main stops to wait after 1 minute. The ingestor removes the results and the commands that are older than 2 minutes, and the audit records that are older than 7 days. Set `shared_storage.disable_commands: true` on an ingestor that must not run commands for Main. Main then does not select this ingestor, and refuses a command that names it.
 
+An analyzer runs only one kind of command: `reload`. `shared_storage.disable_commands: true` turns it off.
+
 `GET /api/v1/cluster/commands` (MCP `list_command_audit`) lists the audit records of all ingestors, newest first (`?instance=` for one ingestor).
+
+### Config of an instance
+
+To see the config that an ingestor or an analyzer runs now, click the instance in **Cluster** and then **Show the live config**. It is the config file with the settings from Main on top. The secret values are redacted: each instance writes only the redacted text to its live record. `GET /api/v1/config?instance=<id>` gives the same text. The [Collector config](collector-config-generator.md) page makes a Collector config from the selected ingestor.
+
+To make an instance read its config file again, click **Reload the file** (`POST /api/v1/cluster/instances/<id>/reload`, MCP `reload_instance`). It is the same as `SIGHUP` on that instance (see [Config reload](config-reload.md)):
+
+- The user must be in `shared_storage.traffic_editors`.
+- The settings from Main stay on top of the new file.
+- A bad file changes nothing, and Main shows the error.
+- Main reloads one instance at a time. To reload Main itself, use `POST /api/v1/config/reload`.
 
 ### Runs on an ingestor
 
@@ -305,7 +318,6 @@ The **Simulation** stage works on Main: it runs the consolidated captures throug
 Main gives an error (400) that tells what to do, and not an empty answer, for:
 
 - **Live tails** (`tail-traces` and the others), also as the default of the processor preview, the simulations, the span metrics and the profiles. Give the id of a capture. The UI selects the newest capture.
-- **Collector config** from the live settings (`GET /api/v1/collector-config`): the receivers and destinations are in the config of each ingestor. The lint of a pasted config works.
 - **Service attributes** (`PUT /api/v1/settings` with `service_attributes`): set them in the config of each ingestor and analyzer.
 
 ## UI refresh

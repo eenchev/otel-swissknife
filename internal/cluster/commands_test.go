@@ -61,6 +61,34 @@ func (*fakeSender) Import(ItemSet) (string, error) { return "imp-1", nil }
 
 func (*fakeSender) Drop(string) {}
 
+func (f *fakeSender) Reload() (any, error) { return ReloadReport{Fingerprint: "f1"}, f.err }
+
+// An analyzer runs only the reload.
+func TestReloadCommand(t *testing.T) {
+	st := store(t)
+	ar, err := archive.Open(t.Context(), st, "default", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publishUp(t, st, "analyzer", "an-1", Details{Analyzer: &AnalyzerDetails{}})
+	publishUp(t, st, "analyzer", "an-2", Details{Analyzer: &AnalyzerDetails{CommandsDisabled: true}})
+	reg, _ := registry.NewRegistry(st, "default")
+	c, _ := NewCommands(st, "default")
+	r := &Runner{C: c, Ingestor: "an-1", Exec: &fakeSender{}, Only: []string{KindReload}, Poll: time.Millisecond}
+	go r.Run(t.Context())
+	m := &Remote{C: c, View: NewView(reg, ar, time.Millisecond), Poll: time.Millisecond}
+	rep, err := m.Reload(t.Context(), "an-1")
+	if err != nil || rep.Fingerprint != "f1" {
+		t.Fatalf("%+v %v", rep, err)
+	}
+	if _, err := m.Do(t.Context(), "an-1", sendCmd("backend")); err == nil || !strings.Contains(err.Error(), `does not run "send"`) {
+		t.Fatalf("a send in an analyzer: %v", err)
+	}
+	if _, err := m.Reload(t.Context(), "an-2"); err == nil || !strings.Contains(err.Error(), "disable_commands") {
+		t.Fatalf("an analyzer without commands: %v", err)
+	}
+}
+
 func sendCmd(dest string) Command {
 	return Command{Kind: KindSend, Send: &compose.SendRequest{Target: compose.Target{Destination: dest}}}
 }

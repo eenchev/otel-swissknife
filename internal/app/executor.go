@@ -35,20 +35,31 @@ func (c *Core) Compare(ctx context.Context, spec compare.Spec) (compare.Result, 
 }
 
 // NewExecutor returns the executor of the commands of Main in an
-// ingestor (cluster.Runner): it runs them with the config destinations of
+// ingestor or an analyzer (cluster.Runner): it runs them with the config destinations of
 // the ingestor. get returns the core of the ingestor; nil while it starts.
 func NewExecutor(get func() *Core) cluster.Executor { return executor{get} }
 
 type executor struct{ get func() *Core }
 
 // errStarting is the answer before the core is set.
-var errStarting = errors.New("the ingestor is starting")
+var errStarting = errors.New("the process is starting")
 
 func (e executor) core() (*Core, error) {
 	if c := e.get(); c != nil {
 		return c, nil
 	}
 	return nil, errStarting
+}
+
+func (e executor) Reload() (any, error) {
+	c, err := e.core()
+	if err != nil {
+		return nil, err
+	}
+	if err := c.Reload(); err != nil {
+		return nil, err
+	}
+	return cluster.ReloadReport{Fingerprint: fingerprint(c.deployment())}, nil
 }
 
 func (e executor) Send(ctx context.Context, req compose.SendRequest) (*compose.Result, error) {

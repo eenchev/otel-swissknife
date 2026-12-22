@@ -138,7 +138,7 @@ func (a *proc) snapshot(role string, s *status) registry.Status {
 			d.Ingestor.Desired = &st
 		}
 		d.Ingestor.SettingsDisabled = a.dist.applier == nil
-		d.Ingestor.CommandsDisabled = a.dist.done == nil // no command runner
+		d.Ingestor.CommandsDisabled = a.dist.cmdDone == nil // no command runner
 		errs = d.Ingestor.Writer.Failed
 	case config.RoleAnalyzer:
 		d.Analyzer = cluster.AnalyzerOf(a.dist.analyzer)
@@ -149,6 +149,7 @@ func (a *proc) snapshot(role string, s *status) registry.Status {
 			d.Analyzer.Desired = &st
 		}
 		d.Analyzer.SettingsDisabled = a.dist.applier == nil
+		d.Analyzer.CommandsDisabled = a.dist.cmdDone == nil
 		errs = d.Analyzer.Errors
 	}
 	if errs > s.errs {
@@ -229,6 +230,11 @@ func (a *proc) publishLive(role string, id storage.Identity, every time.Duration
 		l = cluster.AnalyzerLive(a.pipe, time.Now())
 	default:
 		return
+	}
+	if b, err := a.core.ConfigYAML(); err != nil {
+		slog.Warn("live: config", "err", err)
+	} else {
+		l.Config = string(b)
 	}
 	l.Instance, l.Boot, l.Started = id.Ingestor, id.Boot, processStart
 	ctx, cancel := context.WithTimeout(context.Background(), every)

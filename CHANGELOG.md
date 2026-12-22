@@ -30,6 +30,10 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   and the leases stay valid. Main reads each capture segment one time,
   not at each refresh. The default of `analyzer.read_parallelism` is now
   8 ([docs/analyzer.md](docs/analyzer.md#steps)).
+- **Config of each instance on Main**: the detail of an ingestor or an
+  analyzer shows its live config (redacted) and can reload its config
+  file. The Collector config page makes a config from the selected
+  ingestor ([docs/cluster.md](docs/cluster.md#config-of-an-instance)).
 - **Safer config changes**: edits, a reload and the settings of Main now
   apply one at a time. A reload that fails part-way puts the previous
   settings back, and a later save does not write over your edited file.

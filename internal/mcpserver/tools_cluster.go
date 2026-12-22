@@ -94,6 +94,17 @@ var clusterTools = []tool{
 // (docs/cluster.md#settings-from-main).
 var clusterWriteTools = []tool{
 	{
+		name: "reload_instance", title: "Reload an instance", write: true, destructive: true, method: http.MethodPost,
+		path: "/cluster/instances/{instance}/reload",
+		desc: "Main only: make one ingestor or analyzer read its config file again, as SIGHUP does. The settings " +
+			"from Main stay on top of the file. A bad file changes nothing. The answer has the fingerprint of the " +
+			"file; get_live_config shows the result.",
+		params: []param{{
+			name: paramInstance, typ: tString, in: inPath, required: true,
+			desc: "The instance id, from list_instances.",
+		}},
+	},
+	{
 		name: "set_cluster_settings", title: "Publish cluster settings", write: true, method: http.MethodPut,
 		path: "/cluster/settings",
 		desc: "Main only: publish the next cluster-wide settings version (give the version you read; 409: read " +

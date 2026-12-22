@@ -455,6 +455,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cluster/instances/{instance}/reload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make an ingestor or an analyzer read its config file again, as SIGHUP does (Main only) */
+        post: operations["postClusterInstancesInstanceReload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cluster/partitions": {
         parameters: {
             query?: never;
@@ -532,7 +549,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Make an OpenTelemetry Collector config from the live settings, with notes and lint findings */
+        /** Make an OpenTelemetry Collector config from the live settings (Main: of an ingestor), with notes and lint findings */
         get: operations["getCollectorConfig"];
         put?: never;
         post?: never;
@@ -2491,6 +2508,7 @@ export interface components {
             definitions_error?: string;
             desired?: components["schemas"]["cluster.DesiredState"] | null;
             settings_disabled?: boolean;
+            commands_disabled?: boolean;
         };
         "cluster.AuditRecord": {
             id: string;
@@ -2631,6 +2649,9 @@ export interface components {
             error: string;
             /** Format: date-time */
             time: string;
+        };
+        "cluster.ReloadReport": {
+            fingerprint: string;
         };
         "cluster.Writer": {
             events: number;
@@ -5200,6 +5221,46 @@ export interface operations {
             };
         };
     };
+    postClusterInstancesInstanceReload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["cluster.ReloadReport"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getClusterPartitions: {
         parameters: {
             query?: never;
@@ -5444,7 +5505,9 @@ export interface operations {
     };
     getCollectorConfig: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5746,6 +5809,7 @@ export interface operations {
         parameters: {
             query?: {
                 download?: string;
+                instance?: string;
             };
             header?: never;
             path?: never;

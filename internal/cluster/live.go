@@ -53,6 +53,9 @@ type Live struct {
 	Map      *LiveMap                   `json:"map,omitempty"`
 	Pipeline map[string]json.RawMessage `json:"pipeline,omitempty"`
 	Findings *Findings                  `json:"findings,omitempty"`
+	// Config is the config that the process runs now, as YAML with the
+	// secrets redacted.
+	Config string `json:"config,omitempty"`
 	// Arrow is the OTel Arrow sizes of an ingestor that uses Arrow.
 	Arrow *arrow.Report `json:"arrow,omitempty"`
 }
@@ -331,6 +334,30 @@ func (v *LiveView) Pipelines(ctx context.Context, part string) ([]json.RawMessag
 	return out, nil
 }
 
+// Config is the redacted config that an ingestor or an analyzer runs now
+// ("" is the first ingestor).
+func (v *LiveView) Config(ctx context.Context, instance string) (string, error) {
+	lives, err := v.Get(ctx, time.Now())
+	if err != nil {
+		return "", err
+	}
+	for i := range lives {
+		l := &lives[i]
+		if l.Config != "" && (l.Instance == instance || (instance == "" && l.Pipeline != nil)) {
+			return l.Config, nil
+		}
+	}
+	return "", noInstance(instance)
+}
+
+// noInstance is the error for an instance without a live record.
+func noInstance(instance string) error {
+	if instance == "" {
+		return errors.New("no running ingestor shows its pipeline")
+	}
+	return fmt.Errorf("%q is not running", instance)
+}
+
 // Pipeline is part of the pipeline of the ingestor instance ("" is the
 // first ingestor).
 func (v *LiveView) Pipeline(ctx context.Context, instance, part string) (json.RawMessage, error) {
@@ -347,8 +374,5 @@ func (v *LiveView) Pipeline(ctx context.Context, instance, part string) (json.Ra
 			return raw, nil
 		}
 	}
-	if instance == "" {
-		return nil, errors.New("no running ingestor shows its pipeline")
-	}
-	return nil, fmt.Errorf("ingestor %q is not running", instance)
+	return nil, noInstance(instance)
 }

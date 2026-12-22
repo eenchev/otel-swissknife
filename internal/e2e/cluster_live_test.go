@@ -398,6 +398,9 @@ func TestMainRunsOnIngestor(t *testing.T) {
 	if code != http.StatusOK || json.Unmarshal(out, &cmp) != nil || cmp.Ingestor != "ing-a" || cmp.Items != len(recs) {
 		t.Fatalf("compare %d %s", code, out)
 	}
+	if code, out := postJSON(t, base+"/cluster/instances/ing-a/reload", nil); code != http.StatusForbidden {
+		t.Errorf("a reload by a user who is no traffic editor: %d %s", code, out)
+	}
 	// The runs show from the live record; Main stops the load.
 	publish()
 	var loads struct {

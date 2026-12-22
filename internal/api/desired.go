@@ -154,16 +154,21 @@ func (s *Server) settingsChanges(r *http.Request) ([]cluster.Change, error) {
 // mayChange refuses a user that is not a settings editor, and a change
 // that can stop traffic from a user that is not a traffic editor.
 func (s *Server) mayChange(r *http.Request, set config.DesiredSettings) error {
-	a, ss := cluster.Actor(r.Context()), s.sharedStorage()
 	if set.Disruptive() {
-		if !slices.Contains(ss.TrafficEditors, a) {
-			return httpError{http.StatusForbidden, a + " is not in shared_storage.traffic_editors: only they can " +
-				"change receivers, switch destinations, change what they get and inject faults"}
-		}
-		return nil
+		return s.trafficEditor(r)
 	}
+	a, ss := cluster.Actor(r.Context()), s.sharedStorage()
 	if !slices.Contains(ss.SettingsEditors, a) && !slices.Contains(ss.TrafficEditors, a) {
 		return httpError{http.StatusForbidden, a + " is not in shared_storage.settings_editors"}
+	}
+	return nil
+}
+
+// trafficEditor refuses a user that is not a traffic editor.
+func (s *Server) trafficEditor(r *http.Request) error {
+	if a := cluster.Actor(r.Context()); !slices.Contains(s.sharedStorage().TrafficEditors, a) {
+		return httpError{http.StatusForbidden, a + " is not in shared_storage.traffic_editors: only they can " +
+			"change receivers, switch destinations, change what they get, inject faults and reload a process"}
 	}
 	return nil
 }

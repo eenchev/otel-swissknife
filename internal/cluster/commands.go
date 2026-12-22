@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -51,6 +52,9 @@ const (
 	KindCompare = "compare"
 	// KindRunStop stops a run (Run, RunID).
 	KindRunStop = "run_stop"
+	// KindReload reads the config file of the process again, as SIGHUP
+	// does. An analyzer runs only this kind.
+	KindReload = "reload"
 )
 
 // The runs of KindRunStop.
@@ -68,6 +72,7 @@ var kindDeadline = map[string]time.Duration{
 	KindReplayStart:        30 * time.Second,
 	KindCompare:            CommandTTL,
 	KindRunStop:            10 * time.Second,
+	KindReload:             30 * time.Second,
 }
 
 // The states of a result.
@@ -334,7 +339,7 @@ func (c *Commands) Wait(ctx context.Context, ingestor, id string, poll time.Dura
 		}
 		select {
 		case <-ctx.Done():
-			return CommandResult{}, fmt.Errorf("ingestor %s did not answer: %w", ingestor, errors.Join(ctx.Err(), readErr))
+			return CommandResult{}, fmt.Errorf("instance %s did not answer: %w", ingestor, errors.Join(ctx.Err(), readErr))
 		case <-t.C:
 		}
 	}
@@ -433,6 +438,14 @@ type Executor interface {
 	// removes it.
 	Import(items ItemSet) (string, error)
 	Drop(id string)
+	// Reload reads the config file again and returns a ReloadReport.
+	Reload() (any, error)
+}
+
+// ReloadReport is the answer of KindReload: the fingerprint of the config
+// file without its secrets.
+type ReloadReport struct {
+	Fingerprint string `json:"fingerprint"`
 }
 
 // Runner runs the commands of one ingestor: it reads them each Poll and
@@ -444,6 +457,8 @@ type Runner struct {
 	Boot string
 	Exec Executor
 	Poll time.Duration
+	// Only are the kinds that the process runs; empty is all.
+	Only []string
 	// done are the commands that this process ran or skipped, with the
 	// time, to read each one once.
 	done map[string]time.Time
@@ -554,7 +569,11 @@ func (r *Runner) run(ctx context.Context, id string, now time.Time) bool {
 		r.finish(ctx, cmd, out, StatusExpired, errors.New("the command expired before it started"))
 		return true
 	}
-	if err := cmd.check(); err != nil {
+	err = cmd.check()
+	if err == nil && len(r.Only) > 0 && !slices.Contains(r.Only, cmd.Kind) {
+		err = fmt.Errorf("this process does not run %q", cmd.Kind)
+	}
+	if err != nil {
 		r.finish(ctx, cmd, out, StatusRefused, err)
 		return true
 	}
@@ -615,6 +634,8 @@ func (r *Runner) exec(ctx context.Context, cmd Command, out *CommandResult) erro
 		rep, err = r.Exec.StartLoad(cmd.Spec)
 	case KindRunStop:
 		rep, err = r.Exec.StopRun(cmd.Run, cmd.RunID)
+	case KindReload:
+		rep, err = r.Exec.Reload()
 	case KindReplayStart, KindCompare:
 		rep, err = r.onItems(ctx, cmd)
 	}
@@ -725,7 +746,7 @@ func (m *Remote) Do(ctx context.Context, ing string, cmd Command) (CommandResult
 		return out, err
 	}
 	if out.Status != StatusOK {
-		return out, fmt.Errorf("ingestor %s: %s: %s", ing, out.Status, out.Error)
+		return out, fmt.Errorf("instance %s: %s: %s", ing, out.Status, out.Error)
 	}
 	return out, nil
 }
@@ -770,6 +791,21 @@ func (m *Remote) Destination(ctx context.Context, kind, ing, name string) (id st
 	}
 	out, err := m.Do(ctx, ing, Command{Kind: kind, Destination: name})
 	return ing, out.Report, err
+}
+
+// Reload makes the ingestor or analyzer id read its config file again.
+func (m *Remote) Reload(ctx context.Context, id string) (ReloadReport, error) {
+	var rep ReloadReport
+	id, err := m.Target(ctx, id, "")
+	if err != nil {
+		return rep, err
+	}
+	out, err := m.Do(ctx, id, Command{Kind: KindReload})
+	if err != nil {
+		return rep, err
+	}
+	err = json.Unmarshal(out.Report, &rep)
+	return rep, err
 }
 
 // Target is the ingestor of a command: ing when it is set, else a running
@@ -856,9 +892,13 @@ func errCommandsOff(ingestor string) error {
 // shared_storage.disable_commands.
 func (s *Snapshot) commandsOff(ingestor string) bool {
 	for _, in := range s.Instances {
-		if in.Instance == ingestor && !in.Older && in.Details != nil && in.Details.Ingestor != nil {
-			return in.Details.Ingestor.CommandsDisabled
+		if in.Instance != ingestor || in.Older || in.Details == nil {
+			continue
 		}
+		if d := in.Details.Analyzer; d != nil {
+			return d.CommandsDisabled
+		}
+		return in.Details.Ingestor != nil && in.Details.Ingestor.CommandsDisabled
 	}
 	return false
 }
