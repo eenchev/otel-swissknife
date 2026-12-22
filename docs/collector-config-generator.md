@@ -23,6 +23,8 @@ The config does not contain secret values. The generator writes an environment v
 
 Set these variables before you start the Collector. A note lists the variables of the headers.
 
+The Collector expands `${...}` and reads `$$` as `$`. Thus the generator writes each `$` that is not part of these references as `$$`. For example, the group `$1` of an OTTL statement becomes `$$1`.
+
 ## How the settings map
 
 | Proxy setting | Collector config |
@@ -71,6 +73,7 @@ The configs of all examples in `examples/` pass `otelcol-contrib validate` of Co
 Some settings have no Collector equivalent. The generator does not put them in the config. It gives a note for each:
 
 - Disabled destinations and disabled processor steps.
+- The TLS, bearer token and CORS settings of the receivers. Without them, each client can send to the Collector. Add `tls` and `cors` to the receiver, and `auth` with the `bearertokenauth` extension.
 - Fault injection.
 - Captures, stats, checks and the detectors.
 - `forward_headers`. Use the `headers_setter` extension, and set `include_metadata: true` on the receiver.

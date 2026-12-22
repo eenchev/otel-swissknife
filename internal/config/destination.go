@@ -83,7 +83,7 @@ func (f *Faults) validate(dest string) error {
 		return nil
 	}
 	for _, p := range []float64{f.ErrorPercent, f.TimeoutPercent, f.PartialPercent} {
-		if p < 0 || p > 100 {
+		if !percentage(p) {
 			return fmt.Errorf("destination %q: fault percentages must be between 0 and 100", dest)
 		}
 	}

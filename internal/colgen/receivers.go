@@ -11,6 +11,7 @@ func on(l config.Listener) bool { return !l.Disabled && l.Listen != "" }
 
 // receivers maps the proxy's listeners to Collector receivers.
 func (g *gen) receivers(r *config.Receivers) {
+	g.securityNote(r)
 	protocols := map[string]any{}
 	if on(r.GRPC) {
 		protocols["grpc"] = grpcServer(r.GRPC)
@@ -45,6 +46,24 @@ func (g *gen) receivers(r *config.Receivers) {
 	}
 	if k := r.Kafka; k != nil && !k.Disabled {
 		g.kafkaReceiver(k)
+	}
+}
+
+// securityNote tells which receivers lose their TLS, tokens or CORS: the
+// Collector config must not look as safe as the proxy when it is not.
+func (g *gen) securityNote(r *config.Receivers) {
+	var names []string
+	for _, x := range []struct {
+		name string
+		l    config.Listener
+	}{{"grpc", r.GRPC}, {"http", r.HTTP}, {"arrow", r.Arrow}} {
+		if on(x.l) && (x.l.TLS != nil || len(x.l.Tokens) > 0 || x.l.CORS != nil) {
+			names = append(names, x.name)
+		}
+	}
+	if len(names) > 0 {
+		g.note("The TLS, bearer token and CORS settings of these receivers are not in the config: %s. Without them, "+
+			"each client can send. Add tls, cors, and auth with the bearertokenauth extension.", strings.Join(names, ", "))
 	}
 }
 

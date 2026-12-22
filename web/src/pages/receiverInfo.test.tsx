@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/preact";
+import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { ReceiverStatus } from "../lib/types";
-import { OffReceivers, configured, offItem } from "./receiverInfo";
+import { OffReceivers, ReceiverCard, configured, offItem } from "./receiverInfo";
 
 function rec(kind: string, listen: string, kafka?: unknown): ReceiverStatus {
   return {
@@ -46,5 +46,18 @@ describe("OffReceivers", () => {
   it("shows nothing when all are on", () => {
     const { container } = render(<OffReceivers kinds={[]} />);
     expect(container.textContent).toBe("");
+  });
+});
+
+describe("ReceiverCard", () => {
+  it("stays open with the error when Apply fails", async () => {
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response(JSON.stringify({ error: "port in use" }), { status: 400 })),
+    );
+    const done = vi.fn();
+    render(<ReceiverCard r={rec("grpc", "127.0.0.1:4317")} onDone={done} />);
+    fireEvent.click(screen.getByRole("button", { name: /Apply|Start|Restart/ }));
+    expect(await screen.findByText("port in use")).toBeTruthy();
+    expect(done).not.toHaveBeenCalled();
   });
 });

@@ -7,11 +7,11 @@
 import type { JSX } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
 
-import { api, APIError } from "../lib/api";
+import { api, APIError, message } from "../lib/api";
 import type { Convergence, Desired, DesiredView, Preflight } from "../lib/clusterTypes";
 import { onMain, pipelineIngestor } from "../lib/features";
 import { usePoll } from "../lib/hooks";
-import { Pill } from "../components/ui";
+import { ErrorBanner, Pill } from "../components/ui";
 import { STATUS_POLL } from "./clusterShared";
 
 /** The role whose settings Main publishes. */
@@ -302,12 +302,14 @@ export function useMainPublish(field: MainField): MainPublish {
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<Published | null>(null);
   const [value, setValue] = useState<unknown>(null);
+  const [err, setErr] = useState("");
   const run = async (v: unknown, force?: Preflight): Promise<string | null> => {
     if (!base) {
       return "The cluster settings are not loaded yet.";
     }
     setBusy(true);
     setValue(v);
+    setErr("");
     try {
       const res = await publishSettings(base, { ...base.settings, [field]: v }, force, role);
       await load();
@@ -330,9 +332,24 @@ export function useMainPublish(field: MainField): MainPublish {
         preflight={pf}
         role={role}
         force={() => {
-          void run(value, pf);
+          run(value, pf).then(
+            (e) => {
+              setErr(e ?? "");
+            },
+            (e: unknown) => {
+              setErr(message(e));
+            },
+          );
         }}
       />
+    );
+  }
+  if (err) {
+    view = (
+      <>
+        <ErrorBanner text={err} />
+        {view}
+      </>
     );
   }
   return { main, busy, view, publish: (v) => run(v) };

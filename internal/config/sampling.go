@@ -31,10 +31,13 @@ type TailSampling struct {
 	Policies []map[string]any `yaml:"policies" json:"policies"`
 }
 
+// percentage tells if p is 0 to 100; NaN (.nan in YAML) is not.
+func percentage(p float64) bool { return p >= 0 && p <= 100 }
+
 // Validate applies defaults and checks the ranges. The sampling package
 // checks the policies.
 func (s *Sampling) Validate() error {
-	if h := s.Head; h != nil && (h.SamplingPercentage < 0 || h.SamplingPercentage > 100) {
+	if h := s.Head; h != nil && !percentage(h.SamplingPercentage) {
 		return fmt.Errorf("sampling.head.sampling_percentage must be 0 to 100, got %v", h.SamplingPercentage)
 	}
 	t := s.Tail
