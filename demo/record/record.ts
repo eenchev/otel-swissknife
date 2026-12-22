@@ -12,6 +12,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { chromium, type Page } from "playwright";
+import { EXAMPLES } from "../../web/src/lib/processors";
 import { MANIFEST_PATH, assetHeaders } from "../src/handler";
 import { LINKED_AT_S, type LoadSpec, WAVE_STEP_S, linked, otlpRequests, waveLoads } from "../src/seed";
 import {
@@ -24,6 +25,7 @@ import {
   flamePath,
   itemPath,
   itemSeqs,
+  lastPage,
   listCapture,
   PACK,
   packEntry,
@@ -210,8 +212,15 @@ async function pickStartCapture(page: Page, done: Set<string>): Promise<void> {
 }
 
 async function clickActions(page: Page, done: Set<string>, route: string): Promise<void> {
+  // First with the choices of a fresh page, as a visitor clicks them, then
+  // with a choice in each list.
+  await clickEach(page, done, `fresh ${route}`);
   await fillSelects(page);
   await pickStartCapture(page, done);
+  await clickEach(page, done, route);
+}
+
+async function clickEach(page: Page, done: Set<string>, route: string): Promise<void> {
   for (const action of ACTIONS) {
     const b = page.locator(`.card button:text-is("${action}")`).first();
     const label = `action ${action} ${route} ${page.url()}`;
@@ -221,6 +230,15 @@ async function clickActions(page: Page, done: Set<string>, route: string): Promi
     done.add(label);
     await b.click();
     await sleep(1500);
+  }
+}
+
+/** Opens each agent of the Agents page: its config gets a lint. */
+async function clickAgents(page: Page): Promise<void> {
+  const rows = page.locator("tr.clickable");
+  for (let i = 0; i < (await rows.count()); i++) {
+    await rows.nth(i).click();
+    await sleep(1000);
   }
 }
 
@@ -329,6 +347,9 @@ async function crawl(): Promise<{ reqs: Map<string, Req>; files: Set<string>; cs
         seen.add(l);
         todo.push(l);
       }
+    }
+    if (route === "#/agents") {
+      await clickAgents(tab);
     }
     await clickTabs(tab, route);
     await tab.close();
@@ -476,6 +497,48 @@ async function addCardinality(reqs: Map<string, Req>): Promise<void> {
   }
 }
 
+/** Adds a POST that only calculates an answer. */
+function addPost(reqs: Map<string, Req>, path: string, body: unknown): void {
+  const req = { method: "POST", path, body: JSON.stringify(body) };
+  reqs.set(`${req.method} ${req.path} ${req.body}`, req);
+}
+
+/**
+ * Adds the checks that the crawler does not pick: the Collector configs that
+ * it saw, for each Collector release, and each example line of a new filter
+ * or transform step, for each signal and context.
+ */
+async function addLints(reqs: Map<string, Req>): Promise<void> {
+  const get = async <T>(path: string): Promise<T> => (await (await fetch(BASE + "/api/v1" + path)).json()) as T;
+  const { distributions } = await get<{ distributions: { name: string; versions: string[] }[] }>(
+    "/lint/collector/targets",
+  );
+  const lint = "/api/v1/lint/collector";
+  const generated = await Promise.all(
+    [...reqs.values()]
+      .filter((r) => r.path.startsWith("/api/v1/collector-config"))
+      .map(async (r) => (await get<{ yaml: string }>(r.path.slice("/api/v1".length))).yaml),
+  );
+  const seen = [...reqs.values()].filter((r) => r.path === lint).map((r) => (JSON.parse(r.body) as { config: string }).config);
+  for (const config of new Set([...generated, ...seen])) {
+    for (const { name: distribution, versions } of distributions) {
+      for (const version of versions) {
+        addPost(reqs, lint, { config, target: { distribution, version } });
+      }
+    }
+  }
+  const { contexts } = await get<{ contexts: Record<string, string[]> }>("/processors");
+  for (const [type, examples] of Object.entries(EXAMPLES)) {
+    for (const [signal, list] of Object.entries(contexts)) {
+      for (const context of list) {
+        for (const exprs of [[], ...examples.map((e) => [e.line])]) {
+          addPost(reqs, "/api/v1/lint/ottl", { type, signal, context, exprs });
+        }
+      }
+    }
+  }
+}
+
 /** The paths of one ingestor on Main (web/src/lib/features.ts, ofIngestor). */
 const OF_INGESTOR = [
   "/receivers",
@@ -584,11 +647,18 @@ class Recorder {
 
   /** The answer of a request, or undefined when the app refuses it. */
   private async answer(req: Req): Promise<{ value: unknown } | undefined> {
-    const res = await fetch(BASE + req.path, {
-      method: req.method,
-      body: req.body === "" ? undefined : req.body,
-      headers: req.body === "" ? {} : { "Content-Type": "application/json" },
-    });
+    const send = () =>
+      fetch(BASE + req.path, {
+        method: req.method,
+        body: req.body === "" ? undefined : req.body,
+        headers: req.body === "" ? {} : { "Content-Type": "application/json" },
+      });
+    let res = await send();
+    // 409: the app does one compare of backends at a time.
+    for (let i = 0; i < 20 && res.status === 409; i++) {
+      await sleep(500);
+      res = await send();
+    }
     if (!res.ok) {
       return undefined;
     }
@@ -609,7 +679,8 @@ class Recorder {
     if (!got) {
       return undefined;
     }
-    const text = encode(tokenize(got.value, this.starts[frame] ?? 0));
+    const value = listCapture(req.path) === undefined ? got.value : lastPage(got.value);
+    const text = encode(tokenize(value, this.starts[frame] ?? 0));
     const file = (await sha256(text)).slice(0, 20) + ".json";
     if (!this.written.has(file)) {
       this.written.add(file);
@@ -715,6 +786,7 @@ async function main(): Promise<void> {
   addMapSignals(reqs);
   addHistory(reqs);
   await addPicks(reqs);
+  await addLints(reqs);
   const signals = await addCaptures(reqs);
   await addGroups(reqs);
   console.log(`crawled: ${reqs.size} API requests, ${files.size} files`);

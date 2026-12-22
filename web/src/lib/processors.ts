@@ -22,7 +22,8 @@ export interface StepStatus extends Processor {
 
 export interface ProcessorList {
   processors: StepStatus[];
-  contexts: Record<Signal, string[]>;
+  // The OTTL contexts of each signal; profiles have none.
+  contexts: Partial<Record<Signal, string[]>>;
 }
 
 export interface PreviewItem {

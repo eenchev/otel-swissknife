@@ -143,6 +143,15 @@ export function listCapture(path: string): string | undefined {
   return /^\/api\/v1\/captures\/([^/?]+)\/(rows|items)(\?|$)/.exec(path)?.[1];
 }
 
+/**
+ * lastPage is a page of an item list without the mark of the next one: the
+ * recording has only the first page, so the UI shows no button for more.
+ */
+export function lastPage(value: unknown): unknown {
+  const { next_before: _, ...page } = value as { next_before?: unknown };
+  return page;
+}
+
 /** The request of one full item, as the item detail makes it (web/src/pages/items.tsx). */
 export function itemPath(capture: string, seq: number): string {
   return `/api/v1/captures/${encodeURIComponent(capture)}/items/${String(seq)}`;

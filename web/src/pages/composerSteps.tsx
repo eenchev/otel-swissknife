@@ -111,7 +111,7 @@ export function ComposerSteps(props: {
           <StepCard
             key={i}
             p={p}
-            contexts={live.contexts[p.signal]}
+            contexts={live.contexts}
             lockSignal
             onChange={(np) => {
               set(i, np);

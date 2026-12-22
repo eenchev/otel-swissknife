@@ -9,6 +9,7 @@ import {
   frameAt,
   itemPath,
   itemSeqs,
+  lastPage,
   listCapture,
   packEntry,
   packed,
@@ -90,6 +91,10 @@ describe("tokens", () => {
 });
 
 describe("profile flame graphs", () => {
+  it("drops the mark of the next page of a list", () => {
+    expect(lastPage({ items: [1], next_before: 5 })).toEqual({ items: [1] });
+  });
+
   it("finds the item seqs of a list", () => {
     expect(itemSeqs({ items: [{ seq: 3 }, { seq: 0 }, { seq: "x" }, {}, { seq: 9 }] })).toEqual([3, 9]);
     expect(itemSeqs(undefined)).toEqual([]);

@@ -99,6 +99,10 @@ export function routes(cluster: boolean): string[] {
 const WRITE =
   /^\+?\s*(Apply|Save|Set|Add|Edit|Delete|Remove|Start|Send|Reset|Clear|Test|Simulate|Stop|Enable|Disable|Replace|Import|Discard|Overwrite)\b/i;
 
+// COMPUTE are the buttons that only calculate a result: the recording has
+// their answers for a fresh page, so a click on one must not show the notice.
+const COMPUTE = /^(Run simulation|Preview|Compare|Compare backends|Check contract)$/;
+
 // SAME are the buttons that change nothing on a fresh page: Reset of the
 // Simulation loads the live pipeline, which the draft already is.
 const SAME = new Set(["#/pipeline?stage=simulate Reset"]);
@@ -110,6 +114,8 @@ const ERRORS = '.banner.error, [role="alert"], .text-bad, .dim-err, .bad-text';
 // the nth switch (or primary/async choice) of the page.
 interface Target {
   name: string;
+  /** The control only calculates: the demo must not refuse it. */
+  works?: boolean;
   find: (page: Page) => Locator;
 }
 
@@ -119,8 +125,9 @@ async function targets(page: Page): Promise<Target[]> {
     .locator("main button:visible:enabled")
     .allInnerTexts()
     .then((ts) => ts.map((t) => t.trim()));
-  const out: Target[] = [...new Set(labels.filter((l) => WRITE.test(l)))].map((l) => ({
+  const out: Target[] = [...new Set(labels.filter((l) => WRITE.test(l) || COMPUTE.test(l)))].map((l) => ({
     name: l,
+    works: COMPUTE.test(l),
     find: (p) => p.locator("main button:visible:enabled", { hasText: l }).first(),
   }));
   const switches = await page.locator("main label:has(input.switch):visible").count();
@@ -177,6 +184,9 @@ async function clickWrite(page: Page, url: string, t: Target): Promise<string> {
   const notice = (await page.locator(".osk-demo-notice:not([hidden])").count()) > 0;
   if (notice) {
     clicks.notices++;
+    if (t.works) {
+      return `"${t.name}": the recording has no answer`;
+    }
   }
   const added = await page.evaluate<number>("window.oskAdded");
   const flipped = before !== undefined && (await sw.isChecked()) !== before;
