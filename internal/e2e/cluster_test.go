@@ -103,8 +103,12 @@ func TestClusterView(t *testing.T) {
 		Partitions    int                       `json:"partitions"`
 		PendingEvents int                       `json:"pending_events"`
 		Warnings      []string                  `json:"warnings"`
+		Interval      time.Duration             `json:"status_interval_ns"`
 	}
 	getStatus(t, ts.URL+"/api/v1/cluster", &sum)
+	if sum.Interval <= 0 || sum.Interval != got.Interval {
+		t.Errorf("status interval %s, want the one of the instance, %s", sum.Interval, got.Interval)
+	}
 	if sum.Instances["ingestor"]["up"] != 1 || sum.Partitions != 4 ||
 		sum.PendingEvents != 1 || len(sum.Warnings) != 1 || !strings.HasPrefix(sum.Warnings[0], "No analyzer") {
 		t.Errorf("summary %+v", sum)

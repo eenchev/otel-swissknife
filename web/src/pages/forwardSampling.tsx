@@ -181,6 +181,7 @@ export function ForwardSampling(): JSX.Element {
   const on = Boolean(cur?.head ?? cur?.tail);
   return (
     <div class="card">
+      {!cur && <span class="loading" hidden /> /* Swap waits for it */}
       <div class="head">
         <h2>
           Sampling of the forwarded traces

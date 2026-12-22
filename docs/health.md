@@ -3,9 +3,9 @@
 The UI keeps two subjects apart:
 
 - **The OTLP data**: **Overview**, the signal pages, **Pipeline** and the tools of the ⚙ menu. These pages show only what passes through the pipeline.
-- **SwissKnife itself**: the last tab of the top bar, after a thin line. In the standalone role it is **Health**. On Main of a [distributed setup](roles.md) it is **Cluster** (see [cluster status](cluster.md#ui)).
+- **SwissKnife itself**: the first tab of the top bar, before a thin line. In the standalone role it is **Health**. On Main of a [distributed setup](roles.md) it is **Cluster** (see [cluster status](cluster.md#ui)).
 
-A red dot on the last tab shows that something there needs a look. The UI reads this state each 30 seconds. The dot shows in these conditions:
+A red dot on the first tab shows that something there needs a look. The UI reads this state each 30 seconds. The dot shows in these conditions:
 
 | Role | Condition |
 |---|---|

@@ -74,7 +74,7 @@ afterEach(() => {
 
 test("shows the state of each ingestor and the changes", async () => {
   stub(false);
-  render(<ClusterSettings live />);
+  render(<ClusterSettings live every={10_000} />);
   expect(await screen.findByText("rejected")).toBeTruthy();
   expect(screen.getByText("applied")).toBeTruthy();
   expect(screen.getByText(/is not a destination/)).toBeTruthy();
@@ -85,7 +85,7 @@ test("shows the state of each ingestor and the changes", async () => {
 
 test("an editor publishes the next version", async () => {
   const calls = stub(true);
-  render(<ClusterSettings live />);
+  render(<ClusterSettings live every={10_000} />);
   const boxes = await screen.findAllByLabelText("Settings as JSON");
   const first = boxes[0];
   if (!first) {

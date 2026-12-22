@@ -127,6 +127,7 @@ export interface ChartView {
   line: string; // the name of the main line
   value: (p: HistoryPoint) => number;
   fmt?: (v: number) => string;
+  bytes?: boolean; // the values are bytes/s
   overlays: Overlay[];
   stats: JSX.Element;
 }
@@ -188,6 +189,7 @@ function bytesView(d: SignalDetail): ChartView {
     line: "bytes/s",
     value: (p) => p.bytes,
     fmt: bytesFmt,
+    bytes: true,
     overlays: [],
     stats: (
       <>
@@ -413,6 +415,7 @@ export function RateChart(props: {
           points={d.history}
           value={v.value}
           fmt={v.fmt}
+          bytes={v.bytes}
           unit={v.line}
           overlays={v.overlays}
           events={d.events}

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
 
 import { setMain } from "../lib/features";
 import { pick } from "../testPick";
-import { OwnSettings } from "./ownSettings";
+import { OwnSettings, processLabel } from "./ownSettings";
 
 const telemetry = (level: string): unknown => ({
   log_level: level,
@@ -43,13 +43,23 @@ function stub(): string[] {
 }
 
 describe("OwnSettings", () => {
+  it("names the role only when the id does not", () => {
+    expect(processLabel({ instance_id: "analyzer-1", role: "analyzer" })).toBe("analyzer-1");
+    expect(processLabel({ instance_id: "eu-1", role: "ingestor" })).toBe("eu-1 (ingestor)");
+  });
+
   it("changes the settings of the selected process on Main", async () => {
     setMain(true);
     const calls = stub();
     render(<OwnSettings live={false} />);
     await screen.findByLabelText("Log level");
     fireEvent.click(screen.getByLabelText("Process"));
-    fireEvent.click(await screen.findByRole("option", { name: "analyzer an-1" }));
+    fireEvent.click(await screen.findByRole("option", { name: "an-1 (analyzer)" }));
+    // The settings of the last process stay, inert, until the new ones are there.
+    expect(screen.getAllByLabelText("Log level")[0]?.closest("[inert]")).not.toBeNull();
+    await waitFor(() => {
+      expect(document.querySelector("[inert]")).toBeNull();
+    });
     pick(await screen.findByLabelText("Log level"), "debug");
     await screen.findByText(/did not apply the last change yet/);
     expect(calls).toEqual(['/api/v1/self-telemetry?instance=an-1 {"log_level":"debug"}']);

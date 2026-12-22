@@ -29,10 +29,27 @@ export function pollWait(ms: number, took: number): number {
   return Math.min(Math.max(wait, took * SLOW_FACTOR), Math.max(wait, MAX_WAIT));
 }
 
+const RELOAD = "osk-reload";
+
+/** reloadPolls makes each poll on the screen call now, also a paused one. */
+export function reloadPolls(): void {
+  dispatchEvent(new Event(RELOAD));
+}
+
+/** onShowOrReload calls shown when the tab shows or hides, and reload on reloadPolls. */
+function onShowOrReload(shown: () => void, reload: () => void): () => void {
+  document.addEventListener("visibilitychange", shown);
+  addEventListener(RELOAD, reload);
+  return () => {
+    document.removeEventListener("visibilitychange", shown);
+    removeEventListener(RELOAD, reload);
+  };
+}
+
 /**
  * usePoll calls fn now and then again `ms` after each answer, while
  * `active`; deps restart it. Calls never overlap, and a slow call makes
- * the next one wait longer (pollWait). While the tab is hidden, it waits,
+ * the next one wait longer (pollWait). reloadPolls makes it call at once. While the tab is hidden, it waits,
  * and it calls fn as soon as the tab shows again.
  */
 export function usePoll<T>(
@@ -83,11 +100,13 @@ export function usePoll<T>(
     genRef.current++;
     let alive = true; // false once deps change or the component goes
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let waiting = false; // hidden tab: the next call waits for it to show
+    let [waiting, newest] = [false, 0]; // a call waits for the tab to show; the newest call sets the timer
     const call = (): void => {
+      clearTimeout(timer);
       const start = Date.now();
+      const n = ++newest;
       void load().then(() => {
-        if (active && alive) {
+        if (active && alive && n === newest) {
           timer = setTimeout(next, pollWait(ms, Date.now() - start));
         }
       });
@@ -106,11 +125,11 @@ export function usePoll<T>(
       }
     };
     call();
-    document.addEventListener("visibilitychange", shown);
+    const stop = onShowOrReload(shown, call);
     return () => {
       alive = false;
       clearTimeout(timer);
-      document.removeEventListener("visibilitychange", shown);
+      stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deps are the caller's
   }, [...deps, active, ms, load]);

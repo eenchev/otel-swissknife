@@ -54,32 +54,32 @@ describe("SignalChips", () => {
     expect(screen.getByText("Traces").getAttribute("href")).toBe("#/traces?tab=spanmetrics");
   });
 
-  it("puts Overview first and marks it on the overview page", () => {
+  it("puts Overview first of the OTLP tabs and marks it on the overview page", () => {
     render(<SignalChips page="overview" signal="logs" tab="" />);
     const links = screen.getAllByRole("link");
-    expect(links[0]?.textContent).toBe("Overview");
-    expect(links[0]?.getAttribute("aria-current")).toBe("page");
+    expect(links[1]?.textContent).toBe("Overview");
+    expect(links[1]?.getAttribute("aria-current")).toBe("page");
     expect(screen.getByText("Logs").getAttribute("aria-current")).toBeNull();
     expect(screen.queryByText("Cluster")).toBeNull();
   });
 
-  it("puts the page about SwissKnife itself last, with a dot on a problem", async () => {
+  it("puts the page about SwissKnife itself first, with a dot on a problem", async () => {
     let dropped = 0;
     vi.stubGlobal(
       "fetch",
       vi.fn(() => Promise.resolve(Response.json({ ready: true, inspection: { dropped } }))),
     );
     const { unmount } = render(<SignalChips page="health" signal="logs" tab="" self="health" />);
-    const last = (): HTMLElement | undefined => screen.getAllByRole("link").at(-1);
-    expect(last()?.textContent).toBe("Health");
-    expect(last()?.getAttribute("aria-current")).toBe("page");
+    const first = (): HTMLElement | undefined => screen.getAllByRole("link")[0];
+    expect(first()?.textContent).toBe("Health");
+    expect(first()?.getAttribute("aria-current")).toBe("page");
     expect(pageTitle("health", "")).toBe("Health");
     unmount();
     dropped = 3;
     forgetAnswers();
     render(<SignalChips page="overview" signal="logs" tab="" self="health" />);
     await vi.waitFor(() => {
-      expect(last()?.textContent).toBe("Health (needs a look)");
+      expect(first()?.textContent).toBe("Health (needs a look)");
     });
     vi.unstubAllGlobals();
   });
@@ -89,9 +89,14 @@ describe("SignalChips", () => {
       "fetch",
       vi.fn(() => Promise.resolve(Response.json({}))),
     );
-    render(<SignalChips page="cluster" signal="logs" tab="" self="cluster" />);
+    const { unmount } = render(<SignalChips page="cluster" signal="logs" tab="" self="cluster" />);
     expect(screen.getByText("Cluster").getAttribute("href")).toBe("#/cluster");
     expect(pageTitle("cluster", "")).toBe("Cluster");
+    unmount();
+    // The next visit has the tab in its place before the role is known.
+    render(<SignalChips page="overview" signal="logs" tab="" self={null} />);
+    expect(screen.getAllByRole("link")[0]?.textContent).toBe("Cluster");
+    localStorage.clear();
     vi.unstubAllGlobals();
   });
 });

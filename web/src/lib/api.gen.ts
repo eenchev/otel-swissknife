@@ -1774,6 +1774,7 @@ export interface components {
             pending_events: number;
             errors?: null | string[];
             warnings?: null | string[];
+            status_interval_ns?: number;
         };
         "api.configFileBody": {
             path: string;

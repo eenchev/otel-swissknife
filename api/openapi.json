@@ -176,6 +176,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "status_interval_ns": {
+            "type": "integer"
           }
         },
         "required": [
