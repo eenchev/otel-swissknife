@@ -165,6 +165,7 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
       {/* Right under the table, so Add and Edit open the form in view. */}
       {editing && (
         <DestForm
+          key={editing === "new" ? "" : editing.name} // another destination: a new form
           spec={editing === "new" ? null : editing}
           onClose={() => {
             setEditing(null);

@@ -1,5 +1,5 @@
 // Compose a custom OTLP request, or edit captured data, and send it.
-import { prettyJSON } from "../lib/codeFormat";
+import { prettyJSON } from "../lib/json";
 import { askConfirm, askText } from "../components/dialog";
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -57,7 +57,11 @@ export function ingestorDests(list: Instance[]): DestStatus[] {
 }
 
 function loadDrafts(): Drafts {
-  return JSON.parse(localStorage.getItem("osk-drafts") ?? "{}") as Drafts;
+  try {
+    return JSON.parse(localStorage.getItem("osk-drafts") ?? "{}") as Drafts;
+  } catch {
+    return {}; // a damaged store must not stop the page
+  }
 }
 
 interface Editor {

@@ -42,7 +42,7 @@ function Page(props: {
   }
   switch (page) {
     case "trace":
-      return <TracePage query={query} live={live} />;
+      return <TracePage key={query.toString()} query={query} live={live} />;
     case "composer":
       return (
         <Composer

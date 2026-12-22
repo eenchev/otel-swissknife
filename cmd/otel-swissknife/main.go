@@ -122,11 +122,11 @@ func override(dst *string, v string) {
 	}
 }
 
-func loadConfig(f *flags) (*config.Config, error) {
-	cfg, err := config.LoadAs(f.config, f.role)
-	if err != nil {
-		return nil, err
-	}
+// configFlags are the flags that are stronger than the config file, also
+// at a reload.
+func (f *flags) configFlags() config.Flags { return config.Flags{Role: f.role, Apply: f.apply} }
+
+func (f *flags) apply(cfg *config.Config) error {
 	override(&cfg.Receivers.GRPC.Listen, f.grpcListen)
 	override(&cfg.Receivers.HTTP.Listen, f.httpListen)
 	override(&cfg.Receivers.Arrow.Listen, f.arrowListen)
@@ -141,15 +141,7 @@ func loadConfig(f *flags) (*config.Config, error) {
 	override(&cfg.Telemetry.Logs.Format, f.logFormat)
 	override(&cfg.Telemetry.Metrics.Prometheus.Path, f.metricsPath)
 	override(&cfg.Telemetry.Metrics.Prometheus.Listen, f.metricsListen)
-	for _, u := range f.forwards {
-		if err := cfg.AddForward(u); err != nil {
-			return nil, err
-		}
-	}
-	if err := cfg.Validate(); err != nil {
-		return nil, err
-	}
-	return cfg, nil
+	return cfg.AddForwards(f.forwards)
 }
 
 func versionString() string {
@@ -165,7 +157,7 @@ func run() error {
 		fmt.Println(versionString())
 		return nil
 	}
-	cfg, err := loadConfig(f)
+	cfg, err := config.LoadWith(f.config, f.configFlags())
 	if err != nil {
 		return err
 	}
@@ -389,7 +381,7 @@ func (a *proc) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live
 	}
 	file := config.NewFile(f.config)
 	file.SetAutosave(cfg.File.Autosave)
-	file.SetRole(f.role)
+	file.SetFlags(f.configFlags())
 	a.core = &app.Core{
 		P: a.pipe, Receivers: a.recv, Config: cfg, File: file, Version: version, Revision: revision,
 		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},

@@ -51,6 +51,16 @@ describe("filters", () => {
       ]),
     ).toEqual([{ field: "name", op: "exists", value: "" }]);
   });
+
+  it("keeps the list of an in rule", () => {
+    const values = ["a,1", "b"];
+    expect(cleanRules([{ field: "name", op: "in", values }])).toEqual([
+      { field: "name", op: "in", values },
+    ]);
+    expect(cleanRules([{ field: "name", op: "regex", values: ["a"] }])).toEqual([
+      { field: "name", op: "regex", value: "a" },
+    ]);
+  });
 });
 
 test("json, exists and not_exists take no value", () => {

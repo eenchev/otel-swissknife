@@ -64,7 +64,7 @@ export function TraceInline(props: {
         </span>
         <span class="inline">
           <Seg options={SHAPES} value={shape} onChange={setShape} label="Trace view" />
-          <a href={traceHref(traceId, open)}>Full trace page</a>
+          <a href={traceHref(traceId, sel?.id)}>Full trace page</a>
         </span>
       </div>
       {t.rows.length > 0 && shape === "map" && (
@@ -86,7 +86,9 @@ export function TraceInline(props: {
           ))}
         </div>
       )}
-      {sel && <SpanDetail r={sel.r} logs={t.logs.filter((l) => l.item.span_id === sel.id)} />}
+      {sel && (
+        <SpanDetail r={sel.r} logs={t.logs.filter((l) => l.item.span_id === sel.r.item.span_id)} />
+      )}
     </div>
   );
 }

@@ -24,6 +24,26 @@ describe("usePoll", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByText("new answer")).toBeTruthy();
   });
+
+  it("drops a late answer to an older call", async () => {
+    const wait: ((v: string) => void)[] = [];
+    const Reload = (): JSX.Element => {
+      const [data, , reload] = usePoll(
+        () => new Promise<string>((r) => wait.push(r)),
+        [],
+        60_000,
+        false,
+      );
+      return <button onClick={reload}>{data ?? "none"}</button>;
+    };
+    render(<Reload />);
+    screen.getByRole("button").click();
+    wait[1]?.("after the change");
+    await screen.findByText("after the change");
+    wait[0]?.("before the change");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText("after the change")).toBeTruthy();
+  });
 });
 
 function Count(props: { load: () => Promise<number> }): JSX.Element {
@@ -49,9 +69,10 @@ describe("usePoll timing", () => {
     };
     const { unmount } = render(<Count load={load} />);
     await screen.findByText("n=1");
-    await new Promise((r) => setTimeout(r, 120));
+    await vi.waitFor(() => {
+      expect(calls).toBeGreaterThan(1);
+    }, 5000);
     expect(most).toBe(1);
-    expect(calls).toBeGreaterThan(1);
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     await new Promise((r) => setTimeout(r, 80));
     const whileHidden = calls;

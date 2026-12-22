@@ -5,6 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import { fromTime, toTime } from "./timeRange";
 import { api } from "./api";
 import { usePoll } from "./hooks";
+import { parseExact } from "./json";
 import type { ItemRow, RowPage, StreamMsg } from "./types";
 
 /** ItemQuery is the search of the item list. */
@@ -180,7 +181,7 @@ export function useItemFeed(
     let got = false;
     es.addEventListener("rows", (e) => {
       got = true;
-      const m = JSON.parse((e as MessageEvent<string>).data) as StreamMsg;
+      const m = parseExact((e as MessageEvent<string>).data) as StreamMsg;
       setFeed((prev) => ({ key, feed: applyMsg(prev.key === key ? prev.feed : EMPTY, m) }));
     });
     const fail = (): void => {

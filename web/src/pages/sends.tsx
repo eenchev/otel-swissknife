@@ -3,7 +3,8 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { Headers, Pill } from "../components/ui";
-import { fmtBytes, fmtCount, fmtTime, prettyJSON } from "../lib/format";
+import { fmtBytes, fmtCount, fmtTime } from "../lib/format";
+import { prettyJSON } from "../lib/json";
 import type { StepStatus } from "../lib/processors";
 import type { Attempt, SendResult } from "../lib/types";
 

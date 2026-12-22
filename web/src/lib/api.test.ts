@@ -57,6 +57,25 @@ describe("api", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it("does not keep an answer from during a change", async () => {
+    let done: (r: Response) => void = () => undefined;
+    const get = vi.fn(() => Promise.resolve(new Response('{"n":1}')));
+    vi.stubGlobal("fetch", (_: string, o: { method: string }) =>
+      o.method === "PUT" ? new Promise<Response>((r) => (done = r)) : get(),
+    );
+    const change = api("/x", { method: "PUT", body: {} });
+    await api("/x"); // the old state
+    done(new Response("{}"));
+    await change;
+    await api("/x");
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the digits of 64-bit integers of items", async () => {
+    answer('{"v":1234567890123456789}');
+    expect(await api("/captures/c/items/1")).toEqual({ v: "1234567890123456789" });
+  });
+
   it("throws the API error", async () => {
     answer('{"error":"nope"}', 404);
     await expect(api("/bad")).rejects.toEqual(new APIError("nope", 404, { error: "nope" }));

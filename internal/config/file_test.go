@@ -157,7 +157,7 @@ func TestSaveWithoutConfigFile(t *testing.T) {
 		t.Errorf("status without a file %+v", st)
 	}
 	live := Default()
-	if err := live.AddForward("grpc://collector:4317"); err != nil {
+	if err := errors.Join(live.AddForwards([]string{"grpc://collector:4317"}), live.Validate()); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.Save(live, "", false); err == nil {
@@ -364,5 +364,96 @@ func TestSaveKeepsDuplicateSettings(t *testing.T) {
 	}
 	if back, err := reloaded(f); err != nil || back.Duplicates != live.Duplicates {
 		t.Errorf("duplicates after a save: %v %+v", err, back)
+	}
+}
+
+// The flags stay stronger than the file at a reload, and a save with them
+// gives a file that loads with the same flags.
+func TestFlagsStayAfterReloadAndSave(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.yaml")
+	src := "receivers: { grpc: { listen: 127.0.0.1:1 } }\nstorage: { type: sqlite }\n" +
+		"destinations: [{ name: one, endpoint: \"a:4317\" }]\n"
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fl := Flags{Apply: func(c *Config) error {
+		c.Receivers.GRPC.Listen, c.Storage.DataDir = "127.0.0.1:2", "/tmp/x"
+		return c.AddForwards([]string{"blackhole", "http://b:4318", "blackhole"})
+	}}
+	names := func(c *Config) string {
+		out := make([]string, 0, len(c.Destinations))
+		for _, d := range c.Destinations {
+			out = append(out, d.Name)
+		}
+		return strings.Join(out, " ")
+	}
+	const want = "one forward-2 forward-3 forward-4"
+	live, err := LoadWith(path, fl) // sqlite needs the data directory of the flag
+	if err != nil || names(live) != want {
+		t.Fatalf("load: %v %v", err, live)
+	}
+	f := NewFile(path)
+	f.SetFlags(fl)
+	check := func(c *Config) error {
+		if c.Receivers.GRPC.Listen != "127.0.0.1:2" || names(c) != want {
+			t.Errorf("reload: listen %s, destinations %s", c.Receivers.GRPC.Listen, names(c))
+		}
+		return nil
+	}
+	if err := f.Reload(check); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Save(live, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Reload(check); err != nil { // not forward-5 to forward-7 too
+		t.Fatal(err)
+	}
+}
+
+// The file of a Main started with --role main can be saved, and Main's lack
+// of receivers is not a change.
+func TestSaveMainWithRoleFlag(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.yaml")
+	if err := os.WriteFile(path, []byte("shared_storage: { type: file, dir: /tmp/x }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fl := Flags{Role: RoleMain}
+	live, err := LoadWith(path, fl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := NewFile(path)
+	f.SetFlags(fl)
+	if cur, next, err := f.Render(live); err != nil || !bytes.Equal(cur, next) {
+		t.Errorf("not modified, but the diff is %v\n%s\n%s", err, cur, next)
+	}
+	live.ServiceAttributes = []string{"app"}
+	if err := f.Save(live, "", false); err != nil {
+		t.Error(err)
+	}
+}
+
+// A save through a symbolic link changes the file that the link points to.
+func TestSaveKeepsSymlink(t *testing.T) {
+	dir := t.TempDir()
+	file, link := filepath.Join(dir, "real.yaml"), filepath.Join(t.TempDir(), "link.yaml")
+	if err := os.WriteFile(file, []byte("response_mode: primary\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(file, link); err != nil {
+		t.Skip(err)
+	}
+	live, err := Load(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live.ResponseMode = "async"
+	if err := NewFile(link).Save(live, "", false); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(file)
+	if err != nil || !strings.Contains(string(b), "async") {
+		t.Errorf("the file of the link: %v %s", err, b)
 	}
 }

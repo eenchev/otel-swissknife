@@ -7,7 +7,6 @@ import {
   fmtNum,
   orDash,
   parseHeaders,
-  prettyJSON,
   splitList,
 } from "./format";
 
@@ -45,10 +44,8 @@ describe("format", () => {
     });
   });
 
-  it("splits lists and pretty-prints JSON", () => {
+  it("splits lists and shows a dash", () => {
     expect(splitList(" a, b,,c ", ",")).toEqual(["a", "b", "c"]);
-    expect(prettyJSON('{"a":1}')).toBe('{\n  "a": 1\n}');
-    expect(prettyJSON("not json")).toBe("not json");
     expect(orDash("")).toBe("–");
     expect(orDash("x")).toBe("x");
   });

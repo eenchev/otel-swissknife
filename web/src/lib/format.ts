@@ -111,14 +111,6 @@ export function splitList(text: string, sep: string | RegExp): string[] {
     .filter(Boolean);
 }
 
-export function prettyJSON(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
-  }
-}
-
 // orDash shows "–" for a missing or empty text.
 export function orDash(s: string | undefined): string {
   return s === undefined || s === "" ? "–" : s;

@@ -2,6 +2,7 @@
 // again with 2-space indents (YAML keeps its comments; the YAML parser
 // loads on the first format, thus it is not in the main bundle). OTTL is formatted
 // line by line: one space around operators and keywords, one after commas.
+import { reformatJSON } from "./json";
 import { tokenize, type Lang, type Token } from "./highlight";
 
 export type FormatResult = { text: string } | { error: string };
@@ -12,7 +13,7 @@ function errText(e: unknown): string {
 
 function formatJSON(text: string): FormatResult {
   try {
-    return { text: JSON.stringify(JSON.parse(text), null, 2) };
+    return { text: reformatJSON(text) };
   } catch (e) {
     return { error: "Not valid JSON: " + errText(e) };
   }
@@ -69,12 +70,6 @@ function splitPlain(text: string): Token[] {
     .split(/(,)/)
     .filter((s) => s !== "")
     .map((s) => ({ text: s }));
-}
-
-/** prettyJSON formats JSON text, or gives it back as it is when it is not JSON. */
-export function prettyJSON(text: string): string {
-  const r = formatJSON(text);
-  return "text" in r ? r.text : text;
 }
 
 function formatOTTL(text: string): FormatResult {

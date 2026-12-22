@@ -100,6 +100,9 @@ export function toBody(
       type: "blackhole",
       signals: f.signals,
       primary: f.primary,
+      timeout: f.timeout,
+      queue: f.queue,
+      retry: cleanRetry(f.retry),
       faults: cleanFaults(f.faults),
       batch: cleanBatch(f.batch),
     } as DestConfig;

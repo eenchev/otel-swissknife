@@ -238,7 +238,9 @@ function TraceBody({ t, span }: { t: Trace; span: string | null }): JSX.Element 
           </div>
         )}
       </div>
-      {sel && <SpanDetail r={sel.r} logs={t.logs.filter((l) => str(l.item.span_id) === sel.id)} />}
+      {sel && (
+        <SpanDetail r={sel.r} logs={t.logs.filter((l) => l.item.span_id === sel.r.item.span_id)} />
+      )}
       {t.rows.length > 0 && (
         <div class="card">
           <div class="head">

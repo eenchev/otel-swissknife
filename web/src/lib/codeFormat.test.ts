@@ -33,11 +33,3 @@ describe("formatOTTLLine", () => {
     );
   });
 });
-
-describe("prettyJSON", () => {
-  it("formats JSON and keeps other text", async () => {
-    const { prettyJSON } = await import("./codeFormat");
-    expect(prettyJSON('{"a":[1]}')).toBe('{\n  "a": [\n    1\n  ]\n}');
-    expect(prettyJSON("{{now}}")).toBe("{{now}}");
-  });
-});

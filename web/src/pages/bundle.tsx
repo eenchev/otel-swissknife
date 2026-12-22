@@ -33,8 +33,9 @@ function useImport(
     setErr(null);
     setDone(null);
     try {
-      const body: unknown = JSON.parse(await file.text());
-      const a = await api<ImportAnswer>("/captures/import", { method: "POST", body });
+      const json = await file.text();
+      JSON.parse(json); // only a check: the file goes out as it is, with all digits
+      const a = await api<ImportAnswer>("/captures/import", { method: "POST", json });
       const s = a.stats;
       setDone(
         `Imported ${String(s.items)} items (${String(s.errors)} errors, ${String(s.requests)} requests).`,

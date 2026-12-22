@@ -1,3 +1,5 @@
+import { parseExact } from "./json";
+
 // A small client for the proxy's JSON API under /api/v1.
 
 export class APIError extends Error {
@@ -14,6 +16,8 @@ export class APIError extends Error {
 interface APIOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
+  /** json is a body that is JSON text already, such as a file: it goes out as it is. */
+  json?: string;
 }
 
 function errorText(data: unknown, fallback: string): string {
@@ -65,18 +69,22 @@ function sameAnswer(path: string, text: string, data: unknown): unknown {
   return data;
 }
 
+// ITEMS are the paths with captured items: their attributes can hold 64-bit
+// integers.
+const ITEMS = /^\/(?:captures|traces)\//;
+
 async function call(path: string, opts: APIOptions): Promise<unknown> {
   const started = gen;
-  const hasBody = opts.body !== undefined;
+  const body = opts.json ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body));
   const res = await fetch("/api/v1" + path, {
     method: opts.method ?? "GET",
-    headers: hasBody ? { "Content-Type": "application/json" } : {},
-    body: hasBody ? JSON.stringify(opts.body) : undefined,
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body,
   });
   const text = await res.text();
   let data: unknown;
   try {
-    data = text ? JSON.parse(text) : null;
+    data = text ? (ITEMS.test(path) ? parseExact(text) : JSON.parse(text)) : null;
   } catch {
     data = res.ok ? text : { error: text }; // the live config is YAML
   }
@@ -97,7 +105,11 @@ async function call(path: string, opts: APIOptions): Promise<unknown> {
 export async function api<T>(path: string, opts: APIOptions = {}): Promise<T> {
   if ((opts.method ?? "GET") !== "GET") {
     forgetAnswers();
-    return (await call(path, opts)) as T;
+    try {
+      return (await call(path, opts)) as T;
+    } finally {
+      forgetAnswers(); // an answer from during the change can be the old state
+    }
   }
   const kept = lastGet.get(path);
   if (kept && Date.now() - kept.at < SHARE_MS) {

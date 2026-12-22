@@ -176,7 +176,7 @@ func TestReloadKeepsRole(t *testing.T) {
 		}
 	}
 	write("receivers: {grpc: {listen: ''}, http: {listen: ''}}\n")
-	cfg, err := config.LoadAs(path, "")
+	cfg, err := config.Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,11 +193,11 @@ func TestReloadKeepsRole(t *testing.T) {
 	// With --role main, the file of a main is fine, also without
 	// runtime.role.
 	write("shared_storage: {type: file, dir: /tmp/x}\n")
-	main, err := config.LoadAs(path, config.RoleMain)
+	main, err := config.LoadWith(path, config.Flags{Role: config.RoleMain})
 	if err != nil || main.Runtime.Role != config.RoleMain {
 		t.Fatalf("--role main: %v", err)
 	}
-	file.SetRole(config.RoleMain)
+	file.SetFlags(config.Flags{Role: config.RoleMain})
 	srv.Config = main
 	if err := srv.Reload(); err != nil {
 		t.Errorf("reload with --role: %v", err)

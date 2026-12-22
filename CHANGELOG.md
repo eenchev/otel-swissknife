@@ -282,6 +282,27 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   that are almost the same, such as `service-1` and `service-2`, over all
   backends. Before, some backends could get nothing. After the update, a
   trace or a service can go to a different backend than before.
+- **Command-line flags stay in force**: a reload or a save of the config
+  keeps the flags, such as `--grpc-listen` and `--forward`. Before, a reload
+  moved the receivers to the addresses of the file and removed the
+  `--forward` destinations. After a save, a start with the same `--forward`
+  no longer adds the destination a second time
+  ([docs/config-reload.md](docs/config-reload.md)). `--data-dir` works with
+  `storage.type: sqlite`, and Main started with `--role main` can save its
+  config. A save keeps a config file that is a symbolic link.
+- **Fixes in the UI**:
+  - **Edit** of a second capture or destination, while the form of the
+    first one was open, showed the data of the first one. **Save** wrote it
+    over the second one.
+  - **Edit filter** of a capture with a list of values (`values`) removed
+    the list.
+  - The queue, the timeout and the retries of a black hole are saved.
+  - Large integers, such as 64-bit ids and times in nanoseconds, keep all
+    their digits in the items, the Composer and an imported bundle.
+  - A page no longer shows the old state for some seconds after a change.
+  - **Edit & resend** no longer opens the item that was selected before.
+  - The trace view shows the client and the server span of a call that
+    share one span id, and spans that are their own ancestors.
 - **Fixes of the pre-release round**: a Kafka source and the Jaeger agent
   UDP receiver of an ingestor share the commits of the archive, so they
   are no longer limited to about 5 records each second. Main does not

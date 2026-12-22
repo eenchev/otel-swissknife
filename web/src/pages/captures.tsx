@@ -11,7 +11,7 @@ import { openInComposer } from "../lib/compose";
 import { onMain } from "../lib/features";
 import { describeFilter, describeSampling } from "../lib/filters";
 import { fmtTime } from "../lib/format";
-import { replaceQuery, usePoll } from "../lib/hooks";
+import { replaceQuery, useAttempt, usePoll } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
 import { importedText, useBundlePicker } from "./bundle";
 import { CaptureForm } from "./captureForm";
@@ -75,7 +75,7 @@ function MainAction(p: { tail: boolean; onNew: () => void; onEdit: () => void })
 interface MoreArgs {
   p: BarProps;
   act: (action: string) => void;
-  remove: () => Promise<void>;
+  remove: () => void;
   bundle: () => void;
   columns: () => void;
 }
@@ -123,7 +123,7 @@ function moreActions({ p, act, remove, bundle, columns }: MoreArgs) {
       title: "Send the items again at their original timing",
       href: sendHref(signal, "replay", cur.id),
     },
-    !cur.tail && { label: "Delete", danger: true, onClick: () => void remove() },
+    !cur.tail && { label: "Delete", danger: true, onClick: remove },
   ];
 }
 
@@ -135,8 +135,9 @@ function CaptureBar(p: BarProps): JSX.Element {
   const { cur, signal } = p;
   const bundle = useBundlePicker(signal, p.onImported);
   const [cols, setCols] = useState(false);
+  const [err, attempt] = useAttempt();
   const act = (action: string): void => {
-    void api(`/captures/${cur.id}/${action}`, { method: "POST" }).then(p.reload);
+    attempt(() => api(`/captures/${cur.id}/${action}`, { method: "POST" }).then(p.reload));
   };
   const remove = async (): Promise<void> => {
     if (
@@ -165,7 +166,9 @@ function CaptureBar(p: BarProps): JSX.Element {
             actions={moreActions({
               p,
               act,
-              remove,
+              remove: () => {
+                attempt(remove);
+              },
               bundle: bundle.open,
               columns: () => {
                 setCols(true);
@@ -175,6 +178,7 @@ function CaptureBar(p: BarProps): JSX.Element {
         </span>
       </div>
       <div class="hint">{summary(cur, signal)}</div>
+      <ErrorBanner text={err} />
       {cur.imported && <div class="hint">{importedText(cur.imported)}</div>}
       {cols && (
         <ColumnPicker
@@ -246,6 +250,7 @@ export function Captures(props: {
       <ErrorBanner text={err} />
       {editing && (
         <EditForm
+          key={editing === "new" ? "" : editing.id} // another capture: a new form
           signal={signal}
           editing={editing}
           onClose={() => {
