@@ -43,7 +43,7 @@ destinations:
     retry: { initial: 1s, max: 10s, max_elapsed: 1m }
     compression: gzip
     batch: { enabled: true, timeout: 500ms }
-    faults: { error_percent: 5, error_code: unavailable, partial_percent: 5, partial_rejected: 1 }
+    faults: { latency: 30ms, jitter: 20ms, error_percent: 5, error_code: unavailable, partial_percent: 5, partial_rejected: 1 }
 
 processors:
   - name: drop-health-checks

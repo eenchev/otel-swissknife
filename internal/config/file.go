@@ -28,17 +28,13 @@ type File struct {
 	sum      [sha256.Size]byte // of the file as last loaded or saved
 	autosave bool
 	autoErr  string // why the last autosave failed, "" when it worked
-	// role is the --role flag, which overrides runtime.role of the file.
-	role string
+	// flags are the command-line flags: a reload applies them again.
+	flags Flags
 }
 
-// SetRole sets the role that a reload uses instead of runtime.role of
-// the file (the --role flag).
-func (f *File) SetRole(role string) {
-	f.mu.Lock()
-	f.role = role
-	f.mu.Unlock()
-}
+// SetFlags sets the flags that a reload applies to the file. Call it
+// before the first use of f.
+func (f *File) SetFlags(fl Flags) { f.flags = fl }
 
 // FileStatus describes the file for the UI.
 type FileStatus struct {
@@ -85,7 +81,7 @@ func writable(path string) (ok bool, reason string) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return false, "file is read-only: " + err.Error()
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".otel-swissknife-*")
+	tmp, err := os.CreateTemp(filepath.Dir(realPath(path)), ".otel-swissknife-*")
 	if err != nil {
 		return false, "directory is read-only: " + err.Error()
 	}
@@ -142,7 +138,8 @@ func (f *File) Render(live *Config) (current, proposed []byte, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if cfg, perr := parse(current); perr == nil && len(current) > 0 {
+	// Without the other flags: the diff shows what a save writes of them.
+	if cfg, perr := (Flags{Role: f.flags.Role}).parse(current); perr == nil && len(current) > 0 {
 		if base, rerr := render(current, cfg); rerr == nil {
 			current = base
 		}
@@ -194,7 +191,7 @@ func (f *File) Save(live *Config, path string, force bool) error {
 	if err != nil {
 		return err
 	}
-	if _, err := parse(out); err != nil {
+	if _, err := f.flags.parse(out); err != nil {
 		return fmt.Errorf("refusing to save a config that does not load: %w", err)
 	}
 	if exists {
@@ -237,7 +234,7 @@ func newConfigPath(path string) error {
 // it.
 func (f *File) Reload(apply func(*Config) error) error {
 	f.mu.Lock()
-	path, role := f.path, f.role
+	path := f.path
 	f.mu.Unlock()
 	if path == "" {
 		return errors.New("no config file to reload")
@@ -246,7 +243,7 @@ func (f *File) Reload(apply func(*Config) error) error {
 	if err != nil {
 		return err
 	}
-	cfg, err := parseAs(b, role)
+	cfg, err := f.flags.parse(b)
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
@@ -260,7 +257,16 @@ func (f *File) Reload(apply func(*Config) error) error {
 	return nil
 }
 
+// realPath is the file that a symbolic link points to, or path itself.
+func realPath(path string) string {
+	if p, err := filepath.EvalSymlinks(path); err == nil {
+		return p
+	}
+	return path
+}
+
 func writeAtomic(path string, data []byte) error {
+	path = realPath(path) // else the rename replaces the link, and its file keeps the old text
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".otel-swissknife-*")
 	if err != nil {
 		return err
@@ -298,6 +304,7 @@ func render(src []byte, live *Config) ([]byte, error) {
 		return nil, errors.New("config file is not a YAML mapping")
 	}
 	def := Default()
+	def.Receivers = DefaultFor(live.Runtime.Role).Receivers // Main has none
 	if err := def.Validate(); err != nil {
 		return nil, err
 	}

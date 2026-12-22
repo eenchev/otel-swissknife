@@ -85,7 +85,7 @@ function useData(live: boolean, ing: string): Data {
   const [d] = usePoll(
     () => get<{ destinations: DestStatus[] }>("/destinations"),
     [ing],
-    5000,
+    2000, // as the table below, so the two agree
     live,
   );
   return {

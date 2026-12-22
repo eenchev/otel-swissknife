@@ -69,7 +69,7 @@ export function WindowPicker(props: {
           }}
         />
       </label>
-      <div class="field">
+      <div class="check-field">
         Time
         <TimeRange
           label={side}

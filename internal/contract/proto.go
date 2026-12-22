@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"google.golang.org/protobuf/proto"
-
 	"github.com/eenchev/otel-swissknife/internal/compression"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
@@ -59,15 +57,25 @@ func readFrame(frame []byte, source string, sig model.Signal) ([]Item, error) {
 			"traces, metrics, logs or profiles in the file name")
 	}
 	msg := model.NewRequest(sig)
-	if err := proto.Unmarshal(frame, msg); err != nil {
+	if err := model.Unmarshal(frame, msg); err != nil {
 		return nil, fmt.Errorf("not an OTLP protobuf %s request: %w", sig, err)
 	}
 	return walk(msg, source), nil
 }
 
+// isJSON tells whether data starts as a JSON object. The brace alone is
+// not enough: a protobuf request starts with a line feed (the tag of field
+// 1) and its size, which can be the byte of a brace.
 func isJSON(data []byte) bool {
 	t := bytes.TrimSpace(data)
-	return len(t) == 0 || t[0] == '{'
+	if len(t) == 0 {
+		return true
+	}
+	if t[0] != '{' {
+		return false
+	}
+	t = bytes.TrimSpace(t[1:])
+	return len(t) == 0 || t[0] == '"' || t[0] == '}'
 }
 
 func unzstd(data []byte, source string) ([]byte, error) {

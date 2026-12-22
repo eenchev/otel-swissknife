@@ -113,6 +113,41 @@ func TestRemoteWriteV2(t *testing.T) {
 	}
 }
 
+// The staleness marker of Prometheus is a data point without a value, not a
+// NaN; a NaN of the application stays a NaN.
+func TestStaleMarker(t *testing.T) {
+	marker := math.Float64frombits(0x7ff0000000000002)
+	name := func(n string) func([]byte) []byte {
+		return bytesField(1, msg(bytesField(1, []byte("__name__")), bytesField(2, []byte(n))))
+	}
+	body := msg(
+		bytesField(1, msg(name("up"), bytesField(2, msg(fixedField(1, marker), varintField(2, 5))),
+			bytesField(2, msg(fixedField(1, math.NaN()), varintField(2, 6))))),
+		bytesField(1, msg(name("exp"), bytesField(4, msg(fixedField(3, marker), varintField(15, 5))))),
+		bytesField(1, msg(name("custom"), bytesField(4, msg(
+			fixedField(3, marker), varintField(4, zz(customBuckets)), varintField(15, 5),
+		)))),
+	)
+	req, _, err := PrometheusRemoteWrite(s2.EncodeSnappy(nil, body), 1<<20, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms := req.GetResourceMetrics()[0].GetScopeMetrics()[0].GetMetrics()
+	up := ms[0].GetGauge().GetDataPoints()
+	if up[0].GetFlags() != noRecordedValue || up[0].GetValue() != nil {
+		t.Errorf("marker: %v", up[0])
+	}
+	if up[1].GetFlags() != 0 || !math.IsNaN(up[1].GetAsDouble()) {
+		t.Errorf("NaN: %v", up[1])
+	}
+	if p := ms[1].GetExponentialHistogram().GetDataPoints()[0]; p.GetFlags() != noRecordedValue || p.Sum != nil {
+		t.Errorf("exponential histogram: %v", p)
+	}
+	if p := ms[2].GetHistogram().GetDataPoints()[0]; p.GetFlags() != noRecordedValue || p.Sum != nil {
+		t.Errorf("histogram: %v", p)
+	}
+}
+
 // A histogram of a few bytes must not ask for GiB of buckets, through a
 // long span or a wide gap between two spans.
 func TestNativeHistogramBucketLimit(t *testing.T) {

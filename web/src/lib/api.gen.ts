@@ -2863,6 +2863,7 @@ export interface components {
                 tls?: components["schemas"]["confval.TLS"] | null;
                 sasl?: components["schemas"]["config.KafkaSASL"] | null;
             };
+            added_by_main?: boolean;
         };
         "config.DestinationTuning": {
             disabled?: null | boolean;
@@ -3452,6 +3453,7 @@ export interface components {
             /** Format: date-time */
             last_seen: string;
             active: boolean;
+            not_forwarded?: boolean;
         };
         "pipesim.Backend": {
             endpoint: string;

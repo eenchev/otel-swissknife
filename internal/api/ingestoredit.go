@@ -94,7 +94,10 @@ func (s *Server) editDestination(r *http.Request, change tuningChange) (forwarde
 		i := slices.IndexFunc(list.Destinations, func(d forwarder.Status) bool { return d.Config.Name == name })
 		if i >= 0 {
 			st = list.Destinations[i]
-		} else if !added {
+		}
+		// The ingestor can still show a black hole that Main removed. An
+		// override for it would make the ingestor refuse all its settings.
+		if !added && (i < 0 || st.Config.AddedByMain) {
 			return forwarder.ErrNotFound
 		}
 		// The ingestor did not apply the last version yet, maybe.

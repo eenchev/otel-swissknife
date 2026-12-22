@@ -206,10 +206,22 @@ function useSnapshots(r: CapturedItem, capture: string): [ComposeLoad | null, Co
   useEffect(() => {
     setSnap(null);
     setTraceSnap(null);
-    fromCapture({ capture, seqs: [r.seq] }).then(setSnap, () => undefined);
+    // stale: another item is open now, so a late answer must not replace its data.
+    let stale = false;
+    const keep =
+      (set: (l: ComposeLoad) => void) =>
+      (l: ComposeLoad): void => {
+        if (!stale) {
+          set(l);
+        }
+      };
+    fromCapture({ capture, seqs: [r.seq] }).then(keep(setSnap), () => undefined);
     if (r.trace_id) {
-      fromCapture({ capture, trace_id: r.trace_id }).then(setTraceSnap, () => undefined);
+      fromCapture({ capture, trace_id: r.trace_id }).then(keep(setTraceSnap), () => undefined);
     }
+    return () => {
+      stale = true;
+    };
   }, [r.seq, r.trace_id, capture]);
   return [snap, traceSnap];
 }
@@ -233,10 +245,14 @@ function useTraceCounts(traceId: string | undefined): TraceCounts | null {
   useEffect(() => {
     setCounts(null);
     if (!traceId) {
-      return;
+      return undefined;
     }
+    let stale = false;
     api<{ items?: CapturedItem[] }>("/traces/" + encodeURIComponent(traceId)).then(
       (d) => {
+        if (stale) {
+          return;
+        }
         const items = d.items ?? [];
         setCounts({
           spans: items.filter((i) => i.signal === "traces").length,
@@ -245,6 +261,9 @@ function useTraceCounts(traceId: string | undefined): TraceCounts | null {
       },
       () => undefined,
     );
+    return () => {
+      stale = true;
+    };
   }, [traceId]);
   return counts;
 }

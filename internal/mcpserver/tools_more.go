@@ -50,7 +50,7 @@ var moreReadTools = []tool{
 			"trace_id, or all.",
 		params: []param{
 			{name: argCapture, typ: tString, in: inBody, required: true, desc: "The capture id, such as tail-traces."},
-			{name: "seqs", typ: tArray, in: inBody, desc: "The sequence numbers of the items."},
+			{name: "seqs", typ: tArray, items: tInt, in: inBody, desc: "The sequence numbers of the items."},
 			{name: "trace_id", typ: tString, in: inBody, desc: "All captured items of this trace."},
 			{name: "all", typ: tBool, in: inBody, desc: "All items of the capture."},
 		},

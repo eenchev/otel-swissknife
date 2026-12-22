@@ -7,7 +7,7 @@ import { FilterMenu } from "../components/popover";
 import { ErrorBanner, HeadAction, Headers, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { onMain } from "../lib/features";
-import { fmtBytes, fmtNum, fmtTime } from "../lib/format";
+import { fmtBytes, fmtCount, fmtNum, fmtTime } from "../lib/format";
 import { useAttempt, usePoll } from "../lib/hooks";
 import { rowKey } from "../lib/keys";
 import type { BatchInfo } from "../lib/batchTypes";
@@ -230,7 +230,7 @@ function AnswerRow({ d }: { d: DestAnswer }): JSX.Element {
         )}
         {d.latency_ms ? d.latency_ms.toFixed(1) + " ms" : ""}
         {d.attempts > 1 ? ` · ${String(d.attempts)} attempts` : ""}
-        {d.rejected ? <div>{d.rejected} items rejected</div> : null}
+        {d.rejected ? <div>{fmtCount(d.rejected, "item")} rejected</div> : null}
         {d.batch && <BatchLine b={d.batch} />}
         {d.error && <div class="text-bad break-word">{d.error}</div>}
       </td>
@@ -242,7 +242,8 @@ function AnswerRow({ d }: { d: DestAnswer }): JSX.Element {
 export function BatchLine({ b }: { b: BatchInfo }): JSX.Element {
   return (
     <div class="hint">
-      answer to batch #{b.id}: {b.requests} requests, {b.items} items, {fmtBytes(b.bytes)}
+      answer to batch #{b.id}: {fmtCount(b.requests, "request")}, {fmtCount(b.items, "item")},{" "}
+      {fmtBytes(b.bytes)}
     </div>
   );
 }

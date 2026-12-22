@@ -4,7 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { Check, CloseButton, ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
-import { ALL_OPS, cleanRules, cleanSampling, needsValue, opLabel } from "../lib/filters";
+import { ALL_OPS, cleanRules, cleanSampling, needsValue, opLabel, ruleValue } from "../lib/filters";
 import { inputValue } from "../lib/hooks";
 import type {
   AttrStats,
@@ -37,8 +37,8 @@ function toSpec(c: CaptureInfo): CaptureSpec {
     id: c.id,
     name: c.name,
     signal: c.signal,
-    match: c.match,
-    any: c.any,
+    match: c.match ?? [],
+    any: c.any ?? [],
     limits: { ...c.limits },
     sampling: { ...c.sampling },
     persist: c.persist,
@@ -124,9 +124,9 @@ function RuleRow(props: RulesProps & { r: Rule; i: number }): JSX.Element {
           class="mono"
           aria-label="Value"
           placeholder={r.op === "in" ? "a,b,c" : "value"}
-          value={r.value}
+          value={ruleValue(r)}
           onInput={(e) => {
-            setRule({ value: inputValue(e) });
+            setRule({ value: inputValue(e), values: undefined });
           }}
         />
       ) : (

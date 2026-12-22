@@ -25,7 +25,7 @@ When a change tries to modify the identity, the API answers `403 Forbidden` with
 
 ## Reload the config
 
-To change an address or credentials, edit the configuration file. Then reload it. The proxy applies the receivers, the destinations, the answer mode and the processors from the file. Receivers and destinations that did not change continue without a restart.
+To change an address or credentials, edit the configuration file. Then reload it. The proxy applies the receivers, the destinations, the answer mode and the processors from the file. Receivers and destinations that did not change continue without a restart. The command-line flags stay stronger than the file: for example, `--grpc-listen` keeps its address and the `--forward` destinations stay. A save writes them to the file too, and a start with the same `--forward` does not add a destination again.
 
 There are three ways to reload:
 

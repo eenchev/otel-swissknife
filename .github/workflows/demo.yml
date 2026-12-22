@@ -99,8 +99,8 @@ jobs:
           PW_CHANNEL: chrome
           # The ingestors of demo/start.sh: the load of the distributed demo.
           OTLP_URLS: ${{ matrix.demo == 'distributed' && 'http://127.0.0.1:14321,http://127.0.0.1:14322' || '' }}
-          # A pull request records a short demo.
-          WARMUP_S: ${{ github.event_name == 'pull_request' && '20' || '60' }}
+          # The live charts show 5 minutes. A pull request records a short demo.
+          WARMUP_S: ${{ github.event_name == 'pull_request' && '20' || '300' }}
           FRAMES: ${{ github.event_name == 'pull_request' && '3' || '30' }}
         run: npm run record
       # Opens every page and detail of the recording like a visitor: no

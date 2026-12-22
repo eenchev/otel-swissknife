@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -22,7 +23,7 @@ func AnyToGo(v *commonpb.AnyValue) any {
 	case *commonpb.AnyValue_IntValue:
 		return x.IntValue
 	case *commonpb.AnyValue_DoubleValue:
-		return x.DoubleValue
+		return Float(x.DoubleValue)
 	case *commonpb.AnyValue_BytesValue:
 		return base64.StdEncoding.EncodeToString(x.BytesValue)
 	case *commonpb.AnyValue_ArrayValue:
@@ -35,6 +36,29 @@ func AnyToGo(v *commonpb.AnyValue) any {
 		return AttrsToMap(x.KvlistValue.GetValues())
 	}
 	return nil
+}
+
+// Float is f as a value for JSON, which has no NaN and no infinities: they
+// become the strings of OTLP JSON.
+func Float(f float64) any {
+	switch {
+	case math.IsNaN(f):
+		return "NaN"
+	case math.IsInf(f, 1):
+		return "Infinity"
+	case math.IsInf(f, -1):
+		return "-Infinity"
+	}
+	return f
+}
+
+// floats is Float for a list.
+func floats(fs []float64) []any {
+	out := make([]any, len(fs))
+	for i, f := range fs {
+		out[i] = Float(f)
+	}
+	return out
 }
 
 // AnyToString renders an AnyValue as a string for matching and display.

@@ -3,7 +3,8 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { Headers, Pill } from "../components/ui";
-import { fmtBytes, fmtTime, prettyJSON } from "../lib/format";
+import { fmtBytes, fmtCount, fmtTime } from "../lib/format";
+import { prettyJSON } from "../lib/json";
 import type { StepStatus } from "../lib/processors";
 import type { Attempt, SendResult } from "../lib/types";
 
@@ -88,7 +89,8 @@ function AttemptRow({ a, signal }: { a: Attempt; signal: string }): JSX.Element 
         )}
         {a.rejected ? (
           <div>
-            {a.rejected} items rejected{a.partial_message ? ": " + a.partial_message : ""}
+            {fmtCount(a.rejected, "item")} rejected
+            {a.partial_message ? ": " + a.partial_message : ""}
           </div>
         ) : null}
         {a.error && <div class="text-bad break-word">{a.error}</div>}

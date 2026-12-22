@@ -16,6 +16,8 @@ export interface MapFlow {
   first_seen: string;
   last_seen: string;
   active: boolean;
+  /** The proxy counts the items, but does not send them (own telemetry). */
+  not_forwarded?: boolean;
 }
 
 interface MapDest {
@@ -120,7 +122,7 @@ export function buildGraph(rep: MapReport): MapGraph {
   const dst: MapNode[] = [];
   for (const d of rep.destinations) {
     const id = "d:" + d.name;
-    const flows = rep.flows.filter((f) => d.signals.includes(f.signal));
+    const flows = rep.flows.filter((f) => goesTo(f, d));
     const active = !d.disabled && flows.some((f) => f.active);
     dst.push({
       id,
@@ -155,6 +157,11 @@ export function buildGraph(rep: MapReport): MapGraph {
   };
 }
 
+// goesTo tells if the proxy sends the items of a flow to the destination.
+function goesTo(f: MapFlow, d: MapDest): boolean {
+  return !f.not_forwarded && d.signals.includes(f.signal);
+}
+
 export function flowKey(f: MapFlow): string {
   return [f.signal, serviceOf(f), f.sdk, senderOf(f), f.transport].join("|");
 }
@@ -173,7 +180,7 @@ export function matches(f: MapFlow, id: string, rep: MapReport): boolean {
     return f.transport === name;
   }
   const d = rep.destinations.find((x) => x.name === name);
-  return !!d && !d.disabled && d.signals.includes(f.signal);
+  return !!d && !d.disabled && goesTo(f, d);
 }
 
 // The columns of a flow that the Data flow card can filter on.

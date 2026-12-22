@@ -46,7 +46,7 @@ func (k *kafkaSender) send(ctx context.Context, p *Payload) Outcome {
 	}
 	value, err := k.encode(p)
 	if err != nil {
-		return kafkaFailure(fmt.Errorf("encoding: %w", err))
+		return kafkaFailure(fmt.Errorf("encoding: %w", err), false)
 	}
 	rec := &kgo.Record{Topic: topic, Value: value}
 	for name, vals := range outgoingHeaders(k.cfg, p.Headers) {
@@ -55,17 +55,24 @@ func (k *kafkaSender) send(ctx context.Context, p *Payload) Outcome {
 		}
 	}
 	if err := k.client.ProduceSync(ctx, rec).FirstErr(); err != nil {
-		return kafkaFailure(err)
+		return kafkaFailure(err, kafkaRetryable(err))
 	}
 	return Outcome{Result: flow.Result{State: flow.StateOK, Code: "OK"}}
+}
+
+// kafkaRetryable is false only for an answer of the brokers that stays the
+// same. Other errors come from the connection, a timeout or a destination
+// that stops.
+func kafkaRetryable(err error) bool {
+	var ke *kerr.Error
+	return !errors.As(err, &ke) || ke.Retriable
 }
 
 // kafkaFailure answers clients as unavailable (retryable) or, for errors
 // that a retry cannot fix such as a message that is too large, invalid
 // argument.
-func kafkaFailure(err error) Outcome {
+func kafkaFailure(err error, retry bool) Outcome {
 	code := codes.InvalidArgument
-	retry := kerr.IsRetriable(err) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, kgo.ErrRecordTimeout)
 	if retry {
 		code = codes.Unavailable
 	}

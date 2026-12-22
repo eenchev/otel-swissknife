@@ -428,6 +428,13 @@ type storedPart struct {
 type merged struct {
 	saved savedSession // the newest definition; the sums of the counters
 	parts []storedPart
+	// partial is set when some partitions could not be read.
+	partial bool
+}
+
+// has reports whether the partition is in mg.
+func (mg merged) has(p storage.Part) bool {
+	return slices.ContainsFunc(mg.parts, func(x storedPart) bool { return x.c.Origin.Part == p })
 }
 
 // merge decodes the metadata of the partitions of one capture. The
@@ -513,9 +520,31 @@ func (m *Manager) collect(
 		s.partUpdates(p.c, us)
 		recs = append(recs, m.decodePart(p.c, mg.saved.Imported != nil, cleared, have)...)
 	}
+	if mg.partial {
+		recs = append(recs, m.unread(s, mg, have, us)...)
+	}
 	recs = settle(recs, s.def().Signal, mg.saved.Spec.ID)
 	applyUpdates(recs, us, time.Now())
 	return recs, us, others
+}
+
+// unread gives the records of have from the partitions that could not be
+// read now, and adds their deliveries to us: a storage error does not remove
+// items from Main, nor give them new numbers later.
+func (m *Manager) unread(
+	s *Session, mg merged, have map[storedKey]*Record, us map[storedKey]*update,
+) (recs []*Record) {
+	for k, u := range s.storedUpdates {
+		if !mg.has(k.part) {
+			us[k] = u
+		}
+	}
+	for k, r := range have {
+		if r.origin != nil && r.origin != m.origin && !mg.has(k.part) {
+			recs = append(recs, r)
+		}
+	}
+	return recs
 }
 
 // cleared is the time of the last clear that a partition knows, at least t.

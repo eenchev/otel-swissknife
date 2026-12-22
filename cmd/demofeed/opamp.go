@@ -116,9 +116,10 @@ func specs() []agentSpec {
 			caps: reports, health: ok(), config: collectorConfig,
 		},
 		{
-			uid: 4, name: "checkout", ver: "2.4.1", host: "checkout-5b6c9-q8wmz",
+			// The checkout service of demo/src/seed.ts, a Go program.
+			uid: 4, name: "checkout", ver: "1.9.0", host: "checkout-7d9f8b6c5-x2x7q",
 			caps:  protobufs.AgentCapabilities_AgentCapabilities_ReportsStatus,
-			extra: []*protobufs.KeyValue{kv("telemetry.sdk.language", "java"), kv("telemetry.sdk.name", "opentelemetry")},
+			extra: []*protobufs.KeyValue{kv("telemetry.sdk.language", "go"), kv("telemetry.sdk.name", "opentelemetry")},
 		},
 		{
 			uid: 5, name: "otelcol-contrib", ver: "0.139.0", host: "old-gateway",

@@ -163,9 +163,13 @@ func traces(now time.Time, n int) *coltracepb.ExportTraceServiceRequest {
 	}}}
 }
 
+// orderAt is the number of the order at a time. demo/src/seed.ts makes the
+// same numbers, so all signals of the demo show the same orders.
+func orderAt(t time.Time) int64 { return 40_000 + t.UnixMilli()/250%50_000 }
+
 // logRecords is the log of one order event.
 func logRecords(now time.Time, n int) *collogspb.ExportLogsServiceRequest {
-	order := 5000 + n
+	order := orderAt(now)
 	sev, text := logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "INFO"
 	body := fmt.Sprintf("stock reserved for order %d", order)
 	if failed(n) {

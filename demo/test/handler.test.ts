@@ -20,14 +20,21 @@ import { type Manifest, requestKey } from "../src/snapshot";
 const ORIGIN = "https://demo.example.com";
 const NOW = Date.parse("2026-12-17T10:00:00.000Z");
 const CSP = "default-src 'self'";
+// Two frames; NOW is the start of the loop.
+const FRAMES = { frames: [0, 2000], length_ms: 4000 };
 
 async function manifest(): Promise<Manifest> {
   return {
     csp: CSP,
+    ...FRAMES,
     routes: {
       [await requestKey("GET", new URL(ORIGIN + "/api/v1/stats/traces?a=1&b=2"), "")]: ["one.json", "two.json"],
-      [await requestKey("POST", new URL(ORIGIN + "/api/v1/captures/diff"), '{"a":1}')]: ["diff.json"],
-      [await requestKey("GET", new URL(ORIGIN + "/api/v1/lost"), "")]: ["lost.json"],
+      [await requestKey("POST", new URL(ORIGIN + "/api/v1/captures/diff"), '{"a":1}')]: ["diff.json", "diff.json"],
+      [await requestKey("GET", new URL(ORIGIN + "/api/v1/lost"), "")]: ["lost.json", "lost.json"],
+      [await requestKey("GET", new URL(ORIGIN + "/api/v1/item/1"), "")]: "0-0#1",
+      [await requestKey("GET", new URL(ORIGIN + "/api/v1/item/2"), "")]: "1-0#0",
+      [await requestKey("GET", new URL(ORIGIN + "/api/v1/item/3"), "")]: "0-0#7",
+      [await requestKey("GET", new URL(ORIGIN + "/api/v1/item/4"), "")]: "0-9#0",
     },
   };
 }
@@ -52,6 +59,8 @@ async function site(seen: string[] = []): Promise<Deps> {
       "/snap/one.json": () => new Response('{"at":"@@T-1000@@","n":@@M0@@}'),
       "/snap/two.json": () => new Response('{"frame":2}'),
       "/snap/diff.json": () => new Response('{"diff":true}'),
+      "/snap/pack-0-0.jsonl": () => new Response('{"n":0}\n{"at":"@@T-1000@@"}'),
+      "/snap/pack-1-0.jsonl": () => new Response('{"at":"@@T1500@@"}'),
       "/index.html": () => new Response("<html>", { headers: { "Content-Type": "text/html" } }),
       "/assets/app.js": () =>
         new Response("js", { headers: { "Content-Type": "text/javascript", "Set-Cookie": "x=1" } }),
@@ -82,6 +91,23 @@ describe("api", () => {
     const d = await site();
     const res = await handle(req("GET", "/api/v1/stats/traces?a=1&b=2"), { ...d, now: () => NOW + 2000 });
     expect(await res.json()).toEqual({ frame: 2 });
+  });
+
+  it("gives an item the same times in its list and its detail, never in the future", async () => {
+    const at = async (path: string, now: number): Promise<number> => {
+      const res = await handle(req("GET", path), { ...(await site()), now: () => now });
+      return Date.parse(((await res.json()) as { at: string }).at) - NOW;
+    };
+    // A row does not move in a frame.
+    expect(await at("/api/v1/stats/traces?a=1&b=2", NOW + 1999)).toBe(-1000);
+    expect(await at("/api/v1/item/1", NOW)).toBe(-1000);
+    expect(await at("/api/v1/item/1", NOW + 3000)).toBe(-1000);
+    // Item 2 came in frame 1: in frame 0 it is from the loop before.
+    expect(await at("/api/v1/item/2", NOW + 2000)).toBe(1500);
+    expect(await at("/api/v1/item/2", NOW + 4000)).toBe(1500);
+    for (const lost of [3, 4]) {
+      expect((await handle(req("GET", `/api/v1/item/${String(lost)}`), await site())).status).toBe(404);
+    }
   });
 
   it("answers a recorded POST and a HEAD", async () => {
@@ -235,8 +261,12 @@ describe("item time window", () => {
   async function items(): Promise<Deps> {
     const m: Manifest = {
       csp: CSP,
+      ...FRAMES,
       routes: {
-        [await requestKey("GET", new URL(ORIGIN + "/api/v1/captures/tail-logs/items?limit=200"), "")]: ["items.json"],
+        [await requestKey("GET", new URL(ORIGIN + "/api/v1/captures/tail-logs/items?limit=200"), "")]: [
+          "items.json",
+          "items.json",
+        ],
       },
     };
     return deps({

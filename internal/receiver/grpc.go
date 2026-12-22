@@ -97,7 +97,7 @@ func (r *Receivers) grpcExport(ctx context.Context, sig model.Signal, dec func(a
 		return nil, err
 	}
 	msg := model.NewRequest(sig)
-	if err := proto.Unmarshal(frame.Data, msg); err != nil {
+	if err := model.Unmarshal(frame.Data, msg); err != nil {
 		r.p.Rejected(sig, "grpc", stats.ReasonDecode)
 		return nil, status.Errorf(codes.InvalidArgument, "decode %s: %v", sig, err)
 	}

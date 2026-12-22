@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -83,16 +84,17 @@ func TestBadConfig(t *testing.T) {
 
 func TestAddForward(t *testing.T) {
 	c := Default()
-	for _, u := range []string{"grpc://a:4317", "grpcs://b:4317", "http://c:4318", "https://d/otlp"} {
-		if err := c.AddForward(u); err != nil {
-			t.Fatal(err)
-		}
+	if err := c.AddForwards([]string{"grpc://a:4317", "grpcs://b:4317", "http://c:4318", "https://d/otlp"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
 	}
 	d := c.Destinations
 	if !d[0].TLS.Insecure || d[1].TLS.Insecure || d[2].Protocol != "http/protobuf" || d[3].Endpoint != "https://d/otlp" || !d[0].Primary {
 		t.Errorf("%+v", d)
 	}
-	if err := c.AddForward("ftp://x"); err == nil {
+	if err := c.AddForwards([]string{"ftp://x"}); err == nil {
 		t.Error("ftp should be refused")
 	}
 }
@@ -113,7 +115,7 @@ func TestExampleConfig(t *testing.T) {
 
 func TestBlackhole(t *testing.T) {
 	c := Default()
-	if err := c.AddForward("blackhole"); err != nil {
+	if err := errors.Join(c.AddForwards([]string{"blackhole"}), c.Validate()); err != nil {
 		t.Fatal(err)
 	}
 	d := c.Destinations[0]

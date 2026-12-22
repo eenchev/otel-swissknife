@@ -103,6 +103,7 @@ type job struct {
 	done      *sync.WaitGroup
 	det       *Detectors
 	noDetect  bool
+	self      bool // own telemetry of an otel-swissknife: not forwarded
 }
 
 // New creates a pipeline with `workers` inspection workers. With 0, it
@@ -174,7 +175,7 @@ func (p *Pipeline) Handle(
 	}
 	j := job{
 		sig: sig, msg: msg, req: req, noCapture: meta.NoCapture, done: meta.Done, det: meta.Detectors,
-		noDetect: meta.NoDetect,
+		noDetect: meta.NoDetect, self: meta.SelfTelemetry,
 	}
 	if meta.Wait {
 		p.jobs <- j
@@ -277,6 +278,7 @@ func (p *Pipeline) inspect(j job) {
 	}
 	flows := p.Map.Begin(pipemap.Request{
 		Signal: j.sig, Transport: j.req.Transport, Peer: j.req.Peer, UserAgent: j.req.UserAgent, Received: j.req.Received,
+		NotForwarded: j.self,
 	})
 	fn := func(v *model.View) {
 		rec.Item(v)

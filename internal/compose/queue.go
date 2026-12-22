@@ -9,9 +9,10 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/flow"
 )
 
-// maxAdmitting is the most requests of one queue that wait for their
-// commit in the archive.
-const maxAdmitting = 256
+// maxQueued is the most requests of one queue that wait for their commit in
+// the archive, for their lane or for their answer. Without it, a slow
+// destination would fill the memory with requests.
+const maxQueued = 256
 
 // Queue sends the requests of a load or a replay. On an ingestor, a
 // request for the proxy pipeline first goes to the archive, which takes the
@@ -59,8 +60,8 @@ func (q *Queue) Send(ctx context.Context, msg proto.Message, raw []byte, items i
 	q.next++
 	q.mu.Unlock()
 	q.wg.Go(func() {
+		defer func() { <-q.slots }()
 		src, err := q.admit(context.WithoutCancel(ctx), msg, raw)
-		<-q.slots
 		if before != nil {
 			<-before
 		}

@@ -6,7 +6,11 @@ import (
 	"testing"
 	"time"
 
+	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
+	colprofilespb "go.opentelemetry.io/proto/otlp/collector/profiles/v1development"
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
+	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+	profilespb "go.opentelemetry.io/proto/otlp/profiles/v1development"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -88,5 +92,38 @@ func TestEdits(t *testing.T) {
 	end := time.Unix(0, int64(spans[0].EndTimeUnixNano))
 	if time.Since(end) > time.Minute || spans[0].EndTimeUnixNano-spans[0].StartTimeUnixNano != 100_000_000 {
 		t.Errorf("shift to now: end %v, duration %d", end, spans[0].EndTimeUnixNano-spans[0].StartTimeUnixNano)
+	}
+}
+
+// The exemplars of a metric and the links of a profile get the same new
+// ids as the spans, and the exemplars the new time.
+func TestEditsExemplarsAndLinks(t *testing.T) {
+	ids := NewIDs()
+	trace, span := bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{2}, 8)
+	tr := testutil.Traces("a", testutil.Span(1, 2, 0, "x", tracepb.Span_SPAN_KIND_SERVER, 1, false))
+	sp := tr.ResourceSpans[0].ScopeSpans[0].Spans[0]
+	sp.TraceId, sp.SpanId = trace, span
+	ex := &metricspb.Exemplar{TraceId: trace, SpanId: span, TimeUnixNano: 100}
+	met := &colmetricspb.ExportMetricsServiceRequest{ResourceMetrics: []*metricspb.ResourceMetrics{{
+		ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{Data: &metricspb.Metric_Histogram{
+			Histogram: &metricspb.Histogram{DataPoints: []*metricspb.HistogramDataPoint{{
+				TimeUnixNano: 200, Exemplars: []*metricspb.Exemplar{ex},
+			}}},
+		}}}}},
+	}}}
+	prof := &colprofilespb.ExportProfilesServiceRequest{Dictionary: &profilespb.ProfilesDictionary{
+		LinkTable: []*profilespb.Link{{TraceId: make([]byte, 16)}, {TraceId: trace, SpanId: span}},
+	}}
+	ids.Apply(tr)
+	ids.Apply(met)
+	ids.Apply(prof)
+	l := prof.Dictionary.LinkTable
+	if bytes.Equal(sp.TraceId, trace) || !bytes.Equal(ex.TraceId, sp.TraceId) || !bytes.Equal(ex.SpanId, sp.SpanId) ||
+		!bytes.Equal(l[1].TraceId, sp.TraceId) || !bytes.Equal(l[1].SpanId, sp.SpanId) || !bytes.Equal(l[0].TraceId, make([]byte, 16)) {
+		t.Errorf("span %x, exemplar %x, links %v", sp.TraceId, ex.TraceId, l)
+	}
+	Shift(met, 50)
+	if ex.TimeUnixNano != 150 {
+		t.Errorf("exemplar time %d", ex.TimeUnixNano)
 	}
 }

@@ -17,10 +17,17 @@ func TestMerge(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("%+v", got)
 	}
-	if h := got[0]; h.Running || h.Error != "in use" || h.Address != "" || h.Since != &now {
+	if h := got[0]; h.Running || h.Error != "in use" || h.Address != "a:1, b:1" || h.Since != &now {
 		t.Errorf("http %+v", h)
 	}
 	if !got[1].Running || got[1].Config.Listen == "" || !got[2].Running {
 		t.Errorf("a receiver that one proxy has: %+v", got[1:])
+	}
+}
+
+func TestMergeSameAddress(t *testing.T) {
+	st := []Status{{Kind: GRPC, Config: config.Listener{Listen: ":4317"}, Address: "[::]:4317"}}
+	if got := Merge(st, st, st); got[0].Address != "[::]:4317" {
+		t.Errorf("%+v", got)
 	}
 }

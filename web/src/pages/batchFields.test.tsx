@@ -70,7 +70,7 @@ describe("DestBatches", () => {
     const onClose = vi.fn();
     render(<DestBatches name="main" onClose={onClose} />);
     await screen.findByText("#7");
-    expect(screen.getByText(/1 items rejected/)).toBeTruthy();
+    expect(screen.getByText(/1 item rejected/)).toBeTruthy();
     expect(screen.getByText("#1, #2, #3, #4, #5 +1")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Close"));
     expect(onClose).toHaveBeenCalled();

@@ -45,6 +45,36 @@ describe("buildTrace", () => {
     expect(t.rows[1]?.logs).toEqual([30]);
     expect(t.logs).toHaveLength(1);
   });
+  it("shows spans that are their own ancestors", () => {
+    const t = buildTrace([span("a", "b", 0, 10), span("b", "a", 1, 5), span("c", "c", 2, 1)]);
+    expect(t.rows.map((r) => [r.id, r.depth])).toEqual([
+      ["a", 0],
+      ["b", 1],
+      ["c", 0],
+    ]);
+  });
+  it("shows the client and the server span of one shared id", () => {
+    const as = (s: CapturedItem, type: string, service: string): CapturedItem => ({
+      ...s,
+      type,
+      service,
+      error: true,
+    });
+    const items = [
+      as(span("s", "root", 2, 5), "SERVER", "api"),
+      as(span("s", "root", 1, 9), "CLIENT", "web"),
+      as(span("s", "root", 1, 9), "CLIENT", "web"),
+      as(span("db", "s", 3, 1), "CLIENT", "api"),
+    ];
+    const t = buildTrace(items);
+    expect(t.rows.map((r) => [r.id, r.r.service, r.depth])).toEqual([
+      ["s", "web", 0],
+      ["s#1", "api", 1],
+      ["db", "api", 2],
+    ]);
+    expect(t.errors).toBe(3);
+    expect(serviceGraph(t.rows).edges).toMatchObject([{ from: "web", to: "api", calls: 1 }]);
+  });
   it("merges the items of polls", () => {
     const a = { seq: 1, signal: "traces", captured: "t1" } as CapturedItem;
     const b = { seq: 2, signal: "traces", captured: "t2" } as CapturedItem;

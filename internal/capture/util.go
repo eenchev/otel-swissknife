@@ -15,7 +15,7 @@ func attrValue(kv *attrKV) any {
 	case *commonpb.AnyValue_IntValue:
 		return x.IntValue
 	case *commonpb.AnyValue_DoubleValue:
-		return x.DoubleValue
+		return model.Float(x.DoubleValue)
 	case *commonpb.AnyValue_BoolValue:
 		return x.BoolValue
 	}

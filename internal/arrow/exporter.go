@@ -64,6 +64,9 @@ func (e *Exporter) Send(ctx context.Context, sig model.Signal, otlp []byte, head
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if ctx.Err() != nil { // the wait for the other sends took all the time
+		return status.FromContextError(ctx.Err()).Err()
+	}
 	if s.cli == nil {
 		if err := e.open(ctx, s, sig); err != nil {
 			return err
@@ -95,6 +98,8 @@ func (e *Exporter) Send(ctx context.Context, sig model.Signal, otlp []byte, head
 // lives until it fails or the exporter closes.
 func (e *Exporter) open(ctx context.Context, s *stream, sig model.Signal) error {
 	sctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	// The connection can block, but not longer than ctx.
+	defer context.AfterFunc(ctx, cancel)()
 	if len(e.md) > 0 {
 		sctx = metadata.NewOutgoingContext(sctx, e.md)
 	}
@@ -108,8 +113,11 @@ func (e *Exporter) open(ctx context.Context, s *stream, sig model.Signal) error 
 	default:
 		cli, err = arrowpb.NewArrowLogsServiceClient(e.conn).ArrowLogs(sctx, e.opts...)
 	}
-	if err != nil {
+	if err != nil || ctx.Err() != nil {
 		cancel()
+		if ctx.Err() != nil {
+			err = status.FromContextError(ctx.Err()).Err()
+		}
 		return err
 	}
 	s.cli, s.cancel, s.prod, s.hdr, s.next = cli, cancel, arrow_record.NewProducer(), newHeaderEncoder(), 0
@@ -118,7 +126,14 @@ func (e *Exporter) open(ctx context.Context, s *stream, sig model.Signal) error 
 
 // roundTrip sends one batch and waits for its status, or for ctx.
 func (s *stream) roundTrip(ctx context.Context, bar *arrowpb.BatchArrowRecords) (*arrowpb.BatchStatus, error) {
-	if err := s.cli.Send(bar); err != nil {
+	// Send blocks when the server does not read: ctx ends it with the
+	// stream.
+	stop := context.AfterFunc(ctx, s.cancel)
+	err := s.cli.Send(bar)
+	if !stop() {
+		return nil, status.FromContextError(ctx.Err()).Err()
+	}
+	if err != nil {
 		if errors.Is(err, io.EOF) { // the stream ended: Recv has the reason
 			_, err = s.cli.Recv()
 		}

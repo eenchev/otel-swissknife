@@ -59,7 +59,8 @@ func applyStep(ch *transform.Chain, p config.Processor, reqs []Input, why map[st
 			why[fmt.Sprintf("transform %q changed", p.Name)] += after
 		}
 		if msg != nil {
-			out = append(out, Input{Signal: r.Signal, Msg: msg, Received: r.Received})
+			r.Msg = msg // the headers and the answers stay
+			out = append(out, r)
 		}
 	}
 	return out, nil
@@ -92,7 +93,8 @@ func sample(cfg config.Sampling, reqs []Input) ([]Input, Stage, error) {
 			}
 		})
 		if len(kept) > 0 {
-			out = append(out, Input{Signal: r.Signal, Msg: model.BuildRequest(model.Traces, kept), Received: r.Received})
+			r.Msg = model.BuildRequest(model.Traces, kept)
+			out = append(out, r)
 		}
 	}
 	st.Out, st.Reasons = count(out), reasons(why)

@@ -1,6 +1,8 @@
 package flow
 
 import (
+	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -78,5 +80,26 @@ func TestDeliveryOfSharedEvent(t *testing.T) {
 	}
 	if y := d.Results[1]; y.State != StatePartial || y.Rejected != 2 {
 		t.Errorf("y: %+v", y)
+	}
+}
+
+// A delivery that waits for its write does not change when the next request
+// of the event ends.
+func TestDeliveryIsACopy(t *testing.T) {
+	src := &Source{EventID: "e", Requests: 3}
+	last := Delivery{}
+	for i, state := range []string{StateOK, StatePartial, StateError} {
+		r := req(src, 1)
+		r.Set("x", Result{State: state, Rejected: 1})
+		before := last
+		want := slices.Clone(last.Results)
+		last = r.Delivery()
+		if !reflect.DeepEqual(before.Results, want) {
+			t.Fatalf("request %d changed the delivery before it: %+v, want %+v", i, before.Results, want)
+		}
+		last.Results[0].Error = "cut by the caller"
+	}
+	if r := last.Results[0]; r.State != StateError || r.Rejected != 3 {
+		t.Errorf("the last delivery is %+v", r)
 	}
 }

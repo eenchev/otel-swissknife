@@ -111,9 +111,9 @@ func New(p *pipeline.Pipeline) *Receivers {
 
 // Apply (re)configures a listener. A new address is bound before the
 // old listener closes, so no export is refused while it moves; in-flight
-// requests on the old one finish. For the same address again (a new
-// request size limit) the old listener is closed first. On failure the
-// old listener keeps running.
+// requests on the old one finish. For the same port again (a new request
+// size limit, or all interfaces in place of localhost) the old listener is
+// closed first. On failure the old listener keeps running, or starts again.
 func (r *Receivers) Apply(kind string, cfg config.Listener) error {
 	if _, ok := r.ls[kind]; !ok {
 		return fmt.Errorf("unknown receiver %q", kind)
@@ -130,11 +130,15 @@ func (r *Receivers) Apply(kind string, cfg config.Listener) error {
 		l.cfg, l.err, l.addr = cfg, "", ""
 		return nil
 	}
-	if l.running && (cfg.Listen == l.cfg.Listen || cfg.Listen == l.addr) {
+	restart := l.running && samePort(cfg.Listen, l.addr)
+	if restart {
 		l.close() // the same port: it must be free before binding again
 	}
 	stop, addr, err := r.start(kind, cfg)
 	if err != nil {
+		if restart {
+			r.restart(kind, l)
+		}
 		if !l.running {
 			l.cfg, l.err, l.addr = cfg, err.Error(), ""
 		}
@@ -146,6 +150,22 @@ func (r *Receivers) Apply(kind string, cfg config.Listener) error {
 	slog.Info("receiver listening", "kind", kind, "address", addr)
 	warnOpen(kind, cfg, addr)
 	return nil
+}
+
+// samePort reports whether two addresses have the same fixed port.
+func samePort(a, b string) bool {
+	_, p, err := net.SplitHostPort(a)
+	_, q, err2 := net.SplitHostPort(b)
+	return err == nil && err2 == nil && p == q && p != "0"
+}
+
+// restart starts a closed listener again with its old config.
+func (r *Receivers) restart(kind string, l *listener) {
+	cfg := l.cfg
+	cfg.Listen = l.addr // a port that the system chose stays the same
+	if stop, addr, err := r.start(kind, cfg); err == nil {
+		l.addr, l.stop, l.since, l.running = addr, stop, time.Now(), true
+	}
 }
 
 // close stops a running listener, waiting up to 5 s for in-flight requests.

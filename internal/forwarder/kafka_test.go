@@ -1,11 +1,14 @@
 package forwarder
 
 import (
+	"context"
 	"errors"
+	"io"
 	"testing"
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kerr"
+	"github.com/twmb/franz-go/pkg/kgo"
 	"google.golang.org/grpc/codes"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -37,10 +40,17 @@ func TestKafkaSender(t *testing.T) {
 }
 
 func TestKafkaFailure(t *testing.T) {
-	if out := kafkaFailure(kerr.MessageTooLarge); out.Retryable || out.GRPCCode != int(codes.InvalidArgument) {
+	fail := func(err error) Outcome { return kafkaFailure(err, kafkaRetryable(err)) }
+	if out := fail(kerr.MessageTooLarge); out.Retryable || out.GRPCCode != int(codes.InvalidArgument) {
 		t.Errorf("too large: %+v", out)
 	}
-	if out := kafkaFailure(errors.Join(kerr.NotLeaderForPartition)); !out.Retryable {
+	if out := fail(errors.Join(kerr.NotLeaderForPartition)); !out.Retryable {
 		t.Errorf("not leader: %+v", out)
+	}
+	// A destination that stops cancels the send: the client must retry.
+	for _, err := range []error{context.Canceled, kgo.ErrClientClosed, io.EOF} {
+		if out := fail(err); !out.Retryable || out.GRPCCode != int(codes.Unavailable) {
+			t.Errorf("%v: %+v", err, out)
+		}
 	}
 }

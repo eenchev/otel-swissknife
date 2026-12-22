@@ -2,6 +2,7 @@ package capture
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -168,5 +169,75 @@ func TestUpdatesFollowTheBuffer(t *testing.T) {
 	}
 	if st, waiting := m.DeliveryStats(); waiting != maxWaiting || st.Lost.Load() != 5 {
 		t.Errorf("%d events wait, %d lost; want %d and 5", waiting, st.Lost.Load(), maxWaiting)
+	}
+}
+
+// An event with more items than the buffer: its first items leave the buffer
+// before the save, and the saved ones still get the answer.
+func TestDeliverLargeEvent(t *testing.T) {
+	for _, savedAt := range []int{3, 4, 6} { // after so many of the 6 items
+		dir := t.TempDir()
+		open := func(id storage.Identity) storage.Store { return storage.NewFile(dir, id) }
+		d := catalogDef("c", 1)
+		d.Limits.MaxItems = 2
+		a := NewManager(100, "")
+		a.SetStore(open(testID(t, "an-a")))
+		mustSync(t, a, d)
+		r := flowReq()
+		r.Source = &flow.Source{EventID: "ev-c"}
+		r.Await()
+		for i := range 6 {
+			offerTraces(a, r, spanNamed("c"+strconv.Itoa(i)))
+			if i+1 == savedAt {
+				mustSave(t, a)
+			}
+		}
+		main := NewManager(100, "")
+		main.SetStore(open(testID(t, "main")))
+		mustSync(t, main, d)
+		mustRefresh(t, main)
+		a.Deliver(delivery("c", flow.StateOK), all)
+		mustSave(t, a)
+		mustRefresh(t, main)
+		s, _ := main.Session("c")
+		if got := statuses(s); len(got) != 2 || got["c4"] != flow.StateOK || got["c5"] != flow.StateOK {
+			t.Errorf("saved after %d items: %v, want ok for c4 and c5", savedAt, got)
+		}
+	}
+}
+
+// The delivery of an event that another analyzer captured stays until the
+// buffer is full of newer items. Then it goes: it must not keep the old
+// segments in the store.
+func TestOrphansLeaveTheStore(t *testing.T) {
+	m := NewManager(100, "")
+	st := storage.NewFile(t.TempDir(), testID(t, "an-a"))
+	m.SetStore(st)
+	d := catalogDef("c", 1)
+	d.Limits.MaxItems = 20
+	mustSync(t, m, d)
+	m.Deliver(delivery("c-other", flow.StateOK), none)
+	stored := func() int {
+		caps, err := st.Load()
+		if err != nil || len(caps) != 1 {
+			t.Fatalf("%d captures, error %v", len(caps), err)
+		}
+		return len(caps[0].Items)
+	}
+	for i := range 200 {
+		offerTraces(m, flowReq(), spanNamed("c"+strconv.Itoa(i)))
+		if i%5 != 4 {
+			continue
+		}
+		mustSave(t, m)
+		if i == 14 && stored() != 16 {
+			t.Fatalf("%d stored records, want 15 items and the orphan", stored())
+		}
+	}
+	if s, _ := m.Session("c"); len(s.updates) != 0 {
+		t.Errorf("%d orphans stay behind a full buffer", len(s.updates))
+	}
+	if n := stored(); n > 60 {
+		t.Errorf("the store has %d records for a buffer of 20", n)
 	}
 }

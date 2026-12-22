@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -115,6 +116,25 @@ func TestToolSchemaStrict(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), `"additionalProperties":false`) {
 		t.Errorf("schema: %s", raw)
+	}
+}
+
+// The sequence numbers are numbers in the API, not strings.
+func TestArrayItemTypes(t *testing.T) {
+	want := map[string]string{"compose_from_capture": "seqs integer", "lint_ottl": "exprs string"}
+	for _, tl := range allTools() {
+		name, typ, _ := strings.Cut(want[tl.name], " ")
+		if name == "" {
+			continue
+		}
+		delete(want, tl.name)
+		sch, ok := mcpTool(tl).InputSchema.(*jsonschema.Schema)
+		if !ok || sch.Properties[name].Items.Type != typ {
+			t.Errorf("%s: %s is not an array of %s", tl.name, name, typ)
+		}
+	}
+	if len(want) != 0 {
+		t.Errorf("missing tools: %v", want)
 	}
 }
 

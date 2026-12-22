@@ -77,6 +77,10 @@ var clusterTools = []string{
 // the ingestors, the version of the settings and the event in the archive.
 var whereFields = []string{"ingestor", "instances", "version", "event_id"}
 
+// timeFields come and go with the clock: history_from is there when a minute
+// ended since the start of the deployment.
+var timeFields = []string{"history_from"}
+
 // aiAgent is an MCP client and what it learned.
 type aiAgent struct {
 	d    *deployment
@@ -108,7 +112,9 @@ func (a *aiAgent) use(tool, note string, args m) {
 		a.out[key] = "text"
 	default:
 		names := slices.Sorted(maps.Keys(a.last))
-		a.out[key] = strings.Join(slices.DeleteFunc(names, func(f string) bool { return slices.Contains(whereFields, f) }), " ")
+		a.out[key] = strings.Join(slices.DeleteFunc(names, func(f string) bool {
+			return slices.Contains(whereFields, f) || slices.Contains(timeFields, f)
+		}), " ")
 	}
 }
 

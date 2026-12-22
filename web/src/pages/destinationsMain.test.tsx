@@ -78,4 +78,21 @@ describe("destinations on Main", () => {
       ]);
     });
   });
+
+  it("opens a new form for another destination", async () => {
+    const two = [dest("blackhole"), dest("blackhole")];
+    two[1] = {
+      ...two[0],
+      config: { ...two[0]?.config, name: "other", timeout: "7s" },
+    } as DestStatus;
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response(JSON.stringify({ mode: "primary", destinations: two }))),
+    );
+    render(<Destinations live={false} />);
+    const [first, second] = await screen.findAllByRole("button", { name: "Edit" });
+    fireEvent.click(first ?? document.body);
+    expect(screen.queryByDisplayValue("7s")).toBeNull();
+    fireEvent.click(second ?? document.body);
+    expect(await screen.findByDisplayValue("7s")).toBeTruthy();
+  });
 });

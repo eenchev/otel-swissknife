@@ -35,6 +35,10 @@ const TopStep = time.Hour
 // other keys count as "(other)".
 const maxTopKeys = 2000
 
+// maxUnsaved caps the rows of one step that wait for the store: 6 h of a
+// step of 1m.
+const maxUnsaved = 360
+
 const otherKey = "(other)"
 
 // TopSource is one top list of each signal.
@@ -85,6 +89,9 @@ type Engine struct {
 	last int64    // the end of the last base step summed (Unix seconds)
 	acc  []*accum // the levels after the first
 	prev tops     // the counters at the last tick
+	// unsaved are the rows of each step whose write failed: the next write
+	// of the step has them too.
+	unsaved map[time.Duration][]storage.HistoryRow
 	// writes and failed count the row writes.
 	writes, failed atomic.Uint64
 }
@@ -95,7 +102,10 @@ func New(reg *stats.Registry, store storage.History, levels []Level, topN int, s
 	if err := Validate(levels); err != nil {
 		return nil, err
 	}
-	e := &Engine{reg: reg, store: store, levels: levels, topN: topN, srcs: srcs, prev: tops{}}
+	e := &Engine{
+		reg: reg, store: store, levels: levels, topN: topN, srcs: srcs, prev: tops{},
+		unsaved: map[time.Duration][]storage.HistoryRow{},
+	}
 	for _, l := range levels[1:] {
 		e.acc = append(e.acc, newAccum(l))
 	}
@@ -297,12 +307,16 @@ func (e *Engine) write(step time.Duration, t int64, sigs map[model.Signal]*Signa
 	if len(sigs) == 0 {
 		return
 	}
+	rows := e.unsaved[step]
 	data, err := json.Marshal(Row{Signals: sigs})
 	if err == nil {
-		err = e.store.Append(step, []storage.HistoryRow{{Time: time.Unix(t, 0).UTC(), Data: data}})
+		rows = append(rows, storage.HistoryRow{Time: time.Unix(t, 0).UTC(), Data: data})
+		err = e.store.Append(step, rows)
 	}
 	e.writes.Add(1)
+	delete(e.unsaved, step)
 	if err != nil {
+		e.unsaved[step] = rows[max(0, len(rows)-maxUnsaved):]
 		e.failed.Add(1)
 		slog.Warn("stats history: write", "step", step, "err", err)
 	}
@@ -392,6 +406,7 @@ func (e *Engine) Clear() error {
 		e.acc[i] = newAccum(a.level)
 		e.acc[i].start = start
 	}
+	clear(e.unsaved)
 	return e.store.Clear()
 }
 

@@ -133,7 +133,7 @@ export function StepCard(props: StepProps): JSX.Element {
           />
         </label>
       </div>
-      <label class="field">
+      <label class="field mt-2">
         {filter ? "Conditions: drop the item when any line is true" : "Statements, run in order"}
         <LintEditor
           lang="ottl"

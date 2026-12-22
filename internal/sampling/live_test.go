@@ -7,6 +7,7 @@ import (
 	"time"
 
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -122,6 +123,45 @@ func TestTailSamplerFullAndClose(t *testing.T) {
 	s.Close()
 	if got := out.got(); len(got) != 3 || got[2] != "boom" {
 		t.Errorf("after close %v", got)
+	}
+}
+
+// A request that got the sampler before the swap still delivers its spans.
+func TestTailSamplerAfterClose(t *testing.T) {
+	out := &sink{}
+	s, err := NewSampler(config.Sampling{Tail: &config.TailSampling{
+		DecisionWait: config.Duration(time.Hour), Policies: errorsOnly,
+	}}, out.emit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s.Process(testutil.Traces("x", testutil.Span(5, 5, 0, "boom", server, 1, true)))
+	if got := out.got(); len(got) != 1 {
+		t.Errorf("after close %v", got)
+	}
+}
+
+// The traces of one flush go out in requests that a receiver accepts (4 MiB
+// is the default limit of gRPC).
+func TestTailSamplerSplitsLargeFlush(t *testing.T) {
+	spans, requests := 0, 0
+	b := &tailBuffer{emit: func(r *coltracepb.ExportTraceServiceRequest) {
+		requests++
+		spans += model.CountTraces(r)
+		if n := proto.Size(r); n > 2<<20 {
+			t.Errorf("request of %d bytes", n)
+		}
+	}}
+	var views []*model.View
+	name := strings.Repeat("n", 100_000)
+	for i := range 50 {
+		req := testutil.Traces("x", testutil.Span(byte(i+1), byte(i+1), 0, name, server, 1, true))
+		model.WalkTraces(req, func(v *model.View) { views = append(views, v) })
+	}
+	b.send(views)
+	if spans != 50 || requests < 4 {
+		t.Errorf("%d spans in %d requests", spans, requests)
 	}
 }
 

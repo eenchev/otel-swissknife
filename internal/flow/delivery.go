@@ -54,7 +54,9 @@ func (r *Request) Delivery() Delivery {
 	if s.sum != nil {
 		d = merge(*s.sum, s.items, d, r.Items)
 	}
-	s.sum = &d
+	// The next request changes the results of the sum: the caller gets a copy.
+	sum := d
+	s.sum = &sum
 	s.items += r.Items
 	s.ended++
 	d.More = s.ended < s.Requests

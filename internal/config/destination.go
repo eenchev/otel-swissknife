@@ -42,6 +42,9 @@ type Destination struct {
 	Faults *Faults `yaml:"faults,omitempty" json:"faults,omitempty"`
 	// Kafka is the producer config of a kafka destination.
 	Kafka *Kafka `yaml:"kafka,omitempty" json:"kafka,omitempty"`
+	// AddedByMain is set for a black hole that Main added to an ingestor
+	// (docs/cluster.md); it is not in the config file.
+	AddedByMain bool `yaml:"-" json:"added_by_main,omitempty"`
 }
 
 // FaultCodes are the errors Faults can inject, as gRPC code names; HTTP

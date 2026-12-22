@@ -120,7 +120,7 @@ The raw payload and the canonical data are separate fields. The forwarding paylo
 The Composer, the load generator and the replay can send through the proxy pipeline (route `proxy`). On an ingestor, these requests also go to the archive first. Thus the analyzers inspect and capture them, as in the standalone role. A load without `capture`, and each replay, has `no_capture`: only the detectors see it.
 
 - When the archive refuses a request, the send fails with that error, and no destination gets the request.
-- Many requests of one load or replay wait for their commit at the same time (at most 256). Then the ingestor sends them to the destinations in their order, with at most `workers` in flight (a replay: one).
+- Many requests of one load or replay wait for their commit at the same time. Then the ingestor sends them to the destinations in their order, with at most `workers` in flight (a replay: one). At most 256 requests are in this queue: when the destinations are slow, the load or the replay waits.
 - All these requests together use at most a quarter of `ingest.max_pending`. When the storage is slow, a load becomes slower and does not take the capacity of the clients.
 
 ### Preservation boundaries

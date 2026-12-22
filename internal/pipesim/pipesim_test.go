@@ -2,6 +2,7 @@ package pipesim
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
@@ -289,5 +291,28 @@ func TestRunBatchingByHeaders(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(rep.Notes, " "), "x-tenant, which the capture keeps redacted") {
 		t.Errorf("notes %v", rep.Notes)
+	}
+}
+
+// The requests keep their headers and live answers after a transform and
+// after the sampling: the delivery uses them.
+func TestStagesKeepAnswers(t *testing.T) {
+	in := inputs()[:8]
+	for i := range in {
+		in[i].Headers = map[string]string{"tenant": strconv.Itoa(i % 2)}
+		in[i].Results = map[string]flow.Result{"a": {State: flow.StateError, Code: "Unavailable", Attempts: 2}}
+	}
+	d := grpcDest("a", model.Traces)
+	d.Batch, d.ForwardHeaders = &config.Batch{Enabled: true, MaxItems: 100, Timeout: config.Duration(time.Minute)}, []string{"tenant"}
+	rep, err := Run(Pipeline{
+		Processors:   []config.Processor{{Name: "tag", Type: "transform", Signal: "traces", Statements: []string{`set(span.attributes["env"], "dev")`}}},
+		Sampling:     config.Sampling{Head: &config.HeadSampling{SamplingPercentage: 100}},
+		Destinations: []config.Destination{d},
+	}, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rep.Destinations[0]; got.Delivery.Answers != "capture" || got.Delivery.Failed != 8 || got.Sent.Requests != 2 {
+		t.Errorf("%+v", got)
 	}
 }

@@ -80,10 +80,10 @@ export function ServiceCard({ live }: { live: boolean }): JSX.Element {
           Apply
         </button>
       </form>
-      <span class="hint">
+      <div class="hint mt-2">
         Now:{" "}
         {[...parseKeys(now), "service.name"].filter((k, i, a) => a.indexOf(k) === i).join(" → ")}
-      </span>
+      </div>
       <ErrorBanner text={error} />
     </div>
   );

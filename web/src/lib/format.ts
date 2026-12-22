@@ -20,6 +20,11 @@ export function fmtNum(n: number | null | undefined, digits = 1): string {
   return n.toFixed(abs < 10 ? 2 : 1);
 }
 
+// fmtCount writes a count with its noun: 1 item, 2 items.
+export function fmtCount(n: number, noun: string): string {
+  return `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
+}
+
 // fmtAxis writes a number for a chart axis, with no trailing zeros
 // (2.5, not 2.50).
 export function fmtAxis(n: number): string {
@@ -104,14 +109,6 @@ export function splitList(text: string, sep: string | RegExp): string[] {
     .split(sep)
     .map((s) => s.trim())
     .filter(Boolean);
-}
-
-export function prettyJSON(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
-  }
 }
 
 // orDash shows "–" for a missing or empty text.

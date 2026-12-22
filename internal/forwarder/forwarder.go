@@ -75,7 +75,7 @@ func (p *Payload) message() proto.Message {
 	}
 	decode := func() proto.Message {
 		m := model.NewRequest(p.Signal)
-		if err := proto.Unmarshal(p.Raw, m); err != nil {
+		if err := model.Unmarshal(p.Raw, m); err != nil {
 			return model.NewRequest(p.Signal)
 		}
 		return m

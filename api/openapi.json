@@ -5112,6 +5112,9 @@
               "encoding"
             ],
             "additionalProperties": false
+          },
+          "added_by_main": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -7638,6 +7641,9 @@
             "format": "date-time"
           },
           "active": {
+            "type": "boolean"
+          },
+          "not_forwarded": {
             "type": "boolean"
           }
         },

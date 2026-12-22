@@ -14,6 +14,8 @@ A profile is a set of samples of one sample type, for example `cpu` in `nanoseco
 
 The receivers need no configuration for profiles. The gRPC and HTTP receivers always accept them.
 
+A Collector writes the resource and scope attributes as references to the string table of the dictionary. The proxy shows the strings.
+
 ## Forward
 
 A destination sends profiles only when its `signals` list has `profiles`. The default list of a destination has traces, metrics and logs, because most backends refuse profiles. A Collector accepts profiles only with the feature gate `service.profilesSupport`. A black hole takes all four signals.

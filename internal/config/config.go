@@ -4,6 +4,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -222,11 +224,21 @@ func Default() *Config {
 }
 
 // Load reads a config file on top of the defaults.
-func Load(path string) (*Config, error) { return LoadAs(path, "") }
+func Load(path string) (*Config, error) { return LoadWith(path, Flags{}) }
 
-// LoadAs reads a config file on top of the defaults of role; an empty
-// role takes runtime.role of the file.
-func LoadAs(path, role string) (*Config, error) {
+// Flags are the command-line flags, which are stronger than the file. A
+// reload of the file applies them again.
+type Flags struct {
+	// Role is used in place of runtime.role of the file; empty keeps it.
+	Role string
+	// Apply changes the config of the file before its validation (nil: no
+	// change).
+	Apply func(*Config) error
+}
+
+// LoadWith reads a config file on top of the defaults of its role, and
+// applies the flags.
+func LoadWith(path string, f Flags) (*Config, error) {
 	var raw []byte
 	if path != "" {
 		var err error
@@ -234,7 +246,7 @@ func LoadAs(path, role string) (*Config, error) {
 			return nil, err
 		}
 	}
-	cfg, err := parseAs(raw, role)
+	cfg, err := f.parse(raw)
 	if path == "" {
 		return cfg, err
 	}
@@ -245,18 +257,15 @@ func LoadAs(path, role string) (*Config, error) {
 }
 
 // parse decodes a config file's content on top of the defaults.
-func parse(raw []byte) (*Config, error) { return parseAs(raw, "") }
+func parse(raw []byte) (*Config, error) { return Flags{}.parse(raw) }
 
-// parseAs is parse with a role that overrides runtime.role of the file.
-func parseAs(raw []byte, roleFlag string) (*Config, error) {
+// parse is parse with the flags.
+func (f Flags) parse(raw []byte) (*Config, error) {
 	expanded, err := confval.ExpandYAML(raw)
 	if err != nil {
 		return nil, err
 	}
-	role := peekRole(expanded)
-	if roleFlag != "" {
-		role = roleFlag
-	}
+	role := cmp.Or(f.Role, peekRole(expanded))
 	cfg := DefaultFor(role)
 	if err := decodeStrict(expanded, cfg); err != nil {
 		// The expanded text has other line numbers: give the error of the
@@ -267,6 +276,11 @@ func parseAs(raw []byte, roleFlag string) (*Config, error) {
 		return nil, err
 	}
 	cfg.Runtime.Role = role
+	if f.Apply != nil {
+		if err := f.Apply(cfg); err != nil {
+			return nil, err
+		}
+	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -283,22 +297,53 @@ func decodeStrict(raw []byte, cfg *Config) error {
 	return nil
 }
 
-// AddForward adds a destination from a URL such as grpc://host:4317,
-// grpcs://host:4317, http://host:4318 or https://host/otlp.
-func (c *Config) AddForward(raw string) error {
-	if raw == TypeBlackhole || raw == TypeBlackhole+"://" {
-		c.Destinations = append(c.Destinations, Destination{
-			Name: fmt.Sprintf("forward-%d", len(c.Destinations)+1), Type: TypeBlackhole,
-		})
-		return c.Validate()
+// AddForwards adds a destination for each URL, such as grpc://host:4317,
+// grpcs://host:4317, http://host:4318, https://host/otlp or blackhole. A
+// save writes these destinations to the file too: a destination that the
+// file already has from an earlier save is not added again.
+func (c *Config) AddForwards(urls []string) error {
+	saved := slices.Clone(c.Destinations)
+	for _, u := range urls {
+		d, err := forwardOf(u)
+		if err != nil {
+			return err
+		}
+		if i := slices.IndexFunc(saved, d.savedAs); i >= 0 {
+			saved = slices.Delete(saved, i, i+1) // one flag for each
+			continue
+		}
+		for n := len(c.Destinations) + 1; ; n++ {
+			d.Name = forwardPrefix + strconv.Itoa(n)
+			if !slices.ContainsFunc(c.Destinations, func(o Destination) bool { return o.Name == d.Name }) {
+				break
+			}
+		}
+		c.Destinations = append(c.Destinations, d)
 	}
+	return nil
+}
+
+// forwardPrefix starts the names of the destinations of --forward.
+const forwardPrefix = "forward-"
+
+// savedAs reports whether o is d, a destination of --forward, in the file.
+func (d Destination) savedAs(o Destination) bool {
+	d.Name = o.Name
+	return strings.HasPrefix(o.Name, forwardPrefix) && o.Type == d.Type && o.LoadBalance == nil &&
+		d.Normalize() == nil && o.Normalize() == nil && o.Endpoint == d.Endpoint && o.Protocol == d.Protocol
+}
+
+func forwardOf(raw string) (Destination, error) {
+	if raw == TypeBlackhole || raw == TypeBlackhole+"://" {
+		return Destination{Type: TypeBlackhole}, nil
+	}
+	var d Destination
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
-		return fmt.Errorf(
+		return d, fmt.Errorf(
 			"--forward %q: want grpc://host:port, grpcs://, http://, https://host[/path] or blackhole", raw,
 		)
 	}
-	d := Destination{Name: fmt.Sprintf("forward-%d", len(c.Destinations)+1)}
 	switch u.Scheme {
 	case ProtocolGRPC:
 		d.Protocol, d.Endpoint, d.TLS.Insecure = ProtocolGRPC, u.Host, true
@@ -307,10 +352,9 @@ func (c *Config) AddForward(raw string) error {
 	case "http", "https":
 		d.Protocol, d.Endpoint = "http/protobuf", raw
 	default:
-		return fmt.Errorf("--forward %q: unknown scheme %q", raw, u.Scheme)
+		return d, fmt.Errorf("--forward %q: unknown scheme %q", raw, u.Scheme)
 	}
-	c.Destinations = append(c.Destinations, d)
-	return c.Validate()
+	return d, nil
 }
 
 // defaults sets the request size limits and the Arrow stream limit.

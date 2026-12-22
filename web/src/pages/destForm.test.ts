@@ -25,12 +25,15 @@ const noLB: LBForm = {
 };
 
 describe("toBody", () => {
-  it("sends only identity for a black hole", () => {
+  it("sends no endpoint or headers for a black hole", () => {
     expect(toBody({ ...base, type: "blackhole" }, noLB, "x: y", null)).toEqual({
       name: "main",
       type: "blackhole",
       signals: ["traces"],
       primary: true,
+      timeout: "10s",
+      queue: { size: 1000, workers: 4 },
+      retry: { enabled: null },
     });
   });
 

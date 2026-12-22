@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FRAME_MS,
+  PACK,
   agentIds,
   agentPath,
   detokenize,
@@ -10,6 +10,8 @@ import {
   itemPath,
   itemSeqs,
   listCapture,
+  packEntry,
+  packed,
   requestKey,
   sha256,
   tokenize,
@@ -27,12 +29,22 @@ describe("requestKey", () => {
 });
 
 describe("frameAt", () => {
-  it("plays the frames in a loop", () => {
-    const files = ["a", "b", "c"];
-    expect(frameAt(files, 0)).toBe("a");
-    expect(frameAt(files, FRAME_MS)).toBe("b");
-    expect(frameAt(files, 3 * FRAME_MS + 1)).toBe("a");
-    expect(frameAt([], 0)).toBeUndefined();
+  it("plays the frames in a loop, each for its recorded time", () => {
+    const m = { frames: [0, 2000, 5000], length_ms: 7000 };
+    const at = [0, 1999, 2000, 4999, 5000, 6999, 7000].map((now) => frameAt(m, now));
+    expect(at.map((x) => x.frame)).toEqual([0, 0, 1, 1, 2, 2, 0]);
+    expect(at.map((x) => x.loop)).toEqual([0, 0, 0, 0, 0, 0, 7000]);
+  });
+});
+
+describe("packs", () => {
+  it("gives each answer a line in a pack of its frame", () => {
+    expect(packed(packEntry(3, 0))).toEqual({ file: "/snap/pack-3-0.jsonl", line: 0, frame: 3 });
+    expect(packed(packEntry(12, 2 * PACK + 7))).toEqual({
+      file: "/snap/pack-12-2.jsonl",
+      line: 7,
+      frame: 12,
+    });
   });
 });
 
@@ -89,8 +101,11 @@ describe("profile flame graphs", () => {
   });
 
   it("gives the key that the item detail asks for", async () => {
-    const ui = new URL("http://x/api/v1/profiles/flame?" + new URLSearchParams({ sample_type: "", capture: "tail-profiles", seq: "7" }).toString());
-    const rec = new URL("http://x" + flamePath(7));
+    const ui = new URL(
+      "http://x/api/v1/profiles/flame?" +
+        new URLSearchParams({ sample_type: "", capture: "tail-profiles", seq: "7" }).toString(),
+    );
+    const rec = new URL("http://x" + flamePath("tail-profiles", 7));
     expect(await requestKey("GET", rec, "")).toBe(await requestKey("GET", ui, ""));
   });
 });

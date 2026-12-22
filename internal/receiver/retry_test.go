@@ -1,6 +1,7 @@
 package receiver
 
 import (
+	"net/http"
 	"testing"
 	"time"
 
@@ -38,5 +39,15 @@ func TestGRPCErrorCarriesRetryInfo(t *testing.T) {
 	}
 	if len(status.Convert(grpcError(&forwarder.Outcome{GRPCCode: int(codes.Unavailable)})).Details()) != 0 {
 		t.Error("no delay must give no RetryInfo")
+	}
+}
+
+// Each code that a gRPC client can retry is a 503 for an HTTP client, which
+// drops the data after a 500.
+func TestHTTPErrorKeepsRetry(t *testing.T) {
+	for _, c := range []codes.Code{codes.Unavailable, codes.Aborted, codes.Canceled, codes.OutOfRange, codes.DataLoss} {
+		if got, _ := httpError(&forwarder.Outcome{GRPCCode: int(c)}); got != http.StatusServiceUnavailable {
+			t.Errorf("%s: %d", c, got)
+		}
 	}
 }

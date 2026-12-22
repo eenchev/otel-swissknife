@@ -16,6 +16,11 @@ func TestMerge(t *testing.T) {
 	if r := m.Flows[0]; r.Items != 5 || r.Requests != 2 || r.Rate != 2 || !r.Active || r.FirstSeen.Unix() != 1 || r.LastSeen.Unix() != 9 {
 		t.Fatalf("flow: %+v", r)
 	}
+	own := f
+	own.NotForwarded = true
+	if m := Merge([]Report{{Flows: []Flow{f, own}}, {Flows: []Flow{own}}}); len(m.Flows) != 2 || !m.Flows[0].NotForwarded || m.Flows[0].Items != 4 {
+		t.Fatalf("a flow that is not forwarded: %+v", m.Flows)
+	}
 	ds := MergeDestinations([][]Destination{
 		{{Name: "b", Health: "ok", SentItems: 1}, {Name: "a", Health: "idle"}},
 		{{Name: "b", Health: "failing", SentItems: 2, FailedItems: 1}},

@@ -294,18 +294,13 @@ func (e *Engine) pendingLocked(l Level, sig model.Signal, now time.Time) (int64,
 // hours of the range, with the hour in progress.
 func (e *Engine) tops(store storage.History, q Query, res *Result) (map[string][]stats.Count, error) {
 	out := map[string][]stats.Count{}
-	var a *accum
-	for _, x := range e.acc {
-		if x.top != nil {
-			a = x
-			break
-		}
-	}
-	if a == nil {
+	i := slices.IndexFunc(e.levels, func(l Level) bool { return l.Step >= TopStep })
+	if i < 1 { // the first level keeps no lists
 		return out, nil
 	}
+	l := e.levels[i]
 	sum := newSummer(e.srcs)
-	rows, err := readRows(store, a.level.Step, time.Unix(floorTo(q.From.Unix(), a.level.Step), 0), q.To, res)
+	rows, err := readRows(store, l.Step, time.Unix(floorTo(q.From.Unix(), l.Step), 0), q.To, res)
 	if err != nil {
 		return out, err
 	}
@@ -320,7 +315,7 @@ func (e *Engine) tops(store storage.History, q Query, res *Result) (map[string][
 	}
 	// The hour in progress, and what the lists counted since the last tick.
 	e.mu.Lock()
-	sum.addAll(a.top[q.Signal])
+	sum.addAll(e.topsOf(l)[q.Signal])
 	sum.addAll(diff(e.readTops(), e.prev, e.srcs)[q.Signal])
 	e.mu.Unlock()
 	return sum.lists(q.Top), nil

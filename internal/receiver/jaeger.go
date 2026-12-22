@@ -10,11 +10,9 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
 	"github.com/eenchev/otel-swissknife/internal/bridge"
-	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/otlpgrpc"
@@ -47,27 +45,15 @@ func (r *Receivers) jaegerPostSpans(ctx context.Context, dec func(any) error) (a
 		r.p.Rejected(model.Traces, transport, stats.ReasonDecode)
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	meta := pipeline.Meta{Transport: transport, Size: len(frame.Data)}
-	if p, ok := peer.FromContext(ctx); ok {
-		meta.Peer = p.Addr.String()
-	}
-	in := &intake{sig: model.Traces, msg: msg, meta: meta}
+	in := &intake{sig: model.Traces, msg: msg, meta: grpcMeta(ctx, transport, len(frame.Data))}
 	in.ev = ingest.Event{
 		Protocol: ingest.ProtocolJaeger, Transport: ingest.TransportGRPC, Encoding: ingest.EncodingProtobuf,
-		Raw: grpcRaw(frame.Data, nil),
+		Raw: grpcRaw(frame.Data, in.meta.Headers),
 	}
-	reply, err := r.ingest(ctx, in)
-	if err != nil {
-		return nil, ingestError(err)
+	if _, err := r.handleGRPC(ctx, in); err != nil {
+		return nil, err
 	}
-	out, err := wait(ctx, reply)
-	if err != nil && !errors.Is(err, errNoPrimary) {
-		return nil, status.FromContextError(err).Err()
-	}
-	if out == nil || out.State == flow.StateOK || out.State == flow.StatePartial {
-		return &otlpgrpc.Frame{}, nil // an empty PostSpansResponse
-	}
-	return nil, grpcError(out)
+	return &otlpgrpc.Frame{}, nil // an empty PostSpansResponse
 }
 
 // serveUDP reads Jaeger agent datagrams (emitBatch, compact or binary

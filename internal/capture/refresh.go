@@ -39,6 +39,7 @@ func (m *Manager) Refresh() error {
 			continue
 		}
 		if mg, ok := merge(stored[d.ID]); ok {
+			mg.partial = err != nil
 			m.refresh(s, mg)
 		} else if err == nil && s.Info().Imported == nil {
 			s.clear() // the store has nothing more, for example after the retention

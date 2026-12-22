@@ -56,7 +56,7 @@ func TestPayloads(t *testing.T) {
 		t.Error("two traces have the same id")
 	}
 	rec := logRecords(now, 9).GetResourceLogs()[0].GetScopeLogs()[0].GetLogRecords()[0]
-	if rec.GetSeverityText() != "ERROR" || rec.GetBody().GetStringValue() != "stock too low for order 5009" {
+	if rec.GetSeverityText() != "ERROR" || rec.GetBody().GetStringValue() != "stock too low for order 40000" {
 		t.Errorf("log %v", rec)
 	}
 	if logRecords(now, 0).GetResourceLogs()[0].GetScopeLogs()[0].GetLogRecords()[0].GetSeverityText() != "INFO" {

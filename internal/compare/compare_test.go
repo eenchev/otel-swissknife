@@ -160,3 +160,13 @@ func TestDifferences(t *testing.T) {
 		t.Errorf("differences %v", d)
 	}
 }
+
+// An error that some of the destinations have is one difference, with all
+// their names.
+func TestDifferencesSharedError(t *testing.T) {
+	bad := []Count{{Value: "no auth", Count: 2}}
+	d := differences([]Dest{{Name: "a", Errors: bad}, {Name: "b"}, {Name: "c", Errors: bad}})
+	if len(d) != 1 || !strings.HasPrefix(d[0], "Only a, c: no auth (") || !strings.Contains(d[0], "4") {
+		t.Errorf("differences %v", d)
+	}
+}

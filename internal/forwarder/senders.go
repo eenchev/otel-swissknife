@@ -234,7 +234,17 @@ func newHTTPSender(cfg config.Destination) (*httpSender, error) {
 	tr = tr.Clone()
 	tr.TLSClientConfig = tc
 	tr.MaxIdleConnsPerHost = cfg.Queue.Workers * 2
-	return &httpSender{cfg: cfg, base: u, client: &http.Client{Transport: tr}}, nil
+	return &httpSender{cfg: cfg, base: u, client: &http.Client{Transport: tr, CheckRedirect: keepMethod}}, nil
+}
+
+// keepMethod stops a redirect that makes the POST a GET (301, 302, 303):
+// the data would be lost, and the answer of, for example, a login page
+// would look like a success. The redirect is then the answer.
+func keepMethod(req *http.Request, via []*http.Request) error {
+	if req.Method != http.MethodPost || len(via) >= 10 {
+		return http.ErrUseLastResponse
+	}
+	return nil
 }
 
 // urlFor appends the signal path (/v1/<signal>, /v1development/profiles)
@@ -318,6 +328,9 @@ func (h *httpSender) request(ctx context.Context, p *Payload) (*http.Request, er
 
 func httpFailure(resp *http.Response, body []byte, ctype string) Outcome {
 	msg := httpErrorMessage(body, ctype)
+	if to := resp.Header.Get("Location"); to != "" && resp.StatusCode < 400 {
+		msg = "redirect to " + to
+	}
 	out := Outcome{
 		Result:       flow.Result{State: flow.StateError, Error: fmt.Sprintf("HTTP %d: %s", resp.StatusCode, msg)},
 		ErrorMessage: msg,
@@ -339,7 +352,7 @@ func httpErrorMessage(b []byte, ctype string) string {
 	}
 	s := strings.TrimSpace(string(b))
 	if len(s) > 500 {
-		s = s[:500] + "…"
+		s = strings.ToValidUTF8(s[:500], "") + "…"
 	}
 	if s == "" {
 		s = "(empty body)"

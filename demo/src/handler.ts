@@ -7,7 +7,7 @@
 
 import { BANNER_CSS, BANNER_PATH } from "./banner";
 import { NOTICE_JS, NOTICE_PATH, REFUSED_HEADER } from "./notice";
-import { type Manifest, detokenize, frameAt, requestKey } from "./snapshot";
+import { type Manifest, detokenize, frameAt, packed, requestKey } from "./snapshot";
 
 export interface Deps {
   /** Gets a static asset of the demo by its path. */
@@ -141,19 +141,38 @@ async function api(request: Request, url: URL, deps: Deps): Promise<Response> {
   const method = request.method === "HEAD" ? "GET" : request.method;
   const win = itemWindow(url);
   const key = await requestKey(method, win ? win.url : url, body);
-  const files = (await loadManifest(deps)).routes[key];
-  const file = files && frameAt(files, deps.now());
-  if (file === undefined) {
+  const m = await loadManifest(deps);
+  const answer = m.routes[key];
+  if (answer === undefined) {
     return method === "GET" ? json(404, "This view is not in the demo recording.") : refused();
   }
-  const res = await deps.asset("/snap/" + file);
-  if (!res.ok) {
+  const text = await recorded(m, answer, deps);
+  if (text === undefined) {
     return json(404, "This view is not in the demo recording.");
   }
-  const text = detokenize(await res.text(), deps.now());
   return new Response(win ? inWindow(text, win.from, win.to) : text, {
     headers: { "Content-Type": "application/json; charset=utf-8" },
   });
+}
+
+/**
+ * recorded gives the text of an answer, with its times moved to now. In one
+ * frame, all answers have the same time: the times of a row do not move, and
+ * they are the times of its detail.
+ */
+async function recorded(m: Manifest, answer: string[] | string, deps: Deps): Promise<string | undefined> {
+  const { frame, loop } = frameAt(m, deps.now());
+  if (typeof answer !== "string") {
+    const res = await deps.asset("/snap/" + (answer[frame] ?? ""));
+    return res.ok ? detokenize(await res.text(), loop + (m.frames[frame] ?? 0)) : undefined;
+  }
+  // The times of a pack are relative to the first frame. A row of a later
+  // frame is from the loop before: the visitor opens it after the end of
+  // that loop.
+  const entry = packed(answer);
+  const res = await deps.asset(entry.file);
+  const text = res.ok ? (await res.text()).split("\n")[entry.line] : undefined;
+  return text ? detokenize(text, entry.frame > frame ? loop - m.length_ms : loop) : undefined;
 }
 
 // The item list (full items or rows) of a capture, which the UI asks for

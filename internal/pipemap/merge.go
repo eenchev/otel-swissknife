@@ -2,6 +2,7 @@ package pipemap
 
 import (
 	"cmp"
+	"strconv"
 
 	"github.com/eenchev/otel-swissknife/internal/findings"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -19,7 +20,7 @@ func Merge(rs []Report) Report {
 	out.Flows = findings.Merge(lists,
 		func(f *Flow) string {
 			return string(f.Signal) + "\x00" + f.Namespace + "\x00" + f.Service + "\x00" + f.SDK + "\x00" + f.Agent +
-				"\x00" + f.Peer + "\x00" + f.Transport
+				"\x00" + f.Peer + "\x00" + f.Transport + "\x00" + strconv.FormatBool(f.NotForwarded)
 		},
 		func(d, s *Flow) {
 			d.Items += s.Items

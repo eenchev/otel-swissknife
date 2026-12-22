@@ -47,21 +47,33 @@ export function usePoll<T>(
   // genRef counts the deps changes. An answer to an older one comes too late:
   // it is dropped, so the data does not jump back to an older search.
   const genRef = useRef(0);
+  // Calls can overlap (reload during a poll): an answer to an older call than
+  // the one on the screen is dropped too.
+  const lastRef = useRef(0);
+  const shownRef = useRef(0);
   // Keep the latest fn without restarting the poll; updated after render.
   useEffect(() => {
     fnRef.current = fn;
   });
   const load = useCallback((): Promise<void> => {
     const g = genRef.current;
+    const n = ++lastRef.current;
+    const newest = (): boolean => {
+      if (g !== genRef.current || n < shownRef.current) {
+        return false;
+      }
+      shownRef.current = n;
+      return true;
+    };
     return fnRef.current().then(
       (v) => {
-        if (g === genRef.current) {
+        if (newest()) {
           setData(v);
           setError(null);
         }
       },
       (e: unknown) => {
-        if (g === genRef.current) {
+        if (newest()) {
           setError(message(e));
         }
       },

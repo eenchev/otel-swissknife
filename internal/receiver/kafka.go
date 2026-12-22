@@ -62,13 +62,13 @@ func (c *kafkaConsumer) setErr(s string) { c.err.Store(&s) }
 const regexRefresh = 5 * time.Second
 
 // ApplyKafka starts, restarts or (nil or disabled) stops the Kafka
-// consumer.
+// consumer. On failure a consumer that ran starts again.
 func (r *Receivers) ApplyKafka(cfg *config.KafkaReceiver) error {
 	if r.off != "" && cfg != nil && !cfg.Disabled {
 		return fmt.Errorf("kafka receiver: %s", r.off)
 	}
 	r.mu.Lock()
-	old := r.kafka
+	old, oldCfg := r.kafka, r.kafkaCfg
 	r.kafka, r.kafkaCfg = nil, cfg
 	r.mu.Unlock()
 	if old != nil {
@@ -80,11 +80,21 @@ func (r *Receivers) ApplyKafka(cfg *config.KafkaReceiver) error {
 
 	c, err := r.startKafka(*cfg)
 	if err != nil {
-		return fmt.Errorf("kafka receiver: %w", err)
+		err = fmt.Errorf("kafka receiver: %w", err)
+		if old == nil {
+			return err
+		}
+		if c, _ = r.startKafka(old.cfg); c == nil {
+			return err
+		}
+		cfg = oldCfg
 	}
 	r.mu.Lock()
-	r.kafka = c
+	r.kafka, r.kafkaCfg = c, cfg
 	r.mu.Unlock()
+	if err != nil {
+		return err
+	}
 	slog.Info("receiver consuming", "kind", Kafka, "brokers", cfg.Brokers, "group", cfg.GroupID)
 	return nil
 }
@@ -287,7 +297,9 @@ func (r *Receivers) consumeManual(c *kafkaConsumer, recs []*kgo.Record) bool {
 		c.commit(recs[:i])
 		return false
 	}
-	c.setErr("")
+	if len(recs) > 0 { // an empty fetch can come with an error
+		c.setErr("")
+	}
 	c.commit(recs)
 	return true
 }
@@ -419,7 +431,11 @@ func kafkaEvent(cfg config.KafkaReceiver, cluster string, rec *kgo.Record) inges
 func (r *Receivers) KafkaConfig() *config.KafkaReceiver {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.kafkaCfg
+	if r.kafkaCfg == nil {
+		return nil
+	}
+	c := *r.kafkaCfg // a copy: the caller can change it
+	return &c
 }
 
 // stop ends the poll first: the consumer can still commit what crossed

@@ -86,4 +86,27 @@ describe("Captures", () => {
       "#/composer?signal=traces&mode=replay&capture=c1",
     );
   });
+
+  it("opens a new form for another capture, and shows a failed action", async () => {
+    const two = { ...LIST[1], id: "c2", name: "Slow" };
+    // One answer for the captures, their items, and the meta and attributes of the form.
+    const lists = { items: [], fields: [], ops: ["eq"], types: [], resource: [], item: [] };
+    const answer = { captures: [...LIST, two], ...lists };
+    vi.stubGlobal("fetch", (_: string, o?: RequestInit) =>
+      Promise.resolve(
+        o?.method === "POST"
+          ? new Response('{"error":"storage is down"}', { status: 503 })
+          : new Response(JSON.stringify(answer)),
+      ),
+    );
+    render(<Captures signal="traces" initial="c1" live={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit filter" }));
+    expect(screen.getByDisplayValue("Errors")).toBeTruthy();
+    pickOption(screen.getByRole("combobox", { name: "Capture" }), "c2");
+    fireEvent.click(screen.getByRole("button", { name: "Edit filter" }));
+    expect(await screen.findByDisplayValue("Slow")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByText("Pause"));
+    expect(await screen.findByText("storage is down")).toBeTruthy();
+  });
 });

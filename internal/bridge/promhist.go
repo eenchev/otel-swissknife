@@ -170,10 +170,38 @@ func buckets(spans []promSpan, deltas []int64, counts []float64) (first int32, d
 	return first, dense
 }
 
+// addStaleHistogram adds a data point without a value, in the kind that the
+// metric has. A new metric gets the kind of the schema.
+func addStaleHistogram(m *metricspb.Metric, h *promHist, ts uint64, attrs []*commonpb.KeyValue) {
+	cumulative := metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE
+	if m.Data == nil && h.schema == customBuckets {
+		m.Data = &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{AggregationTemporality: cumulative}}
+	}
+	if m.Data == nil {
+		m.Data = &metricspb.Metric_ExponentialHistogram{
+			ExponentialHistogram: &metricspb.ExponentialHistogram{AggregationTemporality: cumulative},
+		}
+	}
+	if hist := m.GetHistogram(); hist != nil {
+		hist.DataPoints = append(hist.DataPoints, &metricspb.HistogramDataPoint{
+			Attributes: attrs, TimeUnixNano: ts, Flags: noRecordedValue,
+		})
+		return
+	}
+	eh := m.GetExponentialHistogram()
+	eh.DataPoints = append(eh.DataPoints, &metricspb.ExponentialHistogramDataPoint{
+		Attributes: attrs, TimeUnixNano: ts, Flags: noRecordedValue,
+	})
+}
+
 func addHistogram(m *metricspb.Metric, h *promHist, attrs []*commonpb.KeyValue) {
 	cumulative := metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE
 	ts := msToNanos(h.ms)
 	sum := h.sum
+	if stale(sum) {
+		addStaleHistogram(m, h, ts, attrs)
+		return
+	}
 	if h.schema == customBuckets {
 		if m.Data == nil {
 			m.Data = &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{AggregationTemporality: cumulative}}

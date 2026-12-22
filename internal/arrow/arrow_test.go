@@ -221,6 +221,58 @@ func TestTimeout(t *testing.T) {
 	}
 }
 
+// A server that accepts the connection and then says nothing does not hold
+// a send longer than its timeout. A send that waited for another one too
+// long is not sent.
+func TestSilentServer(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	conn, err := grpc.NewClient(ln.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	exp := NewExporter(conn, "t-silent", nil)
+	raw, _ := proto.Marshal(requests()[model.Traces])
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	t0 := time.Now()
+	for range 2 {
+		if err := exp.Send(ctx, model.Traces, raw, nil); status.Code(err) != codes.DeadlineExceeded {
+			t.Fatalf("got %v", err)
+		}
+	}
+	exp.Close()
+	if d := time.Since(t0); d > 5*time.Second {
+		t.Errorf("the sends took %s", d)
+	}
+}
+
+// blockedClient is a stream whose Send waits for the end of the stream.
+type blockedClient struct {
+	batchClient
+	ctx context.Context
+}
+
+func (b blockedClient) Send(*arrowpb.BatchArrowRecords) error {
+	<-b.ctx.Done()
+	return b.ctx.Err()
+}
+
+// A server that does not read blocks Send: the timeout ends it.
+func TestSendBlocked(t *testing.T) {
+	sctx, end := context.WithCancel(t.Context())
+	s := &stream{cli: blockedClient{ctx: sctx}, cancel: end}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := s.roundTrip(ctx, nil); status.Code(err) != codes.DeadlineExceeded {
+		t.Fatalf("got %v", err)
+	}
+}
+
 // rawStream sends hand-made batches to the receiver.
 func rawStream(t *testing.T, conn *grpc.ClientConn) arrowpb.ArrowTracesService_ArrowTracesClient {
 	t.Helper()

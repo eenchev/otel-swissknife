@@ -33,12 +33,16 @@ export function needsValue(op: string): boolean {
   return !NO_VALUE_OPS.includes(op);
 }
 
+/** ruleValue is the value of a rule as one text; an "in" rule can have a list. */
+export function ruleValue(r: Rule): string {
+  return r.values?.length ? r.values.join(",") : (r.value ?? "");
+}
+
 function describeRule(r: Rule): string {
   if (!needsValue(r.op)) {
     return `${r.field} ${opLabel(r.op)}`;
   }
-  const v = r.values?.length ? r.values.join(",") : (r.value ?? "");
-  return `${r.field} ${opLabel(r.op)} ${v}`;
+  return `${r.field} ${opLabel(r.op)} ${ruleValue(r)}`;
 }
 
 export function describeFilter(c: { match?: Rule[] | null; any?: Rule[] | null }): string {
@@ -107,5 +111,9 @@ export function cleanSampling(sm: Sampling | undefined): Sampling | undefined {
 export function cleanRules(rs: Rule[] | undefined): Rule[] {
   return (rs ?? [])
     .filter((r) => r.field)
-    .map((r) => ({ field: r.field, op: r.op, value: r.value ?? "" }));
+    .map((r) =>
+      r.op === "in" && r.values?.length
+        ? { field: r.field, op: r.op, values: r.values }
+        : { field: r.field, op: r.op, value: ruleValue(r) },
+    );
 }

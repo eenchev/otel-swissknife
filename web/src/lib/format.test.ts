@@ -1,4 +1,5 @@
 import {
+  fmtCount,
   ago,
   fmtAxis,
   fmtBytes,
@@ -6,7 +7,6 @@ import {
   fmtNum,
   orDash,
   parseHeaders,
-  prettyJSON,
   splitList,
 } from "./format";
 
@@ -44,12 +44,18 @@ describe("format", () => {
     });
   });
 
-  it("splits lists and pretty-prints JSON", () => {
+  it("splits lists and shows a dash", () => {
     expect(splitList(" a, b,,c ", ",")).toEqual(["a", "b", "c"]);
-    expect(prettyJSON('{"a":1}')).toBe('{\n  "a": 1\n}');
-    expect(prettyJSON("not json")).toBe("not json");
     expect(orDash("")).toBe("–");
     expect(orDash("x")).toBe("x");
+  });
+});
+
+describe("fmtCount", () => {
+  it("has no plural for one", () => {
+    expect(fmtCount(1, "item")).toBe("1 item");
+    expect(fmtCount(0, "item")).toBe("0 items");
+    expect(fmtCount(1200, "item")).toBe("1,200 items");
   });
 });
 

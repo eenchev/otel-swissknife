@@ -1019,6 +1019,7 @@ request POST /api/v1/contracts/check contract
 request POST /api/v1/contracts/check from
 request POST /api/v1/contracts/check source
 request POST /api/v1/contracts/check to
+request POST /api/v1/destinations added_by_main
 request POST /api/v1/destinations batch
 request POST /api/v1/destinations compression
 request POST /api/v1/destinations disabled
@@ -1181,6 +1182,7 @@ request PUT /api/v1/captures/{id} version
 request PUT /api/v1/clockskew/settings future_tolerance
 request PUT /api/v1/clockskew/settings max_delay
 request PUT /api/v1/config/autosave enabled
+request PUT /api/v1/destinations/{name} added_by_main
 request PUT /api/v1/destinations/{name} batch
 request PUT /api/v1/destinations/{name} compression
 request PUT /api/v1/destinations/{name} disabled
@@ -1475,6 +1477,7 @@ response GET /api/v1/destinations destinations.avg_latency_ms
 response GET /api/v1/destinations destinations.backends
 response GET /api/v1/destinations destinations.batches
 response GET /api/v1/destinations destinations.config
+response GET /api/v1/destinations destinations.config.added_by_main
 response GET /api/v1/destinations destinations.config.batch
 response GET /api/v1/destinations destinations.config.compression
 response GET /api/v1/destinations destinations.config.disabled
@@ -1648,6 +1651,7 @@ response GET /api/v1/map flows.first_seen
 response GET /api/v1/map flows.items
 response GET /api/v1/map flows.last_seen
 response GET /api/v1/map flows.namespace
+response GET /api/v1/map flows.not_forwarded
 response GET /api/v1/map flows.peer
 response GET /api/v1/map flows.rate
 response GET /api/v1/map flows.requests
@@ -1935,6 +1939,7 @@ response GET /api/v1/stats/overview destinations.avg_latency_ms
 response GET /api/v1/stats/overview destinations.backends
 response GET /api/v1/stats/overview destinations.batches
 response GET /api/v1/stats/overview destinations.config
+response GET /api/v1/stats/overview destinations.config.added_by_main
 response GET /api/v1/stats/overview destinations.config.batch
 response GET /api/v1/stats/overview destinations.config.compression
 response GET /api/v1/stats/overview destinations.config.disabled
@@ -2404,6 +2409,7 @@ response POST /api/v1/destinations avg_latency_ms
 response POST /api/v1/destinations backends
 response POST /api/v1/destinations batches
 response POST /api/v1/destinations config
+response POST /api/v1/destinations config.added_by_main
 response POST /api/v1/destinations config.batch
 response POST /api/v1/destinations config.compression
 response POST /api/v1/destinations config.disabled
@@ -2751,6 +2757,7 @@ response PUT /api/v1/destinations/{name} avg_latency_ms
 response PUT /api/v1/destinations/{name} backends
 response PUT /api/v1/destinations/{name} batches
 response PUT /api/v1/destinations/{name} config
+response PUT /api/v1/destinations/{name} config.added_by_main
 response PUT /api/v1/destinations/{name} config.batch
 response PUT /api/v1/destinations/{name} config.compression
 response PUT /api/v1/destinations/{name} config.disabled
