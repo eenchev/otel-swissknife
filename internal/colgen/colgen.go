@@ -137,7 +137,9 @@ func (g *gen) render() string {
 	}
 	enc := yaml.NewEncoder(&b)
 	enc.SetIndent(2)
-	_ = enc.Encode(g.doc) // maps of plain values always encode
+	d := g.doc
+	d.Receivers, d.Processors, d.Exporters = escapedMap(d.Receivers), escapedMap(d.Processors), escapedMap(d.Exporters)
+	_ = enc.Encode(d) // maps of plain values always encode
 	_ = enc.Close()
 	return b.String()
 }

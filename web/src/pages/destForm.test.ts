@@ -37,6 +37,14 @@ describe("toBody", () => {
     });
   });
 
+  it("keeps a disabled destination disabled", () => {
+    for (const type of ["", "blackhole", "kafka"]) {
+      const kafka = { brokers: ["k:9092"], topics: {}, encoding: "otlp_proto" };
+      const b = toBody({ ...base, type, kafka, disabled: true }, noLB, "", null) as DestConfig;
+      expect(b.disabled).toBe(true);
+    }
+  });
+
   it("builds a Kafka destination without empty topics", () => {
     const kafka = {
       brokers: ["k:9092", ""],

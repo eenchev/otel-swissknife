@@ -303,6 +303,30 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   - **Edit & resend** no longer opens the item that was selected before.
   - The trace view shows the client and the server span of a call that
     share one span id, and spans that are their own ancestors.
+- **Secrets stay references with YAML aliases**: a save of a config file
+  with YAML aliases or merge keys (`<<`) wrote the values of its
+  `${env:VAR}` and `${file:/path}` references into the file as plain text.
+  It now keeps the references. If you saved such a file from the UI,
+  look for secrets in it and in its `.bak` copy
+  ([docs/configuration.md](docs/configuration.md#save-to-the-file)).
+- **Fixes of settings and forms**:
+  - A head sampling value that is not a number, such as `10%`, dropped all
+    traces. The UI, and the config file for `.nan`, now refuse it.
+  - A change on the Sampling page no longer resets `num_traces` and the
+    `hash_salt` of a policy.
+  - A change of a disabled Kafka or black hole destination no longer
+    switches it on.
+  - Destinations with `/`, `?`, `#` or `%` in the name can be changed,
+    tested, switched and removed in the UI.
+  - A receiver change that fails shows its error and keeps the form open.
+  - A reload where two receivers swap their ports no longer fails.
+  - The item list has no gap when new items arrive after you loaded older
+    ones.
+- **Collector config generator**: a `$` in a statement, a condition or a
+  sampling policy is now written as `$$`, because the Collector expands
+  it. A note tells when receivers have TLS, tokens or CORS, which the
+  config does not have
+  ([docs/collector-config-generator.md](docs/collector-config-generator.md)).
 - **Fixes of the pre-release round**: a Kafka source and the Jaeger agent
   UDP receiver of an ingestor share the commits of the archive, so they
   are no longer limited to about 5 records each second. Main does not

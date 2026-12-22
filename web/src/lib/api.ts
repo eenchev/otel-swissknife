@@ -73,9 +73,19 @@ function sameAnswer(path: string, text: string, data: unknown): unknown {
 // integers.
 const ITEMS = /^\/(?:captures|traces)\//;
 
+// finite refuses a number that JSON cannot hold: a form field with text
+// that is not a number would go out as null, which the proxy reads as 0.
+function finite(key: string, v: unknown): unknown {
+  if (typeof v === "number" && !Number.isFinite(v)) {
+    throw new Error(`${key} must be a number`);
+  }
+  return v;
+}
+
 async function call(path: string, opts: APIOptions): Promise<unknown> {
   const started = gen;
-  const body = opts.json ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body));
+  const body =
+    opts.json ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body, finite));
   const res = await fetch("/api/v1" + path, {
     method: opts.method ?? "GET",
     headers: body === undefined ? {} : { "Content-Type": "application/json" },

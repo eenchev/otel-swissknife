@@ -18,6 +18,7 @@ import {
   queryKey,
   rowsPath,
   useItemFeed,
+  MAX_LIVE,
 } from "../lib/itemFeed";
 import type { CaptureInfo, CapturedItem, ItemRow, RowPage, Signal } from "../lib/types";
 import { FastFeed, SnapshotBar } from "./fastFeed";
@@ -182,6 +183,14 @@ export function ExpiredNote(props: { horizon?: string; oldest?: string }): JSX.E
   );
 }
 
+// OlderRows are the older pages of a query; from is the seq they start below.
+interface OlderRows {
+  key: string;
+  items: ItemRow[];
+  next: number;
+  from: number;
+}
+
 /**
  * useOlder adds older pages of rows below the newest rows, which the feed
  * keeps current. A new capture or search starts again from the newest rows.
@@ -193,14 +202,13 @@ export function useOlder(
   nextBefore: number,
 ): { items: ItemRow[]; next: number; busy: boolean; err: string; more: () => void } {
   const key = queryKey(capture, f);
-  const [state, setState] = useState<{ key: string; items: ItemRow[]; next: number }>({
-    key,
-    items: [],
-    next: 0,
-  });
+  const [state, setState] = useState<OlderRows>({ key, items: [], next: 0, from: 0 });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const cur = state.key === key ? state : { key, items: [], next: 0 };
+  // The feed keeps MAX_LIVE rows and drops the oldest ones: there is then a
+  // gap above the older pages, thus they start again below the newest rows.
+  const gap = newest.length >= MAX_LIVE && nextBefore > state.from;
+  const cur = state.key === key && !gap ? state : { key, items: [], next: 0, from: nextBefore };
   const last = newest.at(-1)?.seq ?? Infinity;
   const items = [...newest, ...cur.items.filter((r) => r.seq < last)];
   const next = cur.items.length ? cur.next : nextBefore;
@@ -210,7 +218,12 @@ export function useOlder(
     void api<RowPage>(rowsPath(capture, f, next))
       .then(
         (p) => {
-          setState({ key, items: [...cur.items, ...(p.items ?? [])], next: p.next_before ?? 0 });
+          setState({
+            key,
+            items: [...cur.items, ...(p.items ?? [])],
+            next: p.next_before ?? 0,
+            from: cur.items.length ? cur.from : next,
+          });
         },
         (e: unknown) => {
           setErr(message(e));

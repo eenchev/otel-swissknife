@@ -45,43 +45,55 @@ function toDraft(s: FS): Draft {
 
 const tailOn = (policies: string): boolean => policies.trim() !== "";
 
-// toBody makes the PUT body; the tail stage uses the policies of the editor.
-export function toBody(d: Draft, policies: string): FS {
+// toBody makes the PUT body; the tail stage uses the policies of the
+// editor. The settings that the form does not show (hash_salt, num_traces)
+// stay as in cur, the live sampling.
+export function toBody(d: Draft, policies: string, cur?: FS | null): FS {
   const out: FS = {};
   if (d.head.trim() !== "") {
-    out.head = { sampling_percentage: Number(d.head) };
+    out.head = { ...cur?.head, sampling_percentage: Number(d.head) };
   }
   if (tailOn(policies)) {
-    out.tail = { decision_wait: d.wait, policies_yaml: policies };
+    out.tail = { ...cur?.tail, decision_wait: d.wait, policies_yaml: policies };
   }
   return out;
 }
 
-// policyList reads the policies of the editor: a "policies:" document or a
-// list. Other text (a whole Collector config) gives an empty list.
+const object = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+
+// policyList reads the policies of the editor, as PolicyMaps of the proxy
+// does: a list, a "policies:" document, or a Collector config with a
+// tail_sampling processor. Other text gives an empty list.
 export function policyList(text: string): unknown[] {
   try {
     const v: unknown = parse(text);
     if (Array.isArray(v)) {
       return v;
     }
-    const p = (v as { policies?: unknown } | null)?.policies;
-    return Array.isArray(p) ? p : [];
+    const tails = Object.entries(object(object(v).processors))
+      .filter(([k]) => k === "tail_sampling" || k.startsWith("tail_sampling/"))
+      .map(([, p]) => p);
+    const lists = [v, ...tails].map((x) => object(x).policies);
+    return lists.find((p) => Array.isArray(p)) ?? [];
   } catch {
     return [];
   }
 }
 
-// simSections is the draft "sampling" section of the Simulation stage.
-export function simSections(d: Draft, policies: string): Record<string, unknown> {
-  const sampling: Record<string, unknown> = {};
-  if (d.head.trim() !== "") {
-    sampling.head = { sampling_percentage: Number(d.head) };
+// configBody is the draft as the "sampling" section of the config: the
+// policies are a list. The cluster settings and the simulation use it.
+export function configBody(
+  d: Draft,
+  policies: string,
+  cur?: FS | null,
+): { head?: unknown; tail?: unknown } {
+  const { head, tail } = toBody(d, policies, cur);
+  if (!tail) {
+    return { head };
   }
-  if (tailOn(policies)) {
-    sampling.tail = { decision_wait: d.wait, policies: policyList(policies) };
-  }
-  return { sampling };
+  const { policies_yaml: text, ...rest } = tail;
+  return { head, tail: { ...rest, policies: policyList(text) } };
 }
 
 function StatsLine({ s }: { s: FS }): JSX.Element | null {
@@ -151,11 +163,11 @@ function useSampling() {
   const apply = async (): Promise<void> => {
     try {
       if (pub.main) {
-        const err = await pub.publish(toBody(draft, policies));
+        const err = await pub.publish(configBody(draft, policies, cur));
         setMsg(err ? { error: true, text: err } : null);
         return;
       }
-      show(await api<FS>("/sampling", { method: "PUT", body: toBody(draft, policies) }));
+      show(await api<FS>("/sampling", { method: "PUT", body: toBody(draft, policies, cur) }));
       setMsg({ error: false, text: "Applied to the forwarded traces." });
     } catch (e) {
       setMsg({ error: true, text: message(e) });
@@ -206,7 +218,7 @@ export function ForwardSampling(): JSX.Element {
               <button
                 aria-label="Simulate this change"
                 onClick={() => {
-                  openSimulation(simSections(draft, policies));
+                  openSimulation({ sampling: configBody(draft, policies, cur) });
                 }}
               >
                 <span>
