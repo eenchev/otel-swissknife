@@ -813,12 +813,14 @@ func TestPlacement(t *testing.T) {
 func TestPlacementSkipsBusy(t *testing.T) {
 	w := &Writer{parts: []*wpart{{p: 0}, {p: 1}, {p: 2}}}
 	w.parts[1].inflight.Store(pipelineDepth)
-	if w.nextFree(); w.free != 2 {
+	w.nextFree()
+	if w.free != 2 {
 		t.Errorf("partition %d, want 2", w.free)
 	}
 	w.parts[0].inflight.Store(pipelineDepth)
 	w.parts[2].inflight.Store(pipelineDepth)
-	if w.nextFree(); w.free != 0 {
+	w.nextFree()
+	if w.free != 0 {
 		t.Errorf("all busy: partition %d, want 0", w.free)
 	}
 }

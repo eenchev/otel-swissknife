@@ -196,7 +196,9 @@ func (s *s3Blobs) list(prefix string) ([]blob, error) {
 		if obj.Err != nil {
 			return nil, obj.Err
 		}
-		out = append(out, blob{key: strings.TrimPrefix(obj.Key, s.prefix), size: obj.Size, mod: obj.LastModified, etag: obj.ETag})
+		out = append(out, blob{
+			key: strings.TrimPrefix(obj.Key, s.prefix), size: obj.Size, mod: obj.LastModified, etag: obj.ETag,
+		})
 	}
 	return out, nil
 }

@@ -64,7 +64,7 @@ All keys of a tenant are under `ingress/v1/<tenant>/`. A stream is the events of
 
 The archive has a fixed partition count (default 8, at most 1024). The partition of an event comes from its key: all batches of one OTel Arrow stream, and all records of one source Kafka partition, go to one partition, in order. A partition is the unit of an analyzer lease.
 
-Other events have no key and can go to any partition. The writer puts them all in one open segment. When it seals that segment, it moves to the next partition whose commits do not wait. Thus the load spreads over all partitions, segment by segment, and an ingestor writes few large segments, not a small one for each partition. Each ingestor starts at a random partition.
+Other events have no key and can go to any partition. The writer puts them all in one open segment. When it seals that segment, it moves to the next partition whose commits do not wait. Thus the load spreads over all partitions, segment by segment, and an ingestor writes few large segments, not a small one for each partition. The first partition comes from the instance id and the boot id, thus the ingestors do not all start at the same one.
 
 ### Write and commit
 

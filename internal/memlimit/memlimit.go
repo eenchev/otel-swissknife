@@ -4,8 +4,8 @@
 package memlimit
 
 import (
+	"io/fs"
 	"os"
-	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -20,7 +20,7 @@ func Set(root string) int64 {
 		return 0
 	}
 	for _, f := range []string{"memory.max", "memory/memory.limit_in_bytes"} { // cgroup v2, v1
-		b, err := os.ReadFile(filepath.Join(root, f)) //nolint:gosec // fixed names
+		b, err := fs.ReadFile(os.DirFS(root), f)
 		if err != nil {
 			continue
 		}

@@ -68,7 +68,9 @@ func (p prefixed) List(ctx context.Context, prefix string) ([]storage.Blob, erro
 	objs, err := objstore.ListAll(ctx, p.st, p.prefix+prefix)
 	out := make([]storage.Blob, 0, len(objs))
 	for _, o := range objs {
-		out = append(out, storage.Blob{Key: strings.TrimPrefix(o.Key, p.prefix), Size: o.Size, Modified: o.Modified, ETag: o.ETag})
+		out = append(out, storage.Blob{
+			Key: strings.TrimPrefix(o.Key, p.prefix), Size: o.Size, Modified: o.Modified, ETag: o.ETag,
+		})
 	}
 	return out, err
 }

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
-	"math/rand/v2"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -142,7 +141,7 @@ func (a *Archive) NewWriter(id Instance, cfg WriterConfig) (*Writer, error) {
 	w := &Writer{
 		a: a, id: Stream{Ingestor: id.ID, Boot: id.Boot}, cfg: cfg, quit: make(chan struct{}),
 		stop: make(chan struct{}), agerDone: make(chan struct{}),
-		free: rand.IntN(a.Partitions()), // the ingestors do not go round in step
+		free: Partition([]byte(id.ID+id.Boot), a.Partitions()), // the ingestors do not go round in step
 	}
 	for p := range a.Partitions() {
 		wp := &wpart{p: p, ch: make(chan *batch, sealedQueue)}

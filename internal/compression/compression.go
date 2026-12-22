@@ -61,7 +61,8 @@ type zstdDecoder struct {
 // zstdReader decodes r; the caller calls free after the last read.
 func zstdReader(pool *sync.Pool, r io.Reader, mem uint64) (*zstdDecoder, error) {
 	if d, ok := pool.Get().(*zstdDecoder); ok && d.mem == mem {
-		return d, d.Reset(r)
+		err := d.Reset(r)
+		return d, err
 	}
 	limit := zstd.WithDecoderMaxWindow(maxWindow)
 	if mem > 0 {
