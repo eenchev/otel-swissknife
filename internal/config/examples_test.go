@@ -37,6 +37,7 @@ func TestExamplesLoad(t *testing.T) {
 		"../../examples/distributed/analyzer.yaml",
 		"../../examples/arrow/config.yaml",
 		"../../examples/opamp/config.yaml",
+		"../../examples/opamp/client.yaml",
 		"../../examples/storage/config.yaml",
 		"../../examples/mcp/config.yaml",
 		"../../examples/load-test/config.yaml",
@@ -67,6 +68,17 @@ func TestExamplesLoad(t *testing.T) {
 		if !listed[f] {
 			t.Errorf("%s is not loaded by this test; add it to the list", f)
 		}
+	}
+}
+
+// TestRemoteExampleLoads checks the config that an OpAMP server can send.
+func TestRemoteExampleLoads(t *testing.T) {
+	raw, err := os.ReadFile("../../examples/opamp/remote.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParseRemote(raw); err != nil {
+		t.Fatal(err)
 	}
 }
 

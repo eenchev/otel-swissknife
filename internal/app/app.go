@@ -21,6 +21,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/leader"
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
+	"github.com/eenchev/otel-swissknife/internal/opampclient"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/replay"
@@ -47,6 +48,8 @@ type Core struct {
 	Loads *loadgen.Manager
 	// OpAMP is the OpAMP server; nil when it is off.
 	OpAMP *opamp.Server
+	// OpAMPClient is the state of the OpAMP client; nil when it is off.
+	OpAMPClient func() opampclient.Status
 	// Writer are the counters of the archive writer of an ingestor; nil
 	// in the other roles.
 	Writer *archive.WriterStats
@@ -130,8 +133,11 @@ func (c *Core) Change(ctx context.Context, fn func() error) error {
 	defer c.changing.Unlock()
 	err := fn()
 	if err == nil && c.File != nil {
-		if aerr := c.File.AutoSave(c.LiveConfig()); aerr != nil {
+		cfg := c.SavedConfig()
+		if aerr := c.File.AutoSave(cfg); aerr != nil {
 			slog.WarnContext(ctx, "autosave failed", "error", aerr)
+		} else if c.File.Autosave() {
+			c.desired.base.Store(cfg)
 		}
 	}
 	return err

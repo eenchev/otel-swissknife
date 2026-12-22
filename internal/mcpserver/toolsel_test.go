@@ -78,7 +78,7 @@ func TestToolListAndValidate(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Tools = Tools{Allow: []string{"opamp"}}
 	lines, err := ToolList(cfg)
-	if err != nil || len(lines) != 4 || !strings.HasPrefix(lines[0], "list_opamp_agents opamp,read") {
+	if err != nil || len(lines) != 5 || !strings.HasPrefix(lines[0], "list_opamp_agents opamp,read") {
 		t.Errorf("list: %v %q", err, lines)
 	}
 	cfg.Tools.Deny = []string{"bogus"}

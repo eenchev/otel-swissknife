@@ -6,6 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 import { Help, More } from "../components/popover";
 import { ErrorBanner, Loading, Pill } from "../components/ui";
 import { LintEditor } from "../components/lintEditor";
+import { Managed } from "../components/managed";
 import { ofIngestor } from "../lib/features";
 import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
@@ -258,7 +259,7 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
     setDraft(draft.map((x, j) => (j === i ? p : x)));
   };
   return (
-    <section class="stack tight">
+    <Managed section="processors" class="stack tight">
       <Toolbar
         dirty={dirty}
         add={(t) => {
@@ -293,6 +294,6 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
           }}
         />
       ))}
-    </section>
+    </Managed>
   );
 }

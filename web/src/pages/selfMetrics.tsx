@@ -3,6 +3,7 @@
 import type { JSX } from "preact";
 
 import { Help } from "../components/popover";
+import { Managed } from "../components/managed";
 import { ErrorBanner, Loading } from "../components/ui";
 import { type OwnProps, useOwn } from "./ownSettings";
 
@@ -44,7 +45,7 @@ export function SelfMetricsCard(props: OwnProps): JSX.Element {
           </Help>
         </h2>
       </div>
-      <div class="group-grid">
+      <Managed section="self_metrics" class="group-grid">
         {data.groups.map((g) => (
           <label key={g.name} class="check group-row">
             <input
@@ -60,7 +61,7 @@ export function SelfMetricsCard(props: OwnProps): JSX.Element {
             <span class="mono">{g.name}</span> <span class="hint">{g.help}</span>
           </label>
         ))}
-      </div>
+      </Managed>
       <ErrorBanner text={error} />
     </div>
   );

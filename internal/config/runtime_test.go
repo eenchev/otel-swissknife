@@ -31,6 +31,7 @@ func TestRoles(t *testing.T) {
 		{"ingestor with ui", "runtime: {role: ingestor}\n" + shared + "ui: {listen: ':8080'}\n", "no UI"},
 		{"ingestor with reload", "runtime: {role: ingestor}\n" + shared + "config: {autosave: true}\n", "no UI"},
 		{"ingestor with opamp", "runtime: {role: ingestor}\n" + shared + "opamp: {listen: ':4320'}\n", "management"},
+		{"ingestor with opamp client", "runtime: {role: ingestor}\n" + shared + "opamp: {client: {enabled: true, endpoint: 'ws://x'}}\n", "from Main"},
 		{"ingestor no metrics listener", "runtime: {role: ingestor}\n" + shared +
 			"telemetry: {metrics: {prometheus: {listen: ''}}}\n", "serves its metrics only there"},
 		{"ingestor metrics off", "runtime: {role: ingestor}\n" + shared +

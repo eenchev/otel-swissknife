@@ -28,7 +28,8 @@ func (s *Server) telemetryRoutes(h route) {
 		"itself, or of the instance", perInstance(s, s.selfTelemetryOf, s.selfTelemetry)).withQuery("instance"))
 	h("PUT /api/v1/self-telemetry", withBody[selftel.Settings](
 		do("Change the log level and format, and turn the own OTLP export on or off. On Main: of itself, or of the "+
-			"instance", perInstance(s, s.publishSelfTelemetry, autosaved(s, s.updateSelfTelemetry))).withQuery("instance")))
+			"instance", perInstance(s, s.publishSelfTelemetry,
+			autosaved(s, unmanaged(s, "telemetry", s.updateSelfTelemetry)))).withQuery("instance")))
 }
 
 func (s *Server) selfTelemetry(*http.Request) (selfTelemetryBody, error) {

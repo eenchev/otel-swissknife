@@ -18,6 +18,12 @@ const quick = "check_interval: 500ms, check_timeout: 200ms, failure_threshold: 3
 // path to the shared storage.
 func (d *deployment) replica(id, store string) *process {
 	d.t.Helper()
+	return d.replicaWith(id, store, "")
+}
+
+// replicaWith is replica with more config.
+func (d *deployment) replicaWith(id, store, more string) *process {
+	d.t.Helper()
 	ui := freeAddr(d.t)
 	return d.run(id, "http://"+ui, fmt.Sprintf(`
 runtime: {role: main}
@@ -27,7 +33,7 @@ ui: {listen: %q}
 storage: {instance_id: %s}
 captures:
   - {id: all, name: all, signal: traces, persist: true, limits: {max_items: 5000}}
-`, store, quick, id, ui, id))
+`, store, quick, id, ui, id)+more)
 }
 
 // status is the HTTP code and the body of a path of p.

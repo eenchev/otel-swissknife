@@ -401,6 +401,13 @@ var readTools = []tool{
 		params: []param{idParam("The instance id of the agent, from list_opamp_agents.")},
 	},
 	{
+		name: "get_opamp_client", title: "OpAMP client", method: http.MethodGet, path: "/opamp/client",
+		desc: "The state of the proxy as an agent of an OpAMP server (opamp.client): connected or not, the last " +
+			"config that the server sent (config_status, config_error) and managed: the sections of the config " +
+			"that the server manages. These sections are read-only: a tool that changes one gets an error. " +
+			"Change them on the OpAMP server. enabled is false when the client is off.",
+	},
+	{
 		name: "get_pii_findings", title: "PII findings", method: http.MethodGet, path: "/pii",
 		desc: "Values that look like personal data or secrets, in one signal or in all (e-mail, card number, " +
 			"token, a key such as password with a value), with masked examples. Redact one with redact_pii.",

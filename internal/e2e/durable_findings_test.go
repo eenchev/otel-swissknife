@@ -8,7 +8,10 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/analyzer"
 	"github.com/eenchev/otel-swissknife/internal/api"
 	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/clockskew"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/duplicates"
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
 	"github.com/eenchev/otel-swissknife/internal/pii"
@@ -150,6 +153,25 @@ func TestMainReadsCommittedFindings(t *testing.T) {
 	if len(p.Findings) != 1 || p.Findings[0].Count != 3 {
 		t.Fatalf("pii on Main: %+v", p)
 	}
+	// The settings are the ones that the analyzer uses.
+	if err := a.rd.p.SetDuplicates(config.Duplicates{Window: config.Duration(2 * time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.rd.p.SetClockSkew(config.ClockSkew{MaxDelay: config.Duration(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	live := cluster.AnalyzerLive(a.rd.p, time.Now())
+	live.Instance, live.Boot = "an-a", "boot-1"
+	if err := ls.Publish(t.Context(), live); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the settings of the analyzer", func() bool {
+		var dups duplicates.Report
+		var skew clockskew.Report
+		getStatus(t, ts.URL+"/api/v1/duplicates?signal=traces", &dups)
+		getStatus(t, ts.URL+"/api/v1/clockskew?signal=traces", &skew)
+		return dups.Settings.Window.D() == 2*time.Minute && skew.Settings.MaxDelay.D() == time.Hour
+	})
 	var list struct {
 		Partitions []findstore.Partition `json:"partitions"`
 	}

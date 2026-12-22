@@ -137,6 +137,12 @@ Each stream can use up to 70 MiB. Thus the receiver opens at most `receivers.arr
 - The registry keeps for each agent an instance uid of at most 32 bytes, at most 1 MiB of effective config and at most 1000 component health entries. The proxy does not keep the body of a config file after the 1 MiB limit. With the default `max_agents: 1000`, the registry uses at most about 1 GiB.
 - A person with UI or API access can send a config to an agent and restart it. Set [UI sign-in](ui-auth.md) before you open the UI on a network. The MCP write tools for OpAMP are not available with `read_only: true`. See [OpAMP agents](opamp.md).
 
+## OpAMP client
+
+- The [OpAMP client](opamp-client.md) is off by default, and only the config file can turn it on. The server can set only a closed list of sections: it cannot change an address, a credential, a TLS setting or the storage.
+- The client refuses references such as `${env:NAME}` in a remote config, and it does not follow redirects. The effective config that it reports has its secrets redacted.
+- The OpAMP server can change the transforms and filters. Use a server that you trust, with `wss://` or `https://`.
+
 ## MCP server
 
 - On a non-loopback address, the MCP server needs `auth.tokens` (at least 16 characters each), `auth.basic` (users with a password), `auth.oauth` (OAuth 2.1 access tokens, see [OAuth](mcp.md#oauth)), or `auth.no_auth: true`.

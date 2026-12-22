@@ -24,7 +24,12 @@ func (c *Core) SaveConfig(path string, force bool) error {
 	}
 	c.changing.Lock()
 	defer c.changing.Unlock()
-	return c.File.Save(c.LiveConfig(), path, force)
+	cfg := c.SavedConfig()
+	if err := c.File.Save(cfg, path, force); err != nil {
+		return err
+	}
+	c.desired.base.Store(cfg)
+	return nil
 }
 
 // SetAutosave turns autosave on or off and saves: the file then has the
@@ -36,11 +41,19 @@ func (c *Core) SetAutosave(on bool) error {
 	c.changing.Lock()
 	defer c.changing.Unlock()
 	c.File.SetAutosave(on)
-	err := c.File.Save(c.LiveConfig(), "", false)
-	if err != nil {
+	cfg := c.SavedConfig()
+	if err := c.File.Save(cfg, "", false); err != nil {
 		c.File.SetAutosave(!on)
+		return err
 	}
-	return err
+	c.desired.base.Store(cfg)
+	return nil
+}
+
+// SavedConfig is the live config as a save writes it: the sections that an
+// OpAMP server manages stay as the config file has them.
+func (c *Core) SavedConfig() *config.Config {
+	return c.LiveConfig().Restored(c.deployment(), c.Managed())
 }
 
 // LiveConfig is the initial config with the receivers, response mode,
@@ -112,6 +125,9 @@ func (c *Core) reload() error {
 			return err
 		}
 		full, fits := c.withDesired(cfg)
+		if !fits && len(c.Managed()) > 0 {
+			return errors.New("the config of the OpAMP server does not fit the config file")
+		}
 		if err := c.applyOrRestore(full); err != nil {
 			return err
 		}

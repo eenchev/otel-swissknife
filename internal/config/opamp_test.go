@@ -34,3 +34,31 @@ opamp:
 		}
 	}
 }
+
+func TestOpAMPClient(t *testing.T) {
+	ok := OpAMPClient{Enabled: true, Endpoint: "wss://opamp.example/v1/opamp", TLS: TLS{CAFile: "ca.pem"}}
+	if err := ok.validate(); err != nil || ok.PollInterval.D() != 30*time.Second {
+		t.Errorf("a good client: %v, interval %v", err, ok.PollInterval)
+	}
+	// Without enabled, the other fields have no effect.
+	if err := (&OpAMPClient{Endpoint: "nope"}).validate(); err != nil {
+		t.Errorf("off: %v", err)
+	}
+	for want, c := range map[string]OpAMPClient{
+		"endpoint must be": {Endpoint: "opamp.example:4320"},
+		"user or a pass":   {Endpoint: "ws://a:b@opamp.example"},
+		"insecure":         {Endpoint: "ws://opamp.example", TLS: TLS{Insecure: true}},
+		"needs a wss://":   {Endpoint: "ws://opamp.example", TLS: TLS{CAFile: "ca.pem"}},
+		"from 1s to 1h":    {Endpoint: "ws://opamp.example", PollInterval: Duration(time.Millisecond)},
+		"must be a ws://,": {},
+	} {
+		c.Enabled = true
+		if err := c.validate(); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%+v: %v, want %q", c, err, want)
+		}
+	}
+	red := OpAMP{Client: OpAMPClient{Headers: map[string]string{"authorization": "Bearer secret"}}}.redacted()
+	if got := red.Client.Headers["authorization"]; got != redactedValue {
+		t.Errorf("header: %q", got)
+	}
+}

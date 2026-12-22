@@ -161,7 +161,8 @@ func (a *aiAgent) reads() {
 	for _, tool := range []string{
 		"get_api_schema", "get_overview", "list_receivers", "list_destinations", "list_captures", "get_storage",
 		"get_profile_functions", "get_profile_flame", "get_cardinality", "get_checks", "get_pipeline_draft", "get_sampling",
-		"get_clock_skew", "get_pipeline_map", "get_duplicates", "get_arrow_sizes", "list_opamp_agents", "get_pii_findings",
+		"get_clock_skew", "get_pipeline_map", "get_duplicates", "get_arrow_sizes", "list_opamp_agents", "get_opamp_client",
+		"get_pii_findings",
 		"get_limits", "get_processors", "get_settings", "get_config_file", "get_config_file_redacted",
 		"get_collector_config", "list_replays", "list_loads", "list_collector_targets", "get_contract_registry",
 		"list_compose_templates", "list_compose_results", "get_live_config", "get_self_metric_groups",
@@ -269,6 +270,9 @@ func (a *aiAgent) run(get, stop string) {
 	id, _ := a.last["id"].(string)
 	one := m{"instance": "ing-1", "id": id}
 	a.use(stop, "", one)
+	// The stop does not wait: its answer has "finished" only when the run
+	// ended in time. The next answer always has it.
+	a.out[stop] = strings.Replace(a.out[stop].(string), "finished ", "", 1)
 	a.d.wait("the run", func() bool { a.use(get, "", one); return a.last["finished"] != nil })
 }
 

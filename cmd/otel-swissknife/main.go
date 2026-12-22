@@ -36,6 +36,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
+	"github.com/eenchev/otel-swissknife/internal/opampclient"
 	"github.com/eenchev/otel-swissknife/internal/otlpgen"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
@@ -246,6 +247,10 @@ type proc struct {
 	ops *http.Server
 	// opamp is the OpAMP server; nil when opamp.listen is empty.
 	opamp *opamp.Server
+	// opampClient is the OpAMP client; empty when opamp.client is off.
+	opampClient atomic.Pointer[opampclient.Client]
+	// api is the API of the standalone and main roles.
+	api *api.Server
 	// hist writes the stats history; nil when it is off.
 	hist *history.Engine
 	// dist is the shared storage of the distributed roles (docs/roles.md).
@@ -366,8 +371,12 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	if cfg.Runtime.Distributed() {
 		live.Identify(selftel.Process{Role: cfg.Runtime.Role, Instance: caps.Identity().Ingestor})
 	}
-	model.SetServiceAttributes(cfg.ServiceAttributes)
-	fwd, err := forwarder.NewManager(cfg.ResponseMode, cfg.Destinations)
+	rem, run, err := loadRemote(cfg, caps.Identity(), shared)
+	if err != nil {
+		return nil, err
+	}
+	model.SetServiceAttributes(run.ServiceAttributes)
+	fwd, err := forwarder.NewManager(run.ResponseMode, cfg.Destinations)
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +384,7 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	fwd.SetStats(st)
 	a := &proc{caps: caps, fwd: fwd, role: cfg.Runtime.Role, term: t}
 	a.pipe = pipeline.New(st, caps, fwd, cfg.Capture.RequestLogSize, 0)
-	if err := setPipeline(a.pipe, cfg); err != nil {
+	if err := setPipeline(a.pipe, run); err != nil {
 		return nil, err
 	}
 	sc := cfg.Storage
@@ -396,11 +405,18 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	if err := a.startStatus(cfg, caps.Identity()); err != nil {
 		return nil, fmt.Errorf("status: %w", err)
 	}
+	if err := a.startOpAMPClient(cfg, caps.Identity(), rem); err != nil {
+		return nil, err
+	}
+	warnNoDestinations(cfg)
+	return a, nil
+}
+
+func warnNoDestinations(cfg *config.Config) {
 	role := cfg.Runtime.Role
 	if len(cfg.Destinations) == 0 && (role == config.RoleStandalone || role == config.RoleIngestor) {
 		slog.Warn("no destinations configured: clients get OK and data is only inspected (implicit black hole)")
 	}
-	return a, nil
 }
 
 // setPipeline applies the processing settings of cfg to p.
@@ -440,6 +456,9 @@ func (a *proc) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live
 		SelfMetrics: selftel.NewGroups(cfg.SelfMetrics), Telemetry: live,
 		Writer: a.dist.writerStats(), Analyzer: a.dist.analyzerStats(), Settings: a.dist.applier,
 		Cluster: a.dist.view, Live: a.dist.liveView,
+	}
+	if cfg.OpAMP.Client.Enabled {
+		a.core.OpAMPClient = func() opampclient.Status { return a.opampClient.Load().Status() }
 	}
 	guard, err := auth.Metrics(cfg.Telemetry.Metrics.Prometheus)
 	if err != nil {
@@ -501,6 +520,7 @@ func (a *proc) startOpAMP(c config.OpAMP) error {
 // startUI serves the UI and the API on ui.listen.
 func (a *proc) startUI(cfg *config.Config, val *lint.Validator) error {
 	srv := a.newAPI(cfg, val)
+	a.api = srv
 	handler := caller.Wrap(srv.Handler())
 	if cfg.UI.Auth != nil {
 		open := []string{"/livez", "/readyz", "/leaderz", srv.MetricsPath}
@@ -634,6 +654,7 @@ func (a *proc) save(ctx context.Context) {
 
 func (a *proc) shutdown() {
 	slog.Info("shutting down")
+	a.stopOpAMPClient()
 	a.core.SetDraining()
 	if a.core.Replays != nil {
 		a.core.Replays.Close()

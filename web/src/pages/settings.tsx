@@ -10,6 +10,7 @@ import { ofIngestor, onMain } from "../lib/features";
 import { inputValue, usePoll } from "../lib/hooks";
 import { OverrideState } from "./clusterPublish";
 import { KafkaReceiverCard } from "./kafkaFields";
+import { OpAMPClientCard } from "./opampClient";
 import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
 import { ReceiverSummary, receiverTitle } from "./receiverSummary";
 import { ServiceCard } from "./serviceAttrs";
@@ -82,6 +83,7 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
     <div class="stack">
       {/* When the OpAMP server is on, the Agents page shows it. */}
       {opamp && !opamp.enabled && <OffReceivers kinds={["opamp"]} />}
+      <OpAMPClientCard live={live} />
       <ServiceCard live={live} />
       {/* The file of Main has no pipeline: it is on the Cluster page. */}
       {!onMain() && (

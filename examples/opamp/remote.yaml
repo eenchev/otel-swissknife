@@ -1,0 +1,22 @@
+# A remote config for SwissKnife (docs/opamp-client.md): an OpAMP server sends
+# this text to a SwissKnife with opamp.client.enabled. It has only sections of
+# the SwissKnife config file that a server can set. These sections are then
+# read-only in the UI, the API and the MCP tools.
+#
+# This is not a file for --config.
+response_mode: async
+
+processors:
+  - name: redact-card-numbers
+    type: transform
+    signal: logs
+    context: log
+    statements:
+      - 'replace_pattern(log.body, "\\d{4} \\d{4} \\d{4} \\d{4}", "****")'
+
+sampling:
+  head: { sampling_percentage: 25 }
+
+limits:
+  max_attributes: 128
+  max_attribute_value_length: 1024

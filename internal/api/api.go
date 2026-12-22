@@ -153,7 +153,7 @@ func (s *Server) processorRoutes(h route) {
 	h("GET /api/v1/processors", do("List the transform and filter steps", s.listProcessors).withQuery("instance"))
 	h("PUT /api/v1/processors", withBody[processorsBody](
 		do("Set the transform and filter steps (Main: publish them to the ingestors)",
-			orDesired(s, s.mainProcessors, autosaved(s, s.updateProcessors)))))
+			orDesired(s, s.mainProcessors, autosaved(s, unmanaged(s, secProcessors, s.updateProcessors))))))
 	h("POST /api/v1/processors/preview", withBody[previewBody](
 		do("Test transform and filter steps on captured items", s.previewProcessors)))
 	h("GET /api/v1/pipeline/simulate/draft",
@@ -166,7 +166,7 @@ func (s *Server) processorRoutes(h route) {
 	h("GET /api/v1/sampling", do("Get the sampling of the forwarded traces", s.getSampling).withQuery("instance"))
 	h("PUT /api/v1/sampling", withBody[app.Sampling](
 		do("Set the sampling of the forwarded traces (Main: publish it to the ingestors)",
-			orDesired(s, s.mainSampling, autosaved(s, s.updateSampling)))))
+			orDesired(s, s.mainSampling, autosaved(s, unmanaged(s, "sampling", s.updateSampling))))))
 }
 
 // extraRoutes adds the metrics and the reload endpoints, when set.
@@ -222,7 +222,10 @@ func writeErr(w http.ResponseWriter, err error) {
 	code := http.StatusInternalServerError
 	var he httpError
 	var pe preflightError
+	var me app.ManagedError
 	switch {
+	case errors.As(err, &me):
+		code = http.StatusForbidden
 	case errors.As(err, &he):
 		code = he.code
 	case errors.As(err, &pe):
@@ -444,6 +447,9 @@ func (s *Server) settings(r *http.Request) (settingsBody, error) {
 func (s *Server) updateSettings(r *http.Request) (settingsBody, error) {
 	var b settingsBody
 	if err := decode(r, &b); err != nil {
+		return settingsBody{}, err
+	}
+	if err := s.settingsManaged(r, b); err != nil {
 		return settingsBody{}, err
 	}
 	if b.ResponseMode != "" {

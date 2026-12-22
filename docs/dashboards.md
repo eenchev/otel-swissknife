@@ -67,6 +67,7 @@ The labels have a fixed set of values: no service names, attribute keys or value
 | `control_plane` (off by default) | Runs and failures of the periodic tasks, the age of the last good run, the commands, the preflight checks and the published settings. Needs the group `control_plane`. |
 | `api` (off by default) | API requests by area and status code, errors and duration percentiles. Needs the group `api`. |
 | `opamp` | Connected and disconnected agents, and the OpAMP messages. Needs `opamp.listen`. |
+| `opamp_client` (off by default) | The connection to the OpAMP server, the managed sections, the configs by result and the failed connections. Needs `opamp.client` and the group `opamp_client`. See [OpAMP client](opamp-client.md#metrics). |
 
 To hide a row that you do not use, collapse it and save the dashboard. To remove a row, open the row menu and select **Remove**.
 

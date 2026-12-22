@@ -72,8 +72,8 @@ func newChange(next Desired, note Note, fields []string) *Change {
 	}
 }
 
-// fieldsOf names the fields that differ between a and b.
-func fieldsOf(a, b config.DesiredSettings) []string {
+// ChangedFields names the fields that differ between a and b.
+func ChangedFields(a, b config.DesiredSettings) []string {
 	ja, jb := fieldMap(a), fieldMap(b)
 	var out []string
 	for k, v := range jb {

@@ -55,9 +55,25 @@ func (v *LiveView) findings(ctx context.Context) []*Findings {
 		for i, d := range sets {
 			out[i] = FindingsOf(d)
 		}
-		return out
+		return v.withSettings(ctx, out)
 	}
 	return v.liveFindings(ctx)
+}
+
+// withSettings sets the detector settings in use, which only the live
+// records have, on the committed findings fs.
+func (v *LiveView) withSettings(ctx context.Context, fs []*Findings) []*Findings {
+	live := v.liveFindings(ctx)
+	if len(live) == 0 {
+		return fs
+	}
+	if len(fs) == 0 {
+		fs = []*Findings{{}}
+	}
+	for _, f := range fs {
+		f.Duplicates.Settings, f.ClockSkew.Settings = live[0].Duplicates.Settings, live[0].ClockSkew.Settings
+	}
+	return fs
 }
 
 // Snapshots is the state of the committed findings of each partition;

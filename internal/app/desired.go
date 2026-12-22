@@ -23,6 +23,8 @@ type desiredState struct {
 	base    atomic.Pointer[config.Config]
 	cluster config.DesiredSettings
 	own     config.DesiredSettings
+	// managed are the sections that an OpAMP server manages.
+	managed atomic.Pointer[[]string]
 }
 
 // withDesired is cfg (a reloaded config file) with the applied desired

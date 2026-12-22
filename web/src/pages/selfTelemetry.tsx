@@ -6,6 +6,7 @@ import { useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
 import { Select } from "../components/select";
+import { Managed } from "../components/managed";
 import { ErrorBanner, Loading } from "../components/ui";
 import { type OwnProps, useOwn } from "./ownSettings";
 
@@ -155,7 +156,7 @@ export function SelfTelemetryCard(props: OwnProps): JSX.Element {
           </Help>
         </h2>
       </div>
-      <div class="stack">
+      <Managed section="telemetry" class="stack">
         <LogFields data={data} put={put} />
         <label class="check group-row">
           <input
@@ -202,7 +203,7 @@ export function SelfTelemetryCard(props: OwnProps): JSX.Element {
             . Set in the config file.
           </span>
         ) : null}
-      </div>
+      </Managed>
       <ErrorBanner text={error} />
     </div>
   );

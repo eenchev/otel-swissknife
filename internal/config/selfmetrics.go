@@ -29,6 +29,9 @@ const GroupCore = "core"
 // GroupLeaderElection is the group of a Main with leader_election.
 const GroupLeaderElection = "leader_election"
 
+// GroupOpAMPClient is the group of a process with opamp.client.
+const GroupOpAMPClient = "opamp_client"
+
 // The roles lists of the groups (MetricGroup.Roles). In a distributed
 // setup, the ingestors and the analyzers export only the metrics of their
 // own health: Main exports the metrics of the telemetry that they handle.
@@ -79,6 +82,7 @@ var MetricGroups = []MetricGroup{
 		"checks and the published settings.", distributed},
 	{"api", false, false, "Requests to the HTTP API by area, method and status code, and their duration.", traffic},
 	{"opamp", true, false, "OpAMP agents and messages.", traffic},
+	{GroupOpAMPClient, false, false, "Connection of the OpAMP client, and the configs of the OpAMP server.", traffic},
 }
 
 // GroupsOf are the self-metric groups that a role has, in the order of

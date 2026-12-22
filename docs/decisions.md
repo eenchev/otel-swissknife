@@ -14,7 +14,7 @@
 | OTTL transforms and filters, Collector config lint | `opentelemetry-collector-contrib/pkg/ottl` and `go.opentelemetry.io/collector/pdata` |
 | Kafka | `twmb/franz-go` (`kfake` in tests) |
 | OTel Arrow receiver and destination | `open-telemetry/otel-arrow/go` and `go.opentelemetry.io/collector/pdata`, only in `internal/arrow` |
-| OpAMP server | `open-telemetry/opamp-go` (the `server` package; the `client` package in tests) |
+| OpAMP server | `open-telemetry/opamp-go` (the `server` package, and the `client` package for the opt-in client) |
 | Capture storage | `modernc.org/sqlite` (no CGO), `minio/minio-go` (`gofakes3` in tests) |
 | UI sign-in | `coreos/go-oidc`, `golang.org/x/oauth2`, `golang.org/x/crypto` (bcrypt) |
 | MCP server | `modelcontextprotocol/go-sdk`, `google/jsonschema-go` |
@@ -43,6 +43,7 @@ Decisions (Evgeni):
 - Decided (Evgeni, 2026-12-21): shared storage replaces the internal Kafka as the only internal communication of a distributed deployment, with four roles (`standalone`, `main`, `ingestor`, `analyzer`). Standalone stays complete and needs no infrastructure. The first step adds the storage contracts only. See [shared storage](shared-storage.md).
 - Decided (Evgeni, 2026-12-21): the internal Kafka bus is removed with no compatibility. `runtime.role` selects the role, and each role starts only its own components: the `ingestor` and `analyzer` roles never start the UI, the API or OpAMP, and refuse their settings. See [roles](roles.md).
 - Decided (Evgeni, 2026-12-22): Main can run as more than one replica with a leader election, also with two replicas and with no split brain. The leader holds a lease in the shared storage, taken with a conditional write. The peer checks of Prometheus Universal Exporter were not used, because separated peers each get a leader; its timing settings were kept. See [high availability](high-availability.md).
+- Decided (Evgeni, 2026-12-22): SwissKnife can get a part of its config from an OpAMP server, as an opt-in client with no protocol extension. The remote config has the format of the config file. A Collector config is refused and not translated, because SwissKnife does not support all Collector components. Addresses, credentials, TLS and storage stay in the config file. In a cluster, only the Main that leads is an agent. See [OpAMP client](opamp-client.md).
 - Captures are in memory. Persistence in a store is optional.
 - The proxy runs on a laptop, in Docker, as a Kubernetes sidecar and as a Kubernetes Deployment.
 - Clients see the real answer of the backend (the primary destination). By default, the exporter of the client does the retries of the primary.

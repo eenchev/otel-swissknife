@@ -12,6 +12,7 @@
 | [kafka](kafka/config.yaml) | Reads OTLP from Kafka topics, forwards it to a backend and writes a copy to other Kafka topics. |
 | [distributed](distributed/ingestor.yaml) | The distributed roles: an [ingestor](distributed/ingestor.yaml) that writes each request to the shared storage (S3) before it accepts it, an [analyzer](distributed/analyzer.yaml) that reads it, and [Main](distributed/main.yaml), the only UI and API. Helm values: [all roles](distributed/values.yaml), [AWS with IAM roles](distributed/values-aws.yaml), [ingestors on each node](distributed/values-daemonset.yaml). |
 | [opamp](opamp/config.yaml) | Runs the OpAMP server. The Agents page shows the Collectors and SDKs that connect, and sends remote configs and restarts. [supervisor.yaml](opamp/supervisor.yaml) is a supervisor config for it. |
+| [opamp (client)](opamp/client.yaml) | Takes a part of the config from an OpAMP server ([docs](../docs/opamp-client.md)). [remote.yaml](opamp/remote.yaml) is a config that the server can send. |
 | [arrow](arrow/config.yaml) | Receives OTel Arrow streams and sends a copy over OTel Arrow. The UI compares the Arrow size with the OTLP size of the same data. |
 | [tail-sampling](tail-sampling/config.yaml) | Forwards a part of the traces with head and tail sampling. [policies.yaml](tail-sampling/policies.yaml) has policies to test with the pipeline simulation. |
 | [profiles](profiles/config.yaml) | Receives OTLP profiles, sends them to a backend that accepts profiles, and captures the profiles that have a frame of one function. |

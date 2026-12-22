@@ -1,8 +1,8 @@
 package api
 
 import (
+	"context"
 	"errors"
-	"net/http"
 	"strings"
 	"time"
 
@@ -34,28 +34,30 @@ func (s *Server) preflightTimeout() time.Duration {
 // publishes it (docs/cluster.md#preflight). It returns the passed
 // preflight, or preflightError with the members that did not say ok. A
 // storage error is an error, never a pass.
-func (s *Server) preflight(r *http.Request, set settingsSet, b desiredBody) (cluster.Preflight, error) {
+func (s *Server) preflight(
+	ctx context.Context, set settingsSet, b desiredBody, actor string,
+) (cluster.Preflight, error) {
 	// The members come from a new read of the registry: an instance that
 	// started in the last seconds must answer too.
-	snap, err := s.freshSnapshot(r)
+	snap, err := s.freshSnapshot(ctx)
 	if err != nil {
 		return cluster.Preflight{}, err
 	}
-	if _, err := set.pf.Cleanup(r.Context(), time.Now()); err != nil {
+	if _, err := set.pf.Cleanup(ctx, time.Now()); err != nil {
 		return cluster.Preflight{}, err
 	}
-	c := cluster.NewCandidate(b.Version, b.Settings, cluster.Actor(r.Context()), cluster.MembersOf(snap, set.role),
+	c := cluster.NewCandidate(b.Version, b.Settings, actor, cluster.MembersOf(snap, set.role),
 		time.Now(), s.preflightTimeout())
-	if err := set.pf.Create(r.Context(), c); err != nil {
+	if err := set.pf.Create(ctx, c); err != nil {
 		return cluster.Preflight{}, err
 	}
 	t := time.NewTicker(preflightPoll)
 	defer t.Stop()
 	for {
-		pf, err := s.evaluate(r, set, c, s.snapshot)
+		pf, err := s.evaluate(ctx, set, c, s.snapshot)
 		if err == nil && pf.Passed {
 			// A member that restarted in the meantime must answer again.
-			pf, err = s.evaluate(r, set, c, s.freshSnapshot)
+			pf, err = s.evaluate(ctx, set, c, s.freshSnapshot)
 		}
 		if err != nil {
 			return cluster.Preflight{}, err
@@ -68,31 +70,31 @@ func (s *Server) preflight(r *http.Request, set settingsSet, b desiredBody) (clu
 			return pf, nil
 		}
 		select {
-		case <-r.Context().Done():
-			return cluster.Preflight{}, r.Context().Err()
+		case <-ctx.Done():
+			return cluster.Preflight{}, ctx.Err()
 		case <-t.C:
 		}
 	}
 }
 
 // freshSnapshot reads the instances of the cluster now, without the cache.
-func (s *Server) freshSnapshot(r *http.Request) (*cluster.Snapshot, error) {
+func (s *Server) freshSnapshot(ctx context.Context) (*cluster.Snapshot, error) {
 	if s.Cluster == nil {
 		return nil, errNoCluster
 	}
-	return s.Cluster.Fresh(r.Context(), time.Now())
+	return s.Cluster.Fresh(ctx, time.Now())
 }
 
 // evaluate reads the answers of a candidate, with the boots in the
 // snapshot of read.
-func (*Server) evaluate(r *http.Request, set settingsSet, c cluster.Candidate,
-	read func(*http.Request) (*cluster.Snapshot, error),
+func (*Server) evaluate(ctx context.Context, set settingsSet, c cluster.Candidate,
+	read func(context.Context) (*cluster.Snapshot, error),
 ) (cluster.Preflight, error) {
-	as, err := set.pf.Answers(r.Context(), c.ID)
+	as, err := set.pf.Answers(ctx, c.ID)
 	if err != nil {
 		return cluster.Preflight{}, err
 	}
-	snap, err := read(r)
+	snap, err := read(ctx)
 	if err != nil {
 		return cluster.Preflight{}, err
 	}
@@ -102,12 +104,12 @@ func (*Server) evaluate(r *http.Request, set settingsSet, c cluster.Candidate,
 // forcedNote is the audit of a publish anyway: the members of the failed
 // preflight that did not say ok. The preflight must be of the same
 // settings and version: a publish anyway accepts a known result.
-func (s *Server) forcedNote(r *http.Request, set settingsSet, b desiredBody) (cluster.Note, error) {
+func (s *Server) forcedNote(ctx context.Context, set settingsSet, b desiredBody) (cluster.Note, error) {
 	n := cluster.Note{Forced: true, Preflight: b.Preflight}
 	if b.Preflight == "" {
 		return n, badRequest(errors.New("a publish anyway needs the id of the failed preflight: publish without force first"))
 	}
-	c, err := set.pf.Get(r.Context(), b.Preflight)
+	c, err := set.pf.Get(ctx, b.Preflight)
 	if errors.Is(err, objstore.ErrNotFound) {
 		return n, badRequest(errors.New("no preflight " + b.Preflight + ": publish without force first"))
 	}
@@ -117,7 +119,7 @@ func (s *Server) forcedNote(r *http.Request, set settingsSet, b desiredBody) (cl
 	if c.BaseVersion != b.Version || c.Hash != cluster.HashSettings(b.Settings) {
 		return n, badRequest(errors.New("preflight " + b.Preflight + " checked other settings: publish without force first"))
 	}
-	pf, err := s.evaluate(r, set, c, s.freshSnapshot)
+	pf, err := s.evaluate(ctx, set, c, s.freshSnapshot)
 	if err != nil {
 		return n, err
 	}
