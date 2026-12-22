@@ -68,6 +68,8 @@ describe("needs a look", () => {
     partitions: 4,
     leased_partitions: 4,
     pending_events: 9,
+    storage: { type: "file" },
+    show_gone_ns: 3600e9,
   };
   it("is on for a problem of the process or the cluster only", () => {
     expect(processNeedsLook(null)).toBe(false);

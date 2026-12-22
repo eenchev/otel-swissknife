@@ -124,7 +124,12 @@ function stub(): string[] {
                 },
               ],
             },
-            { partition: 1, leased: false, pending_events: 0, streams: [] },
+            {
+              partition: 1,
+              leased: false,
+              pending_events: 0,
+              streams: [],
+            },
           ],
         };
       } else {
@@ -134,6 +139,8 @@ function stub(): string[] {
           partitions: 2,
           leased_partitions: 1,
           pending_events: 5,
+          storage: { type: "file" },
+          show_gone_ns: 3600e9,
           errors: ["registry: status/v1/x.json: bad"],
         };
       }

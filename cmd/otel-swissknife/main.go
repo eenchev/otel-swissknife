@@ -199,12 +199,15 @@ func run(f *flags) error {
 	if err != nil {
 		return err
 	}
-	a, err := start(cfg, f, val, live)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if cfg.LeaderElection.Enabled {
+		return runElected(ctx, cfg, f, val, live)
+	}
+	a, err := start(cfg, f, val, live, nil)
 	if err != nil {
 		return err
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	a.serve(ctx, cfg)
 	a.shutdown()
 	return nil
@@ -248,13 +251,25 @@ type proc struct {
 	// dist is the shared storage of the distributed roles (docs/roles.md).
 	dist distributed
 	role string
+	// term is the leader election of Main; nil without leader_election.
+	term *term
+}
+
+// newIdentity is the identity of this boot.
+func newIdentity(cfg *config.Config) (storage.Identity, error) {
+	id, err := storage.NewIdentity(cfg.Storage.InstanceID, cfg.Storage.DataDir)
+	if err != nil {
+		return id, fmt.Errorf("storage: %w", err)
+	}
+	slog.Info("instance identity", "tenant_id", id.Tenant, "ingestor_id", id.Ingestor, "boot_id", id.Boot)
+	return id, nil
 }
 
 // startCaptures makes the capture manager with its store, retention,
 // configured captures and stored captures.
 // In the distributed roles, shared is the shared storage: the captures
 // and the stats history are there (docs/roles.md#capture-store).
-func startCaptures(cfg *config.Config, shared objstore.Store) (*capture.Manager, error) {
+func startCaptures(cfg *config.Config, id storage.Identity, shared objstore.Store) (*capture.Manager, error) {
 	caps := capture.NewManager(cfg.Capture.TailSize, "")
 	if cfg.Runtime.Role == config.RoleAnalyzer {
 		n := cfg.Analyzer.Tail.MaxItems
@@ -269,13 +284,9 @@ func startCaptures(cfg *config.Config, shared objstore.Store) (*capture.Manager,
 	if m := int64(cfg.Storage.Raw.MaxSize); m > 0 {
 		sc.MaxObject = m + storage.ObjectSlack // a capture is at most the retention size
 	}
-	id, err := storage.NewIdentity(sc.InstanceID, cfg.Storage.DataDir)
-	if err != nil {
-		return nil, fmt.Errorf("storage: %w", err)
-	}
-	slog.Info("instance identity", "tenant_id", id.Tenant, "ingestor_id", id.Ingestor, "boot_id", id.Boot)
 	caps.SetIdentity(id)
 	var store storage.Store
+	var err error
 	if cfg.Runtime.Role != config.RoleIngestor { // an ingestor captures nothing
 		if store, err = openCaptureStore(sc, cfg.Storage.DataDir, id, shared); err != nil {
 			return nil, fmt.Errorf("storage: %w", err)
@@ -315,11 +326,11 @@ func openCaptureStore(
 	return storage.OpenShared(b, id, sc.MaxObject), nil
 }
 
-// openShared opens the shared storage of a distributed role; nil in the
+// openStorage opens the shared storage of a distributed role; nil in the
 // standalone role.
-func openShared(cfg *config.Config) (objstore.Store, error) {
+func openStorage(cfg *config.Config) (objstore.Store, error) {
 	if !cfg.Runtime.Distributed() {
-		return nil, nil //nolint:nilnil // standalone
+		return nil, nil //nolint:nilnil // nil: no shared storage
 	}
 	st, err := openStore(cfg.SharedStorage)
 	if err != nil {
@@ -328,12 +339,27 @@ func openShared(cfg *config.Config) (objstore.Store, error) {
 	return st, nil
 }
 
-func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live) (*proc, error) {
-	shared, err := openShared(cfg)
+// openShared opens the shared storage, and returns the identity of the
+// process. An elected Main writes only in its term.
+func openShared(cfg *config.Config, t *term) (objstore.Store, storage.Identity, error) {
+	st, err := openStorage(cfg)
+	if err != nil {
+		return nil, storage.Identity{}, err
+	}
+	if t != nil {
+		return t.el.Fence(st), t.id, nil
+	}
+	id, err := newIdentity(cfg)
+	return st, id, err
+}
+
+// start starts the process. t is the term of an elected Main, else nil.
+func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live, t *term) (*proc, error) {
+	shared, id, err := openShared(cfg, t)
 	if err != nil {
 		return nil, err
 	}
-	caps, err := startCaptures(cfg, shared)
+	caps, err := startCaptures(cfg, id, shared)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +373,7 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	}
 	st := stats.NewRegistry()
 	fwd.SetStats(st)
-	a := &proc{caps: caps, fwd: fwd, role: cfg.Runtime.Role}
+	a := &proc{caps: caps, fwd: fwd, role: cfg.Runtime.Role, term: t}
 	a.pipe = pipeline.New(st, caps, fwd, cfg.Capture.RequestLogSize, 0)
 	if err := setPipeline(a.pipe, cfg); err != nil {
 		return nil, err
@@ -420,6 +446,10 @@ func (a *proc) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live
 		return err
 	}
 	a.core.GuardMetrics = guard
+	if a.term != nil {
+		a.core.Election = a.term.el.Stats
+		a.term.takeOver() // the standby frees the UI and the metrics address
+	}
 	a.core.Init()
 	a.ready.Store(a.core)
 	if !cfg.Runtime.Headless() {
@@ -473,7 +503,7 @@ func (a *proc) startUI(cfg *config.Config, val *lint.Validator) error {
 	srv := a.newAPI(cfg, val)
 	handler := caller.Wrap(srv.Handler())
 	if cfg.UI.Auth != nil {
-		open := []string{"/livez", "/readyz", srv.MetricsPath}
+		open := []string{"/livez", "/readyz", "/leaderz", srv.MetricsPath}
 		if r := cfg.File.Reload; r != nil && r.NoAuth {
 			open = append(open, r.Path)
 		}
@@ -486,28 +516,41 @@ func (a *proc) startUI(cfg *config.Config, val *lint.Validator) error {
 		handler = auth.Off(handler)
 	}
 	handler = srv.Meter(api.Protect(handler, srv.UI, cfg.UI.AllowedHosts))
-	a.ui = &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
-	a.ui.RegisterOnShutdown(srv.CloseStreams)
+	if a.term != nil {
+		handler = a.term.guard(handler)
+	}
+	server, err := serveUI(cfg, handler)
+	if err != nil {
+		return err
+	}
+	server.RegisterOnShutdown(srv.CloseStreams)
+	a.ui = server
+	return nil
+}
+
+// serveUI serves handler on ui.listen.
+func serveUI(cfg *config.Config, handler http.Handler) (*http.Server, error) {
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", cfg.UI.Listen)
 	if err != nil {
-		return fmt.Errorf("ui: %w", err)
+		return nil, fmt.Errorf("ui: %w", err)
 	}
 	scheme := "http"
 	if t := cfg.UI.TLS; t != nil {
 		tc, err := t.ServerConfig()
 		if err != nil {
 			_ = ln.Close()
-			return fmt.Errorf("ui.tls: %w", err)
+			return nil, fmt.Errorf("ui.tls: %w", err)
 		}
 		ln, scheme = tls.NewListener(ln, tc), "https"
 	}
 	go func() {
-		if err := a.ui.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("ui server", "err", err)
 		}
 	}()
 	slog.Info("ui started", "ui", scheme+"://"+ln.Addr().String())
-	return nil
+	return srv, nil
 }
 
 // mainRefresh is how often Main reads the captures that the analyzers
@@ -615,7 +658,11 @@ func (a *proc) shutdown() {
 	a.pipe.Close()
 	a.fwd.Close()
 	a.dist.closeRole(ctx)
-	a.save(ctx)
+	if a.role == config.RoleMain {
+		a.lastCatalog(ctx) // Main has no items to save
+	} else {
+		a.save(ctx)
+	}
 	if a.hist != nil {
 		a.hist.Tick(time.Now()) // the steps that ended
 	}

@@ -65,6 +65,7 @@ var groupPrefixes = []struct{ prefix, group string }{
 	{"otel_swissknife_ingest_", "ingest"},
 	{"otel_swissknife_analyzer_", "analyzer"},
 	{"otel_swissknife_cluster_", "cluster"},
+	{"otel_swissknife_leader_", "leader_election"},
 	{"otel_swissknife_shared_storage_", "shared_storage"},
 	{"otel_swissknife_control_", "control_plane"},
 	{"otel_swissknife_api_", "api"},

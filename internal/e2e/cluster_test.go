@@ -83,8 +83,9 @@ func TestClusterView(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = pub.Close(context.Background()) })
-	ts := mainAPI(t, sh)
+	ts := mainAPI(t, sh, func(s *api.Server) {
+		s.Config.SharedStorage = &config.SharedStorage{Type: "file", Dir: "/shared", ShowGone: config.Duration(time.Hour)}
+	})
 
 	var page struct {
 		Total     int                `json:"total"`
@@ -104,8 +105,13 @@ func TestClusterView(t *testing.T) {
 		PendingEvents int                       `json:"pending_events"`
 		Warnings      []string                  `json:"warnings"`
 		Interval      time.Duration             `json:"status_interval_ns"`
+		ShowGone      time.Duration             `json:"show_gone_ns"`
+		Storage       config.StorageIdentity    `json:"storage"`
 	}
 	getStatus(t, ts.URL+"/api/v1/cluster", &sum)
+	if sum.ShowGone != time.Hour || sum.Storage != (config.StorageIdentity{Type: "file", Dir: "/shared"}) {
+		t.Errorf("show_gone %s, storage %+v", sum.ShowGone, sum.Storage)
+	}
 	if sum.Interval <= 0 || sum.Interval != got.Interval {
 		t.Errorf("status interval %s, want the one of the instance, %s", sum.Interval, got.Interval)
 	}
@@ -127,6 +133,16 @@ func TestClusterView(t *testing.T) {
 	if len(parts.Partitions) != 4 {
 		t.Errorf("partitions %+v", parts)
 	}
+
+	// A normal stop is no failure: it does not count as offline.
+	if err := pub.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the stopped ingestor", func() bool {
+		sum.Instances = nil
+		getStatus(t, ts.URL+"/api/v1/cluster", &sum)
+		return sum.Instances["ingestor"]["stopped"] == 1 && sum.Instances["ingestor"]["offline"] == 0
+	})
 }
 
 func TestClusterOffOutsideMain(t *testing.T) {

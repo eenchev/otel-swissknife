@@ -34,6 +34,13 @@ type MainDetails struct {
 	// Main wrote last.
 	DefinitionsRevision uint64 `json:"definitions_revision"`
 	Captures            int    `json:"captures"`
+	// Standby is set on a replica of Main that waits to lead: it serves no
+	// UI and no API (docs/high-availability.md).
+	Standby bool `json:"standby,omitempty"`
+	// LeaderEpoch is set on the leader when leader_election is on. Each new
+	// leader has a higher one: after a crash, the snapshot of the dead
+	// leader stays for some time, and the highest epoch is the leader.
+	LeaderEpoch uint64 `json:"leader_epoch,omitempty"`
 }
 
 // IngestorDetails is what an ingestor publishes.

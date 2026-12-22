@@ -101,18 +101,33 @@ application has no flags for them). Empty when there is nothing to write.
 {{- end }}
 
 {{/*
-The pod count: replicas of the ingestor and analyzer roles, else 1. Each
+The pod count: replicas of the distributed roles, else 1. Each
 pod needs its own instance id and its own volume, thus more than one pod
 cannot have persistence or a fixed storage.instance_id. A DaemonSet has one
 pod for each node, thus the same rule applies.
 */}}
 {{- define "otel-swissknife.replicas" -}}
 {{- $n := 1 }}
-{{- if has .Values.role (list "ingestor" "analyzer") }}{{ $n = int (.Values.replicas | default 1) }}{{ end }}
+{{- if ne .Values.role "standalone" }}{{ $n = int (.Values.replicas | default 1) }}{{ end }}
 {{- $many := or (gt $n 1) (eq (include "otel-swissknife.kind" .) "DaemonSet") }}
 {{- if and $many .Values.persistence.enabled }}{{ fail (printf "%s.replicas: more than one replica cannot share one persistence volume" .Values.role) }}{{ end }}
 {{- if and $many (dig "storage" "instance_id" "" (.Values.config | default dict)) }}{{ fail (printf "%s.replicas: more than one replica cannot share one storage.instance_id" .Values.role) }}{{ end }}
 {{- $n -}}
+{{- end }}
+
+{{/*
+"true" when Main has more than one replica, or config.leader_election.enabled:
+the pods elect a leader, and the leader sets a label on its own pod
+(docs/high-availability.md).
+*/}}
+{{- define "otel-swissknife.elected" -}}
+{{- $on := dig "leader_election" "enabled" false (.Values.config | default dict) }}
+{{- if and (eq .Values.role "main") (or $on (gt (int (.Values.replicas | default 1)) 1)) }}true{{ end -}}
+{{- end }}
+
+{{/* The label of the pod that leads. */}}
+{{- define "otel-swissknife.leaderLabel" -}}
+{{- dig "leader_election" "pod_label" "otel-swissknife.io/leader" (.Values.config | default dict) -}}
 {{- end }}
 
 {{/* The workload of the role: Deployment, or DaemonSet for ingestor.kind. */}}
@@ -175,8 +190,16 @@ serviceAccount has .ownServiceAccount.
 {{- fail "mode distributed needs sharedStorage (or config.shared_storage)" }}
 {{- end }}
 {{- if $shared }}{{ $_ := set $c "shared_storage" $shared }}{{ end }}
+{{- $many := gt (int ($vals.replicas | default 1)) 1 }}
+{{- if and (eq $role "main") (or $many (dig "leader_election" "enabled" false $c)) }}
+{{- $defaults := dict "enabled" true "pod_label" "otel-swissknife.io/leader" }}
+{{- if and $many (not (dig "leader_election" "enabled" true $c)) }}
+{{- fail "main.replicas > 1 needs the leader election: remove main.config.leader_election.enabled: false" }}
+{{- end }}
+{{- $_ := set $c "leader_election" (mergeOverwrite $defaults ($c.leader_election | default dict)) }}
+{{- end }}
 {{- $_ := set $vals "config" $c }}
-{{- else if or (omit $v.main "enabled") (ne (int $v.ingestor.replicas) 1) $v.ingestor.headlessService (eq (toString $v.ingestor.kind) "DaemonSet") (ne (int $v.analyzer.replicas) 1) }}
+{{- else if or (omit $v.main "enabled" "replicas") (gt (int ($v.main.replicas | default 1)) 1) (ne (int $v.ingestor.replicas) 1) $v.ingestor.headlessService (eq (toString $v.ingestor.kind) "DaemonSet") (ne (int $v.analyzer.replicas) 1) }}
 {{- fail "main, ingestor and analyzer are for mode: distributed" }}
 {{- end }}
 {{- $_ := set $vals "role" $role }}

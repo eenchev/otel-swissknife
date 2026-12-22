@@ -17,7 +17,7 @@ curl -s http://127.0.0.1:8080/api/v1/openapi.json -o openapi.json
 - Each JSON route of `/api/v1` has a summary, its path and query parameters, its request body and its answer. All routes give errors as `{"error": "..."}` (the `Error` schema), with a `4XX` or `5XX` status.
 - `security` shows the three ways in: no sign-in (`ui.auth` off), basic auth (`basicAuth`) and the session cookie of a sign-in (`session`, cookie `osk_session`). See [UI authentication](ui-auth.md).
 - The schemas are in `components.schemas`, with the name `package.Type`, for example `capture.Record` or `forwarder.Status`.
-- The routes that do not answer JSON are also in the document: the capture download, the YAML config export, `/livez`, `/readyz`, the metrics path and the reload endpoint. The document shows the metrics path and the reload endpoint with their default values (`/metrics` and `POST /-/reload`).
+- The routes that do not answer JSON are also in the document: the capture download, the YAML config export, `/livez`, `/readyz`, `/leaderz`, the metrics path and the reload endpoint. The document shows the metrics path and the reload endpoint with their default values (`/metrics` and `POST /-/reload`).
 
 ## How the document stays correct
 

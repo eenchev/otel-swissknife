@@ -23,5 +23,31 @@ spec:
       targetPort: otlp-http
       protocol: TCP
       appProtocol: http
+{{- else if include "otel-swissknife.elected" . }}
+# All pods of Main, also the standby ones: for the metrics, and for a load
+# balancer that asks each pod if it leads (docs/high-availability.md).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "otel-swissknife.fullname" . }}-replicas
+  labels:
+    {{- include "otel-swissknife.labels" . | nindent 4 }}
+    otel-swissknife.io/service: replicas
+spec:
+  clusterIP: None
+  selector:
+    {{- include "otel-swissknife.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: ui
+      port: {{ .Values.ports.ui }}
+      targetPort: ui
+      protocol: TCP
+      appProtocol: {{ ternary "https" "http" (ne (include "otel-swissknife.uiTLSMode" .) "") }}
+    {{- if .Values.mcp.enabled }}
+    - name: mcp
+      port: {{ .Values.mcp.port }}
+      targetPort: mcp
+      protocol: TCP
+    {{- end }}
 {{- end }}
 {{- end }}

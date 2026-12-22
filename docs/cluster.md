@@ -22,7 +22,7 @@ shared_storage:
 | `state` | `starting`, `ready`, `degraded` (new storage or processing errors since the last snapshot), `stopping` or `stopped`. |
 | `self_metrics` | The self-metrics groups that are on. |
 | `details.ingestor` | The receivers that are on (kind, address, TLS), the accepted and failed events of each source protocol, each destination (name, health, primary, sent and failed requests, queue depth) and the archive writes. |
-| `details.main` | The revision of the capture catalog that Main wrote last, and the count of captures. |
+| `details.main` | The revision of the capture catalog that Main wrote last, and the count of captures. With a [leader election](high-availability.md): `standby` on a replica that does not lead, and `leader_epoch`, the number of the leader. |
 | `details.analyzer` | The leases that it holds (partition, epoch, expiry), the handled, duplicate and bad events, the last 10 bad events (`recent_bad`: event id, source ingestor, signal, protocol, times and the error, at most 200 characters, never the payload), the segments, errors, lost leases, compacted and expired segments, the processing lag, and the revision of the capture catalog that it applied (with the last sync error). |
 
 A snapshot never has credentials, tokens, headers, endpoint URLs, configuration values or telemetry payloads. The registry also removes, as a second protection, each field whose name looks like a secret.
@@ -59,12 +59,15 @@ The **Overview** and the signal pages of Main show only the OTLP data, as in the
 
 The diagram shows Main, the ingestors, the analyzers and the shared storage. Each process has one line to the shared storage, because no process calls another one. The dots on a line show the direction of the data: an ingestor writes events, an analyzer reads them, and Main reads the results. The analyzers also write captures and findings, and Main also writes settings, but the diagram does not show this.
 
-- A box shows the instance, its work (the events per second, the leased partitions, or the version of Main) and its state with the age of the last heartbeat. The box of the shared storage shows the leased partitions and the pending events.
-- A `stale` process is yellow and an `offline` one is red, both with a dashed line. A `degraded` process is yellow. A process that stopped normally is not in the diagram.
-- With more than one Main, the box shows `leader`, `standby` or `former leader` (a leader that went away and that has a newer leader). Only the leader has dots on its line.
+- A box shows the instance, its work (the events per second, the leased partitions, or the version of Main) and its state with the age of the last heartbeat. The box of the shared storage shows its type and identity (for S3 the bucket, the prefix, the region and the endpoint host; for `file` the folder), the leased partitions and the pending events. It never shows credentials.
+- A running process has a solid box and a green dot. A `stale` or `degraded` process is yellow. An `offline` process (it went away without a normal stop) is red. A stale or offline process has a dashed line.
+- A process that stopped normally is grey, with a dashed box and the state `stopped`. It is not a failure, thus it does not set the red dot on the **Cluster** tab.
+- The gone processes (offline or stopped) are the last ones of their group. They go away after `shared_storage.show_gone` of Main (default 1h, at most 24h). A process that comes back with the same instance id shows one time, as running.
+- With more than one Main, the box shows `leader`, `standby` or `former leader` (a leader that went away). The leader has a thick border, and only its line has dots. A standby is a healthy process.
 - Click a box to open the detail of the instance. Click the shared storage to open **Partitions**.
-- Drag a box to move it (on a touch screen, hold it first). A reload puts the boxes back. The buttons below the diagram zoom it.
-- The diagram has at most 4 Main processes, 10 ingestors and 10 analyzers. When there are more, the ones with a problem come first, and a link opens **Instances**.
+- Drag a box to move it. On a touch screen, hold it until it is loose, then move it: a short touch scrolls the page. A box stays in the part of the diagram that you see. A refresh keeps the boxes in their places. **Fit** or a reload puts them back.
+- The buttons below the diagram zoom it. Ctrl or ⌘ with the mouse wheel, or two fingers, also zoom it.
+- The diagram has at most 4 Main processes, 10 ingestors and 10 analyzers. When there are more, the running ones with a problem come first and the gone ones last, and a link opens **Instances**.
 
 On a phone, the ingestors and the analyzers are below the shared storage, so the text stays large.
 
@@ -74,7 +77,7 @@ These endpoints are only in the `main` role. The other roles answer 404.
 
 | Endpoint | Answer |
 |---|---|
-| `GET /api/v1/cluster` | The count of the current boots by role and health, the partition count, the leased partitions, the pending events, and the shortest heartbeat interval of the running instances (`status_interval_ns`). |
+| `GET /api/v1/cluster` | The count of the current boots by role and health (a process that stopped normally counts as `stopped`, not as `offline`), the partition count, the leased partitions, the pending events, the shortest heartbeat interval of the running instances (`status_interval_ns`), `shared_storage.show_gone` (`show_gone_ns`), and the type and identity of the shared storage (`storage`). The identity has no keys, and only the host of an endpoint URL. |
 | `GET /api/v1/cluster/instances` | The boots, a page at a time: `offset` and `limit` (default 50, at most 500), with `total`. Filters: `role`, `health`, `instance`, `current=true` (no older boots). |
 | `GET /api/v1/cluster/instances/{instance}` | All boots of one instance, newest first. |
 | `GET /api/v1/cluster/partitions` | Each partition with its lease holder (analyzer id and boot, epoch, expiry, `leased`) and the backlog of each ingestor stream (checkpoint, pending segments, events and bytes, oldest pending event). |
@@ -153,7 +156,7 @@ Main has no destinations and does not call the other processes. On Main, these a
 | **Stop** a load or a replay | `POST /api/v1/{loads,replays}/{id}/stop` | `run_stop` |
 
 1. Main selects one ingestor: the `instance` query parameter (on the Pipeline page, the ingestor list), or a running ingestor that has the destination (any running ingestor for the proxy route). It prefers a boot that runs for at least `shared_storage.settle_time` (default 1m): a new boot, which can flap, gets the command only when no other ingestor has the destination. Main never sends one action to many ingestors.
-2. Main writes the command to `cmd/v1/<tenant>/<ingestor_id>/<id>.json`, with the kind, the actor (the signed-in user of Main, `basic:<name>` or `oidc:<name>`, else `anonymous`; for the MCP server also [its client](mcp-roles.md#audit)) and the expiry (1 minute). Only Main writes commands. The kinds are a closed list: an ingestor refuses other kinds. A command has no endpoint and no config: the ingestor uses only its own config destinations, as in the standalone role.
+2. Main writes the command to `cmd/v1/<tenant>/<ingestor_id>/<id>.json`, with the kind, the actor (the signed-in user of Main, `basic:<name>` or `oidc:<name>`, else `anonymous`; for the MCP server also [its client](mcp-roles.md#audit)) and the expiry (1 minute). With a [leader election](high-availability.md), the command also has the number of the leader, and an ingestor refuses a command of an earlier leader. Only Main writes commands. The kinds are a closed list: an ingestor refuses other kinds. A command has no endpoint and no config: the ingestor uses only its own config destinations, as in the standalone role.
 3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s) and runs them one at a time. Before it runs a command, it writes the result `res/v1/<tenant>/<ingestor_id>/<id>.json` with the status `running`, only when no result exists. Thus a command runs at most one time, also when Main writes it again or the ingestor restarts. Each kind has a time limit to start (send 1 minute, test 30 seconds, batches 10 seconds, load and stop 10 seconds, replay and reload 30 seconds, compare 1 minute).
 4. The ingestor writes the outcome (`ok`, `failed`, `refused` or `expired`) to the result, and an audit record to `audit/v1/<tenant>/<ingestor_id>/<id>.json`: id, kind, actor, target, status, times and the start of the error. The audit record has no payload and no credentials.
 5. Main reads the result, removes the command and shows the result, with the ingestor (`<destination> via ingestor <ingestor_id>`).

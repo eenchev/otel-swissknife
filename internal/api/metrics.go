@@ -27,7 +27,11 @@ func (s *Server) selfMetricRoutes(h route) {
 }
 
 func (s *Server) selfMetrics(*http.Request) (selfMetricsBody, error) {
-	return groupsBody(s.Role(), s.SelfMetrics.Get()), nil
+	b := groupsBody(s.Role(), s.SelfMetrics.Get())
+	if s.Election == nil { // a Main without leader_election has no such metrics
+		b.Groups = slices.DeleteFunc(b.Groups, func(g metricGroup) bool { return g.Name == config.GroupLeaderElection })
+	}
+	return b, nil
 }
 
 // groupsBody are the groups that role has, with their state in m.

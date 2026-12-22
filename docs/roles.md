@@ -15,7 +15,7 @@ runtime:
 | `analyzer` | no | no | yes | no | yes: reads the ingress archive |
 
 - **standalone** is the complete app in one process. It needs no external infrastructure. It is the first-class mode for a laptop, a sidecar, Docker and Kubernetes.
-- **main** serves the UI and the API of a distributed setup. It does not receive, forward or analyze telemetry. The data plane does not need it: the ingestors and the analyzers continue to work when Main is down.
+- **main** serves the UI and the API of a distributed setup. It does not receive, forward or analyze telemetry. The data plane does not need it: the ingestors and the analyzers continue to work when Main is down. Main can run as [more than one replica](high-availability.md): one leads, the others wait to take over.
 - **ingestor** receives telemetry, forwards it to the destinations, and writes each request to the shared storage before it accepts the request ([distributed ingestion](ingest.md)).
 - **analyzer** reads the ingress archive, and captures and inspects the telemetry ([analyzer processing](analyzer.md)).
 
@@ -158,7 +158,7 @@ The Helm chart has two modes. `mode: standalone` (the default) runs one pod with
 
 - `sharedStorage` is the `shared_storage` section of all roles.
 - `main`, `ingestor` and `analyzer` set the values of one role: `config` (merges into the top-level `config`), `envFrom`, `resources` and other pod settings. Give each role its own S3 access key and Secret (least privilege).
-- `ingestor.replicas` and `analyzer.replicas` set the pod counts. Main always runs one pod.
+- `main.replicas`, `ingestor.replicas` and `analyzer.replicas` set the pod counts. With more than one Main, the pods [elect a leader](high-availability.md#kubernetes).
 - `main.enabled`, `ingestor.enabled` and `analyzer.enabled` leave a role out, for one release for each role or cluster.
 - `ingestor.kind: DaemonSet` runs one ingestor on each node.
 - `serviceAccount` in a role gives it its own cloud identity, for S3 without static keys.

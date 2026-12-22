@@ -141,7 +141,7 @@ func TestReplayLease(t *testing.T) {
 	d.send(traces(1, "GET /again"))
 	d.captured("GET /again")
 	id, _ := d.startReplay()
-	lease := filepath.Join(d.dir("shared"), "store", "cmd", "v1", "default", "replay-lease.json")
+	lease := filepath.Join(d.shared(), "store", "cmd", "v1", "default", "replay-lease.json")
 	renewed := func() string {
 		b, _ := os.ReadFile(lease) // not there before the first renewal
 		return string(b)

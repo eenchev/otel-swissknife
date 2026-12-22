@@ -5,7 +5,8 @@
 // the text keeps its size.
 
 export const BOX_H = 52;
-const STORAGE_H = 58;
+/** storageHeight is the height of the storage box with some lines of text. */
+const storageHeight = (lines: number): number => 32 + 13 * lines;
 /** TITLE is the room above a group for its name. */
 const TITLE = 20;
 const GAP = 10;
@@ -39,14 +40,15 @@ export interface ClusterLayout {
 
 export const STORAGE = "storage";
 
-const WIDE = { width: 880, box: 205, mainRow: 4 } as const;
-const PHONE = { width: 360, box: 160, mainRow: 2 } as const;
+const WIDE = { width: 880, box: 205, storage: 240, mainRow: 4 } as const;
+const PHONE = { width: 360, box: 160, storage: 260, mainRow: 2 } as const;
 
 const stack = (n: number): number => n * BOX_H + Math.max(0, n - 1) * GAP;
 
-/** layoutCluster gives each box its place. */
-export function layoutCluster(g: ClusterGroups, narrow: boolean): ClusterLayout {
-  const { width, box, mainRow } = narrow ? PHONE : WIDE;
+/** layoutCluster gives each box its place. lines is the text below the title of the storage. */
+export function layoutCluster(g: ClusterGroups, narrow: boolean, lines = 2): ClusterLayout {
+  const storageH = storageHeight(lines);
+  const { width, box, storage: storageW, mainRow } = narrow ? PHONE : WIDE;
   const right = width - box;
   const boxes = new Map<string, Rect>();
 
@@ -62,16 +64,21 @@ export function layoutCluster(g: ClusterGroups, narrow: boolean): ClusterLayout 
   const mainEnd = TITLE + stack(Math.ceil(g.main.length / cols));
 
   const tall = Math.max(stack(g.ingestor.length), stack(g.analyzer.length));
-  const storage: Rect = { x: (width - box) / 2, y: mainEnd + DROP, w: box, h: STORAGE_H };
+  const storage: Rect = {
+    x: (width - storageW) / 2,
+    y: mainEnd + DROP,
+    w: storageW,
+    h: storageH,
+  };
   let top = mainEnd + DROP;
   let height: number;
   if (narrow) {
-    top += STORAGE_H + DROP;
+    top += storageH + DROP;
     height = top + tall;
   } else {
     // The storage and both columns have their middles on one line.
-    const body = Math.max(tall, STORAGE_H);
-    storage.y += (body - STORAGE_H) / 2;
+    const body = Math.max(tall, storageH);
+    storage.y += (body - storageH) / 2;
     height = top + body;
   }
   const column = (ids: string[], x: number): [number, number] => {
@@ -92,6 +99,35 @@ export function layoutCluster(g: ClusterGroups, narrow: boolean): ClusterLayout 
       ingestor: column(g.ingestor, 0),
       analyzer: column(g.analyzer, right),
     },
+  };
+}
+
+/** layoutKey changes when a box comes, goes or gets another place. */
+export function layoutKey(l: ClusterLayout): string {
+  const place = (r: Rect): string => [r.x, r.y, r.h].join();
+  return [l.width, l.height, place(l.storage), ...[...l.boxes].map(([k, r]) => k + place(r))].join(
+    "|",
+  );
+}
+
+/** glide is the layout on its way from an older one: p goes from 0 to 1. A new box starts at its place. */
+export function glide(from: ClusterLayout, to: ClusterLayout, p: number): ClusterLayout {
+  if (p >= 1) {
+    return to;
+  }
+  const mix = (a: number, b: number): number => a + (b - a) * p;
+  const rect = (a: Rect | undefined, b: Rect): Rect =>
+    a ? { ...b, x: mix(a.x, b.x), y: mix(a.y, b.y), h: mix(a.h, b.h) } : b;
+  const title = (g: Group): [number, number] => [
+    mix(from.titles[g][0], to.titles[g][0]),
+    mix(from.titles[g][1], to.titles[g][1]),
+  ];
+  return {
+    width: to.width,
+    height: mix(from.height, to.height),
+    storage: rect(from.storage, to.storage),
+    boxes: new Map([...to.boxes].map(([id, b]) => [id, rect(from.boxes.get(id), b)])),
+    titles: { main: title("main"), ingestor: title("ingestor"), analyzer: title("analyzer") },
   };
 }
 

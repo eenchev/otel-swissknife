@@ -26,6 +26,9 @@ type MetricGroup struct {
 // GroupCore is the group that is always on.
 const GroupCore = "core"
 
+// GroupLeaderElection is the group of a Main with leader_election.
+const GroupLeaderElection = "leader_election"
+
 // The roles lists of the groups (MetricGroup.Roles). In a distributed
 // setup, the ingestors and the analyzers export only the metrics of their
 // own health: Main exports the metrics of the telemetry that they handle.
@@ -67,6 +70,8 @@ var MetricGroups = []MetricGroup{
 			"backlog (partitions, leases, pending events and bytes, oldest pending event) and the capture catalog sync.",
 		[]string{RoleMain},
 	},
+	{GroupLeaderElection, true, false, "Main role with leader_election: if the replica leads, the leader epoch, " +
+		"the lease age, new leaders and lease errors. Also on a standby.", []string{RoleMain}},
 	{"shared_storage", false, false, "Distributed roles: the requests to the shared storage by operation and " +
 		"result, their duration, the bytes and the requests in flight.", distributed},
 	{"control_plane", false, false, "Distributed roles: the periodic tasks, the commands of Main, the preflight " +

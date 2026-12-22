@@ -256,7 +256,19 @@ helm-test:
 	@# Many ingestors and analyzers; Main runs one pod.
 	helm template test $(CHART) $(DIST) --set ingestor.replicas=3 | grep -q 'replicas: 3'
 	helm template test $(CHART) $(DIST) --set analyzer.replicas=2 | grep -q 'replicas: 2'
-	! helm template test $(CHART) $(DIST) --set main.replicas=2 > /dev/null 2>&1
+	# More than one Main: the leader election, the right to set the pod label,
+	# the Service of the leader and the one of all replicas.
+	helm template test $(CHART) $(DIST) --set main.replicas=2 | grep -A3 'leader_election:' | grep -q 'enabled: true'
+	helm template test $(CHART) $(DIST) --set main.replicas=2 | grep -q 'otel-swissknife.io/leader: "true"'
+	helm template test $(CHART) $(DIST) --set main.replicas=2 | grep -q 'name: test-otel-swissknife-main-replicas'
+	helm template test $(CHART) $(DIST) --set main.replicas=2 | grep -q 'kind: RoleBinding'
+	test "$$(helm template test $(CHART) $(DIST) --set main.replicas=2 | grep -c 'automountServiceAccountToken: true')" = 1
+	helm template test $(CHART) $(DIST) --set main.replicas=2 --set serviceMonitor.enabled=true | grep -A60 'kind: ServiceMonitor' | grep -q 'otel-swissknife.io/service: replicas'
+	! helm template test $(CHART) $(DIST) | grep -Eq 'leader|RoleBinding|main-replicas'
+	helm template test $(CHART) $(DIST) --set main.config.leader_election.enabled=true | grep -q 'otel-swissknife.io/leader: "true"'
+	! helm template test $(CHART) $(DIST) --set main.replicas=2 --set main.config.leader_election.enabled=false > /dev/null 2>&1
+	! helm template test $(CHART) $(DIST) --set main.replicas=2 --set main.persistence.enabled=true > /dev/null 2>&1
+	! helm template test $(CHART) --set main.replicas=2 > /dev/null 2>&1
 	! helm template test $(CHART) $(DIST) --set ingestor.replicas=2 --set persistence.enabled=true > /dev/null 2>&1
 	! helm template test $(CHART) $(DIST) --set analyzer.replicas=2 --set config.storage.instance_id=a > /dev/null 2>&1
 	helm template test $(CHART) $(DIST) --set main.persistence.enabled=true | grep -q 'claimName: test-otel-swissknife-main'

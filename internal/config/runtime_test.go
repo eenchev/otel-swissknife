@@ -63,6 +63,10 @@ func TestRoles(t *testing.T) {
 			"partitions",
 		},
 		{
+			"show_gone too long", "runtime: {role: main}\nshared_storage: {type: file, dir: d, show_gone: 25h}\n",
+			"show_gone",
+		},
+		{
 			"main with sqlite", "runtime: {role: main}\n" + shared + "storage: {type: sqlite, data_dir: d}\n",
 			"keeps its captures in shared_storage",
 		},

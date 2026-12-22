@@ -121,6 +121,9 @@ func (s *Server) Handler() http.Handler {
 	raw(rawRoute{"GET /livez", "Liveness: the process serves HTTP", "text/plain", nil}, s.ServeLive)
 	raw(rawRoute{"GET /readyz", "Readiness: every enabled receiver listens (503 when not ready)", mimeJSON, nil},
 		s.ServeReady)
+	raw(rawRoute{
+		"GET /leaderz", "Load balancer check: this process serves the UI (503 on a standby Main)", "text/plain", nil,
+	}, s.ServeLeader)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeErr(w, httpError{http.StatusNotFound, "no such API endpoint"})
 	})
