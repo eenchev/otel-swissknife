@@ -4,6 +4,7 @@
 package otlpjson
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -22,20 +23,30 @@ var idKeys = map[string]bool{
 
 // Unmarshal decodes OTLP/JSON into msg.
 func Unmarshal(data []byte, msg proto.Message) error {
-	var v any
-	if err := json.Unmarshal(data, &v); err != nil {
-		return err
-	}
-	convert(v, hexToB64)
-	fixed, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(fixed, msg); err != nil {
-		return err
+	opts := protojson.UnmarshalOptions{DiscardUnknown: true}
+	if err := opts.Unmarshal(rewriteIDs(data, hexToB64, false), msg); err != nil {
+		// protojson is stricter than encoding/json: it refuses a repeated
+		// key and invalid UTF-8.
+		fixed, ferr := lenient(data)
+		if ferr != nil {
+			return ferr
+		}
+		if err := opts.Unmarshal(fixed, msg); err != nil {
+			return err
+		}
 	}
 	model.ResolveRefs(msg)
 	return nil
+}
+
+// lenient converts the ids of data through encoding/json.
+func lenient(data []byte) ([]byte, error) {
+	var v any
+	if err := json.Unmarshal(data, &v); err != nil {
+		return nil, err
+	}
+	convert(v, hexToB64)
+	return json.Marshal(v)
 }
 
 // Marshal encodes msg as OTLP/JSON.
@@ -44,12 +55,55 @@ func Marshal(msg proto.Message) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var v any
-	if err := json.Unmarshal(b, &v); err != nil {
-		return nil, err
+	return rewriteIDs(b, b64ToHex, true), nil // protojson adds spaces at random
+}
+
+// rewriteIDs copies the JSON text data and changes the string values of
+// the id keys with fn; compact leaves out the white space. It does not
+// check the JSON: text that is not JSON stays as it is.
+func rewriteIDs(data []byte, fn func(string) string, compact bool) []byte {
+	out := make([]byte, 0, len(data)+len(data)/8)
+	var key, value bool // key: the last token is an id key; value: its ":" too
+	for i := 0; i < len(data); {
+		switch c := data[i]; c {
+		case '"':
+			str := scanString(data[i:])
+			text := string(bytes.Trim(str, `"`))
+			if value {
+				out = append(out, '"')
+				out = append(out, fn(text)...)
+				out = append(out, '"')
+			} else {
+				out = append(out, str...)
+			}
+			key, value = !value && idKeys[text], false
+			i += len(str)
+		case ' ', '\t', '\r', '\n':
+			if !compact {
+				out = append(out, c)
+			}
+			i++
+		default:
+			key, value = false, key && c == ':'
+			out = append(out, c)
+			i++
+		}
 	}
-	convert(v, b64ToHex)
-	return json.Marshal(v)
+	return out
+}
+
+// scanString returns the JSON string at the start of b, with its quotes.
+// Without an end, it is all of b.
+func scanString(b []byte) []byte {
+	for i := 1; i < len(b); i++ {
+		switch b[i] {
+		case '\\':
+			i++
+		case '"':
+			return b[:i+1]
+		}
+	}
+	return b
 }
 
 func convert(v any, fn func(string) string) {

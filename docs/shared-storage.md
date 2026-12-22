@@ -62,7 +62,9 @@ All keys of a tenant are under `ingress/v1/<tenant>/`. A stream is the events of
 
 ### Partitions
 
-The archive has a fixed partition count (default 8, at most 1024). The partition of an event comes from its key: all batches of one OTel Arrow stream, and all records of one source Kafka partition, go to one partition, in order. Other events spread over all partitions. A partition is the unit of an analyzer lease.
+The archive has a fixed partition count (default 8, at most 1024). The partition of an event comes from its key: all batches of one OTel Arrow stream, and all records of one source Kafka partition, go to one partition, in order. A partition is the unit of an analyzer lease.
+
+Other events have no key and can go to any partition. The writer puts them all in one open segment. When it seals that segment, it moves to the next partition whose commits do not wait. Thus the load spreads over all partitions, segment by segment, and an ingestor writes few large segments, not a small one for each partition. The first partition comes from the instance id and the boot id, thus the ingestors do not all start at the same one.
 
 ### Write and commit
 
@@ -103,8 +105,11 @@ The size limits of the writer, of the analyzer steps and of the compaction (`com
 
 ### Number of storage calls
 
-A bucket bills each call, and a listing costs more than 10 times a read. The readers keep the number of listings low:
+A bucket bills each call. A write or a listing costs more than 10 times a read. The processes keep these numbers low:
 
+- **One open segment.** An ingestor collects the events without a key in one segment at a time (see [Partitions](#partitions)). In a test with 600 requests each second and 32 partitions, this makes 12 times fewer writes than a segment for each partition. The analyzers then read and compact fewer segments.
+- **One request for each write.** A write of an S3 object is one `PUT`, also for a large object.
+- **No refresh without a change.** Main lists the stored captures, and stops there when no object changed.
 - **The next segment by its key.** The sequence numbers of a stream have no gaps. Thus a reader that is at segment 41 reads the manifest of segment 42. When it is not there, there is no new segment. It does not list the stream.
 - **Streams are listed rarely.** A new stream comes only with a start of an ingestor. An analyzer lists the streams of a partition again after 5 to 10 polls, and at once when another partition has a new stream. Main keeps the streams for 30 s.
 - **Quiet streams.** After 5 minutes without a new segment, an analyzer looks for new segments of the stream only when it lists the streams. Most of these streams are of ingestors that ended.

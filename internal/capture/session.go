@@ -197,11 +197,23 @@ func BuildRequest(sig model.Signal, recs []*Record) (proto.Message, error) {
 }
 
 // MarshalJSON adds the request (live or as saved) and the origin.
-func (r *Record) MarshalJSON() ([]byte, error) { return r.marshal(r.origin) }
+func (r *Record) MarshalJSON() ([]byte, error) { return r.marshal(r.origin, r.content()) }
+
+// content is the item as readable JSON.
+type content struct {
+	Resource map[string]any `json:"resource"`
+	Scope    map[string]any `json:"scope"`
+	Item     map[string]any `json:"item"`
+}
+
+func (r *Record) content() *content {
+	m := r.lazy()
+	return &content{Resource: m.resource, Scope: m.scope, Item: m.item}
+}
 
 // marshal encodes the record; origin nil leaves out the origin (the
-// partition of a stored record has it).
-func (r *Record) marshal(origin *storage.Identity) ([]byte, error) {
+// partition of a stored record has it), and c nil the content.
+func (r *Record) marshal(origin *storage.Identity, c *content) ([]byte, error) {
 	type alias Record
 	var req any
 	if r.Request != nil {
@@ -209,15 +221,12 @@ func (r *Record) marshal(origin *storage.Identity) ([]byte, error) {
 	} else {
 		req = r.loadedRequest()
 	}
-	m := r.lazy()
 	return json.Marshal(struct {
 		*alias
-		StoredBy *StoredBy      `json:"stored_by,omitempty"`
-		Resource map[string]any `json:"resource"`
-		Scope    map[string]any `json:"scope"`
-		Item     map[string]any `json:"item"`
-		Request  any            `json:"request,omitempty"`
-	}{(*alias)(r), storedByOf(origin, r.key().seq), m.resource, m.scope, m.item, req})
+		StoredBy *StoredBy `json:"stored_by,omitempty"`
+		*content
+		Request any `json:"request,omitempty"`
+	}{(*alias)(r), storedByOf(origin, r.key().seq), c, req})
 }
 
 // StoredBy is the process that stored an item: in a distributed setup,
@@ -263,8 +272,15 @@ type savedRecord struct {
 	OTLP json.RawMessage `json:"otlp,omitempty"`
 }
 
-// Encode is the record as the store keeps it.
-func (r *Record) Encode() (json.RawMessage, error) { return json.Marshal(r.saved()) }
+// Encode is the record as the store keeps it: without the content, which
+// UnmarshalJSON makes again from the OTLP data.
+func (r *Record) Encode() (json.RawMessage, error) {
+	s := r.saved()
+	if len(s.OTLP) == 0 {
+		return s.MarshalJSON()
+	}
+	return s.encode(nil)
+}
 
 func (r *Record) saved() savedRecord {
 	sr := savedRecord{Record: r, OTLP: r.otlpJSON()}
@@ -618,8 +634,10 @@ func (r *Record) InTrace(id string) bool {
 
 // MarshalJSON adds the OTLP data to the record's JSON (the embedded
 // Record's MarshalJSON would otherwise hide it).
-func (s savedRecord) MarshalJSON() ([]byte, error) {
-	b, err := s.marshal(nil)
+func (s savedRecord) MarshalJSON() ([]byte, error) { return s.encode(s.content()) }
+
+func (s savedRecord) encode(c *content) ([]byte, error) {
+	b, err := s.marshal(nil, c)
 	if err != nil || len(s.OTLP) == 0 {
 		return b, err
 	}

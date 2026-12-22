@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"bytes"
 	"encoding/json"
 	"reflect"
 	"runtime"
@@ -37,9 +38,13 @@ func TestLoadedMapsAreThoseOfTheItem(t *testing.T) {
 		model.Profiles: testutil.Profiles("svc", "cpu", 1, testutil.Stack{Frames: []string{"a", "b"}, Value: 3}),
 	} {
 		live := oneOf(t, sig, req)[0]
-		b, err := live.Saved()
+		b, err := live.Encode()
 		if err != nil {
 			t.Fatal(err)
+		}
+		var keys map[string]json.RawMessage
+		if err := json.Unmarshal(b, &keys); err != nil || keys["item"] != nil || keys["resource"] != nil || keys["scope"] != nil {
+			t.Errorf("%s: the stored item has its content twice: %s", sig, b)
 		}
 		var got Record
 		if err := json.Unmarshal(b, &got); err != nil {
@@ -65,6 +70,9 @@ func TestLoadedWithoutOTLP(t *testing.T) {
 	}
 	if r.Item()["body"] != "x" {
 		t.Errorf("item %v", r.Item())
+	}
+	if b, err := r.Encode(); err != nil || !bytes.Contains(b, []byte(`"body":"x"`)) {
+		t.Errorf("a new save loses the item: %s, %v", b, err)
 	}
 	if err := json.Unmarshal([]byte(`{"seq":1,"signal":"logs","item":{"body":"x"},"otlp":{"resourceLogs":7}}`), &r); err != nil {
 		t.Fatal(err)

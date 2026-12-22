@@ -385,3 +385,31 @@ func TestRefreshKeepsUnread(t *testing.T) {
 		}
 	}
 }
+
+// A refresh without a change in the store reads nothing, and a later
+// change shows.
+func TestRefreshUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	open := func(id storage.Identity) storage.Store { return storage.NewFile(dir, id) }
+	a := ingestor(t, open, "an-a")
+	fill(t, a, "c", "c-1")
+	mustSave(t, a)
+	main := NewManager(100, "")
+	st := open(testID(t, "main"))
+	main.SetStore(st)
+	mustSync(t, main, catalogDef("c", 1))
+	mustRefresh(t, main)
+	if _, err := st.(interface {
+		LoadNew() ([]storage.Capture, error)
+	}).LoadNew(); !errors.Is(err, storage.ErrUnchanged) {
+		t.Errorf("an equal store gives %v", err)
+	}
+	mustRefresh(t, main)
+	offerTraces(a, flowReq(), spanNamed("c-2"))
+	mustSave(t, a)
+	mustRefresh(t, main)
+	s, _ := main.Session("c")
+	if got := itemNames(s); !slices.Equal(got, []string{"c-2", "c-1"}) {
+		t.Errorf("items %v", got)
+	}
+}

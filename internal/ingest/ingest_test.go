@@ -93,7 +93,7 @@ func TestIDs(t *testing.T) {
 			t.Errorf("%s: %s", want, ev.SourceLabel())
 		}
 	}
-	if string(Key(&Event{ID: "i"})) != "i" || string(Key(&Event{Arrow: &ArrowSource{StreamID: "s"}})) != "s" ||
+	if Key(&Event{ID: "i"}) != nil || string(Key(&Event{Arrow: &ArrowSource{StreamID: "s"}})) != "s" ||
 		string(Key(&Event{Kafka: &KafkaSource{Topic: "t", Partition: 2}})) != "t/2" {
 		t.Error("partition keys")
 	}

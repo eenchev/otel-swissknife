@@ -31,7 +31,7 @@ type Counts struct {
 // Records returns the buffered records, newest first.
 func (s *Session) Records() []*Record { return s.records() }
 
-// Saved encodes the record with its OTLP data, as the store and the
+// Saved encodes the record with its content and its OTLP data, as the
 // bundles keep it. UnmarshalJSON reads it back.
 func (r *Record) Saved() ([]byte, error) { return json.Marshal(r.saved()) }
 
