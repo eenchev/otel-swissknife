@@ -578,12 +578,13 @@ func (a *proc) shutdown() {
 		_ = a.opamp.Stop(ctx)
 	}
 	// The receivers wait for their requests, thus for the writes of the
-	// ingestor; then the writer commits what is left. The analyzer stops
-	// before the pipeline.
+	// ingestor. The analyzer stops before the pipeline. The writer of the
+	// ingestor stops last: it also gets the answers of the destinations.
 	a.recv.Close(ctx)
-	a.dist.closeRole(ctx)
+	a.dist.stopWork(ctx)
 	a.pipe.Close()
 	a.fwd.Close()
+	a.dist.closeRole(ctx)
 	a.save()
 	if a.hist != nil {
 		a.hist.Tick(time.Now()) // the steps that ended

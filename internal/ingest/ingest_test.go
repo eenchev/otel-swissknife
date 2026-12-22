@@ -231,6 +231,7 @@ func TestSchemaFile(t *testing.T) {
 		"otlp_payload": fCanonical, "items": fItems, "peer": fPeer, "user_agent": fUserAgent, "headers": fHeaders,
 		"no_capture": fNoCapture, "self_telemetry": fSelfTelemetry, "kafka": fKafka, "arrow": fArrow,
 		"raw_omitted": fRawOmitted, "raw_ref": fRawRef, "otlp_payload_ref": fCanonicalRef,
+		"deliveries": fDelivery,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("schema fields %v\nwant %v", got, want)

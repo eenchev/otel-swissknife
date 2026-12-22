@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 )
@@ -173,8 +174,8 @@ func (w *Writer) Append(ctx context.Context, ev *ingest.Event) error {
 	if err != nil {
 		return err
 	}
-	wp := w.parts[Partition(ev, len(w.parts))]
-	b, err := w.add(wp, ev, val)
+	ev.Partition = Partition(ev, len(w.parts))
+	b, err := w.add(w.parts[ev.Partition], ev, val)
 	if err != nil {
 		// No segment has the event: remove its payloads, and give it back
 		// whole.
@@ -185,6 +186,26 @@ func (w *Writer) Append(ctx context.Context, ev *ingest.Event) error {
 	if ev.Queued != nil {
 		ev.Queued()
 	}
+	return b.wait(ctx)
+}
+
+// AppendDeliveries writes the delivery results of earlier events of the
+// partition as one event, and waits until it is committed.
+func (w *Writer) AppendDeliveries(ctx context.Context, partition int, ds []flow.Delivery) error {
+	now := time.Now()
+	ev := &ingest.Event{
+		Version: ingest.Version, ID: ingest.NewID(now), Tenant: w.a.tenant, Ingestor: w.id.Ingestor, Boot: w.id.Boot,
+		Received: now, Protocol: ingest.ProtocolInternal, Transport: ingest.TransportInternal, Deliveries: ds,
+	}
+	b, err := w.add(w.parts[partition], ev, ev.Marshal())
+	if err != nil {
+		return err
+	}
+	return b.wait(ctx)
+}
+
+// wait waits until the segment is committed or ctx ends.
+func (b *batch) wait(ctx context.Context) error {
 	select {
 	case <-b.done:
 		return b.err
@@ -218,7 +239,9 @@ func (w *Writer) add(wp *wpart, ev *ingest.Event, val []byte) (*batch, error) {
 	if ev.RawRef != nil || ev.CanonicalRef != nil {
 		b.offloaded++
 	}
-	b.sigs[string(ev.Signal)]++
+	if len(ev.Deliveries) == 0 {
+		b.sigs[string(ev.Signal)]++
+	}
 	if b.first.IsZero() || ev.Received.Before(b.first) {
 		b.first = ev.Received
 	}

@@ -69,6 +69,10 @@ type Record struct {
 type loadedData struct {
 	request json.RawMessage
 	otlp    json.RawMessage
+	// pending is set when the stored request has no answer yet, and
+	// delivery is the answer that came later (nil: none).
+	pending  bool
+	delivery atomic.Pointer[flow.Delivery]
 	// maps are the maps made from otlp at the last read. The garbage
 	// collector can remove them: they need many times the memory of otlp,
 	// and Main keeps all items of the cluster.
@@ -202,8 +206,8 @@ func (r *Record) marshal(origin *storage.Identity) ([]byte, error) {
 	var req any
 	if r.Request != nil {
 		req = r.Request
-	} else if rj := r.requestJSON(); len(rj) > 0 {
-		req = rj
+	} else {
+		req = r.loadedRequest()
 	}
 	m := r.lazy()
 	return json.Marshal(struct {
@@ -308,6 +312,13 @@ func (r *Record) Status() string {
 	if r.Request != nil {
 		return r.Request.Overall()
 	}
+	if r.loaded != nil {
+		if d := r.loaded.delivery.Load(); d == unknown {
+			return flow.StateUnknown
+		} else if d != nil {
+			return d.Overall()
+		}
+	}
 	var s struct {
 		Status string `json:"status"`
 	}
@@ -382,6 +393,11 @@ type Session struct {
 	bundle *Counts
 	// viewSeq is the last seq that Refresh gave.
 	viewSeq uint64
+	// updates are the deliveries of saved items, the oldest first. The
+	// saves write them.
+	updates []*update
+	// storedUpdates are the updates that the last Refresh found.
+	storedUpdates map[storedKey]*update
 }
 
 func newSession(d Definition) (*Session, error) {

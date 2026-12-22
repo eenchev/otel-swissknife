@@ -35,6 +35,7 @@ ingest:                         # only for the ingestor role
   max_event_size: 4MiB          # larger payloads go to payload objects
   max_pending: 64MiB            # backpressure limit
   raw: true                     # keep the original payloads
+  results_interval: 1s          # the time between two writes of the delivery results
   segment: { max_size: 8MiB, max_events: 10000, max_age: 200ms }
 ```
 
@@ -96,6 +97,7 @@ The event is protobuf. The schema is [api/ingress/v1/event.proto](../api/ingress
 | `kafka`, `arrow` | The source metadata of the protocol |
 | `headers`, `peer`, `user_agent` | The request metadata, secret values redacted |
 | `raw_ref`, `otlp_payload_ref` | References to payload objects, for large events |
+| `deliveries` | The [delivery results](#delivery-results) of earlier events of the partition. An event with this field has no telemetry |
 
 The raw payload and the canonical data are separate fields. The forwarding payload of the proxy does not change.
 
@@ -136,6 +138,25 @@ An adapter keeps the payload at the first point where its code can read it. Thes
 ### OTel Arrow
 
 The Arrow receiver makes one event for each batch, at the batch boundary that the client gets a status for. It keeps the batch before the decode. The decoded OTLP requests of the batch are merged into `otlp_payload`. `arrow.stream_id` is new for each stream, and `arrow.seq` counts the batches of the stream from 1. A batch can need the schemas and dictionaries of the batches before it. All events of a stream have the stream id as their partition key, thus they stay in order in one archive partition. To decode a raw batch again, read all batches of its stream from `seq` 1.
+
+## Delivery results
+
+The analyzer captures the items, but only the ingestor knows what the destinations answered. Thus the ingestor writes the delivery results to the archive too, and the items on Main show them as in the standalone role:
+
+1. When the last destination of a request answered (or its retries ended), the ingestor makes one result: the event id, the items that were forwarded, and for each destination the state, code, error, attempts, latency and batch.
+2. At each `ingest.results_interval` (default 1s), it writes all results of an archive partition as one event, in the partition of their requests. Thus a result always comes after its request. On a busy ingestor, the results go in the segments of the requests and add almost no storage calls.
+3. The analyzer puts the result on the captured items. When the items are in the capture store already, it saves the result as one more line in the capture segments. It ignores the results of events that no capture kept.
+4. When an other analyzer took the partition over, the new analyzer saves the result for the items of the old one. Main joins them by the event id.
+
+The results never delay a client, a forward or a checkpoint. At most 50,000 results wait in memory. The ingestor drops more, and the results of a write that fails, and counts them in `otel_swissknife_ingest_delivery_results_total{result="dropped"}`. At a normal stop, it writes the last results.
+
+The status of an item on Main:
+
+| Status | Meaning |
+|---|---|
+| `ok`, `partial`, `error`, `none` | As in the standalone role |
+| `pending` | The result did not come yet |
+| `unknown` | No result came in 5 minutes: the ingestor stopped or dropped it, or a retry takes longer. A result that comes later replaces this status |
 
 ## Event size
 
@@ -183,6 +204,7 @@ When analyzer B stores an item that ingestor A received, `request.source` has th
 | `otel_swissknife_ingest_failures_total` | `protocol` |
 | `otel_swissknife_ingest_archive_events_total`, `_segments_total`, `_bytes_total` (stored), `_raw_bytes_total` (before compression), `_retries_total`, `_backpressure_total`, `_failures_total` | |
 | `otel_swissknife_ingest_archive_pending_bytes` | |
+| `otel_swissknife_ingest_delivery_results_total` | `result` (`written`, `dropped`) |
 | `otel_swissknife_ingest_too_large_total`, `_offloaded_payloads_total`, `_source_commits_total`, `_wait_seconds_total` | |
 
 ## Limits

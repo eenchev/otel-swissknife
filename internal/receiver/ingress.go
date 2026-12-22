@@ -68,7 +68,7 @@ func (r *Receivers) ingest(ctx context.Context, in *intake) (<-chan forwarder.Ou
 		}
 		in.meta.Source = ev.Source()
 	}
-	_, reply := r.p.Handle(in.sig, in.msg, in.raw, in.meta)
+	_, reply := r.p.Handle(in.sig, in.msg, in.raw, in.meta) //nolint:contextcheck // the OTTL chain takes no context
 	return reply, nil
 }
 

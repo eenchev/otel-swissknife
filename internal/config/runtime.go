@@ -109,6 +109,9 @@ type Ingest struct {
 	// MaxPending is the most bytes that wait for their write. More
 	// requests get a retryable error (backpressure).
 	MaxPending ByteSize `yaml:"max_pending,omitempty" json:"max_pending"`
+	// ResultsInterval is the time between two writes of the delivery
+	// results: what the destinations answered.
+	ResultsInterval Duration `yaml:"results_interval,omitempty" json:"results_interval"`
 	// Segment sets when a segment is sealed and written.
 	Segment Segment `yaml:"segment,omitempty" json:"segment"`
 }
@@ -128,6 +131,7 @@ func (in *Ingest) defaults() {
 	orDefault(&in.Timeout, Duration(10*time.Second))
 	orDefault(&in.MaxEventSize, ByteSize(4<<20))
 	orDefault(&in.MaxPending, ByteSize(64<<20))
+	orDefault(&in.ResultsInterval, Duration(time.Second))
 	orDefault(&in.Segment.MaxSize, ByteSize(8<<20))
 	orDefault(&in.Segment.MaxEvents, 10000)
 	orDefault(&in.Segment.MaxAge, Duration(200*time.Millisecond))

@@ -168,6 +168,12 @@ type Event struct {
 	SelfTelemetry bool
 	Kafka         *KafkaSource
 	Arrow         *ArrowSource
+	// Deliveries are what the destinations did with earlier events of the
+	// same partition. An event with them has no telemetry.
+	Deliveries []flow.Delivery
+	// Partition is the partition that the archive writer gave the event.
+	// It is not part of the wire format.
+	Partition int
 	// Queued is called when the event has its place in the archive, before
 	// it is committed (nil: not called). An adapter that must keep an order
 	// then sends its next event, and the two share one commit. It is not
@@ -181,6 +187,7 @@ func (e *Event) Source() *flow.Source {
 	return &flow.Source{
 		EventID: e.ID, Tenant: e.Tenant, Ingestor: e.Ingestor, Boot: e.Boot, RequestID: e.RequestID,
 		Protocol: e.Protocol, Transport: e.Transport, Encoding: e.Encoding,
+		Partition: e.Partition,
 	}
 }
 

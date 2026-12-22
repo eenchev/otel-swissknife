@@ -164,6 +164,8 @@ func startIngestorAs(t *testing.T, sh *shared, id string, mut func(*config.Inges
 	b := ingest.NewBoundary(w, cfg.RawOn(), cfg.Timeout.D())
 	r.SetBoundary(b)
 	p.SetBoundary(b, int64(cfg.MaxPending)/4)
+	ds := ingest.NewDeliveries(w, 20*time.Millisecond)
+	p.SetDeliveries(ds)
 	in := &ingestor{p: p, recv: r, addr: map[string]string{}}
 	for _, k := range receiver.Kinds {
 		if err := r.Apply(k, config.Listener{Listen: "127.0.0.1:0"}); err != nil {
@@ -177,9 +179,10 @@ func startIngestorAs(t *testing.T, sh *shared, id string, mut func(*config.Inges
 		r.Close(context.Background())
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		w.Close(ctx)
 		p.Close()
 		fwd.Close()
+		ds.Close(ctx)
+		w.Close(ctx)
 	})
 	return in
 }
@@ -238,6 +241,10 @@ func (r *reader) pollStream(t *testing.T, p int, s archive.Stream) {
 			t.Fatal(err)
 		}
 		for _, ev := range evs {
+			if len(ev.Deliveries) > 0 {
+				r.p.Captures.Deliver(ev.Deliveries, func(string) bool { return true })
+				continue
+			}
 			if err := r.ar.Resolve(ev); err != nil {
 				t.Fatal(err)
 			}

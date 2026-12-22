@@ -16,6 +16,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/findstore"
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -29,6 +30,9 @@ type distributed struct {
 	store   objstore.Store
 	archive *archive.Archive
 	writer  *archive.Writer
+	// deliveries sends the answers of the destinations of an ingestor to
+	// the analyzers.
+	deliveries *ingest.Deliveries
 	// status publishes the status of the process; view is Main's view
 	// of the cluster (nil in the other roles).
 	status *status
@@ -151,6 +155,8 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 	a.recv.SetBoundary(b)
 	// The loads and replays of Main get at most a quarter of the writer.
 	a.pipe.SetBoundary(b, int64(in.MaxPending)/4)
+	a.dist.deliveries = ingest.NewDeliveries(w, in.ResultsInterval.D())
+	a.pipe.SetDeliveries(a.dist.deliveries)
 	if !cfg.SharedStorage.DisableCommands {
 		a.startCommands(cmds, id, cfg.SharedStorage.CommandPoll.D())
 	}
@@ -234,6 +240,8 @@ func (r results) Handle(ev *ingest.Event, w analyzer.Work) error {
 	})
 }
 
+func (r results) Deliver(ds []flow.Delivery, seen func(eventID string) bool) { r.a.caps.Deliver(ds, seen) }
+
 func (r results) Sync() error { return r.a.caps.Save() }
 
 // rareLook is after how many polls the analyzer looks again for new
@@ -310,19 +318,25 @@ func (d *distributed) writerStats() *archive.WriterStats {
 	return &d.writer.Stats
 }
 
-// closeRole commits the open segments of the ingestor (the receivers
-// are stopped, thus no new events arrive), and stops the analyzer: it
+// stopWork stops the command runner of an ingestor, or the analyzer: it
 // saves its results, moves its checkpoints and gives up its leases.
-func (d *distributed) closeRole(ctx context.Context) {
-	if d.writer != nil {
-		d.writer.Close(ctx)
-	}
+func (d *distributed) stopWork(ctx context.Context) {
 	if d.stop != nil {
 		d.stop()
 		select {
 		case <-d.done:
 		case <-ctx.Done():
 		}
+	}
+}
+
+// closeRole writes the last delivery results of the ingestor and commits
+// its open segments, and writes the last status. The receivers and the
+// destinations are closed, thus no new events and results arrive.
+func (d *distributed) closeRole(ctx context.Context) {
+	if d.writer != nil {
+		d.deliveries.Close(ctx)
+		d.writer.Close(ctx)
 	}
 	d.closeStatus(ctx)
 }

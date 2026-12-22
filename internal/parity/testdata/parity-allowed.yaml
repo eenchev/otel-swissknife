@@ -3,9 +3,6 @@
 # plan, or by-design. TestParity fails on a difference that is not here, and
 # on an entry with no difference left: remove the entry when you close a gap.
 
-- {scenario: capture, field: backend answer, gap: G1, reason: captured items on Main do not get the answer of the backend}
-- {scenario: composer-proxy, field: in the capture, gap: G4, reason: a proxy-route send from Main does not go through the ingest boundary}
-
 - {scenario: destination-disable, field: code, gap: G3, reason: Main cannot manage the destinations of the ingestors}
 - {scenario: destination-disable, field: traffic stops, gap: G3, reason: Main cannot manage the destinations of the ingestors}
 - {scenario: errors, field: unknown destination, gap: G3, reason: "Main asks for an ingestor that has the destination: 400, not 404"}

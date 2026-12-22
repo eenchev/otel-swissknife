@@ -31,6 +31,10 @@ func (p *Pipeline) SetBoundary(b *ingest.Boundary, limit int64) {
 	p.own = &own{b: b, bytes: semaphore.NewWeighted(limit), limit: limit}
 }
 
+// SetDeliveries sends the results of the requests with a source to the
+// analyzers (the ingestor role). Set it before the first Handle.
+func (p *Pipeline) SetDeliveries(d *ingest.Deliveries) { p.deliveries = d }
+
 // Durable reports whether Admit writes the requests to the archive.
 func (p *Pipeline) Durable() bool { return p.own != nil }
 
@@ -71,6 +75,6 @@ func (p *Pipeline) Submit(
 	if meta.Source, err = p.Admit(ctx, sig, msg, raw, meta); err != nil {
 		return nil, nil, err
 	}
-	req, reply = p.Handle(sig, msg, raw, meta)
+	req, reply = p.Handle(sig, msg, raw, meta) //nolint:contextcheck // the OTTL chain takes no context
 	return req, reply, nil
 }

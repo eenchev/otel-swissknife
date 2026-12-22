@@ -17,6 +17,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/registry"
@@ -43,6 +44,8 @@ func (h *failFirst) Handle(_ *ingest.Event, _ analyzer.Work) error {
 	}
 	return nil
 }
+
+func (*failFirst) Deliver([]flow.Delivery, func(string) bool) {}
 
 func (*failFirst) Sync() error { return nil }
 

@@ -86,5 +86,7 @@ func (r *Receivers) admitArrow(ctx context.Context, b *arrow.Batch, bd *ingest.B
 		r.p.Rejected(b.Signal, Arrow, stats.ReasonIngest)
 		return nil, err
 	}
-	return ev.Source(), nil
+	src := ev.Source()
+	src.Requests = len(b.Requests)
+	return src, nil
 }

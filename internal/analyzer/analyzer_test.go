@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
@@ -33,6 +35,9 @@ type handler struct {
 	bad      map[string]bool
 	detected int // events with Work.Detect
 	captured int // events without Work.Captured
+	// delivered are the ids of the deliveries, and early those whose event
+	// was not complete or not seen.
+	delivered, early []string
 }
 
 func (h *handler) Handle(ev *ingest.Event, w Work) error {
@@ -57,6 +62,18 @@ func (h *handler) Handle(ev *ingest.Event, w Work) error {
 		done.Done()
 	}()
 	return nil
+}
+
+func (h *handler) Deliver(ds []flow.Delivery, seen func(string) bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, d := range ds {
+		h.delivered = append(h.delivered, d.EventID)
+		done := slices.ContainsFunc(h.events, func(ev *ingest.Event) bool { return ev.ID == d.EventID })
+		if !done || !seen(d.EventID) {
+			h.early = append(h.early, d.EventID)
+		}
+	}
 }
 
 func (h *handler) Sync() error {
@@ -503,5 +520,31 @@ func TestSettled(t *testing.T) {
 	}
 	if s.Observe(1, t0.Add(92*time.Second), 0) != 1 {
 		t.Fatal("settle 0 changes at once")
+	}
+}
+
+// The deliveries of an event come after the event is complete, also in the
+// same batch. They are no events: the counters and checkpoints skip them.
+func TestDeliveriesFollowTheirEvents(t *testing.T) {
+	f := newFixture(t, 2)
+	w, err := f.ar.NewWriter(ingB, archive.WriterConfig{MaxSegmentAge: time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 5 {
+		ev := event()
+		if err := w.Append(t.Context(), ev); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.AppendDeliveries(t.Context(), ev.Partition, []flow.Delivery{{EventID: ev.ID}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Close(t.Context())
+	h := &handler{}
+	a := New(f.ar, anaX, h, Config{CommitEvery: time.Nanosecond, Batch: 100})
+	a.Step(t.Context(), time.Now())
+	if len(h.delivered) != 5 || len(h.early) != 0 || a.Stats.Events.Load() != 5 {
+		t.Errorf("%d delivered, early %v, %d events; want 5, none, 5", len(h.delivered), h.early, a.Stats.Events.Load())
 	}
 }

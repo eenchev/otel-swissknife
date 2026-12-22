@@ -25,6 +25,11 @@ const (
 	StatePartial = "partial" // backend accepted the request but rejected some items
 	StateError   = "error"
 	StateDropped = "dropped" // queue full, never sent
+	// StateNone and StateUnknown are states of a whole request: it had no
+	// destination, or the ingestor that forwarded it did not tell its
+	// results.
+	StateNone    = "none"
+	StateUnknown = "unknown"
 )
 
 // Result is what one destination did with a request.
@@ -76,6 +81,11 @@ type Request struct {
 	mu      sync.Mutex
 	results map[string]*Result
 	order   []string
+	// settled runs once, when no destination is pending (see OnSettled).
+	settled func()
+	// awaiting is set for a request that another process forwards, until
+	// its Delivery arrives (see Await).
+	awaiting bool
 }
 
 // Source is where an ingestion event came from. It stays with the event
@@ -90,6 +100,18 @@ type Source struct {
 	Protocol  string `json:"protocol"`
 	Transport string `json:"transport"`
 	Encoding  string `json:"encoding"`
+	// Partition is the archive partition of the event. Only the ingestor
+	// that wrote the event knows it.
+	Partition int `json:"-"`
+	// Requests is how many requests share the event (one Arrow batch); 0
+	// means one. Only the ingestor sets it.
+	Requests int `json:"-"`
+
+	// sum is the delivery of the requests of the event that ended, and
+	// items their items (Request.Delivery).
+	mu           sync.Mutex
+	sum          *Delivery
+	items, ended int
 }
 
 var nextID atomic.Uint64
@@ -115,12 +137,48 @@ func (r *Request) Set(dest string, res Result) {
 		return
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.setLocked(dest, res)
+	fn := r.takeSettledLocked()
+	r.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+func (r *Request) setLocked(dest string, res Result) {
 	if _, ok := r.results[dest]; !ok {
 		r.order = append(r.order, dest)
 	}
-	cp := res
-	r.results[dest] = &cp
+	r.results[dest] = &res
+}
+
+// OnSettled calls fn once, when every destination has its final result: at
+// once when that is so now. Call it after the request went to all its
+// destinations. fn must not block: the destinations call it.
+func (r *Request) OnSettled(fn func()) {
+	r.mu.Lock()
+	r.settled = fn
+	fn = r.takeSettledLocked()
+	r.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+// takeSettledLocked returns the function of OnSettled when it is time to
+// call it, else nil.
+func (r *Request) takeSettledLocked() func() {
+	if r.settled == nil {
+		return nil
+	}
+	for _, res := range r.results {
+		if res.State == StatePending {
+			return nil
+		}
+	}
+	fn := r.settled
+	r.settled = nil
+	return fn
 }
 
 // DestResult is a Result with the destination name, for JSON.
@@ -133,6 +191,10 @@ type DestResult struct {
 func (r *Request) Results() []DestResult {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.resultsLocked()
+}
+
+func (r *Request) resultsLocked() []DestResult {
 	out := make([]DestResult, 0, len(r.order))
 	for _, d := range r.order {
 		out = append(out, DestResult{Destination: d, Result: *r.results[d]})
@@ -145,23 +207,10 @@ func (r *Request) Results() []DestResult {
 func (r *Request) Overall() string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if len(r.results) == 0 {
-		return "none"
+	if r.awaiting {
+		return StatePending
 	}
-	state := StateOK
-	for _, res := range r.results {
-		switch res.State {
-		case StatePending:
-			return StatePending
-		case StateError, StateDropped:
-			state = StateError
-		case StatePartial:
-			if state == StateOK {
-				state = StatePartial
-			}
-		}
-	}
-	return state
+	return overall(r.resultsLocked())
 }
 
 // RequestView is a request record as the API shows it.
@@ -184,9 +233,12 @@ type RequestView struct {
 
 // View is the record as the API shows it, with its destination results.
 func (r *Request) View() RequestView {
+	r.mu.Lock()
+	fwd := r.Forwarded // Deliver changes it
+	r.mu.Unlock()
 	return RequestView{
 		r.ID, r.Signal, r.Received, r.Transport, r.Peer, r.UserAgent,
-		r.Bytes, r.Items, r.Forwarded, r.Headers, r.Overall(), r.Results(), r.Source,
+		r.Bytes, r.Items, fwd, r.Headers, r.Overall(), r.Results(), r.Source,
 	}
 }
 

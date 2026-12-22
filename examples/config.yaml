@@ -185,4 +185,5 @@ runtime:
 #   timeout: 10s
 #   max_event_size: 4MiB
 #   max_pending: 64MiB
+#   results_interval: 1s # the answers of the destinations, for the analyzers
 #   segment: { max_size: 8MiB, max_events: 10000, max_age: 200ms }

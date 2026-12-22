@@ -20,7 +20,9 @@ type SendFunc func(ctx context.Context, msg proto.Message, raw []byte, items int
 // transport name in the request log (replay, loadgen). capture false keeps
 // the requests out of the captures. lanes is the most requests in flight to
 // the destinations of a durable pipeline. Close the queue at the end.
-func NewQueue(p *pipeline.Pipeline, dest string, sig model.Signal, origin string, capture bool, lanes int) (*Queue, error) {
+func NewQueue(
+	p *pipeline.Pipeline, dest string, sig model.Signal, origin string, capture bool, lanes int,
+) (*Queue, error) {
 	marker := map[string][]string{MarkerHeader: {origin}}
 	if dest == "" {
 		return proxyQueue(p, sig, pipeline.Meta{
@@ -50,7 +52,7 @@ func proxyQueue(p *pipeline.Pipeline, sig model.Signal, meta pipeline.Meta, lane
 	q.send = func(ctx context.Context, src *flow.Source, msg proto.Message, raw []byte, _ int) error {
 		meta := meta
 		meta.Size, meta.Source = len(raw), src
-		_, reply := p.Handle(sig, msg, raw, meta)
+		_, reply := p.Handle(sig, msg, raw, meta) //nolint:contextcheck // the OTTL chain takes no context
 		if reply != nil {
 			select {
 			case o := <-reply:

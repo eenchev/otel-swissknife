@@ -44,6 +44,8 @@ type Manager struct {
 	origin *storage.Identity
 	// persist saves and loads the captures with persist: true.
 	persist persister
+	// deliveries are the answers of the destinations of the ingestors.
+	deliveries deliveries
 	// refreshing makes one Refresh at a time.
 	refreshing sync.Mutex
 	// viewed are the sessions at the last Refresh.
@@ -334,9 +336,11 @@ func (m *Manager) Offer(v *model.View, req *flow.Request) {
 			cp := *rec
 			cp.SampleRatio = r
 			s.add(&cp)
+			m.deliveries.wait(s, &cp, req)
 			continue
 		}
 		s.add(rec)
+		m.deliveries.wait(s, rec, req)
 	}
 }
 

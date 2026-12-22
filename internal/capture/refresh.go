@@ -93,9 +93,10 @@ func (m *Manager) refresh(s *Session, mg merged) {
 	for _, r := range s.records() {
 		have[r.key()] = r
 	}
-	recs, _ := m.collect(s, mg, have)
+	recs, us, _ := m.collect(s, mg, have)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.storedUpdates = us
 	sv := mg.saved
 	c := Counts{Created: sv.Created, Matched: sv.Matched, Stored: sv.Stored, Skipped: sv.Skipped}
 	if b := s.bundle; b != nil {

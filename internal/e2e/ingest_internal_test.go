@@ -103,7 +103,7 @@ func TestInternalTrafficCrossesTheBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var want []string
+	want := make([]string, 0, 40)
 	for i := range 40 {
 		name := fmt.Sprintf("replayed %d", i)
 		want = append(want, name)

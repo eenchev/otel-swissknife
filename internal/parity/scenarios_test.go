@@ -54,6 +54,7 @@ type item struct {
 	Service string `json:"service"`
 	Request struct {
 		Status       string `json:"status"`
+		Forwarded    *int   `json:"forwarded_items"`
 		Destinations []struct {
 			Destination string `json:"destination"`
 			State       string `json:"state"`
@@ -109,15 +110,26 @@ func captureStory(d *deployment) any {
 		result = d.captured("GET /pay")
 		return len(result.Request.Destinations) == 1 && result.Request.Destinations[0].State == "ok"
 	})
+	var failed []item
+	poll(absent, func() bool { failed = d.items("&status=error"); return len(failed) == 1 })
 	var stats struct {
 		Items int `json:"items"`
 	}
 	d.wait("the statistics", func() bool { d.get("/stats/traces", &stats); return stats.Items == 2 })
 	return m{
 		"export": ok, "export refused by the backend": refused, "service": result.Service,
-		"backend answer": answered, "filtered": names(d.items("&name=GET+/pay")),
+		"backend answer": answered, "failed": requests(failed), "filtered": names(d.items("&name=GET+/pay")),
 		"backend spans": len(d.backend.spans()), "stats items": stats.Items,
 	}
+}
+
+// requests are the names of the items with the answers of the backends.
+func requests(items []item) m {
+	out := m{}
+	for _, it := range items {
+		out[it.Name] = it.Request
+	}
+	return out
 }
 
 // composerProxy: a composed request on the proxy route is a normal request.
