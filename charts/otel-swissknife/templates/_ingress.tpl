@@ -31,7 +31,9 @@ spec:
               service:
                 name: {{ $fullName }}
                 port:
-                  name: ui
+                  {{- $port := .port | default "ui" }}
+                  {{- $_ := include "otel-swissknife.routePort" (dict "context" $ "port" $port) }}
+                  name: {{ $port }}
           {{- end }}
     {{- end }}
 {{- end }}

@@ -155,6 +155,9 @@ The Helm chart has two modes. `mode: standalone` (the default) runs one pod with
 - `sharedStorage` is the `shared_storage` section of all roles.
 - `main`, `ingestor` and `analyzer` set the values of one role: `config` (merges into the top-level `config`), `envFrom`, `resources` and other pod settings. Give each role its own S3 access key and Secret (least privilege).
 - `ingestor.replicas` and `analyzer.replicas` set the pod counts. Main always runs one pod.
-- Only Main has `ingress`, `mcp` and `opamp`. Only the ingestors have `arrow` and `jaeger`.
+- `main.enabled`, `ingestor.enabled` and `analyzer.enabled` leave a role out, for one release for each role or cluster.
+- `ingestor.kind: DaemonSet` runs one ingestor on each node.
+- `serviceAccount` in a role gives it its own cloud identity, for S3 without static keys.
+- Only Main has `ingress`, `httpRoute`, `mcp` and `opamp`. Only the ingestors have `arrow` and `jaeger`.
 
-[examples/distributed/values.yaml](../examples/distributed/values.yaml) has the values of a complete setup. See the [chart README](../charts/otel-swissknife/README.md#replicas).
+[examples/distributed/values.yaml](../examples/distributed/values.yaml) has the values of a complete setup, [values-aws.yaml](../examples/distributed/values-aws.yaml) the values for IAM roles on AWS, and [values-daemonset.yaml](../examples/distributed/values-daemonset.yaml) the values of a release with only ingestors. See the [chart README](../charts/otel-swissknife/README.md#deployment-flavors).

@@ -10,7 +10,7 @@
 | [transforms](transforms/config.yaml) | Changes and filters data with OTTL before the proxy forwards it. |
 | [protocol-bridges](protocol-bridges/config.yaml) | Receives Zipkin, Jaeger (HTTP, gRPC and agent UDP) and Prometheus remote write, and forwards them as OTLP. |
 | [kafka](kafka/config.yaml) | Reads OTLP from Kafka topics, forwards it to a backend and writes a copy to other Kafka topics. |
-| [distributed](distributed/ingestor.yaml) | The distributed roles: an [ingestor](distributed/ingestor.yaml) that writes each request to the shared storage (S3) before it accepts it, an [analyzer](distributed/analyzer.yaml) that reads it, and [Main](distributed/main.yaml), the only UI and API. |
+| [distributed](distributed/ingestor.yaml) | The distributed roles: an [ingestor](distributed/ingestor.yaml) that writes each request to the shared storage (S3) before it accepts it, an [analyzer](distributed/analyzer.yaml) that reads it, and [Main](distributed/main.yaml), the only UI and API. Helm values: [all roles](distributed/values.yaml), [AWS with IAM roles](distributed/values-aws.yaml), [ingestors on each node](distributed/values-daemonset.yaml). |
 | [opamp](opamp/config.yaml) | Runs the OpAMP server. The Agents page shows the Collectors and SDKs that connect, and sends remote configs and restarts. [supervisor.yaml](opamp/supervisor.yaml) is a supervisor config for it. |
 | [arrow](arrow/config.yaml) | Receives OTel Arrow streams and sends a copy over OTel Arrow. The UI compares the Arrow size with the OTLP size of the same data. |
 | [tail-sampling](tail-sampling/config.yaml) | Forwards a part of the traces with head and tail sampling. [policies.yaml](tail-sampling/policies.yaml) has policies to test with the pipeline simulation. |
@@ -28,7 +28,7 @@
 | [receiver-auth](receiver-auth/config.yaml) | Requires a bearer token, TLS and mTLS on the OTLP receivers, and allows browser apps of one origin (CORS). |
 | [ui-auth](ui-auth/config.yaml) | Protects the UI and the API with OpenID Connect sign-in and basic auth. |
 | [docker-compose](docker-compose/compose.yaml) | Full demonstration: telemetrygen sends data through OTEL SwissKnife to an OpenTelemetry Collector. Prometheus and Grafana show the self-metrics dashboards. |
-| [kubernetes](kubernetes/values.yaml) | Helm values for one instance in front of a collector, for a troubleshooting session. Uses a Secret and a persistent volume. |
+| [kubernetes](kubernetes/values.yaml) | Helm values for one instance in front of a collector, for a troubleshooting session. Uses a Secret and a persistent volume. Other flavors: [SQLite](kubernetes/sqlite.yaml), [S3](kubernetes/s3.yaml), [Ingress](kubernetes/ingress.yaml), [Gateway API](kubernetes/gateway.yaml) and a [sidecar](kubernetes/sidecar.yaml) manifest. |
 | [config.yaml](config.yaml) | All configuration sections in one file. Use it as a reference. |
 
 ## Run an example with the binary
