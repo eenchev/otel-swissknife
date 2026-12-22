@@ -44,6 +44,10 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 };
 
+/** The address of the demo before 0.2.0. Released documents link to it. */
+export const OLD_HOST = "otel-swissknife.interesting.services";
+export const STANDALONE_HOST = "standalone.otel-swissknife.interesting.services";
+
 // Used when the manifest cannot be read: no scripts at all.
 const STRICT_CSP = "default-src 'none'; frame-ancestors 'none'";
 
@@ -221,6 +225,10 @@ export function assetHeaders(): string {
 /** Handles one request of a visitor. */
 export async function handle(request: Request, deps: Deps): Promise<Response> {
   const url = new URL(request.url);
+  if (url.hostname === OLD_HOST) {
+    const to = `https://${STANDALONE_HOST}${url.pathname}${url.search}`;
+    return secured(new Response(null, { status: 301, headers: { Location: to } }), false);
+  }
   if (deps.allow && !(await deps.allow(request.headers.get("CF-Connecting-IP") ?? "unknown"))) {
     const res = json(429, RATE_LIMITED);
     res.headers.set("Retry-After", "60");

@@ -8,8 +8,11 @@ There are two demos, on Cloudflare Workers, on the free plan:
 
 | Demo | Shows | Address |
 |---|---|---|
-| Standalone | One process with the complete app | <https://otel-swissknife.interesting.services> |
-| Distributed | Main of a [distributed setup](roles.md), with two ingestors and two analyzers | <https://otel-swissknife-distributed.interesting.services> |
+| Standalone | One process with the complete app | <https://standalone.otel-swissknife.interesting.services> |
+| Distributed | Main of a [distributed setup](roles.md), with two ingestors and two analyzers | <https://distributed.otel-swissknife.interesting.services> |
+
+The old address, <https://otel-swissknife.interesting.services>, sends visitors to the
+standalone demo.
 
 Both use the same data, the same recorder and the same Worker code. The
 differences are in [The distributed demo](#the-distributed-demo).
