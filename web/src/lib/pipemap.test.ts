@@ -100,6 +100,16 @@ describe("pipemap", () => {
     expect(g.columns[3]?.[1]).toMatchObject({ active: false, health: "disabled", rate: 0 });
   });
 
+  it("draws no line to the destinations for a flow that the proxy does not send", () => {
+    const own: MapFlow = { ...flow, service: "otel-swissknife", transport: "http/protobuf" };
+    const r: MapReport = { ...rep, flows: [flow, { ...own, not_forwarded: true }] };
+    const g = buildGraph(r);
+    expect(g.edges.filter((e) => e.to === "d:tempo").map((e) => e.from)).toEqual(["r:grpc"]);
+    expect(g.columns[3]?.[0]?.rate).toBe(flow.rate);
+    expect(g.columns[2]).toHaveLength(2); // it still shows how far the flow goes
+    expect(matches({ ...own, not_forwarded: true }, "d:tempo", r)).toBe(false);
+  });
+
   it("matches the flows of a box", () => {
     expect(matches(flow, "s:shop/checkout", rep)).toBe(true);
     expect(matches(flow, "s:cart", rep)).toBe(false);

@@ -142,7 +142,7 @@ export function SettingsForm(props: {
   const pub = useMainPublish(props.field);
   return (
     <div class="stack tight">
-      <div class="inline pad">
+      <div class="inline align-end pad-wide">
         {props.fields.map(([label, k]) => (
           <label key={k} class="field">
             {label}
@@ -154,7 +154,7 @@ export function SettingsForm(props: {
             />
           </label>
         ))}
-        <button class="ghost small" disabled={pub.busy} onClick={() => void apply()}>
+        <button disabled={pub.busy} onClick={() => void apply()}>
           {pub.main ? "Publish to analyzers" : "Apply"}
         </button>
         {err && <span class="hint">{err}</span>}

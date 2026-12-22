@@ -173,8 +173,11 @@ export interface CaptureSpec {
 // Imported tells where the items of an imported capture come from.
 export type Imported = Schemas["capture.Imported"];
 
-export interface CaptureInfo extends CaptureSpec {
+export interface CaptureInfo extends Omit<CaptureSpec, "match" | "any"> {
   id: string;
+  // The API leaves out an empty group.
+  match?: Rule[];
+  any?: Rule[];
   newest?: string; // the capture time of the newest item
   imported?: Imported;
   tail: boolean;

@@ -496,6 +496,13 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 - A second demo shows a distributed setup: Main, two ingestors and two
   analyzers, at <https://otel-swissknife-distributed.interesting.services>
   ([demo](docs/demo.md#the-distributed-demo)).
+- The demos show the same orders, versions and pods in all signals, and
+  only one order in eight fails. All captures and all rows of the lists
+  open, and a detail has the same times as its row.
+- Fix: **Edit filter** did nothing for a capture that has no "any" rules,
+  for example each capture of a config file.
+- A row of the tables, the headings and the field labels line up on all
+  pages, and the data flow has the same counts as the tables next to it.
 - Fix: the note about the findings snapshots on Main asked for a wrong
   address, so it never showed. A standalone process no longer asks for it.
 - Fix: a short page no longer has an empty strip at the right of the header,

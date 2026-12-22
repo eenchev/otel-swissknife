@@ -83,6 +83,18 @@ describe("ClusterHealth", () => {
     expect(screen.queryByText(/backend/)).toBeNull();
   });
 
+  it("shows the average since the start before the second heartbeat", async () => {
+    const started = new Date(Date.parse(now) - 2000).toISOString();
+    const instances = list.map((i) => ({ ...i, started }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json({ total: 2, offset: 0, limit: 500, instances }))),
+    );
+    render(<ClusterHealth live={false} />);
+    expect(await screen.findByText("5")).toBeTruthy(); // 10 events in 2 s
+    expect(screen.getByText("4.50")).toBeTruthy(); // 9 events in 2 s
+  });
+
   it("works out the rate from two heartbeats", () => {
     expect(rateOf(undefined, { t: 1000, n: 5 })).toBeNull();
     expect(rateOf({ t: 1000, n: 5 }, { t: 1000, n: 9 })).toBeNull();

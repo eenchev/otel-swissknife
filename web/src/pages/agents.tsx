@@ -256,7 +256,7 @@ export function AgentDetail(props: {
         <span>Messages</span>
         <span>{fmtNum(a.messages)}</span>
         <span>Capabilities</span>
-        <span class="break-normal">{a.capabilities.join(", ")}</span>
+        <span>{a.capabilities.join(", ")}</span>
       </div>
       <div class="section-title">Identifying attributes</div>
       <Attrs list={a.identifying_attributes} />

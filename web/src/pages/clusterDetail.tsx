@@ -256,7 +256,7 @@ export function InstanceDetail(props: { i: Instance; onClose: () => void }): JSX
           {fmtTime(i.updated)} (every {Math.round(i.interval_ns / 1e9)} s)
         </span>
         <span>Self-metrics</span>
-        <span class="break-normal">{groups.join(", ") || "–"}</span>
+        <span>{groups.join(", ") || "–"}</span>
       </div>
       {i.details?.ingestor && <IngestorPart d={i.details.ingestor} id={i.instance_id} />}
       {i.details?.analyzer && <AnalyzerPart d={i.details.analyzer} />}

@@ -30,6 +30,14 @@ function eventsOf(i: Instance): number {
 }
 
 /**
+ * startSample is the counter at the start of the process. The first rate is
+ * the average since then, so the table has a number before the second heartbeat.
+ */
+function startSample(i: Instance): Sample {
+  return { t: Date.parse(i.started), n: 0 };
+}
+
+/**
  * useRates keeps the last two heartbeats of each process and gives its
  * events per second. A process keeps its last rate until its next
  * heartbeat.
@@ -42,7 +50,10 @@ function useRates(list: Instance[]): Map<string, number | null> {
     const cur = { t: Date.parse(i.updated), n: eventsOf(i) };
     const s = seen.current.get(key);
     if (s?.last.t !== cur.t) {
-      seen.current.set(key, { last: cur, rate: rateOf(s?.last, cur) ?? s?.rate ?? null });
+      seen.current.set(key, {
+        last: cur,
+        rate: rateOf(s?.last ?? startSample(i), cur) ?? s?.rate ?? null,
+      });
     }
     out.set(key, seen.current.get(key)?.rate ?? null);
   }
@@ -74,7 +85,12 @@ function Ingestors(props: { list: Instance[]; rates: Map<string, number | null> 
               <tr>
                 <th>Instance</th>
                 <th>Health</th>
-                <th class="num">Events/s</th>
+                <th
+                  class="num"
+                  title="Since the last heartbeat; at first, the average since the start"
+                >
+                  Events/s
+                </th>
                 <th class="num">Failed</th>
                 <th class="num narrow-hide">Pending</th>
               </tr>
@@ -117,7 +133,12 @@ function Analyzers(props: { list: Instance[]; rates: Map<string, number | null> 
               <tr>
                 <th>Instance</th>
                 <th>Health</th>
-                <th class="num">Events/s</th>
+                <th
+                  class="num"
+                  title="Since the last heartbeat; at first, the average since the start"
+                >
+                  Events/s
+                </th>
                 <th class="num">Lag</th>
                 <th class="num">Bad</th>
                 <th class="num narrow-hide">Errors</th>

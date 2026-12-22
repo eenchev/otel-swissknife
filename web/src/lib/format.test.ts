@@ -1,4 +1,5 @@
 import {
+  fmtCount,
   ago,
   fmtAxis,
   fmtBytes,
@@ -50,6 +51,14 @@ describe("format", () => {
     expect(prettyJSON("not json")).toBe("not json");
     expect(orDash("")).toBe("–");
     expect(orDash("x")).toBe("x");
+  });
+});
+
+describe("fmtCount", () => {
+  it("has no plural for one", () => {
+    expect(fmtCount(1, "item")).toBe("1 item");
+    expect(fmtCount(0, "item")).toBe("0 items");
+    expect(fmtCount(1200, "item")).toBe("1,200 items");
   });
 });
 

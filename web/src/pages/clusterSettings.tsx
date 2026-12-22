@@ -158,8 +158,11 @@ function Changes({ live }: { live: boolean }): JSX.Element | null {
   if (err) {
     return <ErrorBanner text={err} />;
   }
-  if (!chs || chs.length === 0) {
+  if (!chs) {
     return null;
+  }
+  if (chs.length === 0) {
+    return <p class="hint">No changes yet: the processes use their config files.</p>;
   }
   return (
     <ul class="small">
@@ -218,7 +221,7 @@ export function ClusterSettings({ live }: { live: boolean }): JSX.Element {
       </div>
       <div class="card">
         <h2>Overrides of one ingestor</h2>
-        <div class="hint">
+        <div class="hint mb-2">
           The <a href="#/pipeline?stage=receivers">Pipeline</a> page changes these for you:
           receivers and destinations by name with the changed fields, and blackholes to add. The{" "}
           <a href="#/cluster?tab=telemetry">Logs and metrics</a> tab changes self_metrics and

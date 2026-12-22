@@ -10,6 +10,24 @@ const str = (key: string, value: string) => ({ key, value: { stringValue: value 
 const int = (key: string, value: number) => ({ key, value: { intValue: String(value) } });
 
 const TRACE = "5b8efff798038103d269b633813fc60c";
+// A health check is a trace of its own.
+const HEALTH_TRACE = "0af7651916cd43dd8448eb211c80319c";
+
+/** The time between two orders. */
+const ORDER_MS = 250;
+
+/**
+ * orderAt is the number of the order at a time (Unix ms). It comes from the
+ * clock, so the traces, the logs and the metrics here and the Kafka messages
+ * of cmd/demofeed show the same orders.
+ */
+export const orderAt = (now: number): number => 40_000 + (Math.floor(now / ORDER_MS) % 50_000);
+
+/** paid is false for one order in eight: its payment fails. */
+export const paid = (order: number): boolean => order % 8 !== 0;
+
+// pace is the speed of an order: its spans take 0.7 to 1.25 of the usual time.
+const pace = (order: number): number => 0.7 + ((order * 7) % 12) * 0.05;
 
 // A long SQL text, for the backend-limits check.
 const QUERY =
@@ -17,18 +35,29 @@ const QUERY =
   "FROM orders o JOIN customers c ON c.id = o.customer_id JOIN order_items i ON i.order_id = o.id " +
   "WHERE o.created_at > now() - interval '1 day' AND o.status IN ('new', 'paid', 'shipped') ORDER BY o.created_at DESC";
 
-function resource(service: string, version: string) {
+// The services: each has one version and one pod in all signals. The OpAMP
+// agent "checkout" of cmd/demofeed has the same values.
+const SERVICES = {
+  frontend: { version: "2.4.1", pod: "frontend-5c8b7d6f4-h9k2w" },
+  checkout: { version: "1.9.0", pod: "checkout-7d9f8b6c5-x2x7q" },
+  payment: { version: "0.12.3", pod: "payment-6f7c9d8b5-t4m8z" },
+  "batch-importer": { version: "1.4.0", pod: "batch-importer-29432160-7xk5d" },
+};
+type Service = keyof typeof SERVICES;
+
+function resource(service: Service) {
   return {
     attributes: [
       str("service.name", service),
-      str("service.version", version),
+      str("service.version", SERVICES[service].version),
       str("k8s.namespace.name", "shop"),
-      str("k8s.pod.name", `${service}-7d9f8b6c5-x2x7q`),
+      str("k8s.pod.name", SERVICES[service].pod),
     ],
   };
 }
 
 interface SpanArgs {
+  trace?: string;
   id: string;
   parent?: string;
   name: string;
@@ -41,7 +70,7 @@ interface SpanArgs {
 
 function span(a: SpanArgs) {
   return {
-    traceId: TRACE,
+    traceId: a.trace ?? TRACE,
     spanId: a.id,
     ...(a.parent ? { parentSpanId: a.parent } : {}),
     name: a.name,
@@ -53,54 +82,57 @@ function span(a: SpanArgs) {
   };
 }
 
-function scopeSpans(service: string, version: string, spans: object[]) {
+function scopeSpans(service: Service, spans: object[]) {
   return {
-    resource: resource(service, version),
+    resource: resource(service),
     scopeSpans: [{ scope: { name: "io.opentelemetry.http", version: "1.31.0" }, spans }],
   };
 }
 
-const traces = {
-  resourceSpans: [
-    scopeSpans("frontend", "2.4.1", [
+// orderSpans is the trace of one order. When its payment fails, each span
+// on the path of the error has the error.
+function orderSpans(order: number) {
+  const ok = paid(order);
+  const at = (n: number): number => Math.round(n * pace(order));
+  const error = (text: string) => (ok ? {} : { error: text });
+  return [
+    scopeSpans("frontend", [
       span({
         id: "eee19b7ec3c1b174",
         name: "POST /api/checkout",
         kind: 2,
         start: 0,
-        end: 182,
+        end: at(182),
         attrs: [
           str("http.request.method", "POST"),
           str("http.route", "/api/checkout"),
-          int("http.response.status_code", 200),
+          int("http.response.status_code", ok ? 200 : 502),
         ],
-      }),
-      span({
-        id: "eee19b7ec3c1b175",
-        name: "GET /healthz",
-        kind: 2,
-        start: 3,
-        end: 4,
-        attrs: [str("http.request.method", "GET"), str("url.path", "/healthz"), int("http.response.status_code", 200)],
+        ...error("checkout failed"),
       }),
     ]),
-    scopeSpans("checkout", "1.9.0", [
+    scopeSpans("checkout", [
       span({
         id: "aaa19b7ec3c1b100",
         parent: "eee19b7ec3c1b174",
         name: "PlaceOrder",
         kind: 2,
-        start: 5,
-        end: 170,
-        attrs: [str("rpc.system", "grpc"), str("rpc.service", "CheckoutService"), str("app.user.tier", "gold")],
+        start: at(5),
+        end: at(170),
+        attrs: [
+          str("rpc.system", "grpc"),
+          str("rpc.service", "CheckoutService"),
+          str("app.user.tier", order % 4 === 1 ? "free" : "gold"),
+        ],
+        ...error("payment failed"),
       }),
       span({
         id: "aaa19b7ec3c1b101",
         parent: "aaa19b7ec3c1b100",
         name: "SELECT orders",
         kind: 3,
-        start: 10,
-        end: 42,
+        start: at(10),
+        end: at(42),
         attrs: [
           str("db.system.name", "postgresql"),
           str("db.operation.name", "SELECT"),
@@ -110,47 +142,61 @@ const traces = {
         ],
       }),
     ]),
-    scopeSpans("payment", "0.12.3", [
+    scopeSpans("payment", [
       span({
         id: "bbb19b7ec3c1b200",
         parent: "aaa19b7ec3c1b100",
         name: "Charge",
         kind: 2,
-        start: 50,
-        end: 160,
+        start: at(50),
+        end: at(160),
         attrs: [
           str("rpc.system", "grpc"),
           str("rpc.service", "PaymentService"),
           str("app.payment.provider", "demo-pay"),
         ],
+        ...error("payment provider returned 502"),
       }),
       span({
         id: "bbb19b7ec3c1b201",
         parent: "bbb19b7ec3c1b200",
         name: "POST /v1/charges",
         kind: 3,
-        start: 60,
-        end: 150,
+        start: at(60),
+        end: at(150),
         attrs: [
           str("http.request.method", "POST"),
           str("server.address", "pay.example.invalid"),
-          int("http.response.status_code", 502),
+          int("http.response.status_code", ok ? 200 : 502),
           // An old semantic-convention name (Insights > Checks) and a
           // made-up e-mail address (Insights > PII).
           str("http.method", "POST"),
           str("app.customer.email", "jane.doe@example.com"),
         ],
-        error: "upstream returned 502",
+        ...error("upstream returned 502"),
       }),
     ]),
-  ],
-};
+  ];
+}
+
+// The health check, which the filter drop-health-checks of demo/config.yaml drops.
+const healthCheck = scopeSpans("frontend", [
+  span({
+    trace: HEALTH_TRACE,
+    id: "eee19b7ec3c1b175",
+    name: "GET /healthz",
+    kind: 2,
+    start: 3,
+    end: 4,
+    attrs: [str("http.request.method", "GET"), str("url.path", "/healthz"), int("http.response.status_code", 200)],
+  }),
+]);
 
 // log is one log record. A log of a span (spanId) has the trace id of the
-// demo trace; a log with no span has no trace id.
-function log(service: string, severity: [number, string], body: string, at: number, spanId?: string) {
+// trace of an order; a log with no span has no trace id.
+function log(service: Service, severity: [number, string], body: string, at: number, spanId?: string) {
   return {
-    resource: resource(service, "1.0.0"),
+    resource: resource(service),
     scopeLogs: [
       {
         scope: { name: "app.logger" },
@@ -169,43 +215,64 @@ function log(service: string, severity: [number, string], body: string, at: numb
   };
 }
 
-// The logs of the demo trace: each one in the service and the time of its span.
-const traceLogs = {
-  resourceLogs: [
-    log("frontend", [9, "INFO"], "checkout started", 1, "eee19b7ec3c1b174"),
-    log("checkout", [9, "INFO"], '{"msg":"order 4711 saved","order_id":4711}', 40, "aaa19b7ec3c1b101"),
-    log("payment", [13, "WARN"], "retrying charge, attempt 2", 100, "bbb19b7ec3c1b201"),
-    log(
-      "payment",
-      [17, "ERROR"],
-      "charge failed for card 4111 1111 1111 1111: upstream returned 502",
-      150,
-      "bbb19b7ec3c1b201",
-    ),
-  ],
-};
+const INFO: [number, string] = [9, "INFO"];
+const WARN: [number, string] = [13, "WARN"];
+const ERROR: [number, string] = [17, "ERROR"];
 
-// The logs with no trace. They show three detectors of Insights: the same
-// log record two times (Duplicates), a log of a batch job more than 5
-// minutes late (Clock skew, max_delay of demo/config.yaml) and a made-up
-// test card number (PII, in traceLogs).
-const logs = {
-  resourceLogs: [
-    log("frontend", [9, "INFO"], "product cache refreshed: 320 items", 1),
-    log("frontend", [9, "INFO"], "product cache refreshed: 320 items", 1),
-    log("batch-importer", [9, "INFO"], "nightly import finished: 1200 rows", -400_000),
-    log("batch-importer", [17, "ERROR"], "import of feed 'suppliers' failed: timeout after 30 s", -399_000),
-  ],
-};
+// orderLogs are the logs of the trace of one order: each one in the service
+// and the time of its span.
+function orderLogs(order: number) {
+  const at = (n: number): number => Math.round(n * pace(order));
+  const charge = "bbb19b7ec3c1b201";
+  const body = JSON.stringify({
+    msg: "order saved",
+    order_id: order,
+    status: paid(order) ? "paid" : "payment_failed",
+  });
+  return [
+    log("frontend", INFO, `checkout of order ${String(order)} started`, 1, "eee19b7ec3c1b174"),
+    ...(paid(order)
+      ? [log("payment", INFO, `charge accepted for order ${String(order)}`, at(150), charge)]
+      : [
+          log("payment", WARN, `retrying charge for order ${String(order)}, attempt 2`, at(100), charge),
+          log("payment", ERROR, "charge failed for card 4111 1111 1111 1111: upstream returned 502", at(150), charge),
+        ]),
+    log("checkout", INFO, body, at(165), "aaa19b7ec3c1b100"),
+  ];
+}
+
+// The logs with no trace. Each fifth step has the logs for three detectors
+// of Insights: the same log record two times (Duplicates), logs of a batch
+// job more than 5 minutes late (Clock skew, max_delay of demo/config.yaml)
+// and, in orderLogs, a made-up test card number (PII).
+function otherLogs(step: number) {
+  const products = `GET /api/products 200 in ${String(8 + ((step * 5) % 17))} ms`;
+  if (step % 5 !== 0) {
+    return [log("frontend", INFO, products, 1)];
+  }
+  const batch = String(1 + ((step / 5) % 40));
+  return [
+    log("frontend", INFO, "product cache refreshed: 320 items", 1),
+    log("frontend", INFO, "product cache refreshed: 320 items", 1),
+    log("batch-importer", INFO, `batch ${batch} of feed 'prices' imported: 1200 rows`, -400_000),
+    log("batch-importer", ERROR, `batch ${batch} of feed 'suppliers' failed: timeout after 30 s`, -399_000),
+  ];
+}
 
 function point(value: number, attrs: object[]) {
   return { timeUnixNano: ms(0), asDouble: value, attributes: attrs };
 }
 
-const metrics = {
-  resourceMetrics: [
+// The checkout process started 3 hours ago: its counters have the orders
+// since then.
+const STARTED = ms(-10_800_000);
+
+function metrics(step: number, now: number) {
+  const orders = orderAt(now);
+  const share = (n: number, of: number): string => String(Math.floor((orders * n) / of));
+  return [
     {
-      resource: resource("checkout", "1.9.0"),
+      resource: resource("checkout"),
       scopeMetrics: [
         {
           scope: { name: "app.metrics" },
@@ -217,11 +284,17 @@ const metrics = {
                 aggregationTemporality: 2,
                 dataPoints: [
                   {
-                    startTimeUnixNano: ms(-60_000),
+                    startTimeUnixNano: STARTED,
                     timeUnixNano: ms(0),
-                    count: "12",
-                    sum: 1.9,
-                    bucketCounts: ["2", "6", "3", "1", "0"],
+                    count: String(orders),
+                    sum: orders * 0.12,
+                    bucketCounts: [
+                      share(1, 6),
+                      String(orders - Number(share(1, 6)) - Number(share(1, 4)) - Number(share(1, 12))),
+                      share(1, 4),
+                      share(1, 12),
+                      "0",
+                    ],
                     explicitBounds: [0.05, 0.1, 0.25, 0.5],
                     attributes: [str("http.route", "/api/checkout"), str("http.request.method", "POST")],
                   },
@@ -236,15 +309,15 @@ const metrics = {
                 isMonotonic: true,
                 dataPoints: [
                   {
-                    startTimeUnixNano: ms(-60_000),
+                    startTimeUnixNano: STARTED,
                     timeUnixNano: ms(0),
-                    asInt: "4711",
+                    asInt: String(orders - Number(share(1, 4))),
                     attributes: [str("app.user.tier", "gold")],
                   },
                   {
-                    startTimeUnixNano: ms(-60_000),
+                    startTimeUnixNano: STARTED,
                     timeUnixNano: ms(0),
-                    asInt: "815",
+                    asInt: share(1, 4),
                     attributes: [str("app.user.tier", "free")],
                   },
                 ],
@@ -253,14 +326,14 @@ const metrics = {
             {
               name: "process.memory.usage",
               unit: "By",
-              gauge: { dataPoints: [point(48_000_000, [])] },
+              gauge: { dataPoints: [point(48_000_000 + 4_000_000 * Math.sin(step / 3), [])] },
             },
           ],
         },
       ],
     },
-  ],
-};
+  ];
+}
 
 // The shared dictionary of the profiles: index 0 of each table is empty.
 const STRINGS = [
@@ -296,7 +369,9 @@ const FUNCTIONS = [{}, fn(3, 11), fn(4, 12), fn(5, 13), fn(6, 14), fn(7, 15), fn
 // Location i is line 10*i of function i.
 const LOCATIONS = [
   {},
-  ...FUNCTIONS.slice(1).map((_, i) => ({ lines: [{ functionIndex: i + 1, line: String(10 * (i + 1)) }] })),
+  ...FUNCTIONS.slice(1).map((_, i) => ({
+    lines: [{ functionIndex: i + 1, line: String(10 * (i + 1)) }],
+  })),
 ];
 
 // The stacks, leaf first.
@@ -326,7 +401,7 @@ function cpuProfile(id: string, samples: [number, number][]) {
 const profiles = {
   resourceProfiles: [
     {
-      resource: resource("checkout", "1.9.0"),
+      resource: resource("checkout"),
       scopeProfiles: [
         {
           scope: { name: "go.opentelemetry.io/ebpf-profiler", version: "0.0.1" },
@@ -342,7 +417,7 @@ const profiles = {
       ],
     },
     {
-      resource: resource("payment", "0.12.3"),
+      resource: resource("payment"),
       scopeProfiles: [
         {
           scope: { name: "go.opentelemetry.io/ebpf-profiler", version: "0.0.1" },
@@ -403,14 +478,30 @@ function load(signal: LoadSpec["signal"], body: object, rate: number): LoadSpec 
   };
 }
 
-// Each signal: its request, its mean rate (requests/s) and the phase of its wave.
-const SIGNALS: [LoadSpec["signal"], object, number, number][] = [
+// Each signal: its mean rate (requests/s) and the phase of its wave.
+const SIGNALS: [LoadSpec["signal"], number, number][] = [
   // The waves of traces have new ids and no logs; linked() adds traces with logs.
-  ["traces", traces, 3, 0],
-  ["logs", logs, 5, 1.6],
-  ["metrics", metrics, 4, 3.1],
-  ["profiles", profiles, 3, 4.7],
+  ["traces", 3, 0],
+  ["logs", 5, 1.6],
+  ["metrics", 4, 3.1],
+  ["profiles", 3, 4.7],
 ];
+
+/** The request of a signal at a step. Each fifth step, the order of the traces fails. */
+function request(signal: LoadSpec["signal"], step: number, now: number): object {
+  switch (signal) {
+    case "traces":
+      return {
+        resourceSpans: [...orderSpans(step % 5 === 0 ? 0 : step * 8 + 1 + (step % 7)), healthCheck],
+      };
+    case "logs":
+      return { resourceLogs: otherLogs(step) };
+    case "metrics":
+      return { resourceMetrics: metrics(step, now) };
+    default:
+      return profiles;
+  }
+}
 
 /**
  * The rate at a step: a deep wave of 30 s, a small ripple and a burst every
@@ -427,8 +518,8 @@ export function waveRate(mean: number, phase: number, step: number): number {
 const hex = (n: number): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, "0")).join("");
 
-/** LINKED is the number of traces (each with its logs) that linked() sends at each step. */
-export const LINKED = 8;
+/** LINKED is the number of orders (each a trace with its logs) that linked() sends at each step. */
+export const LINKED = (WAVE_STEP_S * 1000) / ORDER_MS;
 
 // fresh gives the ids of a body new values (the same new value for the same
 // old one, in all bodies that share ids) and moves its times by base ns.
@@ -443,29 +534,38 @@ function fresh(body: object, ids: Map<string, string>, base: bigint): string {
     .replace(/"(\d{19})"/g, (_, t: string) => `"${String(BigInt(t) + base)}"`);
 }
 
-/**
- * linked is LINKED copies of the demo trace and their logs, each copy with
- * its own new ids and a time in the last step before now (Unix ms), so the
- * Trace and Logs tabs of each item show the other signal. The traces and
- * the logs are one request each (rate below 1 / duration).
- */
-// LINKED_SPANS is the demo trace with the resource attribute app.flow, so
-// that the capture "checkout flow" (demo/config.yaml) keeps these traces
-// whole, for as long as the captures keep their logs.
-const LINKED_SPANS = traces.resourceSpans.map((rs) => ({
-  ...rs,
-  resource: { attributes: [...rs.resource.attributes, str("app.flow", "checkout")] },
-}));
+// newest is the last time in a body, in ns.
+function newest(body: object): bigint {
+  const times = [...JSON.stringify(body).matchAll(/"(\d{19})"/g)].map((m) => BigInt(m[1] ?? 0));
+  return times.reduce((a, b) => (a > b ? a : b), 0n);
+}
 
+// flow is the trace of an order with the resource attribute app.flow, so that
+// the capture "checkout flow" (demo/config.yaml) keeps these traces whole, for
+// as long as the captures keep their logs.
+const flow = (order: number): object[] =>
+  orderSpans(order).map((rs) => ({
+    ...rs,
+    resource: { attributes: [...rs.resource.attributes, str("app.flow", "checkout")] },
+  }));
+
+/**
+ * linked is the last LINKED orders before now (Unix ms), each with its trace
+ * and its logs, new ids and an end in the last step, so the Trace and Logs
+ * tabs of each item show the other signal. The traces and the logs are one
+ * request each (rate below 1 / duration).
+ */
 export function linked(now: number): LoadSpec[] {
   const spans: string[] = [];
   const logs: string[] = [];
-  for (let c = 0; c < LINKED; c++) {
+  for (let c = LINKED - 1; c >= 0; c--) {
     const ids = new Map<string, string>();
-    const at = now - Math.round(((LINKED - 1 - c) * WAVE_STEP_S * 1000) / LINKED);
-    const base = BigInt(at) * 1_000_000n - T0;
-    spans.push(fresh(LINKED_SPANS, ids, base).slice(1, -1));
-    logs.push(fresh(traceLogs.resourceLogs, ids, base).slice(1, -1));
+    const end = now - c * ORDER_MS;
+    const order = orderAt(end);
+    const trace = flow(order);
+    const base = BigInt(end) * 1_000_000n - newest(trace);
+    spans.push(fresh(trace, ids, base).slice(1, -1));
+    logs.push(fresh(orderLogs(order), ids, base).slice(1, -1));
   }
   const once = (signal: LoadSpec["signal"], otlp: string): LoadSpec => ({
     ...load(signal, {}, 0.5),
@@ -479,9 +579,12 @@ export function linked(now: number): LoadSpec[] {
   ];
 }
 
-/** The runs to start at a step, one per signal. linked() comes at LINKED_AT_S of the step. */
-export function waveLoads(step: number): LoadSpec[] {
-  return SIGNALS.map(([signal, body, mean, phase]) => load(signal, body, waveRate(mean, phase, step)));
+/**
+ * The runs to start at a step and the time now (Unix ms), one per signal.
+ * linked() comes at LINKED_AT_S of the step.
+ */
+export function waveLoads(step: number, now: number): LoadSpec[] {
+  return SIGNALS.map(([signal, mean, phase]) => load(signal, request(signal, step, now), waveRate(mean, phase, step)));
 }
 
 /** The OTLP/HTTP path of each signal. */
@@ -506,14 +609,15 @@ export interface OtlpRequest {
  */
 export function otlpRequests(spec: LoadSpec, start: number): OtlpRequest[] {
   const n = Math.max(1, Math.round(spec.rate * spec.duration_s));
+  const parsed = JSON.parse(spec.otlp) as object;
+  const end = newest(parsed);
   return Array.from({ length: n }, (_, i) => {
     const at = Math.round((i * spec.duration_s * 1000) / n);
-    // The demo trace takes 182 ms: it ends at the time of the request.
-    const base = BigInt(start + at - 182) * 1_000_000n - T0;
-    const body = spec.edits.shift_to_now ? fresh(JSON.parse(spec.otlp) as object, new Map(), base) : spec.otlp;
+    // The newest time of the body is the time of the request.
+    const body = spec.edits.shift_to_now ? fresh(parsed, new Map(), BigInt(start + at) * 1_000_000n - end) : spec.otlp;
     return { path: OTLP_PATHS[spec.signal], body, at };
   });
 }
 
 /** The runs of the first step (for the tests and the docs). */
-export const SEED_LOADS: LoadSpec[] = waveLoads(0);
+export const SEED_LOADS: LoadSpec[] = waveLoads(0, 0);

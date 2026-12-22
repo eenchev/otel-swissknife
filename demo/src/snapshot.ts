@@ -23,16 +23,47 @@ export async function sha256(text: string): Promise<string> {
 export interface Manifest {
   /** The Content-Security-Policy of the app's page. */
   csp: string;
-  /** The answer files of each request key, one per frame. */
-  routes: Record<string, string[]>;
+  /** The start of each frame, in ms after the first one. */
+  frames: number[];
+  /** The length of the recording in ms: the frames play in a loop. */
+  length_ms: number;
+  /**
+   * The answers of each request key: a list has one file per frame. A string
+   * is an answer that does not change (the detail of an item, a trace): its
+   * entry in a pack (packEntry).
+   */
+  routes: Record<string, string[] | string>;
 }
 
-/** How long one frame lasts. The frames of a key play in a loop. */
+/** The time from the start of one frame to the next one. A slow recording has longer frames. */
 export const FRAME_MS = 2000;
 
-/** The file of the frame that plays at the time now. */
-export function frameAt(files: readonly string[], now: number): string | undefined {
-  return files[Math.floor(now / FRAME_MS) % files.length];
+/** The frame that plays at the time now, and the time when its loop started. */
+export function frameAt(m: Pick<Manifest, "frames" | "length_ms">, now: number): { frame: number; loop: number } {
+  const at = now % m.length_ms;
+  const next = m.frames.findIndex((start) => start > at);
+  return { frame: next < 0 ? m.frames.length - 1 : next - 1, loop: now - at };
+}
+
+// A pack is a file with many answers, one per line: the Workers free plan
+// permits 20,000 files. The recorder makes packs for each frame.
+
+/** The answers in one pack at most. A Worker reads the complete pack for one answer. */
+export const PACK = 50;
+
+/** The entry of an answer: the frame that first shows it, the number of the pack and the line. */
+export function packEntry(frame: number, n: number): string {
+  return `${String(frame)}-${String(Math.floor(n / PACK))}#${String(n % PACK)}`;
+}
+
+/** The file, the line and the frame of a pack entry. */
+export function packed(entry: string): { file: string; line: number; frame: number } {
+  const [name = "", line] = entry.split("#");
+  return {
+    file: `/snap/pack-${name}.jsonl`,
+    line: Number(line),
+    frame: Number(name.split("-")[0]),
+  };
 }
 
 // --- tokens ---
@@ -107,9 +138,6 @@ export function detokenize(text: string, now: number): string {
   });
 }
 
-/** The live tail of the profiles, as a capture id. */
-export const PROFILES = "tail-profiles";
-
 /** The capture of an item list request (rows or items), or undefined. */
 export function listCapture(path: string): string | undefined {
   return /^\/api\/v1\/captures\/([^/?]+)\/(rows|items)(\?|$)/.exec(path)?.[1];
@@ -127,11 +155,12 @@ export function itemSeqs(value: unknown): number[] {
 }
 
 /**
- * The flame graph request of one profiles item, as the item detail makes it
+ * The flame graph request of a capture or of one profiles item, as the UI makes it
  * (flameURL in web/src/pages/profileFlame.tsx).
  */
-export function flamePath(seq: number): string {
-  return `/api/v1/profiles/flame?sample_type=&capture=${PROFILES}&seq=${seq}`;
+export function flamePath(capture: string, seq?: number): string {
+  const item = seq === undefined ? "" : `&seq=${String(seq)}`;
+  return `/api/v1/profiles/flame?sample_type=&capture=${encodeURIComponent(capture)}${item}`;
 }
 
 /** The OpAMP agent list. */

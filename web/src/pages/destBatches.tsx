@@ -4,7 +4,7 @@ import type { JSX } from "preact";
 import { CloseButton, ErrorBanner, Loading, Pill } from "../components/ui";
 import { ofIngestor } from "../lib/features";
 import { api } from "../lib/api";
-import { fmtBytes } from "../lib/format";
+import { fmtBytes, fmtCount } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { BatchRecord } from "../lib/batchTypes";
 
@@ -29,7 +29,7 @@ function Row({ b }: { b: BatchRecord }): JSX.Element {
       <td class="small">
         {r.code && <code>{r.code}</code>} {r.latency_ms ? r.latency_ms.toFixed(1) + " ms" : ""}
         {r.attempts > 1 ? ` · ${String(r.attempts)} attempts` : ""}
-        {r.rejected ? <div>{r.rejected} items rejected</div> : null}
+        {r.rejected ? <div>{fmtCount(r.rejected, "item")} rejected</div> : null}
         {r.error && <div class="text-bad break-word">{r.error}</div>}
       </td>
       <td class="mono small">{idList(b.request_ids)}</td>
