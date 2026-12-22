@@ -45,12 +45,15 @@ Each demo is a recording of the newest stable release. It has no backend.
    (`demo/src/seed.ts`). Each 2 seconds, it starts a short run for each
    signal. The rate of the runs follows a wave with bursts, thus the charts
    move. The waves repeat each 60 seconds, the length of the demo loop.
-   Each 2 seconds, it also sends 8 traces and their logs, with the same
-   new ids, so the **Trace** and **Logs** tabs of an item show the other
-   signal. `demo/config.yaml` has a capture filter for each signal with
+   Each 2 seconds, it also sends the traces and the logs of 8 orders, with
+   the same new ids, so the **Trace** and **Logs** tabs of an item show the
+   other signal. The payment of one order in eight fails: its trace, its logs
+   and its status codes all show this. The order numbers come from the clock,
+   so the traces, the logs, the metrics and the Kafka messages show the same
+   orders. Each service has one version and one pod in all signals. `demo/config.yaml` has a capture filter for each signal with
    few items each second, so its list always shows the items. The other logs have no trace id. The
    data comes in while the recorder clicks through the UI. Then it waits
-   until 60 seconds of data are there. The data has findings for each
+   until 5 minutes of data are there, the time range of the live charts. The data has findings for each
    detector of **Insights**: an old semantic-convention name, an attribute
    over the backend limit of `demo/config.yaml`, a made-up e-mail address
    and test card number (PII), a log record sent two times (Duplicates) and
@@ -64,11 +67,18 @@ Each demo is a recording of the newest stable release. It has no backend.
    Composer templates of all signals, thus the **Send a sample** page of each signal
    shows its templates.
 5. The recorder gets the answer of each request 30 times, one time each
-   2 seconds (a frame). It sends all requests of a frame at the same time. It also gets each trace that the lists show,
-   the flame graph of each profile that the lists show (the
-   **Flame graph** tab of the item detail), the full item of the first 40
-   rows of each item list (the item list has short rows, and the item
-   detail asks for the full item), and the detail of each OpAMP agent.
+   2 seconds (a frame). It sends all requests of a frame at the same time.
+   It gets the answers of the buttons (`POST`) only in the first frame,
+   because they take more time.
+   When the app is slow, a frame is longer: the manifest has the start of
+   each frame, and the demo plays each frame for its recorded time.
+   With the next frame, the recorder gets the details of the new rows of
+   the item lists, also of the lists of each capture: the full item (the
+   list has short rows), the trace, and the flame graph of a profile. At
+   that time the trace is complete, and the item has the answers of its
+   destinations. The recorder also gets the detail of each OpAMP agent in
+   each frame. A file has up to 50 details, one per line, because the
+   Workers free plan permits 20,000 files.
    The recorder does not record the item stream: it never ends. In the
    demo, the stream fails and the UI asks for the rows every 2 s
    ([item feed](item-feed.md)). After the wait, it adds the detail of each metric of the
@@ -76,10 +86,11 @@ Each demo is a recording of the newest stable release. It has no backend.
    30 seconds. Before the first frame, it makes sure that the agents are
    connected and that Kafka data comes in. If not, the recording fails.
    It replaces the times in the answers with tokens relative to the
-   recording time (`demo/src/snapshot.ts`).
+   recording time (`demo/src/snapshot.ts`). Thus a detail always has the
+   same times as its row.
 6. The recorder saves the UI files of the release, the answers and
    `snap/manifest.json`. The manifest has the request keys, the answer
-   files of each key, and the Content-Security-Policy of the app.
+   files of each key, the start of each frame, and the Content-Security-Policy of the app.
 7. CI deploys the Worker and the files with `wrangler deploy`.
 
 ### The distributed demo
@@ -238,4 +249,4 @@ Run the tests with `npm test` in `demo/` (coverage at least 80%).
 
 ## Check a recording
 
-`npm run check` (demo/record/check.ts) serves the recording in `OUT` with the Worker handler on 127.0.0.1:8788. It opens every page, tab, Insights lens and Pipeline stage (and the Health page, or the Cluster page of the distributed demo), and the first item or agent of each list. It opens each route one time, and 6 browser pages do the routes at the same time (`CHECK_WORKERS` changes the number). It fails when a page shows the demo notice or a red error box without a click, or asks for an answer that is not in the recording. Then on each route it clicks each button that changes something (Apply, Save, Add, Edit, Reset, Test and others), each on a fresh page. It fails when a click does nothing (no notice and no new element on the page), or when a refusal shows a red error with the refusal text next to the notice. `CHECK_CLICKS=0` skips the clicks. The demo workflow runs it after each recording.
+`npm run check` (demo/record/check.ts) serves the recording in `OUT` with the Worker handler on 127.0.0.1:8788. It opens every page, tab, Insights lens and Pipeline stage (and the Health page, or the Cluster page of the distributed demo), the item list of each capture, and the first and the last item or agent of each list. It opens each route one time, and 6 browser pages do the routes at the same time (`CHECK_WORKERS` changes the number). It fails when a page shows the demo notice or a red error box without a click, or asks for an answer that is not in the recording. Then on each route it clicks each button that changes something (Apply, Save, Add, Edit, Reset, Test and others), each on a fresh page. It fails when a click does nothing (no notice and no new element on the page), or when a refusal shows a red error with the refusal text next to the notice. `CHECK_CLICKS=0` skips the clicks. The demo workflow runs it after each recording.

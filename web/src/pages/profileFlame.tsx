@@ -40,7 +40,7 @@ export function ProfileFlame(props: { live: boolean }): JSX.Element {
   }
   const options = ans.sample_types.map((t) => [t, t] as const);
   return (
-    <div class="card">
+    <div class="card stack tight">
       <div class="spread">
         <div class="inline">
           <CapturePicker captures={captures} value={capture} onChange={setCapture} />

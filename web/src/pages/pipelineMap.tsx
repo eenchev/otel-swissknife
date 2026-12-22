@@ -265,7 +265,7 @@ export function PipelineMap(props: { live: boolean }): JSX.Element {
   const [rep, err, reload] = usePoll(
     () => api<MapReport>(sig ? `/map?signal=${sig}` : "/map"),
     [sig],
-    3000,
+    2000, // as the Overview, so the health and the counts agree
     props.live,
   );
   if (!rep) {

@@ -90,21 +90,21 @@ export function StorageCard({ s }: { s: StorageInfo }): JSX.Element {
       ))}
       <div class="kv">
         <span>Capture store</span>
-        <span class="break-normal">
+        <span class="prose">
           {s.type === "memory" ? "memory only: a restart clears the captures" : s.type}
           {s.encrypted ? " · encrypted" : ""}
         </span>
         {s.type !== "memory" && (
           <>
             <span>Stored items</span>
-            <span>
+            <span class="prose">
               {fmtNum(sum((c) => c.items))} in {caps.length} captures ·{" "}
               {fmtBytes(sum((c) => c.bytes))}
             </span>
           </>
         )}
         <span>Stats history</span>
-        <span class="break-normal">
+        <span class="prose">
           {hist ? (
             <>
               {fmtBytes((hist.levels ?? []).reduce((n, l) => n + l.bytes, 0))} ·{" "}

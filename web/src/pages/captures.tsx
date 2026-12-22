@@ -59,11 +59,15 @@ interface BarProps {
 function MainAction(p: { tail: boolean; onNew: () => void; onEdit: () => void }): JSX.Element {
   return p.tail ? (
     <button onClick={p.onNew} aria-label="New capture filter">
-      + New<span class="wide-only"> capture filter</span>
+      <span>
+        + New<span class="wide-only"> capture filter</span>
+      </span>
     </button>
   ) : (
     <button onClick={p.onEdit} aria-label="Edit filter">
-      Edit<span class="wide-only"> filter</span>
+      <span>
+        Edit<span class="wide-only"> filter</span>
+      </span>
     </button>
   );
 }

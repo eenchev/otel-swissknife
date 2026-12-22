@@ -107,7 +107,7 @@ export function LimitsForm(): JSX.Element {
           </label>
         ))}
       </div>
-      <div class="hint">
+      <div class="hint mt-2">
         Set the limits of your backend. The Checks lens of Insights shows data over a limit as
         “limit”. Empty turns a limit off.
       </div>

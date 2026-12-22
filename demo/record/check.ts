@@ -1,6 +1,7 @@
 // Checks a recorded demo (docs/demo.md) like a visitor sees it: it serves
 // OUT with the Worker handler on 127.0.0.1 and opens every page, tab, lens
-// and Pipeline stage, and the first item or agent of each list. It fails
+// and Pipeline stage, each capture, and the first and the last item or agent
+// of each list. It fails
 // when a page shows the "Not available in the demo" notice or a red error
 // box without a click on a change, or when a page or a detail asks for an
 // answer that the recording does not have. Then it clicks each button
@@ -18,6 +19,9 @@ import { BANNER_LINK, bannerHTML } from "../src/banner";
 import { MANIFEST_PATH, handle } from "../src/handler";
 import { NOTICE_SCRIPT, RECORDED_START } from "../src/notice";
 import type { Manifest } from "../src/snapshot";
+
+// The request of the capture list: the check opens each capture.
+const CAPTURES = "GET /api/v1/captures";
 
 const OUT = process.env.OUT ?? "dist";
 const PORT = Number(process.env.CHECK_PORT ?? "8788");
@@ -49,6 +53,16 @@ async function addBannerText(res: Response, ua: string): Promise<Response> {
     .replace("</head>", BANNER_LINK + NOTICE_SCRIPT + "</head>")
     .replace(/<body([^>]*)>/, `<body$1>${bannerHTML(ua)}`);
   return new Response(html, res);
+}
+
+/** captureRoutes are the item lists of the captures, which the Overview links to. */
+async function captureRoutes(manifest: Manifest): Promise<string[]> {
+  const file = join(OUT, "snap", manifest.routes[CAPTURES]?.[0] ?? "");
+  // The tokens of times are no JSON: read the fields that the links need.
+  const text = await readFile(file, "utf8");
+  return [...text.matchAll(/"id":"([^"]+)","name":"[^"]*","signal":"(\w+)"/g)].map(
+    ([, id = "", signal = ""]) => `#/${signal}?capture=${id}`,
+  );
 }
 
 /** ROUTES are the pages to open, with their tabs, lenses and stages. */
@@ -211,7 +225,7 @@ async function main(): Promise<void> {
   const only = new RegExp(process.env.CHECK_ONLY ?? "");
   // The recording of the distributed demo has the cluster API of Main.
   const manifest = JSON.parse(await readFile(join(OUT, MANIFEST_PATH), "utf8")) as Manifest;
-  const all = routes("GET /api/v1/cluster" in manifest.routes);
+  const all = [...routes("GET /api/v1/cluster" in manifest.routes), ...(await captureRoutes(manifest))];
   const queue = all.filter((r) => only.test(r));
   const worker = async (): Promise<void> => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -244,11 +258,14 @@ async function main(): Promise<void> {
       await page.goto(`http://127.0.0.1:${String(PORT)}/${route}`);
       await page.waitForTimeout(2000);
       await check(route);
-      const row = page.locator("tr.clickable").first();
-      if ((await row.count()) > 0) {
-        await row.click();
-        await page.waitForTimeout(1200);
-        await check(route + " (detail)");
+      const rows = page.locator("tr.clickable");
+      for (const row of [rows.first(), rows.last()]) {
+        if ((await row.count()) > 0) {
+          // A list can change before the click: the next row takes its place.
+          await row.click({ timeout: 5000 }).catch(() => undefined);
+          await page.waitForTimeout(1200);
+          await check(route + " (detail)");
+        }
       }
       if (!CLICKS) {
         continue;

@@ -349,7 +349,7 @@ function AttrTable({
                     {r.key}
                   </td>
                   <td class="num">{fmtNum(r.count)}</td>
-                  <td class="small">
+                  <td class="small sample-values">
                     {r.values.slice(0, 6).map((v) => (
                       <code key={v.key} class="mr-2">
                         {v.key}
