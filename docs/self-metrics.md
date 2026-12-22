@@ -27,6 +27,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 | `ingest` | On | Ingestor role only: accepted and failed events by source protocol, the commit wait, archive segments, retries, backpressure and source offset commits (see [distributed ingestion](ingest.md)) |
 | `analyzer` | On | Analyzer role only: handled, duplicate and bad events, processed, compacted and expired segments, leases, lost leases, failed steps and the processing lag (see [analyzer processing](analyzer.md)) |
 | `cluster` | On | Main role only: the processes by role and health, the heartbeat age, the archive backlog and the capture catalog sync (see [cluster status](cluster.md#metrics)) |
+| `leader_election` | On | Main role with `leader_election.enabled` only: which replica leads, the age of the lease, the new leaders and the failed requests (see [High availability](high-availability.md#metrics)) |
 | `shared_storage` | Off | Distributed roles only: the requests to the [shared storage](shared-storage.md) by operation and result, their duration, the bytes and the requests in flight |
 | `control_plane` | Off | Distributed roles only: the periodic tasks, the commands of Main, the preflight checks and the published settings (see [Control plane](#control-plane)) |
 | `api` | Off | Standalone and Main only: the requests to the HTTP API by area, method and status code, and their duration |
@@ -48,7 +49,8 @@ In a [distributed setup](roles.md), the ingestors and the analyzers export only 
 | Analyzer | `core`, `runtime`, `persistence`, `analyzer`, `shared_storage`, `control_plane` |
 | Main, for all ingestors | `received`, `destinations`, `destination_histograms`, `transforms`, `sampling`, `arrow` |
 | Main, for all analyzers | `captures`, `checks`, `limits`, `clock_skew`, `pii`, `duplicates` |
-| Main | `core`, `runtime`, `pipeline_map`, `cluster`, `shared_storage`, `control_plane`, `api`, `opamp` |
+| Main | `core`, `runtime`, `pipeline_map`, `cluster`, `leader_election`, `shared_storage`, `control_plane`, `api`, `opamp` |
+| Main that is a [standby](high-availability.md#metrics) | `core`, `leader_election`, `runtime` |
 
 - Each pipeline metric on Main has the label `instance_id`: the ingestor or the analyzer that counted it. To get the value of the cluster, use `sum without (instance_id)`. The metric `otel_swissknife_active_services` of the group `pipeline_map` has no such label, because Main merges the maps.
 - Main reads the counters from the live records in the shared storage. Thus the values are some seconds old: `status_interval` plus the time of one read.

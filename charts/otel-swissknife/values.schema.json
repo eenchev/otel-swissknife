@@ -48,6 +48,7 @@
       "additionalProperties": false,
       "properties": {
         "enabled": { "type": "boolean", "description": "false leaves the role out of the release." },
+        "replicas": { "type": "integer", "minimum": 1, "description": "The pod count. With more than one, one Main leads and the others are standbys." },
         "config": { "$ref": "#/properties/config" },
         "serviceAccount": { "$ref": "#/properties/serviceAccount" },
         "existingConfigMap": { "$ref": "#/properties/existingConfigMap" },

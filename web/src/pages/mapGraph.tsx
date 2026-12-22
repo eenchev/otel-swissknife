@@ -2,7 +2,7 @@
 // the move that opens the pipelines between the receivers and the
 // destinations.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 
 import { fmtNum } from "../lib/format";
 import {
@@ -16,7 +16,7 @@ import {
 } from "../lib/mapLayout";
 import type { MapEdge, MapGraph, MapNode, MapRow } from "../lib/pipemap";
 import { ease, part, useSettle, useTween } from "../lib/tween";
-import { type Drag, keepIn, useBlockScroll, useDrag } from "./mapDrag";
+import { type Drag, type Moves, useDrag } from "./mapDrag";
 
 function nodeStroke(n: MapNode, selected: boolean): string {
   if (n.health === "failing") {
@@ -94,6 +94,7 @@ function Node(props: {
   /** rows shows the steps, from 0 to 1. */
   rows: number;
   selected: boolean;
+  held: boolean;
   onSelect: (id: string) => void;
   onGrab: (id: string, e: PointerEvent) => void;
 }): JSX.Element {
@@ -102,7 +103,7 @@ function Node(props: {
   const failing = n.health === "failing" ? " (failing)" : "";
   return (
     <g
-      class="map-node clickable"
+      class={"map-node clickable" + (props.held ? " held" : "")}
       onClick={() => {
         onSelect(n.id);
       }}
@@ -216,11 +217,11 @@ function useLayout(g: MapGraph, open: number): MapLayout {
 }
 
 // dragged moves the boxes to where the user put them, inside the map.
-function dragged(l: MapLayout, drag: Drag): Map<string, Box> {
+function dragged(home: Map<string, Box>, drag: Drag): Map<string, Box> {
   const out = new Map<string, Box>();
-  for (const b of l.columns.flatMap((c) => c.boxes)) {
-    const [dx, dy] = keepIn([b.x, b.y], drag.offset(b.n.id), [l.width, l.height], [b.w, b.h]);
-    out.set(b.n.id, { ...b, x: b.x + dx, y: b.y + dy });
+  for (const [id, b] of home) {
+    const [dx, dy] = drag.offset(id);
+    out.set(id, { ...b, x: b.x + dx, y: b.y + dy });
   }
   return out;
 }
@@ -230,12 +231,13 @@ function dragged(l: MapLayout, drag: Drag): Map<string, Box> {
 // pipelines, with a move.
 //
 // The boxes can be dragged to another place, and the lines follow them.
-// The places are not saved: a reload puts the boxes back.
+// The places are not saved: Fit or a reload puts the boxes back.
 export function Graph(props: {
   g: MapGraph;
   pipelines: boolean;
   selected?: string | undefined;
   onSelect: (id: string) => void;
+  moves: Moves;
 }): JSX.Element {
   const { g, selected } = props;
   const p = useTween(props.pipelines);
@@ -243,19 +245,10 @@ export function Graph(props: {
   const show = part(p, 0.4, 1);
   const l = useLayout(g, ease(part(p, 0, 0.8)));
   const home = new Map(l.columns.flatMap((c) => c.boxes).map((b) => [b.n.id, b]));
-  const drag = useDrag(l.width, (id, off) => {
-    const b = home.get(id);
-    return b ? keepIn([b.x, b.y], off, [l.width, l.height], [b.w, b.h]) : off;
-  });
-  // A drag is not a click: the box is not selected after a drag.
-  const onSelect = (id: string): void => {
-    if (!drag.wasMoved()) {
-      props.onSelect(id);
-    }
-  };
-  const boxes = dragged(l, drag);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useDrag(svgRef, { width: l.width, height: l.height, home }, props.moves);
+  const boxes = dragged(home, drag);
   const max = Math.max(1, ...[...g.edges, ...g.direct].map((e) => e.items));
-  const svg = useBlockScroll(drag.blockScroll);
   const lines = (es: MapEdge[], opacity: number): JSX.Element[] | false =>
     opacity > 0 &&
     es.map((e) => (
@@ -269,17 +262,14 @@ export function Graph(props: {
     ));
   return (
     <svg
-      ref={svg}
+      ref={svgRef}
       viewBox={`0 0 ${String(l.width)} ${String(l.height)}`}
       width="100%"
       style={{ maxWidth: `${String(l.width)}px` }}
       role="img"
       aria-label="Pipeline map"
-      class={"map-svg" + (drag.active ? " dragging" : "")}
-      onPointerMove={drag.move}
-      onPointerUp={drag.end}
-      onPointerCancel={drag.end}
-      onPointerLeave={drag.end}
+      class={"map-svg" + (drag.held ? " dragging" : "")}
+      {...drag.handlers}
     >
       <Titles l={l} show={show} />
       {lines(g.edges, 1)}
@@ -296,7 +286,8 @@ export function Graph(props: {
               opacity={c.key === "pipelines" ? part(show, 0, 0.6) : 1}
               rows={show}
               selected={b.n.id === selected}
-              onSelect={onSelect}
+              held={b.n.id === drag.held}
+              onSelect={props.onSelect}
               onGrab={drag.start}
             />
           )),

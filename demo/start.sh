@@ -11,9 +11,13 @@ demo=${1:-standalone}
 bin=${2:-otel-swissknife}
 export OSK_DEMO_DIR=${OSK_DEMO_DIR:-$(mktemp -d)}
 
-ready() { # url name
+leads() { # url name
+  ready "$1" "$2" /leaderz
+}
+
+ready() { # url name [path]
   for _ in $(seq 60); do
-    curl -fsS "$1/readyz" > /dev/null 2>&1 && return 0
+    curl -fsS "$1${3:-/readyz}" > /dev/null 2>&1 && return 0
     sleep 0.5
   done
   echo "$2 is not ready:" >&2
@@ -35,8 +39,12 @@ case "$demo" in
     ;;
   distributed)
     # Main makes the shared storage and the capture catalog.
-    start main demo/distributed/main.yaml
-    ready http://127.0.0.1:8080 main
+    OSK_ID=main-1 OSK_UI_PORT=8080 start main-1 demo/distributed/main.yaml
+    ready http://127.0.0.1:8080 main-1
+    # The second Main starts when the first one leads.
+    leads http://127.0.0.1:8080 main-1
+    OSK_ID=main-2 OSK_UI_PORT=8082 start main-2 demo/distributed/main.yaml
+    ready http://127.0.0.1:8082 main-2
     for n in 1 2; do
       OSK_ID=ingestor-$n OSK_GRPC_PORT=1431$n OSK_HTTP_PORT=1432$n OSK_METRICS_PORT=1946$n \
         start "ingestor-$n" demo/distributed/ingestor.yaml
@@ -57,5 +65,5 @@ case "$demo" in
     exit 2
     ;;
 esac
-ready http://127.0.0.1:8080 "$([ "$demo" = distributed ] && echo main || echo standalone)"
+ready http://127.0.0.1:8080 "$([ "$demo" = distributed ] && echo main-1 || echo standalone)"
 echo "the $demo demo runs; logs in $OSK_DEMO_DIR"

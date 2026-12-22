@@ -18,6 +18,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/history"
+	"github.com/eenchev/otel-swissknife/internal/leader"
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -60,6 +61,9 @@ type Core struct {
 	// Live is Main's view of the traffic of the ingestors: the stats and
 	// requests pages read it; nil in the other roles.
 	Live *cluster.LiveView
+	// Election is the state of the leader election of Main; nil without
+	// leader_election.
+	Election func() leader.Stats
 	// SelfMetrics are the self-metric groups that are on; nil has the defaults.
 	SelfMetrics *selftel.Groups
 	// Telemetry has the log level and the own OTLP export settings that

@@ -1,6 +1,7 @@
 # Main of the distributed demo (docs/demo.md): the UI and the API. The
 # ingestors (ingestor.yaml) receive and forward, and the analyzers
-# (analyzer.yaml) capture and inspect. All data is made up, and all
+# (analyzer.yaml) capture and inspect. A second Main with the same file is a
+# standby (docs/high-availability.md). All data is made up, and all
 # addresses are 127.0.0.1 of the CI runner. demo/start.sh starts it.
 
 runtime:
@@ -19,12 +20,17 @@ shared_storage:
   settings_editors: [anonymous]
   traffic_editors: [anonymous]
 
+# The first Main leads; the second one shows as a standby in the diagram of
+# the Cluster page.
+leader_election:
+  enabled: true
+
 storage:
-  instance_id: main
-  data_dir: ${OSK_DEMO_DIR}/main
+  instance_id: ${OSK_ID}
+  data_dir: ${OSK_DEMO_DIR}/${OSK_ID}
 
 ui:
-  listen: 127.0.0.1:8080
+  listen: 127.0.0.1:${OSK_UI_PORT}
 
 # The fake agents of demofeed connect here (docs/opamp.md).
 opamp:

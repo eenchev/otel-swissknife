@@ -148,6 +148,9 @@ func (a *proc) step(role string, id storage.Identity, tail config.ByteSize, ever
 		}
 	}
 	if role == config.RoleMain {
+		if !a.leads() {
+			return // the new leader does this work
+		}
 		task("capture_catalog", a.publishCatalog)
 		task("service_attributes", a.followAttributes)
 		task("replay_leases", a.renewReplays)
@@ -165,17 +168,30 @@ func (a *proc) step(role string, id storage.Identity, tail config.ByteSize, ever
 	}
 }
 
+// groupsOn are the self-metrics groups of a process for its status. Without
+// an election, the status does not name the group of the election.
+func groupsOn(c config.SelfMetrics, elected bool) map[string]bool {
+	out := c.Resolved()
+	if !elected {
+		delete(out, config.GroupLeaderElection)
+	}
+	return out
+}
+
 // snapshot is the status of the process now.
 func (a *proc) snapshot(role string, s *status) registry.Status {
 	out := registry.Status{Live: true, Ready: true, State: registry.StateReady}
 	if a.core != nil && a.core.SelfMetrics != nil {
-		out.SelfMetrics = a.core.SelfMetrics.Get().Resolved()
+		out.SelfMetrics = groupsOn(a.core.SelfMetrics.Get(), a.term != nil)
 	}
 	var d cluster.Details
 	var errs uint64
 	switch role {
 	case config.RoleMain:
 		d.Main = &cluster.MainDetails{DefinitionsRevision: a.dist.rev, Captures: len(a.caps.Definitions())}
+		if a.term != nil {
+			d.Main.LeaderEpoch = a.term.el.Stats().Epoch
+		}
 	case config.RoleIngestor:
 		d.Ingestor = cluster.IngestorOf(a.recv.Status(), a.fwd.List(), a.dist.writerStats())
 		if a.dist.applier != nil {
@@ -215,6 +231,17 @@ func (a *proc) publishCatalog(ctx context.Context) error {
 	}
 	a.dist.rev = rev
 	return nil
+}
+
+// lastCatalog publishes the captures that Main got since the last status
+// interval, so that the next Main has them. The status loop is over.
+func (a *proc) lastCatalog(ctx context.Context) {
+	if !a.leads() {
+		return
+	}
+	if err := a.publishCatalog(ctx); err != nil {
+		slog.WarnContext(ctx, "capture catalog: last publish", "err", err)
+	}
 }
 
 // applyCatalog applies a new revision of the capture catalog. It returns

@@ -11,6 +11,7 @@ import { api } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { useAttempt, usePoll } from "../lib/hooks";
 import { buildGraph, filterReport, type FlowColumn, type MapReport, matches } from "../lib/pipemap";
+import { useMoves } from "./mapDrag";
 import { Graph } from "./mapGraph";
 import { ColumnFilter, FlowsHead, PipelineList, SignalSelect, TopFlows } from "./pipelineFlows";
 
@@ -110,6 +111,7 @@ function MapBody(props: { shown: MapReport; pipelines: boolean }): JSX.Element {
   const selected = !pipelines && picked?.startsWith("x:") ? undefined : picked;
   const [all, setAll] = useState(false);
   const [frame, vp] = useViewport();
+  const moves = useMoves();
   const { fit } = vp;
   const [was, setWas] = useState(pipelines);
   if (was !== pipelines) {
@@ -126,6 +128,7 @@ function MapBody(props: { shown: MapReport; pipelines: boolean }): JSX.Element {
               g={g}
               pipelines={pipelines}
               selected={selected}
+              moves={moves}
               onSelect={(id) => {
                 setSelected(id === selected ? undefined : id);
               }}
@@ -140,7 +143,7 @@ function MapBody(props: { shown: MapReport; pipelines: boolean }): JSX.Element {
             setSelected(undefined);
           }}
         />
-        <ZoomBar vp={vp} label="Data flow map" />
+        <ZoomBar vp={vp} label="Data flow map" moves={moves} />
       </div>
       <PipelineList pipelines={g.pipelines} open={pipelines} />
       <TopFlows

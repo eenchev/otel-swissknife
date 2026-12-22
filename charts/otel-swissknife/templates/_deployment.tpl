@@ -19,8 +19,8 @@ spec:
   {{- fail "replicaCount is not supported: otel-swissknife always runs one replica (see the chart README)" }}
   {{- end }}
   {{- if eq $kind "Deployment" }}
-  # One replica, except for the ingestor and analyzer roles: they share
-  # nothing but the shared storage.
+  # One replica in the standalone mode. The distributed roles share nothing
+  # but the shared storage.
   replicas: {{ $replicas }}
   {{- end }}
   {{- if .Values.persistence.enabled }}
@@ -61,7 +61,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "otel-swissknife.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
+      automountServiceAccountToken: {{ or .Values.serviceAccount.automount (eq (include "otel-swissknife.elected" .) "true") }}
       {{- with .Values.priorityClassName }}
       priorityClassName: {{ . }}
       {{- end }}
@@ -140,8 +140,19 @@ spec:
               containerPort: {{ .Values.ports.jaegerBinary }}
               protocol: UDP
             {{- end }}
-          {{- if or .Values.env .Values.extraEnv }}
+          {{- $elected := include "otel-swissknife.elected" . }}
+          {{- if or .Values.env .Values.extraEnv $elected }}
           env:
+            {{- if $elected }}
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            {{- end }}
             {{- range $name, $value := .Values.env }}
             - name: {{ $name }}
               value: {{ $value | quote }}

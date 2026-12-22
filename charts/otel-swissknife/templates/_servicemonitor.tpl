@@ -13,6 +13,9 @@ spec:
   selector:
     matchLabels:
       {{- include "otel-swissknife.selectorLabels" . | nindent 6 }}
+      {{- if include "otel-swissknife.elected" . }}
+      otel-swissknife.io/service: replicas
+      {{- end }}
   endpoints:
     - port: {{ include "otel-swissknife.healthPort" . }}
       path: {{ .Values.serviceMonitor.path }}

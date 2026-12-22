@@ -32,8 +32,10 @@ type Config struct {
 	// SharedStorage is the storage of the distributed roles; the
 	// standalone role does not use it.
 	SharedStorage *SharedStorage `yaml:"shared_storage,omitempty" json:"shared_storage,omitempty"`
-	Receivers     Receivers      `yaml:"receivers" json:"receivers"`
-	UI            UI             `yaml:"ui" json:"ui"`
+	// LeaderElection runs more than one replica of Main; off by default.
+	LeaderElection LeaderElection `yaml:"leader_election,omitempty" json:"leader_election"`
+	Receivers      Receivers      `yaml:"receivers" json:"receivers"`
+	UI             UI             `yaml:"ui" json:"ui"`
 	// File is about the config file itself.
 	File FileSettings `yaml:"config" json:"config"`
 	// ResponseMode decides what inbound clients get back:

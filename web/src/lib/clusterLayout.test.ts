@@ -1,4 +1,11 @@
-import { type ClusterGroups, layoutCluster, linePath, type Rect } from "./clusterLayout";
+import {
+  type ClusterGroups,
+  glide,
+  layoutCluster,
+  layoutKey,
+  linePath,
+  type Rect,
+} from "./clusterLayout";
 
 const ids = (p: string, n: number): string[] => Array.from({ length: n }, (_, i) => p + String(i));
 
@@ -36,6 +43,17 @@ describe("layoutCluster", () => {
     expect(wide.boxes.get("a")?.x).toBeGreaterThan(wide.storage.x);
     const phone = layoutCluster(g, true);
     expect(phone.boxes.get("i")?.y).toBeGreaterThan(phone.storage.y + phone.storage.h);
+  });
+
+  it("glides the boxes to their new places", () => {
+    const one = layoutCluster({ main: ["m"], ingestor: ["i"], analyzer: ["a"] }, false);
+    const two = layoutCluster({ main: ["m"], ingestor: ["h", "i"], analyzer: ["a"] }, false);
+    expect(layoutKey(one)).not.toBe(layoutKey(two));
+    const half = glide(one, two, 0.5);
+    const y = (l: typeof one, id: string): number => l.boxes.get(id)?.y ?? NaN;
+    expect(y(half, "i")).toBe((y(one, "i") + y(two, "i")) / 2);
+    expect(y(half, "h")).toBe(y(two, "h"));
+    expect(glide(one, two, 1)).toBe(two);
   });
 
   it("ends each line at the edge of its box", () => {

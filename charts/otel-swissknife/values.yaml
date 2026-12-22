@@ -55,10 +55,15 @@ sharedStorage: {}
 #     serviceAccount:
 #       annotations: {eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/osk-analyzer}
 #
-# Main has the UI, the API, ingress, mcp and opamp. It always runs one
-# replica.
+# Main has the UI, the API, ingress, mcp and opamp.
 main:
   enabled: true
+  # More than one replica: one Main leads, the others wait to take over
+  # (docs/high-availability.md). The chart sets config.leader_election, and
+  # the Service sends only to the leader: it sets a label on its own pod, so
+  # its service account gets the right to patch the pods of the namespace.
+  # Same instance id rule as the ingestors.
+  replicas: 1
 
 # The ingestors have the receivers (arrow, jaeger). They share nothing but
 # the shared storage, thus you can run many behind a load balancer
