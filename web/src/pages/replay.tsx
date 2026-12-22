@@ -6,7 +6,7 @@ import { useState } from "preact/hooks";
 import { Help } from "../components/popover";
 import { Check, ErrorBanner, NumberField, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
-import { ofIngestor, onMain } from "../lib/features";
+import { ofIngestor, runPath } from "../lib/features";
 import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { CaptureInfo, DestStatus, ReplaySpec, ReplayStatus } from "../lib/types";
@@ -98,16 +98,14 @@ function Timing({ s, set }: { s: ReplaySpec; set: (p: Partial<ReplaySpec>) => vo
         }}
       />
       <div class="stack">
-        {!onMain() && (
-          <Check
-            checked={s.loops === 0}
-            onChange={(loop) => {
-              set({ loops: loop ? 0 : 1 });
-            }}
-          >
-            loop until stopped (the Passes field is off)
-          </Check>
-        )}
+        <Check
+          checked={s.loops === 0}
+          onChange={(loop) => {
+            set({ loops: loop ? 0 : 1 });
+          }}
+        >
+          loop until stopped (the Passes field is off)
+        </Check>
         <Check
           checked={!!s.time_shift}
           onChange={(v) => {
@@ -146,6 +144,7 @@ function RunRow({ r, onStop }: { r: ReplayStatus; onStop: () => void }): JSX.Ele
       <td>
         pass {r.pass} · {fmtNum(r.requests)} requests · {fmtNum(r.items)} items
         {r.errors > 0 && <span title={r.error}> · {fmtNum(r.errors)} errors</span>}
+        {r.errors === 0 && r.error && <div class="hint">{r.error}</div>}
         {r.ingestor && <div class="hint">via ingestor {r.ingestor}</div>}
       </td>
       <td>{r.state === "running" && <button onClick={onStop}>Stop</button>}</td>
@@ -182,8 +181,10 @@ export function ReplayPanel({
       setErr(message(e));
     }
   };
-  const stop = (id: string): void => {
-    void api(`/replays/${id}/stop`, { method: "POST" }).then(reload);
+  const stop = (r: ReplayStatus): void => {
+    void api(runPath("replays", r, "/stop"), { method: "POST" }).then(reload, (e: unknown) => {
+      setErr(message(e));
+    });
   };
   const mine = (runs?.replays ?? []).filter((r) => r.spec.capture === capture.id);
   return (
@@ -209,10 +210,10 @@ export function ReplayPanel({
           <tbody>
             {mine.map((r) => (
               <RunRow
-                key={r.id}
+                key={runPath("replays", r)}
                 r={r}
                 onStop={() => {
-                  stop(r.id);
+                  stop(r);
                 }}
               />
             ))}

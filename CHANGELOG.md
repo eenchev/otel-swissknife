@@ -28,6 +28,16 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   replay on the proxy route of an ingestor now goes through the raw
   archive. Captures, checks and detectors on Main see it, as on a
   standalone process.
+- **Stop the correct run on Main**: when two ingestors have a load or a
+  replay with the same number, Stop in the UI stopped the run of the first
+  ingestor. It now stops the run that you selected. In the API and the MCP
+  tools, a stop without `instance` gets 409 in this case.
+- **Analyzers on slow storage**: with many partitions and slow storage
+  calls, an analyzer could use all its time to look for free partitions and
+  process nothing. The look now has a limit and continues in the next step.
+- **MCP instructions for each role**: an agent that connects to Main now
+  learns how to work with the instances, the live tail and the settings
+  ([docs/mcp.md](docs/mcp.md)).
 - **Current hour on Main**: the top lists of the stats history on Main
   have the current hour, and not only the hours that ended.
 - **Imported bundles on Main**: an imported bundle stays on Main and no
@@ -51,6 +61,19 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   and the leases stay valid. Main reads each capture segment one time,
   not at each refresh. The default of `analyzer.read_parallelism` is now
   8 ([docs/analyzer.md](docs/analyzer.md#steps)).
+- **Service names, logs and metrics of all processes from Main**: Main
+  publishes `service_attributes` for all ingestors and analyzers. The
+  Settings page of Main changes the log level, the OTLP export and the
+  self-metric groups of each process
+  ([docs/cluster.md](docs/cluster.md#own-logs-and-metrics-of-each-process)).
+- **Replay from Main as in the standalone role**: a replay can repeat
+  until stopped, and shows the capture that you selected. The ingestor
+  stops it when Main is gone
+  ([docs/cluster.md](docs/cluster.md#runs-on-an-ingestor)).
+- **Config of each instance on Main**: the detail of an ingestor or an
+  analyzer shows its live config (redacted) and can reload its config
+  file. The Collector config page makes a config from the selected
+  ingestor ([docs/cluster.md](docs/cluster.md#config-of-an-instance)).
 - **Safer config changes**: edits, a reload and the settings of Main now
   apply one at a time. A reload that fails part-way puts the previous
   settings back, and a later save does not write over your edited file.
@@ -63,6 +86,20 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   sizes, the Collector config and the service attributes gave a wrong
   answer
   ([docs/cluster.md](docs/cluster.md#what-main-cannot-do)).
+- **Full Overview on Main**: the Overview of Main shows the signal cards,
+  the destinations, the answer mode and the receivers, as the one of a
+  standalone process, with the sums of all ingestors.
+- **Arrow sizes and clears on Main**: Main shows the OTel Arrow sizes of
+  all ingestors, and **Clear** works for them, for the data flow map and for
+  the request list. It hides the old data on Main only
+  ([docs/cluster.md](docs/cluster.md#reset-on-main)).
+- **Receivers and destinations from Main**: in the distributed setup, the
+  **Pipeline** page of Main (and the same API routes and MCP tools as in
+  the standalone role) now changes the receivers and the destinations of
+  the selected ingestor: switch them on or off, change all fields that are
+  not locked, and add, change or remove a black hole. The page shows if
+  the ingestor applied or rejected the change
+  ([docs/cluster.md](docs/cluster.md#receivers-and-destinations-of-an-ingestor)).
 - **Durable findings**: in the distributed setup, the findings of the
   analyzers (checks, PII, duplicates, clock skew, cardinality) are in
   `shared_storage`, one snapshot for each partition. A restart, a lease

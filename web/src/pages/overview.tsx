@@ -112,39 +112,13 @@ export function Receivers({ receivers }: { receivers: ReceiverStatus[] }): JSX.E
   );
 }
 
-export function Overview({ live }: { live: boolean }): JSX.Element {
-  const [data, err, reload] = usePoll(() => api<OverviewData>("/stats/overview"), [], 2000, live);
+// PipelineState is the destinations with the answer mode, and the receivers.
+function PipelineState(props: { data: OverviewData; reload: () => void }): JSX.Element {
+  const { data, reload } = props;
   const [msg, setMsg] = useState<string | null>(null);
-  if (err) {
-    return <ErrorBanner text={err} />;
-  }
-  if (!data) {
-    return <Loading />;
-  }
-  if (data.role === "main") {
-    return <MainOverview live={live} captures={data.captures} />;
-  }
   return (
-    <div class="stack">
+    <>
       <ErrorBanner text={msg} />
-      {data.destinations.length === 0 && (
-        <Banner>
-          No destinations configured: received data is inspected and then dropped (sink mode).{" "}
-          <a href="#/pipeline?stage=destinations">Add a destination</a>.
-        </Banner>
-      )}
-      {data.inspection.dropped > 0 && (
-        <Banner>
-          {fmtNum(data.inspection.dropped)} requests were forwarded but not inspected because the
-          inspection queue was full.
-        </Banner>
-      )}
-      <div class="signal-row">
-        {data.signals.map((s) => (
-          <SignalCard key={s.signal} s={s} />
-        ))}
-      </div>
-      <PipelineMap live={live} />
       <div class="row">
         <div class="card flush grow-wide">
           <div class="head">
@@ -169,6 +143,48 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
         </div>
         <Receivers receivers={data.receivers} />
       </div>
+    </>
+  );
+}
+
+export function Overview({ live }: { live: boolean }): JSX.Element {
+  const [data, err, reload] = usePoll(() => api<OverviewData>("/stats/overview"), [], 2000, live);
+  if (err) {
+    return <ErrorBanner text={err} />;
+  }
+  if (!data) {
+    return <Loading />;
+  }
+  const signals = (
+    <div class="signal-row">
+      {data.signals.map((s) => (
+        <SignalCard key={s.signal} s={s} />
+      ))}
+    </div>
+  );
+  const pipeline = <PipelineState data={data} reload={reload} />;
+  if (data.role === "main") {
+    return (
+      <MainOverview live={live} captures={data.captures} signals={signals} pipeline={pipeline} />
+    );
+  }
+  return (
+    <div class="stack">
+      {data.destinations.length === 0 && (
+        <Banner>
+          No destinations configured: received data is inspected and then dropped (sink mode).{" "}
+          <a href="#/pipeline?stage=destinations">Add a destination</a>.
+        </Banner>
+      )}
+      {data.inspection.dropped > 0 && (
+        <Banner>
+          {fmtNum(data.inspection.dropped)} requests were forwarded but not inspected because the
+          inspection queue was full.
+        </Banner>
+      )}
+      {signals}
+      <PipelineMap live={live} />
+      {pipeline}
       <div class="card flush">
         <div class="head">
           <h2 class="lead">Captures</h2>

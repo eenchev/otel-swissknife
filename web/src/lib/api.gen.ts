@@ -455,6 +455,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cluster/instances/{instance}/reload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make an ingestor or an analyzer read its config file again, as SIGHUP does (Main only) */
+        post: operations["postClusterInstancesInstanceReload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cluster/partitions": {
         parameters: {
             query?: never;
@@ -516,7 +533,7 @@ export interface paths {
         };
         /** Get the overrides of one ingestor (Main only) */
         get: operations["getClusterSettingsInstance"];
-        /** Publish a new version of the overrides of one ingestor: receivers on or off, destination tuning, faults (Main only) */
+        /** Publish a new version of the overrides of one ingestor: receivers, destinations, faults, added black holes (Main only) */
         put: operations["putClusterSettingsInstance"];
         post?: never;
         delete?: never;
@@ -532,7 +549,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Make an OpenTelemetry Collector config from the live settings, with notes and lint findings */
+        /** Make an OpenTelemetry Collector config from the live settings (Main: of an ingestor), with notes and lint findings */
         get: operations["getCollectorConfig"];
         put?: never;
         post?: never;
@@ -790,7 +807,7 @@ export interface paths {
         /** List the destinations and the answer mode */
         get: operations["getDestinations"];
         put?: never;
-        /** Add a black hole destination */
+        /** Add a black hole destination. On Main: to the ingestor in instance */
         post: operations["postDestinations"];
         delete?: never;
         options?: never;
@@ -806,10 +823,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change a destination (not its address or credentials) */
+        /** Change a destination (not its address or credentials). On Main: of the ingestor in instance */
         put: operations["putDestinationsName"];
         post?: never;
-        /** Remove a destination */
+        /** Remove a destination. On Main: only a black hole that Main added to the ingestor in instance */
         delete: operations["deleteDestinationsName"];
         options?: never;
         head?: never;
@@ -859,7 +876,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Enable or disable a destination (action: enable, disable) */
+        /** Enable or disable a destination (action: enable, disable). On Main: of the ingestor in instance */
         post: operations["postDestinationsNameAction"];
         delete?: never;
         options?: never;
@@ -1306,7 +1323,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change a receiver, not its address (Kafka: a config.KafkaReceiver body) */
+        /** Change a receiver, not its address (Kafka: a config.KafkaReceiver body). On Main: of the ingestor in instance */
         put: operations["putReceiversKind"];
         post?: never;
         delete?: never;
@@ -1324,7 +1341,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Enable or disable a receiver (action: enable, disable) */
+        /** Enable or disable a receiver (action: enable, disable). On Main: of the ingestor in instance */
         post: operations["postReceiversKindAction"];
         delete?: never;
         options?: never;
@@ -1444,9 +1461,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the self-metric groups and if they are on */
+        /** List the self-metric groups and if they are on. On Main: of itself, or of the instance */
         get: operations["getSelfMetrics"];
-        /** Turn self-metric groups on or off */
+        /** Turn self-metric groups on or off. On Main: of itself, or of the instance */
         put: operations["putSelfMetrics"];
         post?: never;
         delete?: never;
@@ -1462,9 +1479,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the log level and format and the own OTLP export settings */
+        /** Get the log level and format and the own OTLP export settings. On Main: of itself, or of the instance */
         get: operations["getSelfTelemetry"];
-        /** Change the log level and format, and turn the own OTLP export on or off */
+        /** Change the log level and format, and turn the own OTLP export on or off. On Main: of itself, or of the instance */
         put: operations["putSelfTelemetry"];
         post?: never;
         delete?: never;
@@ -1482,7 +1499,7 @@ export interface paths {
         };
         /** Get the answer mode */
         get: operations["getSettings"];
-        /** Set the answer mode */
+        /** Set the answer mode and the service attributes. On Main: of all ingestors and analyzers */
         put: operations["putSettings"];
         post?: never;
         delete?: never;
@@ -1713,10 +1730,6 @@ export interface components {
             skipped: string;
             error: string;
         };
-        "api.arrowReport": {
-            rows: null | components["schemas"]["arrow.SizeRow"][];
-            streams: components["schemas"]["arrow.StreamReport"];
-        };
         "api.auditPage": {
             records: null | components["schemas"]["cluster.AuditRecord"][];
             errors?: null | string[];
@@ -1937,6 +1950,8 @@ export interface components {
         "api.pipelineMap": {
             flows: null | components["schemas"]["pipemap.Flow"][];
             overflow: number;
+            /** Format: date-time */
+            reset_at?: null | string;
             destinations: null | components["schemas"]["pipemap.Destination"][];
         };
         "api.pipesimBody": {
@@ -2122,6 +2137,10 @@ export interface components {
         "archive.Instance": {
             id: string;
             boot_id: string;
+        };
+        "arrow.Report": {
+            rows: null | components["schemas"]["arrow.SizeRow"][];
+            streams: components["schemas"]["arrow.StreamReport"];
         };
         "arrow.SizeRow": {
             side: string;
@@ -2491,6 +2510,7 @@ export interface components {
             definitions_error?: string;
             desired?: components["schemas"]["cluster.DesiredState"] | null;
             settings_disabled?: boolean;
+            commands_disabled?: boolean;
         };
         "cluster.AuditRecord": {
             id: string;
@@ -2632,6 +2652,9 @@ export interface components {
             /** Format: date-time */
             time: string;
         };
+        "cluster.ReloadReport": {
+            fingerprint: string;
+        };
         "cluster.Writer": {
             events: number;
             segments: number;
@@ -2754,6 +2777,9 @@ export interface components {
             max_delay: string;
         };
         "config.DesiredSettings": {
+            service_attributes?: null | string[];
+            self_metrics?: components["schemas"]["config.SelfMetrics"] | null;
+            telemetry?: components["schemas"]["config.TelemetryTuning"] | null;
             response_mode?: null | string;
             processors?: null | {
                 name: string;
@@ -2765,11 +2791,13 @@ export interface components {
                 disabled?: boolean;
             }[];
             sampling?: components["schemas"]["config.Sampling"] | null;
-            self_metrics?: components["schemas"]["config.SelfMetrics"] | null;
             receivers?: null | {
-                [key: string]: components["schemas"]["config.ReceiverSwitch"];
+                [key: string]: components["schemas"]["config.ReceiverTuning"];
             };
             destinations?: null | {
+                [key: string]: components["schemas"]["config.DestinationTuning"];
+            };
+            blackholes?: null | {
                 [key: string]: components["schemas"]["config.DestinationTuning"];
             };
             limits?: components["schemas"]["config.Limits"] | null;
@@ -2808,6 +2836,9 @@ export interface components {
         };
         "config.DestinationTuning": {
             disabled?: null | boolean;
+            signals?: null | string[];
+            primary?: null | boolean;
+            forward_headers?: null | string[];
             /** @description a duration, for example 10s or 5m */
             timeout?: null | string;
             compression?: null | string;
@@ -2815,6 +2846,11 @@ export interface components {
             queue?: components["schemas"]["config.Queue"] | null;
             batch?: components["schemas"]["config.Batch"] | null;
             faults?: components["schemas"]["config.Faults"] | null;
+            routing?: null | string;
+            /** @description a duration, for example 10s or 5m */
+            dns_interval?: null | string;
+            topics?: components["schemas"]["config.KafkaTopics"] | null;
+            encoding?: null | string;
         };
         "config.Duplicates": {
             /** @description a duration, for example 10s or 5m */
@@ -2889,8 +2925,15 @@ export interface components {
             size: number;
             workers: number;
         };
-        "config.ReceiverSwitch": {
-            disabled: boolean;
+        "config.ReceiverTuning": {
+            disabled?: null | boolean;
+            max_request_mib?: null | number;
+            max_streams?: null | number;
+            cors?: components["schemas"]["config.CORS"] | null;
+            topics?: components["schemas"]["config.KafkaTopics"] | null;
+            encoding?: null | string;
+            group_id?: null | string;
+            initial_offset?: null | string;
         };
         "config.Retry": {
             enabled: null | boolean;
@@ -2917,6 +2960,14 @@ export interface components {
             policies: null | (null | {
                 [key: string]: unknown;
             })[];
+        };
+        "config.TelemetryTuning": {
+            log_level?: null | string;
+            log_format?: null | string;
+            logs_export?: null | boolean;
+            metrics_export?: null | boolean;
+            /** @description a duration, for example 10s or 5m */
+            metrics_interval?: null | string;
         };
         "confval.ServerTLS": {
             cert_file: string;
@@ -3778,7 +3829,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api.arrowReport"];
+                    "application/json": components["schemas"]["arrow.Report"];
                 };
             };
             /** @description A wrong request, no access, or not found */
@@ -5182,6 +5233,46 @@ export interface operations {
             };
         };
     };
+    postClusterInstancesInstanceReload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["cluster.ReloadReport"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getClusterPartitions: {
         parameters: {
             query?: never;
@@ -5426,7 +5517,9 @@ export interface operations {
     };
     getCollectorConfig: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5728,6 +5821,7 @@ export interface operations {
         parameters: {
             query?: {
                 download?: string;
+                instance?: string;
             };
             header?: never;
             path?: never;
@@ -6066,7 +6160,9 @@ export interface operations {
     };
     postDestinations: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6108,7 +6204,9 @@ export interface operations {
     };
     putDestinationsName: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 name: string;
@@ -6152,7 +6250,9 @@ export interface operations {
     };
     deleteDestinationsName: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 name: string;
@@ -6276,7 +6376,9 @@ export interface operations {
     };
     postDestinationsNameAction: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 name: string;
@@ -7574,7 +7676,9 @@ export interface operations {
     };
     putReceiversKind: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 kind: string;
@@ -7618,7 +7722,9 @@ export interface operations {
     };
     postReceiversKindAction: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 kind: string;
@@ -8034,7 +8140,9 @@ export interface operations {
     };
     getSelfMetrics: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8072,7 +8180,9 @@ export interface operations {
     };
     putSelfMetrics: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8114,7 +8224,9 @@ export interface operations {
     };
     getSelfTelemetry: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8152,7 +8264,9 @@ export interface operations {
     };
     putSelfTelemetry: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

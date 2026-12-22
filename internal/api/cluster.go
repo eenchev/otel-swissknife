@@ -52,6 +52,8 @@ func (s *Server) clusterRoutes(h route) {
 		withQuery("role", "health", "instance", "current", "offset", "limit"))
 	h("GET /api/v1/cluster/instances/{instance}", do("Get all boots of one instance, newest first, with "+
 		"their details (Main only)", s.instance))
+	h("POST /api/v1/cluster/instances/{instance}/reload", do("Make an ingestor or an analyzer read its config "+
+		"file again, as SIGHUP does (Main only)", s.reloadInstance))
 	h("GET /api/v1/cluster/commands", do("List the audit records of the commands that Main sent to the "+
 		"ingestors (who, what, when, outcome; no payloads), newest first (Main only)", s.commandAudit).
 		withQuery("instance", "limit"))
@@ -60,6 +62,34 @@ func (s *Server) clusterRoutes(h route) {
 	h("GET /api/v1/cluster/findings", do("List the committed findings of each partition: the state (ok, empty, "+
 		"stale, missing, bad), the snapshot time, the stream marks and checkpoints, and the usage of the "+
 		"detector caps (Main only)", s.findingSnapshots))
+}
+
+// reloadInstance sends the reload command. A reload can change receivers
+// and destinations, so it needs a traffic editor.
+func (s *Server) reloadInstance(r *http.Request) (cluster.ReloadReport, error) {
+	snap, err := s.snapshot(r)
+	if err != nil {
+		return cluster.ReloadReport{}, err
+	}
+	if s.Remote == nil {
+		return cluster.ReloadReport{}, errNoCluster
+	}
+	if err := s.trafficEditor(r); err != nil {
+		return cluster.ReloadReport{}, err
+	}
+	id := r.PathValue("instance")
+	list, _ := snap.Select(cluster.Filter{Instance: id, Current: true}, 0, 1)
+	if len(list) == 0 || list[0].Health == registry.HealthOffline {
+		return cluster.ReloadReport{}, httpError{http.StatusNotFound, id + " is not running"}
+	}
+	if list[0].Role == registry.RoleMain {
+		return cluster.ReloadReport{}, httpError{http.StatusBadRequest, "reload Main with POST /api/v1/config/reload"}
+	}
+	rep, err := s.Remote.Reload(r.Context(), id)
+	if err != nil {
+		return rep, badRequest(err)
+	}
+	return rep, nil
 }
 
 // findingList is the state of the committed findings of each partition.

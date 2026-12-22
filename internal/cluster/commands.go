@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/auth"
 	"github.com/eenchev/otel-swissknife/internal/compose"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
@@ -50,6 +52,9 @@ const (
 	KindCompare = "compare"
 	// KindRunStop stops a run (Run, RunID).
 	KindRunStop = "run_stop"
+	// KindReload reads the config file of the process again, as SIGHUP
+	// does. An analyzer runs only this kind.
+	KindReload = "reload"
 )
 
 // The runs of KindRunStop.
@@ -67,6 +72,7 @@ var kindDeadline = map[string]time.Duration{
 	KindReplayStart:        30 * time.Second,
 	KindCompare:            CommandTTL,
 	KindRunStop:            10 * time.Second,
+	KindReload:             30 * time.Second,
 }
 
 // The states of a result.
@@ -333,7 +339,7 @@ func (c *Commands) Wait(ctx context.Context, ingestor, id string, poll time.Dura
 		}
 		select {
 		case <-ctx.Done():
-			return CommandResult{}, fmt.Errorf("ingestor %s did not answer: %w", ingestor, errors.Join(ctx.Err(), readErr))
+			return CommandResult{}, fmt.Errorf("instance %s did not answer: %w", ingestor, errors.Join(ctx.Err(), readErr))
 		case <-t.C:
 		}
 	}
@@ -423,15 +429,24 @@ type Executor interface {
 	TestDestination(ctx context.Context, name string) (any, error)
 	DestinationBatches(name string) (any, error)
 	// StartLoad, StartReplay and Compare take the spec of the API call,
-	// StopRun a run of RunLoads or RunReplays; they return its answer.
+	// StopRun a run of RunLoads or RunReplays; they return its answer. The
+	// items are the ones that the spec names on Main.
 	StartLoad(spec json.RawMessage) (any, error)
-	StartReplay(spec json.RawMessage) (any, error)
-	Compare(ctx context.Context, spec json.RawMessage) (any, error)
+	StartReplay(spec json.RawMessage, items ItemSet) (any, error)
+	Compare(ctx context.Context, spec json.RawMessage, items ItemSet) (any, error)
 	StopRun(run, id string) (any, error)
-	// Import keeps items as a new paused capture and returns its id; Drop
-	// removes it.
-	Import(items ItemSet) (string, error)
-	Drop(id string)
+	// Endless tells whether a replay that repeats until stopped runs;
+	// StopEndless stops these replays.
+	Endless() bool
+	StopEndless(why string)
+	// Reload reads the config file again and returns a ReloadReport.
+	Reload() (any, error)
+}
+
+// ReloadReport is the answer of KindReload: the fingerprint of the config
+// file without its secrets.
+type ReloadReport struct {
+	Fingerprint string `json:"fingerprint"`
 }
 
 // Runner runs the commands of one ingestor: it reads them each Poll and
@@ -443,6 +458,12 @@ type Runner struct {
 	Boot string
 	Exec Executor
 	Poll time.Duration
+	// Only are the kinds that the process runs; empty is all.
+	Only []string
+	// LeaseTTL is how long a replay that repeats until stopped runs after
+	// the last renewal of Main; 0 is MinRunLease.
+	LeaseTTL time.Duration
+	lease    leaseWatch
 	// done are the commands that this process ran or skipped, with the
 	// time, to read each one once.
 	done map[string]time.Time
@@ -472,6 +493,7 @@ func (r *Runner) Step(ctx context.Context, now time.Time) error {
 	if r.done == nil {
 		r.done = map[string]time.Time{}
 	}
+	r.watchLease(ctx, now)
 	ids, err := r.C.pending(ctx, r.Ingestor)
 	if err != nil {
 		return err
@@ -553,7 +575,11 @@ func (r *Runner) run(ctx context.Context, id string, now time.Time) bool {
 		r.finish(ctx, cmd, out, StatusExpired, errors.New("the command expired before it started"))
 		return true
 	}
-	if err := cmd.check(); err != nil {
+	err = cmd.check()
+	if err == nil && len(r.Only) > 0 && !slices.Contains(r.Only, cmd.Kind) {
+		err = fmt.Errorf("this process does not run %q", cmd.Kind)
+	}
+	if err != nil {
 		r.finish(ctx, cmd, out, StatusRefused, err)
 		return true
 	}
@@ -614,41 +640,18 @@ func (r *Runner) exec(ctx context.Context, cmd Command, out *CommandResult) erro
 		rep, err = r.Exec.StartLoad(cmd.Spec)
 	case KindRunStop:
 		rep, err = r.Exec.StopRun(cmd.Run, cmd.RunID)
-	case KindReplayStart, KindCompare:
-		rep, err = r.onItems(ctx, cmd)
+	case KindReload:
+		rep, err = r.Exec.Reload()
+	case KindReplayStart:
+		rep, err = r.Exec.StartReplay(cmd.Spec, *cmd.Items)
+	case KindCompare:
+		rep, err = r.Exec.Compare(ctx, cmd.Spec, *cmd.Items)
 	}
 	if err != nil {
 		return err
 	}
 	out.Report, err = json.Marshal(rep)
 	return err
-}
-
-// onItems keeps the items of the command as a capture of the ingestor
-// for the call of a replay or a compare, then removes it: the replay
-// reads its items when it starts.
-func (r *Runner) onItems(ctx context.Context, cmd Command) (any, error) {
-	id, err := r.Exec.Import(*cmd.Items)
-	if err != nil {
-		return nil, err
-	}
-	defer r.Exec.Drop(id)
-	var spec map[string]any
-	if err := json.Unmarshal(cmd.Spec, &spec); err != nil {
-		return nil, fmt.Errorf("spec: %w", err)
-	}
-	// The items are the range of Main: the ingestor reads all of them.
-	spec["capture"], spec["source"] = id, "memory"
-	delete(spec, "from")
-	delete(spec, "to")
-	body, err := json.Marshal(spec)
-	if err != nil {
-		return nil, err
-	}
-	if cmd.Kind == KindReplayStart {
-		return r.Exec.StartReplay(body)
-	}
-	return r.Exec.Compare(ctx, body)
 }
 
 // finish writes the result and the audit record, also when the ingestor
@@ -724,7 +727,7 @@ func (m *Remote) Do(ctx context.Context, ing string, cmd Command) (CommandResult
 		return out, err
 	}
 	if out.Status != StatusOK {
-		return out, fmt.Errorf("ingestor %s: %s: %s", ing, out.Status, out.Error)
+		return out, fmt.Errorf("instance %s: %s: %s", ing, out.Status, out.Error)
 	}
 	return out, nil
 }
@@ -769,6 +772,21 @@ func (m *Remote) Destination(ctx context.Context, kind, ing, name string) (id st
 	}
 	out, err := m.Do(ctx, ing, Command{Kind: kind, Destination: name})
 	return ing, out.Report, err
+}
+
+// Reload makes the ingestor or analyzer id read its config file again.
+func (m *Remote) Reload(ctx context.Context, id string) (ReloadReport, error) {
+	var rep ReloadReport
+	id, err := m.Target(ctx, id, "")
+	if err != nil {
+		return rep, err
+	}
+	out, err := m.Do(ctx, id, Command{Kind: KindReload})
+	if err != nil {
+		return rep, err
+	}
+	err = json.Unmarshal(out.Report, &rep)
+	return rep, err
 }
 
 // Target is the ingestor of a command: ing when it is set, else a running
@@ -844,7 +862,7 @@ func pickIngestor(s *Snapshot, req compose.SendRequest, settled time.Time) (stri
 	if dest == "" {
 		return "", errors.New("no running ingestor")
 	}
-	return "", fmt.Errorf("no running ingestor has the destination %q", dest)
+	return "", fmt.Errorf("no running ingestor has the destination %q: %w", dest, forwarder.ErrNotFound)
 }
 
 func errCommandsOff(ingestor string) error {
@@ -855,9 +873,13 @@ func errCommandsOff(ingestor string) error {
 // shared_storage.disable_commands.
 func (s *Snapshot) commandsOff(ingestor string) bool {
 	for _, in := range s.Instances {
-		if in.Instance == ingestor && !in.Older && in.Details != nil && in.Details.Ingestor != nil {
-			return in.Details.Ingestor.CommandsDisabled
+		if in.Instance != ingestor || in.Older || in.Details == nil {
+			continue
 		}
+		if d := in.Details.Analyzer; d != nil {
+			return d.CommandsDisabled
+		}
+		return in.Details.Ingestor != nil && in.Details.Ingestor.CommandsDisabled
 	}
 	return false
 }

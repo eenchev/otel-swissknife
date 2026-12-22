@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -44,10 +43,10 @@ func New(cfg Config, version string) (*Server, error) {
 		WebsiteURL:  websiteURL,
 		Icons:       []mcp.Icon{{Source: iconURL, MIMEType: "image/png", Sizes: []string{"512x512"}}},
 	}, &mcp.ServerOptions{
-		Instructions: instructions(!slices.ContainsFunc(tools, func(t tool) bool { return t.write })),
+		Instructions: instructions("", s.readOnly()),
 		SetCacheable: setCacheable,
 	})
-	s.mcp.AddReceivingMiddleware(s.countRequests)
+	s.mcp.AddReceivingMiddleware(s.countRequests, s.roleInstructions)
 	for _, t := range s.tools {
 		mcp.AddTool(s.mcp, mcpTool(t), s.handler(t))
 	}
@@ -60,18 +59,6 @@ const (
 	websiteURL = "https://github.com/eenchev/otel-swissknife"
 	iconURL    = "https://raw.githubusercontent.com/eenchev/otel-swissknife/main/docs/logo.png"
 )
-
-func instructions(readOnly bool) string {
-	s := "These tools work on a running otel-swissknife, an OTLP proxy that shows the telemetry that " +
-		"passes through it. Start with get_overview. To find data, use list_captures and get_capture_items " +
-		"(the live tail of each signal is tail-traces, tail-metrics or tail-logs). " +
-		"When the role in get_overview is main, the live tail is a sample that is some seconds old: " +
-		"create a capture to get all items that match a filter."
-	if readOnly {
-		return s + " This server is read-only: it cannot change the proxy."
-	}
-	return s + " Tools that change the proxy are marked as not read-only."
-}
 
 // Tools gives the names of the tools the server has.
 func (s *Server) Tools() []string {

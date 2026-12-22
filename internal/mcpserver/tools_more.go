@@ -63,27 +63,33 @@ var moreReadTools = []tool{
 	{
 		name: "get_load", title: "Load test", method: http.MethodGet, path: "/loads/{id}",
 		desc:   "One load test: state, sent requests, errors, actual rate and latency.",
-		params: []param{idParam("The load run id, from start_load or list_loads.")},
+		params: []param{idParam("The load run id, from start_load or list_loads."), runInstance()},
 	},
 	{
 		name: "get_replay", title: "Replay", method: http.MethodGet, path: "/replays/{id}",
 		desc:   "One replay: state, pass, sent items and errors.",
-		params: []param{idParam("The replay id, from start_replay or list_replays.")},
+		params: []param{idParam("The replay id, from start_replay or list_replays."), runInstance()},
 	},
 	{
 		name: "get_live_config", title: "Live config", method: http.MethodGet, path: "/config",
 		desc: "The config that runs now, with the UI changes, as YAML. Secret values are redacted. Compare " +
 			"with get_config_file_redacted to see what the file has.",
+		params: []param{{
+			name: paramInstance, typ: tString, in: inQuery,
+			desc: "Main only: the id of an ingestor or an analyzer, from list_instances. Default: Main itself.",
+		}},
 	},
 	{
 		name: "get_self_metric_groups", title: "Self-metric groups", method: http.MethodGet, path: "/self-metrics",
 		desc: "The groups of the proxy's own metrics (/metrics and OTLP): name, default, if it is on, and what it " +
 			"has. core is always on. Each group is one row of the Grafana dashboard.",
+		params: []param{ownInstance()},
 	},
 	{
 		name: "get_self_telemetry", title: "Own logs and OTLP export", method: http.MethodGet, path: "/self-telemetry",
 		desc: "The log level and format of the proxy, if the OTLP export of its own logs and metrics is on, the metrics " +
 			"interval, and the export targets of the config (read-only). No target means no export.",
+		params: []param{ownInstance()},
 	},
 	{
 		name: "get_readiness", title: "Readiness", method: http.MethodGet, path: "/readyz", root: true,
@@ -92,13 +98,22 @@ var moreReadTools = []tool{
 	},
 }
 
+// ownInstance selects the process whose own logs and metrics a tool is for.
+func ownInstance() param {
+	return param{
+		name: paramInstance, typ: tString, in: inQuery,
+		desc: "Main only: the id of an ingestor or an analyzer, from list_instances. A change is a new version of " +
+			"its overrides. Default: Main itself.",
+	}
+}
+
 var moreWriteTools = []tool{
 	{
 		name: "set_self_metric_groups", title: "Turn self-metric groups on or off", write: true,
 		method: http.MethodPut, path: "/self-metrics",
 		desc: "Replace the settings of the self-metric groups. A group that is not given goes back to its " +
 			"default. core cannot be off. See get_self_metric_groups for the names.",
-		params: []param{{
+		params: []param{ownInstance(), {
 			name: "groups", typ: tObject, in: inBody, required: true,
 			desc: "Group name to true or false, for example {\"destination_histograms\": true, \"pii\": false}.",
 		}},
@@ -109,6 +124,7 @@ var moreWriteTools = []tool{
 		desc: "Change the log level or format, turn the OTLP export of the own logs or metrics on or off, or set the " +
 			"metrics interval (1s to 1h). Applies at once. The export targets come from the config only.",
 		params: []param{
+			ownInstance(),
 			{name: "log_level", typ: tString, in: inBody, enum: []string{"debug", "info", "warn", "error"}, desc: "Level."},
 			{name: "log_format", typ: tString, in: inBody, enum: []string{"text", "json"}, desc: "Console format."},
 			{name: "logs_export", typ: tBool, in: inBody, desc: "Send the own logs over OTLP."},

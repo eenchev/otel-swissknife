@@ -193,3 +193,30 @@ func TestVerySlowStorageEndsBacklog(t *testing.T) {
 		}
 	})
 }
+
+// Many partitions that other analyzers hold, on a slow storage: a look at
+// all leases takes longer than a step. The analyzer still finds the free
+// partitions and processes the ones that it has.
+func TestSlowStorageManyLeases(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t, 32)
+		f.write(t, 320)
+		for p := range 30 {
+			if _, err := f.ar.Acquire(t.Context(), p, anaY, time.Hour, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		h := &handler{}
+		a := New(f.ar, anaX, h, Config{CommitEvery: time.Nanosecond, LeaseTTL: 12 * time.Second, Parallel: 2})
+		f.st.SetDelay(500 * time.Millisecond)
+		for range 10 {
+			a.Step(t.Context(), time.Now())
+		}
+		if n := a.Stats.Leases.Load(); n != 2 {
+			t.Errorf("%d leases, want the 2 free ones", n)
+		}
+		if h.count() == 0 {
+			t.Error("no event processed")
+		}
+	})
+}

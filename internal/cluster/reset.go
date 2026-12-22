@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/arrow"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/stats"
@@ -19,11 +20,17 @@ import (
 // shared storage that changes only what Main shows. The ingestors and the
 // analyzers keep their counters, their history and their self-metrics.
 
-// detCardinality is the detector without a signal.
-const detCardinality = "cardinality"
+const (
+	// detCardinality is the detector without a signal.
+	detCardinality = "cardinality"
+	// The pipeline map and the request list reset as the findings do: Main
+	// hides the rows from before the reset.
+	resetMap      = "map"
+	resetRequests = "requests"
+)
 
-// ResetDetectors are the detectors that a findings reset can name.
-var ResetDetectors = []string{"checks", "pii", "duplicates", "clockskew", detCardinality}
+// ResetDetectors are the detectors and lists that ResetFindings can name.
+var ResetDetectors = []string{"checks", "pii", "duplicates", "clockskew", detCardinality, resetMap, resetRequests}
 
 // resetsMaxBytes is the largest reset record.
 const resetsMaxBytes = 4 << 20
@@ -39,6 +46,7 @@ type Resets struct {
 	// Findings are the reset epochs by detector and signal
 	// ("<detector>/<signal>"; cardinality has no signal).
 	Findings map[string]Epoch `json:"findings,omitempty"`
+	Arrow    *ArrowReset      `json:"arrow,omitempty"`
 }
 
 // Epoch is one reset: when and who.
@@ -52,6 +60,13 @@ type Epoch struct {
 type StatsReset struct {
 	Epoch
 	Baselines map[string]stats.Baseline `json:"baselines"`
+}
+
+// ArrowReset is a reset of the OTel Arrow sizes, with the counts of each
+// ingestor boot at the reset.
+type ArrowReset struct {
+	Epoch
+	Baselines map[string]arrow.Report `json:"baselines"`
 }
 
 // ResetStore keeps the reset record. Only Main writes it.
@@ -141,6 +156,57 @@ func (v *LiveView) ResetStats(ctx context.Context, sig model.Signal, actor strin
 		v.forgetResets()
 	}
 	return err
+}
+
+// ResetArrow resets the OTel Arrow sizes on Main, as ResetStats does.
+func (v *LiveView) ResetArrow(ctx context.Context, actor string, now time.Time) error {
+	if v.Resets == nil {
+		return errors.New("no reset store")
+	}
+	lives, _, err := v.s.Load(ctx, now, v.maxAge)
+	if err != nil {
+		return err
+	}
+	base := map[string]arrow.Report{}
+	for i := range lives {
+		if l := &lives[i]; l.Arrow != nil {
+			base[l.Instance+"/"+l.Boot] = *l.Arrow
+		}
+	}
+	err = v.Resets.update(ctx, func(r *Resets) {
+		r.Arrow = &ArrowReset{Epoch: Epoch{Time: now.UTC(), Actor: actor}, Baselines: base}
+	})
+	if err == nil {
+		slog.InfoContext(ctx, "arrow sizes reset on Main", "actor", actor, "ingestors", len(base))
+		v.forgetResets()
+	}
+	return err
+}
+
+// Arrow is the OTel Arrow sizes of all ingestors for sig ("" is all
+// signals), since the last reset.
+func (v *LiveView) Arrow(ctx context.Context, sig model.Signal) (arrow.Report, error) {
+	lives, err := v.Get(ctx, time.Now())
+	if err != nil {
+		return arrow.Report{}, err
+	}
+	res, err := v.resets(ctx, time.Now())
+	if err != nil {
+		return arrow.Report{}, err
+	}
+	var rs []arrow.Report
+	for i := range lives {
+		l := &lives[i]
+		if l.Arrow == nil {
+			continue
+		}
+		r := *l.Arrow
+		if res.Arrow != nil {
+			r = r.Minus(res.Arrow.Baselines[l.Instance+"/"+l.Boot])
+		}
+		rs = append(rs, r)
+	}
+	return arrow.Merge(sig, rs...), nil
 }
 
 // ResetFindings starts a new findings epoch of a detector for sig ("" is

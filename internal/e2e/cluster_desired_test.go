@@ -254,6 +254,127 @@ func TestMainRedactsPII(t *testing.T) {
 	redact(url, http.StatusBadRequest)
 }
 
+// On Main, the receiver and destination routes change the overrides of one
+// ingestor.
+func TestMainEditsIngestor(t *testing.T) {
+	sh := newShared(t)
+	ds, err := cluster.NewDesiredStore(sh.st, "default", registry.RoleIngestor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ls, err := cluster.NewLiveStore(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ing := newDesiredIngestor(t, sh, ds)
+	mainWith := func(ss *config.SharedStorage) string {
+		return mainAPI(t, sh, func(s *api.Server) {
+			s.Desired, s.Live = ds, cluster.NewLiveView(ls, time.Millisecond, time.Minute)
+			s.Config.SharedStorage = ss
+		}).URL + "/api/v1"
+	}
+	url := mainWith(&config.SharedStorage{TrafficEditors: []string{"anonymous"}})
+	do := func(want, code int, out []byte) {
+		t.Helper()
+		if code != want {
+			t.Fatalf("%d %s, want %d", code, out, want)
+		}
+	}
+	post := func(want int, path string, body any) {
+		t.Helper()
+		code, out := postJSON(t, url+path, body)
+		do(want, code, out)
+	}
+	put := func(want int, path string, body any) {
+		t.Helper()
+		code, out := putJSON(t, url+path, body)
+		do(want, code, out)
+	}
+	del := func(want int, path string) {
+		t.Helper()
+		code, out := deleteReq(t, url+path)
+		do(want, code, out)
+	}
+	publish := func(id string) {
+		t.Helper()
+		if err := ls.Publish(t.Context(), &cluster.Live{
+			Instance: id, Boot: "b1", Updated: time.Now(), Pipeline: ing.srv.PipelineParts(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(5 * time.Millisecond) // the view of Main keeps the records for 1 ms
+	}
+	step := func() { t.Helper(); ing.step(t); publish("ing-a") }
+	dest := func(name string) config.Destination {
+		t.Helper()
+		d, ok := ing.srv.P.Forward.Config(name)
+		if !ok {
+			t.Fatalf("no destination %s", name)
+		}
+		return d
+	}
+
+	post(http.StatusNotFound, "/destinations/sink/disable", nil) // no ingestor runs
+	publish("ing-a")
+	readOnly := mainWith(&config.SharedStorage{SettingsEditors: []string{"anonymous"}})
+	if code, _ := postJSON(t, readOnly+"/destinations/sink/disable", nil); code != http.StatusForbidden {
+		t.Fatalf("a settings editor switches a destination: %d", code)
+	}
+
+	post(http.StatusOK, "/destinations/sink2/disable", nil)
+	put(http.StatusOK, "/destinations/sink2", map[string]any{"type": "blackhole", "disabled": true, "primary": true, "timeout": "2s"})
+	post(http.StatusForbidden, "/destinations", map[string]any{"name": "x", "endpoint": "http://x:1"})
+	post(http.StatusOK, "/destinations", map[string]any{"name": "hole", "type": "blackhole"})
+	post(http.StatusBadRequest, "/destinations", map[string]any{"name": "hole", "type": "blackhole"})
+	// Changes one after the other, before the ingestor applies the first.
+	put(http.StatusOK, "/destinations/hole", map[string]any{"type": "blackhole", "faults": map[string]any{"error_percent": 5}})
+	put(http.StatusOK, "/destinations/hole", map[string]any{"type": "blackhole"})
+	post(http.StatusBadRequest, "/destinations", map[string]any{"name": "sink", "type": "blackhole"})
+	put(http.StatusForbidden, "/destinations/sink", map[string]any{"endpoint": "http://x:1"})
+	put(http.StatusBadRequest, "/destinations/sink", map[string]any{"type": "blackhole", "signals": []string{"smells"}})
+	post(http.StatusNotFound, "/destinations/none/disable", nil)
+	post(http.StatusNotFound, "/destinations/sink/explode", nil)
+	step()
+	if d := dest("sink2"); !d.Disabled || !d.Primary || d.Timeout.D() != 2*time.Second || dest("sink").Primary {
+		t.Fatalf("sink2 %+v, sink %+v", d, dest("sink"))
+	}
+	if f := dest("hole").Faults; f != nil && f.ErrorPercent != 0 {
+		t.Fatalf("the faults are still there: %+v", f)
+	}
+	// A primary black hole takes over from the other override.
+	put(http.StatusOK, "/destinations/hole", map[string]any{"type": "blackhole", "primary": true})
+	step()
+	if !dest("hole").Primary || dest("sink2").Primary {
+		t.Fatal("the primary did not move")
+	}
+	del(http.StatusBadRequest, "/destinations/sink")
+	del(http.StatusOK, "/destinations/hole")
+	step()
+	if _, ok := ing.srv.P.Forward.Config("hole"); ok {
+		t.Fatal("the black hole is still there")
+	}
+
+	put(http.StatusOK, "/receivers/http", map[string]any{"max_request_mib": 9})
+	put(http.StatusOK, "/receivers/http", map[string]any{"max_request_mib": 3, "cors": map[string]any{"allowed_origins": []string{"*"}}})
+	post(http.StatusOK, "/receivers/grpc/disable", nil)
+	put(http.StatusForbidden, "/receivers/http", map[string]any{"listen": "127.0.0.1:1"})
+	post(http.StatusNotFound, "/receivers/kafka/disable", nil)
+	post(http.StatusNotFound, "/receivers/smoke/disable", nil)
+	post(http.StatusNotFound, "/receivers/http/explode", nil)
+	step()
+	if l := ing.srv.Receivers.Config(receiver.HTTP); l.MaxRequestMiB != 3 || l.CORS == nil || l.Disabled {
+		t.Fatalf("http receiver %+v", l)
+	}
+	if !ing.srv.Receivers.Config(receiver.GRPC).Disabled {
+		t.Fatal("the gRPC receiver is on")
+	}
+
+	// With two ingestors, the change must name one.
+	publish("ing-b")
+	post(http.StatusBadRequest, "/destinations/sink/disable", nil)
+	post(http.StatusOK, "/destinations/sink/disable?instance=ing-a", nil)
+}
+
 type redactResult struct {
 	Added      bool               `json:"added"`
 	Processors []config.Processor `json:"processors"`

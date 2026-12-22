@@ -63,16 +63,18 @@ func TestExecutorStarting(t *testing.T) {
 		"test":    func() error { _, err := e.TestDestination(ctx, "sink"); return err },
 		"batches": func() error { _, err := e.DestinationBatches("sink"); return err },
 		"load":    func() error { _, err := e.StartLoad(nil); return err },
-		"replay":  func() error { _, err := e.StartReplay(nil); return err },
-		"compare": func() error { _, err := e.Compare(ctx, nil); return err },
+		"replay":  func() error { _, err := e.StartReplay(nil, cluster.ItemSet{}); return err },
+		"compare": func() error { _, err := e.Compare(ctx, nil, cluster.ItemSet{}); return err },
 		"stop":    func() error { _, err := e.StopRun(cluster.RunLoads, "1"); return err },
-		"import":  func() error { _, err := e.Import(cluster.ItemSet{}); return err },
 	} {
 		if err := call(); !errors.Is(err, errStarting) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	e.Drop("x") // does nothing
+	e.StopEndless("x")
+	if e.Endless() {
+		t.Error("a replay runs before the start")
+	}
 }
 
 func TestExecutorRuns(t *testing.T) {
@@ -85,10 +87,10 @@ func TestExecutorRuns(t *testing.T) {
 		if _, err := e.StartLoad(json.RawMessage(spec)); err == nil || !strings.HasPrefix(err.Error(), "spec: ") {
 			t.Errorf("load, %s: %v", name, err)
 		}
-		if _, err := e.StartReplay(json.RawMessage(spec)); err == nil || !strings.HasPrefix(err.Error(), "spec: ") {
+		if _, err := e.StartReplay(json.RawMessage(spec), cluster.ItemSet{}); err == nil || !strings.HasPrefix(err.Error(), "spec: ") {
 			t.Errorf("replay, %s: %v", name, err)
 		}
-		if _, err := e.Compare(t.Context(), json.RawMessage(spec)); err == nil {
+		if _, err := e.Compare(t.Context(), json.RawMessage(spec), cluster.ItemSet{}); err == nil {
 			t.Errorf("compare, %s: no error", name)
 		}
 	}
@@ -101,7 +103,7 @@ func TestExecutorRuns(t *testing.T) {
 	if _, err := e.StartLoad(json.RawMessage(`{}`)); err == nil {
 		t.Error("a load started without a load generator")
 	}
-	if _, err := e.StartReplay(json.RawMessage(`{}`)); err == nil {
+	if _, err := e.StartReplay(json.RawMessage(`{}`), cluster.ItemSet{}); err == nil {
 		t.Error("a replay started without a replay manager")
 	}
 	c.Loads, c.Replays = &loadgen.Manager{P: c.P}, &replay.Manager{P: c.P, Caps: c.P.Captures}

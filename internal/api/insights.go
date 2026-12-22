@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -57,10 +56,6 @@ func findingRoutes[R any](
 			return okAnswer{}, err
 		}
 		if s.Live != nil {
-			if !slices.Contains(cluster.ResetDetectors, detector) {
-				return okAnswer{}, httpError{http.StatusBadRequest, "main cannot remove " + what +
-					": it shows what the ingestors keep in memory"}
-			}
 			return s.mainReset(r, func(actor string) error {
 				return s.Live.ResetFindings(r.Context(), detector, sig, actor, time.Now())
 			})

@@ -165,7 +165,7 @@ func TestMainDestinationCommands(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(string(out), `"ingestor":"ing-a"`) {
 		t.Fatalf("test %d %s", code, out)
 	}
-	if code, out := postJSON(t, base+"/destinations/nope/test", nil); code != http.StatusBadRequest {
+	if code, out := postJSON(t, base+"/destinations/nope/test", nil); code != http.StatusNotFound {
 		t.Errorf("unknown destination %d %s", code, out)
 	}
 	var audit struct {

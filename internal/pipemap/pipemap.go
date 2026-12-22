@@ -76,6 +76,9 @@ func (f *Flow) rate(now time.Time) float64 {
 type Report struct {
 	Flows    []Flow `json:"flows"`
 	Overflow uint64 `json:"overflow"` // items of flows not listed
+	// ResetAt is set on Main after a reset: the flows last seen before it
+	// are hidden.
+	ResetAt *time.Time `json:"reset_at,omitempty"`
 }
 
 // Map keeps the flows.

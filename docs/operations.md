@@ -44,7 +44,7 @@ Open **Settings** from the ⚙ menu → **Own logs and OTLP export**. You can ch
 
 The export targets (endpoint, protocol, headers and TLS) come from the config file only. The UI and the API show the endpoint, but they cannot change a target or add one. Without a target in the config, the export stays off. The Prometheus path also comes from the config file or the flag only.
 
-The API is `GET` and `PUT /api/v1/self-telemetry`. The MCP tools are `get_self_telemetry` and `set_self_telemetry`. **Save to config file** writes the changes. **Reload from file** applies the settings of the file again.
+The API is `GET` and `PUT /api/v1/self-telemetry`. The MCP tools are `get_self_telemetry` and `set_self_telemetry`. **Save to config file** writes the changes. **Reload from file** applies the settings of the file again. In a distributed setup, Main can change these settings of [each process](cluster.md#own-logs-and-metrics-of-each-process).
 
 Logs:
 

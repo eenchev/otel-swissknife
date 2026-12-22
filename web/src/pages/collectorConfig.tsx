@@ -12,24 +12,22 @@ import {
   useValidator,
   type ValidatorInfo,
 } from "../components/collectorTarget";
+import { IngestorSelect, useIngestor } from "../components/ingestorSelect";
 import { Help } from "../components/popover";
 import { LintEditor, type Mark } from "../components/lintEditor";
 import { CopyButton, ErrorBanner, Loading, Seg } from "../components/ui";
 import { api, message } from "../lib/api";
 import type { CollectorConfig } from "../lib/colgenTypes";
-import { onMain } from "../lib/features";
+import { ofIngestor, onMain } from "../lib/features";
 import { useDebounced } from "../lib/hooks";
 import { counts } from "./collectorLint";
 
 type Source = "generate" | "paste";
 
 const SOURCES = [
-  ["generate", "Generate from this proxy"],
+  ["generate", "Generate from the live settings"],
   ["paste", "Paste my config"],
 ] as const;
-
-// Main has no pipeline of its own to generate from: it only lints.
-const NO_CONFIG: CollectorConfig = { yaml: "", notes: [], diagnostics: [] };
 
 /** stripNotes takes away the comment block on top of a generated config: the notes show as a list. */
 export function stripNotes(yaml: string): string {
@@ -175,16 +173,14 @@ function useLint(
   return linted?.key === of(text) ? linted.marks : [];
 }
 
-// useGenerated makes the config from the live settings, again for each gen.
-function useGenerated(gen: number, main: boolean): [CollectorConfig | null, string | null] {
+// useGenerated makes the config from the live settings (on Main, of the
+// ingestor ing), again for each gen.
+function useGenerated(gen: number, ing: string): [CollectorConfig | null, string | null] {
   const [cfg, setCfg] = useState<CollectorConfig | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    if (main) {
-      return;
-    }
     let stale = false;
-    api<CollectorConfig>("/collector-config")
+    api<CollectorConfig>(ofIngestor("/collector-config"))
       .then((c) => {
         if (!stale) {
           setCfg(c);
@@ -197,32 +193,23 @@ function useGenerated(gen: number, main: boolean): [CollectorConfig | null, stri
     return () => {
       stale = true;
     };
-  }, [gen, main]);
-  return main ? [NO_CONFIG, null] : [cfg, err];
+  }, [gen, ing]);
+  return [cfg, err];
 }
 
 // SourcePick chooses between the generated config and a pasted one.
 function SourcePick(props: { value: Source; onChange: (v: Source) => void }): JSX.Element {
-  if (onMain()) {
-    return (
-      <div class="hint">
-        Main has no receivers and destinations to generate a config from: they are in the config of
-        each ingestor.
-      </div>
-    );
-  }
   return (
     <Seg options={SOURCES} value={props.value} onChange={props.onChange} label="Config source" />
   );
 }
 
 export function CollectorConfigPage(): JSX.Element {
-  const main = onMain();
   const [text, setText] = useState("");
   const [gen, setGen] = useState(0);
-  const [picked, setSource] = useState<Source>("generate");
-  const source = main ? "paste" : picked;
-  const [cfg, err] = useGenerated(gen, main);
+  const [source, setSource] = useState<Source>("generate");
+  const [ing, pickIngestor] = useIngestor();
+  const [cfg, err] = useGenerated(gen, ing);
   useEffect(() => {
     setText(stripNotes(cfg?.yaml ?? ""));
   }, [cfg]);
@@ -265,7 +252,12 @@ export function CollectorConfigPage(): JSX.Element {
           }
         />
       </div>
-      <SourcePick value={source} onChange={pick} />
+      <div class="inline">
+        <SourcePick value={source} onChange={pick} />
+        {onMain() && source === "generate" && (
+          <IngestorSelect label="of ingestor" value={ing} set={pickIngestor} live={false} />
+        )}
+      </div>
       <ErrorBanner text={err} />
       {source === "generate" && <Notes notes={cfg.notes} />}
       <div class="hint">{text.trim() ? counts(marks) : "Paste a Collector config to lint it."}</div>

@@ -12,6 +12,7 @@ import { ofIngestor, onMain } from "../lib/features";
 import { api, message } from "../lib/api";
 import { usePoll } from "../lib/hooks";
 import type { DestConfig, DestStatus } from "../lib/types";
+import { OverrideState } from "./clusterPublish";
 import { DestBatches } from "./destBatches";
 import { DestForm } from "./destForm";
 import { type Mode, ResponseMode } from "./responseMode";
@@ -27,20 +28,6 @@ export function Actions(props: {
 }): JSX.Element {
   const name = props.d.config.name;
   const toggle = props.d.config.disabled ? "enable" : "disable";
-  if (onMain()) {
-    // Main changes nothing; Test and Batches run on the ingestor.
-    return (
-      <div class="inline actions">
-        <button
-          onClick={props.onTest}
-          title="Check DNS, TCP, TLS and the credentials from the ingestor"
-        >
-          Test
-        </button>
-        {props.d.config.batch?.enabled && <button onClick={props.onBatches}>Batches</button>}
-      </div>
-    );
-  }
   return (
     <div class="inline actions">
       <button onClick={props.onEdit}>Edit</button>
@@ -49,7 +36,9 @@ export function Actions(props: {
           {
             label: props.d.config.disabled ? "Enable" : "Disable",
             onClick: () => {
-              props.run(() => api(`/destinations/${name}/${toggle}`, { method: "POST" }));
+              props.run(() =>
+                api(ofIngestor(`/destinations/${name}/${toggle}`), { method: "POST" }),
+              );
             },
           },
           {
@@ -62,7 +51,8 @@ export function Actions(props: {
             title: "The recent batches and the backend's answer to each",
             onClick: props.onBatches,
           },
-          {
+          // Main can remove only what it can add. The API tells the rest.
+          (!onMain() || props.d.config.type === "blackhole") && {
             label: "Remove",
             danger: true,
             onClick: () => {
@@ -72,7 +62,7 @@ export function Actions(props: {
                 danger: true,
               }).then((yes) => {
                 if (yes) {
-                  props.run(() => api(`/destinations/${name}`, { method: "DELETE" }));
+                  props.run(() => api(ofIngestor(`/destinations/${name}`), { method: "DELETE" }));
                 }
               });
             },
@@ -97,11 +87,34 @@ function DestCard(props: {
         <span class="head-tools">
           <ResponseMode mode={props.mode} onChange={props.onMode} />
         </span>
-        {!onMain() && <HeadAction icon="add" label="Add black hole" onClick={props.onAdd} />}
+        <HeadAction icon="add" label="Add black hole" onClick={props.onAdd} />
       </div>
       <DestTable dests={props.dests} actions={props.actions} />
     </div>
   );
+}
+
+// useChange runs the changes of the page: msg is the last error, and saved
+// counts the changes.
+function useChange(reload: () => void): {
+  saved: number;
+  msg: string | null;
+  done: () => void;
+  run: (fn: () => Promise<unknown>) => void;
+} {
+  const [saved, setSaved] = useState(0);
+  const [msg, setMsg] = useState<string | null>(null);
+  const done = (): void => {
+    setSaved((n) => n + 1);
+    reload();
+  };
+  const run = (fn: () => Promise<unknown>): void => {
+    setMsg(null);
+    fn().then(done, (e: unknown) => {
+      setMsg(message(e));
+    });
+  };
+  return { saved, msg, done, run };
 }
 
 export function Destinations({ live }: { live: boolean }): JSX.Element {
@@ -113,15 +126,9 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
     live,
   );
   const [editing, setEditing] = useState<null | "new" | DestConfig>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const { saved, msg, done, run } = useChange(reload);
   const [batches, setBatches] = useState<string | null>(null);
   const conn = useConnTest();
-  const run = (fn: () => Promise<unknown>): void => {
-    setMsg(null);
-    fn().then(reload, (e: unknown) => {
-      setMsg(message(e));
-    });
-  };
   if (!data) {
     return <Loading />;
   }
@@ -129,6 +136,7 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
     <div class="stack">
       <ErrorBanner text={err} />
       <ErrorBanner text={msg} />
+      <OverrideState saved={saved} />
       <DestCard
         dests={data.destinations}
         mode={data.mode}
@@ -163,7 +171,7 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
           }}
           onSaved={() => {
             setEditing(null);
-            reload();
+            done();
           }}
         />
       )}
@@ -178,9 +186,7 @@ export function Destinations({ live }: { live: boolean }): JSX.Element {
         />
       )}
       <DestHistTable dests={data.destinations} />
-      <fieldset class="plain" disabled={onMain()}>
-        <LimitsForm />
-      </fieldset>
+      <LimitsForm />
     </div>
   );
 }

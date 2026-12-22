@@ -88,41 +88,30 @@ func fieldsOf(a, b config.DesiredSettings) []string {
 	return out
 }
 
+// byName are the fields with an entry for each receiver or destination.
+var byName = []string{"receivers", "destinations", "blackholes"}
+
 // fieldMap is the JSON of each field of s, the receivers and
 // destinations by name ("destinations.<name>").
 func fieldMap(s config.DesiredSettings) map[string]string {
 	out := map[string]string{}
-	put := func(k string, v any) {
-		if b, err := json.Marshal(v); err == nil {
-			out[k] = string(b)
+	for k, v := range objectOf(s) {
+		if !slices.Contains(byName, k) {
+			out[k] = string(v)
+			continue
+		}
+		for name, x := range objectOf(v) {
+			out[k+"."+name] = string(x)
 		}
 	}
-	if s.ResponseMode != nil {
-		put("response_mode", s.ResponseMode)
-	}
-	if s.Processors != nil {
-		put("processors", s.Processors)
-	}
-	if s.Sampling != nil {
-		put("sampling", s.Sampling)
-	}
-	if s.SelfMetrics != nil {
-		put("self_metrics", s.SelfMetrics)
-	}
-	for k, v := range s.Receivers {
-		put("receivers."+k, v)
-	}
-	for k, v := range s.Destinations {
-		put("destinations."+k, v)
-	}
-	if s.Limits != nil {
-		put("limits", s.Limits)
-	}
-	if s.Duplicates != nil {
-		put("duplicates", s.Duplicates)
-	}
-	if s.ClockSkew != nil {
-		put("clock_skew", s.ClockSkew)
+	return out
+}
+
+// objectOf are the JSON fields of v.
+func objectOf(v any) map[string]json.RawMessage {
+	var out map[string]json.RawMessage
+	if b, err := json.Marshal(v); err == nil {
+		_ = json.Unmarshal(b, &out) // v is an object
 	}
 	return out
 }

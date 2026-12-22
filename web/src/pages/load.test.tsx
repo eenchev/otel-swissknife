@@ -65,4 +65,30 @@ describe("LoadCard", () => {
     expect(body.otlp).toBe("{}");
     expect(posts[1]?.url).toContain("/loads/1/stop");
   });
+
+  it("stops the run of its ingestor on Main", async () => {
+    const stops: string[] = [];
+    const loads = [
+      { ...run, ingestor: "ing-1" },
+      { ...run, ingestor: "ing-2" },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          stops.push(url);
+          return Promise.resolve(new Response(JSON.stringify({ error: "gone" }), { status: 400 }));
+        }
+        return Promise.resolve(new Response(JSON.stringify({ loads })));
+      }),
+    );
+    render(<LoadCard body={() => ({})} target="b" live={false} />);
+    const second = (await screen.findAllByText("Stop"))[1];
+    if (second) {
+      fireEvent.click(second);
+    }
+    expect(await screen.findByText(/gone/)).toBeTruthy();
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).toContain("/loads/1/stop?instance=ing-2");
+  });
 });

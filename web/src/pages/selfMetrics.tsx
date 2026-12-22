@@ -1,13 +1,10 @@
 // The groups of the self-metrics (/metrics and OTLP): a switch for each
 // group. The core group is always on.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
 import { ErrorBanner, Loading } from "../components/ui";
-import { api, message } from "../lib/api";
-import { onMain } from "../lib/features";
-import { usePoll } from "../lib/hooks";
+import { type OwnProps, useOwn } from "./ownSettings";
 
 export interface MetricGroup {
   name: string;
@@ -28,23 +25,13 @@ export function groupsBody(groups: MetricGroup[]): { groups: Record<string, bool
   return { groups: out };
 }
 
-export function SelfMetricsCard({ live }: { live: boolean }): JSX.Element {
-  const [data, err, reload] = usePoll(
-    () => api<{ groups: MetricGroup[] }>("/self-metrics"),
-    [],
-    10000,
-    live,
-  );
-  const [error, setError] = useState<string | null>(null);
+export function SelfMetricsCard(props: OwnProps): JSX.Element {
+  const { data, err, error, put } = useOwn<{ groups: MetricGroup[] }>("/self-metrics", props);
   if (!data) {
     return <div class="card">{err ? <ErrorBanner text={err} /> : <Loading />}</div>;
   }
   const toggle = (name: string, on: boolean): void => {
-    setError(null);
-    const next = data.groups.map((g) => (g.name === name ? { ...g, enabled: on } : g));
-    api("/self-metrics", { method: "PUT", body: groupsBody(next) }).then(reload, (e: unknown) => {
-      setError(message(e));
-    });
+    put(groupsBody(data.groups.map((g) => (g.name === name ? { ...g, enabled: on } : g))));
   };
   return (
     <div class="card">
@@ -57,12 +44,6 @@ export function SelfMetricsCard({ live }: { live: boolean }): JSX.Element {
           </Help>
         </h2>
       </div>
-      {onMain() && (
-        <div class="hint">
-          The groups of this Main process only. Each ingestor and analyzer sets its own groups in
-          its config file (self_metrics.groups).
-        </div>
-      )}
       <div class="group-grid">
         {data.groups.map((g) => (
           <label key={g.name} class="check group-row">
