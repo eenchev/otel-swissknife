@@ -359,6 +359,8 @@ export interface CheckIssue {
   detail: string;
   example: string;
   services: string[];
+  /** cause is the attribute that makes the most series (too_many_series). */
+  cause?: string;
   max?: number;
   count: number;
   first_seen: string;

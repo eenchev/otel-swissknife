@@ -219,6 +219,19 @@ func TestLimitsValidate(t *testing.T) {
 	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "limits.max_metric_labels") {
 		t.Errorf("want a max_metric_labels error, got %v", err)
 	}
+	c.Limits = Limits{MaxMetricSeries: MaxMetricSeries, MaxAttributeValues: MaxAttributeValues}
+	if err := c.Validate(); err != nil {
+		t.Errorf("the largest cardinality limits: %v", err)
+	}
+	for want, l := range map[string]Limits{
+		"limits.max_metric_series must be 10000 or less":   {MaxMetricSeries: MaxMetricSeries + 1},
+		"limits.max_attribute_values must be 1000 or less": {MaxAttributeValues: MaxAttributeValues + 1},
+	} {
+		c.Limits = l
+		if err := c.Validate(); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
 }
 
 func TestClockSkewValidate(t *testing.T) {

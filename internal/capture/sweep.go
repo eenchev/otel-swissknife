@@ -10,9 +10,9 @@ import (
 )
 
 // sweep applies the retention to the older partitions that this instance
-// owns: its older boots, and the partition without writer (the layout
-// before partitions, from a single writer). The partitions of other
-// instances never change: their writers apply their own retention. A
+// owns (Store.Owns): its older boots, and the partition without writer.
+// The partitions of other instances never change: their writers apply
+// their own retention. A
 // sweep removes only whole partitions:
 //
 //   - an owned partition whose items are all older than maxAge;
@@ -65,7 +65,7 @@ func (w *sweeper) capture(id string) {
 	}
 	for _, ps := range parts {
 		switch {
-		case ps.Ingestor != w.self.Ingestor && !ps.IsZero():
+		case !w.store.Owns(ps.Part):
 			// another instance owns it
 		case ps.Part == w.self.Part:
 			w.total += ps.Bytes
@@ -105,8 +105,8 @@ func expired(ps storage.PartStats, horizon time.Time) bool {
 		return true // a first save of an older boot that did not finish
 	case horizon.IsZero(), ps.Error != "":
 		return false // a partition that did not read keeps its data
-	case ps.Items == 0:
-		return ps.Modified.Before(horizon)
+	case ps.Items == 0: // it still has counters
+		return !ps.Modified.IsZero() && ps.Modified.Before(horizon)
 	default:
 		return ps.To.Before(horizon)
 	}

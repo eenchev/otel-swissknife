@@ -26,7 +26,7 @@ func Merge(rs []Report) Report {
 			d.Services = findings.MergeServices(d.Services, s.Services)
 			d.FirstSeen = earliest(d.FirstSeen, s.FirstSeen)
 			if s.LastSeen.After(d.LastSeen) {
-				d.LastSeen, d.Example = s.LastSeen, s.Example
+				d.LastSeen, d.Example, d.Cause = s.LastSeen, s.Example, s.Cause
 			}
 		},
 		func(a, b Issue) int {

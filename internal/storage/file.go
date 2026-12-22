@@ -21,17 +21,42 @@ func NewFile(dir string, w Identity) *Segments { return newSegments(&fileBlobs{d
 
 func (f *fileBlobs) path(key string) string { return filepath.Join(f.dir, filepath.FromSlash(key)) }
 
+// tmpSuffix ends the name of a file that a put writes. staleTmp is the age
+// after which such a file is from a process that stopped during the write.
+const (
+	tmpSuffix = ".tmp"
+	staleTmp  = time.Hour
+)
+
 // put writes the file; it replaces the file in one step.
 func (f *fileBlobs) put(key string, data []byte) error {
 	p := f.path(key)
 	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 		return err
 	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	tmp := p + tmpSuffix
+	err := writeSynced(tmp, data)
+	if err == nil {
+		err = os.Rename(tmp, p)
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+	}
+	return err
+}
+
+// writeSynced writes a file and waits for the disk: after a power loss, a
+// manifest must not list a segment that is empty.
+func writeSynced(name string, data []byte) error {
+	fh, err := os.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	_, err = fh.Write(data)
+	if err == nil {
+		err = fh.Sync()
+	}
+	return errors.Join(err, fh.Close())
 }
 
 func (f *fileBlobs) get(key string, maxBytes int64) ([]byte, error) {
@@ -71,15 +96,16 @@ func (f *fileBlobs) removeEmpty(dir string) {
 
 // list walks the folder of the prefix: a prefix ends with "/" or is "".
 // Another process can remove a file or a folder during the walk: the list
-// is then without it.
+// is then without it. The list removes the stale files of unfinished puts.
 func (f *fileBlobs) list(prefix string) ([]blob, error) {
 	var out []blob
+	var stale []string
 	root := f.path(prefix)
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if errors.Is(err, os.ErrNotExist) {
 			return filepath.SkipDir
 		}
-		if err != nil || d.IsDir() || strings.HasSuffix(p, ".tmp") {
+		if err != nil || d.IsDir() {
 			return err
 		}
 		info, err := d.Info()
@@ -89,6 +115,12 @@ func (f *fileBlobs) list(prefix string) ([]blob, error) {
 		if err != nil {
 			return err
 		}
+		if strings.HasSuffix(p, tmpSuffix) {
+			if time.Since(info.ModTime()) > staleTmp {
+				stale = append(stale, p)
+			}
+			return nil
+		}
 		rel, err := filepath.Rel(f.dir, p)
 		if err != nil {
 			return err
@@ -96,6 +128,9 @@ func (f *fileBlobs) list(prefix string) ([]blob, error) {
 		out = append(out, blob{key: filepath.ToSlash(rel), size: info.Size(), mod: info.ModTime()})
 		return nil
 	})
+	for _, p := range stale {
+		_ = os.Remove(p)
+	}
 	return out, err
 }
 

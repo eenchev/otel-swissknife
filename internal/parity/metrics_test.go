@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -94,6 +95,43 @@ func selfMetrics(d *deployment) any {
 		}
 	}
 	out["groups"] = names
+	return out
+}
+
+// cardinalityLimits: a metric over the limits is a finding that names the
+// attribute, and a self-metric when its group is on.
+func cardinalityLimits(d *deployment) any {
+	if code := d.code(http.MethodPut, "/self-metrics", m{"groups": m{"cardinality": true}}); code != http.StatusOK {
+		d.t.Fatalf("groups: %d", code)
+	}
+	limits := m{"max_metric_series": 3.0, "max_attribute_values": 4.0}
+	out := m{
+		"set":      d.code(http.MethodPut, "/limits", limits),
+		"too high": d.code(http.MethodPut, "/limits", m{"max_metric_series": 10001}),
+	}
+	d.wait("the limits", func() bool {
+		got := m{}
+		d.get("/limits", &got)
+		return reflect.DeepEqual(got, limits)
+	})
+	d.export("/v1/metrics", testutil.Gauge("checkout", "orders", 6))
+	type row struct {
+		Rule, Subject, Detail, Cause string
+		Max, Count                   int
+	}
+	d.wait("the findings", func() bool {
+		var rep struct{ Issues []row }
+		d.get("/checks?signal=metrics", &rep)
+		over := slices.DeleteFunc(rep.Issues, func(r row) bool { return !strings.HasPrefix(r.Rule, "too_many_") })
+		out["findings"] = over
+		return len(over) == 2
+	})
+	d.wait("the self-metric", func() bool {
+		s := scrape(d.t, d.api)
+		out["series"] = s.sum("otel_swissknife_cardinality_over_limit", `metric="orders"`, `attribute="idx"`)
+		out["values"] = s.sum("otel_swissknife_cardinality_over_limit", `metric=""`, `attribute="idx"`)
+		return out["series"] == 6.0 && out["values"] == 6.0
+	})
 	return out
 }
 

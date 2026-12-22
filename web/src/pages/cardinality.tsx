@@ -7,10 +7,16 @@ import { onMain } from "../lib/features";
 import { api } from "../lib/api";
 import { ago, fmtNum, fmtTime } from "../lib/format";
 import { inputValue, useAttempt, usePoll } from "../lib/hooks";
-import type { CardAttribute, CardDetail, CardMetric, CardOverview } from "../lib/types";
+import type { CardAttribute, CardDetail, CardMetric, CardOverview, Limits } from "../lib/types";
 
-// An attribute with this many values is likely to blow up series counts.
+// An attribute with this many values is likely to blow up series counts,
+// when limits.max_attribute_values is not set.
 const HIGH = 100;
+
+// isHigh uses the limit of the checks, so that both agree.
+function isHigh(k: CardAttribute, limit: number): boolean {
+  return limit > 0 ? k.distinct + (k.capped ? 1 : 0) > limit : k.distinct >= HIGH;
+}
 
 export function count(n: number, capped: boolean): string {
   return fmtNum(n) + (capped ? "+" : "");
@@ -69,12 +75,12 @@ function MetricTable(props: {
   );
 }
 
-function AttrRow({ k, max }: { k: CardAttribute; max: number }): JSX.Element {
+function AttrRow({ k, max, limit }: { k: CardAttribute; max: number; limit: number }): JSX.Element {
   return (
     <tr>
       <td class="mono trunc">
         {k.key} {k.resource && <Pill state="idle">resource</Pill>}{" "}
-        {k.distinct >= HIGH && <Pill state="error">high</Pill>}
+        {isHigh(k, limit) && <Pill state="error">high</Pill>}
       </td>
       <Bar value={k.distinct} max={max} text={count(k.distinct, k.capped)} />
       <td class="small">
@@ -89,7 +95,7 @@ function AttrRow({ k, max }: { k: CardAttribute; max: number }): JSX.Element {
   );
 }
 
-function MetricDetail(props: { name: string; live: boolean }): JSX.Element {
+function MetricDetail(props: { name: string; live: boolean; limit: number }): JSX.Element {
   const [d, err] = usePoll(
     () => api<CardDetail>("/cardinality/metric?name=" + encodeURIComponent(props.name)),
     [props.name],
@@ -119,7 +125,7 @@ function MetricDetail(props: { name: string; live: boolean }): JSX.Element {
         </thead>
         <tbody>
           {d.keys.map((k) => (
-            <AttrRow key={String(k.resource) + k.key} k={k} max={max} />
+            <AttrRow key={String(k.resource) + k.key} k={k} max={max} limit={props.limit} />
           ))}
         </tbody>
       </table>
@@ -129,6 +135,7 @@ function MetricDetail(props: { name: string; live: boolean }): JSX.Element {
 
 export function Cardinality(props: { live: boolean }): JSX.Element {
   const [ov, err, reload] = usePoll(() => api<CardOverview>("/cardinality"), [], 5000, props.live);
+  const [limits] = usePoll(() => api<Limits>("/limits"), [], 5000, false);
   const [open, setOpen] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [resetErr, attempt] = useAttempt();
@@ -175,7 +182,9 @@ export function Cardinality(props: { live: boolean }): JSX.Element {
         )}
         <MetricTable metrics={shown} open={open} setOpen={setOpen} />
       </div>
-      {open && <MetricDetail name={open} live={props.live} />}
+      {open && (
+        <MetricDetail name={open} live={props.live} limit={limits?.max_attribute_values ?? 0} />
+      )}
     </div>
   );
 }

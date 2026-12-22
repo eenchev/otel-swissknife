@@ -113,7 +113,16 @@ func storedInstanceID(dataDir string) (string, error) {
 // newBootID is the UTC start time and a random part: boot ids sort in
 // the order of the starts.
 func newBootID(t time.Time) string {
-	return t.UTC().Format("20060102T150405Z") + "-" + randomHex(3)
+	return t.UTC().Format(bootLayout) + "-" + randomHex(3)
+}
+
+const bootLayout = "20060102T150405Z"
+
+// bootTime is the start time in a boot id; zero for another id.
+func bootTime(boot string) time.Time {
+	at, _, _ := strings.Cut(boot, "-")
+	t, _ := time.Parse(bootLayout, at)
+	return t
 }
 
 func randomHex(n int) string {

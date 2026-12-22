@@ -68,6 +68,9 @@ type Capture struct {
 type Store interface {
 	// Writer is the identity that Save writes.
 	Writer() Identity
+	// Owns reports whether the writer may remove the partition: only its
+	// owner applies the retention to it.
+	Owns(p Part) bool
 	// Save replaces the state of the capture in the writer's own
 	// partition. It never changes another partition.
 	Save(c Capture) error

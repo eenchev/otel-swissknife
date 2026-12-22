@@ -224,6 +224,7 @@ func (h *blobHistory) listLocked() error {
 	if err != nil {
 		return err
 	}
+	reseal(h.b, h.seal, list)
 	h.segs, h.size = map[time.Duration][]int64{}, map[string]int64{}
 	for _, b := range list {
 		h.addKey(b.key, b.size)

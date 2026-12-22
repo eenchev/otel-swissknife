@@ -42,6 +42,9 @@ func (c *Core) SelfMetricFamilies() []*selftel.Family {
 		now := time.Now()
 		all = append(all, selftel.TrafficFamilies([]selftel.Traffic{selftel.LocalTraffic(c.P)})...)
 		all = append(all, selftel.ServicesFamily(c.P.Map.Report("", now).Flows, now))
+		if c.SelfMetrics.Get().Enabled("cardinality") {
+			all = append(all, selftel.CardinalityFamily(c.P.Checks.Report(model.Metrics).Issues, now))
+		}
 		all = append(all, selftel.OpAMPFamilies(c.OpAMP)...)
 	case config.RoleMain:
 		all = append(all, c.mainFamilies()...)
@@ -82,6 +85,9 @@ func (c *Core) mainFamilies() []*selftel.Family {
 		return out
 	}
 	out = append(out, selftel.FindingFamilies(c.Live.Snapshots(ctx), now)...)
+	if c.SelfMetrics.Get().Enabled("cardinality") {
+		out = append(out, selftel.CardinalityFamily(c.Live.Checks(ctx, model.Metrics).Issues, now))
+	}
 	lives, err := c.Live.Get(ctx, now)
 	if err != nil {
 		slog.WarnContext(ctx, "self-metrics: read the live records", "err", err)
