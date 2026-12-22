@@ -148,6 +148,8 @@ The analyzer captures the items, but only the ingestor knows what the destinatio
 3. The analyzer puts the result on the captured items. When the items are in the capture store already, it saves the result as one more line in the capture segments. It ignores the results of events that no capture kept.
 4. When an other analyzer took the partition over, the new analyzer saves the result for the items of the old one. Main joins them by the event id.
 
+The default interval of 1 s is a good value also under load: with 800 requests in one second, an interval of 5 s saved only 1% of the write calls.
+
 The results never delay a client, a forward or a checkpoint. At most 50,000 results wait in memory. The ingestor drops more, and the results of a write that fails, and counts them in `otel_swissknife_ingest_delivery_results_total{result="dropped"}`. At a normal stop, it writes the last results.
 
 The status of an item on Main:

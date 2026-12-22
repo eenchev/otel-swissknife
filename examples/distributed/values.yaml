@@ -40,6 +40,9 @@ main:
       # Who can change the desired settings of the ingestors
       # (docs/cluster.md#settings-from-main).
       settings_editors: ["basic:admin"]
+      # Who can also change receivers and destinations, inject faults and
+      # reload the config file of a process. Empty: nobody.
+      # traffic_editors: ["basic:admin"]
     # Main owns the captures; the analyzers apply them (docs/cluster.md).
     captures:
       - name: errors

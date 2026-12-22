@@ -21,9 +21,11 @@ shared_storage:
     secret_key: ${S3_SECRET_KEY}
     path_style: true
     sse: AES256
-  # The users that can change the desired settings of the ingestors
-  # (docs/cluster.md#settings-from-main). traffic_editors can also change
-  # receivers, switch destinations and inject faults. Empty: read-only.
+  # The users that can change the desired settings of the ingestors and the
+  # analyzers (docs/cluster.md#settings-from-main): transforms, sampling,
+  # service attributes, logs and own metrics. traffic_editors can also change
+  # receivers, switch destinations, add black holes, inject faults and make a
+  # process read its config file again. Empty: read-only.
   settings_editors: ["basic:admin"]
   traffic_editors: []
   # How long Main waits for the running ingestors to check cluster-wide
