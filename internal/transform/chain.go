@@ -102,6 +102,18 @@ func (ch *Chain) Config() []config.Processor {
 	return slices.Clone(ch.cfgs)
 }
 
+// Steps are the enabled steps of the signal, in order.
+func (ch *Chain) Steps(sig model.Signal) []config.Processor {
+	if ch == nil {
+		return nil
+	}
+	out := make([]config.Processor, len(ch.steps[sig]))
+	for i, s := range ch.steps[sig] {
+		out[i] = s.cfg
+	}
+	return out
+}
+
 // Active reports whether any enabled step works on the signal.
 func (ch *Chain) Active(sig model.Signal) bool { return ch != nil && len(ch.steps[sig]) > 0 }
 
@@ -111,8 +123,8 @@ func (ch *Chain) Active(sig model.Signal) bool { return ch != nil && len(ch.step
 func (ch *Chain) Apply(
 	sig model.Signal, msg proto.Message, raw []byte,
 ) (out proto.Message, outRaw []byte, err error) {
-	outRaw, n, err := ch.ApplyRaw(sig, msg, raw)
-	if err != nil || n == 0 {
+	outRaw, counts, err := ch.ApplyRaw(sig, msg, raw)
+	if err != nil || counts[len(counts)-1] == 0 {
 		return nil, nil, err
 	}
 	res := model.NewRequest(sig)
@@ -123,58 +135,64 @@ func (ch *Chain) Apply(
 }
 
 // ApplyRaw is Apply without the decode of the result: it returns the
-// protobuf encoding of the result and its item count.
-func (ch *Chain) ApplyRaw(sig model.Signal, msg proto.Message, raw []byte) (outRaw []byte, items int, err error) {
+// protobuf encoding of the result and the item counts: the items that go
+// into each enabled step of the signal (see Steps), then the items of the
+// result.
+func (ch *Chain) ApplyRaw(sig model.Signal, msg proto.Message, raw []byte) (outRaw []byte, counts []int, err error) {
 	if raw == nil {
 		if raw, err = proto.Marshal(msg); err != nil {
-			return nil, 0, err
+			return nil, nil, err
 		}
 	}
 	return ch.run(context.Background(), sig, raw)
 }
 
-func (ch *Chain) run(ctx context.Context, sig model.Signal, raw []byte) (out []byte, items int, err error) {
+func (ch *Chain) run(ctx context.Context, sig model.Signal, raw []byte) (out []byte, counts []int, err error) {
 	steps := ch.steps[sig]
+	counts = make([]int, 0, len(steps)+1)
 	switch sig {
 	case model.Traces:
 		td, err := (&ptrace.ProtoUnmarshaler{}).UnmarshalTraces(raw)
 		if err != nil {
-			return nil, 0, err
+			return nil, nil, err
 		}
 		for _, s := range steps {
+			counts = append(counts, td.SpanCount())
 			s.traces(ctx, td)
 			if s.cfg.Type == Filter {
 				pruneTraces(td)
 			}
 		}
 		b, err := (&ptrace.ProtoMarshaler{}).MarshalTraces(td)
-		return b, td.SpanCount(), err
+		return b, append(counts, td.SpanCount()), err
 	case model.Metrics:
 		md, err := (&pmetric.ProtoUnmarshaler{}).UnmarshalMetrics(raw)
 		if err != nil {
-			return nil, 0, err
+			return nil, nil, err
 		}
 		for _, s := range steps {
+			counts = append(counts, md.DataPointCount())
 			s.metrics(ctx, md)
 			if s.cfg.Type == Filter {
 				pruneMetrics(md)
 			}
 		}
 		b, err := (&pmetric.ProtoMarshaler{}).MarshalMetrics(md)
-		return b, md.DataPointCount(), err
+		return b, append(counts, md.DataPointCount()), err
 	default:
 		ld, err := (&plog.ProtoUnmarshaler{}).UnmarshalLogs(raw)
 		if err != nil {
-			return nil, 0, err
+			return nil, nil, err
 		}
 		for _, s := range steps {
+			counts = append(counts, ld.LogRecordCount())
 			s.logs(ctx, ld)
 			if s.cfg.Type == Filter {
 				pruneLogs(ld)
 			}
 		}
 		b, err := (&plog.ProtoMarshaler{}).MarshalLogs(ld)
-		return b, ld.LogRecordCount(), err
+		return b, append(counts, ld.LogRecordCount()), err
 	}
 }
 

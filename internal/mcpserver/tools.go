@@ -368,10 +368,10 @@ var readTools = []tool{
 	},
 	{
 		name: "get_pipeline_map", title: "Pipeline map", method: http.MethodGet, path: "/map",
-		desc: "The live map of the data flows: which service (service.name, service.namespace, SDK language) sends " +
-			"which signal through which sender (peer host and user agent, for example a Collector) to which " +
-			"receiver, with items, requests and if the flow is active (an item in the last minute), and the " +
-			"destinations with their health and counters.",
+		desc: "The live map of the data flows: which service sends which signal through which sender (peer host and " +
+			"user agent) to which receiver, with items, requests and if the flow is active (an item in the last " +
+			"minute); the pipeline of each signal, with the items that each step (transform, filter, sampling) " +
+			"kept and dropped; and the destinations with their health, counters and own steps.",
 		params: []param{signalQuery()},
 	},
 	{

@@ -11,7 +11,7 @@ const EASE = "cubic-bezier(0.2, 0, 0, 1)";
 // The children of each box at its last render.
 const seen = new WeakMap<HTMLElement, Set<Element>>();
 
-function reducedMotion(): boolean {
+export function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 

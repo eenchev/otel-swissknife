@@ -1644,6 +1644,7 @@ response GET /api/v1/map destinations.name
 response GET /api/v1/map destinations.protocol
 response GET /api/v1/map destinations.sent_items
 response GET /api/v1/map destinations.signals
+response GET /api/v1/map destinations.steps
 response GET /api/v1/map flows
 response GET /api/v1/map flows.active
 response GET /api/v1/map flows.agent
@@ -1660,6 +1661,15 @@ response GET /api/v1/map flows.service
 response GET /api/v1/map flows.signal
 response GET /api/v1/map flows.transport
 response GET /api/v1/map overflow
+response GET /api/v1/map pipelines
+response GET /api/v1/map pipelines.signal
+response GET /api/v1/map pipelines.steps
+response GET /api/v1/map pipelines.steps.dropped_items
+response GET /api/v1/map pipelines.steps.kept_items
+response GET /api/v1/map pipelines.steps.last_seen
+response GET /api/v1/map pipelines.steps.name
+response GET /api/v1/map pipelines.steps.type
+response GET /api/v1/map pipelines.steps.waiting_traces
 response GET /api/v1/map reset_at
 response GET /api/v1/meta/{signal} fields
 response GET /api/v1/meta/{signal} item_noun

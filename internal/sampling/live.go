@@ -35,17 +35,28 @@ type Sampler struct {
 	cfg  config.Sampling
 	head func(id []byte) bool // nil when off
 	tail *tailBuffer          // nil when off
+	// decided gets the spans that a stage kept and dropped.
+	decided Decided
 
 	headKept, headDropped atomic.Uint64
 }
 
+// Decided gets the spans that a stage kept and dropped: the head stage
+// when head is true, else the tail stage. It must not block.
+type Decided func(head bool, kept, dropped int)
+
 // NewSampler compiles the settings. emit gets the spans of the traces
-// that the tail stage keeps, after the decision wait.
-func NewSampler(cfg config.Sampling, emit func(*coltracepb.ExportTraceServiceRequest)) (*Sampler, error) {
+// that the tail stage keeps, after the decision wait. decided can be nil.
+func NewSampler(
+	cfg config.Sampling, emit func(*coltracepb.ExportTraceServiceRequest), decided Decided,
+) (*Sampler, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	s := &Sampler{cfg: cfg}
+	if decided == nil {
+		decided = func(bool, int, int) {}
+	}
+	s := &Sampler{cfg: cfg, decided: decided}
 	if h := cfg.Head; h != nil {
 		s.head = headSampler(h.SamplingPercentage, h.HashSalt)
 	}
@@ -54,7 +65,7 @@ func NewSampler(cfg config.Sampling, emit func(*coltracepb.ExportTraceServiceReq
 		if err != nil {
 			return nil, err
 		}
-		s.tail = newTailBuffer(ps, t.DecisionWait.D(), t.NumTraces, emit)
+		s.tail = newTailBuffer(ps, t.DecisionWait.D(), t.NumTraces, emit, decided)
 	}
 	return s, nil
 }
@@ -96,19 +107,25 @@ func (s *Sampler) Active() bool { return s != nil && (s.head != nil || s.tail !=
 // the spans of new traces and emits them later.
 func (s *Sampler) Process(req *coltracepb.ExportTraceServiceRequest) *coltracepb.ExportTraceServiceRequest {
 	var now []*model.View
+	kept, dropped := 0, 0 // by the head stage
 	model.WalkTraces(req, func(v *model.View) {
 		id := v.Span().GetTraceId()
 		if s.head != nil {
 			if !s.head(id) {
-				s.headDropped.Add(1)
+				dropped++
 				return
 			}
-			s.headKept.Add(1)
+			kept++
 		}
 		if s.tail == nil || s.tail.add(v) {
 			now = append(now, v)
 		}
 	})
+	if s.head != nil {
+		s.headKept.Add(uint64(kept))
+		s.headDropped.Add(uint64(dropped))
+		s.decided(true, kept, dropped)
+	}
 	if len(now) == 0 {
 		return nil
 	}
@@ -143,6 +160,7 @@ type tailBuffer struct {
 	wait     time.Duration
 	max      int
 	emit     func(*coltracepb.ExportTraceServiceRequest)
+	onDecide Decided
 
 	mu      sync.Mutex
 	traces  map[string]*pending
@@ -156,10 +174,10 @@ type tailBuffer struct {
 }
 
 func newTailBuffer(ps []*Policy, wait time.Duration, maxTraces int,
-	emit func(*coltracepb.ExportTraceServiceRequest),
+	emit func(*coltracepb.ExportTraceServiceRequest), decided Decided,
 ) *tailBuffer {
 	b := &tailBuffer{
-		policies: ps, wait: wait, max: maxTraces, emit: emit,
+		policies: ps, wait: wait, max: maxTraces, emit: emit, onDecide: decided,
 		traces: map[string]*pending{}, decided: map[string]bool{},
 		stop: make(chan struct{}), done: make(chan struct{}),
 	}
@@ -262,10 +280,12 @@ func (b *tailBuffer) count(keep bool, traces, spans int) {
 	if keep {
 		b.st.TailKeptTraces += t
 		b.st.TailKeptSpans += s
+		b.onDecide(false, spans, 0)
 		return
 	}
 	b.st.TailDroppedTrace += t
 	b.st.TailDroppedSpans += s
+	b.onDecide(false, 0, spans)
 }
 
 // maxEmitBytes is the most span bytes of one request: the default limit

@@ -42,7 +42,7 @@ func names(r *coltracepb.ExportTraceServiceRequest) []string {
 }
 
 func TestHeadSampler(t *testing.T) {
-	s, err := NewSampler(config.Sampling{Head: &config.HeadSampling{SamplingPercentage: 0}}, nil)
+	s, err := NewSampler(config.Sampling{Head: &config.HeadSampling{SamplingPercentage: 0}}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestHeadSampler(t *testing.T) {
 	if !s.Active() || s.Process(slowError().Request) != nil {
 		t.Error("0% must drop all")
 	}
-	all, _ := NewSampler(config.Sampling{Head: &config.HeadSampling{SamplingPercentage: 100}}, nil)
+	all, _ := NewSampler(config.Sampling{Head: &config.HeadSampling{SamplingPercentage: 100}}, nil, nil)
 	if got := names(all.Process(slowError().Request)); len(got) != 2 {
 		t.Errorf("100%% kept %v", got)
 	}
@@ -68,7 +68,7 @@ func TestTailSampler(t *testing.T) {
 	cfg := config.Sampling{Tail: &config.TailSampling{
 		DecisionWait: config.Duration(30 * time.Millisecond), Policies: errorsOnly,
 	}}
-	s, err := NewSampler(cfg, out.emit)
+	s, err := NewSampler(cfg, out.emit, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestTailSamplerFullAndClose(t *testing.T) {
 	cfg := config.Sampling{Tail: &config.TailSampling{
 		DecisionWait: config.Duration(time.Hour), NumTraces: 1, Policies: errorsOnly,
 	}}
-	s, err := NewSampler(cfg, out.emit)
+	s, err := NewSampler(cfg, out.emit, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestTailSamplerAfterClose(t *testing.T) {
 	out := &sink{}
 	s, err := NewSampler(config.Sampling{Tail: &config.TailSampling{
 		DecisionWait: config.Duration(time.Hour), Policies: errorsOnly,
-	}}, out.emit)
+	}}, out.emit, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestSamplerErrors(t *testing.T) {
 		"unknown":       {Tail: &config.TailSampling{Policies: []map[string]any{{"name": "r", "type": "nope"}}}},
 	}
 	for want, cfg := range cases {
-		if _, err := NewSampler(cfg, nil); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := NewSampler(cfg, nil, nil); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", want, err)
 		}
 	}

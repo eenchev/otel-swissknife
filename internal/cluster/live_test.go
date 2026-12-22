@@ -154,7 +154,7 @@ func TestLiveViewConcurrentReads(t *testing.T) {
 			_, _ = v.Detail(t.Context(), model.Traces, 5)
 			_, _ = v.Requests(t.Context(), model.Traces, "", 0)
 			_ = v.Checks(t.Context(), "")
-			_, _ = v.Map(t.Context(), "")
+			_ = v.Map(t.Context(), "")
 		})
 	}
 	wg.Wait()

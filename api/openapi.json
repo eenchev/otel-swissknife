@@ -1135,6 +1135,15 @@
             ],
             "format": "date-time"
           },
+          "pipelines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/pipemap.Pipeline"
+            }
+          },
           "destinations": {
             "type": [
               "null",
@@ -1148,6 +1157,7 @@
         "required": [
           "flows",
           "overflow",
+          "pipelines",
           "destinations"
         ],
         "additionalProperties": false
@@ -7586,6 +7596,15 @@
           "dropped_requests": {
             "type": "integer",
             "minimum": 0
+          },
+          "steps": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -7660,6 +7679,60 @@
           "first_seen",
           "last_seen",
           "active"
+        ],
+        "additionalProperties": false
+      },
+      "pipemap.Pipeline": {
+        "type": "object",
+        "properties": {
+          "signal": {
+            "type": "string"
+          },
+          "steps": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/pipemap.Step"
+            }
+          }
+        },
+        "required": [
+          "signal",
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "pipemap.Step": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kept_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dropped_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "waiting_traces": {
+            "type": "integer"
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "type",
+          "kept_items",
+          "dropped_items"
         ],
         "additionalProperties": false
       },

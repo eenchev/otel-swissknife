@@ -94,6 +94,7 @@ type Report struct {
 type Map struct {
 	mu    sync.Mutex
 	flows findings.Table[key, Flow]
+	steps steps
 }
 
 type key struct {
@@ -103,7 +104,9 @@ type key struct {
 }
 
 // New returns an empty map.
-func New() *Map { return &Map{flows: findings.New[key, Flow](maxFlows)} }
+func New() *Map {
+	return &Map{flows: findings.New[key, Flow](maxFlows), steps: steps{rows: map[stepKey]Step{}}}
+}
 
 // Request is the receive data of one request.
 type Request struct {
@@ -234,8 +237,10 @@ func (m *Map) Services(sig model.Signal, now time.Time) int {
 	return len(seen)
 }
 
-// Reset forgets the flows of sig, or all flows when sig is "".
+// Reset forgets the flows and the step counts of sig, or all of them when
+// sig is "".
 func (m *Map) Reset(sig model.Signal) {
+	m.steps.reset(sig)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if sig != "" {

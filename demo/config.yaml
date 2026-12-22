@@ -68,6 +68,29 @@ processors:
     context: resource
     statements:
       - 'set(resource.attributes["deployment.environment.name"], "demo")'
+  - name: drop-page-views
+    type: filter
+    signal: logs
+    context: log
+    conditions:
+      - 'IsMatch(log.body, "^GET /api/products")'
+  - name: redact-card-numbers
+    type: transform
+    signal: logs
+    context: log
+    statements:
+      - 'replace_pattern(log.body, "\\d{4} \\d{4} \\d{4} \\d{4}", "****")'
+  - name: drop-memory-gauge
+    type: filter
+    signal: metrics
+    context: metric
+    conditions:
+      - 'metric.name == "process.memory.usage"'
+
+# Head sampling keeps 80% of the traces (docs/sampling.md). The Data flow map
+# shows it with the processors: turn on Include OTEL Pipeline.
+sampling:
+  head: { sampling_percentage: 80 }
 
 # One capture filter per signal that gets few items each second (well under
 # ui.list_rate_limit), so its list always shows the items and not the top

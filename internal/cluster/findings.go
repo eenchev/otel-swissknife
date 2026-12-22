@@ -39,9 +39,10 @@ type Findings struct {
 }
 
 // LiveMap is the pipeline map of an ingestor: the flows that it receives
-// and its destinations.
+// their pipelines, and its destinations.
 type LiveMap struct {
 	Flows        pipemap.Report        `json:"flows"`
+	Pipelines    []pipemap.Pipeline    `json:"pipelines"`
 	Destinations []pipemap.Destination `json:"destinations"`
 }
 
@@ -206,20 +207,39 @@ func (v *LiveView) Metric(ctx context.Context, name string) (cardinality.Detail,
 }
 
 // Map is the merged pipeline map of sig, from the ingestor records.
-func (v *LiveView) Map(ctx context.Context, sig model.Signal) (pipemap.Report, []pipemap.Destination) {
+func (v *LiveView) Map(ctx context.Context, sig model.Signal) LiveMap {
 	lives, _ := v.Get(ctx, time.Now())
 	var rs []pipemap.Report
+	var ps [][]pipemap.Pipeline
 	var ds [][]pipemap.Destination
 	for i := range lives {
 		if m := lives[i].Map; m != nil {
 			rs = append(rs, m.Flows)
+			ps = append(ps, m.Pipelines)
 			ds = append(ds, m.Destinations)
 		}
 	}
 	r := pipemap.Merge(rs)
-	r.Flows, r.ResetAt = shown(r.Flows, sig, v.findingResets(ctx), resetMap,
+	res := v.findingResets(ctx)
+	r.Flows, r.ResetAt = shown(r.Flows, sig, res, resetMap,
 		func(f *pipemap.Flow) (model.Signal, time.Time) { return f.Signal, f.LastSeen })
-	return r, pipemap.MergeDestinations(ds)
+	pls := keep(pipemap.MergePipelines(ps), sig, func(p *pipemap.Pipeline) model.Signal { return p.Signal })
+	hideSteps(pls, res)
+	return LiveMap{Flows: r, Pipelines: pls, Destinations: pipemap.MergeDestinations(ds)}
+}
+
+// hideSteps sets the counts of the steps from before the reset of the map
+// to 0, as Main hides the flows from before it. The steps stay: they are
+// the config.
+func hideSteps(pls []pipemap.Pipeline, res Resets) {
+	for _, p := range pls {
+		e, ok := res.findingsEpoch(resetMap, p.Signal)
+		for i := range p.Steps {
+			if s := &p.Steps[i]; ok && s.LastSeen.Before(e.Time) {
+				s.Kept, s.Dropped = 0, 0
+			}
+		}
+	}
 }
 
 // MapDestinations are the destinations on the map: their names and
@@ -230,8 +250,24 @@ func MapDestinations(list []forwarder.Status) []pipemap.Destination {
 		out = append(out, pipemap.Destination{
 			Name: d.Config.Name, Protocol: d.Config.Protocol, Signals: d.Config.Signals,
 			Disabled: d.Config.Disabled, Health: d.Health, SentItems: d.SentItems,
-			FailedItems: d.FailedItems, Dropped: d.DroppedReqs,
+			FailedItems: d.FailedItems, Dropped: d.DroppedReqs, Steps: destSteps(d.Config),
 		})
+	}
+	return out
+}
+
+// destSteps are the steps that a destination adds, in the order in which
+// it does them.
+func destSteps(c config.Destination) []string {
+	var out []string
+	if c.Batch.Active() {
+		out = append(out, "batching")
+	}
+	if c.Faults.Active() {
+		out = append(out, "fault_injection")
+	}
+	if c.LoadBalance != nil {
+		out = append(out, "load_balancing")
 	}
 	return out
 }
@@ -249,7 +285,9 @@ func IngestorLive(p *pipeline.Pipeline, now time.Time) *Live {
 		}
 		l.Signals[sig] = LiveSignal{Detail: st.Detail(20), Attributes: st.Attributes(), Requests: views}
 	}
-	l.Map = &LiveMap{Flows: p.Map.Report("", now), Destinations: MapDestinations(p.Forward.List())}
+	l.Map = &LiveMap{
+		Flows: p.Map.Report("", now), Pipelines: p.Steps(""), Destinations: MapDestinations(p.Forward.List()),
+	}
 	if r := arrow.ReportOf(""); !r.Empty() {
 		l.Arrow = &r
 	}

@@ -9,6 +9,7 @@ import {
   type FlowColumn,
   flowKey,
   type MapFlow,
+  type MapNode,
   type MapReport,
   senderOf,
   serviceOf,
@@ -80,6 +81,34 @@ export function TopFlows(props: {
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * PipelineList is the pipelines as text under the map. Only a phone shows it:
+ * there, the text in the map is too small to read. It folds out with the map.
+ */
+export function PipelineList(props: { pipelines: MapNode[]; open: boolean }): JSX.Element {
+  return (
+    <div class={props.open ? "map-steps open" : "map-steps"} inert={!props.open}>
+      <div>
+        {props.pipelines.map((p) => (
+          <section key={p.id}>
+            <h3>
+              {p.label} <span class="hint">{fmtNum(p.items)} items</span>
+            </h3>
+            {p.rows?.map((r) => (
+              <div key={r.kind + r.name} class="map-step">
+                <span class="hint">{r.kind}</span>
+                <span class="trunc">{r.name}</span>
+                <span class="num">{r.value}</span>
+              </div>
+            ))}
+            {!p.rows?.length && <div class="map-step hint">no steps</div>}
+          </section>
+        ))}
+      </div>
+    </div>
   );
 }
 

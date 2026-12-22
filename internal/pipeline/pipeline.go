@@ -241,11 +241,13 @@ func (p *Pipeline) process(in *forwarder.Payload) *forwarder.Payload {
 	if !ch.Active(in.Signal) {
 		return in
 	}
-	raw, n, err := ch.ApplyRaw(in.Signal, in.Msg, in.Raw)
+	raw, counts, err := ch.ApplyRaw(in.Signal, in.Msg, in.Raw)
 	if err != nil {
 		slog.Warn("processors failed, forwarding the request unchanged", "signal", in.Signal, "err", err)
 		return in
 	}
+	p.countSteps(in.Signal, ch.Steps(in.Signal), counts)
+	n := counts[len(counts)-1]
 	in.Request.Forwarded = &n
 	if n == 0 {
 		return nil
