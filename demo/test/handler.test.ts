@@ -7,9 +7,11 @@ import {
   type Deps,
   MANIFEST_PATH,
   MAX_BODY,
+  OLD_HOST,
   RATE_LIMIT,
   RATE_LIMITED,
   RECORDED,
+  STANDALONE_HOST,
   assetHeaders,
   handle,
   itemWindow,
@@ -322,5 +324,31 @@ describe("rate limit", () => {
     expect(cfg.split(`"simple": { "limit": ${RATE_LIMIT}, "period": 60 }`)).toHaveLength(3);
     const ids = [...cfg.matchAll(/"namespace_id": "(\d+)"/g)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(2);
+  });
+});
+
+describe("the old address", () => {
+  it("goes to the standalone demo, with the path and the query", async () => {
+    const seen: string[] = [];
+    const res = await handle(new Request(`https://${OLD_HOST}/api/v1/items?a=1`), await site(seen));
+    expect(res.status).toBe(301);
+    expect(res.headers.get("Location")).toBe(`https://${STANDALONE_HOST}/api/v1/items?a=1`);
+    expect(seen).toEqual([]);
+  });
+
+  it("does not redirect the new addresses", async () => {
+    for (const host of [STANDALONE_HOST, "distributed.otel-swissknife.interesting.services"]) {
+      const res = await handle(new Request(`https://${host}/`), await site());
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it("has the hosts of wrangler.jsonc", () => {
+    const cfg = readFileSync(fileURLToPath(new URL("../wrangler.jsonc", import.meta.url).href), "utf8");
+    expect([...cfg.matchAll(/"pattern": "([^"]+)"/g)].map((m) => m[1])).toEqual([
+      STANDALONE_HOST,
+      OLD_HOST,
+      "distributed.otel-swissknife.interesting.services",
+    ]);
   });
 });

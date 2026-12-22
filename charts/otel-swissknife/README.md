@@ -2,7 +2,7 @@
 
 This chart deploys [OTEL SwissKnife](https://github.com/eenchev/otel-swissknife). OTEL SwissKnife is an OTLP proxy with a web UI. Set your exporters to send to the proxy. The proxy forwards all data to your real destinations and shows the data that goes through it.
 
-See the UI with synthetic data in the [live demo](https://otel-swissknife.interesting.services).
+See the UI with synthetic data in the live demos: [standalone](https://standalone.otel-swissknife.interesting.services) and [distributed](https://distributed.otel-swissknife.interesting.services).
 
 ## Replicas
 
@@ -261,7 +261,7 @@ When `config` has `ui.tls` with `cert_file`, the chart changes the UI probes to 
 Each chart release is signed with keyless cosign by digest. To verify a release, use:
 
 ```sh
-cosign verify ghcr.io/eenchev/charts/otel-swissknife:0.1.9 \
+cosign verify ghcr.io/eenchev/charts/otel-swissknife:0.2.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github\.com/eenchev/otel-swissknife/\.github/workflows/release-chart\.yml@refs/tags/chart/otel-swissknife-'
 ```
