@@ -648,7 +648,7 @@ func (a *Analyzer) batches(ctx context.Context, errs map[int][]error) []*batch {
 			out = append(out, &batch{k: k, after: seq, first: !ok})
 		}
 	}
-	rand.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] }) //nolint:gosec // no secret
+	rand.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
 	return out
 }
 
