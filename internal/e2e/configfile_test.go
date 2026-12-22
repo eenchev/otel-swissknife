@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
 )
@@ -36,10 +37,10 @@ func TestSaveAndReloadConfigFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := start(t, cfg.ResponseMode, cfg.Destinations...)
-	srv := httptest.NewServer((&api.Server{
-		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p}, File: config.NewFile(path),
-		ReloadEndpoint: &config.ReloadEndpoint{Path: "/-/reload", Method: http.MethodPut},
-	}).Handler())
+	srv := httptest.NewServer((&api.Server{Core: &app.Core{
+		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p},
+		File: config.NewFile(path),
+	}, ReloadEndpoint: &config.ReloadEndpoint{Path: "/-/reload", Method: http.MethodPut}}).Handler())
 	t.Cleanup(srv.Close)
 	base := srv.URL + "/api/v1"
 
@@ -134,9 +135,10 @@ func TestAutosave(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := start(t, cfg.ResponseMode, cfg.Destinations...)
-	srv := httptest.NewServer((&api.Server{
-		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p}, File: config.NewFile(path),
-	}).Handler())
+	srv := httptest.NewServer((&api.Server{Core: &app.Core{
+		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p},
+		File: config.NewFile(path),
+	}}).Handler())
 	t.Cleanup(srv.Close)
 	base := srv.URL + "/api/v1"
 	read := func() string {
@@ -186,9 +188,10 @@ func TestDownloadConfigFileRedactsSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := start(t, cfg.ResponseMode, cfg.Destinations...)
-	srv := httptest.NewServer((&api.Server{
-		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p}, File: config.NewFile(path),
-	}).Handler())
+	srv := httptest.NewServer((&api.Server{Core: &app.Core{
+		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p},
+		File: config.NewFile(path),
+	}}).Handler())
 	t.Cleanup(srv.Close)
 	base := srv.URL + "/api/v1"
 	if code, out := postJSON(t, base+"/destinations", mirror); code != http.StatusOK {

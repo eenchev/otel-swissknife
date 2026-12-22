@@ -1,76 +1,18 @@
 package api
 
 import (
-	"cmp"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"log/slog"
 	"maps"
 	"net/http"
 	"slices"
-	"sync/atomic"
 	"time"
-
-	"go.yaml.in/yaml/v3"
 
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/registry"
-	"github.com/eenchev/otel-swissknife/internal/stats"
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
-
-// desiredState is the deployment config of an ingestor (its config
-// file) and the desired settings of Main that it applied on top.
-// Server.changing guards cluster and own.
-type desiredState struct {
-	// base is nil until the first reload: Server.Config then applies.
-	base    atomic.Pointer[config.Config]
-	cluster config.DesiredSettings
-	own     config.DesiredSettings
-}
-
-// withDesired is cfg (a reloaded config file) with the applied desired
-// settings, or cfg alone and false when they do not fit it any more. The
-// caller holds s.changing.
-func (s *Server) withDesired(cfg *config.Config) (out *config.Config, fits bool) {
-	d := &s.desired
-	if d.cluster.Empty() && d.own.Empty() {
-		return cfg, true
-	}
-	out, err := config.ApplyDesired(cfg, s.role(), d.cluster, d.own)
-	if err != nil {
-		slog.Warn("the desired settings do not fit the reloaded config; the config file applies", "err", err)
-		return cfg, false
-	}
-	return out, true
-}
-
-// deployment is the deployment config: the config file as the process
-// last loaded it.
-func (s *Server) deployment() *config.Config {
-	return cmp.Or(s.desired.base.Load(), s.Config)
-}
-
-// ApplyDesired applies the desired settings of Main on top of the
-// deployment config, all or nothing: on an error the previous settings
-// stay active (docs/cluster.md#settings-from-main).
-func (s *Server) ApplyDesired(clusterWide, own config.DesiredSettings) error {
-	s.changing.Lock()
-	defer s.changing.Unlock()
-	cfg, err := config.ApplyDesired(s.deployment(), s.role(), clusterWide, own)
-	if err != nil {
-		return err
-	}
-	if err := s.applyOrRestore(cfg); err != nil {
-		return err
-	}
-	s.desired.cluster, s.desired.own = clusterWide, own
-	s.P.Stats.Event(stats.EventReload, "desired settings of Main applied")
-	return nil
-}
 
 // desiredBody is a change of the desired settings: the version that it
 // changes and the new settings.
@@ -368,28 +310,4 @@ func (*Server) writeNoted(r *http.Request, set settingsSet, id string, b desired
 		return cluster.Desired{}, httpError{http.StatusConflict, err.Error()}
 	}
 	return out, err
-}
-
-// CheckDesired validates settings on the deployment config as
-// ApplyDesired does, without applying them: for the preflight of Main.
-// It returns a fingerprint of the deployment config.
-func (s *Server) CheckDesired(clusterWide, own config.DesiredSettings) (string, error) {
-	base := s.deployment()
-	fp := fingerprint(base)
-	cfg, err := config.ApplyDesired(base, s.role(), clusterWide, own)
-	if err != nil {
-		return fp, err
-	}
-	_, err = transform.Compile(cfg.Processors)
-	return fp, err
-}
-
-// fingerprint identifies a config without its secrets.
-func fingerprint(cfg *config.Config) string {
-	b, err := yaml.Marshal(cfg.Redacted())
-	if err != nil {
-		return ""
-	}
-	h := sha256.Sum256(b)
-	return hex.EncodeToString(h[:8])
 }

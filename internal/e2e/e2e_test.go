@@ -24,6 +24,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -70,10 +71,10 @@ func startWith(tb testing.TB, mode string, mut func(*api.Server), dests ...confi
 		t.Fatal(err)
 	}
 	st := r.Status()
-	srv := &api.Server{
+	srv := &api.Server{Core: &app.Core{
 		P: p, Receivers: r, Config: config.Default(), Version: "test", Composer: &compose.Sender{P: p},
-		Replays: &replay.Manager{P: p, Caps: caps}, Loads: &loadgen.Manager{P: p}, MetricsPath: "/metrics",
-	}
+		Replays: &replay.Manager{P: p, Caps: caps}, Loads: &loadgen.Manager{P: p},
+	}, MetricsPath: "/metrics"}
 	if mut != nil {
 		mut(srv)
 	}

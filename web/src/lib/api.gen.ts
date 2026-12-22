@@ -1780,10 +1780,6 @@ export interface components {
             editor: boolean;
             traffic_editor: boolean;
         };
-        "api.destinationsAnswer": {
-            destinations: null | components["schemas"]["forwarder.Status"][];
-            mode: string;
-        };
         "api.diffLine": {
             op: string;
             text: string;
@@ -1800,9 +1796,6 @@ export interface components {
             from?: string;
             /** Format: date-time */
             to?: string;
-        };
-        "api.draftTemplate": {
-            draft: string;
         };
         "api.exportTarget": {
             endpoint: string;
@@ -1987,12 +1980,6 @@ export interface components {
             items: null | components["schemas"]["api.previewItem"][];
             processors: null | components["schemas"]["transform.StepStatus"][];
         };
-        "api.processorsAnswer": {
-            processors: null | components["schemas"]["transform.StepStatus"][];
-            contexts: null | {
-                [key: string]: null | string[];
-            };
-        };
         "api.processorsBody": {
             processors: null | {
                 name: string;
@@ -2009,9 +1996,6 @@ export interface components {
             max_size: number;
             /** Format: date-time */
             horizon?: null | string;
-        };
-        "api.receiversAnswer": {
-            receivers: null | components["schemas"]["receiver.Status"][];
         };
         "api.redactAnswer": {
             step: {
@@ -2037,11 +2021,6 @@ export interface components {
         };
         "api.resultsAnswer": {
             results: null | (components["schemas"]["compose.Result"] | null)[];
-        };
-        "api.samplingBody": {
-            head: components["schemas"]["config.HeadSampling"] | null;
-            tail: components["schemas"]["api.tailBody"] | null;
-            stats?: components["schemas"]["sampling.Stats"] | null;
         };
         "api.saveBody": {
             path: string;
@@ -2093,12 +2072,6 @@ export interface components {
             raw: components["schemas"]["api.rawInfo"];
             history?: components["schemas"]["api.historyInfo"] | null;
         };
-        "api.tailBody": {
-            /** @description a duration, for example 10s or 5m */
-            decision_wait: string;
-            num_traces: number;
-            policies_yaml: string;
-        };
         "api.templateAnswer": {
             signal: string;
             otlp: string;
@@ -2106,6 +2079,33 @@ export interface components {
         "api.traceAnswer": {
             trace_id: string;
             items: null | (components["schemas"]["capture.Record"] | null)[];
+        };
+        "app.DestinationList": {
+            destinations: null | components["schemas"]["forwarder.Status"][];
+            mode: string;
+        };
+        "app.Draft": {
+            draft: string;
+        };
+        "app.ProcessorList": {
+            processors: null | components["schemas"]["transform.StepStatus"][];
+            contexts: null | {
+                [key: string]: null | string[];
+            };
+        };
+        "app.ReceiverList": {
+            receivers: null | components["schemas"]["receiver.Status"][];
+        };
+        "app.Sampling": {
+            head: components["schemas"]["config.HeadSampling"] | null;
+            tail: components["schemas"]["app.TailSampling"] | null;
+            stats?: components["schemas"]["sampling.Stats"] | null;
+        };
+        "app.TailSampling": {
+            /** @description a duration, for example 10s or 5m */
+            decision_wait: string;
+            num_traces: number;
+            policies_yaml: string;
         };
         "archive.Backlog": {
             ingestor_id: string;
@@ -6035,7 +6035,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api.destinationsAnswer"];
+                    "application/json": components["schemas"]["app.DestinationList"];
                 };
             };
             /** @description A wrong request, no access, or not found */
@@ -7295,7 +7295,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api.draftTemplate"];
+                    "application/json": components["schemas"]["app.Draft"];
                 };
             };
             /** @description A wrong request, no access, or not found */
@@ -7335,7 +7335,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api.processorsAnswer"];
+                    "application/json": components["schemas"]["app.ProcessorList"];
                 };
             };
             /** @description A wrong request, no access, or not found */
@@ -7377,7 +7377,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api.processorsAnswer"];
+                    "application/json": components["schemas"]["app.ProcessorList"];
                 };
             };
             /** @description A wrong request, no access, or not found */
@@ -7543,7 +7543,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api.receiversAnswer"];
+                    "application/json": components["schemas"]["app.ReceiverList"];
                 };
             };
             /** @description A wrong request, no access, or not found */
@@ -7587,7 +7587,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api.receiversAnswer"];
+                    "application/json": components["schemas"]["app.ReceiverList"];
                 };
             };
             /** @description A wrong request, no access, or not found */
@@ -7628,7 +7628,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api.receiversAnswer"];
+                    "application/json": components["schemas"]["app.ReceiverList"];
                 };
             };
             /** @description A wrong request, no access, or not found */
@@ -7919,7 +7919,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api.samplingBody"];
+                    "application/json": components["schemas"]["app.Sampling"];
                 };
             };
             /** @description A wrong request, no access, or not found */
@@ -7951,7 +7951,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["api.samplingBody"];
+                "application/json": components["schemas"]["app.Sampling"];
             };
         };
         responses: {
@@ -7961,7 +7961,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api.samplingBody"];
+                    "application/json": components["schemas"]["app.Sampling"];
                 };
             };
             /** @description A wrong request, no access, or not found */

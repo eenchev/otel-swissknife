@@ -17,58 +17,24 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/eenchev/otel-swissknife/internal/analyzer"
-	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
-	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
-	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/lint"
-	"github.com/eenchev/otel-swissknife/internal/loadgen"
 	"github.com/eenchev/otel-swissknife/internal/model"
-	"github.com/eenchev/otel-swissknife/internal/opamp"
-	"github.com/eenchev/otel-swissknife/internal/pipeline"
-	"github.com/eenchev/otel-swissknife/internal/receiver"
-	"github.com/eenchev/otel-swissknife/internal/replay"
-	"github.com/eenchev/otel-swissknife/internal/selftel"
-	"github.com/eenchev/otel-swissknife/internal/semconv"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
 // Server is the HTTP API + UI.
 type Server struct {
-	P         *pipeline.Pipeline
-	Receivers *receiver.Receivers
-	Config    *config.Config // initial config, used for config export
-	// File saves runtime changes back to the config file; nil disables it.
-	File     *config.File
-	Version  string
-	Revision string
-	Composer *compose.Sender
-	// Replays runs replays of captures; nil disables them.
-	Replays *replay.Manager
-	// History is the stats history; nil when it is off.
-	History *history.Engine
-	// Loads runs the load generator; nil disables it.
-	Loads *loadgen.Manager
-	// OpAMP is the OpAMP server; nil when it is off.
-	OpAMP *opamp.Server
+	// Core is the running process: the API reads it and changes it.
+	*app.Core
+
 	// MetricsPath serves Prometheus metrics there; empty disables it.
 	MetricsPath string
-	// Writer are the counters of the archive writer of an ingestor; nil
-	// in the other roles.
-	Writer *archive.WriterStats
-	// Analyzer are the counters of an analyzer; nil in the other roles.
-	Analyzer *analyzer.Stats
-	// Cluster is Main's view of the distributed setup; nil in the other
-	// roles.
-	Cluster *cluster.View
-	// Live is Main's view of the traffic of the ingestors: the stats and
-	// requests pages read it; nil in the other roles.
-	Live *cluster.LiveView
 	// Remote sends the Composer requests of Main through an ingestor; nil
 	// in the other roles.
 	Remote *cluster.Remote
@@ -82,19 +48,6 @@ type Server struct {
 	// detector settings of the analyzers.
 	AnalyzerDesired   *cluster.DesiredStore
 	AnalyzerPreflight *cluster.PreflightStore
-	// changing serializes the changes of the live config: the edits of the
-	// UI and API, the reload and the desired settings of Main.
-	changing sync.Mutex
-	// desired is the deployment config of an ingestor and the desired
-	// settings that it applied.
-	desired desiredState
-	// SelfMetrics are the self-metric groups that are on; nil has the defaults.
-	SelfMetrics *selftel.Groups
-	// Telemetry has the log level and the own OTLP export settings that
-	// the UI can change; nil makes them from Config.
-	Telemetry *selftel.Live
-	// Registry is the Weaver registry of the contract checks; nil has none.
-	Registry *semconv.Store
 	// Validator runs otelcol validate for POST /lint/collector with
 	// validate; nil disables it. Only a startup flag sets it.
 	Validator *lint.Validator
@@ -103,9 +56,6 @@ type Server struct {
 	UI             fs.FS
 	initOnce       sync.Once
 	started        time.Time
-	health         health
-	// comparing is set while a destination comparison runs: one at a time.
-	comparing atomic.Bool
 	// validating is set while otelcol validate runs: one at a time.
 	validating atomic.Bool
 	// endpoints and raw are the routes, for the OpenAPI document.
@@ -122,7 +72,13 @@ type namedEndpoint struct {
 
 // Handler returns the HTTP handler.
 func (s *Server) Handler() http.Handler {
-	s.init()
+	s.initOnce.Do(func() {
+		s.started = time.Now()
+		if s.Core == nil {
+			s.Core = &app.Core{} // the OpenAPI document needs no process
+		}
+		s.Init()
+	})
 	s.endpoints, s.raw = nil, nil
 	mux := http.NewServeMux()
 	h := func(pattern string, e endpoint) {
@@ -163,42 +119,14 @@ func (s *Server) Handler() http.Handler {
 	s.streamRaw(raw)
 	s.configFileRaw(raw)
 	s.extraRoutes(raw)
-	s.healthRoutes(raw)
+	raw(rawRoute{"GET /livez", "Liveness: the process serves HTTP", "text/plain", nil}, s.ServeLive)
+	raw(rawRoute{"GET /readyz", "Readiness: every enabled receiver listens (503 when not ready)", mimeJSON, nil},
+		s.ServeReady)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeErr(w, httpError{http.StatusNotFound, "no such API endpoint"})
 	})
 	if s.UI != nil {
 		mux.Handle("/", spa(s.UI))
-	}
-	return mux
-}
-
-// init sets the defaults of the fields that the handlers need, once: the
-// UI handler, the metrics listener and the commands of Main can each make
-// a handler, also while another one serves.
-func (s *Server) init() { s.initOnce.Do(s.setDefaults) }
-
-func (s *Server) setDefaults() {
-	s.started = time.Now()
-	if s.SelfMetrics == nil {
-		s.SelfMetrics = selftel.NewGroups(config.SelfMetrics{})
-	}
-	if s.Telemetry == nil {
-		s.Telemetry = s.defaultTelemetry()
-	}
-	s.syncHistograms()
-}
-
-// OpsHandler serves only /livez, /readyz and the metrics on metricsPath
-// (empty: no metrics). It is the handler of the separate metrics listener
-// (telemetry.metrics.prometheus.listen), the only HTTP server of the
-// ingestor and analyzer roles: no UI, no API.
-func (s *Server) OpsHandler(metricsPath string) http.Handler {
-	s.init()
-	mux := http.NewServeMux()
-	s.healthRoutes(func(r rawRoute, fn http.HandlerFunc) { mux.HandleFunc(r.pattern, fn) })
-	if metricsPath != "" {
-		mux.HandleFunc("GET "+metricsPath, s.metrics)
 	}
 	return mux
 }
@@ -234,7 +162,7 @@ func (s *Server) processorRoutes(h route) {
 	h("POST /api/v1/sampling/simulate", withBody[simulateBody](
 		do("Run tail-sampling policies on captured traces", s.simulateSampling)))
 	h("GET /api/v1/sampling", do("Get the sampling of the forwarded traces", s.getSampling).withQuery("instance"))
-	h("PUT /api/v1/sampling", withBody[samplingBody](
+	h("PUT /api/v1/sampling", withBody[app.Sampling](
 		do("Set the sampling of the forwarded traces (Main: publish it to the ingestors)",
 			orDesired(s, s.mainSampling, autosaved(s, s.updateSampling)))))
 }
@@ -243,7 +171,7 @@ func (s *Server) processorRoutes(h route) {
 func (s *Server) extraRoutes(raw func(rawRoute, http.HandlerFunc)) {
 	if s.MetricsPath != "" {
 		raw(rawRoute{"GET " + s.MetricsPath, "Get the self-metrics in the Prometheus text format", "text/plain", nil},
-			s.metrics)
+			s.ServeMetrics)
 	}
 	if e := s.ReloadEndpoint; e != nil {
 		raw(rawRoute{e.Method + " " + e.Path, "Read the config file again (config.reload)", mimeJSON, nil},
@@ -357,7 +285,7 @@ func (s *Server) overview(r *http.Request) (overviewAnswer, error) {
 	}
 	depth, capacity := s.P.InspectionQueue()
 	return overviewAnswer{
-		Role: s.role(), Version: s.Version, Revision: s.Revision, Started: s.started, Signals: sigs,
+		Role: s.Role(), Version: s.Version, Revision: s.Revision, Started: s.started, Signals: sigs,
 		Destinations: s.P.Forward.List(), Receivers: s.Receivers.Status(), Mode: s.P.Forward.Mode(),
 		Captures:   s.captureList(""),
 		Inspection: inspection{Dropped: s.P.InspectionDropped(), QueueDepth: depth, QueueCapacity: capacity},
@@ -463,12 +391,12 @@ type settingsBody struct {
 }
 
 func (s *Server) settings(r *http.Request) (settingsBody, error) {
-	b := settingsBody{ResponseMode: s.P.Forward.Mode(), ServiceAttributes: serviceAttrs()}
+	b := settingsBody{ResponseMode: s.P.Forward.Mode(), ServiceAttributes: app.ServiceAttributes()}
 	// On Main, the answer mode is the one of an ingestor: Main forwards
 	// nothing.
 	if d, ok, err := fromIngestor[struct {
 		Mode string `json:"mode"`
-	}](s, r, partDestinations); ok && err == nil && d.Mode != "" {
+	}](s, r, app.PartDestinations); ok && err == nil && d.Mode != "" {
 		b.ResponseMode = d.Mode
 	}
 	return b, nil
@@ -490,19 +418,10 @@ func (s *Server) updateSettings(r *http.Request) (settingsBody, error) {
 	return s.settings(r)
 }
 
-// serviceAttrs are the service attributes of the live config: nil when
-// service.name only.
-func serviceAttrs() []string {
-	if k := model.ServiceAttributes(); len(k) > 0 {
-		return k
-	}
-	return nil
-}
-
 // exportConfig returns the current runtime state as a config file, with
 // header values redacted.
 func (s *Server) exportConfig(w http.ResponseWriter, r *http.Request) {
-	b, err := yaml.Marshal(s.liveConfig().Redacted())
+	b, err := yaml.Marshal(s.LiveConfig().Redacted())
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -512,16 +431,4 @@ func (s *Server) exportConfig(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Disposition", `attachment; filename="otel-swissknife.yaml"`)
 	}
 	_, _ = w.Write(b)
-}
-
-// defaultTelemetry makes the live telemetry settings from the config, or
-// the defaults when the config has none or a bad one.
-func (s *Server) defaultTelemetry() *selftel.Live {
-	if s.Config != nil {
-		if l, err := selftel.NewLive(s.Config.Telemetry); err == nil {
-			return l
-		}
-	}
-	l, _ := selftel.NewLive(config.Telemetry{}) // the defaults are valid
-	return l
 }

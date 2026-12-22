@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/conntest"
@@ -34,11 +35,11 @@ func (s *Server) destinationRoutes(h route) {
 		do("Enable or disable a destination (action: enable, disable)", onIngestors(s, autosaved(s, s.destinationAction))))
 }
 
-func (s *Server) listDestinations(r *http.Request) (destinationsAnswer, error) {
-	if a, ok, err := fromIngestor[destinationsAnswer](s, r, partDestinations); ok {
+func (s *Server) listDestinations(r *http.Request) (app.DestinationList, error) {
+	if a, ok, err := fromIngestor[app.DestinationList](s, r, app.PartDestinations); ok {
 		return a, err
 	}
-	return destinationsAnswer{Destinations: s.P.Forward.List(), Mode: s.P.Forward.Mode()}, nil
+	return s.DestinationList(), nil
 }
 
 func (s *Server) destinationBatches(r *http.Request) (batchesAnswer, error) {

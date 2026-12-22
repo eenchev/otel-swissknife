@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -81,9 +82,10 @@ func TestLimitsSaveAndReload(t *testing.T) {
 	if err := n.p.SetLimits(cfg.Limits); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer((&api.Server{
-		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p}, File: config.NewFile(path),
-	}).Handler())
+	srv := httptest.NewServer((&api.Server{Core: &app.Core{
+		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p},
+		File: config.NewFile(path),
+	}}).Handler())
 	t.Cleanup(srv.Close)
 	if code, out := putJSON(t, srv.URL+"/api/v1/limits", map[string]any{"max_attributes": 32}); code != http.StatusOK {
 		t.Fatalf("set: %d %s", code, out)

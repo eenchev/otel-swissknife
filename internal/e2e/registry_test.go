@@ -12,6 +12,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/contract"
@@ -37,10 +38,10 @@ func TestContractRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := start(t, cfg.ResponseMode)
-	srv := httptest.NewServer((&api.Server{
-		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p}, File: config.NewFile(path),
-		Registry: &semconv.Store{},
-	}).Handler())
+	srv := httptest.NewServer((&api.Server{Core: &app.Core{
+		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p},
+		File: config.NewFile(path), Registry: &semconv.Store{},
+	}}).Handler())
 	t.Cleanup(srv.Close)
 	base := srv.URL + "/api/v1"
 

@@ -52,7 +52,8 @@ flowchart LR
 | `internal/transform`, `internal/sampling` | OTTL transforms and filters, tail-sampling policies |
 | `internal/compose`, `internal/replay`, `internal/loadgen` | Edit and resend, the Composer, replay, the load generator |
 | `internal/selftel` | Logs and metrics of the proxy |
-| `internal/api`, `internal/auth`, `internal/ui` | The REST API, the UI sign-in, and the embedded UI files from `web/` |
+| `internal/app` | The core of a running process, for all roles: the live config and its changes, the settings and commands from Main, the pipeline state for Main, the self-metrics, the health. It has no REST API |
+| `internal/api`, `internal/auth`, `internal/ui` | The REST API on top of `internal/app`, the UI sign-in, and the embedded UI files from `web/` |
 
 ## Receivers
 
