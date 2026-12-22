@@ -64,7 +64,7 @@ The steps of 1h or more also have the top lists:
 - At the end of an hour, the proxy writes the row of the hour, with the top lists.
 - Each minute, the proxy removes the rows that are older than `keep`.
 - A step with no traffic writes no row.
-- After a restart, the proxy reads the minutes of the current hour again from the store. The top lists of these minutes are lost.
+- After a restart, the proxy reads the minutes of the current hour again from the store. It also writes the rows of the hours that ended while it was stopped. The top lists of these minutes are lost.
 - **Reset** on the rate chart sets the live counters to zero. The history stays. To remove the history, use `DELETE /api/v1/stats/history` or the MCP tool `delete_stats_history`.
 - The history work runs on its own timer. It does not slow down the forwarding.
 

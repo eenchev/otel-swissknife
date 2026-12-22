@@ -19,6 +19,9 @@ import (
 // item is in the store already, the analyzer saves the answer as an update:
 // one more line in the segments of the capture. Main puts the updates on
 // the items (docs/ingest.md#delivery-results).
+//
+// The standalone role knows the answers itself, but an answer can come after
+// the save of the item too. The next save then writes the update.
 
 // maxWaiting is the most events with captured items that wait for their
 // delivery. The deliveries of the events over it are lost.
@@ -189,6 +192,33 @@ func (s *Session) addUpdate(u *update) {
 	}
 }
 
+// answered adds an update for each request that had no final answer at the
+// last save and has it now, and notes the requests without one. Only for
+// the requests that this process forwards: the others get a Delivery.
+func (s *Session) answered(seq *atomic.Uint64) {
+	var open []*flow.Request
+	for _, r := range s.records() {
+		q := r.Request
+		if q == nil || q.Source != nil || (len(open) > 0 && open[len(open)-1] == q) {
+			continue
+		}
+		if q.Pending() {
+			open = append(open, q)
+		}
+	}
+	for _, q := range s.unanswered {
+		if q.Pending() {
+			continue
+		}
+		v := q.View()
+		d := &flow.Delivery{
+			EventID: requestKey(v.ID, v.Received), Signal: v.Signal, Forwarded: v.Forwarded, Results: v.Results,
+		}
+		s.addUpdate(&update{Delivery: d, Seq: seq.Add(1), Captured: time.Now()})
+	}
+	s.unanswered = open
+}
+
 // updateItems encodes the updates for the store, newest first. It drops
 // those whose items left the buffer: an update is newer than its items,
 // thus older than oldest (the first seq in the buffer) means gone. The
@@ -244,7 +274,8 @@ func (s *Session) partUpdates(c storage.Capture, us map[storedKey]*update) {
 
 // applyUpdates puts the updates on the loaded records of their events. The
 // newest update of an event wins. A record that waits too long becomes
-// unknown.
+// unknown. A record without an event is from a process that forwarded the
+// request itself, and that stopped: nothing more comes.
 func applyUpdates(recs []*Record, us map[storedKey]*update, now time.Time) {
 	byEvent := make(map[string]*update, len(us))
 	for _, u := range us {
@@ -253,12 +284,16 @@ func applyUpdates(recs []*Record, us map[storedKey]*update, now time.Time) {
 		}
 	}
 	for _, r := range recs {
-		if r.EventID == "" || r.loaded == nil {
+		if r.loaded == nil || (r.EventID == "" && !r.loaded.pending) {
 			continue
 		}
-		if u := byEvent[r.EventID]; u != nil {
+		id, wait := r.EventID, UnknownAfter
+		if id == "" {
+			id, wait = r.RequestKey(), 0
+		}
+		if u := byEvent[id]; u != nil {
 			r.loaded.delivery.Store(u.Delivery)
-		} else if r.loaded.pending && r.loaded.delivery.Load() == nil && now.Sub(r.Captured) > UnknownAfter {
+		} else if r.loaded.pending && r.loaded.delivery.Load() == nil && now.Sub(r.Captured) > wait {
 			r.loaded.delivery.Store(unknown)
 		}
 	}

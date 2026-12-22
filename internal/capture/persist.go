@@ -36,6 +36,9 @@ type persister struct {
 	// base are the counters that the other partitions of each capture
 	// had at Load: a partition keeps only the counts of its own writer.
 	base map[string]base
+	// kept are the captures that had persist: true in this run: when it is
+	// switched off, their stored copy goes.
+	kept map[string]bool
 	// retention caps the stored items; zero values mean no cap.
 	maxAge   time.Duration
 	maxBytes int64
@@ -78,6 +81,7 @@ func (p *persister) forget(id string) {
 	p.mu.Lock()
 	delete(p.saved, id)
 	delete(p.base, id)
+	delete(p.kept, id)
 	store := p.store
 	p.mu.Unlock()
 	if store != nil {
@@ -97,6 +101,7 @@ func (m *Manager) SetStore(st storage.Store) {
 	m.persist.mu.Lock()
 	defer m.persist.mu.Unlock()
 	m.persist.store, m.persist.saved, m.persist.base = st, map[string]savedState{}, map[string]base{}
+	m.persist.kept = map[string]bool{}
 }
 
 // SetPersistAll saves every capture, also without persist: true: the
@@ -153,16 +158,21 @@ func stateOf(c storage.Capture) savedState {
 // Save writes every capture with persist: true to the partition of this
 // process in the store, within the retention caps. Captures that did not
 // change are not written again. Then it applies the retention to the
-// other partitions (sweep).
+// other partitions (sweep), also for captures without persist: true that
+// have older items in the store.
 func (m *Manager) Save() error {
-	var list []*Session
+	var list, off []*Session
 	all := m.persistAll.Load()
 	for _, s := range m.all() {
-		if !s.tail && (all || s.def().Persist) {
+		switch {
+		case s.tail:
+		case all || s.def().Persist:
 			list = append(list, s)
+		default:
+			off = append(off, s)
 		}
 	}
-	return m.persist.save(list, m.runs, &m.deliveries.encoding)
+	return m.persist.save(list, off, m)
 }
 
 // runs reports whether s still runs (it is not deleted).
@@ -172,8 +182,52 @@ func (m *Manager) runs(s *Session) bool {
 	return m.sessions[s.def().ID] == s
 }
 
-// save saves the captures; it holds encoding while it encodes them.
-func (p *persister) save(list []*Session, runs func(*Session) bool, encoding *sync.Mutex) error {
+// withParts are the sessions with items from other partitions.
+func (p *persister) withParts(list []*Session) []*Session {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	var out []*Session
+	for _, s := range list {
+		if _, ok := p.base[s.def().ID]; ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// drop removes the partitions of a capture that this process owns, when the
+// capture had persist: true in this run.
+func (p *persister) drop(store storage.Store, id string) error {
+	p.writing.Lock()
+	defer p.writing.Unlock()
+	p.mu.RLock()
+	kept := p.kept[id]
+	p.mu.RUnlock()
+	if !kept {
+		return nil
+	}
+	parts, err := store.Partitions(id)
+	if err != nil {
+		return err
+	}
+	for _, ps := range parts {
+		if store.Owns(ps.Part) {
+			if err := store.DeletePartition(id, ps.Part); err != nil {
+				return err
+			}
+		}
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.kept, id)
+	delete(p.saved, id)
+	delete(p.base, id)
+	return nil
+}
+
+// save saves the captures of m in list, and removes the stored copy of those
+// in off whose persist was switched off. It holds encoding while it encodes.
+func (p *persister) save(list, off []*Session, m *Manager) error {
 	store := p.getStore()
 	if store == nil {
 		return nil
@@ -182,30 +236,38 @@ func (p *persister) save(list []*Session, runs func(*Session) bool, encoding *sy
 	p.mu.RLock()
 	self := p.self
 	p.mu.RUnlock()
-	caps, err := p.encode(list, maxAge, self, encoding)
+	caps, err := p.encode(list, maxAge, self, m)
 	if err != nil {
 		return err
 	}
 	capSize(caps, maxBytes)
 	var errs []error
 	for i, c := range caps {
-		if err := p.saveOne(store, c, func() bool { return runs(list[i]) }); err != nil {
+		if err := p.saveOne(store, c, func() bool { return m.runs(list[i]) }); err != nil {
 			errs = append(errs, err)
 		}
 	}
-	if err := p.sweep(store, list, *self, maxAge, maxBytes); err != nil {
+	for _, s := range off {
+		if err := p.drop(store, s.def().ID); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if err := p.sweep(store, append(list, p.withParts(off)...), *self, maxAge, maxBytes); err != nil {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }
 
 func (p *persister) encode(
-	list []*Session, maxAge time.Duration, self *storage.Identity, encoding *sync.Mutex,
+	list []*Session, maxAge time.Duration, self *storage.Identity, m *Manager,
 ) ([]storage.Capture, error) {
-	encoding.Lock()
-	defer encoding.Unlock()
+	m.deliveries.encoding.Lock()
+	defer m.deliveries.encoding.Unlock()
 	caps := make([]storage.Capture, 0, len(list))
 	for _, s := range list {
+		// Before the items: an update has a lower seq than the items that
+		// come after it.
+		s.answered(&m.seq)
 		c, err := encodeSession(s, maxAge, self, p.baseOf(s, s.def().ID))
 		if err != nil {
 			return nil, err
@@ -232,7 +294,7 @@ func (p *persister) saveOne(store storage.Store, c storage.Capture, runs func() 
 	}
 	p.savesOK.Add(1)
 	p.mu.Lock()
-	p.saved[c.ID] = st
+	p.saved[c.ID], p.kept[c.ID] = st, true
 	p.mu.Unlock()
 	return nil
 }
@@ -499,6 +561,7 @@ func (m *Manager) restore(parts []storage.Capture) {
 	s.restore(recs, counts, saved.Imported)
 	m.persist.mu.Lock()
 	m.persist.base[saved.Spec.ID] = base{s: s, c: others}
+	m.persist.kept[saved.Spec.ID] = s.def().Persist
 	m.persist.mu.Unlock()
 }
 

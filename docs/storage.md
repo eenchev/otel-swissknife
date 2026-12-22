@@ -14,6 +14,9 @@ The store also keeps the [stats history](stats-history.md): the statistics of ea
 
 The proxy saves the captures each `save_interval` (default 30s) and at shutdown. When a capture did not change, the proxy does not write it again. A save writes only the new items (see [Segments](#segments)). When the proxy starts, it loads the stored captures.
 
+- When the answer of a destination comes after the save of an item, the next save adds the answer to the store. If the proxy stops before the answer comes, the item has the status `unknown` after the restart.
+- When you switch `persist` off for a capture, the next save removes its stored copy. The items stay in memory until the proxy stops.
+
 The [raw retention](retention.md) caps (`storage.raw.max_age` and `storage.raw.max_size`) apply to all types of store. All store settings are in the top-level `storage` section.
 
 ## File
@@ -37,6 +40,8 @@ The proxy uses a SQLite driver in pure Go. It does not need a C library. The dat
 
 SQLite is a full store for one process. You do not need an external database or other infrastructure.
 
+- The [retention](retention.md) applies to all partitions in the database. Thus SQLite does not need `data_dir` or a fixed `instance_id`.
+- The database file does not become smaller when the retention removes items. SQLite uses the free space again for new items.
 - One database file is for one process only. Do not share one file between processes or machines, also not on a network disk.
 - The tables keep the same [partitions](#partitions) as the other stores (`parts` and `items`, with the instance and boot ids). Thus the data of each instance and start stays apart, and a later step can copy it to a central store.
 - With more instances, give each instance its own database, for example `ingestor-1/otel-swissknife.db` and `ingestor-2/otel-swissknife.db`. Each database can keep the same capture id with no conflict.
@@ -144,10 +149,10 @@ Make a key with `openssl rand -base64 32`.
 To change the key (rotation):
 
 1. Put the old key in `previous_encryption_keys` and the new key in `encryption_key`.
-2. Restart the proxy. It reads the data with the old key. At the next save, it writes all segments of each capture again with the new key.
-3. When each capture has saved one time, remove the old key.
+2. Restart the proxy. It reads the data with the old key. At the start, it writes all its files again with the new key: the captures (also the partitions of older starts) and the stats history. The log then shows `wrote the stored data again with the current encryption settings`.
+3. Remove the old key. If more than one instance uses the store, first restart each instance with the two keys.
 
-To turn encryption on for data that has no encryption, also set `encryption_allow_plaintext: true` for one save, then remove it. Without it, the proxy does not load data without encryption when a key is set. Thus nobody can add data without encryption to the store. To turn encryption off, move the key from `encryption_key` to `previous_encryption_keys` for one save.
+To turn encryption on for data that has no encryption, also set `encryption_allow_plaintext: true` for one start, then remove it. Without it, the proxy does not load data without encryption when a key is set. Thus nobody can add data without encryption to the store. To turn encryption off, move the key from `encryption_key` to `previous_encryption_keys` for one start.
 
 SQLite has no encryption. Use an encrypted disk for SQLite.
 

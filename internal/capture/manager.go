@@ -77,6 +77,7 @@ func isTailID(id string) bool {
 func NewManager(tailSize int, dataDir string) *Manager {
 	m := &Manager{defs: NewCatalog(), sessions: map[string]*Session{}, tails: map[model.Signal]*Session{}}
 	m.persist.saved, m.persist.base = map[string]savedState{}, map[string]base{}
+	m.persist.kept = map[string]bool{}
 	id, _ := storage.NewIdentity("", "") // never fails without a data directory
 	m.SetIdentity(id)
 	if dataDir != "" {

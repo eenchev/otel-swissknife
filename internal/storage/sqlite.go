@@ -127,6 +127,10 @@ func migrateSQLite(db *sql.DB) (err error) {
 // Writer is the identity whose partition Save writes.
 func (s *SQLite) Writer() Identity { return s.w }
 
+// Owns is true for all partitions: one process owns the database. Its
+// instance id can change, because it is new at each start without data_dir.
+func (*SQLite) Owns(Part) bool { return true }
+
 // Save writes the metadata of the writer's partition, adds the new items
 // and removes the items that the capture no longer has. Items already
 // stored are not written again. Other partitions do not change.
@@ -390,6 +394,8 @@ GROUP BY p.capture, p.ingestor, p.boot ORDER BY p.capture, p.ingestor, p.boot`, 
 		if lo != nil && hi != nil {
 			p.From, p.To = time.Unix(0, *lo).UTC(), time.Unix(0, *hi).UTC()
 			p.Modified = p.To
+		} else {
+			p.Modified = bootTime(p.Boot)
 		}
 		out = append(out, p)
 	}

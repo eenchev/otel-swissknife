@@ -154,8 +154,9 @@ func floorTo(t int64, step time.Duration) int64 {
 
 func (e *Engine) base() time.Duration { return e.levels[0].Step }
 
-// Start sets the first step and fills the larger steps that are in
-// progress from the stored rows of the first step (after a restart).
+// Start sets the first step. After a restart, it fills the larger steps
+// from the stored rows of the first step: the steps in progress, and those
+// that ended while the process was stopped.
 func (e *Engine) Start(now time.Time) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -165,18 +166,49 @@ func (e *Engine) Start(now time.Time) {
 		return // the store reads the steps in progress of its processes
 	}
 	for _, a := range e.acc {
-		a.start = floorTo(now.Unix(), a.level.Step)
-		rows, err := e.store.Read(e.base(), time.Unix(a.start, 0), now)
-		if err != nil {
-			slog.Warn("stats history: reading the rows of the step in progress", "err", err)
+		if err := e.resume(a, now); err != nil {
+			slog.Warn("stats history: reading the rows of the steps before the start", "step", a.level.Step, "err", err)
+		}
+	}
+}
+
+// resume fills a from the rows of the first step after the last stored row
+// of a, and writes the steps that ended.
+func (e *Engine) resume(a *accum, now time.Time) error {
+	step := int64(a.level.Step / time.Second)
+	cur := floorTo(now.Unix(), a.level.Step)
+	a.start = cur
+	// The first step that has all its rows of the smallest step.
+	from := min(cur, floorTo(now.Add(-e.levels[0].Keep).Unix(), a.level.Step)+step)
+	done, err := e.store.Read(a.level.Step, time.Unix(from, 0), now)
+	if err != nil {
+		return err
+	}
+	if n := len(done); n > 0 {
+		from = min(cur, done[n-1].Time.Unix()+step)
+	}
+	rows, err := e.store.Read(e.base(), time.Unix(from, 0), now)
+	if err != nil {
+		return err
+	}
+	a.start = from
+	for _, r := range rows {
+		var row Row
+		if json.Unmarshal(r.Data, &row) != nil {
 			continue
 		}
-		for _, r := range rows {
-			var row Row
-			if json.Unmarshal(r.Data, &row) == nil {
-				a.add(row.Signals)
-			}
-		}
+		e.moveTo(a, floorTo(r.Time.Unix(), a.level.Step))
+		a.add(row.Signals)
+	}
+	e.moveTo(a, cur)
+	return nil
+}
+
+// moveTo writes the row of a when its step is not the one at start.
+func (e *Engine) moveTo(a *accum, start int64) {
+	if start != a.start {
+		e.flush(a)
+		a.start = start
 	}
 }
 
@@ -232,10 +264,7 @@ func (e *Engine) window(from, to int64) map[model.Signal]*SignalRow {
 // step adds the base row at t to the larger step, and writes the larger
 // row when its step ends.
 func (e *Engine) step(a *accum, t int64, sigs map[model.Signal]*SignalRow, delta tops) {
-	if start := floorTo(t, a.level.Step); start != a.start {
-		e.flush(a)
-		a.start = start
-	}
+	e.moveTo(a, floorTo(t, a.level.Step))
 	a.add(sigs)
 	a.addTop(delta, e.srcs)
 	if t+int64(e.base()/time.Second) >= a.start+int64(a.level.Step/time.Second) {
