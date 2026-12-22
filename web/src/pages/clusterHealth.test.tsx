@@ -74,7 +74,7 @@ describe("ClusterHealth", () => {
       "fetch",
       vi.fn(() => Promise.resolve(Response.json(page))),
     );
-    render(<ClusterHealth live={false} />);
+    render(<ClusterHealth live={false} every={0} />);
     expect(await screen.findByText("ing-a")).toBeTruthy();
     expect(screen.getByText("2.0 KiB")).toBeTruthy();
     expect(screen.getByText("ana-a")).toBeTruthy();
@@ -90,7 +90,7 @@ describe("ClusterHealth", () => {
       "fetch",
       vi.fn(() => Promise.resolve(Response.json({ total: 2, offset: 0, limit: 500, instances }))),
     );
-    render(<ClusterHealth live={false} />);
+    render(<ClusterHealth live={false} every={0} />);
     expect(await screen.findByText("5")).toBeTruthy(); // 10 events in 2 s
     expect(screen.getByText("4.50")).toBeTruthy(); // 9 events in 2 s
   });

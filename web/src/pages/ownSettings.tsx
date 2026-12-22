@@ -5,6 +5,7 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { Select } from "../components/select";
+import { Swap } from "../components/swap";
 import { api, message } from "../lib/api";
 import type { InstancePage } from "../lib/clusterTypes";
 import { onMain } from "../lib/features";
@@ -62,6 +63,11 @@ export function useOwn<T>(path: string, props: OwnProps): Own<T> {
   return { data: sent ?? now, err, error, put };
 }
 
+/** processLabel is the id of an instance, with its role when the id does not tell it. */
+export function processLabel(i: { instance_id: string; role: string }): string {
+  return i.instance_id.includes(i.role) ? i.instance_id : `${i.instance_id} (${i.role})`;
+}
+
 export function OwnSettings({ live }: { live: boolean }): JSX.Element {
   const main = onMain();
   const [id, setId] = useState("");
@@ -74,14 +80,10 @@ export function OwnSettings({ live }: { live: boolean }): JSX.Element {
     main && live,
   );
   const others = (page?.instances ?? []).filter((i) => i.role !== "main" && i.health !== "offline");
-  const role: SettingsRole =
-    others.find((i) => i.instance_id === id)?.role === "analyzer" ? "analyzer" : "ingestor";
-  const card = {
-    live,
-    instance: id,
-    onSaved: () => {
-      setSaved(saved + 1);
-    },
+  const roleOf = (inst: string): SettingsRole =>
+    others.find((i) => i.instance_id === inst)?.role === "analyzer" ? "analyzer" : "ingestor";
+  const onSaved = (): void => {
+    setSaved(saved + 1);
   };
   return (
     <>
@@ -95,7 +97,7 @@ export function OwnSettings({ live }: { live: boolean }): JSX.Element {
               { value: "", label: "this Main process" },
               ...others.map((i) => ({
                 value: i.instance_id,
-                label: `${i.role} ${i.instance_id}`,
+                label: processLabel(i),
               })),
             ]}
             onChange={setId}
@@ -106,9 +108,15 @@ export function OwnSettings({ live }: { live: boolean }): JSX.Element {
           </span>
         </div>
       )}
-      {id !== "" && <InstanceState key={id} id={id} role={role} saved={saved} />}
-      <SelfMetricsCard key={`m-${id}`} {...card} />
-      <SelfTelemetryCard key={`t-${id}`} {...card} />
+      <Swap id={id}>
+        {(inst) => (
+          <>
+            {inst !== "" && <InstanceState id={inst} role={roleOf(inst)} saved={saved} />}
+            <SelfMetricsCard live={live} instance={inst} onSaved={onSaved} />
+            <SelfTelemetryCard live={live} instance={inst} onSaved={onSaved} />
+          </>
+        )}
+      </Swap>
     </>
   );
 }

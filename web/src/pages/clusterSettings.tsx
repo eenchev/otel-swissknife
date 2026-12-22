@@ -19,7 +19,7 @@ import {
   type SettingsRole,
   States,
 } from "./clusterPublish";
-import { STATUS_POLL } from "./clusterShared";
+import { type Refresh, STATUS_POLL } from "./clusterShared";
 
 export { versionText } from "./clusterPublish";
 
@@ -148,11 +148,11 @@ function Overrides(props: { ids: string[]; canEdit: boolean; onDone: () => void 
   );
 }
 
-function Changes({ live }: { live: boolean }): JSX.Element | null {
+function Changes({ live, every }: Refresh): JSX.Element | null {
   const [chs, err] = usePoll(
     () => api<SettingsChange[]>("/cluster/settings/changes?limit=20"),
     [],
-    STATUS_POLL,
+    every,
     live,
   );
   if (err) {
@@ -178,13 +178,8 @@ function Changes({ live }: { live: boolean }): JSX.Element | null {
   );
 }
 
-export function ClusterSettings({ live }: { live: boolean }): JSX.Element {
-  const [v, err, reload] = usePoll(
-    () => api<DesiredView>("/cluster/settings"),
-    [],
-    STATUS_POLL,
-    live,
-  );
+export function ClusterSettings({ live, every }: Refresh): JSX.Element {
+  const [v, err, reload] = usePoll(() => api<DesiredView>("/cluster/settings"), [], every, live);
   if (!v) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
@@ -229,10 +224,10 @@ export function ClusterSettings({ live }: { live: boolean }): JSX.Element {
         </div>
         <Overrides ids={rows.map((c) => c.instance)} canEdit={v.editor} onDone={reload} />
       </div>
-      <AnalyzerSettings live={live} />
+      <AnalyzerSettings live={live} every={every} />
       <div class="card">
         <h2>Changes</h2>
-        <Changes live={live} />
+        <Changes live={live} every={every} />
       </div>
     </div>
   );
@@ -240,11 +235,11 @@ export function ClusterSettings({ live }: { live: boolean }): JSX.Element {
 
 // AnalyzerSettings are the detector settings of the analyzers: limits,
 // duplicates and clock skew.
-function AnalyzerSettings({ live }: { live: boolean }): JSX.Element | null {
+function AnalyzerSettings({ live, every }: Refresh): JSX.Element | null {
   const [v, err, reload] = usePoll(
     () => api<DesiredView>(settingsPath("analyzer")),
     [],
-    STATUS_POLL,
+    every,
     live,
   );
   if (!v) {

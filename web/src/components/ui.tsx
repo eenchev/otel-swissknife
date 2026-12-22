@@ -67,19 +67,20 @@ export function Loading(): JSX.Element {
   return <div class="empty loading">Loading…</div>;
 }
 
-// Seg is a segmented control.
+// Seg is a segmented control. An option can have a tone: the choice of a
+// state that needs a look (warn is yellow, bad is red).
 export function Seg<T extends string>(props: {
-  options: readonly (readonly [T, string])[];
+  options: readonly (readonly [T, string, ("warn" | "bad")?])[];
   value: T;
   onChange: (v: T) => void;
   label?: string;
 }): JSX.Element {
   return (
     <div class="seg" role="group" aria-label={props.label}>
-      {props.options.map(([k, l]) => (
+      {props.options.map(([k, l, tone = ""]) => (
         <button
           key={k}
-          class={props.value === k ? "on" : ""}
+          class={[props.value === k && "on", tone].filter(Boolean).join(" ")}
           onClick={() => {
             props.onChange(k);
           }}
