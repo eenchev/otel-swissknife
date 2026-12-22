@@ -38,6 +38,7 @@ func TestMeter(t *testing.T) {
 		{"GET", "/api/v1/captures/x/stream", "stream", "GET", "200"},
 		{"PUT", "/api/v1/self-metrics", "self-metrics", "PUT", "200"},
 		{"HACK", "/api/v1/no-such-area", "other", "other", "200"},
+		{"GET", "/api/no-such-version", "other", "GET", "200"},
 	} {
 		before := count(c.area, c.label, c.code)
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(c.method, c.path, http.NoBody))

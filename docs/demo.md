@@ -69,7 +69,10 @@ Each demo is a recording of the newest stable release. It has no backend.
    same time, each in its own tab. On each page it opens each tab, and
    clicks the buttons that only calculate a result (for example Compare
    and Preview). It records the API requests of the UI. It blocks all other
-   writes, so the recording does not change the proxy. It also adds the
+   writes, so the recording does not change the proxy. It clicks these
+   buttons on the fresh page and with a choice in each list. It also adds the
+   checks of the Collector configs for each Collector release, the checks of the
+   example lines of a new filter or transform step, and the
    Composer templates of all signals, thus the **Send a sample** page of each signal
    shows its templates.
 5. The recorder gets the answer of each request 30 times, one time each

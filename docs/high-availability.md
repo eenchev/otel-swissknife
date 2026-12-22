@@ -144,6 +144,7 @@ main:
 ```
 
 - With more than one replica, the chart sets `leader_election.enabled` and `leader_election.pod_label`. Put your other settings in `main.config.leader_election`.
+- With `main.existingConfigMap`, the chart cannot change the config. Set `leader_election.enabled: true` and `leader_election.pod_label: otel-swissknife.io/leader` in that ConfigMap. If not, all replicas lead, and the Service has no endpoint.
 - The leader puts the label `otel-swissknife.io/leader: "true"` on its own pod. The Service of Main selects this label. Thus the Service, the Ingress, the MCP server and OpAMP always go to the leader.
 - For this label, the chart adds a Role that permits `patch` on the pods of the namespace, and it mounts the service account token in the pods of Main. Give Main its own `serviceAccount`, so that the other roles do not get this right.
 - All pods are ready, also the standbys. Thus a rollout and the health in Argo CD or Flux operate as usual.
@@ -169,5 +170,5 @@ A new leader starts as Main starts, and reads its state from the shared storage:
 
 - **No replica leads, and the lease errors go up**: the storage does not answer in `check_timeout`, or the credentials do not permit it. Main needs read and write access to `leader/v1/<tenant>/`. The ingestors and the analyzers need read access.
 - **The leader changes often**: look at `otel_swissknife_leader_lease_age_seconds`. Increase `check_timeout` and `check_interval`.
-- **The Service has no endpoint**: look for `leader election: the pod label` in the log. The service account must have the right to patch pods.
+- **The Service has no endpoint**: look for `leader election: the pod label` in the log. The service account must have the right to patch pods. With your own ConfigMap, see [Kubernetes](#kubernetes).
 - Do not delete the lease object. When it is not there, a standby becomes the leader at once, and the old leader stops only at its next renewal.

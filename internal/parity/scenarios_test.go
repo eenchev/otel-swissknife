@@ -34,6 +34,7 @@ var scenarios = []scenario{
 	{"cardinality", cardinalityLimits},
 	{"composer-proxy", composerProxy},
 	{"destinations", destinationStory},
+	{"detector-settings", detectorSettings},
 	{"errors", errorAnswers},
 	{"load", loadStory},
 	{"mcp", mcpStory},
@@ -395,6 +396,38 @@ func (d *deployment) preflight() string {
 	}
 	resp.Body.Close()
 	return resp.Header.Get("Access-Control-Allow-Origin")
+}
+
+// detectorSettings reads the settings that the duplicate and the clock-skew
+// page show, before and after a change, and the number of hashes in memory.
+func detectorSettings(d *deployment) any {
+	read := func(path string) m {
+		var r struct {
+			Settings m `json:"settings"`
+		}
+		d.get(path, &r)
+		return r.Settings
+	}
+	out := m{}
+	d.wait("the default settings", func() bool {
+		out["duplicates"], out["clock skew"] = read("/duplicates"), read("/clockskew")
+		return read("/duplicates")["window"] != "0s"
+	})
+	out["set duplicates"] = d.code(http.MethodPut, "/duplicates/settings", m{"window": "7m", "max_items": 1000})
+	out["set clock skew"] = d.code(http.MethodPut, "/clockskew/settings", m{"future_tolerance": "3s", "max_delay": "4m"})
+	d.wait("the new settings", func() bool {
+		return read("/duplicates")["window"] == "7m0s" && read("/clockskew")["max_delay"] == "4m0s"
+	})
+	d.send(traces(1, "GET /pay"))
+	d.wait("the hash in memory", func() bool {
+		var r struct {
+			Remembered int `json:"remembered"`
+		}
+		d.get("/duplicates", &r)
+		out["remembered"] = r.Remembered
+		return r.Remembered > 0
+	})
+	return out
 }
 
 func errorAnswers(d *deployment) any {

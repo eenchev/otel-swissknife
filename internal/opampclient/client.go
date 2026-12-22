@@ -139,9 +139,10 @@ func Start(set Settings) (*Client, error) {
 	} else {
 		c.c = client.NewWebSocket(logger{})
 	}
-	caps := capabilities
+	caps, health := capabilities, c.healthNow()
+	c.health = health.GetLastError()
 	if err := errors.Join(c.c.SetAgentDescription(c.description()), c.c.SetCapabilities(&caps),
-		c.c.SetHealth(c.healthNow())); err != nil {
+		c.c.SetHealth(health)); err != nil {
 		return nil, fmt.Errorf("opamp.client: %w", err)
 	}
 	if b, err := c.effective(context.Background()); err == nil {

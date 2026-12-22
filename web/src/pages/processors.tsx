@@ -22,7 +22,7 @@ import { Select } from "../components/select";
 interface StepProps {
   p: Processor;
   status?: StepStatus;
-  contexts: string[];
+  contexts: ProcessorList["contexts"]; // of all signals
   lockSignal?: boolean; // shows the signal, but it cannot change
   onChange: (p: Processor) => void;
   onMove: (d: number) => void;
@@ -104,7 +104,8 @@ function Examples(props: { type: StepType; add: (line: string) => void }): JSX.E
 }
 
 export function StepCard(props: StepProps): JSX.Element {
-  const { p, status: st, contexts, onChange } = props;
+  const { p, status: st, onChange } = props;
+  const contexts = props.contexts[p.signal] ?? [];
   const filter = p.type === "filter";
   const text = (filter ? p.conditions : p.statements) ?? [];
   const [marks, lintErr] = useOTTLLint(p.type, p.signal, p.context ?? contexts[0] ?? "", text);
@@ -117,7 +118,9 @@ export function StepCard(props: StepProps): JSX.Element {
           <Select
             value={p.signal}
             disabled={props.lockSignal}
-            options={SIGNALS.map((s) => ({ value: s, label: SIGNAL_TITLES[s] }))}
+            options={SIGNALS.filter((s) => s === p.signal || props.contexts[s]?.length).map(
+              (s) => ({ value: s, label: SIGNAL_TITLES[s] }),
+            )}
             onChange={(v) => {
               onChange({ ...p, signal: v as Signal, context: undefined });
             }}
@@ -282,7 +285,7 @@ export function Processors({ live }: { live: boolean }): JSX.Element {
           key={i}
           p={p}
           status={list.processors.find((s) => s.name === p.name)}
-          contexts={list.contexts[p.signal]}
+          contexts={list.contexts}
           onChange={(np) => {
             set(i, np);
           }}

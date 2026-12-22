@@ -51,7 +51,7 @@ describe("Captures", () => {
     // One picker on top of the list, with how full each buffer is.
     const pick = await screen.findByRole("combobox", { name: "Capture" });
     expect(pick.textContent).toContain("Live tail · 5/1000 kept");
-    expect(screen.getByText("The last 1000 spans, no filter.")).toBeTruthy();
+    expect(screen.getByText("The last 1000 spans, no filter")).toBeTruthy();
     // The live tail has no filter to edit: its main action makes a new one.
     expect(screen.getByRole("button", { name: "New capture filter" })).toBeTruthy();
     const bar = pick.closest(".capture-bar");
@@ -70,7 +70,7 @@ describe("Captures", () => {
     );
     render(<Captures signal="traces" initial={null} live={false} />);
     expect(
-      await screen.findByText(/A sample of the last spans, no filter.*newest is from/),
+      await screen.findByText(/A sample of the last spans, no filter, newest from /),
     ).toBeTruthy();
     setMain(false);
   });
