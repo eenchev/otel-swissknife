@@ -100,6 +100,7 @@ func TestHelmExampleConfigsLoad(t *testing.T) {
 	for _, k := range []string{"VENDOR_API_KEY", "S3_ACCESS_KEY", "S3_SECRET_KEY", "OSK_ADMIN_PASSWORD"} {
 		t.Setenv(k, "test-password")
 	}
+	t.Setenv("OSK_METRICS_TOKEN", "a-token-of-the-scraper")
 	t.Setenv("OSK_SHARED_KEY", "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=")
 	files, _ := filepath.Glob("../../examples/kubernetes/*.yaml")
 	distributed, _ := filepath.Glob("../../examples/distributed/values*.yaml")
