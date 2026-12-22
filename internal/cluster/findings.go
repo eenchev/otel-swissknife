@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/arrow"
 	"github.com/eenchev/otel-swissknife/internal/cardinality"
 	"github.com/eenchev/otel-swissknife/internal/checks"
 	"github.com/eenchev/otel-swissknife/internal/clockskew"
@@ -216,7 +217,8 @@ func (v *LiveView) Map(ctx context.Context, sig model.Signal) (pipemap.Report, [
 		}
 	}
 	r := pipemap.Merge(rs)
-	r.Flows = keep(r.Flows, sig, func(f *pipemap.Flow) model.Signal { return f.Signal })
+	r.Flows, r.ResetAt = shown(r.Flows, sig, v.findingResets(ctx), resetMap,
+		func(f *pipemap.Flow) (model.Signal, time.Time) { return f.Signal, f.LastSeen })
 	return r, pipemap.MergeDestinations(ds)
 }
 
@@ -248,6 +250,9 @@ func IngestorLive(p *pipeline.Pipeline, now time.Time) *Live {
 		l.Signals[sig] = LiveSignal{Detail: st.Detail(20), Attributes: st.Attributes(), Requests: views}
 	}
 	l.Map = &LiveMap{Flows: p.Map.Report("", now), Destinations: MapDestinations(p.Forward.List())}
+	if r := arrow.ReportOf(""); !r.Empty() {
+		l.Arrow = &r
+	}
 	return l
 }
 

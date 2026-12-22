@@ -155,9 +155,6 @@ func TestMainRefusesWhatItCannotDo(t *testing.T) {
 		{http.MethodGet, "/profiles/flame", nil, noTail},
 		{http.MethodGet, "/profiles/functions", nil, noTail},
 		{http.MethodGet, "/captures/tail-traces/items", nil, noTail},
-		{http.MethodGet, "/arrow", nil, "Arrow sizes"},
-		{http.MethodDelete, "/arrow", nil, "Arrow sizes"},
-		{http.MethodDelete, "/map", nil, "cannot remove the pipeline map"},
 		{http.MethodGet, "/collector-config", nil, "no pipeline"},
 		{http.MethodPut, "/settings", map[string]any{"service_attributes": []string{"app.name"}}, "service_attributes"},
 	} {

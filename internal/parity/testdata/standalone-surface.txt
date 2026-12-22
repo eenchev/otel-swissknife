@@ -1631,6 +1631,7 @@ response GET /api/v1/map flows.service
 response GET /api/v1/map flows.signal
 response GET /api/v1/map flows.transport
 response GET /api/v1/map overflow
+response GET /api/v1/map reset_at
 response GET /api/v1/meta/{signal} fields
 response GET /api/v1/meta/{signal} item_noun
 response GET /api/v1/meta/{signal} ops

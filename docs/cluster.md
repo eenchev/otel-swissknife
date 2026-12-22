@@ -242,7 +242,9 @@ Main receives no telemetry. Its signal pages (the rate strip, **Requests** and *
 2. Main reads the records (at most each 5 seconds) and adds them up: `GET /api/v1/stats/{signal}`, `GET /api/v1/stats/{signal}/attributes`, `GET /api/v1/requests/{signal}` and `GET /api/v1/stats/overview`. The overview joins the destinations and the receivers of the ingestors by name: the counters add up, a destination fails when it fails on one ingestor, and a receiver runs when it runs on all ingestors that have it. The counters, the rates and the top lists add up. A merged percentile is the largest percentile of the ingestors (an upper bound).
 3. Main leaves out a record that is older than 3 times `status_interval`. An ingestor removes its record when it stops. Main removes the records that are older than 24 hours, for example of a process that stopped without a clean shutdown.
 
-Each request on Main shows its ingestor, and has an id that is unique over the ingestors. On Main, `POST /api/v1/stats/{signal}/reset` is a logical reset (see [Reset on Main](#reset-on-main)). `DELETE /api/v1/requests/{signal}` returns 400.
+Each request on Main shows its ingestor, and has an id that is unique over the ingestors. On Main, `POST /api/v1/stats/{signal}/reset` is a logical reset (see [Reset on Main](#reset-on-main)). `DELETE /api/v1/requests/{signal}` is one too.
+
+`GET /api/v1/arrow` on Main adds up the OTel Arrow sizes and the receiver streams of all ingestors.
 
 ## Findings on Main
 
@@ -264,6 +266,8 @@ Main receives nothing and keeps no counters. Thus a reset on Main is logical: it
 | Rates | Rates come from the adjusted counters, thus they do not change. |
 | Top lists, attribute catalog, last seen, history window values (history, events, p95 latency, span duration percentiles, destination failures) | Not reset. The detail tells it in `reset.not_reset`. The live records have percentiles of the history window, not cumulative buckets: a bucket baseline is not possible. |
 | Findings (checks, PII, duplicates, clock skew, cardinality) | `DELETE` of the detector starts a new epoch for the signal (all signals without `?signal=`). Main hides the rows last seen before the epoch and sets `reset_at`. A row seen again shows again with its full count. |
+| Pipeline map (`DELETE /api/v1/map`) and request list (`DELETE /api/v1/requests/{signal}`) | A new epoch, as for the findings: Main hides the flows last seen and the requests received before it. |
+| OTel Arrow sizes (`DELETE /api/v1/arrow`) | A baseline, as for the counters: Main shows the sizes and the refused streams minus the baseline of each ingestor boot. |
 
 A clear of the findings does not mean that an issue is resolved: it only hides the old rows on Main. The detail of a signal after a reset has `reset` with the time, the actor and `approximate`. `approximate` is true when an ingestor boot has counts from before the reset that Main cannot take off: the boot had no live record at the reset (for example, it was offline). If Main cannot read the reset record and has no earlier copy, the stats routes return an error: Main never shows the counters as if no reset happened.
 
@@ -301,8 +305,6 @@ The **Simulation** stage works on Main: it runs the consolidated captures throug
 Main gives an error (400) that tells what to do, and not an empty answer, for:
 
 - **Live tails** (`tail-traces` and the others), also as the default of the processor preview, the simulations, the span metrics and the profiles. Give the id of a capture. The UI selects the newest capture.
-- **OTel Arrow sizes** (`/api/v1/arrow`): each ingestor has them in its [metrics](self-metrics.md).
-- **Clear of the pipeline map** (`DELETE /api/v1/map`): the ingestors keep it.
 - **Collector config** from the live settings (`GET /api/v1/collector-config`): the receivers and destinations are in the config of each ingestor. The lint of a pasted config works.
 - **Service attributes** (`PUT /api/v1/settings` with `service_attributes`): set them in the config of each ingestor and analyzer.
 

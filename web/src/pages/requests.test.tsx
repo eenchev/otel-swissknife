@@ -52,14 +52,14 @@ describe("Requests", () => {
 });
 
 describe("Requests on Main", () => {
-  it("shows the ingestor of each request and has no Clear", async () => {
+  it("shows the ingestor of each request and a Clear that hides", async () => {
     setMain(true);
     const r = { ...req(1, "a:1", "curl/8"), source: { ingestor_id: "ing-a", event_id: "" } };
     vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ requests: [r] }))));
     render(<Requests signal="traces" live={false} />);
     expect(await screen.findByText("ing-a")).toBeTruthy();
     expect(screen.getByText("Ingestor")).toBeTruthy();
-    expect(screen.queryByText("Clear")).toBeNull();
+    expect(screen.getByTitle(/on Main only/)).toBeTruthy();
   });
 });
 

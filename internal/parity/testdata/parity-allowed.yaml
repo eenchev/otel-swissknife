@@ -18,9 +18,6 @@
 - {scenario: mcp, field: fails/preview_span_metrics, gap: G6, reason: Main has no live tail}
 - {scenario: mcp, field: fails/simulate_pipeline, gap: G6, reason: Main has no live tail}
 
-- {scenario: pages, field: arrow/*, gap: G7, reason: only the metrics of each ingestor have the Arrow sizes}
-- {scenario: mcp, field: fails/get_arrow_sizes, gap: G7, reason: only the metrics of each ingestor have the Arrow sizes}
-
 - {scenario: pages, field: collector-config/*, gap: G8, reason: Main has no pipeline to make the config from}
 - {scenario: mcp, field: fails/get_collector_config, gap: G8, reason: Main has no pipeline to make the config from}
 

@@ -46,6 +46,10 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 - **Full Overview on Main**: the Overview of Main shows the signal cards,
   the destinations, the answer mode and the receivers, as the one of a
   standalone process, with the sums of all ingestors.
+- **Arrow sizes and clears on Main**: Main shows the OTel Arrow sizes of
+  all ingestors, and **Clear** works for them, for the data flow map and for
+  the request list. It hides the old data on Main only
+  ([docs/cluster.md](docs/cluster.md#reset-on-main)).
 - **Receivers and destinations from Main**: in the distributed setup, the
   **Pipeline** page of Main (and the same API routes and MCP tools as in
   the standalone role) now changes the receivers and the destinations of

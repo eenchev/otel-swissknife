@@ -130,10 +130,8 @@ func TestMainShowsTrafficOfIngestors(t *testing.T) {
 			t.Fatal(err)
 		}
 		resp.Body.Close()
-		// The request log cannot be cleared on Main; a stats reset needs
-		// a settings editor (TestMainResets).
-		want := map[string]int{http.MethodDelete: http.StatusBadRequest, http.MethodPost: http.StatusForbidden}[method]
-		if resp.StatusCode != want {
+		// A reset needs a settings editor (TestMainResets).
+		if resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("%s %s on Main: %d", method, u, resp.StatusCode)
 		}
 	}

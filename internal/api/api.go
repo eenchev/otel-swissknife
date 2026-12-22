@@ -215,10 +215,6 @@ type httpError struct {
 
 func (e httpError) Error() string { return e.msg }
 
-// errOnIngestors refuses a change of the traffic stats on Main: they are
-// the ones of the ingestors.
-var errOnIngestors = httpError{http.StatusBadRequest, "main shows the stats of the ingestors: reset them there"}
-
 func badRequest(err error) error { return httpError{http.StatusBadRequest, err.Error()} }
 
 func writeErr(w http.ResponseWriter, err error) {
@@ -402,7 +398,9 @@ func (s *Server) clearRequests(r *http.Request) (okAnswer, error) {
 		return okAnswer{}, err
 	}
 	if s.Live != nil {
-		return okAnswer{}, errOnIngestors
+		return s.mainReset(r, func(actor string) error {
+			return s.Live.ResetFindings(r.Context(), "requests", sig, actor, time.Now())
+		})
 	}
 	s.P.Requests[sig].Clear()
 	return okResult, nil

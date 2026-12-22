@@ -6,7 +6,7 @@ import { ErrorBanner, HeadAction, Loading } from "../components/ui";
 import { api } from "../lib/api";
 import type { ArrowReport, ArrowSizeRow, ArrowStreams } from "../lib/arrowTypes";
 import { fmtBytes, fmtNum } from "../lib/format";
-import { usePoll } from "../lib/hooks";
+import { useAttempt, usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
 
 // saved is the part of the OTLP zstd bytes that Arrow does not send. Arrow
@@ -67,6 +67,7 @@ export function ArrowSizes(props: { signal: Signal; live: boolean }): JSX.Elemen
     3000,
     live,
   );
+  const [clearErr, attempt] = useAttempt();
   if (!rep) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
@@ -86,8 +87,15 @@ export function ArrowSizes(props: { signal: Signal; live: boolean }): JSX.Elemen
             long streams.
           </Help>
         </h2>
-        <HeadAction icon="clear" label="Clear" onClick={() => void clear()} />
+        <HeadAction
+          icon="clear"
+          label="Clear"
+          onClick={() => {
+            attempt(clear);
+          }}
+        />
       </div>
+      <ErrorBanner text={clearErr} />
       {rep.rows.length === 0 ? (
         <div class="empty">
           No Arrow data yet. Set receivers.arrow.listen, or add a destination with type: arrow.

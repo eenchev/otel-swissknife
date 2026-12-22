@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -34,6 +35,7 @@ var scenarios = []scenario{
 	{"pages", pages},
 	{"pii-redact", piiRedact},
 	{"receivers", receiverStory},
+	{"resets", resetStory},
 	{"restart", restartStory},
 	{"sampling", samplingStory},
 	{"service-attributes", serviceAttributes},
@@ -269,6 +271,38 @@ func receiverStory(d *deployment) any {
 	d.wait("the receiver to start", func() bool { code, _ := request(d.t, http.MethodGet, d.otlp, nil); return code != 0 })
 	out["export"] = d.send(traces(1, "after"))
 	out["max_request_mib"] = get().Config.MaxRequestMiB
+	return out
+}
+
+// resetStory: the clears empty the pages, and new traffic shows again.
+func resetStory(d *deployment) any {
+	type seen struct {
+		Items    int   `json:"items"`
+		Requests []any `json:"requests"`
+		Flows    []any `json:"flows"`
+		Rows     []any `json:"rows"`
+	}
+	counts := func() m {
+		var st struct {
+			Items int `json:"items"`
+		}
+		var s seen
+		d.get("/stats/traces", &st)
+		d.get("/requests/traces", &s)
+		d.get("/map", &s)
+		return m{"items": st.Items, "requests": len(s.Requests), "flows": len(s.Flows)}
+	}
+	same := func(want m) func() bool { return func() bool { return reflect.DeepEqual(counts(), want) } }
+	d.send(traces(1, "one"))
+	d.send(traces(2, "two"))
+	d.wait("the traffic", same(m{"items": 2, "requests": 2, "flows": 1}))
+	out := m{
+		"stats": d.code(http.MethodPost, "/stats/traces/reset", nil), "requests": d.code(http.MethodDelete, "/requests/traces", nil),
+		"map": d.code(http.MethodDelete, "/map", nil), "arrow": d.code(http.MethodDelete, "/arrow", nil),
+	}
+	d.wait("empty pages", same(m{"items": 0, "requests": 0, "flows": 0}))
+	d.send(traces(3, "three"))
+	d.wait("only the new traffic", same(m{"items": 1, "requests": 1, "flows": 1}))
 	return out
 }
 

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/arrow"
 	"github.com/eenchev/otel-swissknife/internal/cached"
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 
@@ -52,6 +53,8 @@ type Live struct {
 	Map      *LiveMap                   `json:"map,omitempty"`
 	Pipeline map[string]json.RawMessage `json:"pipeline,omitempty"`
 	Findings *Findings                  `json:"findings,omitempty"`
+	// Arrow is the OTel Arrow sizes of an ingestor that uses Arrow.
+	Arrow *arrow.Report `json:"arrow,omitempty"`
 }
 
 // LiveSignal is the live part of one signal.
@@ -279,6 +282,10 @@ func (v *LiveView) Requests(
 	if err != nil {
 		return nil, err
 	}
+	res, err := v.resets(ctx, time.Now())
+	if err != nil {
+		return nil, err
+	}
 	out := []flow.RequestView{}
 	for i := range lives {
 		l := &lives[i]
@@ -293,6 +300,7 @@ func (v *LiveView) Requests(
 			out = append(out, r)
 		}
 	}
+	out = since(out, res, resetRequests, func(r *flow.RequestView) (model.Signal, time.Time) { return sig, r.Received })
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Received.After(out[j].Received) })
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]

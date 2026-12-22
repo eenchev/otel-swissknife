@@ -50,28 +50,6 @@
         ],
         "additionalProperties": false
       },
-      "api.arrowReport": {
-        "type": "object",
-        "properties": {
-          "rows": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/arrow.SizeRow"
-            }
-          },
-          "streams": {
-            "$ref": "#/components/schemas/arrow.StreamReport"
-          }
-        },
-        "required": [
-          "rows",
-          "streams"
-        ],
-        "additionalProperties": false
-      },
       "api.auditPage": {
         "type": "object",
         "properties": {
@@ -1098,6 +1076,13 @@
             "type": "integer",
             "minimum": 0
           },
+          "reset_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
           "destinations": {
             "type": [
               "null",
@@ -2001,6 +1986,28 @@
         "required": [
           "id",
           "boot_id"
+        ],
+        "additionalProperties": false
+      },
+      "arrow.Report": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/arrow.SizeRow"
+            }
+          },
+          "streams": {
+            "$ref": "#/components/schemas/arrow.StreamReport"
+          }
+        },
+        "required": [
+          "rows",
+          "streams"
         ],
         "additionalProperties": false
       },
@@ -9255,7 +9262,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api.arrowReport"
+                  "$ref": "#/components/schemas/arrow.Report"
                 }
               }
             },

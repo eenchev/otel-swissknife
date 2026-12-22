@@ -1713,10 +1713,6 @@ export interface components {
             skipped: string;
             error: string;
         };
-        "api.arrowReport": {
-            rows: null | components["schemas"]["arrow.SizeRow"][];
-            streams: components["schemas"]["arrow.StreamReport"];
-        };
         "api.auditPage": {
             records: null | components["schemas"]["cluster.AuditRecord"][];
             errors?: null | string[];
@@ -1937,6 +1933,8 @@ export interface components {
         "api.pipelineMap": {
             flows: null | components["schemas"]["pipemap.Flow"][];
             overflow: number;
+            /** Format: date-time */
+            reset_at?: null | string;
             destinations: null | components["schemas"]["pipemap.Destination"][];
         };
         "api.pipesimBody": {
@@ -2122,6 +2120,10 @@ export interface components {
         "archive.Instance": {
             id: string;
             boot_id: string;
+        };
+        "arrow.Report": {
+            rows: null | components["schemas"]["arrow.SizeRow"][];
+            streams: components["schemas"]["arrow.StreamReport"];
         };
         "arrow.SizeRow": {
             side: string;
@@ -3794,7 +3796,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["api.arrowReport"];
+                    "application/json": components["schemas"]["arrow.Report"];
                 };
             };
             /** @description A wrong request, no access, or not found */

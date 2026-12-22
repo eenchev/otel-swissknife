@@ -168,15 +168,14 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
       <div class="card flush">
         <div class="head">
           <h2>Recent export requests</h2>
-          {!onMain() && (
-            <HeadAction
-              icon="clear"
-              label="Clear"
-              onClick={() => {
-                attempt(clear);
-              }}
-            />
-          )}
+          <HeadAction
+            icon="clear"
+            label="Clear"
+            title={onMain() ? "Hide the requests from before now, on Main only" : undefined}
+            onClick={() => {
+              attempt(clear);
+            }}
+          />
         </div>
         <div class="request-bar">
           <RequestBar q={q} setQ={setQ} status={status} setStatus={setStatus} />
