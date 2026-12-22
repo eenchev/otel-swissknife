@@ -1,9 +1,11 @@
 package e2e
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -119,6 +121,61 @@ func publishAnalyzer(t *testing.T, sh *shared, an *analyzer.Analyzer) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = pub.Close(context.Background()) })
+}
+
+// What Main cannot do yet gives an error that tells what to do, never an
+// empty or a false answer.
+func TestMainRefusesWhatItCannotDo(t *testing.T) {
+	sh := newShared(t)
+	ls, err := cluster.NewLiveStore(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ing *api.Server // for the pipeline that the simulation reads
+	startWith(t, "primary", func(s *api.Server) { ing = s })
+	if err := ls.Publish(t.Context(), &cluster.Live{
+		Instance: "ing-a", Boot: "b1", Updated: time.Now(), Pipeline: ing.PipelineParts(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	base := mainAPI(t, sh, func(s *api.Server) {
+		s.Live = cluster.NewLiveView(ls, time.Millisecond, time.Minute)
+		s.Config.SharedStorage = &config.SharedStorage{SettingsEditors: []string{"anonymous"}}
+	}).URL + "/api/v1"
+	const noTail = "no live tails"
+	for _, c := range []struct {
+		method, path string
+		body         any
+		want         string
+	}{
+		{http.MethodPost, "/processors/preview", map[string]any{"signal": "traces"}, noTail},
+		{http.MethodPost, "/pipeline/simulate", map[string]any{"draft": ""}, noTail},
+		{http.MethodPost, "/sampling/simulate", map[string]any{"policies": "[{name: a, type: always_sample}]"}, noTail},
+		{http.MethodPost, "/traces/spanmetrics", map[string]any{}, noTail},
+		{http.MethodGet, "/profiles/flame", nil, noTail},
+		{http.MethodGet, "/profiles/functions", nil, noTail},
+		{http.MethodGet, "/captures/tail-traces/items", nil, noTail},
+		{http.MethodGet, "/arrow", nil, "Arrow sizes"},
+		{http.MethodDelete, "/arrow", nil, "Arrow sizes"},
+		{http.MethodDelete, "/map", nil, "cannot remove the pipeline map"},
+		{http.MethodGet, "/collector-config", nil, "no pipeline"},
+		{http.MethodPut, "/settings", map[string]any{"service_attributes": []string{"app.name"}}, "service_attributes"},
+	} {
+		b, err := json.Marshal(c.body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, _ := http.NewRequestWithContext(t.Context(), c.method, base+c.path, bytes.NewReader(b))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(out), c.want) {
+			t.Errorf("%s %s: %d %s, want 400 with %q", c.method, c.path, resp.StatusCode, out, c.want)
+		}
+	}
 }
 
 // Main receives nothing: it lists no live tails, and only the self-metric

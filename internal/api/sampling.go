@@ -38,7 +38,7 @@ func (s *Server) simulateSampling(r *http.Request) (*sampling.Report, error) {
 	}
 	sess, err := s.P.Captures.Session(b.Capture)
 	if err != nil {
-		return nil, httpError{http.StatusNotFound, err.Error()}
+		return nil, err
 	}
 	var recs []*capture.Record
 	page := sess.Find(capture.Query{Limit: 1000})

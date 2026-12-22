@@ -1,8 +1,17 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
+import { setMain } from "../lib/features";
 import { ServiceCard, parseKeys } from "./serviceAttrs";
 
 describe("service attributes", () => {
+  it("cannot be changed on Main", () => {
+    setMain(true);
+    render(<ServiceCard live={false} />);
+    setMain(false);
+    expect(screen.getByText(/config of each ingestor and analyzer/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
+  });
+
   it("reads a comma-separated list", () => {
     expect(parseKeys(" app.name, ,k8s.deployment.name ")).toEqual([
       "app.name",

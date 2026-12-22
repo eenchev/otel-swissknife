@@ -4,7 +4,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { CapturePicker, useCaptureList } from "../components/capturePicker";
+import { captureOr, CapturePicker, useCaptureList } from "../components/capturePicker";
 import { Help } from "../components/popover";
 import { ErrorBanner, Pill } from "../components/ui";
 import { api, message } from "../lib/api";
@@ -217,8 +217,10 @@ function Result({ res }: { res: DiffResult }): JSX.Element {
 export function CaptureDiff({ signal }: { signal: Signal }): JSX.Element {
   const tail = `tail-${signal}`;
   const captures = useCaptures(signal);
-  const [a, setA] = useState<WindowForm>({ capture: tail, from: "", to: "" });
-  const [b, setB] = useState<WindowForm>({ capture: tail, from: "", to: "" });
+  const [formA, setA] = useState<WindowForm>({ capture: "", from: "", to: "" });
+  const [formB, setB] = useState<WindowForm>({ capture: "", from: "", to: "" });
+  const a = { ...formA, capture: captureOr(formA.capture, tail, captures) };
+  const b = { ...formB, capture: captureOr(formB.capture, tail, captures) };
   const [res, setRes] = useState<DiffResult | null>(null);
   const [err, setErr] = useState("");
   const run = async (): Promise<void> => {

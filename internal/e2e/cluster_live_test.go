@@ -209,7 +209,12 @@ func TestMainShowsPipelineOfIngestors(t *testing.T) {
 	if err := ls.Publish(t.Context(), l); err != nil {
 		t.Fatal(err)
 	}
-	ts := mainAPI(t, sh, func(s *api.Server) { s.Live = cluster.NewLiveView(ls, time.Millisecond, time.Minute) })
+	ts := mainAPI(t, sh, func(s *api.Server) {
+		s.Live = cluster.NewLiveView(ls, time.Millisecond, time.Minute)
+		if _, err := s.P.Captures.Create(capture.Definition{ID: "all", Name: "all", Signal: model.Traces}); err != nil {
+			t.Fatal(err)
+		}
+	})
 
 	var ds struct {
 		Destinations []struct {
@@ -248,7 +253,7 @@ func TestMainShowsPipelineOfIngestors(t *testing.T) {
 		!strings.Contains(dr.Draft, "name: backend") || strings.Contains(dr.Draft, "s3cr3t") {
 		t.Fatalf("draft on Main: %d %q", code, dr.Draft)
 	}
-	code, resp := postJSON(t, ts.URL+"/api/v1/pipeline/simulate", map[string]any{"draft": "processors: []"})
+	code, resp := postJSON(t, ts.URL+"/api/v1/pipeline/simulate", map[string]any{"capture": "all", "draft": "processors: []"})
 	if code != http.StatusOK || !strings.Contains(string(resp), `"current"`) {
 		t.Fatalf("simulation on Main: %d %s", code, resp)
 	}
