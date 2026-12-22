@@ -291,8 +291,9 @@ func (a *proc) startAnalyzer(
 		CommitEvery:  c.CheckpointInterval.D(),
 		Rare:         rareLook * c.PollInterval.D(),
 		CompactEvery: c.Compaction.Interval.D(), NoCompact: c.Compaction.Disabled, MaxAge: c.Retention.MaxAge.D(),
-		Compact: archive.CompactLimits{MaxBytes: int64(c.Compaction.MaxSize), MaxSegments: c.Compaction.MaxSegments},
-		Results: sets,
+		Compact:         archive.CompactLimits{MaxBytes: int64(c.Compaction.MaxSize), MaxSegments: c.Compaction.MaxSegments},
+		CompactParallel: c.Compaction.Parallelism,
+		Results:         sets,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	d.stop, d.done = cancel, make(chan struct{})

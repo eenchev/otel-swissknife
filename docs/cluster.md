@@ -41,7 +41,7 @@ The Cluster page shows `up` in green, `stale` in yellow and `offline` in red.
 
 A boot of an instance that has a newer boot has `older_boot: true`. Main removes the offline snapshots that are older than 24 hours.
 
-Main reads the registry and the archive at most once each 10 seconds (or each `status_interval`, when it is shorter). Many API calls share one read. When a read fails, Main keeps the last view, adds the error to `errors`, and reads again after the same time. When a read is slow, a caller waits at most 2 seconds and then gets the last view, so Main stays fast when the shared storage does not. The traffic, the findings and the resets on Main obey the same rules.
+Main reads the registry and the archive at most once each 10 seconds (or each `status_interval`, when it is shorter). Many API calls share one read. A read costs about two small reads for each instance and four for each partition ([how many instances](roles.md#how-many-instances)). When a read fails, Main keeps the last view, adds the error to `errors`, and reads again after the same time. When a read is slow, a caller waits at most 2 seconds and then gets the last view, so Main stays fast when the shared storage does not. The traffic, the findings and the resets on Main obey the same rules.
 
 When no ingestor or no analyzer runs (up or stale), the summary (`GET /api/v1/cluster`) has `warnings` and the Cluster page shows them. Without an analyzer, the warning tells the events that wait: the archive grows, because the analyzers run its retention. An instance goes offline only after 10 missed heartbeats, so a short gap does not show a warning.
 
@@ -77,9 +77,9 @@ These endpoints are only in the `main` role. The other roles answer 404.
 | `GET /api/v1/cluster` | The count of the current boots by role and health, the partition count, the leased partitions, the pending events, and the shortest heartbeat interval of the running instances (`status_interval_ns`). |
 | `GET /api/v1/cluster/instances` | The boots, a page at a time: `offset` and `limit` (default 50, at most 500), with `total`. Filters: `role`, `health`, `instance`, `current=true` (no older boots). |
 | `GET /api/v1/cluster/instances/{instance}` | All boots of one instance, newest first. |
-| `GET /api/v1/cluster/partitions` | Each partition with its lease holder (analyzer id and boot, epoch, expiry, `leased`) and the backlog of each ingestor stream (checkpoint, pending segments, events and bytes, oldest pending event). |
+| `GET /api/v1/cluster/partitions` | Each partition with its lease holder (analyzer id and boot, epoch, expiry, `leased`) the count of its streams (`stream_count`) and the backlog of the 10 ingestor streams with the most pending events (checkpoint, pending segments, events and bytes, oldest pending event). `?partition=N` gives one partition with all its streams. |
 
-The backlog of one stream reads at most 100 pending segments. `more: true` tells that the stream has more.
+A running ingestor tells the backlog of its own streams in its status snapshot. Thus the backlog can be one `status_interval` old. Main reads the backlog from the archive only for the ingestors that ended, and for ingestors of an older version. That read stops at 100 pending segments of a stream: `more: true` tells that the stream has more.
 
 The MCP tools `get_cluster`, `list_instances`, `get_instance`, `list_partitions` and `list_command_audit` (group `cluster`) call these endpoints. The tools that change settings are there when the user of the MCP server is an editor ([MCP](mcp.md#tools-and-rights)).
 
@@ -126,7 +126,7 @@ Each analyzer saves the items of all captures in its own partitions of the captu
 In a distributed role, each process writes its own stats history to `stats/v1/<tenant>/<role>/<instance_id>/` in `shared_storage`. Main writes no history. Its history ranges (1 hour and more, `GET /api/v1/stats/{signal}/history`, the MCP tool `get_stats_history`) show the history of the ingestors:
 
 1. Main finds the ingestors from the folders under `stats/v1/<tenant>/ingestor/` (one list call, each minute).
-2. Main reads only the segments of the range, by key, at most 8 at the same time. It lists no segment keys. A segment that ended more than one step and one minute ago does not change, so Main keeps it in a cache (at most 4096 segments).
+2. Main reads only the segments of the range, by key, at most 32 at the same time. It lists no segment keys. A segment that ended more than one step and one minute ago does not change, so Main keeps the sum of that segment over all ingestors in a cache.
 3. Main adds the rows that have the same step time. The counters add up. The latency and span-duration percentiles come from the sums of the histogram buckets, not from an average of the percentiles of each ingestor. The top lists add up; the `metric_series` list keeps the largest value (a lower limit of the series of the cluster).
 4. The answer has `instances` (the ingestors in the sums). When Main cannot read the history of an ingestor, the answer has the others and `missing` names that ingestor. The UI shows a note.
 

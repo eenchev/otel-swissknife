@@ -109,9 +109,10 @@ A bucket bills each call. A write or a listing costs more than 10 times a read. 
 
 - **One open segment.** An ingestor collects the events without a key in one segment at a time (see [Partitions](#partitions)). In a test with 600 requests each second and 32 partitions, this makes 12 times fewer writes than a segment for each partition. The analyzers then read and compact fewer segments.
 - **One request for each write.** A write of an S3 object is one `PUT`, also for a large object.
-- **No refresh without a change.** Main lists the stored captures, and stops there when no object changed.
+- **No refresh without a change.** Main lists the stored captures, and stops there when no object changed. It reads a status snapshot or a live record again only when the object changed.
+- **The writer tells its backlog.** Each ingestor reads the checkpoints of its own streams that have a backlog, and puts the result in its status. Thus Main does not read each stream of each partition.
 - **The next segment by its key.** The sequence numbers of a stream have no gaps. Thus a reader that is at segment 41 reads the manifest of segment 42. When it is not there, there is no new segment. It does not list the stream.
-- **Streams are listed rarely.** A new stream comes only with a start of an ingestor. An analyzer lists the streams of a partition again after 5 to 10 polls, and at once when another partition has a new stream. Main keeps the streams for 30 s.
+- **Streams are listed rarely.** A new stream comes only with a start of an ingestor. An analyzer lists the streams of a partition again after 5 to 10 polls, and at once when another partition has a new stream. Main lists them each 5 minutes.
 - **Quiet streams.** After 5 minutes without a new segment, an analyzer looks for new segments of the stream only when it lists the streams. Most of these streams are of ingestors that ended.
 - **No work without a change.** The compaction skips a stream whose checkpoint did not move. The retention runs 100 times in each `retention.max_age` (at 24h: each 15 minutes). An analyzer that holds less than its share looks for free leases each 10 polls.
 

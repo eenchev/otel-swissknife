@@ -53,8 +53,8 @@ type tail struct {
 	runs []run
 	// width is the most segments of one run: 1 until there are maxRuns.
 	width int
-	last uint64 // the last committed seq
-	cp   uint64 // the checkpoint at the last look
+	last  uint64 // the last committed seq
+	cp    uint64 // the checkpoint at the last look
 }
 
 // add notes the committed segment of m. With more than maxRuns runs, their
