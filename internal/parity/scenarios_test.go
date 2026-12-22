@@ -2,11 +2,14 @@ package parity
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,6 +34,7 @@ var scenarios = []scenario{
 	{"composer-proxy", composerProxy},
 	{"destinations", destinationStory},
 	{"errors", errorAnswers},
+	{"load", loadStory},
 	{"mcp", mcpStory},
 	{"opamp", opampStory},
 	{"pages", pages},
@@ -508,6 +512,54 @@ func restartStory(d *deployment) any {
 	d.send(traces(2, "after"))
 	d.captured("after")
 	return m{"kept": kept.Name, "items": names(d.items(""))}
+}
+
+// loadStory: clients export at the same time while the API and the analysis
+// restart and the backend starts to refuse. Each item shows one time, with
+// the answer of the backend, before wait gives up.
+func loadStory(d *deployment) any {
+	const clients, each = 8, 25
+	export := func(prefix string) (accepted int64) {
+		var ok atomic.Int64
+		var wg sync.WaitGroup
+		for c := range clients {
+			wg.Go(func() {
+				for i := range each {
+					if d.send(traces(byte(1+c*each+i), fmt.Sprintf("%s %d.%d", prefix, c, i))) < http.StatusInternalServerError {
+						ok.Add(1)
+					}
+				}
+			})
+		}
+		wg.Wait()
+		return ok.Load()
+	}
+	out := m{"good": export("good")}
+	d.restart(partAnalysis)
+	d.restart(partAPI)
+	d.wait("the receiver", func() bool { return d.send(traces(255, "ready")) == http.StatusOK })
+	d.backend.answer(http.StatusBadRequest)
+	out["refused"] = export("refused")
+	count := func(status string) map[string]int {
+		var page struct {
+			Items []item `json:"items"`
+		}
+		d.get("/captures/all/items?limit=1000&status="+status, &page)
+		seen := map[string]int{}
+		for _, it := range page.Items {
+			seen[it.Name]++
+		}
+		return seen
+	}
+	d.wait("all answers", func() bool { return len(count("ok")) == clients*each+1 && len(count("error")) == clients*each })
+	most := 0
+	for _, seen := range []map[string]int{count("ok"), count("error")} {
+		for _, n := range seen {
+			most = max(most, n)
+		}
+	}
+	out["copies of an item"] = most
+	return out
 }
 
 func samplingStory(d *deployment) any {

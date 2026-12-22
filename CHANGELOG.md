@@ -32,6 +32,9 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   replay with the same number, Stop in the UI stopped the run of the first
   ingestor. It now stops the run that you selected. In the API and the MCP
   tools, a stop without `instance` gets 409 in this case.
+- **Analyzers on slow storage**: with many partitions and slow storage
+  calls, an analyzer could use all its time to look for free partitions and
+  process nothing. The look now has a limit and continues in the next step.
 - **MCP instructions for each role**: an agent that connects to Main now
   learns how to work with the instances, the live tail and the settings
   ([docs/mcp.md](docs/mcp.md)).

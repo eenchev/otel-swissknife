@@ -51,6 +51,8 @@ analyzer:
 
 When the storage is slow, `read_parallelism` divided by the time of one read is the most segments that one analyzer can read in one second. For example, 8 reads of 100 ms each give at most 80 segments in one second. If `otel_swissknife_analyzer_lag_seconds` grows and the analyzer uses little CPU, set a higher `read_parallelism` or add analyzers. A higher value uses more memory.
 
+An analyzer uses at most a third of a step to look for free partitions, and a step at most half of `lease_ttl`. When a look at all leases takes longer, the next step continues it. Thus the analyzer always processes the partitions that it holds. With calls of 300 ms or more, do not set `lease_ttl` below the default of 30 s: a short step ends before its reads.
+
 `tail` is the sample that fills the [live tails on Main](cluster.md#live-tails-on-main). An analyzer writes it each `shared_storage.status_interval`.
 
 The retention never removes a segment after the checkpoint, also when it is old: the analyzers did not process it yet.
