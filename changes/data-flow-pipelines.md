@@ -14,3 +14,9 @@
   data ([docs/pipeline-map.md](docs/pipeline-map.md#pipelines)).
 - The boxes of the Data flow map glide to their new places when the data
   changes.
+
+### Fixed
+
+- Distributed setup: an analyzer with a long backlog on a very slow storage
+  could stop to make progress, because one step used all its time to read the
+  list of segments. It now keeps time to read the segments.
