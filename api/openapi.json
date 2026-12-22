@@ -3614,6 +3614,9 @@
                 "type": "null"
               }
             ]
+          },
+          "settings_disabled": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -3965,6 +3968,9 @@
                 "type": "null"
               }
             ]
+          },
+          "settings_disabled": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -10710,7 +10716,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Get the cluster-wide detector settings of the analyzers and the state of each analyzer: applied, pending, rejected or offline (Main only)"
+        "summary": "Get the cluster-wide detector settings of the analyzers and the state of each analyzer: applied, pending, rejected, disabled or offline (Main only)"
       },
       "put": {
         "operationId": "putClusterAnalyzerSettings",
@@ -11164,7 +11170,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Get the cluster-wide desired settings of the ingestors and the state of each ingestor: applied, pending, rejected or offline (Main only)"
+        "summary": "Get the cluster-wide desired settings of the ingestors and the state of each ingestor: applied, pending, rejected, disabled or offline (Main only)"
       },
       "put": {
         "operationId": "putClusterSettings",

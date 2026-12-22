@@ -75,6 +75,7 @@ describe("publish on Main", () => {
         { instance_id: "ing-c", boot_id: "b1", state: "timed_out" as const },
       ],
       offline: ["ing-d"],
+      disabled: ["ing-e"],
     };
     vi.stubGlobal("fetch", () =>
       Promise.resolve(
@@ -88,6 +89,7 @@ describe("publish on Main", () => {
     expect(screen.getByText(/rejected it: no answer mode/)).toBeTruthy();
     expect(screen.getByText(/did not answer in time/)).toBeTruthy();
     expect(screen.getByText(/is offline: not checked/)).toBeTruthy();
+    expect(screen.getByText(/uses only its config file: not checked/)).toBeTruthy();
     fireEvent.click(screen.getByText("Publish anyway…"));
     expect(force).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Publish anyway"));
@@ -95,11 +97,20 @@ describe("publish on Main", () => {
   });
 
   it("says when only part of the cluster applied it", async () => {
-    vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify(view))));
+    const off = {
+      instance: "ing-c",
+      health: "up",
+      state: "disabled",
+      want_cluster_version: 3,
+      want_instance_version: 0,
+    };
+    const all = { ...view, instances: [...(view.instances ?? []), off] };
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify(all))));
     render(<PublishState version={3} />);
     expect(
       await screen.findByText("Published version 3: applied on 1 of 2 ingestors, rejected on 1."),
     ).toBeTruthy();
     expect(screen.getByText("unknown function")).toBeTruthy();
+    expect(screen.getByText("Uses only its config file.")).toBeTruthy();
   });
 });

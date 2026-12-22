@@ -183,12 +183,18 @@ func TestConverge(t *testing.T) {
 			Details: &Details{Ingestor: &IngestorDetails{Desired: st}},
 		}
 	}
+	off := func(id string, h registry.Health) Instance {
+		in := ing(id, h, nil)
+		in.Details.Ingestor.SettingsDisabled = true
+		return in
+	}
 	snap := &Snapshot{Instances: []Instance{
 		ing("ok", registry.HealthUp, &DesiredState{Cluster: 3, Instance: 1}),
 		ing("old", registry.HealthUp, &DesiredState{Cluster: 2}),
 		ing("bad", registry.HealthStale, &DesiredState{Cluster: 2, Rejected: &Rejection{Cluster: 3, Error: "boom"}}),
 		ing("gone", registry.HealthOffline, &DesiredState{Cluster: 3}),
 		ing("none", registry.HealthUp, nil),
+		off("off", registry.HealthUp), off("off-gone", registry.HealthOffline),
 		{
 			Entry:   registry.Entry{Status: registry.Status{Instance: "an", Role: registry.RoleAnalyzer}, Health: registry.HealthUp},
 			Details: &Details{Analyzer: &AnalyzerDetails{Desired: &DesiredState{Cluster: 3}}},
@@ -203,6 +209,7 @@ func TestConverge(t *testing.T) {
 	}
 	want := map[string]string{
 		"ok": ConvApplied, "old": ConvPending, "bad": ConvRejected, "gone": ConvOffline, "none": ConvPending,
+		"off": ConvDisabled, "off-gone": ConvOffline,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %+v", got)

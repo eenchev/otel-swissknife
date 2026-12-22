@@ -38,7 +38,7 @@ func TestPreflightAnswers(t *testing.T) {
 	p, d := newPreflight(t)
 	now := time.Now()
 	members := []Member{{Instance: "ing-a", Boot: "b1"}, {Instance: "ing-b", Boot: "b1"}, {Instance: "ing-c", Boot: "b1"}}
-	c := NewCandidate(0, asyncMode(), "ann", members, []string{"ing-off"}, now, 10*time.Second)
+	c := NewCandidate(0, asyncMode(), "ann", Membership{Members: members, Offline: []string{"ing-off"}}, now, 10*time.Second)
 	if err := p.Create(t.Context(), c); err != nil {
 		t.Fatal(err)
 	}
@@ -82,8 +82,8 @@ func TestPreflightAnswers(t *testing.T) {
 
 func TestPreflightStaleAnswers(t *testing.T) {
 	now := time.Now()
-	c := NewCandidate(0, asyncMode(), "ann", []Member{{Instance: "ing-a", Boot: "b1"}}, nil, now, time.Second)
-	other := NewCandidate(0, asyncMode(), "ann", []Member{{Instance: "ing-a", Boot: "b1"}}, nil, now, time.Second)
+	c := NewCandidate(0, asyncMode(), "ann", Membership{Members: []Member{{Instance: "ing-a", Boot: "b1"}}}, now, time.Second)
+	other := NewCandidate(0, asyncMode(), "ann", Membership{Members: []Member{{Instance: "ing-a", Boot: "b1"}}}, now, time.Second)
 	for name, a := range map[string]Answer{
 		"an older candidate": {Candidate: other.ID, Hash: c.Hash, Instance: "ing-a", Boot: "b1", Result: PreflightOK},
 		"an other hash":      {Candidate: c.ID, Hash: "x", Instance: "ing-a", Boot: "b1", Result: PreflightOK},
@@ -115,8 +115,8 @@ func TestPreflightStaleAnswers(t *testing.T) {
 func TestPreflightOpenAndCleanup(t *testing.T) {
 	p, d := newPreflight(t)
 	now := time.Now()
-	old := NewCandidate(0, asyncMode(), "ann", []Member{{Instance: "ing-a", Boot: "b1"}}, nil, now.Add(-time.Minute), time.Second)
-	cur := NewCandidate(0, asyncMode(), "ann", []Member{{Instance: "ing-a", Boot: "b1"}}, nil, now, 10*time.Second)
+	old := NewCandidate(0, asyncMode(), "ann", Membership{Members: []Member{{Instance: "ing-a", Boot: "b1"}}}, now.Add(-time.Minute), time.Second)
+	cur := NewCandidate(0, asyncMode(), "ann", Membership{Members: []Member{{Instance: "ing-a", Boot: "b1"}}}, now, 10*time.Second)
 	for _, c := range []Candidate{old, cur} {
 		if err := p.Create(t.Context(), c); err != nil {
 			t.Fatal(err)
@@ -156,7 +156,7 @@ func TestPreflightOpenAndCleanup(t *testing.T) {
 func TestValidatorWhileStarting(t *testing.T) {
 	p, d := newPreflight(t)
 	now := time.Now()
-	c := NewCandidate(0, asyncMode(), "ann", []Member{{Instance: "ing-a", Boot: "b1"}}, nil, now, 10*time.Second)
+	c := NewCandidate(0, asyncMode(), "ann", Membership{Members: []Member{{Instance: "ing-a", Boot: "b1"}}}, now, 10*time.Second)
 	if err := p.Create(t.Context(), c); err != nil {
 		t.Fatal(err)
 	}
@@ -192,8 +192,8 @@ func TestValidatorWhileStarting(t *testing.T) {
 func TestOpenBehindManyAnswers(t *testing.T) {
 	p, _ := newPreflight(t)
 	now := time.Now()
-	older := NewCandidate(0, asyncMode(), "ann", nil, nil, now, time.Minute)
-	newer := NewCandidate(0, asyncMode(), "bob", nil, nil, now.Add(time.Second), time.Minute)
+	older := NewCandidate(0, asyncMode(), "ann", Membership{}, now, time.Minute)
+	newer := NewCandidate(0, asyncMode(), "bob", Membership{}, now.Add(time.Second), time.Minute)
 	for _, c := range []Candidate{older, newer} {
 		if err := p.Create(t.Context(), c); err != nil {
 			t.Fatal(err)
@@ -244,8 +244,8 @@ func TestUnreadableStatusIsAMember(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		members, _, _ = Members(s, registry.RoleIngestor)
-		if a, _, _ := Members(s, registry.RoleAnalyzer); len(a) != 0 {
+		members = MembersOf(s, registry.RoleIngestor).Members
+		if a := MembersOf(s, registry.RoleAnalyzer).Members; len(a) != 0 {
 			t.Fatalf("analyzers %+v", a)
 		}
 		if len(members) > 0 && members[0].Boot != "b2" {
@@ -255,7 +255,7 @@ func TestUnreadableStatusIsAMember(t *testing.T) {
 	if len(members) != 2 || members[0].Error != "" || members[1].Instance != "ing-b" || members[1].Error == "" {
 		t.Fatalf("members %+v", members)
 	}
-	c := NewCandidate(0, asyncMode(), "ann", members[1:], nil, time.Now(), time.Second)
+	c := NewCandidate(0, asyncMode(), "ann", Membership{Members: members[1:]}, time.Now(), time.Second)
 	if p := Evaluate(c, nil, nil, time.Now().Add(time.Minute)); p.Passed || p.Members[0].State != PreflightTimedOut ||
 		p.Members[0].Error == "" {
 		t.Errorf("%+v", p)

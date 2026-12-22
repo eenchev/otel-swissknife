@@ -37,4 +37,5 @@ export interface Preflight {
   done: boolean;
   members: PreflightMember[];
   offline?: string[];
+  disabled?: string[];
 }

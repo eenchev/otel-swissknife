@@ -41,6 +41,10 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   ingestor or analyzer rejects settings that it does not know. A config
   reload during an apply is no longer lost
   ([docs/cluster.md](docs/cluster.md#publish-and-audit)).
+- **No wait for instances without settings from Main**: a publish of
+  cluster-wide settings no longer waits for an ingestor or analyzer with
+  `shared_storage.disable_settings`. The Settings page shows it as
+  `disabled` ([docs/cluster.md](docs/cluster.md#preflight)).
 - **Findings survive storage trouble**: an unclear answer of the shared
   storage to a findings commit no longer deletes the committed snapshot.
   An analyzer that loses its lease and takes it again counts the events

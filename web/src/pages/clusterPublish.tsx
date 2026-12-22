@@ -27,6 +27,7 @@ const pills: Record<string, string> = {
   pending: "warn",
   rejected: "error",
   offline: "disabled",
+  disabled: "disabled",
 };
 
 /** versionText is the wanted and the applied versions of an instance. */
@@ -62,6 +63,7 @@ export function States({
               <td class="mono">{c.instance}</td>
               <td>
                 <Pill state={pills[c.state] ?? "idle"}>{c.state}</Pill>
+                {c.state === "disabled" && <div class="hint">Uses only its config file.</div>}
                 {c.error && <div class="hint bad">{c.error}</div>}
               </td>
               <td class="small">{versionText(c)}</td>
@@ -167,6 +169,11 @@ export function PreflightFailed(props: {
             <span class="mono">{id}</span> is offline: not checked
           </li>
         ))}
+        {(p.disabled ?? []).map((id) => (
+          <li key={id}>
+            <span class="mono">{id}</span> uses only its config file: not checked
+          </li>
+        ))}
       </ul>
       {sure ? (
         <span class="inline">
@@ -212,11 +219,12 @@ export function PublishState({
   const rows = v?.instances ?? [];
   const n = (s: string): number => rows.filter((c) => c.state === s).length;
   const done = n("applied");
+  const total = rows.length - n("disabled"); // shared_storage.disable_settings
   const rejected = n("rejected");
   const text =
-    rows.length === 0
-      ? `Published version ${String(version)}. No ${role} runs.`
-      : `Published version ${String(version)}: applied on ${String(done)} of ${String(rows.length)} ${role}s` +
+    total === 0
+      ? `Published version ${String(version)}. No ${role} uses the settings of Main.`
+      : `Published version ${String(version)}: applied on ${String(done)} of ${String(total)} ${role}s` +
         (rejected > 0 ? `, rejected on ${String(rejected)}` : "") +
         (n("pending") > 0 ? `, ${String(n("pending"))} pending` : "") +
         (n("offline") > 0 ? `, ${String(n("offline"))} offline` : "") +
