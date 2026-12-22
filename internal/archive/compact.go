@@ -108,6 +108,7 @@ func (a *Archive) History(ctx context.Context, p int, s Stream, after uint64, li
 
 // CompactLimits bound one compacted segment.
 type CompactLimits struct {
+	// MaxBytes is the size before compression: it bounds the memory.
 	MaxBytes    int64
 	MaxSegments int
 }
@@ -157,7 +158,10 @@ func (a *Archive) Compact(
 	if err != nil || len(ms) < 2 {
 		return 0, false, err
 	}
+	raw := int64(len(data))
+	data = pack(data)
 	m := mergedManifest(ms, data)
+	m.RawBytes = raw
 	m.Segment = a.cmpSegKey(p, s, m.First, m.Last)
 	if err := a.writeCompacted(ctx, m, data); err != nil {
 		return 0, false, err
@@ -268,8 +272,8 @@ func (a *Archive) merge(
 	ctx context.Context, ms []Manifest, cpSeq uint64, lim CompactLimits,
 ) ([]Manifest, []byte, error) {
 	n, size := 0, int64(0)
-	for n < len(ms) && ms[n].Last <= cpSeq && (n == 0 || size+ms[n].Bytes <= lim.MaxBytes) {
-		size += ms[n].Bytes
+	for n < len(ms) && ms[n].Last <= cpSeq && (n == 0 || size+ms[n].RawBytes <= lim.MaxBytes) {
+		size += ms[n].RawBytes
 		n++
 	}
 	if n < 2 {
@@ -291,10 +295,7 @@ func (a *Archive) records(ctx context.Context, m Manifest) ([][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if sha(data) != m.SHA256 {
-		return nil, fmt.Errorf("%w: %s does not match its manifest", ErrCorrupt, m.Segment)
-	}
-	return decodeSegment(data)
+	return m.open(data)
 }
 
 func mergedManifest(ms []Manifest, data []byte) Manifest {
@@ -307,6 +308,7 @@ func mergedManifest(ms []Manifest, data []byte) Manifest {
 	}
 	for _, o := range ms {
 		m.Events += o.Events
+		m.Offloaded += o.Offloaded
 		for k, v := range maps.All(o.Signals) {
 			m.Signals[k] += v
 		}
@@ -325,7 +327,12 @@ func mergedManifest(ms []Manifest, data []byte) Manifest {
 func (a *Archive) writeCompacted(ctx context.Context, m Manifest, data []byte) error {
 	o, err := a.st.Create(ctx, m.Segment, data)
 	if errors.Is(err, objstore.ErrExists) {
-		o, err = a.st.Head(ctx, m.Segment)
+		var stored []byte
+		if stored, o, err = a.st.Get(ctx, m.Segment, m.Bytes); errors.Is(err, objstore.ErrTooLarge) ||
+			(err == nil && sha(stored) != m.SHA256) {
+			// For example from another version with another compression.
+			return fmt.Errorf("archive: compacted segment %s exists with other data", m.Segment)
+		}
 	}
 	if err != nil {
 		return err

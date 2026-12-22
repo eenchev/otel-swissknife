@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -557,6 +558,7 @@ func (m *Manager) decodePart(
 	}
 	origin := c.Origin
 	recs := make([]*Record, 0, len(items))
+	var last json.RawMessage
 	for _, it := range items {
 		if it.Time.Before(cleared) {
 			continue
@@ -574,6 +576,14 @@ func (m *Manager) decodePart(
 			continue
 		}
 		r.origin = &origin
+		// The items of one request come one after the other: keep its record
+		// once.
+		if req := r.requestJSON(); len(req) > 0 {
+			if bytes.Equal(req, last) {
+				r.loaded.request = last
+			}
+			last = r.loaded.request
+		}
 		recs = append(recs, r)
 		m.observeSeq(r.Seq)
 	}

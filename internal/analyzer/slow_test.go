@@ -73,7 +73,16 @@ func (h *slowSync) Sync() error {
 func TestMaintenanceBesideSteps(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFixture(t, 1)
-		f.write(t, 200)
+		w, err := f.ar.NewWriter(ingB, archive.WriterConfig{MaxSegmentAge: time.Millisecond})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 20 { // each one waits for its commit: 20 segments
+			if err := w.Append(t.Context(), event()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		w.Close(t.Context())
 		h := &handler{}
 		cfg := Config{CommitEvery: time.Nanosecond, Batch: 100, CompactEvery: time.Minute, MaxAge: time.Hour}
 		cfg.Compact.MaxSegments = 8
@@ -82,8 +91,8 @@ func TestMaintenanceBesideSteps(t *testing.T) {
 		a.maint = time.Now() // not in the first step
 		a.Step(t.Context(), time.Now())
 		segments := a.Stats.Segments.Load()
-		if segments < 10 {
-			t.Fatalf("%d segments: not enough for this test", segments)
+		if segments != 20 {
+			t.Fatalf("%d segments, want 20", segments)
 		}
 		f.st.SetDelay(100 * time.Millisecond)
 		a.maint = time.Time{}
@@ -150,7 +159,7 @@ func TestMaintenanceWithoutLease(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.leases.Store(old)
-	a.maintain(t.Context())
+	a.maintain(t.Context(), a.compactable())
 	if a.Stats.Compacted.Load() != 0 || a.Stats.Errors.Load() == 0 {
 		t.Errorf("compacted %d segments, %d errors", a.Stats.Compacted.Load(), a.Stats.Errors.Load())
 	}

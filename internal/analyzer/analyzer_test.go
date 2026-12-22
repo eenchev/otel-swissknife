@@ -17,6 +17,7 @@ import (
 
 var (
 	ingA = archive.Instance{ID: "ing-a"}
+	ingB = archive.Instance{ID: "ing-b", Boot: "boot-1"}
 	anaX = archive.Instance{ID: "ana-x", Boot: "boot-1"}
 	anaY = archive.Instance{ID: "ana-y", Boot: "boot-1"}
 )

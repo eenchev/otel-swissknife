@@ -57,8 +57,10 @@ type View struct {
 	ForgetAfter time.Duration
 	// BacklogLimit is the most pending segments that one stream reads.
 	BacklogLimit int
-	last         cached.Value[*Snapshot]
-	pruned       time.Time // only the reads use it, one at a time
+	// Streams keeps the stream names of each partition.
+	Streams archive.StreamCache
+	last    cached.Value[*Snapshot]
+	pruned  time.Time // only the reads use it, one at a time
 }
 
 // NewView makes the view; ttl is the longest age of a cached read.
@@ -170,7 +172,7 @@ func (v *View) partitions(ctx context.Context, now time.Time) ([]Partition, erro
 }
 
 func (v *View) backlog(ctx context.Context, p *Partition) error {
-	streams, err := v.ar.Streams(ctx, p.Partition)
+	streams, err := v.Streams.Get(ctx, v.ar, p.Partition)
 	if err != nil {
 		return err
 	}

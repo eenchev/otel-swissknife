@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/ingest"
@@ -179,8 +180,13 @@ type Manifest struct {
 	Last    uint64 `json:"last_seq"`
 	Segment string `json:"segment"`
 	Events  int    `json:"events"`
-	Bytes   int64  `json:"bytes"`
-	SHA256  string `json:"sha256"`
+	// Bytes is the stored size, RawBytes the size before compression.
+	Bytes    int64 `json:"bytes"`
+	RawBytes int64 `json:"raw_bytes"`
+	// Offloaded counts the events with payloads in the payload store: the
+	// retention removes the payloads with the segment.
+	Offloaded int    `json:"offloaded,omitempty"`
+	SHA256    string `json:"sha256"`
 	// Signals counts the events of each signal.
 	Signals       map[string]int `json:"signals"`
 	FirstReceived time.Time      `json:"first_received"`
@@ -192,7 +198,7 @@ type Manifest struct {
 // segMagic starts each segment.
 const segMagic = "OSKSEG1\n"
 
-// encodeSegment is the segment of the encoded events: the magic, then
+// encodeSegment is the segment (before compression) of the encoded events: the magic, then
 // each event with its length.
 func encodeSegment(events [][]byte) []byte {
 	n := len(segMagic)
@@ -208,7 +214,7 @@ func encodeSegment(events [][]byte) []byte {
 	return b
 }
 
-// decodeSegment splits a segment into its encoded events.
+// decodeSegment splits a decompressed segment into its encoded events.
 func decodeSegment(data []byte) ([][]byte, error) {
 	rest, ok := bytes.CutPrefix(data, []byte(segMagic))
 	if !ok {
@@ -236,6 +242,42 @@ func sha(data []byte) string {
 // or compacted segments, in name order.
 func (a *Archive) Streams(ctx context.Context, p int) ([]Stream, error) {
 	return a.streams(ctx, p, "man", "cmp")
+}
+
+// StreamCache keeps the result of Streams for TTL: new streams are rare,
+// they come with the start of an ingestor. The zero value lists each time.
+type StreamCache struct {
+	TTL time.Duration
+	mu  sync.Mutex
+	m   map[int]cachedStreams
+}
+
+type cachedStreams struct {
+	at time.Time
+	ss []Stream
+}
+
+// Get returns the streams of partition p of a. The caller must not change
+// them.
+func (c *StreamCache) Get(ctx context.Context, a *Archive, p int) ([]Stream, error) {
+	c.mu.Lock()
+	got, ok := c.m[p]
+	c.mu.Unlock()
+	now := time.Now()
+	if ok && now.Sub(got.at) < c.TTL {
+		return got.ss, nil
+	}
+	ss, err := a.Streams(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil {
+		c.m = map[int]cachedStreams{}
+	}
+	c.m[p] = cachedStreams{now, ss}
+	return ss, nil
 }
 
 // Written returns the streams of partition p with original (not compacted)
@@ -281,6 +323,38 @@ func (a *Archive) Committed(ctx context.Context, p int, s Stream, after uint64, 
 	return a.manifests(ctx, objs)
 }
 
+// Next is Committed for a caller that knows the last segment that it read.
+// The sequence numbers of a stream have no gaps, thus it reads the next
+// manifests by their keys, without a listing: a listing costs more than ten
+// times a read on S3, and an idle stream needs only one read. It reads one
+// manifest first, then more and more at the same time while it finds them.
+// after must be a processed segment (a checkpoint or a later position): with
+// 0, the retention can have removed the first segments, and Next lists.
+func (a *Archive) Next(ctx context.Context, p int, s Stream, after uint64, limit int) ([]Manifest, error) {
+	if after == 0 {
+		return a.Committed(ctx, p, s, 0, limit)
+	}
+	var out []Manifest
+	for n := 1; len(out) < limit; n = min(2*n, ioParallel) {
+		ms := make([]Manifest, min(n, limit-len(out)))
+		errs := make([]error, len(ms))
+		first := after + uint64(len(out)) + 1
+		par.Each(len(ms), ioParallel, func(i int) {
+			errs[i] = a.getJSON(ctx, a.manKey(p, s, first+uint64(i)), &ms[i]) //nolint:gosec // i >= 0
+		})
+		for i, err := range errs {
+			if errors.Is(err, objstore.ErrNotFound) {
+				return out, nil // the end of the stream
+			}
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, ms[i])
+		}
+	}
+	return out, nil
+}
+
 // ioParallel is how many objects one call reads or deletes at the same
 // time: the latency of the store adds up only once for each group.
 const ioParallel = 16
@@ -315,10 +389,7 @@ func (a *Archive) Read(ctx context.Context, m Manifest) ([]*ingest.Event, error)
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(data)) != m.Bytes || sha(data) != m.SHA256 {
-		return nil, fmt.Errorf("%w: %s does not match its manifest", ErrCorrupt, m.Segment)
-	}
-	recs, err := decodeSegment(data)
+	recs, err := m.open(data)
 	if err != nil {
 		return nil, err
 	}
@@ -334,6 +405,19 @@ func (a *Archive) Read(ctx context.Context, m Manifest) ([]*ingest.Event, error)
 		out = append(out, ev)
 	}
 	return out, nil
+}
+
+// open checks the stored data of the segment and splits it into its encoded
+// events.
+func (m Manifest) open(data []byte) ([][]byte, error) {
+	if int64(len(data)) != m.Bytes || sha(data) != m.SHA256 {
+		return nil, fmt.Errorf("%w: %s does not match its manifest", ErrCorrupt, m.Segment)
+	}
+	raw, err := unpack(data, m.RawBytes)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", m.Segment, err)
+	}
+	return decodeSegment(raw)
 }
 
 // payloads keeps the large payloads of one ingestor boot, under its own
@@ -352,7 +436,7 @@ func (p payloads) full(key string) string {
 func (p payloads) Put(key string, data []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	_, err := p.a.st.Create(ctx, p.full(key), data)
+	_, err := p.a.st.Create(ctx, p.full(key), pack(data))
 	if errors.Is(err, objstore.ErrExists) {
 		return nil
 	}
@@ -362,8 +446,28 @@ func (p payloads) Put(key string, data []byte) error {
 func (p payloads) Get(key string, maxBytes int64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	data, _, err := p.a.st.Get(ctx, p.full(key), maxBytes)
-	return data, err
+	// zstd adds a little to data that it cannot make smaller.
+	data, _, err := p.a.st.Get(ctx, p.full(key), maxBytes+maxBytes/100+1024)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := unpack(data, maxBytes)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ingest.ErrPayload, err)
+	}
+	return raw, nil
+}
+
+// dropPayloads removes the payloads of an event from the payload store.
+func (a *Archive) dropPayloads(ctx context.Context, ev *ingest.Event) error {
+	p := payloads{a: a, stream: Stream{Ingestor: ev.Ingestor, Boot: ev.Boot}}
+	var errs []error
+	for _, ref := range []*ingest.Ref{ev.RawRef, ev.CanonicalRef} {
+		if ref != nil {
+			errs = append(errs, a.st.Delete(ctx, p.full(ref.Key)))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // Resolve reads the canonical payload of an event that has only a
