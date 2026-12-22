@@ -2062,6 +2062,10 @@ pre.diff .del {
   stroke-dasharray: 1 18;
   animation: map-flow 1.2s linear infinite;
 }
+/* The dots run to the start of the line. */
+.map-flow.back {
+  animation-direction: reverse;
+}
 @keyframes map-flow {
   to {
     stroke-dashoffset: -19;

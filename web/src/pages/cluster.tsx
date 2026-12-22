@@ -348,7 +348,7 @@ export function Cluster(props: { live: boolean; tab?: string | null }): JSX.Elem
       )}
       <ErrorBanner text={err && (sum ? `The refresh failed: ${err}` : err)} />
       <PageTabs label="Cluster" value={tab} tabs={[...TABS]} />
-      {tab === "health" && <ClusterHealth live={live} every={every} />}
+      {tab === "health" && <ClusterHealth live={live} every={every} sum={sum} />}
       {tab === "instances" && <Instances live={live} every={every} />}
       {tab === "partitions" && (
         <>

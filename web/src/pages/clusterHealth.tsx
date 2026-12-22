@@ -1,13 +1,16 @@
-// The Health tab of the Cluster page (docs/cluster.md): how the ingestors
-// write and how the analyzers keep up, as the status snapshots tell it.
+// The Health tab of the Cluster page (docs/cluster.md): the diagram of the
+// processes, how the ingestors write and how the analyzers keep up, as the status snapshots tell it.
 import type { JSX } from "preact";
-import { useRef } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 
 import { ErrorBanner, Loading, Pill } from "../components/ui";
 import { api } from "../lib/api";
-import type { Instance, InstancePage } from "../lib/clusterTypes";
+import { keyOf } from "../lib/clusterNodes";
+import type { ClusterSummary, Instance, InstancePage } from "../lib/clusterTypes";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
+import { InstanceDetail } from "./clusterDetail";
+import { ClusterDiagram } from "./clusterDiagram";
 import { type Refresh, healthState } from "./clusterShared";
 
 interface Sample {
@@ -46,7 +49,7 @@ function useRates(list: Instance[]): Map<string, number | null> {
   const seen = useRef(new Map<string, { last: Sample; rate: number | null }>());
   const out = new Map<string, number | null>();
   for (const i of list) {
-    const key = i.instance_id + "/" + i.boot_id;
+    const key = keyOf(i);
     const cur = { t: Date.parse(i.updated), n: eventsOf(i) };
     const s = seen.current.get(key);
     if (s?.last.t !== cur.t) {
@@ -59,8 +62,6 @@ function useRates(list: Instance[]): Map<string, number | null> {
   }
   return out;
 }
-
-const keyOf = (i: Instance): string => i.instance_id + "/" + i.boot_id;
 
 function HealthCell({ i }: { i: Instance }): JSX.Element {
   return (
@@ -172,7 +173,9 @@ function Analyzers(props: { list: Instance[]; rates: Map<string, number | null> 
   );
 }
 
-export function ClusterHealth({ live, every }: Refresh): JSX.Element {
+export function ClusterHealth(props: Refresh & { sum: ClusterSummary | null }): JSX.Element {
+  const { live, every } = props;
+  const [sel, setSel] = useState<string | undefined>();
   const [page, err] = usePoll(
     () => api<InstancePage>("/cluster/instances?current=true&limit=500"),
     [],
@@ -186,10 +189,38 @@ export function ClusterHealth({ live, every }: Refresh): JSX.Element {
   }
   const running = (role: string): Instance[] =>
     list.filter((i) => i.role === role && i.health !== "offline");
+  const open = list.find((i) => keyOf(i) === sel);
+  const diagram = (
+    <ClusterDiagram
+      sum={props.sum}
+      list={list}
+      rates={rates}
+      selected={open && sel}
+      onSelect={(k) => {
+        setSel(k === sel ? undefined : k);
+      }}
+    />
+  );
   return (
-    <div class="row">
-      <Ingestors list={running("ingestor")} rates={rates} />
-      <Analyzers list={running("analyzer")} rates={rates} />
-    </div>
+    <>
+      {open ? (
+        <div class="split">
+          {diagram}
+          <InstanceDetail
+            key={sel}
+            i={open}
+            onClose={() => {
+              setSel(undefined);
+            }}
+          />
+        </div>
+      ) : (
+        diagram
+      )}
+      <div class="row">
+        <Ingestors list={running("ingestor")} rates={rates} />
+        <Analyzers list={running("analyzer")} rates={rates} />
+      </div>
+    </>
   );
 }

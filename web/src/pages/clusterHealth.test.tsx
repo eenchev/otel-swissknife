@@ -74,10 +74,10 @@ describe("ClusterHealth", () => {
       "fetch",
       vi.fn(() => Promise.resolve(Response.json(page))),
     );
-    render(<ClusterHealth live={false} every={0} />);
-    expect(await screen.findByText("ing-a")).toBeTruthy();
+    render(<ClusterHealth live={false} every={0} sum={null} />);
+    expect(await screen.findAllByText("ing-a")).toBeTruthy();
     expect(screen.getByText("2.0 KiB")).toBeTruthy();
-    expect(screen.getByText("ana-a")).toBeTruthy();
+    expect(screen.getAllByText("ana-a")).toBeTruthy();
     expect(screen.getByText("4 s")).toBeTruthy();
     // The destinations are on the Overview and the Pipeline page.
     expect(screen.queryByText(/backend/)).toBeNull();
@@ -90,7 +90,7 @@ describe("ClusterHealth", () => {
       "fetch",
       vi.fn(() => Promise.resolve(Response.json({ total: 2, offset: 0, limit: 500, instances }))),
     );
-    render(<ClusterHealth live={false} every={0} />);
+    render(<ClusterHealth live={false} every={0} sum={null} />);
     expect(await screen.findByText("5")).toBeTruthy(); // 10 events in 2 s
     expect(screen.getByText("4.50")).toBeTruthy(); // 9 events in 2 s
   });
