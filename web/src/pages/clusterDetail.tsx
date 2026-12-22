@@ -125,7 +125,8 @@ function AnalyzerPart({ d }: { d: AnalyzerDetails }): JSX.Element {
         <span>Findings</span>
         <span>
           {fmtNum(d.findings_commits, 0)} commits · {fmtNum(d.duplicate_window_resets, 0)} window
-          resets · {fmtNum(d.replayed_segments, 0)} replayed segments
+          resets · {fmtNum(d.replayed_segments, 0)} replayed segments · {fmtNum(d.findings_lost, 0)}{" "}
+          lost
         </span>
         <span>Lag</span>
         <span>{d.lag_seconds} s</span>

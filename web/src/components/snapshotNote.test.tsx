@@ -36,6 +36,28 @@ describe("SnapshotSummary", () => {
     expect(screen.queryByText(/Partition 3/)).toBeNull();
   });
 
+  it("tells a recent loss of findings, also when the partition is ok again", () => {
+    const lost = (time: string): FindingPartition["lost"] => ({
+      time,
+      snapshot: "s",
+      reason: "the snapshot is gone",
+      count: 1,
+    });
+    render(
+      <SnapshotSummary
+        now={now}
+        parts={[
+          { ...part(0, "ok", "2026-12-21T21:59:30Z"), lost: lost("2026-12-21T21:00:00Z") },
+          { ...part(1, "ok", "2026-12-21T21:59:30Z"), lost: lost("2026-12-19T21:00:00Z") },
+        ]}
+      />,
+    );
+    expect(screen.getByText(/Partition 0 lost its findings/).textContent).toContain(
+      "the snapshot is gone",
+    );
+    expect(screen.queryByText(/Partition 1/)).toBeNull();
+  });
+
   it("says when nothing is committed yet", () => {
     render(<SnapshotSummary now={now} parts={[part(0, "empty")]} />);
     expect(screen.getByText(/No committed findings yet/)).toBeTruthy();

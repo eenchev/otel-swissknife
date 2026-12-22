@@ -28,6 +28,18 @@ The `bench` job of CI runs the same command on each pull request. The job fails 
 |---|---|
 | `internal/e2e` `BenchmarkHandle` | The hot path of one request with 100 spans |
 | `internal/capture` `BenchmarkOffer` | The capture side of the hot path: one span offered to the live tail and three captures, from 4 goroutines |
+| `internal/archive` `BenchmarkAppend` | The durable append of events to the shared archive, with file storage |
+| `internal/findstore` `BenchmarkCommit` | One commit of the findings of a partition at its full share of the caps |
 | `internal/capture` `BenchmarkFind` | The item list of a capture of 50,000 spans: the newest page, a text search, errors only |
+
+To compare two versions of the shared storage, run these commands on the same machine, before and after the change:
+
+```sh
+go test -run '^$' -bench BenchmarkCommit -benchtime 10x -count 5 -benchmem ./internal/findstore
+go test -run '^$' -bench BenchmarkAppend -benchtime 50x -count 5 -benchmem ./internal/archive
+go test -run '^$' -bench BenchmarkHandle -benchtime 2000x -count 5 -benchmem ./internal/e2e
+```
+
+These numbers compare code only. They use local files and one machine, thus they do not tell the capacity of a production cluster.
 
 A web test renders an item list of 5,000 items. It checks that fewer than 100 rows are in the page.

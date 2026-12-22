@@ -3,7 +3,6 @@ package findstore
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 	"time"
 
@@ -19,14 +18,15 @@ const (
 	StateOK = "ok"
 	// StateEmpty: no analyzer committed findings for the partition yet.
 	StateEmpty = "empty"
-	// StateStale: segments wait after the snapshot, and no commit came for
-	// longer than the stale time. The findings are old.
+	// StateStale: segments of a stream wait after its mark, and the mark
+	// did not move for longer than the stale time. The findings are old.
 	StateStale = "stale"
 	// StateMissing: the commit points to a snapshot that is gone, or the
 	// storage cannot be read. The partition has no findings on Main; it
 	// does not count as zero.
 	StateMissing = "missing"
-	// StateBad: the snapshot does not decode.
+	// StateBad: the snapshot or the commit record does not decode, or is
+	// from a newer version.
 	StateBad = "bad"
 )
 
@@ -41,6 +41,9 @@ type Position struct {
 	Checkpoint uint64 `json:"checkpoint"`
 	// Waiting: committed segments after Mark wait for the analyzer.
 	Waiting bool `json:"waiting"`
+	// Since is the start of the wait: when the mark moved last, or when the
+	// oldest waiting event arrived if that is later.
+	Since time.Time `json:"waiting_since,omitzero"`
 }
 
 // Partition is what Main knows of the findings of one partition.
@@ -58,6 +61,8 @@ type Partition struct {
 	// Usage tells how full the detectors of the partition are.
 	Usage  *Usage `json:"usage,omitempty"`
 	Resets uint64 `json:"duplicate_window_resets"`
+	// Lost is the last loss of the findings of the partition.
+	Lost *Loss `json:"lost,omitempty"`
 }
 
 // Reader reads the committed findings of all partitions for Main. It
@@ -66,8 +71,8 @@ type Reader struct {
 	st     objstore.Store
 	ar     *archive.Archive
 	prefix string
-	// StaleAfter is how long the findings of a partition with waiting
-	// segments can go without a commit before they are stale.
+	// StaleAfter is how long the segments of a stream can wait without
+	// progress before the findings of the partition are stale.
 	StaleAfter time.Duration
 	last       cached.Value[reading]
 	// cacheMu guards cache: the partitions are read in parallel.
@@ -140,36 +145,42 @@ func (r *Reader) partition(ctx context.Context, p int, now time.Time) (Partition
 	out := Partition{Partition: p, Positions: []Position{}}
 	c, found, snap, snapErr, err := r.commit(ctx, p)
 	if err != nil {
-		out.State, out.Error = StateMissing, err.Error()
+		out.State, out.Error = failedState(err), err.Error()
 		return out, nil
 	}
 	out.Analyzer, out.Epoch, out.Committed, out.Claimed, out.Resets = c.Analyzer, c.Epoch, c.Committed, c.Claimed, c.Resets
-	waiting, err := r.positions(ctx, p, c, &out)
+	out.Lost = c.Lost
+	since, err := r.positions(ctx, p, c, &out)
 	if err != nil {
 		out.State, out.Error = StateMissing, err.Error()
 		return out, nil
 	}
+	stale := !since.IsZero() && now.Sub(since) > r.StaleAfter
 	if !found || c.Snapshot == "" {
 		out.State = StateEmpty
-		if waiting && found && now.Sub(c.Claimed) > r.StaleAfter {
+		if found && stale && now.Sub(c.Claimed) > r.StaleAfter {
 			out.State = StateStale
 		}
 		return out, nil
 	}
-	switch {
-	case errors.Is(snapErr, errBad):
-		out.State, out.Error = StateBad, snapErr.Error()
-		return out, nil
-	case snapErr != nil:
-		out.State, out.Error = StateMissing, snapErr.Error()
+	if snapErr != nil {
+		out.State, out.Error = failedState(snapErr), snapErr.Error()
 		return out, nil
 	}
 	out.Usage = &snap.usage
 	out.State = StateOK
-	if waiting && now.Sub(c.Committed) > r.StaleAfter {
+	if stale {
 		out.State = StateStale
 	}
 	return out, snap.det
+}
+
+// failedState is the state of a partition whose record gave err.
+func failedState(err error) string {
+	if errors.Is(err, errBad) || errors.Is(err, errNewer) {
+		return StateBad
+	}
+	return StateMissing
 }
 
 // commit reads the commit record of partition p and its snapshot. The
@@ -192,29 +203,45 @@ func (r *Reader) commit(ctx context.Context, p int) (c Commit, found bool, snap 
 	return c, found, snap, snapErr, nil
 }
 
-// positions fills the positions of the streams of partition p; true when
-// segments wait after the marks.
-func (r *Reader) positions(ctx context.Context, p int, c Commit, out *Partition) (bool, error) {
+// positions fills the positions of the streams of partition p. since is
+// the start of the longest wait; zero when no segment waits. Each stream
+// counts alone: the commits of the other streams do not hide a stream
+// that stands still.
+func (r *Reader) positions(ctx context.Context, p int, c Commit, out *Partition) (since time.Time, err error) {
 	streams, err := r.ar.Streams(ctx, p)
 	if err != nil {
-		return false, err
+		return since, err
 	}
-	marks := marksOf(c.Marks)
-	waiting := false
+	marks := make(map[archive.Stream]Mark, len(c.Marks))
+	for _, m := range c.Marks {
+		if m.Moved.IsZero() { // a commit of an older version
+			m.Moved = c.Committed
+		}
+		marks[m.Stream] = m
+	}
 	for _, s := range streams {
 		cp, err := r.ar.Checkpoint(ctx, p, s)
 		if err != nil {
-			return false, err
+			return since, err
 		}
-		next, err := r.ar.Committed(ctx, p, s, marks[s], 1)
+		m := marks[s]
+		next, err := r.ar.Committed(ctx, p, s, m.Seq, 1)
 		if err != nil {
-			return false, err
+			return since, err
 		}
-		pos := Position{Stream: s, Mark: marks[s], Checkpoint: cp.Seq, Waiting: len(next) > 0}
-		waiting = waiting || pos.Waiting
+		pos := Position{Stream: s, Mark: m.Seq, Checkpoint: cp.Seq, Waiting: len(next) > 0}
+		if pos.Waiting {
+			pos.Since = m.Moved
+			if first := next[0].FirstReceived; first.After(pos.Since) {
+				pos.Since = first
+			}
+			if since.IsZero() || pos.Since.Before(since) {
+				since = pos.Since
+			}
+		}
 		out.Positions = append(out.Positions, pos)
 	}
-	return waiting, nil
+	return since, nil
 }
 
 // snapshot is the decoded snapshot key of partition p, from the cache
@@ -226,19 +253,12 @@ func (r *Reader) snapshot(ctx context.Context, p int, key string) (decoded, erro
 	if ok && c.key == key {
 		return c, nil
 	}
-	snap, err := ReadSnapshot(ctx, r.st, key)
+	snap, err := ReadSnapshot(ctx, r.st, key, p)
 	if err != nil {
 		return decoded{}, err
 	}
-	if snap.Partition != p {
-		return decoded{}, fmt.Errorf("%w %s: it is of partition %d", errBad, key, snap.Partition)
-	}
 	det := pipeline.NewDetectors(1) // the snapshot has at most its share
-	det.Checks.Restore(snap.Checks)
-	det.PII.Restore(snap.PII)
-	det.Dups.Restore(snap.Duplicates)
-	det.Clock.Restore(snap.ClockSkew)
-	det.Cardinality.Restore(snap.Cardinality)
+	snap.restore(det)
 	c = decoded{key: key, det: det, usage: snap.Usage}
 	r.cacheMu.Lock()
 	r.cache[p] = c

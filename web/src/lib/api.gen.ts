@@ -2480,6 +2480,7 @@ export interface components {
             expired_segments: number;
             lag_seconds: number;
             findings_commits: number;
+            findings_lost: number;
             duplicate_window_resets: number;
             replayed_segments: number;
             definitions_revision: number;
@@ -3012,6 +3013,15 @@ export interface components {
             cap: number;
             overflow: number;
         };
+        "findstore.Loss": {
+            /** Format: date-time */
+            time: string;
+            snapshot: string;
+            /** Format: date-time */
+            committed?: string;
+            reason: string;
+            count: number;
+        };
         "findstore.Partition": {
             partition: number;
             state: string;
@@ -3025,6 +3035,7 @@ export interface components {
             positions: null | components["schemas"]["findstore.Position"][];
             usage?: components["schemas"]["findstore.Usage"] | null;
             duplicate_window_resets: number;
+            lost?: components["schemas"]["findstore.Loss"] | null;
         };
         "findstore.Position": {
             ingestor_id: string;
@@ -3032,6 +3043,8 @@ export interface components {
             mark: number;
             checkpoint: number;
             waiting: boolean;
+            /** Format: date-time */
+            waiting_since?: string;
         };
         "findstore.Usage": {
             checks: components["schemas"]["findings.Usage"];

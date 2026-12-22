@@ -19,7 +19,7 @@ func BenchmarkCommit(b *testing.B) {
 		b.Fatal(err)
 	}
 	l := lease(0, 1, "an-a")
-	if _, err := st.Claim(b.Context(), l); err != nil {
+	if _, _, err := st.Claim(b.Context(), l); err != nil {
 		b.Fatal(err)
 	}
 	d := st.Detectors(0)

@@ -61,6 +61,31 @@ type Faulty struct {
 	Fail func(op, key string) error
 	// Delay is the latency that each call gets first.
 	Delay time.Duration
+	lose  func(op, key string) error
+}
+
+// SetLose sets lose: after a create or a replace that the store did, the
+// caller gets the error of lose in place of the answer (nil: the answer).
+// A lost answer looks like a timeout, or like a conflict when the S3
+// client repeated the write by itself.
+func (f *Faulty) SetLose(lose func(op, key string) error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lose = lose
+}
+
+// answer is the answer of a write that the store did, unless it is lost.
+func (f *Faulty) answer(op, key string, o objstore.Object, err error) (objstore.Object, error) {
+	f.mu.Lock()
+	lose := f.lose
+	f.mu.Unlock()
+	if err != nil || lose == nil {
+		return o, err
+	}
+	if err := lose(op, key); err != nil {
+		return objstore.Object{}, err
+	}
+	return o, nil
 }
 
 func (f *Faulty) fail(op, key string) error {
@@ -128,7 +153,8 @@ func (f *Faulty) Create(ctx context.Context, key string, data []byte) (objstore.
 	if err := f.fail("create", key); err != nil {
 		return objstore.Object{}, err
 	}
-	return f.Store.Create(ctx, key, data)
+	o, err := f.Store.Create(ctx, key, data)
+	return f.answer("create", key, o, err)
 }
 
 // Replace fails or waits as set, then calls the store.
@@ -136,7 +162,8 @@ func (f *Faulty) Replace(ctx context.Context, key string, data []byte, etag stri
 	if err := f.fail("replace", key); err != nil {
 		return objstore.Object{}, err
 	}
-	return f.Store.Replace(ctx, key, data, etag)
+	o, err := f.Store.Replace(ctx, key, data, etag)
+	return f.answer("replace", key, o, err)
 }
 
 // Delete fails or waits as set, then calls the store.

@@ -324,8 +324,15 @@ func (a *Archive) saveState(ctx context.Context, st CompactState) error {
 	} else {
 		_, err = a.st.Replace(ctx, a.stateKey(st.Partition, st.Stream), data, st.etag)
 	}
-	if errors.Is(err, objstore.ErrExists) || errors.Is(err, objstore.ErrConflict) {
-		return fmt.Errorf("%w: another analyzer compacted the stream", ErrLeaseLost)
+	if !errors.Is(err, objstore.ErrExists) && !errors.Is(err, objstore.ErrConflict) {
+		return err
 	}
-	return err
+	cur, err := a.compactState(ctx, st.Partition, st.Stream)
+	if err != nil {
+		return err
+	}
+	if cur.Last == st.Last && cur.Epoch == st.Epoch && cur.Analyzer == st.Analyzer {
+		return nil // this run wrote it, only the answer was lost
+	}
+	return fmt.Errorf("%w: another analyzer compacted the stream", ErrLeaseLost)
 }

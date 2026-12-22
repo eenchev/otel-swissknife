@@ -104,7 +104,7 @@ func piiCount(d *pipeline.Detectors) uint64 {
 func TestCommitAndTakeover(t *testing.T) {
 	e := newEnv(t)
 	a, pa := e.store(t)
-	if _, err := a.Claim(t.Context(), lease(0, 1, "an-a")); err != nil {
+	if _, _, err := a.Claim(t.Context(), lease(0, 1, "an-a")); err != nil {
 		t.Fatal(err)
 	}
 	feed(t, pa, a, 0)
@@ -118,7 +118,7 @@ func TestCommitAndTakeover(t *testing.T) {
 
 	// Another analyzer takes the partition with a higher epoch.
 	b, _ := e.store(t)
-	marks, err := b.Claim(t.Context(), lease(0, 2, "an-b"))
+	marks, _, err := b.Claim(t.Context(), lease(0, 2, "an-b"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestCommitAndTakeover(t *testing.T) {
 		t.Errorf("commit record %+v, %v", c, err)
 	}
 	// A claim with an older epoch is refused.
-	if _, err := a.Claim(t.Context(), lease(0, 1, "an-a")); !errors.Is(err, archive.ErrLeaseLost) {
+	if _, _, err := a.Claim(t.Context(), lease(0, 1, "an-a")); !errors.Is(err, archive.ErrLeaseLost) {
 		t.Errorf("claim with an old epoch: %v", err)
 	}
 }
@@ -147,7 +147,7 @@ func TestOneSnapshotStays(t *testing.T) {
 	e := newEnv(t)
 	a, _ := e.store(t)
 	l := lease(1, 1, "an-a")
-	if _, err := a.Claim(t.Context(), l); err != nil {
+	if _, _, err := a.Claim(t.Context(), l); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 3 {
@@ -177,7 +177,7 @@ func TestLostSnapshot(t *testing.T) {
 			e := newEnv(t)
 			a, pa := e.store(t)
 			l := lease(0, 1, "an-a")
-			if _, err := a.Claim(t.Context(), l); err != nil {
+			if _, _, err := a.Claim(t.Context(), l); err != nil {
 				t.Fatal(err)
 			}
 			feed(t, pa, a, 0)
@@ -189,14 +189,37 @@ func TestLostSnapshot(t *testing.T) {
 				t.Fatal(err)
 			}
 			b, _ := e.store(t)
-			marks, err := b.Claim(t.Context(), lease(0, 2, "an-b"))
+			lb := lease(0, 2, "an-b")
+			marks, lost, err := b.Claim(t.Context(), lb)
 			if err != nil {
 				t.Fatal(err)
 			}
 			// The marks stay: the events that the lost snapshot had are not
 			// counted again.
-			if marks[stream] != 3 || piiCount(b.Detectors(0)) != 0 || b.Stats.Lost.Load() != 1 {
-				t.Errorf("marks %v, hits %d, lost %d", marks, piiCount(b.Detectors(0)), b.Stats.Lost.Load())
+			if marks[stream] != 3 || piiCount(b.Detectors(0)) != 0 || !lost {
+				t.Errorf("marks %v, hits %d, lost %v", marks, piiCount(b.Detectors(0)), lost)
+			}
+			// The next commit does not hide the loss, and does not remove the
+			// damaged snapshot.
+			if err := b.Commit(t.Context(), lb, map[archive.Stream]uint64{stream: 4}); err != nil {
+				t.Fatal(err)
+			}
+			after, _, _, err := ReadCommit(t.Context(), e.st, a.commitKey(0))
+			if err != nil || after.Lost == nil || after.Lost.Snapshot != c.Snapshot || after.Lost.Count != 1 ||
+				after.Lost.Reason == "" || !after.Lost.Committed.Equal(c.Committed) {
+				t.Fatalf("commit after the loss: %+v, lost %+v, %v", after, after.Lost, err)
+			}
+			_, herr := e.st.Head(t.Context(), c.Snapshot)
+			if tc.name == "bad" && herr != nil {
+				t.Errorf("the damaged snapshot is removed: %v", herr)
+			}
+			// A later claim keeps the note, but is no new loss.
+			d, _ := e.store(t)
+			if _, lost, err := d.Claim(t.Context(), lease(0, 3, "an-d")); err != nil || lost {
+				t.Errorf("the next claim: lost %v, %v", lost, err)
+			}
+			if after, _, _, _ = ReadCommit(t.Context(), e.st, a.commitKey(0)); after.Lost == nil || after.Lost.Count != 1 {
+				t.Errorf("the note after the next claim: %+v", after.Lost)
 			}
 		})
 	}
@@ -206,7 +229,7 @@ func TestStorageErrors(t *testing.T) {
 	e := newEnv(t)
 	a, pa := e.store(t)
 	l := lease(0, 1, "an-a")
-	if _, err := a.Claim(t.Context(), l); err != nil {
+	if _, _, err := a.Claim(t.Context(), l); err != nil {
 		t.Fatal(err)
 	}
 	feed(t, pa, a, 0)
@@ -245,11 +268,11 @@ func TestStorageErrors(t *testing.T) {
 		return nil
 	})
 	b, _ := e.store(t)
-	if _, err := b.Claim(t.Context(), lease(0, 2, "an-b")); err == nil {
+	if _, _, err := b.Claim(t.Context(), lease(0, 2, "an-b")); err == nil {
 		t.Error("claim with a failed read: no error")
 	}
 	e.st.SetFail(nil)
-	if _, err := b.Claim(t.Context(), lease(0, 2, "an-b")); err != nil {
+	if _, _, err := b.Claim(t.Context(), lease(0, 2, "an-b")); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -258,7 +281,7 @@ func TestOrphanCleanup(t *testing.T) {
 	e := newEnv(t)
 	a, _ := e.store(t)
 	l := lease(2, 1, "an-a")
-	if _, err := a.Claim(t.Context(), l); err != nil {
+	if _, _, err := a.Claim(t.Context(), l); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Commit(t.Context(), l, map[archive.Stream]uint64{stream: 1}); err != nil {
@@ -275,7 +298,7 @@ func TestOrphanCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := e.store(t)
-	if _, err := b.Claim(t.Context(), lease(2, 2, "an-b")); err != nil {
+	if _, _, err := b.Claim(t.Context(), lease(2, 2, "an-b")); err != nil {
 		t.Fatal(err)
 	}
 	objs, _ := e.st.List(t.Context(), a.snapDir(2), "", 10)
@@ -291,7 +314,7 @@ func TestOrphanCleanup(t *testing.T) {
 func TestDropKeepsTotals(t *testing.T) {
 	e := newEnv(t)
 	a, pa := e.store(t)
-	if _, err := a.Claim(t.Context(), lease(3, 1, "an-a")); err != nil {
+	if _, _, err := a.Claim(t.Context(), lease(3, 1, "an-a")); err != nil {
 		t.Fatal(err)
 	}
 	if len(pa.AllDetectors()) != 2 {
@@ -316,7 +339,7 @@ func TestShareOfTheCaps(t *testing.T) {
 	if err := pa.SetDuplicates(config.Duplicates{Window: config.Duration(time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.Claim(t.Context(), lease(0, 1, "an-a")); err != nil {
+	if _, _, err := a.Claim(t.Context(), lease(0, 1, "an-a")); err != nil {
 		t.Fatal(err)
 	}
 	u := UsageOf(a.Detectors(0))
@@ -356,7 +379,7 @@ func TestHotAndIdlePartitions(t *testing.T) {
 	e := newEnv(t)
 	a, pa := e.store(t)
 	for p := range 4 {
-		if _, err := a.Claim(t.Context(), lease(p, 1, "an-a")); err != nil {
+		if _, _, err := a.Claim(t.Context(), lease(p, 1, "an-a")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -384,13 +407,13 @@ func TestHotAndIdlePartitions(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, _, _, _ := ReadCommit(t.Context(), e.st, a.commitKey(0))
-	snap, err := ReadSnapshot(t.Context(), e.st, c.Snapshot)
+	snap, err := ReadSnapshot(t.Context(), e.st, c.Snapshot, 0)
 	if err != nil || snap.Usage.PII != hot {
 		t.Errorf("snapshot usage %+v, %v", snap.Usage.PII, err)
 	}
 	// A restore keeps the overflow.
 	b, _ := e.store(t)
-	if _, err := b.Claim(t.Context(), lease(0, 2, "an-b")); err != nil {
+	if _, _, err := b.Claim(t.Context(), lease(0, 2, "an-b")); err != nil {
 		t.Fatal(err)
 	}
 	if u := b.Detectors(0).PII.Usage(); u != hot {
@@ -403,7 +426,7 @@ func TestRoundTrip(t *testing.T) {
 	e := newEnv(t)
 	a, pa := e.store(t)
 	l := lease(0, 1, "an-a")
-	if _, err := a.Claim(t.Context(), l); err != nil {
+	if _, _, err := a.Claim(t.Context(), l); err != nil {
 		t.Fatal(err)
 	}
 	old := testutil.Span(1, 1, 0, "GET /old", tracepb.Span_SPAN_KIND_SERVER, 30, true)
@@ -430,7 +453,7 @@ func TestRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := e.store(t)
-	if _, err := b.Claim(t.Context(), lease(0, 2, "an-b")); err != nil {
+	if _, _, err := b.Claim(t.Context(), lease(0, 2, "an-b")); err != nil {
 		t.Fatal(err)
 	}
 	before, after := reports(a.Detectors(0)), reports(b.Detectors(0))
@@ -500,7 +523,7 @@ func TestCommitWithLostAnswer(t *testing.T) {
 			e.st.Store = ls
 			a, pa := e.store(t)
 			l := lease(0, 1, "an-a")
-			if _, err := a.Claim(t.Context(), l); err != nil {
+			if _, _, err := a.Claim(t.Context(), l); err != nil {
 				t.Fatal(err)
 			}
 			feed(t, pa, a, 0)
@@ -510,7 +533,7 @@ func TestCommitWithLostAnswer(t *testing.T) {
 				t.Fatalf("the holder lost its own partition: %v", err)
 			}
 			c, _, _, _ := ReadCommit(t.Context(), e.st, a.commitKey(0))
-			if _, err := ReadSnapshot(t.Context(), e.st, c.Snapshot); err != nil {
+			if _, err := ReadSnapshot(t.Context(), e.st, c.Snapshot, 0); err != nil {
 				t.Fatalf("the committed snapshot is gone: %v", err)
 			}
 			if err := a.Commit(t.Context(), l, map[archive.Stream]uint64{stream: 4}); err != nil {
@@ -520,7 +543,7 @@ func TestCommitWithLostAnswer(t *testing.T) {
 				t.Errorf("snapshots %v, want one", objs)
 			}
 			b, _ := e.store(t)
-			marks, err := b.Claim(t.Context(), lease(0, 2, "an-b"))
+			marks, _, err := b.Claim(t.Context(), lease(0, 2, "an-b"))
 			if err != nil || marks[stream] != 4 || piiCount(b.Detectors(0)) != 1 {
 				t.Errorf("claim: %v, marks %v", err, marks)
 			}

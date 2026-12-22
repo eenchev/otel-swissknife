@@ -37,6 +37,17 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   when it reads during a commit. One unreadable segment stops only its
   own stream, and a payload with a bad checksum counts as one bad event
   ([docs/analyzer.md](docs/analyzer.md#durable-findings)).
+- **No silent loss of findings**: a replay after a crash no longer counts
+  events twice in the findings when it takes more than one commit. A
+  damaged or missing snapshot is now visible on Main, in the commit
+  record and in the new metric
+  `otel_swissknife_analyzer_findings_lost_total`, and a damaged snapshot
+  stays for 7 days. When a commit record is gone, the newest snapshot
+  applies. A slow storage no longer stops the checkpoints, and a lost
+  answer to a lease renewal no longer costs the lease. A partition is
+  `stale` when one of its streams stands still, and no longer when an
+  event arrives after a quiet time
+  ([docs/analyzer.md](docs/analyzer.md#lost-findings)).
 - **Steady top bar**: the sidebar starts below the top bar on all pages
   and all screen sizes, also on phones, where it covered the top bar. ☰,
   the name and the signal tabs keep their place when you change pages; ☰
