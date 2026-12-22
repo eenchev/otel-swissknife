@@ -25,6 +25,10 @@ start() { # name config
   "$bin" --config="$2" > "$OSK_DEMO_DIR/$1.log" 2>&1 &
 }
 
+publish() { # url body
+  curl -fsS --retry 5 --retry-all-errors -X PUT -H 'Content-Type: application/json' -d "$2" "$1" > /dev/null
+}
+
 case "$demo" in
   standalone)
     start standalone demo/config.yaml
@@ -42,6 +46,11 @@ case "$demo" in
       ready "http://127.0.0.1:1946$n" "ingestor-$n"
       ready "http://127.0.0.1:1947$n" "analyzer-$n"
     done
+    # Settings from Main, so that the Cluster page shows their revisions:
+    # for all ingestors, and an override that gives ingestor-2 its own one.
+    settings=http://127.0.0.1:8080/api/v1/cluster/settings
+    publish "$settings" '{"version": 0, "settings": {"telemetry": {"log_level": "info"}}}'
+    publish "$settings/ingestor-2" '{"version": 0, "settings": {"telemetry": {"log_level": "debug"}}}'
     ;;
   *)
     echo "usage: demo/start.sh standalone|distributed [binary]" >&2

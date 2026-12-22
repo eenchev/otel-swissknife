@@ -191,17 +191,32 @@ The precedence is: the cluster-wide defaults, then the overrides of the ingestor
 
 1. A change gives the version that it changes (`PUT /api/v1/cluster/settings` and `PUT /api/v1/cluster/settings/{instance}`, body `{"version": n, "settings": {...}}`). Main writes version n+1 only when the stored version is n (else 409: read again). Thus two users do not lose a change.
 2. Main checks the settings before it writes them: the fields of the scope, the OTTL of the processors, the sampling, the self-metric groups, the receivers and destinations of the ingestor and the tuning values.
-3. Each `status_interval`, each ingestor reads the cluster-wide settings and its overrides. When a version is newer, it makes the full config (deployment config plus settings), validates it, and applies it all or nothing. If a step fails, the ingestor applies the previous settings again. An ingestor never applies an older version than the one that it applied.
-4. The ingestor tells the applied versions, and a rejected version with the error, in its status. It does not try a rejected version again until a new version comes, or until a reload of its config file.
+3. Each `status_interval`, each ingestor reads the cluster-wide settings and its overrides. When their [revision](#revisions) is not the applied one, it makes the full config (deployment config plus settings), validates it, and applies it all or nothing. If a step fails, the ingestor applies the previous settings again. An ingestor never applies an older version than the one that it applied.
+4. The ingestor tells the applied revision and versions, and a rejected revision with the error, in its status. It does not try a rejected version again until a new version comes, or until a reload of its config file.
 5. A restarted ingestor starts with its config file and applies the newest settings in its first status step. After a reload (SIGHUP) of the config file, the ingestor applies the settings again on top of the new file.
 
-`GET /api/v1/cluster/settings` (Cluster page, **Settings**) shows the state of each ingestor: `applied`, `pending` (a newer version is not applied yet), `rejected` (the newest version failed; the previous settings stay active), `disabled` (it uses only its config file) or `offline`. A rejected ingestor never shows as applied.
+`GET /api/v1/cluster/settings` (Cluster page, **Settings**) shows the revision and the state of each ingestor: `applied`, `pending` (the published revision is not applied yet), `rejected` (the published revision failed; the previous settings stay active), `disabled` (it uses only its config file) or `offline`. A rejected ingestor never shows as applied.
 
 Only some users can change the settings. Set them on Main: `shared_storage.settings_editors` can change the settings; `shared_storage.traffic_editors` can also change receivers, switch destinations on or off, change their signals, topics, forwarded headers and primary, and inject faults, which can stop production traffic. The names are `basic:<name>`, `oidc:<email>` or `anonymous` (no UI auth). Empty lists (the default) make the settings read-only. A change with one of these fields needs a traffic editor.
 
-Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. It returns an error when Main cannot read a part of the audit. Set `shared_storage.disable_settings: true` on an ingestor or an analyzer that must use only its config file. It tells this in its status. Main shows it as `disabled`, does not wait for it in the preflight and does not list it in the audit as affected.
+Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the revision, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. It returns an error when Main cannot read a part of the audit. Set `shared_storage.disable_settings: true` on an ingestor or an analyzer that must use only its config file. It tells this in its status. Main shows it as `disabled`, does not wait for it in the preflight and does not list it in the audit as affected.
 
 An older ingestor can get settings with a field that it does not know. It rejects them, because to ignore the field would apply other settings than the published ones. An older Main does not show or replace such settings: update it.
+
+### Revisions
+
+The cluster-wide settings and the overrides of one ingestor are the settings bundle of that ingestor. The revision identifies the bundle. It is a digest (SHA-256, 32 hexadecimal digits) of the settings, thus the same settings always have the same revision.
+
+- The Cluster page shows the first 8 characters of the revision. Point to it to see all of them.
+- An ingestor that runs the published settings shows one revision, for example `8117cfab`. Else the page shows the revision that it runs and the wanted one: `8117cfab → 5d02e9a1`.
+- Ingestors without overrides have the same revision. An ingestor with overrides has a different one.
+- `none` (on the page: **config file only**) tells that the bundle has no settings: the ingestor uses only its config file. This is the state before the first publish.
+- When you publish the same settings again, the revision does not change, and the ingestors do not apply them again.
+- When you publish earlier settings again, the earlier revision comes back.
+
+`GET /api/v1/cluster/settings` gives `want_revision` and `applied.revision` for each ingestor. The metric `otel_swissknife_settings_revision_info{revision}` of each ingestor and analyzer gives the revision that it runs.
+
+The version is a counter of one settings document. It only controls the order: a publish must give the version that it changes, and an ingestor never applies an older version. An ingestor of release 0.2.0 tells no revision. Main then compares the versions, and the page shows `unknown` until the ingestor applies the last version. The analyzers have revisions in the same way.
 
 ### Publish and audit
 
@@ -243,7 +258,7 @@ The analyzers run the detectors. Main publishes their settings in the same way, 
 | Cluster-wide defaults | `desired/v1/<tenant>/analyzer-cluster.json` | `limits`, `duplicates`, `clock_skew`, `service_attributes`, `self_metrics`, `telemetry` |
 | Overrides of one analyzer | `desired/v1/<tenant>/analyzer/<analyzer_id>.json` | `limits`, `duplicates`, `clock_skew`, `self_metrics`, `telemetry` |
 
-The rules are the same as for the ingestors: versions with 409 on a stale version, the same editors and audit, all-or-nothing apply, the previous settings stay after a rejection, and the state of each analyzer (`GET /api/v1/cluster/analyzer-settings`: applied, pending, rejected, disabled or offline). The preflight candidates are in `desired/v1/<tenant>/preflight/analyzer/`, and each running analyzer checks them. Main cannot change the infrastructure settings of an analyzer: its leases, compaction, retention, storage, identity and topology come only from its config file. PII and cardinality have no runtime settings.
+The rules are the same as for the ingestors: versions with 409 on a stale version, revisions, the same editors and audit, all-or-nothing apply, the previous settings stay after a rejection, and the state of each analyzer (`GET /api/v1/cluster/analyzer-settings`: applied, pending, rejected, disabled or offline). The preflight candidates are in `desired/v1/<tenant>/preflight/analyzer/`, and each running analyzer checks them. Main cannot change the infrastructure settings of an analyzer: its leases, compaction, retention, storage, identity and topology come only from its config file. PII and cardinality have no runtime settings.
 
 On Main, the detector settings in their own pages publish to the analyzers: **Backend limits** (`PUT /api/v1/limits`), the duplicate window (`PUT /api/v1/duplicates/settings`) and the clock-skew thresholds (`PUT /api/v1/clockskew/settings`). Each page keeps the other fields and shows the state of each analyzer after the publish. `GET /api/v1/limits` on Main returns the limits of the analyzers, and the **Simulation** stage of Main uses these limits.
 

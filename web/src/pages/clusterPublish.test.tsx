@@ -12,6 +12,7 @@ const view: DesiredView = {
       instance: "ing-a",
       health: "up",
       state: "applied",
+      want_revision: "8117cfab0434",
       want_cluster_version: 3,
       want_instance_version: 0,
     },
@@ -19,6 +20,7 @@ const view: DesiredView = {
       instance: "ing-b",
       health: "up",
       state: "rejected",
+      want_revision: "8117cfab0434",
       want_cluster_version: 3,
       want_instance_version: 0,
       error: "unknown function",
@@ -38,12 +40,14 @@ describe("publish on Main", () => {
     vi.stubGlobal("fetch", (_url: string, init?: RequestInit) => {
       bodies.push(JSON.parse(init?.body as string));
       return Promise.resolve(
-        new Response(JSON.stringify({ version: 4, scope: "cluster", settings: {} })),
+        new Response(
+          JSON.stringify({ version: 4, revision: "8117cfab0434", scope: "cluster", settings: {} }),
+        ),
       );
     });
     const base = { version: 3, settings: { response_mode: "async" } };
     const v = await publishSettings(base, { ...base.settings, processors: [] });
-    expect(v).toEqual({ kind: "ok", version: 4 });
+    expect(v).toEqual({ kind: "ok", revision: "8117cfab0434" });
     expect(bodies[0]).toEqual({ version: 3, settings: { response_mode: "async", processors: [] } });
     const pf = { id: "c1", hash: "h", passed: false, done: true, members: [] };
     await publishSettings(base, {}, pf);
@@ -101,14 +105,17 @@ describe("publish on Main", () => {
       instance: "ing-c",
       health: "up",
       state: "disabled",
+      want_revision: "8117cfab0434",
       want_cluster_version: 3,
       want_instance_version: 0,
     };
     const all = { ...view, instances: [...(view.instances ?? []), off] };
     vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify(all))));
-    render(<PublishState version={3} />);
+    render(<PublishState revision="8117cfab0434" />);
     expect(
-      await screen.findByText("Published version 3: applied on 1 of 2 ingestors, rejected on 1."),
+      await screen.findByText(
+        "Published revision 8117cfab: applied on 1 of 2 ingestors, rejected on 1.",
+      ),
     ).toBeTruthy();
     expect(screen.getByText("unknown function")).toBeTruthy();
     expect(screen.getByText("Uses only its config file.")).toBeTruthy();

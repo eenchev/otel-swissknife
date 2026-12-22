@@ -83,7 +83,11 @@ describe("Duplicates", () => {
     vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
       if (init?.method === "PUT") {
         puts.push({ url, body: JSON.parse(init.body as string) });
-        return Promise.resolve(new Response(JSON.stringify({ ...desired.cluster, version: 5 })));
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ ...desired.cluster, version: 5, revision: "8117cfab0434" }),
+          ),
+        );
       }
       const body = url.includes("/cluster/analyzer-settings") ? desired : report;
       return Promise.resolve(new Response(JSON.stringify(body)));
@@ -94,7 +98,7 @@ describe("Duplicates", () => {
     await new Promise((r) => setTimeout(r, 20)); // the analyzer settings load
     fireEvent.input(screen.getByLabelText(/Window/), { target: { value: "2m" } });
     fireEvent.click(screen.getByText("Publish to analyzers"));
-    await screen.findByText(/Published version 5/);
+    await screen.findByText(/Published revision 8117cfab/);
     expect(puts[0]?.url).toContain("/cluster/analyzer-settings");
     // The other fields of the analyzer settings stay.
     expect(puts[0]?.body).toEqual({

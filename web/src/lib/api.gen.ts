@@ -2056,7 +2056,7 @@ export interface components {
             };
             added: boolean;
             processors: null | components["schemas"]["transform.StepStatus"][];
-            version?: number;
+            revision?: string;
         };
         "api.remoteConfigBody": {
             config: string;
@@ -2564,6 +2564,7 @@ export interface components {
             scope: string;
             instance?: string;
             version: number;
+            revision?: string;
             actor: string;
             /** Format: date-time */
             time: string;
@@ -2577,6 +2578,7 @@ export interface components {
             instance: string;
             health: string;
             state: string;
+            want_revision: string;
             want_cluster_version: number;
             want_instance_version: number;
             applied?: components["schemas"]["cluster.DesiredState"] | null;
@@ -2590,8 +2592,10 @@ export interface components {
             /** Format: date-time */
             updated?: string;
             settings: components["schemas"]["config.DesiredSettings"];
+            revision?: string;
         };
         "cluster.DesiredState": {
+            revision?: string;
             cluster_version: number;
             instance_version: number;
             rejected?: components["schemas"]["cluster.Rejection"] | null;
@@ -2678,6 +2682,7 @@ export interface components {
             tls: boolean;
         };
         "cluster.Rejection": {
+            revision?: string;
             cluster_version: number;
             instance_version: number;
             error: string;

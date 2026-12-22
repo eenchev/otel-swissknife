@@ -121,11 +121,17 @@ func TestDesiredSettings(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("publish: %d %s", code, out)
 	}
-	if c := waitState(t, base, cluster.ConvPending); c.WantCluster != 1 {
+	if c := waitState(t, base, cluster.ConvPending); c.WantCluster != 1 || c.Applied.Revision != cluster.RevisionNone {
 		t.Fatalf("pending: %+v", c)
 	}
 	ing.step(t)
-	waitState(t, base, cluster.ConvApplied)
+	var pub cluster.Desired
+	if err := json.Unmarshal(out, &pub); err != nil {
+		t.Fatal(err)
+	}
+	if c := waitState(t, base, cluster.ConvApplied); c.Applied.Revision != pub.Revision || c.WantRevision != pub.Revision {
+		t.Fatalf("applied: %+v, published %s", c, pub.Revision)
+	}
 	if m := ing.srv.P.Forward.Mode(); m != config.ModeAsync {
 		t.Fatalf("mode %s", m)
 	}
@@ -152,7 +158,13 @@ func TestDesiredSettings(t *testing.T) {
 		t.Fatalf("overrides: %d %s", code, out)
 	}
 	ing.step(t)
-	waitState(t, base, cluster.ConvApplied)
+	var own cluster.Desired
+	if code := getStatus(t, base+"/ing-a", &own); code != http.StatusOK {
+		t.Fatalf("get the overrides: %d", code)
+	}
+	if c := waitState(t, base, cluster.ConvApplied); own.Revision == pub.Revision || c.Applied.Revision != own.Revision {
+		t.Fatalf("applied overrides: %+v, want %s", c, own.Revision)
+	}
 	if !ing.srv.Receivers.Config(receiver.HTTP).Disabled {
 		t.Error("the http receiver must be off")
 	}
@@ -240,14 +252,15 @@ func TestMainRedactsPII(t *testing.T) {
 	time.Sleep(5 * time.Millisecond)
 
 	redact(mainWith(), http.StatusForbidden)
-	if got := redact(url, http.StatusOK); !got.Added || got.Version != 1 || len(got.Processors) != 2 {
+	if got := redact(url, http.StatusOK); !got.Added || got.Revision == "" || len(got.Processors) != 2 {
 		t.Fatalf("redact: %+v", got)
 	}
 	ing.step(t)
+	rev := ing.app.State().Revision
 	if got := ing.n.p.Processors().Config(); len(got) != 2 || got[0].Name != "own" || got[1].Name != "redact email in span user.email" {
 		t.Fatalf("the ingestor has %+v", got)
 	}
-	if got := redact(url, http.StatusOK); got.Added || got.Version != 1 {
+	if got := redact(url, http.StatusOK); got.Added || got.Revision != rev {
 		t.Errorf("a second redact: %+v", got)
 	}
 	target["kind"] = "x"
@@ -389,7 +402,7 @@ func TestMainEditsIngestor(t *testing.T) {
 type redactResult struct {
 	Added      bool               `json:"added"`
 	Processors []config.Processor `json:"processors"`
-	Version    uint64             `json:"version"`
+	Revision   string
 }
 
 // Without editors, the settings are read-only.

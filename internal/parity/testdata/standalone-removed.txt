@@ -2,3 +2,4 @@
 # reason after " # " (docs/parity-tests.md). Example:
 #   api GET /api/v1/old # replaced by GET /api/v1/new
 #   response GET /api/v1/old * # replaced by GET /api/v1/new
+response POST /api/v1/pii/redact version # only Main filled it; the field revision replaces it

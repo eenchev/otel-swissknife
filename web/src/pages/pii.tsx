@@ -75,22 +75,22 @@ export function PII(props: { signal: Signal; live: boolean }): JSX.Element {
   const { signal } = props;
   const { rep, err, clear } = useReport<PIIReport>("/pii", signal, props.live);
   const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
-  // On Main, the version of the cluster settings that has the step.
-  const [version, setVersion] = useState(0);
+  // On Main, the revision of the cluster settings that has the step.
+  const [revision, setRevision] = useState("");
   if (!rep) {
     return <Waiting err={err} />;
   }
   const redact = async (f: PIIFinding): Promise<void> => {
-    setVersion(0);
+    setRevision("");
     if (onMain()) {
       setMsg({ error: false, text: "Checking the step on the running ingestors…" });
     }
     try {
-      const r = await api<{ step: { name: string }; added: boolean; version?: number }>(
+      const r = await api<{ step: { name: string }; added: boolean; revision?: string }>(
         "/pii/redact",
         { method: "POST", body: { signal, where: f.where, key: f.key, kind: f.kind } },
       );
-      setVersion(r.version ?? 0);
+      setRevision(r.revision ?? "");
       setMsg({
         error: false,
         text: r.added
@@ -131,7 +131,7 @@ export function PII(props: { signal: Signal; live: boolean }): JSX.Element {
           {msg.text} <a href="#/pipeline?stage=transforms">Open Transforms</a>
         </div>
       )}
-      {version > 0 && <PublishState version={version} />}
+      {revision && <PublishState revision={revision} />}
     </FindingsCard>
   );
 }

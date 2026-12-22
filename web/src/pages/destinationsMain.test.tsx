@@ -54,6 +54,7 @@ describe("destinations on Main", () => {
                 instance: "ing-1",
                 state,
                 error: state === "rejected" ? "no such thing" : undefined,
+                want_revision: "none",
                 want_cluster_version: 0,
                 want_instance_version: 1,
               },

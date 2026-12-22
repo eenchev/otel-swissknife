@@ -2623,6 +2623,7 @@ response POST /api/v1/pii/redact processors.name
 response POST /api/v1/pii/redact processors.signal
 response POST /api/v1/pii/redact processors.statements
 response POST /api/v1/pii/redact processors.type
+response POST /api/v1/pii/redact revision
 response POST /api/v1/pii/redact step
 response POST /api/v1/pii/redact step.conditions
 response POST /api/v1/pii/redact step.context
@@ -2631,7 +2632,6 @@ response POST /api/v1/pii/redact step.name
 response POST /api/v1/pii/redact step.signal
 response POST /api/v1/pii/redact step.statements
 response POST /api/v1/pii/redact step.type
-response POST /api/v1/pii/redact version
 response POST /api/v1/pipeline/simulate capped
 response POST /api/v1/pipeline/simulate capture
 response POST /api/v1/pipeline/simulate current

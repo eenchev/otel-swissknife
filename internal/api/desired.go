@@ -105,14 +105,15 @@ func (s *Server) desiredView(r *http.Request, set settingsSet) (desiredView, err
 		return desiredView{}, err
 	}
 	out := desiredView{Role: set.role, Cluster: c, Overrides: map[string]uint64{}}
+	own := map[string]cluster.Desired{}
 	for _, id := range ids {
 		d, _, err := set.d.Read(r.Context(), id)
 		if err != nil {
 			return desiredView{}, err
 		}
-		out.Overrides[id] = d.Version
+		out.Overrides[id], own[id] = d.Version, d
 	}
-	out.Instances = cluster.Converge(snap, set.role, c.Version, out.Overrides)
+	out.Instances = cluster.Converge(snap, set.role, c, own)
 	a := cluster.Actor(r.Context())
 	out.TrafficEditor = slices.Contains(s.sharedStorage().TrafficEditors, a)
 	out.Editor = out.TrafficEditor || slices.Contains(s.sharedStorage().SettingsEditors, a)
@@ -136,6 +137,11 @@ func (*Server) instanceSettings(of func() settingsSet) func(*http.Request) (clus
 		if err != nil {
 			return cluster.Desired{}, badRequest(err)
 		}
+		c, _, err := set.d.Read(r.Context(), "")
+		if err != nil {
+			return cluster.Desired{}, err
+		}
+		d.Revision = cluster.Revision(c, d)
 		return d, nil
 	}
 }
@@ -206,7 +212,7 @@ func (s *Server) publishClusterBody(r *http.Request, set settingsSet, b desiredB
 	if err != nil {
 		return cluster.Desired{}, err
 	}
-	for _, c := range cluster.Converge(snap, set.role, 0, nil) {
+	for _, c := range cluster.Converge(snap, set.role, cluster.Desired{}, nil) {
 		if c.State != cluster.ConvDisabled {
 			note.Affected = append(note.Affected, c.Instance)
 		}
