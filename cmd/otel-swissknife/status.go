@@ -82,7 +82,23 @@ func (a *proc) adoptCatalog(ctx context.Context) error {
 	if _, err := a.caps.Sync(defs); err != nil {
 		return fmt.Errorf("capture catalog: %w", err)
 	}
-	return a.caps.Refresh()
+	if err := a.caps.Refresh(); err != nil {
+		return err
+	}
+	a.refreshTails(ctx)
+	return nil
+}
+
+// refreshTails puts the newest items of the analyzers in the live tails of
+// Main.
+func (a *proc) refreshTails(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, openTimeout)
+	defer cancel()
+	tails, err := a.dist.recent.Load(ctx, time.Now())
+	if err != nil {
+		slog.WarnContext(ctx, "live tails: read", "err", err)
+	}
+	a.caps.RefreshTails(tails)
 }
 
 // startStatus starts the publisher of a distributed process. It starts
@@ -112,6 +128,9 @@ func (a *proc) startStatus(cfg *config.Config, id storage.Identity) error {
 			a.followAttributes(role, every)
 			a.renewReplays(role, every)
 			a.publishLive(role, id, every)
+			if role == config.RoleAnalyzer {
+				a.publishTails(id, cfg.Analyzer.Tail.MaxSize, every)
+			}
 			pub.Update(a.snapshot(role, s))
 			select {
 			case <-s.stop:
@@ -172,7 +191,7 @@ func (a *proc) syncDefinitions(role string, every time.Duration) {
 	defer cancel()
 	switch role {
 	case config.RoleMain:
-		rev, err := a.dist.cats.Publish(ctx, a.caps.Definitions(), time.Now())
+		rev, err := a.dist.cats.Publish(ctx, a.caps.Shared(), time.Now())
 		if err != nil {
 			slog.WarnContext(ctx, "capture catalog: publish", "err", err)
 			return
@@ -263,6 +282,9 @@ func (a *proc) publishLive(role string, id storage.Identity, every time.Duration
 	case config.RoleIngestor:
 		l = cluster.IngestorLive(a.pipe, time.Now())
 		l.Pipeline = a.core.PipelineParts()
+		if a.hist != nil {
+			l.History = a.hist.Progress(time.Now())
+		}
 	case config.RoleAnalyzer:
 		l = cluster.AnalyzerLive(a.pipe, time.Now())
 	default:
@@ -281,6 +303,20 @@ func (a *proc) publishLive(role string, id storage.Identity, every time.Duration
 	}
 }
 
+// publishTails writes the newest items of an analyzer for the live tails of
+// Main, within one interval.
+func (a *proc) publishTails(id storage.Identity, maxSize config.ByteSize, every time.Duration) {
+	ctx, cancel := context.WithTimeout(context.Background(), every)
+	defer cancel()
+	tails, err := a.caps.RecentTails(int64(maxSize))
+	if err == nil {
+		err = a.dist.recent.Publish(ctx, id, tails)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "live tails: publish", "err", err)
+	}
+}
+
 // closeStatus writes the last snapshot, with the state stopped.
 func (d *distributed) closeStatus(ctx context.Context) {
 	if d.status == nil {
@@ -292,6 +328,11 @@ func (d *distributed) closeStatus(ctx context.Context) {
 		// Main stops to show the traffic of this process at once.
 		if err := d.live.Remove(ctx, d.status.instance); err != nil {
 			slog.WarnContext(ctx, "live: remove", "err", err)
+		}
+	}
+	if d.status.role == config.RoleAnalyzer {
+		if err := d.recent.Remove(ctx, d.status.instance); err != nil {
+			slog.WarnContext(ctx, "live tails: remove", "err", err)
 		}
 	}
 	if err := d.status.pub.Close(ctx); err != nil {

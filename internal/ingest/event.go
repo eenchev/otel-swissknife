@@ -32,6 +32,9 @@ const (
 	ProtocolZipkin     = "zipkin"
 	ProtocolJaeger     = "jaeger"
 	ProtocolPrometheus = "prometheus_remote_write"
+	// ProtocolInternal is a request that the ingestor made itself, for the
+	// Composer, a load or a replay (Receiver tells which).
+	ProtocolInternal = "internal"
 )
 
 // Transports: how the source sent the data.
@@ -40,6 +43,8 @@ const (
 	TransportHTTP  = "http"
 	TransportKafka = "kafka"
 	TransportUDP   = "udp"
+	// TransportInternal is no network at all.
+	TransportInternal = "internal"
 )
 
 // Encodings: the wire encoding of the original payload.
@@ -143,7 +148,8 @@ type Event struct {
 	Receiver string
 	Raw      *Raw
 	// RawOmitted tells why Raw is not in the event ("disabled": the
-	// ingestor keeps no raw payloads); empty when it is.
+	// ingestor keeps no raw payloads; "internal": the ingestor made the
+	// request); empty when it is.
 	RawOmitted string
 	// RawRef is set when Raw.Data is in the payload store; Raw.Data is
 	// empty then.
@@ -162,6 +168,12 @@ type Event struct {
 	SelfTelemetry bool
 	Kafka         *KafkaSource
 	Arrow         *ArrowSource
+	// Deliveries are what the destinations did with earlier events of the
+	// same partition. An event with them has no telemetry.
+	Deliveries []flow.Delivery
+	// Partition is the partition that the archive writer gave the event.
+	// It is not part of the wire format.
+	Partition int
 	// Queued is called when the event has its place in the archive, before
 	// it is committed (nil: not called). An adapter that must keep an order
 	// then sends its next event, and the two share one commit. It is not
@@ -175,6 +187,7 @@ func (e *Event) Source() *flow.Source {
 	return &flow.Source{
 		EventID: e.ID, Tenant: e.Tenant, Ingestor: e.Ingestor, Boot: e.Boot, RequestID: e.RequestID,
 		Protocol: e.Protocol, Transport: e.Transport, Encoding: e.Encoding,
+		Partition: e.Partition,
 	}
 }
 
@@ -212,7 +225,7 @@ func KafkaID(cluster, topic string, partition int32, offset int64) string {
 
 // SourceLabel names the source protocol for the metrics: otlp_grpc,
 // otlp_http, otel_arrow, kafka_otlp, zipkin_http, jaeger_http,
-// jaeger_grpc, jaeger_udp or prometheus_remote_write.
+// jaeger_grpc, jaeger_udp, prometheus_remote_write or internal.
 func (e *Event) SourceLabel() string {
 	switch e.Protocol {
 	case ProtocolOTLP, ProtocolZipkin, ProtocolJaeger:

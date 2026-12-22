@@ -95,7 +95,7 @@ func bodyParam(desc string) param {
 }
 
 // itemStatuses are the backend answers that an item filter takes.
-var itemStatuses = []string{"ok", "error", "pending", "partial", "none"}
+var itemStatuses = []string{"ok", "error", "pending", "partial", "none", "unknown"}
 
 // itemParams are the parameters of the item lists.
 func itemParams() []param {

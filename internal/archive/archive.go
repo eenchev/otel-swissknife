@@ -195,6 +195,15 @@ type Manifest struct {
 	Compacted     bool           `json:"compacted,omitempty"`
 }
 
+// telemetry counts the events with telemetry: not the delivery results.
+func telemetry(signals map[string]int) int {
+	n := 0
+	for _, v := range signals {
+		n += v
+	}
+	return n
+}
+
 // segMagic starts each segment.
 const segMagic = "OSKSEG1\n"
 

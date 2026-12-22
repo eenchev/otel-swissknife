@@ -9,6 +9,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/findstore"
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -27,6 +28,10 @@ func (h pipeHandler) Handle(ev *ingest.Event, w analyzer.Work) error {
 	return h.p.HandleEvent(ev, pipeline.EventOptions{
 		Detectors: h.sets.Detectors(w.Partition), NoDetect: !w.Detect, Done: w.Done,
 	})
+}
+
+func (h pipeHandler) Deliver(ds []flow.Delivery, seen func(string) bool) {
+	h.p.Captures.Deliver(ds, seen)
 }
 
 func (h pipeHandler) Sync() error { return h.p.Captures.Save() }

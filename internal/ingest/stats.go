@@ -17,6 +17,9 @@ type Counters struct {
 	WaitNanos atomic.Uint64
 	// SourceCommits counts the commits of the source Kafka receiver.
 	SourceCommits atomic.Uint64
+	// DeliveriesWritten and DeliveriesDropped count the delivery results
+	// (Deliveries).
+	DeliveriesWritten, DeliveriesDropped atomic.Uint64
 	// byLabel are the accepted and failed events of each source label
 	// (Event.SourceLabel).
 	byLabel sync.Map

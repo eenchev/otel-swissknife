@@ -2302,6 +2302,8 @@ export interface components {
             skipped: number;
             kept_ratio: number;
             imported?: components["schemas"]["capture.Imported"] | null;
+            /** Format: date-time */
+            newest?: string;
         };
         "capture.Limits": {
             max_items?: number;

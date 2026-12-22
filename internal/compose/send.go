@@ -310,10 +310,16 @@ func (s *Sender) viaProxy(
 	ctx context.Context, sig model.Signal, msg proto.Message, raw []byte, headers map[string][]string,
 ) Attempt {
 	t0 := time.Now()
-	req, reply := s.P.Handle(sig, msg, raw, pipeline.Meta{
+	req, reply, err := s.P.Submit(ctx, sig, msg, raw, pipeline.Meta{
 		Transport: "composer", Peer: "composer", UserAgent: "otel-swissknife composer",
 		Headers: headers, Size: len(raw),
 	})
+	if err != nil {
+		return Attempt{
+			Destination: "all destinations", State: flow.StateError, Error: "not sent: " + err.Error(),
+			LatencyMs: float64(time.Since(t0).Microseconds()) / 1000,
+		}
+	}
 	if reply != nil {
 		select {
 		case <-reply:

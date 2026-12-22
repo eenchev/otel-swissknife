@@ -227,8 +227,6 @@ func writeErr(w http.ResponseWriter, err error) {
 		return
 	case errors.Is(err, capture.ErrNotFound), errors.Is(err, forwarder.ErrNotFound):
 		code = http.StatusNotFound
-	case errors.Is(err, capture.ErrNoTails):
-		code = http.StatusBadRequest
 	}
 	writeJSON(w, code, map[string]string{"error": err.Error()})
 }

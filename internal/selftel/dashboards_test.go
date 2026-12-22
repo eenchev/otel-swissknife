@@ -85,6 +85,7 @@ func selfMetricNames(t *testing.T) map[string]bool {
 	fams := append(Collect(p, "v", "r"), OpAMPFamilies(nil)...)
 	fams = append(fams, IngestFamilies(&archive.WriterStats{})...)
 	fams = append(fams, AnalyzerFamilies(&analyzer.Stats{})...)
+	fams = append(fams, DeliveryFamilies(&capture.DeliveryStats{}, 0)...)
 	fams = append(fams, RoleFamily("standalone"))
 	fams = append(fams, ClusterFamilies(&cluster.Snapshot{}, time.Now())...)
 	fams = append(fams, FindingFamilies([]findstore.Partition{}, time.Now())...)

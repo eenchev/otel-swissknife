@@ -136,7 +136,7 @@ func (m *Manager) Start(spec Spec) (Status, error) {
 	if running := m.runs.Running(); running >= MaxRunning {
 		return Status{}, fmt.Errorf("%d load runs are running: stop one first", running)
 	}
-	send, closeFn, err := compose.NewSendFunc(m.P, spec.Target.Destination, spec.Signal, "loadgen", spec.Capture)
+	q, err := compose.NewQueue(m.P, spec.Target.Destination, spec.Signal, "loadgen", spec.Capture, spec.Workers)
 	if err != nil {
 		return Status{}, err
 	}
@@ -146,8 +146,8 @@ func (m *Manager) Start(spec Spec) (Status, error) {
 	jr := m.runs.Start(cancel, func(id string) Status {
 		return Status{ID: id, Spec: shown, State: StateRunning, Started: time.Now()}
 	}, func(jr *jobs.Run[Status]) {
-		defer closeFn()
-		run{jr}.drive(ctx, spec, send)
+		defer q.Close()
+		run{jr}.drive(ctx, spec, q)
 	})
 	return jr.Status(), nil
 }
@@ -162,14 +162,14 @@ func runContext(seconds float64) (context.Context, context.CancelFunc) {
 
 // drive paces the requests and hands them to the workers. A full queue
 // slows the pace: the run does not drop requests.
-func (r run) drive(ctx context.Context, spec Spec, send compose.SendFunc) {
+func (r run) drive(ctx context.Context, spec Spec, q *compose.Queue) {
 	seqs := make(chan int, spec.Workers)
 	failed := make(chan error, 1)
 	var wg sync.WaitGroup
 	for range spec.Workers {
 		wg.Go(func() {
 			for seq := range seqs {
-				if err := r.one(ctx, spec, seq, send); err != nil {
+				if err := r.one(ctx, spec, seq, q); err != nil {
 					select {
 					case failed <- err:
 					default:
@@ -181,6 +181,7 @@ func (r run) drive(ctx context.Context, spec Spec, send compose.SendFunc) {
 	stopErr := pace(ctx, spec, seqs, failed)
 	close(seqs)
 	wg.Wait()
+	q.Wait()
 	if stopErr == nil {
 		select {
 		case stopErr = <-failed: // a worker failed after the last request
@@ -212,20 +213,21 @@ func pace(ctx context.Context, spec Spec, seqs chan<- int, failed <-chan error) 
 
 // one builds and sends request number seq. A send error is counted; an
 // error that stops the run (a request that cannot be built) is returned.
-func (r run) one(ctx context.Context, spec Spec, seq int, send compose.SendFunc) error {
+func (r run) one(ctx context.Context, spec Spec, seq int, q *compose.Queue) error {
 	msg, raw, err := compose.Build(spec.SendRequest, seq) //nolint:contextcheck // the OTTL chain takes no context
 	if err != nil {
 		return err
 	}
 	items := model.CountItems(msg)
 	t0 := time.Now()
-	sendErr := send(ctx, msg, raw, items)
-	ms := float64(time.Since(t0).Microseconds()) / 1000
-	// A send that fails because the run stopped is not an error of the
-	// target: it is not counted.
-	if ctx.Err() == nil || sendErr == nil {
-		r.Update(func(s *Status) { s.add(items, len(raw), ms, sendErr) })
-	}
+	q.Send(ctx, msg, raw, items, func(sendErr error) {
+		ms := float64(time.Since(t0).Microseconds()) / 1000
+		// A send that fails because the run stopped is not an error of the
+		// target: it is not counted.
+		if ctx.Err() == nil || sendErr == nil {
+			r.Update(func(s *Status) { s.add(items, len(raw), ms, sendErr) })
+		}
+	})
 	return nil
 }
 

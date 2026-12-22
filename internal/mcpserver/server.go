@@ -65,7 +65,8 @@ func instructions(readOnly bool) string {
 	s := "These tools work on a running otel-swissknife, an OTLP proxy that shows the telemetry that " +
 		"passes through it. Start with get_overview. To find data, use list_captures and get_capture_items " +
 		"(the live tail of each signal is tail-traces, tail-metrics or tail-logs). " +
-		"When the role in get_overview is main, there is no live tail: give the id of a capture."
+		"When the role in get_overview is main, the live tail is a sample that is some seconds old: " +
+		"create a capture to get all items that match a filter."
 	if readOnly {
 		return s + " This server is read-only: it cannot change the proxy."
 	}

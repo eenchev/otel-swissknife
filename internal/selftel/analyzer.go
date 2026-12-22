@@ -1,6 +1,9 @@
 package selftel
 
-import "github.com/eenchev/otel-swissknife/internal/analyzer"
+import (
+	"github.com/eenchev/otel-swissknife/internal/analyzer"
+	"github.com/eenchev/otel-swissknife/internal/capture"
+)
 
 // AnalyzerFamilies are the counters of an analyzer (docs/analyzer.md);
 // nil in the other roles.
@@ -64,4 +67,24 @@ func AnalyzerFamilies(s *analyzer.Stats) []*Family {
 	}
 	lag.add(float64(s.Lag.Load()))
 	return append(out, leases, lag)
+}
+
+// DeliveryFamilies count the delivery results that an analyzer got
+// (docs/ingest.md#delivery-results). waiting is the events with captured
+// items that wait for theirs.
+func DeliveryFamilies(st *capture.DeliveryStats, waiting int) []*Family {
+	res := &Family{
+		Name: "otel_swissknife_analyzer_delivery_results_total", Counter: true,
+		Help: "Delivery results from the ingestors: joined with captured items, saved for the analyzer that " +
+			"captured the items (orphan), or lost because too many events waited.",
+	}
+	res.add(float64(st.Joined.Load()), "result", "joined")
+	res.add(float64(st.Orphans.Load()), "result", "orphan")
+	res.add(float64(st.Lost.Load()), "result", "lost")
+	wait := &Family{
+		Name: "otel_swissknife_analyzer_delivery_waiting_events",
+		Help: "Events with captured items that wait for their delivery result.",
+	}
+	wait.add(float64(waiting))
+	return []*Family{res, wait}
 }

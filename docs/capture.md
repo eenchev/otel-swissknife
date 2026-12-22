@@ -52,7 +52,7 @@ The rules are a small language, not OTTL, because a UI form can show them and th
 
 On a signal page, the **capture picker** on top of the item list shows the live tail and each capture with its kept items, for example `Live tail · 1000/1000 kept`. Select a capture to see its rules and its items. On the live tail, click **+ New capture filter** to add one. On a capture filter, click **Edit filter**. The other actions are in the **⋯** menu. Span metrics, Flame graph, Replay, Compose and Pipeline simulation use the same picker.
 
-A **live tail** for each signal always runs, in addition to the named captures. It keeps the newest items (`capture.tail_size`, default 1000) with no filter. Thus the signal pages show data immediately. The live tail drops the oldest items first. To keep data for a longer time, make a capture. The ids `tail-traces`, `tail-metrics`, `tail-logs` and `tail-profiles` are for the live tails only. A capture cannot use them.
+A **live tail** for each signal always runs, in addition to the named captures. It keeps the newest items (`capture.tail_size`, default 1000) with no filter. Thus the signal pages show data immediately. The live tail drops the oldest items first. To keep data for a longer time, make a capture. The ids `tail-traces`, `tail-metrics`, `tail-logs` and `tail-profiles` are for the live tails only. A capture cannot use them. On Main, the live tail is a [sample from all analyzers](cluster.md#live-tails-on-main).
 
 ## Sampling
 
@@ -99,7 +99,7 @@ flowchart LR
   R --> D[("storage.Store<br/>file, SQLite, S3")]
 ```
 
-- The `Manager` keeps the definitions in a `Catalog` and runs each definition in its own session. It also keeps the live tails. The live tails are sessions only: each proxy has its own.
+- The `Manager` keeps the definitions in a `Catalog` and runs each definition in its own session. It also keeps the live tails. The live tails are sessions only: each proxy has its own, and Main fills its live tails from the ones of the analyzers.
 - When you change a definition and the signal stays the same, the session keeps its items and counters. A smaller `max_items` keeps the newest items. A different signal starts a new, empty session.
 - **Pause** and **Resume** change the definition.
 - Two managers can run the same definition. Each manager has its own buffers, counters and item sequence numbers. They share no data.

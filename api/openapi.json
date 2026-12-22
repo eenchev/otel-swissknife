@@ -2717,6 +2717,10 @@
                 "type": "null"
               }
             ]
+          },
+          "newest": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [

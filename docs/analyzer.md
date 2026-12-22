@@ -8,7 +8,7 @@ At each `poll_interval`, the analyzer does these steps. When a stream has more s
 
 1. **Leases.** It renews the leases that it holds after a third of `lease_ttl`. It takes the lease of each free or expired partition, up to its share (see [Many analyzers](#many-analyzers)).
 2. **Read.** For each stream (`<ingestor>.<boot>`) of a held partition, it reads at most `batch_segments` committed segments after its position. It finds the next segment by its key and lists the streams only each 5 to 10 polls ([number of storage calls](shared-storage.md#number-of-storage-calls)). Thus the first event of a new ingestor, or of a stream that was quiet for 5 minutes, can wait up to 10 polls. It reads at most `read_parallelism` streams and `read_parallelism` segments at the same time, in a random order of the streams, and at most 32 MiB (before compression) of each stream (always one segment or more). This part has a time limit (half of `lease_ttl`). When the storage is too slow for a full batch, the step uses the segments that it read. At start, the position is the checkpoint.
-3. **Handle.** It gives each event to the pipeline and waits until the inspection and the capture of the event are complete.
+3. **Handle.** It gives each event to the pipeline and waits until the inspection and the capture of the event are complete. An event with [delivery results](ingest.md#delivery-results) has no telemetry: the analyzer puts the results on the captured items.
 4. **Commit.** This part has its own time limit (half of `lease_ttl`), and the analyzer renews its leases first. Thus slow reads or a long backlog do not stop the checkpoints. After each `checkpoint_interval`, the analyzer saves the captures (the capture store, [storage](storage.md)), then it commits the findings of each partition ([durable findings](#durable-findings)), then it moves the checkpoint of each stream. A failed save moves no checkpoint; the next commit tries again. A save can take longer than a lease: the analyzer renews its leases while it saves.
 5. **Maintenance.** After each `compaction.interval`, it compacts the processed segments of each held stream with new checkpoints. It removes the processed segments that are older than `retention.max_age`, at most 100 times in this age. It works beside the steps, on two partitions at the same time, thus it does not delay the captures.
 
@@ -41,11 +41,17 @@ analyzer:
     # disabled: true        # the retention still runs, each interval
   retention:
     max_age: 24h            # processed segments go after this age
+  tail:                     # sample of the newest items, for Main
+    max_items: 200          # for each signal
+    max_size: 1MiB          # for each signal
+    # disabled: true
 ```
 
 `lease_ttl` must be at least 3 times `poll_interval`. Keep it much longer than the latency of the storage and the clock skew between the analyzers: the expiry uses the clocks of the analyzers.
 
 When the storage is slow, `read_parallelism` divided by the time of one read is the most segments that one analyzer can read in one second. For example, 8 reads of 100 ms each give at most 80 segments in one second. If `otel_swissknife_analyzer_lag_seconds` grows and the analyzer uses little CPU, set a higher `read_parallelism` or add analyzers. A higher value uses more memory.
+
+`tail` is the sample that fills the [live tails on Main](cluster.md#live-tails-on-main). An analyzer writes it each `shared_storage.status_interval`.
 
 The retention never removes a segment after the checkpoint, also when it is old: the analyzers did not process it yet.
 
@@ -144,6 +150,8 @@ The `analyzer` [self-metrics group](self-metrics.md) has these metrics, and the 
 | `otel_swissknife_analyzer_findings_commits_total` | counter | Findings snapshots committed ([durable findings](#durable-findings)). |
 | `otel_swissknife_analyzer_duplicate_window_resets_total` | counter | Partition claims. Each claim starts the duplicate window of the partition empty. |
 | `otel_swissknife_analyzer_findings_lost_total` | counter | Losses of committed findings ([Lost findings](#lost-findings)). |
+| `otel_swissknife_analyzer_delivery_results_total` | counter | [Delivery results](ingest.md#delivery-results) by `result`: `joined` with captured items, `orphan` (another analyzer captured the event), or `lost` (more than 50,000 events waited). |
+| `otel_swissknife_analyzer_delivery_waiting_events` | gauge | Events with captured items that wait for their delivery result. |
 | `otel_swissknife_analyzer_replayed_segments_total` | counter | Segments processed again that the committed findings had. Only the captures processed them. |
 
 ## Limits

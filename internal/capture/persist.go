@@ -2,6 +2,7 @@ package capture
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -160,7 +162,7 @@ func (m *Manager) Save() error {
 			list = append(list, s)
 		}
 	}
-	return m.persist.save(list, m.runs)
+	return m.persist.save(list, m.runs, &m.deliveries.encoding)
 }
 
 // runs reports whether s still runs (it is not deleted).
@@ -170,7 +172,8 @@ func (m *Manager) runs(s *Session) bool {
 	return m.sessions[s.def().ID] == s
 }
 
-func (p *persister) save(list []*Session, runs func(*Session) bool) error {
+// save saves the captures; it holds encoding while it encodes them.
+func (p *persister) save(list []*Session, runs func(*Session) bool, encoding *sync.Mutex) error {
 	store := p.getStore()
 	if store == nil {
 		return nil
@@ -179,13 +182,9 @@ func (p *persister) save(list []*Session, runs func(*Session) bool) error {
 	p.mu.RLock()
 	self := p.self
 	p.mu.RUnlock()
-	caps := make([]storage.Capture, 0, len(list))
-	for _, s := range list {
-		c, err := encodeSession(s, maxAge, self, p.baseOf(s, s.def().ID))
-		if err != nil {
-			return err
-		}
-		caps = append(caps, c)
+	caps, err := p.encode(list, maxAge, self, encoding)
+	if err != nil {
+		return err
 	}
 	capSize(caps, maxBytes)
 	var errs []error
@@ -198,6 +197,22 @@ func (p *persister) save(list []*Session, runs func(*Session) bool) error {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
+}
+
+func (p *persister) encode(
+	list []*Session, maxAge time.Duration, self *storage.Identity, encoding *sync.Mutex,
+) ([]storage.Capture, error) {
+	encoding.Lock()
+	defer encoding.Unlock()
+	caps := make([]storage.Capture, 0, len(list))
+	for _, s := range list {
+		c, err := encodeSession(s, maxAge, self, p.baseOf(s, s.def().ID))
+		if err != nil {
+			return nil, err
+		}
+		caps = append(caps, c)
+	}
+	return caps, nil
 }
 
 // saveOne writes a capture that changed and that still runs.
@@ -265,6 +280,14 @@ func encodeSession(s *Session, maxAge time.Duration, self *storage.Identity, b C
 			atomic.StoreInt32(&r.size, int32(min(len(b), math.MaxInt32)))
 		}
 		c.Items = append(c.Items, it)
+	}
+	oldest := uint64(math.MaxUint64)
+	if n := len(c.Items); n > 0 {
+		oldest = c.Items[n-1].Seq
+	}
+	if us := s.updateItems(oldest, cutoff); len(us) > 0 {
+		c.Items = append(c.Items, us...)
+		slices.SortFunc(c.Items, func(a, b storage.Item) int { return cmp.Compare(b.Seq, a.Seq) })
 	}
 	return c, nil
 }
@@ -464,7 +487,7 @@ func (m *Manager) restore(parts []storage.Capture) {
 		}
 		s, _ = m.Session(saved.Spec.ID)
 	}
-	recs, others := m.collect(s, mg, nil)
+	recs, _, others := m.collect(s, mg, nil)
 	counts := Counts{Created: saved.Created, Matched: saved.Matched, Stored: saved.Stored, Skipped: saved.Skipped}
 	s.restore(recs, counts, saved.Imported)
 	m.persist.mu.Lock()
@@ -475,17 +498,24 @@ func (m *Manager) restore(parts []storage.Capture) {
 // collect gives the records of all partitions of a capture, newest first,
 // and the counters of the partitions of other writers. It leaves out the
 // items from before the last clear, and those of another signal: the
-// capture had that signal before. have are the records that s has.
-func (m *Manager) collect(s *Session, mg merged, have map[storedKey]*Record) (recs []*Record, others Counts) {
+// capture had that signal before. have are the records that s has. The
+// records have the deliveries that came after them (us).
+func (m *Manager) collect(
+	s *Session, mg merged, have map[storedKey]*Record,
+) (recs []*Record, us map[storedKey]*update, others Counts) {
+	us = map[storedKey]*update{}
 	cleared := mg.cleared(s.def().Cleared)
 	for _, p := range mg.parts {
 		if p.c.Origin.Part != m.origin.Part {
 			others.Matched, others.Stored, others.Skipped = others.Matched+p.saved.Matched,
 				others.Stored+p.saved.Stored, others.Skipped+p.saved.Skipped
 		}
+		s.partUpdates(p.c, us)
 		recs = append(recs, m.decodePart(p.c, mg.saved.Imported != nil, cleared, have)...)
 	}
-	return settle(recs, s.def().Signal, mg.saved.Spec.ID), others
+	recs = settle(recs, s.def().Signal, mg.saved.Spec.ID)
+	applyUpdates(recs, us, time.Now())
+	return recs, us, others
 }
 
 // cleared is the time of the last clear that a partition knows, at least t.
@@ -559,6 +589,7 @@ func (m *Manager) decodePart(
 	origin := c.Origin
 	recs := make([]*Record, 0, len(items))
 	var last json.RawMessage
+	var pending bool
 	for _, it := range items {
 		if it.Time.Before(cleared) {
 			continue
@@ -567,7 +598,7 @@ func (m *Manager) decodePart(
 			recs = append(recs, r)
 			continue
 		}
-		if it.Data == nil {
+		if it.Data == nil || isUpdate(it.Data) {
 			continue // an earlier refresh left it out (Manager.loadNew)
 		}
 		r := &Record{}
@@ -580,9 +611,11 @@ func (m *Manager) decodePart(
 		// once.
 		if req := r.requestJSON(); len(req) > 0 {
 			if bytes.Equal(req, last) {
-				r.loaded.request = last
+				r.loaded.request, r.loaded.pending = last, pending
+			} else {
+				r.loaded.pending = r.Status() == flow.StatePending
 			}
-			last = r.loaded.request
+			last, pending = r.loaded.request, r.loaded.pending
 		}
 		recs = append(recs, r)
 		m.observeSeq(r.Seq)
