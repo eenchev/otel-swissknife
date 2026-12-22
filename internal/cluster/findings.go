@@ -55,14 +55,14 @@ func (v *LiveView) findings(ctx context.Context) []*Findings {
 		for i, d := range sets {
 			out[i] = FindingsOf(d)
 		}
-		return v.withSettings(ctx, out)
+		return v.withLive(ctx, out)
 	}
 	return v.liveFindings(ctx)
 }
 
-// withSettings sets the detector settings in use, which only the live
-// records have, on the committed findings fs.
-func (v *LiveView) withSettings(ctx context.Context, fs []*Findings) []*Findings {
+// withLive sets the detector settings in use and the number of hashes in
+// memory, which only the live records have, on the committed findings fs.
+func (v *LiveView) withLive(ctx context.Context, fs []*Findings) []*Findings {
 	live := v.liveFindings(ctx)
 	if len(live) == 0 {
 		return fs
@@ -72,6 +72,10 @@ func (v *LiveView) withSettings(ctx context.Context, fs []*Findings) []*Findings
 	}
 	for _, f := range fs {
 		f.Duplicates.Settings, f.ClockSkew.Settings = live[0].Duplicates.Settings, live[0].ClockSkew.Settings
+		f.Duplicates.Remembered = 0
+	}
+	for _, l := range live {
+		fs[0].Duplicates.Remembered += l.Duplicates.Remembered
 	}
 	return fs
 }
@@ -323,10 +327,14 @@ func AnalyzerLive(p *pipeline.Pipeline, now time.Time) *Live {
 	return &Live{Updated: now.UTC(), Findings: f, Captures: p.Captures.Traffic(), Totals: p.Totals()}
 }
 
-// OnlySettings are the settings of the detectors in f, without findings.
-func (f *Findings) OnlySettings() *Findings {
+// OnlyLive are the parts of f that the committed findings do not have: the
+// settings of the detectors and the number of hashes in memory.
+func (f *Findings) OnlyLive() *Findings {
 	return &Findings{
-		Limits: f.Limits, Duplicates: duplicates.Report{Settings: f.Duplicates.Settings},
+		Limits: f.Limits,
+		Duplicates: duplicates.Report{
+			Settings: f.Duplicates.Settings, Remembered: f.Duplicates.Remembered,
+		},
 		ClockSkew: clockskew.Report{Settings: f.ClockSkew.Settings},
 	}
 }

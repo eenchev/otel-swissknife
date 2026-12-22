@@ -399,7 +399,7 @@ func (d *deployment) preflight() string {
 }
 
 // detectorSettings reads the settings that the duplicate and the clock-skew
-// page show, before and after a change.
+// page show, before and after a change, and the number of hashes in memory.
 func detectorSettings(d *deployment) any {
 	read := func(path string) m {
 		var r struct {
@@ -417,6 +417,15 @@ func detectorSettings(d *deployment) any {
 	out["set clock skew"] = d.code(http.MethodPut, "/clockskew/settings", m{"future_tolerance": "3s", "max_delay": "4m"})
 	d.wait("the new settings", func() bool {
 		return read("/duplicates")["window"] == "7m0s" && read("/clockskew")["max_delay"] == "4m0s"
+	})
+	d.send(traces(1, "GET /pay"))
+	d.wait("the hash in memory", func() bool {
+		var r struct {
+			Remembered int `json:"remembered"`
+		}
+		d.get("/duplicates", &r)
+		out["remembered"] = r.Remembered
+		return r.Remembered > 0
 	})
 	return out
 }

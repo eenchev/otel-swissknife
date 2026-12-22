@@ -309,7 +309,7 @@ func (a *proc) publishLive(ctx context.Context, role string, id storage.Identity
 	} else {
 		l = cluster.AnalyzerLive(a.pipe, time.Now())
 		// Main reads the committed findings of the partitions.
-		l.Findings = l.Findings.OnlySettings()
+		l.Findings = l.Findings.OnlyLive()
 	}
 	b, yerr := a.core.ConfigYAML()
 	l.Config = string(b)
