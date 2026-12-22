@@ -323,6 +323,14 @@ func AnalyzerLive(p *pipeline.Pipeline, now time.Time) *Live {
 	return &Live{Updated: now.UTC(), Findings: f, Captures: p.Captures.Traffic(), Totals: p.Totals()}
 }
 
+// OnlySettings are the settings of the detectors in f, without findings.
+func (f *Findings) OnlySettings() *Findings {
+	return &Findings{
+		Limits: f.Limits, Duplicates: duplicates.Report{Settings: f.Duplicates.Settings},
+		ClockSkew: clockskew.Report{Settings: f.ClockSkew.Settings},
+	}
+}
+
 // FindingsOf are the findings of one detector set.
 func FindingsOf(d *pipeline.Detectors) *Findings {
 	f := &Findings{

@@ -261,6 +261,24 @@ func TestNotConnected(t *testing.T) {
 	}
 }
 
+// A process that is not ready at the start tells the server when it is.
+func TestHealthAfterStart(t *testing.T) {
+	t.Parallel()
+	srv := startServer(t)
+	p := &process{sick: "grpc receiver is not listening"}
+	set := p.settings(t, "ws://"+srv.Addr()+"/v1/opamp", NewFileStore(""))
+	run(t, set)
+	health := func(healthy bool) func() bool {
+		return func() bool {
+			h := agent(srv, set.State.UID).Health
+			return h != nil && h.Healthy == healthy
+		}
+	}
+	eventually(t, "not healthy", health(false))
+	p.do(func() { p.sick = "" })
+	eventually(t, "healthy", health(true))
+}
+
 func TestStartRefuses(t *testing.T) {
 	p := &process{}
 	set := p.settings(t, "wss://127.0.0.1:1", NewFileStore(""))
