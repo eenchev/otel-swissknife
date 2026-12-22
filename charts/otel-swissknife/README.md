@@ -15,6 +15,7 @@ Each flavor has an example that you can use as your values:
 | One pod, SQLite on a volume | [sqlite.yaml](../../examples/kubernetes/sqlite.yaml) | The same, with SQL queries on the items |
 | One pod, S3 | [s3.yaml](../../examples/kubernetes/s3.yaml) | Captures that stay, without a volume |
 | Distributed, all roles in one release | [values.yaml](../../examples/distributed/values.yaml) | More traffic, on S3 or an S3-compatible store with static keys |
+| Distributed, with a highly available Main | [values-ha.yaml](../../examples/distributed/values-ha.yaml) | A UI and an API that stay when a pod or a node stops |
 | Distributed on AWS, without static keys | [values-aws.yaml](../../examples/distributed/values-aws.yaml) | One IAM role for each distributed role |
 | Distributed, one release for each role or cluster | [values-daemonset.yaml](../../examples/distributed/values-daemonset.yaml) | Ingestors in the clusters that send, Main in another cluster |
 | An ingestor on each node | [values-daemonset.yaml](../../examples/distributed/values-daemonset.yaml) | Applications that send to their own node |
@@ -34,10 +35,11 @@ You can combine them. For example, `ingress`, `httpRoute` and `mcp` also work wi
 
 The `standalone` role always runs one replica, and you cannot change this. Each replica would have its own captures, stats and UI, and the replicas would not share data. If you set `replicaCount`, the chart stops with an error.
 
-`mode: distributed` deploys the distributed [roles](../../docs/roles.md) in one release: Main (one pod), the ingestors and the analyzers. Each role has its own Deployment, Service and ConfigMap, named `<release>-otel-swissknife-<role>`, and the label `app.kubernetes.io/component: <role>`.
+`mode: distributed` deploys the distributed [roles](../../docs/roles.md) in one release: Main (one pod by default), the ingestors and the analyzers. Each role has its own Deployment, Service and ConfigMap, named `<release>-otel-swissknife-<role>`, and the label `app.kubernetes.io/component: <role>`.
 
 - `sharedStorage` is the `shared_storage` section of all roles. The chart stops with an error when it is empty.
 - `main`, `ingestor` and `analyzer` hold the values of one role: `config` merges into the top-level `config`; `existingConfigMap`, `resources`, `env`, `extraEnv`, `envFrom`, `extraArgs`, `persistence`, `service`, the probes, `serviceAccount` and the pod settings replace the top-level values.
+- `main.replicas` runs more than one Main. The pods elect a leader, and the Service of Main sends only to it. The chart adds a Role to patch pods, for the label of the leader, and the headless Service `<release>-otel-swissknife-main-replicas` ([high availability](../../docs/high-availability.md#kubernetes)).
 - `ingestor.replicas` and `analyzer.replicas` set the pod counts. Put a load balancer in front of the ingestors ([load balancing](../../docs/roles.md#load-balancing)). `ingestor.headlessService: true` adds the Service `<release>-otel-swissknife-ingestor-headless` for the `dns` resolver of the Collector `loadbalancing` exporter.
 - `ingestor.kind: DaemonSet` runs one ingestor on each node. `ingestor.replicas` has no effect then.
 - With more than one replica or a DaemonSet, the chart refuses `persistence.enabled` and `config.storage.instance_id`: each pod must have its own instance id.
@@ -70,7 +72,7 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 |---|---|---|
 | `mode` | `standalone` | `standalone` (one pod) or `distributed` (Main, ingestors and analyzers). See [Replicas](#replicas). |
 | `sharedStorage` | `{}` | The `shared_storage` section of all distributed roles. |
-| `main`, `ingestor`, `analyzer` | | The values of each distributed role: `config`, Secrets, pod settings, `enabled`, `serviceAccount`, `replicas` (ingestor, analyzer), `ingestor.kind` and `ingestor.headlessService`. |
+| `main`, `ingestor`, `analyzer` | | The values of each distributed role: `config`, Secrets, pod settings, `enabled`, `serviceAccount`, `replicas`, `ingestor.kind` and `ingestor.headlessService`. |
 | `mcp.*` | off | The MCP server sidecar. See [MCP server sidecar](#mcp-server-sidecar). |
 | `opamp.enabled` | `false` | Starts the OpAMP server ([docs/opamp.md](../../docs/opamp.md)) on `ports.opamp` (4320) and adds the `opamp` Service port (`service.opampPort`, 4320). Collectors connect to `ws://<release>-otel-swissknife.<namespace>:4320/v1/opamp`. Put agent tokens and TLS in `config.opamp`. It needs image 0.0.3 or newer. |
 | `config` | `{}` | The YAML configuration of the application. The chart writes it to a ConfigMap and gives it with `--config`. |

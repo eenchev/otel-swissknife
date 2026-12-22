@@ -383,7 +383,8 @@ func (r *Registry) load(ctx context.Context, sub string, now time.Time) ([]Entry
 		}
 	}
 	if len(objs) == r.Max {
-		bad = append(bad, fmt.Errorf("registry: more than %d process starts in the last day: the other ones do not show", r.Max))
+		bad = append(bad, fmt.Errorf(
+			"registry: more than %d process starts in the last day: the other ones do not show", r.Max))
 	}
 	r.mu.Lock()
 	r.seen = next

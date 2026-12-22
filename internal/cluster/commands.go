@@ -101,6 +101,9 @@ type Command struct {
 	Created time.Time `json:"created"`
 	// Expires is the last time that the ingestor starts the command.
 	Expires time.Time `json:"expires"`
+	// LeaderEpoch is the term of the Main that wrote the command; 0 without
+	// a leader election.
+	LeaderEpoch uint64 `json:"leader_epoch,omitempty"`
 	// Send is the request of KindSend.
 	Send *compose.SendRequest `json:"send,omitempty"`
 	// Destination is the config destination of the destination kinds.
@@ -236,6 +239,8 @@ type AuditRecord struct {
 type Commands struct {
 	st     objstore.Store
 	tenant string
+	// Epoch is the term of this Main; 0 without a leader election.
+	Epoch uint64
 }
 
 // NewCommands returns the command store of tenant.
@@ -286,6 +291,7 @@ func (c *Commands) Submit(ctx context.Context, ingestor string, cmd Command, now
 		return "", err
 	}
 	cmd.Version, cmd.Created, cmd.Expires = CommandVersion, now.UTC(), now.UTC().Add(CommandTTL)
+	cmd.LeaderEpoch = c.Epoch
 	if cmd.ID == "" {
 		cmd.ID = newID(now)
 	}
@@ -405,7 +411,7 @@ func (c *Commands) Audit(ctx context.Context, ingestors []string, limit int) ([]
 			out = append(out, *r)
 		}
 	}
-	return out, errors.Join(append(errs, rerrs...)...)
+	return out, errors.Join(errors.Join(errs...), errors.Join(rerrs...))
 }
 
 // pendingMax is the most commands that one read of an ingestor lists.
@@ -489,7 +495,10 @@ type Runner struct {
 	// LeaseTTL is how long a replay that repeats until stopped runs after
 	// the last renewal of Main; 0 is MinRunLease.
 	LeaseTTL time.Duration
-	lease    leaseWatch
+	// LeaderEpoch reads the term of the Main that leads now. A command of
+	// an earlier term is refused.
+	LeaderEpoch func(context.Context) (uint64, error)
+	lease       leaseWatch
 	// done are the commands that this process ran or skipped, with the
 	// time, to read each one once.
 	done map[string]time.Time
@@ -602,11 +611,12 @@ func (r *Runner) run(ctx context.Context, id string, now time.Time) bool {
 		r.finish(ctx, cmd, out, StatusExpired, errors.New("the command expired before it started"))
 		return true
 	}
-	err = cmd.check()
-	if err == nil && len(r.Only) > 0 && !slices.Contains(r.Only, cmd.Kind) {
-		err = fmt.Errorf("this process does not run %q", cmd.Kind)
-	}
+	late, err := r.late(ctx, cmd)
 	if err != nil {
+		slog.WarnContext(ctx, "commands: read the leader of Main", "command", id, "err", err)
+		return false
+	}
+	if err := errors.Join(cmd.check(), r.runs(cmd.Kind), late); err != nil {
 		r.finish(ctx, cmd, out, StatusRefused, err)
 		return true
 	}
@@ -626,6 +636,30 @@ func (r *Runner) run(ctx context.Context, id string, now time.Time) bool {
 	}
 	r.finish(ctx, cmd, out, status, err)
 	return true
+}
+
+// runs tells whether this process runs the commands of kind.
+func (r *Runner) runs(kind string) error {
+	if len(r.Only) > 0 && !slices.Contains(r.Only, kind) {
+		return fmt.Errorf("this process does not run %q", kind)
+	}
+	return nil
+}
+
+// late is an error for a command of a Main that does not lead any more. err
+// tells that the leader is not known.
+func (r *Runner) late(ctx context.Context, cmd Command) (late, err error) {
+	if cmd.LeaderEpoch == 0 || r.LeaderEpoch == nil {
+		return nil, nil
+	}
+	epoch, err := r.LeaderEpoch(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if epoch > cmd.LeaderEpoch {
+		return errors.New("the command is from a Main that does not lead any more"), nil
+	}
+	return nil, nil
 }
 
 // claim writes the running result if no result exists; false when another

@@ -100,18 +100,19 @@ func (s *Server) desiredView(r *http.Request, set settingsSet) (desiredView, err
 	if err != nil {
 		return desiredView{}, err
 	}
-	c, _, err := set.d.Read(r.Context(), "")
+	ctx := r.Context()
+	c, _, err := set.d.Read(ctx, "")
 	if err != nil {
 		return desiredView{}, err
 	}
-	ids, err := set.d.Overrides(r.Context())
+	ids, err := set.d.Overrides(ctx)
 	if err != nil {
 		return desiredView{}, err
 	}
 	out := desiredView{Role: set.role, Cluster: c, Overrides: map[string]uint64{}}
 	own := map[string]cluster.Desired{}
 	ds, errs := make([]cluster.Desired, len(ids)), make([]error, len(ids))
-	par.Each(len(ids), overrideReads, func(i int) { ds[i], _, errs[i] = set.d.Read(r.Context(), ids[i]) })
+	par.Each(len(ids), overrideReads, func(i int) { ds[i], _, errs[i] = set.d.Read(ctx, ids[i]) })
 	if err := errors.Join(errs...); err != nil {
 		return desiredView{}, err
 	}
@@ -119,7 +120,7 @@ func (s *Server) desiredView(r *http.Request, set settingsSet) (desiredView, err
 		out.Overrides[id], own[id] = ds[i].Version, ds[i]
 	}
 	out.Instances = cluster.Converge(snap, set.role, c, own)
-	a := cluster.SignedIn(r.Context())
+	a := cluster.SignedIn(ctx)
 	out.TrafficEditor = slices.Contains(s.sharedStorage().TrafficEditors, a)
 	out.Editor = out.TrafficEditor || slices.Contains(s.sharedStorage().SettingsEditors, a)
 	return out, nil

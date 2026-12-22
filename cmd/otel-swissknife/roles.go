@@ -19,6 +19,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
+	"github.com/eenchev/otel-swissknife/internal/leader"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/registry"
@@ -148,6 +149,9 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 		a.startSettings(cfg.SharedStorage, id, a.dist.anDesired, a.dist.anPreflight)
 		a.startCommands(cmds, id, cfg.SharedStorage, cluster.KindReload)
 	case config.RoleMain:
+		if a.term != nil {
+			cmds.Epoch = a.term.el.Stats().Epoch
+		}
 		a.dist.remote = &cluster.Remote{C: cmds, Poll: commandWait, Settle: cfg.SharedStorage.SettleTime.D()}
 		return a.startView(cfg, id)
 	}
@@ -241,6 +245,9 @@ func (a *proc) startCommands(c *cluster.Commands, id storage.Identity, ss *confi
 	r := &cluster.Runner{
 		C: c, Ingestor: id.Ingestor, Boot: id.Boot, Exec: app.NewExecutor(a.ready.Load), Poll: ss.CommandPoll.D(), Only: only,
 		LeaseTTL: cluster.RunLease(ss.StatusInterval.D()),
+		LeaderEpoch: func(ctx context.Context) (uint64, error) {
+			return leader.Epoch(ctx, a.dist.store, id.Tenant, config.RoleMain)
+		},
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.dist.cmdStop, a.dist.cmdDone = cancel, make(chan struct{})
@@ -373,34 +380,41 @@ func (d *distributed) closeRole(ctx context.Context) {
 // telemetry.metrics.prometheus.listen, when it is set.
 func (a *proc) startOps(cfg *config.Config) error {
 	p := cfg.Telemetry.Metrics.Prometheus
-	if p.Listen == "" {
-		return nil
-	}
-	path := p.Path
 	if p.Disabled {
-		path = ""
+		p.Path = ""
+	}
+	var err error
+	a.ops, err = serveOps(p, a.core.OpsHandler(p.Path))
+	return err
+}
+
+// serveOps serves handler on the separate metrics listener; nil when
+// listen is empty.
+func serveOps(p config.Prometheus, handler http.Handler) (*http.Server, error) {
+	if p.Listen == "" {
+		return nil, nil //nolint:nilnil // nil: no separate listener
 	}
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", p.Listen)
 	if err != nil {
-		return fmt.Errorf("telemetry.metrics.prometheus.listen: %w", err)
+		return nil, fmt.Errorf("telemetry.metrics.prometheus.listen: %w", err)
 	}
 	if p.TLS != nil {
 		tc, err := p.TLS.ServerConfig()
 		if err != nil {
 			_ = ln.Close()
-			return fmt.Errorf("telemetry.metrics.prometheus.tls: %w", err)
+			return nil, fmt.Errorf("telemetry.metrics.prometheus.tls: %w", err)
 		}
 		ln = tls.NewListener(ln, tc)
 	}
-	a.ops = &http.Server{Handler: a.core.OpsHandler(path), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
-		if err := a.ops.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("metrics server", "err", err)
 		}
 	}()
-	slog.Info("metrics listener started", "address", ln.Addr().String(), "path", path,
-		"tls", p.TLS != nil, "auth", a.core.GuardMetrics != nil)
-	return nil
+	slog.Info("metrics listener started", "address", ln.Addr().String(), "path", p.Path,
+		"tls", p.TLS != nil, "auth", p.Auth != nil)
+	return srv, nil
 }
 
 // mainSettings sets the desired settings and preflight stores of the

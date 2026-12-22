@@ -33,6 +33,22 @@ shared_storage:
   # How long Main waits for the running ingestors to check cluster-wide
   # settings before it publishes them (docs/cluster.md#preflight).
   preflight_timeout: 10s
+  # How long the diagram of the Cluster page shows a process that stopped or
+  # went away (docs/cluster.md#diagram). Default 1h, at most 24h.
+  show_gone: 1h
+
+# More than one Main (docs/high-availability.md): start each replica with
+# this file. One leads, the others are standbys: they answer with the page
+# below in place of the UI. Let the load balancer check GET /leaderz.
+leader_election:
+  enabled: true
+  check_interval: 2s     # the leader renews its lease, a standby looks at it
+  check_timeout: 1s      # limit of one request to the storage
+  failure_threshold: 3   # a takeover after 3 x (2s + 1s)
+  standby:
+    status: 503          # any status from 200 to 599
+    content_type: text/plain; charset=utf-8
+    page: This Main is a standby. Use the address of the load balancer.
 
 # Main owns the captures: it writes them to the shared catalog, and each
 # analyzer applies them (docs/cluster.md). The captures that you make in

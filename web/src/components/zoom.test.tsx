@@ -9,10 +9,27 @@ function Harness(): preact.JSX.Element {
       <div ref={frame} data-testid="frame">
         <div data-testid="stage" class={vp.smooth ? "smooth" : ""} style={stageStyle(vp.view)} />
       </div>
-      <ZoomBar vp={vp} label="map" />
+      <ZoomBar vp={vp} moves={[{}, vi.fn()]} label="map" />
     </>
   );
 }
+
+import { resized } from "./zoom";
+
+describe("resized", () => {
+  it("shows the same part in a frame of another size", () => {
+    expect(resized({ k: 2, x: -400, y: -200 }, [800, 400], [400, 200])).toEqual({
+      k: 2,
+      x: -200,
+      y: -100,
+    });
+    expect(resized({ k: 2, x: -800, y: -400 }, [800, 400], [400, 600])).toEqual({
+      k: 2,
+      x: -400,
+      y: -600,
+    });
+  });
+});
 
 describe("zoom", () => {
   it("keeps the view between Fit and the largest zoom, with no empty edge", () => {

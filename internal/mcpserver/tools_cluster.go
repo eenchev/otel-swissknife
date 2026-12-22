@@ -8,8 +8,9 @@ var clusterTools = []tool{
 	{
 		name: "get_cluster", title: "Cluster summary", method: http.MethodGet, path: "/cluster",
 		desc: "Main only: the count of the current instance boots by role (main, ingestor, analyzer) and " +
-			"health (up, stale, offline), the archive partitions, the leased partitions and the pending events. " +
-			"errors lists the status snapshots that Main could not read.",
+			"health (up, stale, offline, stopped), the archive partitions, the leased partitions, the pending " +
+			"events and the shared storage (type, bucket, prefix, region, endpoint host). errors lists the " +
+			"status snapshots that Main could not read.",
 	},
 	{
 		name: "list_instances", title: "Cluster instances", method: http.MethodGet, path: "/cluster/instances",

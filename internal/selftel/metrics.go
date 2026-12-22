@@ -58,8 +58,6 @@ func (f *Family) add(v float64, labels ...string) {
 // ProcessFamilies are the metrics of the health of this process, in every
 // role.
 func ProcessFamilies(p *pipeline.Pipeline, version, revision string) []*Family {
-	build := &Family{Name: "otel_swissknife_build_info", Help: "Build information."}
-	build.add(1, "version", version, "revision", revision)
 	dropped := &Family{
 		Name: "otel_swissknife_inspection_dropped_total", Counter: true,
 		Help: "Requests forwarded but not inspected because the inspection queue was full.",
@@ -72,7 +70,13 @@ func ProcessFamilies(p *pipeline.Pipeline, version, revision string) []*Family {
 	}
 	saves.add(float64(ok), "result", "ok")
 	saves.add(float64(failed), "result", "error")
-	return append([]*Family{build, dropped, saves}, runtimeFamilies()...)
+	return append([]*Family{buildFamily(version, revision), dropped, saves}, runtimeFamilies()...)
+}
+
+func buildFamily(version, revision string) *Family {
+	f := &Family{Name: "otel_swissknife_build_info", Help: "Build information."}
+	f.add(1, "version", version, "revision", revision)
+	return f
 }
 
 // OpAMPFamilies are the agents and the messages of the OpAMP server; zero

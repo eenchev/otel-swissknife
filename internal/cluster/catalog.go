@@ -51,6 +51,7 @@ func NewCatalogs(st objstore.Store, tenant string) (*Catalogs, error) {
 func (c *Catalogs) Read(ctx context.Context) (Catalog, bool, error) {
 	data, o, err := c.st.Get(ctx, catalogKey(c.tenant), maxCatalog)
 	if errors.Is(err, objstore.ErrNotFound) {
+		c.etag = ""
 		return Catalog{Version: CatalogVersion}, false, nil
 	}
 	if err != nil {
@@ -92,8 +93,15 @@ func (c *Catalogs) Publish(ctx context.Context, defs []capture.Definition, now t
 	if len(data) > maxCatalog {
 		return 0, fmt.Errorf("catalog: %d bytes, the limit is %d", len(data), maxCatalog)
 	}
-	if _, err := c.st.Put(ctx, catalogKey(c.tenant), data); err != nil {
-		return 0, err
+	// Only over the revision that it read: a Main that does not lead any
+	// more cannot overwrite the catalog of the new leader.
+	if c.etag == "" {
+		_, err = c.st.Create(ctx, catalogKey(c.tenant), data)
+	} else {
+		_, err = c.st.Replace(ctx, catalogKey(c.tenant), data, c.etag)
+	}
+	if err != nil {
+		return 0, fmt.Errorf("catalog: %w", err)
 	}
 	return next.Revision, nil
 }

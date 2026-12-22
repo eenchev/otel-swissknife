@@ -172,27 +172,8 @@ func (h *History) Read(step time.Duration, from, to time.Time) ([]storage.Histor
 		upTo := min(last, storage.HistorySegmentEnd(step, s)+int64(step/time.Second))
 		out = append(out, storage.InRows(h.merged(step, s, upTo, ids, missing), from, to)...)
 	}
-	var reads []segRead
-	for _, s := range starts[open:] {
-		for _, id := range ids {
-			reads = append(reads, segRead{id, s})
-		}
-	}
-	rows, errs := h.segments(step, reads)
-	stored := map[string]map[int64]bool{}
-	for i, r := range reads {
-		if errs[i] != nil {
-			missing[r.id] = errs[i]
-			continue
-		}
-		if stored[r.id] == nil {
-			stored[r.id] = map[int64]bool{}
-		}
-		for _, row := range rows[i] {
-			stored[r.id][row.Time.Unix()] = true
-		}
-		out = append(out, storage.InRows(rows[i], from, to)...)
-	}
+	rows, stored := h.open(step, starts[open:], ids, missing)
+	out = append(out, storage.InRows(rows, from, to)...)
 	for id, rs := range prog {
 		rs = slices.DeleteFunc(rs, func(r storage.HistoryRow) bool {
 			return stored[id][r.Time.Unix()] || r.Time.Unix() < settled
@@ -205,6 +186,35 @@ func (h *History) Read(step time.Duration, from, to time.Time) ([]storage.Histor
 		return out, &storage.PartialError{Missing: names, Err: missing[names[0]]}
 	}
 	return out, nil
+}
+
+// open reads the segments of all ids that can still change. stored has the
+// times of the rows of each id; missing gets the ids that failed.
+func (h *History) open(
+	step time.Duration, starts []int64, ids []string, missing map[string]error,
+) (out []storage.HistoryRow, stored map[string]map[int64]bool) {
+	reads := make([]segRead, 0, len(starts)*len(ids))
+	for _, s := range starts {
+		for _, id := range ids {
+			reads = append(reads, segRead{id, s})
+		}
+	}
+	rows, errs := h.segments(step, reads)
+	stored = map[string]map[int64]bool{}
+	for i, r := range reads {
+		if errs[i] != nil {
+			missing[r.id] = errs[i]
+			continue
+		}
+		if stored[r.id] == nil {
+			stored[r.id] = map[int64]bool{}
+		}
+		for _, row := range rows[i] {
+			stored[r.id][row.Time.Unix()] = true
+		}
+		out = append(out, rows[i]...)
+	}
+	return out, stored
 }
 
 // segments reads segments at the same time.

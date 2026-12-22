@@ -11,6 +11,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
+	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
@@ -19,18 +20,25 @@ import (
 // setup.
 type clusterSummary struct {
 	Read time.Time `json:"read"`
-	// Instances counts the current boots by role and health.
+	// Instances counts the current boots by role and health. A process
+	// that stopped normally counts as "stopped", not as "offline".
 	Instances map[string]map[string]int `json:"instances"`
 	// Partitions is the partition count; Leased have a valid lease.
-	Partitions    int      `json:"partitions"`
-	Leased        int      `json:"leased_partitions"`
-	PendingEvents int      `json:"pending_events"`
-	Errors        []string `json:"errors,omitempty"`
+	Partitions    int `json:"partitions"`
+	Leased        int `json:"leased_partitions"`
+	PendingEvents int `json:"pending_events"`
+	// Storage is the type and the identity of the shared storage, without
+	// credentials.
+	Storage config.StorageIdentity `json:"storage"`
+	Errors  []string               `json:"errors,omitempty"`
 	// Warnings tell of a role that has no running instance.
 	Warnings []string `json:"warnings,omitempty"`
 	// StatusInterval is the shortest heartbeat interval of the running
 	// instances: a refresh that is faster shows nothing new.
 	StatusInterval time.Duration `json:"status_interval_ns,omitempty"`
+	// ShowGone is shared_storage.show_gone: how long the diagram shows a
+	// process that stopped or went away.
+	ShowGone time.Duration `json:"show_gone_ns"`
 }
 
 // instancePage is one page of instances.
@@ -52,7 +60,8 @@ type partitionList struct {
 // clusterRoutes are the routes of Main's cluster view (docs/cluster.md).
 func (s *Server) clusterRoutes(h route) {
 	h("GET /api/v1/cluster", do("Count the instances by role and health, and the leased partitions and "+
-		"pending events of the archive (Main only)", s.clusterSummary))
+		"pending events of the archive, and tell the type and the identity of the shared storage (Main only)",
+		s.clusterSummary))
 	h("GET /api/v1/cluster/instances", do("List the instance boots from the status registry, a page at a time "+
 		"(Main only). Older boots of an instance have older_boot", s.instances).
 		withQuery("role", "health", "instance", "current", "offset", "limit"))
@@ -157,6 +166,7 @@ func (s *Server) clusterSummary(r *http.Request) (clusterSummary, error) {
 	}
 	out := clusterSummary{
 		Read: snap.Read, Instances: map[string]map[string]int{}, Partitions: len(snap.Partitions), Errors: snap.Errors,
+		ShowGone: s.sharedStorage().ShowGone.D(), Storage: s.sharedStorage().Identity(),
 	}
 	for _, in := range snap.Instances {
 		if in.Older {
@@ -165,7 +175,7 @@ func (s *Server) clusterSummary(r *http.Request) (clusterSummary, error) {
 		if out.Instances[in.Role] == nil {
 			out.Instances[in.Role] = map[string]int{}
 		}
-		out.Instances[in.Role][string(in.Health)]++
+		out.Instances[in.Role][countAs(in)]++
 		if in.Health != registry.HealthOffline && (out.StatusInterval == 0 || in.Interval < out.StatusInterval) {
 			out.StatusInterval = in.Interval
 		}
@@ -178,6 +188,15 @@ func (s *Server) clusterSummary(r *http.Request) (clusterSummary, error) {
 	}
 	out.Warnings = roleWarnings(out)
 	return out, nil
+}
+
+// countAs is the health of a boot in the summary: a normal stop is no
+// failure, so it is not "offline".
+func countAs(in cluster.Instance) string {
+	if in.Health == registry.HealthOffline && in.State == registry.StateStopped {
+		return string(registry.StateStopped)
+	}
+	return string(in.Health)
 }
 
 // roleWarnings tell of the ingestor and analyzer roles without a running

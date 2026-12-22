@@ -169,7 +169,9 @@ func (v *View) partitions(ctx context.Context, now time.Time, ins []Instance) ([
 	out := make([]Partition, v.ar.Partitions())
 	streams, errs := v.bl.read(ctx, now, ins)
 	for i := range out {
-		out[i] = Partition{Partition: i, Streams: append([]archive.Backlog{}, streams[i]...), StreamCount: len(streams[i]), err: errs[i]}
+		out[i] = Partition{
+			Partition: i, Streams: append([]archive.Backlog{}, streams[i]...), StreamCount: len(streams[i]), err: errs[i],
+		}
 		for _, b := range streams[i] {
 			out[i].PendingEvents += b.Events
 		}

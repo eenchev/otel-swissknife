@@ -16,6 +16,10 @@ spec:
   {{- end }}
   selector:
     {{- include "otel-swissknife.selectorLabels" . | nindent 4 }}
+    {{- if include "otel-swissknife.elected" . }}
+    # Only the Main that leads.
+    {{ include "otel-swissknife.leaderLabel" . }}: "true"
+    {{- end }}
   ports:
     {{- if include "otel-swissknife.receives" . }}
     - name: otlp-grpc

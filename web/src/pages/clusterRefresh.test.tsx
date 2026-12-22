@@ -28,6 +28,8 @@ function stub(heartbeatS = 10): { calls: () => number; fail: () => void } {
           partitions: 1,
           leased_partitions: 1,
           pending_events: 0,
+          storage: { type: "file" },
+          show_gone_ns: 3600e9,
           status_interval_ns: heartbeatS * 1e9,
         }),
       );

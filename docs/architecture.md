@@ -54,6 +54,7 @@ flowchart LR
 | `internal/ingest`, `internal/archive`, `internal/objstore` | The [distributed setup](roles.md): the ingress event and its boundary, the shared archive (segments, manifests, leases, checkpoints), the object store (S3 or a folder) |
 | `internal/analyzer`, `internal/findstore` | The analyzer role: the work on the archive partitions, and the saved findings of each partition |
 | `internal/cluster`, `internal/registry` | The status of each process, the commands and the settings from Main, the consolidated views of Main |
+| `internal/leader` | The [leader election](high-availability.md) of Main: the lease, the fence for late writes, the label of the Kubernetes pod |
 | `internal/history` | The [stats history](stats-history.md) that stays longer than the raw items |
 | `internal/arrow`, `internal/opamp` | OTel Arrow, and the OpAMP server for Collectors and SDKs |
 | `internal/basicauth`, `internal/caller` | The basic auth check of the UI and the MCP server, and the name of the MCP client for the audit |

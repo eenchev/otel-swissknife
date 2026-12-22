@@ -2,7 +2,7 @@ package cluster
 
 import (
 	"context"
-	"crypto/md5" //nolint:gosec // an ETag, not security
+	"crypto/md5"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -87,7 +87,7 @@ func (m *memStore) put(op, key string, data []byte, allowed func(old memObj, ok 
 	if !ok {
 		m.keys = nil
 	}
-	sum := md5.Sum(data) //nolint:gosec // an ETag, not security
+	sum := md5.Sum(data)
 	o := objstore.Object{Key: key, Size: int64(len(data)), Modified: time.Now(), ETag: hex.EncodeToString(sum[:])}
 	m.objs[key] = memObj{slices.Clone(data), o}
 	return o, nil
@@ -179,7 +179,10 @@ func putManifests(t *testing.T, st *memStore, p int, s archive.Stream, n int) {
 			Version: 1, Tenant: "default", Partition: p, Stream: s, First: uint64(seq), Last: uint64(seq), Events: 10,
 			Bytes: 100, Signals: map[string]int{"traces": 10}, FirstReceived: time.Now(),
 		}
-		b, _ := json.Marshal(m)
+		b, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
 		key := fmt.Sprintf("ingress/v1/default/man/%04d/%s/%016x.json", p, s, seq)
 		if _, err := st.Put(t.Context(), key, b); err != nil {
 			t.Fatal(err)
@@ -206,7 +209,7 @@ func newBigCluster(t *testing.T, ings, ans, parts int, now time.Time) *bigCluste
 	}
 	for i := range ings {
 		id := fmt.Sprintf("ing-%03d", i)
-		var ps []archive.Progress
+		ps := make([]archive.Progress, 0, parts)
 		for p := range parts {
 			putManifests(t, st, p, archive.Stream{Ingestor: id, Boot: "b1"}, 2)
 			ps = append(ps, archive.Progress{Partition: p, Checkpoint: 1, Segments: 1, Events: 10, Bytes: 100, Oldest: now})

@@ -1,0 +1,10 @@
+{{- /* One document for each role of the release (_leader-rbac.tpl). */}}
+{{- $cs := dict }}
+{{- $_ := include "otel-swissknife.contexts" (dict "root" . "out" $cs) }}
+{{- range $cs.items }}
+{{- $doc := include "otel-swissknife.leader-rbac.yaml" . }}
+{{- if trim $doc }}
+---
+{{ trim $doc }}
+{{- end }}
+{{- end }}

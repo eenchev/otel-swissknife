@@ -1110,7 +1110,7 @@ func TestWriterProgress(t *testing.T) {
 			}
 		}
 		same("new")
-		var leases []*Lease
+		leases := make([]*Lease, 0, 2)
 		for p := range 2 {
 			l, err := a.Acquire(t.Context(), p, Instance{ID: "an", Boot: "b"}, time.Hour, time.Now())
 			if err != nil {

@@ -2356,6 +2356,10 @@ details.more[open] > summary {
 .map-node:active {
   cursor: grabbing;
 }
+/* The box that follows the pointer. */
+.map-node.held rect {
+  fill: var(--surface-2);
+}
 
 /* Picked items: a checkbox column and a bar with the actions. */
 th.pick,

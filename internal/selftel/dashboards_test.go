@@ -19,6 +19,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/history"
+	"github.com/eenchev/otel-swissknife/internal/leader"
 	"github.com/eenchev/otel-swissknife/internal/mcpserver"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/procstat"
@@ -95,6 +96,7 @@ func selfMetricNames(t *testing.T) map[string]bool {
 	fams = append(fams, RoleFamily("standalone"))
 	fams = append(fams, SettingsFamily(&cluster.Applier{})...)
 	fams = append(fams, ClusterFamilies(&cluster.Snapshot{}, time.Now())...)
+	fams = append(fams, LeaderFamilies(leader.Stats{})...)
 	fams = append(fams, FindingFamilies([]findstore.Partition{}, time.Now())...)
 	for _, f := range append(fams, HistoryFamilies(hist)...) {
 		if f.Hists == nil {

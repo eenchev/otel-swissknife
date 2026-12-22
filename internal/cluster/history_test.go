@@ -297,7 +297,7 @@ func TestClusterHistoryKeepsSums(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var rows []storage.HistoryRow
+		rows := make([]storage.HistoryRow, 0, 24)
 		for h := range 24 {
 			row, err := json.Marshal(history.Row{Signals: map[model.Signal]*history.SignalRow{model.Metrics: {
 				Window: stats.Window{Items: items, Dests: []stats.DestFailed{{Name: "sink", Items: items}}},

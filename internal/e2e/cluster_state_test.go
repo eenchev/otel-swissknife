@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -144,7 +145,15 @@ func TestMainListsOnlyItsViews(t *testing.T) {
 		} `json:"groups"`
 	}
 	getStatus(t, ts.URL+"/api/v1/self-metrics", &groups)
-	if len(groups.Groups) != len(config.GroupsOf(config.RoleMain)) {
-		t.Errorf("groups %+v", groups.Groups)
+	// This Main has no leader election, so it does not list that group.
+	want := slices.DeleteFunc(config.GroupsOf(config.RoleMain), func(g string) bool {
+		return g == config.GroupLeaderElection
+	})
+	got := make([]string, 0, len(groups.Groups))
+	for _, g := range groups.Groups {
+		got = append(got, g.Name)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("groups %v, want %v", got, want)
 	}
 }

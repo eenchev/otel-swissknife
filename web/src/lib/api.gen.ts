@@ -341,7 +341,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Count the instances by role and health, and the leased partitions and pending events of the archive (Main only) */
+        /** Count the instances by role and health, and the leased partitions and pending events of the archive, and tell the type and the identity of the shared storage (Main only) */
         get: operations["getCluster"];
         put?: never;
         post?: never;
@@ -1678,6 +1678,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/leaderz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Load balancer check: this process serves the UI (503 on a standby Main) */
+        get: operations["getLeaderz"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/livez": {
         parameters: {
             query?: never;
@@ -1772,9 +1789,11 @@ export interface components {
             partitions: number;
             leased_partitions: number;
             pending_events: number;
+            storage: components["schemas"]["config.StorageIdentity"];
             errors?: null | string[];
             warnings?: null | string[];
             status_interval_ns?: number;
+            show_gone_ns: number;
         };
         "api.configFileBody": {
             path: string;
@@ -2669,6 +2688,8 @@ export interface components {
         "cluster.MainDetails": {
             definitions_revision: number;
             captures: number;
+            standby?: boolean;
+            leader_epoch?: number;
         };
         "cluster.Partition": {
             partition: number;
@@ -3001,6 +3022,14 @@ export interface components {
             groups?: null | {
                 [key: string]: boolean;
             };
+        };
+        "config.StorageIdentity": {
+            type: string;
+            bucket?: string;
+            prefix?: string;
+            region?: string;
+            endpoint?: string;
+            dir?: string;
         };
         "config.TailSampling": {
             /** @description a duration, for example 10s or 5m */
@@ -8856,6 +8885,35 @@ export interface operations {
             };
             /** @description An error of the proxy or of a backend */
             "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLeaderz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": unknown;
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
