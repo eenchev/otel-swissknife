@@ -172,7 +172,7 @@ An analyzer reads `otlp_payload_ref` and checks its sha256. It does not read `ra
 
 ## Ordering
 
-The partition of an event comes from its key. The events of one Arrow stream, and of one source Kafka partition, go to one partition and keep their order. There is one exception: when the storage fails, a source Kafka record that is written again can come after the records that follow it. The events of other inputs spread over the partitions and have no order. No key keeps the spans of one trace together: the proxy does not guarantee trace affinity in the archive. A load balancer in front of many ingestors can keep a trace on one ingestor ([load balancing](roles.md#load-balancing)).
+The partition of an event comes from its key. The events of one Arrow stream, and of one source Kafka partition, go to one partition and keep their order. There is one exception: when the storage fails, a source Kafka record that is written again can come after the records that follow it. The events of other inputs have no order: the writer moves to the next partition with [each segment](shared-storage.md#partitions). No key keeps the spans of one trace together: the proxy does not guarantee trace affinity in the archive. A load balancer in front of many ingestors can keep a trace on one ingestor ([load balancing](roles.md#load-balancing)).
 
 ## Provenance
 

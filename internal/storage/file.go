@@ -1,11 +1,13 @@
 package storage
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -105,9 +107,26 @@ type itemHead struct {
 
 // NewItem makes an item from its encoded data.
 func NewItem(data json.RawMessage) (Item, error) {
+	if seq, at, ok := quickHead(data); ok {
+		return Item{Seq: seq, Time: at, Data: data}, nil
+	}
 	var h itemHead
 	if err := json.Unmarshal(data, &h); err != nil {
 		return Item{}, err
 	}
 	return Item{Seq: h.Seq, Time: h.Captured, Data: data}, nil
+}
+
+// quickHead reads the seq and the time of a captured item, which come first
+// in its JSON, without a read of the rest. ok is false for other data.
+func quickHead(data []byte) (seq uint64, at time.Time, ok bool) {
+	rest, ok1 := bytes.CutPrefix(data, []byte(`{"seq":`))
+	num, rest, ok2 := bytes.Cut(rest, []byte(`,"captured":"`))
+	text, _, ok3 := bytes.Cut(rest, []byte(`"`))
+	if !ok1 || !ok2 || !ok3 {
+		return 0, time.Time{}, false
+	}
+	seq, err1 := strconv.ParseUint(string(num), 10, 64)
+	at, err2 := time.Parse(time.RFC3339Nano, string(text))
+	return seq, at, err1 == nil && err2 == nil
 }

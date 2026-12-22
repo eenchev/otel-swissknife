@@ -31,6 +31,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/lint"
 	"github.com/eenchev/otel-swissknife/internal/loadgen"
+	"github.com/eenchev/otel-swissknife/internal/memlimit"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
@@ -171,6 +172,9 @@ func run() error {
 	}
 	defer stopLogs()
 	slog.SetDefault(logger)
+	if n := memlimit.Set("/sys/fs/cgroup"); n > 0 {
+		slog.Info("memory limit from the container", "go_limit_bytes", n)
+	}
 
 	val, err := validator(f)
 	if err != nil {

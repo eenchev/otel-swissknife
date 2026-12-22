@@ -1,7 +1,6 @@
 package objstore
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -118,9 +117,9 @@ func (s *S3) put(ctx context.Context, key string, data []byte, opts minio.PutObj
 	defer cancel()
 	opts.ContentType = "application/octet-stream"
 	opts.ServerSideEncryption = s.sse
-	// The server checks the MD5 of the body: a damaged upload fails.
-	opts.SendContentMd5 = true
-	info, err := s.c.PutObject(ctx, s.bucket, s.prefix+key, bytes.NewReader(data), int64(len(data)), opts)
+	// The server checks the MD5 and the SHA-256 of the body: a damaged
+	// upload fails.
+	info, err := storage.S3Put(ctx, s.c, s.bucket, s.prefix+key, data, opts)
 	if err != nil {
 		return Object{}, s3Err(err)
 	}

@@ -14,7 +14,6 @@ package findstore
 
 import (
 	"bytes"
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,6 +25,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/klauspost/compress/gzip"
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cardinality"
@@ -247,7 +248,7 @@ func ReadSnapshot(ctx context.Context, st objstore.Store, key string, p int) (*S
 	}
 	// The checksum is at the end of the data: without this read, a damaged
 	// snapshot that is still JSON would give wrong counts.
-	if _, err := io.Copy(io.Discard, zr); err != nil { //nolint:gosec // at most the newline and the checksum
+	if _, err := io.Copy(io.Discard, zr); err != nil { // at most the newline and the checksum
 		return nil, fmt.Errorf("%w %s: %w", errBad, key, err)
 	}
 	if snap.Version > Version {
