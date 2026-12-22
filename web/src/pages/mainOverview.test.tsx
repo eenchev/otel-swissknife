@@ -88,7 +88,7 @@ function stub(): void {
 }
 
 describe("MainOverview", () => {
-  it("shows the processes, the ingestors, the analyzers and no live tail", async () => {
+  it("shows the processes, the ingestors, the analyzers and no capture", async () => {
     stub();
     render(<MainOverview live={false} captures={[]} />);
     expect(await screen.findByText("1 offline")).toBeTruthy();

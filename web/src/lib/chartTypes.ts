@@ -16,3 +16,13 @@ export interface ChartStats {
   latency_p95_ms?: number; // p95 send latency to destinations, last 5 minutes
   span_duration?: { p50_ms: number; p95_ms: number; p99_ms: number }; // traces, last 5 minutes
 }
+
+export interface Histogram {
+  bounds: number[];
+  counts: number[];
+  count: number;
+  sum: number;
+  p50: number;
+  p95: number;
+  p99: number;
+}

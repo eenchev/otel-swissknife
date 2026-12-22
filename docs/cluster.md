@@ -277,6 +277,11 @@ Main receives no telemetry. Its live tails (`tail-traces` and the others) show a
 3. Main lists the objects each 10 seconds and reads only the ones that changed. It keeps the newest items of all analyzers, at most `capture.tail_size` for each signal.
 
 ```yaml
+runtime:
+  role: analyzer
+shared_storage:
+  type: file
+  dir: /tmp/osk-shared
 analyzer:
   tail:
     max_items: 200 # for each signal

@@ -2,13 +2,13 @@
 import type { Batch, BatchInfo } from "./batchTypes";
 import type { StepStatus } from "./processors";
 import type { CORS, ReceiverSecurity } from "./receiverTypes";
-import type { ChartEvent, ChartStats, HistoryPoint } from "./chartTypes";
+import type { ChartEvent, ChartStats, Histogram, HistoryPoint } from "./chartTypes";
 import type { LoadBalance } from "./destTypes";
 
 import type { components } from "./api.gen";
 
 type Schemas = components["schemas"];
-export type { ChartEvent, HistoryPoint } from "./chartTypes";
+export type { ChartEvent, Histogram, HistoryPoint } from "./chartTypes";
 export type { LoadBalance } from "./destTypes";
 
 export const SIGNALS = ["traces", "metrics", "logs", "profiles"] as const;
@@ -138,16 +138,6 @@ export interface DestStatus {
   avg_latency_ms: number;
   batches?: number;
   histograms?: DestHistograms;
-}
-
-export interface Histogram {
-  bounds: number[];
-  counts: number[];
-  count: number;
-  sum: number;
-  p50: number;
-  p95: number;
-  p99: number;
 }
 
 interface DestHistograms {
