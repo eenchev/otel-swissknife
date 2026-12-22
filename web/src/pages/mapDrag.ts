@@ -1,5 +1,4 @@
-// The drag of the boxes of the map (pipelineMap.tsx), in SVG units: the
-// map is 1000 units wide.
+// The drag of the boxes of the map (mapGraph.tsx), in SVG units.
 import { useEffect, useRef, useState } from "preact/hooks";
 
 // useDrag moves boxes of the map with the pointer. It keeps the offset of
@@ -31,7 +30,8 @@ export interface Drag {
 // returns the nearest offset that keeps the whole box in view.
 type Limit = (id: string, off: [number, number]) => [number, number];
 
-export function useDrag(limit: Limit): Drag {
+// width is the width of the map in SVG units.
+export function useDrag(width: number, limit: Limit): Drag {
   const [offsets, setOffsets] = useState<Record<string, [number, number]>>({});
   const [active, setActive] = useState(false);
   const grabRef = useRef<Grab | null>(null);
@@ -74,8 +74,8 @@ export function useDrag(limit: Limit): Drag {
       if (!g || !(e.currentTarget instanceof Element)) {
         return;
       }
-      // Screen pixels to SVG units: the SVG is 1000 units wide.
-      const k = 1000 / Math.max(1, e.currentTarget.getBoundingClientRect().width);
+      // Screen pixels to SVG units.
+      const k = width / Math.max(1, e.currentTarget.getBoundingClientRect().width);
       const dx = (e.clientX - g.x) * k;
       const dy = (e.clientY - g.y) * k;
       if (!movedRef.current && Math.hypot(dx, dy) < 4) {
@@ -120,12 +120,12 @@ export function useBlockScroll(block: (e: TouchEvent) => void): { current: SVGSV
 
 /**
  * keepIn limits the offset of a box at home (its place without an offset)
- * so that the whole box stays in the map: 1000 units wide, height high.
+ * so that the whole box stays in the map (width × height).
  */
 export function keepIn(
   home: [number, number] | undefined,
   off: [number, number],
-  height: number,
+  [width, height]: [number, number],
   box: [number, number],
 ): [number, number] {
   if (!home) {
@@ -134,7 +134,7 @@ export function keepIn(
   const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
   // + 0 turns -0 into 0.
   return [
-    clamp(off[0], -home[0], 1000 - box[0] - home[0]) + 0,
+    clamp(off[0], -home[0], width - box[0] - home[0]) + 0,
     clamp(off[1], -home[1], height - box[1] - home[1]) + 0,
   ];
 }

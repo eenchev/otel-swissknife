@@ -52,6 +52,9 @@ type Destination struct {
 	SentItems   uint64         `json:"sent_items"`
 	FailedItems uint64         `json:"failed_items"`
 	Dropped     uint64         `json:"dropped_requests"`
+	// Steps are the steps that the destination adds before it sends:
+	// batching, fault_injection and load_balancing, in this order.
+	Steps []string `json:"steps,omitempty"`
 }
 
 // healthRank orders the health states: a merged destination shows the

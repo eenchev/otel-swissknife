@@ -1983,6 +1983,7 @@ export interface components {
             overflow: number;
             /** Format: date-time */
             reset_at?: null | string;
+            pipelines: null | components["schemas"]["pipemap.Pipeline"][];
             destinations: null | components["schemas"]["pipemap.Destination"][];
         };
         "api.pipesimBody": {
@@ -3442,6 +3443,7 @@ export interface components {
             sent_items: number;
             failed_items: number;
             dropped_requests: number;
+            steps?: null | string[];
         };
         "pipemap.Flow": {
             signal: string;
@@ -3460,6 +3462,19 @@ export interface components {
             last_seen: string;
             active: boolean;
             not_forwarded?: boolean;
+        };
+        "pipemap.Pipeline": {
+            signal: string;
+            steps: null | components["schemas"]["pipemap.Step"][];
+        };
+        "pipemap.Step": {
+            type: string;
+            name?: string;
+            kept_items: number;
+            dropped_items: number;
+            waiting_traces?: number;
+            /** Format: date-time */
+            last_seen?: string;
         };
         "pipesim.Backend": {
             endpoint: string;

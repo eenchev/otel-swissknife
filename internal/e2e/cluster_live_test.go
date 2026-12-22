@@ -189,10 +189,12 @@ func TestMainShowsFindings(t *testing.T) {
 	}
 	var m struct {
 		Flows        []pipemap.Flow        `json:"flows"`
+		Pipelines    []pipemap.Pipeline    `json:"pipelines"`
 		Destinations []pipemap.Destination `json:"destinations"`
 	}
 	getStatus(t, ts.URL+"/api/v1/map", &m)
-	if len(m.Flows) != 1 || m.Flows[0].Service != "checkout" || len(m.Destinations) != len(node.p.Forward.List()) {
+	if len(m.Flows) != 1 || m.Flows[0].Service != "checkout" || len(m.Destinations) != len(node.p.Forward.List()) ||
+		len(m.Pipelines) != len(model.AllSignals) {
 		t.Fatalf("map: %+v", m)
 	}
 	for _, path := range []string{"/api/v1/duplicates", "/api/v1/clockskew", "/api/v1/cardinality"} {

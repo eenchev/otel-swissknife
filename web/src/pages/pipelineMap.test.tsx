@@ -2,11 +2,17 @@ import { act, fireEvent, render, screen } from "@testing-library/preact";
 
 import type { MapReport } from "../lib/pipemap";
 import { HOLD_MS, keepIn } from "./mapDrag";
-import { PipelineMap, slot } from "./pipelineMap";
+import { PipelineMap } from "./pipelineMap";
 import { pick } from "../testPick";
 
 const report: MapReport = {
   overflow: 3,
+  pipelines: [
+    {
+      signal: "traces",
+      steps: [{ type: "filter", name: "drop-health", kept_items: 6, dropped_items: 4 }],
+    },
+  ],
   flows: [
     {
       signal: "traces",
@@ -37,15 +43,6 @@ const report: MapReport = {
   ],
 };
 
-describe("slot", () => {
-  it("centers one box and spreads more boxes over all rows", () => {
-    expect(slot(0, 1, 3)).toBe(1);
-    expect(slot(0, 1, 1)).toBe(0);
-    expect([slot(0, 2, 3), slot(1, 2, 3)]).toEqual([0, 2]);
-    expect([0, 1, 2].map((i) => slot(i, 3, 3))).toEqual([0, 1, 2]);
-  });
-});
-
 describe("PipelineMap", () => {
   it("draws the map and the flows", async () => {
     const calls: { url: string; init?: RequestInit }[] = [];
@@ -61,7 +58,9 @@ describe("PipelineMap", () => {
     expect(screen.getAllByText("checkout").length).toBeGreaterThan(0);
     expect(screen.getByText("tempo")).toBeTruthy();
     expect(screen.getByText("3.30")).toBeTruthy();
-    expect(screen.getByText(/3 items of flows not listed/)).toBeTruthy();
+    expect(screen.queryByText(/1 flows/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Help" }));
+    expect(screen.getByText(/1 flows.*3 items of flows not listed/)).toBeTruthy();
     // A click on a box shows only its flows; a second click shows all.
     fireEvent.click(screen.getByRole("button", { name: /^tempo \(failing\):/ }));
     expect(screen.getByText(/Only the flows through/)).toBeTruthy();
@@ -148,6 +147,38 @@ describe("PipelineMap", () => {
     expect(screen.getByText("3.30")).toBeTruthy();
   });
 
+  it("opens and closes the pipelines, and keeps the choice", async () => {
+    localStorage.clear();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(report)))),
+    );
+    const { unmount } = render(<PipelineMap live={false} />);
+    const toggle = await screen.findByRole("switch", { name: "Include OTEL Pipeline" });
+    expect(screen.queryByRole("button", { name: /^Traces:/ })).toBeNull();
+    fireEvent.click(toggle);
+    const svg = screen.getByRole("img", { name: "Pipeline map" });
+    await vi.waitFor(() => {
+      expect(svg.getAttribute("viewBox")).toMatch(/^0 0 1160 /);
+    });
+    // The pipeline is a box: a click shows only its flows.
+    fireEvent.click(screen.getByRole("button", { name: /^Traces:/ }));
+    expect(screen.getAllByText("−4")).toHaveLength(2);
+    expect(screen.getByText(/Only the flows through/).textContent).toContain("traces");
+    unmount();
+    // The next visit starts with the pipelines, without a move.
+    render(<PipelineMap live={false} />);
+    await screen.findByRole("button", { name: /^Traces:/ });
+    expect(screen.getByRole("img", { name: "Pipeline map" }).getAttribute("viewBox")).toMatch(
+      /^0 0 1160 /,
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "Include OTEL Pipeline" }));
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("button", { name: /^Traces:/ })).toBeNull();
+    });
+    expect(localStorage.getItem("osk-map-pipelines")).toBeNull();
+  });
+
   it("shows the empty state", async () => {
     vi.stubGlobal(
       "fetch",
@@ -179,9 +210,9 @@ describe("PipelineMap", () => {
 
 describe("keepIn", () => {
   it("keeps a moved box inside the map", () => {
-    expect(keepIn([0, 24], [-50, -100], 200, [190, 34])).toEqual([0, -24]);
-    expect(keepIn([810, 24], [100, 500], 200, [190, 34])).toEqual([0, 142]);
-    expect(keepIn([270, 68], [10, -5], 200, [190, 34])).toEqual([10, -5]);
-    expect(keepIn(undefined, [5, 5], 200, [190, 34])).toEqual([5, 5]);
+    expect(keepIn([0, 24], [-50, -100], [1000, 200], [190, 34])).toEqual([0, -24]);
+    expect(keepIn([810, 24], [100, 500], [1000, 200], [190, 34])).toEqual([0, 142]);
+    expect(keepIn([270, 68], [10, -5], [1000, 200], [190, 34])).toEqual([10, -5]);
+    expect(keepIn(undefined, [5, 5], [1000, 200], [190, 34])).toEqual([5, 5]);
   });
 });

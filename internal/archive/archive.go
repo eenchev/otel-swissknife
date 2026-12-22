@@ -339,29 +339,53 @@ func (a *Archive) Committed(ctx context.Context, p int, s Stream, after uint64, 
 // manifest first, then more and more at the same time while it finds them.
 // after must be a processed segment (a checkpoint or a later position): with
 // 0, the retention can have removed the first segments, and Next lists.
+//
+// On a slow storage, Next returns the manifests that it has when they took
+// half of the time of ctx: the caller needs time to read the segments. It
+// also does so after an error, which the next call then meets first.
 func (a *Archive) Next(ctx context.Context, p int, s Stream, after uint64, limit int) ([]Manifest, error) {
-	if after == 0 {
-		return a.Committed(ctx, p, s, 0, limit)
-	}
+	start := time.Now()
+	n := 1
 	var out []Manifest
-	for n := 1; len(out) < limit; n = min(2*n, ioParallel) {
-		ms := make([]Manifest, min(n, limit-len(out)))
-		errs := make([]error, len(ms))
-		first := after + uint64(len(out)) + 1
-		par.Each(len(ms), ioParallel, func(i int) {
-			errs[i] = a.getJSON(ctx, a.manKey(p, s, first+uint64(i)), &ms[i]) //nolint:gosec // i >= 0
-		})
-		for i, err := range errs {
-			if errors.Is(err, objstore.ErrNotFound) {
-				return out, nil // the end of the stream
-			}
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, ms[i])
+	if after == 0 {
+		var err error
+		n = ioParallel
+		if out, err = a.Committed(ctx, p, s, 0, min(n, limit)); err != nil || len(out) < n {
+			return out, err
 		}
+		after = out[len(out)-1].Last
+	}
+	end, limited := ctx.Deadline()
+	for ; len(out) < limit; n = min(2*n, ioParallel) {
+		if limited && len(out) > 0 && time.Until(end) < time.Since(start) {
+			return out, nil
+		}
+		ms, err := a.following(ctx, p, s, after, min(n, limit-len(out)))
+		out = append(out, ms...)
+		if errors.Is(err, objstore.ErrNotFound) || len(out) > 0 && err != nil {
+			return out, nil //nolint:nilerr // the next call meets the error first
+		}
+		if err != nil {
+			return nil, err
+		}
+		after += uint64(len(ms))
 	}
 	return out, nil
+}
+
+// following reads the n manifests after the segment after at the same time.
+// It returns those before the first error.
+func (a *Archive) following(ctx context.Context, p int, s Stream, after uint64, n int) ([]Manifest, error) {
+	ms, errs := make([]Manifest, n), make([]error, n)
+	par.Each(n, ioParallel, func(i int) {
+		errs[i] = a.getJSON(ctx, a.manKey(p, s, after+1+uint64(i)), &ms[i]) //nolint:gosec // i >= 0
+	})
+	for i, err := range errs {
+		if err != nil {
+			return ms[:i], err
+		}
+	}
+	return ms, nil
 }
 
 // ioParallel is how many objects one call reads or deletes at the same

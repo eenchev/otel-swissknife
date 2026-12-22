@@ -140,6 +140,21 @@ func (f *fixture) write(t *testing.T, n int) []string {
 	return ids
 }
 
+// segments writes n events of ingB, each in its own segment.
+func (f *fixture) segments(t *testing.T, n int) {
+	t.Helper()
+	w, err := f.ar.NewWriter(ingB, archive.WriterConfig{MaxSegmentAge: time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range n { // each one waits for its commit
+		if err := w.Append(t.Context(), event()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Close(t.Context())
+}
+
 // checkpointed sums the checkpoint events of all streams.
 func (f *fixture) checkpointed(t *testing.T) uint64 {
 	t.Helper()

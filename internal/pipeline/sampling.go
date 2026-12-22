@@ -17,7 +17,7 @@ const TransportTailSampling = "tail_sampling"
 // SetSampling puts a new head and tail sampler in place. The old sampler
 // decides its waiting traces first.
 func (p *Pipeline) SetSampling(cfg config.Sampling) error {
-	s, err := sampling.NewSampler(cfg, p.sendSampled)
+	s, err := sampling.NewSampler(cfg, p.sendSampled, p.samplingCount(cfg))
 	if err != nil {
 		return err
 	}

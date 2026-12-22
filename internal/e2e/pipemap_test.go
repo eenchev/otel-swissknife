@@ -3,10 +3,17 @@ package e2e
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
+
+	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/mcpserver"
+	"github.com/eenchev/otel-swissknife/internal/pipemap"
+	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
 type mapReport struct {
@@ -65,5 +72,59 @@ func TestPipelineMap(t *testing.T) {
 	getJSON(t, url, &rep)
 	if len(rep.Flows) != 0 {
 		t.Errorf("after reset %+v", rep.Flows)
+	}
+}
+
+// The map has the steps of each signal in their order, with the items that
+// each step kept and dropped, and the own steps of a destination.
+func TestPipelineMapSteps(t *testing.T) {
+	proxy := start(t, "primary", config.Destination{
+		Name: "main", Type: config.TypeBlackhole, Batch: &config.Batch{Enabled: true},
+		Faults: &config.Faults{Latency: config.Duration(time.Millisecond)},
+	})
+	if err := proxy.p.SetProcessors([]config.Processor{
+		{Name: "off", Type: "filter", Signal: "traces", Conditions: []string{"true"}, Disabled: true},
+		{Name: "tag", Type: "transform", Signal: "traces", Statements: []string{`set(span.attributes["a"], "b")`}},
+		{Name: "drop-errors", Type: "filter", Signal: "traces", Conditions: []string{"span.status.code == 2"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := proxy.p.SetSampling(config.Sampling{
+		Head: &config.HeadSampling{SamplingPercentage: 100},
+		Tail: &config.TailSampling{DecisionWait: config.Duration(time.Hour), NumTraces: 10, Policies: []map[string]any{
+			{"name": "all", "type": "always_sample"},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	spans := testutil.Traces("web",
+		testutil.Span(1, 1, 0, "ok", tracepb.Span_SPAN_KIND_SERVER, 1, false),
+		testutil.Span(1, 2, 1, "bad", tracepb.Span_SPAN_KIND_CLIENT, 1, true))
+	if _, err := exportTraces(t, proxy.grpcAddr, spans); err != nil {
+		t.Fatal(err)
+	}
+	var rep struct {
+		Pipelines    []pipemap.Pipeline    `json:"pipelines"`
+		Destinations []pipemap.Destination `json:"destinations"`
+	}
+	getJSON(t, proxy.api.URL+"/api/v1/map?signal=traces", &rep)
+	if len(rep.Pipelines) != 1 {
+		t.Fatalf("pipelines %+v", rep.Pipelines)
+	}
+	want := []pipemap.Step{
+		{Type: "transform", Name: "tag", Kept: 2},
+		{Type: "filter", Name: "drop-errors", Kept: 1, Dropped: 1},
+		{Type: "head_sampling", Name: "100%", Kept: 1},
+		{Type: "tail_sampling", Waiting: 1},
+	}
+	got := rep.Pipelines[0].Steps
+	for i := range got {
+		got[i].LastSeen = time.Time{}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("steps %+v, want %+v", got, want)
+	}
+	if d := rep.Destinations; len(d) != 1 || !slices.Equal(d[0].Steps, []string{"batching", "fault_injection"}) {
+		t.Errorf("destinations %+v", d)
 	}
 }

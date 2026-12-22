@@ -73,16 +73,7 @@ func (h *slowSync) Sync() error {
 func TestMaintenanceBesideSteps(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFixture(t, 1)
-		w, err := f.ar.NewWriter(ingB, archive.WriterConfig{MaxSegmentAge: time.Millisecond})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for range 20 { // each one waits for its commit: 20 segments
-			if err := w.Append(t.Context(), event()); err != nil {
-				t.Fatal(err)
-			}
-		}
-		w.Close(t.Context())
+		f.segments(t, 20)
 		h := &handler{}
 		cfg := Config{CommitEvery: time.Nanosecond, Batch: 100, CompactEvery: time.Minute, MaxAge: time.Hour}
 		cfg.Compact.MaxSegments = 8
@@ -173,11 +164,12 @@ func TestMaintenanceWithoutLease(t *testing.T) {
 }
 
 // A step that has no time to read a full batch uses the segments that it
-// read: a backlog ends also when no step can read a full batch.
+// read: a backlog ends also when no step can read a full batch, or all the
+// manifests of one.
 func TestVerySlowStorageEndsBacklog(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFixture(t, 2)
-		f.write(t, 400)
+		f.segments(t, 400)
 		h := &handler{}
 		a := New(f.ar, anaX, h, Config{CommitEvery: time.Nanosecond, Batch: 100, Parallel: 2, LeaseTTL: 12 * time.Second})
 		f.st.SetDelay(700 * time.Millisecond)

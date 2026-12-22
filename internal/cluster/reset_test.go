@@ -186,7 +186,15 @@ func TestClearRequestsAndMap(t *testing.T) {
 	ls, v := resetView(t, store(t))
 	now := time.Now()
 	live := func(at ...time.Time) *Live {
-		l := &Live{Instance: "ing-a", Boot: "b1", Updated: time.Now(), Map: &LiveMap{}}
+		l := &Live{Instance: "ing-a", Boot: "b1", Updated: time.Now(), Map: &LiveMap{
+			Pipelines: []pipemap.Pipeline{
+				{Signal: model.Traces, Steps: []pipemap.Step{
+					{Type: "filter", Name: "old", Kept: 5, LastSeen: now.Add(-time.Minute)},
+					{Type: "filter", Name: "new", Kept: 7, LastSeen: now.Add(time.Minute)},
+				}},
+				{Signal: model.Logs},
+			},
+		}}
 		reqs := make([]flow.RequestView, 0, len(at))
 		for i, x := range at {
 			reqs = append(reqs, flow.RequestView{ID: uint64(i + 1), Received: x})
@@ -207,7 +215,11 @@ func TestClearRequestsAndMap(t *testing.T) {
 	if err != nil || len(reqs) != 1 {
 		t.Errorf("requests %+v %v", reqs, err)
 	}
-	if m, _ := v.Map(t.Context(), ""); len(m.Flows) != 1 || m.Flows[0].Service != "1" || m.ResetAt == nil {
-		t.Errorf("map %+v", m)
+	m := v.Map(t.Context(), model.Traces)
+	if fs := m.Flows; len(fs.Flows) != 1 || fs.Flows[0].Service != "1" || fs.ResetAt == nil {
+		t.Errorf("map %+v", fs)
+	}
+	if ps := m.Pipelines; len(ps) != 1 || ps[0].Steps[0].Kept != 0 || ps[0].Steps[1].Kept != 7 {
+		t.Errorf("pipelines %+v", ps)
 	}
 }
