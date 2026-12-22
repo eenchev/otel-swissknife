@@ -57,6 +57,7 @@ flowchart LR
 | `internal/leader` | The [leader election](high-availability.md) of Main: the lease, the fence for late writes, the label of the Kubernetes pod |
 | `internal/history` | The [stats history](stats-history.md) that stays longer than the raw items |
 | `internal/arrow`, `internal/opamp` | OTel Arrow, and the OpAMP server for Collectors and SDKs |
+| `internal/opampclient` | The opt-in OpAMP client: takes a part of the config from an OpAMP server ([docs](opamp-client.md)) |
 | `internal/basicauth`, `internal/caller` | The basic auth check of the UI and the MCP server, and the name of the MCP client for the audit |
 | `internal/mcpserver`, `internal/dashgen` | The tools of the MCP server, and the generator of the Grafana dashboards |
 | `internal/selftel` | Logs and metrics of the proxy |

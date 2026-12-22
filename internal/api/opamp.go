@@ -6,8 +6,10 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/lint"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
+	"github.com/eenchev/otel-swissknife/internal/opampclient"
 )
 
 // opampAgents is the agent list of the OpAMP server.
@@ -34,6 +36,8 @@ func (s *Server) opampRoutes(h route) {
 			"A config with Collector lint errors gets 422", s.setRemoteConfig)))
 	h("POST /api/v1/opamp/agents/{id}/restart",
 		do("Ask an OpAMP agent that accepts restart commands to restart", s.restartAgent))
+	h("GET /api/v1/opamp/client", do("Get the state of the OpAMP client: the connection to the OpAMP server, the "+
+		"last config that it sent and the sections of the config that it manages", s.opampClient))
 }
 
 var errOpAMPOff = httpError{http.StatusNotFound, "the OpAMP server is off (set opamp.listen)"}
@@ -63,11 +67,16 @@ func (s *Server) setRemoteConfig(r *http.Request) (opamp.Agent, error) {
 	}
 	// An unknown agent (404) or one without the capability (409) gets its
 	// own error before the lint.
-	if a, err := s.OpAMP.Agent(r.PathValue("id")); err != nil || !a.AcceptsRemoteConfig {
+	known, err := s.OpAMP.Agent(r.PathValue("id"))
+	if err != nil || !known.AcceptsRemoteConfig {
 		_, err = s.OpAMP.SetRemoteConfig(r.PathValue("id"), b.Config)
 		return opamp.Agent{}, opampErr(err)
 	}
-	if err := lintErrors(b.Config); err != nil {
+	if known.Name == opampclient.ServiceName { // another otel-swissknife: not a Collector config
+		if _, err := config.ParseRemote([]byte(b.Config)); err != nil {
+			return opamp.Agent{}, httpError{http.StatusUnprocessableEntity, err.Error()}
+		}
+	} else if err := lintErrors(b.Config); err != nil {
 		return opamp.Agent{}, err
 	}
 	a, err := s.OpAMP.SetRemoteConfig(r.PathValue("id"), b.Config)
@@ -76,9 +85,9 @@ func (s *Server) setRemoteConfig(r *http.Request) (opamp.Agent, error) {
 
 // lintErrors refuses a config with Collector lint errors. Warnings do not
 // stop the send.
-func lintErrors(config string) error {
+func lintErrors(text string) error {
 	var msgs []string
-	for _, d := range lint.Lint(config) {
+	for _, d := range lint.Lint(text) {
 		if d.Severity == lint.Error {
 			msgs = append(msgs, fmt.Sprintf("line %d: %s", d.Line, d.Message))
 		}

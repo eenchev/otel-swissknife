@@ -5700,6 +5700,164 @@
           }
         }
       ]
+    },
+    {
+      "type": "row",
+      "id": 138,
+      "title": "opamp_client: config from an OpAMP server (off by default, needs opamp.client)",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 400
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "OpAMP client",
+          "description": "The connection to the OpAMP server (1 is connected), and the number of config sections that the server manages.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (instance) (otel_swissknife_opamp_client_connected{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "connected {{instance}}"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (instance) (otel_swissknife_opamp_client_managed_sections{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "managed sections {{instance}}"
+            }
+          ],
+          "id": 139,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 401
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Configs from the OpAMP server",
+          "description": "New configs that the OpAMP server sent, by result: applied or failed. A failed config changes nothing.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (result) (increase(otel_swissknife_opamp_client_configs_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{result}}"
+            }
+          ],
+          "id": 140,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 401
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Failed connections",
+          "description": "Failed connections to the OpAMP server. The client tries again; the last applied config stays.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (instance) (increase(otel_swissknife_opamp_client_connection_failures_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "id": 137,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 401
+          }
+        }
+      ]
     }
   ],
   "templating": {

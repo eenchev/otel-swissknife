@@ -1,5 +1,7 @@
 # OpAMP agents
 
+This page is about SwissKnife as an OpAMP server. SwissKnife can also be an agent of another OpAMP server: see [config from an OpAMP server](opamp-client.md).
+
 OpAMP (Open Agent Management Protocol) lets a server see and manage OpenTelemetry agents: Collectors and SDKs. The proxy has an optional OpAMP server. When it is on, the **Agents** page shows each agent that connects:
 
 - The instance id, the service name and version, the host and the OS.
@@ -17,7 +19,7 @@ The proxy can also manage an agent:
 
 The proxy refuses the two calls for an agent without the capability (HTTP 409). For an agent without `AcceptsRemoteConfig`, the page shows no config editor and no **Apply**.
 
-Before the proxy sends a config, it lints it with the [Collector config lint](collector-lint.md). If the lint finds an error, the proxy does not send the config (HTTP 422, with the errors). Warnings do not stop the send. This applies to the UI, the API and the MCP tool `set_opamp_remote_config`.
+Before the proxy sends a config, it lints it with the [Collector config lint](collector-lint.md). If the lint finds an error, the proxy does not send the config (HTTP 422, with the errors). Warnings do not stop the send. This applies to the UI, the API and the MCP tool `set_opamp_remote_config`. An agent with the service name `otel-swissknife` is another SwissKnife: it takes sections of its own config file, and the proxy checks them in place of the lint ([what the server can set](opamp-client.md#what-the-server-can-set)).
 
 Env refs such as `${env:BACKEND}` or `${BACKEND}` are for the agent: the agent reads them from its own environment when it loads the config. The proxy sends them as they are. It does not expand them from its own environment, and the lint does not check if they are set. The proxy cannot know the environment of the agent. The OpAMP server uses the `server` package of [opamp-go](https://github.com/open-telemetry/opamp-go).
 

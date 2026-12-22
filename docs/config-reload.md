@@ -59,6 +59,8 @@ When the new file is not valid, or when a part of it cannot start (for example, 
 
 Each reload, also a failed reload, puts a mark on the [rate chart](rate-chart.md) of each signal.
 
+A reload keeps the sections that an [OpAMP server](opamp-client.md#managed-sections) manages.
+
 In a distributed setup, Main can also [reload an ingestor or an analyzer](cluster.md#config-of-an-instance).
 
 In Kubernetes, change the ConfigMap, wait until the kubelet updates the mounted file, and then call the reload endpoint (for example from a sidecar or a CI job).

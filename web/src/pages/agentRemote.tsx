@@ -39,11 +39,22 @@ interface Lint {
   of: string | null;
 }
 
-// useLint gets the Collector lint marks of a config, as you type.
-function useLint(text: string): Lint {
+// isKnife tells if the agent is another SwissKnife: it takes the sections of
+// its own config file, not a Collector config (docs/opamp-client.md).
+export function isKnife(a: OpAMPAgent): boolean {
+  return a.name === "otel-swissknife";
+}
+
+// useLint gets the Collector lint marks of a config, as you type. With skip,
+// there are no marks: the proxy checks the config when you apply it.
+function useLint(text: string, skip: boolean): Lint {
   const [lint, setLint] = useState<Lint>({ marks: [], of: null });
   const src = useDebounced(text, 300);
   useEffect(() => {
+    if (skip) {
+      setLint({ marks: [], of: src });
+      return;
+    }
     let stale = false;
     api<{ diagnostics: Mark[] }>("/lint/collector", { method: "POST", body: { config: src } })
       .then((r) => {
@@ -60,7 +71,7 @@ function useLint(text: string): Lint {
     return () => {
       stale = true;
     };
-  }, [src]);
+  }, [src, skip]);
   return lint;
 }
 
@@ -103,9 +114,12 @@ function RemoteStatus({ a }: { a: OpAMPAgent }): JSX.Element {
 
 export function RemoteConfig(props: { a: OpAMPAgent; reload: () => void }): JSX.Element {
   const { a, reload } = props;
-  const [text, setText] = useState(() => a.remote_config ?? a.effective_config?.[0]?.body ?? "");
+  const knife = isKnife(a);
+  const [text, setText] = useState(
+    () => a.remote_config ?? (knife ? "" : a.effective_config?.[0]?.body) ?? "",
+  );
   const [err, setErr] = useState<string | null>(null);
-  const lint = useLint(text);
+  const lint = useLint(text, knife);
   const block = applyBlock(a, text, lint);
   const apply = async (): Promise<void> => {
     try {
@@ -125,11 +139,22 @@ export function RemoteConfig(props: { a: OpAMPAgent; reload: () => void }): JSX.
       <RemoteStatus a={a} />
       {a.accepts_remote_config ? (
         <>
-          <div class="hint">
-            The agent replaces its config with this text. Env refs such as{" "}
-            <span class="mono">{"${env:VAR}"}</span> stay as they are: the agent reads them from its
-            own environment. {counts(lint.marks)}
-          </div>
+          {knife ? (
+            <div class="hint">
+              The sections of the otel-swissknife config file that this server manages, for example
+              response_mode, processors or limits. The other sections stay as they are.
+              <Help doc="opamp-client.md">
+                Addresses, credentials and storage stay in the config file of the agent. A section
+                that you remove here goes back to that file.
+              </Help>
+            </div>
+          ) : (
+            <div class="hint">
+              The agent replaces its config with this text. Env refs such as{" "}
+              <span class="mono">{"${env:VAR}"}</span> stay as they are: the agent reads them from
+              its own environment. {counts(lint.marks)}
+            </div>
+          )}
           <LintEditor
             lang="yaml"
             value={text}

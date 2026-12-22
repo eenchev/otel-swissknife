@@ -78,7 +78,7 @@ func (s *Server) configFile(*http.Request) (configFileBody, error) {
 	if err != nil {
 		return configFileBody{}, err
 	}
-	current, proposed, err := f.Render(s.LiveConfig())
+	current, proposed, err := f.Render(s.SavedConfig())
 	if err != nil {
 		return configFileBody{}, err
 	}
@@ -132,7 +132,7 @@ func (s *Server) downloadConfig(w http.ResponseWriter, _ *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	name, data, err := f.Download(s.LiveConfig())
+	name, data, err := f.Download(s.SavedConfig())
 	if err != nil {
 		writeErr(w, err)
 		return

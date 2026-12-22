@@ -43,6 +43,7 @@ api GET /api/v1/map
 api GET /api/v1/meta/{signal}
 api GET /api/v1/opamp/agents
 api GET /api/v1/opamp/agents/{id}
+api GET /api/v1/opamp/client
 api GET /api/v1/openapi.json
 api GET /api/v1/pii
 api GET /api/v1/pipeline/simulate/draft
@@ -248,6 +249,17 @@ config limits.max_metric_labels
 config limits.max_metric_series
 config limits.max_request_size
 config opamp
+config opamp.client
+config opamp.client.enabled
+config opamp.client.endpoint
+config opamp.client.headers
+config opamp.client.poll_interval
+config opamp.client.tls
+config opamp.client.tls.ca_file
+config opamp.client.tls.cert_file
+config opamp.client.tls.insecure
+config opamp.client.tls.insecure_skip_verify
+config opamp.client.tls.key_file
 config opamp.forget_after
 config opamp.listen
 config opamp.max_agents
@@ -639,6 +651,7 @@ mcp get_limits
 mcp get_live_config
 mcp get_load
 mcp get_opamp_agent
+mcp get_opamp_client
 mcp get_overview
 mcp get_pii_findings
 mcp get_pipeline_draft
@@ -768,6 +781,7 @@ metric-group ingest
 metric-group leader_election
 metric-group limits
 metric-group opamp
+metric-group opamp_client
 metric-group persistence
 metric-group pii
 metric-group pipeline_map
@@ -1781,6 +1795,20 @@ response GET /api/v1/opamp/agents/{id} remote_config_status
 response GET /api/v1/opamp/agents/{id} restart_pending
 response GET /api/v1/opamp/agents/{id} transport
 response GET /api/v1/opamp/agents/{id} version
+response GET /api/v1/opamp/client applied
+response GET /api/v1/opamp/client config_error
+response GET /api/v1/opamp/client config_hash
+response GET /api/v1/opamp/client config_status
+response GET /api/v1/opamp/client config_time
+response GET /api/v1/opamp/client connected
+response GET /api/v1/opamp/client connection_failures
+response GET /api/v1/opamp/client enabled
+response GET /api/v1/opamp/client endpoint
+response GET /api/v1/opamp/client error
+response GET /api/v1/opamp/client failed
+response GET /api/v1/opamp/client instance_uid
+response GET /api/v1/opamp/client managed
+response GET /api/v1/opamp/client sections
 response GET /api/v1/pii findings
 response GET /api/v1/pii findings.count
 response GET /api/v1/pii findings.example

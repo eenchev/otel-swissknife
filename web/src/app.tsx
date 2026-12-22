@@ -2,12 +2,13 @@ import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { DialogHost } from "./components/dialog";
+import { ManagedSections } from "./components/managed";
 import { Palette } from "./components/palette";
 import { SettingsMenu, Sidebar, SignalChips, hasSidebar, pageTitle } from "./components/sidebar";
 import { SignedIn } from "./components/signedIn";
 import { ThemeToggle } from "./components/ui";
 import { UnsavedPill } from "./components/unsavedPill";
-import { useFeatures } from "./lib/features";
+import { useFeatures, useManagedSections } from "./lib/features";
 import { overlayOpen } from "./lib/focus";
 import { useHash } from "./lib/hooks";
 import { slideX } from "./lib/morph";
@@ -209,6 +210,7 @@ export function App(): JSX.Element {
   const [live, setLive] = useState(true);
   const [menu, setMenu] = useState(false);
   const features = useFeatures();
+  const managed = useManagedSections();
   useEscape(menu, () => {
     setMenu(false);
   });
@@ -267,7 +269,9 @@ export function App(): JSX.Element {
         <div class="content" ref={content}>
           <main id="main" tabIndex={-1}>
             <h1 class="sr-only">{title}</h1>
-            <Page page={page} query={query} live={live} signal={signal} />
+            <ManagedSections.Provider value={managed}>
+              <Page page={page} query={query} live={live} signal={signal} />
+            </ManagedSections.Provider>
           </main>
           <Palette
             toggleLive={() => {

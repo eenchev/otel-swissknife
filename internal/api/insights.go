@@ -69,7 +69,7 @@ func findingRoutes[R any](
 // checks and applies them, get returns them as they apply now. On Main it
 // publishes the next version of the cluster-wide settings of the analyzers
 // with field, as PUT /api/v1/cluster/analyzer-settings does.
-func settingsRoute[C any](s *Server, h route, path, summary string, set func(C) error, get func() C,
+func settingsRoute[C any](s *Server, h route, path, section, summary string, set func(C) error, get func() C,
 	field func(*config.DesiredSettings, C),
 ) {
 	onMain := func(r *http.Request) (C, error) {
@@ -92,7 +92,7 @@ func settingsRoute[C any](s *Server, h route, path, summary string, set func(C) 
 		}
 		return get(), nil
 	}
-	h("PUT "+path, withBody[C](do(summary, orDesired(s, onMain, autosaved(s, local)))))
+	h("PUT "+path, withBody[C](do(summary, orDesired(s, onMain, autosaved(s, unmanaged(s, section, local))))))
 }
 
 // insightRoutes are the checks, backend limits, cardinality, clock-skew,
@@ -123,7 +123,7 @@ func (s *Server) insightRoutes(h route) {
 			return s.P.Dups.Report(sig)
 		},
 		func(sig model.Signal) { s.P.Dups.Reset(sig) })
-	settingsRoute(s, h, "/api/v1/duplicates/settings", "Set the duplicate detector",
+	settingsRoute(s, h, "/api/v1/duplicates/settings", "duplicates", "Set the duplicate detector",
 		func(c config.Duplicates) error { return s.P.SetDuplicates(c) },
 		func() config.Duplicates { return s.P.Dups.Settings() },
 		func(d *config.DesiredSettings, c config.Duplicates) { d.Duplicates = &c })
@@ -135,12 +135,12 @@ func (s *Server) insightRoutes(h route) {
 			return s.P.Clock.Report(sig)
 		},
 		func(sig model.Signal) { s.P.Clock.Reset(sig) })
-	settingsRoute(s, h, "/api/v1/clockskew/settings", "Set the clock-skew thresholds",
+	settingsRoute(s, h, "/api/v1/clockskew/settings", "clock_skew", "Set the clock-skew thresholds",
 		func(c config.ClockSkew) error { return s.P.SetClockSkew(c) },
 		func() config.ClockSkew { return s.P.Clock.Settings() },
 		func(d *config.DesiredSettings, c config.ClockSkew) { d.ClockSkew = &c })
 	h("GET /api/v1/limits", do("Get the backend limits", s.limits))
-	settingsRoute(s, h, "/api/v1/limits", "Set the backend limits",
+	settingsRoute(s, h, "/api/v1/limits", "limits", "Set the backend limits",
 		func(l config.Limits) error { return s.P.SetLimits(l) }, func() config.Limits { return s.P.Limits() },
 		func(d *config.DesiredSettings, l config.Limits) { d.Limits = &l })
 	h("GET /api/v1/cardinality", do("List the metrics by series count",

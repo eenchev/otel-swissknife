@@ -164,6 +164,7 @@ A new leader starts as Main starts, and reads its state from the shared storage:
 - With OIDC sign-in, set the same `session_secret` in all replicas. If not, the users must sign in again.
 - An action in progress (a send, a test, a compare) gives an error. Start it again. Loads and replays continue on their ingestor.
 - OpAMP listens only on the leader. The agents connect again to the new leader.
+- The [OpAMP client](opamp-client.md#in-a-distributed-setup) runs only on the leader. For the OpAMP server, the new leader is the same agent with the same config.
 
 ## Troubleshooting
 

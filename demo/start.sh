@@ -33,6 +33,19 @@ publish() { # url body
   curl -fsS --retry 5 --retry-all-errors -X PUT -H 'Content-Type: application/json' -d "$2" "$1" > /dev/null
 }
 
+# manage sends a config over OpAMP: the proxy is an agent of its own OpAMP
+# server. Insights shows these settings as managed.
+manage() {
+  local api=http://127.0.0.1:8080/api/v1/opamp uid
+  for _ in $(seq 20); do # the client starts after the API
+    uid=$(curl -fsS "$api/client" | sed -n 's/.*"instance_uid":"\([^"]\{1,\}\)".*/\1/p')
+    [ -n "$uid" ] && break
+    sleep 0.5
+  done
+  publish "$api/agents/$uid/config" \
+    '{"config": "duplicates:\n  window: 2m\nclock_skew:\n  future_tolerance: 5s\n  max_delay: 5m\n"}'
+}
+
 case "$demo" in
   standalone)
     start standalone demo/config.yaml
@@ -66,4 +79,5 @@ case "$demo" in
     ;;
 esac
 ready http://127.0.0.1:8080 "$([ "$demo" = distributed ] && echo main-1 || echo standalone)"
+manage
 echo "the $demo demo runs; logs in $OSK_DEMO_DIR"

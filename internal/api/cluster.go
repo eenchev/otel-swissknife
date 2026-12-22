@@ -2,6 +2,7 @@ package api
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"net/http"
 	"slices"
@@ -83,7 +84,7 @@ func (s *Server) clusterRoutes(h route) {
 // reloadInstance sends the reload command. A reload can change receivers
 // and destinations, so it needs a traffic editor.
 func (s *Server) reloadInstance(r *http.Request) (cluster.ReloadReport, error) {
-	snap, err := s.snapshot(r)
+	snap, err := s.snapshot(r.Context())
 	if err != nil {
 		return cluster.ReloadReport{}, err
 	}
@@ -152,15 +153,15 @@ func most[T any](list []T, compare func(a, b T) int) []T {
 
 var errNoCluster = httpError{http.StatusNotFound, "the cluster view is only in the main role"}
 
-func (s *Server) snapshot(r *http.Request) (*cluster.Snapshot, error) {
+func (s *Server) snapshot(ctx context.Context) (*cluster.Snapshot, error) {
 	if s.Cluster == nil {
 		return nil, errNoCluster
 	}
-	return s.Cluster.Get(r.Context(), time.Now())
+	return s.Cluster.Get(ctx, time.Now())
 }
 
 func (s *Server) clusterSummary(r *http.Request) (clusterSummary, error) {
-	snap, err := s.snapshot(r)
+	snap, err := s.snapshot(r.Context())
 	if err != nil {
 		return clusterSummary{}, err
 	}
@@ -219,7 +220,7 @@ func roleWarnings(s clusterSummary) []string {
 }
 
 func (s *Server) instances(r *http.Request) (instancePage, error) {
-	snap, err := s.snapshot(r)
+	snap, err := s.snapshot(r.Context())
 	if err != nil {
 		return instancePage{}, err
 	}
@@ -236,7 +237,7 @@ func (s *Server) instances(r *http.Request) (instancePage, error) {
 }
 
 func (s *Server) instance(r *http.Request) ([]cluster.Instance, error) {
-	snap, err := s.snapshot(r)
+	snap, err := s.snapshot(r.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +249,7 @@ func (s *Server) instance(r *http.Request) ([]cluster.Instance, error) {
 }
 
 func (s *Server) partitions(r *http.Request) (partitionList, error) {
-	snap, err := s.snapshot(r)
+	snap, err := s.snapshot(r.Context())
 	if err != nil {
 		return partitionList{}, err
 	}
@@ -278,7 +279,7 @@ type auditPage struct {
 // commandAudit reads the audit records of each ingestor in the registry
 // (or of one), newest first.
 func (s *Server) commandAudit(r *http.Request) (auditPage, error) {
-	snap, err := s.snapshot(r)
+	snap, err := s.snapshot(r.Context())
 	if err != nil {
 		return auditPage{}, err
 	}

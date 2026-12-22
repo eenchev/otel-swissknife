@@ -219,6 +219,8 @@ Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`
 
 An older ingestor can get settings with a field that it does not know. It rejects them, because to ignore the field would apply other settings than the published ones. An older Main does not show or replace such settings: update it.
 
+An OpAMP server can manage a part of these settings. Main then publishes them, and they are read-only here ([OpAMP client](opamp-client.md#in-a-distributed-setup)).
+
 ### Revisions
 
 The cluster-wide settings and the overrides of one ingestor are the settings bundle of that ingestor. The revision identifies the bundle. It is a digest (SHA-256, 32 hexadecimal digits) of the settings, thus the same settings always have the same revision.

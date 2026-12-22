@@ -8,6 +8,7 @@ import { parse } from "yaml";
 
 import { LintEditor } from "../components/lintEditor";
 import { Help } from "../components/popover";
+import { Managed } from "../components/managed";
 import { Pill } from "../components/ui";
 import { ofIngestor } from "../lib/features";
 import { api, message } from "../lib/api";
@@ -193,46 +194,48 @@ export function ForwardSampling(): JSX.Element {
         </h2>
         <Pill state={on ? "ok" : "disabled"}>{on ? "on" : "off"}</Pill>
       </div>
-      <Fields draft={draft} set={setDraft} />
-      <label class="field">
-        Tail-sampling policies (empty: off)
-        <LintEditor
-          lang="yaml"
-          rows={10}
-          label="Tail-sampling policies"
-          value={policies}
-          placeholder={EXAMPLE}
-          onInput={setPolicies}
-          actions={
-            <>
-              {!tailOn(policies) && (
+      <Managed section="sampling">
+        <Fields draft={draft} set={setDraft} />
+        <label class="field">
+          Tail-sampling policies (empty: off)
+          <LintEditor
+            lang="yaml"
+            rows={10}
+            label="Tail-sampling policies"
+            value={policies}
+            placeholder={EXAMPLE}
+            onInput={setPolicies}
+            actions={
+              <>
+                {!tailOn(policies) && (
+                  <button
+                    class="ghost"
+                    title="Put example policies in the editor"
+                    onClick={() => {
+                      setPolicies(EXAMPLE);
+                    }}
+                  >
+                    Example
+                  </button>
+                )}
                 <button
-                  class="ghost"
-                  title="Put example policies in the editor"
+                  aria-label="Simulate this change"
                   onClick={() => {
-                    setPolicies(EXAMPLE);
+                    openSimulation({ sampling: configBody(draft, policies, cur) });
                   }}
                 >
-                  Example
+                  <span>
+                    Simulate<span class="wide-only"> this change</span>
+                  </span>
                 </button>
-              )}
-              <button
-                aria-label="Simulate this change"
-                onClick={() => {
-                  openSimulation({ sampling: configBody(draft, policies, cur) });
-                }}
-              >
-                <span>
-                  Simulate<span class="wide-only"> this change</span>
-                </span>
-              </button>
-              <button class="primary" onClick={() => void apply()}>
-                Apply
-              </button>
-            </>
-          }
-        />
-      </label>
+                <button class="primary" onClick={() => void apply()}>
+                  Apply
+                </button>
+              </>
+            }
+          />
+        </label>
+      </Managed>
       {cur && <StatsLine s={cur} />}
       {msg && <div class={`banner mt-3 ${msg.error ? "error" : ""}`}>{msg.text}</div>}
       {view}

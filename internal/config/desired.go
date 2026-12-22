@@ -20,13 +20,21 @@ const (
 	ScopeAnalyzerCluster = "analyzer-cluster"
 	// ScopeAnalyzer are the overrides of one analyzer.
 	ScopeAnalyzer = "analyzer"
+	// ScopeStandalone are the settings that a standalone process gets from
+	// an OpAMP server (docs/opamp-client.md).
+	ScopeStandalone = "standalone"
 )
 
 // ScopesOf are the cluster-wide and the instance scope of a role: the
-// analyzer scopes for the analyzer role, else the ingestor scopes.
+// analyzer scopes for the analyzer role, else the ingestor scopes. A
+// standalone process has no overrides: only the tests use its instance
+// scope.
 func ScopesOf(role string) (clusterWide, instance string) {
-	if role == RoleAnalyzer {
+	switch role {
+	case RoleAnalyzer:
 		return ScopeAnalyzerCluster, ScopeAnalyzer
+	case RoleStandalone:
+		return ScopeStandalone, ScopeInstance
 	}
 	return ScopeCluster, ScopeInstance
 }
@@ -100,16 +108,12 @@ func (s DesiredSettings) Check(scope string) error {
 		return errors.New("service_attributes is a cluster-wide setting")
 	}
 	switch scope {
+	case ScopeStandalone:
+		if overrides {
+			return errors.New("receivers and destinations are overrides of one ingestor")
+		}
 	case ScopeCluster, ScopeInstance:
-		if s.detectors() {
-			return errors.New("limits, duplicates and clock_skew are settings of the analyzers")
-		}
-		if scope == ScopeCluster && overrides {
-			return errors.New("receivers and destinations are overrides of one ingestor, not cluster-wide settings")
-		}
-		if scope == ScopeInstance && s.ingestorWide() {
-			return errors.New("response_mode, processors and sampling are cluster-wide settings")
-		}
+		return s.checkIngestor(scope)
 	case ScopeAnalyzerCluster, ScopeAnalyzer:
 		if overrides || s.ingestorWide() {
 			return errors.New("the analyzers take only limits, duplicates, clock_skew, service_attributes, " +
@@ -117,6 +121,19 @@ func (s DesiredSettings) Check(scope string) error {
 		}
 	default:
 		return fmt.Errorf("unknown settings scope %q", scope)
+	}
+	return nil
+}
+
+// checkIngestor is Check for the scopes of the ingestors.
+func (s DesiredSettings) checkIngestor(scope string) error {
+	switch {
+	case s.detectors():
+		return errors.New("limits, duplicates and clock_skew are settings of the analyzers")
+	case scope == ScopeCluster && s.overrides():
+		return errors.New("receivers and destinations are overrides of one ingestor, not cluster-wide settings")
+	case scope == ScopeInstance && s.ingestorWide():
+		return errors.New("response_mode, processors and sampling are cluster-wide settings")
 	}
 	return nil
 }
@@ -133,15 +150,7 @@ func ApplyDesired(base *Config, role string, cluster, instance DesiredSettings) 
 	if err != nil {
 		return nil, err
 	}
-	if cluster.ResponseMode != nil {
-		c.ResponseMode = *cluster.ResponseMode
-	}
-	if cluster.Processors != nil {
-		c.Processors = slices.Clone(*cluster.Processors)
-	}
-	if cluster.Sampling != nil {
-		c.Sampling = *cluster.Sampling
-	}
+	cluster.applyWide(c)
 	if err := applyOverrides(c, instance); err != nil {
 		return nil, err
 	}
@@ -153,6 +162,34 @@ func ApplyDesired(base *Config, role string, cluster, instance DesiredSettings) 
 		return nil, err
 	}
 	return c, nil
+}
+
+// applyWide sets the cluster-wide settings of the ingestors.
+func (s DesiredSettings) applyWide(c *Config) {
+	if s.ResponseMode != nil {
+		c.ResponseMode = *s.ResponseMode
+	}
+	if s.Processors != nil {
+		c.Processors = slices.Clone(*s.Processors)
+	}
+	if s.Sampling != nil {
+		c.Sampling = *s.Sampling
+	}
+}
+
+// Published is a copy of c, the config of Main, with the settings that
+// Main published for the ingestors and the analyzers. The own logs and
+// metrics are the ones of Main.
+func (c *Config) Published(settings ...DesiredSettings) *Config {
+	out := *c
+	for _, s := range settings {
+		s.applyWide(&out)
+		s.applyDetectors(&out)
+		if s.ServiceAttributes != nil {
+			out.ServiceAttributes = *s.ServiceAttributes
+		}
+	}
+	return &out
 }
 
 // applyDetectors sets the detector settings of the analyzers.

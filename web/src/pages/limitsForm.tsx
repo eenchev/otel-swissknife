@@ -4,6 +4,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { Managed } from "../components/managed";
 import { Loading } from "../components/ui";
 import { api, message } from "../lib/api";
 import { hashQuery, inputValue } from "../lib/hooks";
@@ -96,38 +97,40 @@ export function LimitsForm(): JSX.Element {
       <div class="head">
         <h2>Backend limits</h2>
       </div>
-      <div class="form-grid">
-        {FIELDS.map((f) => (
-          <label class="field" key={f.key}>
-            {f.label}
-            <input
-              value={draft[f.key]}
-              placeholder={f.bytes ? "off, e.g. 4MiB" : "off"}
-              onInput={(e) => {
-                setDraft({ ...draft, [f.key]: inputValue(e) });
-              }}
-            />
-          </label>
-        ))}
-      </div>
-      <div class="hint mt-2">
-        Set the limits of your backend. The Checks lens of Insights shows data over a limit as
-        “limit”. Empty turns a limit off.
-      </div>
-      {msg && <div class={`banner mt-3 ${msg.error ? "error" : ""}`}>{msg.text}</div>}
-      {pub.view}
-      <div class="inline mt-3">
-        <button class="primary" disabled={pub.busy} onClick={() => void save()}>
-          {pub.main ? "Publish to analyzers" : "Apply"}
-        </button>
-        <button
-          onClick={() => {
-            openSimulation({ limits: toLimits(draft) });
-          }}
-        >
-          Simulate this change
-        </button>
-      </div>
+      <Managed section="limits">
+        <div class="form-grid">
+          {FIELDS.map((f) => (
+            <label class="field" key={f.key}>
+              {f.label}
+              <input
+                value={draft[f.key]}
+                placeholder={f.bytes ? "off, e.g. 4MiB" : "off"}
+                onInput={(e) => {
+                  setDraft({ ...draft, [f.key]: inputValue(e) });
+                }}
+              />
+            </label>
+          ))}
+        </div>
+        <div class="hint mt-2">
+          Set the limits of your backend. The Checks lens of Insights shows data over a limit as
+          “limit”. Empty turns a limit off.
+        </div>
+        {msg && <div class={`banner mt-3 ${msg.error ? "error" : ""}`}>{msg.text}</div>}
+        {pub.view}
+        <div class="inline mt-3">
+          <button class="primary" disabled={pub.busy} onClick={() => void save()}>
+            {pub.main ? "Publish to analyzers" : "Apply"}
+          </button>
+          <button
+            onClick={() => {
+              openSimulation({ limits: toLimits(draft) });
+            }}
+          >
+            Simulate this change
+          </button>
+        </div>
+      </Managed>
     </div>
   );
 }

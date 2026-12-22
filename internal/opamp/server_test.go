@@ -78,6 +78,9 @@ func startAgent(t *testing.T, url, token string, ws bool, caps protobufs.AgentCa
 		h.Set("Authorization", "Bearer "+token)
 	}
 	poll := 50 * time.Millisecond
+	if !ws { // before the start: the client keeps the timer that it started, 30 s by default
+		a.c.(interface{ SetPollingInterval(time.Duration) }).SetPollingInterval(poll)
+	}
 	err := a.c.Start(context.Background(), types.StartSettings{
 		OpAMPServerURL: url, Header: h, InstanceUid: a.uid, Capabilities: caps, HeartbeatInterval: &poll,
 		Callbacks: types.Callbacks{
@@ -93,9 +96,6 @@ func startAgent(t *testing.T, url, token string, ws bool, caps protobufs.AgentCa
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if !ws {
-		a.c.(interface{ SetPollingInterval(time.Duration) }).SetPollingInterval(poll)
 	}
 	t.Cleanup(a.close)
 	return a

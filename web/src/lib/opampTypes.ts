@@ -47,6 +47,9 @@ export interface OpAMPAgent {
   remote_config?: string;
 }
 
+/** OpAMPClient is the state of this program as an agent of an OpAMP server. */
+export type OpAMPClient = Schemas["api.opampClientAnswer"];
+
 export interface OpAMPAgents {
   enabled: boolean;
   address?: string;

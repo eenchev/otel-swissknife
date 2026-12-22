@@ -2,11 +2,12 @@
 // for the ingestors and the analyzers, and the state of each instance
 // (docs/cluster.md).
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useContext, useState } from "preact/hooks";
 
+import { ManagedSections } from "../components/managed";
 import { Help } from "../components/popover";
 import { Select } from "../components/select";
-import { ErrorBanner, Loading } from "../components/ui";
+import { Banner, ErrorBanner, Loading } from "../components/ui";
 import { api, message } from "../lib/api";
 import type { Desired, DesiredView, Preflight, SettingsChange } from "../lib/clusterTypes";
 import { fmtTime } from "../lib/format";
@@ -191,6 +192,17 @@ function Changes({ live, every }: Refresh): JSX.Element | null {
   );
 }
 
+/** ManagedNote names the settings that only the OpAMP server can change. */
+function ManagedNote(): JSX.Element | null {
+  const managed = useContext(ManagedSections);
+  return managed.length === 0 ? null : (
+    <Banner>
+      Managed by OpAMP: {managed.join(", ")}. Main refuses a publish that changes them: change them
+      on the OpAMP server. <a href="#/settings">Show the OpAMP client</a>
+    </Banner>
+  );
+}
+
 export function ClusterSettings({ live, every }: Refresh): JSX.Element {
   const [v, err, reload] = usePoll(() => api<DesiredView>("/cluster/settings"), [], every, live);
   if (!v) {
@@ -204,6 +216,7 @@ export function ClusterSettings({ live, every }: Refresh): JSX.Element {
       : "Read-only: you are not in shared_storage.settings_editors.";
   return (
     <div class="stack">
+      <ManagedNote />
       <div class="card">
         <h2>
           Ingestors
