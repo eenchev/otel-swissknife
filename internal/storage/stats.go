@@ -21,7 +21,7 @@ type Stats struct {
 type CaptureStats struct {
 	ID string `json:"id"`
 	// Items in the store. For segments, it can include expired items
-	// until their segment expires.
+	// until their segment expires, and late answers of the destinations.
 	Items int `json:"items"`
 	// Segments of the file and S3 stores; 0 for SQLite.
 	Segments int `json:"segments,omitempty"`

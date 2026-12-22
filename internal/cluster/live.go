@@ -15,6 +15,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 
 	"github.com/eenchev/otel-swissknife/internal/flow"
+	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/stats"
@@ -46,6 +47,9 @@ type Live struct {
 	Started time.Time                   `json:"started,omitzero"`
 	Updated time.Time                   `json:"updated"`
 	Signals map[model.Signal]LiveSignal `json:"signals,omitempty"`
+	// History has the steps in progress of the stats history of an
+	// ingestor: Main adds them to the stored steps.
+	History []history.Progress `json:"history,omitempty"`
 	// Map and Pipeline are set by an ingestor, Findings by an analyzer.
 	// Pipeline holds the API answers of the pipeline parts (receivers,
 	// processors, sampling, destinations), redacted as the API is.

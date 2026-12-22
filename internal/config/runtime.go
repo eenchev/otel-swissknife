@@ -109,6 +109,9 @@ type Ingest struct {
 	// MaxPending is the most bytes that wait for their write. More
 	// requests get a retryable error (backpressure).
 	MaxPending ByteSize `yaml:"max_pending,omitempty" json:"max_pending"`
+	// ResultsInterval is the time between two writes of the delivery
+	// results: what the destinations answered.
+	ResultsInterval Duration `yaml:"results_interval,omitempty" json:"results_interval"`
 	// Segment sets when a segment is sealed and written.
 	Segment Segment `yaml:"segment,omitempty" json:"segment"`
 }
@@ -128,6 +131,7 @@ func (in *Ingest) defaults() {
 	orDefault(&in.Timeout, Duration(10*time.Second))
 	orDefault(&in.MaxEventSize, ByteSize(4<<20))
 	orDefault(&in.MaxPending, ByteSize(64<<20))
+	orDefault(&in.ResultsInterval, Duration(time.Second))
 	orDefault(&in.Segment.MaxSize, ByteSize(8<<20))
 	orDefault(&in.Segment.MaxEvents, 10000)
 	orDefault(&in.Segment.MaxAge, Duration(200*time.Millisecond))
@@ -158,6 +162,17 @@ type Analyzer struct {
 	Compaction Compaction `yaml:"compaction,omitempty" json:"compaction"`
 	// Retention removes the processed segments after MaxAge.
 	Retention ArchiveRetention `yaml:"retention,omitempty" json:"retention"`
+	// Tail bounds the sample of recent items that the analyzer sends to
+	// the live tails of Main.
+	Tail AnalyzerTail `yaml:"tail,omitempty" json:"tail"`
+}
+
+// AnalyzerTail sets the newest items that an analyzer writes for the live
+// tails of Main at each shared_storage.status_interval, for each signal.
+type AnalyzerTail struct {
+	Disabled bool     `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+	MaxItems int      `yaml:"max_items,omitempty" json:"max_items"`
+	MaxSize  ByteSize `yaml:"max_size,omitempty" json:"max_size"`
 }
 
 // Compaction sets how often and how much the analyzer compacts.
@@ -184,12 +199,14 @@ func (an *Analyzer) defaults() {
 	orDefault(&an.Compaction.MaxSize, ByteSize(64<<20))
 	orDefault(&an.Compaction.MaxSegments, 100)
 	orDefault(&an.Retention.MaxAge, Duration(24*time.Hour))
+	orDefault(&an.Tail.MaxItems, 200)
+	orDefault(&an.Tail.MaxSize, ByteSize(1<<20))
 }
 
 // validate checks the counts, sets the defaults and checks the times.
 func (an *Analyzer) validate() error {
 	if an.BatchSegments < 0 || an.ReadParallelism < 0 || an.MaxPartitions < 0 || an.DedupWindow < 0 ||
-		an.Compaction.MaxSegments < 0 {
+		an.Compaction.MaxSegments < 0 || an.Tail.MaxItems < 0 {
 		return errors.New("analyzer: counts must not be negative")
 	}
 	an.defaults()

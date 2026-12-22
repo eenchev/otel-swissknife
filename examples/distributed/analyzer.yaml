@@ -37,6 +37,8 @@ analyzer:
   compaction: { interval: 1m }
   # The recent event ids that drop events that come two times.
   dedup_window: 100000
+  # The sample of the newest items for the live tails of Main.
+  tail: { max_items: 200, max_size: 1MiB }
 
 # The captures come from Main (docs/cluster.md): the analyzer config has
 # no captures section. The analyzer saves all its captures in its own

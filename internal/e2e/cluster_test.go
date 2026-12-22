@@ -29,7 +29,6 @@ func mainAPI(t *testing.T, sh *shared, mut ...func(*api.Server)) *httptest.Serve
 		t.Fatal(err)
 	}
 	caps := capture.NewManager(10, "")
-	caps.DropTails()
 	p := pipeline.New(stats.NewRegistry(), caps, fwd, 10, 1)
 	t.Cleanup(func() { p.Close(); fwd.Close() })
 	reg, err := registry.NewRegistry(sh.st, "default")

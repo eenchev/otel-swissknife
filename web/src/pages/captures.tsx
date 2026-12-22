@@ -8,7 +8,9 @@ import { CapturePicker } from "../components/capturePicker";
 import { ErrorBanner } from "../components/ui";
 import { api } from "../lib/api";
 import { openInComposer } from "../lib/compose";
+import { onMain } from "../lib/features";
 import { describeFilter, describeSampling } from "../lib/filters";
+import { fmtTime } from "../lib/format";
 import { replaceQuery, usePoll } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
 import { importedText, useBundlePicker } from "./bundle";
@@ -24,10 +26,18 @@ import { ColumnPicker } from "./columnPicker";
 import { ItemBrowser } from "./items";
 import { sendHref } from "../lib/sendMode";
 
+// tailText says what the live tail has. On Main, it is a sample that is as
+// old as the last records of the analyzers.
+function tailText(c: CaptureInfo, signal: Signal): string {
+  if (!onMain()) {
+    return `The last ${String(c.capacity)} ${ITEM_NOUN[signal]}, no filter.`;
+  }
+  const newest = c.newest ? ` The newest is from ${fmtTime(c.newest)}.` : "";
+  return `A sample of the last ${ITEM_NOUN[signal]} from all analyzers, no filter.${newest}`;
+}
+
 function summary(c: CaptureInfo, signal: Signal): string {
-  const base = c.tail
-    ? `The last ${String(c.capacity)} ${ITEM_NOUN[signal]}, no filter.`
-    : describeFilter(c);
+  const base = c.tail ? tailText(c, signal) : describeFilter(c);
   const kept =
     c.matched && c.kept_ratio < 1 ? ` · kept ${(c.kept_ratio * 100).toFixed(1)}% of matches` : "";
   return base + describeSampling(c.sampling) + kept + (c.persist ? " · persisted" : "");
@@ -195,29 +205,6 @@ function EditForm(props: {
   );
 }
 
-// NoCapture is the page of a signal with no capture: only on Main, which
-// has no live tails.
-function NoCapture(props: { signal: Signal; onEdit: (e: Editing) => void }): JSX.Element {
-  return (
-    <div class="card stack">
-      <div class="empty">
-        No capture filter for {props.signal} yet. The analyzers capture the items that match a
-        filter, and this page shows them.
-      </div>
-      <div>
-        <button
-          class="primary"
-          onClick={() => {
-            props.onEdit("new");
-          }}
-        >
-          + New capture filter
-        </button>
-      </div>
-    </div>
-  );
-}
-
 // useCaptureInURL keeps the chosen capture in the URL, for a shared link.
 function useCaptureInURL(cur: CaptureInfo | undefined, tail: string): void {
   const id = cur?.id;
@@ -267,7 +254,6 @@ export function Captures(props: {
           }}
         />
       )}
-      {caps && !cur && <NoCapture signal={signal} onEdit={setEditing} />}
       {cur && (
         <ItemBrowser
           key={cur.id + (props.trace ?? "")}

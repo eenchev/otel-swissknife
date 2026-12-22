@@ -31,9 +31,10 @@ message IngressEvent {
   fixed64 receive_time_unix_nano = 7;
   // traces, metrics, logs or profiles.
   string signal = 8;
-  // otlp, otel_arrow, kafka_otlp, zipkin, jaeger or prometheus_remote_write.
+  // otlp, otel_arrow, kafka_otlp, zipkin, jaeger, prometheus_remote_write or
+  // internal (a request that the ingestor made: Composer, load, replay).
   string protocol = 9;
-  // grpc, http, kafka or udp.
+  // grpc, http, kafka, udp or internal.
   string transport = 10;
   // raw_encoding: protobuf, json, arrow, thrift_compact, thrift_binary,
   // prometheus_remote_write_v1 or prometheus_remote_write_v2.
@@ -65,6 +66,49 @@ message IngressEvent {
   // ingest.max_event_size); the bytes field is empty then.
   PayloadRef raw_ref = 24;
   PayloadRef otlp_payload_ref = 25;
+  // What the destinations did with earlier events of the same partition. An
+  // event with deliveries has no signal and no payload. A reader that does
+  // not need them skips the event.
+  repeated Delivery deliveries = 26;
+}
+
+// The result of the forward of one event, after the last destination
+// answered.
+message Delivery {
+  string event_id = 1;
+  // The signal of that event.
+  string signal = 2;
+  // The items that the processors and the sampling left to forward, plus 1.
+  // 0: no processor and no sampling ran.
+  uint64 forwarded_items_plus_one = 3;
+  // Empty when the request went to no destination.
+  repeated DestinationResult destinations = 4;
+  // Several requests can share an event (one Arrow batch). True while some
+  // of them did not end: a later delivery of the event replaces this one.
+  bool more = 5;
+}
+
+message DestinationResult {
+  string destination = 1;
+  // ok, partial, error or dropped.
+  string state = 2;
+  // The gRPC code or the HTTP status.
+  string code = 3;
+  string error = 4;
+  // The items that the destination rejected.
+  int64 rejected = 5;
+  uint64 attempts = 6;
+  double latency_ms = 7;
+  fixed64 at_unix_nano = 8;
+  // Set when the destination batches: the batch that the request went in.
+  DeliveryBatch batch = 9;
+}
+
+message DeliveryBatch {
+  uint64 id = 1;
+  uint64 requests = 2;
+  uint64 items = 3;
+  uint64 bytes = 4;
 }
 
 // The original payload, as the adapter received it.

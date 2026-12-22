@@ -4,7 +4,6 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { captureOr } from "../components/capturePicker";
 import { Help } from "../components/popover";
 import { Check, ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
@@ -309,7 +308,7 @@ function SettingsFields(props: {
 export function SpanMetrics(): JSX.Element {
   const captures = useCaptures("traces");
   const [picked, setWin] = useState<WindowForm>({ capture: "", from: "", to: "" });
-  const win = { ...picked, capture: captureOr(picked.capture, "tail-traces", captures) };
+  const win = { ...picked, capture: picked.capture || "tail-traces" };
   const [form, setForm] = useState<SettingsForm>(EMPTY_FORM);
   const [res, setRes] = useState<SpanMetricsResult | null>(null);
   const [err, setErr] = useState("");

@@ -2,13 +2,13 @@
 import type { Batch, BatchInfo } from "./batchTypes";
 import type { StepStatus } from "./processors";
 import type { CORS, ReceiverSecurity } from "./receiverTypes";
-import type { ChartEvent, ChartStats, HistoryPoint } from "./chartTypes";
+import type { ChartEvent, ChartStats, Histogram, HistoryPoint } from "./chartTypes";
 import type { LoadBalance } from "./destTypes";
 
 import type { components } from "./api.gen";
 
 type Schemas = components["schemas"];
-export type { ChartEvent, HistoryPoint } from "./chartTypes";
+export type { ChartEvent, Histogram, HistoryPoint } from "./chartTypes";
 export type { LoadBalance } from "./destTypes";
 
 export const SIGNALS = ["traces", "metrics", "logs", "profiles"] as const;
@@ -140,16 +140,6 @@ export interface DestStatus {
   histograms?: DestHistograms;
 }
 
-export interface Histogram {
-  bounds: number[];
-  counts: number[];
-  count: number;
-  sum: number;
-  p50: number;
-  p95: number;
-  p99: number;
-}
-
 interface DestHistograms {
   latency_seconds: Histogram;
   payload_bytes: Histogram;
@@ -185,6 +175,7 @@ export type Imported = Schemas["capture.Imported"];
 
 export interface CaptureInfo extends CaptureSpec {
   id: string;
+  newest?: string; // the capture time of the newest item
   imported?: Imported;
   tail: boolean;
   paused: boolean;
@@ -196,8 +187,7 @@ export interface CaptureInfo extends CaptureSpec {
 
 export interface Overview {
   mode: "primary" | "async";
-  // role is the runtime role of the process (docs/roles.md).
-  role?: string;
+  role?: string; // the runtime role of the process (docs/roles.md)
   inspection: { dropped: number };
   signals: SignalSummary[];
   destinations: DestStatus[];

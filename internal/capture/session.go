@@ -69,6 +69,10 @@ type Record struct {
 type loadedData struct {
 	request json.RawMessage
 	otlp    json.RawMessage
+	// pending is set when the stored request has no answer yet, and
+	// delivery is the answer that came later (nil: none).
+	pending  bool
+	delivery atomic.Pointer[flow.Delivery]
 	// maps are the maps made from otlp at the last read. The garbage
 	// collector can remove them: they need many times the memory of otlp,
 	// and Main keeps all items of the cluster.
@@ -202,8 +206,8 @@ func (r *Record) marshal(origin *storage.Identity) ([]byte, error) {
 	var req any
 	if r.Request != nil {
 		req = r.Request
-	} else if rj := r.requestJSON(); len(rj) > 0 {
-		req = rj
+	} else {
+		req = r.loadedRequest()
 	}
 	m := r.lazy()
 	return json.Marshal(struct {
@@ -308,6 +312,13 @@ func (r *Record) Status() string {
 	if r.Request != nil {
 		return r.Request.Overall()
 	}
+	if r.loaded != nil {
+		if d := r.loaded.delivery.Load(); d == unknown {
+			return flow.StateUnknown
+		} else if d != nil {
+			return d.Overall()
+		}
+	}
 	var s struct {
 		Status string `json:"status"`
 	}
@@ -377,8 +388,16 @@ type Session struct {
 	skipped uint64 // matched but not kept (sampling, paused or full)
 	// imported is set for a capture made from a bundle.
 	imported *Imported
+	// bundle is set when an imported capture was resumed, and then also
+	// gets new items: the counters that came with the bundle.
+	bundle *Counts
 	// viewSeq is the last seq that Refresh gave.
 	viewSeq uint64
+	// updates are the deliveries of saved items, the oldest first. The
+	// saves write them.
+	updates []*update
+	// storedUpdates are the updates that the last Refresh found.
+	storedUpdates map[storedKey]*update
 }
 
 func newSession(d Definition) (*Session, error) {
@@ -418,6 +437,9 @@ func (s *Session) apply(d Definition) error {
 	}
 	if c.def.Cleared.After(s.def().Cleared) {
 		s.keepLocked(func(r *Record) bool { return !r.Captured.Before(c.def.Cleared) })
+	}
+	if s.imported != nil && s.bundle == nil && !c.def.Paused {
+		s.bundle = &Counts{Created: s.created, Matched: s.matched, Stored: s.stored, Skipped: s.skipped}
 	}
 	s.cur.Store(c)
 	return nil
@@ -494,6 +516,8 @@ type Info struct {
 	KeptRatio float64 `json:"kept_ratio"`
 	// Imported is set for a capture made from a bundle.
 	Imported *Imported `json:"imported,omitempty"`
+	// Newest is the capture time of the newest item in the buffer.
+	Newest time.Time `json:"newest,omitzero"`
 }
 
 // Info returns the session's definition and counters.
@@ -503,6 +527,9 @@ func (s *Session) Info() Info {
 	info := Info{
 		Definition: s.Definition(), Tail: s.tail, Created: s.created, Buffered: s.size, Capacity: len(s.ring),
 		Matched: s.matched, Stored: s.stored, Skipped: s.skipped, KeptRatio: 1, Imported: s.imported,
+	}
+	if s.size > 0 {
+		info.Newest = s.at(0).Captured
 	}
 	if s.matched > 0 {
 		info.KeptRatio = float64(s.stored) / float64(s.matched)

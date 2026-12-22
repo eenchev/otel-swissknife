@@ -50,7 +50,7 @@ In the `main` role, **Overview** shows the distributed setup:
 - Tiles: the running processes of each role (and the stale and offline ones), the leased partitions and the pending events.
 - **Ingestors**: the health, the written events per second (from two heartbeats), the failed events, the pending bytes and the failing destinations of each ingestor.
 - **Analyzers**: the health, the handled events per second, the lag, the bad events, the errors and the leased partitions of each analyzer.
-- **Captures**: the capture filters that the analyzers fill. Main has no live tails: it receives nothing.
+- **Captures**: the capture filters that the analyzers fill. The live tails are a sample from all analyzers ([Live tails on Main](#live-tails-on-main)).
 
 The top bar has the **Cluster** tab, after **Overview**:
 
@@ -109,7 +109,7 @@ A capture that Main deletes is deleted on each analyzer, with its stored items. 
 
 Each analyzer saves the items of all captures in its own partitions of the capture store in `shared_storage` ([capture store](roles.md#capture-store)). Main reads all partitions of each capture in its catalog each 10 seconds (Main saves nothing, so it does not use `storage.save_interval`), and shows the items of all analyzers in one capture. Each item has two identities: `request.source` is the ingestor that received it (`ingestor_id`, `boot_id`), and `stored_by` is the analyzer that stored it (`instance_id`, `boot_id`). Main never writes items. The analyzers count their items separately, so Main gives each item its own `seq`, in the order in which Main read the items.
 
-**Clear** of a capture on Main sets the time `cleared` in its definition. Main hides the items from before that time immediately. The analyzers get the time with the next revision of the catalog and remove the items. A capture that you import on Main stays only in the memory of Main.
+**Clear** of a capture on Main sets the time `cleared` in its definition. Main hides the items from before that time immediately. The analyzers get the time with the next revision of the catalog and remove the items. A capture that you import on Main stays only in the memory of Main, and goes away at a restart of Main. When you resume it, the analyzers also capture new items for it, and the capture stays in the catalog without the items of the bundle.
 
 ## Cluster stats history
 
@@ -125,7 +125,7 @@ Add `?instance=<ingestor_id>` for the history of one ingestor. The UI has an ing
 Limits:
 
 - Set the same `storage.stats.levels` on Main and on the ingestors. Main reads only the steps that its own levels have.
-- The ingestor writes a step when it ends. Thus the step in progress does not show on Main (up to 1 minute with the default levels). The live 5 minutes come from the live records ([Traffic on Main](#traffic-on-main)).
+- The ingestor writes a step when it ends. Before that, the live record of the ingestor has the steps in progress with their top lists, and Main adds them. Thus the last step on Main is as old as the live record (`shared_storage.status_interval`). The live 5 minutes come from the live records ([Traffic on Main](#traffic-on-main)).
 - `DELETE /api/v1/stats/history` returns 400 on Main: each ingestor keeps its own history.
 
 ## Commands from Main
@@ -161,7 +161,8 @@ A load, a replay and a compare run on the ingestor that Main selects, with the d
 1. For a replay or a compare, Main reads the items from the consolidated captures (the `capture`, `from`, `to` and `limit` of the spec) and puts them in the command. The items of one command are at most 24 MiB: use a smaller time range or `limit` for more items.
 2. The ingestor keeps the items as a temporary paused capture, runs the replay or the compare on it, and removes the capture when the run stops.
 3. A replay from Main needs `loops` from 1 to 1000. Main refuses a replay without an end.
-4. A load and a replay run on after the command. Each ingestor adds its runs to its live record each `status_interval`. `GET /api/v1/loads` and `GET /api/v1/replays` on Main list the runs of all ingestors, each with its `ingestor`. A stop goes to the ingestor of the run.
+4. A send, a load or a replay through the proxy pipeline goes to the ingress archive of the ingestor first, as the requests of the clients ([ingest](ingest.md#requests-that-the-ingestor-makes)). Thus the captures on Main can have its items.
+5. A load and a replay run on after the command. Each ingestor adds its runs to its live record each `status_interval`. `GET /api/v1/loads` and `GET /api/v1/replays` on Main list the runs of all ingestors, each with its `ingestor`. A stop goes to the ingestor of the run.
 
 The answers have the `ingestor` field. Use `?instance=<ingestor_id>` to select the ingestor.
 
@@ -267,6 +268,33 @@ Main receives nothing and keeps no counters. Thus a reset on Main is logical: it
 
 A clear of the findings does not mean that an issue is resolved: it only hides the old rows on Main. The detail of a signal after a reset has `reset` with the time, the actor and `approximate`. `approximate` is true when an ingestor boot has counts from before the reset that Main cannot take off: the boot had no live record at the reset (for example, it was offline). If Main cannot read the reset record and has no earlier copy, the stats routes return an error: Main never shows the counters as if no reset happened.
 
+## Live tails on Main
+
+Main receives no telemetry. Its live tails (`tail-traces` and the others) show a sample of the traffic of the cluster, with no capture filter. The signal pages, the previews, the simulations, the span metrics and the flame graph use them as on a standalone process.
+
+1. Each analyzer keeps the newest `analyzer.tail.max_items` items of each signal. In each `shared_storage.status_interval`, it takes at most half of that number, so that an item stays for two intervals and gets the answers of the destinations.
+2. After each interval, the analyzer writes these items to one object, `recent/v1/<tenant>/<instance>.json.zst`, if they changed. Each write replaces the object. At a normal stop, the analyzer removes it.
+3. Main lists the objects each 10 seconds and reads only the ones that changed. It keeps the newest items of all analyzers, at most `capture.tail_size` for each signal.
+
+```yaml
+runtime:
+  role: analyzer
+shared_storage:
+  type: file
+  dir: /tmp/osk-shared
+analyzer:
+  tail:
+    max_items: 200 # for each signal
+    max_size: 1MiB # for each signal, before the compression
+    # disabled: true # the live tails on Main stay empty
+```
+
+- The live tail on Main is up to 20 seconds old with the default settings. The page shows the time of the newest item.
+- The live tail does not have all items. To get all items that match a filter, make a capture: the analyzers save its items before they move a checkpoint. The items of the live tail have no such guarantee.
+- **Pause** and **Clear** change only the live tail of Main.
+- Main removes the record of an analyzer that did not write for 24 hours.
+- The cost for each analyzer is at most one PUT in each `status_interval`, and for Main one LIST and one GET for each changed record in each 10 seconds.
+
 ## Pipeline on Main
 
 The pipeline of a distributed setup is the one of each ingestor: its receivers, transforms, sampling and destinations come from the ingestor config. The backend limits are settings of the analyzers, which run the checks. The **Pipeline** page of Main shows the pipeline of one ingestor, read-only. Select the ingestor at the top of the page.
@@ -281,7 +309,6 @@ The **Simulation** stage works on Main: it runs the consolidated captures throug
 
 Main gives an error (400) that tells what to do, and not an empty answer, for:
 
-- **Live tails** (`tail-traces` and the others), also as the default of the processor preview, the simulations, the span metrics and the profiles. Give the id of a capture. The UI selects the newest capture.
 - **OTel Arrow sizes** (`/api/v1/arrow`): each ingestor has them in its [metrics](self-metrics.md).
 - **Clear of the pipeline map** (`DELETE /api/v1/map`): the ingestors keep it.
 - **Collector config** from the live settings (`GET /api/v1/collector-config`): the receivers and destinations are in the config of each ingestor. The lint of a pasted config works.

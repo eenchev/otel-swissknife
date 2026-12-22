@@ -3,7 +3,6 @@
 import type { JSX } from "preact";
 
 import { api } from "../lib/api";
-import { onMain } from "../lib/features";
 import { usePoll } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
 import { Select, type SelectOption } from "./select";
@@ -35,15 +34,6 @@ export function useCaptureList(
     live,
   );
   return [d?.captures ?? [], err, reload];
-}
-
-/**
- * captureOr is the chosen capture. Without a choice it is the live tail
- * ("" is the tails of all signals), or on Main, which has no live tails,
- * the newest capture.
- */
-export function captureOr(chosen: string, tail: string, captures: CaptureInfo[]): string {
-  return chosen || (onMain() ? (captures.at(-1)?.id ?? "") : tail);
 }
 
 export function CapturePicker(props: {

@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/par"
@@ -33,6 +34,10 @@ type Handler interface {
 	// the event are complete in memory. An error means that the event is
 	// bad and cannot be processed: the analyzer counts and skips it.
 	Handle(ev *ingest.Event, w Work) error
+	// Deliver gets the answers of the destinations to earlier events of
+	// the partition: their results are complete in memory. seen tells
+	// whether this process handled an event lately.
+	Deliver(ds []flow.Delivery, seen func(eventID string) bool)
 	// Sync makes the results of all handled events durable. The
 	// analyzer moves the checkpoints only after Sync returns nil.
 	Sync() error
@@ -727,6 +732,11 @@ func (a *Analyzer) handle(ctx context.Context, b *batch) error {
 			a.Stats.Replayed.Add(1)
 		}
 		for _, ev := range evs {
+			if len(ev.Deliveries) > 0 {
+				wg.Wait() // their events can be in this batch
+				a.h.Deliver(ev.Deliveries, a.handled)
+				continue
+			}
 			if a.event(ev, unread[ev], w) {
 				n++
 			}
@@ -783,6 +793,12 @@ func (a *Analyzer) resolve(p int, segs [][]*ingest.Event) (map[*ingest.Event]err
 		}
 	}
 	return bad, nil
+}
+
+// handled reports whether the window has the event.
+func (a *Analyzer) handled(id string) bool {
+	_, ok := a.seen.get(id)
+	return ok
 }
 
 // again reports whether the detectors need an event of partition p that

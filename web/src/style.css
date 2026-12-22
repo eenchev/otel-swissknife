@@ -1253,6 +1253,7 @@ input.switch:focus-visible {
 }
 .pill.partial,
 .pill.warn,
+.pill.unknown,
 .pill.idle {
   background: var(--warn-bg);
   color: var(--warn);

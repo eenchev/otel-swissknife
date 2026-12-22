@@ -17,7 +17,9 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
+	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 	"github.com/eenchev/otel-swissknife/internal/selftel"
@@ -43,6 +45,8 @@ func (h *failFirst) Handle(_ *ingest.Event, _ analyzer.Work) error {
 	}
 	return nil
 }
+
+func (*failFirst) Deliver([]flow.Delivery, func(string) bool) {}
 
 func (*failFirst) Sync() error { return nil }
 
@@ -142,19 +146,11 @@ func TestMainRefusesWhatItCannotDo(t *testing.T) {
 		s.Live = cluster.NewLiveView(ls, time.Millisecond, time.Minute)
 		s.Config.SharedStorage = &config.SharedStorage{SettingsEditors: []string{"anonymous"}}
 	}).URL + "/api/v1"
-	const noTail = "no live tails"
 	for _, c := range []struct {
 		method, path string
 		body         any
 		want         string
 	}{
-		{http.MethodPost, "/processors/preview", map[string]any{"signal": "traces"}, noTail},
-		{http.MethodPost, "/pipeline/simulate", map[string]any{"draft": ""}, noTail},
-		{http.MethodPost, "/sampling/simulate", map[string]any{"policies": "[{name: a, type: always_sample}]"}, noTail},
-		{http.MethodPost, "/traces/spanmetrics", map[string]any{}, noTail},
-		{http.MethodGet, "/profiles/flame", nil, noTail},
-		{http.MethodGet, "/profiles/functions", nil, noTail},
-		{http.MethodGet, "/captures/tail-traces/items", nil, noTail},
 		{http.MethodGet, "/arrow", nil, "Arrow sizes"},
 		{http.MethodDelete, "/arrow", nil, "Arrow sizes"},
 		{http.MethodDelete, "/map", nil, "cannot remove the pipeline map"},
@@ -178,8 +174,8 @@ func TestMainRefusesWhatItCannotDo(t *testing.T) {
 	}
 }
 
-// Main receives nothing: it lists no live tails, and only the self-metric
-// groups of its role.
+// Main lists the live tail of each signal, and only the self-metric groups
+// of its role.
 func TestMainListsOnlyItsViews(t *testing.T) {
 	ts := mainAPI(t, newShared(t))
 	var caps struct {
@@ -188,10 +184,8 @@ func TestMainListsOnlyItsViews(t *testing.T) {
 		} `json:"captures"`
 	}
 	getStatus(t, ts.URL+"/api/v1/captures", &caps)
-	for _, c := range caps.Captures {
-		if c.Tail {
-			t.Error("Main lists a live tail")
-		}
+	if len(caps.Captures) != len(model.AllSignals) || !caps.Captures[0].Tail {
+		t.Errorf("captures %+v, want the live tails", caps.Captures)
 	}
 	var groups struct {
 		Groups []struct {

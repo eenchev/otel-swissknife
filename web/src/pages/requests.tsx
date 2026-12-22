@@ -252,6 +252,16 @@ export function BatchLine({ b }: { b: BatchInfo }): JSX.Element {
 
 // DestAnswers lists what each destination answered for a request.
 export function DestAnswers({ r }: { r: RequestInfo }): JSX.Element {
+  if (r.status === "pending" && r.destinations.length === 0) {
+    return <div class="hint">Waiting for the backend answers from the ingestor.</div>;
+  }
+  if (r.status === "unknown") {
+    return (
+      <div class="hint">
+        Not known: the ingestor stopped or dropped the result before it told the answers.
+      </div>
+    );
+  }
   if (r.destinations.length === 0) {
     return <div class="hint">Not forwarded (no destination wants {r.signal}).</div>;
   }

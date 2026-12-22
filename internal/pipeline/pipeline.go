@@ -17,6 +17,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
+	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipemap"
 	"github.com/eenchev/otel-swissknife/internal/sampling"
@@ -78,7 +79,11 @@ type Pipeline struct {
 	sink    capture.Sink
 	procs   atomic.Pointer[transform.Chain]
 	sampler atomic.Pointer[sampling.Sampler]
-	jobs    chan job
+	// own is nil in the standalone role (see SetBoundary).
+	own *own
+	// deliveries is nil unless this process is an ingestor.
+	deliveries *ingest.Deliveries
+	jobs       chan job
 	// closeMu guards jobs: Handle sends under the read lock, Close closes
 	// it under the write lock, thus a late request cannot panic.
 	closeMu sync.RWMutex
@@ -143,6 +148,7 @@ func (p *Pipeline) Handle(
 	}
 	fwd := &forwarder.Payload{Signal: sig, Msg: msg, Raw: raw, Headers: meta.Headers, Items: req.Items, Request: req}
 	if meta.NoForward {
+		req.Await()
 		fwd = nil
 	} else if !meta.SelfTelemetry {
 		fwd = p.process(fwd)
@@ -157,6 +163,7 @@ func (p *Pipeline) Handle(
 	case fwd != nil:
 		reply = p.Forward.Dispatch(fwd)
 	}
+	p.watch(req, meta.NoCapture)
 	p.closeMu.RLock()
 	defer p.closeMu.RUnlock()
 	if p.closed {
@@ -186,6 +193,13 @@ func (p *Pipeline) Handle(
 		r.Done()
 	}
 	return req, reply
+}
+
+// watch gives the answers of the destinations of req to the analyzers.
+func (p *Pipeline) watch(req *flow.Request, noCapture bool) {
+	if p.deliveries != nil && req.Source != nil && !noCapture {
+		p.deliveries.Watch(req)
+	}
 }
 
 // SetProcessors compiles a new transform and filter chain and puts it in

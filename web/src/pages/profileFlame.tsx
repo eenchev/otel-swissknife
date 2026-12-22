@@ -3,7 +3,7 @@
 import type { JSX } from "preact";
 import { useMemo, useState } from "preact/hooks";
 
-import { captureOr, CapturePicker, useCaptureList } from "../components/capturePicker";
+import { CapturePicker, useCaptureList } from "../components/capturePicker";
 import { ErrorBanner, Loading, Seg } from "../components/ui";
 import { api } from "../lib/api";
 import { type ProfileFlame as Answer, buildTree } from "../lib/flame";
@@ -27,7 +27,7 @@ export function ProfileFlame(props: { live: boolean }): JSX.Element {
   const [want, setWant] = useState("");
   const [chosen, setCapture] = useState("");
   const [captures] = useCaptureList("profiles", props.live);
-  const capture = captureOr(chosen, "tail-profiles", captures);
+  const capture = chosen || "tail-profiles";
   const [ans, err] = usePoll(
     () => api<Answer>(flameURL(want, capture)),
     [want, capture],

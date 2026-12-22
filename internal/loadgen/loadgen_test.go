@@ -22,16 +22,16 @@ func TestDrive(t *testing.T) {
 	spec := Spec{SendRequest: compose.SendRequest{Signal: model.Logs, OTLP: logsJSON}, Rate: 1000, Requests: 5, Workers: 2}
 	r := run{jobs.NewRun("1", Status{}, nil)}
 	var calls atomic.Int32
-	r.drive(context.Background(), spec, func(context.Context, proto.Message, []byte, int) error {
+	r.drive(context.Background(), spec, compose.SyncQueue(func(context.Context, proto.Message, []byte, int) error {
 		calls.Add(1)
 		return errors.New("refused")
-	})
+	}))
 	if st := r.Status(); st.State != StateDone || st.Sent != 5 || st.Errors != 5 || st.Error != "refused" || calls.Load() != 5 {
 		t.Errorf("status %+v", st)
 	}
 	spec.OTLP = `{"resourceLogs": 1}`
 	r = run{jobs.NewRun("2", Status{}, nil)}
-	r.drive(context.Background(), spec, func(context.Context, proto.Message, []byte, int) error { return nil })
+	r.drive(context.Background(), spec, compose.SyncQueue(func(context.Context, proto.Message, []byte, int) error { return nil }))
 	if st := r.Status(); st.State != StateFailed || st.Error == "" {
 		t.Errorf("bad request: %+v", st)
 	}

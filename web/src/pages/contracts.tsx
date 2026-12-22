@@ -4,7 +4,6 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { captureOr } from "../components/capturePicker";
 import { LintEditor } from "../components/lintEditor";
 import { Help } from "../components/popover";
 import { ActIcon, ErrorBanner, HeadAction, Pill } from "../components/ui";
@@ -290,7 +289,7 @@ function ContractActions(props: {
 export function Contracts({ signal }: { signal: Signal }): JSX.Element {
   const captures = useCaptures(signal);
   const [form, setWin] = useState<WindowForm>({ capture: "", from: "", to: "" });
-  const win = { ...form, capture: captureOr(form.capture, `tail-${signal}`, captures) };
+  const win = { ...form, capture: form.capture || `tail-${signal}` };
   const [text, setText] = useState(() => loadText(signal));
   const [res, setRes] = useState<ContractResult | null>(null);
   const [err, setErr] = useState("");

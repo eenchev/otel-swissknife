@@ -242,8 +242,14 @@ type proc struct {
 // and the stats history are there (docs/roles.md#capture-store).
 func startCaptures(cfg *config.Config, shared objstore.Store) (*capture.Manager, error) {
 	caps := capture.NewManager(cfg.Capture.TailSize, "")
-	if cfg.Runtime.Role == config.RoleMain {
-		caps.DropTails()
+	if cfg.Runtime.Role == config.RoleAnalyzer {
+		n := cfg.Analyzer.Tail.MaxItems
+		if cfg.Analyzer.Tail.Disabled {
+			n = 0
+		}
+		if err := caps.SampleTails(n, cfg.SharedStorage.StatusInterval.D()); err != nil {
+			return nil, err
+		}
 	}
 	sc := cfg.Storage.Config
 	if m := int64(cfg.Storage.Raw.MaxSize); m > 0 {
@@ -331,7 +337,7 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	}
 	sc := cfg.Storage
 	sc.InstanceStats = cfg.Runtime.Distributed()
-	if a.hist, err = startHistory(sc, caps.Store(), shared, cfg.Runtime.Role, caps.Identity(), a.pipe); err != nil {
+	if a.hist, err = a.startHistory(sc, shared); err != nil {
 		return nil, err
 	}
 	a.recv = receiver.New(a.pipe)
@@ -516,7 +522,7 @@ func (a *proc) serve(ctx context.Context, cfg *config.Config) {
 			<-exportDone
 			return
 		case <-save.C:
-			a.save()
+			a.save(ctx)
 		case now := <-tick.C:
 			a.tick(now)
 		case <-hup:
@@ -547,15 +553,16 @@ func (a *proc) tick(now time.Time) {
 
 // save writes the captures. Main has no items of its own: it reads the
 // captures that the analyzers saved to the shared capture store.
-func (a *proc) save() {
+func (a *proc) save(ctx context.Context) {
 	if a.role == config.RoleMain {
 		if err := a.caps.Refresh(); err != nil {
-			slog.Warn("reading the captures of the analyzers", "err", err)
+			slog.WarnContext(ctx, "reading the captures of the analyzers", "err", err)
 		}
+		a.refreshTails(ctx)
 		return
 	}
 	if err := a.caps.Save(); err != nil {
-		slog.Warn("saving captures", "err", err)
+		slog.WarnContext(ctx, "saving captures", "err", err)
 	}
 }
 
@@ -578,13 +585,14 @@ func (a *proc) shutdown() {
 		_ = a.opamp.Stop(ctx)
 	}
 	// The receivers wait for their requests, thus for the writes of the
-	// ingestor; then the writer commits what is left. The analyzer stops
-	// before the pipeline.
+	// ingestor. The analyzer stops before the pipeline. The writer of the
+	// ingestor stops last: it also gets the answers of the destinations.
 	a.recv.Close(ctx)
-	a.dist.closeRole(ctx)
+	a.dist.stopWork(ctx)
 	a.pipe.Close()
 	a.fwd.Close()
-	a.save()
+	a.dist.closeRole(ctx)
+	a.save(ctx)
 	if a.hist != nil {
 		a.hist.Tick(time.Now()) // the steps that ended
 	}

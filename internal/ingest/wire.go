@@ -38,6 +38,7 @@ const (
 	fRawOmitted    = 23
 	fRawRef        = 24
 	fCanonicalRef  = 25
+	fDelivery      = 26
 )
 
 // ErrVersion means the event has another major version.
@@ -96,7 +97,11 @@ func (e *Event) Marshal() []byte {
 	}
 	b = putString(b, fRawOmitted, e.RawOmitted)
 	b = e.RawRef.put(b, fRawRef)
-	return e.CanonicalRef.put(b, fCanonicalRef)
+	b = e.CanonicalRef.put(b, fCanonicalRef)
+	for i := range e.Deliveries {
+		b = putMessage(b, fDelivery, marshalDelivery(&e.Deliveries[i]))
+	}
+	return b
 }
 
 func (r *Ref) put(b []byte, f protowire.Number) []byte {
@@ -276,6 +281,10 @@ func (e *Event) field(f field) error {
 		return fields(f.b, fn)
 	}
 	switch f.num {
+	case fDelivery:
+		d, err := readDelivery(f.b)
+		e.Deliveries = append(e.Deliveries, d)
+		return err
 	case fVersion:
 		e.Version = uint32(f.v) //nolint:gosec // a small number
 	case fReceived:

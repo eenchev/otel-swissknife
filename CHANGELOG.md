@@ -11,6 +11,27 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Answers of the backends on Main**: the captured items on Main now show
+  the answer of each destination, also in the filters, the bundles and
+  the MCP tools. Before, they had none. The ingestors write the answers
+  to the raw archive each `ingest.results_interval` (default 1s), and a
+  client never waits for this. When an answer does not arrive in 5
+  minutes, the state is `unknown`
+  ([docs/ingest.md](docs/ingest.md#delivery-results)).
+- **Live tail on Main**: the live tails on Main show a sample of the
+  newest items of all analyzers, some seconds old. The previews, the
+  simulations, the span metrics and the flame graph use them as on a
+  standalone process. New settings `analyzer.tail`. With one policy for
+  each role on the bucket, allow the new prefix `recent/v1/`
+  ([docs/cluster.md](docs/cluster.md#live-tails-on-main)).
+- **Send and load from Main are captured**: a Composer send, a load or a
+  replay on the proxy route of an ingestor now goes through the raw
+  archive. Captures, checks and detectors on Main see it, as on a
+  standalone process.
+- **Current hour on Main**: the top lists of the stats history on Main
+  have the current hour, and not only the hours that ended.
+- **Imported bundles on Main**: an imported bundle stays on Main and no
+  longer comes back empty after a restart.
 - **Smaller and cheaper shared storage**: the raw archive is compressed
   with zstd, often to about a tenth. The analyzers and Main read the next
   segment by its key and list rarely: an idle setup makes about a fifth of
@@ -38,10 +59,9 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   of the duplicate detector
   ([docs/config-reload.md](docs/config-reload.md#reload-the-config)).
 - **Clear errors on Main**: where Main cannot do what a standalone
-  process does, it now says so and tells what to do. Before, a preview or
-  a simulation without a capture gave an empty result, and the Arrow
+  process does, it now says so and tells what to do. Before, the Arrow
   sizes, the Collector config and the service attributes gave a wrong
-  answer. The pages select the newest capture on Main
+  answer
   ([docs/cluster.md](docs/cluster.md#what-main-cannot-do)).
 - **Durable findings**: in the distributed setup, the findings of the
   analyzers (checks, PII, duplicates, clock skew, cardinality) are in

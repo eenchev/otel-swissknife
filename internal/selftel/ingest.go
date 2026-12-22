@@ -75,6 +75,10 @@ func IngestFamilies(w *archive.WriterStats) []*Family {
 	for _, c := range counters {
 		fam(c.name, true, c.help).add(float64(c.v))
 	}
+	res := fam("otel_swissknife_ingest_delivery_results_total", true,
+		"Delivery results (the answers of the destinations) written for the analyzers, or dropped.")
+	res.add(float64(s.DeliveriesWritten.Load()), "result", "written")
+	res.add(float64(s.DeliveriesDropped.Load()), "result", "dropped")
 	fam("otel_swissknife_ingest_wait_seconds_total", true, "Time spent waiting for durable writes.").
 		add(float64(s.WaitNanos.Load()) / 1e9)
 	fam("otel_swissknife_ingest_archive_pending_bytes", false, "Bytes that wait for their write.").
