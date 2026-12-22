@@ -3,12 +3,14 @@
 {{- $uiTLS := include "otel-swissknife.uiTLSMode" . }}
 {{- $mcpTLS := include "otel-swissknife.mcpTLSMode" . }}
 {{- include "otel-swissknife.checkRole" . }}
+{{- $kind := include "otel-swissknife.kind" . }}
+{{- $replicas := include "otel-swissknife.replicas" . }}
 {{- $receives := include "otel-swissknife.receives" . }}
 {{- $hasUI := include "otel-swissknife.hasUI" . }}
 {{- $healthPort := include "otel-swissknife.healthPort" . }}
 {{- $probeTLS := ternary $uiTLS "" (eq $healthPort "ui") }}
 apiVersion: apps/v1
-kind: Deployment
+kind: {{ $kind }}
 metadata:
   name: {{ include "otel-swissknife.fullname" . }}
   labels:
@@ -17,9 +19,11 @@ spec:
   {{- if hasKey .Values "replicaCount" }}
   {{- fail "replicaCount is not supported: otel-swissknife always runs one replica (see the chart README)" }}
   {{- end }}
+  {{- if eq $kind "Deployment" }}
   # One replica, except for the ingestor and analyzer roles: they share
   # nothing but the shared storage.
-  replicas: {{ include "otel-swissknife.replicas" . }}
+  replicas: {{ $replicas }}
+  {{- end }}
   {{- if .Values.persistence.enabled }}
   # A ReadWriteOnce volume cannot be mounted by the old and the new pod at once.
   strategy:

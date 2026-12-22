@@ -50,7 +50,7 @@ app.kubernetes.io/component: {{ . }}
 
 {{- define "otel-swissknife.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
-{{- default (include "otel-swissknife.baseName" .) .Values.serviceAccount.name }}
+{{- default (include (ternary "otel-swissknife.fullname" "otel-swissknife.baseName" (hasKey . "ownServiceAccount")) .) .Values.serviceAccount.name }}
 {{- else }}
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
@@ -103,27 +103,53 @@ application has no flags for them). Empty when there is nothing to write.
 {{/*
 The pod count: replicas of the ingestor and analyzer roles, else 1. Each
 pod needs its own instance id and its own volume, thus more than one pod
-cannot have persistence or a fixed storage.instance_id.
+cannot have persistence or a fixed storage.instance_id. A DaemonSet has one
+pod for each node, thus the same rule applies.
 */}}
 {{- define "otel-swissknife.replicas" -}}
 {{- $n := 1 }}
 {{- if has .Values.role (list "ingestor" "analyzer") }}{{ $n = int (.Values.replicas | default 1) }}{{ end }}
-{{- if and (gt $n 1) .Values.persistence.enabled }}{{ fail (printf "%s.replicas: more than one replica cannot share one persistence volume" .Values.role) }}{{ end }}
-{{- if and (gt $n 1) (dig "storage" "instance_id" "" (.Values.config | default dict)) }}{{ fail (printf "%s.replicas: more than one replica cannot share one storage.instance_id" .Values.role) }}{{ end }}
+{{- $many := or (gt $n 1) (eq (include "otel-swissknife.kind" .) "DaemonSet") }}
+{{- if and $many .Values.persistence.enabled }}{{ fail (printf "%s.replicas: more than one replica cannot share one persistence volume" .Values.role) }}{{ end }}
+{{- if and $many (dig "storage" "instance_id" "" (.Values.config | default dict)) }}{{ fail (printf "%s.replicas: more than one replica cannot share one storage.instance_id" .Values.role) }}{{ end }}
 {{- $n -}}
+{{- end }}
+
+{{/* The workload of the role: Deployment, or DaemonSet for ingestor.kind. */}}
+{{- define "otel-swissknife.kind" -}}
+{{- if eq .Values.role "ingestor" }}{{ .Values.kind | default "Deployment" }}{{ else }}Deployment{{ end -}}
+{{- end }}
+
+{{/*
+The Service port number of a port name (ui, mcp, opamp) in ingress and
+httpRoute paths. A port that is off stops the install with an error.
+*/}}
+{{- define "otel-swissknife.routePort" -}}
+{{- $v := .context.Values }}
+{{- if and (ne .port "ui") (not (get $v .port).enabled) }}
+{{- fail (printf "a path uses port %s, but %s.enabled is false" .port .port) }}
+{{- end }}
+{{- get $v.service (printf "%sPort" .port) }}
 {{- end }}
 
 {{/*
 The contexts of the release: one for each role that it deploys. Call with
 (dict "root" $ "out" $list): it appends to $list.items. Each context has
 the Values of its role (with .Values.role set) and, in the distributed
-mode, the name of the role in .component.
+mode, the name of the role in .component. A role with its own
+serviceAccount has .ownServiceAccount.
 */}}
 {{- define "otel-swissknife.contexts" -}}
 {{- $root := .root }}
 {{- $v := $root.Values }}
 {{- $roles := list "standalone" }}
-{{- if eq $v.mode "distributed" }}{{ $roles = list "main" "ingestor" "analyzer" }}{{ end }}
+{{- if eq $v.mode "distributed" }}
+{{- $roles = list }}
+{{- range $role := list "main" "ingestor" "analyzer" }}
+{{- if ne (toString (get $v $role).enabled) "false" }}{{ $roles = append $roles $role }}{{ end }}
+{{- end }}
+{{- if not $roles }}{{ fail "mode distributed needs one or more of main.enabled, ingestor.enabled and analyzer.enabled" }}{{ end }}
+{{- end }}
 {{- $items := list }}
 {{- range $role := $roles }}
 {{- $vals := omit (deepCopy $v) "main" "ingestor" "analyzer" }}
@@ -132,6 +158,7 @@ mode, the name of the role in .component.
 {{- $component = $role }}
 {{- if ne $role "main" }}
 {{- $_ := set (get $vals "ingress") "enabled" false }}
+{{- $_ := set $vals "httpRoute" dict }}
 {{- $_ := set (get $vals "mcp") "enabled" false }}
 {{- $_ := set (get $vals "opamp") "enabled" false }}
 {{- end }}
@@ -139,7 +166,9 @@ mode, the name of the role in .component.
 {{- $_ := set (get $vals "arrow") "enabled" false }}
 {{- $_ := set (get $vals "jaeger") "enabled" false }}
 {{- end }}
-{{- $vals = mergeOverwrite $vals (deepCopy (get $v $role | default dict)) }}
+{{- $own := deepCopy (get $v $role) }}
+{{- if $own.serviceAccount }}{{ $_ := set $vals.serviceAccount "name" "" }}{{ end }}
+{{- $vals = mergeOverwrite $vals $own }}
 {{- $c := $vals.config | default dict }}
 {{- $shared := mergeOverwrite (deepCopy ($v.sharedStorage | default dict)) ($c.shared_storage | default dict) }}
 {{- if and (not $shared) (not $vals.existingConfigMap) }}
@@ -147,11 +176,13 @@ mode, the name of the role in .component.
 {{- end }}
 {{- if $shared }}{{ $_ := set $c "shared_storage" $shared }}{{ end }}
 {{- $_ := set $vals "config" $c }}
-{{- else if or $v.main (ne (int $v.ingestor.replicas) 1) $v.ingestor.headlessService (ne (int $v.analyzer.replicas) 1) }}
+{{- else if or (omit $v.main "enabled") (ne (int $v.ingestor.replicas) 1) $v.ingestor.headlessService (eq (toString $v.ingestor.kind) "DaemonSet") (ne (int $v.analyzer.replicas) 1) }}
 {{- fail "main, ingestor and analyzer are for mode: distributed" }}
 {{- end }}
 {{- $_ := set $vals "role" $role }}
-{{- $items = append $items (dict "Values" $vals "Chart" $root.Chart "Release" $root.Release "Capabilities" $root.Capabilities "Template" $root.Template "Files" $root.Files "component" $component) }}
+{{- $ctx := dict "Values" $vals "Chart" $root.Chart "Release" $root.Release "Capabilities" $root.Capabilities "Template" $root.Template "Files" $root.Files "component" $component }}
+{{- if and $component (get $v $role).serviceAccount }}{{ $_ := set $ctx "ownServiceAccount" true }}{{ end }}
+{{- $items = append $items $ctx }}
 {{- end }}
 {{- $_ := set .out "items" $items }}
 {{- end }}

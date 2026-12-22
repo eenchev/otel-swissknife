@@ -1,0 +1,20 @@
+# Helm values: one pod that keeps its captures and its stats history in a
+# SQLite database on a volume (docs/storage.md#sqlite).
+#
+#   helm install otel-swissknife oci://ghcr.io/eenchev/charts/otel-swissknife \
+#     -n observability --create-namespace -f examples/kubernetes/sqlite.yaml
+#
+# Remove storage.type to use the file store on the same volume.
+config:
+  storage:
+    type: sqlite # the database is /data/captures.db
+    raw: { max_age: 24h, max_size: 1GiB }
+  destinations:
+    - name: collector
+      endpoint: otel-collector.observability:4317
+      protocol: grpc
+      tls: { insecure: true }
+
+persistence:
+  enabled: true
+  size: 2Gi

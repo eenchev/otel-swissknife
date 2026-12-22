@@ -1,0 +1,28 @@
+# Helm values: the UI on a Gateway (Gateway API) that exists. The listener
+# of the Gateway has the TLS certificate.
+#
+#   kubectl -n observability create secret generic osk-login --from-literal=password=...
+#   helm install otel-swissknife oci://ghcr.io/eenchev/charts/otel-swissknife \
+#     -n observability --create-namespace -f examples/kubernetes/gateway.yaml
+config:
+  ui:
+    # Against DNS rebinding (docs/security.md#dns-rebinding).
+    allowed_hosts: [osk.example.com]
+    auth:
+      basic:
+        users:
+          - { username: admin, password: "${file:/secrets/login/password}" }
+  destinations:
+    - name: collector
+      endpoint: otel-collector.observability:4317
+      protocol: grpc
+      tls: { insecure: true }
+
+mountFiles:
+  - { name: login, secret: osk-login, mountPath: /secrets/login }
+
+httpRoute:
+  enabled: true
+  parentRefs:
+    - { name: shared, namespace: gateways, sectionName: https }
+  hostnames: [osk.example.com]
