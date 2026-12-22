@@ -34,7 +34,7 @@ type status struct {
 }
 
 // startView gives Main its view of the cluster, before the API starts.
-func (a *app) startView(cfg *config.Config, id storage.Identity) error {
+func (a *proc) startView(cfg *config.Config, id storage.Identity) error {
 	reg, err := registry.NewRegistry(a.dist.store, id.Tenant)
 	if err != nil {
 		return err
@@ -59,7 +59,7 @@ func (a *app) startView(cfg *config.Config, id storage.Identity) error {
 // config does not have, as the stored captures of a standalone process:
 // the catalog keeps the captures made in the UI across restarts. Then it
 // reads the items that the analyzers saved.
-func (a *app) adoptCatalog(ctx context.Context) error {
+func (a *proc) adoptCatalog(ctx context.Context) error {
 	cat, _, err := a.dist.cats.Read(ctx)
 	if err != nil {
 		return fmt.Errorf("capture catalog: %w", err)
@@ -80,7 +80,7 @@ func (a *app) adoptCatalog(ctx context.Context) error {
 
 // startStatus starts the publisher of a distributed process. It starts
 // after the API: the snapshots read it.
-func (a *app) startStatus(cfg *config.Config, id storage.Identity) error {
+func (a *proc) startStatus(cfg *config.Config, id storage.Identity) error {
 	if !cfg.Runtime.Distributed() {
 		return nil
 	}
@@ -115,10 +115,10 @@ func (a *app) startStatus(cfg *config.Config, id storage.Identity) error {
 }
 
 // snapshot is the status of the process now.
-func (a *app) snapshot(role string, s *status) registry.Status {
+func (a *proc) snapshot(role string, s *status) registry.Status {
 	out := registry.Status{Live: true, Ready: true, State: registry.StateReady}
-	if a.api != nil && a.api.SelfMetrics != nil {
-		out.SelfMetrics = a.api.SelfMetrics.Get().Resolved()
+	if a.core != nil && a.core.SelfMetrics != nil {
+		out.SelfMetrics = a.core.SelfMetrics.Get().Resolved()
 	}
 	var d cluster.Details
 	var errs uint64
@@ -154,7 +154,7 @@ func (a *app) snapshot(role string, s *status) registry.Status {
 
 // syncDefinitions publishes the capture catalog (Main) or applies it
 // (analyzer), within one interval.
-func (a *app) syncDefinitions(role string, every time.Duration) {
+func (a *proc) syncDefinitions(role string, every time.Duration) {
 	ctx, cancel := context.WithTimeout(context.Background(), every)
 	defer cancel()
 	switch role {
@@ -175,7 +175,7 @@ func (a *app) syncDefinitions(role string, every time.Duration) {
 // applyCatalog applies a new revision of the capture catalog. It returns
 // the read errors; a sync error goes in the status, and the revision
 // stays until Main publishes a new one.
-func (a *app) applyCatalog(ctx context.Context) error {
+func (a *proc) applyCatalog(ctx context.Context) error {
 	cat, changed, err := a.dist.cats.Read(ctx)
 	if err != nil {
 		return fmt.Errorf("capture catalog: %w", err)
@@ -196,7 +196,7 @@ func (a *app) applyCatalog(ctx context.Context) error {
 
 // stepDesired applies a new version of the desired settings of Main in
 // an ingestor, within one interval.
-func (a *app) stepDesired(every time.Duration) {
+func (a *proc) stepDesired(every time.Duration) {
 	if a.dist.applier == nil {
 		return
 	}
@@ -210,12 +210,12 @@ func (a *app) stepDesired(every time.Duration) {
 // publishLive writes the live record of an ingestor (its traffic and
 // pipeline map) or of an analyzer (its findings), within one interval:
 // Main shows them merged.
-func (a *app) publishLive(role string, id storage.Identity, every time.Duration) {
+func (a *proc) publishLive(role string, id storage.Identity, every time.Duration) {
 	var l *cluster.Live
 	switch role {
 	case config.RoleIngestor:
 		l = cluster.IngestorLive(a.pipe, time.Now())
-		l.Pipeline = a.api.PipelineParts()
+		l.Pipeline = a.core.PipelineParts()
 	case config.RoleAnalyzer:
 		l = cluster.AnalyzerLive(a.pipe, time.Now())
 	default:

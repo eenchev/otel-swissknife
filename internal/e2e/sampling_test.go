@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/mcpserver"
@@ -86,9 +87,10 @@ func TestSamplingSaveReloadAndMCP(t *testing.T) {
 	if err := n.p.SetSampling(cfg.Sampling); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer((&api.Server{
-		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p}, File: config.NewFile(path),
-	}).Handler())
+	srv := httptest.NewServer((&api.Server{Core: &app.Core{
+		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p},
+		File: config.NewFile(path),
+	}}).Handler())
 	t.Cleanup(srv.Close)
 
 	hs, _ := mcpServer(t, func(c *mcpserver.Config) { c.Proxy.URL = srv.URL })

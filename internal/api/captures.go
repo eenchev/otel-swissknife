@@ -52,7 +52,7 @@ func (s *Server) listCaptures(r *http.Request) (capturesAnswer, error) {
 // its captures.
 func (s *Server) captureList(sig model.Signal) []capture.Info {
 	list := s.P.Captures.List(sig)
-	if s.role() != config.RoleMain {
+	if s.Role() != config.RoleMain {
 		return list
 	}
 	return slices.DeleteFunc(list, func(c capture.Info) bool { return c.Tail })

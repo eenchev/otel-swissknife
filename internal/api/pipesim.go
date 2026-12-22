@@ -7,8 +7,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
-	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pipesim"
 )
@@ -31,56 +31,12 @@ type pipesimResult struct {
 	Draft   *pipesim.Report `json:"draft"`
 }
 
-// draftDestination is a destination in the draft template: what decides
-// the routing, without credentials, TLS or headers.
-type draftDestination struct {
-	Name        string              `yaml:"name"`
-	Type        string              `yaml:"type,omitempty"`
-	Disabled    bool                `yaml:"disabled,omitempty"`
-	Endpoint    string              `yaml:"endpoint,omitempty"`
-	LoadBalance *config.LoadBalance `yaml:"loadbalance,omitempty"`
-	Protocol    string              `yaml:"protocol,omitempty"`
-	Signals     []model.Signal      `yaml:"signals,omitempty"`
-	Primary     bool                `yaml:"primary,omitempty"`
-	Batch       *config.Batch       `yaml:"batch,omitempty"`
-	// ForwardHeaders are header names only: they split the batches.
-	ForwardHeaders []string        `yaml:"forward_headers,omitempty"`
-	Timeout        config.Duration `yaml:"timeout,omitempty"`
-	Queue          config.Queue    `yaml:"queue"`
-	Retry          config.Retry    `yaml:"retry"`
-	Faults         *config.Faults  `yaml:"faults,omitempty"`
-}
-
-type draftTemplate struct {
-	Draft string `json:"draft"`
-}
-
-// livePipeline is the pipeline that runs now.
-func (s *Server) livePipeline() pipesim.Pipeline {
-	p := pipesim.Pipeline{
-		Processors: s.P.Processors().Config(), Destinations: s.P.Forward.Configs(), Limits: s.P.Limits(),
-	}
-	if smp := s.P.Sampler(); smp != nil {
-		p.Sampling = smp.Config()
-	}
-	// The DNS answers that the live load balancers have now.
-	for _, st := range s.P.Forward.List() {
-		if lb := st.Config.LoadBalance; lb != nil && lb.DNS != "" && len(st.Backends) > 0 {
-			if p.Resolve == nil {
-				p.Resolve = map[string][]string{}
-			}
-			p.Resolve[lb.DNS] = st.Backends
-		}
-	}
-	return p
-}
-
 // simPipeline is the live pipeline; on Main, the one of an ingestor
 // (?instance=), read from its draft in the live record.
 func (s *Server) simPipeline(r *http.Request) (pipesim.Pipeline, error) {
 	d, ok, err := s.mainDraft(r)
 	if !ok {
-		return s.livePipeline(), nil
+		return s.LivePipeline(), nil
 	}
 	if err != nil {
 		return pipesim.Pipeline{}, err
@@ -90,8 +46,8 @@ func (s *Server) simPipeline(r *http.Request) (pipesim.Pipeline, error) {
 
 // mainDraft is the draft of an ingestor on Main, with the limits of the
 // analyzers: they run the checks. ok is false outside Main.
-func (s *Server) mainDraft(r *http.Request) (draftTemplate, bool, error) {
-	d, ok, err := fromIngestor[draftTemplate](s, r, partDraft)
+func (s *Server) mainDraft(r *http.Request) (app.Draft, bool, error) {
+	d, ok, err := fromIngestor[app.Draft](s, r, app.PartDraft)
 	if !ok || err != nil {
 		return d, ok, err
 	}
@@ -99,44 +55,21 @@ func (s *Server) mainDraft(r *http.Request) (draftTemplate, bool, error) {
 	if !found {
 		return d, true, nil
 	}
-	var doc draftDoc
+	var doc app.DraftDoc
 	if err := yaml.Unmarshal([]byte(d.Draft), &doc); err != nil {
 		return d, true, err
 	}
 	doc.Limits = l
 	b, err := yaml.Marshal(doc)
-	return draftTemplate{Draft: string(b)}, true, err
-}
-
-// draftDoc is the draft YAML of the pipeline simulator.
-type draftDoc struct {
-	Processors   []config.Processor  `yaml:"processors"`
-	Sampling     config.Sampling     `yaml:"sampling"`
-	Destinations []draftDestination  `yaml:"destinations"`
-	Limits       config.Limits       `yaml:"limits"`
-	Resolve      map[string][]string `yaml:"resolve,omitempty"`
+	return app.Draft{Draft: string(b)}, true, err
 }
 
 // pipesimDraft returns the live pipeline as draft YAML to start from.
-func (s *Server) pipesimDraft(r *http.Request) (draftTemplate, error) {
+func (s *Server) pipesimDraft(r *http.Request) (app.Draft, error) {
 	if d, ok, err := s.mainDraft(r); ok {
 		return d, err
 	}
-	live := s.livePipeline()
-	dests := make([]draftDestination, 0, len(live.Destinations))
-	for _, d := range live.Destinations {
-		dests = append(dests, draftDestination{
-			Name: d.Name, Type: d.Type, Disabled: d.Disabled, Endpoint: d.Endpoint, LoadBalance: d.LoadBalance,
-			Protocol: d.Protocol, Signals: d.Signals, Primary: d.Primary, Batch: d.Batch,
-			ForwardHeaders: d.ForwardHeaders, Timeout: d.Timeout, Queue: d.Queue, Retry: d.Retry, Faults: d.Faults,
-		})
-	}
-	out := draftDoc{live.Processors, live.Sampling, dests, live.Limits, live.Resolve}
-	if out.Processors == nil {
-		out.Processors = []config.Processor{}
-	}
-	b, err := yaml.Marshal(out)
-	return draftTemplate{Draft: string(b)}, err
+	return s.Draft()
 }
 
 // parseDraft reads the draft YAML over the live pipeline: the sections it

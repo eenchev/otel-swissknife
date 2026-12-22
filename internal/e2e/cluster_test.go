@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -34,7 +35,10 @@ func mainAPI(t *testing.T, sh *shared, mut ...func(*api.Server)) *httptest.Serve
 		t.Fatal(err)
 	}
 	cfg := config.DefaultFor(config.RoleMain)
-	srv := &api.Server{P: p, Config: cfg, Registry: &semconv.Store{}, Cluster: cluster.NewView(reg, sh.ar, time.Millisecond)}
+	srv := &api.Server{Core: &app.Core{
+		P: p, Config: cfg, Registry: &semconv.Store{},
+		Cluster: cluster.NewView(reg, sh.ar, time.Millisecond),
+	}}
 	for _, m := range mut {
 		m(srv)
 	}
@@ -124,7 +128,7 @@ func TestClusterOffOutsideMain(t *testing.T) {
 	fwd, _ := forwarder.NewManager("primary", nil)
 	p := pipeline.New(stats.NewRegistry(), capture.NewManager(10, ""), fwd, 10, 1)
 	t.Cleanup(func() { p.Close(); fwd.Close() })
-	ts := httptest.NewServer((&api.Server{P: p, Config: config.Default(), Registry: &semconv.Store{}}).Handler())
+	ts := httptest.NewServer((&api.Server{Core: &app.Core{P: p, Config: config.Default(), Registry: &semconv.Store{}}}).Handler())
 	t.Cleanup(ts.Close)
 	if code := getStatus(t, ts.URL+"/api/v1/cluster", nil); code != http.StatusNotFound {
 		t.Errorf("cluster in standalone: %d", code)
@@ -142,7 +146,7 @@ func TestMainDestinationCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &cluster.Runner{C: cmds, Ingestor: "ing-a", Exec: api.NewExecutor(func() *api.Server { return ingSrv }), Poll: 5 * time.Millisecond}
+	r := &cluster.Runner{C: cmds, Ingestor: "ing-a", Exec: app.NewExecutor(func() *app.Core { return ingSrv.Core }), Poll: 5 * time.Millisecond}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go r.Run(ctx)

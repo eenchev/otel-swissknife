@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/confval"
@@ -32,7 +33,7 @@ func guarded(t *testing.T, allowed ...string) *httptest.Server {
 	}
 	p := pipeline.New(stats.NewRegistry(), capture.NewManager(10, ""), fwd, 10, 1)
 	ui := fstest.MapFS{"index.html": {Data: []byte("<html><script>" + themeScript + "</script></html>")}}
-	srv := &api.Server{P: p, Config: config.Default(), UI: ui}
+	srv := &api.Server{Core: &app.Core{P: p, Config: config.Default()}, UI: ui}
 	ts := httptest.NewServer(api.Protect(srv.Handler(), ui, allowed))
 	t.Cleanup(func() { ts.Close(); p.Close(); fwd.Close() })
 	return ts

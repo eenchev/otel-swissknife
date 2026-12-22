@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"strconv"
 	"strings"
 	"sync"
@@ -407,10 +406,12 @@ type Executor interface {
 	// standalone role.
 	TestDestination(ctx context.Context, name string) (any, error)
 	DestinationBatches(name string) (any, error)
-	// Call runs one call of the standalone API of the ingestor, in the
-	// process. The runner builds the method and the path from the kind:
-	// they are never from the command.
-	Call(ctx context.Context, method, path string, body []byte) (status int, answer []byte)
+	// StartLoad, StartReplay and Compare take the spec of the API call,
+	// StopRun a run of RunLoads or RunReplays; they return its answer.
+	StartLoad(spec json.RawMessage) (any, error)
+	StartReplay(spec json.RawMessage) (any, error)
+	Compare(ctx context.Context, spec json.RawMessage) (any, error)
+	StopRun(run, id string) (any, error)
 	// Import keeps items as a new paused capture and returns its id; Drop
 	// removes it.
 	Import(items ItemSet) (string, error)
@@ -576,14 +577,11 @@ func (r *Runner) exec(ctx context.Context, cmd Command, out *CommandResult) erro
 	case KindDestinationBatches:
 		rep, err = r.Exec.DestinationBatches(cmd.Destination)
 	case KindLoadStart:
-		out.Report, err = r.call(ctx, http.MethodPost, "/api/v1/loads", cmd.Spec)
-		return err
+		rep, err = r.Exec.StartLoad(cmd.Spec)
 	case KindRunStop:
-		out.Report, err = r.call(ctx, http.MethodPost, "/api/v1/"+cmd.Run+"/"+cmd.RunID+"/stop", nil)
-		return err
+		rep, err = r.Exec.StopRun(cmd.Run, cmd.RunID)
 	case KindReplayStart, KindCompare:
-		out.Report, err = r.onItems(ctx, cmd)
-		return err
+		rep, err = r.onItems(ctx, cmd)
 	}
 	if err != nil {
 		return err
@@ -595,7 +593,7 @@ func (r *Runner) exec(ctx context.Context, cmd Command, out *CommandResult) erro
 // onItems keeps the items of the command as a capture of the ingestor
 // for the call of a replay or a compare, then removes it: the replay
 // reads its items when it starts.
-func (r *Runner) onItems(ctx context.Context, cmd Command) (json.RawMessage, error) {
+func (r *Runner) onItems(ctx context.Context, cmd Command) (any, error) {
 	id, err := r.Exec.Import(*cmd.Items)
 	if err != nil {
 		return nil, err
@@ -613,27 +611,10 @@ func (r *Runner) onItems(ctx context.Context, cmd Command) (json.RawMessage, err
 	if err != nil {
 		return nil, err
 	}
-	path := "/api/v1/compare"
 	if cmd.Kind == KindReplayStart {
-		path = "/api/v1/replays"
+		return r.Exec.StartReplay(body)
 	}
-	return r.call(ctx, http.MethodPost, path, body)
-}
-
-// call runs an API call of the ingestor; an answer that is not 2xx is an
-// error with the message of the answer.
-func (r *Runner) call(ctx context.Context, method, path string, body []byte) (json.RawMessage, error) {
-	code, ans := r.Exec.Call(ctx, method, path, body)
-	if code < 200 || code > 299 {
-		var e struct {
-			Error string `json:"error"`
-		}
-		if json.Unmarshal(ans, &e) != nil || e.Error == "" {
-			e.Error = strings.TrimSpace(string(ans))
-		}
-		return nil, fmt.Errorf("HTTP %d: %s", code, e.Error)
-	}
-	return ans, nil
+	return r.Exec.Compare(ctx, body)
 }
 
 func (r *Runner) finish(ctx context.Context, cmd Command, out CommandResult, status string, err error) {

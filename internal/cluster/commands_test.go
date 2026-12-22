@@ -43,19 +43,17 @@ func (f *fakeSender) DestinationBatches(name string) (any, error) {
 	return map[string]any{"batches": []string{name}}, f.err
 }
 
-func (f *fakeSender) Call(_ context.Context, method, path string, body []byte) (code int, out []byte) {
+func (f *fakeSender) called(call string, body any) (any, error) {
 	f.n.Add(1)
-	if f.err != nil {
-		return 400, []byte(`{"error":"` + f.err.Error() + `"}`)
-	}
-	return 200, []byte(`{"method":"` + method + `","path":"` + path + `","body":` + string(append([]byte(nil), orNull(body)...)) + `}`)
+	return map[string]any{"call": call, "body": body}, f.err
 }
 
-func orNull(b []byte) []byte {
-	if len(b) == 0 {
-		return []byte("null")
-	}
-	return b
+func (f *fakeSender) StartLoad(b json.RawMessage) (any, error)   { return f.called("load", b) }
+func (f *fakeSender) StartReplay(b json.RawMessage) (any, error) { return f.called("replay", b) }
+func (f *fakeSender) StopRun(run, id string) (any, error)        { return f.called("stop", run+"/"+id) }
+
+func (f *fakeSender) Compare(_ context.Context, b json.RawMessage) (any, error) {
+	return f.called("compare", b)
 }
 
 func (*fakeSender) Import(ItemSet) (string, error) { return "imp-1", nil }
@@ -350,8 +348,8 @@ func TestRemoteDestination(t *testing.T) {
 	}
 }
 
-// The run kinds call the API of the ingestor with a path from the kind,
-// and the items as a capture of the ingestor.
+// Each run kind calls its own function of the ingestor, with the items as
+// a capture of the ingestor.
 func TestRunKinds(t *testing.T) {
 	st := store(t)
 	c, _ := NewCommands(st, "default")
@@ -385,10 +383,10 @@ func TestRunKinds(t *testing.T) {
 		t.Fatal(err)
 	}
 	for kind, want := range map[string]string{
-		KindLoadStart:   `"path":"/api/v1/loads"`,
-		KindReplayStart: `"path":"/api/v1/replays","body":{"capture":"imp-1","source":"memory"}`,
-		KindCompare:     `"path":"/api/v1/compare","body":{"capture":"imp-1","source":"memory"}`,
-		KindRunStop:     `"path":"/api/v1/loads/7/stop"`,
+		KindLoadStart:   `"call":"load"`,
+		KindReplayStart: `"body":{"capture":"imp-1","source":"memory"},"call":"replay"`,
+		KindCompare:     `"body":{"capture":"imp-1","source":"memory"},"call":"compare"`,
+		KindRunStop:     `"body":"loads/7","call":"stop"`,
 	} {
 		res, err := c.Result(t.Context(), "ing-a", ids[kind])
 		if err != nil || res.Status != StatusOK || !strings.Contains(string(res.Report), want) {

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -118,9 +119,10 @@ func TestProcessorsConfigFile(t *testing.T) {
 	if err := n.p.SetProcessors(cfg.Processors); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer((&api.Server{
-		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p}, File: config.NewFile(path),
-	}).Handler())
+	srv := httptest.NewServer((&api.Server{Core: &app.Core{
+		P: n.p, Receivers: n.recv, Config: cfg, Composer: &compose.Sender{P: n.p},
+		File: config.NewFile(path),
+	}}).Handler())
 	t.Cleanup(srv.Close)
 	tag := config.Processor{Name: "tag", Type: "transform", Signal: "logs", Statements: []string{`set(log.severity_text, "X")`}}
 	body := map[string]any{"processors": append(cfg.Processors, tag)}

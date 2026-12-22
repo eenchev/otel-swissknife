@@ -348,28 +348,6 @@
         ],
         "additionalProperties": false
       },
-      "api.destinationsAnswer": {
-        "type": "object",
-        "properties": {
-          "destinations": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/forwarder.Status"
-            }
-          },
-          "mode": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "destinations",
-          "mode"
-        ],
-        "additionalProperties": false
-      },
       "api.diffLine": {
         "type": "object",
         "properties": {
@@ -425,18 +403,6 @@
         },
         "required": [
           "capture"
-        ],
-        "additionalProperties": false
-      },
-      "api.draftTemplate": {
-        "type": "object",
-        "properties": {
-          "draft": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "draft"
         ],
         "additionalProperties": false
       },
@@ -1345,40 +1311,6 @@
         ],
         "additionalProperties": false
       },
-      "api.processorsAnswer": {
-        "type": "object",
-        "properties": {
-          "processors": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/transform.StepStatus"
-            }
-          },
-          "contexts": {
-            "type": [
-              "null",
-              "object"
-            ],
-            "additionalProperties": {
-              "type": [
-                "null",
-                "array"
-              ],
-              "items": {
-                "type": "string"
-              }
-            }
-          }
-        },
-        "required": [
-          "processors",
-          "contexts"
-        ],
-        "additionalProperties": false
-      },
       "api.processorsBody": {
         "type": "object",
         "properties": {
@@ -1458,24 +1390,6 @@
         "required": [
           "max_age",
           "max_size"
-        ],
-        "additionalProperties": false
-      },
-      "api.receiversAnswer": {
-        "type": "object",
-        "properties": {
-          "receivers": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/receiver.Status"
-            }
-          }
-        },
-        "required": [
-          "receivers"
         ],
         "additionalProperties": false
       },
@@ -1616,46 +1530,6 @@
         },
         "required": [
           "results"
-        ],
-        "additionalProperties": false
-      },
-      "api.samplingBody": {
-        "type": "object",
-        "properties": {
-          "head": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/config.HeadSampling"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "tail": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/api.tailBody"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "stats": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/sampling.Stats"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "head",
-          "tail"
         ],
         "additionalProperties": false
       },
@@ -1878,27 +1752,6 @@
         ],
         "additionalProperties": false
       },
-      "api.tailBody": {
-        "type": "object",
-        "properties": {
-          "decision_wait": {
-            "type": "string",
-            "description": "a duration, for example 10s or 5m"
-          },
-          "num_traces": {
-            "type": "integer"
-          },
-          "policies_yaml": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "decision_wait",
-          "num_traces",
-          "policies_yaml"
-        ],
-        "additionalProperties": false
-      },
       "api.templateAnswer": {
         "type": "object",
         "properties": {
@@ -1941,6 +1794,153 @@
         "required": [
           "trace_id",
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "app.DestinationList": {
+        "type": "object",
+        "properties": {
+          "destinations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/forwarder.Status"
+            }
+          },
+          "mode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "destinations",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "app.Draft": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft"
+        ],
+        "additionalProperties": false
+      },
+      "app.ProcessorList": {
+        "type": "object",
+        "properties": {
+          "processors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/transform.StepStatus"
+            }
+          },
+          "contexts": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "processors",
+          "contexts"
+        ],
+        "additionalProperties": false
+      },
+      "app.ReceiverList": {
+        "type": "object",
+        "properties": {
+          "receivers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/receiver.Status"
+            }
+          }
+        },
+        "required": [
+          "receivers"
+        ],
+        "additionalProperties": false
+      },
+      "app.Sampling": {
+        "type": "object",
+        "properties": {
+          "head": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.HeadSampling"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app.TailSampling"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/sampling.Stats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "head",
+          "tail"
+        ],
+        "additionalProperties": false
+      },
+      "app.TailSampling": {
+        "type": "object",
+        "properties": {
+          "decision_wait": {
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
+          },
+          "num_traces": {
+            "type": "integer"
+          },
+          "policies_yaml": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_wait",
+          "num_traces",
+          "policies_yaml"
         ],
         "additionalProperties": false
       },
@@ -12067,7 +12067,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api.destinationsAnswer"
+                  "$ref": "#/components/schemas/app.DestinationList"
                 }
               }
             },
@@ -13553,7 +13553,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api.draftTemplate"
+                  "$ref": "#/components/schemas/app.Draft"
                 }
               }
             },
@@ -13600,7 +13600,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api.processorsAnswer"
+                  "$ref": "#/components/schemas/app.ProcessorList"
                 }
               }
             },
@@ -13646,7 +13646,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api.processorsAnswer"
+                  "$ref": "#/components/schemas/app.ProcessorList"
                 }
               }
             },
@@ -13863,7 +13863,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api.receiversAnswer"
+                  "$ref": "#/components/schemas/app.ReceiverList"
                 }
               }
             },
@@ -13921,7 +13921,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api.receiversAnswer"
+                  "$ref": "#/components/schemas/app.ReceiverList"
                 }
               }
             },
@@ -13977,7 +13977,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api.receiversAnswer"
+                  "$ref": "#/components/schemas/app.ReceiverList"
                 }
               }
             },
@@ -14344,7 +14344,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api.samplingBody"
+                  "$ref": "#/components/schemas/app.Sampling"
                 }
               }
             },
@@ -14379,7 +14379,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/api.samplingBody"
+                "$ref": "#/components/schemas/app.Sampling"
               }
             }
           },
@@ -14390,7 +14390,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api.samplingBody"
+                  "$ref": "#/components/schemas/app.Sampling"
                 }
               }
             },

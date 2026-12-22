@@ -67,28 +67,14 @@ type traceAnswer struct {
 	Items   []*capture.Record `json:"items"`
 }
 
-type destinationsAnswer struct {
-	Destinations []forwarder.Status `json:"destinations"`
-	Mode         string             `json:"mode"`
-}
-
 type batchesAnswer struct {
 	Batches []forwarder.BatchRecord `json:"batches"`
 	// Ingestor is the ingestor that answered (Main only).
 	Ingestor string `json:"ingestor,omitempty"`
 }
 
-type receiversAnswer struct {
-	Receivers []receiver.Status `json:"receivers"`
-}
-
 type processorsBody struct {
 	Processors []config.Processor `json:"processors"`
-}
-
-type processorsAnswer struct {
-	Processors []transform.StepStatus `json:"processors"`
-	Contexts   map[string][]string    `json:"contexts"`
 }
 
 type redactAnswer struct {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/analyzer"
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -92,7 +93,7 @@ func openStore(c *config.SharedStorage) (objstore.Store, error) {
 // startRole opens the shared storage of a distributed role. The ingestor
 // gets the archive writer, and its boundary goes on the receivers before
 // they start; the other roles do not receive telemetry.
-func (a *app) startRole(cfg *config.Config, id storage.Identity, st objstore.Store) error {
+func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.Store) error {
 	role := cfg.Runtime.Role
 	if !cfg.Runtime.Distributed() {
 		return nil
@@ -156,7 +157,7 @@ func (a *app) startRole(cfg *config.Config, id storage.Identity, st objstore.Sto
 
 // startSettings applies the desired settings of Main in an ingestor or an
 // analyzer, and checks the candidates of the preflight.
-func (a *app) startSettings(c *config.SharedStorage, id storage.Identity, d *cluster.DesiredStore,
+func (a *proc) startSettings(c *config.SharedStorage, id storage.Identity, d *cluster.DesiredStore,
 	pf *cluster.PreflightStore,
 ) {
 	if c.DisableSettings {
@@ -173,7 +174,7 @@ func (a *app) startSettings(c *config.SharedStorage, id storage.Identity, d *clu
 
 // checkDesired checks the desired settings of a preflight, without
 // applying them.
-func (a *app) checkDesired(clusterWide, own config.DesiredSettings) (string, error) {
+func (a *proc) checkDesired(clusterWide, own config.DesiredSettings) (string, error) {
 	s := a.ready.Load()
 	if s == nil {
 		return "", errors.New("the process is starting")
@@ -182,7 +183,7 @@ func (a *app) checkDesired(clusterWide, own config.DesiredSettings) (string, err
 }
 
 // applyDesired applies the desired settings of Main.
-func (a *app) applyDesired(clusterWide, own config.DesiredSettings) error {
+func (a *proc) applyDesired(clusterWide, own config.DesiredSettings) error {
 	s := a.ready.Load()
 	if s == nil {
 		return errors.New("the process is starting")
@@ -204,8 +205,8 @@ const commandWait = 200 * time.Millisecond
 
 // startCommands runs the commands of Main in an ingestor: it sends each
 // request to its own destinations (docs/cluster.md).
-func (a *app) startCommands(c *cluster.Commands, ingestor string, poll time.Duration) {
-	r := &cluster.Runner{C: c, Ingestor: ingestor, Exec: api.NewExecutor(a.ready.Load), Poll: poll}
+func (a *proc) startCommands(c *cluster.Commands, ingestor string, poll time.Duration) {
+	r := &cluster.Runner{C: c, Ingestor: ingestor, Exec: app.NewExecutor(a.ready.Load), Poll: poll}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.dist.stop, a.dist.done = cancel, make(chan struct{})
 	go func() {
@@ -218,7 +219,7 @@ func (a *app) startCommands(c *cluster.Commands, ingestor string, poll time.Dura
 // each event, the detector set of its partition finds the problems, and
 // the capture store and the findings store keep the results.
 type results struct {
-	a    *app
+	a    *proc
 	sets *findstore.Store
 }
 
@@ -231,7 +232,7 @@ func (r results) Handle(ev *ingest.Event, w analyzer.Work) error {
 func (r results) Sync() error { return r.a.caps.Save() }
 
 // startAnalyzer starts the processing of the archive (docs/analyzer.md).
-func (a *app) startAnalyzer(
+func (a *proc) startAnalyzer(
 	c config.Analyzer, settle time.Duration, id storage.Identity, peers func(context.Context) (int, error),
 ) error {
 	d := &a.dist
@@ -325,7 +326,7 @@ func (d *distributed) closeRole(ctx context.Context) {
 
 // startOps serves /livez, /readyz and the metrics on
 // telemetry.metrics.prometheus.listen, when it is set.
-func (a *app) startOps(cfg *config.Config) error {
+func (a *proc) startOps(cfg *config.Config) error {
 	p := cfg.Telemetry.Metrics.Prometheus
 	if p.Listen == "" {
 		return nil
@@ -338,7 +339,7 @@ func (a *app) startOps(cfg *config.Config) error {
 	if err != nil {
 		return fmt.Errorf("telemetry.metrics.prometheus.listen: %w", err)
 	}
-	a.ops = &http.Server{Handler: a.api.OpsHandler(path), ReadHeaderTimeout: 10 * time.Second}
+	a.ops = &http.Server{Handler: a.core.OpsHandler(path), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := a.ops.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("metrics server", "err", err)
