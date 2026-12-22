@@ -22,6 +22,25 @@ import {
 } from "./clusterPublish";
 import { type Refresh, STATUS_POLL } from "./clusterShared";
 
+/** DocHead tells the revision of a settings document and who published it. */
+function DocHead({ doc, clusterWide }: { doc: Desired; clusterWide: boolean }): JSX.Element {
+  if (doc.version === 0) {
+    return (
+      <div class="hint">
+        {clusterWide
+          ? "Nothing is published: the config files apply."
+          : "No overrides are published."}
+      </div>
+    );
+  }
+  return (
+    <div class="hint">
+      Revision <Revision rev={doc.revision ?? ""} />
+      {doc.actor && ` · ${doc.actor} · ${fmtTime(doc.updated ?? "")}`}
+    </div>
+  );
+}
+
 // Editor shows one settings document as JSON and publishes a new one.
 // The cluster-wide settings of a role (role set) go through the preflight.
 export function Editor(props: {
@@ -66,20 +85,7 @@ export function Editor(props: {
   };
   return (
     <div class="stack">
-      <div class="hint">
-        {props.doc.version === 0 ? (
-          props.role ? (
-            "Nothing is published: the config files apply."
-          ) : (
-            "No overrides are published."
-          )
-        ) : (
-          <>
-            Revision <Revision rev={props.doc.revision ?? ""} />
-          </>
-        )}
-        {props.doc.actor && ` · ${props.doc.actor} · ${fmtTime(props.doc.updated ?? "")}`}
-      </div>
+      <DocHead doc={props.doc} clusterWide={props.role !== undefined} />
       <textarea
         class="mono"
         rows={8}
