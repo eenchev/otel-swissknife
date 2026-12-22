@@ -2646,6 +2646,7 @@ tr.spacer td {
 }
 /* Data flow card: the filters sit at the right. */
 .map-toggle {
+  display: flex; /* no line box: the switch has the middle of the filters */
   margin-left: auto;
   white-space: nowrap;
 }
@@ -2691,11 +2692,14 @@ tr.spacer td {
 .filter-pair .select-wrap:first-child button.select {
   border-radius: var(--radius) 0 0 var(--radius);
 }
-/* Phones: title and Clear on row 1, the filters share row 2, the switch is
-   on row 3. A wide table scrolls in its card. */
+/* Phones: title, switch and Clear on row 1, the filters share row 2. On a
+   narrow phone the switch is on row 3 (below). A wide table scrolls in its card. */
 @media (max-width: 760px) {
-  .map-head h2 {
-    flex: 1;
+  .card > .map-head {
+    column-gap: var(--sp-1);
+  }
+  .card > .map-head:has(> .head-act) > h2 {
+    min-width: max-content;
   }
   .map-filters {
     order: 2;
@@ -2740,10 +2744,8 @@ tr.spacer td {
   .map-filters .filter-pair {
     flex-grow: 2;
   }
-  .map-toggle {
-    order: 3;
-    flex-basis: 100%;
-    margin-left: 0;
+  .map-toggle label.check {
+    font-size: var(--fs-sm); /* as Clear beside it */
   }
   .card.flush {
     overflow-x: auto;
@@ -2754,6 +2756,14 @@ tr.spacer td {
   /* Columns that a phone leaves out, so the main columns fit. */
   .narrow-hide {
     display: none;
+  }
+}
+/* Row 1 has no room for the switch. */
+@media (max-width: 384px) {
+  .map-toggle {
+    order: 3;
+    flex-basis: 100%;
+    margin-left: 0;
   }
 }
 /* One column (see .split): the open detail covers the screen. */

@@ -1,5 +1,9 @@
 ## app
 
+### What changed for you
+
+- The number of flows in the Data flow card is now behind the ⓘ button.
+
 ### New
 
 - The **Data flow** card has the switch **Include OTEL Pipeline**. It shows
@@ -10,7 +14,3 @@
   data ([docs/pipeline-map.md](docs/pipeline-map.md#pipelines)).
 - The boxes of the Data flow map glide to their new places when the data
   changes.
-
-### Changed
-
-- The number of flows in the Data flow card is now behind the ⓘ button.
