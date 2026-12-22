@@ -58,9 +58,10 @@ var clusterTools = []tool{
 	},
 	{
 		name: "get_cluster_settings", title: "Desired settings", method: http.MethodGet, path: "/cluster/settings",
-		desc: "Main only: the cluster-wide desired settings of the ingestors (version, actor, settings), the " +
-			"override version of each ingestor, and the state of each ingestor: applied, pending, rejected (with " +
-			"the error) or offline. editor and traffic_editor tell what the caller can change.",
+		desc: "Main only: the cluster-wide desired settings of the ingestors, and per ingestor the override " +
+			"version and the state: applied, pending, rejected (with the error) or offline. want_revision is the " +
+			"digest of the settings it must run, applied.revision the one it runs (none: only its config file). " +
+			"editor and traffic_editor tell what the caller can change.",
 	},
 	{
 		name: "get_ingestor_settings", title: "Ingestor overrides", method: http.MethodGet,
@@ -72,7 +73,7 @@ var clusterTools = []tool{
 		name: "list_settings_changes", title: "Settings changes", method: http.MethodGet,
 		path: "/cluster/settings/changes",
 		desc: "Main only: the changes of the desired settings of the ingestors and the analyzers, newest first: " +
-			"actor, time, scope, version, changed fields and affected instances. No values.",
+			"actor, time, scope, version, revision, changed fields and affected instances. No values.",
 		params: []param{{name: "limit", typ: tInt, in: inQuery, desc: "Most changes (default 100, at most 1000)."}},
 	},
 	{
@@ -80,7 +81,7 @@ var clusterTools = []tool{
 		path: "/cluster/analyzer-settings",
 		desc: "Main only: the cluster-wide detector settings of the analyzers (limits, duplicates, clock_skew), " +
 			"the override version of each analyzer, and the state of each analyzer: applied, pending, rejected " +
-			"(with the error) or offline.",
+			"(with the error) or offline, with want_revision and applied.revision as in get_cluster_settings.",
 	},
 	{
 		name: "get_analyzer_overrides", title: "Analyzer overrides", method: http.MethodGet,

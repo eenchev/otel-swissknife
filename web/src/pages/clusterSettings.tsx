@@ -15,15 +15,33 @@ import {
   preflightFailedView,
   type Published,
   publishSettings,
+  Revision,
   settingsPath,
   type SettingsRole,
   States,
 } from "./clusterPublish";
 import { type Refresh, STATUS_POLL } from "./clusterShared";
 
-export { versionText } from "./clusterPublish";
+/** DocHead tells the revision of a settings document and who published it. */
+function DocHead({ doc, clusterWide }: { doc: Desired; clusterWide: boolean }): JSX.Element {
+  if (doc.version === 0) {
+    return (
+      <div class="hint">
+        {clusterWide
+          ? "Nothing is published: the config files apply."
+          : "No overrides are published."}
+      </div>
+    );
+  }
+  return (
+    <div class="hint">
+      Revision <Revision rev={doc.revision ?? ""} />
+      {doc.actor && ` · ${doc.actor} · ${fmtTime(doc.updated ?? "")}`}
+    </div>
+  );
+}
 
-// Editor shows one settings document as JSON and publishes a new version.
+// Editor shows one settings document as JSON and publishes a new one.
 // The cluster-wide settings of a role (role set) go through the preflight.
 export function Editor(props: {
   path: string;
@@ -35,21 +53,19 @@ export function Editor(props: {
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [failed, setFailed] = useState<Extract<Published, { kind: "preflight" }> | null>(null);
-  const [force, setForce] = useState<Preflight | null>(null);
   // The settings that the edit started from: a poll can bring a newer
   // version, and a publish over that one would undo the change in it.
   const [base, setBase] = useState<Desired | null>(null);
   const doc = base ?? props.doc;
   const shown = text ?? JSON.stringify(doc.settings, null, 2);
-  const publish = async (): Promise<void> => {
+  const publish = async (force?: Preflight): Promise<void> => {
     try {
       setErr(null);
       const settings: unknown = JSON.parse(shown);
       if (!props.role) {
         await api(props.path, { method: "PUT", body: { version: doc.version, settings } });
       } else {
-        const res = await publishSettings(doc, settings, force ?? undefined, props.role);
-        setForce(null);
+        const res = await publishSettings(doc, settings, force, props.role);
         if (res.kind === "preflight") {
           setFailed(res);
           return;
@@ -69,10 +85,7 @@ export function Editor(props: {
   };
   return (
     <div class="stack">
-      <div class="hint">
-        Version {props.doc.version}
-        {props.doc.actor && ` · ${props.doc.actor} · ${fmtTime(props.doc.updated ?? "")}`}
-      </div>
+      <DocHead doc={props.doc} clusterWide={props.role !== undefined} />
       <textarea
         class="mono"
         rows={8}
@@ -84,23 +97,17 @@ export function Editor(props: {
           setBase(doc);
           // The failed preflight was of the text before this edit.
           setFailed(null);
-          setForce(null);
         }}
       />
       <ErrorBanner text={err} />
       {failed &&
         preflightFailedView(failed, () => {
-          setForce(failed.preflight);
+          void publish(failed.preflight);
         })}
-      {force && (
-        <button class="danger" onClick={() => void publish()}>
-          Publish version {doc.version + 1} anyway
-        </button>
-      )}
       {props.canEdit && (
         <div class="inline">
           <button class="primary" disabled={text === null} onClick={() => void publish()}>
-            Publish version {doc.version + 1}
+            Publish
           </button>
         </div>
       )}
@@ -168,8 +175,14 @@ function Changes({ live, every }: Refresh): JSX.Element | null {
     <ul class="small">
       {chs.map((c) => (
         <li key={c.id}>
-          {fmtTime(c.time)} · <span class="mono">{c.actor}</span> · {c.instance ?? "cluster"} v
-          {c.version}: {(c.fields ?? []).join(", ") || "no change"}
+          {fmtTime(c.time)} · <span class="mono">{c.actor}</span> · {c.instance ?? "cluster"}
+          {c.revision && (
+            <>
+              {" "}
+              · <Revision rev={c.revision} />
+            </>
+          )}
+          : {(c.fields ?? []).join(", ") || "no change"}
           {c.forced &&
             ` · published anyway: ${(c.failing ?? []).join(", ") || "all said ok later"}`}
         </li>
@@ -195,8 +208,10 @@ export function ClusterSettings({ live, every }: Refresh): JSX.Element {
         <h2>
           Ingestors
           <Help doc="cluster.md">
-            Main publishes the settings; each ingestor applies a new version all or nothing in one
-            status interval. A rejected version keeps the previous settings.
+            Main publishes the settings; each ingestor applies them all or nothing in one status
+            interval. The revision identifies the settings of an ingestor: the cluster-wide ones and
+            its overrides. The same settings have the same revision. Rejected settings change
+            nothing.
           </Help>
         </h2>
         <States rows={rows} />
@@ -250,8 +265,8 @@ function AnalyzerSettings({ live, every }: Refresh): JSX.Element | null {
       <h2>
         Analyzers
         <Help doc="cluster.md">
-          The detector settings of the analyzers. Each analyzer applies a new version all or
-          nothing; a rejected version keeps the previous settings.
+          The detector settings of the analyzers. Each analyzer applies them all or nothing;
+          rejected settings change nothing.
         </Help>
       </h2>
       <States rows={v.instances ?? []} role="analyzer" />

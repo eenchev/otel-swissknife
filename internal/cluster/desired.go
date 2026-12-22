@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -48,6 +49,12 @@ type Desired struct {
 	Actor    string                 `json:"actor,omitempty"`
 	Updated  time.Time              `json:"updated,omitzero"`
 	Settings config.DesiredSettings `json:"settings"`
+	// Revision identifies the bundle with these settings: for the
+	// cluster-wide settings the one of an instance without overrides, for
+	// overrides the one of the instance.
+	Revision string `json:"revision,omitempty"`
+
+	raw json.RawMessage // the stored text of Settings
 }
 
 // DesiredStore keeps the desired settings of one role (the ingestors or
@@ -99,7 +106,8 @@ type record struct {
 
 // Read returns the settings of the cluster (instance "") or of one
 // ingestor, and the ETag. No settings are version 0. Settings that this
-// version does not know are an error; the version is then still set.
+// version does not know are an error; the version is then still set. The
+// revision of overrides needs the cluster-wide settings too (Revision).
 func (d *DesiredStore) Read(ctx context.Context, instance string) (Desired, string, error) {
 	out, _, etag, err := d.load(ctx, instance)
 	return out, etag, err
@@ -114,7 +122,7 @@ func (d *DesiredStore) load(ctx context.Context, instance string) (Desired, *Cha
 	key := d.key(instance)
 	b, obj, err := d.st.Get(ctx, key, desiredMaxBytes)
 	if errors.Is(err, objstore.ErrNotFound) {
-		return Desired{Scope: d.scopeOf(instance), Instance: instance}, nil, "", nil
+		return Desired{Scope: d.scopeOf(instance), Instance: instance, Revision: RevisionNone}, nil, "", nil
 	}
 	if err != nil {
 		return Desired{}, nil, "", err
@@ -124,6 +132,10 @@ func (d *DesiredStore) load(ctx context.Context, instance string) (Desired, *Cha
 		return Desired{}, nil, "", fmt.Errorf("desired settings %s: %w", key, err)
 	}
 	out := r.Desired
+	out.raw, out.Revision = r.Settings, ""
+	if instance == "" {
+		out.Revision = Revision(out, Desired{})
+	}
 	if len(r.Settings) == 0 {
 		return out, r.Change, obj.ETag, nil
 	}
@@ -200,6 +212,9 @@ func (d *DesiredStore) WriteNoted(ctx context.Context, instance string, base uin
 		Version: base + 1, Scope: d.scopeOf(instance), Instance: instance, Actor: note.Actor, Updated: now.UTC(),
 		Settings: s,
 	}
+	if err := d.seal(ctx, &next); err != nil {
+		return Desired{}, fmt.Errorf("nothing is published: %w", err)
+	}
 	ch := newChange(next, note, fieldsOf(cur.Settings, s))
 	if err := d.publish(ctx, next, ch, etag); err != nil {
 		return Desired{}, err
@@ -213,19 +228,34 @@ func (d *DesiredStore) WriteNoted(ctx context.Context, instance string, base uin
 			"change", ch.ID, "err", err)
 	}
 	slog.InfoContext(ctx, "desired settings published", "scope", next.Scope, "instance", instance,
-		"version", next.Version, "actor", next.Actor, "fields", ch.Fields, "forced", ch.Forced)
+		"version", next.Version, "revision", next.Revision, "actor", next.Actor, "fields", ch.Fields, "forced", ch.Forced)
 	return next, nil
+}
+
+// seal sets the stored text and the revision of next.
+func (d *DesiredStore) seal(ctx context.Context, next *Desired) error {
+	raw, err := json.Marshal(next.Settings)
+	if err != nil {
+		return err
+	}
+	next.raw = raw
+	if next.Instance == "" {
+		next.Revision = Revision(*next, Desired{})
+		return nil
+	}
+	c, _, err := d.Read(ctx, "")
+	if err != nil && !errors.Is(err, errSettings) {
+		return fmt.Errorf("read the cluster-wide settings: %w", err)
+	}
+	next.Revision = Revision(c, *next)
+	return nil
 }
 
 // publish writes the document of next over the version with etag (""
 // for none). An error of the write does not tell whether the storage did
 // it (a lost answer), thus publish then looks for its own change.
 func (d *DesiredStore) publish(ctx context.Context, next Desired, ch *Change, etag string) error {
-	settings, err := json.Marshal(next.Settings)
-	if err != nil {
-		return err
-	}
-	b, err := json.Marshal(record{Desired: next, Settings: settings, Change: ch})
+	b, err := json.Marshal(record{Desired: next, Settings: next.raw, Change: ch})
 	if err != nil {
 		return err
 	}
@@ -273,18 +303,21 @@ func (d *DesiredStore) published(ctx context.Context, instance string, ch *Chang
 	return err == nil, err
 }
 
-// DesiredState is what an ingestor applied: the versions of the cluster
-// settings and of its overrides (0: none, the deployment config only),
-// and the last rejection.
+// DesiredState is what an ingestor applied: the revision of its bundle
+// (RevisionNone: the deployment config only; empty from a release that
+// does not tell it), the versions of the cluster settings and of its
+// overrides, and the last rejection.
 type DesiredState struct {
+	Revision string     `json:"revision,omitempty"`
 	Cluster  uint64     `json:"cluster_version"`
 	Instance uint64     `json:"instance_version"`
 	Rejected *Rejection `json:"rejected,omitempty"`
 }
 
-// Rejection is a pair of versions that the ingestor did not apply, and why.
-// The previous settings stay active.
+// Rejection is a bundle that the ingestor did not apply, and why. The
+// previous settings stay active.
 type Rejection struct {
+	Revision string    `json:"revision,omitempty"`
 	Cluster  uint64    `json:"cluster_version"`
 	Instance uint64    `json:"instance_version"`
 	Error    string    `json:"error"`
@@ -310,7 +343,9 @@ type Applier struct {
 func (a *Applier) State() DesiredState {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.state
+	st := a.state
+	st.Revision = cmp.Or(st.Revision, RevisionNone)
+	return st
 }
 
 // Again makes the next Step apply the settings also when their versions
@@ -331,9 +366,9 @@ func (a *Applier) takeAgain() bool {
 	return again
 }
 
-// Step reads the settings and applies a newer version. It never applies
-// an older version than it applied, and it tries a rejected pair of
-// versions only one time.
+// Step reads the settings and applies them when their revision is not the
+// applied one. It never applies an older version than it applied, and it
+// tries a rejected pair of versions only one time.
 func (a *Applier) Step(ctx context.Context, now time.Time) error {
 	c, _, cerr := a.Store.Read(ctx, "")
 	in, _, ierr := a.Store.Read(ctx, a.Instance)
@@ -348,10 +383,17 @@ func (a *Applier) Step(ctx context.Context, now time.Time) error {
 			c.Version, in.Version, st.Cluster, st.Instance)
 	}
 	again := a.takeAgain()
-	same := c.Version == st.Cluster && in.Version == st.Instance
-	rejected := st.Rejected != nil && st.Rejected.Cluster == c.Version && st.Rejected.Instance == in.Version
-	if (same && !again) || (rejected && !again) {
-		return nil
+	next := DesiredState{Revision: Revision(c, in), Cluster: c.Version, Instance: in.Version}
+	if !again {
+		if r := st.Rejected; r != nil && r.Revision == next.Revision && r.Cluster == c.Version && r.Instance == in.Version {
+			return nil
+		}
+		if st.Revision == next.Revision { // the same settings: no apply
+			a.mu.Lock()
+			a.state = next
+			a.mu.Unlock()
+			return nil
+		}
 	}
 	err := errors.Join(cerr, ierr) // settings of a newer version
 	if err == nil {
@@ -360,13 +402,17 @@ func (a *Applier) Step(ctx context.Context, now time.Time) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if err != nil {
-		a.state.Rejected = &Rejection{Cluster: c.Version, Instance: in.Version, Error: capText(err.Error()), Time: now}
-		slog.WarnContext(ctx, "desired settings rejected; the previous settings stay", "cluster_version", c.Version,
+		a.state.Rejected = &Rejection{
+			Revision: next.Revision, Cluster: c.Version, Instance: in.Version, Error: capText(err.Error()), Time: now,
+		}
+		slog.WarnContext(ctx, "desired settings rejected; the previous settings stay", "revision", next.Revision,
+			"cluster_version", c.Version,
 			"instance_version", in.Version, "err", err)
 		return nil
 	}
-	a.state = DesiredState{Cluster: c.Version, Instance: in.Version}
-	slog.InfoContext(ctx, "desired settings applied", "cluster_version", c.Version, "instance_version", in.Version)
+	a.state = next
+	slog.InfoContext(ctx, "desired settings applied", "revision", next.Revision,
+		"cluster_version", c.Version, "instance_version", in.Version)
 	return nil
 }
 
@@ -393,8 +439,9 @@ type Convergence struct {
 	Instance string `json:"instance"`
 	Health   string `json:"health"`
 	State    string `json:"state"`
-	// Want are the versions that Main published; Applied the versions
-	// that the ingestor applied.
+	// Want are the revision and the versions that Main published; Applied
+	// the ones that the ingestor applied.
+	WantRevision string        `json:"want_revision"`
 	WantCluster  uint64        `json:"want_cluster_version"`
 	WantInstance uint64        `json:"want_instance_version"`
 	Applied      *DesiredState `json:"applied,omitempty"`
@@ -402,16 +449,17 @@ type Convergence struct {
 }
 
 // Converge tells the state of each running instance of role (the newest
-// boot of each): ingestor or analyzer. overrides are the override
-// versions by instance.
-func Converge(snap *Snapshot, role string, cluster uint64, overrides map[string]uint64) []Convergence {
+// boot of each): ingestor or analyzer. overrides are the overrides by
+// instance.
+func Converge(snap *Snapshot, role string, cluster Desired, overrides map[string]Desired) []Convergence {
 	out := []Convergence{}
 	for _, in := range snap.Instances {
 		if in.Role != role || in.Older {
 			continue
 		}
 		c := Convergence{
-			Instance: in.Instance, Health: string(in.Health), WantCluster: cluster, WantInstance: overrides[in.Instance],
+			Instance: in.Instance, Health: string(in.Health), WantRevision: Revision(cluster, overrides[in.Instance]),
+			WantCluster: cluster.Version, WantInstance: overrides[in.Instance].Version,
 		}
 		c.Applied = appliedOf(in.Details)
 		c.State, c.Error = convergence(in.Health == registry.HealthOffline || in.State == registry.StateStopped, c)
@@ -451,11 +499,20 @@ func convergence(offline bool, c Convergence) (state, reason string) {
 	if a == nil {
 		return ConvPending, "the instance reports no settings version"
 	}
-	if r := a.Rejected; r != nil && r.Cluster == c.WantCluster && r.Instance == c.WantInstance {
+	if r := a.Rejected; r != nil && c.wants(r.Revision, r.Cluster, r.Instance) {
 		return ConvRejected, r.Error
 	}
-	if a.Cluster == c.WantCluster && a.Instance == c.WantInstance {
+	if c.wants(a.Revision, a.Cluster, a.Instance) {
 		return ConvApplied, ""
 	}
 	return ConvPending, ""
+}
+
+// wants tells whether a bundle is the published one. An instance of a
+// release before the revisions tells only the versions.
+func (c Convergence) wants(revision string, cluster, instance uint64) bool {
+	if revision == "" {
+		return cluster == c.WantCluster && instance == c.WantInstance
+	}
+	return revision == c.WantRevision
 }

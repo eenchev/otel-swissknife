@@ -66,11 +66,15 @@ describe("PII", () => {
       vi.fn((url: string, init?: RequestInit) => {
         let body: unknown = report;
         if (init?.method === "POST") {
-          body = { step: { name: "redact email in span user.email" }, added: true, version: 4 };
+          body = {
+            step: { name: "redact email in span user.email" },
+            added: true,
+            revision: "8117cfab0434",
+          };
         } else if (url.includes("/cluster/settings")) {
           body = {
             cluster: { version: 4, settings: {} },
-            instances: [{ instance: "ing-a", state: "applied", want_cluster: 4, cluster: 4 }],
+            instances: [{ instance: "ing-a", state: "applied", want_revision: "8117cfab0434" }],
           };
         }
         return Promise.resolve(new Response(JSON.stringify(body)));
@@ -78,7 +82,7 @@ describe("PII", () => {
     );
     render(<PII signal="traces" live={false} />);
     fireEvent.click(await screen.findByText("Redact"));
-    await screen.findByText(/applied on 1 of 1 ingestors/);
+    await screen.findByText(/Published revision 8117cfab: applied on 1 of 1 ingestors/);
   });
 
   it("shows a redact error", async () => {

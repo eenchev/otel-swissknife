@@ -26,6 +26,7 @@ func (c *Core) SelfMetricFamilies() []*selftel.Family {
 		all = append(all, selftel.DeliveryFamilies(c.P.Captures.DeliveryStats())...)
 	}
 	all = append(all, selftel.RoleFamily(c.Role()))
+	all = append(all, selftel.SettingsFamily(c.Settings)...)
 	all = append(all, c.clusterFamilies()...)
 	return selftel.Filter(all, c.SelfMetrics.Get())
 }

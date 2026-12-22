@@ -37,6 +37,7 @@ type Change struct {
 	Scope    string    `json:"scope"`
 	Instance string    `json:"instance,omitempty"`
 	Version  uint64    `json:"version"`
+	Revision string    `json:"revision,omitempty"` // the bundle at the publish
 	Actor    string    `json:"actor"`
 	Time     time.Time `json:"time"`
 	Fields   []string  `json:"fields"`
@@ -64,7 +65,8 @@ func newChange(next Desired, note Note, fields []string) *Change {
 	_, _ = rand.Read(r[:])
 	return &Change{
 		ID:    fmt.Sprintf("%019d-%s", math.MaxInt64-next.Updated.UnixNano(), hex.EncodeToString(r[:])),
-		Scope: next.Scope, Instance: next.Instance, Version: next.Version, Actor: next.Actor, Time: next.Updated,
+		Scope: next.Scope, Instance: next.Instance, Version: next.Version, Revision: next.Revision,
+		Actor: next.Actor, Time: next.Updated,
 		Fields: fields, Affected: note.Affected,
 		Preflight: note.Preflight, Forced: note.Forced, Failing: note.Failing,
 	}

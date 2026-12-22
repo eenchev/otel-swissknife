@@ -62,14 +62,14 @@ func (s *Server) mainRedact(r *http.Request) (redactAnswer, error) {
 	if err != nil {
 		return redactAnswer{}, badRequest(err)
 	}
-	out := redactAnswer{Step: step, Added: added, Processors: ch.Status(), Version: cur.Version}
+	out := redactAnswer{Step: step, Added: added, Processors: ch.Status(), Revision: cur.Revision}
 	if !added {
 		return out, nil
 	}
 	b := desiredBody{Version: cur.Version, Settings: cur.Settings}
 	b.Settings.Processors = &chain
 	d, err := s.publishClusterBody(r, set, b)
-	out.Version = d.Version
+	out.Revision = d.Revision
 	return out, err
 }
 

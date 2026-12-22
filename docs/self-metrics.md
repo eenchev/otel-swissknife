@@ -8,7 +8,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 
 | Group | Default | Metrics |
 |---|---|---|
-| `core` | Always on | Build info, the runtime role (`otel_swissknife_role`), received requests, items, bytes and error items, rejected requests by reason, requests not inspected, profile requests and bytes |
+| `core` | Always on | Build info, the runtime role (`otel_swissknife_role`), the revision of the [settings from Main](cluster.md#revisions) (`otel_swissknife_settings_revision_info`, ingestors and analyzers), received requests, items, bytes and error items, rejected requests by reason, requests not inspected, profile requests and bytes |
 | `runtime` | On | `go_goroutines`, `go_memstats_*`, `go_gc_cycles_total`, `process_cpu_seconds_total`, `process_start_time_seconds`, `process_resident_memory_bytes` (Linux only) |
 | `destinations` | On | Sent, failed and dropped requests and items, retries, queue depth, latency, batches, `otel_swissknife_destination_health`, `otel_swissknife_destination_injected_faults_total` |
 | `destination_histograms` | Off | Send latency, payload size and items per request histograms. This group is the only switch of the histograms: when it is on, the proxy keeps them, shows them in the UI and puts them in the self-metrics (see [Destination stats](destination-stats.md)). |

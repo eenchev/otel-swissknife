@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 )
 
@@ -84,4 +85,19 @@ func IngestFamilies(w *archive.WriterStats) []*Family {
 	fam("otel_swissknife_ingest_archive_pending_bytes", false, "Bytes that wait for their write.").
 		add(float64(w.Pending.Load()))
 	return out
+}
+
+// SettingsFamily tells the revision of the settings from Main that an
+// ingestor or an analyzer runs (docs/cluster.md#revisions); nil without
+// an applier.
+func SettingsFamily(a *cluster.Applier) []*Family {
+	if a == nil {
+		return nil
+	}
+	f := &Family{
+		Name: "otel_swissknife_settings_revision_info",
+		Help: "The revision of the settings from Main that the process runs; none: only the config file.",
+	}
+	f.add(1, "revision", a.State().Revision)
+	return []*Family{f}
 }
