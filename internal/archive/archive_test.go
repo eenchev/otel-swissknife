@@ -1067,26 +1067,109 @@ func TestNext(t *testing.T) {
 	})
 }
 
-func TestStreamCache(t *testing.T) {
+// The writer knows its backlog without a list of the archive, and reads only
+// the checkpoints of the partitions where something waits.
+func TestWriterProgress(t *testing.T) {
 	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
 		t.Helper()
-		a := open(t, st, 1)
-		write := func(boot string) {
-			w, err := a.NewWriter(Instance{ID: "ing-a", Boot: boot}, WriterConfig{})
+		a := open(t, st, 2)
+		w, err := a.NewWriter(Instance{ID: "ing-a", Boot: "boot-1"}, WriterConfig{MaxSegmentEvents: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer w.Close(t.Context())
+		if ps, err := w.Progress(t.Context()); err != nil || ps == nil || len(ps) != 0 {
+			t.Errorf("before the first segment: %v %v, want an empty list", ps, err)
+		}
+		appendAll(t, w, 6)
+		s := Stream{Ingestor: "ing-a", Boot: "boot-1"}
+		same := func(what string) {
+			t.Helper()
+			ps, err := w.Progress(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}
-			appendAll(t, w, 1)
-			w.Close(t.Context())
-		}
-		kept, always := StreamCache{TTL: time.Hour}, StreamCache{}
-		for i, boot := range []string{"boot-1", "boot-2"} {
-			write(boot)
-			for c, want := range map[*StreamCache]int{&kept: 1, &always: i + 1} {
-				if got, err := c.Get(t.Context(), a, 0); err != nil || len(got) != want {
-					t.Errorf("TTL %v: %d streams, want %d (%v)", c.TTL, len(got), want, err)
+			events := 0
+			for _, p := range ps {
+				want, err := a.Backlog(t.Context(), p.Partition, s, 100)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := p.Backlog(s)
+				events += got.Events
+				if !got.Oldest.Equal(want.Oldest.Truncate(time.Millisecond)) {
+					t.Errorf("%s: partition %d: oldest %v, the archive has %v", what, p.Partition, got.Oldest, want.Oldest)
+				}
+				got.Oldest = want.Oldest
+				if got != want {
+					t.Errorf("%s: partition %d: %+v, the archive has %+v", what, p.Partition, got, want)
 				}
 			}
+			if all := map[string]int{"new": 6, "some processed": 5, "all processed": 0}[what]; events != all {
+				t.Errorf("%s: %d events wait, want %d", what, events, all)
+			}
 		}
+		same("new")
+		var leases []*Lease
+		for p := range 2 {
+			l, err := a.Acquire(t.Context(), p, Instance{ID: "an", Boot: "b"}, time.Hour, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			leases = append(leases, l)
+		}
+		ps, _ := w.Progress(t.Context())
+		move := func(p Progress, seq int) {
+			if err := a.Advance(t.Context(), leases[p.Partition], s, uint64(seq), 1, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		move(ps[0], 1)
+		same("some processed")
+		for _, p := range ps {
+			move(p, p.Segments)
+		}
+		same("all processed")
+		st.SetFail(func(string, string) error { return objstoretest.ErrInjected })
+		if _, err := w.Progress(t.Context()); err != nil {
+			t.Errorf("Progress reads the storage without a backlog: %v", err)
+		}
+		st.SetFail(nil)
+		appendAll(t, w, 1)
+		st.SetFail(func(string, string) error { return objstoretest.ErrInjected })
+		ps, err = w.Progress(t.Context())
+		if !errors.Is(err, objstoretest.ErrInjected) || ps[0].Segments+ps[len(ps)-1].Segments == 0 {
+			t.Errorf("without the storage: %+v %v, want the backlog and the error", ps, err)
+		}
+		st.SetFail(nil)
 	})
+}
+
+// A long backlog keeps its memory small. Its counts stay exact at the ends of
+// the runs, and never too small between them.
+func TestTailIsBounded(t *testing.T) {
+	var tl tail
+	const n = 10 * maxRuns
+	for i := range n {
+		seq := uint64(i + 1)
+		tl.add(Manifest{Last: seq, Bytes: 2, Signals: map[string]int{"logs": 1}, FirstReceived: time.Unix(int64(seq), 0)})
+	}
+	if len(tl.runs) > maxRuns {
+		t.Fatalf("%d runs", len(tl.runs))
+	}
+	for cp := uint64(0); cp <= n; cp += 7 {
+		tl.moved(cp)
+		p, ok := tl.progress(0)
+		left := n - int(cp)
+		if !ok || p.Segments != left || p.Events < left || p.Events > left+n/100 || p.Bytes != int64(2*p.Events) {
+			t.Fatalf("checkpoint %d: %+v, want %d", cp, p, left)
+		}
+		if p.Oldest.After(time.Unix(int64(cp)+1, 0)) {
+			t.Fatalf("checkpoint %d: oldest %v is too new", cp, p.Oldest)
+		}
+	}
+	tl.moved(n)
+	if p, _ := tl.progress(0); p.Segments+p.Events != 0 || !p.Oldest.IsZero() {
+		t.Errorf("at the end: %+v", p)
+	}
 }

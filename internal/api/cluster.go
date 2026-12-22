@@ -1,14 +1,17 @@
 package api
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
-	"github.com/eenchev/otel-swissknife/internal/findstore"
-
+	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
+	"github.com/eenchev/otel-swissknife/internal/findstore"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
@@ -61,10 +64,11 @@ func (s *Server) clusterRoutes(h route) {
 		"ingestors (who, what, when, outcome; no payloads), newest first (Main only)", s.commandAudit).
 		withQuery("instance", "limit"))
 	h("GET /api/v1/cluster/partitions", do("List the archive partitions with their lease holder and the "+
-		"backlog of each stream (Main only)", s.partitions))
+		"backlog of its streams: the 10 with the most pending events, or all of them with partition (Main only)",
+		s.partitions).withQuery("partition"))
 	h("GET /api/v1/cluster/findings", do("List the committed findings of each partition: the state (ok, empty, "+
-		"stale, missing, bad), the snapshot time, the stream marks and checkpoints, and the usage of the "+
-		"detector caps (Main only)", s.findingSnapshots))
+		"stale, missing, bad), the snapshot time, the marks and checkpoints of at most 10 streams (the ones "+
+		"that wait first), and the usage of the detector caps (Main only)", s.findingSnapshots))
 }
 
 // reloadInstance sends the reload command. A reload can change receivers
@@ -107,7 +111,34 @@ func (s *Server) findingSnapshots(r *http.Request) (findingList, error) {
 	if s.Live == nil || s.Live.Durable == nil {
 		return findingList{}, errNoCluster
 	}
-	return findingList{Partitions: s.Live.Snapshots(r.Context()), StaleAfter: s.Live.Durable.StaleAfter.String()}, nil
+	parts := slices.Clone(s.Live.Snapshots(r.Context()))
+	for i := range parts {
+		parts[i].Positions = most(parts[i].Positions, func(a, b findstore.Position) int {
+			switch {
+			case a.Waiting == b.Waiting:
+				return a.Since.Compare(b.Since)
+			case a.Waiting:
+				return -1
+			}
+			return 1
+		})
+	}
+	return findingList{Partitions: parts, StaleAfter: s.Live.Durable.StaleAfter.String()}, nil
+}
+
+// shownStreams is the most streams of each partition in a list of all
+// partitions: a partition has a stream for each start of an ingestor.
+const shownStreams = 10
+
+// most is the first shownStreams of list in the order of compare. A shorter
+// list stays as it is.
+func most[T any](list []T, compare func(a, b T) int) []T {
+	if len(list) <= shownStreams {
+		return list
+	}
+	list = slices.Clone(list)
+	slices.SortStableFunc(list, compare)
+	return list[:shownStreams]
 }
 
 var errNoCluster = httpError{http.StatusNotFound, "the cluster view is only in the main role"}
@@ -202,7 +233,21 @@ func (s *Server) partitions(r *http.Request) (partitionList, error) {
 	if err != nil {
 		return partitionList{}, err
 	}
-	return partitionList{Read: snap.Read, Partitions: snap.Partitions, Errors: snap.Errors}, nil
+	out := partitionList{Read: snap.Read, Errors: snap.Errors}
+	if q := r.URL.Query().Get("partition"); q != "" {
+		p, err := strconv.Atoi(q)
+		if err != nil || p < 0 || p >= len(snap.Partitions) {
+			return out, httpError{http.StatusNotFound, "no partition " + q}
+		}
+		out.Partitions = snap.Partitions[p : p+1]
+		return out, nil
+	}
+	out.Partitions = make([]cluster.Partition, len(snap.Partitions))
+	for i, p := range snap.Partitions {
+		p.Streams = most(p.Streams, func(a, b archive.Backlog) int { return cmp.Compare(b.Events, a.Events) })
+		out.Partitions[i] = p
+	}
+	return out, nil
 }
 
 // auditPage is the audit records of the commands of Main.
@@ -223,22 +268,16 @@ func (s *Server) commandAudit(r *http.Request) (auditPage, error) {
 	}
 	limit := min(max(intParam(r, "limit", 100), 1), 1000)
 	only := r.URL.Query().Get("instance")
-	out := auditPage{Records: []cluster.AuditRecord{}}
-	seen := map[string]bool{}
+	var ids []string
 	for _, in := range snap.Instances {
-		if in.Role != registry.RoleIngestor || seen[in.Instance] || (only != "" && in.Instance != only) {
-			continue
+		if in.Role == registry.RoleIngestor && !slices.Contains(ids, in.Instance) && (only == "" || in.Instance == only) {
+			ids = append(ids, in.Instance)
 		}
-		seen[in.Instance] = true
-		recs, err := s.Remote.C.Audit(r.Context(), in.Instance, limit)
-		if err != nil {
-			out.Errors = append(out.Errors, in.Instance+": "+err.Error())
-		}
-		out.Records = append(out.Records, recs...)
+	}
+	var out auditPage
+	if out.Records, err = s.Remote.C.Audit(r.Context(), ids, limit); err != nil {
+		out.Errors = strings.Split(err.Error(), "\n")
 	}
 	slices.SortFunc(out.Records, func(a, b cluster.AuditRecord) int { return b.Done.Compare(a.Done) })
-	if len(out.Records) > limit {
-		out.Records = out.Records[:limit]
-	}
 	return out, nil
 }

@@ -36,10 +36,6 @@ type status struct {
 	instance, role string
 }
 
-// streamsTTL is how long Main uses a list of the streams of a partition: a
-// new ingestor shows after this time.
-const streamsTTL = 30 * time.Second
-
 // startView gives Main its view of the cluster, before the API starts.
 func (a *proc) startView(cfg *config.Config, id storage.Identity) error {
 	reg, err := registry.NewRegistry(a.dist.store, id.Tenant)
@@ -48,7 +44,6 @@ func (a *proc) startView(cfg *config.Config, id storage.Identity) error {
 	}
 	every := cfg.SharedStorage.StatusInterval.D()
 	a.dist.view = cluster.NewView(reg, a.dist.archive, min(every, 10*time.Second))
-	a.dist.view.Streams.TTL = streamsTTL
 	a.dist.remote.View = a.dist.view
 	a.dist.liveView = cluster.NewLiveView(a.dist.live, min(every, 5*time.Second), 3*every)
 	if a.dist.liveView.Resets, err = cluster.NewResetStore(a.dist.store, id.Tenant); err != nil {
@@ -58,7 +53,7 @@ func (a *proc) startView(cfg *config.Config, id storage.Identity) error {
 		return err
 	}
 	a.dist.liveView.Durable.StaleAfter = max(2*time.Minute, 3*every)
-	a.dist.liveView.Durable.Streams.TTL = streamsTTL
+	a.dist.liveView.Durable.Backlogs = a.dist.view.Backlogs
 	ctx, cancel := context.WithTimeout(context.Background(), openTimeout)
 	defer cancel()
 	return a.adoptCatalog(ctx)
@@ -159,10 +154,21 @@ func (a *proc) step(role string, id storage.Identity, tail config.ByteSize, ever
 	if a.dist.applier != nil {
 		task("settings", func(ctx context.Context) error { return a.dist.applier.Step(ctx, time.Now()) })
 	}
+	if a.dist.writer != nil {
+		task("backlog", a.readProgress)
+	}
 	task("live_record", func(ctx context.Context) error { return a.publishLive(ctx, role, id) })
 	if role == config.RoleAnalyzer {
 		task("live_tails", func(ctx context.Context) error { return a.publishTails(ctx, id, tail) })
 	}
+}
+
+// readProgress reads the backlog of an ingestor for its next status: Main
+// then does not read it for each ingestor and partition.
+func (a *proc) readProgress(ctx context.Context) error {
+	ps, err := a.dist.writer.Progress(ctx)
+	a.dist.progress = ps
+	return err
 }
 
 // snapshot is the status of the process now.
@@ -178,6 +184,7 @@ func (a *proc) snapshot(role string, s *status) registry.Status {
 		d.Main = &cluster.MainDetails{DefinitionsRevision: a.dist.rev, Captures: len(a.caps.Definitions())}
 	case config.RoleIngestor:
 		d.Ingestor = cluster.IngestorOf(a.recv.Status(), a.fwd.List(), a.dist.writerStats())
+		d.Ingestor.Progress = &a.dist.progress
 		if a.dist.applier != nil {
 			st := a.dist.applier.State()
 			d.Ingestor.Desired = &st
@@ -274,6 +281,8 @@ func (a *proc) publishLive(ctx context.Context, role string, id storage.Identity
 		}
 	} else {
 		l = cluster.AnalyzerLive(a.pipe, time.Now())
+		// Main reads the committed findings of the partitions.
+		l.Findings = &cluster.Findings{Limits: l.Findings.Limits}
 	}
 	b, yerr := a.core.ConfigYAML()
 	l.Config = string(b)

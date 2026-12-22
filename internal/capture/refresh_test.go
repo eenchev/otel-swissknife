@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"bytes"
 	"errors"
 	"maps"
 	"os"
@@ -410,6 +411,50 @@ func TestRefreshUnchanged(t *testing.T) {
 	mustRefresh(t, main)
 	s, _ := main.Session("c")
 	if got := itemNames(s); !slices.Equal(got, []string{"c-2", "c-1"}) {
+		t.Errorf("items %v", got)
+	}
+}
+
+// A save of one analyzer makes Main read only the partition of that analyzer.
+func TestRefreshReadsChangedPartitionsOnly(t *testing.T) {
+	dir := t.TempDir()
+	open := func(id storage.Identity) storage.Store { return storage.NewFile(dir, id) }
+	a, b := ingestor(t, open, "an-a"), ingestor(t, open, "an-b")
+	fill(t, a, "c", "c-a1")
+	fill(t, b, "c", "c-b1")
+	mustSave(t, a)
+	mustSave(t, b)
+	main := NewManager(100, "")
+	main.SetStore(open(testID(t, "main")))
+	mustSync(t, main, catalogDef("c", 1))
+	mustRefresh(t, main)
+	// The manifest of an-b is bad now, but its list entry is the same.
+	ms, err := filepath.Glob(filepath.Join(dir, "*", "c", "an-b", "*", "manifest.json"))
+	if len(ms) == 0 {
+		ms, err = filepath.Glob(filepath.Join(dir, "c", "an-b", "*", "manifest.json"))
+	}
+	if err != nil || len(ms) != 1 {
+		t.Fatalf("manifests %v %v", ms, err)
+	}
+	fi, err := os.Stat(ms[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ms[0], bytes.Repeat([]byte("x"), int(fi.Size())), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(ms[0], fi.ModTime(), fi.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"c-a2", "c-a3"} {
+		offerTraces(a, flowReq(), spanNamed(name))
+		mustSave(t, a)
+		mustRefresh(t, main)
+	}
+	s, _ := main.Session("c")
+	got := itemNames(s)
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"c-a1", "c-a2", "c-a3", "c-b1"}) {
 		t.Errorf("items %v", got)
 	}
 }

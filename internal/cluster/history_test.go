@@ -285,3 +285,123 @@ func TestClusterHistoryInProgress(t *testing.T) {
 	}
 	check("stored and in the live record", history.Query{Step: time.Hour})
 }
+
+// The sums that Main keeps of the ended steps are the same as the ones of the
+// rows, a later query does not read them for each ingestor again, and a new or
+// a removed ingestor changes them.
+func TestClusterHistoryKeepsSums(t *testing.T) {
+	st := newMemStore()
+	day := time.Now().Truncate(24 * time.Hour).Add(-48 * time.Hour)
+	add := func(id string, items uint64) {
+		b, err := StatsBlobs(st, "default", registry.RoleIngestor, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rows []storage.HistoryRow
+		for h := range 24 {
+			row, err := json.Marshal(history.Row{Signals: map[model.Signal]*history.SignalRow{model.Metrics: {
+				Window: stats.Window{Items: items, Dests: []stats.DestFailed{{Name: "sink", Items: items}}},
+				Top: map[string][]stats.Count{
+					"service": {{Key: "shop", Count: items}}, history.SeriesDim: {{Key: "m", Count: items}},
+				},
+			}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rows = append(rows, storage.HistoryRow{Time: day.Add(time.Duration(h) * time.Hour), Data: row})
+		}
+		if err := storage.SharedHistory(b).Append(time.Hour, rows); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("ing-a", 3)
+	add("ing-b", 4)
+	h := NewHistory(st, "default")
+	now := day.Add(30*time.Hour + 5*time.Minute)
+	h.now = func() time.Time { return now }
+	src := history.TopSource{Dim: history.SeriesDim, Gauge: true, Read: func(model.Signal) map[string]uint64 { return nil }}
+	e, err := history.New(stats.NewRegistry(), h, testLevels, 10, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Start(time.Now())
+	check := func(what string, items, series uint64, reads int) {
+		t.Helper()
+		st.taken()
+		res, err := e.Query(history.Query{Signal: model.Metrics, From: day, To: day.Add(24 * time.Hour), Step: time.Hour}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Totals.Items != 24*items || res.Top["service"][0].Count != 24*items ||
+			res.Top[history.SeriesDim][0].Count != series || res.Totals.Destinations[0].Items != 24*items {
+			t.Errorf("%s: %+v %v", what, res.Totals, res.Top)
+		}
+		if calls, _ := st.taken(); calls["get stats"] != reads {
+			t.Errorf("%s: %v, want %d reads of the history", what, calls, reads)
+		}
+	}
+	// The range is in one or two segments of 60 hours.
+	segs := len(storage.HistorySegmentStarts(time.Hour, day, day.Add(24*time.Hour)))
+	check("first", 7, 4, 2*segs)
+	check("again", 7, 4, 0)
+	now = now.Add(2 * time.Minute)
+	check("later", 7, 4, 0)
+	add("ing-c", 5)
+	now = now.Add(2 * time.Minute) // the list of the ingestors is older than a minute
+	check("a new ingestor", 12, 5, segs)
+	objs, err := objstore.ListAll(t.Context(), st, StatsPrefix("default", registry.RoleIngestor)+"ing-c/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range objs {
+		if err := st.Delete(t.Context(), o.Key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now = now.Add(2 * time.Minute)
+	check("a removed ingestor", 7, 4, 2*segs)
+}
+
+// In the first minute after a step, and one step after the end of a segment,
+// Main reads the rows again: an ingestor can write them late.
+func TestClusterHistoryLateRows(t *testing.T) {
+	st := newMemStore()
+	b, err := StatsBlobs(st, "default", registry.RoleIngestor, "ing-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seg := time.Unix(storage.HistorySegmentStarts(time.Hour, time.Now(), time.Now().Add(time.Second))[0], 0)
+	row := func(at time.Time) {
+		if err := storage.SharedHistory(b).Append(time.Hour, []storage.HistoryRow{{Time: at, Data: []byte(`{"signals":{"logs":{}}}`)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := NewHistory(st, "default")
+	count := func(at time.Time) int {
+		t.Helper()
+		h.now = func() time.Time { return at }
+		rows, err := h.Read(time.Hour, seg, seg.Add(61*time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(rows)
+	}
+	row(seg)
+	if n := count(seg.Add(time.Hour + 5*time.Minute)); n != 1 {
+		t.Fatalf("%d rows, want 1", n)
+	}
+	if n := count(seg.Add(2*time.Hour + 5*time.Second)); n != 1 {
+		t.Fatalf("%d rows, want 1", n)
+	}
+	row(seg.Add(time.Hour))
+	if n := count(seg.Add(2*time.Hour + 15*time.Second)); n != 2 {
+		t.Errorf("a row in the first minute: %d rows, want 2", n)
+	}
+	if n := count(seg.Add(60*time.Hour + 5*time.Minute)); n != 2 {
+		t.Fatalf("%d rows, want 2", n)
+	}
+	row(seg.Add(59 * time.Hour)) // 5 minutes late
+	if n := count(seg.Add(61*time.Hour + 5*time.Minute)); n != 3 {
+		t.Errorf("a late last row: %d rows, want 3", n)
+	}
+}

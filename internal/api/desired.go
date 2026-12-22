@@ -10,6 +10,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/par"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
@@ -88,6 +89,9 @@ func (s *Server) desiredSettings(of func() settingsSet) func(*http.Request) (des
 	}
 }
 
+// overrideReads is the most overrides read at the same time.
+const overrideReads = 32
+
 func (s *Server) desiredView(r *http.Request, set settingsSet) (desiredView, error) {
 	if set.d == nil {
 		return desiredView{}, errNoSettings
@@ -106,12 +110,13 @@ func (s *Server) desiredView(r *http.Request, set settingsSet) (desiredView, err
 	}
 	out := desiredView{Role: set.role, Cluster: c, Overrides: map[string]uint64{}}
 	own := map[string]cluster.Desired{}
-	for _, id := range ids {
-		d, _, err := set.d.Read(r.Context(), id)
-		if err != nil {
-			return desiredView{}, err
-		}
-		out.Overrides[id], own[id] = d.Version, d
+	ds, errs := make([]cluster.Desired, len(ids)), make([]error, len(ids))
+	par.Each(len(ids), overrideReads, func(i int) { ds[i], _, errs[i] = set.d.Read(r.Context(), ids[i]) })
+	if err := errors.Join(errs...); err != nil {
+		return desiredView{}, err
+	}
+	for i, id := range ids {
+		out.Overrides[id], own[id] = ds[i].Version, ds[i]
 	}
 	out.Instances = cluster.Converge(snap, set.role, c, own)
 	a := cluster.SignedIn(r.Context())
