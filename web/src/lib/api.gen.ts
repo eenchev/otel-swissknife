@@ -2009,6 +2009,7 @@ export interface components {
             };
             added: boolean;
             processors: null | components["schemas"]["transform.StepStatus"][];
+            version?: number;
         };
         "api.remoteConfigBody": {
             config: string;
