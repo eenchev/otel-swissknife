@@ -127,8 +127,8 @@ function Filters(props: {
         options={[
           ["", "Any health"],
           ["up", "Up"],
-          ["stale", "Stale"],
-          ["offline", "Offline"],
+          ["stale", "Stale", "warn"],
+          ["offline", "Offline", "bad"],
         ]}
       />
       <Check checked={props.current} onChange={props.onCurrent}>

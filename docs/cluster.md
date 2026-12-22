@@ -37,6 +37,8 @@ Main decides the health of each snapshot from the age of its last heartbeat:
 | `stale` | The heartbeat is 3 to 10 intervals old. The state can be old. |
 | `offline` | The heartbeat is more than 10 intervals old, or the process stopped. |
 
+The Cluster page shows `up` in green, `stale` in yellow and `offline` in red.
+
 A boot of an instance that has a newer boot has `older_boot: true`. Main removes the offline snapshots that are older than 24 hours.
 
 Main reads the registry and the archive at most once each 10 seconds (or each `status_interval`, when it is shorter). Many API calls share one read. When a read fails, Main keeps the last view, adds the error to `errors`, and reads again after the same time. When a read is slow, a caller waits at most 2 seconds and then gets the last view, so Main stays fast when the shared storage does not. The traffic, the findings and the resets on Main obey the same rules.
@@ -45,7 +47,7 @@ When no ingestor or no analyzer runs (up or stale), the summary (`GET /api/v1/cl
 
 ## UI
 
-The **Overview** and the signal pages of Main show only the OTLP data, as in the standalone role. The **Cluster** tab, the last tab of the top bar, shows the distributed setup. A red dot on it shows a [problem](health.md). The top of the page has tiles (the running processes of each role with the stale and offline ones, the leased partitions and the pending events), the time of the last read, and the read errors. Below are these tabs:
+The **Overview** and the signal pages of Main show only the OTLP data, as in the standalone role. The **Cluster** tab, the first tab of the top bar, shows the distributed setup. A red dot on it shows a [problem](health.md). The top of the page has tiles (the running processes of each role with the stale and offline ones, the leased partitions and the pending events), the time of the last read, and the read errors. Below are these tabs:
 
 - **Health** (`#/cluster`): for each ingestor, the health, the written events per second (from two heartbeats), the failed events and the pending bytes. For each analyzer, the health, the handled events per second, the lag, the bad events, the errors and the leased partitions.
 - **Instances**: a table of the boots, one page of 50 at a time from the server, with filters for the role and the health, and "Current boots only". Click a row to open its detail: the identity, the state, the heartbeat, the self-metrics groups, and the details of the role. The detail of an ingestor has a link to its receivers and destinations on the **Pipeline** page. A stale or offline boot has a note that its state can be old.
