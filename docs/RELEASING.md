@@ -29,13 +29,21 @@ git push origin v0.1.0
 
 ## Release notes
 
-The description of a Release is its section of [`CHANGELOG.md`](../CHANGELOG.md): `## app X.Y.Z` for the application, `## chart X.Y.Z` for the chart. Each pull request adds its user-facing lines below `## Unreleased`. Each section starts with `### What changed for you`. This part tells what a person who upgrades must do or will see. If there is nothing, it says "Nothing; you can upgrade without changes.". `### New` and `### Fixed` follow when they have lines.
+The description of a Release is its section of [`CHANGELOG.md`](../CHANGELOG.md): `## app X.Y.Z` for the application, `## chart X.Y.Z` for the chart. Each pull request adds its user-facing lines as one file in [`changes/`](../changes/README.md).
+
+In the release pull request, `tools/changelog.py release` combines these files into the new sections of `CHANGELOG.md`, and removes the files. Then read the new sections and make them shorter where necessary: the script only puts the lines together. Each section starts with `### What changed for you`. This part tells what a person who upgrades must do or will see. If there is nothing, it says "Nothing; you can upgrade without changes.". `### New` and `### Fixed` follow when they have lines.
 
 `tools/release-notes.sh app|chart VERSION` shows a section without its heading. Both workflows run it before they build anything. They fail when the section is missing, or when it does not start with `### What changed for you` and a line below it.
 
 ## Release the application
 
-1. Move the lines of the release from `## Unreleased` into a new `## app 0.1.0` section in `CHANGELOG.md`. Commit, push to `main` (or merge the pull request) and wait until CI passes.
+1. Make the `## app 0.1.0` section in `CHANGELOG.md`:
+
+   ```sh
+   python3 tools/changelog.py release --app 0.1.0
+   ```
+
+   To release the chart at the same time, add `--chart 0.1.0`. Without it, the chart lines stay in `changes/` for the next chart release. Edit the section. Immediately before you merge, make sure that `changes/` on `main` has no new file. If it has one, move its lines into the section and remove the file. Commit, push to `main` (or merge the pull request) and wait until CI passes.
 2. Tag that commit and push the tag:
 
    ```sh
@@ -80,7 +88,7 @@ sha256sum -c otel-swissknife-0.1.0-sha256sums.txt
 
 `charts/otel-swissknife/Chart.yaml` contains the `version` of the chart and the default `appVersion` that it deploys. The workflow refuses a tag that is different from `version`. It also refuses a chart when the `appVersion` image is not on GHCR. Thus, release the application first.
 
-1. Increase `version` in `Chart.yaml`. Set `appVersion` to the application release that the chart deploys, and the tags in `artifacthub.io/images` to the same value. When the application and the chart are released together, `appVersion` is the same as `version`. The chart deploys the proxy and MCP server images with the `appVersion` tag, never `latest`. CI checks this (`tools/check-chart-images.sh`). Add a `## chart 0.1.0` section to `CHANGELOG.md`. Commit, push to `main` and wait until CI passes.
+1. Increase `version` in `Chart.yaml`. Set `appVersion` to the application release that the chart deploys, and the tags in `artifacthub.io/images` to the same value. When the application and the chart are released together, `appVersion` is the same as `version`. The chart deploys the proxy and MCP server images with the `appVersion` tag, never `latest`. CI checks this (`tools/check-chart-images.sh`). If the application release did not make the `## chart 0.1.0` section in `CHANGELOG.md`, run `python3 tools/changelog.py release --chart 0.1.0` and edit the section. Commit, push to `main` and wait until CI passes.
 2. Tag and push:
 
    ```sh
