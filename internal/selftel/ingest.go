@@ -54,7 +54,12 @@ func IngestFamilies(w *archive.WriterStats) []*Family {
 		},
 		{"otel_swissknife_ingest_archive_events_total", "Events in committed segments.", w.Events.Load()},
 		{"otel_swissknife_ingest_archive_segments_total", "Committed segments.", w.Segments.Load()},
-		{"otel_swissknife_ingest_archive_bytes_total", "Bytes of the committed segments.", w.Bytes.Load()},
+		{"otel_swissknife_ingest_archive_bytes_total", "Stored bytes of the committed segments.", w.Bytes.Load()},
+		{
+			"otel_swissknife_ingest_archive_raw_bytes_total",
+			"Bytes of the committed segments before compression.",
+			w.RawBytes.Load(),
+		},
 		{"otel_swissknife_ingest_archive_retries_total", "Storage writes that were tried again.", w.Retries.Load()},
 		{
 			"otel_swissknife_ingest_archive_backpressure_total",

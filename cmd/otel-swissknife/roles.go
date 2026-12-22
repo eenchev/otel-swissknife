@@ -233,6 +233,10 @@ func (r results) Handle(ev *ingest.Event, w analyzer.Work) error {
 
 func (r results) Sync() error { return r.a.caps.Save() }
 
+// rareLook is after how many polls the analyzer looks again for new
+// ingestors, free leases and segments of quiet streams.
+const rareLook = 10
+
 // startAnalyzer starts the processing of the archive (docs/analyzer.md).
 func (a *proc) startAnalyzer(
 	c config.Analyzer, settle time.Duration, id storage.Identity, peers func(context.Context) (int, error),
@@ -248,7 +252,8 @@ func (a *proc) startAnalyzer(
 		LeaseTTL: c.LeaseTTL.D(), Poll: c.PollInterval.D(), Batch: c.BatchSegments, Parallel: c.ReadParallelism,
 		MaxPartitions: c.MaxPartitions, Peers: peers, Settle: settle, Dedup: c.DedupWindow,
 		CommitEvery:  c.CheckpointInterval.D(),
-		CompactEvery: compactEvery(c.Compaction), MaxAge: c.Retention.MaxAge.D(),
+		Rare:         rareLook * c.PollInterval.D(),
+		CompactEvery: c.Compaction.Interval.D(), NoCompact: c.Compaction.Disabled, MaxAge: c.Retention.MaxAge.D(),
 		Compact: archive.CompactLimits{MaxBytes: int64(c.Compaction.MaxSize), MaxSegments: c.Compaction.MaxSegments},
 		Results: sets,
 	})
@@ -284,13 +289,6 @@ func liveAnalyzers(reg *registry.Registry, self string) func(context.Context) (i
 		}
 		return n, nil
 	}
-}
-
-func compactEvery(c config.Compaction) time.Duration {
-	if c.Disabled {
-		return 0
-	}
-	return c.Interval.D()
 }
 
 // analyzerStats are the counters of the analyzer; nil in other roles.

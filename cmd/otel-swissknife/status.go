@@ -33,6 +33,10 @@ type status struct {
 	instance, role string
 }
 
+// streamsTTL is how long Main uses a list of the streams of a partition: a
+// new ingestor shows after this time.
+const streamsTTL = 30 * time.Second
+
 // startView gives Main its view of the cluster, before the API starts.
 func (a *proc) startView(cfg *config.Config, id storage.Identity) error {
 	reg, err := registry.NewRegistry(a.dist.store, id.Tenant)
@@ -41,6 +45,7 @@ func (a *proc) startView(cfg *config.Config, id storage.Identity) error {
 	}
 	every := cfg.SharedStorage.StatusInterval.D()
 	a.dist.view = cluster.NewView(reg, a.dist.archive, min(every, 10*time.Second))
+	a.dist.view.Streams.TTL = streamsTTL
 	a.dist.remote.View = a.dist.view
 	a.dist.liveView = cluster.NewLiveView(a.dist.live, min(every, 5*time.Second), 3*every)
 	if a.dist.liveView.Resets, err = cluster.NewResetStore(a.dist.store, id.Tenant); err != nil {
@@ -50,6 +55,7 @@ func (a *proc) startView(cfg *config.Config, id storage.Identity) error {
 		return err
 	}
 	a.dist.liveView.Durable.StaleAfter = max(2*time.Minute, 3*every)
+	a.dist.liveView.Durable.Streams.TTL = streamsTTL
 	ctx, cancel := context.WithTimeout(context.Background(), openTimeout)
 	defer cancel()
 	return a.adoptCatalog(ctx)

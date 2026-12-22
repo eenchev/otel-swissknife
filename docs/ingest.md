@@ -172,7 +172,7 @@ When analyzer B stores an item that ingestor A received, `request.source` has th
 |---|---|
 | `otel_swissknife_ingest_accepted_events_total` | `protocol` (`otlp_grpc`, `otlp_http`, `otel_arrow`, `kafka_otlp`, `zipkin_http`, `jaeger_http`, `jaeger_grpc`, `jaeger_udp`, `prometheus_remote_write`) |
 | `otel_swissknife_ingest_failures_total` | `protocol` |
-| `otel_swissknife_ingest_archive_events_total`, `_segments_total`, `_bytes_total`, `_retries_total`, `_backpressure_total`, `_failures_total` | |
+| `otel_swissknife_ingest_archive_events_total`, `_segments_total`, `_bytes_total` (stored), `_raw_bytes_total` (before compression), `_retries_total`, `_backpressure_total`, `_failures_total` | |
 | `otel_swissknife_ingest_archive_pending_bytes` | |
 | `otel_swissknife_ingest_too_large_total`, `_offloaded_payloads_total`, `_source_commits_total`, `_wait_seconds_total` | |
 

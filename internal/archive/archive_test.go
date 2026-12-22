@@ -263,8 +263,14 @@ func mustManifest(t *testing.T, st *objstoretest.Faulty, manKey string) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recs, _ := decodeSegment(data)
-	m := Manifest{Segment: segKey, SHA256: sha(data), Bytes: int64(len(data)), Events: len(recs)}
+	raw, err := unpack(data, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs, _ := decodeSegment(raw)
+	m := Manifest{
+		Segment: segKey, SHA256: sha(data), Bytes: int64(len(data)), RawBytes: int64(len(raw)), Events: len(recs),
+	}
 	b, _ := jsonBytes(m)
 	return b
 }
@@ -935,7 +941,7 @@ func TestCompactKeepsUncheckedSegment(t *testing.T) {
 		}
 		lim := CompactLimits{MaxBytes: 1 << 20, MaxSegments: 100}
 		cmpSegment := func(key string) bool { return strings.Contains(key, "/cmp/") && strings.HasSuffix(key, ".seg") }
-		// The answer of the write is lost, and the check of the size fails.
+		// The answer of the write is lost, and the check of the stored data fails.
 		st.SetLose(func(_, key string) error {
 			if cmpSegment(key) {
 				return objstore.ErrExists
@@ -946,7 +952,7 @@ func TestCompactKeepsUncheckedSegment(t *testing.T) {
 			if op == "delete" && cmpSegment(key) {
 				t.Errorf("deleted %s", key)
 			}
-			if op == "head" {
+			if op == "get" && cmpSegment(key) {
 				return objstoretest.ErrInjected
 			}
 			return nil
@@ -961,6 +967,86 @@ func TestCompactKeepsUncheckedSegment(t *testing.T) {
 		}
 		if got := readAll(t, a); len(got) != len(ids) {
 			t.Fatalf("history: %d of %d events", len(got), len(ids))
+		}
+	})
+}
+
+// Next reads the segments after a position by their keys, without a
+// listing, and stops at the end of the stream.
+func TestNext(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		w, err := a.NewWriter(Instance{ID: "ing-a", Boot: "boot-1"}, WriterConfig{MaxSegmentEvents: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		const n = 40
+		appendAll(t, w, n)
+		w.Close(t.Context())
+		s := Stream{Ingestor: "ing-a", Boot: "boot-1"}
+		all, err := a.Committed(t.Context(), 0, s, 0, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := all[len(all)-1].Last
+		lists := 0
+		st.SetFail(func(op, _ string) error {
+			if op == "list" {
+				lists++
+			}
+			return nil
+		})
+		for _, c := range []struct {
+			after uint64
+			limit int
+		}{{1, 100}, {1, 7}, {3, 1}, {last - 1, 5}, {last, 5}} {
+			got, err := a.Next(t.Context(), 0, s, c.after, c.limit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := min(c.limit, int(last-c.after)); len(got) != want {
+				t.Errorf("Next(%d, %d) gives %d segments, want %d", c.after, c.limit, len(got), want)
+			}
+			for i, m := range got {
+				if m.First != c.after+uint64(i)+1 {
+					t.Errorf("Next(%d, %d)[%d] is segment %d", c.after, c.limit, i, m.First)
+				}
+			}
+		}
+		if lists != 0 {
+			t.Errorf("%d listings", lists)
+		}
+		if got, err := a.Next(t.Context(), 0, s, 0, 3); err != nil || len(got) != 3 || lists != 1 {
+			t.Errorf("Next from 0: %d segments, %d listings, %v", len(got), lists, err)
+		}
+		st.SetFail(func(string, string) error { return objstoretest.ErrInjected })
+		if _, err := a.Next(t.Context(), 0, s, 1, 3); !errors.Is(err, objstoretest.ErrInjected) {
+			t.Errorf("a failed read gives %v", err)
+		}
+	})
+}
+
+func TestStreamCache(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		write := func(boot string) {
+			w, err := a.NewWriter(Instance{ID: "ing-a", Boot: boot}, WriterConfig{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			appendAll(t, w, 1)
+			w.Close(t.Context())
+		}
+		kept, always := StreamCache{TTL: time.Hour}, StreamCache{}
+		for i, boot := range []string{"boot-1", "boot-2"} {
+			write(boot)
+			for c, want := range map[*StreamCache]int{&kept: 1, &always: i + 1} {
+				if got, err := c.Get(t.Context(), a, 0); err != nil || len(got) != want {
+					t.Errorf("TTL %v: %d streams, want %d (%v)", c.TTL, len(got), want, err)
+				}
+			}
 		}
 	})
 }

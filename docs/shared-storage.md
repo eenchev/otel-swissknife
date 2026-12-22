@@ -68,8 +68,8 @@ The archive has a fixed partition count (default 8, at most 1024). The partition
 
 1. The writer adds the event to the open segment of its partition. An event over `MaxEventBytes` keeps a reference: its payloads go to the payload store first (see [event size](ingest.md#event-size)).
 2. The writer seals the segment when it has `MaxSegmentBytes` (default 8 MiB) or `MaxSegmentEvents` (default 10000), or when its first event is `MaxSegmentAge` (default 200 ms) old.
-3. The writer uploads the segment data with `Create`. The store checks the data (Content-MD5, or fsync). The writer compares the stored size.
-4. The writer writes the manifest with `Create`. The manifest has the size, the sha256, the event count, the signals and the receive times of the segment. **The segment is committed now.**
+3. The writer compresses the segment with zstd (see [Compression](#compression)) and uploads the segment data with `Create`. The store checks the data (Content-MD5, or fsync). The writer compares the stored size.
+4. The writer writes the manifest with `Create`. The manifest has the stored size, the size before compression, the sha256, the event count, the signals and the receive times of the segment. **The segment is committed now.**
 5. `Append` returns. Only now can the receiver acknowledge the request.
 
 A segment without a manifest is not committed. No reader sees it. Its client got an error and sends the request again. The retention removes such data.
@@ -95,11 +95,27 @@ The readers have these protections:
 
 Set the lease TTL much longer than the slowest store call that you expect (for example 60 s), and renew the lease at a third of its TTL.
 
+### Compression
+
+Each segment, compacted segment and payload object is one zstd frame. The spans, the metrics and the logs of one segment repeat the same attribute keys and values. Thus the frame is often about 10 times smaller than the data (test data of `loadgen`), and the compression uses about 2 ms of CPU for each MiB. The encryption comes after the compression.
+
+The size limits of the writer, of the analyzer steps and of the compaction (`compaction.max_size`) are sizes before compression, because they limit the memory. The backlog shows stored sizes.
+
+### Number of storage calls
+
+A bucket bills each call, and a listing costs more than 10 times a read. The readers keep the number of listings low:
+
+- **The next segment by its key.** The sequence numbers of a stream have no gaps. Thus a reader that is at segment 41 reads the manifest of segment 42. When it is not there, there is no new segment. It does not list the stream.
+- **Streams are listed rarely.** A new stream comes only with a start of an ingestor. An analyzer lists the streams of a partition again after 5 to 10 polls, and at once when another partition has a new stream. Main keeps the streams for 30 s.
+- **Quiet streams.** After 5 minutes without a new segment, an analyzer looks for new segments of the stream only when it lists the streams. Most of these streams are of ingestors that ended.
+- **No work without a change.** The compaction skips a stream whose checkpoint did not move. The retention runs 100 times in each `retention.max_age` (at 24h: each 15 minutes). An analyzer that holds less than its share looks for free leases each 10 polls.
+
 ### Read
 
 | Function | Result |
 |---|---|
 | `Streams(p)` | The streams of partition `p` that have committed or compacted segments. |
+| `Next(p, s, after, limit)` | The same as `Committed`, for a processed segment `after`. It reads the manifests by their keys, without a listing. |
 | `Committed(p, s, after, limit)` | The manifests of stream `s` after sequence number `after`. It lists from `after` only. It does not read the older history. |
 | `Read(m)` | The events of a segment. It checks the size, the sha256 and the event count against the manifest (`ErrCorrupt`). |
 | `Resolve(ev)` | Reads the canonical payload of an event that has a reference, from the payloads of its ingestor, and checks its sha256. |
@@ -130,6 +146,7 @@ A checkpoint is the progress on one stream of a partition: all segments up to it
 `Expire(lease, maxAge)` removes:
 
 - Processed segments (at or before the checkpoint) that are older than `maxAge`. It removes the data first, then the manifest.
+- The payload objects of the events of these segments. The manifest tells if a segment has such events.
 - Segment data without a manifest (failed writes) that is older than `maxAge`.
 - The checkpoint and the compaction state of a stream that has no segments any more, when the checkpoint is older than `maxAge`.
 
@@ -183,7 +200,7 @@ It also marks the older boots of an instance. `Prune` removes snapshots that are
 
 ## Security
 
-- **Least privilege.** Give each role its own credentials. An ingestor needs write access to `ingress/v1/<tenant>/seg/`, `man/` and `payloads/` and to its own `status/v1/<tenant>/ingestor/<instance_id>/`. An analyzer needs read access to the archive, write access to `leases/`, `cp/`, `cmp/`, `cmpstate/`, delete access for the retention, and write access to its own status prefix. Main needs read access (also to `res/v1/` and `audit/v1/`), delete access to `status/` for `Prune`, and write and delete access to `cmd/v1/<tenant>/` (the commands of [Commands from Main](cluster.md#commands-from-main)). An ingestor that runs commands needs read and delete access to `cmd/v1/<tenant>/<instance_id>/` (it removes the old commands of a Main that stopped) and write and delete access to `res/v1/<tenant>/<instance_id>/` and `audit/v1/<tenant>/<instance_id>/`. An ingestor and an analyzer need write and delete access to their own `live/v1/<tenant>/<instance_id>.json` ([Traffic on Main](cluster.md#traffic-on-main)), and Main needs read and delete access to `live/v1/<tenant>/` (it removes the records that are older than 24 hours). An analyzer needs write and delete access to its own partitions under `captures/v1/<tenant>/` and to `stats/v1/<tenant>/analyzer/<instance_id>/`, and an ingestor to `stats/v1/<tenant>/ingestor/<instance_id>/`; Main needs read access to `captures/v1/` and `stats/v1/`, and write access to its own `stats/v1/<tenant>/main/<instance_id>/` ([capture store](roles.md#capture-store)). Main needs read and write access to `desired/v1/<tenant>/` and delete access to `desired/v1/<tenant>/changes/`; an ingestor needs read access to `desired/v1/<tenant>/cluster.json` and to its own `desired/v1/<tenant>/ingestor/<instance_id>.json` ([Settings from Main](cluster.md#settings-from-main)). With AWS IAM, use a policy for each role with these prefixes.
+- **Least privilege.** Give each role its own credentials. An ingestor needs write access to `ingress/v1/<tenant>/seg/`, `man/` and `payloads/`, delete access to `payloads/` (for the payloads of an event that it refuses) and to its own `status/v1/<tenant>/ingestor/<instance_id>/`. An analyzer needs read access to the archive, write access to `leases/`, `cp/`, `cmp/`, `cmpstate/`, delete access for the retention (also to `payloads/`), and write access to its own status prefix. Main needs read access (also to `res/v1/` and `audit/v1/`), delete access to `status/` for `Prune`, and write and delete access to `cmd/v1/<tenant>/` (the commands of [Commands from Main](cluster.md#commands-from-main)). An ingestor that runs commands needs read and delete access to `cmd/v1/<tenant>/<instance_id>/` (it removes the old commands of a Main that stopped) and write and delete access to `res/v1/<tenant>/<instance_id>/` and `audit/v1/<tenant>/<instance_id>/`. An ingestor and an analyzer need write and delete access to their own `live/v1/<tenant>/<instance_id>.json` ([Traffic on Main](cluster.md#traffic-on-main)), and Main needs read and delete access to `live/v1/<tenant>/` (it removes the records that are older than 24 hours). An analyzer needs write and delete access to its own partitions under `captures/v1/<tenant>/` and to `stats/v1/<tenant>/analyzer/<instance_id>/`, and an ingestor to `stats/v1/<tenant>/ingestor/<instance_id>/`; Main needs read access to `captures/v1/` and `stats/v1/`, and write access to its own `stats/v1/<tenant>/main/<instance_id>/` ([capture store](roles.md#capture-store)). Main needs read and write access to `desired/v1/<tenant>/` and delete access to `desired/v1/<tenant>/changes/`; an ingestor needs read access to `desired/v1/<tenant>/cluster.json` and to its own `desired/v1/<tenant>/ingestor/<instance_id>.json` ([Settings from Main](cluster.md#settings-from-main)). With AWS IAM, use a policy for each role with these prefixes.
 - **TLS.** Use an `https://` endpoint. Use `insecure` only for a local test server.
 - **No secrets in snapshots.** The callers must not put credentials, tokens, headers or telemetry payloads in a snapshot. As a second protection, the publisher removes each field whose name looks like a credential (password, secret, token, authorization, API key, credential, cookie, private key, bearer).
 - **Sensitive data.** The archive keeps the original payloads. Treat the bucket as sensitive data and limit who can read it. Encrypt it: `shared_storage.encryption_key` encrypts each object with AES-256-GCM before it leaves the process, and `shared_storage.s3.sse` (`AES256` or `aws:kms`) asks the server to encrypt it at rest ([roles](roles.md#shared-storage)). With client-side encryption, a list or a head shows the size without the 37 bytes of the encryption.

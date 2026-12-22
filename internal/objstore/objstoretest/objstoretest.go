@@ -145,6 +145,14 @@ func (f *Faulty) List(ctx context.Context, prefix, startAfter string, limit int)
 	return f.Store.List(ctx, prefix, startAfter, limit)
 }
 
+// Dirs fails or waits as set, then calls the store.
+func (f *Faulty) Dirs(ctx context.Context, prefix string) ([]string, error) {
+	if err := f.fail(ctx, "dirs", prefix); err != nil {
+		return nil, err
+	}
+	return f.Store.Dirs(ctx, prefix)
+}
+
 // Put fails or waits as set, then calls the store.
 func (f *Faulty) Put(ctx context.Context, key string, data []byte) (objstore.Object, error) {
 	if err := f.fail(ctx, "put", key); err != nil {

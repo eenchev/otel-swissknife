@@ -29,6 +29,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/arrow"
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/compression"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
@@ -719,7 +720,11 @@ func TestIngestOversize(t *testing.T) {
 		t.Fatalf("refs %+v %+v", ev.RawRef, ev.CanonicalRef)
 	}
 	key := "ingress/v1/default/payloads/ing-a.boot-1/" + ev.RawRef.Key
-	raw, _, err := sh.st.Get(t.Context(), key, 1<<20)
+	stored, _, err := sh.st.Get(t.Context(), key, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := compression.Decode(compression.Zstd, bytes.NewReader(stored), 1<<20)
 	if err != nil || !bytes.Equal(raw, pb) {
 		t.Errorf("raw payload %s: %v", key, err)
 	}

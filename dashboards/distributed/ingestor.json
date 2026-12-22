@@ -2453,7 +2453,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Bytes of the committed segments, and payloads that went to payload objects because the event was over ingest.max_event_size.",
+          "description": "Bytes of the committed segments (stored, and before compression), and payloads that went to payload objects because the event was over ingest.max_event_size.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -2488,6 +2488,15 @@
               "expr": "sum(rate(otel_swissknife_ingest_archive_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "segment bytes",
               "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(rate(otel_swissknife_ingest_archive_raw_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "segment bytes before compression",
+              "refId": "C"
             },
             {
               "datasource": {

@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
-	"github.com/eenchev/otel-swissknife/internal/ingest"
-	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
 // The latency of the storage must not add up over the streams: with 50 ms
@@ -80,9 +78,7 @@ func TestMaintenanceBesideSteps(t *testing.T) {
 			t.Fatal(err)
 		}
 		for range 20 { // each one waits for its commit: 20 segments
-			if err := w.Append(t.Context(), &ingest.Event{
-				Signal: model.Traces, Protocol: ingest.ProtocolOTLP, Canonical: []byte("payload"), Items: 1,
-			}); err != nil {
+			if err := w.Append(t.Context(), event()); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -163,7 +159,7 @@ func TestMaintenanceWithoutLease(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.leases.Store(old)
-	a.maintain(t.Context())
+	a.maintain(t.Context(), a.compactable())
 	if a.Stats.Compacted.Load() != 0 || a.Stats.Errors.Load() == 0 {
 		t.Errorf("compacted %d segments, %d errors", a.Stats.Compacted.Load(), a.Stats.Errors.Load())
 	}
