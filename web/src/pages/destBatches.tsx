@@ -39,7 +39,10 @@ function Row({ b }: { b: BatchRecord }): JSX.Element {
 
 export function DestBatches(props: { name: string; onClose: () => void }): JSX.Element {
   const [data, err] = usePoll(
-    () => api<{ batches: BatchRecord[] }>(ofIngestor(`/destinations/${props.name}/batches`)),
+    () =>
+      api<{ batches: BatchRecord[] }>(
+        ofIngestor(`/destinations/${encodeURIComponent(props.name)}/batches`),
+      ),
     [props.name],
   );
   return (

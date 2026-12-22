@@ -38,6 +38,22 @@ describe("destination row actions", () => {
     expect(onTest).toHaveBeenCalled();
   });
 
+  it("escapes the name in the path", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      urls.push(url);
+      return Promise.resolve(new Response("{}"));
+    });
+    const d = { config: { name: "eu/west #1" } } as unknown as DestStatus;
+    const run = (fn: () => Promise<unknown>): void => void fn();
+    render(<Actions d={d} run={run} onEdit={vi.fn()} onTest={vi.fn()} onBatches={vi.fn()} />);
+    fireEvent.click(screen.getByLabelText("More actions"));
+    fireEvent.click(screen.getByText("Disable"));
+    await vi.waitFor(() => {
+      expect(urls).toEqual(["/api/v1/destinations/eu%2Fwest%20%231/disable"]);
+    });
+  });
+
   it("hides Batches without batching and asks before Remove", async () => {
     const run = vi.fn();
     dialog.yes = true;

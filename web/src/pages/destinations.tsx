@@ -37,7 +37,9 @@ export function Actions(props: {
             label: props.d.config.disabled ? "Enable" : "Disable",
             onClick: () => {
               props.run(() =>
-                api(ofIngestor(`/destinations/${name}/${toggle}`), { method: "POST" }),
+                api(ofIngestor(`/destinations/${encodeURIComponent(name)}/${toggle}`), {
+                  method: "POST",
+                }),
               );
             },
           },
@@ -62,7 +64,11 @@ export function Actions(props: {
                 danger: true,
               }).then((yes) => {
                 if (yes) {
-                  props.run(() => api(ofIngestor(`/destinations/${name}`), { method: "DELETE" }));
+                  props.run(() =>
+                    api(ofIngestor(`/destinations/${encodeURIComponent(name)}`), {
+                      method: "DELETE",
+                    }),
+                  );
                 }
               });
             },

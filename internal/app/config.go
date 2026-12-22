@@ -147,12 +147,12 @@ func (c *Core) applyOrRestore(cfg *config.Config) error {
 // mode, destinations, processors, limits, sampling, detectors and the
 // self-metrics.
 func (c *Core) applyRuntime(cfg *config.Config) error {
+	listeners := map[string]config.Listener{}
 	for kind, l := range cfg.Receivers.Listeners() {
-		if !config.Same(c.Receivers.Config(kind), *l) {
-			if err := c.Receivers.Apply(kind, *l); err != nil {
-				return err
-			}
-		}
+		listeners[kind] = *l
+	}
+	if err := c.Receivers.ApplyAll(listeners); err != nil {
+		return err
 	}
 	if !config.Same(c.Receivers.KafkaConfig(), cfg.Receivers.Kafka) {
 		if err := c.Receivers.ApplyKafka(cfg.Receivers.Kafka); err != nil {

@@ -36,6 +36,12 @@ process. The standalone process stays the default, with all its features.
 
 ### What changed for you
 
+- **Look for secrets in saved config files**: when a config file had YAML
+  aliases or merge keys (`<<`), a save from the UI wrote the values of its
+  `${env:VAR}` and `${file:/path}` references into the file as plain text.
+  A save now keeps the references. If you saved such a file, look for
+  secrets in it and in its `.bak` copy, and replace the secrets that you find
+  ([docs/configuration.md](docs/configuration.md#save-to-the-file)).
 - **Load-balanced destinations**: after the update, some traces or services
   go to a different backend than before. The balancer now spreads keys that
   are almost the same, such as `service-1` and `service-2`, over all
@@ -112,6 +118,17 @@ process. The standalone process stays the default, with all its features.
   their digits in the items, the Composer and an imported bundle.
 - **Edit filter** keeps a list of values, and works for a capture of the
   config file. The queue, timeout and retries of a black hole are saved.
+- **Sampling**: a head sampling value that is not a number, such as `10%`,
+  dropped all traces, and is now refused. A change on the Sampling page no
+  longer resets `num_traces` and the `hash_salt` of a policy.
+- A change of a disabled Kafka or black hole destination no longer switches
+  it on. The UI can change destinations with `/`, `?`, `#` or `%` in the name.
+- A reload where two receivers swap their ports no longer fails. A receiver
+  change that fails shows its error.
+- **Collector config generator**: a `$` in a statement or a policy is now
+  written as `$$`, because the Collector expands it. A note tells when
+  receivers have TLS, tokens or CORS, which the config does not have.
+- The item list has no gap when new items arrive after you loaded older ones.
 - An HTTP redirect of a destination is an error. Before, it looked like a
   success.
 - Items with NaN or infinity values no longer make a list fail.

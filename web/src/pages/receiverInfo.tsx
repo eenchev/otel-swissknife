@@ -121,8 +121,7 @@ export function ReceiverCard({
       disabled,
     };
     api(ofIngestor(`/receivers/${r.kind}`), { method: "PUT", body }).then(onDone, (e: unknown) => {
-      setError(message(e));
-      onDone();
+      setError(message(e)); // the form stays open, to show it
     });
   };
   const udp = r.kind.startsWith("jaeger_");

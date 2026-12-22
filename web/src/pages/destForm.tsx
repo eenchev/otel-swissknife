@@ -79,6 +79,7 @@ export function toBody(
     return {
       name: f.name,
       type: "kafka",
+      disabled: f.disabled,
       signals: f.signals,
       primary: f.primary,
       timeout: f.timeout,
@@ -98,6 +99,7 @@ export function toBody(
     return {
       name: f.name,
       type: "blackhole",
+      disabled: f.disabled,
       signals: f.signals,
       primary: f.primary,
       timeout: f.timeout,
@@ -162,7 +164,7 @@ export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
       return;
     }
     try {
-      const path = spec ? `/destinations/${spec.name}` : "/destinations";
+      const path = spec ? `/destinations/${encodeURIComponent(spec.name)}` : "/destinations";
       await api(ofIngestor(path), { method: spec ? "PUT" : "POST", body });
       onSaved();
     } catch (e) {

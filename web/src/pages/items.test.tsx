@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/preact";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/preact";
 
 import type { CaptureInfo, CapturedItem, ItemRow, RowPage } from "../lib/types";
-import { ItemBrowser } from "./items";
+import { MAX_LIVE } from "../lib/itemFeed";
+import { ItemBrowser, useOlder } from "./items";
 
 const item: CapturedItem = {
   seq: 7,
@@ -147,6 +148,43 @@ describe("older items", () => {
     fireEvent.click(await screen.findByText("Load 200 older items"));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByText("Load 200 older items")).toBeTruthy();
+  });
+});
+
+describe("useOlder", () => {
+  const none = {
+    q: "",
+    status: "",
+    errorsOnly: false,
+    traceId: "",
+    service: "",
+    name: "",
+    from: "",
+    to: "",
+  };
+  const rows = (top: number, n: number): ItemRow[] =>
+    Array.from({ length: n }, (_, i) => ({ ...row, seq: top - i }));
+  it("starts again when the feed dropped rows above the older pages", async () => {
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response(JSON.stringify(page(rows(99, 50), { next_before: 50 })))),
+    );
+    const { result, rerender } = renderHook(
+      (p: { rows: ItemRow[]; next: number }) => useOlder("c", none, p.rows, p.next),
+      { initialProps: { rows: rows(300, 201), next: 100 } },
+    );
+    void act(() => {
+      result.current.more();
+    });
+    await vi.waitFor(() => {
+      expect(result.current.items).toHaveLength(251);
+    });
+    // The feed grows with no cut: the older page stays.
+    rerender({ rows: rows(301, 202), next: 100 });
+    expect(result.current.items).toHaveLength(252);
+    // The cut dropped the rows 100 to 1000: no list with a hole.
+    rerender({ rows: rows(3000, MAX_LIVE), next: 1001 });
+    expect(result.current.items.at(-1)?.seq).toBe(1001);
+    expect(result.current.next).toBe(1001);
   });
 });
 

@@ -116,3 +116,32 @@ func TestReceiversOff(t *testing.T) {
 		t.Errorf("no kafka: %v", err)
 	}
 }
+
+// Two receivers can swap their ports in one change of the config.
+func TestSwapPorts(t *testing.T) {
+	r := newReceivers(t)
+	for _, k := range []string{GRPC, HTTP} {
+		if err := r.Apply(k, config.Listener{Listen: "127.0.0.1:0"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, b := addr(r, GRPC), addr(r, HTTP)
+	for _, k := range [][2]string{{GRPC, a}, {HTTP, b}} {
+		if err := r.Apply(k[0], config.Listener{Listen: k[1]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.ApplyAll(map[string]config.Listener{GRPC: {Listen: b}, HTTP: {Listen: a}}); err != nil {
+		t.Fatal(err)
+	}
+	if addr(r, GRPC) != b || addr(r, HTTP) != a {
+		t.Errorf("not swapped: %v", r.Status())
+	}
+	// One receiver takes the port of another one that turns off.
+	if err := r.ApplyAll(map[string]config.Listener{GRPC: {Listen: a}, HTTP: {Disabled: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if addr(r, GRPC) != a || addr(r, HTTP) != "" {
+		t.Errorf("not moved: %v", r.Status())
+	}
+}

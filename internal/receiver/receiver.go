@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -149,6 +150,33 @@ func (r *Receivers) Apply(kind string, cfg config.Listener) error {
 	l.since, l.running = time.Now(), true
 	slog.Info("receiver listening", "kind", kind, "address", addr)
 	warnOpen(kind, cfg, addr)
+	return nil
+}
+
+// ApplyAll applies the listeners that changed. A listener gives its port
+// free first when another one takes it: two receivers can swap their ports.
+func (r *Receivers) ApplyAll(want map[string]config.Listener) error {
+	var changed []string
+	for _, k := range Kinds {
+		if cfg, ok := want[k]; ok && !config.Same(r.Config(k), cfg) {
+			changed = append(changed, k)
+		}
+	}
+	for _, k := range changed {
+		taken := slices.ContainsFunc(changed, func(o string) bool {
+			return o != k && samePort(want[o].Listen, r.Config(k).Listen)
+		})
+		if taken {
+			if err := r.Apply(k, config.Listener{Disabled: true}); err != nil {
+				return err
+			}
+		}
+	}
+	for _, k := range changed {
+		if err := r.Apply(k, want[k]); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
