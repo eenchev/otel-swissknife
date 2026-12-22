@@ -30,6 +30,17 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   partition that is stale, missing or bad. New route
   `GET /api/v1/cluster/findings` and MCP tool `list_finding_snapshots`
   ([docs/analyzer.md](docs/analyzer.md#durable-findings)).
+- **No settings change without its audit**: Main now stores a new version
+  of the settings and its audit in one write. When the audit record
+  fails, Main writes it later, and the next publish waits for it. A lost
+  answer of the storage no longer shows a published version as an error
+  or as a conflict. **Publish anyway** works only for the settings and
+  the version that the preflight checked. The preflight reads the running
+  instances again, so an instance that just started or restarted must
+  answer, and an instance with an unreadable status too. An older
+  ingestor or analyzer rejects settings that it does not know. A config
+  reload during an apply is no longer lost
+  ([docs/cluster.md](docs/cluster.md#publish-and-audit)).
 - **Findings survive storage trouble**: an unclear answer of the shared
   storage to a findings commit no longer deletes the committed snapshot.
   An analyzer that loses its lease and takes it again counts the events

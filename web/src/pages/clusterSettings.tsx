@@ -25,7 +25,7 @@ export { versionText } from "./clusterPublish";
 
 // Editor shows one settings document as JSON and publishes a new version.
 // The cluster-wide settings of a role (role set) go through the preflight.
-function Editor(props: {
+export function Editor(props: {
   path: string;
   role?: SettingsRole;
   doc: Desired;
@@ -36,15 +36,19 @@ function Editor(props: {
   const [err, setErr] = useState<string | null>(null);
   const [failed, setFailed] = useState<Extract<Published, { kind: "preflight" }> | null>(null);
   const [force, setForce] = useState<Preflight | null>(null);
-  const shown = text ?? JSON.stringify(props.doc.settings, null, 2);
+  // The settings that the edit started from: a poll can bring a newer
+  // version, and a publish over that one would undo the change in it.
+  const [base, setBase] = useState<Desired | null>(null);
+  const doc = base ?? props.doc;
+  const shown = text ?? JSON.stringify(doc.settings, null, 2);
   const publish = async (): Promise<void> => {
     try {
       setErr(null);
       const settings: unknown = JSON.parse(shown);
       if (!props.role) {
-        await api(props.path, { method: "PUT", body: { version: props.doc.version, settings } });
+        await api(props.path, { method: "PUT", body: { version: doc.version, settings } });
       } else {
-        const res = await publishSettings(props.doc, settings, force ?? undefined, props.role);
+        const res = await publishSettings(doc, settings, force ?? undefined, props.role);
         setForce(null);
         if (res.kind === "preflight") {
           setFailed(res);
@@ -57,6 +61,7 @@ function Editor(props: {
       }
       setFailed(null);
       setText(null);
+      setBase(null);
       props.onDone();
     } catch (e) {
       setErr(message(e));
@@ -76,6 +81,10 @@ function Editor(props: {
         disabled={!props.canEdit}
         onInput={(e) => {
           setText(inputValue(e));
+          setBase(doc);
+          // The failed preflight was of the text before this edit.
+          setFailed(null);
+          setForce(null);
         }}
       />
       <ErrorBanner text={err} />
@@ -85,13 +94,13 @@ function Editor(props: {
         })}
       {force && (
         <button class="danger" onClick={() => void publish()}>
-          Publish version {props.doc.version + 1} anyway
+          Publish version {doc.version + 1} anyway
         </button>
       )}
       {props.canEdit && (
         <div class="inline">
           <button class="primary" disabled={text === null} onClick={() => void publish()}>
-            Publish version {props.doc.version + 1}
+            Publish version {doc.version + 1}
           </button>
         </div>
       )}
@@ -140,12 +149,15 @@ function Overrides(props: { ids: string[]; canEdit: boolean; onDone: () => void 
 }
 
 function Changes({ live }: { live: boolean }): JSX.Element | null {
-  const [chs] = usePoll(
+  const [chs, err] = usePoll(
     () => api<SettingsChange[]>("/cluster/settings/changes?limit=20"),
     [],
     STATUS_POLL,
     live,
   );
+  if (err) {
+    return <ErrorBanner text={err} />;
+  }
   if (!chs || chs.length === 0) {
     return null;
   }
@@ -155,6 +167,8 @@ function Changes({ live }: { live: boolean }): JSX.Element | null {
         <li key={c.id}>
           {fmtTime(c.time)} · <span class="mono">{c.actor}</span> · {c.instance ?? "cluster"} v
           {c.version}: {(c.fields ?? []).join(", ") || "no change"}
+          {c.forced &&
+            ` · published anyway: ${(c.failing ?? []).join(", ") || "all said ok later"}`}
         </li>
       ))}
     </ul>

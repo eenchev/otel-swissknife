@@ -43,6 +43,8 @@ type Snapshot struct {
 	Partitions []Partition `json:"partitions"`
 	// Errors are the snapshots and partitions that Main could not read.
 	Errors []string `json:"errors,omitempty"`
+	// Unreadable are the instances whose status Main could not read.
+	Unreadable []*registry.UnreadableError `json:"-"`
 }
 
 // View reads the cluster state for Main, at most once per TTL: many API
@@ -78,17 +80,37 @@ func (v *View) Get(ctx context.Context, now time.Time) (*Snapshot, error) {
 	return s, nil
 }
 
-func (v *View) read(ctx context.Context, now time.Time) (*Snapshot, error) {
+// Fresh reads the instances now, without the cache and the partitions.
+// Other than Get, a failed read is an error: the preflight must not use
+// an old membership.
+func (v *View) Fresh(ctx context.Context, now time.Time) (*Snapshot, error) {
+	s, _, err := v.instances(ctx, now)
+	return s, err
+}
+
+func (v *View) instances(ctx context.Context, now time.Time) (*Snapshot, []registry.Entry, error) {
 	entries, bad, err := v.reg.Load(ctx, now)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	s := &Snapshot{Read: now, Instances: make([]Instance, 0, len(entries))}
 	for _, e := range bad {
 		s.Errors = append(s.Errors, e.Error())
+		var u *registry.UnreadableError
+		if errors.As(e, &u) {
+			s.Unreadable = append(s.Unreadable, u)
+		}
 	}
 	for _, e := range entries {
 		s.Instances = append(s.Instances, decode(e))
+	}
+	return s, entries, nil
+}
+
+func (v *View) read(ctx context.Context, now time.Time) (*Snapshot, error) {
+	s, entries, err := v.instances(ctx, now)
+	if err != nil {
+		return nil, err
 	}
 	v.prune(ctx, entries, now, s)
 	if s.Partitions, err = v.partitions(ctx, now); err != nil {

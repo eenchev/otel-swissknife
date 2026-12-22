@@ -184,17 +184,38 @@ The precedence is: the cluster-wide defaults, then the overrides of the ingestor
 
 Only some users can change the settings. Set them on Main: `shared_storage.settings_editors` can change the settings; `shared_storage.traffic_editors` can also switch receivers and destinations on or off and inject faults, which can stop production traffic. The names are `basic:<name>`, `oidc:<email>` or `anonymous` (no UI auth). Empty lists (the default) make the settings read-only. A change that has a switch or a fault in it needs a traffic editor.
 
-Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. Set `shared_storage.disable_settings: true` on an ingestor or an analyzer that must use only its config file.
+Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. It returns an error when Main cannot read a part of the audit. Set `shared_storage.disable_settings: true` on an ingestor or an analyzer that must use only its config file.
+
+An older ingestor can get settings with a field that it does not know. It rejects them, because to ignore the field would apply other settings than the published ones. An older Main does not show or replace such settings: update it.
+
+### Publish and audit
+
+A published version always has its audit, also when Main stops or the storage fails:
+
+1. Main writes the new version and its audit in one conditional write: the settings document has the audit of its own version in `change`.
+2. Then Main writes the audit record to `changes/<id>.json`. If this fails, the publish is still good. Main logs a warning, and the record stays in the settings document.
+3. Each read of the changes writes the missing records again. A publish first makes sure that the record of the current version is there. If it cannot write that record, it publishes nothing.
+
+The storage can do a write although Main gets an error (for example a timeout). After an error, Main reads the settings again and looks for its own change:
+
+| Answer | Meaning | What to do |
+|---|---|---|
+| 200 | The version is published. | Nothing |
+| 409 | Another change was published first. | Read the settings again and apply your change again. |
+| 500, "is not published" | The write failed. A slow storage can still complete it later. | Read the settings again before you try again. |
+| 500, "it is not known" | Main could not read the settings after the error. | Read the settings when the storage is back. The list of the changes tells whether the version was published. |
+
+A version from a release before this one has no audit in its document. If its audit record failed at that time, Main cannot write it again.
 
 ### Preflight
 
 Main cannot see the config file or the code version of each ingestor. Thus, before Main publishes cluster-wide settings, each running ingestor checks them (the preflight). The check has no side effects: it does not apply the settings, restart a component or touch the traffic.
 
-1. Main checks the candidate on its own schema (step 2 above). Then it writes an immutable candidate to `desired/v1/<tenant>/preflight/ingestor/<id>.json`: the id, the base version, a content hash (SHA-256 of the settings), the actor, the deadline and the members. The members are the running ingestors when Main makes the candidate (instance and boot). Main lists the offline ingestors separately; it does not check them.
+1. Main checks the candidate on its own schema (step 2 above). Then it writes an immutable candidate to `desired/v1/<tenant>/preflight/ingestor/<id>.json`: the id, the base version, a content hash (SHA-256 of the settings), the actor, the deadline and the members. The members are the running ingestors when Main makes the candidate (instance and boot). Main reads the registry again for this, without its cache. An ingestor whose status Main cannot read is also a member. If Main cannot read the registry, it publishes nothing. Main lists the offline ingestors separately; it does not check them.
 2. Each ingestor reads the open candidates each `shared_storage.command_poll` (default 1s). For a candidate that names it, it builds the full config (its deployment config, the candidate, its overrides), validates it and compiles the processors with its own code. It writes one answer to `preflight/ingestor/<id>/<instance>.<boot>.json`: the candidate id and hash, its instance and boot, its app version, a fingerprint of its local config, and the result: `ok`, `rejected` (the check failed) or `error` (it could not check, for example a storage error).
-3. Main reads the answers until all members answered or `shared_storage.preflight_timeout` (default 10s) ends. An answer counts only for the same candidate, the same hash and the boot that runs now: an answer of an older candidate or of an earlier boot does not count. A member without an answer is `timed_out`. A storage error on Main stops the publish; it is never a pass.
+3. Main reads the answers until all members answered or `shared_storage.preflight_timeout` (default 10s) ends. An answer counts only for the same candidate, the same hash and the boot that runs now: an answer of an older candidate or of an earlier boot does not count. Before a pass, Main reads the boots again. An ingestor that is starting answers when it can check. A member without an answer is `timed_out`. A storage error on Main stops the publish; it is never a pass.
 4. Main publishes only when all members answered `ok`. Else `PUT /api/v1/cluster/settings` returns 422 with the state of each member, and nothing is published.
-5. A settings editor can publish anyway: send the same body with `"force": true` and `"preflight": "<id>"`. The UI asks for a confirmation first. The audit record has `forced`, the candidate id and the members that did not say ok.
+5. A settings editor can publish anyway: send the same body with `"force": true` and `"preflight": "<id>"`. The settings and the version must be the same as in that preflight, else Main returns 400. The UI asks for a confirmation first. The audit record has `forced`, the candidate id and the members that did not say ok.
 
 The preflight does not replace the check when an ingestor applies a version: the ingestor checks again, and a version that it cannot apply shows as `rejected`. Thus a forced publish, or a change of the local config after the preflight, still shows the true state. The candidates and the answers are removed after 1 hour.
 

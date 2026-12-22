@@ -353,13 +353,34 @@ func (r *Registry) Load(ctx context.Context, now time.Time) ([]Entry, []error, e
 	for i, e := range entries {
 		switch {
 		case errs[i] != nil && !errors.Is(errs[i], objstore.ErrNotFound):
-			bad = append(bad, errs[i])
+			bad = append(bad, unreadable(objs[i].Key, errs[i]))
 		case e != nil:
 			out = append(out, *e)
 		}
 	}
 	markOlder(out)
 	return out, bad, nil
+}
+
+// UnreadableError is a snapshot that Load could not read: the storage
+// failed, or the snapshot is damaged. The process can still run.
+type UnreadableError struct {
+	Role, Instance, Boot string // from the key
+	Err                  error
+}
+
+func (e *UnreadableError) Error() string { return e.Err.Error() }
+
+// Unwrap returns the cause.
+func (e *UnreadableError) Unwrap() error { return e.Err }
+
+// unreadable names the instance of the snapshot in k (see key).
+func unreadable(k string, err error) error {
+	p := strings.Split(strings.TrimSuffix(k, ".json"), "/")
+	if len(p) != 6 {
+		return err
+	}
+	return &UnreadableError{Role: p[3], Instance: p[4], Boot: p[5], Err: err}
 }
 
 func (r *Registry) read(ctx context.Context, k string, now time.Time) (*Entry, error) {

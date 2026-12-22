@@ -177,7 +177,7 @@ func (a *proc) startSettings(c *config.SharedStorage, id storage.Identity, d *cl
 func (a *proc) checkDesired(clusterWide, own config.DesiredSettings) (string, error) {
 	s := a.ready.Load()
 	if s == nil {
-		return "", errors.New("the process is starting")
+		return "", cluster.ErrStarting
 	}
 	return s.CheckDesired(clusterWide, own)
 }
@@ -186,7 +186,7 @@ func (a *proc) checkDesired(clusterWide, own config.DesiredSettings) (string, er
 func (a *proc) applyDesired(clusterWide, own config.DesiredSettings) error {
 	s := a.ready.Load()
 	if s == nil {
-		return errors.New("the process is starting")
+		return cluster.ErrStarting
 	}
 	return s.ApplyDesired(clusterWide, own)
 }
