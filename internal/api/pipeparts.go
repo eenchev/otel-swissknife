@@ -41,3 +41,14 @@ func onIngestors[A any](s *Server, fn func(*http.Request) (A, error)) func(*http
 		return fn(r)
 	}
 }
+
+// notOnMain refuses fn on Main with why: Main has no data for it.
+func notOnMain[A any](s *Server, why string, fn func(*http.Request) (A, error)) func(*http.Request) (A, error) {
+	return func(r *http.Request) (A, error) {
+		if s.isMain() {
+			var zero A
+			return zero, httpError{http.StatusBadRequest, why}
+		}
+		return fn(r)
+	}
+}

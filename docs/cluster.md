@@ -277,6 +277,16 @@ The pipeline of a distributed setup is the one of each ingestor: its receivers, 
 
 The **Simulation** stage works on Main: it runs the consolidated captures through the pipeline of the selected ingestor and through a draft pipeline, and sends nothing. The ingestor adds its draft YAML (`GET /api/v1/pipeline/simulate/draft`, no secrets) to its live record; on Main, `/pipeline/simulate/draft` and `POST /pipeline/simulate` take `?instance=`.
 
+## What Main cannot do
+
+Main gives an error (400) that tells what to do, and not an empty answer, for:
+
+- **Live tails** (`tail-traces` and the others), also as the default of the processor preview, the simulations, the span metrics and the profiles. Give the id of a capture. The UI selects the newest capture.
+- **OTel Arrow sizes** (`/api/v1/arrow`): each ingestor has them in its [metrics](self-metrics.md).
+- **Clear of the pipeline map** (`DELETE /api/v1/map`): the ingestors keep it.
+- **Collector config** from the live settings (`GET /api/v1/collector-config`): the receivers and destinations are in the config of each ingestor. The lint of a pasted config works.
+- **Service attributes** (`PUT /api/v1/settings` with `service_attributes`): set them in the config of each ingestor and analyzer.
+
 ## UI refresh
 
 The views of Main refresh at most each 5 seconds when they are live, and the Cluster page each 10 seconds (the default `status_interval`). The data of Main comes from the shared storage, which the other processes write each few seconds: a faster refresh shows nothing new. A standalone process refreshes each view at its own rate (1 to 5 seconds).

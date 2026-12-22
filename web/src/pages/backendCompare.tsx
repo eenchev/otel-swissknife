@@ -3,10 +3,11 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { captureOr } from "../components/capturePicker";
 import { Help } from "../components/popover";
 import { ErrorBanner, Pill, SignalChecks } from "../components/ui";
 import { api, message } from "../lib/api";
-import { ofIngestor, onMain } from "../lib/features";
+import { ofIngestor } from "../lib/features";
 import type { CompareDest, CompareResult } from "../lib/compareTypes";
 import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
@@ -138,10 +139,8 @@ function useDestNames(signal: Signal): string[] {
 export function BackendCompare({ signal }: { signal: Signal }): JSX.Element {
   const captures = useCaptures(signal);
   const names = useDestNames(signal);
-  // Main has no live tails: it compares a consolidated capture.
-  const first = onMain() ? "" : `tail-${signal}`;
-  const [win, setWin] = useState<WindowForm>({ capture: first, from: "", to: "" });
-
+  const [form, setWin] = useState<WindowForm>({ capture: "", from: "", to: "" });
+  const win = { ...form, capture: captureOr(form.capture, `tail-${signal}`, captures) };
   const [picked, setPicked] = useState<string[] | null>(null);
   const [limit, setLimit] = useState(1000);
   const [batch, setBatch] = useState(100);
@@ -152,7 +151,7 @@ export function BackendCompare({ signal }: { signal: Signal }): JSX.Element {
   const run = async (): Promise<void> => {
     setBusy(true);
     try {
-      const w = toWindow({ ...win, capture: win.capture || (captures[0]?.id ?? "") });
+      const w = toWindow(win);
       const body = { ...w, destinations: chosen, limit, batch_size: batch };
       setRes(await api<CompareResult>(ofIngestor("/compare"), { method: "POST", body }));
       setErr("");

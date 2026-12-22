@@ -16,10 +16,12 @@ type arrowReport struct {
 
 // arrowRoutes are the size stats of the OTel Arrow receiver and
 // destinations.
-func arrowRoutes(h route) {
+func (s *Server) arrowRoutes(h route) {
+	const why = "main has no OTel Arrow sizes: each ingestor has them in its metrics (otel_swissknife_arrow_*)"
 	h("GET /api/v1/arrow", do("Get the Arrow and OTLP sizes of the OTel Arrow receiver and destinations, and its streams",
-		arrowSizes).withQuery("signal"))
-	h("DELETE /api/v1/arrow", do("Reset the OTel Arrow size stats and the refused stream count", resetArrow))
+		notOnMain(s, why, arrowSizes)).withQuery("signal"))
+	h("DELETE /api/v1/arrow", do("Reset the OTel Arrow size stats and the refused stream count",
+		notOnMain(s, why, resetArrow)))
 }
 
 // arrowSizes takes an optional ?signal=.

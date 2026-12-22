@@ -5,7 +5,6 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/config"
-	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
 
@@ -80,20 +79,17 @@ func (s *Server) mainSampling(r *http.Request) (app.Sampling, error) {
 	return b, nil
 }
 
-// mainSettings publishes the answer mode of the ingestors. The service
-// attributes are a setting of Main itself.
+// mainSettings publishes the answer mode of the ingestors. It refuses the
+// service attributes: they apply where the items are read, in the
+// ingestors and the analyzers.
 func (s *Server) mainSettings(r *http.Request) (settingsBody, error) {
 	var b settingsBody
 	if err := decode(r, &b); err != nil {
 		return settingsBody{}, err
 	}
 	if b.ServiceAttributes != nil {
-		if _, err := autosaved(s, func(*http.Request) (okAnswer, error) {
-			model.SetServiceAttributes(b.ServiceAttributes)
-			return okResult, nil
-		})(r); err != nil {
-			return settingsBody{}, err
-		}
+		return settingsBody{}, httpError{http.StatusBadRequest, "main cannot change the service attributes: " +
+			"set service_attributes in the config of each ingestor and analyzer"}
 	}
 	mode := b.ResponseMode
 	if mode == "" {

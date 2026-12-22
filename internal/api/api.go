@@ -95,7 +95,7 @@ func (s *Server) Handler() http.Handler {
 	for _, add := range []func(route){
 		s.statsRoutes, s.historyRoutes, s.captureRoutes, s.destinationRoutes, s.processorRoutes, s.receiverRoutes,
 		s.insightRoutes, s.piiRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
-		s.loadRoutes, s.settingsRoutes, s.lintRoutes, s.configFileRoutes, arrowRoutes, s.profileRoutes, s.bundleRoutes,
+		s.loadRoutes, s.settingsRoutes, s.lintRoutes, s.configFileRoutes, s.arrowRoutes, s.profileRoutes, s.bundleRoutes,
 		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes, s.contractRoutes, s.compareRoutes,
 		s.clusterRoutes,
 	} {
@@ -232,6 +232,8 @@ func writeErr(w http.ResponseWriter, err error) {
 		return
 	case errors.Is(err, capture.ErrNotFound), errors.Is(err, forwarder.ErrNotFound):
 		code = http.StatusNotFound
+	case errors.Is(err, capture.ErrNoTails):
+		code = http.StatusBadRequest
 	}
 	writeJSON(w, code, map[string]string{"error": err.Error()})
 }
@@ -287,7 +289,7 @@ func (s *Server) overview(r *http.Request) (overviewAnswer, error) {
 	return overviewAnswer{
 		Role: s.Role(), Version: s.Version, Revision: s.Revision, Started: s.started, Signals: sigs,
 		Destinations: s.P.Forward.List(), Receivers: s.Receivers.Status(), Mode: s.P.Forward.Mode(),
-		Captures:   s.captureList(""),
+		Captures:   s.P.Captures.List(""),
 		Inspection: inspection{Dropped: s.P.InspectionDropped(), QueueDepth: depth, QueueCapacity: capacity},
 	}, nil
 }

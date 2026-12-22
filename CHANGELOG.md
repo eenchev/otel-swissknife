@@ -27,6 +27,12 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   file. **Save to config file** and autosave now also keep the settings
   of the duplicate detector
   ([docs/config-reload.md](docs/config-reload.md#reload-the-config)).
+- **Clear errors on Main**: where Main cannot do what a standalone
+  process does, it now says so and tells what to do. Before, a preview or
+  a simulation without a capture gave an empty result, and the Arrow
+  sizes, the Collector config and the service attributes gave a wrong
+  answer. The pages select the newest capture on Main
+  ([docs/cluster.md](docs/cluster.md#what-main-cannot-do)).
 - **Durable findings**: in the distributed setup, the findings of the
   analyzers (checks, PII, duplicates, clock skew, cardinality) are in
   `shared_storage`, one snapshot for each partition. A restart, a lease
