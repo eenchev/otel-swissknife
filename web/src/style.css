@@ -117,9 +117,10 @@ html,
 body {
   margin: 0;
 }
-/* The scroll bar keeps its place: a short page and a long page are as wide. */
+/* The scroll bar always shows: a short page and a long page are as wide, and
+   no empty strip (scrollbar-gutter) stays at the right of the header. */
 html {
-  scrollbar-gutter: stable;
+  overflow-y: scroll;
 }
 body {
   font:

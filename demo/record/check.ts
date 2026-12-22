@@ -15,15 +15,14 @@ import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { chromium, type Locator, type Page } from "playwright";
 import { BANNER_LINK, bannerHTML } from "../src/banner";
-import { handle } from "../src/handler";
+import { MANIFEST_PATH, handle } from "../src/handler";
 import { NOTICE_SCRIPT, RECORDED_START } from "../src/notice";
+import type { Manifest } from "../src/snapshot";
 
 const OUT = process.env.OUT ?? "dist";
 const PORT = Number(process.env.CHECK_PORT ?? "8788");
 const WORKERS = Number(process.env.CHECK_WORKERS ?? "6");
-// CHECK_CLICKS=0 skips the clicks of the change buttons. A pull request
-// records the last release, whose UI may not have the fixes of the pull
-// request yet; the deploy after a release runs the clicks.
+// CHECK_CLICKS=0 skips the clicks of the change buttons.
 const CLICKS = process.env.CHECK_CLICKS !== "0";
 
 const TYPES: Record<string, string> = {
@@ -53,7 +52,7 @@ async function addBannerText(res: Response, ua: string): Promise<Response> {
 }
 
 /** ROUTES are the pages to open, with their tabs, lenses and stages. */
-export function routes(): string[] {
+export function routes(cluster: boolean): string[] {
   const out = [
     "#/overview",
     ...["traces", "metrics", "logs", "profiles"].map((s) => `#/composer?signal=${s}`),
@@ -64,6 +63,9 @@ export function routes(): string[] {
     "#/traces?tab=spanmetrics",
     "#/profiles?tab=functions",
   ];
+  if (cluster) {
+    out.push(...["instances", "partitions", "settings"].map((t) => `#/cluster?tab=${t}`));
+  }
   for (const st of ["receivers", "transforms", "sampling", "destinations", "simulate"]) {
     out.push(`#/pipeline?stage=${st}`);
   }
@@ -204,7 +206,10 @@ async function main(): Promise<void> {
   // once and checks it, then opens the first item and checks the detail.
   // CHECK_ONLY (a regular expression) checks only the routes that match.
   const only = new RegExp(process.env.CHECK_ONLY ?? "");
-  const queue = routes().filter((r) => only.test(r));
+  // The recording of the distributed demo has the cluster API of Main.
+  const manifest = JSON.parse(await readFile(join(OUT, MANIFEST_PATH), "utf8")) as Manifest;
+  const all = routes("GET /api/v1/cluster" in manifest.routes);
+  const queue = all.filter((r) => only.test(r));
   const worker = async (): Promise<void> => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     let missing: string[] = [];
@@ -271,7 +276,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   console.log(
-    `checked ${String(routes().length)} routes: no notice, no error box, no missing answer; ` +
+    `checked ${String(all.length)} routes: no notice, no error box, no missing answer; ` +
       `${String(clicks.total)} clicks on changes, ${String(clicks.notices)} with the notice, none with a second report`,
   );
 }

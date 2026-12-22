@@ -288,6 +288,9 @@ describe("rate limit", () => {
 
   it("has the limit of wrangler.jsonc", () => {
     const cfg = readFileSync(fileURLToPath(new URL("../wrangler.jsonc", import.meta.url).href), "utf8");
-    expect(cfg).toContain(`"simple": { "limit": ${RATE_LIMIT}, "period": 60 }`);
+    // Both demos have the limit, each with its own count.
+    expect(cfg.split(`"simple": { "limit": ${RATE_LIMIT}, "period": 60 }`)).toHaveLength(3);
+    const ids = [...cfg.matchAll(/"namespace_id": "(\d+)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(2);
   });
 });

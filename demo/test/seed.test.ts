@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LINKED, LINKED_AT_S, SEED_LOADS, WAVE_STEP_S, linked, waveLoads, waveRate } from "../src/seed";
+import { LINKED, LINKED_AT_S, SEED_LOADS, WAVE_STEP_S, linked, otlpRequests, waveLoads, waveRate } from "../src/seed";
 
 describe("SEED_LOADS", () => {
   it("has one short run per signal, which stops before the linked runs", () => {
@@ -88,6 +88,24 @@ describe("SEED_LOADS", () => {
       expect(x.rate * x.duration_s).toBeLessThan(1); // one request
       expect(x.edits).toEqual({ new_ids: false, shift_to_now: false });
     }
+  });
+
+  it("gives a run as OTLP requests with new ids and times", () => {
+    const start = Date.parse("2026-12-22T12:00:00Z");
+    const run = SEED_LOADS.find((l) => l.signal === "traces")!;
+    const reqs = otlpRequests({ ...run, rate: 4, duration_s: 1.5 }, start);
+    expect(reqs.map((r) => r.at)).toEqual([0, 250, 500, 750, 1000, 1250]);
+    expect(new Set(reqs.map((r) => r.path))).toEqual(new Set(["/v1/traces"]));
+    const ids = reqs.map((r) => /"traceId":"([0-9a-f]{32})"/.exec(r.body)?.[1]);
+    expect(new Set(ids).size).toBe(6);
+    for (const r of reqs) {
+      const times = [...r.body.matchAll(/"(\d{19})"/g)].map((m) => Number(BigInt(m[1]!) / 1_000_000n));
+      expect(Math.max(...times)).toBe(start + r.at); // no time in the future
+    }
+    const [once] = linked(start);
+    expect(otlpRequests(once!, start)).toEqual([{ path: "/v1/traces", body: once!.otlp, at: 0 }]);
+    const paths = SEED_LOADS.map((l) => otlpRequests(l, start)[0]!.path);
+    expect(paths.sort()).toEqual(["/v1/logs", "/v1/metrics", "/v1/traces", "/v1development/profiles"]);
   });
 
   it("has profiles whose stacks point into the dictionary", () => {

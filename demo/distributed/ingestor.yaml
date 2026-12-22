@@ -1,0 +1,73 @@
+# An ingestor of the distributed demo (docs/demo.md, main.yaml).
+# demo/start.sh starts two, each with its own OSK_ID and ports.
+
+runtime:
+  role: ingestor
+
+shared_storage:
+  type: file
+  dir: ${OSK_DEMO_DIR}/shared
+  partitions: 8
+  status_interval: 2s
+  command_poll: 200ms
+  settle_time: 5s
+
+storage:
+  instance_id: ${OSK_ID}
+  data_dir: ${OSK_DEMO_DIR}/${OSK_ID}
+
+receivers:
+  grpc: { listen: "127.0.0.1:${OSK_GRPC_PORT}" }
+  http: { listen: "127.0.0.1:${OSK_HTTP_PORT}" }
+  # Both ingestors are in one consumer group: they share the topics.
+  kafka:
+    brokers: [127.0.0.1:9092]
+    group_id: otel-swissknife-demo
+    initial_offset: earliest
+    topics: { traces: otlp_spans, logs: otlp_logs }
+
+# The items on Main show the answers of the destinations sooner.
+ingest:
+  results_interval: 200ms
+
+response_mode: primary
+
+# The destinations and the processors of demo/config.yaml.
+destinations:
+  - name: backend
+    type: blackhole
+    primary: true
+    faults: { latency: 15ms, jitter: 10ms }
+  - name: vendor
+    type: blackhole
+    retry: { initial: 1s, max: 10s, max_elapsed: 1m }
+    compression: gzip
+    batch: { enabled: true, timeout: 500ms }
+    faults: { error_percent: 5, error_code: unavailable, partial_percent: 5, partial_rejected: 1 }
+
+processors:
+  - name: drop-health-checks
+    type: filter
+    signal: traces
+    context: span
+    conditions:
+      - 'span.attributes["url.path"] == "/healthz"'
+  - name: tag-environment
+    type: transform
+    signal: traces
+    context: resource
+    statements:
+      - 'set(resource.attributes["deployment.environment.name"], "demo")'
+
+self_metrics:
+  groups:
+    destination_histograms: true
+    runtime: true
+
+# The own metrics go to the own OTLP receiver, so the Metrics page of
+# Main shows them.
+telemetry:
+  metrics:
+    prometheus: { listen: "127.0.0.1:${OSK_METRICS_PORT}" }
+    otlp: { endpoint: "http://127.0.0.1:${OSK_HTTP_PORT}", protocol: http/protobuf }
+    interval: 30s

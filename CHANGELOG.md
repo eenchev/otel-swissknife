@@ -482,6 +482,16 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   apart from `analyzer.retention` of the raw archive. A `type: file`
   shared storage logs a "one host" warning.
 
+### Demo
+
+- A second demo shows a distributed setup: Main, two ingestors and two
+  analyzers, at <https://otel-swissknife-distributed.interesting.services>
+  ([demo](docs/demo.md#the-distributed-demo)).
+- Fix: the note about the findings snapshots on Main asked for a wrong
+  address, so it never showed. A standalone process no longer asks for it.
+- Fix: a short page no longer has an empty strip at the right of the header,
+  where the scroll bar of a long page is.
+
 ### Upgrade
 
 - Distributed configs refuse `storage.type`, `storage.s3`,

@@ -1,8 +1,9 @@
 name: demo
-# Records the newest stable release and deploys it as the demo Worker on
-# Cloudflare (docs/demo.md). A tag demo-* (for example demo-2026-12-17)
-# or a manual run deploys. A pull request that changes the demo records
-# and builds the Worker, and does not deploy.
+# Records the newest stable release and deploys it as the two demo Workers
+# on Cloudflare (docs/demo.md): one standalone process, and a distributed
+# setup. A tag demo-* (for example demo-2026-12-17) or a manual run
+# deploys. A pull request that changes the demo records its own source and
+# builds the Workers, and does not deploy.
 #
 # A deploy is a new version of the Worker. Cloudflare moves the traffic to
 # it at one time, so there is no downtime.
@@ -31,12 +32,23 @@ concurrency:
 
 jobs:
   demo:
+    env:
+      DEMO: ${{ matrix.demo }}
+      # The environment of demo/wrangler.jsonc; empty is the standalone demo.
+      WRANGLER_ENV: ${{ matrix.demo == 'distributed' && 'distributed' || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      # One demo that fails does not stop the other.
+      fail-fast: false
+      matrix:
+        demo: [standalone, distributed]
+    name: demo (${{ matrix.demo }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: The newest stable release
         id: release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -53,21 +65,28 @@ jobs:
         run: |
           go build -o "$RUNNER_TEMP/demofeed" ./cmd/demofeed
           "$RUNNER_TEMP/demofeed" > "$RUNNER_TEMP/demofeed.log" 2>&1 &
-      # The host network: the proxy reaches the broker on 127.0.0.1:9092,
-      # and the agents reach the OpAMP server on 127.0.0.1:4320.
-      - name: Start the release with the demo config
-        run: |
-          docker run -d --name osk --network host -w / \
-            -v "$PWD/demo/config.yaml:/demo.yaml:ro" \
-            -v "$PWD/examples/contracts/registry:/examples/contracts/registry:ro" \
-            "ghcr.io/${GITHUB_REPOSITORY}:${{ steps.release.outputs.version }}" --config=/demo.yaml
-          for _ in $(seq 30); do curl -fsS http://127.0.0.1:8080/readyz && exit 0; sleep 1; done
-          docker logs osk; exit 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
           cache: npm
-          cache-dependency-path: demo/package-lock.json
+          cache-dependency-path: |
+            demo/package-lock.json
+            web/package-lock.json
+      # A deploy takes the binary of the release image. A pull request
+      # builds it, so new config keys and UI fixes are in its check.
+      - name: Get the binary of the release
+        if: github.event_name != 'pull_request'
+        run: |
+          id=$(docker create "ghcr.io/${GITHUB_REPOSITORY}:${{ steps.release.outputs.version }}")
+          docker cp "$id:/bin/otel-swissknife" "$RUNNER_TEMP/otel-swissknife"
+      - name: Build the binary of the pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          make web-build
+          go build -o "$RUNNER_TEMP/otel-swissknife" ./cmd/otel-swissknife
+      # All processes run on 127.0.0.1 of the runner.
+      - name: Start the ${{ matrix.demo }} demo
+        run: demo/start.sh "$DEMO" "$RUNNER_TEMP/otel-swissknife"
       # The runner has Google Chrome: the recorder uses it (PW_CHANNEL), so
       # there is no browser download.
       - name: Install dependencies
@@ -78,6 +97,8 @@ jobs:
         env:
           OSK_URL: http://127.0.0.1:8080
           PW_CHANNEL: chrome
+          # The ingestors of demo/start.sh: the load of the distributed demo.
+          OTLP_URLS: ${{ matrix.demo == 'distributed' && 'http://127.0.0.1:14321,http://127.0.0.1:14322' || '' }}
           # A pull request records a short demo.
           WARMUP_S: ${{ github.event_name == 'pull_request' && '20' || '60' }}
           FRAMES: ${{ github.event_name == 'pull_request' && '3' || '30' }}
@@ -90,19 +111,15 @@ jobs:
         env:
           OUT: dist
           PW_CHANNEL: chrome
-          # A pull request records the last release: its UI may not have
-          # the fixes of the pull request, so only the deploy clicks the
-          # change buttons.
-          CHECK_CLICKS: ${{ github.event_name == 'pull_request' && '0' || '1' }}
         run: npm run check
       - name: Build the Worker
         if: github.event_name == 'pull_request'
         working-directory: demo
-        run: npx wrangler deploy --dry-run --outdir build
+        run: npx wrangler deploy --dry-run --outdir build --env "$WRANGLER_ENV"
       - name: Deploy the Worker
         if: github.event_name != 'pull_request'
         working-directory: demo
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler deploy --message "otel-swissknife ${{ steps.release.outputs.version }}"
+        run: npx wrangler deploy --env "$WRANGLER_ENV" --message "otel-swissknife ${{ steps.release.outputs.version }}"

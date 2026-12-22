@@ -5,12 +5,15 @@
 // frames. It writes the UI files, the answers and snap/manifest.json to OUT.
 //
 //   OSK_URL=http://127.0.0.1:8080 OUT=dist npx tsx record/record.ts
+//
+// For the distributed demo, OSK_URL is Main, and OTLP_URLS has the OTLP/HTTP
+// addresses of the ingestors (with commas): the load goes to them in turn.
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { chromium, type Page } from "playwright";
 import { MANIFEST_PATH, assetHeaders } from "../src/handler";
-import { LINKED_AT_S, type LoadSpec, WAVE_STEP_S, linked, waveLoads } from "../src/seed";
+import { LINKED_AT_S, type LoadSpec, WAVE_STEP_S, linked, otlpRequests, waveLoads } from "../src/seed";
 import {
   AGENTS,
   FRAME_MS,
@@ -29,6 +32,7 @@ import {
 } from "../src/snapshot";
 
 const BASE = process.env.OSK_URL ?? "http://127.0.0.1:8080";
+const OTLP_URLS = (process.env.OTLP_URLS ?? "").split(",").filter((u: string) => u !== "");
 const OUT = process.env.OUT ?? "dist";
 const WARMUP_S = Number(process.env.WARMUP_S ?? "60");
 const FRAMES = Number(process.env.FRAMES ?? "30");
@@ -62,7 +66,29 @@ async function write(path: string, data: string | Uint8Array): Promise<void> {
   await writeFile(file, data);
 }
 
+let sent = 0;
+
+/** Sends a run to the ingestors, one after the other, and does not wait for its end. */
+function sendLoad(spec: LoadSpec): void {
+  for (const r of otlpRequests(spec, Date.now())) {
+    setTimeout(() => {
+      const url = OTLP_URLS[sent++ % OTLP_URLS.length] + r.path;
+      fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: r.body })
+        .then(async (res) => {
+          if (!res.ok) {
+            console.warn(`${url}: ${res.status} ${await res.text()}`);
+          }
+        })
+        .catch((e: unknown) => console.warn(`${url}: ${String(e)}`));
+    }, r.at);
+  }
+}
+
 async function startLoad(spec: LoadSpec): Promise<void> {
+  if (OTLP_URLS.length > 0) {
+    sendLoad(spec);
+    return;
+  }
   const res = await fetch(BASE + "/api/v1/loads", { method: "POST", body: JSON.stringify(spec) });
   if (!res.ok) {
     throw new Error(`load ${spec.signal}: ${res.status} ${await res.text()}`);
@@ -410,6 +436,57 @@ async function addCardinality(reqs: Map<string, Req>): Promise<void> {
   }
 }
 
+/** The paths of one ingestor on Main (web/src/lib/features.ts, ofIngestor). */
+const OF_INGESTOR = ["/receivers", "/processors", "/sampling", "/destinations", "/pipeline/simulate/draft", "/collector-config"];
+
+/** The paths of each other process on Main: its config and its own metrics and logs. */
+const OF_INSTANCE = ["/config", "/self-metrics", "/self-telemetry"];
+
+/**
+ * Adds the batches of each destination (its Batches button), and on Main
+ * the views that the crawler does not pick: the filters of the Cluster page,
+ * and the pipeline, the settings and the history of each ingestor.
+ */
+async function addPicks(reqs: Map<string, Req>): Promise<void> {
+  const add = (path: string): void => {
+    reqs.set(`GET /api/v1${path} `, { method: "GET", path: "/api/v1" + path, body: "" });
+  };
+  const get = async <T>(path: string): Promise<T | undefined> => {
+    const res = await fetch(BASE + "/api/v1" + path);
+    return res.ok ? ((await res.json()) as T) : undefined;
+  };
+  const dests = await get<{ destinations: { name: string }[] }>("/destinations");
+  const batches = (dests?.destinations ?? []).map((d) => `/destinations/${d.name}/batches`);
+  batches.forEach(add);
+  const page = await get<{ instances: { instance_id: string; role: string }[] }>("/cluster/instances?current=true");
+  if (!page) {
+    return; // The standalone role has no cluster.
+  }
+  for (const { instance_id: id, role } of page.instances) {
+    if (role !== "main") {
+      OF_INSTANCE.forEach((p) => add(`${p}?instance=${id}`));
+    }
+    if (role !== "ingestor") {
+      continue;
+    }
+    [...OF_INGESTOR, ...batches].forEach((p) => add(`${p}?instance=${id}`));
+    add(`/cluster/settings/${id}`);
+    for (const signal of ["traces", "metrics", "logs", "profiles"]) {
+      for (const range of ["1h", "24h", "7d", "30d"]) {
+        add(`/stats/${signal}/history?range=${range}&top=20&instance=${id}`);
+      }
+    }
+  }
+  for (const role of ["", "main", "ingestor", "analyzer"]) {
+    for (const health of ["", "up", "stale", "offline"]) {
+      for (const current of ["", "true"]) {
+        const picked = Object.entries({ role, health, current }).filter(([, v]) => v !== "");
+        add(`/cluster/instances?${new URLSearchParams([["offset", "0"], ["limit", "50"], ...picked]).toString()}`);
+      }
+    }
+  }
+}
+
 /** Saves the UI files, and the chunks that the scripts load later. */
 async function saveFiles(files: Set<string>): Promise<void> {
   const todo = [...files];
@@ -448,7 +525,9 @@ class Recorder {
     if (!res.ok) {
       return undefined;
     }
-    const value: unknown = await res.json();
+    // A YAML answer (/config) becomes a JSON string: the UI gets the same text.
+    const json = res.headers.get("Content-Type")?.startsWith("application/json");
+    const value: unknown = json ? await res.json() : await res.text();
     const text = encode(tokenize(value, t));
     const file = (await sha256(text)).slice(0, 20) + ".json";
     if (!this.written.has(file)) {
@@ -487,6 +566,7 @@ async function main(): Promise<void> {
   await addTemplates(reqs);
   addMapSignals(reqs);
   addHistory(reqs);
+  await addPicks(reqs);
   await addGroups(reqs);
   console.log(`crawled: ${reqs.size} API requests, ${files.size} files`);
   await saveFiles(files);

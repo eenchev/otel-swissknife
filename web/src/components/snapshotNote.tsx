@@ -31,8 +31,8 @@ function lostLately(p: FindingPartition, now = Date.now()): boolean {
 export function SnapshotNote(): JSX.Element | null {
   const main = onMain();
   const [list] = usePoll(
-    () => api<FindingList>("/api/v1/cluster/findings"),
-    [],
+    () => (main ? api<FindingList>("/cluster/findings") : Promise.resolve(null)),
+    [main],
     2 * MAIN_POLL,
     main,
   );

@@ -434,7 +434,7 @@ export const LINKED = 8;
 // old one, in all bodies that share ids) and moves its times by base ns.
 function fresh(body: object, ids: Map<string, string>, base: bigint): string {
   return JSON.stringify(body)
-    .replace(/"(traceId|spanId|parentSpanId)":"([0-9a-f]+)"/g, (_, k: string, id: string) => {
+    .replace(/"(traceId|spanId|parentSpanId|profileId)":"([0-9a-f]+)"/g, (_, k: string, id: string) => {
       if (!ids.has(id)) {
         ids.set(id, hex(id.length / 2));
       }
@@ -482,6 +482,37 @@ export function linked(now: number): LoadSpec[] {
 /** The runs to start at a step, one per signal. linked() comes at LINKED_AT_S of the step. */
 export function waveLoads(step: number): LoadSpec[] {
   return SIGNALS.map(([signal, body, mean, phase]) => load(signal, body, waveRate(mean, phase, step)));
+}
+
+/** The OTLP/HTTP path of each signal. */
+const OTLP_PATHS: Record<LoadSpec["signal"], string> = {
+  traces: "/v1/traces",
+  metrics: "/v1/metrics",
+  logs: "/v1/logs",
+  profiles: "/v1development/profiles",
+};
+
+export interface OtlpRequest {
+  path: string;
+  body: string;
+  /** When to send it, in ms after the start of the run. */
+  at: number;
+}
+
+/**
+ * otlpRequests is a run as OTLP/HTTP requests, as a client sends them. The
+ * distributed demo uses it: its ingestors have no API for a load, and Main
+ * runs its loads on one ingestor only. start is the start of the run (Unix ms).
+ */
+export function otlpRequests(spec: LoadSpec, start: number): OtlpRequest[] {
+  const n = Math.max(1, Math.round(spec.rate * spec.duration_s));
+  return Array.from({ length: n }, (_, i) => {
+    const at = Math.round((i * spec.duration_s * 1000) / n);
+    // The demo trace takes 182 ms: it ends at the time of the request.
+    const base = BigInt(start + at - 182) * 1_000_000n - T0;
+    const body = spec.edits.shift_to_now ? fresh(JSON.parse(spec.otlp) as object, new Map(), base) : spec.otlp;
+    return { path: OTLP_PATHS[spec.signal], body, at };
+  });
 }
 
 /** The runs of the first step (for the tests and the docs). */
