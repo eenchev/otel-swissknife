@@ -26,6 +26,7 @@ type Blob struct {
 	Key      string
 	Size     int64
 	Modified time.Time
+	ETag     string
 }
 
 // ErrNoBlob means Blobs has no object at the key.
@@ -61,7 +62,7 @@ func (o onBlobs) list(prefix string) ([]blob, error) {
 	bs, err := o.b.List(ctx, prefix)
 	out := make([]blob, 0, len(bs))
 	for _, b := range bs {
-		out = append(out, blob{key: b.Key, size: b.Size, mod: b.Modified})
+		out = append(out, blob{key: b.Key, size: b.Size, mod: b.Modified, etag: b.ETag})
 	}
 	return out, err
 }

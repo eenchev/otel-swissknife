@@ -104,7 +104,7 @@ captures/<id>/<ingestor_id>/<boot_id>/manifest.json
 captures/<id>/<ingestor_id>/<boot_id>/seg-<first seq>-<last seq>.jsonl.gz
 ```
 
-- A **segment** has items in the order of their sequence numbers, one JSON object on each line, compressed with gzip. A segment does not change after the proxy writes it.
+- A **segment** has items in the order of their sequence numbers, one JSON object on each line, compressed with gzip. A segment does not change after the proxy writes it. An item has its metadata and its OTLP data (`otlp`). It has no second copy of the content as readable JSON: the proxy makes that from the OTLP data when you read the item. Releases 0.1.x cannot show the items that a later release than 0.2.0 stored.
 - The **manifest** has the capture metadata and the list of segments, with the sequence numbers, the time range, the item count and the size of each segment.
 - A save writes the new items to new segments first. Then it replaces the manifest. A save that stops before the manifest leaves only segments that no manifest lists. The data that the manifest lists stays readable. The next save of the same writer removes the extra segments. The retention removes a partition of an older start that has no manifest.
 - The segment names are unique in a partition, and each partition has its own folder. Thus the segments of two writers cannot have the same name.

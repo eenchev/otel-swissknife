@@ -80,8 +80,8 @@ func (b *Boundary) Admit(ctx context.Context, ev *Event) error {
 }
 
 // Key is the partition key of an event. The batches of one Arrow stream
-// and the records of one source partition keep their order; all other
-// events spread over the partitions.
+// and the records of one source partition keep their order. It is nil for
+// all other events: they can go to any partition.
 func Key(ev *Event) []byte {
 	switch {
 	case ev.Arrow != nil:
@@ -89,7 +89,7 @@ func Key(ev *Event) []byte {
 	case ev.Kafka != nil:
 		return []byte(ev.Kafka.Topic + "/" + strconv.Itoa(int(ev.Kafka.Partition)))
 	}
-	return []byte(ev.ID)
+	return nil
 }
 
 // Payloads keeps the payloads that are too large for an event.

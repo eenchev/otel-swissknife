@@ -3,6 +3,10 @@ package storage
 import (
 	"bytes"
 	"context"
+	"crypto/md5" //nolint:gosec // see S3Put
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -140,10 +144,22 @@ func S3Get(ctx context.Context, c *minio.Client, bucket, key string) (io.ReadClo
 	return r, st, err
 }
 
+// S3Put writes an object with one request, signed with the SHA-256 of data:
+// the server refuses other data. Client.PutObject signs the body of a
+// connection without TLS in chunks, with a buffer of 64 KiB for each call;
+// the objects of the distributed roles are often smaller than 1 KiB.
+func S3Put(ctx context.Context, c *minio.Client, bucket, key string, data []byte, opts minio.PutObjectOptions,
+) (minio.UploadInfo, error) {
+	opts.DisableContentSha256 = true              // no chunks
+	sum, md := sha256.Sum256(data), md5.Sum(data) //nolint:gosec // Content-MD5 is a checksum of S3, not a protection
+	return minio.Core{Client: c}.PutObject(ctx, bucket, key, bytes.NewReader(data), int64(len(data)),
+		base64.StdEncoding.EncodeToString(md[:]), hex.EncodeToString(sum[:]), opts)
+}
+
 func (s *s3Blobs) put(key string, data []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), s3Timeout)
 	defer cancel()
-	_, err := s.c.PutObject(ctx, s.bucket, s.prefix+key, bytes.NewReader(data), int64(len(data)),
+	_, err := S3Put(ctx, s.c, s.bucket, s.prefix+key, data,
 		minio.PutObjectOptions{ContentType: "application/octet-stream", ServerSideEncryption: s.sse})
 	return err
 }
@@ -180,7 +196,9 @@ func (s *s3Blobs) list(prefix string) ([]blob, error) {
 		if obj.Err != nil {
 			return nil, obj.Err
 		}
-		out = append(out, blob{key: strings.TrimPrefix(obj.Key, s.prefix), size: obj.Size, mod: obj.LastModified})
+		out = append(out, blob{
+			key: strings.TrimPrefix(obj.Key, s.prefix), size: obj.Size, mod: obj.LastModified, etag: obj.ETag,
+		})
 	}
 	return out, nil
 }

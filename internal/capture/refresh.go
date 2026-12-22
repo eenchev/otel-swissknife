@@ -2,6 +2,7 @@ package capture
 
 import (
 	"cmp"
+	"errors"
 	"log/slog"
 	"slices"
 	"time"
@@ -23,6 +24,9 @@ func (m *Manager) Refresh() error {
 	m.refreshing.Lock()
 	defer m.refreshing.Unlock()
 	caps, err := m.loadNew(st)
+	if errors.Is(err, storage.ErrUnchanged) {
+		return nil // the sessions have all items
+	}
 	if err != nil && len(caps) == 0 {
 		return err
 	}

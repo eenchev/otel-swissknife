@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"cmp"
-	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/klauspost/compress/gzip"
 )
 
 // blob is one stored object: a file or an S3 object.
@@ -22,6 +23,7 @@ type blob struct {
 	key  string
 	size int64
 	mod  time.Time // the last change
+	etag string    // "" for a file
 }
 
 // blobs is where the segments and the manifests go: files or a bucket.
@@ -35,6 +37,9 @@ type blobs interface {
 	// list returns the blobs whose key starts with prefix.
 	list(prefix string) ([]blob, error)
 }
+
+// ErrUnchanged is the result of LoadNew when the store did not change.
+var ErrUnchanged = errors.New("the stored captures did not change")
 
 var errNoBlob = errors.New("no such blob")
 
@@ -114,6 +119,8 @@ type Segments struct {
 	// given are the segments of each partition that LoadNew gave to its
 	// caller, by name: their items without the data.
 	given map[pkey]map[string][]Item
+	// loaded are the blobs of the last LoadNew without an error.
+	loaded []blob
 }
 
 func newSegments(b blobs, kind string, w Identity) *Segments {
@@ -453,7 +460,8 @@ func (s *Segments) Load() ([]Capture, error) {
 // LoadNew is Load for a caller that keeps the items: the items of a segment
 // that an earlier LoadNew returned come without their data. A segment does
 // not change, thus Main reads each one only once. After an error in a
-// partition, the next LoadNew gives all its items with data again.
+// partition, the next LoadNew gives all its items with data again. When no
+// blob changed since the last LoadNew, the result is ErrUnchanged.
 func (s *Segments) LoadNew() ([]Capture, error) {
 	list, err := s.b.list("")
 	if err != nil {
@@ -461,6 +469,9 @@ func (s *Segments) LoadNew() ([]Capture, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.loaded != nil && slices.Equal(list, s.loaded) {
+		return nil, ErrUnchanged
+	}
 	old := s.given
 	s.given = map[pkey]map[string][]Item{}
 	var out []Capture
@@ -489,6 +500,11 @@ func (s *Segments) LoadNew() ([]Capture, error) {
 		s.given[f.k] = next
 		out = append(out, c)
 	}
+	// The list is older than the reads: a later change shows in the next
+	// list.
+	if s.loaded = nil; len(errs) == 0 {
+		s.loaded = list
+	}
 	return out, errors.Join(errs...)
 }
 
@@ -496,6 +512,7 @@ func (s *Segments) LoadNew() ([]Capture, error) {
 func (s *Segments) Forget(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.loaded = nil
 	maps.DeleteFunc(s.given, func(k pkey, _ map[string][]Item) bool { return k.id == id })
 }
 

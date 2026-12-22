@@ -309,3 +309,28 @@ func TestCipher(t *testing.T) {
 		t.Error("read-only cipher has overhead")
 	}
 }
+
+// The quick read of the seq and the time gives what a decoding gives, also
+// for data in another order.
+func TestNewItem(t *testing.T) {
+	at := time.Date(2026, 12, 22, 1, 2, 3, 456, time.UTC)
+	const ts = `"2026-12-22T01:02:03.000000456Z"`
+	for data, quick := range map[string]bool{
+		`{"seq":7,"captured":` + ts + `,"signal":"logs"}`:                    true,
+		`{"captured":` + ts + `,"seq":7}`:                                    false,
+		`{"seq":7, "captured":` + ts + `}`:                                   false,
+		`{"seq":7,"x":{"a":1,"captured":"no"},"captured":` + ts + `}`:        false,
+		`{"delivery":{"seq":1,"captured":""},"seq":7,"captured":` + ts + `}`: false,
+	} {
+		if _, _, ok := quickHead([]byte(data)); ok != quick {
+			t.Errorf("%s: quick = %v", data, ok)
+		}
+		it, err := NewItem([]byte(data))
+		if err != nil || it.Seq != 7 || !it.Time.Equal(at) {
+			t.Errorf("%s: %d %s %v", data, it.Seq, it.Time, err)
+		}
+	}
+	if _, err := NewItem([]byte(`{"seq":7`)); err == nil {
+		t.Error("broken data accepted")
+	}
+}
