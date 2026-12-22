@@ -30,10 +30,10 @@ import { sendHref } from "../lib/sendMode";
 // seconds old.
 function tailText(c: CaptureInfo, signal: Signal): string {
   if (!onMain()) {
-    return `The last ${String(c.capacity)} ${ITEM_NOUN[signal]}, no filter.`;
+    return `The last ${String(c.capacity)} ${ITEM_NOUN[signal]}, no filter`;
   }
-  const newest = c.newest ? ` The newest is from ${fmtTime(c.newest)}.` : "";
-  return `A sample of the last ${ITEM_NOUN[signal]}, no filter.${newest}`;
+  const newest = c.newest ? `, newest from ${fmtTime(c.newest)}` : "";
+  return `A sample of the last ${ITEM_NOUN[signal]}, no filter${newest}`;
 }
 
 function summary(c: CaptureInfo, signal: Signal): string {

@@ -21,6 +21,7 @@ func (s *Server) Meter(next http.Handler) http.Handler {
 	for _, r := range s.raw {
 		areas[areaOf(r.pattern)] = true
 	}
+	delete(areas, "") // a raw route outside /api/v1/, such as /livez
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			next.ServeHTTP(w, r)

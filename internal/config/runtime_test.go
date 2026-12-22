@@ -83,6 +83,10 @@ func TestRoles(t *testing.T) {
 		{"analyzer retention", "runtime: {role: analyzer}\n" + shared +
 			"storage: {data_dir: d, raw: {max_age: 1h}, stats: {enabled: false}}\n", ""},
 		{"bad listen", "telemetry: {metrics: {prometheus: {listen: nope}}}\n", "host:port"},
+		{"metrics on a health path", "telemetry: {metrics: {prometheus: {path: /livez}}}\n", "is a health check"},
+		{"metrics on the UI path", "telemetry: {metrics: {prometheus: {path: /}}}\n", "must start with /"},
+		{"metrics path with a wildcard", "telemetry: {metrics: {prometheus: {path: '/{x}'}}}\n", "braces"},
+		{"reload on a health path", "config: {reload: {path: /leaderz, method: GET}}\n", "is a health check"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

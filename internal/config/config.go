@@ -126,13 +126,27 @@ type Prometheus struct {
 	TLS *ServerTLS `yaml:"tls,omitempty" json:"tls,omitempty"`
 }
 
+// checkPath checks the path of an endpoint beside the UI: it must not be the
+// path of the UI, the API or a health check.
+func checkPath(where, p string) error {
+	switch {
+	case !strings.HasPrefix(p, "/") || p == "/" || p == "/api" || strings.HasPrefix(p, "/api/"):
+		return fmt.Errorf("%s must start with / and not be / or under /api/, got %q", where, p)
+	case strings.ContainsAny(p, " {}"):
+		return fmt.Errorf("%s must not have spaces or braces, got %q", where, p)
+	case p == "/livez" || p == "/readyz" || p == "/leaderz":
+		return fmt.Errorf("%s: %s is a health check", where, p)
+	}
+	return nil
+}
+
 func (p *Prometheus) validate() error {
 	const where = "telemetry.metrics.prometheus"
 	if p.Path == "" {
 		p.Path = "/metrics"
 	}
-	if !strings.HasPrefix(p.Path, "/") || strings.HasPrefix(p.Path, "/api/") {
-		return errors.New(where + ".path must start with / and not be under /api/")
+	if err := checkPath(where+".path", p.Path); err != nil {
+		return err
 	}
 	if err := checkListen(where+".listen", p.Listen); err != nil {
 		return err
@@ -221,13 +235,10 @@ func (r *ReloadEndpoint) validate() error {
 		r.Method = http.MethodPost
 	}
 	r.Method = strings.ToUpper(r.Method)
-	switch {
-	case !strings.HasPrefix(r.Path, "/") || strings.HasPrefix(r.Path, "/api/") || strings.ContainsAny(r.Path, " {}"):
-		return fmt.Errorf("config.reload.path must start with / and not be under /api/, got %q", r.Path)
-	case !methodRe.MatchString(r.Method):
+	if !methodRe.MatchString(r.Method) {
 		return fmt.Errorf("config.reload.method must be an HTTP method, got %q", r.Method)
 	}
-	return nil
+	return checkPath("config.reload.path", r.Path)
 }
 
 // CaptureSettings configures the buffers of the captures. Storage has

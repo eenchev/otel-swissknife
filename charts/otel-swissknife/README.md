@@ -76,7 +76,7 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | `mcp.*` | off | The MCP server sidecar. See [MCP server sidecar](#mcp-server-sidecar). |
 | `opamp.enabled` | `false` | Starts the OpAMP server ([docs/opamp.md](../../docs/opamp.md)) on `ports.opamp` (4320) and adds the `opamp` Service port (`service.opampPort`, 4320). Collectors connect to `ws://<release>-otel-swissknife.<namespace>:4320/v1/opamp`. Put agent tokens and TLS in `config.opamp`. It needs image 0.0.3 or newer. |
 | `config` | `{}` | The YAML configuration of the application. The chart writes it to a ConfigMap and gives it with `--config`. |
-| `existingConfigMap` | `""` | Your own ConfigMap with `config.yaml`, to use in place of `config`. |
+| `existingConfigMap` | `""` | Your own ConfigMap with `config.yaml`, to use in place of `config`. With `main.replicas` > 1, it must have the [leader election](../../docs/high-availability.md#kubernetes). |
 | `extraArgs` | `[]` | More flags. |
 | `env` | `{}` | Plain environment variables, as a map of name to value. Do not put secrets here. |
 | `extraEnv` | `[]` | Environment variables as Kubernetes `EnvVar` items, for example one key of a Secret with `valueFrom.secretKeyRef`. The configuration reads them as `${env:VAR}`. |
