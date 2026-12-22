@@ -3,6 +3,7 @@ package pii
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -78,6 +79,15 @@ func place(t Target) (ctx, path string, err error) {
 		return "log", "log.body", nil
 	}
 	return "", "", fmt.Errorf("cannot redact %q for %s", t.Where, t.Signal)
+}
+
+// AddStep returns the step that redacts t, and cfgs with the step at the
+// end. added is false when cfgs already has a step with its name.
+func AddStep(cfgs []config.Processor, t Target) (step config.Processor, out []config.Processor, added bool, err error) {
+	if step, err = Step(t); err != nil || HasStep(cfgs, step.Name) {
+		return step, cfgs, false, err
+	}
+	return step, append(slices.Clone(cfgs), step), true, nil
 }
 
 // HasStep reports whether a chain already has the step, by name.

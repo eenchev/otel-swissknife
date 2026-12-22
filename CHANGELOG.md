@@ -36,6 +36,11 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   partition that is stale, missing or bad. New route
   `GET /api/v1/cluster/findings` and MCP tool `list_finding_snapshots`
   ([docs/analyzer.md](docs/analyzer.md#durable-findings)).
+- **Redact works on Main**: in the distributed setup, **Redact** on a PII
+  finding (and the MCP tool `redact_pii`) reported success, but no
+  ingestor got the step. It now publishes the step to all ingestors and
+  shows which of them applied it
+  ([docs/pii.md](docs/pii.md#ui)).
 - **No settings change without its audit**: Main now stores a new version
   of the settings and its audit in one write. When the audit record
   fails, Main writes it later, and the next publish waits for it. A lost
