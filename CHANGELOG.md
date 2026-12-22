@@ -21,7 +21,8 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 - **Live tail on Main**: the live tails on Main show a sample of the
   newest items of all analyzers, some seconds old. The previews, the
   simulations, the span metrics and the flame graph use them as on a
-  standalone process. New settings `analyzer.tail`
+  standalone process. New settings `analyzer.tail`. With one policy for
+  each role on the bucket, allow the new prefix `recent/v1/`
   ([docs/cluster.md](docs/cluster.md#live-tails-on-main)).
 - **Send and load from Main are captured**: a Composer send, a load or a
   replay on the proxy route of an ingestor now goes through the raw
