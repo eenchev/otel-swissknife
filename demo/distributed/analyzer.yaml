@@ -1,0 +1,35 @@
+# An analyzer of the distributed demo (docs/demo.md, main.yaml).
+# demo/start.sh starts two: each takes half of the partitions.
+
+runtime:
+  role: analyzer
+
+shared_storage:
+  type: file
+  dir: ${OSK_DEMO_DIR}/shared
+  partitions: 8
+  status_interval: 2s
+  settle_time: 5s
+
+storage:
+  instance_id: ${OSK_ID}
+  data_dir: ${OSK_DEMO_DIR}/${OSK_ID}
+
+# Short intervals, so Main shows new items at each frame.
+analyzer:
+  checkpoint_interval: 1s
+
+# The backend limits of demo/config.yaml (docs/limits.md): Insights >
+# Checks shows the long SQL text of a demo span.
+limits:
+  max_request_size: 4MiB
+  max_attribute_value_length: 256
+  max_metric_labels: 27
+
+self_metrics:
+  groups:
+    runtime: true
+
+telemetry:
+  metrics:
+    prometheus: { listen: "127.0.0.1:${OSK_METRICS_PORT}" }

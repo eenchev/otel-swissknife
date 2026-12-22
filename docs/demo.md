@@ -4,17 +4,24 @@ The demo shows the UI of OTEL SwissKnife with synthetic data. Visitors can
 open each page and each tab, and select items and traces. The demo cannot
 change data and it does not receive data.
 
-The demo runs at <https://otel-swissknife.interesting.services> on Cloudflare Workers,
-on the free plan.
+There are two demos, on Cloudflare Workers, on the free plan:
+
+| Demo | Shows | Address |
+|---|---|---|
+| Standalone | One process with the complete app | <https://otel-swissknife.interesting.services> |
+| Distributed | Main of a [distributed setup](roles.md), with two ingestors and two analyzers | <https://otel-swissknife-distributed.interesting.services> |
+
+Both use the same data, the same recorder and the same Worker code. The
+differences are in [The distributed demo](#the-distributed-demo).
 
 ## How the demo works
 
-The demo is a recording of the newest stable release. It has no backend.
+Each demo is a recording of the newest stable release. It has no backend.
 
 ```text
   CI (demo.yml)                                   Cloudflare
   ┌──────────────────────────────────────┐        ┌───────────────────────────┐
-  │ release image + demo/config.yaml     │        │ static assets (free)      │
+  │ release binary + demo config         │        │ static assets (free)      │
   │   ▲ synthetic load (demo/src/seed.ts)│ deploy │   UI files, recorded      │
   │   │                                  │ ─────► │   answers, manifest       │
   │ recorder (demo/record/record.ts)     │        │ Worker (demo/src)         │
@@ -22,13 +29,12 @@ The demo is a recording of the newest stable release. It has no backend.
   └──────────────────────────────────────┘        └───────────────────────────┘
 ```
 
-1. CI starts the demo feed (`cmd/demofeed`) and the image of the release
-   with `demo/config.yaml`. The config has two `blackhole` destinations with
+1. CI starts the demo feed (`cmd/demofeed`). Then `demo/start.sh` starts
+   the binary from the image of the release with `demo/config.yaml`. The config has two `blackhole` destinations with
    faults, a filter, a transform, two captures, a Kafka receiver, an OpAMP
    server, the Weaver registry of `examples/contracts` and an OTLP export
    of the own metrics to the own receiver. The receivers, the Kafka broker and the OpAMP server use
-   127.0.0.1 of the CI runner only. Thus the container uses the host
-   network.
+   127.0.0.1 of the CI runner only.
 2. The demo feed starts a Kafka broker in its process. It writes made-up
    traces and logs of an `inventory` service to the topics `otlp_spans` and
    `otlp_logs`. The Kafka receiver of the proxy reads them. The feed also
@@ -75,6 +81,24 @@ The demo is a recording of the newest stable release. It has no backend.
    `snap/manifest.json`. The manifest has the request keys, the answer
    files of each key, and the Content-Security-Policy of the app.
 7. CI deploys the Worker and the files with `wrangler deploy`.
+
+### The distributed demo
+
+`demo/start.sh distributed` starts five processes with the configs in
+`demo/distributed/`: Main, two ingestors and two analyzers. They share a
+folder (`shared_storage` with `type: file`), because all of them run on one
+host. A real setup uses S3 ([roles](roles.md)). The recorder does the same
+steps as for the standalone demo, with these differences:
+
+- The recorder sends the synthetic data to the OTLP/HTTP receivers of the
+  two ingestors in turn (`OTLP_URLS`), as a load balancer does. Main has no
+  receivers, and it runs a load on one ingestor only.
+- The two ingestors read the Kafka topics in one consumer group.
+- The recorder opens Main. It also records the filters of the **Cluster**
+  page, and the pipeline, the settings and the stats history of each
+  ingestor.
+- `status_interval` and `checkpoint_interval` are short, so the data on
+  Main changes more often than with the default settings.
 
 The demo uses the UI files of the release without changes. The `demo/`
 folder has only the demo parts.
@@ -124,8 +148,10 @@ change.
   and have no limit. The Worker uses no KV, Durable Objects, D1, R2 or
   other paid product. Keep the account on the free plan, or set a spending
   limit when you change to Workers Paid.
-- Each client (its IP address) can send 600 Worker requests each minute,
-  in each Cloudflare location. More requests get `429 Too Many Requests`
+- The two demos are two Workers in one account. They share the daily limit
+  of the free plan.
+- Each client (its IP address) can send 600 Worker requests each minute to
+  each demo, in each Cloudflare location. More requests get `429 Too Many Requests`
   with `Retry-After: 60`. The `LIMIT` rate limit binding of
   `wrangler.jsonc` counts them; it has no cost. One open page sends less
   than half of the limit. The Worker still runs for a refused request, thus
@@ -148,7 +174,10 @@ change.
    gh secret set CLOUDFLARE_ACCOUNT_ID
    ```
 
-The Worker name, the domain and the routes are in `demo/wrangler.jsonc`.
+The Worker names, the domains and the routes are in `demo/wrangler.jsonc`.
+The distributed demo is its environment `distributed`
+(`wrangler deploy --env distributed`). Both domains are in one zone, so one
+token is sufficient.
 The first deploy makes the DNS record and the certificate of the custom
 domain. Each deploy sets the custom domains of the Worker to the list in
 `demo/wrangler.jsonc`. Thus, when you change the domain, the next deploy
@@ -163,29 +192,30 @@ Push a tag `demo-*`, or start the `demo` workflow by hand:
 git tag demo-2026-12-17 && git push origin demo-2026-12-17
 ```
 
-The workflow records the newest stable release (`vMAJOR.MINOR.PATCH`,
-not a pre-release) and deploys it. A deploy makes a new version of the
+The workflow has one job for each demo. Each job records the newest stable
+release (`vMAJOR.MINOR.PATCH`, not a pre-release) and deploys it. When one
+job fails, the other demo still gets its deploy. A deploy makes a new version of the
 Worker. Cloudflare moves all traffic to the new version at one time, so
 there is no downtime. A page that was open before the deploy can get one
 answer from the new version.
 
-A pull request that changes `demo/` records a short demo and builds the
-Worker. It does not deploy.
+A pull request that changes `demo/` builds the app from its own source,
+records a short version of the two demos, checks them and builds the
+Workers. It does not deploy. A deploy uses the last release: when the demo
+configs have a key that is not in a release yet, deploy after the release.
 
 ## Run the demo on your computer
 
-Start the demo feed first. On Linux, the container can use the host
-network, as in CI. On macOS, run the proxy from the source
-(`go run ./cmd/otel-swissknife --config=demo/config.yaml`) instead of
-the container.
+Start the demo feed first, then one of the two demos. `demo/start.sh`
+prints the folder with the logs. The processes run until you stop them.
 
 ```bash
+make build
 go run ./cmd/demofeed &
-docker run -d --name osk --network host -w / \
-  -v "$PWD/demo/config.yaml:/demo.yaml:ro" \
-  -v "$PWD/examples/contracts/registry:/examples/contracts/registry:ro" \
-  ghcr.io/eenchev/otel-swissknife:latest --config=/demo.yaml
+demo/start.sh standalone bin/otel-swissknife   # or: distributed
 cd demo && npm ci && npx playwright install chromium
+# Only for the distributed demo: the receivers of the two ingestors.
+# export OTLP_URLS=http://127.0.0.1:14321,http://127.0.0.1:14322
 OSK_URL=http://127.0.0.1:8080 WARMUP_S=20 FRAMES=5 npm run record
 npx wrangler dev
 ```
@@ -195,8 +225,9 @@ Then open <http://localhost:8787>.
 ## Change the demo
 
 - Data: `demo/src/seed.ts` (the synthetic loads), `cmd/demofeed` (the
-  Kafka messages and the OpAMP agents) and `demo/config.yaml`
-  (destinations, faults, filters, captures, receivers).
+  Kafka messages and the OpAMP agents) and the configs
+  `demo/config.yaml` and `demo/distributed/` (destinations, faults, filters,
+  captures, receivers). Keep the two demos the same where the role permits it.
 - The demo bar: `demo/src/banner.ts`.
 - What the recorder clicks: `ACTIONS` and `COMPUTE` in
   `demo/record/record.ts`. Add a button to `ACTIONS` only when it does
@@ -207,4 +238,4 @@ Run the tests with `npm test` in `demo/` (coverage at least 80%).
 
 ## Check a recording
 
-`npm run check` (demo/record/check.ts) serves the recording in `OUT` with the Worker handler on 127.0.0.1:8788. It opens every page, tab, Insights lens and Pipeline stage, and the first item or agent of each list. It opens each route one time, and 6 browser pages do the routes at the same time (`CHECK_WORKERS` changes the number). It fails when a page shows the demo notice or a red error box without a click, or asks for an answer that is not in the recording. Then on each route it clicks each button that changes something (Apply, Save, Add, Edit, Reset, Test and others), each on a fresh page. It fails when a click does nothing (no notice and no new element on the page), or when a refusal shows a red error with the refusal text next to the notice. `CHECK_CLICKS=0` skips the clicks: a pull request records the last release, whose UI may not have the fixes of the pull request yet, so only the deploy runs them. The demo workflow runs it after each recording.
+`npm run check` (demo/record/check.ts) serves the recording in `OUT` with the Worker handler on 127.0.0.1:8788. It opens every page, tab, Insights lens and Pipeline stage (and the Cluster page of the distributed demo), and the first item or agent of each list. It opens each route one time, and 6 browser pages do the routes at the same time (`CHECK_WORKERS` changes the number). It fails when a page shows the demo notice or a red error box without a click, or asks for an answer that is not in the recording. Then on each route it clicks each button that changes something (Apply, Save, Add, Edit, Reset, Test and others), each on a fresh page. It fails when a click does nothing (no notice and no new element on the page), or when a refusal shows a red error with the refusal text next to the notice. `CHECK_CLICKS=0` skips the clicks. The demo workflow runs it after each recording.

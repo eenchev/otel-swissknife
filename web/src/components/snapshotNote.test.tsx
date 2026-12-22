@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/preact";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { type FindingPartition, SnapshotSummary } from "./snapshotNote";
+import { setMain } from "../lib/features";
+import { type FindingPartition, SnapshotNote, SnapshotSummary } from "./snapshotNote";
 
 const now = Date.parse("2026-12-21T22:00:00Z");
 
@@ -61,5 +62,25 @@ describe("SnapshotSummary", () => {
   it("says when nothing is committed yet", () => {
     render(<SnapshotSummary now={now} parts={[part(0, "empty")]} />);
     expect(screen.getByText(/No committed findings yet/)).toBeTruthy();
+  });
+});
+
+describe("SnapshotNote", () => {
+  afterEach(() => {
+    setMain(false);
+    vi.unstubAllGlobals();
+  });
+
+  it("reads the committed findings of Main", async () => {
+    const get = vi.fn((_url: string) =>
+      Promise.resolve(new Response(JSON.stringify({ partitions: [part(3, "empty")] }))),
+    );
+    vi.stubGlobal("fetch", get);
+    setMain(true);
+    const { container } = render(<SnapshotNote />);
+    await vi.waitFor(() => {
+      expect(container.querySelector(".hint")).not.toBeNull();
+    });
+    expect(get.mock.calls[0]?.[0]).toBe("/api/v1/cluster/findings");
   });
 });

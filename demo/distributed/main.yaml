@@ -1,0 +1,73 @@
+# Main of the distributed demo (docs/demo.md): the UI and the API. The
+# ingestors (ingestor.yaml) receive and forward, and the analyzers
+# (analyzer.yaml) capture and inspect. All data is made up, and all
+# addresses are 127.0.0.1 of the CI runner. demo/start.sh starts it.
+
+runtime:
+  role: main
+
+# A folder is enough here: all processes run on one host. A real setup
+# uses S3 (examples/distributed). The short intervals make the recording
+# move at each frame.
+shared_storage:
+  type: file
+  dir: ${OSK_DEMO_DIR}/shared
+  partitions: 8
+  status_interval: 2s
+  settle_time: 5s
+  # The Cluster page shows its editors. The demo refuses each change.
+  settings_editors: [anonymous]
+  traffic_editors: [anonymous]
+
+storage:
+  instance_id: main
+  data_dir: ${OSK_DEMO_DIR}/main
+
+ui:
+  listen: 127.0.0.1:8080
+
+# The fake agents of demofeed connect here (docs/opamp.md).
+opamp:
+  listen: 127.0.0.1:4320
+
+self_metrics:
+  groups:
+    runtime: true
+
+# The same captures as in demo/config.yaml. The analyzers save the items.
+captures:
+  - name: checkout flow
+    signal: traces
+    match:
+      - { field: resource.app.flow, op: eq, value: checkout }
+    limits: { max_items: 5000 }
+  - name: payment logs
+    signal: logs
+    match:
+      - { field: service, op: eq, value: payment }
+      - { field: body, op: not_regex, value: "^debug" }
+    limits: { max_items: 500 }
+  - name: orders placed
+    signal: metrics
+    match:
+      - { field: metric.name, op: eq, value: orders.placed }
+    limits: { max_items: 500 }
+  - name: payment profiles
+    signal: profiles
+    match:
+      - { field: service, op: eq, value: payment }
+    limits: { max_items: 500 }
+  - name: error spans
+    signal: traces
+    match:
+      - { field: error, op: eq, value: "true" }
+    limits: { max_items: 500 }
+  - name: JSON logs
+    signal: logs
+    match:
+      - { field: body, op: json }
+    limits: { max_items: 500 }
+
+# The Weaver registry of examples/contracts, relative to the repository.
+contracts:
+  registry: [examples/contracts/registry]
