@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cached"
-	"github.com/eenchev/otel-swissknife/internal/par"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
@@ -20,6 +20,8 @@ type Instance struct {
 	Details *Details `json:"details,omitempty"`
 	// Partial is set when the details cannot be decoded.
 	Partial string `json:"partial,omitempty"`
+	// progress is IngestorDetails.Progress: the partitions show it.
+	progress *[]archive.Progress
 }
 
 // Partition is the state of one archive partition: its lease and the
@@ -33,8 +35,13 @@ type Partition struct {
 	Leased  bool              `json:"leased"`
 	Expires time.Time         `json:"expires,omitzero"`
 	Streams []archive.Backlog `json:"streams"`
+	// StreamCount is the count of all streams: a list of all partitions has
+	// only some of them.
+	StreamCount int `json:"stream_count"`
 	// PendingEvents sums the pending events of the streams.
 	PendingEvents int `json:"pending_events"`
+	// err is why Streams is not complete.
+	err error
 }
 
 // Snapshot is the cluster view at one time.
@@ -53,19 +60,22 @@ type Snapshot struct {
 type View struct {
 	reg *registry.Registry
 	ar  *archive.Archive
+	bl  backlogs // only the reads use it, one at a time
 	// ForgetAfter removes the offline snapshots that are older (0: keep).
 	ForgetAfter time.Duration
-	// BacklogLimit is the most pending segments that one stream reads.
-	BacklogLimit int
-	// Streams keeps the stream names of each partition.
-	Streams archive.StreamCache
-	last    cached.Value[*Snapshot]
-	pruned  time.Time // only the reads use it, one at a time
+	last        cached.Value[*Snapshot]
+	pruned      time.Time // only the reads use it, one at a time
 }
+
+// backlogLimit is the most pending segments that Main reads of one stream.
+const backlogLimit = 100
 
 // NewView makes the view; ttl is the longest age of a cached read.
 func NewView(reg *registry.Registry, ar *archive.Archive, ttl time.Duration) *View {
-	return &View{reg: reg, ar: ar, last: cached.Value[*Snapshot]{TTL: ttl}, ForgetAfter: 24 * time.Hour, BacklogLimit: 100}
+	return &View{
+		reg: reg, ar: ar, last: cached.Value[*Snapshot]{TTL: ttl}, ForgetAfter: 24 * time.Hour,
+		bl: backlogs{ar: ar, limit: backlogLimit, quiet: map[streamKey]quiet{}},
+	}
 }
 
 // Get returns the newest snapshot, read again when it is older than the
@@ -116,7 +126,7 @@ func (v *View) read(ctx context.Context, now time.Time) (*Snapshot, error) {
 		return nil, err
 	}
 	v.prune(ctx, entries, now, s)
-	if s.Partitions, err = v.partitions(ctx, now); err != nil {
+	if s.Partitions, err = v.partitions(ctx, now, s.Instances); err != nil {
 		s.Errors = append(s.Errors, "partitions: "+err.Error())
 	}
 	return s, nil
@@ -141,53 +151,63 @@ func decode(e registry.Entry) Instance {
 			in.Partial = "details: " + err.Error()
 		} else {
 			in.Details = &d
+			if d.Ingestor != nil {
+				in.progress, d.Ingestor.Progress = d.Ingestor.Progress, nil
+			}
 		}
 	}
 	in.Entry.Details = nil // decoded once, in Details
 	return in
 }
 
-// partParallel is the most partitions, and the most streams of each, that
-// a read of the cluster state reads at the same time.
-const partParallel = 8
-
 // partitions reads the lease and the backlog of each partition.
-func (v *View) partitions(ctx context.Context, now time.Time) ([]Partition, error) {
+func (v *View) partitions(ctx context.Context, now time.Time, ins []Instance) ([]Partition, error) {
 	leases, err := v.ar.Leases(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Partition, v.ar.Partitions())
+	streams, errs := v.bl.read(ctx, now, ins)
 	for i := range out {
-		out[i] = Partition{Partition: i, Streams: []archive.Backlog{}}
+		out[i] = Partition{
+			Partition: i, Streams: append([]archive.Backlog{}, streams[i]...), StreamCount: len(streams[i]), err: errs[i],
+		}
+		for _, b := range streams[i] {
+			out[i].PendingEvents += b.Events
+		}
 	}
 	for _, l := range leases {
 		p := &out[l.Partition]
 		p.Holder, p.HolderBoot, p.Epoch, p.Expires = l.Analyzer.ID, l.Analyzer.Boot, l.Epoch, l.Expires
 		p.Leased = now.Before(l.Expires)
 	}
-	errs := make([]error, len(out))
-	par.Each(len(out), partParallel, func(i int) { errs[i] = v.backlog(ctx, &out[i]) })
-	return out, errors.Join(errs...)
+	return out, firstOf(errs)
 }
 
-func (v *View) backlog(ctx context.Context, p *Partition) error {
-	streams, err := v.Streams.Get(ctx, v.ar, p.Partition)
-	if err != nil {
-		return err
-	}
-	bs, errs := make([]archive.Backlog, len(streams)), make([]error, len(streams))
-	par.Each(len(streams), partParallel, func(i int) {
-		bs[i], errs[i] = v.ar.Backlog(ctx, p.Partition, streams[i], v.BacklogLimit)
-	})
-	if err := errors.Join(errs...); err != nil {
-		return err
-	}
-	p.Streams = append(p.Streams, bs...)
-	for _, b := range bs {
-		p.PendingEvents += b.Events
+// firstOf is the first error of errs: when the storage is down, each
+// partition has the same one.
+func firstOf(errs []error) error {
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// Backlogs is the backlog of the streams of each partition, from the last
+// read of the cluster (findstore.Reader.Backlogs).
+func (v *View) Backlogs(ctx context.Context, now time.Time) func(p int) ([]archive.Backlog, error) {
+	s, err := v.Get(ctx, now)
+	return func(p int) ([]archive.Backlog, error) {
+		if err != nil {
+			return nil, err
+		}
+		if p >= len(s.Partitions) {
+			return nil, errors.New("the cluster view has no partitions: " + strings.Join(s.Errors, "; "))
+		}
+		return s.Partitions[p].Streams, s.Partitions[p].err
+	}
 }
 
 // Filter selects instances.

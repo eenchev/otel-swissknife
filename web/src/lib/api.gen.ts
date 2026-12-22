@@ -411,7 +411,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the committed findings of each partition: the state (ok, empty, stale, missing, bad), the snapshot time, the stream marks and checkpoints, and the usage of the detector caps (Main only) */
+        /** List the committed findings of each partition: the state (ok, empty, stale, missing, bad), the snapshot time, the marks and checkpoints of at most 10 streams (the ones that wait first), and the usage of the detector caps (Main only) */
         get: operations["getClusterFindings"];
         put?: never;
         post?: never;
@@ -479,7 +479,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the archive partitions with their lease holder and the backlog of each stream (Main only) */
+        /** List the archive partitions with their lease holder and the backlog of its streams: the 10 with the most pending events, or all of them with partition (Main only) */
         get: operations["getClusterPartitions"];
         put?: never;
         post?: never;
@@ -2189,6 +2189,15 @@ export interface components {
             id: string;
             boot_id: string;
         };
+        "archive.Progress": {
+            p: number;
+            cp: number;
+            seg?: number;
+            ev?: number;
+            by?: number;
+            /** Format: date-time */
+            old?: string;
+        };
         "arrow.Report": {
             rows: null | components["schemas"]["arrow.SizeRow"][];
             streams: components["schemas"]["arrow.StreamReport"];
@@ -2639,6 +2648,7 @@ export interface components {
             };
             destinations: null | components["schemas"]["cluster.Destination"][];
             writer: components["schemas"]["cluster.Writer"];
+            progress?: null | components["schemas"]["archive.Progress"][];
             desired?: components["schemas"]["cluster.DesiredState"] | null;
             settings_disabled?: boolean;
             commands_disabled?: boolean;
@@ -2690,6 +2700,7 @@ export interface components {
             /** Format: date-time */
             expires?: string;
             streams: null | components["schemas"]["archive.Backlog"][];
+            stream_count: number;
             pending_events: number;
         };
         "cluster.ProtocolCount": {
@@ -3157,6 +3168,7 @@ export interface components {
             /** Format: date-time */
             claimed?: string;
             positions: null | components["schemas"]["findstore.Position"][];
+            position_count: number;
             usage?: components["schemas"]["findstore.Usage"] | null;
             duplicate_window_resets: number;
             lost?: components["schemas"]["findstore.Loss"] | null;
@@ -5357,7 +5369,9 @@ export interface operations {
     };
     getClusterPartitions: {
         parameters: {
-            query?: never;
+            query?: {
+                partition?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

@@ -55,6 +55,8 @@ func TestRoles(t *testing.T) {
 		{"negative batch", "runtime: {role: analyzer}\n" + shared + "analyzer: {batch_segments: -1}\n", "negative"},
 		{"one segment compaction", "runtime: {role: analyzer}\n" + shared +
 			"analyzer: {compaction: {max_segments: 1}}\n", "max_segments"},
+		{"negative compaction parallelism", "runtime: {role: analyzer}\n" + shared +
+			"analyzer: {compaction: {parallelism: -1}}\n", "negative"},
 		{"bad shared type", "runtime: {role: analyzer}\nshared_storage: {type: x}\n", "shared_storage.type"},
 		{"file without dir", "runtime: {role: analyzer}\nshared_storage: {type: file}\n", "needs dir"},
 		{"s3 without bucket", "runtime: {role: analyzer}\nshared_storage: {type: s3}\n", "s3.bucket"},
@@ -116,7 +118,7 @@ func TestRoleDefaults(t *testing.T) {
 	}
 	an := c.Analyzer
 	if an.LeaseTTL.D() != 30*time.Second || an.CheckpointInterval.D() != 5*time.Second || an.BatchSegments != 16 ||
-		an.Compaction.Interval.D() != time.Minute || an.Retention.MaxAge.D() != 24*time.Hour {
+		an.Compaction.Interval.D() != time.Minute || an.Compaction.Parallelism != 2 || an.Retention.MaxAge.D() != 24*time.Hour {
 		t.Errorf("analyzer defaults %+v", an)
 	}
 	if c, _ := parse(nil); c.Runtime.Role != RoleStandalone || c.Runtime.Distributed() {

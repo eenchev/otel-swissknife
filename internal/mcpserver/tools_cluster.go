@@ -47,15 +47,16 @@ var clusterTools = []tool{
 	{
 		name: "list_partitions", title: "Archive partitions", method: http.MethodGet, path: "/cluster/partitions",
 		desc: "Main only: each archive partition with its lease holder (analyzer, boot, epoch, expiry) and " +
-			"the backlog of each ingestor stream: checkpoint, pending segments, events and bytes, oldest pending " +
-			"event. more is true when a stream has more pending segments than Main read.",
+			"the backlog (checkpoint, pending segments, events, bytes, oldest) of the 10 ingestor streams with the " +
+			"most pending events (stream_count counts all). more: the stream has more than Main read.",
+		params: []param{{name: "partition", typ: tInt, in: inQuery, desc: "Only this partition, with all its streams."}},
 	},
 	{
 		name: "list_finding_snapshots", title: "Committed findings", method: http.MethodGet, path: "/cluster/findings",
 		desc: "Main only: the committed findings snapshot of each partition, which the findings on Main come " +
 			"from. state is ok, empty (no commit yet), stale (waiting events, but no progress for stale_after), " +
-			"missing or bad (no findings; it is not zero). Also the snapshot time, the writer, the mark and " +
-			"checkpoint of each stream, the last loss (lost), and the rows, cap and overflow of each detector.",
+			"missing or bad (no findings; not zero). Also the time, the writer, the mark and checkpoint of at " +
+			"most 10 streams, the last loss (lost), and the rows, cap and overflow of each detector.",
 	},
 	{
 		name: "get_cluster_settings", title: "Desired settings", method: http.MethodGet, path: "/cluster/settings",

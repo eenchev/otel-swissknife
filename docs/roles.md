@@ -129,6 +129,21 @@ Each ingestor needs its own instance id. Do not give one `storage.instance_id` o
 
 The trace affinity stops at the ingestor. In the archive, the events of one trace can be in different partitions and different streams ([ordering](ingest.md#ordering)).
 
+### How many instances
+
+| Limit | Value |
+|---|---|
+| Analyzers that work | At most one for each partition: 8 with the default `shared_storage.partitions`, 1024 with the largest value. An analyzer without a partition waits as a spare. |
+| Partitions | 1 to 1024. The first process writes the count into the storage. A process with another count does not start. To change the count, use a new `prefix`, `tenant_id` or bucket. |
+| Ingestors | No fixed limit. |
+| Process starts in 24 hours | 10,000 for all roles together. Main and the analyzers read at most this many status snapshots, and Main removes the ones that are offline for 24 hours. Over the limit, the Cluster page shows an error. |
+
+Before you start a big setup, set `partitions` to the largest number of analyzers that you plan, or to a small multiple of it. Do not set it much higher: each analyzer looks for new segments in each stream of its partitions, and an ingestor has one stream in each partition.
+
+The work of Main for one refresh (each 10 seconds) is about two small reads for each instance and four for each partition. It does not grow with the partitions times the ingestors (`TestMainReadsGrowWithInstancesOnly`). In a test on one computer with 4 CPU cores, 100 ingestors, 30 analyzers, 64 partitions and a small load, Main used 4% of one core. This test does not show a limit: the items that Main keeps in memory for the captures ([limits](storage.md)) usually need more of Main than the count of instances does.
+
+When `otel_swissknife_analyzer_lag_seconds` grows, add analyzers up to the partition count, or set a higher `analyzer.read_parallelism` ([analyzer](analyzer.md)).
+
 ### Load-balanced destinations of an ingestor
 
 An ingestor forwards like the standalone app, also with a [`loadbalance` destination](forwarding.md#load-balancing) (static `endpoints` or `dns`, routing by `trace_id`, `service` or `round_robin`). The archive keeps each request as the ingestor received it, before the split. The client gets an answer only after the archive commit.

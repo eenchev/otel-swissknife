@@ -107,6 +107,8 @@ type wpart struct {
 	ch     chan *batch
 	// inflight counts the sealed segments that are not committed yet.
 	inflight atomic.Int32
+	// tail is the backlog of the partition (Progress).
+	tail tail
 }
 
 // batch is one segment in progress.
@@ -406,6 +408,7 @@ func (w *Writer) committer(wp *wpart, ups <-chan *upload) {
 			b.err = stopped
 			w.Stats.Failed.Add(uint64(len(b.events)))
 		} else {
+			wp.tail.add(u.m)
 			w.Stats.Events.Add(uint64(telemetry(b.sigs))) //nolint:gosec // a count
 			w.Stats.Segments.Add(1)
 			w.Stats.Bytes.Add(uint64(len(u.stored)))

@@ -49,6 +49,9 @@ type IngestorDetails struct {
 	Protocols    map[string]ProtocolCount `json:"protocols"`
 	Destinations []Destination            `json:"destinations"`
 	Writer       Writer                   `json:"writer"`
+	// Progress is the backlog of the ingestor in each partition. Main takes
+	// it out: the partitions show it. nil: an older version.
+	Progress *[]archive.Progress `json:"progress,omitempty"`
 	// Desired are the versions of the desired settings that the ingestor
 	// applied (docs/cluster.md#settings-from-main).
 	Desired *DesiredState `json:"desired,omitempty"`

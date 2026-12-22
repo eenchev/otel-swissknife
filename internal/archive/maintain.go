@@ -54,6 +54,17 @@ func (a *Archive) Backlog(ctx context.Context, p int, s Stream, limit int) (Back
 	return b, nil
 }
 
+// Backlogs is Backlog for all streams of partition p.
+func (a *Archive) Backlogs(ctx context.Context, p, limit int) ([]Backlog, error) {
+	ss, err := a.Streams(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	bs, errs := make([]Backlog, len(ss)), make([]error, len(ss))
+	par.Each(len(ss), ioParallel, func(i int) { bs[i], errs[i] = a.Backlog(ctx, p, ss[i], limit) })
+	return bs, errors.Join(errs...)
+}
+
 // RetentionResult tells what Expire did.
 type RetentionResult struct {
 	Deleted int `json:"deleted_segments"`

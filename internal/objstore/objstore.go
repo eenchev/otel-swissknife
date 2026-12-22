@@ -8,6 +8,7 @@ package objstore
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -32,6 +33,12 @@ type Object struct {
 	// ETag changes with each write of the key. Give it to Replace.
 	ETag     string
 	Modified time.Time
+}
+
+// Version tells the versions of an object apart, also when a list has no
+// ETags.
+func (o Object) Version() string {
+	return fmt.Sprintf("%s/%d/%d", o.ETag, o.Size, o.Modified.UnixNano())
 }
 
 // Store is a flat key space. Keys use "/" between their parts. All

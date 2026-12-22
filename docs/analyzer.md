@@ -10,7 +10,7 @@ At each `poll_interval`, the analyzer does these steps. When a stream has more s
 2. **Read.** For each stream (`<ingestor>.<boot>`) of a held partition, it reads at most `batch_segments` committed segments after its position. It finds the next segment by its key and lists the streams only each 5 to 10 polls ([number of storage calls](shared-storage.md#number-of-storage-calls)). Thus the first event of a new ingestor, or of a stream that was quiet for 5 minutes, can wait up to 10 polls. It reads at most `read_parallelism` streams and `read_parallelism` segments at the same time, in a random order of the streams, and at most 32 MiB (before compression) of each stream (always one segment or more). This part has a time limit (half of `lease_ttl`). When the storage is too slow for a full batch, the step uses the segments that it read. At start, the position is the checkpoint.
 3. **Handle.** It gives each event to the pipeline and waits until the inspection and the capture of the event are complete. An event with [delivery results](ingest.md#delivery-results) has no telemetry: the analyzer puts the results on the captured items.
 4. **Commit.** This part has its own time limit (half of `lease_ttl`), and the analyzer renews its leases first. Thus slow reads or a long backlog do not stop the checkpoints. After each `checkpoint_interval`, the analyzer saves the captures (the capture store, [storage](storage.md)), then it commits the findings of each partition ([durable findings](#durable-findings)), then it moves the checkpoint of each stream. A failed save moves no checkpoint; the next commit tries again. A save can take longer than a lease: the analyzer renews its leases while it saves.
-5. **Maintenance.** After each `compaction.interval`, it compacts the processed segments of each held stream with new checkpoints. It removes the processed segments that are older than `retention.max_age`, at most 100 times in this age. It works beside the steps, on two partitions at the same time, thus it does not delay the captures.
+5. **Maintenance.** After each `compaction.interval`, it compacts the processed segments of each held stream with new checkpoints. It removes the processed segments that are older than `retention.max_age`, at most 100 times in this age. It works beside the steps, on `compaction.parallelism` partitions at the same time (default 2), thus it does not delay the captures.
 
 When it stops, the analyzer commits, then it releases its leases. Another analyzer can take them at once.
 
@@ -38,6 +38,7 @@ analyzer:
     interval: 1m
     max_size: 64MiB         # largest compacted segment, before compression
     max_segments: 100       # most segments in one compacted segment
+    parallelism: 2          # partitions at the same time (also for the retention)
     # disabled: true        # the retention still runs, each interval
   retention:
     max_age: 24h            # processed segments go after this age
@@ -52,6 +53,8 @@ analyzer:
 When the storage is slow, `read_parallelism` divided by the time of one read is the most segments that one analyzer can read in one second. For example, 8 reads of 100 ms each give at most 80 segments in one second. If `otel_swissknife_analyzer_lag_seconds` grows and the analyzer uses little CPU, set a higher `read_parallelism` or add analyzers. A higher value uses more memory.
 
 An analyzer uses at most a third of a step to look for free partitions, and a step at most half of `lease_ttl`. When a look at all leases takes longer, the next step continues it. Thus the analyzer always processes the partitions that it holds. With calls of 300 ms or more, do not set `lease_ttl` below the default of 30 s: a short step ends before its reads.
+
+`compaction.parallelism` is how many partitions the compaction and the retention work on at the same time. The default is enough for most setups. One run looks at each stream with new checkpoints, and each stream needs some storage calls one after the other. Thus a run takes longer when the storage is slow and when one analyzer holds many partitions of many ingestors. In a test with 20 ingestors, 32 partitions for each analyzer and calls of 20 to 40 ms, the two analyzers compacted 72 segments in the first minute with 2, and 2,018 with 8. A slow run loses nothing and delays no captures: the small segments and the expired segments only stay longer in the storage. Each partition can use two times `compaction.max_size` of memory.
 
 `tail` is the sample that fills the [live tails on Main](cluster.md#live-tails-on-main). An analyzer writes it each `shared_storage.status_interval`.
 

@@ -184,6 +184,9 @@ type Compaction struct {
 	Interval    Duration `yaml:"interval,omitempty" json:"interval"`
 	MaxSize     ByteSize `yaml:"max_size,omitempty" json:"max_size"`
 	MaxSegments int      `yaml:"max_segments,omitempty" json:"max_segments"`
+	// Parallelism is how many partitions the compaction and the retention
+	// work on at the same time.
+	Parallelism int `yaml:"parallelism,omitempty" json:"parallelism"`
 }
 
 // ArchiveRetention is the age after which the processed segments go.
@@ -201,6 +204,7 @@ func (an *Analyzer) defaults() {
 	orDefault(&an.Compaction.Interval, Duration(time.Minute))
 	orDefault(&an.Compaction.MaxSize, ByteSize(64<<20))
 	orDefault(&an.Compaction.MaxSegments, 100)
+	orDefault(&an.Compaction.Parallelism, 2)
 	orDefault(&an.Retention.MaxAge, Duration(24*time.Hour))
 	orDefault(&an.Tail.MaxItems, 200)
 	orDefault(&an.Tail.MaxSize, ByteSize(1<<20))
@@ -209,7 +213,7 @@ func (an *Analyzer) defaults() {
 // validate checks the counts, sets the defaults and checks the times.
 func (an *Analyzer) validate() error {
 	if an.BatchSegments < 0 || an.ReadParallelism < 0 || an.MaxPartitions < 0 || an.DedupWindow < 0 ||
-		an.Compaction.MaxSegments < 0 || an.Tail.MaxItems < 0 {
+		an.Compaction.MaxSegments < 0 || an.Compaction.Parallelism < 0 || an.Tail.MaxItems < 0 {
 		return errors.New("analyzer: counts must not be negative")
 	}
 	an.defaults()

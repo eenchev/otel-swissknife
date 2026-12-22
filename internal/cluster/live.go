@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -20,6 +21,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/par"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 )
@@ -81,6 +83,16 @@ type LiveSignal struct {
 type LiveStore struct {
 	st     objstore.Store
 	tenant string
+
+	mu sync.Mutex
+	// seen are the records of the last Load, by key: Load reads a record
+	// again only when it changed.
+	seen map[string]seenLive
+}
+
+type seenLive struct {
+	version string
+	live    *Live
 }
 
 // NewLiveStore returns the live store of tenant.
@@ -136,27 +148,35 @@ func (s *LiveStore) Prune(ctx context.Context, cutoff time.Time) (int, error) {
 	return n, nil
 }
 
-// Load reads the records that are newer than now - maxAge, in parallel.
+// Load returns the records that are newer than now - maxAge. It reads the
+// ones that changed since the last call, in parallel. The callers must not
+// change what the records point to.
 func (s *LiveStore) Load(ctx context.Context, now time.Time, maxAge time.Duration) ([]Live, []error, error) {
 	objs, err := objstore.ListAll(ctx, s.st, s.prefix())
 	if err != nil {
 		return nil, nil, err
 	}
-	out := make([]*Live, len(objs))
-	errs := make([]error, len(objs))
-	sem := make(chan struct{}, liveParallel)
-	var wg sync.WaitGroup
-	for i, o := range objs {
-		if now.Sub(o.Modified) > maxAge {
-			continue
+	objs = slices.DeleteFunc(objs, func(o objstore.Object) bool { return now.Sub(o.Modified) > maxAge })
+	s.mu.Lock()
+	old := s.seen
+	s.mu.Unlock()
+	out, errs := make([]*Live, len(objs)), make([]error, len(objs))
+	par.Each(len(objs), liveParallel, func(i int) {
+		if l, ok := old[objs[i].Key]; ok && l.version == objs[i].Version() {
+			out[i] = l.live
+			return
 		}
-		sem <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-sem }()
-			out[i], errs[i] = s.read(ctx, o.Key)
-		})
+		out[i], errs[i] = s.read(ctx, objs[i].Key)
+	})
+	next := make(map[string]seenLive, len(objs))
+	for i, l := range out {
+		if l != nil {
+			next[objs[i].Key] = seenLive{objs[i].Version(), l}
+		}
 	}
-	wg.Wait()
+	s.mu.Lock()
+	s.seen = next
+	s.mu.Unlock()
 	var lives []Live
 	var bad []error
 	for i, l := range out {

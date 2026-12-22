@@ -34,7 +34,8 @@ analyzer:
   # max_partitions: 8
   retention: { max_age: 24h }
   # Merges small processed segments, for fewer objects in the storage.
-  compaction: { interval: 1m }
+  # parallelism is how many partitions it works on at the same time.
+  compaction: { interval: 1m, parallelism: 2 }
   # The recent event ids that drop events that come two times.
   dedup_window: 100000
   # The sample of the newest items for the live tails of Main.

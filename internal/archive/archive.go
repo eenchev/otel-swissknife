@@ -22,7 +22,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/ingest"
@@ -251,42 +250,6 @@ func sha(data []byte) string {
 // or compacted segments, in name order.
 func (a *Archive) Streams(ctx context.Context, p int) ([]Stream, error) {
 	return a.streams(ctx, p, "man", "cmp")
-}
-
-// StreamCache keeps the result of Streams for TTL: new streams are rare,
-// they come with the start of an ingestor. The zero value lists each time.
-type StreamCache struct {
-	TTL time.Duration
-	mu  sync.Mutex
-	m   map[int]cachedStreams
-}
-
-type cachedStreams struct {
-	at time.Time
-	ss []Stream
-}
-
-// Get returns the streams of partition p of a. The caller must not change
-// them.
-func (c *StreamCache) Get(ctx context.Context, a *Archive, p int) ([]Stream, error) {
-	c.mu.Lock()
-	got, ok := c.m[p]
-	c.mu.Unlock()
-	now := time.Now()
-	if ok && now.Sub(got.at) < c.TTL {
-		return got.ss, nil
-	}
-	ss, err := a.Streams(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.m == nil {
-		c.m = map[int]cachedStreams{}
-	}
-	c.m[p] = cachedStreams{now, ss}
-	return ss, nil
 }
 
 // Written returns the streams of partition p with original (not compacted)
