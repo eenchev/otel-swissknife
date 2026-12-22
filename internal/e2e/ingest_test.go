@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
@@ -640,10 +641,16 @@ func TestIngestEncrypted(t *testing.T) {
 	wk.checkCaptured(t, ev)
 	pb, _ := proto.Marshal(want)
 	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // the ingestor and the reader still write: a temporary file is gone
+		}
 		if err != nil || d.IsDir() {
 			return err
 		}
 		b, err := os.ReadFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 		if err == nil && (bytes.Contains(b, pb[len(pb)/2:]) || bytes.Contains(b, []byte("ing-a"))) {
 			t.Errorf("%s has plaintext", path)
 		}
