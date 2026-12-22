@@ -29,6 +29,21 @@ func livePart[R any](s *Server, r *http.Request, id, part string) (out R, err er
 	return out, err
 }
 
+// liveParts is part of the pipeline of each running ingestor.
+func liveParts[R any](s *Server, r *http.Request, part string) ([]R, error) {
+	raws, err := s.Live.Pipelines(r.Context(), part)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]R, len(raws))
+	for i, raw := range raws {
+		if err := json.Unmarshal(raw, &out[i]); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
 // notOnMain refuses fn on Main with why: Main has no data for it.
 func notOnMain[A any](s *Server, why string, fn func(*http.Request) (A, error)) func(*http.Request) (A, error) {
 	return func(r *http.Request) (A, error) {

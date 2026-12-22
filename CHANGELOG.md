@@ -43,6 +43,9 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   sizes, the Collector config and the service attributes gave a wrong
   answer. The pages select the newest capture on Main
   ([docs/cluster.md](docs/cluster.md#what-main-cannot-do)).
+- **Full Overview on Main**: the Overview of Main shows the signal cards,
+  the destinations, the answer mode and the receivers, as the one of a
+  standalone process, with the sums of all ingestors.
 - **Receivers and destinations from Main**: in the distributed setup, the
   **Pipeline** page of Main (and the same API routes and MCP tools as in
   the standalone role) now changes the receivers and the destinations of

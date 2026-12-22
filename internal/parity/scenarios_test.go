@@ -88,6 +88,28 @@ func (d *deployment) captured(name string) item {
 	return got
 }
 
+// overview is the pipeline on the Overview page, when it has the counters
+// of the exports.
+func (d *deployment) overview() any {
+	var ov struct {
+		Mode         string `json:"mode"`
+		Destinations []struct {
+			destination
+			Sent   int `json:"sent_requests"`
+			Failed int `json:"failed_requests"`
+		} `json:"destinations"`
+		Receivers []struct {
+			Kind    string `json:"kind"`
+			Running bool   `json:"running"`
+		} `json:"receivers"`
+	}
+	d.wait("the overview", func() bool {
+		d.get("/stats/overview", &ov)
+		return len(ov.Destinations) == 1 && ov.Destinations[0].Sent+ov.Destinations[0].Failed == 2
+	})
+	return ov
+}
+
 func names(items []item) []string {
 	out := make([]string, 0, len(items))
 	for _, it := range items {
@@ -115,7 +137,7 @@ func captureStory(d *deployment) any {
 	}
 	d.wait("the statistics", func() bool { d.get("/stats/traces", &stats); return stats.Items == 2 })
 	return m{
-		"export": ok, "export refused by the backend": refused, "service": result.Service,
+		"overview": d.overview(), "export": ok, "export refused by the backend": refused, "service": result.Service,
 		"backend answer": answered, "filtered": names(d.items("&name=GET+/pay")),
 		"backend spans": len(d.backend.spans()), "stats items": stats.Items,
 	}

@@ -482,13 +482,13 @@ func (d *Destination) status() Status {
 	d.st.mu.Unlock()
 	switch {
 	case d.cfg.Disabled:
-		s.Health = "disabled"
+		s.Health = healthDisabled
 	case s.LastErrorAt != nil && (s.LastOKAt == nil || s.LastErrorAt.After(*s.LastOKAt)):
-		s.Health = "failing"
+		s.Health = healthFailing
 	case s.LastOKAt == nil:
-		s.Health = "idle"
+		s.Health = healthIdle
 	default:
-		s.Health = "ok"
+		s.Health = healthOK
 	}
 	s.Config.Headers = redactMap(s.Config.Headers)
 	s.Config.Kafka = s.Config.Kafka.Redacted()

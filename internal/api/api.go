@@ -25,6 +25,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/lint"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/receiver"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
@@ -275,23 +276,63 @@ func intParam(r *http.Request, name string, def int) int {
 // --- stats ---
 
 func (s *Server) overview(r *http.Request) (overviewAnswer, error) {
-	sigs := make([]stats.Detail, 0, len(model.AllSignals))
+	depth, capacity := s.P.InspectionQueue()
+	out := overviewAnswer{
+		Role: s.Role(), Version: s.Version, Revision: s.Revision, Started: s.started,
+		Signals:  make([]stats.Detail, 0, len(model.AllSignals)),
+		Captures: s.P.Captures.List(""),
+		Inspection: inspection{
+			Dropped: s.P.InspectionDropped(), QueueDepth: depth, QueueCapacity: capacity,
+		},
+	}
 	for _, sig := range model.AllSignals {
-		d := s.P.Stats.Get(sig).Detail(5)
-		if s.Live != nil {
-			d, _ = s.Live.Detail(r.Context(), sig, 5)
+		d, err := s.detail(r, sig, 5)
+		if err != nil {
+			return out, err
 		}
 		// Only the last 60 s of history for sparklines.
 		d.History = d.History[max(0, len(d.History)-60):]
-		sigs = append(sigs, d)
+		out.Signals = append(out.Signals, d)
 	}
-	depth, capacity := s.P.InspectionQueue()
-	return overviewAnswer{
-		Role: s.Role(), Version: s.Version, Revision: s.Revision, Started: s.started, Signals: sigs,
-		Destinations: s.P.Forward.List(), Receivers: s.Receivers.Status(), Mode: s.P.Forward.Mode(),
-		Captures:   s.P.Captures.List(""),
-		Inspection: inspection{Dropped: s.P.InspectionDropped(), QueueDepth: depth, QueueCapacity: capacity},
-	}, nil
+	if s.isMain() {
+		err := s.mainPipeline(r, &out)
+		return out, err
+	}
+	out.Destinations, out.Receivers = s.P.Forward.List(), s.Receivers.Status()
+	out.Mode = s.P.Forward.Mode()
+	return out, nil
+}
+
+// mainPipeline adds the receivers and destinations of all ingestors, by
+// name: Main has none.
+func (s *Server) mainPipeline(r *http.Request, out *overviewAnswer) error {
+	out.Mode = config.ModePrimary
+	rx, err := liveParts[app.ReceiverList](s, r, app.PartReceivers)
+	if err != nil {
+		return err
+	}
+	lists := make([][]receiver.Status, len(rx))
+	for i, l := range rx {
+		lists[i] = l.Receivers
+	}
+	out.Receivers = receiver.Merge(lists...)
+	dests, err := liveParts[app.DestinationList](s, r, app.PartDestinations)
+	if err != nil {
+		return err
+	}
+	states := make([][]forwarder.Status, len(dests))
+	for i, l := range dests {
+		states[i], out.Mode = l.Destinations, l.Mode
+	}
+	out.Destinations = forwarder.Merge(states...)
+	return nil
+}
+
+func (s *Server) detail(r *http.Request, sig model.Signal, top int) (stats.Detail, error) {
+	if s.Live != nil {
+		return s.Live.Detail(r.Context(), sig, top)
+	}
+	return s.P.Stats.Get(sig).Detail(top), nil
 }
 
 func (s *Server) signalStats(r *http.Request) (stats.Detail, error) {
@@ -299,10 +340,7 @@ func (s *Server) signalStats(r *http.Request) (stats.Detail, error) {
 	if err != nil {
 		return stats.Detail{}, err
 	}
-	if s.Live != nil {
-		return s.Live.Detail(r.Context(), sig, intParam(r, "top", 20))
-	}
-	return s.P.Stats.Get(sig).Detail(intParam(r, "top", 20)), nil
+	return s.detail(r, sig, intParam(r, "top", 20))
 }
 
 func (s *Server) attributes(r *http.Request) (stats.Attributes, error) {
