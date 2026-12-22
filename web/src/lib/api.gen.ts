@@ -1461,9 +1461,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the self-metric groups and if they are on */
+        /** List the self-metric groups and if they are on. On Main: of itself, or of the instance */
         get: operations["getSelfMetrics"];
-        /** Turn self-metric groups on or off */
+        /** Turn self-metric groups on or off. On Main: of itself, or of the instance */
         put: operations["putSelfMetrics"];
         post?: never;
         delete?: never;
@@ -1479,9 +1479,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the log level and format and the own OTLP export settings */
+        /** Get the log level and format and the own OTLP export settings. On Main: of itself, or of the instance */
         get: operations["getSelfTelemetry"];
-        /** Change the log level and format, and turn the own OTLP export on or off */
+        /** Change the log level and format, and turn the own OTLP export on or off. On Main: of itself, or of the instance */
         put: operations["putSelfTelemetry"];
         post?: never;
         delete?: never;
@@ -1499,7 +1499,7 @@ export interface paths {
         };
         /** Get the answer mode */
         get: operations["getSettings"];
-        /** Set the answer mode */
+        /** Set the answer mode and the service attributes. On Main: of all ingestors and analyzers */
         put: operations["putSettings"];
         post?: never;
         delete?: never;
@@ -2775,6 +2775,9 @@ export interface components {
             max_delay: string;
         };
         "config.DesiredSettings": {
+            service_attributes?: null | string[];
+            self_metrics?: components["schemas"]["config.SelfMetrics"] | null;
+            telemetry?: components["schemas"]["config.TelemetryTuning"] | null;
             response_mode?: null | string;
             processors?: null | {
                 name: string;
@@ -2786,7 +2789,6 @@ export interface components {
                 disabled?: boolean;
             }[];
             sampling?: components["schemas"]["config.Sampling"] | null;
-            self_metrics?: components["schemas"]["config.SelfMetrics"] | null;
             receivers?: null | {
                 [key: string]: components["schemas"]["config.ReceiverTuning"];
             };
@@ -2956,6 +2958,14 @@ export interface components {
             policies: null | (null | {
                 [key: string]: unknown;
             })[];
+        };
+        "config.TelemetryTuning": {
+            log_level?: null | string;
+            log_format?: null | string;
+            logs_export?: null | boolean;
+            metrics_export?: null | boolean;
+            /** @description a duration, for example 10s or 5m */
+            metrics_interval?: null | string;
         };
         "confval.ServerTLS": {
             cert_file: string;
@@ -8128,7 +8138,9 @@ export interface operations {
     };
     getSelfMetrics: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8166,7 +8178,9 @@ export interface operations {
     };
     putSelfMetrics: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8208,7 +8222,9 @@ export interface operations {
     };
     getSelfTelemetry: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8246,7 +8262,9 @@ export interface operations {
     };
     putSelfTelemetry: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

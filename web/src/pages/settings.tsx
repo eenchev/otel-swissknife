@@ -12,8 +12,7 @@ import { OverrideState } from "./clusterPublish";
 import { KafkaReceiverCard } from "./kafkaFields";
 import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
 import { ReceiverSummary, receiverTitle } from "./receiverSummary";
-import { SelfMetricsCard } from "./selfMetrics";
-import { SelfTelemetryCard } from "./selfTelemetry";
+import { OwnSettings } from "./ownSettings";
 import { ServiceCard } from "./serviceAttrs";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { ConfigFile, ReceiverStatus } from "../lib/types";
@@ -84,8 +83,7 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
       {/* When the OpAMP server is on, the Agents page shows it. */}
       {opamp && !opamp.enabled && <OffReceivers kinds={["opamp"]} />}
       <ServiceCard live={live} />
-      <SelfMetricsCard live={live} />
-      <SelfTelemetryCard live={live} />
+      <OwnSettings live={live} />
       <ConfigFileCard
         live={live}
         onReloaded={() => {

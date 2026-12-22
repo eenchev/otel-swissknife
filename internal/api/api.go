@@ -435,6 +435,11 @@ func (s *Server) settings(r *http.Request) (settingsBody, error) {
 	}](s, r, app.PartDestinations); ok && err == nil && d.Mode != "" {
 		b.ResponseMode = d.Mode
 	}
+	if s.isMain() && s.Desired != nil {
+		if err := s.mainAttributes(r, &b); err != nil {
+			return b, err
+		}
+	}
 	return b, nil
 }
 

@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 
 	"go.yaml.in/yaml/v3"
@@ -37,11 +36,12 @@ func ScopesOf(role string) (clusterWide, instance string) {
 // credentials, TLS, storage, identity and the topology stay as the
 // deployment config has them.
 type DesiredSettings struct {
+	// OwnSettings are for all scopes.
+	OwnSettings
 	// Cluster-wide defaults of the ingestors.
 	ResponseMode *string      `json:"response_mode,omitempty"`
 	Processors   *[]Processor `json:"processors,omitempty"`
 	Sampling     *Sampling    `json:"sampling,omitempty"`
-	SelfMetrics  *SelfMetrics `json:"self_metrics,omitempty"`
 	// Instance overrides of one ingestor.
 	Receivers    map[string]ReceiverTuning    `json:"receivers,omitempty"`
 	Destinations map[string]DestinationTuning `json:"destinations,omitempty"`
@@ -56,7 +56,7 @@ type DesiredSettings struct {
 
 // Empty tells whether the settings change nothing.
 func (s DesiredSettings) Empty() bool {
-	return !s.ingestorWide() && !s.overrides() && !s.detectors()
+	return s.empty() && !s.ingestorWide() && !s.overrides() && !s.detectors()
 }
 
 func (s DesiredSettings) overrides() bool {
@@ -64,7 +64,7 @@ func (s DesiredSettings) overrides() bool {
 }
 
 func (s DesiredSettings) ingestorWide() bool {
-	return s.ResponseMode != nil || s.Processors != nil || s.Sampling != nil || s.SelfMetrics != nil
+	return s.ResponseMode != nil || s.Processors != nil || s.Sampling != nil
 }
 
 func (s DesiredSettings) detectors() bool {
@@ -90,10 +90,14 @@ func (s DesiredSettings) Disruptive() bool {
 
 // Check refuses the fields that the scope cannot set: the cluster-wide
 // defaults of the ingestors have no receivers and destinations, the
-// overrides of one ingestor have only those, and the analyzer scopes have
-// only the detector settings.
+// overrides of one ingestor have no cluster-wide settings, and the
+// analyzer scopes have the detector settings. All scopes have the own
+// settings, but the service attributes are cluster-wide only.
 func (s DesiredSettings) Check(scope string) error {
 	overrides := s.overrides()
+	if s.ServiceAttributes != nil && (scope == ScopeInstance || scope == ScopeAnalyzer) {
+		return errors.New("service_attributes is a cluster-wide setting")
+	}
 	switch scope {
 	case ScopeCluster, ScopeInstance:
 		if s.detectors() {
@@ -103,11 +107,12 @@ func (s DesiredSettings) Check(scope string) error {
 			return errors.New("receivers and destinations are overrides of one ingestor, not cluster-wide settings")
 		}
 		if scope == ScopeInstance && s.ingestorWide() {
-			return errors.New("response_mode, processors, sampling and self_metrics are cluster-wide settings")
+			return errors.New("response_mode, processors and sampling are cluster-wide settings")
 		}
 	case ScopeAnalyzerCluster, ScopeAnalyzer:
 		if overrides || s.ingestorWide() {
-			return errors.New("the analyzers take only limits, duplicates and clock_skew")
+			return errors.New("the analyzers take only limits, duplicates, clock_skew, service_attributes, " +
+				"self_metrics and telemetry")
 		}
 	default:
 		return fmt.Errorf("unknown settings scope %q", scope)
@@ -136,14 +141,13 @@ func ApplyDesired(base *Config, role string, cluster, instance DesiredSettings) 
 	if cluster.Sampling != nil {
 		c.Sampling = *cluster.Sampling
 	}
-	if cluster.SelfMetrics != nil {
-		c.SelfMetrics = SelfMetrics{Groups: maps.Clone(cluster.SelfMetrics.Groups)}
-	}
 	if err := applyOverrides(c, instance); err != nil {
 		return nil, err
 	}
-	cluster.applyDetectors(c)
-	instance.applyDetectors(c)
+	for _, s := range []DesiredSettings{cluster, instance} {
+		s.applyDetectors(c)
+		s.applyTo(c)
+	}
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}

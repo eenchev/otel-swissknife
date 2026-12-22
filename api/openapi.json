@@ -4759,6 +4759,35 @@
       "config.DesiredSettings": {
         "type": "object",
         "properties": {
+          "service_attributes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "self_metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.SelfMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "telemetry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.TelemetryTuning"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "response_mode": {
             "type": [
               "null",
@@ -4819,16 +4848,6 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/config.Sampling"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "self_metrics": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/config.SelfMetrics"
               },
               {
                 "type": "null"
@@ -5612,6 +5631,43 @@
         "required": [
           "policies"
         ],
+        "additionalProperties": false
+      },
+      "config.TelemetryTuning": {
+        "type": "object",
+        "properties": {
+          "log_level": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "log_format": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logs_export": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "metrics_export": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "metrics_interval": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "a duration, for example 10s or 5m"
+          }
+        },
         "additionalProperties": false
       },
       "confval.ServerTLS": {
@@ -14782,6 +14838,15 @@
     "/api/v1/self-metrics": {
       "get": {
         "operationId": "getSelfMetrics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -14814,10 +14879,19 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "List the self-metric groups and if they are on"
+        "summary": "List the self-metric groups and if they are on. On Main: of itself, or of the instance"
       },
       "put": {
         "operationId": "putSelfMetrics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -14860,12 +14934,21 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Turn self-metric groups on or off"
+        "summary": "Turn self-metric groups on or off. On Main: of itself, or of the instance"
       }
     },
     "/api/v1/self-telemetry": {
       "get": {
         "operationId": "getSelfTelemetry",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -14898,10 +14981,19 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Get the log level and format and the own OTLP export settings"
+        "summary": "Get the log level and format and the own OTLP export settings. On Main: of itself, or of the instance"
       },
       "put": {
         "operationId": "putSelfTelemetry",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -14970,7 +15062,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Change the log level and format, and turn the own OTLP export on or off"
+        "summary": "Change the log level and format, and turn the own OTLP export on or off. On Main: of itself, or of the instance"
       }
     },
     "/api/v1/settings": {
@@ -15063,7 +15155,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Set the answer mode"
+        "summary": "Set the answer mode and the service attributes. On Main: of all ingestors and analyzers"
       }
     },
     "/api/v1/stats/history": {

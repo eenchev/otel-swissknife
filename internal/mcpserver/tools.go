@@ -728,7 +728,8 @@ var writeTools = []tool{
 		name: "update_settings", title: "Change settings", write: true, method: http.MethodPut, path: "/settings",
 		desc: "Change the settings: the answer mode (response_mode: primary or async) and the resource " +
 			"attributes that name the service (service_attributes, in order; service.name is always the last " +
-			"fallback). A field that the body leaves out keeps its value.",
+			"fallback). A field that the body leaves out keeps its value. Main publishes them for all ingestors, " +
+			"and the service attributes for all analyzers too.",
 		params: []param{bodyParam("The settings.")},
 	},
 	{

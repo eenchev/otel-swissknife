@@ -184,10 +184,10 @@ Main publishes the desired settings of the ingestors in the shared storage. Each
 
 | Scope | Key | Fields |
 |---|---|---|
-| Cluster-wide defaults | `desired/v1/<tenant>/cluster.json` | `response_mode`, `processors`, `sampling`, `self_metrics` |
-| Overrides of one ingestor | `desired/v1/<tenant>/ingestor/<ingestor_id>.json` | `receivers`, `destinations` and `blackholes` by name ([fields](#receivers-and-destinations-of-an-ingestor)) |
+| Cluster-wide defaults | `desired/v1/<tenant>/cluster.json` | `response_mode`, `processors`, `sampling`, `service_attributes`, `self_metrics`, `telemetry` |
+| Overrides of one ingestor | `desired/v1/<tenant>/ingestor/<ingestor_id>.json` | `receivers`, `destinations` and `blackholes` by name ([fields](#receivers-and-destinations-of-an-ingestor)); `self_metrics`, `telemetry` |
 
-The precedence is: the cluster-wide defaults, then the overrides of the ingestor, then the deployment config. The fields are a closed list: the addresses, the credentials, the TLS settings, the storage, the role and the topology come only from the deployment config. An override changes only a receiver or a destination of the ingestor config, or adds a black hole. The overrides of one ingestor never change another ingestor.
+The precedence is: the cluster-wide defaults, then the overrides of the ingestor, then the deployment config. The fields are a closed list: the addresses, the credentials, the TLS settings, the storage, the role and the topology come only from the deployment config. An override changes only a receiver or a destination of the ingestor config or its [own logs and metrics](#own-logs-and-metrics-of-each-process), or adds a black hole. The overrides of one ingestor never change another ingestor.
 
 1. A change gives the version that it changes (`PUT /api/v1/cluster/settings` and `PUT /api/v1/cluster/settings/{instance}`, body `{"version": n, "settings": {...}}`). Main writes version n+1 only when the stored version is n (else 409: read again). Thus two users do not lose a change.
 2. Main checks the settings before it writes them: the fields of the scope, the OTTL of the processors, the sampling, the self-metric groups, the receivers and destinations of the ingestor and the tuning values.
@@ -240,12 +240,25 @@ The analyzers run the detectors. Main publishes their settings in the same way, 
 
 | Scope | Key | Fields |
 |---|---|---|
-| Cluster-wide defaults | `desired/v1/<tenant>/analyzer-cluster.json` | `limits`, `duplicates`, `clock_skew` |
-| Overrides of one analyzer | `desired/v1/<tenant>/analyzer/<analyzer_id>.json` | `limits`, `duplicates`, `clock_skew` |
+| Cluster-wide defaults | `desired/v1/<tenant>/analyzer-cluster.json` | `limits`, `duplicates`, `clock_skew`, `service_attributes`, `self_metrics`, `telemetry` |
+| Overrides of one analyzer | `desired/v1/<tenant>/analyzer/<analyzer_id>.json` | `limits`, `duplicates`, `clock_skew`, `self_metrics`, `telemetry` |
 
 The rules are the same as for the ingestors: versions with 409 on a stale version, the same editors and audit, all-or-nothing apply, the previous settings stay after a rejection, and the state of each analyzer (`GET /api/v1/cluster/analyzer-settings`: applied, pending, rejected, disabled or offline). The preflight candidates are in `desired/v1/<tenant>/preflight/analyzer/`, and each running analyzer checks them. Main cannot change the infrastructure settings of an analyzer: its leases, compaction, retention, storage, identity and topology come only from its config file. PII and cardinality have no runtime settings.
 
 On Main, the detector settings in their own pages publish to the analyzers: **Backend limits** (`PUT /api/v1/limits`), the duplicate window (`PUT /api/v1/duplicates/settings`) and the clock-skew thresholds (`PUT /api/v1/clockskew/settings`). Each page keeps the other fields and shows the state of each analyzer after the publish. `GET /api/v1/limits` on Main returns the limits of the analyzers, and the **Simulation** stage of Main uses these limits.
+
+### Service attributes
+
+The [service attributes](service-attributes.md) must be the same in all processes. **Service name** on the **Settings** page of Main (`PUT /api/v1/settings`) publishes them for the ingestors and then for the analyzers. Main uses them too, also after a restart. If the second publish fails, the error tells it: apply the change again.
+
+### Own logs and metrics of each process
+
+On the **Settings** page of Main, select a process: Main, an ingestor or an analyzer. The cards **Self-metrics** and **Own logs and OTLP export** then show and change the settings of that process.
+
+- For an ingestor or an analyzer, a change is an override of that instance. It applies in one `status_interval`. The page shows its state: `pending`, `applied` or `rejected`.
+- The API is `/api/v1/self-metrics` and `/api/v1/self-telemetry` with `?instance=<id>`. Without `instance`, they are for Main itself.
+- To change all ingestors or all analyzers at one time, set `self_metrics` or `telemetry` in the cluster-wide settings, for example `{"telemetry": {"log_level": "debug"}}`. The fields of `telemetry` are `log_level`, `log_format`, `logs_export`, `metrics_export` and `metrics_interval`.
+- The export targets stay as the config file of the process has them.
 
 ## Traffic on Main
 
@@ -318,7 +331,6 @@ The **Simulation** stage works on Main: it runs the consolidated captures throug
 Main gives an error (400) that tells what to do, and not an empty answer, for:
 
 - **Live tails** (`tail-traces` and the others), also as the default of the processor preview, the simulations, the span metrics and the profiles. Give the id of a capture. The UI selects the newest capture.
-- **Service attributes** (`PUT /api/v1/settings` with `service_attributes`): set them in the config of each ingestor and analyzer.
 
 ## UI refresh
 

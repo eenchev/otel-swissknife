@@ -24,9 +24,11 @@ type selfTelemetryBody struct {
 }
 
 func (s *Server) telemetryRoutes(h route) {
-	h("GET /api/v1/self-telemetry", do("Get the log level and format and the own OTLP export settings", s.selfTelemetry))
+	h("GET /api/v1/self-telemetry", do("Get the log level and format and the own OTLP export settings. On Main: of "+
+		"itself, or of the instance", perInstance(s, s.selfTelemetryOf, s.selfTelemetry)).withQuery("instance"))
 	h("PUT /api/v1/self-telemetry", withBody[selftel.Settings](
-		do("Change the log level and format, and turn the own OTLP export on or off", autosaved(s, s.updateSelfTelemetry))))
+		do("Change the log level and format, and turn the own OTLP export on or off. On Main: of itself, or of the "+
+			"instance", perInstance(s, s.publishSelfTelemetry, autosaved(s, s.updateSelfTelemetry))).withQuery("instance")))
 }
 
 func (s *Server) selfTelemetry(*http.Request) (selfTelemetryBody, error) {

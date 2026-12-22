@@ -1,10 +1,12 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
 
@@ -79,26 +81,39 @@ func (s *Server) mainSampling(r *http.Request) (app.Sampling, error) {
 	return b, nil
 }
 
-// mainSettings publishes the answer mode of the ingestors. It refuses the
-// service attributes: they apply where the items are read, in the
-// ingestors and the analyzers.
+// mainSettings publishes the answer mode for the ingestors, and the
+// service attributes for the ingestors and the analyzers. Main uses the
+// attributes too.
 func (s *Server) mainSettings(r *http.Request) (settingsBody, error) {
 	var b settingsBody
 	if err := decode(r, &b); err != nil {
 		return settingsBody{}, err
 	}
-	if b.ServiceAttributes != nil {
-		return settingsBody{}, httpError{http.StatusBadRequest, "main cannot change the service attributes: " +
-			"set service_attributes in the config of each ingestor and analyzer"}
-	}
-	mode := b.ResponseMode
-	if mode == "" {
+	mode, attrs := b.ResponseMode, b.ServiceAttributes
+	if mode == "" && attrs == nil {
 		return s.settings(r)
 	}
-	if err := s.publishCluster(r, func(d *config.DesiredSettings) { d.ResponseMode = &mode }); err != nil {
+	if err := s.publishCluster(r, func(d *config.DesiredSettings) {
+		if mode != "" {
+			d.ResponseMode = &mode
+		}
+		if attrs != nil {
+			d.ServiceAttributes = &attrs
+		}
+	}); err != nil {
 		return settingsBody{}, err
 	}
+	if attrs != nil {
+		if err := s.publishRole(r, s.analyzerSettings(), func(d *config.DesiredSettings) {
+			d.ServiceAttributes = &attrs
+		}); err != nil {
+			return settingsBody{}, fmt.Errorf("the ingestors have the new service attributes, the analyzers not: %w", err)
+		}
+		model.SetServiceAttributes(attrs)
+	}
 	out, err := s.settings(r)
-	out.ResponseMode = mode
+	if mode != "" {
+		out.ResponseMode = mode
+	}
 	return out, err
 }

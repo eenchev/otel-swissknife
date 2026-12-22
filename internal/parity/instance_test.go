@@ -67,3 +67,65 @@ func TestInstanceConfigAndReload(t *testing.T) {
 		t.Errorf("config of an unknown instance: %d", code)
 	}
 }
+
+// Main changes the own logs and metric groups of one process; the others
+// keep theirs. After a restart, Main still has the service attributes.
+func TestOwnSettingsOfInstances(t *testing.T) {
+	if testing.Short() || raceEnabled {
+		t.Skip("runs the real binary: not with -short, and the race detector does not see it")
+	}
+	t.Parallel()
+	d := newCluster(t)
+	var tel struct {
+		LogLevel  string `json:"log_level"`
+		LogFormat string `json:"log_format"`
+	}
+	var groups struct {
+		Groups []struct {
+			Name    string `json:"name"`
+			Enabled bool   `json:"enabled"`
+		} `json:"groups"`
+	}
+	on := func(id, group string) bool {
+		d.get("/self-metrics?instance="+id, &groups)
+		for _, g := range groups.Groups {
+			if g.Name == group {
+				return g.Enabled
+			}
+		}
+		return false
+	}
+	for id, group := range map[string]string{"ing-1": "ingest", "an-1": "analyzer"} {
+		d.wait("the config of "+id, func() bool { return on(id, group) })
+		// The second change keeps the first one.
+		for _, b := range []m{{"log_level": "debug"}, {"log_format": "json"}} {
+			if code, out := d.call(http.MethodPut, "/self-telemetry?instance="+id, b); code != http.StatusOK {
+				t.Fatalf("%s: %d %s", id, code, out)
+			}
+		}
+		if code := d.code(http.MethodPut, "/self-metrics?instance="+id, m{"groups": m{group: false}}); code != http.StatusOK {
+			t.Fatalf("%s: groups %d", id, code)
+		}
+		d.wait("the new settings of "+id, func() bool {
+			d.get("/self-telemetry?instance="+id, &tel)
+			return tel.LogLevel == "debug" && tel.LogFormat == "json" && !on(id, group)
+		})
+	}
+	d.get("/self-telemetry?instance=ing-2", &tel)
+	if tel.LogLevel != "info" || !on("ing-2", "ingest") {
+		t.Errorf("ing-2 changed: %+v", tel)
+	}
+	d.get("/self-telemetry", &tel)
+	if tel.LogLevel != "info" {
+		t.Errorf("Main changed: %+v", tel)
+	}
+	if code := d.code(http.MethodPut, "/self-telemetry?instance=ing-1", m{"log_level": "loud"}); code != http.StatusBadRequest {
+		t.Errorf("a bad level: %d", code)
+	}
+
+	if code := d.code(http.MethodPut, "/settings", m{"service_attributes": []string{"app"}}); code != http.StatusOK {
+		t.Fatalf("service attributes: %d", code)
+	}
+	d.restart(partAPI)
+	d.wait("Main to use the attributes again", func() bool { return d.runs("", "service_attributes") })
+}

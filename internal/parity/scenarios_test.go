@@ -453,11 +453,26 @@ func samplingStory(d *deployment) any {
 
 func serviceAttributes(d *deployment) any {
 	code := d.code(http.MethodPut, "/settings", m{"service_attributes": []string{"app"}})
+	d.wait("all processes to use the attributes", func() bool {
+		return d.runs("ing-1", "service_attributes") && d.runs("an-1", "service_attributes")
+	})
 	req := traces(1, "GET /pay")
 	res := req.GetResourceSpans()[0].GetResource()
 	res.Attributes = append(res.Attributes, testutil.Str("app", "shop"))
 	d.send(req)
-	return m{"code": code, "service": d.captured("GET /pay").Service}
+	var set struct {
+		ServiceAttributes []string `json:"service_attributes"`
+	}
+	d.get("/settings", &set)
+	return m{"code": code, "service": d.captured("GET /pay").Service, "attributes": set.ServiceAttributes}
+}
+
+// runs tells whether the live config of the process id has text. The
+// standalone process has no instances: it ignores id.
+func (d *deployment) runs(id, text string) bool {
+	d.t.Helper()
+	_, b := d.call(http.MethodGet, "/config?instance="+id, nil)
+	return strings.Contains(string(b), text)
 }
 
 func transforms(d *deployment) any {

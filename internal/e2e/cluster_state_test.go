@@ -155,7 +155,6 @@ func TestMainRefusesWhatItCannotDo(t *testing.T) {
 		{http.MethodGet, "/profiles/flame", nil, noTail},
 		{http.MethodGet, "/profiles/functions", nil, noTail},
 		{http.MethodGet, "/captures/tail-traces/items", nil, noTail},
-		{http.MethodPut, "/settings", map[string]any{"service_attributes": []string{"app.name"}}, "service_attributes"},
 	} {
 		b, err := json.Marshal(c.body)
 		if err != nil {

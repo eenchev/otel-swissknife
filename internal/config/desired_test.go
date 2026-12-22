@@ -61,6 +61,40 @@ func TestApplyDesired(t *testing.T) {
 	}
 }
 
+// The own settings are for all roles: an override wins field by field.
+func TestApplyDesiredOwnSettings(t *testing.T) {
+	cl := DesiredSettings{OwnSettings: OwnSettings{
+		ServiceAttributes: &[]string{"app"},
+		SelfMetrics:       &SelfMetrics{Groups: map[string]bool{"runtime": false}},
+		Telemetry:         &TelemetryTuning{LogLevel: ptr("debug"), LogsExport: ptr(false)},
+	}}
+	own := DesiredSettings{OwnSettings: OwnSettings{
+		SelfMetrics: &SelfMetrics{},
+		Telemetry: ptr(TelemetryTuning{LogLevel: ptr("warn"), MetricsExport: ptr(false)}.Merge(
+			TelemetryTuning{LogFormat: ptr("json"), MetricsExport: ptr(true), MetricsInterval: ptr(Duration(time.Minute))})),
+	}}
+	for _, role := range []string{RoleIngestor, RoleAnalyzer} {
+		got, err := ApplyDesired(desiredBase(t), role, cl, own)
+		if err != nil {
+			t.Fatal(err)
+		}
+		l, m := got.Telemetry.Logs, got.Telemetry.Metrics
+		if l.Level != "warn" || l.Format != "json" || !l.OTLPDisabled || m.OTLPDisabled || m.Interval.D() != time.Minute {
+			t.Errorf("%s: telemetry %+v %+v", role, l, m)
+		}
+		if len(got.ServiceAttributes) != 1 || len(got.SelfMetrics.Groups) != 0 {
+			t.Errorf("%s: %v %v", role, got.ServiceAttributes, got.SelfMetrics)
+		}
+		if _, err := ApplyDesired(desiredBase(t), role, DesiredSettings{}, cl); err == nil {
+			t.Errorf("%s: service_attributes as an override", role)
+		}
+		bad := DesiredSettings{OwnSettings: OwnSettings{Telemetry: &TelemetryTuning{LogLevel: ptr("loud")}}}
+		if _, err := ApplyDesired(desiredBase(t), role, bad, DesiredSettings{}); err == nil {
+			t.Errorf("%s: a bad log level", role)
+		}
+	}
+}
+
 func TestApplyDesiredRefuses(t *testing.T) {
 	base := desiredBase(t)
 	for name, c := range map[string]struct {

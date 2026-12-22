@@ -47,7 +47,13 @@ func (s *Server) target(r *http.Request) (string, error) {
 // publishOverrides changes the overrides of the ingestor id with change
 // and publishes the next version.
 func (s *Server) publishOverrides(r *http.Request, id string, change func(*config.DesiredSettings) error) error {
-	set := s.ingestorSettings()
+	return s.publishTo(r, s.ingestorSettings(), id, change)
+}
+
+// publishTo is publishOverrides for the instances of a role.
+func (s *Server) publishTo(r *http.Request, set settingsSet, id string,
+	change func(*config.DesiredSettings) error,
+) error {
 	if set.d == nil {
 		return errNoSettings
 	}

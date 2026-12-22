@@ -854,6 +854,8 @@ param GET /api/v1/requests/{signal} limit
 param GET /api/v1/requests/{signal} signal
 param GET /api/v1/requests/{signal} status
 param GET /api/v1/sampling instance
+param GET /api/v1/self-metrics instance
+param GET /api/v1/self-telemetry instance
 param GET /api/v1/settings instance
 param GET /api/v1/stats/{signal} signal
 param GET /api/v1/stats/{signal} top
@@ -892,6 +894,8 @@ param PUT /api/v1/destinations/{name} name
 param PUT /api/v1/opamp/agents/{id}/config id
 param PUT /api/v1/receivers/{kind} instance
 param PUT /api/v1/receivers/{kind} kind
+param PUT /api/v1/self-metrics instance
+param PUT /api/v1/self-telemetry instance
 request POST /api/v1/captures any
 request POST /api/v1/captures any.field
 request POST /api/v1/captures any.op

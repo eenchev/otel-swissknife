@@ -301,7 +301,8 @@ func checkOverrides(snap *cluster.Snapshot, id string, set config.DesiredSetting
 			return badRequest(fmt.Errorf("ingestor %s has no receiver %q", id, kind))
 		}
 	}
-	var errs []error
+	errs := []error{checkOnDefault(registry.RoleIngestor, config.DesiredSettings{},
+		config.DesiredSettings{OwnSettings: set.OwnSettings})}
 	for _, name := range slices.Sorted(maps.Keys(set.Destinations)) {
 		if !slices.ContainsFunc(d.Destinations, func(x cluster.Destination) bool { return x.Name == name }) {
 			errs = append(errs, fmt.Errorf("ingestor %s has no destination %q", id, name))

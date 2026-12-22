@@ -7,8 +7,7 @@ import { useState } from "preact/hooks";
 import { Help } from "../components/popover";
 import { Select } from "../components/select";
 import { ErrorBanner, Loading } from "../components/ui";
-import { api, message } from "../lib/api";
-import { usePoll } from "../lib/hooks";
+import { type OwnProps, useOwn } from "./ownSettings";
 
 interface Target {
   endpoint: string;
@@ -139,18 +138,11 @@ function IntervalField(props: {
   );
 }
 
-export function SelfTelemetryCard({ live }: { live: boolean }): JSX.Element {
-  const [data, err, reload] = usePoll(() => api<SelfTelemetry>("/self-telemetry"), [], 10000, live);
-  const [error, setError] = useState<string | null>(null);
+export function SelfTelemetryCard(props: OwnProps): JSX.Element {
+  const { data, err, error, put } = useOwn<SelfTelemetry>("/self-telemetry", props);
   if (!data) {
     return <div class="card">{err ? <ErrorBanner text={err} /> : <Loading />}</div>;
   }
-  const put = (body: Partial<SelfTelemetry>): void => {
-    setError(null);
-    api("/self-telemetry", { method: "PUT", body }).then(reload, (e: unknown) => {
-      setError(message(e));
-    });
-  };
   return (
     <div class="card">
       <div class="head">
@@ -196,8 +188,8 @@ export function SelfTelemetryCard({ live }: { live: boolean }): JSX.Element {
         <IntervalField data={data} put={put} />
         {data.metrics_path ? (
           <span class="hint">
-            Prometheus endpoint <span class="mono">{data.metrics_path}</span> on the UI port. Set in
-            the config file.
+            Prometheus endpoint <span class="mono">{data.metrics_path}</span>
+            {props.instance ? "" : " on the UI port"}. Set in the config file.
           </span>
         ) : null}
       </div>

@@ -23,7 +23,8 @@ func (s *Server) receiverRoutes(h route) {
 			orDesired(s, s.mainReceiverAction, autosaved(s, s.receiverAction))).withQuery("instance"))
 	h("GET /api/v1/settings", do("Get the answer mode", s.settings).withQuery("instance"))
 	h("PUT /api/v1/settings", withBody[settingsBody](
-		do("Set the answer mode", orDesired(s, s.mainSettings, autosaved(s, s.updateSettings)))))
+		do("Set the answer mode and the service attributes. On Main: of all ingestors and analyzers",
+			orDesired(s, s.mainSettings, autosaved(s, s.updateSettings)))))
 }
 
 func (s *Server) listReceivers(r *http.Request) (app.ReceiverList, error) {

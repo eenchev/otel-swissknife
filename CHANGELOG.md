@@ -30,6 +30,11 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   and the leases stay valid. Main reads each capture segment one time,
   not at each refresh. The default of `analyzer.read_parallelism` is now
   8 ([docs/analyzer.md](docs/analyzer.md#steps)).
+- **Service names, logs and metrics of all processes from Main**: Main
+  publishes `service_attributes` for all ingestors and analyzers. The
+  Settings page of Main changes the log level, the OTLP export and the
+  self-metric groups of each process
+  ([docs/cluster.md](docs/cluster.md#own-logs-and-metrics-of-each-process)).
 - **Config of each instance on Main**: the detail of an ingestor or an
   analyzer shows its live config (redacted) and can reload its config
   file. The Collector config page makes a config from the selected

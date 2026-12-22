@@ -108,6 +108,7 @@ func (a *proc) startStatus(cfg *config.Config, id storage.Identity) error {
 		for {
 			a.syncDefinitions(role, every)
 			a.stepDesired(every)
+			a.followAttributes(role, every)
 			a.publishLive(role, id, every)
 			pub.Update(a.snapshot(role, s))
 			select {
@@ -215,6 +216,23 @@ func (a *proc) stepDesired(every time.Duration) {
 	if err := a.dist.applier.Step(ctx, time.Now()); err != nil {
 		slog.WarnContext(ctx, "desired settings: read", "err", err)
 	}
+}
+
+// followAttributes gives Main the service attributes that it published for
+// the ingestors, else the ones of its config: Main names the services as
+// the other roles do, also after a restart.
+func (a *proc) followAttributes(role string, every time.Duration) {
+	if role != config.RoleMain {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), every)
+	defer cancel()
+	d, _, err := a.dist.desired.Read(ctx, "")
+	if err != nil {
+		slog.WarnContext(ctx, "desired settings: read", "err", err)
+		return
+	}
+	a.core.FollowAttributes(d.Settings.ServiceAttributes)
 }
 
 // publishLive writes the live record of an ingestor (its traffic and
