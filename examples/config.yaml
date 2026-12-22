@@ -103,6 +103,7 @@ self_metrics:
     destination_histograms: true
     runtime: true                  # go_ and process_ metrics
     pii: false                     # no PII finding counters
+    api: true                      # API requests by area. Off by default
 
 # OTTL steps that run on the forwarded data, in sequence.
 # See docs/transforms-and-filters.md and examples/transforms/.
@@ -168,7 +169,13 @@ telemetry:
   # and the interval at once. The otlp targets come from this file only.
   logs: { level: info, format: json }
   metrics:
-    prometheus: { path: /metrics }
+    prometheus:
+      path: /metrics
+      # Optional: credentials of the scraper (docs/self-metrics.md,
+      # "Authentication of the metrics path"). Without auth, the path is open.
+      # auth:
+      #   tokens: ["${file:/secrets/metrics/token}"]
+      #   basic: { users: [{ username: prometheus, password: "${PROM_PASSWORD}" }] }
     # otlp: { endpoint: collector:4317, protocol: grpc }
     # interval: 30s
     # otlp_disabled: false

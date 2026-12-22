@@ -9,6 +9,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/eenchev/otel-swissknife/internal/procstat"
 )
 
 // Metric names (Prometheus text format). Keep docs/dashboards.md and
@@ -51,6 +53,7 @@ type callStat struct {
 
 type metrics struct {
 	version      string
+	runtime      bool // the group runtime is on
 	mu           sync.Mutex
 	calls        map[callKey]*callStat
 	requests     map[reqKey]uint64
@@ -60,8 +63,11 @@ type metrics struct {
 // reqKey is the label set of the request metric.
 type reqKey struct{ method, version string }
 
-func newMetrics(version string) *metrics {
-	return &metrics{version: version, calls: map[callKey]*callStat{}, requests: map[reqKey]uint64{}}
+// groupRuntime are the Go runtime and process metrics; off by default.
+const groupRuntime = "runtime"
+
+func newMetrics(version string, runtime bool) *metrics {
+	return &metrics{version: version, runtime: runtime, calls: map[callKey]*callStat{}, requests: map[reqKey]uint64{}}
 }
 
 func (m *metrics) request(method, version string) {
@@ -139,6 +145,15 @@ func (m *metrics) serve(w http.ResponseWriter, _ *http.Request) {
 	fmt.Fprintf(&b, "# HELP %s Requests without a valid bearer token.\n# TYPE %s counter\n",
 		metricUnauthorized, metricUnauthorized)
 	fmt.Fprintf(&b, "%s %d\n", metricUnauthorized, m.unauthorized.Load())
+	if m.runtime {
+		for _, st := range procstat.Read() {
+			typ := "gauge"
+			if st.Counter {
+				typ = "counter"
+			}
+			fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s %s\n%s %g\n", st.Name, st.Help, st.Name, typ, st.Name, st.Value)
+		}
+	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 	_, _ = w.Write([]byte(b.String()))
 }

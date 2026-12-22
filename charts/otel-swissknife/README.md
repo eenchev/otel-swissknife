@@ -66,7 +66,8 @@ kubectl -n observability port-forward svc/otel-swissknife 8080:8080
 | `arrow.maxStreams` | `32` | The limit of open Arrow streams (`-1`: no limit). Each stream can use up to 70 MiB of memory. |
 | `service.*` | `ClusterIP`, same ports | |
 | `ingress.*` | disabled | Makes the UI available. Put authentication in front of it, because captures can contain sensitive data. Also set `config.ui.allowed_hosts` to the Ingress host names, against DNS rebinding (see [DNS rebinding](../../docs/security.md#dns-rebinding)). |
-| `serviceMonitor.enabled` | `false` | Prometheus Operator scrape of `/metrics` on the UI port. |
+| `serviceMonitor.enabled` | `false` | Prometheus Operator scrape of `/metrics` on the UI port, and on the metrics port of the ingestors and analyzers. |
+| `serviceMonitor.authorization`, `.basicAuth` | `{}` | The credentials of the scraper, when `config.telemetry.metrics.prometheus.auth` protects the metrics (see [Metrics](#metrics)). |
 | `resources` | 100m / 128Mi request, 512Mi limit | Increase the memory when you increase the capture limits. |
 | `startupProbe` | `GET /livez` on `ui`, up to 60 s | Stops the liveness probe while the process starts. |
 | `livenessProbe` | `GET /livez` on `ui` | The process is up and operates. |
@@ -184,6 +185,28 @@ Most features need only keys in `config`. Some features also need files or ports
 - **Busy pipelines**: Above `config.ui.list_rate_limit` items per second (default 50), the item list asks for a filter and shows the largest groups. The counters still count every item. A stream of the item list is one long HTTP request: if an Ingress is in front of the UI, let it keep connections open and not buffer `text/event-stream` answers. Otherwise, the UI polls ([docs/item-feed.md](../../docs/item-feed.md)).
 - **Config changes in the UI**: The ConfigMap is read-only, thus **Save** is not available. Use **Download (secrets redacted)** and put the changes in your values ([docs/configuration.md](../../docs/configuration.md)). To reload a changed ConfigMap without a restart, turn on `config.config.reload` and call the endpoint after the kubelet updates the file ([docs/config-reload.md](../../docs/config-reload.md)).
 
+## Metrics
+
+In the distributed mode, the ServiceMonitors collect the metrics of all roles. Main has the metrics of the telemetry pipeline, and the ingestors and analyzers have only the metrics of their own health ([Pipeline metrics on Main](../../docs/self-metrics.md#pipeline-metrics-on-main)).
+
+To protect the metrics, set the token in `config` (the config of all roles) and give the same Secret to the ServiceMonitor:
+
+```yaml
+config:
+  telemetry:
+    metrics:
+      prometheus:
+        auth: { tokens: ["${file:/secrets/metrics/token}"] }
+mountFiles:
+  - { name: metrics-token, secret: metrics-token, mountPath: /secrets/metrics }
+serviceMonitor:
+  enabled: true
+  authorization:
+    credentials: { name: metrics-token, key: token }
+```
+
+`telemetry.metrics.prometheus.tls` in `ingestor.config` and `analyzer.config` gives their metrics port HTTPS. The chart then changes the probes, as for `ui.tls`.
+
 ## MCP server sidecar
 
 The chart can add the MCP server ([docs/mcp.md](../../docs/mcp.md)) as a second container in the pod. AI agents (MCP clients) then connect to the `mcp` port (8090) of the Service, at the path `/mcp`. The MCP server calls the API of the proxy on `127.0.0.1`. The sidecar is off by default.
@@ -221,7 +244,9 @@ The chart writes the MCP config to the ConfigMap `<release>-otel-swissknife-mcp`
 | `mcp.proxyTLS.*` | off | TLS and mTLS to the proxy: a Secret with `ca.crt`, `tls.crt` and `tls.key`, mounted in `/secrets/mcp-proxy-tls`. |
 | `mcp.tls.*` | off | HTTPS for the MCP clients: a Secret with `tls.crt` and `tls.key` (for example from cert-manager). Set `clientCAKey` for mTLS. |
 | `mcp.proxyURL` | automatic | `http://127.0.0.1:<ports.ui>`, or `https://` when `ui.tls` is in `config`. |
-| `mcp.metrics.*` | `/metrics`, on | The ServiceMonitor also collects the MCP metrics when `serviceMonitor.enabled` is `true`. |
+| `mcp.metrics.*` | `/metrics`, on | The ServiceMonitor also collects the MCP metrics when `serviceMonitor.enabled` is `true`. `groups: {runtime: true}` adds the Go runtime metrics. |
+| `mcp.metrics.tokensSecret.name`, `.key` | `""`, `token` | Protects the metrics path with the bearer token of this Secret. The ServiceMonitor uses the same Secret. |
+| `mcp.logs.level`, `.format` | `info`, `text` | The logs of the MCP server: `debug`, `info`, `warn` or `error`, and `text` or `json`. |
 | `mcp.extraConfig`, `mcp.extraArgs`, `mcp.extraEnv`, `mcp.resources` | | |
 
 The probes of the sidecar use `GET /healthz`, with HTTPS when `mcp.tls` is on, or TCP when the MCP clients need a certificate.

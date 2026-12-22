@@ -1,6 +1,7 @@
 package selftel
 
 import (
+	"slices"
 	"strings"
 	"sync/atomic"
 
@@ -42,13 +43,16 @@ func (g *Groups) Set(c config.SelfMetrics) error {
 var groupPrefixes = []struct{ prefix, group string }{
 	{"go_", "runtime"},
 	{"process_", "runtime"},
+	{"otel_swissknife_received_", "received"},
+	{"otel_swissknife_rejected_", "received"},
 	{"otel_swissknife_destination_send_latency_seconds", "destination_histograms"},
 	{"otel_swissknife_destination_payload_bytes", "destination_histograms"},
 	{"otel_swissknife_destination_batch_items", "destination_histograms"},
 	{"otel_swissknife_destination_", "destinations"},
 	{"otel_swissknife_processor_", "transforms"},
+	{"otel_swissknife_capture_store_", "persistence"},
+	{"otel_swissknife_stats_history_", "persistence"},
 	{"otel_swissknife_capture_", "captures"},
-	{"otel_swissknife_stats_history_", "captures"},
 	{"otel_swissknife_sampling_", "sampling"},
 	{"otel_swissknife_tail_sampling_", "sampling"},
 	{"otel_swissknife_check_", "checks"},
@@ -61,6 +65,9 @@ var groupPrefixes = []struct{ prefix, group string }{
 	{"otel_swissknife_ingest_", "ingest"},
 	{"otel_swissknife_analyzer_", "analyzer"},
 	{"otel_swissknife_cluster_", "cluster"},
+	{"otel_swissknife_shared_storage_", "shared_storage"},
+	{"otel_swissknife_control_", "control_plane"},
+	{"otel_swissknife_api_", "api"},
 	{"otel_swissknife_opamp_", "opamp"},
 }
 
@@ -74,12 +81,12 @@ func GroupOf(name string) string {
 	return config.GroupCore
 }
 
-// Filter keeps the families of the groups that are on.
-func Filter(fams []*Family, c config.SelfMetrics) []*Family {
-	on := c.Resolved()
+// Filter keeps the families of the groups that role has and that are on.
+func Filter(fams []*Family, role string, c config.SelfMetrics) []*Family {
+	on, has := c.Resolved(), config.GroupsOf(role)
 	out := fams[:0:0]
 	for _, f := range fams {
-		if on[GroupOf(f.Name)] {
+		if g := GroupOf(f.Name); on[g] && slices.Contains(has, g) {
 			out = append(out, f)
 		}
 	}

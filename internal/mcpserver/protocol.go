@@ -53,8 +53,9 @@ func traceID(ctx context.Context) string {
 	return ""
 }
 
-// Cache hints (ttlMs, cacheScope). The lists do not change while the
-// server runs. The OpenAPI document changes only with a new proxy
+// Cache hints (ttlMs, cacheScope). The tool list changes with the rights
+// of the user on the proxy; the other lists do not change while the server
+// runs. The OpenAPI document changes only with a new proxy
 // version. The scope is private: the results are behind the client auth.
 const (
 	listTTLMs = 5 * 60 * 1000
@@ -64,7 +65,8 @@ const (
 func setCacheable(_ context.Context, req mcp.Request, c *mcp.Cacheable) {
 	c.CacheScope = "private"
 	c.TTLMs = listTTLMs
-	if _, ok := req.(*mcp.ReadResourceRequest); ok {
+	switch req.(type) {
+	case *mcp.ReadResourceRequest, *mcp.ListToolsRequest:
 		c.TTLMs = readTTLMs
 	}
 }

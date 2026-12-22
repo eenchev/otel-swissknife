@@ -191,7 +191,7 @@ func TestReadOnlyTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Tools()) != len(readTools)+len(moreReadTools)+len(clusterTools) || !strings.Contains(instructions("", true), "read-only") {
+	if len(s.Tools()) != len(readTools)+len(moreReadTools)+len(clusterTools) || !strings.Contains(instructions(access{}, true), "read-only") {
 		t.Errorf("read-only tools: %v", s.Tools())
 	}
 	rec := httptest.NewRecorder()
@@ -202,7 +202,7 @@ func TestReadOnlyTools(t *testing.T) {
 }
 
 func TestMetricNames(t *testing.T) {
-	m := newMetrics("v")
+	m := newMetrics("v", false)
 	m.observe("t", nil, 1e9)
 	rec := httptest.NewRecorder()
 	m.serve(rec, nil)

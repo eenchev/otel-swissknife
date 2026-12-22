@@ -19,6 +19,7 @@ func TestExamplesLoad(t *testing.T) {
 	t.Setenv("KAFKA_PASSWORD", "test")
 	t.Setenv("S3_SECRET_KEY", "test")
 	t.Setenv("OSK_ADMIN_PASSWORD", "test")
+	t.Setenv("OSK_METRICS_TOKEN", "a-token-of-the-scraper")
 	t.Setenv("OSK_SESSION_SECRET", "0123456789abcdef0123456789abcdef")
 	t.Setenv("OSK_STORAGE_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 	files := []string{
@@ -79,7 +80,7 @@ func withTestFiles(t *testing.T, path string) []byte {
 	}
 	return fileRef.ReplaceAllFunc(raw, func([]byte) []byte {
 		p := filepath.Join(t.TempDir(), "secret")
-		if err := os.WriteFile(p, []byte("test\n"), 0o600); err != nil {
+		if err := os.WriteFile(p, []byte("a-secret-of-the-test\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return []byte("${file:" + p + "}")

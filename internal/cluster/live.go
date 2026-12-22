@@ -13,12 +13,14 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/arrow"
 	"github.com/eenchev/otel-swissknife/internal/cached"
+	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 )
 
@@ -57,6 +59,10 @@ type Live struct {
 	Map      *LiveMap                   `json:"map,omitempty"`
 	Pipeline map[string]json.RawMessage `json:"pipeline,omitempty"`
 	Findings *Findings                  `json:"findings,omitempty"`
+	// Captures and Totals are the counts of the captures and of the findings
+	// of an analyzer, for the self-metrics of Main.
+	Captures []capture.Traffic `json:"captures,omitempty"`
+	Totals   pipeline.Totals   `json:"totals,omitempty"`
 	// Config is the config that the process runs now, as YAML with the
 	// secrets redacted.
 	Config string `json:"config,omitempty"`

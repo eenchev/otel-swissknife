@@ -262,6 +262,29 @@ func (m *Manager) List(sig model.Signal) []Info {
 	return out
 }
 
+// Traffic are the counters of one capture for the self-metrics.
+type Traffic struct {
+	ID     string       `json:"id"`
+	Signal model.Signal `json:"signal"`
+	// Matched is the items that matched the filter, Buffered the items that
+	// the capture holds now.
+	Matched  uint64 `json:"matched"`
+	Buffered int    `json:"buffered"`
+	// Rate is the items per second of the last RateWindow.
+	Rate float64 `json:"rate"`
+}
+
+// Traffic returns the counters of each live tail and capture.
+func (m *Manager) Traffic() []Traffic {
+	all := m.all()
+	out := make([]Traffic, len(all))
+	for i, s := range all {
+		info := s.Info()
+		out[i] = Traffic{info.ID, info.Signal, info.Matched, info.Buffered, s.Rate(Query{})}
+	}
+	return out
+}
+
 // all returns the live tails, then the captures in the order they were
 // made.
 func (m *Manager) all() []*Session {

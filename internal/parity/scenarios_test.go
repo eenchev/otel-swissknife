@@ -44,6 +44,7 @@ var scenarios = []scenario{
 	{"resets", resetStory},
 	{"restart", restartStory},
 	{"sampling", samplingStory},
+	{"self-metrics", selfMetrics},
 	{"service-attributes", serviceAttributes},
 	{"transforms", transforms},
 	{"without-capture", withoutCapture},

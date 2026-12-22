@@ -8,6 +8,7 @@ package app
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"sync"
 	"sync/atomic"
 
@@ -73,6 +74,9 @@ type Core struct {
 	desired desiredState
 	// draining is set while the process shuts down.
 	draining atomic.Bool
+	// GuardMetrics protects the metrics path (telemetry.metrics.prometheus.auth);
+	// nil: open.
+	GuardMetrics func(http.Handler) http.Handler
 	// comparing is set while a destination comparison runs: one at a time.
 	comparing atomic.Bool
 }

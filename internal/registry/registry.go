@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/opstat"
 )
 
 // Version is the schema version of a status snapshot.
@@ -189,7 +190,7 @@ func (p *Publisher) run() {
 	backoff := time.Duration(0)
 	for {
 		start := time.Now()
-		if err := p.write(); err != nil {
+		if err := opstat.Task(context.Background(), "status", p.write); err != nil {
 			backoff = min(max(2*backoff, time.Second), p.interval)
 		} else {
 			backoff = 0

@@ -1,10 +1,11 @@
 # UI sign-in: protect the UI and the API when you open them outside localhost.
 #
 # Browsers sign in with OpenID Connect. Scripts and curl use basic auth.
-# The health endpoints (/livez, /readyz) and /metrics stay open.
+# The health endpoints (/livez, /readyz) stay open. /metrics has its own
+# credentials (telemetry.metrics.prometheus.auth below).
 #
 # To start:
-#   export OSK_ADMIN_PASSWORD=change-me OSK_SESSION_SECRET=$(openssl rand -hex 32) OIDC_CLIENT_SECRET=...
+#   export OSK_ADMIN_PASSWORD=change-me OSK_SESSION_SECRET=$(openssl rand -hex 32) OIDC_CLIENT_SECRET=... OSK_METRICS_TOKEN=...
 #   otel-swissknife --config examples/ui-auth/config.yaml
 #
 # Put a TLS proxy (an ingress, for example) in front of the UI, so passwords
@@ -38,3 +39,10 @@ ui:
 destinations:
   - name: hole
     type: blackhole
+
+# The credentials of the Prometheus scraper, apart from the sign-in above
+# (docs/self-metrics.md, "Authentication of the metrics path").
+telemetry:
+  metrics:
+    prometheus:
+      auth: { tokens: ["${OSK_METRICS_TOKEN}"] }

@@ -246,7 +246,9 @@
         "scrapeTimeout": { "$ref": "#/$defs/duration" },
         "path": { "type": "string", "pattern": "^/" },
         "labels": { "$ref": "#/$defs/stringMap" },
-        "tlsConfig": { "type": "object" }
+        "tlsConfig": { "type": "object" },
+        "authorization": { "type": "object", "description": "The authorization block of the endpoint, for telemetry.metrics.prometheus.auth.tokens." },
+        "basicAuth": { "type": "object", "description": "The basicAuth block of the endpoint, for telemetry.metrics.prometheus.auth.basic." }
       }
     },
     "startupProbe": { "$ref": "#/$defs/probe" },
@@ -422,7 +424,24 @@
         "metrics": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "path": { "type": "string", "pattern": "^/" }, "disabled": { "type": "boolean" } }
+          "properties": {
+            "path": { "type": "string", "pattern": "^/" },
+            "disabled": { "type": "boolean" },
+            "groups": { "type": "object", "additionalProperties": false, "properties": { "runtime": { "type": "boolean" } } },
+            "tokensSecret": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": { "name": { "type": "string" }, "key": { "type": "string", "minLength": 1 } }
+            }
+          }
+        },
+        "logs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "level": { "type": "string", "enum": ["", "debug", "info", "warn", "error"] },
+            "format": { "type": "string", "enum": ["", "text", "json"] }
+          }
         },
         "serviceMonitorTLSConfig": { "type": "object" },
         "extraConfig": { "type": "object" },

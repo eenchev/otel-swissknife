@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/url"
 	"os"
 	"strings"
@@ -41,6 +42,8 @@ type Config struct {
 	Auth Auth `yaml:"auth"`
 	// Metrics is the Prometheus endpoint of the MCP server's own metrics.
 	Metrics Metrics `yaml:"metrics"`
+	// Logs are the level and the format of the server's own logs.
+	Logs Logs `yaml:"logs"`
 	// TLS serves MCP over HTTPS, with optional mTLS for the clients.
 	TLS *confval.ServerTLS `yaml:"tls"`
 }
@@ -77,6 +80,53 @@ type Auth struct {
 type Metrics struct {
 	Path     string `yaml:"path"`
 	Disabled bool   `yaml:"disabled"`
+	// Groups switches on the groups that are off by default: runtime.
+	Groups map[string]bool `yaml:"groups"`
+	// Auth protects the metrics path; nil leaves it open. The tokens open
+	// only the metrics path, and the tokens of the MCP clients do not.
+	Auth *MetricsAuth `yaml:"auth"`
+}
+
+// MetricsAuth is the authentication of the scrapers.
+type MetricsAuth struct {
+	// Tokens are the bearer tokens, of at least 16 characters.
+	Tokens []string `yaml:"tokens"`
+}
+
+func (a *MetricsAuth) validate() error {
+	if a == nil {
+		return nil
+	}
+	if len(a.Tokens) == 0 {
+		return errors.New("metrics.auth needs tokens")
+	}
+	return validateTokens("metrics.auth.tokens", a.Tokens)
+}
+
+// Logs are the server's own logs, on stderr.
+type Logs struct {
+	// Level is debug, info, warn or error (default info).
+	Level string `yaml:"level"`
+	// Format is text or json (default text).
+	Format string `yaml:"format"`
+}
+
+// Logger makes the logger that writes to w.
+func (l Logs) Logger(w io.Writer) (*slog.Logger, error) {
+	var lvl slog.Level
+	if l.Level != "" {
+		if err := lvl.UnmarshalText([]byte(l.Level)); err != nil {
+			return nil, fmt.Errorf("logs.level must be debug, info, warn or error, got %q", l.Level)
+		}
+	}
+	opts := &slog.HandlerOptions{Level: lvl}
+	switch strings.ToLower(l.Format) {
+	case "", "text":
+		return slog.New(slog.NewTextHandler(w, opts)), nil
+	case "json":
+		return slog.New(slog.NewJSONHandler(w, opts)), nil
+	}
+	return nil, fmt.Errorf("logs.format must be text or json, got %q", l.Format)
 }
 
 // Defaults.
@@ -134,6 +184,11 @@ func (c *Config) Validate(stdio bool) error {
 	if t := c.Proxy.TLS; (t.CertFile == "") != (t.KeyFile == "") {
 		return errors.New("proxy.tls: give both cert_file and key_file, or neither")
 	}
+	for g := range c.Metrics.Groups {
+		if g != groupRuntime {
+			return fmt.Errorf("metrics.groups: unknown group %q (the group is %s)", g, groupRuntime)
+		}
+	}
 	if _, err := selectTools(allTools(), c.Tools, c.ReadOnly); err != nil {
 		return err
 	}
@@ -157,7 +212,7 @@ func (c *Config) validateHTTP() error {
 	if !c.Metrics.Disabled && c.Metrics.Path == c.Path {
 		return errors.New("path and metrics.path must be different")
 	}
-	if err := c.Auth.validate(); err != nil {
+	if err := errors.Join(c.Auth.validate(), c.Metrics.Auth.validate()); err != nil {
 		return err
 	}
 	if len(c.Auth.Tokens) == 0 && c.Auth.OAuth == nil && !c.Auth.NoAuth && !loopback(c.Listen) {
@@ -168,13 +223,20 @@ func (c *Config) validateHTTP() error {
 }
 
 func (a *Auth) validate() error {
-	for _, t := range a.Tokens {
-		if len(t) < 16 {
-			return errors.New("auth.tokens: a token must have at least 16 characters")
-		}
+	if err := validateTokens("auth.tokens", a.Tokens); err != nil {
+		return err
 	}
 	if a.OAuth != nil {
 		return a.OAuth.validate()
+	}
+	return nil
+}
+
+func validateTokens(where string, tokens []string) error {
+	for _, t := range tokens {
+		if len(t) < 16 {
+			return errors.New(where + ": a token must have at least 16 characters")
+		}
 	}
 	return nil
 }

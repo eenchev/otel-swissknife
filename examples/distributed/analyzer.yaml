@@ -5,7 +5,7 @@
 # UI and no API: only the metrics listener (/metrics, /livez, /readyz).
 #
 # To start:
-#   export S3_SECRET_KEY=...
+#   export S3_SECRET_KEY=... OSK_METRICS_TOKEN=...
 #   otel-swissknife --config examples/distributed/analyzer.yaml
 
 runtime:
@@ -48,6 +48,21 @@ analyzer:
 storage:
   raw: { max_age: 24h }
 
+# Metrics of the health of this process only: Main exports the metrics of
+# the telemetry (docs/self-metrics.md#pipeline-metrics-on-main). The two
+# groups are off by default.
+self_metrics:
+  groups:
+    shared_storage: true   # requests to the shared storage
+    control_plane: true    # periodic tasks, commands and settings of Main
+
 telemetry:
+  logs: { level: info, format: json }
   metrics:
-    prometheus: { listen: 0.0.0.0:9464, path: /metrics }
+    prometheus:
+      listen: 0.0.0.0:9464
+      path: /metrics
+      # Without auth, the metrics are open. /livez and /readyz stay open.
+      auth: { tokens: ["${OSK_METRICS_TOKEN}"] }
+      # HTTPS, and mTLS with client_ca_file:
+      # tls: { cert_file: /secrets/tls/tls.crt, key_file: /secrets/tls/tls.key }

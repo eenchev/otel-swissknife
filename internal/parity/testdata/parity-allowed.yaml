@@ -10,3 +10,4 @@
 - {scenario: mcp, field: answers/get_load unknown, gap: by-design, reason: the error tells that a new run needs some seconds}
 - {scenario: mcp, field: answers/get_replay unknown, gap: by-design, reason: the error tells that a new run needs some seconds}
 - {scenario: mcp, field: answers/set_sampling, gap: by-design, reason: the counters are of the ingestors; get_sampling shows them}
+- {scenario: mcp, field: answers/update_destination, gap: by-design, reason: an ingestor always keeps the histograms, because Main switches their export}

@@ -11,6 +11,10 @@ config:
   destinations:
     - name: prod-collector
       endpoint: collector.prod:4317
+  telemetry:
+    metrics:
+      prometheus:
+        auth: { tokens: ["${file:/secrets/metrics/token}"] }
 arrow:
   enabled: true
   maxStreams: 16
@@ -69,6 +73,7 @@ ingress:
         - swissknife.example.com
 serviceMonitor:
   enabled: true
+  authorization: { credentials: { name: metrics-token, key: token } }
 podAnnotations:
   example.com/team: observability
 persistence:
@@ -92,3 +97,7 @@ mcp:
       name: mcp-proxy
   tls:
     secret: mcp-server-tls
+  logs: { level: debug, format: json }
+  metrics:
+    groups: { runtime: true }
+    tokensSecret: { name: mcp-metrics }

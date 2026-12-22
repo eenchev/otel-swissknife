@@ -2,3 +2,19 @@
 # reason after " # " (docs/parity-tests.md). Example:
 #   api GET /api/v1/old # replaced by GET /api/v1/new
 #   response GET /api/v1/old * # replaced by GET /api/v1/new
+mcp get_analyzer_overrides # a standalone proxy does not list the cluster tools (they answered 404)
+mcp get_analyzer_settings # a standalone proxy does not list the cluster tools (they answered 404)
+mcp get_cluster # a standalone proxy does not list the cluster tools (they answered 404)
+mcp get_cluster_settings # a standalone proxy does not list the cluster tools (they answered 404)
+mcp get_ingestor_settings # a standalone proxy does not list the cluster tools (they answered 404)
+mcp get_instance # a standalone proxy does not list the cluster tools (they answered 404)
+mcp list_command_audit # a standalone proxy does not list the cluster tools (they answered 404)
+mcp list_finding_snapshots # a standalone proxy does not list the cluster tools (they answered 404)
+mcp list_instances # a standalone proxy does not list the cluster tools (they answered 404)
+mcp list_partitions # a standalone proxy does not list the cluster tools (they answered 404)
+mcp list_settings_changes # a standalone proxy does not list the cluster tools (they answered 404)
+mcp reload_instance # a standalone proxy does not list the cluster tools (they answered 404)
+mcp set_analyzer_overrides # a standalone proxy does not list the cluster tools (they answered 404)
+mcp set_analyzer_settings # a standalone proxy does not list the cluster tools (they answered 404)
+mcp set_cluster_settings # a standalone proxy does not list the cluster tools (they answered 404)
+mcp set_ingestor_settings # a standalone proxy does not list the cluster tools (they answered 404)

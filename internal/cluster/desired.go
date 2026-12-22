@@ -13,6 +13,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/opstat"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
@@ -179,6 +180,15 @@ func (d *DesiredStore) Write(ctx context.Context, instance string, base uint64, 
 // audit record of the change; when that fails, the next publish of the
 // scope or the next read of the changes writes it (changes.go).
 func (d *DesiredStore) WriteNoted(ctx context.Context, instance string, base uint64, s config.DesiredSettings,
+	note Note, now time.Time,
+) (Desired, error) {
+	start := time.Now()
+	out, err := d.writeNoted(ctx, instance, base, s, note, now)
+	opstat.Publishes.Observe(time.Since(start), d.role, opstat.Result(err))
+	return out, err
+}
+
+func (d *DesiredStore) writeNoted(ctx context.Context, instance string, base uint64, s config.DesiredSettings,
 	note Note, now time.Time,
 ) (Desired, error) {
 	if err := s.Check(d.scopeOf(instance)); err != nil {

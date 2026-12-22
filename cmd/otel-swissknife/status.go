@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/opstat"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -123,14 +125,7 @@ func (a *proc) startStatus(cfg *config.Config, id storage.Identity) error {
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for {
-			a.syncDefinitions(role, every)
-			a.stepDesired(every)
-			a.followAttributes(role, every)
-			a.renewReplays(role, every)
-			a.publishLive(role, id, every)
-			if role == config.RoleAnalyzer {
-				a.publishTails(id, cfg.Analyzer.Tail.MaxSize, every)
-			}
+			a.step(role, id, cfg.Analyzer.Tail.MaxSize, every)
 			pub.Update(a.snapshot(role, s))
 			select {
 			case <-s.stop:
@@ -140,6 +135,34 @@ func (a *proc) startStatus(cfg *config.Config, id storage.Identity) error {
 		}
 	}()
 	return nil
+}
+
+// step runs the tasks of a role once, each within one interval. A task
+// that fails runs again at the next step.
+func (a *proc) step(role string, id storage.Identity, tail config.ByteSize, every time.Duration) {
+	task := func(name string, fn func(context.Context) error) {
+		ctx, cancel := context.WithTimeout(context.Background(), every)
+		defer cancel()
+		if err := opstat.Task(ctx, name, func() error { return fn(ctx) }); err != nil {
+			slog.WarnContext(ctx, "task failed", "task", name, "err", err)
+		}
+	}
+	if role == config.RoleMain {
+		task("capture_catalog", a.publishCatalog)
+		task("service_attributes", a.followAttributes)
+		task("replay_leases", a.renewReplays)
+		return
+	}
+	if role == config.RoleAnalyzer {
+		task("capture_catalog", a.applyCatalog)
+	}
+	if a.dist.applier != nil {
+		task("settings", func(ctx context.Context) error { return a.dist.applier.Step(ctx, time.Now()) })
+	}
+	task("live_record", func(ctx context.Context) error { return a.publishLive(ctx, role, id) })
+	if role == config.RoleAnalyzer {
+		task("live_tails", func(ctx context.Context) error { return a.publishTails(ctx, id, tail) })
+	}
 }
 
 // snapshot is the status of the process now.
@@ -184,24 +207,14 @@ func (a *proc) snapshot(role string, s *status) registry.Status {
 	return out
 }
 
-// syncDefinitions publishes the capture catalog (Main) or applies it
-// (analyzer), within one interval.
-func (a *proc) syncDefinitions(role string, every time.Duration) {
-	ctx, cancel := context.WithTimeout(context.Background(), every)
-	defer cancel()
-	switch role {
-	case config.RoleMain:
-		rev, err := a.dist.cats.Publish(ctx, a.caps.Shared(), time.Now())
-		if err != nil {
-			slog.WarnContext(ctx, "capture catalog: publish", "err", err)
-			return
-		}
-		a.dist.rev = rev
-	case config.RoleAnalyzer:
-		if err := a.applyCatalog(ctx); err != nil {
-			slog.WarnContext(ctx, "capture catalog: read", "err", err)
-		}
+// publishCatalog publishes the capture catalog of Main.
+func (a *proc) publishCatalog(ctx context.Context) error {
+	rev, err := a.dist.cats.Publish(ctx, a.caps.Shared(), time.Now())
+	if err != nil {
+		return err
 	}
+	a.dist.rev = rev
+	return nil
 }
 
 // applyCatalog applies a new revision of the capture catalog. It returns
@@ -226,95 +239,56 @@ func (a *proc) applyCatalog(ctx context.Context) error {
 	return nil
 }
 
-// stepDesired applies a new version of the desired settings of Main in
-// an ingestor, within one interval.
-func (a *proc) stepDesired(every time.Duration) {
-	if a.dist.applier == nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), every)
-	defer cancel()
-	if err := a.dist.applier.Step(ctx, time.Now()); err != nil {
-		slog.WarnContext(ctx, "desired settings: read", "err", err)
-	}
-}
-
 // followAttributes gives Main the service attributes that it published for
 // the ingestors, else the ones of its config: Main names the services as
 // the other roles do, also after a restart.
-func (a *proc) followAttributes(role string, every time.Duration) {
-	if role != config.RoleMain {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), every)
-	defer cancel()
+func (a *proc) followAttributes(ctx context.Context) error {
 	d, _, err := a.dist.desired.Read(ctx, "")
 	if err != nil {
-		slog.WarnContext(ctx, "desired settings: read", "err", err)
-		return
+		return err
 	}
 	a.core.FollowAttributes(d.Settings.ServiceAttributes)
+	return nil
 }
 
 // renewReplays renews the lease of the replays that repeat until stopped,
 // while an ingestor shows one: also the ones from before a restart of Main.
-func (a *proc) renewReplays(role string, every time.Duration) {
-	if role != config.RoleMain {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), every)
-	defer cancel()
+func (a *proc) renewReplays(ctx context.Context) error {
 	lives, err := a.dist.liveView.Get(ctx, time.Now())
-	if err == nil && app.EndlessReplay(lives) {
-		err = a.dist.remote.C.RenewRuns(ctx, time.Now())
+	if err != nil || !app.EndlessReplay(lives) {
+		return err
 	}
-	if err != nil {
-		slog.WarnContext(ctx, "replays: renew the lease", "err", err)
-	}
+	return a.dist.remote.C.RenewRuns(ctx, time.Now())
 }
 
 // publishLive writes the live record of an ingestor (its traffic and
-// pipeline map) or of an analyzer (its findings), within one interval:
-// Main shows them merged.
-func (a *proc) publishLive(role string, id storage.Identity, every time.Duration) {
+// pipeline map) or of an analyzer (its findings and captures): Main shows
+// them merged, and exports their metrics.
+func (a *proc) publishLive(ctx context.Context, role string, id storage.Identity) error {
 	var l *cluster.Live
-	switch role {
-	case config.RoleIngestor:
+	if role == config.RoleIngestor {
 		l = cluster.IngestorLive(a.pipe, time.Now())
 		l.Pipeline = a.core.PipelineParts()
 		if a.hist != nil {
 			l.History = a.hist.Progress(time.Now())
 		}
-	case config.RoleAnalyzer:
-		l = cluster.AnalyzerLive(a.pipe, time.Now())
-	default:
-		return
-	}
-	if b, err := a.core.ConfigYAML(); err != nil {
-		slog.Warn("live: config", "err", err)
 	} else {
-		l.Config = string(b)
+		l = cluster.AnalyzerLive(a.pipe, time.Now())
 	}
+	b, yerr := a.core.ConfigYAML()
+	l.Config = string(b)
 	l.Instance, l.Boot, l.Started = id.Ingestor, id.Boot, processStart
-	ctx, cancel := context.WithTimeout(context.Background(), every)
-	defer cancel()
-	if err := a.dist.live.Publish(ctx, l); err != nil {
-		slog.WarnContext(ctx, "live: publish", "err", err)
-	}
+	return errors.Join(yerr, a.dist.live.Publish(ctx, l))
 }
 
 // publishTails writes the newest items of an analyzer for the live tails of
-// Main, within one interval.
-func (a *proc) publishTails(id storage.Identity, maxSize config.ByteSize, every time.Duration) {
-	ctx, cancel := context.WithTimeout(context.Background(), every)
-	defer cancel()
+// Main.
+func (a *proc) publishTails(ctx context.Context, id storage.Identity, maxSize config.ByteSize) error {
 	tails, err := a.caps.RecentTails(int64(maxSize))
-	if err == nil {
-		err = a.dist.recent.Publish(ctx, id, tails)
-	}
 	if err != nil {
-		slog.WarnContext(ctx, "live tails: publish", "err", err)
+		return err
 	}
+	return a.dist.recent.Publish(ctx, id, tails)
 }
 
 // closeStatus writes the last snapshot, with the state stopped.

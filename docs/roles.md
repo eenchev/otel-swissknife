@@ -103,7 +103,11 @@ telemetry:
       # disabled: true       # no metrics; /livez and /readyz stay
 ```
 
-The metrics listener has no authentication and no UI routes. The metrics have no secrets and no telemetry payloads. Limit the access to it with the network (for example a Kubernetes NetworkPolicy), separately from the access to the UI of Main.
+The metrics listener has no UI routes. The metrics have no secrets and no telemetry payloads. By default, the listener has no authentication. To protect it, set `auth` (bearer tokens or basic auth) and `tls` (HTTPS and mTLS) below `prometheus`: see [Authentication of the metrics path](self-metrics.md#authentication-of-the-metrics-path). `/livez` and `/readyz` stay open for the probes.
+
+The headless roles export only the metrics of their own health. Main exports the metrics of the telemetry that they handle, with the label `instance_id` ([Pipeline metrics on Main](self-metrics.md#pipeline-metrics-on-main)).
+
+Each log line of a distributed process has `process_role` and `process_instance`. `telemetry.logs` sets the level and the format (text or JSON) of each role, and Main can change them ([Own logs and metrics of each process](cluster.md#own-logs-and-metrics-of-each-process)).
 
 In the `standalone` and `main` roles, `listen` is optional. When it is set, the metrics move from the UI port to this listener. `/livez` and `/readyz` are on both.
 

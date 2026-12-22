@@ -22,7 +22,7 @@ func TestHistogramOutput(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, b.String())
 		}
 	}
-	req := ToOTLP(fams, time.Unix(1, 0), time.Unix(2, 0), "v")
+	req := ToOTLP(fams, time.Unix(1, 0), time.Unix(2, 0), "v", nil)
 	h := req.GetResourceMetrics()[0].GetScopeMetrics()[0].GetMetrics()[0].GetHistogram()
 	dp := h.GetDataPoints()[0]
 	if dp.GetCount() != 4 || dp.GetSum() != 3.5 || len(dp.GetBucketCounts()) != 3 || dp.GetAttributes()[0].GetKey() != "destination" {

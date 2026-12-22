@@ -47,6 +47,7 @@ self_metrics:
   groups:
     destination_histograms: true
     runtime: true
+    api: true
 
 # Backend limits (docs/limits.md). The SQL text of a demo span is longer
 # than max_attribute_value_length, so Insights > Checks shows it.

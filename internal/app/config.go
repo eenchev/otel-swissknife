@@ -231,12 +231,13 @@ func (c *Core) syncDestinations(want []config.Destination) error {
 
 // SyncHistograms keeps the destination histograms on while the group
 // destination_histograms is on, so a change of the group in the UI takes
-// effect at once.
+// effect at once. An ingestor always keeps them: Main has the group, and
+// exports the histograms of the ingestors.
 func (c *Core) SyncHistograms() {
 	if c.P == nil || c.P.Forward == nil {
 		return
 	}
-	c.P.Forward.SetHistograms(c.SelfMetrics.Get().Resolved()[groupHistograms])
+	c.P.Forward.SetHistograms(c.Role() == config.RoleIngestor || c.SelfMetrics.Get().Resolved()[groupHistograms])
 }
 
 const groupHistograms = "destination_histograms"

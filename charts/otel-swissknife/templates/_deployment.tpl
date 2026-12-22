@@ -1,12 +1,11 @@
 {{- define "otel-swissknife.deployment.yaml" -}}
 {{- $configMap := include "otel-swissknife.configMapName" . }}
-{{- $uiTLS := include "otel-swissknife.uiTLSMode" . }}
 {{- $mcpTLS := include "otel-swissknife.mcpTLSMode" . }}
 {{- include "otel-swissknife.checkRole" . }}
 {{- $receives := include "otel-swissknife.receives" . }}
 {{- $hasUI := include "otel-swissknife.hasUI" . }}
 {{- $healthPort := include "otel-swissknife.healthPort" . }}
-{{- $probeTLS := ternary $uiTLS "" (eq $healthPort "ui") }}
+{{- $probeTLS := include "otel-swissknife.healthTLSMode" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -236,6 +235,11 @@ spec:
               mountPath: /secrets/mcp-tokens
               readOnly: true
             {{- end }}
+            {{- if $m.metrics.tokensSecret.name }}
+            - name: mcp-metrics
+              mountPath: /secrets/mcp-metrics
+              readOnly: true
+            {{- end }}
             {{- if $m.proxyAuth.username }}
             - name: mcp-proxy-auth
               mountPath: /secrets/mcp-proxy-auth
@@ -302,6 +306,11 @@ spec:
             name: {{ include "otel-swissknife.fullname" . }}-mcp
         {{- with .Values.mcp.tokensSecret.name }}
         - name: mcp-tokens
+          secret:
+            secretName: {{ . }}
+        {{- end }}
+        {{- with .Values.mcp.metrics.tokensSecret.name }}
+        - name: mcp-metrics
           secret:
             secretName: {{ . }}
         {{- end }}

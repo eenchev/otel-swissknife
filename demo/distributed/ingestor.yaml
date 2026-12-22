@@ -61,11 +61,12 @@ processors:
 
 self_metrics:
   groups:
-    destination_histograms: true
     runtime: true
+    shared_storage: true
+    control_plane: true
 
-# The own metrics go to the own OTLP receiver, so the Metrics page of
-# Main shows them.
+# The health metrics go to the own OTLP receiver, so the Metrics page of
+# Main shows them. Main sends the metrics of the pipeline (main.yaml).
 telemetry:
   metrics:
     prometheus: { listen: "127.0.0.1:${OSK_METRICS_PORT}" }

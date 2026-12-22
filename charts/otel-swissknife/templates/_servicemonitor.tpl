@@ -18,16 +18,28 @@ spec:
       path: {{ .Values.serviceMonitor.path }}
       interval: {{ .Values.serviceMonitor.interval }}
       scrapeTimeout: {{ .Values.serviceMonitor.scrapeTimeout }}
-      {{- with .Values.serviceMonitor.tlsConfig }}
+      {{- if or .Values.serviceMonitor.tlsConfig (include "otel-swissknife.healthTLSMode" .) }}
       scheme: https
-      tlsConfig:
+      {{- end }}
+      {{- range $key := list "tlsConfig" "authorization" "basicAuth" }}
+      {{- with get $.Values.serviceMonitor $key }}
+      {{ $key }}:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- end }}
     {{- if and .Values.mcp.enabled (not .Values.mcp.metrics.disabled) }}
     - port: mcp
       path: {{ .Values.mcp.metrics.path }}
       interval: {{ .Values.serviceMonitor.interval }}
       scrapeTimeout: {{ .Values.serviceMonitor.scrapeTimeout }}
+      {{- with .Values.mcp.metrics.tokensSecret }}
+      {{- if .name }}
+      authorization:
+        credentials:
+          name: {{ .name }}
+          key: {{ .key }}
+      {{- end }}
+      {{- end }}
       {{- with .Values.mcp.serviceMonitorTLSConfig }}
       scheme: https
       tlsConfig:

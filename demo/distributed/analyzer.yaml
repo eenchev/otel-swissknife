@@ -29,6 +29,8 @@ limits:
 self_metrics:
   groups:
     runtime: true
+    shared_storage: true
+    control_plane: true
 
 telemetry:
   metrics:

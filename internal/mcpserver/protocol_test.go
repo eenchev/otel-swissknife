@@ -69,8 +69,12 @@ func TestToolResult(t *testing.T) {
 func TestSetCacheable(t *testing.T) {
 	var c mcp.Cacheable
 	setCacheable(context.Background(), &mcp.ListToolsRequest{}, &c)
-	if c.TTLMs != listTTLMs || c.CacheScope != "private" {
+	if c.TTLMs != readTTLMs || c.CacheScope != "private" { // the list changes with the rights
 		t.Errorf("list: %+v", c)
+	}
+	setCacheable(context.Background(), &mcp.ListResourcesRequest{}, &c)
+	if c.TTLMs != listTTLMs {
+		t.Errorf("resources: %+v", c)
 	}
 	setCacheable(context.Background(), &mcp.ReadResourceRequest{}, &c)
 	if c.TTLMs != readTTLMs {

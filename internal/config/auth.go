@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/confval"
@@ -32,7 +33,7 @@ const DefaultListRateLimit = 50
 
 // UIAuth configures sign-in to the UI and the API: HTTP basic auth,
 // OpenID Connect, or both (browsers then use OIDC, scripts basic auth).
-// The health endpoints and /metrics stay open.
+// The health endpoints stay open; MetricsAuth protects /metrics.
 type UIAuth struct {
 	Basic *BasicAuth `yaml:"basic,omitempty" json:"basic,omitempty"`
 	OIDC  *OIDCAuth  `yaml:"oidc,omitempty" json:"oidc,omitempty"`
@@ -80,22 +81,23 @@ func (a *UIAuth) validate() error {
 	if a.SessionSecret != "" && len(a.SessionSecret) < 32 {
 		return errors.New("ui.auth.session_secret must have at least 32 characters")
 	}
-	if err := a.Basic.validate(); err != nil {
+	if err := a.Basic.validate("ui.auth"); err != nil {
 		return err
 	}
 	return a.OIDC.validate()
 }
 
-func (b *BasicAuth) validate() error {
+// validate checks the users; where names the auth section in errors.
+func (b *BasicAuth) validate(where string) error {
 	if b == nil {
 		return nil
 	}
 	if len(b.Users) == 0 {
-		return errors.New("ui.auth.basic needs users")
+		return errors.New(where + ".basic needs users")
 	}
 	for _, u := range b.Users {
 		if u.Username == "" || (u.Password == "") == (u.PasswordHash == "") {
-			return fmt.Errorf("ui.auth.basic user %q needs a username and one of password or password_hash", u.Username)
+			return fmt.Errorf("%s.basic user %q needs a username and one of password or password_hash", where, u.Username)
 		}
 	}
 	return nil
@@ -122,13 +124,7 @@ func (a *UIAuth) redacted() *UIAuth {
 	if x.SessionSecret != "" {
 		x.SessionSecret = redactedValue
 	}
-	if a.Basic != nil {
-		b := BasicAuth{Users: make([]BasicUser, len(a.Basic.Users))}
-		for i, u := range a.Basic.Users {
-			b.Users[i] = BasicUser{Username: u.Username, Password: redactedValue}
-		}
-		x.Basic = &b
-	}
+	x.Basic = a.Basic.redacted()
 	if a.OIDC != nil {
 		o := *a.OIDC
 		if o.ClientSecret != "" {
@@ -150,4 +146,49 @@ func (u *UI) validate() error {
 		return errors.New("ui.list_rate_limit must be 0 (no limit) or more")
 	}
 	return confval.ValidateHosts("ui.allowed_hosts", u.AllowedHosts)
+}
+
+func (b *BasicAuth) redacted() *BasicAuth {
+	if b == nil {
+		return nil
+	}
+	x := BasicAuth{Users: make([]BasicUser, len(b.Users))}
+	for i, u := range b.Users {
+		x.Users[i] = BasicUser{Username: u.Username, Password: redactedValue}
+	}
+	return &x
+}
+
+// MetricsAuth protects the metrics path: a scraper signs in with a bearer
+// token or with basic auth. /livez and /readyz stay open for the probes.
+type MetricsAuth struct {
+	// Tokens are the bearer tokens (Authorization: Bearer <token>).
+	Tokens []string `yaml:"tokens,omitempty" json:"-"`
+	// Basic are the users, as in ui.auth.basic.
+	Basic *BasicAuth `yaml:"basic,omitempty" json:"basic,omitempty"`
+}
+
+// minMetricsToken is the shortest metrics token.
+const minMetricsToken = 16
+
+func (a *MetricsAuth) validate(where string) error {
+	if a == nil {
+		return nil
+	}
+	if len(a.Tokens) == 0 && a.Basic == nil {
+		return errors.New(where + " needs tokens or basic")
+	}
+	for _, t := range a.Tokens {
+		if len(t) < minMetricsToken {
+			return fmt.Errorf("%s.tokens: a token must have at least %d characters", where, minMetricsToken)
+		}
+	}
+	return a.Basic.validate(where)
+}
+
+func (a *MetricsAuth) redacted() *MetricsAuth {
+	if a == nil {
+		return nil
+	}
+	return &MetricsAuth{Tokens: slices.Repeat([]string{redactedValue}, len(a.Tokens)), Basic: a.Basic.redacted()}
 }

@@ -205,6 +205,14 @@ helm-test:
 	@# ui.tls with client certificates: TCP probes.
 	helm template test $(CHART) --set config.ui.tls.cert_file=/c --set config.ui.tls.key_file=/k \
 		--set config.ui.tls.client_ca_file=/ca | grep -q 'tcpSocket'
+	@# The metrics port of an ingestor: its own TLS, and the scrape credentials.
+	helm template test $(CHART) $(DIST) --set ingestor.config.telemetry.metrics.prometheus.tls.cert_file=/c \
+		--set serviceMonitor.enabled=true | grep -c 'scheme: HTTPS' | grep -qx 3
+	helm template test $(CHART) $(DIST) --set serviceMonitor.enabled=true \
+		--set serviceMonitor.authorization.credentials.name=mt | grep -c 'name: mt$$' | grep -qx 3
+	@# mcp.logs and mcp.metrics go to the MCP config; the metrics token is a file.
+	helm template test $(CHART) -f $(CHART)/ci/full-values.yaml | grep -q 'level: debug'
+	helm template test $(CHART) -f $(CHART)/ci/full-values.yaml | grep -q 'file:/secrets/mcp-metrics/token'
 	@# The OpAMP port is off by default, and opamp.enabled opens it.
 	! helm template test $(CHART) | grep -q 'opamp'
 	helm template test $(CHART) --set opamp.enabled=true --set ports.opamp=14320 | grep -q -- '--opamp-listen=0.0.0.0:14320'

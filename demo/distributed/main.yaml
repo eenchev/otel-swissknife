@@ -32,7 +32,18 @@ opamp:
 
 self_metrics:
   groups:
+    destination_histograms: true
     runtime: true
+    shared_storage: true
+    control_plane: true
+    api: true
+
+# Main exports the metrics of the pipeline of all processes; the first
+# ingestor receives them, so the Metrics page shows them.
+telemetry:
+  metrics:
+    otlp: { endpoint: "http://127.0.0.1:14321", protocol: http/protobuf }
+    interval: 30s
 
 # The same captures as in demo/config.yaml. The analyzers save the items.
 captures:

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -31,7 +32,19 @@ type Live struct {
 	// LogsOTLP and MetricsOTLP are the export targets of the config, or
 	// nil. They never change.
 	LogsOTLP, MetricsOTLP *config.Destination
+	// process is who the process is in a distributed setup; nil in a
+	// standalone process.
+	process atomic.Pointer[Process]
+	// console writes only to stderr, for the errors of the own export.
+	console *slog.Logger
 }
+
+// Process names one process of a distributed setup.
+type Process struct{ Role, Instance string }
+
+// Identify puts the role and the instance id on each log line, and in the
+// OTLP resource of the own logs and metrics.
+func (l *Live) Identify(p Process) { l.process.Store(&p) }
 
 // Settings are the settings of Live that can change.
 type Settings struct {
@@ -48,6 +61,7 @@ func NewLive(t config.Telemetry) (*Live, error) {
 	if err := l.Set(SettingsOf(t)); err != nil {
 		return nil, err
 	}
+	l.console = slog.New(newConsole(l, os.Stderr))
 	return l, nil
 }
 

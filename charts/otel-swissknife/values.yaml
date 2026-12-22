@@ -181,7 +181,14 @@ serviceMonitor:
   labels: {}
   # Set when ui.tls is on in config, for example {insecureSkipVerify: true}
   # or a CA. With client_cert: require, the scraper also needs a certificate.
+  # Ingestors and analyzers use telemetry.metrics.prometheus.tls in place of
+  # ui.tls.
   tlsConfig: {}
+  # The credentials for telemetry.metrics.prometheus.auth in config: the
+  # authorization or the basicAuth block of a ServiceMonitor endpoint. For a
+  # token: {credentials: {name: metrics-token, key: token}}.
+  authorization: {}
+  basicAuth: {}
 
 # Probes on the application's health endpoints, served on the UI port.
 # With ui.tls in config, the chart sets scheme HTTPS. With ui.tls client_cert
@@ -392,6 +399,19 @@ mcp:
   metrics:
     path: /metrics
     disabled: false
+    # The opt-in metric groups, for example {runtime: true} (docs/mcp.md).
+    groups: {}
+    # Client authentication for the metrics path: an existing Secret with a
+    # bearer token (16 or more characters). The ServiceMonitor uses the same
+    # Secret. Empty: the metrics path is open.
+    tokensSecret:
+      name: ""
+      key: token
+  # The logs of the MCP server. level: debug, info, warn or error; empty is
+  # info. format: text or json; empty is text.
+  logs:
+    level: ""
+    format: ""
   # Set when mcp.tls is on, as serviceMonitor.tlsConfig.
   serviceMonitorTLSConfig: {}
   # More keys of the MCP config file, merged over the keys that the chart
