@@ -225,7 +225,7 @@ func (d *DesiredStore) writeNoted(ctx context.Context, instance string, base uin
 	if err := d.seal(ctx, &next); err != nil {
 		return Desired{}, fmt.Errorf("nothing is published: %w", err)
 	}
-	ch := newChange(next, note, fieldsOf(cur.Settings, s))
+	ch := newChange(next, note, ChangedFields(cur.Settings, s))
 	if err := d.publish(ctx, next, ch, etag); err != nil {
 		return Desired{}, err
 	}

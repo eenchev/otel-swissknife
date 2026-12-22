@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -96,7 +97,7 @@ func (s *Server) desiredView(r *http.Request, set settingsSet) (desiredView, err
 	if set.d == nil {
 		return desiredView{}, errNoSettings
 	}
-	snap, err := s.snapshot(r)
+	snap, err := s.snapshot(r.Context())
 	if err != nil {
 		return desiredView{}, err
 	}
@@ -210,20 +211,14 @@ func (s *Server) publishClusterBody(r *http.Request, set settingsSet, b desiredB
 	if err := checkOnDefault(set.role, b.Settings, config.DesiredSettings{}); err != nil {
 		return cluster.Desired{}, err
 	}
-	note, err := s.checkCandidate(r, set, b)
+	if err := s.unmanaged(r.Context(), set, "", b.Settings); err != nil {
+		return cluster.Desired{}, err
+	}
+	note, err := s.checkCandidate(r.Context(), set, b, cluster.Actor(r.Context()))
 	if err != nil {
 		return cluster.Desired{}, err
 	}
-	snap, err := s.snapshot(r)
-	if err != nil {
-		return cluster.Desired{}, err
-	}
-	for _, c := range cluster.Converge(snap, set.role, cluster.Desired{}, nil) {
-		if c.State != cluster.ConvDisabled {
-			note.Affected = append(note.Affected, c.Instance)
-		}
-	}
-	return s.writeNoted(r, set, "", b, note)
+	return s.writeNoted(r.Context(), set, "", b, note)
 }
 
 // checkOnDefault applies settings of a role on the default config.
@@ -239,16 +234,36 @@ func checkOnDefault(role string, clusterWide, own config.DesiredSettings) error 
 }
 
 // checkCandidate runs the preflight of cluster-wide settings, or notes a
-// publish anyway.
-func (s *Server) checkCandidate(r *http.Request, set settingsSet, b desiredBody) (cluster.Note, error) {
-	if set.pf == nil {
-		return cluster.Note{}, nil
+// publish anyway. The note has the actor and the affected instances.
+func (s *Server) checkCandidate(
+	ctx context.Context, set settingsSet, b desiredBody, actor string,
+) (cluster.Note, error) {
+	var note cluster.Note
+	switch {
+	case set.pf == nil:
+	case b.Force:
+		var err error
+		if note, err = s.forcedNote(ctx, set, b); err != nil {
+			return note, err
+		}
+	default:
+		pf, err := s.preflight(ctx, set, b, actor)
+		if err != nil {
+			return note, err
+		}
+		note.Preflight = pf.ID
 	}
-	if b.Force {
-		return s.forcedNote(r, set, b)
+	note.Actor = actor
+	snap, err := s.snapshot(ctx)
+	if err != nil {
+		return note, err
 	}
-	pf, err := s.preflight(r, set, b)
-	return cluster.Note{Preflight: pf.ID}, err
+	for _, c := range cluster.Converge(snap, set.role, cluster.Desired{}, nil) {
+		if c.State != cluster.ConvDisabled {
+			note.Affected = append(note.Affected, c.Instance)
+		}
+	}
+	return note, nil
 }
 
 func (s *Server) putInstanceSettings(of func() settingsSet) func(*http.Request) (cluster.Desired, error) {
@@ -276,7 +291,7 @@ func (s *Server) publishInstance(r *http.Request, set settingsSet, id string, b 
 	if err := b.Settings.Check(scope); err != nil {
 		return cluster.Desired{}, badRequest(err)
 	}
-	snap, err := s.snapshot(r)
+	snap, err := s.snapshot(r.Context())
 	if err != nil {
 		return cluster.Desired{}, err
 	}
@@ -288,7 +303,10 @@ func (s *Server) publishInstance(r *http.Request, set settingsSet, id string, b 
 	if err != nil {
 		return cluster.Desired{}, err
 	}
-	return s.writeNoted(r, set, id, b, cluster.Note{Affected: []string{id}})
+	if err := s.unmanaged(r.Context(), set, id, b.Settings); err != nil {
+		return cluster.Desired{}, err
+	}
+	return s.writeNoted(r.Context(), set, id, b, cluster.Note{Actor: cluster.Actor(r.Context()), Affected: []string{id}})
 }
 
 // checkAnalyzer checks the overrides of an analyzer that has a status.
@@ -334,10 +352,9 @@ func checkOverrides(snap *cluster.Snapshot, id string, set config.DesiredSetting
 	return nil
 }
 
-func (*Server) writeNoted(r *http.Request, set settingsSet, id string, b desiredBody, note cluster.Note,
+func (*Server) writeNoted(ctx context.Context, set settingsSet, id string, b desiredBody, note cluster.Note,
 ) (cluster.Desired, error) {
-	note.Actor = cluster.Actor(r.Context())
-	out, err := set.d.WriteNoted(r.Context(), id, b.Version, b.Settings, note, time.Now())
+	out, err := set.d.WriteNoted(ctx, id, b.Version, b.Settings, note, time.Now())
 	if errors.Is(err, cluster.ErrStale) {
 		return cluster.Desired{}, httpError{http.StatusConflict, err.Error()}
 	}

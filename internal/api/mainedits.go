@@ -89,6 +89,9 @@ func (s *Server) mainSettings(r *http.Request) (settingsBody, error) {
 	if err := decode(r, &b); err != nil {
 		return settingsBody{}, err
 	}
+	if err := s.settingsManaged(r, b); err != nil {
+		return settingsBody{}, err
+	}
 	mode, attrs := b.ResponseMode, b.ServiceAttributes
 	if mode == "" && attrs == nil {
 		return s.settings(r)

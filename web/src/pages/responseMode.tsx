@@ -1,5 +1,6 @@
 import type { JSX } from "preact";
 
+import { MANAGED, useManaged } from "../components/managed";
 import { Help } from "../components/popover";
 import { Seg } from "../components/ui";
 
@@ -18,6 +19,7 @@ const MODE_HINT: Record<Mode, string> = {
 
 /** ResponseMode is the switch for the answer that clients get, with its help behind a ⓘ button. */
 export function ResponseMode(props: { mode: Mode; onChange: (m: Mode) => void }): JSX.Element {
+  const managed = useManaged("response_mode");
   return (
     <span class="inline">
       <span class="hint">
@@ -29,9 +31,12 @@ export function ResponseMode(props: { mode: Mode; onChange: (m: Mode) => void })
           <span>
             <b>async</b>: {MODE_HINT.async}
           </span>
+          {managed && <span>{MANAGED}</span>}
         </Help>
       </span>
-      <Seg options={MODES} value={props.mode} onChange={props.onChange} label="Response mode" />
+      <fieldset class="plain" disabled={managed} title={managed ? MANAGED : undefined}>
+        <Seg options={MODES} value={props.mode} onChange={props.onChange} label="Response mode" />
+      </fieldset>
     </span>
   );
 }

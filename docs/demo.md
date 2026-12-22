@@ -43,7 +43,9 @@ Each demo is a recording of the newest stable release. It has no backend.
    `otlp_logs`. The Kafka receiver of the proxy reads them. The feed also
    connects five fake OpAMP agents: a healthy gateway, a node agent with a
    failing exporter, an agent on plain HTTP, an SDK and an agent that goes
-   offline.
+   offline. The proxy is also an agent of its own OpAMP server
+   ([OpAMP client](opamp-client.md)): `demo/start.sh` sends it a config with
+   `duplicates` and `clock_skew`, thus the demo shows managed settings.
 3. The recorder starts synthetic loads for traces, logs, metrics and profiles
    (`demo/src/seed.ts`). Each 2 seconds, it starts a short run for each
    signal. The rate of the runs follows a wave with bursts, thus the charts

@@ -204,4 +204,27 @@ describe("Agents", () => {
       }),
     ).toBe("failed (of an older config): bad");
   });
+
+  it("sends sections, with no Collector lint, to another SwissKnife", async () => {
+    const knife = { ...agent, name: "otel-swissknife", components: [] };
+    const calls = stub((url) =>
+      url.endsWith("/opamp/agents") ? { enabled: true, agents: [knife] } : knife,
+    );
+    render(<Agents live={false} />);
+    const [row] = await screen.findAllByText("otel-swissknife");
+    fireEvent.click(row ?? document.body);
+    await screen.findByText(/sections of the otel-swissknife config file/);
+    const editor = screen.getByRole<HTMLTextAreaElement>("textbox");
+    expect(editor.value).toBe(""); // its effective config has sections that it refuses
+    fireEvent.input(editor, { target: { value: "response_mode: async" } });
+    const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply" });
+    await vi.waitFor(() => {
+      expect(apply.disabled).toBe(false);
+    });
+    fireEvent.click(apply);
+    await vi.waitFor(() => {
+      expect(calls.some((c) => c.init?.method === "PUT")).toBe(true);
+    });
+    expect(calls.some((c) => c.url.includes("/lint/"))).toBe(false);
+  });
 });

@@ -4,6 +4,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { FindingsCard, useReport, Waiting } from "../components/findings";
+import { MANAGED, useManaged } from "../components/managed";
 import { Pill } from "../components/ui";
 import { api, message } from "../lib/api";
 import { onMain } from "../lib/features";
@@ -46,6 +47,7 @@ const LEVEL: Record<string, string> = { high: "error", medium: "warn", low: "dis
 
 function Row(props: { f: PIIFinding; redact: (f: PIIFinding) => void }): JSX.Element {
   const { f } = props;
+  const managed = useManaged("processors");
   return (
     <tr>
       <td>
@@ -60,6 +62,8 @@ function Row(props: { f: PIIFinding; redact: (f: PIIFinding) => void }): JSX.Ele
       <td>
         <button
           class="ghost small"
+          disabled={managed}
+          title={managed ? MANAGED : undefined}
           onClick={() => {
             props.redact(f);
           }}

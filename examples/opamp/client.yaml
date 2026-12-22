@@ -1,0 +1,34 @@
+# SwissKnife as an agent of an OpAMP server (docs/opamp-client.md): the server
+# sends a part of the config, for example remote.yaml.
+#
+#   OpAMP server ──(config)──> otel-swissknife ──(status, effective config)──> OpAMP server
+#
+# To try it with a second SwissKnife as the server, start config.yaml of this
+# folder on another host (or on other ports), and set the endpoint to it.
+#
+# To start:
+#   OPAMP_TOKEN=... otel-swissknife --config examples/opamp/client.yaml
+
+receivers:
+  grpc: { listen: 0.0.0.0:4317 }
+  http: { listen: 0.0.0.0:4318 }
+ui:
+  listen: 127.0.0.1:8080
+opamp:
+  client:
+    enabled: true
+    endpoint: wss://opamp.example.com/v1/opamp
+    headers: { authorization: "Bearer ${env:OPAMP_TOKEN}" }
+    # tls: { ca_file: /certs/ca.crt }
+    poll_interval: 30s
+storage:
+  # Keeps the identity of the agent and the last config over a restart.
+  data_dir: /var/lib/otel-swissknife
+# These values apply until the server sends its own ones.
+response_mode: primary
+limits:
+  max_attributes: 256
+destinations:
+  - name: backend
+    endpoint: collector:4317
+    tls: { insecure: true }

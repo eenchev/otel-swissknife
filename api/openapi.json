@@ -997,6 +997,82 @@
         ],
         "additionalProperties": false
       },
+      "api.opampClientAnswer": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "managed": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "sections": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "instance_uid": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "config_status": {
+            "type": "string"
+          },
+          "config_error": {
+            "type": "string"
+          },
+          "config_hash": {
+            "type": "string"
+          },
+          "config_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "applied": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "connection_failures": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "enabled",
+          "managed",
+          "sections",
+          "connected",
+          "endpoint",
+          "instance_uid",
+          "config_status",
+          "applied",
+          "failed",
+          "connection_failures"
+        ],
+        "additionalProperties": false
+      },
       "api.ottlLintAnswer": {
         "type": "object",
         "properties": {
@@ -13945,6 +14021,44 @@
           }
         },
         "summary": "Ask an OpAMP agent that accepts restart commands to restart"
+      }
+    },
+    "/api/v1/opamp/client": {
+      "get": {
+        "operationId": "getOpampClient",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.opampClientAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Get the state of the OpAMP client: the connection to the OpAMP server, the last config that it sent and the sections of the config that it manages"
       }
     },
     "/api/v1/openapi.json": {

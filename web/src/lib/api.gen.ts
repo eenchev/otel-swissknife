@@ -1160,6 +1160,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/opamp/client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the state of the OpAMP client: the connection to the OpAMP server, the last config that it sent and the sections of the config that it manages */
+        get: operations["getOpampClient"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/openapi.json": {
         parameters: {
             query?: never;
@@ -1974,6 +1991,23 @@ export interface components {
             enabled: boolean;
             address?: string;
             agents: null | components["schemas"]["opamp.Agent"][];
+        };
+        "api.opampClientAnswer": {
+            enabled: boolean;
+            managed: null | string[];
+            sections: null | string[];
+            connected: boolean;
+            endpoint: string;
+            instance_uid: string;
+            error?: string;
+            config_status: string;
+            config_error?: string;
+            config_hash?: string;
+            /** Format: date-time */
+            config_time?: string;
+            applied: number;
+            failed: number;
+            connection_failures: number;
         };
         "api.ottlLintAnswer": {
             diagnostics: null | components["schemas"]["api.exprDiag"][];
@@ -7303,6 +7337,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["opamp.Agent"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOpampClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api.opampClientAnswer"];
                 };
             };
             /** @description A wrong request, no access, or not found */

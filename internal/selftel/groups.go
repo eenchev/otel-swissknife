@@ -69,6 +69,7 @@ var groupPrefixes = []struct{ prefix, group string }{
 	{"otel_swissknife_shared_storage_", "shared_storage"},
 	{"otel_swissknife_control_", "control_plane"},
 	{"otel_swissknife_api_", "api"},
+	{"otel_swissknife_opamp_client_", config.GroupOpAMPClient},
 	{"otel_swissknife_opamp_", "opamp"},
 }
 

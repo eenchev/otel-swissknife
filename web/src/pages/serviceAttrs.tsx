@@ -5,6 +5,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
+import { Managed } from "../components/managed";
 import { ErrorBanner, Loading } from "../components/ui";
 import { api, message } from "../lib/api";
 import { onMain } from "../lib/features";
@@ -58,28 +59,30 @@ export function ServiceCard({ live }: { live: boolean }): JSX.Element {
           </Help>
         </h2>
       </div>
-      <form
-        class="inline align-end"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
-        }}
-      >
-        <label class="field grow">
-          Service attributes (comma-separated)
-          <input
-            class="mono"
-            value={value}
-            placeholder="service.name"
-            onInput={(e) => {
-              setText(inputValue(e));
-            }}
-          />
-        </label>
-        <button type="submit" disabled={value === now}>
-          Apply
-        </button>
-      </form>
+      <Managed section="service_attributes">
+        <form
+          class="inline align-end"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
+        >
+          <label class="field grow">
+            Service attributes (comma-separated)
+            <input
+              class="mono"
+              value={value}
+              placeholder="service.name"
+              onInput={(e) => {
+                setText(inputValue(e));
+              }}
+            />
+          </label>
+          <button type="submit" disabled={value === now}>
+            Apply
+          </button>
+        </form>
+      </Managed>
       <div class="hint mt-2">
         Now:{" "}
         {[...parseKeys(now), "service.name"].filter((k, i, a) => a.indexOf(k) === i).join(" → ")}

@@ -18,6 +18,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
+	"github.com/eenchev/otel-swissknife/internal/opampclient"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
 )
 
@@ -77,6 +78,30 @@ func buildFamily(version, revision string) *Family {
 	f := &Family{Name: "otel_swissknife_build_info", Help: "Build information."}
 	f.add(1, "version", version, "revision", revision)
 	return f
+}
+
+// OpAMPClientFamilies are the connection of the OpAMP client and the
+// configs that the server sent (docs/opamp-client.md).
+func OpAMPClientFamilies(s opampclient.Status, managed int) []*Family {
+	const prefix = "otel_swissknife_opamp_client_"
+	connected := &Family{Name: prefix + "connected", Help: "1 while the OpAMP client is connected to the server."}
+	if s.Connected {
+		connected.add(1)
+	} else {
+		connected.add(0)
+	}
+	fails := &Family{
+		Name: prefix + "connection_failures_total", Counter: true, Help: "Failed connections to the OpAMP server.",
+	}
+	fails.add(float64(s.Failures))
+	configs := &Family{
+		Name: prefix + "configs_total", Counter: true, Help: "Configs of the OpAMP server, by result (applied or failed).",
+	}
+	configs.add(float64(s.Applied), "result", opampclient.StatusApplied)
+	configs.add(float64(s.Failed), "result", opampclient.StatusFailed)
+	sections := &Family{Name: prefix + "managed_sections", Help: "Sections of the config that the OpAMP server manages."}
+	sections.add(float64(managed))
+	return []*Family{connected, fails, configs, sections}
 }
 
 // OpAMPFamilies are the agents and the messages of the OpAMP server; zero

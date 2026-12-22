@@ -13,7 +13,8 @@ import (
 
 func (s *Server) piiRoutes(h route) {
 	h("POST /api/v1/pii/redact", withBody[pii.Target](
-		do("Add a transform step that redacts one finding", orDesired(s, s.mainRedact, autosaved(s, s.redactPII)))))
+		do("Add a transform step that redacts one finding", orDesired(s, s.mainRedact,
+			autosaved(s, unmanaged(s, secProcessors, s.redactPII))))))
 }
 
 // redactPII adds the OTTL step that redacts one finding to the end of the

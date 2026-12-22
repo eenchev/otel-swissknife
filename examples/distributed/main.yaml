@@ -71,6 +71,14 @@ ui:
       users:
         - { username: admin, password: "${OSK_ADMIN_PASSWORD}" }
 
+# Optional: an OpAMP server sends a part of the settings of the cluster
+# (docs/opamp-client.md). Only the Main that leads connects.
+# opamp:
+#   client:
+#     enabled: true
+#     endpoint: wss://opamp.example.com/v1/opamp
+#     headers: { authorization: "Bearer ${OSK_OPAMP_TOKEN}" }
+
 # Main exports the metrics of the telemetry of all ingestors and analyzers,
 # with the label instance_id (docs/self-metrics.md#pipeline-metrics-on-main).
 self_metrics:

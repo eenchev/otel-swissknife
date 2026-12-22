@@ -10,6 +10,7 @@ import { fmtTime } from "../lib/format";
 import { type MainField, useMainPublish } from "../pages/clusterPublish";
 import { inputValue, useAttempt, usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
+import { Managed } from "./managed";
 import { ErrorBanner, HeadAction, Loading } from "./ui";
 
 /** useReport polls GET path?signal= and gives the report, reload and Clear. */
@@ -141,7 +142,7 @@ export function SettingsForm(props: {
   };
   const pub = useMainPublish(props.field);
   return (
-    <div class="stack tight">
+    <Managed section={props.field} class="stack tight">
       <div class="inline align-end pad-wide">
         {props.fields.map(([label, k]) => (
           <label key={k} class="field">
@@ -160,6 +161,6 @@ export function SettingsForm(props: {
         {err && <span class="hint">{err}</span>}
       </div>
       {pub.view}
-    </div>
+    </Managed>
   );
 }

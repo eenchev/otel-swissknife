@@ -55,6 +55,9 @@ func (c *Core) SelfMetricFamilies() []*selftel.Family {
 		all = append(all, selftel.AnalyzerFamilies(c.Analyzer)...)
 		all = append(all, selftel.DeliveryFamilies(c.P.Captures.DeliveryStats())...)
 	}
+	if c.OpAMPClient != nil {
+		all = append(all, selftel.OpAMPClientFamilies(c.OpAMPClient(), len(c.Managed()))...)
+	}
 	all = append(all, selftel.SettingsFamily(c.Settings)...)
 	all = append(all, selftel.StorageFamilies()...)
 	all = append(all, selftel.ControlFamilies()...)

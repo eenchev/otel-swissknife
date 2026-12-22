@@ -84,7 +84,7 @@ The proxy refuses a setting that the role does not use. It does not ignore it.
 | `destinations` | yes | no | yes | no |
 | `captures` | yes | yes | no | no (from Main) |
 | `ui`, `config` (autosave, reload endpoint) | yes | yes | no | no |
-| `opamp` | yes | yes | no | no |
+| `opamp` (server and [client](opamp-client.md)) | yes | yes | no | no |
 | `ingest` | no | no | yes | no |
 | `shared_storage` | no | yes | yes | yes |
 

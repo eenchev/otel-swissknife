@@ -32,9 +32,15 @@ storage:
 ui:
   listen: 127.0.0.1:${OSK_UI_PORT}
 
-# The fake agents of demofeed connect here (docs/opamp.md).
+# The fake agents of demofeed connect here (docs/opamp.md). The demo also
+# connects to its own server as an agent (docs/opamp-client.md): the Agents
+# page shows it, and demo/start.sh sends it a config. In a real setup, the
+# server is another program.
 opamp:
   listen: 127.0.0.1:4320
+  client:
+    enabled: true
+    endpoint: ws://127.0.0.1:4320/v1/opamp
 
 self_metrics:
   groups:
@@ -43,6 +49,7 @@ self_metrics:
     shared_storage: true
     control_plane: true
     api: true
+    opamp_client: true
 
 # Main exports the metrics of the pipeline of all processes; the first
 # ingestor receives them, so the Metrics page shows them.

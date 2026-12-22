@@ -348,6 +348,8 @@ func (c *Config) checkHeadless() error {
 			role)
 	case c.OpAMP.Listen != "":
 		return fmt.Errorf("opamp: the %s role has no management endpoints", role)
+	case c.OpAMP.Client.Enabled:
+		return fmt.Errorf("opamp.client: the %s role takes its settings from Main; set it in the config of Main", role)
 	case c.Telemetry.Metrics.Prometheus.Listen == "" && !c.Telemetry.Metrics.Prometheus.Disabled:
 		return fmt.Errorf("telemetry.metrics.prometheus.listen: the %s role serves its metrics only there", role)
 	}

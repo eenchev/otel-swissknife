@@ -354,6 +354,9 @@ initContainers: []
 # The OpAMP server (docs/opamp.md): Collectors and SDKs connect to the
 # `opamp` Service port at /v1/opamp. Set agent tokens, TLS and the other
 # settings under `config.opamp`; the chart sets only the listen address.
+# The OpAMP client (docs/opamp-client.md) takes a part of the config from an
+# OpAMP server. It needs no value here: set `config.opamp.client` (with
+# deployment flavors: `main.config.opamp.client`).
 opamp:
   enabled: false
 

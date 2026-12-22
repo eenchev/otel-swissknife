@@ -2,7 +2,7 @@
 // pages and views of a feature only when it is on.
 import { api } from "./api";
 import { MAIN_POLL, setPollFloor, usePoll } from "./hooks";
-import type { OpAMPAgents } from "./opampTypes";
+import type { OpAMPAgents, OpAMPClient } from "./opampTypes";
 import type { Overview } from "./types";
 
 export interface Features {
@@ -55,6 +55,12 @@ export function useFeatures(): Features {
     setMain(ov.role === "main");
   }
   return featuresOf(ov, op);
+}
+
+/** useManagedSections reads the sections of the config that an OpAMP server manages. */
+export function useManagedSections(): readonly string[] {
+  const [client] = usePoll(() => api<OpAMPClient>("/opamp/client"), [], 10000);
+  return client?.managed ?? [];
 }
 
 let ingestor = "";
