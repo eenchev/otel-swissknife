@@ -79,3 +79,14 @@ func BenchmarkOffer(b *testing.B) {
 		}
 	})
 }
+
+// BenchmarkEncode is the encoding of one captured item for the store.
+func BenchmarkEncode(b *testing.B) {
+	recs := bigCapture(b, 100).Records()
+	b.ReportAllocs()
+	for i := 0; b.Loop(); i++ {
+		if _, err := recs[i%len(recs)].Encode(); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

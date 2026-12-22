@@ -8,6 +8,7 @@
 - **Kubernetes Deployment**: Use the Helm chart in `charts/otel-swissknife`. It puts a Service in front of ports 4317 and 4318, and it supplies the configuration with a ConfigMap and the secrets with environment variables. The chart always deploys exactly one replica. The proxy is a tool for tests and troubleshooting. It is not a distributed tool, thus there is no setting for more replicas. Remove the Deployment when the troubleshooting is complete.
 - **Health endpoints** on the UI port: `/livez` answers 200 while the process operates. `/readyz` answers 200 when the configuration is loaded and all enabled OTLP receivers listen. In other conditions, and during shutdown, it answers 503 with a JSON reason. A graceful shutdown completes the requests in progress and empties the forward queues in a time limit.
 - **Memory**: All buffers have limits: the live tail (`capture.tail_size`), the item count of each capture (`limits.max_items`), the request records (`capture.request_log_size`) and the queue of each destination (`queue.size`). When a buffer is full, the proxy drops and counts data. It does not block the clients.
+- **Memory limit of the container**: At the start, the proxy reads the memory limit of its cgroup and sets the Go memory limit to 90% of it. Near the limit, the garbage collector runs more often, thus garbage does not stop the container (`OOMKilled`). To use another value, set the `GOMEMLIMIT` environment variable, for example `GOMEMLIMIT=400MiB`. `GOMEMLIMIT=off` sets no limit.
 
 ## Self-observability
 

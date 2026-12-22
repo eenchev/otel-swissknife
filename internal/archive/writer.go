@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"math/rand/v2"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -90,6 +91,12 @@ type Writer struct {
 	agerDone chan struct{}
 	wg       sync.WaitGroup
 	Stats    WriterStats
+
+	// free is the partition of the events without a key, and freeBatch its
+	// segment: they move to the next partition with each segment.
+	freeMu    sync.Mutex
+	free      int
+	freeBatch *batch
 }
 
 type wpart struct {
@@ -135,6 +142,7 @@ func (a *Archive) NewWriter(id Instance, cfg WriterConfig) (*Writer, error) {
 	w := &Writer{
 		a: a, id: Stream{Ingestor: id.ID, Boot: id.Boot}, cfg: cfg, quit: make(chan struct{}),
 		stop: make(chan struct{}), agerDone: make(chan struct{}),
+		free: rand.IntN(a.Partitions()), // the ingestors do not go round in step
 	}
 	for p := range a.Partitions() {
 		wp := &wpart{p: p, ch: make(chan *batch, sealedQueue)}
@@ -145,12 +153,12 @@ func (a *Archive) NewWriter(id Instance, cfg WriterConfig) (*Writer, error) {
 	return w, nil
 }
 
-// Partition is the partition of an event: from its key, thus the
-// batches of one Arrow stream and the records of one source Kafka
-// partition stay in one partition, in order.
-func Partition(ev *ingest.Event, partitions int) int {
+// Partition is the partition of a key: the batches of one Arrow stream
+// and the records of one source Kafka partition stay in one partition, in
+// order.
+func Partition(key []byte, partitions int) int {
 	h := fnv.New32a()
-	_, _ = h.Write(ingest.Key(ev))
+	_, _ = h.Write(key)
 	return int(h.Sum32() % uint32(partitions)) //nolint:gosec // partitions is at most 1024
 }
 
@@ -174,8 +182,7 @@ func (w *Writer) Append(ctx context.Context, ev *ingest.Event) error {
 	if err != nil {
 		return err
 	}
-	ev.Partition = Partition(ev, len(w.parts))
-	b, err := w.add(w.parts[ev.Partition], ev, val)
+	b, err := w.place(ev, val)
 	if err != nil {
 		// No segment has the event: remove its payloads, and give it back
 		// whole.
@@ -212,6 +219,48 @@ func (b *batch) wait(ctx context.Context) error {
 	case <-ctx.Done():
 		return fmt.Errorf("%w: %w", ingest.ErrUnavailable, ctx.Err())
 	}
+}
+
+// place adds the event to a segment and sets its partition. Events with a
+// key go to the partition of the key. All others share one open segment:
+// a segment for each partition would cost many small uploads.
+func (w *Writer) place(ev *ingest.Event, val []byte) (*batch, error) {
+	if key := ingest.Key(ev); key != nil {
+		ev.Partition = Partition(key, len(w.parts))
+		return w.add(w.parts[ev.Partition], ev, val)
+	}
+	w.freeMu.Lock()
+	defer w.freeMu.Unlock()
+	if !w.parts[w.free].has(w.freeBatch) {
+		w.nextFree()
+	}
+	ev.Partition = w.free
+	b, err := w.add(w.parts[w.free], ev, val)
+	if err == nil {
+		w.freeBatch = b
+	}
+	return b, err
+}
+
+// nextFree moves to the next partition whose commits keep up, or to the
+// next one when none does. The caller holds freeMu.
+func (w *Writer) nextFree() {
+	n := len(w.parts)
+	next := (w.free + 1) % n
+	for i := range n {
+		if p := (next + i) % n; w.parts[p].inflight.Load() < pipelineDepth {
+			next = p
+			break
+		}
+	}
+	w.free = next
+}
+
+// has tells if b is the open segment of wp.
+func (wp *wpart) has(b *batch) bool {
+	wp.mu.Lock()
+	defer wp.mu.Unlock()
+	return b != nil && wp.cur == b
 }
 
 // add puts the event in the open segment of wp.

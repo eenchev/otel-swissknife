@@ -10,12 +10,13 @@ package compression
 
 import (
 	"bytes"
-	"compress/gzip"
 	"errors"
 	"fmt"
 	"io"
 	"strconv"
+	"sync"
 
+	"github.com/klauspost/compress/gzip"
 	"github.com/klauspost/compress/s2"
 	"github.com/klauspost/compress/zstd"
 	"google.golang.org/grpc/encoding"
@@ -40,6 +41,41 @@ var ErrUnsupported = errors.New("unsupported content encoding")
 // zstdEnc is safe for concurrent EncodeAll calls.
 var zstdEnc, _ = zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1))
 
+// The coders have large buffers and tables, thus the requests use them
+// again. The garbage collector removes those that nobody uses.
+var (
+	gzipWriters = sync.Pool{New: func() any { return gzip.NewWriter(nil) }}
+	gzipReaders = sync.Pool{New: func() any { return new(gzip.Reader) }}
+	// Two pools of *zstdDecoder: the limits are different.
+	httpPool, grpcPool sync.Pool
+)
+
+// zstdDecoder is a decoder with the memory limit mem (0: only the limit of
+// the window) that goes back to its pool.
+type zstdDecoder struct {
+	*zstd.Decoder
+	pool *sync.Pool
+	mem  uint64
+}
+
+// zstdReader decodes r; the caller calls free after the last read.
+func zstdReader(pool *sync.Pool, r io.Reader, mem uint64) (*zstdDecoder, error) {
+	if d, ok := pool.Get().(*zstdDecoder); ok && d.mem == mem {
+		return d, d.Reset(r)
+	}
+	limit := zstd.WithDecoderMaxWindow(maxWindow)
+	if mem > 0 {
+		limit = zstd.WithDecoderMaxMemory(mem)
+	}
+	d, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), limit)
+	return &zstdDecoder{d, pool, mem}, err
+}
+
+func (d *zstdDecoder) free() {
+	_ = d.Reset(nil) // forget the request
+	d.pool.Put(d)
+}
+
 // Encode compresses b with enc. "" and "none" return b as it is.
 func Encode(enc string, b []byte) ([]byte, error) {
 	switch enc {
@@ -47,7 +83,9 @@ func Encode(enc string, b []byte) ([]byte, error) {
 		return b, nil
 	case Gzip:
 		var buf bytes.Buffer
-		zw := gzip.NewWriter(&buf)
+		zw, _ := gzipWriters.Get().(*gzip.Writer)
+		defer gzipWriters.Put(zw)
+		zw.Reset(&buf)
 		_, _ = zw.Write(b)
 		if err := zw.Close(); err != nil {
 			return nil, err
@@ -68,21 +106,20 @@ func Decode(enc string, r io.Reader, limit int64) ([]byte, error) {
 	case "", "identity", None:
 		return io.ReadAll(io.LimitReader(r, limit+1))
 	case Gzip:
-		zr, err := gzip.NewReader(r)
-		if err != nil {
+		zr, _ := gzipReaders.Get().(*gzip.Reader)
+		defer gzipReaders.Put(zr)
+		if err := zr.Reset(r); err != nil {
 			return nil, fmt.Errorf("bad gzip body: %w", err)
 		}
-		defer func() { _ = zr.Close() }()
 		return io.ReadAll(io.LimitReader(zr, limit+1))
 	case Zstd:
 		// Clients that stream use a window of up to 8 MiB, also for a small
 		// body: a lower limit must not refuse them.
-		mem := uint64(max(limit+1, maxWindow))
-		zr, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(mem))
+		zr, err := zstdReader(&httpPool, r, uint64(max(limit+1, maxWindow)))
 		if err != nil {
 			return nil, err
 		}
-		defer zr.Close()
+		defer zr.free()
 		out, err := io.ReadAll(io.LimitReader(zr, limit+1))
 		if errors.Is(err, zstd.ErrDecoderSizeExceeded) {
 			return make([]byte, limit+1), nil // too large; the caller rejects it
@@ -153,11 +190,11 @@ func (grpcZstd) Compress(w io.Writer) (io.WriteCloser, error) {
 const maxWindow = 8 << 20
 
 func (grpcZstd) Decompress(r io.Reader) (io.Reader, error) {
-	zr, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxWindow(maxWindow))
+	zr, err := zstdReader(&grpcPool, r, 0)
 	if err != nil {
 		return nil, err
 	}
-	return &closingReader{r: zr, close: zr.Close}, nil
+	return &closingReader{r: zr, close: zr.free}, nil
 }
 
 // zstdWriter buffers one message and encodes it on Close.
@@ -176,17 +213,22 @@ func (z *zstdWriter) Close() error {
 	return err
 }
 
-// closingReader closes the decoder at the end of the stream.
+// closingReader frees the decoder at the end of the stream. Other requests
+// use the decoder then: a later read gives only the error again.
 type closingReader struct {
 	r     io.Reader
 	close func()
+	err   error
 }
 
 func (c *closingReader) Read(p []byte) (int, error) {
+	if c.err != nil {
+		return 0, c.err
+	}
 	n, err := c.r.Read(p)
-	if err != nil && c.close != nil {
+	if err != nil {
+		c.err = err
 		c.close()
-		c.close = nil
 	}
 	return n, err
 }

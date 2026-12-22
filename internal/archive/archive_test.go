@@ -5,8 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -763,25 +761,65 @@ func TestCompactionOfOldHolderIsFenced(t *testing.T) {
 	})
 }
 
-func TestPartitionStable(t *testing.T) {
-	ev := &ingest.Event{Arrow: &ingest.ArrowSource{StreamID: "as-1"}}
-	p := Partition(ev, 8)
-	for range 10 {
-		if Partition(&ingest.Event{ID: "x", Arrow: &ingest.ArrowSource{StreamID: "as-1"}}, 8) != p {
-			t.Fatal("one Arrow stream in more than one partition")
+// Events without a key share one segment at a time, and the segments go
+// round over the partitions. The events of one Arrow stream stay in one.
+func TestPlacement(t *testing.T) {
+	st, err := objstore.NewFile(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := open(t, st, 8)
+	w, err := a.NewWriter(ingA, WriterConfig{MaxSegmentEvents: 10, MaxSegmentAge: time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close(ctx)
+	place := func(ev *ingest.Event) (int, *batch) {
+		ev.Signal = model.Traces
+		b, err := w.place(ev, []byte("x"))
+		if err != nil {
+			t.Fatal(err)
 		}
+		return ev.Partition, b
 	}
 	seen := map[int]bool{}
-	for i := range 200 {
-		seen[Partition(&ingest.Event{ID: strconv.Itoa(i)}, 8)] = true
+	for range 8 {
+		first, b := place(&ingest.Event{})
+		for range 9 {
+			if p, _ := place(&ingest.Event{}); p != first {
+				t.Errorf("one segment in the partitions %d and %d", first, p)
+			}
+		}
+		<-b.done
+		seen[first] = true
 	}
-	keys := make([]int, 0, len(seen))
-	for k := range seen {
-		keys = append(keys, k)
+	if len(seen) != 8 {
+		t.Errorf("events in the partitions %v, want all 8", seen)
 	}
-	sort.Ints(keys)
-	if len(keys) != 8 {
-		t.Fatalf("events in partitions %v", keys)
+	keyed := func() int {
+		p, _ := place(&ingest.Event{Arrow: &ingest.ArrowSource{StreamID: "as-1"}})
+		return p
+	}
+	first := keyed()
+	for range 20 {
+		if p := keyed(); p != first {
+			t.Fatalf("one Arrow stream in the partitions %d and %d", first, p)
+		}
+	}
+}
+
+// Events without a key skip a partition whose commits wait, and use the
+// next one when all wait.
+func TestPlacementSkipsBusy(t *testing.T) {
+	w := &Writer{parts: []*wpart{{p: 0}, {p: 1}, {p: 2}}}
+	w.parts[1].inflight.Store(pipelineDepth)
+	if w.nextFree(); w.free != 2 {
+		t.Errorf("partition %d, want 2", w.free)
+	}
+	w.parts[0].inflight.Store(pipelineDepth)
+	w.parts[2].inflight.Store(pipelineDepth)
+	if w.nextFree(); w.free != 0 {
+		t.Errorf("all busy: partition %d, want 0", w.free)
 	}
 }
 
