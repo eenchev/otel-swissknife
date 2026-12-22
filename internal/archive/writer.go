@@ -65,7 +65,8 @@ func (c *WriterConfig) defaults() {
 type WriterStats struct {
 	Events       atomic.Uint64
 	Segments     atomic.Uint64
-	Bytes        atomic.Uint64
+	Bytes        atomic.Uint64 // the stored size
+	RawBytes     atomic.Uint64 // the size before compression
 	Retries      atomic.Uint64
 	Backpressure atomic.Uint64
 	Failed       atomic.Uint64
@@ -106,12 +107,14 @@ type batch struct {
 	seq    uint64
 	events [][]byte
 	bytes  int
-	opened time.Time
-	first  time.Time
-	last   time.Time
-	sigs   map[string]int
-	done   chan struct{}
-	err    error
+	// offloaded counts the events with payloads in the payload store.
+	offloaded int
+	opened    time.Time
+	first     time.Time
+	last      time.Time
+	sigs      map[string]int
+	done      chan struct{}
+	err       error
 }
 
 // sealedQueue is how many sealed segments of one partition can wait for
@@ -161,6 +164,11 @@ func (w *Writer) Append(ctx context.Context, ev *ingest.Event) error {
 	if ev.ID == "" {
 		ev.ID = ingest.NewID(ev.Received)
 	}
+	whole := *ev
+	if ev.Raw != nil {
+		raw := *ev.Raw
+		whole.Raw = &raw
+	}
 	val, err := ingest.Encode(ev, w.cfg.MaxEventBytes, payloads{a: w.a, stream: w.id}, "archive")
 	if err != nil {
 		return err
@@ -168,6 +176,10 @@ func (w *Writer) Append(ctx context.Context, ev *ingest.Event) error {
 	wp := w.parts[Partition(ev, len(w.parts))]
 	b, err := w.add(wp, ev, val)
 	if err != nil {
+		// No segment has the event: remove its payloads, and give it back
+		// whole.
+		_ = w.a.dropPayloads(ctx, ev)
+		*ev = whole
 		return err
 	}
 	select {
@@ -200,6 +212,9 @@ func (w *Writer) add(wp *wpart, ev *ingest.Event, val []byte) (*batch, error) {
 	b := wp.cur
 	b.events = append(b.events, val)
 	b.bytes += len(val)
+	if ev.RawRef != nil || ev.CanonicalRef != nil {
+		b.offloaded++
+	}
 	b.sigs[string(ev.Signal)]++
 	if b.first.IsZero() || ev.Received.Before(b.first) {
 		b.first = ev.Received
@@ -270,7 +285,7 @@ func (w *Writer) flusher(wp *wpart) {
 	go func() { w.committer(wp, ups); close(done) }()
 	for b := range wp.ch {
 		u := w.newUpload(wp.p, b)
-		go func() { u.data <- w.retry(func() error { return w.a.putSegment(context.Background(), u.m, u.raw) }) }()
+		go func() { u.data <- w.retry(func() error { return w.a.putSegment(context.Background(), u.m, u.stored) }) }()
 		ups <- u
 	}
 	close(ups)
@@ -279,20 +294,23 @@ func (w *Writer) flusher(wp *wpart) {
 
 // upload is one sealed segment on its way to the store.
 type upload struct {
-	b    *batch
-	m    Manifest
-	raw  []byte
-	data chan error // the result of the data upload
+	b      *batch
+	m      Manifest
+	stored []byte
+	data   chan error // the result of the data upload
 }
 
 func (w *Writer) newUpload(p int, b *batch) *upload {
 	raw := encodeSegment(b.events)
+	size := int64(len(raw))
+	raw = pack(raw)
 	m := Manifest{
 		Version: Version, Tenant: w.a.tenant, Partition: p, Stream: w.id, First: b.seq, Last: b.seq,
-		Segment: w.a.segKey(p, w.id, b.seq), Events: len(b.events), Bytes: int64(len(raw)), SHA256: sha(raw),
+		Segment: w.a.segKey(p, w.id, b.seq), Events: len(b.events), Bytes: int64(len(raw)), RawBytes: size,
+		SHA256: sha(raw), Offloaded: b.offloaded,
 		Signals: b.sigs, FirstReceived: b.first.UTC(), LastReceived: b.last.UTC(),
 	}
-	return &upload{b: b, m: m, raw: raw, data: make(chan error, 1)}
+	return &upload{b: b, m: m, stored: raw, data: make(chan error, 1)}
 }
 
 // committer writes the manifests in segment order.
@@ -316,7 +334,8 @@ func (w *Writer) committer(wp *wpart, ups <-chan *upload) {
 		} else {
 			w.Stats.Events.Add(uint64(len(b.events)))
 			w.Stats.Segments.Add(1)
-			w.Stats.Bytes.Add(uint64(len(u.raw)))
+			w.Stats.Bytes.Add(uint64(len(u.stored)))
+			w.Stats.RawBytes.Add(uint64(u.m.RawBytes)) //nolint:gosec // a length
 		}
 		w.Stats.Pending.Add(-int64(b.bytes))
 		wp.inflight.Add(-1)

@@ -180,8 +180,13 @@ type Manifest struct {
 	Last    uint64 `json:"last_seq"`
 	Segment string `json:"segment"`
 	Events  int    `json:"events"`
-	Bytes   int64  `json:"bytes"`
-	SHA256  string `json:"sha256"`
+	// Bytes is the stored size, RawBytes the size before compression.
+	Bytes    int64 `json:"bytes"`
+	RawBytes int64 `json:"raw_bytes"`
+	// Offloaded counts the events with payloads in the payload store: the
+	// retention removes the payloads with the segment.
+	Offloaded int    `json:"offloaded,omitempty"`
+	SHA256    string `json:"sha256"`
 	// Signals counts the events of each signal.
 	Signals       map[string]int `json:"signals"`
 	FirstReceived time.Time      `json:"first_received"`
@@ -193,7 +198,7 @@ type Manifest struct {
 // segMagic starts each segment.
 const segMagic = "OSKSEG1\n"
 
-// encodeSegment is the segment of the encoded events: the magic, then
+// encodeSegment is the segment (before compression) of the encoded events: the magic, then
 // each event with its length.
 func encodeSegment(events [][]byte) []byte {
 	n := len(segMagic)
@@ -209,7 +214,7 @@ func encodeSegment(events [][]byte) []byte {
 	return b
 }
 
-// decodeSegment splits a segment into its encoded events.
+// decodeSegment splits a decompressed segment into its encoded events.
 func decodeSegment(data []byte) ([][]byte, error) {
 	rest, ok := bytes.CutPrefix(data, []byte(segMagic))
 	if !ok {
@@ -384,10 +389,7 @@ func (a *Archive) Read(ctx context.Context, m Manifest) ([]*ingest.Event, error)
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(data)) != m.Bytes || sha(data) != m.SHA256 {
-		return nil, fmt.Errorf("%w: %s does not match its manifest", ErrCorrupt, m.Segment)
-	}
-	recs, err := decodeSegment(data)
+	recs, err := m.open(data)
 	if err != nil {
 		return nil, err
 	}
@@ -403,6 +405,19 @@ func (a *Archive) Read(ctx context.Context, m Manifest) ([]*ingest.Event, error)
 		out = append(out, ev)
 	}
 	return out, nil
+}
+
+// open checks the stored data of the segment and splits it into its encoded
+// events.
+func (m Manifest) open(data []byte) ([][]byte, error) {
+	if int64(len(data)) != m.Bytes || sha(data) != m.SHA256 {
+		return nil, fmt.Errorf("%w: %s does not match its manifest", ErrCorrupt, m.Segment)
+	}
+	raw, err := unpack(data, m.RawBytes)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", m.Segment, err)
+	}
+	return decodeSegment(raw)
 }
 
 // payloads keeps the large payloads of one ingestor boot, under its own
@@ -421,7 +436,7 @@ func (p payloads) full(key string) string {
 func (p payloads) Put(key string, data []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	_, err := p.a.st.Create(ctx, p.full(key), data)
+	_, err := p.a.st.Create(ctx, p.full(key), pack(data))
 	if errors.Is(err, objstore.ErrExists) {
 		return nil
 	}
@@ -431,8 +446,28 @@ func (p payloads) Put(key string, data []byte) error {
 func (p payloads) Get(key string, maxBytes int64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	data, _, err := p.a.st.Get(ctx, p.full(key), maxBytes)
-	return data, err
+	// zstd adds a little to data that it cannot make smaller.
+	data, _, err := p.a.st.Get(ctx, p.full(key), maxBytes+maxBytes/100+1024)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := unpack(data, maxBytes)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ingest.ErrPayload, err)
+	}
+	return raw, nil
+}
+
+// dropPayloads removes the payloads of an event from the payload store.
+func (a *Archive) dropPayloads(ctx context.Context, ev *ingest.Event) error {
+	p := payloads{a: a, stream: Stream{Ingestor: ev.Ingestor, Boot: ev.Boot}}
+	var errs []error
+	for _, ref := range []*ingest.Ref{ev.RawRef, ev.CanonicalRef} {
+		if ref != nil {
+			errs = append(errs, a.st.Delete(ctx, p.full(ref.Key)))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // Resolve reads the canonical payload of an event that has only a

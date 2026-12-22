@@ -182,11 +182,33 @@ func (a *Archive) expireList(
 		}
 		n++
 	}
+	for _, m := range ms[:n] {
+		if m.Offloaded > 0 {
+			if err := a.expirePayloads(ctx, m); err != nil {
+				return 0, err
+			}
+		}
+	}
 	if err := a.deleteSegments(ctx, ms[:n]); err != nil {
 		return 0, err
 	}
 	res.Deleted += n
 	return n, nil
+}
+
+// expirePayloads removes the payloads of the events of a segment, before the
+// segment: only the segment knows them.
+func (a *Archive) expirePayloads(ctx context.Context, m Manifest) error {
+	evs, err := a.Read(ctx, m)
+	if errors.Is(err, objstore.ErrNotFound) || errors.Is(err, ErrCorrupt) {
+		return nil // an interrupted run removed them, or nobody can know them
+	}
+	if err != nil {
+		return err
+	}
+	errs := make([]error, len(evs))
+	par.Each(len(evs), ioParallel, func(i int) { errs[i] = a.dropPayloads(ctx, evs[i]) })
+	return errors.Join(errs...)
 }
 
 // deleteSegments removes the segments of ms, many at the same time.

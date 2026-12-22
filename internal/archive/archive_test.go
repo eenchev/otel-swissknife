@@ -263,8 +263,14 @@ func mustManifest(t *testing.T, st *objstoretest.Faulty, manKey string) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recs, _ := decodeSegment(data)
-	m := Manifest{Segment: segKey, SHA256: sha(data), Bytes: int64(len(data)), Events: len(recs)}
+	raw, err := unpack(data, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs, _ := decodeSegment(raw)
+	m := Manifest{
+		Segment: segKey, SHA256: sha(data), Bytes: int64(len(data)), RawBytes: int64(len(raw)), Events: len(recs),
+	}
 	b, _ := jsonBytes(m)
 	return b
 }
@@ -935,7 +941,7 @@ func TestCompactKeepsUncheckedSegment(t *testing.T) {
 		}
 		lim := CompactLimits{MaxBytes: 1 << 20, MaxSegments: 100}
 		cmpSegment := func(key string) bool { return strings.Contains(key, "/cmp/") && strings.HasSuffix(key, ".seg") }
-		// The answer of the write is lost, and the check of the size fails.
+		// The answer of the write is lost, and the check of the stored data fails.
 		st.SetLose(func(_, key string) error {
 			if cmpSegment(key) {
 				return objstore.ErrExists
@@ -946,7 +952,7 @@ func TestCompactKeepsUncheckedSegment(t *testing.T) {
 			if op == "delete" && cmpSegment(key) {
 				t.Errorf("deleted %s", key)
 			}
-			if op == "head" {
+			if op == "get" && cmpSegment(key) {
 				return objstoretest.ErrInjected
 			}
 			return nil
@@ -969,6 +975,7 @@ func TestCompactKeepsUncheckedSegment(t *testing.T) {
 // listing, and stops at the end of the stream.
 func TestNext(t *testing.T) {
 	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
 		a := open(t, st, 1)
 		w, err := a.NewWriter(Instance{ID: "ing-a", Boot: "boot-1"}, WriterConfig{MaxSegmentEvents: 1})
 		if err != nil {
@@ -1022,6 +1029,7 @@ func TestNext(t *testing.T) {
 
 func TestStreamCache(t *testing.T) {
 	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
 		a := open(t, st, 1)
 		write := func(boot string) {
 			w, err := a.NewWriter(Instance{ID: "ing-a", Boot: boot}, WriterConfig{})

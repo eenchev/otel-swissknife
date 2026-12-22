@@ -648,7 +648,7 @@ func (a *Analyzer) batches(ctx context.Context, errs map[int][]error) []*batch {
 			out = append(out, &batch{k: k, after: seq, first: !ok})
 		}
 	}
-	rand.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
+	rand.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] }) //nolint:gosec // no secret
 	return out
 }
 
@@ -675,7 +675,7 @@ func (a *Analyzer) fetch(ctx context.Context, b *batch, reads chan struct{}) {
 	b.full = len(b.ms) == a.cfg.Batch
 	var size int64
 	for i, m := range b.ms {
-		if size += m.Bytes; i > 0 && size > batchBytes {
+		if size += m.RawBytes; i > 0 && size > batchBytes {
 			b.ms, b.full = b.ms[:i], true
 			break
 		}
