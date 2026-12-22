@@ -50,7 +50,9 @@ type deployment struct {
 	// api is the URL of the standalone process or of Main.
 	api string
 	// otlp is the URL of an OTLP/HTTP receiver.
-	otlp    string
+	otlp string
+	// opamp is the address of the OpAMP server.
+	opamp   string
 	backend *backend
 	procs   map[string]*process
 }
@@ -88,7 +90,9 @@ destinations:
   - {name: backend, endpoint: %q, protocol: http/protobuf, primary: true, retry: {enabled: false}}
 `
 
-const captureConfig = `
+// mainConfig is the part of the config that Main has.
+const mainConfig = `
+opamp: {listen: %q}
 captures:
   - {id: all, name: all, signal: traces, persist: true}
 `
@@ -98,9 +102,10 @@ func newStandalone(t *testing.T) *deployment {
 	t.Helper()
 	d := &deployment{t: t, backend: newBackend(t), procs: map[string]*process{}}
 	ui, otlp := freeAddr(t), freeAddr(t)
+	d.opamp = freeAddr(t)
 	d.api, d.otlp = "http://"+ui, "http://"+otlp
 	p := d.run("standalone", d.api, fmt.Sprintf("ui: {listen: %q}\nstorage: {type: file, data_dir: %q, save_interval: 200ms}\n",
-		ui, t.TempDir())+fmt.Sprintf(pipelineConfig, otlp, d.backend.url)+captureConfig)
+		ui, t.TempDir())+fmt.Sprintf(pipelineConfig, otlp, d.backend.url)+fmt.Sprintf(mainConfig, d.opamp))
 	d.procs[partAPI], d.procs[partData], d.procs[partAnalysis] = p, p, p
 	return d
 }
@@ -123,11 +128,12 @@ shared_storage: {type: file, dir: %q, partitions: 2, status_interval: 1s, settle
 			t.TempDir(), id, ops)+more)
 	}
 	otlp, ui := freeAddr(t), freeAddr(t)
+	d.opamp = freeAddr(t)
 	d.api, d.otlp = "http://"+ui, "http://"+otlp
 	d.procs[partData] = headless("ingestor", "ing-1", fmt.Sprintf(pipelineConfig, otlp, d.backend.url))
 	headless("ingestor", "ing-2", fmt.Sprintf(pipelineConfig, freeAddr(t), d.backend.url))
 	d.procs[partAPI] = d.run("main", d.api, role("main")+
-		fmt.Sprintf("ui: {listen: %q}\nstorage: {data_dir: %q, instance_id: main-1}\n", ui, t.TempDir())+captureConfig)
+		fmt.Sprintf("ui: {listen: %q}\nstorage: {data_dir: %q, instance_id: main-1}\n", ui, t.TempDir())+fmt.Sprintf(mainConfig, d.opamp))
 	d.procs[partAnalysis] = headless("analyzer", "an-1",
 		"analyzer: {checkpoint_interval: 200ms, poll_interval: 100ms}\n")
 	d.wait("the cluster to be complete", func() bool {

@@ -71,7 +71,8 @@ func TestExecutorStarting(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if e.StopEndless("x"); e.Endless() {
+	e.StopEndless("x")
+	if e.Endless() {
 		t.Error("a replay runs before the start")
 	}
 }

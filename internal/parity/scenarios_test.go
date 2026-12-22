@@ -32,6 +32,7 @@ var scenarios = []scenario{
 	{"destinations", destinationStory},
 	{"errors", errorAnswers},
 	{"mcp", mcpStory},
+	{"opamp", opampStory},
 	{"pages", pages},
 	{"pii-redact", piiRedact},
 	{"receivers", receiverStory},
