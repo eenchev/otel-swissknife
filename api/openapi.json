@@ -5063,6 +5063,9 @@
               "encoding"
             ],
             "additionalProperties": false
+          },
+          "added_by_main": {
+            "type": "boolean"
           }
         },
         "required": [

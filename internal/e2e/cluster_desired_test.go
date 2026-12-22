@@ -349,6 +349,10 @@ func TestMainEditsIngestor(t *testing.T) {
 	}
 	del(http.StatusBadRequest, "/destinations/sink")
 	del(http.StatusOK, "/destinations/hole")
+	// The ingestor still shows it: a change must not come back as an
+	// override of a destination that is not there.
+	post(http.StatusNotFound, "/destinations/hole/disable", nil)
+	put(http.StatusNotFound, "/destinations/hole", map[string]any{"type": "blackhole", "timeout": "3s"})
 	step()
 	if _, ok := ing.srv.P.Forward.Config("hole"); ok {
 		t.Fatal("the black hole is still there")

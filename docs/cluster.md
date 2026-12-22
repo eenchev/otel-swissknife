@@ -350,7 +350,7 @@ On Main, the routes that change a receiver or a destination work as in the stand
 - An override has only the fields that you changed. The other fields continue to come from the ingestor config.
 - The addresses, the credentials and the brokers stay locked (403), as in the standalone role.
 - When an override makes a destination primary, it replaces the primary of the ingestor config.
-- `DELETE` removes only a black hole that Main added (else 400). Disable the other destinations, or remove them from the ingestor config.
+- `DELETE` removes only a black hole that Main added (else 400). A change of that black hole after this gets 404. Disable the other destinations, or remove them from the ingestor config.
 - The answer has the wanted config. The ingestor applies it in one `status_interval`. The page shows what the ingestor runs now, and the state of the change: `pending`, `applied` or `rejected` with the error.
 - To go back to the ingestor config, remove the override in **Cluster** > **Settings** (`#/cluster?tab=settings`).
 

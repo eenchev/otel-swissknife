@@ -2833,6 +2833,7 @@ export interface components {
                 tls?: components["schemas"]["confval.TLS"] | null;
                 sasl?: components["schemas"]["config.KafkaSASL"] | null;
             };
+            added_by_main?: boolean;
         };
         "config.DestinationTuning": {
             disabled?: null | boolean;

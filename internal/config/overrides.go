@@ -105,7 +105,7 @@ func applyOverrides(c *Config, s DesiredSettings) error {
 		if find(name) >= 0 {
 			return fmt.Errorf("blackholes: the ingestor config has a destination %q", name)
 		}
-		c.Destinations = append(c.Destinations, Destination{Name: name, Type: TypeBlackhole})
+		c.Destinations = append(c.Destinations, Destination{Name: name, Type: TypeBlackhole, AddedByMain: true})
 		if err := tune(name, s.Blackholes[name]); err != nil {
 			return err
 		}
