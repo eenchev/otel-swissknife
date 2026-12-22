@@ -110,7 +110,16 @@ The raw payload and the canonical data are separate fields. The forwarding paylo
 | Jaeger HTTP | `jaeger` | `http` | `thrift_binary` |
 | Jaeger gRPC | `jaeger` | `grpc` | `protobuf` |
 | Jaeger agent UDP | `jaeger` | `udp` | `thrift_compact` or `thrift_binary` |
+| Composer, load generator and replay with the proxy route | `internal` | `internal` | `protobuf` |
 | Prometheus remote write | `prometheus_remote_write` | `http` | `prometheus_remote_write_v1` or `_v2` |
+
+### Requests that the ingestor makes
+
+The Composer, the load generator and the replay can send through the proxy pipeline (route `proxy`). On an ingestor, these requests also go to the archive first. Thus the analyzers inspect and capture them, as in the standalone role. A load without `capture`, and each replay, has `no_capture`: only the detectors see it.
+
+- When the archive refuses a request, the send fails with that error, and no destination gets the request.
+- Many requests of one load or replay wait for their commit at the same time (at most 256). Then the ingestor sends them to the destinations in their order, with at most `workers` in flight (a replay: one).
+- All these requests together use at most a quarter of `ingest.max_pending`. When the storage is slow, a load becomes slower and does not take the capacity of the clients.
 
 ### Preservation boundaries
 
@@ -170,7 +179,7 @@ When analyzer B stores an item that ingestor A received, `request.source` has th
 
 | Metric | Labels |
 |---|---|
-| `otel_swissknife_ingest_accepted_events_total` | `protocol` (`otlp_grpc`, `otlp_http`, `otel_arrow`, `kafka_otlp`, `zipkin_http`, `jaeger_http`, `jaeger_grpc`, `jaeger_udp`, `prometheus_remote_write`) |
+| `otel_swissknife_ingest_accepted_events_total` | `protocol` (`otlp_grpc`, `otlp_http`, `otel_arrow`, `kafka_otlp`, `zipkin_http`, `jaeger_http`, `jaeger_grpc`, `jaeger_udp`, `prometheus_remote_write`, `internal`) |
 | `otel_swissknife_ingest_failures_total` | `protocol` |
 | `otel_swissknife_ingest_archive_events_total`, `_segments_total`, `_bytes_total` (stored), `_raw_bytes_total` (before compression), `_retries_total`, `_backpressure_total`, `_failures_total` | |
 | `otel_swissknife_ingest_archive_pending_bytes` | |

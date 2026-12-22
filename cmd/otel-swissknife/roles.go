@@ -147,7 +147,10 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 		return err
 	}
 	a.dist.writer = w
-	a.recv.SetBoundary(ingest.NewBoundary(w, in.RawOn(), in.Timeout.D()))
+	b := ingest.NewBoundary(w, in.RawOn(), in.Timeout.D())
+	a.recv.SetBoundary(b)
+	// The loads and replays of Main get at most a quarter of the writer.
+	a.pipe.SetBoundary(b, int64(in.MaxPending)/4)
 	if !cfg.SharedStorage.DisableCommands {
 		a.startCommands(cmds, id, cfg.SharedStorage.CommandPoll.D())
 	}

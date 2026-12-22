@@ -161,7 +161,8 @@ A load, a replay and a compare run on the ingestor that Main selects, with the d
 1. For a replay or a compare, Main reads the items from the consolidated captures (the `capture`, `from`, `to` and `limit` of the spec) and puts them in the command. The items of one command are at most 24 MiB: use a smaller time range or `limit` for more items.
 2. The ingestor keeps the items as a temporary paused capture, runs the replay or the compare on it, and removes the capture when the run stops.
 3. A replay from Main needs `loops` from 1 to 1000. Main refuses a replay without an end.
-4. A load and a replay run on after the command. Each ingestor adds its runs to its live record each `status_interval`. `GET /api/v1/loads` and `GET /api/v1/replays` on Main list the runs of all ingestors, each with its `ingestor`. A stop goes to the ingestor of the run.
+4. A send, a load or a replay through the proxy pipeline goes to the ingress archive of the ingestor first, as the requests of the clients ([ingest](ingest.md#requests-that-the-ingestor-makes)). Thus the captures on Main can have its items.
+5. A load and a replay run on after the command. Each ingestor adds its runs to its live record each `status_interval`. `GET /api/v1/loads` and `GET /api/v1/replays` on Main list the runs of all ingestors, each with its `ingestor`. A stop goes to the ingestor of the run.
 
 The answers have the `ingestor` field. Use `?instance=<ingestor_id>` to select the ingestor.
 

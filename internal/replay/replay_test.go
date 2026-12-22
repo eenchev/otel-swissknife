@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/jobs"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -45,7 +46,7 @@ func TestSpeedAndShift(t *testing.T) {
 	}
 	r := run{jobs.NewRun("1", Status{Spec: Spec{Speed: 20, TimeShift: true, NewIDs: true}}, nil)}
 	t0 := time.Now()
-	if err := r.pass(t.Context(), model.Traces, group(recs), send); err != nil {
+	if err := r.pass(t.Context(), model.Traces, group(recs), compose.SyncQueue(send)); err != nil {
 		t.Fatal(err)
 	}
 	// 2 s of capture at 20x: about 100 ms.
@@ -68,7 +69,7 @@ func TestGroupAndStop(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	r := run{jobs.NewRun("1", Status{Spec: Spec{Speed: 1}}, nil)}
-	r.play(ctx, model.Traces, group(recs), func(context.Context, proto.Message, []byte, int) error { return nil })
+	r.play(ctx, model.Traces, group(recs), compose.SyncQueue(func(context.Context, proto.Message, []byte, int) error { return nil }))
 	if st := r.Status(); st.State != StateStopped {
 		t.Errorf("state %s", st.State)
 	}
@@ -78,10 +79,10 @@ func TestGroupAndStop(t *testing.T) {
 func TestStopDuringSend(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	r := run{jobs.NewRun("1", Status{Spec: Spec{Speed: 1}}, nil)}
-	r.play(ctx, model.Traces, group(records(t, 1, 0)), func(ctx context.Context, _ proto.Message, _ []byte, _ int) error {
+	r.play(ctx, model.Traces, group(records(t, 1, 0)), compose.SyncQueue(func(ctx context.Context, _ proto.Message, _ []byte, _ int) error {
 		cancel()
 		return ctx.Err()
-	})
+	}))
 	if st := r.Status(); st.State != StateStopped || st.Errors != 0 || st.Error != "" {
 		t.Errorf("status %+v", st)
 	}

@@ -161,7 +161,9 @@ func startIngestorAs(t *testing.T, sh *shared, id string, mut func(*config.Inges
 	fwd.SetStats(reg)
 	p := pipeline.New(reg, capture.NewManager(100, ""), fwd, 100, 1)
 	r := receiver.New(p)
-	r.SetBoundary(ingest.NewBoundary(w, cfg.RawOn(), cfg.Timeout.D()))
+	b := ingest.NewBoundary(w, cfg.RawOn(), cfg.Timeout.D())
+	r.SetBoundary(b)
+	p.SetBoundary(b, int64(cfg.MaxPending)/4)
 	in := &ingestor{p: p, recv: r, addr: map[string]string{}}
 	for _, k := range receiver.Kinds {
 		if err := r.Apply(k, config.Listener{Listen: "127.0.0.1:0"}); err != nil {

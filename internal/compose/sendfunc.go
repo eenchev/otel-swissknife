@@ -15,43 +15,58 @@ import (
 // SendFunc sends one request and returns the error of a failed send.
 type SendFunc func(ctx context.Context, msg proto.Message, raw []byte, items int) error
 
-// NewSendFunc sends requests of one signal to a configured destination,
-// or through the pipeline when dest is empty. origin is the transport
-// name in the request log (replay, loadgen). capture false keeps the
-// requests out of the captures. Call the close function at the end.
-func NewSendFunc(
-	p *pipeline.Pipeline, dest string, sig model.Signal, origin string, capture bool,
-) (send SendFunc, closeFn func(), err error) {
+// NewQueue makes the queue for the requests of one signal to a configured
+// destination, or through the pipeline when dest is empty. origin is the
+// transport name in the request log (replay, loadgen). capture false keeps
+// the requests out of the captures. lanes is the most requests in flight to
+// the destinations of a durable pipeline. Close the queue at the end.
+func NewQueue(p *pipeline.Pipeline, dest string, sig model.Signal, origin string, capture bool, lanes int) (*Queue, error) {
 	marker := map[string][]string{MarkerHeader: {origin}}
 	if dest == "" {
-		return func(ctx context.Context, msg proto.Message, raw []byte, _ int) error {
-			_, reply := p.Handle(sig, msg, raw, pipeline.Meta{
-				Transport: origin, Peer: origin, Headers: marker, Size: len(raw), NoCapture: !capture,
-			})
-			if reply != nil {
-				select {
-				case o := <-reply:
-					return outcomeErr(o)
-				case <-ctx.Done():
-				}
-			}
-			return nil
-		}, func() {}, nil
+		return proxyQueue(p, sig, pipeline.Meta{
+			Transport: origin, Peer: origin, Headers: marker, NoCapture: !capture,
+		}, lanes), nil
 	}
 	cfg, err := ResolveTarget(p, Target{Destination: dest})
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	c, err := forwarder.NewClient(context.Background(), cfg)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return func(ctx context.Context, msg proto.Message, raw []byte, items int) error {
+	q := SyncQueue(func(ctx context.Context, msg proto.Message, raw []byte, items int) error {
 		return outcomeErr(c.Send(ctx, &forwarder.Payload{
 			Signal: sig, Msg: msg, Raw: raw, Headers: marker, Items: items,
 			Request: flow.NewRequest(sig, origin, "", "", len(raw), items),
 		}))
-	}, func() { _ = c.Close() }, nil
+	})
+	q.closeFn = func() { _ = c.Close() }
+	return q, nil
+}
+
+func proxyQueue(p *pipeline.Pipeline, sig model.Signal, meta pipeline.Meta, lanes int) *Queue {
+	q := &Queue{closeFn: func() {}}
+	q.send = func(ctx context.Context, src *flow.Source, msg proto.Message, raw []byte, _ int) error {
+		meta := meta
+		meta.Size, meta.Source = len(raw), src
+		_, reply := p.Handle(sig, msg, raw, meta)
+		if reply != nil {
+			select {
+			case o := <-reply:
+				return outcomeErr(o)
+			case <-ctx.Done():
+			}
+		}
+		return nil
+	}
+	if p.Durable() {
+		q.lanes, q.slots = make([]chan struct{}, max(lanes, 1)), make(chan struct{}, maxAdmitting)
+		q.admit = func(ctx context.Context, msg proto.Message, raw []byte) (*flow.Source, error) {
+			return p.Admit(ctx, sig, msg, raw, meta)
+		}
+	}
+	return q
 }
 
 func outcomeErr(o forwarder.Outcome) error {

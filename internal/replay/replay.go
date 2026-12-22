@@ -102,7 +102,7 @@ func (m *Manager) Start(spec Spec) (Status, error) {
 	if len(recs) == 0 {
 		return Status{}, errors.New("the capture has no items in this range")
 	}
-	send, closeFn, err := compose.NewSendFunc(m.P, spec.Destination, sig, "replay", false)
+	q, err := compose.NewQueue(m.P, spec.Destination, sig, "replay", false, 1)
 	if err != nil {
 		return Status{}, err
 	}
@@ -114,8 +114,8 @@ func (m *Manager) Start(spec Spec) (Status, error) {
 			Started: time.Now(), Total: len(batches),
 		}
 	}, func(jr *jobs.Run[Status]) {
-		defer closeFn()
-		run{jr}.play(ctx, sig, batches, send)
+		defer q.Close()
+		run{jr}.play(ctx, sig, batches, q)
 	})
 	return jr.Status(), nil
 }
@@ -138,13 +138,14 @@ func group(recs []*capture.Record) []batch {
 }
 
 // play sends the passes, then sets the final state.
-func (r run) play(ctx context.Context, sig model.Signal, batches []batch, send compose.SendFunc) {
+func (r run) play(ctx context.Context, sig model.Signal, batches []batch, q *compose.Queue) {
 	spec := r.Status().Spec
 	err := error(nil)
 	for pass := 1; (spec.Loops == 0 || pass <= spec.Loops) && err == nil && ctx.Err() == nil; pass++ {
 		r.Update(func(s *Status) { s.Pass = pass })
-		err = r.pass(ctx, sig, batches, send)
+		err = r.pass(ctx, sig, batches, q)
 	}
+	q.Wait()
 	r.Update(func(s *Status) {
 		s.Finished = time.Now()
 		switch {
@@ -161,7 +162,7 @@ func (r run) play(ctx context.Context, sig model.Signal, batches []batch, send c
 // pass sends every batch once, at its time. A send error is counted; an
 // error that stops the replay (a request that cannot be built) is
 // returned.
-func (r run) pass(ctx context.Context, sig model.Signal, batches []batch, send compose.SendFunc) error {
+func (r run) pass(ctx context.Context, sig model.Signal, batches []batch, q *compose.Queue) error {
 	spec := r.Status().Spec
 	start, first := time.Now(), batches[0].at
 	var ids *compose.IDMap
@@ -199,7 +200,7 @@ func (r run) pass(ctx context.Context, sig model.Signal, batches []batch, send c
 		if err != nil {
 			return err
 		}
-		r.sent(ctx, items, send(ctx, msg, raw, items))
+		q.Send(ctx, msg, raw, items, func(err error) { r.sent(ctx, items, err) })
 	}
 	return nil
 }

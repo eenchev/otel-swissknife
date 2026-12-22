@@ -78,7 +78,9 @@ type Pipeline struct {
 	sink    capture.Sink
 	procs   atomic.Pointer[transform.Chain]
 	sampler atomic.Pointer[sampling.Sampler]
-	jobs    chan job
+	// own is nil in the standalone role (see SetBoundary).
+	own  *own
+	jobs chan job
 	// closeMu guards jobs: Handle sends under the read lock, Close closes
 	// it under the write lock, thus a late request cannot panic.
 	closeMu sync.RWMutex
