@@ -11,6 +11,16 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Smaller and cheaper shared storage**: the raw archive is compressed
+  with zstd, often to about a tenth. The analyzers and Main read the next
+  segment by its key and list rarely: an idle setup makes about a fifth of
+  the list calls. The retention now also removes the payload objects
+  of large events, and also runs with `analyzer.compaction.disabled`
+  ([docs/shared-storage.md](docs/shared-storage.md#number-of-storage-calls)).
+- **Less memory for stored captures**: an item that the proxy loads from the
+  store (on Main, or after a restart) needs about a third of the memory, and
+  loads faster. It decodes the details of an item when you open it or
+  search in it.
 - **Distributed setup on slow or busy storage**: the analyzers read and
   commit in parallel, compact beside their steps and start the next step
   at once when they have a backlog. Before, a latency of some 10 ms for

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"weak"
 
 	"google.golang.org/protobuf/proto"
 
@@ -42,6 +43,7 @@ type Record struct {
 	// maps are the resource, scope and item as JSON maps. They are made
 	// at the first read, not when the item is captured: most captured
 	// items are never read. Copies of the record share them.
+	// nil for a loaded record with OTLP data (see loadedData.maps).
 	maps *recordMaps
 
 	// Request is the export request the item came in, with what every
@@ -67,6 +69,11 @@ type Record struct {
 type loadedData struct {
 	request json.RawMessage
 	otlp    json.RawMessage
+	// maps are the maps made from otlp at the last read. The garbage
+	// collector can remove them: they need many times the memory of otlp,
+	// and Main keeps all items of the cluster.
+	mu   sync.Mutex
+	maps weak.Pointer[recordMaps]
 }
 
 func (r *Record) requestJSON() json.RawMessage {
@@ -107,7 +114,7 @@ func (m *recordMaps) get() *recordMaps {
 	return m
 }
 
-// readyMaps are maps that need no view, such as the maps of a saved record.
+// readyMaps are maps that need no view.
 func readyMaps(resource, scope, item map[string]any) *recordMaps {
 	m := &recordMaps{resource: resource, scope: scope, item: item}
 	m.once.Do(func() {})
@@ -117,10 +124,29 @@ func readyMaps(resource, scope, item map[string]any) *recordMaps {
 var noMaps = readyMaps(nil, nil, nil)
 
 func (r *Record) lazy() *recordMaps {
-	if r.maps == nil {
+	if r.maps != nil {
+		return r.maps.get()
+	}
+	if len(r.otlpJSON()) == 0 {
 		return noMaps
 	}
-	return r.maps.get()
+	r.loaded.mu.Lock()
+	defer r.loaded.mu.Unlock()
+	m := r.loaded.maps.Value()
+	if m == nil {
+		m = r.decodeMaps()
+		r.loaded.maps = weak.Make(m)
+	}
+	return m
+}
+
+// decodeMaps makes the maps of a loaded record from its OTLP data.
+func (r *Record) decodeMaps() *recordMaps {
+	vs, err := r.views()
+	if err != nil || len(vs) == 0 {
+		return readyMaps(nil, nil, map[string]any{"error": fmt.Sprintf("the stored OTLP data does not decode: %v", err)})
+	}
+	return (&recordMaps{view: vs[0]}).get()
 }
 
 // Resource returns the resource attributes as a JSON map.
@@ -246,21 +272,31 @@ func (r *Record) saved() savedRecord {
 	return sr
 }
 
-// UnmarshalJSON reads a record saved to disk.
+// UnmarshalJSON reads a record saved to disk. It does not decode the maps of
+// the item: they need many times the memory of the OTLP data, and most
+// loaded items are never read.
 func (r *Record) UnmarshalJSON(b []byte) error {
 	type alias Record
 	aux := struct {
 		*alias
-		Resource map[string]any  `json:"resource"`
-		Scope    map[string]any  `json:"scope"`
-		Item     map[string]any  `json:"item"`
-		Request  json.RawMessage `json:"request"`
-		OTLP     json.RawMessage `json:"otlp"`
+		Request json.RawMessage `json:"request"`
+		OTLP    json.RawMessage `json:"otlp"`
 	}{alias: (*alias)(r)}
 	if err := json.Unmarshal(b, &aux); err != nil {
 		return err
 	}
-	r.maps = readyMaps(aux.Resource, aux.Scope, aux.Item)
+	r.maps = nil
+	if len(aux.OTLP) == 0 {
+		var m struct {
+			Resource map[string]any `json:"resource"`
+			Scope    map[string]any `json:"scope"`
+			Item     map[string]any `json:"item"`
+		}
+		if err := json.Unmarshal(b, &m); err != nil {
+			return err
+		}
+		r.maps = readyMaps(m.Resource, m.Scope, m.Item)
+	}
 	if len(aux.Request) > 0 || len(aux.OTLP) > 0 {
 		r.loaded = &loadedData{request: aux.Request, otlp: aux.OTLP}
 	}
