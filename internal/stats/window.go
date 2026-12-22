@@ -1,6 +1,7 @@
 package stats
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -46,7 +47,10 @@ func (w *Window) Add(o Window) {
 	w.Samples += o.Samples
 	w.Latency = addCounts(w.Latency, o.Latency)
 	w.Duration = addCounts(w.Duration, o.Duration)
-	w.Events = append(w.Events, o.Events...)
+	if len(o.Events) > 0 { // o can be older than w, or of another process
+		w.Events = append(slices.Clone(w.Events), o.Events...)
+		slices.SortStableFunc(w.Events, func(a, b Event) int { return cmp.Compare(a.Time, b.Time) })
+	}
 	if len(w.Events) > maxEvents {
 		w.Events = w.Events[len(w.Events)-maxEvents:]
 	}
@@ -84,7 +88,7 @@ func PercentilesOf(counts []uint64) *Percentiles {
 }
 
 // Window sums the per-second history of the seconds [from, to) (Unix
-// seconds). Only the last 5 minutes are kept: older seconds count as
+// seconds). Only the last 6.5 minutes are kept: older seconds count as
 // empty.
 func (s *Signal) Window(from, to int64) Window {
 	s.mu.Lock()
@@ -93,7 +97,7 @@ func (s *Signal) Window(from, to int64) Window {
 	var lat, dur [latencyBuckets]uint64
 	var nLat, nDur uint64
 	for sec := from; sec < to; sec++ {
-		bk := &s.history[((sec%historySeconds)+historySeconds)%historySeconds]
+		bk := &s.history[((sec%ringSeconds)+ringSeconds)%ringSeconds]
 		if bk.sec != sec {
 			continue
 		}
@@ -120,7 +124,7 @@ func (s *Signal) Window(from, to int64) Window {
 	for name, dw := range s.dests {
 		t := DestFailed{Name: name}
 		for sec := from; sec < to; sec++ {
-			if ds := &dw[((sec%historySeconds)+historySeconds)%historySeconds]; ds.sec == sec {
+			if ds := &dw[((sec%ringSeconds)+ringSeconds)%ringSeconds]; ds.sec == sec {
 				t.Items += ds.items
 				t.Failed += ds.failed
 			}

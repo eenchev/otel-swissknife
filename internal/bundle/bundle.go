@@ -284,12 +284,12 @@ type Count struct {
 func statsOf(recs []*capture.Record) Stats {
 	out := Stats{Items: len(recs)}
 	svc, typ, status := map[string]int{}, map[string]int{}, map[string]int{}
-	reqs := map[uint64]bool{}
+	reqs := map[string]bool{}
 	for _, r := range recs {
 		if r.Error {
 			out.Errors++
 		}
-		if id := r.RequestID(); id != 0 {
+		if id := r.RequestKey(); id != "" {
 			reqs[id] = true
 		}
 		svc[r.Service]++

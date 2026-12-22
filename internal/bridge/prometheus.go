@@ -281,9 +281,11 @@ func (c *promConverter) series(s *promSeries) {
 		m := pr.metric(name, s, false)
 		var last *metricspb.NumberDataPoint
 		for _, smp := range s.samples {
-			last = &metricspb.NumberDataPoint{
-				Attributes: attrs, TimeUnixNano: msToNanos(smp.ms),
-				Value: &metricspb.NumberDataPoint_AsDouble{AsDouble: smp.value},
+			last = &metricspb.NumberDataPoint{Attributes: attrs, TimeUnixNano: msToNanos(smp.ms)}
+			if stale(smp.value) {
+				last.Flags = noRecordedValue
+			} else {
+				last.Value = &metricspb.NumberDataPoint_AsDouble{AsDouble: smp.value}
 			}
 			if sum := m.GetSum(); sum != nil {
 				sum.DataPoints = append(sum.DataPoints, last)
@@ -300,6 +302,13 @@ func (c *promConverter) series(s *promSeries) {
 	c.stats.Histograms += len(s.histograms)
 	c.stats.Exemplars += len(s.exemplars)
 }
+
+// noRecordedValue is the flag of an OTLP data point without a value.
+const noRecordedValue = uint32(metricspb.DataPointFlags_DATA_POINT_FLAGS_NO_RECORDED_VALUE_MASK)
+
+// stale reports whether v is the staleness marker of Prometheus, a special
+// NaN: the series ended.
+func stale(v float64) bool { return math.Float64bits(v) == 0x7ff0000000000002 }
 
 func msToNanos(ms int64) uint64 { return micros(ms * 1000) }
 

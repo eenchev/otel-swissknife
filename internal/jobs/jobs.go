@@ -5,6 +5,7 @@ package jobs
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -74,8 +75,10 @@ func (l *List[S]) Start(cancel context.CancelFunc, first func(id string) S, body
 	id := strconv.Itoa(l.next)
 	r := NewRun(id, first(id), cancel)
 	l.runs = append(l.runs, r)
-	if len(l.runs) > keep && l.runs[0].done.Load() {
-		l.runs = l.runs[1:]
+	if len(l.runs) > keep {
+		if i := slices.IndexFunc(l.runs, func(r *Run[S]) bool { return r.done.Load() }); i >= 0 {
+			l.runs = slices.Delete(l.runs, i, i+1)
+		}
 	}
 	l.mu.Unlock()
 	l.wg.Go(func() {

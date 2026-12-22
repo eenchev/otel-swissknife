@@ -359,10 +359,10 @@ func dataPointMap(m *metricspb.Metric, dp any) map[string]any {
 	case *metricspb.SummaryDataPoint:
 		pointCommon(out, p)
 		out["count"] = p.GetCount()
-		out["sum"] = p.GetSum()
+		out["sum"] = Float(p.GetSum())
 		q := make([]map[string]any, 0, len(p.GetQuantileValues()))
 		for _, qv := range p.GetQuantileValues() {
-			q = append(q, map[string]any{"quantile": qv.GetQuantile(), "value": qv.GetValue()})
+			q = append(q, map[string]any{"quantile": Float(qv.GetQuantile()), "value": Float(qv.GetValue())})
 		}
 		out["quantiles"] = q
 	}
@@ -390,7 +390,7 @@ func numberPointMap(out map[string]any, p *metricspb.NumberDataPoint) {
 	case *metricspb.NumberDataPoint_AsInt:
 		out["value"] = val.AsInt
 	case *metricspb.NumberDataPoint_AsDouble:
-		out["value"] = val.AsDouble
+		out["value"] = Float(val.AsDouble)
 	}
 	out["exemplars"] = exemplarList(p.GetExemplars())
 }
@@ -398,7 +398,7 @@ func numberPointMap(out map[string]any, p *metricspb.NumberDataPoint) {
 // setOpt sets out[k] when the optional field is present.
 func setOpt(out map[string]any, k string, v *float64) {
 	if v != nil {
-		out[k] = *v
+		out[k] = Float(*v)
 	}
 }
 
@@ -409,7 +409,7 @@ func histogramPointMap(out map[string]any, p *metricspb.HistogramDataPoint) {
 	setOpt(out, "min", p.Min)
 	setOpt(out, "max", p.Max)
 	out["bucket_counts"] = p.GetBucketCounts()
-	out["explicit_bounds"] = p.GetExplicitBounds()
+	out["explicit_bounds"] = floats(p.GetExplicitBounds())
 	out["exemplars"] = exemplarList(p.GetExemplars())
 }
 
@@ -529,7 +529,7 @@ func exemplarList(exs []*metricspb.Exemplar) []map[string]any {
 		case *metricspb.Exemplar_AsInt:
 			m["value"] = v.AsInt
 		case *metricspb.Exemplar_AsDouble:
-			m["value"] = v.AsDouble
+			m["value"] = Float(v.AsDouble)
 		}
 		out = append(out, m)
 	}

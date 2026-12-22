@@ -3,6 +3,7 @@ package stats
 import (
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -85,4 +86,29 @@ func TestDestinationsAgeOut(t *testing.T) {
 	if _, ok := s.dests["old"]; ok {
 		t.Error("old destination kept")
 	}
+}
+
+// The history reads a step of 5 minutes up to one minute after its end: all
+// its seconds must still be there.
+func TestWindowAfterFiveMinutes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := NewRegistry().Get(model.Traces)
+		from := time.Now().Unix()
+		add := func() {
+			r := s.Begin("grpc", 1)
+			r.AddItems(1)
+			r.Done()
+			s.Sent("d", 1, 0, time.Millisecond)
+		}
+		add()
+		time.Sleep(5 * time.Minute)
+		add() // the same place in a ring of 300 seconds
+		time.Sleep(time.Minute)
+		if w := s.Window(from, from+300); w.Items != 1 || len(w.Dests) != 1 {
+			t.Errorf("window %+v", w)
+		}
+		if d := s.Detail(5); len(d.History) != historySeconds {
+			t.Errorf("%d points", len(d.History))
+		}
+	})
 }

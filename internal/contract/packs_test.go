@@ -8,7 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
+	"google.golang.org/protobuf/proto"
+
 	"github.com/eenchev/otel-swissknife/internal/compression"
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
 func TestInclude(t *testing.T) {
@@ -130,5 +135,25 @@ func TestFixture(t *testing.T) {
 	}
 	if code, _, _ := run(t, "", "fixture"); code != ExitUsage {
 		t.Errorf("no input: exit %d", code)
+	}
+}
+
+// A protobuf request with a first resource of 123 bytes starts with the
+// bytes "\n{", as JSON can.
+func TestProtobufLikeJSON(t *testing.T) {
+	for n := range 200 {
+		msg := testutil.Traces(strings.Repeat("s", n), testutil.Span(1, 1, 0, "x", tracepb.Span_SPAN_KIND_SERVER, 1, false))
+		data, err := proto.Marshal(msg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if items, err := ReadAs(bytes.NewReader(data), "x.pb", model.Traces); err != nil || len(items) != 1 {
+			t.Errorf("service name of %d bytes: %d items, %v", n, len(items), err)
+		}
+	}
+	for _, s := range []string{"\n{ \"resourceSpans\": [] }", "{}"} {
+		if !isJSON([]byte(s)) {
+			t.Errorf("%q is JSON", s)
+		}
 	}
 }

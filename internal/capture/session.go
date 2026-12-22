@@ -326,17 +326,23 @@ func (r *Record) Status() string {
 	return s.Status
 }
 
-// RequestID is the id of the export request the item came in (0 when not
-// known). Ids start again at 1 when the proxy restarts.
-func (r *Record) RequestID() uint64 {
-	if r.Request != nil {
-		return r.Request.ID
-	}
+// RequestKey identifies the export request the item came in ("" when not
+// known). The ids start again at 1 when a proxy restarts, and each ingestor
+// has its own: the key also has the receive time.
+func (r *Record) RequestKey() string {
 	var s struct {
-		ID uint64 `json:"id"`
+		ID       uint64    `json:"id"`
+		Received time.Time `json:"received"`
 	}
-	_ = json.Unmarshal(r.requestJSON(), &s)
-	return s.ID
+	if r.Request != nil {
+		s.ID, s.Received = r.Request.ID, r.Request.Received
+	} else {
+		_ = json.Unmarshal(r.requestJSON(), &s)
+	}
+	if s.ID == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d/%d", s.ID, s.Received.UnixNano())
 }
 
 func newRecord(seq uint64, v *model.View, req *flow.Request) *Record {

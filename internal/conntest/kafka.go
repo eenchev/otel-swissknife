@@ -26,7 +26,7 @@ func testKafka(ctx context.Context, cfg config.Destination) []Step {
 			return steps
 		}
 		if k.TLS != nil {
-			host, _, _ := strings.Cut(b, ":")
+			host, _, _ := net.SplitHostPort(b)
 			st := tlsStep(ctx, target{addr: b, host: host, tls: true}, *k.TLS, nil)
 			if steps = append(steps, st); st.Status == Fail {
 				return steps

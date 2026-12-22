@@ -44,6 +44,8 @@ type param struct {
 	name, typ, in, desc string
 	enum                []string
 	required            bool
+	// items is the type of the entries of an array; empty is string.
+	items string
 }
 
 type tool struct {

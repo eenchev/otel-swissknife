@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -77,7 +78,7 @@ func mcpTool(t tool) *mcp.Tool {
 			ps.Enum = append(ps.Enum, e)
 		}
 		if p.typ == tArray {
-			ps.Items = &jsonschema.Schema{Type: tString}
+			ps.Items = &jsonschema.Schema{Type: cmp.Or(p.items, tString)}
 		}
 		sch.Properties[p.name] = ps
 		if p.required {

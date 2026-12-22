@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"sync"
 
-	"google.golang.org/protobuf/proto"
-
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
@@ -33,7 +31,7 @@ func (p *Pipeline) HandleEvent(ev *ingest.Event, o EventOptions) error {
 		return fmt.Errorf("event %s: %w", ev.ID, err)
 	}
 	msg := model.NewRequest(ev.Signal)
-	if err := proto.Unmarshal(ev.Canonical, msg); err != nil {
+	if err := model.Unmarshal(ev.Canonical, msg); err != nil {
 		return fmt.Errorf("event %s: %w", ev.ID, err)
 	}
 	headers := make(map[string][]string, len(ev.Headers))

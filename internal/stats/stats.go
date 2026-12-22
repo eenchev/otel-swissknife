@@ -14,11 +14,14 @@ import (
 )
 
 const (
-	historySeconds = 300  // per-second history kept for charts
-	maxTopKeys     = 2000 // distinct names/services tracked before folding into "(other)"
-	maxAttrKeys    = 500  // distinct attribute keys tracked per location
-	maxAttrValues  = 20   // sample values kept per attribute key
-	otherKey       = "(other)"
+	historySeconds = 300 // per-second history of the charts
+	// ringSeconds are the seconds kept: the stats history reads a step of 5m
+	// up to one minute after its end.
+	ringSeconds   = historySeconds + 90
+	maxTopKeys    = 2000 // distinct names/services tracked before folding into "(other)"
+	maxAttrKeys   = 500  // distinct attribute keys tracked per location
+	maxAttrValues = 20   // sample values kept per attribute key
+	otherKey      = "(other)"
 )
 
 // Registry holds the statistics of every signal.
@@ -64,7 +67,7 @@ type Signal struct {
 	byReason  map[string]uint64
 	byTrans   map[string]uint64
 	lastSeen  time.Time
-	history   [historySeconds]bucket
+	history   [ringSeconds]bucket
 	names     map[string]uint64
 	services  map[string]uint64
 	types     map[string]uint64
@@ -90,7 +93,7 @@ func (s *Signal) resetLocked() {
 	s.byTrans = map[string]uint64{}
 	s.byReason = map[string]uint64{}
 	s.lastSeen = time.Time{}
-	s.history = [historySeconds]bucket{}
+	s.history = [ringSeconds]bucket{}
 	s.names = map[string]uint64{}
 	s.services = map[string]uint64{}
 	s.types = map[string]uint64{}
@@ -154,7 +157,7 @@ func (s *Signal) Begin(transport string, size int) *Request {
 
 func (s *Signal) bucketLocked(now time.Time) *bucket {
 	sec := now.Unix()
-	b := &s.history[sec%historySeconds]
+	b := &s.history[sec%ringSeconds]
 	if b.sec != sec {
 		*b = bucket{sec: sec}
 	}
@@ -352,7 +355,7 @@ func (s *Signal) summaryLocked() Summary {
 	const window = 10
 	var r, i, b uint64
 	for sec := now - window; sec < now; sec++ {
-		bk := s.history[((sec%historySeconds)+historySeconds)%historySeconds]
+		bk := s.history[sec%ringSeconds]
 		if bk.sec == sec {
 			r += bk.requests
 			i += bk.items
@@ -373,7 +376,7 @@ func (s *Signal) Detail(top int) Detail {
 	now := time.Now().Unix()
 	d.History = make([]Point, 0, historySeconds)
 	for sec := now - historySeconds + 1; sec <= now; sec++ {
-		bk := s.history[sec%historySeconds]
+		bk := s.history[sec%ringSeconds]
 		p := Point{Time: sec}
 		if bk.sec == sec {
 			p.Requests, p.Items, p.Bytes, p.Errors = bk.requests, bk.items, bk.bytes, bk.errors

@@ -203,6 +203,7 @@ func (s *sink) grpcService(sig model.Signal) *grpc.ServiceDesc {
 					s.refuse(err.Error())
 					return nil, err
 				}
+				model.ResolveRefs(msg)
 				s.add(msg)
 				// An empty message: the wire form of an export response with
 				// no partial success.
@@ -233,7 +234,7 @@ func (s *sink) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if ct == "application/json" {
 			err = otlpjson.Unmarshal(data, msg)
 		} else {
-			err = proto.Unmarshal(data, msg)
+			err = model.Unmarshal(data, msg)
 		}
 	}
 	if err != nil {

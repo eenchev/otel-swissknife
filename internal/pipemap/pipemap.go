@@ -40,6 +40,9 @@ type Flow struct {
 	FirstSeen time.Time `json:"first_seen"`
 	LastSeen  time.Time `json:"last_seen"`
 	Active    bool      `json:"active"`
+	// NotForwarded marks a flow that the proxy counts, but does not send
+	// to the destinations: the own telemetry of an otel-swissknife.
+	NotForwarded bool `json:"not_forwarded,omitempty"`
 
 	bucket    int64  // the 30 s bucket of cur
 	cur, prev uint64 // items in the bucket and in the bucket before
@@ -50,6 +53,12 @@ const bucketSec = 30
 // add counts n items at t.
 func (f *Flow) add(n uint64, t time.Time) {
 	b := t.Unix() / bucketSec
+	if b < f.bucket { // the requests can come out of order
+		if b == f.bucket-1 {
+			f.prev += n
+		}
+		return
+	}
 	if b != f.bucket {
 		f.prev = 0
 		if b == f.bucket+1 {
@@ -90,6 +99,7 @@ type Map struct {
 type key struct {
 	signal                                          model.Signal
 	service, namespace, sdk, agent, peer, transport string
+	notForwarded                                    bool
 }
 
 // New returns an empty map.
@@ -102,6 +112,8 @@ type Request struct {
 	Peer      string // host:port
 	UserAgent string
 	Received  time.Time
+	// NotForwarded: the request does not go to the destinations.
+	NotForwarded bool
 }
 
 // Session collects the items of one request. It is not safe for
@@ -120,6 +132,7 @@ type Session struct {
 func (m *Map) Begin(r Request) *Session {
 	return &Session{m: m, req: r, base: key{
 		signal: r.Signal, agent: agent(r.UserAgent), peer: host(r.Peer), transport: r.Transport,
+		notForwarded: r.NotForwarded,
 	}, count: map[key]uint64{}}
 }
 
@@ -175,6 +188,7 @@ func (s *Session) Done() {
 			return &Flow{
 				Signal: k.signal, Service: k.service, Namespace: k.namespace, SDK: k.sdk,
 				Agent: k.agent, Peer: k.peer, Transport: k.transport, FirstSeen: s.req.Received,
+				NotForwarded: k.notForwarded,
 			}
 		})
 		if f == nil {
@@ -183,7 +197,9 @@ func (s *Session) Done() {
 		f.Items += n
 		f.add(n, s.req.Received)
 		f.Requests++
-		f.LastSeen = s.req.Received
+		if s.req.Received.After(f.LastSeen) {
+			f.LastSeen = s.req.Received
+		}
 	}
 }
 

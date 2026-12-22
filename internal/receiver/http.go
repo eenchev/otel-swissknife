@@ -71,7 +71,7 @@ func (r *Receivers) httpExport(w http.ResponseWriter, req *http.Request, sig mod
 	if isJSON {
 		err = otlpjson.Unmarshal(data, msg)
 	} else {
-		err = proto.Unmarshal(data, msg)
+		err = model.Unmarshal(data, msg)
 		raw = data
 	}
 	if err != nil {
@@ -191,7 +191,8 @@ func httpError(o *forwarder.Outcome) (status int, message string) {
 		return http.StatusNotFound, msg
 	case codes.DeadlineExceeded:
 		return http.StatusGatewayTimeout, msg
-	case codes.Unavailable, codes.Aborted:
+	case codes.Unavailable, codes.Aborted, codes.Canceled, codes.OutOfRange, codes.DataLoss:
+		// OTLP/gRPC lets the client retry all of these.
 		return http.StatusServiceUnavailable, msg
 	default:
 		if o.GRPCCode < 0 { // network error or dropped

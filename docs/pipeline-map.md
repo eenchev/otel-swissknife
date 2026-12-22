@@ -24,7 +24,7 @@ The proxy examines each request on the inspection workers. The map does not slow
 
 The proxy keeps one **flow** for each signal, service, SDK, sender and receiver, with the number of items and requests. A flow is **active** when it had an item in the last minute. The map keeps a maximum of 1000 flows. The proxy only counts the items of more flows.
 
-The edges from the receivers to the destinations show the items that came in for the signals of the destination. A disabled destination has no edges. The map does not show the items that a [transform or filter](transforms-and-filters.md) removed.
+The edges from the receivers to the destinations show the items that came in for the signals of the destination. A disabled destination has no edges. The map does not show the items that a [transform or filter](transforms-and-filters.md) removed. The proxy counts its own telemetry, but does not forward it: such a flow has `"not_forwarded": true` in the API and has no edge to a destination.
 
 ## UI
 

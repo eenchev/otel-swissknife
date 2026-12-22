@@ -230,3 +230,32 @@ func TestLoadSymlink(t *testing.T) {
 		t.Fatalf("summary %+v", s)
 	}
 }
+
+// A reference without a requirement level keeps the level of the group
+// that it extends.
+func TestInheritedLevel(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "r.yaml")
+	if err := os.WriteFile(p, []byte(`groups:
+  - id: base
+    type: attribute_group
+    attributes:
+      - {id: a.one, type: string, requirement_level: required}
+      - {id: a.two, type: string, requirement_level: required}
+  - id: metric.m
+    type: metric
+    metric_name: m
+    extends: base
+    attributes:
+      - {ref: a.one, note: more text}
+      - {ref: a.two, requirement_level: opt_in}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Metrics["m"].Attrs; len(got) != 2 || got[0].Level != LevelRequired || got[1].Level != LevelOptIn {
+		t.Errorf("%+v", got)
+	}
+}

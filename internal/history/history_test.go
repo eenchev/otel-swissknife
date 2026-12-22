@@ -222,3 +222,78 @@ func TestQueryAtStepBoundary(t *testing.T) {
 		t.Fatalf("boundary: %+v %v", res.Totals, err)
 	}
 }
+
+// failing is a store that refuses its writes while down is true.
+type failing struct {
+	storage.History
+	down bool
+}
+
+func (f *failing) Append(step time.Duration, rows []storage.HistoryRow) error {
+	if f.down {
+		return errors.New("the store is down")
+	}
+	return f.History.Append(step, rows)
+}
+
+// The rows of a store outage go to the store after it.
+func TestOutageKeepsRows(t *testing.T) {
+	st := &failing{History: storage.NewMemHistory(), down: true}
+	reg := stats.NewRegistry()
+	e, err := New(reg, st, []Level{{time.Minute, time.Hour}}, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	e.Start(now)
+	traffic(reg, 4)
+	e.Tick(now.Add(time.Minute + time.Second))
+	st.down = false
+	reg.Event(stats.EventReload, "x") // data for the next row, at the time now
+	e.mu.Lock()
+	e.write(time.Minute, floorTo(now.Unix(), time.Minute)+60, map[model.Signal]*SignalRow{model.Logs: {}})
+	e.mu.Unlock()
+	rows, err := st.Read(time.Minute, time.Time{}, time.Time{})
+	if err != nil || len(rows) != 2 || signalRow(rows[0], model.Traces).Items != 4 {
+		t.Errorf("rows %v, %v", rows, err)
+	}
+	if len(e.unsaved) != 0 {
+		t.Errorf("unsaved %v", e.unsaved)
+	}
+}
+
+// The step in progress is older than the seconds after it: the events stay
+// in the order of their times.
+func TestEventsInOrder(t *testing.T) {
+	var w stats.Window
+	w.Add(stats.Window{Events: []stats.Event{{Time: 9}}})
+	w.Add(stats.Window{Events: []stats.Event{{Time: 3}, {Time: 5}}})
+	if w.Events[0].Time != 3 || w.Events[2].Time != 9 {
+		t.Errorf("events %v", w.Events)
+	}
+}
+
+// A clear during a query must not race with it.
+func TestClearDuringQuery(t *testing.T) {
+	reg := stats.NewRegistry()
+	e, err := New(reg, storage.NewMemHistory(), []Level{{time.Minute, time.Hour}, {time.Hour, 24 * time.Hour}}, 5,
+		counter(map[string]uint64{"a": 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	e.Start(now)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 100 {
+			_ = e.Clear()
+		}
+	}()
+	for range 100 {
+		if _, err := e.Query(Query{Signal: model.Traces, From: now.Add(-time.Minute)}, now); err != nil {
+			t.Error(err)
+		}
+	}
+	<-done
+}

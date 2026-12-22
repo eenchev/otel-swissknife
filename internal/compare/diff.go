@@ -29,10 +29,12 @@ func differences(ds []Dest) []string {
 				base.Name, strings.Join(bc, ", "), d.Name, strings.Join(dc, ", ")))
 		}
 	}
+	seen := map[string]bool{}
 	for _, d := range ds {
 		for _, e := range d.Errors {
-			if !inAll(ds, e.Value) {
-				out = append(out, fmt.Sprintf("Only %s: %s (%s).", d.Name, e.Value, times(e.Count)))
+			if names, n := having(ds, e.Value); len(names) < len(ds) && !seen[e.Value] {
+				seen[e.Value] = true
+				out = append(out, fmt.Sprintf("Only %s: %s (%s).", strings.Join(names, ", "), e.Value, times(n)))
 			}
 		}
 	}
@@ -52,14 +54,17 @@ func values(cs []Count) []string {
 	return out
 }
 
-// inAll tells if every destination has the error message.
-func inAll(ds []Dest, msg string) bool {
+// having gives the destinations that have the error message, and how
+// often they have it.
+func having(ds []Dest, msg string) (names []string, n int) {
 	for _, d := range ds {
-		if !slices.ContainsFunc(d.Errors, func(c Count) bool { return c.Value == msg }) {
-			return false
+		for _, c := range d.Errors {
+			if c.Value == msg {
+				names, n = append(names, d.Name), n+c.Count
+			}
 		}
 	}
-	return true
+	return names, n
 }
 
 // slowest names the destination with the highest median latency when it

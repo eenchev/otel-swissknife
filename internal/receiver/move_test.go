@@ -65,6 +65,40 @@ func TestMoveReceiver(t *testing.T) {
 	}
 }
 
+// A bad change on the same port starts the old listener again.
+func TestBadChangeOnSamePort(t *testing.T) {
+	r := newReceivers(t)
+	if err := r.Apply(HTTP, config.Listener{Listen: "127.0.0.1:0"}); err != nil {
+		t.Fatal(err)
+	}
+	first := addr(r, HTTP)
+	bad := config.Listener{Listen: first, TLS: &config.ServerTLS{CertFile: "missing.pem", KeyFile: "missing.pem"}}
+	if err := r.Apply(HTTP, bad); err == nil {
+		t.Fatal("started without a certificate")
+	}
+	if st := r.Status()[1]; !st.Running || st.Address != first || st.Config.TLS != nil {
+		t.Errorf("status %+v", st)
+	}
+	conn, err := net.Dial("tcp", first)
+	if err != nil {
+		t.Fatalf("the old listener is gone: %v", err)
+	}
+	_ = conn.Close()
+}
+
+// From localhost to all interfaces: the port is the same, thus the old
+// listener must close first.
+func TestSamePortOtherHost(t *testing.T) {
+	r := newReceivers(t)
+	if err := r.Apply(GRPC, config.Listener{Listen: "127.0.0.1:0"}); err != nil {
+		t.Fatal(err)
+	}
+	_, port, _ := net.SplitHostPort(addr(r, GRPC))
+	if err := r.Apply(GRPC, config.Listener{Listen: "0.0.0.0:" + port}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // SetOff refuses every receiver that is on; off receivers are fine.
 func TestReceiversOff(t *testing.T) {
 	r := newReceivers(t)

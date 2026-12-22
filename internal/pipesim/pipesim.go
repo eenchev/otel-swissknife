@@ -55,9 +55,9 @@ func Inputs(recs []*capture.Record) ([]Input, error) {
 	}
 	groups := map[string]*group{}
 	for _, r := range recs {
-		id := r.RequestID()
-		key := fmt.Sprintf("%s/%d", r.Signal, id)
-		if id == 0 {
+		id := r.RequestKey()
+		key := string(r.Signal) + "/" + id
+		if id == "" {
 			key = fmt.Sprintf("item/%d", r.Seq) // no request: the item alone
 		}
 		g, ok := groups[key]

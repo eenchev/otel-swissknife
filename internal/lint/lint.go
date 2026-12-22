@@ -53,7 +53,7 @@ func Lint(src string) []Diagnostic {
 		l.lineDiag(Error, 1, "the config is empty")
 		return l.out
 	}
-	root := doc.Content[0]
+	root := expand(doc.Content[0])
 	if root.Kind != yaml.MappingNode {
 		l.diag(Error, root, "the config must be a mapping of sections (receivers, exporters, service, ...)")
 		return l.out
@@ -61,7 +61,7 @@ func Lint(src string) []Diagnostic {
 	l.check(root)
 	l.fieldSchema(root)
 	sortDiags(l.out)
-	return l.out
+	return slices.Compact(l.out) // a finding in an anchor comes once for each alias
 }
 
 func sortDiags(ds []Diagnostic) {

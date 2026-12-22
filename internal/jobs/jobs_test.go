@@ -55,6 +55,24 @@ func TestListKeeps(t *testing.T) {
 	}
 }
 
+// A long run at the start of the list does not stop the cleanup.
+func TestListKeepsLongRun(t *testing.T) {
+	var l List[st]
+	ctx, cancel := context.WithCancel(context.Background())
+	l.Start(cancel, func(id string) st { return st{ID: id} }, func(*Run[st]) { <-ctx.Done() })
+	for range keep + 5 {
+		l.Start(func() {}, func(id string) st { return st{ID: id} }, func(*Run[st]) {})
+		for l.Running() > 1 {
+			time.Sleep(time.Millisecond)
+		}
+	}
+	all := l.Statuses()
+	if len(all) != keep || all[keep-1].ID != "1" {
+		t.Errorf("%d runs, oldest %v", len(all), all[len(all)-1])
+	}
+	l.Close()
+}
+
 func TestSleepUntil(t *testing.T) {
 	if !SleepUntil(context.Background(), time.Now().Add(-time.Second)) {
 		t.Error("a past time does not return at once")

@@ -9,6 +9,7 @@ import (
 
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	"go.yaml.in/yaml/v3"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -149,6 +150,7 @@ type tailBuffer struct {
 	decided map[string]bool // late spans follow the decision
 	dorder  []string
 	st      Stats
+	closed  bool // traces are decided at once
 	stop    chan struct{}
 	done    chan struct{}
 }
@@ -183,7 +185,10 @@ func (b *tailBuffer) add(v *model.View) (forwardNow bool) {
 	}
 	p.views = append(p.views, v)
 	var out []*model.View
-	if len(b.traces) > b.max {
+	switch {
+	case b.closed: // a request that started before the close
+		out = b.decide(len(b.order))
+	case len(b.traces) > b.max:
 		out = b.decide(1)
 	}
 	b.mu.Unlock()
@@ -209,6 +214,7 @@ func (b *tailBuffer) loop(tick time.Duration) {
 // flush decides the traces that waited long enough, or all of them.
 func (b *tailBuffer) flush(all bool) {
 	b.mu.Lock()
+	b.closed = all
 	n := 0
 	for n < len(b.order) && (all || time.Since(b.traces[b.order[n]].since) >= b.wait) {
 		n++
@@ -262,12 +268,22 @@ func (b *tailBuffer) count(keep bool, traces, spans int) {
 	b.st.TailDroppedSpans += s
 }
 
+// maxEmitBytes is the most span bytes of one request: the default limit
+// of an OTLP/gRPC receiver is 4 MiB, and a flush can hold many traces.
+const maxEmitBytes = 1 << 20
+
+// send emits the spans, in requests of at most maxEmitBytes (or one span).
 func (b *tailBuffer) send(views []*model.View) {
-	if len(views) == 0 {
-		return
+	for len(views) > 0 {
+		n, size := 0, 0
+		for n < len(views) && (n == 0 || size < maxEmitBytes) {
+			size += proto.Size(views[n].Span())
+			n++
+		}
+		req, _ := model.BuildRequest(model.Traces, views[:n]).(*coltracepb.ExportTraceServiceRequest)
+		b.emit(req)
+		views = views[n:]
 	}
-	req, _ := model.BuildRequest(model.Traces, views).(*coltracepb.ExportTraceServiceRequest)
-	b.emit(req)
 }
 
 func (b *tailBuffer) stats(st *Stats) {

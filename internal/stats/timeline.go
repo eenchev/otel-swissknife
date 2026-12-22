@@ -66,7 +66,7 @@ type destSec struct {
 }
 
 // destWindow is the per-second history of one destination.
-type destWindow [historySeconds]destSec
+type destWindow [ringSeconds]destSec
 
 // DestFailed is the window total of one destination: the items sent to it
 // and the items it failed or refused.
@@ -90,7 +90,7 @@ func (s *Signal) Sent(dest string, items, failed int64, latency time.Duration) {
 		s.dests[dest] = w
 	}
 	sec := now.Unix()
-	ds := &w[sec%historySeconds]
+	ds := &w[sec%ringSeconds]
 	if ds.sec != sec {
 		*ds = destSec{sec: sec}
 	}
@@ -147,7 +147,7 @@ func (s *Signal) timelineLocked(d *Detail, from int64) {
 	}
 	var counts, durs [latencyBuckets]uint64
 	for sec := from; sec < from+historySeconds; sec++ {
-		bk := &s.history[sec%historySeconds]
+		bk := &s.history[sec%ringSeconds]
 		if bk.sec == sec {
 			for i := range bk.latency {
 				counts[i] += uint64(bk.latency[i])

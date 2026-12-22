@@ -10,6 +10,8 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
 var idKeys = map[string]bool{
@@ -29,7 +31,11 @@ func Unmarshal(data []byte, msg proto.Message) error {
 	if err != nil {
 		return err
 	}
-	return protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(fixed, msg)
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(fixed, msg); err != nil {
+		return err
+	}
+	model.ResolveRefs(msg)
+	return nil
 }
 
 // Marshal encodes msg as OTLP/JSON.

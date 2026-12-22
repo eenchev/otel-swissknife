@@ -269,11 +269,11 @@ func (f *File) List(_ context.Context, prefix, startAfter string, limit int) ([]
 		return nil, err
 	}
 	slices.Sort(keys)
-	if len(keys) > limit {
-		keys = keys[:limit]
-	}
-	out := make([]Object, 0, len(keys))
+	out := make([]Object, 0, min(len(keys), limit))
 	for _, k := range keys {
+		if len(out) == limit { // not before: a shorter page is the last one
+			break
+		}
 		st, err := os.Stat(f.path(k))
 		if errors.Is(err, os.ErrNotExist) {
 			continue // removed after the walk

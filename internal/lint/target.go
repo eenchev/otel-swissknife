@@ -48,10 +48,10 @@ func LintFor(src string, t Target) ([]Diagnostic, error) {
 	}
 	cats, _ := Catalogs()
 	tc := &targetCheck{linter: linter{lines: strings.Split(src, "\n")}, t: t, cat: cats[t.Distribution], all: cats}
-	tc.run(doc.Content[0])
+	tc.run(expand(doc.Content[0]))
 	ds = append(ds, tc.out...)
 	sortDiags(ds)
-	return ds, nil
+	return slices.Compact(ds), nil
 }
 
 type targetCheck struct {

@@ -98,7 +98,7 @@ func (l *linter) components(sec string, v *yaml.Node) map[string]*yaml.Node {
 
 func (l *linter) component(sec, typ string, k, cfg *yaml.Node) {
 	switch sec + "/" + typ {
-	case "exporters/otlp", "exporters/otlphttp":
+	case "exporters/otlp", "exporters/otlphttp", "exporters/otlp_grpc", "exporters/otlp_http":
 		l.needEndpoint(typ, k, cfg)
 	case "receivers/otlp":
 		if _, p := get(cfg, "protocols"); p == nil || len(pairs(p)) == 0 {
@@ -122,8 +122,8 @@ func (l *linter) needEndpoint(typ string, k, cfg *yaml.Node) {
 		}
 		return
 	}
-	if typ == "otlphttp" {
-		for _, s := range []string{"traces_endpoint", "metrics_endpoint", "logs_endpoint"} {
+	if typ == "otlphttp" || typ == "otlp_http" {
+		for _, s := range []string{"traces_endpoint", "metrics_endpoint", "logs_endpoint", "profiles_endpoint"} {
 			if sk, _ := get(cfg, s); sk != nil {
 				return
 			}

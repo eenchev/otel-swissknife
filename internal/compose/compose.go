@@ -4,6 +4,7 @@
 package compose
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -193,6 +194,28 @@ func metricTimestamps(met *metricspb.Metric, fn func(*uint64)) {
 			fn(&p.TimeUnixNano)
 		}
 	}
+	exemplars(met, func(e *metricspb.Exemplar) { fn(&e.TimeUnixNano) })
+}
+
+// exemplars calls fn for each exemplar of the metric.
+func exemplars(met *metricspb.Metric, fn func(*metricspb.Exemplar)) {
+	each := func(es []*metricspb.Exemplar) {
+		for _, e := range es {
+			fn(e)
+		}
+	}
+	for _, p := range met.GetGauge().GetDataPoints() {
+		each(p.GetExemplars())
+	}
+	for _, p := range met.GetSum().GetDataPoints() {
+		each(p.GetExemplars())
+	}
+	for _, p := range met.GetHistogram().GetDataPoints() {
+		each(p.GetExemplars())
+	}
+	for _, p := range met.GetExponentialHistogram().GetDataPoints() {
+		each(p.GetExemplars())
+	}
 }
 
 func shiftToNow(msg proto.Message, now time.Time) {
@@ -226,31 +249,18 @@ type IDMap struct{ traces, spans map[string][]byte }
 // NewIDs returns an empty id map.
 func NewIDs() *IDMap { return &IDMap{traces: map[string][]byte{}, spans: map[string][]byte{}} }
 
-// Apply replaces the ids of msg.
+// Apply replaces the ids of msg: of the spans and their links, the logs,
+// the exemplars of the metrics and the links of the profiles.
 func (x *IDMap) Apply(msg proto.Message) {
-	traces, spans := x.traces, x.spans
-	mapID := func(m map[string][]byte, id []byte, n int) []byte {
-		if len(id) == 0 {
-			return id
-		}
-		k := string(id)
-		if v, ok := m[k]; ok {
-			return v
-		}
-		m[k] = randID(n)
-		return m[k]
-	}
 	switch m := msg.(type) {
 	case *coltracepb.ExportTraceServiceRequest:
 		for _, rs := range m.GetResourceSpans() {
 			for _, ss := range rs.GetScopeSpans() {
 				for _, sp := range ss.GetSpans() {
-					sp.TraceId = mapID(traces, sp.TraceId, 16)
-					sp.SpanId = mapID(spans, sp.SpanId, 8)
-					sp.ParentSpanId = mapID(spans, sp.ParentSpanId, 8)
+					x.replace(&sp.TraceId, &sp.SpanId)
+					sp.ParentSpanId = newID(x.spans, sp.ParentSpanId, 8)
 					for _, l := range sp.GetLinks() {
-						l.TraceId = mapID(traces, l.TraceId, 16)
-						l.SpanId = mapID(spans, l.SpanId, 8)
+						x.replace(&l.TraceId, &l.SpanId)
 					}
 				}
 			}
@@ -259,12 +269,42 @@ func (x *IDMap) Apply(msg proto.Message) {
 		for _, rl := range m.GetResourceLogs() {
 			for _, sl := range rl.GetScopeLogs() {
 				for _, lr := range sl.GetLogRecords() {
-					lr.TraceId = mapID(traces, lr.TraceId, 16)
-					lr.SpanId = mapID(spans, lr.SpanId, 8)
+					x.replace(&lr.TraceId, &lr.SpanId)
 				}
 			}
 		}
+	case *colmetricspb.ExportMetricsServiceRequest:
+		for _, rm := range m.GetResourceMetrics() {
+			for _, sm := range rm.GetScopeMetrics() {
+				for _, met := range sm.GetMetrics() {
+					exemplars(met, func(e *metricspb.Exemplar) { x.replace(&e.TraceId, &e.SpanId) })
+				}
+			}
+		}
+	case *colprofilespb.ExportProfilesServiceRequest:
+		for _, l := range m.GetDictionary().GetLinkTable() {
+			x.replace(&l.TraceId, &l.SpanId)
+		}
 	}
+}
+
+// replace gives a pair of ids their new values.
+func (x *IDMap) replace(trace, span *[]byte) {
+	*trace, *span = newID(x.traces, *trace, 16), newID(x.spans, *span, 8)
+}
+
+// newID is the new value of id, n random bytes. An empty id, and the zero
+// id of the first link of a profile, stay.
+func newID(m map[string][]byte, id []byte, n int) []byte {
+	if len(bytes.Trim(id, "\x00")) == 0 {
+		return id
+	}
+	k := string(id)
+	if v, ok := m[k]; ok {
+		return v
+	}
+	m[k] = randID(n)
+	return m[k]
 }
 
 func setResource(msg proto.Message, attrs map[string]string) {

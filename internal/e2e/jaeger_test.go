@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,6 +43,9 @@ func TestJaegerGRPC(t *testing.T) {
 		t.Fatalf("PostSpans: %v", err)
 	}
 	eventually(t, "backend got the span", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 1 })
+	if req := proxy.p.Requests[model.Traces].Recent(1)[0]; !strings.HasPrefix(req.UserAgent, "grpc-go/") {
+		t.Errorf("user agent %q", req.UserAgent)
+	}
 }
 
 func TestJaegerAgentUDP(t *testing.T) {

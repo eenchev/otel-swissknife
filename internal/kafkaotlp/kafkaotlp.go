@@ -65,7 +65,7 @@ func Decode(encoding string, sig model.Signal, value []byte) (proto.Message, err
 	if encoding == config.EncodingJSON {
 		err = otlpjson.Unmarshal(value, msg)
 	} else {
-		err = proto.Unmarshal(value, msg)
+		err = model.Unmarshal(value, msg)
 	}
 	return msg, err
 }

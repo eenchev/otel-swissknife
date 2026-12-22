@@ -149,10 +149,10 @@ func (m *Manager) StartItems(spec Spec, sig model.Signal, recs []*capture.Record
 // into one batch.
 func group(recs []*capture.Record) []batch {
 	var out []batch
-	var last uint64
+	var last string
 	for _, r := range recs {
-		id := r.RequestID()
-		if n := len(out); n > 0 && id != 0 && id == last {
+		id := r.RequestKey()
+		if n := len(out); n > 0 && id != "" && id == last {
 			out[n-1].recs = append(out[n-1].recs, r)
 			continue
 		}

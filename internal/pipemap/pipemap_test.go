@@ -1,6 +1,7 @@
 package pipemap
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -49,7 +50,14 @@ func TestMap(t *testing.T) {
 	feed(m, logs, testutil.Logs("web", logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "a", "b"))
 	feed(m, logs, testutil.Traces("empty")) // no items
 
+	own := logs
+	own.NotForwarded = true
+	feed(m, own, testutil.Logs("web", logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "a"))
 	r := m.Report("", base.Add(30*time.Second))
+	if len(r.Flows) != 4 || !slices.ContainsFunc(r.Flows, func(f Flow) bool { return f.NotForwarded && f.Items == 1 }) {
+		t.Fatalf("own telemetry: %+v", r.Flows)
+	}
+	r.Flows = slices.DeleteFunc(r.Flows, func(f Flow) bool { return f.NotForwarded })
 	if len(r.Flows) != 3 {
 		t.Fatalf("flows %+v", r.Flows)
 	}
@@ -65,7 +73,7 @@ func TestMap(t *testing.T) {
 	if f := r.Flows[1]; f.Signal != model.Logs || f.Peer != "broker" || f.Agent != "" || f.Items != 2 {
 		t.Errorf("logs flow %+v", f)
 	}
-	if got := len(m.Report(model.Logs, base).Flows); got != 1 {
+	if got := len(m.Report(model.Logs, base).Flows); got != 2 {
 		t.Errorf("logs only: %d", got)
 	}
 	if m.Services(model.Traces, base) != 1 || m.Services(model.Traces, base.Add(2*time.Minute)) != 0 {
@@ -127,5 +135,17 @@ func TestAgent(t *testing.T) {
 		if got := agent(in); got != want {
 			t.Errorf("agent(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// A request that comes a little late keeps the counts of the newer ones.
+func TestRateOutOfOrder(t *testing.T) {
+	var f Flow
+	t0 := time.Unix(3000, 0)
+	f.add(10, t0.Add(-time.Second))
+	f.add(20, t0)
+	f.add(5, t0.Add(-time.Second))
+	if f.cur != 20 || f.prev != 15 {
+		t.Errorf("cur %d, prev %d", f.cur, f.prev)
 	}
 }

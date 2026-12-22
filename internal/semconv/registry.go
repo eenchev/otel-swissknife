@@ -468,6 +468,8 @@ func (b *builder) resolve(s *set, seen map[*set]bool) []Ref {
 		for _, r := range refs {
 			if _, ok := levels[r.Key]; !ok {
 				order = append(order, r.Key)
+			} else if r.Level == "" {
+				continue // a reference without a level keeps the inherited one
 			}
 			levels[r.Key] = r.Level
 		}

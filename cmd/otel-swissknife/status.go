@@ -18,12 +18,12 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
-// status publishes the status snapshot of a distributed process to the
-// registry, and gives Main its view of the cluster (docs/cluster.md).
 // processStart is the start of the process, before it counts anything:
 // Main tells from it whether all counts of a boot are after a reset.
 var processStart = time.Now().UTC()
 
+// status publishes the status snapshot of a distributed process to the
+// registry, and gives Main its view of the cluster (docs/cluster.md).
 type status struct {
 	pub  *registry.Publisher
 	stop chan struct{}

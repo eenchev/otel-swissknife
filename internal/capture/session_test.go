@@ -215,3 +215,19 @@ func tailOf(tb testing.TB, m *Manager, sig model.Signal) *Session {
 	}
 	return s
 }
+
+// Requests with the same id, from two ingestors or from before and after a
+// restart, are different requests. A saved item gives the same key.
+func TestRequestKey(t *testing.T) {
+	at := time.Unix(100, 5)
+	rec := func(id uint64, at time.Time) *Record {
+		return &Record{Request: &flow.Request{ID: id, Received: at}}
+	}
+	a, b := rec(1, at), rec(1, at.Add(time.Millisecond))
+	if a.RequestKey() == b.RequestKey() || a.RequestKey() != rec(1, at).RequestKey() {
+		t.Errorf("keys %q %q", a.RequestKey(), b.RequestKey())
+	}
+	if k := rec(0, at).RequestKey(); k != "" {
+		t.Errorf("no id: %q", k)
+	}
+}

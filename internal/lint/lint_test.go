@@ -1,8 +1,11 @@
 package lint
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 const good = `receivers:
@@ -193,5 +196,55 @@ service:
 `
 	if ds := Lint(src); len(ds) != 0 {
 		t.Errorf("env refs give findings: %+v", ds)
+	}
+}
+
+// The linter reads anchors, aliases and merge keys as the Collector does.
+func TestAliases(t *testing.T) {
+	src := `receivers:
+  otlp:
+    protocols: &protocols
+      grpc: {endpoint: 0.0.0.0:4317}
+  otlp/2:
+    protocols: *protocols
+exporters:
+  otlphttp/a: &common
+    endpoint: http://localhost:4318
+    compression: gzip
+  otlphttp/b: *common
+  otlphttp/c:
+    <<: *common
+    compression: zstd
+service:
+  pipelines:
+    traces: &traces
+      receivers: [otlp, otlp/2]
+      exporters: [otlphttp/a, otlphttp/b, otlphttp/c]
+    logs: *traces
+`
+	for _, d := range Lint(src) {
+		t.Errorf("%+v", d)
+	}
+	ds := Lint(strings.Replace(src, "compression: gzip", "compresion: gzip", 1))
+	if len(ds) != 3 || ds[0].Line != 10 || ds[2].Line != 10 { // one for each exporter
+		t.Errorf("a wrong key in an anchor: %+v", ds)
+	}
+	if ds, err := LintFor(src, Distributions()[0]); err != nil || slices.ContainsFunc(ds, func(d Diagnostic) bool { return d.Severity == Error }) {
+		t.Errorf("target: %v, %v", ds, err)
+	}
+}
+
+// Aliases of aliases and an anchor that holds itself end soon.
+func TestAliasLimits(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("a0: &a0 [x, x, x, x, x, x, x, x, x, x]\n")
+	for i := 1; i < 12; i++ {
+		fmt.Fprintf(&b, "a%d: &a%d [%s*a%d]\n", i, i, strings.Repeat(fmt.Sprintf("*a%d, ", i-1), 9), i-1)
+	}
+	start := time.Now()
+	Lint(b.String())
+	Lint("receivers: &r\n  otlp: *r\n")
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("took %s", d)
 	}
 }
