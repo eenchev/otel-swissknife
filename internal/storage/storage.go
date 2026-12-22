@@ -24,6 +24,31 @@ type Item struct {
 	Time time.Time
 	// Data is the encoded item, with its seq and its capture time.
 	Data json.RawMessage
+	// Source makes Data when Data is nil, and Size is then the size of an
+	// earlier encoding: a save encodes only the items that it writes.
+	Source Encoder
+	Size   int
+}
+
+// Encoder encodes the data of an item.
+type Encoder interface {
+	Encode() (json.RawMessage, error)
+}
+
+// Bytes is the size of the encoded item.
+func (it Item) Bytes() int64 {
+	if it.Data == nil {
+		return int64(it.Size)
+	}
+	return int64(len(it.Data))
+}
+
+// data is the encoded item.
+func (it Item) data() (json.RawMessage, error) {
+	if it.Data != nil || it.Source == nil {
+		return it.Data, nil
+	}
+	return it.Source.Encode()
 }
 
 // Capture is the stored state of one partition of a capture.

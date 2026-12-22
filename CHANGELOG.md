@@ -11,6 +11,15 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ### What changed for you
 
+- **Distributed setup on slow or busy storage**: the analyzers read and
+  commit in parallel, compact beside their steps and start the next step
+  at once when they have a backlog. Before, a latency of some 10 ms for
+  each S3 call was enough to let them fall behind, and compaction and
+  retention did not end. A capture save that took longer than a step
+  stopped the checkpoints for good; now a save writes only the new items
+  and the leases stay valid. Main reads each capture segment one time,
+  not at each refresh. The default of `analyzer.read_parallelism` is now
+  8 ([docs/analyzer.md](docs/analyzer.md#steps)).
 - **Safer config changes**: edits, a reload and the settings of Main now
   apply one at a time. A reload that fails part-way puts the previous
   settings back, and a later save does not write over your edited file.

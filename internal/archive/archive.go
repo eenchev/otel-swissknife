@@ -22,11 +22,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/par"
 )
 
 // Version is the version of the archive layout, segments and records.
@@ -235,9 +235,21 @@ func sha(data []byte) string {
 // Streams returns the writer streams of partition p that have committed
 // or compacted segments, in name order.
 func (a *Archive) Streams(ctx context.Context, p int) ([]Stream, error) {
+	return a.streams(ctx, p, "man", "cmp")
+}
+
+// Written returns the streams of partition p with original (not compacted)
+// segments. Only these can have segments after the checkpoint: the
+// compaction takes processed segments only. It is one listing less than
+// Streams, for the analyzers that ask at each step.
+func (a *Archive) Written(ctx context.Context, p int) ([]Stream, error) {
+	return a.streams(ctx, p, "man")
+}
+
+func (a *Archive) streams(ctx context.Context, p int, dirs ...string) ([]Stream, error) {
 	seen := map[string]bool{}
 	var out []Stream
-	for _, dir := range []string{"man", "cmp"} {
+	for _, dir := range dirs {
 		names, err := a.st.Dirs(ctx, a.key(dir, part(p))+"/")
 		if err != nil {
 			return nil, err
@@ -269,9 +281,9 @@ func (a *Archive) Committed(ctx context.Context, p int, s Stream, after uint64, 
 	return a.manifests(ctx, objs)
 }
 
-// readParallel is how many manifests one call reads at the same time:
-// the latency of the store adds up only once for each group.
-const readParallel = 8
+// ioParallel is how many objects one call reads or deletes at the same
+// time: the latency of the store adds up only once for each group.
+const ioParallel = 16
 
 // manifests reads the manifests of objs, in parallel, and keeps their
 // order. A manifest that is gone (the retention removed it after the
@@ -279,16 +291,7 @@ const readParallel = 8
 func (a *Archive) manifests(ctx context.Context, objs []objstore.Object) ([]Manifest, error) {
 	ms := make([]Manifest, len(objs))
 	errs := make([]error, len(objs))
-	sem := make(chan struct{}, readParallel)
-	var wg sync.WaitGroup
-	for i, o := range objs {
-		sem <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-sem }()
-			errs[i] = a.getJSON(ctx, o.Key, &ms[i])
-		})
-	}
-	wg.Wait()
+	par.Each(len(objs), ioParallel, func(i int) { errs[i] = a.getJSON(ctx, objs[i].Key, &ms[i]) })
 	out := ms[:0]
 	for i := range ms {
 		if errors.Is(errs[i], objstore.ErrNotFound) {

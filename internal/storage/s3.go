@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"strings"
 	"time"
@@ -117,11 +118,26 @@ func S3Client(cfg S3Config) (*minio.Client, error) {
 	if cfg.AccessKey != "" {
 		creds = credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, "")
 	}
-	opts := &minio.Options{Creds: creds, Secure: secure, Region: cfg.Region}
+	tr, err := minio.DefaultTransport(secure)
+	if err != nil {
+		return nil, err
+	}
+	// The distributed roles make many calls at the same time. With the
+	// default of 16, most of them would open a new connection.
+	tr.MaxIdleConnsPerHost = 128
+	opts := &minio.Options{Creds: creds, Secure: secure, Region: cfg.Region, Transport: tr}
 	if cfg.PathStyle {
 		opts.BucketLookup = minio.BucketLookupPath
 	}
 	return minio.New(endpoint, opts)
+}
+
+// S3Get opens an object with one request. Client.GetObject needs two for a
+// complete read (HEAD, then GET), and fails when the object changes between
+// them.
+func S3Get(ctx context.Context, c *minio.Client, bucket, key string) (io.ReadCloser, minio.ObjectInfo, error) {
+	r, st, _, err := minio.Core{Client: c}.GetObject(ctx, bucket, key, minio.GetObjectOptions{})
+	return r, st, err
 }
 
 func (s *s3Blobs) put(key string, data []byte) error {
@@ -135,18 +151,15 @@ func (s *s3Blobs) put(key string, data []byte) error {
 func (s *s3Blobs) get(key string, maxBytes int64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), s3Timeout)
 	defer cancel()
-	o, err := s.c.GetObject(ctx, s.bucket, s.prefix+key, minio.GetObjectOptions{})
+	o, st, err := S3Get(ctx, s.c, s.bucket, s.prefix+key)
 	if err != nil {
+		if minio.ToErrorResponse(err).Code == "NoSuchKey" {
+			return nil, errNoBlob
+		}
 		return nil, err
 	}
 	defer o.Close()
-	size := int64(-1)
-	if st, err := o.Stat(); err == nil {
-		size = st.Size
-	} else if minio.ToErrorResponse(err).Code == "NoSuchKey" {
-		return nil, errNoBlob
-	}
-	return readCapped(o, size, maxBytes)
+	return readCapped(o, st.Size, maxBytes)
 }
 
 func (s *s3Blobs) del(key string) error {
