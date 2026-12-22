@@ -2468,7 +2468,7 @@
     },
     {
       "type": "row",
-      "id": 129,
+      "id": 134,
       "title": "cardinality: metrics and attributes over a limit (off by default)",
       "collapsed": true,
       "gridPos": {
@@ -2515,7 +2515,7 @@
               "legendFormat": "{{metric}} ({{attribute}})"
             }
           ],
-          "id": 130,
+          "id": 135,
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -2560,7 +2560,7 @@
               "legendFormat": "{{attribute}}"
             }
           ],
-          "id": 131,
+          "id": 136,
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -4679,6 +4679,209 @@
     },
     {
       "type": "row",
+      "id": 129,
+      "title": "leader_election: replicas of Main (needs leader_election.enabled)",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 340
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Leader",
+          "description": "The replica of Main that leads (1). The standbys show 0. No replica at 1: Main has no leader.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (instance) (otel_swissknife_leader_leading{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "id": 130,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 341
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Leader changes",
+          "description": "New leaders, as each replica saw them, and the number of the leader now (epoch).",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (instance) (increase(otel_swissknife_leader_changes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "changes {{instance}}"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max(otel_swissknife_leader_epoch{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "epoch"
+            }
+          ],
+          "id": 131,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 341
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Age of the lease",
+          "description": "Time since the last good renewal of the lease. A standby takes over at failure_threshold x (check_interval + check_timeout), 9 s by default.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (instance) (otel_swissknife_leader_lease_age_seconds{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "id": 132,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 349
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Failed lease requests",
+          "description": "Failed reads and writes of the lease in the shared storage.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (instance) (rate(otel_swissknife_leader_errors_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "id": 133,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 349
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
       "id": 115,
       "title": "shared_storage: requests to the shared storage (off by default)",
       "collapsed": true,
@@ -4686,7 +4889,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 340
+        "y": 357
       },
       "panels": [
         {
@@ -4731,7 +4934,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 341
+            "y": 358
           }
         },
         {
@@ -4776,7 +4979,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 341
+            "y": 358
           }
         },
         {
@@ -4830,7 +5033,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 349
+            "y": 366
           }
         },
         {
@@ -4875,7 +5078,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 349
+            "y": 366
           }
         },
         {
@@ -4920,7 +5123,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 349
+            "y": 366
           }
         }
       ]
@@ -4934,7 +5137,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 357
+        "y": 374
       },
       "panels": [
         {
@@ -4979,7 +5182,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 358
+            "y": 375
           }
         },
         {
@@ -5033,7 +5236,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 358
+            "y": 375
           }
         },
         {
@@ -5078,7 +5281,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 358
+            "y": 375
           }
         },
         {
@@ -5123,7 +5326,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 366
+            "y": 383
           }
         },
         {
@@ -5177,7 +5380,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 366
+            "y": 383
           }
         },
         {
@@ -5231,7 +5434,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 366
+            "y": 383
           }
         }
       ]
@@ -5245,7 +5448,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 374
+        "y": 391
       },
       "panels": [
         {
@@ -5290,7 +5493,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 375
+            "y": 392
           }
         },
         {
@@ -5335,7 +5538,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 375
+            "y": 392
           }
         },
         {
@@ -5389,7 +5592,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 375
+            "y": 392
           }
         }
       ]
@@ -5403,7 +5606,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 383
+        "y": 400
       },
       "panels": [
         {
@@ -5448,7 +5651,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 384
+            "y": 401
           }
         },
         {
@@ -5493,7 +5696,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 384
+            "y": 401
           }
         }
       ]

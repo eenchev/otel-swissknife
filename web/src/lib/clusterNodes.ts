@@ -6,7 +6,8 @@ import { ago, fmtNum } from "./format";
 /** GROUP_MAX is the most boxes of a group; the Instances tab lists all. */
 export const GROUP_MAX: Record<Group, number> = { main: 4, ingestor: 10, analyzer: 10 };
 
-export type Tone = "ok" | "warn" | "bad" | "none";
+/** Tone "gone" is a process that stopped normally: no failure. */
+export type Tone = "ok" | "warn" | "bad" | "gone" | "none";
 
 export interface ClusterNode {
   id: string;
@@ -20,6 +21,9 @@ export interface ClusterNode {
   tone: Tone;
   /** idle is a Main that does not lead: a standby or a former leader. */
   idle: boolean;
+  /** late has no heartbeat for some time, and gone does not run any more. */
+  late: boolean;
+  gone: boolean;
   tip: string;
 }
 
@@ -36,17 +40,23 @@ export function mainRoles(mains: Instance[]): Map<string, string> {
   if (!mains.some((i) => standby(i) || epoch(i) > 0)) {
     return new Map();
   }
-  const last = Math.max(...mains.filter((i) => !standby(i)).map(epoch));
+  const last = Math.max(...mains.filter((i) => !standby(i) && !isGone(i)).map(epoch));
   const role = (i: Instance): string => {
     if (standby(i)) {
       return "standby";
     }
-    return epoch(i) === last ? "leader" : "former leader";
+    return epoch(i) === last && !isGone(i) ? "leader" : "former leader";
   };
   return new Map(mains.map((i) => [keyOf(i), role(i)]));
 }
 
+const isGone = (i: Instance): boolean => i.health === "offline";
+const isStopped = (i: Instance): boolean => isGone(i) && i.state === "stopped";
+
 function toneOf(i: Instance): Tone {
+  if (isStopped(i)) {
+    return "gone";
+  }
   if (i.health !== "up") {
     return i.health === "stale" ? "warn" : "bad";
   }
@@ -54,19 +64,15 @@ function toneOf(i: Instance): Tone {
 }
 
 function statOf(i: Instance, rate: number | null | undefined, role: string | undefined): string {
-  const perSec = rate === null || rate === undefined ? "" : `${fmtNum(rate)} events/s`;
-  const a = i.details?.analyzer;
-  if (i.role === "analyzer") {
-    const n = a?.leases?.length ?? 0;
-    return [perSec, `${String(n)} partition${n === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+  if (i.role === "main" || isGone(i)) {
+    return role ?? (i.app_version ? `version ${i.app_version}` : "");
   }
+  const perSec = rate === null || rate === undefined ? "" : `${fmtNum(rate)} events/s`;
   if (i.role === "ingestor") {
     return perSec || "no rate yet";
   }
-  if (role) {
-    return role;
-  }
-  return i.app_version ? `version ${i.app_version}` : "UI and API";
+  const n = i.details?.analyzer?.leases?.length ?? 0;
+  return [perSec, `${String(n)} partition${n === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
 }
 
 function nodeOf(
@@ -75,7 +81,7 @@ function nodeOf(
   rate: number | null | undefined,
   role: string | undefined,
 ): ClusterNode {
-  const word = i.health === "up" && i.state !== "ready" ? i.state : i.health;
+  const word = isStopped(i) || (i.health === "up" && i.state !== "ready") ? i.state : i.health;
   const stat = statOf(i, rate, role);
   const status = `${word} · ${ago(i.updated)}`;
   return {
@@ -87,6 +93,8 @@ function nodeOf(
     status,
     tone: toneOf(i),
     idle: !!role && role !== "leader",
+    late: i.health !== "up",
+    gone: isGone(i),
     tip: `${group} ${i.instance_id}: ${stat}, ${word}, last heartbeat ${ago(i.updated)}`,
   };
 }
@@ -96,33 +104,49 @@ const NAMES: Record<Group, string> = { main: "Main", ingestor: "ingestor", analy
 // note is a box or a line of text that stands for no process.
 function note(group: Group, kind: "none" | "more", title: string): ClusterNode {
   const id = `${kind}:${group}`;
-  return { id, group, kind, title, stat: "", status: "", tone: "none", idle: false, tip: title };
+  return {
+    id,
+    group,
+    kind,
+    title,
+    stat: "",
+    status: "",
+    tone: "none",
+    idle: false,
+    late: false,
+    gone: false,
+    tip: title,
+  };
 }
 
 /**
- * groupNodes are the boxes of one group. A process that stopped normally is
- * not drawn; one that went away without a stop is. The leader is the first
- * Main. When there are too many, the ones with a problem are drawn first.
+ * groupNodes are the boxes of one group: the leader first, then the other
+ * running processes, then those that went away less than showGone (ns) ago.
+ * When there are too many, the running ones with a problem are drawn first.
  */
 export function groupNodes(
   list: Instance[],
   group: Group,
   rates: Map<string, number | null>,
+  showGone: number,
 ): ClusterNode[] {
-  const all = list.filter(
-    (i) => i.role === group && !(i.health === "offline" && i.state === "stopped"),
-  );
-  if (all.length === 0) {
-    return [note(group, "none", `No ${NAMES[group]} is running`)];
-  }
+  const all = list.filter((i) => i.role === group && (!isGone(i) || i.age_ns <= showGone));
   const roles = group === "main" ? mainRoles(all) : new Map<string, string>();
+  const nodes = all.map((i) => nodeOf(i, group, rates.get(keyOf(i)), roles.get(keyOf(i))));
   const max = GROUP_MAX[group];
-  let shown = all.map((i) => nodeOf(i, group, rates.get(keyOf(i)), roles.get(keyOf(i))));
-  if (shown.length > max) {
-    shown = shown.toSorted((a, b) => Number(a.tone === "ok") - Number(b.tone === "ok"));
+  const rank = (n: ClusterNode): number => {
+    if (n.gone) {
+      return n.tone === "gone" ? 3 : 2;
+    }
+    return nodes.length > max && n.tone === "ok" ? 1 : 0;
+  };
+  const shown = nodes
+    .toSorted((a, b) => rank(a) - rank(b) || Number(a.idle) - Number(b.idle))
+    .slice(0, max);
+  if (!nodes.some((n) => !n.gone)) {
+    shown.unshift(note(group, "none", `No ${NAMES[group]} is running`));
   }
-  shown = shown.toSorted((a, b) => Number(a.idle) - Number(b.idle)).slice(0, max);
-  const more = all.length - shown.length;
+  const more = nodes.length - Math.min(nodes.length, max);
   return more > 0 ? [...shown, note(group, "more", `${String(more)} more`)] : shown;
 }
 

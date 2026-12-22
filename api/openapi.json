@@ -159,6 +159,9 @@
           "pending_events": {
             "type": "integer"
           },
+          "storage": {
+            "$ref": "#/components/schemas/config.StorageIdentity"
+          },
           "errors": {
             "type": [
               "null",
@@ -179,6 +182,9 @@
           },
           "status_interval_ns": {
             "type": "integer"
+          },
+          "show_gone_ns": {
+            "type": "integer"
           }
         },
         "required": [
@@ -186,7 +192,9 @@
           "instances",
           "partitions",
           "leased_partitions",
-          "pending_events"
+          "pending_events",
+          "storage",
+          "show_gone_ns"
         ],
         "additionalProperties": false
       },
@@ -4207,6 +4215,13 @@
           },
           "captures": {
             "type": "integer"
+          },
+          "standby": {
+            "type": "boolean"
+          },
+          "leader_epoch": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -5695,6 +5710,33 @@
             }
           }
         },
+        "additionalProperties": false
+      },
+      "config.StorageIdentity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "dir": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
         "additionalProperties": false
       },
       "config.TailSampling": {
@@ -11034,7 +11076,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Count the instances by role and health, and the leased partitions and pending events of the archive (Main only)"
+        "summary": "Count the instances by role and health, and the leased partitions and pending events of the archive, and tell the type and the identity of the shared storage (Main only)"
       }
     },
     "/api/v1/cluster/analyzer-settings": {
@@ -15811,6 +15853,30 @@
           }
         },
         "summary": "Get the items of a trace from the live tails and all captures"
+      }
+    },
+    "/leaderz": {
+      "get": {
+        "operationId": "getLeaderz",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {}
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          }
+        },
+        "summary": "Load balancer check: this process serves the UI (503 on a standby Main)"
       }
     },
     "/livez": {

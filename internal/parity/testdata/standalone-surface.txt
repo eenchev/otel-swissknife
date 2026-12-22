@@ -63,6 +63,7 @@ api GET /api/v1/stats/{signal}/attributes
 api GET /api/v1/stats/{signal}/history
 api GET /api/v1/storage
 api GET /api/v1/traces/{traceId}
+api GET /leaderz
 api GET /livez
 api GET /metrics
 api GET /readyz
@@ -227,6 +228,16 @@ config ingest.segment.max_age
 config ingest.segment.max_events
 config ingest.segment.max_size
 config ingest.timeout
+config leader_election
+config leader_election.check_interval
+config leader_election.check_timeout
+config leader_election.enabled
+config leader_election.failure_threshold
+config leader_election.pod_label
+config leader_election.standby
+config leader_election.standby.content_type
+config leader_election.standby.page
+config leader_election.standby.status
 config limits
 config limits.max_attribute_name_length
 config limits.max_attribute_value_length
@@ -754,6 +765,7 @@ metric-group destination_histograms
 metric-group destinations
 metric-group duplicates
 metric-group ingest
+metric-group leader_election
 metric-group limits
 metric-group opamp
 metric-group persistence

@@ -17,7 +17,9 @@ export function roleSub(c: Record<string, number>): string {
   if (total === 0) {
     return "none";
   }
-  const other = ["stale", "offline"].filter((h) => c[h]).map((h) => `${String(c[h])} ${h}`);
+  const other = ["stale", "offline", "stopped"]
+    .filter((h) => c[h])
+    .map((h) => `${String(c[h])} ${h}`);
   return other.length ? other.join(" · ") : "all up";
 }
 

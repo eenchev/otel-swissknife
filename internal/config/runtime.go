@@ -74,6 +74,9 @@ type SharedStorage struct {
 	// ingestor must stay before the cluster acts on it: the analyzers move
 	// leases, Main sends its commands to a new ingestor boot. Default 1m.
 	SettleTime Duration `yaml:"settle_time,omitempty" json:"settle_time,omitempty"`
+	// ShowGone is how long Main still shows a process that stopped or
+	// went away in the diagram of the Cluster page. Default 1h.
+	ShowGone Duration `yaml:"show_gone,omitempty" json:"show_gone,omitempty"`
 	// DisableSettings stops an ingestor from applying the desired
 	// settings of Main (docs/cluster.md#settings-from-main).
 	DisableSettings bool `yaml:"disable_settings,omitempty" json:"disable_settings,omitempty"`
@@ -262,11 +265,8 @@ func (c *Config) validateRole() error {
 		return errors.New("runtime.role must be standalone, main, ingestor or analyzer")
 	}
 	role := c.Runtime.Role
-	if role != RoleIngestor && !reflect.ValueOf(c.Ingest).IsZero() {
-		return fmt.Errorf("ingest: only the ingestor role uses it, not the %s role", role)
-	}
-	if role != RoleAnalyzer && !reflect.ValueOf(c.Analyzer).IsZero() {
-		return fmt.Errorf("analyzer: only the analyzer role uses it, not the %s role", role)
+	if err := c.checkSections(); err != nil {
+		return err
 	}
 	if !c.Runtime.Distributed() {
 		if c.SharedStorage != nil {
@@ -281,6 +281,10 @@ func (c *Config) validateRole() error {
 		return err
 	}
 	switch role {
+	case RoleMain:
+		if err := c.LeaderElection.validate(); err != nil {
+			return err
+		}
 	case RoleIngestor:
 		c.Ingest.defaults()
 	case RoleAnalyzer:
@@ -289,6 +293,24 @@ func (c *Config) validateRole() error {
 		}
 	}
 	return errors.Join(c.checkHeadless(), c.checkNoData())
+}
+
+// checkSections refuses a section that only another role uses.
+func (c *Config) checkSections() error {
+	role := c.Runtime.Role
+	for _, s := range []struct {
+		section, role string
+		value         any
+	}{
+		{"ingest", RoleIngestor, c.Ingest},
+		{"analyzer", RoleAnalyzer, c.Analyzer},
+		{"leader_election", RoleMain, c.LeaderElection},
+	} {
+		if role != s.role && !reflect.ValueOf(s.value).IsZero() {
+			return fmt.Errorf("%s: only the %s role uses it, not the %s role", s.section, s.role, role)
+		}
+	}
+	return nil
 }
 
 // checkCaptureStore refuses a capture store of its own in the distributed
@@ -353,7 +375,7 @@ func (c *Config) checkNoData() error {
 	return nil
 }
 
-func (s *SharedStorage) validate() error {
+func (s *SharedStorage) validateType() error {
 	switch s.Type {
 	case "file":
 		if s.Dir == "" {
@@ -366,12 +388,23 @@ func (s *SharedStorage) validate() error {
 	default:
 		return errors.New("shared_storage.type must be s3 or file")
 	}
+	return nil
+}
+
+func (s *SharedStorage) validate() error {
+	if err := s.validateType(); err != nil {
+		return err
+	}
 	orDefault(&s.StatusInterval, Duration(10*time.Second))
 	orDefault(&s.CommandPoll, Duration(time.Second))
 	orDefault(&s.SettleTime, Duration(time.Minute))
+	orDefault(&s.ShowGone, Duration(time.Hour))
 	orDefault(&s.PreflightTimeout, Duration(10*time.Second))
 	if s.PreflightTimeout < 0 || s.PreflightTimeout > Duration(5*time.Minute) {
 		return errors.New("shared_storage.preflight_timeout must be from 0 (default 10s) to 5m")
+	}
+	if s.ShowGone < 0 || s.ShowGone > Duration(24*time.Hour) {
+		return errors.New("shared_storage.show_gone must be from 0 (default 1h) to 24h")
 	}
 	if s.SettleTime < 0 {
 		return errors.New("shared_storage.settle_time must not be negative")

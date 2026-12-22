@@ -31,6 +31,10 @@ func (c *Core) OpsHandler(metricsPath string) http.Handler {
 // ServeLive answers 200: the process serves HTTP.
 func (*Core) ServeLive(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) }
 
+// ServeLeader answers 200: the process serves the UI and the API. Only a
+// standby Main answers 503 on this path (docs/high-availability.md).
+func (*Core) ServeLeader(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("leader\n")) }
+
 // ServeReady answers 200 when the process accepts OTLP: the config is
 // loaded (the server only starts after that) and every receiver that is
 // enabled is listening. It answers 503 while shutting down or when an

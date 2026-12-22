@@ -87,4 +87,4 @@ The REST API is in `/api/v1`, with JSON. The UI uses only this API. `GET /api/v1
 - Settings: `GET` and `PUT /settings`, `GET /config`
 - Health of the process: `GET /health` ([Health](health.md))
 
-Outside `/api/v1`: `/livez`, `/readyz`, the metrics path (default `/metrics`), the optional reload endpoint, and `/auth/` for the sign-in.
+Outside `/api/v1`: `/livez`, `/readyz`, `/leaderz` ([high availability](high-availability.md#load-balancer)), the metrics path (default `/metrics`), the optional reload endpoint, and `/auth/` for the sign-in.

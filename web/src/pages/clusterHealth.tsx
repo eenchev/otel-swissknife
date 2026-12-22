@@ -203,9 +203,10 @@ export function ClusterHealth(props: Refresh & { sum: ClusterSummary | null }): 
   );
   return (
     <>
-      {open ? (
-        <div class="split">
-          {diagram}
+      {/* The diagram stays in one place of the tree, so it keeps its zoom and its boxes. */}
+      <div class={open && "split"}>
+        {diagram}
+        {open && (
           <InstanceDetail
             key={sel}
             i={open}
@@ -213,10 +214,8 @@ export function ClusterHealth(props: Refresh & { sum: ClusterSummary | null }): 
               setSel(undefined);
             }}
           />
-        </div>
-      ) : (
-        diagram
-      )}
+        )}
+      </div>
       <div class="row">
         <Ingestors list={running("ingestor")} rates={rates} />
         <Analyzers list={running("analyzer")} rates={rates} />

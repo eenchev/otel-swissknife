@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/preact";
 
 import type { MapReport } from "../lib/pipemap";
-import { HOLD_MS, keepIn } from "./mapDrag";
+import { HOLD_MS, keepIn, keepSeen } from "./mapDrag";
 import { PipelineMap } from "./pipelineMap";
 import { pick } from "../testPick";
 
@@ -133,6 +133,9 @@ describe("PipelineMap", () => {
     fireEvent.click(box);
     expect(box.getAttribute("transform")).not.toBe("translate(0,0)");
     expect(screen.getByText(/Click a box/)).toBeTruthy();
+    // Fit puts the box back.
+    fireEvent.click(screen.getByRole("button", { name: "Fit" }));
+    expect(box.getAttribute("transform")).toBe("translate(0,0)");
     const value = screen.getByLabelText<HTMLButtonElement>("Filter value");
     expect(value.disabled).toBe(true);
     expect(value.textContent).toContain("value");
@@ -205,6 +208,22 @@ describe("PipelineMap", () => {
     expect(screen.getByRole("cell", { name: "svc6" })).toBeTruthy();
     fireEvent.click(screen.getByText("Show the top 5"));
     expect(screen.queryAllByRole("cell", { name: "svc6" })).toHaveLength(0);
+  });
+});
+
+describe("keepSeen", () => {
+  const seen: [[number, number], [number, number]] = [
+    [100, 50],
+    [500, 300],
+  ];
+  it("keeps a dragged box in the part that shows", () => {
+    expect(keepSeen([0, 0], [200, 100], [190, 34], seen)).toEqual([100, 50]);
+    expect(keepSeen([900, 900], [200, 100], [190, 34], seen)).toEqual([310, 266]);
+    expect(keepSeen([200, 100], [200, 100], [190, 34], seen)).toEqual([200, 100]);
+  });
+  it("does not make a box jump that is partly out at the start", () => {
+    expect(keepSeen([60, 100], [60, 100], [190, 34], seen)).toEqual([60, 100]);
+    expect(keepSeen([20, 100], [60, 100], [190, 34], seen)).toEqual([60, 100]);
   });
 });
 

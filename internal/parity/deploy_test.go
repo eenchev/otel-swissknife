@@ -135,7 +135,7 @@ func newCluster(t *testing.T) *deployment {
 runtime: {role: %s}
 shared_storage: {type: file, dir: %q, partitions: 2, status_interval: 1s, settle_time: 1s, command_poll: 100ms,
   settings_editors: [anonymous], traffic_editors: [anonymous]}
-`, name, filepath.Join(d.dir("shared"), "store"))
+`, name, filepath.Join(d.shared(), "store"))
 	}
 	headless := func(kind, id, more string) *process {
 		ops := freeAddr(t)
@@ -181,13 +181,14 @@ shared_storage: {type: file, dir: %q, partitions: 2, status_interval: 1s, settle
 
 var dirs sync.Map
 
-// dir is a temporary folder of the deployment, the same for each call.
-func (d *deployment) dir(name string) string {
+// shared is the folder of the deployment for the shared storage, the same
+// for each call.
+func (d *deployment) shared() string {
 	v, ok := dirs.Load(d)
 	if !ok {
 		v, _ = dirs.LoadOrStore(d, d.t.TempDir())
 	}
-	return filepath.Join(v.(string), name)
+	return filepath.Join(v.(string), "shared")
 }
 
 func (d *deployment) run(name, url, config string) *process {

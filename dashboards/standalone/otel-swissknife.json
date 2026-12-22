@@ -2460,7 +2460,7 @@
         "x": 0,
         "y": 162
       },
-      "id": 129,
+      "id": 134,
       "panels": [
         {
           "datasource": {
@@ -2483,7 +2483,7 @@
             "x": 0,
             "y": 163
           },
-          "id": 130,
+          "id": 135,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -2528,7 +2528,7 @@
             "x": 12,
             "y": 163
           },
-          "id": 131,
+          "id": 136,
           "options": {
             "legend": {
               "displayMode": "list",

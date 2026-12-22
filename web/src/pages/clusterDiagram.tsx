@@ -2,14 +2,17 @@
 // Main, the ingestors and the analyzers, each with a line to the shared
 // storage, because no process calls another one.
 import type { JSX } from "preact";
+import { useRef, useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
 import { scrollRegion } from "../components/ui";
 import { stageStyle, useViewport, ZoomBar } from "../components/zoom";
 import {
   type ClusterLayout,
+  glide,
   type Group,
   layoutCluster,
+  layoutKey,
   linePath,
   type Rect,
   STORAGE,
@@ -18,7 +21,8 @@ import { type ClusterNode, groupNodes, shorten, type Tone } from "../lib/cluster
 import type { ClusterSummary, Instance } from "../lib/clusterTypes";
 import { fmtNum } from "../lib/format";
 import { useNarrow } from "../lib/hooks";
-import { type Drag, keepIn, useBlockScroll, useDrag } from "./mapDrag";
+import { ease, useSettle } from "../lib/tween";
+import { type Moves, useDrag, useMoves } from "./mapDrag";
 
 const TITLES: [Group, string][] = [
   ["main", "Main"],
@@ -30,18 +34,21 @@ const COLOR: Record<Tone, string> = {
   ok: "var(--accent)",
   warn: "var(--warn)",
   bad: "var(--bad)",
+  gone: "var(--text-muted)",
   none: "var(--border)",
 };
 
 interface BoxProps {
   r: Rect;
   title: string;
-  lines: { text: string; color?: string | undefined }[];
+  lines: TextLine[];
   tip: string;
   stroke: string;
   strong?: boolean;
   dashed?: boolean;
+  faded?: boolean;
   selected?: boolean | undefined;
+  held: boolean;
   onClick: () => void;
   onGrab: (e: PointerEvent) => void;
 }
@@ -51,7 +58,7 @@ function Box(props: BoxProps): JSX.Element {
   const max = Math.floor((r.w - 18) / 6.6);
   return (
     <g
-      class="map-node clickable"
+      class={"map-node clickable" + (props.held ? " held" : "")}
       role="button"
       tabIndex={0}
       aria-pressed={selected}
@@ -63,6 +70,7 @@ function Box(props: BoxProps): JSX.Element {
         }
       }}
       onPointerDown={props.onGrab}
+      opacity={props.faded ? 0.65 : 1}
     >
       <title>{props.tip}</title>
       <rect
@@ -80,15 +88,17 @@ function Box(props: BoxProps): JSX.Element {
         {shorten(props.title, max)}
       </text>
       {props.lines.map((l, i) => (
-        <text
-          key={i}
-          x={r.x + 10}
-          y={r.y + 31 + i * 13}
-          font-size="10"
-          fill={l.color ?? "var(--text-secondary)"}
-        >
-          {l.text}
-        </text>
+        <g key={i}>
+          {l.dot && <circle cx={r.x + 13.5} cy={r.y + 27.5 + i * 13} r="3" fill={l.dot} />}
+          <text
+            x={r.x + (l.dot ? 21 : 10)}
+            y={r.y + 31 + i * 13}
+            font-size="10"
+            fill={l.color ?? "var(--text-secondary)"}
+          >
+            {shorten(l.text, Math.floor((r.w - 18) / 4.9))}
+          </text>
+        </g>
       ))}
     </g>
   );
@@ -122,13 +132,14 @@ function Note({ n, r }: { n: ClusterNode; r: Rect }): JSX.Element {
   );
 }
 
-// isLate tells a process with no heartbeat for some time.
-const isLate = (n: ClusterNode): boolean =>
-  n.kind === "instance" && (n.tone === "bad" || n.status.startsWith("stale"));
-
 // lineOrder puts the live lines on top: on a phone the lines share a part,
 // and a late process must not colour the part of the others.
-const lineOrder = (n: ClusterNode): number => (isLate(n) ? 0 : n.idle ? 1 : 2);
+const lineOrder = (n: ClusterNode): number => {
+  if (n.late) {
+    return ["gone", "bad", "warn"].indexOf(n.tone);
+  }
+  return n.idle ? 3 : 4;
+};
 
 // faint is a quiet color that covers the lines under it.
 const faint = (color: string): string => `color-mix(in srgb, ${color} 55%, var(--surface-1))`;
@@ -138,9 +149,9 @@ const faint = (color: string): string => `color-mix(in srgb, ${color} 55%, var(-
 // Main has no dots, and a process with a late heartbeat a dashed line.
 function Line(props: { n: ClusterNode; d: string; dim: boolean }): JSX.Element {
   const { n, d } = props;
-  const late = isLate(n);
+  const late = n.late;
   const opacity = props.dim ? 0.15 : 1;
-  const color = late ? COLOR[n.tone] : faint(n.idle ? "var(--text-muted)" : COLOR.ok);
+  const color = late ? COLOR[n.tone] : faint(COLOR.ok);
   return (
     <>
       <path
@@ -163,12 +174,29 @@ function Line(props: { n: ClusterNode; d: string; dim: boolean }): JSX.Element {
   );
 }
 
-function storageLines(s: ClusterSummary | null): { text: string; color?: string | undefined }[] {
+interface TextLine {
+  text: string;
+  color?: string | undefined;
+  /** dot is the color of a dot before the text: the health. */
+  dot?: string;
+}
+
+/** storageNames tell which storage it is: "S3 · bucket/prefix", then the region and the host. */
+export function storageNames(s: ClusterSummary["storage"]): string[] {
+  if (s.type !== "s3") {
+    return [["File", s.dir].filter(Boolean).join(" · ")];
+  }
+  const path = [s.bucket, s.prefix?.replace(/\/+$/, "")].filter(Boolean).join("/");
+  return [`S3 · ${path}`, [s.region, s.endpoint].filter(Boolean).join(" · ")].filter(Boolean);
+}
+
+function storageLines(s: ClusterSummary | null): TextLine[] {
   if (!s) {
     return [];
   }
   const free = s.leased_partitions < s.partitions;
   return [
+    ...storageNames(s.storage).map((text) => ({ text })),
     {
       text: `${String(s.leased_partitions)}/${String(s.partitions)} partitions leased`,
       color: free ? "var(--bad)" : undefined,
@@ -182,26 +210,23 @@ interface DrawingProps {
   nodes: ClusterNode[];
   l: ClusterLayout;
   narrow: boolean;
+  moves: Moves;
   selected: string | undefined;
   onSelect: (id: string) => void;
 }
 
-// usePlaces is where the boxes are, after the drags of the user. The places
-// are not saved: a reload puts the boxes back.
-function usePlaces(l: ClusterLayout): { drag: Drag; rect: (id: string, r: Rect) => Rect } {
-  const home = new Map([...l.boxes, [STORAGE, l.storage] as const]);
-  const put = (id: string, off: [number, number]): [number, number] => {
-    const b = home.get(id);
-    return b ? keepIn([b.x, b.y], off, [l.width, l.height], [b.w, b.h]) : off;
-  };
-  const drag = useDrag(l.width, put);
-  return {
-    drag,
-    rect: (id, r) => {
-      const [dx, dy] = put(id, drag.offset(id));
-      return { ...r, x: r.x + dx, y: r.y + dy };
-    },
-  };
+// useGlide is the layout to draw now: when a process comes or goes, the
+// boxes glide to their new places, and a new box starts at its own.
+function useGlide(l: ClusterLayout): ClusterLayout {
+  const key = layoutKey(l);
+  const [p, was] = useSettle(key);
+  const [last, setLast] = useState({ key, l, from: l });
+  let from = last.from;
+  if (last.key !== key) {
+    from = glide(from, last.l, ease(was)); // what the last frame drew
+    setLast({ key, l, from });
+  }
+  return glide(from, l, ease(p));
 }
 
 function openPartitions(): void {
@@ -212,6 +237,7 @@ function InstanceBox(props: {
   n: ClusterNode;
   r: Rect;
   selected: boolean;
+  held: boolean;
   onClick: () => void;
   onGrab: (e: PointerEvent) => void;
 }): JSX.Element {
@@ -222,13 +248,19 @@ function InstanceBox(props: {
       title={n.title}
       lines={[
         { text: n.stat },
-        { text: n.status, color: n.tone === "ok" ? undefined : COLOR[n.tone] },
+        {
+          text: n.status,
+          dot: n.tone === "ok" ? "var(--good)" : COLOR[n.tone],
+          color: n.tone === "ok" || n.tone === "gone" ? undefined : COLOR[n.tone],
+        },
       ]}
       tip={n.tip}
-      stroke={n.idle && n.tone === "ok" ? "var(--text-muted)" : COLOR[n.tone]}
-      strong={n.group === "main" && !n.idle}
-      dashed={n.tone === "bad"}
+      stroke={COLOR[n.tone]}
+      faded={n.tone === "gone"}
+      strong={n.group === "main" && !n.idle && !n.gone}
+      dashed={n.gone}
       selected={props.selected}
+      held={props.held}
       onClick={props.onClick}
       onGrab={props.onGrab}
     />
@@ -251,20 +283,20 @@ function Titles({ l }: { l: ClusterLayout }): JSX.Element {
 }
 
 function Drawing(props: DrawingProps): JSX.Element {
-  const { nodes, l, narrow, selected } = props;
-  const { drag, rect } = usePlaces(l);
-  const svg = useBlockScroll(drag.blockScroll);
+  const { nodes, narrow, selected } = props;
+  const l = useGlide(props.l);
+  const home = new Map([...l.boxes, [STORAGE, l.storage] as const]);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useDrag(svgRef, { width: l.width, height: l.height, home }, props.moves);
+  const rect = (id: string, r: Rect): Rect => {
+    const [dx, dy] = drag.offset(id);
+    return { ...r, x: r.x + dx, y: r.y + dy };
+  };
   const storage = rect(STORAGE, l.storage);
   const placed = nodes.flatMap((n) => {
     const r = l.boxes.get(n.id);
     return r ? [{ n, r: n.kind === "instance" ? rect(n.id, r) : r }] : [];
   });
-  // A drag is not a click.
-  const click = (f: () => void) => (): void => {
-    if (!drag.wasMoved()) {
-      f();
-    }
-  };
   const grab =
     (id: string) =>
     (e: PointerEvent): void => {
@@ -272,17 +304,14 @@ function Drawing(props: DrawingProps): JSX.Element {
     };
   return (
     <svg
-      ref={svg}
+      ref={svgRef}
       viewBox={`0 0 ${String(l.width)} ${String(l.height)}`}
       width="100%"
       style={{ maxWidth: `${String(narrow ? 460 : l.width)}px` }}
       role="group"
       aria-label="Cluster diagram"
-      class={"map-svg" + (drag.active ? " dragging" : "")}
-      onPointerMove={drag.move}
-      onPointerUp={drag.end}
-      onPointerCancel={drag.end}
-      onPointerLeave={drag.end}
+      class={"map-svg" + (drag.held ? " dragging" : "")}
+      {...drag.handlers}
     >
       <Titles l={l} />
       {placed
@@ -300,9 +329,10 @@ function Drawing(props: DrawingProps): JSX.Element {
         r={storage}
         title="Shared storage"
         lines={storageLines(props.sum)}
-        tip="Shared storage: open the partitions"
+        tip={["Shared storage", ...(props.sum ? storageNames(props.sum.storage) : [])].join(", ")}
         stroke="var(--text-muted)"
-        onClick={click(openPartitions)}
+        held={drag.held === STORAGE}
+        onClick={openPartitions}
         onGrab={grab(STORAGE)}
       />
       {placed.map(({ n, r }) =>
@@ -312,9 +342,10 @@ function Drawing(props: DrawingProps): JSX.Element {
             n={n}
             r={r}
             selected={n.id === selected}
-            onClick={click(() => {
+            held={drag.held === n.id}
+            onClick={() => {
               props.onSelect(n.id);
-            })}
+            }}
             onGrab={grab(n.id)}
           />
         ) : (
@@ -335,13 +366,18 @@ export function ClusterDiagram(props: {
   const { list, rates } = props;
   const narrow = useNarrow();
   const [frame, vp] = useViewport();
-  const main = groupNodes(list, "main", rates);
-  const ingestor = groupNodes(list, "ingestor", rates);
-  const analyzer = groupNodes(list, "analyzer", rates);
+  // The phone has another layout, so it has its own places.
+  const moves = useMoves();
+  const phoneMoves = useMoves();
+  const showGone = props.sum?.show_gone_ns ?? 0;
+  const main = groupNodes(list, "main", rates, showGone);
+  const ingestor = groupNodes(list, "ingestor", rates, showGone);
+  const analyzer = groupNodes(list, "analyzer", rates, showGone);
   const ids = (ns: ClusterNode[]): string[] => ns.map((n) => n.id);
   const l = layoutCluster(
     { main: ids(main), ingestor: ids(ingestor), analyzer: ids(analyzer) },
     narrow,
+    storageLines(props.sum).length,
   );
   return (
     <div class="card flush">
@@ -363,7 +399,9 @@ export function ClusterDiagram(props: {
               sum={props.sum}
               nodes={[...main, ...ingestor, ...analyzer]}
               l={l}
+              key={narrow ? "phone" : "desktop"}
               narrow={narrow}
+              moves={narrow ? phoneMoves : moves}
               selected={props.selected}
               onSelect={props.onSelect}
             />
@@ -371,7 +409,7 @@ export function ClusterDiagram(props: {
         </div>
       </div>
       <div class="map-foot">
-        <ZoomBar vp={vp} label="cluster diagram" />
+        <ZoomBar vp={vp} label="cluster diagram" moves={narrow ? phoneMoves : moves} />
       </div>
     </div>
   );

@@ -99,8 +99,8 @@ Each demo is a recording of the newest stable release. It has no backend.
 
 ### The distributed demo
 
-`demo/start.sh distributed` starts five processes with the configs in
-`demo/distributed/`: Main, two ingestors and two analyzers. They share a
+`demo/start.sh distributed` starts six processes with the configs in
+`demo/distributed/`: Main, its [standby](high-availability.md), two ingestors and two analyzers. They share a
 folder (`shared_storage` with `type: file`), because all of them run on one
 host. A real setup uses S3 ([roles](roles.md)). The recorder does the same
 steps as for the standalone demo, with these differences:

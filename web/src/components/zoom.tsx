@@ -7,6 +7,8 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import type { Moves } from "../pages/mapDrag";
+
 export const ZOOM_MAX = 4;
 const STEP = 1.25;
 
@@ -175,6 +177,32 @@ function listen(
   };
 }
 
+/** resized is the view for a frame of another size: the same part shows, and no edge comes in. */
+export function resized(v: View, [w0, h0]: [number, number], size: Size): View {
+  return clampView({ k: v.k, x: (v.x * size[0]) / w0, y: (v.y * size[1]) / h0 }, ...size);
+}
+
+// onResize keeps the zoomed drawing in the frame when the window or the
+// phone turns.
+function onResize(el: HTMLElement, setView: SetView): (() => void) | undefined {
+  if (typeof ResizeObserver !== "function") {
+    return undefined;
+  }
+  let was: [number, number] | undefined;
+  const o = new ResizeObserver(() => {
+    const size = sizeOf(el);
+    const from = was;
+    was = [size[0], size[1]];
+    if (from) {
+      setView((v) => (v.k > 1 ? resized(v, from, size) : v));
+    }
+  });
+  o.observe(el);
+  return () => {
+    o.disconnect();
+  };
+}
+
 /**
  * useViewport keeps the view of the drawing in the frame, and handles the
  * wheel and the pointers on it. It gives the ref of the frame and the view.
@@ -191,6 +219,7 @@ export function useViewport(): [(el: HTMLDivElement | null) => void, Viewport] {
     () => (frame ? listen(frame, () => viewRef.current, setView, setSmooth) : undefined),
     [frame],
   );
+  useEffect(() => (frame ? onResize(frame, setView) : undefined), [frame]);
   const size = (): Size => (frame ? sizeOf(frame) : [1, 1]);
   return [
     setFrame,
@@ -215,9 +244,14 @@ export function stageStyle(v: View): string {
   return `transform: translate(${String(v.x)}px, ${String(v.y)}px) scale(${String(v.k)})`;
 }
 
-/** ZoomBar is the − and + buttons (with the size, when zoomed), and Fit. */
-export function ZoomBar(props: { vp: Viewport; label: string }): JSX.Element {
+/**
+ * ZoomBar is the − and + buttons (with the size, when zoomed), and Fit. Fit
+ * also puts the boxes that the user moved back.
+ */
+export function ZoomBar(props: { vp: Viewport; label: string; moves: Moves }): JSX.Element {
   const { vp } = props;
+  const [offsets, setOffsets] = props.moves;
+  const moved = Object.keys(offsets).length > 0;
   const { k } = vp.view;
   return (
     <div class="zoom-bar" role="group" aria-label={`Zoom of the ${props.label}`}>
@@ -253,9 +287,12 @@ export function ZoomBar(props: { vp: Viewport; label: string }): JSX.Element {
       <button
         type="button"
         class="icon-btn"
-        title="Show all of the map"
-        disabled={k <= 1}
-        onClick={vp.fit}
+        title="Show all, and put the boxes back"
+        disabled={k <= 1 && !moved}
+        onClick={() => {
+          vp.fit();
+          setOffsets(() => ({}));
+        }}
       >
         Fit
       </button>

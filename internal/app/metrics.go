@@ -48,6 +48,9 @@ func (c *Core) SelfMetricFamilies() []*selftel.Family {
 		all = append(all, selftel.OpAMPFamilies(c.OpAMP)...)
 	case config.RoleMain:
 		all = append(all, c.mainFamilies()...)
+		if c.Election != nil {
+			all = append(all, selftel.LeaderFamilies(c.Election())...)
+		}
 		all = append(all, selftel.OpAMPFamilies(c.OpAMP)...)
 	case config.RoleIngestor:
 		all = append(all, selftel.IngestFamilies(c.Writer)...)

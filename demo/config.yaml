@@ -57,7 +57,7 @@ limits:
   max_request_size: 4MiB
   max_attribute_value_length: 256
   max_metric_labels: 27
-  max_metric_series: 200
+  max_metric_series: 100
   max_attribute_values: 100
 
 processors:
