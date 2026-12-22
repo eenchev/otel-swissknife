@@ -2564,6 +2564,7 @@ export interface components {
             writer: components["schemas"]["cluster.Writer"];
             desired?: components["schemas"]["cluster.DesiredState"] | null;
             settings_disabled?: boolean;
+            commands_disabled?: boolean;
         };
         "cluster.Instance": {
             version: number;

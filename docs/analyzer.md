@@ -4,13 +4,13 @@ The `analyzer` [role](roles.md) reads the ingress archive that the ingestors wri
 
 ## Steps
 
-At each `poll_interval`, the analyzer does these steps:
+At each `poll_interval`, the analyzer does these steps. When a stream has more segments than one step reads, the next step starts at once:
 
 1. **Leases.** It renews the leases that it holds after a third of `lease_ttl`. It takes the lease of each free or expired partition, up to its share (see [Many analyzers](#many-analyzers)).
-2. **Read.** For each stream (`<ingestor>.<boot>`) of a held partition, it reads at most `batch_segments` committed segments after its position. It reads at most `read_parallelism` segments at the same time. At start, the position is the checkpoint.
+2. **Read.** For each stream (`<ingestor>.<boot>`) of a held partition, it reads at most `batch_segments` committed segments after its position. It reads at most `read_parallelism` streams and `read_parallelism` segments at the same time, in a random order of the streams, and at most 32 MiB of each stream (always one segment or more). This part has a time limit (half of `lease_ttl`). When the storage is too slow for a full batch, the step uses the segments that it read. At start, the position is the checkpoint.
 3. **Handle.** It gives each event to the pipeline and waits until the inspection and the capture of the event are complete.
-4. **Commit.** This part has its own time limit (half of `lease_ttl`), and the analyzer renews its leases first. Thus slow reads or a long backlog do not stop the checkpoints. After each `checkpoint_interval`, the analyzer saves the captures (the capture store, [storage](storage.md)), then it commits the findings of each partition ([durable findings](#durable-findings)), then it moves the checkpoint of each stream. A failed save moves no checkpoint; the next commit tries again.
-5. **Maintenance.** After each `compaction.interval`, it compacts the processed segments of each held stream, and removes the processed segments that are older than `retention.max_age`.
+4. **Commit.** This part has its own time limit (half of `lease_ttl`), and the analyzer renews its leases first. Thus slow reads or a long backlog do not stop the checkpoints. After each `checkpoint_interval`, the analyzer saves the captures (the capture store, [storage](storage.md)), then it commits the findings of each partition ([durable findings](#durable-findings)), then it moves the checkpoint of each stream. A failed save moves no checkpoint; the next commit tries again. A save can take longer than a lease: the analyzer renews its leases while it saves.
+5. **Maintenance.** After each `compaction.interval`, it compacts the processed segments of each held stream, and removes the processed segments that are older than `retention.max_age`. It works beside the steps, on two partitions at the same time, thus it does not delay the captures.
 
 When it stops, the analyzer commits, then it releases its leases. Another analyzer can take them at once.
 
@@ -30,7 +30,7 @@ analyzer:
   lease_ttl: 30s            # a lease without renewal expires after this
   poll_interval: 1s         # time between two reads of the archive
   batch_segments: 16        # most segments of one stream in one step
-  read_parallelism: 4       # most segment reads at the same time
+  read_parallelism: 8       # most segment reads at the same time
   max_partitions: 0         # most leases of this analyzer (0: no limit)
   checkpoint_interval: 5s   # time between two saves and checkpoint moves
   dedup_window: 100000      # recent event ids that drop duplicates
@@ -44,6 +44,8 @@ analyzer:
 ```
 
 `lease_ttl` must be at least 3 times `poll_interval`. Keep it much longer than the latency of the storage and the clock skew between the analyzers: the expiry uses the clocks of the analyzers.
+
+When the storage is slow, `read_parallelism` divided by the time of one read is the most segments that one analyzer can read in one second. For example, 8 reads of 100 ms each give at most 80 segments in one second. If `otel_swissknife_analyzer_lag_seconds` grows and the analyzer uses little CPU, set a higher `read_parallelism` or add analyzers. A higher value uses more memory.
 
 The retention never removes a segment after the checkpoint, also when it is old: the analyzers did not process it yet.
 

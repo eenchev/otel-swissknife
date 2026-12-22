@@ -33,6 +33,10 @@ analyzer:
   # shared_storage.settle_time (default 1m). max_partitions only limits.
   # max_partitions: 8
   retention: { max_age: 24h }
+  # Merges small processed segments, for fewer objects in the storage.
+  compaction: { interval: 1m }
+  # The recent event ids that drop events that come two times.
+  dedup_window: 100000
 
 # The captures come from Main (docs/cluster.md): the analyzer config has
 # no captures section. The analyzer saves all its captures in its own

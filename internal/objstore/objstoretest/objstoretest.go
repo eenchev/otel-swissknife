@@ -88,11 +88,16 @@ func (f *Faulty) answer(op, key string, o objstore.Object, err error) (objstore.
 	return o, nil
 }
 
-func (f *Faulty) fail(op, key string) error {
+func (f *Faulty) fail(ctx context.Context, op, key string) error {
 	f.mu.Lock()
 	fail, delay := f.Fail, f.Delay
 	f.mu.Unlock()
-	time.Sleep(delay)
+	// The end of ctx ends the wait, as with a slow S3 store.
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(delay):
+	}
 	if fail == nil {
 		return nil
 	}
@@ -118,7 +123,7 @@ var ErrInjected = errors.New("injected failure")
 
 // Get fails or waits as set, then calls the store.
 func (f *Faulty) Get(ctx context.Context, key string, maxBytes int64) ([]byte, objstore.Object, error) {
-	if err := f.fail("get", key); err != nil {
+	if err := f.fail(ctx, "get", key); err != nil {
 		return nil, objstore.Object{}, err
 	}
 	return f.Store.Get(ctx, key, maxBytes)
@@ -126,7 +131,7 @@ func (f *Faulty) Get(ctx context.Context, key string, maxBytes int64) ([]byte, o
 
 // Head fails or waits as set, then calls the store.
 func (f *Faulty) Head(ctx context.Context, key string) (objstore.Object, error) {
-	if err := f.fail("head", key); err != nil {
+	if err := f.fail(ctx, "head", key); err != nil {
 		return objstore.Object{}, err
 	}
 	return f.Store.Head(ctx, key)
@@ -134,7 +139,7 @@ func (f *Faulty) Head(ctx context.Context, key string) (objstore.Object, error) 
 
 // List fails or waits as set, then calls the store.
 func (f *Faulty) List(ctx context.Context, prefix, startAfter string, limit int) ([]objstore.Object, error) {
-	if err := f.fail("list", prefix); err != nil {
+	if err := f.fail(ctx, "list", prefix); err != nil {
 		return nil, err
 	}
 	return f.Store.List(ctx, prefix, startAfter, limit)
@@ -142,7 +147,7 @@ func (f *Faulty) List(ctx context.Context, prefix, startAfter string, limit int)
 
 // Put fails or waits as set, then calls the store.
 func (f *Faulty) Put(ctx context.Context, key string, data []byte) (objstore.Object, error) {
-	if err := f.fail("put", key); err != nil {
+	if err := f.fail(ctx, "put", key); err != nil {
 		return objstore.Object{}, err
 	}
 	return f.Store.Put(ctx, key, data)
@@ -150,7 +155,7 @@ func (f *Faulty) Put(ctx context.Context, key string, data []byte) (objstore.Obj
 
 // Create fails or waits as set, then calls the store.
 func (f *Faulty) Create(ctx context.Context, key string, data []byte) (objstore.Object, error) {
-	if err := f.fail("create", key); err != nil {
+	if err := f.fail(ctx, "create", key); err != nil {
 		return objstore.Object{}, err
 	}
 	o, err := f.Store.Create(ctx, key, data)
@@ -159,7 +164,7 @@ func (f *Faulty) Create(ctx context.Context, key string, data []byte) (objstore.
 
 // Replace fails or waits as set, then calls the store.
 func (f *Faulty) Replace(ctx context.Context, key string, data []byte, etag string) (objstore.Object, error) {
-	if err := f.fail("replace", key); err != nil {
+	if err := f.fail(ctx, "replace", key); err != nil {
 		return objstore.Object{}, err
 	}
 	o, err := f.Store.Replace(ctx, key, data, etag)
@@ -168,7 +173,7 @@ func (f *Faulty) Replace(ctx context.Context, key string, data []byte, etag stri
 
 // Delete fails or waits as set, then calls the store.
 func (f *Faulty) Delete(ctx context.Context, key string) error {
-	if err := f.fail("delete", key); err != nil {
+	if err := f.fail(ctx, "delete", key); err != nil {
 		return err
 	}
 	return f.Store.Delete(ctx, key)

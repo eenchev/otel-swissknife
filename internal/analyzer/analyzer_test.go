@@ -306,12 +306,14 @@ func TestCompactAndExpire(t *testing.T) {
 	h := &handler{}
 	a := New(f.ar, anaX, h, Config{CommitEvery: time.Nanosecond, Batch: 100, CompactEvery: time.Nanosecond})
 	a.Step(t.Context(), time.Now()) // processes; the compaction runs after the checkpoint moved
+	a.upkeep.Wait()
 	if a.Stats.Compacted.Load() < 2 {
 		t.Fatalf("compacted %d segments, want at least 2", a.Stats.Compacted.Load())
 	}
 	a.cfg.MaxAge = time.Nanosecond
 	a.maint = time.Time{}
 	a.Step(t.Context(), time.Now())
+	a.upkeep.Wait()
 	if a.Stats.Expired.Load() == 0 {
 		t.Error("the retention removed nothing")
 	}

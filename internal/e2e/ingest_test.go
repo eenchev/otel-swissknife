@@ -539,6 +539,77 @@ func TestIngestKafkaSource(t *testing.T) {
 	wk.find(t, "second", func(e *ingest.Event) bool { return e.ID == second })
 }
 
+// The records of one fetch, and the datagrams of a sender, share the
+// commits: with one commit for each, a segment age of 200 ms would limit the
+// ingestor to 5 records in one second. The records keep their order.
+func TestIngestSharesCommits(t *testing.T) {
+	const n = 300 // 60 s with one commit for each
+	b, sh := newBroker(t), newShared(t)
+	in := startIngestorWith(t, sh, func(c *config.Ingest) {
+		c.Segment.MaxAge, c.Timeout = config.Duration(200*time.Millisecond), config.Duration(10*time.Second)
+	})
+	pb, _ := proto.Marshal(sampleTraces())
+	recs := make([]*kgo.Record, n)
+	for i := range recs {
+		recs[i] = &kgo.Record{Topic: sourceTopic, Value: pb}
+	}
+	produceSource(t, b, recs...)
+	rc := kafkaSource(t, b)
+	if err := in.recv.ApplyKafka(rc); err != nil {
+		t.Fatal(err)
+	}
+	eventuallyWithin(t, kafkaWait, "all records committed", func() bool { return committed(t, b, rc.GroupID) == n })
+
+	before := ingest.Stats.ByProtocol()["jaeger_udp"].Accepted
+	c, err := net.Dial("udp", in.addr[receiver.JaegerBinary])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	for range 50 {
+		if _, err := c.Write(jaegerUDPBinary()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	eventuallyWithin(t, 5*time.Second, "all datagrams committed", func() bool {
+		return ingest.Stats.ByProtocol()["jaeger_udp"].Accepted-before == 50
+	})
+	if got := sourceOffsets(t, sh); len(got) != n || !slices.IsSorted(got) {
+		t.Errorf("%d records in the archive, sorted %t; want %d in order", len(got), slices.IsSorted(got), n)
+	}
+}
+
+// sourceOffsets are the offsets of the Kafka records in the archive, in
+// the order of the archive.
+func sourceOffsets(t *testing.T, sh *shared) []int64 {
+	t.Helper()
+	var out []int64
+	for p := range sh.ar.Partitions() {
+		streams, err := sh.ar.Streams(t.Context(), p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range streams {
+			ms, err := sh.ar.Committed(t.Context(), p, s, 0, 1000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, m := range ms {
+				evs, err := sh.ar.Read(t.Context(), m)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, ev := range evs {
+					if ev.Kafka != nil {
+						out = append(out, ev.Kafka.Offset)
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
 // With shared_storage.encryption_key, no telemetry is in the clear in
 // the storage, and a reader with the key reads it.
 func TestIngestEncrypted(t *testing.T) {
@@ -678,14 +749,14 @@ func kafkaSource(t *testing.T, b *broker) *config.KafkaReceiver {
 	return rc
 }
 
-func produceSource(t *testing.T, b *broker, rec *kgo.Record) {
+func produceSource(t *testing.T, b *broker, recs ...*kgo.Record) {
 	t.Helper()
 	cl, err := kgo.NewClient(kgo.SeedBrokers(b.c.ListenAddrs()...))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer cl.Close()
-	if err := cl.ProduceSync(t.Context(), rec).FirstErr(); err != nil {
+	if err := cl.ProduceSync(t.Context(), recs...).FirstErr(); err != nil {
 		t.Fatal(err)
 	}
 }

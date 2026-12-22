@@ -46,6 +46,8 @@ type Manager struct {
 	persist persister
 	// refreshing makes one Refresh at a time.
 	refreshing sync.Mutex
+	// viewed are the sessions at the last Refresh.
+	viewed map[string]viewed
 
 	mu       sync.RWMutex
 	sessions map[string]*Session

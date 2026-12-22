@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/par"
 )
 
 // listPage is the page size of the listings.
@@ -137,9 +138,11 @@ func (a *Archive) expireStream(ctx context.Context, p int, s Stream, cut time.Ti
 	if err != nil {
 		return err
 	}
-	// The compacted segments first: they are the oldest.
-	for {
-		ms, err := a.compacted(ctx, p, s, state.Last, listPage)
+	// The compacted segments first: they are the oldest. The first page is
+	// one segment: most runs find that it is not old, and must not read the
+	// manifests of all segments.
+	for page := 1; ; page = listPage {
+		ms, err := a.compacted(ctx, p, s, state.Last, page)
 		if err != nil {
 			return err
 		}
@@ -150,12 +153,12 @@ func (a *Archive) expireStream(ctx context.Context, p int, s Stream, cut time.Ti
 		if n < len(ms) {
 			return nil // a kept compacted segment: the originals are newer
 		}
-		if len(ms) < listPage {
+		if len(ms) < page {
 			break
 		}
 	}
-	for {
-		ms, err := a.Committed(ctx, p, s, 0, listPage)
+	for page := 1; ; page = listPage {
+		ms, err := a.Committed(ctx, p, s, 0, page)
 		if err != nil || len(ms) == 0 {
 			return err
 		}
@@ -171,20 +174,26 @@ func (a *Archive) expireStream(ctx context.Context, p int, s Stream, cut time.Ti
 func (a *Archive) expireList(
 	ctx context.Context, ms []Manifest, cpSeq uint64, cut time.Time, res *RetentionResult,
 ) (int, error) {
-	for i, m := range ms {
-		if !m.Created.Before(cut) {
-			return i, nil
-		}
-		if m.Last > cpSeq {
+	n := 0
+	for n < len(ms) && ms[n].Created.Before(cut) {
+		if ms[n].Last > cpSeq {
 			res.Kept++
-			return i, nil
+			break
 		}
-		if err := a.deleteSegment(ctx, m); err != nil {
-			return i, err
-		}
-		res.Deleted++
+		n++
 	}
-	return len(ms), nil
+	if err := a.deleteSegments(ctx, ms[:n]); err != nil {
+		return 0, err
+	}
+	res.Deleted += n
+	return n, nil
+}
+
+// deleteSegments removes the segments of ms, many at the same time.
+func (a *Archive) deleteSegments(ctx context.Context, ms []Manifest) error {
+	errs := make([]error, len(ms))
+	par.Each(len(ms), ioParallel, func(i int) { errs[i] = a.deleteSegment(ctx, ms[i]) })
+	return errors.Join(errs...)
 }
 
 // deleteSegment removes the data first, then the manifest: an

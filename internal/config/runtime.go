@@ -143,7 +143,8 @@ type Analyzer struct {
 	PollInterval Duration `yaml:"poll_interval,omitempty" json:"poll_interval"`
 	// BatchSegments is the most segments of one stream in one step.
 	BatchSegments int `yaml:"batch_segments,omitempty" json:"batch_segments"`
-	// ReadParallelism is the most segment reads at the same time.
+	// ReadParallelism is the most segment reads, and the most streams,
+	// at the same time.
 	ReadParallelism int `yaml:"read_parallelism,omitempty" json:"read_parallelism"`
 	// MaxPartitions is the most partitions that the analyzer holds (0:
 	// all that are free).
@@ -176,7 +177,7 @@ func (an *Analyzer) defaults() {
 	orDefault(&an.LeaseTTL, Duration(30*time.Second))
 	orDefault(&an.PollInterval, Duration(time.Second))
 	orDefault(&an.BatchSegments, 16)
-	orDefault(&an.ReadParallelism, 4)
+	orDefault(&an.ReadParallelism, 8)
 	orDefault(&an.DedupWindow, 100000)
 	orDefault(&an.CheckpointInterval, Duration(5*time.Second))
 	orDefault(&an.Compaction.Interval, Duration(time.Minute))

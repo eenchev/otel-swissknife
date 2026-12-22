@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
 	"slices"
 	"sort"
 	"sync"
@@ -252,12 +253,17 @@ func encodeSession(s *Session, maxAge time.Duration, self *storage.Identity, b C
 		if !own(r, self) {
 			continue
 		}
-		b, err := json.Marshal(r.saved())
-		if err != nil {
-			slog.Warn("skipping a capture item that does not encode", "capture", info.ID, "err", err)
-			continue
+		it := storage.Item{Seq: r.Seq, Time: r.Captured, Source: r, Size: int(atomic.LoadInt32(&r.size))}
+		if it.Size == 0 { // new: the caps need its size
+			b, err := r.Encode()
+			if err != nil {
+				slog.Warn("skipping a capture item that does not encode", "capture", info.ID, "err", err)
+				continue
+			}
+			it.Data = b
+			atomic.StoreInt32(&r.size, int32(min(len(b), math.MaxInt32)))
 		}
-		c.Items = append(c.Items, storage.Item{Seq: r.Seq, Time: r.Captured, Data: b})
+		c.Items = append(c.Items, it)
 	}
 	return c, nil
 }
@@ -282,7 +288,7 @@ func capSize(caps []storage.Capture, maxBytes int64) {
 	for c := range caps {
 		total += int64(len(caps[c].Meta)) + 16 // with the "records" key
 		for i := range caps[c].Items {
-			total += int64(len(caps[c].Items[i].Data)) + 1
+			total += caps[c].Items[i].Bytes() + 1
 			all = append(all, ref{c, i})
 		}
 	}
@@ -306,7 +312,7 @@ func capSize(caps []storage.Capture, maxBytes int64) {
 		if total <= maxBytes {
 			break
 		}
-		total -= int64(len(caps[r.c].Items[r.i].Data)) + 1
+		total -= caps[r.c].Items[r.i].Bytes() + 1
 		keep[r.c]--
 	}
 	for c := range caps {
@@ -319,7 +325,7 @@ func itemBytes(caps []storage.Capture) int64 {
 	var n int64
 	for _, c := range caps {
 		for _, it := range c.Items {
-			n += int64(len(it.Data)) + 1
+			n += it.Bytes() + 1
 		}
 	}
 	return n
@@ -558,6 +564,9 @@ func (m *Manager) decodePart(
 		if r := have[storedKey{origin.Part, it.Seq}]; r != nil {
 			recs = append(recs, r)
 			continue
+		}
+		if it.Data == nil {
+			continue // an earlier refresh left it out (Manager.loadNew)
 		}
 		r := &Record{}
 		if err := json.Unmarshal(it.Data, r); err != nil {

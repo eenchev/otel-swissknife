@@ -1,6 +1,8 @@
 package capture
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -227,4 +229,83 @@ func TestDeleteDuringSave(t *testing.T) {
 	if caps, _ := st.Load(); len(caps) != 0 {
 		t.Error("the deleted capture is stored")
 	}
+}
+
+// Main reads each segment only once: a refresh works after the data of the
+// known segments is gone. A new limit needs the items that the old one left
+// out, and an error in a partition must not hide its items for good.
+func TestRefreshReadsSegmentsOnce(t *testing.T) {
+	dir := t.TempDir()
+	open := func(id storage.Identity) storage.Store { return storage.NewFile(dir, id) }
+	a := ingestor(t, open, "an-a")
+	fill(t, a, "c", "c-1", "c-2", "c-3")
+	mustSave(t, a)
+	main := NewManager(100, "")
+	main.SetStore(open(testID(t, "main")))
+	d := catalogDef("c", 1)
+	d.Limits.MaxItems = 2
+	mustSync(t, main, d)
+	mustRefresh(t, main)
+	s, _ := main.Session("c")
+	check := func(when string, want ...string) {
+		t.Helper()
+		if got := itemNames(s); !slices.Equal(got, want) {
+			t.Errorf("%s: items %v, want %v", when, got, want)
+		}
+	}
+	check("first refresh", "c-3", "c-2")
+
+	segs, err := filepath.Glob(filepath.Join(dir, "c", "an-a", "*", "seg-*"))
+	if err != nil || len(segs) != 1 {
+		t.Fatalf("segments %v, %v", segs, err)
+	}
+	move := func(from, to string) {
+		t.Helper()
+		if err := os.Rename(from, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	away := filepath.Join(t.TempDir(), "seg")
+	move(segs[0], away)
+	mustRefresh(t, main)
+	check("no second read", "c-3", "c-2")
+
+	d.Limits.MaxItems, d.Version = 5, 2
+	mustSync(t, main, d)
+	if err := main.Refresh(); err == nil {
+		t.Error("the new limit did not read the segment again")
+	}
+	move(away, segs[0])
+	mustRefresh(t, main)
+	check("new limit", "c-1", "c-3", "c-2") // c-1 came to Main last
+}
+
+// A save encodes only the items that the store does not have.
+func TestSaveEncodesNewItemsOnly(t *testing.T) {
+	st := &itemsStore{Store: storage.NewFile(t.TempDir(), testID(t, "an-a"))}
+	m := NewManager(100, "")
+	m.SetStore(st)
+	fill(t, m, "c", "c-1", "c-2")
+	mustSave(t, m)
+	offerTraces(m, flowReq(), spanNamed("c-3"))
+	mustSave(t, m)
+	if len(st.last) != 3 || st.last[0].Data == nil || st.last[1].Data != nil || st.last[2].Data != nil {
+		t.Fatalf("the second save did not encode only the new item: %+v", st.last)
+	}
+	for _, it := range st.last[1:] {
+		if b, err := it.Source.Encode(); err != nil || int64(len(b)) != it.Bytes() {
+			t.Errorf("item %d: size %d, encoded %d bytes, %v", it.Seq, it.Bytes(), len(b), err)
+		}
+	}
+}
+
+// itemsStore keeps the items of the last save.
+type itemsStore struct {
+	storage.Store
+	last []storage.Item
+}
+
+func (s *itemsStore) Save(c storage.Capture) error {
+	s.last = c.Items
+	return s.Store.Save(c)
 }

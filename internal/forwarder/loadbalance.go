@@ -188,11 +188,22 @@ func pick(order []string, key string) string {
 		_, _ = h.Write([]byte(e))
 		_, _ = h.Write([]byte{0})
 		_, _ = h.Write([]byte(key))
-		if s := h.Sum64(); best == "" || s > bestScore {
+		if s := mix(h.Sum64()); best == "" || s > bestScore {
 			best, bestScore = e, s
 		}
 	}
 	return best
+}
+
+// mix spreads each input bit over the whole hash (the murmur3 finalizer).
+// FNV alone barely moves its high bits for the last bytes of a key: keys
+// like service-1 and service-2 would all go to the same backend.
+func mix(x uint64) uint64 {
+	x ^= x >> 33
+	x *= 0xff51afd7ed558ccd
+	x ^= x >> 33
+	x *= 0xc4ceb9fe1a85ec53
+	return x ^ x>>33
 }
 
 func (l *lbSender) routingKey(v *model.View) string { return RoutingKey(l.cfg.LoadBalance.Routing, v) }

@@ -148,7 +148,9 @@ Main has no destinations and does not call the other processes. On Main, these a
 4. The ingestor writes the outcome (`ok`, `failed`, `refused` or `expired`) to the result, and an audit record to `audit/v1/<tenant>/<ingestor_id>/<id>.json`: id, kind, actor, target, status, times and the start of the error. The audit record has no payload and no credentials.
 5. Main reads the result, removes the command and shows the result, with the ingestor (`<destination> via ingestor <ingestor_id>`).
 
-An ingestor does not start a command after its expiry, and Main stops to wait after 1 minute. The ingestor removes the results and the commands that are older than 2 minutes, and the audit records that are older than 7 days. Set `shared_storage.disable_commands: true` on an ingestor that must not run commands for Main.
+When the storage fails, nothing runs two times. Main writes a command again only when it is not stored, and an ingestor recognizes its own `running` result when the answer to the write was lost. A stop of the ingestor also writes the outcome of the running command.
+
+An ingestor does not start a command after its expiry, and Main stops to wait after 1 minute. The ingestor removes the results and the commands that are older than 2 minutes, and the audit records that are older than 7 days. Set `shared_storage.disable_commands: true` on an ingestor that must not run commands for Main. Main then does not select this ingestor, and refuses a command that names it.
 
 `GET /api/v1/cluster/commands` (MCP `list_command_audit`) lists the audit records of all ingestors, newest first (`?instance=` for one ingestor).
 

@@ -48,6 +48,9 @@ type IngestorDetails struct {
 	// SettingsDisabled is shared_storage.disable_settings: the process
 	// uses only its config file.
 	SettingsDisabled bool `json:"settings_disabled,omitempty"`
+	// CommandsDisabled is shared_storage.disable_commands: the ingestor
+	// runs no commands of Main.
+	CommandsDisabled bool `json:"commands_disabled,omitempty"`
 }
 
 // Receiver is the state of one receiver, without its settings.

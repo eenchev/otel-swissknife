@@ -3975,6 +3975,9 @@
           },
           "settings_disabled": {
             "type": "boolean"
+          },
+          "commands_disabled": {
+            "type": "boolean"
           }
         },
         "required": [

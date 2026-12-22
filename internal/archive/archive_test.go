@@ -648,7 +648,7 @@ func TestInterruptedCompaction(t *testing.T) {
 				})
 				// After the commit point the run counts its segments: a
 				// full queue can put all eligible events in one run.
-				total, err := a.Compact(ctx, l, s, lim, now)
+				total, _, err := a.Compact(ctx, l, s, lim, now)
 				if err == nil {
 					t.Fatal("no error at the failure")
 				}
@@ -657,7 +657,7 @@ func TestInterruptedCompaction(t *testing.T) {
 				}
 				st.SetFail(nil)
 				for {
-					n, err := a.Compact(ctx, l, s, lim, now)
+					n, _, err := a.Compact(ctx, l, s, lim, now)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -739,7 +739,7 @@ func TestCompactionOfOldHolderIsFenced(t *testing.T) {
 						}
 						return nil
 					})
-					if _, err := next.Compact(ctx, ln, s, lim, now.Add(2*time.Hour)); err == nil {
+					if _, _, err := next.Compact(ctx, ln, s, lim, now.Add(2*time.Hour)); err == nil {
 						t.Error("the new holder did not fail")
 					}
 					nst.SetFail(nil)
@@ -747,7 +747,7 @@ func TestCompactionOfOldHolderIsFenced(t *testing.T) {
 			}
 			return nil
 		})
-		if _, err := old.Compact(ctx, lo, s, lim, now); !errors.Is(err, ErrLeaseLost) {
+		if _, _, err := old.Compact(ctx, lo, s, lim, now); !errors.Is(err, ErrLeaseLost) {
 			t.Fatalf("the old holder committed: %v", err)
 		}
 		st.SetFail(nil)
@@ -857,7 +857,7 @@ func TestExpireCompacted(t *testing.T) {
 		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 30, now); err != nil {
 			t.Fatal(err)
 		}
-		if n, err := a.Compact(ctx, l, s, CompactLimits{MaxBytes: 1 << 20, MaxSegments: 100}, now); err != nil || n != len(ms) {
+		if n, _, err := a.Compact(ctx, l, s, CompactLimits{MaxBytes: 1 << 20, MaxSegments: 100}, now); err != nil || n != len(ms) {
 			t.Fatalf("compacted %d of %d: %v", n, len(ms), err)
 		}
 		if streams, _ := a.Streams(ctx, 0); len(streams) != 1 {
@@ -900,7 +900,7 @@ func TestCompactionWithLostAnswer(t *testing.T) {
 			}
 			return nil
 		})
-		n, err := a.Compact(ctx, l, s, CompactLimits{MaxBytes: 1 << 20, MaxSegments: 3}, now)
+		n, _, err := a.Compact(ctx, l, s, CompactLimits{MaxBytes: 1 << 20, MaxSegments: 3}, now)
 		if err != nil || n < 2 {
 			t.Fatalf("compacted %d segments, %v", n, err)
 		}
@@ -914,6 +914,53 @@ func TestCompactionWithLostAnswer(t *testing.T) {
 		}
 		if got != len(ids) {
 			t.Errorf("%d events in the history, want %d", got, len(ids))
+		}
+	})
+}
+
+// A slow holder whose check of the compacted segment fails must not delete
+// it: a new holder can have the same range committed by then.
+func TestCompactKeepsUncheckedSegment(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		w, _ := a.NewWriter(ingA, fastCfg)
+		ids := appendAll(t, w, 30)
+		w.Close(ctx)
+		s, now := Stream{"ing-a", "boot-1"}, time.Now()
+		l, _ := a.Acquire(ctx, 0, anaX, time.Hour, now)
+		ms, _ := a.Committed(ctx, 0, s, 0, 100)
+		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, now); err != nil {
+			t.Fatal(err)
+		}
+		lim := CompactLimits{MaxBytes: 1 << 20, MaxSegments: 100}
+		cmpSegment := func(key string) bool { return strings.Contains(key, "/cmp/") && strings.HasSuffix(key, ".seg") }
+		// The answer of the write is lost, and the check of the size fails.
+		st.SetLose(func(_, key string) error {
+			if cmpSegment(key) {
+				return objstore.ErrExists
+			}
+			return nil
+		})
+		st.SetFail(func(op, key string) error {
+			if op == "delete" && cmpSegment(key) {
+				t.Errorf("deleted %s", key)
+			}
+			if op == "head" {
+				return objstoretest.ErrInjected
+			}
+			return nil
+		})
+		if _, _, err := a.Compact(ctx, l, s, lim, now); err == nil {
+			t.Fatal("no error")
+		}
+		st.SetLose(nil)
+		st.SetFail(nil)
+		if n, more, err := a.Compact(ctx, l, s, lim, now); err != nil || n != len(ms) || more {
+			t.Fatalf("the next run: %d of %d segments, more %v, %v", n, len(ms), more, err)
+		}
+		if got := readAll(t, a); len(got) != len(ids) {
+			t.Fatalf("history: %d of %d events", len(got), len(ids))
 		}
 	})
 }
