@@ -3,6 +3,7 @@ package capture
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -64,4 +65,22 @@ func (m *Manager) Import(d Definition, recs []*Record, counts Counts, from Impor
 	}
 	s.restore(recs, counts, &from)
 	return s.Info(), nil
+}
+
+// Shared returns the definitions that the analyzers of Main need. The items
+// of an imported capture are only in this process: its definition stays here
+// too, until the user resumes the capture.
+func (m *Manager) Shared() []Definition {
+	return slices.DeleteFunc(m.Definitions(), func(d Definition) bool {
+		s, err := m.Session(d.ID)
+		return err == nil && s.importOnly()
+	})
+}
+
+// importOnly reports whether s has only the items of its bundle: it is
+// imported and was never resumed.
+func (s *Session) importOnly() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.imported != nil && s.bundle == nil
 }

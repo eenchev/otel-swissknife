@@ -109,7 +109,7 @@ A capture that Main deletes is deleted on each analyzer, with its stored items. 
 
 Each analyzer saves the items of all captures in its own partitions of the capture store in `shared_storage` ([capture store](roles.md#capture-store)). Main reads all partitions of each capture in its catalog each 10 seconds (Main saves nothing, so it does not use `storage.save_interval`), and shows the items of all analyzers in one capture. Each item has two identities: `request.source` is the ingestor that received it (`ingestor_id`, `boot_id`), and `stored_by` is the analyzer that stored it (`instance_id`, `boot_id`). Main never writes items. The analyzers count their items separately, so Main gives each item its own `seq`, in the order in which Main read the items.
 
-**Clear** of a capture on Main sets the time `cleared` in its definition. Main hides the items from before that time immediately. The analyzers get the time with the next revision of the catalog and remove the items. A capture that you import on Main stays only in the memory of Main.
+**Clear** of a capture on Main sets the time `cleared` in its definition. Main hides the items from before that time immediately. The analyzers get the time with the next revision of the catalog and remove the items. A capture that you import on Main stays only in the memory of Main, and goes away at a restart of Main. When you resume it, the analyzers also capture new items for it, and the capture stays in the catalog without the items of the bundle.
 
 ## Cluster stats history
 
@@ -125,7 +125,7 @@ Add `?instance=<ingestor_id>` for the history of one ingestor. The UI has an ing
 Limits:
 
 - Set the same `storage.stats.levels` on Main and on the ingestors. Main reads only the steps that its own levels have.
-- The ingestor writes a step when it ends. Thus the step in progress does not show on Main (up to 1 minute with the default levels). The live 5 minutes come from the live records ([Traffic on Main](#traffic-on-main)).
+- The ingestor writes a step when it ends. Before that, the live record of the ingestor has the steps in progress with their top lists, and Main adds them. Thus the last step on Main is as old as the live record (`shared_storage.status_interval`). The live 5 minutes come from the live records ([Traffic on Main](#traffic-on-main)).
 - `DELETE /api/v1/stats/history` returns 400 on Main: each ingestor keeps its own history.
 
 ## Commands from Main

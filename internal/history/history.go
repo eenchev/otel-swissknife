@@ -151,6 +151,9 @@ func (e *Engine) Start(now time.Time) {
 	defer e.mu.Unlock()
 	e.last = floorTo(now.Unix(), e.base())
 	e.prev = e.readTops()
+	if _, ok := e.store.(Many); ok {
+		return // the store reads the steps in progress of its processes
+	}
 	for _, a := range e.acc {
 		a.start = floorTo(now.Unix(), a.level.Step)
 		rows, err := e.store.Read(e.base(), time.Unix(a.start, 0), now)

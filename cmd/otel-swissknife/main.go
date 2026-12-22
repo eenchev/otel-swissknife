@@ -331,7 +331,7 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	}
 	sc := cfg.Storage
 	sc.InstanceStats = cfg.Runtime.Distributed()
-	if a.hist, err = startHistory(sc, caps.Store(), shared, cfg.Runtime.Role, caps.Identity(), a.pipe); err != nil {
+	if a.hist, err = a.startHistory(sc, shared); err != nil {
 		return nil, err
 	}
 	a.recv = receiver.New(a.pipe)

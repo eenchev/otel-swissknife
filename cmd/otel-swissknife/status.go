@@ -168,7 +168,7 @@ func (a *proc) syncDefinitions(role string, every time.Duration) {
 	defer cancel()
 	switch role {
 	case config.RoleMain:
-		rev, err := a.dist.cats.Publish(ctx, a.caps.Definitions(), time.Now())
+		rev, err := a.dist.cats.Publish(ctx, a.caps.Shared(), time.Now())
 		if err != nil {
 			slog.WarnContext(ctx, "capture catalog: publish", "err", err)
 			return
@@ -225,6 +225,9 @@ func (a *proc) publishLive(role string, id storage.Identity, every time.Duration
 	case config.RoleIngestor:
 		l = cluster.IngestorLive(a.pipe, time.Now())
 		l.Pipeline = a.core.PipelineParts()
+		if a.hist != nil {
+			l.History = a.hist.Progress(time.Now())
+		}
 	case config.RoleAnalyzer:
 		l = cluster.AnalyzerLive(a.pipe, time.Now())
 	default:

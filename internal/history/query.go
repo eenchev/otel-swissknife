@@ -274,6 +274,10 @@ func signalRow(r storage.HistoryRow, sig model.Signal) *SignalRow {
 func (e *Engine) pending(l Level, sig model.Signal, now time.Time) (int64, stats.Window) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	return e.pendingLocked(l, sig, now)
+}
+
+func (e *Engine) pendingLocked(l Level, sig model.Signal, now time.Time) (int64, stats.Window) {
 	w := e.reg.Get(sig).Window(e.last, now.Unix()+1)
 	start := floorTo(e.last, l.Step)
 	for _, a := range e.acc {
@@ -300,10 +304,7 @@ func (e *Engine) tops(store storage.History, q Query, res *Result) (map[string][
 	if a == nil {
 		return out, nil
 	}
-	sum := summer{gauge: map[string]bool{}, sum: map[string]map[string]uint64{}}
-	for _, src := range e.srcs {
-		sum.gauge[src.Dim] = src.Gauge
-	}
+	sum := newSummer(e.srcs)
 	rows, err := readRows(store, a.level.Step, time.Unix(floorTo(q.From.Unix(), a.level.Step), 0), q.To, res)
 	if err != nil {
 		return out, err
@@ -319,25 +320,41 @@ func (e *Engine) tops(store storage.History, q Query, res *Result) (map[string][
 	}
 	// The hour in progress, and what the lists counted since the last tick.
 	e.mu.Lock()
-	since := diff(e.readTops(), e.prev, e.srcs)
-	for _, part := range []tops{a.top, since} {
-		for dim, m := range part[q.Signal] {
-			for k, v := range m {
-				sum.add(dim, k, v)
-			}
-		}
-	}
+	sum.addAll(a.top[q.Signal])
+	sum.addAll(diff(e.readTops(), e.prev, e.srcs)[q.Signal])
 	e.mu.Unlock()
-	for dim, m := range sum.sum {
-		out[dim] = topN(m, q.Top)
-	}
-	return out, nil
+	return sum.lists(q.Top), nil
 }
 
 // summer adds top-list counts: counters add up, gauges keep the maximum.
 type summer struct {
 	gauge map[string]bool
 	sum   map[string]map[string]uint64
+}
+
+func newSummer(srcs []TopSource) summer {
+	s := summer{gauge: map[string]bool{}, sum: map[string]map[string]uint64{}}
+	for _, src := range srcs {
+		s.gauge[src.Dim] = src.Gauge
+	}
+	return s
+}
+
+func (s summer) addAll(dims map[string]map[string]uint64) {
+	for dim, m := range dims {
+		for k, v := range m {
+			s.add(dim, k, v)
+		}
+	}
+}
+
+// lists are the n largest keys of each list.
+func (s summer) lists(n int) map[string][]stats.Count {
+	out := map[string][]stats.Count{}
+	for dim, m := range s.sum {
+		out[dim] = topN(m, n)
+	}
+	return out
 }
 
 func (s summer) add(dim, k string, v uint64) {

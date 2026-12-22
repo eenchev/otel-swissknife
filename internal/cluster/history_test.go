@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -222,4 +223,65 @@ func BenchmarkClusterHistory(b *testing.B) {
 			b.Fatal(res.Totals, err)
 		}
 	}
+}
+
+// Main adds the step in progress of each ingestor from its live record,
+// with the top lists. When the ingestor stored the step in the meantime,
+// it counts one time.
+func TestClusterHistoryInProgress(t *testing.T) {
+	st := objstoretest.Backends(t)["file"]()
+	now := time.Now()
+	names := map[string]uint64{}
+	src := history.TopSource{Dim: "name", Read: func(sig model.Signal) map[string]uint64 {
+		if sig != model.Traces {
+			return nil
+		}
+		return names
+	}}
+	b, err := StatsBlobs(st, "default", registry.RoleIngestor, "ing-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := stats.NewRegistry()
+	ing, err := history.New(reg, storage.SharedHistory(b), testLevels, 10, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ing.Start(now)
+	r := reg.Get(model.Traces).Begin("grpc", 100)
+	r.AddItems(7)
+	r.Done()
+	names = map[string]uint64{"GET /pay": 7}
+
+	h := NewHistory(st, "default")
+	lives := []Live{{Instance: "ing-a", History: ing.Progress(time.Now().Add(time.Second))}}
+	h.Live = func(context.Context) ([]Live, error) { return lives, nil }
+	e, err := history.New(stats.NewRegistry(), h, testLevels, 10, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Start(now)
+	names = nil // Main has no traffic of its own
+	check := func(what string, q history.Query) {
+		t.Helper()
+		q.Signal, q.From = model.Traces, now.Add(-2*time.Hour)
+		res, err := e.Query(q, time.Now().Add(time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		top := res.Top["name"]
+		if res.Totals.Items != 7 || len(top) != 1 || top[0] != (stats.Count{Key: "GET /pay", Count: 7}) {
+			t.Errorf("%s: items %d, top %v; want 7", what, res.Totals.Items, top)
+		}
+	}
+	check("minutes", history.Query{Step: time.Minute})
+	check("hours", history.Query{Step: time.Hour})
+	check("one ingestor", history.Query{Step: time.Hour, Instance: "ing-a"})
+
+	for _, p := range lives[0].History { // the steps ended
+		if err := storage.SharedHistory(b).Append(time.Duration(p.StepSeconds)*time.Second, []storage.HistoryRow{p.StoreRow()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check("stored and in the live record", history.Query{Step: time.Hour})
 }

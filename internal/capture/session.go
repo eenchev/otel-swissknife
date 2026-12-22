@@ -377,6 +377,9 @@ type Session struct {
 	skipped uint64 // matched but not kept (sampling, paused or full)
 	// imported is set for a capture made from a bundle.
 	imported *Imported
+	// bundle is set when an imported capture was resumed, and then also
+	// gets new items: the counters that came with the bundle.
+	bundle *Counts
 	// viewSeq is the last seq that Refresh gave.
 	viewSeq uint64
 }
@@ -418,6 +421,9 @@ func (s *Session) apply(d Definition) error {
 	}
 	if c.def.Cleared.After(s.def().Cleared) {
 		s.keepLocked(func(r *Record) bool { return !r.Captured.Before(c.def.Cleared) })
+	}
+	if s.imported != nil && s.bundle == nil && !c.def.Paused {
+		s.bundle = &Counts{Created: s.created, Matched: s.matched, Stored: s.stored, Skipped: s.skipped}
 	}
 	s.cur.Store(c)
 	return nil

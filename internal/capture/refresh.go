@@ -12,8 +12,9 @@ import (
 // Refresh loads the stored partitions of the captures that m has, for
 // Main: the analyzers write the items, Main shows all of them. Each
 // refresh replaces the items in one step, so a reader never sees half of
-// them. A stored capture that the catalog does not have stays out, and an
-// imported capture keeps the items of its bundle.
+// them. A stored capture that the catalog does not have stays out. An
+// imported capture keeps the items of its bundle; after the user resumes
+// it, it also gets the new items of the analyzers.
 func (m *Manager) Refresh() error {
 	st := m.Store()
 	if st == nil {
@@ -34,12 +35,12 @@ func (m *Manager) Refresh() error {
 	}
 	for _, d := range m.Definitions() {
 		s, serr := m.Session(d.ID)
-		if serr != nil || s.Info().Imported != nil {
+		if serr != nil || s.importOnly() {
 			continue
 		}
 		if mg, ok := merge(stored[d.ID]); ok {
 			m.refresh(s, mg)
-		} else if err == nil {
+		} else if err == nil && s.Info().Imported == nil {
 			s.clear() // the store has nothing more, for example after the retention
 		}
 	}
@@ -95,9 +96,15 @@ func (m *Manager) refresh(s *Session, mg merged) {
 	recs, _ := m.collect(s, mg, have)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	sv := mg.saved
+	c := Counts{Created: sv.Created, Matched: sv.Matched, Stored: sv.Stored, Skipped: sv.Skipped}
+	if b := s.bundle; b != nil {
+		c = Counts{b.Created, b.Matched + c.Matched, b.Stored + c.Stored, b.Skipped + c.Skipped}
+		recs = append(recs, s.bundledLocked(m.origin)...)
+	}
 	recs = recs[:min(len(recs), len(s.ring))] // the newest
 	for _, r := range slices.Backward(recs) {
-		if r.stored == 0 {
+		if r.stored == 0 && r.origin != m.origin {
 			s.viewSeq = max(s.viewSeq+1, uint64(max(r.Captured.UnixMicro(), 1)))
 			r.stored, r.Seq = r.Seq, s.viewSeq
 		}
@@ -107,6 +114,11 @@ func (m *Manager) refresh(s *Session, mg merged) {
 		recs = slices.DeleteFunc(recs, func(r *Record) bool { return r.Captured.Before(at) })
 	}
 	s.clearLocked()
-	sv := mg.saved
-	s.restoreLocked(recs, Counts{Created: sv.Created, Matched: sv.Matched, Stored: sv.Stored, Skipped: sv.Skipped}, nil)
+	s.restoreLocked(recs, c, s.imported)
+}
+
+// bundledLocked are the records that came with the bundle of an imported
+// capture: only this process (self) has them. Call with s.mu held.
+func (s *Session) bundledLocked(self *storage.Identity) []*Record {
+	return slices.DeleteFunc(s.recordsLocked(), func(r *Record) bool { return r.origin != self })
 }

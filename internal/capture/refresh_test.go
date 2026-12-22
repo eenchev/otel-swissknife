@@ -96,11 +96,31 @@ func TestRefreshKeepsImported(t *testing.T) {
 	}
 	an := ingestor(t, open, "an-a")
 	an.SetPersistAll(true)
-	mustSync(t, an, main.Definitions()...)
-	mustSave(t, an)
+	if defs := main.Shared(); len(defs) != 0 {
+		t.Errorf("the analyzers get the imported capture: %+v", defs)
+	}
 	mustRefresh(t, main)
-	if s, _ := main.Session(info.ID); !slices.Equal(itemNames(s), []string{"x1"}) {
+	s, _ := main.Session(info.ID)
+	if !slices.Equal(itemNames(s), []string{"x1"}) {
 		t.Errorf("items after the refresh: %v", itemNames(s))
+	}
+
+	// After a resume, the analyzers add new items, also when the user
+	// pauses it again.
+	if err := main.SetPaused(info.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	mustSync(t, an, main.Shared()...)
+	mustRefresh(t, main)
+	offerTraces(an, flowReq(), spanNamed("x2"))
+	mustSave(t, an)
+	if err := main.SetPaused(info.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	mustRefresh(t, main)
+	mustRefresh(t, main)
+	if got := s.Info(); !slices.Equal(itemNames(s), []string{"x2", "x1"}) || got.Stored != 2 || got.Imported == nil || len(main.Shared()) != 1 {
+		t.Errorf("items after the resume: %v %+v", itemNames(s), got)
 	}
 }
 

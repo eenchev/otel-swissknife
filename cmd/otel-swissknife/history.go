@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -22,18 +23,15 @@ const historyTick = 10 * time.Second
 // In the distributed roles, the history of each instance is in the
 // shared storage: stats/v1/<tenant>/<role>/<instance>/. Main reads the
 // histories of the ingestors (cluster.History).
-func startHistory(
-	c config.StorageSettings, store storage.Store, shared objstore.Store, role string, id storage.Identity,
-	p *pipeline.Pipeline,
-) (*history.Engine, error) {
+func (a *proc) startHistory(c config.StorageSettings, shared objstore.Store) (*history.Engine, error) {
 	if !c.Stats.On() {
 		return nil, nil //nolint:nilnil // off
 	}
-	h, err := openHistory(c, store, shared, role, id)
+	h, err := a.openHistory(c, shared)
 	if err != nil {
 		return nil, fmt.Errorf("storage.stats: %w", err)
 	}
-	e, err := history.New(p.Stats, h, c.Stats.Levels(), c.Stats.TopKeys, topSources(p)...)
+	e, err := history.New(a.pipe.Stats, h, c.Stats.Levels(), c.Stats.TopKeys, topSources(a.pipe)...)
 	if err != nil {
 		return nil, err
 	}
@@ -41,16 +39,17 @@ func startHistory(
 	return e, nil
 }
 
-func openHistory(
-	c config.StorageSettings, store storage.Store, shared objstore.Store, role string, id storage.Identity,
-) (storage.History, error) {
+func (a *proc) openHistory(c config.StorageSettings, shared objstore.Store) (storage.History, error) {
+	id := a.caps.Identity()
 	switch {
 	case shared == nil:
-		return storage.OpenHistory(c.Config, c.DataDir, store)
-	case role == config.RoleMain:
-		return cluster.NewHistory(shared, id.Tenant), nil
+		return storage.OpenHistory(c.Config, c.DataDir, a.caps.Store())
+	case a.role == config.RoleMain:
+		h := cluster.NewHistory(shared, id.Tenant)
+		h.Live = func(ctx context.Context) ([]cluster.Live, error) { return a.dist.liveView.Get(ctx, time.Now()) }
+		return h, nil
 	}
-	b, err := cluster.StatsBlobs(shared, id.Tenant, role, id.Ingestor)
+	b, err := cluster.StatsBlobs(shared, id.Tenant, a.role, id.Ingestor)
 	if err != nil {
 		return nil, err
 	}
