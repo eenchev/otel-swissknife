@@ -76,4 +76,4 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Self-metrics](self-metrics.md) | the groups of the own metrics, how to turn them on and off, the new metrics |
 | [Grafana dashboards](dashboards.md) | dashboards for the self-metrics, one row for each self-metric group, and their tests |
 | [Decisions](decisions.md) | libraries, decisions |
-| [Code quality](CODE-QUALITY.md), [CI](ci.md), [Dependencies](DEPENDENCIES.md), [Releasing](RELEASING.md) | rules for code, CI jobs and caches, dependency updates and releases |
+| [Code quality](CODE-QUALITY.md), [Parity tests](parity-tests.md), [CI](ci.md), [Dependencies](DEPENDENCIES.md), [Releasing](RELEASING.md) | rules for code, the standalone and distributed parity tests, CI jobs and caches, dependency updates and releases |
