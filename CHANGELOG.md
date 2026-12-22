@@ -9,6 +9,12 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
 ## Unreleased
 
+- The Cluster page has a **Refresh** button and an **Auto-refresh** list
+  (off, or 10s to 15m; 30s by default), and shows the time of its data. It
+  offers no interval that is shorter than the heartbeat of the processes,
+  because a faster refresh shows nothing new. `GET /api/v1/cluster` has that
+  heartbeat interval as `status_interval_ns`.
+
 ## chart 0.2.0
 
 ### What changed for you

@@ -3,7 +3,7 @@
 // calls the other processes: a late heartbeat makes an instance stale, and
 // its state can be old.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
 import { SnapshotNote } from "../components/snapshotNote";
@@ -18,11 +18,13 @@ import { ClusterSettings } from "./clusterSettings";
 import { ClusterTiles } from "./clusterTiles";
 import { OwnSettings } from "./ownSettings";
 import { ConfigFileCard } from "./settings";
-import { PAGE_SIZE, STATUS_POLL, healthState, instancesQuery } from "./clusterShared";
+import { PAGE_SIZE, type Refresh, healthState, instancesQuery } from "./clusterShared";
+import { RefreshControl, refreshMs, useRefresh } from "./clusterRefresh";
 
 export { healthState, instancesQuery, stateNote } from "./clusterShared";
 
-function Summary({ s }: { s: ClusterSummary }): JSX.Element {
+function Summary(props: { s: ClusterSummary; refresh: JSX.Element }): JSX.Element {
+  const { s } = props;
   return (
     <div class="card stack">
       <div class="head">
@@ -30,10 +32,10 @@ function Summary({ s }: { s: ClusterSummary }): JSX.Element {
           Cluster
           <Help doc="cluster.md">
             Each process publishes its status to the shared storage. Main reads it at most each 10
-            seconds and never calls the other processes.
+            seconds and never calls the other processes, so a faster refresh shows nothing new.
           </Help>
         </h2>
-        <span class="hint">read {fmtTime(s.read)}</span>
+        {props.refresh}
       </div>
       <ClusterTiles s={s} />
       {(s.warnings ?? []).map((w) => (
@@ -173,7 +175,7 @@ function Pager(props: {
   );
 }
 
-function Instances({ live }: { live: boolean }): JSX.Element {
+function Instances({ live, every }: Refresh): JSX.Element {
   const [role, setRole] = useState("");
   const [health, setHealth] = useState("");
   const [current, setCurrent] = useState(true);
@@ -182,7 +184,7 @@ function Instances({ live }: { live: boolean }): JSX.Element {
   const [page, err] = usePoll(
     () => api<InstancePage>(instancesQuery(role, health, current, offset)),
     [role, health, current, offset],
-    STATUS_POLL,
+    every,
     live,
   );
   const filter = (set: (v: string) => void) => (v: string) => {
@@ -240,13 +242,8 @@ function Instances({ live }: { live: boolean }): JSX.Element {
   );
 }
 
-function Partitions({ live }: { live: boolean }): JSX.Element {
-  const [rep, err] = usePoll(
-    () => api<PartitionList>("/cluster/partitions"),
-    [],
-    STATUS_POLL,
-    live,
-  );
+function Partitions({ live, every }: Refresh): JSX.Element {
+  const [rep, err] = usePoll(() => api<PartitionList>("/cluster/partitions"), [], every, live);
   if (!rep) {
     return err ? <ErrorBanner text={err} /> : <Loading />;
   }
@@ -320,15 +317,39 @@ const TABS = [
 ] as const;
 
 export function Cluster(props: { live: boolean; tab?: string | null }): JSX.Element {
-  const { live } = props;
+  const [choice, setChoice] = useRefresh();
+  const [heartbeat, setHeartbeat] = useState(0);
+  const every = refreshMs(choice, heartbeat);
+  // Off stops only this page; the Live switch of the top bar stops all pages.
+  const live = props.live && every > 0;
   const tab = TABS.find(([k]) => k === props.tab)?.[0] ?? "health";
-  const [sum, err] = usePoll(() => api<ClusterSummary>("/cluster"), [], STATUS_POLL, live);
+  const [sum, err] = usePoll(() => api<ClusterSummary>("/cluster"), [], every, live);
+  const beat = (sum?.status_interval_ns ?? 0) / 1e6;
+  useEffect(() => {
+    setHeartbeat(beat);
+  }, [beat]);
   return (
     <div class="stack">
-      {sum ? <Summary s={sum} /> : err ? <ErrorBanner text={err} /> : <Loading />}
+      {sum ? (
+        <Summary
+          s={sum}
+          refresh={
+            <RefreshControl
+              every={every}
+              heartbeat={heartbeat}
+              paused={!props.live}
+              read={sum.read}
+              onChange={setChoice}
+            />
+          }
+        />
+      ) : (
+        !err && <Loading />
+      )}
+      <ErrorBanner text={err && (sum ? `The refresh failed: ${err}` : err)} />
       <PageTabs label="Cluster" value={tab} tabs={[...TABS]} />
-      {tab === "health" && <ClusterHealth live={live} />}
-      {tab === "instances" && <Instances live={live} />}
+      {tab === "health" && <ClusterHealth live={live} every={every} />}
+      {tab === "instances" && <Instances live={live} every={every} />}
       {tab === "partitions" && (
         <>
           <div class="card flush">
@@ -341,9 +362,9 @@ export function Cluster(props: { live: boolean; tab?: string | null }): JSX.Elem
                 </Help>
               </h2>
             </div>
-            <SnapshotNote />
+            <SnapshotNote live={live} every={every} />
           </div>
-          <Partitions live={live} />
+          <Partitions live={live} every={every} />
         </>
       )}
       {tab === "telemetry" && (
@@ -358,7 +379,7 @@ export function Cluster(props: { live: boolean; tab?: string | null }): JSX.Elem
           />
         </>
       )}
-      {tab === "settings" && <ClusterSettings live={live} />}
+      {tab === "settings" && <ClusterSettings live={live} every={every} />}
     </div>
   );
 }
