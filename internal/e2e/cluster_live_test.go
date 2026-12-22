@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/compare"
 	"github.com/eenchev/otel-swissknife/internal/registry"
@@ -310,7 +311,7 @@ func TestMainRunsOnIngestor(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := &cluster.Runner{
-		C: cmds, Ingestor: "ing-a", Exec: api.NewExecutor(func() *api.Server { return ingSrv }),
+		C: cmds, Ingestor: "ing-a", Exec: app.NewExecutor(func() *app.Core { return ingSrv.Core }),
 		Poll: 5 * time.Millisecond,
 	}
 	ctx, cancel := context.WithCancel(t.Context())

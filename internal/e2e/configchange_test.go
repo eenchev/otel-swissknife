@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/semconv"
 )
@@ -27,7 +28,9 @@ func fileProxy(t *testing.T, src string) (n *node, srv *api.Server, path, base s
 		t.Fatal(err)
 	}
 	n = start(t, cfg.ResponseMode, cfg.Destinations...)
-	srv = &api.Server{P: n.p, Receivers: n.recv, Config: cfg, File: config.NewFile(path), Registry: &semconv.Store{}}
+	srv = &api.Server{Core: &app.Core{
+		P: n.p, Receivers: n.recv, Config: cfg, File: config.NewFile(path), Registry: &semconv.Store{},
+	}}
 	hs := httptest.NewServer(srv.Handler())
 	t.Cleanup(hs.Close)
 	return n, srv, path, hs.URL + "/api/v1"

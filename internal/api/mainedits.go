@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/transform"
@@ -44,10 +45,10 @@ func (s *Server) publishRole(r *http.Request, set settingsSet, change func(*conf
 	return err
 }
 
-func (s *Server) mainProcessors(r *http.Request) (processorsAnswer, error) {
+func (s *Server) mainProcessors(r *http.Request) (app.ProcessorList, error) {
 	var body processorsBody
 	if err := decode(r, &body); err != nil {
-		return processorsAnswer{}, err
+		return app.ProcessorList{}, err
 	}
 	ps := body.Processors
 	if ps == nil {
@@ -55,25 +56,25 @@ func (s *Server) mainProcessors(r *http.Request) (processorsAnswer, error) {
 	}
 	ch, err := transform.Compile(ps)
 	if err != nil {
-		return processorsAnswer{}, badRequest(err)
+		return app.ProcessorList{}, badRequest(err)
 	}
 	if err := s.publishCluster(r, func(d *config.DesiredSettings) { d.Processors = &ps }); err != nil {
-		return processorsAnswer{}, err
+		return app.ProcessorList{}, err
 	}
-	return processorsAnswer{Processors: ch.Status(), Contexts: transform.Contexts}, nil
+	return app.ProcessorList{Processors: ch.Status(), Contexts: transform.Contexts}, nil
 }
 
-func (s *Server) mainSampling(r *http.Request) (samplingBody, error) {
-	var b samplingBody
+func (s *Server) mainSampling(r *http.Request) (app.Sampling, error) {
+	var b app.Sampling
 	if err := decode(r, &b); err != nil {
-		return samplingBody{}, err
+		return app.Sampling{}, err
 	}
 	cfg, err := samplingOf(b)
 	if err != nil {
-		return samplingBody{}, err
+		return app.Sampling{}, err
 	}
 	if err := s.publishCluster(r, func(d *config.DesiredSettings) { d.Sampling = &cfg }); err != nil {
-		return samplingBody{}, err
+		return app.Sampling{}, err
 	}
 	b.Stats = nil
 	return b, nil

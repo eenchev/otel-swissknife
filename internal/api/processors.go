@@ -3,26 +3,27 @@ package api
 import (
 	"net/http"
 
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
 
-func (s *Server) listProcessors(r *http.Request) (processorsAnswer, error) {
-	if a, ok, err := fromIngestor[processorsAnswer](s, r, partProcessors); ok {
+func (s *Server) listProcessors(r *http.Request) (app.ProcessorList, error) {
+	if a, ok, err := fromIngestor[app.ProcessorList](s, r, app.PartProcessors); ok {
 		return a, err
 	}
-	return processorsAnswer{Processors: s.P.Processors().Status(), Contexts: transform.Contexts}, nil
+	return s.ProcessorList(), nil
 }
 
-func (s *Server) updateProcessors(r *http.Request) (processorsAnswer, error) {
+func (s *Server) updateProcessors(r *http.Request) (app.ProcessorList, error) {
 	var body processorsBody
 	if err := decode(r, &body); err != nil {
-		return processorsAnswer{}, err
+		return app.ProcessorList{}, err
 	}
 	if err := s.P.SetProcessors(body.Processors); err != nil {
-		return processorsAnswer{}, badRequest(err)
+		return app.ProcessorList{}, badRequest(err)
 	}
 	return s.listProcessors(r)
 }

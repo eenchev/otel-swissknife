@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/compare"
@@ -23,20 +24,14 @@ func (s *Server) compare(r *http.Request) (compare.Result, error) {
 	if s.isMain() {
 		return s.remoteCompare(r, spec)
 	}
-	// A comparison sends up to 10000 items to each of 8 backends: one at a
-	// time.
-	if !s.comparing.CompareAndSwap(false, true) {
-		return compare.Result{}, httpError{http.StatusConflict, "a comparison is running; try again when it ends"}
-	}
-	defer s.comparing.Store(false)
-	res, err := compare.Run(r.Context(), spec, s.P.Captures.Items, s.P.Forward.Config)
-	if errors.Is(err, capture.ErrNotFound) {
-		return res, err
-	}
-	if err != nil {
+	res, err := s.Compare(r.Context(), spec)
+	switch {
+	case errors.Is(err, app.ErrComparing):
+		return res, httpError{http.StatusConflict, err.Error()}
+	case err != nil && !errors.Is(err, capture.ErrNotFound):
 		return res, badRequest(err)
 	}
-	return res, nil
+	return res, err
 }
 
 // remoteCompare runs a compare on an ingestor with the items of Main: the

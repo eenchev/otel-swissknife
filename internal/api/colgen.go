@@ -15,5 +15,5 @@ func (s *Server) collectorRoutes(h route) {
 // collectorConfig turns the live settings into a Collector config. Header
 // values and passwords become ${env:...} placeholders.
 func (s *Server) collectorConfig(*http.Request) (colgen.Result, error) {
-	return colgen.Generate(s.liveConfig()), nil
+	return colgen.Generate(s.LiveConfig()), nil
 }

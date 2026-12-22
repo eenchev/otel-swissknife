@@ -13,6 +13,7 @@ import (
 	"testing/fstest"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
@@ -61,7 +62,7 @@ func TestHealthEndpoints(t *testing.T) {
 	if err := r.Apply(receiver.HTTP, config.Listener{Disabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	srv := &api.Server{P: p, Receivers: r, Config: config.Default()}
+	srv := &api.Server{Core: &app.Core{P: p, Receivers: r, Config: config.Default()}}
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(func() {
 		ts.Close()
@@ -105,7 +106,7 @@ func TestHealthEndpoints(t *testing.T) {
 // 404: a probe on a wrong path must fail.
 func TestUnknownPath(t *testing.T) {
 	ui := fstest.MapFS{"index.html": {Data: []byte("<html></html>")}, "logo.svg": {Data: []byte("<svg/>")}}
-	ts := httptest.NewServer((&api.Server{Config: config.Default(), UI: ui}).Handler())
+	ts := httptest.NewServer((&api.Server{Core: &app.Core{Config: config.Default()}, UI: ui}).Handler())
 	t.Cleanup(ts.Close)
 	for path, want := range map[string]int{"/": http.StatusOK, "/logo.svg": http.StatusOK, "/healthz": http.StatusNotFound} {
 		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, ts.URL+path, http.NoBody)
@@ -132,7 +133,7 @@ func TestOpsHandler(t *testing.T) {
 	p := pipeline.New(stats.NewRegistry(), capture.NewManager(10, ""), fwd, 10, 1)
 	t.Cleanup(func() { p.Close(); fwd.Close() })
 	cfg := config.DefaultFor(config.RoleIngestor)
-	srv := &api.Server{P: p, Receivers: receiver.New(p), Config: cfg}
+	srv := &api.Server{Core: &app.Core{P: p, Receivers: receiver.New(p), Config: cfg}}
 	ts := httptest.NewServer(srv.OpsHandler("/metrics"))
 	t.Cleanup(ts.Close)
 	for path, want := range map[string]int{
@@ -180,7 +181,7 @@ func TestReloadKeepsRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := config.NewFile(path)
-	srv := &api.Server{P: p, Receivers: r, Config: cfg, File: file, Registry: &semconv.Store{}}
+	srv := &api.Server{Core: &app.Core{P: p, Receivers: r, Config: cfg, File: file, Registry: &semconv.Store{}}}
 	srv.Handler() // sets the defaults
 	if err := srv.Reload(); err != nil {
 		t.Fatalf("same role: %v", err)

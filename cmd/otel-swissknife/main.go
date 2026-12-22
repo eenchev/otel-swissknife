@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/api"
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/auth"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
@@ -213,17 +214,17 @@ func validator(f *flags) (*lint.Validator, error) {
 	return v, nil
 }
 
-// app is the running proxy.
-type app struct {
+// proc is the running proxy.
+type proc struct {
 	caps *capture.Manager
 	fwd  *forwarder.Manager
 	pipe *pipeline.Pipeline
 	recv *receiver.Receivers
 	// ui serves the UI and the API; nil in the headless roles.
-	ui  *http.Server
-	api *api.Server
-	// ready is api once it is complete: the command runner reads it.
-	ready atomic.Pointer[api.Server]
+	ui   *http.Server
+	core *app.Core
+	// ready is core once it is complete: the command runner reads it.
+	ready atomic.Pointer[app.Core]
 	// ops is the separate metrics listener; nil when it is off.
 	ops *http.Server
 	// opamp is the OpAMP server; nil when opamp.listen is empty.
@@ -304,7 +305,7 @@ func openShared(cfg *config.Config) (objstore.Store, error) {
 	return st, nil
 }
 
-func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live) (*app, error) {
+func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live) (*proc, error) {
 	shared, err := openShared(cfg)
 	if err != nil {
 		return nil, err
@@ -320,7 +321,7 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	}
 	st := stats.NewRegistry()
 	fwd.SetStats(st)
-	a := &app{caps: caps, fwd: fwd, role: cfg.Runtime.Role}
+	a := &proc{caps: caps, fwd: fwd, role: cfg.Runtime.Role}
 	a.pipe = pipeline.New(st, caps, fwd, cfg.Capture.RequestLogSize, 0)
 	if err := setPipeline(a.pipe, cfg); err != nil {
 		return nil, err
@@ -357,7 +358,7 @@ func setPipeline(p *pipeline.Pipeline, cfg *config.Config) error {
 }
 
 // startReceivers starts the receivers of the config.
-func (a *app) startReceivers(c config.Receivers) error {
+func (a *proc) startReceivers(c config.Receivers) error {
 	for _, kind := range receiver.Kinds {
 		if err := a.recv.Apply(kind, *c.Listeners()[kind]); err != nil {
 			return err
@@ -366,11 +367,10 @@ func (a *app) startReceivers(c config.Receivers) error {
 	return a.recv.ApplyKafka(c.Kafka)
 }
 
-// startHTTP makes the API server, then serves the UI and the API (the
-// standalone and main roles) and the separate metrics listener (when
-// set). The headless roles use the API server only for the health and
-// metrics handlers.
-func (a *app) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live) error {
+// startHTTP makes the core of the process, then serves the UI and the API
+// (the standalone and main roles) and the separate metrics listener (when
+// set).
+func (a *proc) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live) error {
 	if err := a.startOpAMP(cfg.OpAMP); err != nil {
 		return err
 	}
@@ -381,22 +381,17 @@ func (a *app) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live 
 	file := config.NewFile(f.config)
 	file.SetAutosave(cfg.File.Autosave)
 	file.SetRole(f.role)
-	a.api = &api.Server{
-		Registry: reg, Validator: val,
-		P: a.pipe, Receivers: a.recv, Config: cfg, Version: version, Revision: revision, UI: ui.FS(),
+	a.core = &app.Core{
+		P: a.pipe, Receivers: a.recv, Config: cfg, File: file, Version: version, Revision: revision,
 		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
-		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp,
-		File: file, ReloadEndpoint: cfg.File.Reload, SelfMetrics: selftel.NewGroups(cfg.SelfMetrics),
-		Telemetry: live, History: a.hist, Writer: a.dist.writerStats(), Analyzer: a.dist.analyzerStats(),
-		Cluster: a.dist.view, Remote: a.dist.remote, Live: a.dist.liveView,
+		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp, History: a.hist, Registry: reg,
+		SelfMetrics: selftel.NewGroups(cfg.SelfMetrics), Telemetry: live,
+		Writer: a.dist.writerStats(), Analyzer: a.dist.analyzerStats(), Cluster: a.dist.view, Live: a.dist.liveView,
 	}
-	a.dist.mainSettings(cfg, a.api)
-	if p := cfg.Telemetry.Metrics.Prometheus; !p.Disabled && p.Listen == "" {
-		a.api.MetricsPath = p.Path
-	}
-	a.ready.Store(a.api)
+	a.core.Init()
+	a.ready.Store(a.core)
 	if !cfg.Runtime.Headless() {
-		if err := a.startUI(cfg); err != nil {
+		if err := a.startUI(cfg, val); err != nil {
 			return err
 		}
 	}
@@ -408,8 +403,20 @@ func (a *app) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live 
 	return nil
 }
 
+// newAPI makes the API server on the core.
+func (a *proc) newAPI(cfg *config.Config, val *lint.Validator) *api.Server {
+	srv := &api.Server{
+		Core: a.core, Validator: val, UI: ui.FS(), ReloadEndpoint: cfg.File.Reload, Remote: a.dist.remote,
+	}
+	a.dist.mainSettings(cfg, srv)
+	if p := cfg.Telemetry.Metrics.Prometheus; !p.Disabled && p.Listen == "" {
+		srv.MetricsPath = p.Path
+	}
+	return srv
+}
+
 // startOpAMP starts the OpAMP server when opamp.listen is set.
-func (a *app) startOpAMP(c config.OpAMP) error {
+func (a *proc) startOpAMP(c config.OpAMP) error {
 	if c.Listen == "" {
 		return nil
 	}
@@ -430,8 +437,8 @@ func (a *app) startOpAMP(c config.OpAMP) error {
 }
 
 // startUI serves the UI and the API on ui.listen.
-func (a *app) startUI(cfg *config.Config) error {
-	srv := a.api
+func (a *proc) startUI(cfg *config.Config, val *lint.Validator) error {
+	srv := a.newAPI(cfg, val)
 	handler := srv.Handler()
 	if cfg.UI.Auth != nil {
 		open := []string{"/livez", "/readyz", srv.MetricsPath}
@@ -487,11 +494,11 @@ func saveEvery(cfg *config.Config) time.Duration {
 
 // serve runs the periodic work (capture saves, own metrics export) until
 // ctx is done.
-func (a *app) serve(ctx context.Context, cfg *config.Config) {
+func (a *proc) serve(ctx context.Context, cfg *config.Config) {
 	exportDone := make(chan struct{})
 	go func() {
 		defer close(exportDone)
-		selftel.ExportMetrics(ctx, a.api.Telemetry, a.api.SelfMetricFamilies, version)
+		selftel.ExportMetrics(ctx, a.core.Telemetry, a.core.SelfMetricFamilies, version)
 	}()
 	save := time.NewTicker(saveEvery(cfg))
 	defer save.Stop()
@@ -516,8 +523,8 @@ func (a *app) serve(ctx context.Context, cfg *config.Config) {
 }
 
 // reload applies the config file again (SIGHUP).
-func (a *app) reload(ctx context.Context) {
-	if err := a.api.Reload(); err != nil { //nolint:contextcheck // receivers use their own shutdown timeout
+func (a *proc) reload(ctx context.Context) {
+	if err := a.core.Reload(); err != nil { //nolint:contextcheck // receivers use their own shutdown timeout
 		slog.ErrorContext(ctx, "config reload failed; the running config stays", "err", err)
 		return
 	}
@@ -528,7 +535,7 @@ func (a *app) reload(ctx context.Context) {
 }
 
 // tick drops the expired raw items and writes the stats history.
-func (a *app) tick(now time.Time) {
+func (a *proc) tick(now time.Time) {
 	a.caps.Expire(now)
 	if a.hist != nil {
 		a.hist.Tick(now)
@@ -537,7 +544,7 @@ func (a *app) tick(now time.Time) {
 
 // save writes the captures. Main has no items of its own: it reads the
 // captures that the analyzers saved to the shared capture store.
-func (a *app) save() {
+func (a *proc) save() {
 	if a.role == config.RoleMain {
 		if err := a.caps.Refresh(); err != nil {
 			slog.Warn("reading the captures of the analyzers", "err", err)
@@ -549,14 +556,14 @@ func (a *app) save() {
 	}
 }
 
-func (a *app) shutdown() {
+func (a *proc) shutdown() {
 	slog.Info("shutting down")
-	a.api.SetDraining()
-	if a.api.Replays != nil {
-		a.api.Replays.Close()
+	a.core.SetDraining()
+	if a.core.Replays != nil {
+		a.core.Replays.Close()
 	}
-	if a.api.Loads != nil {
-		a.api.Loads.Close()
+	if a.core.Loads != nil {
+		a.core.Loads.Close()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
