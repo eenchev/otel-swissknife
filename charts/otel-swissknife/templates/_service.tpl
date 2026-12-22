@@ -11,6 +11,9 @@ metadata:
   {{- end }}
 spec:
   type: {{ .Values.service.type }}
+  {{- with .Values.service.extraSpec }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
   selector:
     {{- include "otel-swissknife.selectorLabels" . | nindent 4 }}
   ports:

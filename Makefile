@@ -178,9 +178,9 @@ helm-test:
 	helm lint $(CHART) -f $(CHART)/ci/full-values.yaml
 	helm template test $(CHART) > /dev/null
 	helm template test $(CHART) -f $(CHART)/ci/full-values.yaml > /dev/null
-	helm lint $(CHART) -f examples/kubernetes/values.yaml
-	helm template test $(CHART) -f examples/kubernetes/values.yaml > /dev/null
-	helm lint $(CHART) -f examples/distributed/values.yaml
+	@# Every deployment flavor has an example (chart README, "Deployment flavors").
+	set -e; for f in $$(ls examples/kubernetes/*.yaml examples/distributed/values*.yaml | grep -v sidecar); do \
+		helm lint $(CHART) -f $$f; helm template test $(CHART) -f $$f > /dev/null; done
 	helm template test $(CHART) -f examples/distributed/values.yaml | grep -q 'clusterIP: None'
 	@# values.schema.json must refuse unknown values and wrong types.
 	! helm template test $(CHART) --set replicaCount=2 > /dev/null 2>&1
@@ -251,6 +251,23 @@ helm-test:
 	helm template test $(CHART) $(DIST) --set main.persistence.enabled=true | grep -q 'claimName: test-otel-swissknife-main'
 	helm template test $(CHART) $(DIST) --set ingestor.headlessService=true | grep -q 'name: test-otel-swissknife-ingestor-headless'
 	! helm template test $(CHART) | grep -q 'clusterIP: None'
+	@# Roles can be left out, and the ingestors can be a DaemonSet.
+	test "$$(helm template test $(CHART) $(DIST) --set ingestor.enabled=false | grep -c '^kind: Deployment')" = 2
+	! helm template test $(CHART) $(DIST) --set main.enabled=false,ingestor.enabled=false,analyzer.enabled=false > /dev/null 2>&1
+	test "$$(helm template test $(CHART) $(DIST) --set ingestor.kind=DaemonSet | grep -c '^kind: DaemonSet')" = 1
+	! helm template test $(CHART) $(DIST) --set ingestor.kind=DaemonSet --set ingestor.persistence.enabled=true > /dev/null 2>&1
+	! helm template test $(CHART) --set ingestor.kind=DaemonSet > /dev/null 2>&1
+	@# One ServiceAccount for the release, and one for each role that sets its own.
+	test "$$(helm template test $(CHART) $(DIST) | grep -c '^kind: ServiceAccount')" = 1
+	test "$$(helm template test $(CHART) -f examples/distributed/values-aws.yaml | grep -c '^kind: ServiceAccount')" = 3
+	helm template test $(CHART) -f examples/distributed/values-aws.yaml | grep -q 'serviceAccountName: test-otel-swissknife-analyzer'
+	@# The routes go to a port that is on; Main alone has them.
+	! helm template test $(CHART) | grep -q 'HTTPRoute'
+	! helm template test $(CHART) --set httpRoute.enabled=true > /dev/null 2>&1
+	helm template test $(CHART) $(DIST) --set httpRoute.enabled=true --set 'httpRoute.parentRefs[0].name=gw' | grep -A1 'backendRefs' | grep -q 'name: test-otel-swissknife-main'
+	! helm template test $(CHART) --set httpRoute.enabled=true --set 'httpRoute.parentRefs[0].name=gw' --set 'httpRoute.paths[0].path=/mcp' --set 'httpRoute.paths[0].port=mcp' > /dev/null 2>&1
+	helm template test $(CHART) -f examples/kubernetes/ingress.yaml | grep -A8 'path: /mcp' | grep -q 'name: mcp'
+	helm template test $(CHART) --set service.extraSpec.internalTrafficPolicy=Local | grep -q 'internalTrafficPolicy: Local'
 	sh tools/check-artifacthub.sh
 	sh tools/check-chart-images.sh
 

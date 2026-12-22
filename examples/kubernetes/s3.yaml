@@ -1,0 +1,31 @@
+# Helm values: one pod that keeps its captures in an S3 bucket, without a
+# volume (docs/storage.md#s3-compatible-bucket).
+#
+#   kubectl -n observability create secret generic osk-s3 \
+#     --from-literal=S3_ACCESS_KEY=... --from-literal=S3_SECRET_KEY=...
+#   helm install otel-swissknife oci://ghcr.io/eenchev/charts/otel-swissknife \
+#     -n observability --create-namespace -f examples/kubernetes/s3.yaml
+#
+# On AWS you can use an IAM role and no keys: see
+# examples/distributed/values-aws.yaml for the ServiceAccount.
+config:
+  storage:
+    type: s3
+    # Without a volume, set the id. Else each start is a new instance, and
+    # the retention does not remove the data of the old one.
+    instance_id: troubleshooting-1
+    raw: { max_age: 24h, max_size: 1GiB }
+    s3:
+      endpoint: http://minio.observability:9000
+      bucket: otel-swissknife
+      path_style: true # most self-hosted servers need this
+      access_key: ${env:S3_ACCESS_KEY}
+      secret_key: ${env:S3_SECRET_KEY}
+  destinations:
+    - name: collector
+      endpoint: otel-collector.observability:4317
+      protocol: grpc
+      tls: { insecure: true }
+
+envFrom:
+  - secretRef: { name: osk-s3 }

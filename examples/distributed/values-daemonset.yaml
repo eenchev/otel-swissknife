@@ -1,0 +1,44 @@
+# Helm values: one ingestor on each node (a DaemonSet), and no Main and no
+# analyzer in this release. Use it in each cluster that sends telemetry. One
+# other release, with ingestor.enabled: false and the same sharedStorage,
+# has Main and the analyzers.
+#
+#   kubectl -n observability create secret generic osk-ingestor \
+#     --from-literal=OSK_SHARED_KEY=... --from-literal=S3_SECRET_KEY=...
+#   helm install osk oci://ghcr.io/eenchev/charts/otel-swissknife \
+#     -n observability -f examples/distributed/values-daemonset.yaml
+#
+# Applications send to osk-otel-swissknife-ingestor.observability:4317.
+mode: distributed
+
+# The same values in all releases of one setup.
+sharedStorage:
+  type: s3
+  encryption_key: ${OSK_SHARED_KEY}
+  s3:
+    endpoint: minio:9000
+    bucket: otel-swissknife
+    prefix: shared/
+    access_key: osk-ingestor
+    secret_key: ${S3_SECRET_KEY}
+    path_style: true
+
+main: { enabled: false }
+analyzer: { enabled: false }
+
+ingestor:
+  kind: DaemonSet
+  # Also run on the control plane nodes.
+  tolerations:
+    - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+  service:
+    # The data of a pod goes to the ingestor on its own node.
+    extraSpec: { internalTrafficPolicy: Local }
+  envFrom:
+    - secretRef: { name: osk-ingestor }
+  config:
+    destinations:
+      - name: backend
+        protocol: grpc
+        endpoint: collector:4317
+        primary: true
