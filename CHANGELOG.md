@@ -182,6 +182,18 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   after the new `shared_storage.settle_time` (default 1m), so a flapping
   analyzer moves no leases. Main also sends its commands to an ingestor
   boot that runs for the settle time first.
+- **Even load balancing**: a load-balanced destination now spreads keys
+  that are almost the same, such as `service-1` and `service-2`, over all
+  backends. Before, some backends could get nothing. After the update, a
+  trace or a service can go to a different backend than before.
+- **Fixes of the pre-release round**: a Kafka source and the Jaeger agent
+  UDP receiver of an ingestor share the commits of the archive, so they
+  are no longer limited to about 5 records each second. Main does not
+  select an ingestor with `disable_commands`, and a command survives a
+  short storage failure and runs at most one time. The folder store no
+  longer fails a write when another process removes an empty folder. A
+  link to a tab of the Cluster page works when the page is open
+  ([docs/ingest.md](docs/ingest.md), [docs/cluster.md](docs/cluster.md#commands-from-main)).
 - **Cluster warnings**: the Cluster page and `GET /api/v1/cluster`
   (`warnings`) tell when no ingestor or no analyzer runs, with the events
   that wait in the archive.
@@ -286,7 +298,7 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   with its own config destinations and writes the result back
   (`shared_storage.command_poll`, `shared_storage.disable_commands`).
   The Target list of Main shows the destinations of the ingestors. See
-  [Send from Main](docs/cluster.md#send-from-main).
+  [Send from Main](docs/cluster.md#commands-from-main).
 - **Main Overview**: in the `main` role, Overview shows the distributed
   setup: the processes by role and health, the partitions, the pending
   events, the ingestors (events/s, failures, pending bytes, failing

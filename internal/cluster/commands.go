@@ -187,15 +187,17 @@ func (c Command) target() string {
 // the status running (only when no result exists: the claim), then with
 // the outcome.
 type CommandResult struct {
-	Version  int       `json:"version"`
-	ID       string    `json:"id"`
-	Ingestor string    `json:"ingestor"`
-	Kind     string    `json:"kind"`
-	Actor    string    `json:"actor"`
-	Status   string    `json:"status"`
-	Created  time.Time `json:"created"`
-	Started  time.Time `json:"started,omitzero"`
-	Done     time.Time `json:"done,omitzero"`
+	Version  int    `json:"version"`
+	ID       string `json:"id"`
+	Ingestor string `json:"ingestor"`
+	// Boot is the boot of the ingestor that claimed the command.
+	Boot    string    `json:"boot,omitempty"`
+	Kind    string    `json:"kind"`
+	Actor   string    `json:"actor"`
+	Status  string    `json:"status"`
+	Created time.Time `json:"created"`
+	Started time.Time `json:"started,omitzero"`
+	Done    time.Time `json:"done,omitzero"`
 	// Result is the answer of KindSend.
 	Result *compose.Result `json:"result,omitempty"`
 	// Report is the answer of the destination kinds (the JSON of the API
@@ -290,34 +292,48 @@ func (c *Commands) Submit(ctx context.Context, ingestor string, cmd Command, now
 	if len(data) > maxCommand {
 		return "", fmt.Errorf("command: %d bytes, the limit is %d", len(data), maxCommand)
 	}
-	if _, err := c.st.Create(ctx, c.cmdPrefix(ingestor)+cmd.ID+".json", data); err != nil &&
-		!errors.Is(err, objstore.ErrExists) {
-		return "", err
+	key := c.cmdPrefix(ingestor) + cmd.ID + ".json"
+	// The storage can have a write whose answer was lost: the second try
+	// then finds the command.
+	for try := 1; ; try++ {
+		_, err := c.st.Create(ctx, key, data)
+		if err == nil || errors.Is(err, objstore.ErrExists) {
+			return cmd.ID, nil
+		}
+		if try == 2 || ctx.Err() != nil {
+			c.withdraw(ctx, key)
+			return "", err
+		}
 	}
-	return cmd.ID, nil
+}
+
+// withdraw removes a command, also when ctx ended: the ingestor must not
+// run it after Main gave up.
+func (c *Commands) withdraw(ctx context.Context, key string) {
+	del, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	_ = c.st.Delete(del, key)
 }
 
 // Wait reads the result of a command until it is complete or ctx ends.
-// Then it removes the command (Main owns it), also when it gives up.
+// Then it removes the command (Main owns it), also when it gives up. A
+// failed read does not end the wait: the ingestor can run the command.
 func (c *Commands) Wait(ctx context.Context, ingestor, id string, poll time.Duration) (CommandResult, error) {
-	defer func() {
-		del, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		defer cancel()
-		_ = c.st.Delete(del, c.cmdPrefix(ingestor)+id+".json")
-	}()
+	defer c.withdraw(ctx, c.cmdPrefix(ingestor)+id+".json")
 	t := time.NewTicker(poll)
 	defer t.Stop()
+	var readErr error
 	for {
 		r, err := c.Result(ctx, ingestor, id)
 		if err == nil && r.Status != StatusRunning {
 			return r, nil
 		}
-		if err != nil && !errors.Is(err, objstore.ErrNotFound) {
-			return CommandResult{}, err
+		if err != nil && !errors.Is(err, objstore.ErrNotFound) && ctx.Err() == nil {
+			readErr = fmt.Errorf("last read error: %w", err)
 		}
 		select {
 		case <-ctx.Done():
-			return CommandResult{}, fmt.Errorf("ingestor %s did not answer: %w", ingestor, ctx.Err())
+			return CommandResult{}, fmt.Errorf("ingestor %s did not answer: %w", ingestor, errors.Join(ctx.Err(), readErr))
 		case <-t.C:
 		}
 	}
@@ -423,8 +439,10 @@ type Executor interface {
 type Runner struct {
 	C        *Commands
 	Ingestor string
-	Exec     Executor
-	Poll     time.Duration
+	// Boot is the boot id of the process: it knows its own claims by it.
+	Boot string
+	Exec Executor
+	Poll time.Duration
 	// done are the commands that this process ran or skipped, with the
 	// time, to read each one once.
 	done map[string]time.Time
@@ -450,6 +468,7 @@ func (r *Runner) Run(ctx context.Context) {
 
 // Step runs the new commands once, and removes the old records.
 func (r *Runner) Step(ctx context.Context, now time.Time) error {
+	start := time.Now()
 	if r.done == nil {
 		r.done = map[string]time.Time{}
 	}
@@ -461,8 +480,11 @@ func (r *Runner) Step(ctx context.Context, now time.Time) error {
 		if _, ok := r.done[id]; ok {
 			continue
 		}
-		r.done[id] = now
-		r.run(ctx, id, now)
+		// A command before this one can take a minute: the expiry needs the
+		// time of now.
+		if r.run(ctx, id, now.Add(time.Since(start))) {
+			r.done[id] = now
+		}
 	}
 	for id, at := range r.done {
 		if now.Sub(at) > 2*CommandTTL {
@@ -504,39 +526,43 @@ func (r *Runner) sweep(ctx context.Context, now time.Time) {
 
 // run claims one command, runs it and writes its result and audit record.
 // A command that a result exists for ran before (or runs in another boot
-// of this ingestor): it is not run again.
-func (r *Runner) run(ctx context.Context, id string, now time.Time) {
+// of this ingestor): it is not run again. False when the storage did not
+// answer before the run: the next step tries again.
+func (r *Runner) run(ctx context.Context, id string, now time.Time) bool {
 	if objstore.CheckPart("command", id) != nil {
-		return
+		return true
 	}
 	data, _, err := r.C.st.Get(ctx, r.C.cmdPrefix(r.Ingestor)+id+".json", maxCommand)
 	if err != nil {
-		return
+		return errors.Is(err, objstore.ErrNotFound) // Main withdrew it
 	}
-	out := CommandResult{ID: id, Ingestor: r.Ingestor, Created: idTime(id).UTC()}
+	out := CommandResult{ID: id, Ingestor: r.Ingestor, Boot: r.Boot, Created: idTime(id).UTC()}
 	var cmd Command
 	if err := json.Unmarshal(data, &cmd); err != nil || cmd.Version != CommandVersion {
 		r.finish(ctx, cmd, out, StatusRefused, errors.New("the command cannot be read"))
-		return
+		return true
 	}
 	out.Kind, out.Actor, out.Created = cmd.Kind, cmd.Actor, cmd.Created
 	switch {
 	case cmd.ID != id:
 		r.finish(ctx, cmd, out, StatusRefused, errors.New("the command id does not match its key"))
-		return
+		return true
 	case now.Sub(cmd.Expires) > CommandTTL:
-		return // Main gave up long ago; the sweep removes it
+		return true // Main gave up long ago; the sweep removes it
 	case now.After(cmd.Expires):
 		r.finish(ctx, cmd, out, StatusExpired, errors.New("the command expired before it started"))
-		return
+		return true
 	}
 	if err := cmd.check(); err != nil {
 		r.finish(ctx, cmd, out, StatusRefused, err)
-		return
+		return true
 	}
 	out.Status, out.Started = StatusRunning, time.Now().UTC()
-	if !r.claim(ctx, out) {
-		return
+	if ok, err := r.claim(ctx, out); err != nil {
+		slog.WarnContext(ctx, "commands: claim", "command", id, "err", err)
+		return false
+	} else if !ok {
+		return true
 	}
 	run, cancel := context.WithTimeout(ctx, kindDeadline[cmd.Kind])
 	defer cancel()
@@ -546,23 +572,31 @@ func (r *Runner) run(ctx context.Context, id string, now time.Time) {
 		status = StatusFailed
 	}
 	r.finish(ctx, cmd, out, status, err)
+	return true
 }
 
-// claim writes the running result if no result exists.
-func (r *Runner) claim(ctx context.Context, out CommandResult) bool {
+// claim writes the running result if no result exists; false when another
+// boot has the command. A failed write can be in the storage (a lost
+// answer): the result there is then the claim of this process, with its
+// Boot.
+func (r *Runner) claim(ctx context.Context, out CommandResult) (bool, error) {
 	out.Version = CommandVersion
 	data, err := json.Marshal(out)
-	if err == nil {
-		_, err = r.C.st.Create(ctx, r.C.resPrefix(r.Ingestor)+out.ID+".json", data)
-	}
-	if errors.Is(err, objstore.ErrExists) {
-		return false
-	}
 	if err != nil {
-		slog.WarnContext(ctx, "commands: claim", "command", out.ID, "err", err)
-		return false
+		return false, err
 	}
-	return true
+	_, err = r.C.st.Create(ctx, r.C.resPrefix(r.Ingestor)+out.ID+".json", data)
+	if err == nil {
+		return true, nil
+	}
+	cur, rerr := r.C.Result(ctx, r.Ingestor, out.ID)
+	switch {
+	case rerr == nil:
+		return cur.Status == StatusRunning && cur.Boot != "" && cur.Boot == r.Boot, nil
+	case errors.Is(rerr, objstore.ErrNotFound):
+		return false, err // not written: the next step tries again
+	}
+	return false, rerr
 }
 
 func (r *Runner) exec(ctx context.Context, cmd Command, out *CommandResult) error {
@@ -617,7 +651,11 @@ func (r *Runner) onItems(ctx context.Context, cmd Command) (any, error) {
 	return r.Exec.Compare(ctx, body)
 }
 
-func (r *Runner) finish(ctx context.Context, cmd Command, out CommandResult, status string, err error) {
+// finish writes the result and the audit record, also when the ingestor
+// stops during the run.
+func (r *Runner) finish(parent context.Context, cmd Command, out CommandResult, status string, err error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
+	defer cancel()
 	out.Version, out.Status, out.Done = CommandVersion, status, time.Now().UTC()
 	if err != nil {
 		out.Error = err.Error()
@@ -737,10 +775,18 @@ func (m *Remote) Destination(ctx context.Context, kind, ing, name string) (id st
 // ingestor that has the destination dest (any one for an empty dest).
 func (m *Remote) Target(ctx context.Context, ing, dest string) (string, error) {
 	if ing != "" {
-		return ing, objstore.CheckPart("instance", ing)
+		if err := objstore.CheckPart("instance", ing); err != nil {
+			return "", err
+		}
 	}
 	now := time.Now()
 	snap, err := m.View.Get(ctx, now)
+	if ing != "" {
+		if err == nil && snap.commandsOff(ing) {
+			return "", errCommandsOff(ing)
+		}
+		return ing, nil // the ingestor answers, also when the view fails
+	}
 	if err != nil {
 		return "", err
 	}
@@ -766,15 +812,20 @@ func (m *Remote) Results() []*compose.Result {
 // pickIngestor is the first running ingestor that has the destination of
 // req (any running ingestor for the proxy route). It prefers a boot that
 // started before settled; a newer boot gets the command only when no
-// settled boot has the destination.
+// settled boot has the destination. An ingestor with
+// shared_storage.disable_commands never gets one.
 func pickIngestor(s *Snapshot, req compose.SendRequest, settled time.Time) (string, error) {
 	dest := req.Target.Destination
-	fresh := ""
+	fresh, off := "", ""
 	for _, in := range s.Instances {
 		if in.Older || in.Health != registry.HealthUp || in.Details == nil || in.Details.Ingestor == nil {
 			continue
 		}
 		if req.Route != "proxy" && !hasDestination(in.Details.Ingestor, dest) {
+			continue
+		}
+		if in.Details.Ingestor.CommandsDisabled {
+			off = in.Instance
 			continue
 		}
 		if !in.Started.After(settled) {
@@ -787,10 +838,28 @@ func pickIngestor(s *Snapshot, req compose.SendRequest, settled time.Time) (stri
 	if fresh != "" {
 		return fresh, nil
 	}
+	if off != "" {
+		return "", errCommandsOff(off)
+	}
 	if dest == "" {
 		return "", errors.New("no running ingestor")
 	}
 	return "", fmt.Errorf("no running ingestor has the destination %q", dest)
+}
+
+func errCommandsOff(ingestor string) error {
+	return fmt.Errorf("ingestor %s does not take commands (shared_storage.disable_commands)", ingestor)
+}
+
+// commandsOff tells whether the current boot of the ingestor has
+// shared_storage.disable_commands.
+func (s *Snapshot) commandsOff(ingestor string) bool {
+	for _, in := range s.Instances {
+		if in.Instance == ingestor && !in.Older && in.Details != nil && in.Details.Ingestor != nil {
+			return in.Details.Ingestor.CommandsDisabled
+		}
+	}
+	return false
 }
 
 func hasDestination(d *IngestorDetails, name string) bool {

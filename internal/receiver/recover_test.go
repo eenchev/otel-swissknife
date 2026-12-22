@@ -30,5 +30,5 @@ func TestPanicsAreRecovered(t *testing.T) {
 	// Receivers without a pipeline panic on each datagram.
 	(&Receivers{}).datagram("jaeger-udp-compact", []byte("bad"), &net.UDPAddr{}, true)
 	(&Receivers{}).handleKafka(&kafkaConsumer{topics: map[string]model.Signal{"otlp_spans": model.Traces}},
-		&kgo.Record{Topic: "otlp_spans", Value: []byte("bad")})
+		&kgo.Record{Topic: "otlp_spans", Value: []byte("bad")}, nil)
 }

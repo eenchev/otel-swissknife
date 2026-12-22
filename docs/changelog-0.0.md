@@ -50,7 +50,7 @@ The releases from 0.0.1 to 0.0.10, newest first. For newer releases, see [CHANGE
   reload. Save writes `${` in such a value as `$${`. Before, for example a
   black hole named `${file:/etc/passwd}` got the content of the file after
   a reload. Only the text of the config file can have `${env:...}` and
-  `${file:...}` references ([docs/security.md](docs/security.md)).
+  `${file:...}` references ([docs/security.md](security.md)).
 - The item list of each signal has **From** and **To** time fields. They
   show only the items that the proxy received in that time window. The
   API (`GET /api/v1/captures/{id}/items?from=…&to=…`) and the MCP tool
@@ -65,7 +65,7 @@ The releases from 0.0.1 to 0.0.10, newest first. For newer releases, see [CHANGE
   `span_duration` for the window.
 - The dropdowns of the UI are styled menus, in the theme of the UI, in
   place of the menus of the browser. The arrow keys, Home, End, Enter and
-  Esc operate them ([docs/accessibility.md](docs/accessibility.md)).
+  Esc operate them ([docs/accessibility.md](accessibility.md)).
 - The ⓘ help popup has a **Docs** bar at the bottom that opens its doc.
 - The corner actions of the panels are grey icon and label buttons.
 - Small UI fixes: bold labels on the stat tiles, a grey line under the
@@ -81,7 +81,7 @@ The releases from 0.0.1 to 0.0.10, newest first. For newer releases, see [CHANGE
   do not skip. Wide tables and the Data flow map that scroll on a phone get
   the keyboard focus. The boxes of the Data flow map have their full text
   as their name. axe-core finds no problems on any page
-  ([docs/accessibility.md](docs/accessibility.md)).
+  ([docs/accessibility.md](accessibility.md)).
 
 ## chart 0.0.8
 
@@ -107,7 +107,7 @@ You can upgrade without changes to the config. The changes are:
   has a **Flame graph** view of only that profile. The view replaces the
   **Functions** view.
 - The API has `GET /api/v1/profiles/flame` and the MCP server has
-  `get_profile_flame`. See [docs/profiles.md](docs/profiles.md).
+  `get_profile_flame`. See [docs/profiles.md](profiles.md).
 - `otlpgen -signals profiles` sends deeper, more real stacks.
 - The flame graph is faster on large profiles, keeps the numbers of the
   table on screen on a phone, and shows the top function in the Sandwich
@@ -115,7 +115,7 @@ You can upgrade without changes to the config. The changes are:
 - The rate chart of a signal page fits the view below it: items, errors
   and drops for Items, requests and rejects for Requests, bytes for
   Breakdown, and profiles for the Flame graph. See
-  [docs/rate-chart.md](docs/rate-chart.md).
+  [docs/rate-chart.md](rate-chart.md).
 - **Overview** is the first top tab, before the signals. The tab of the
   selected signal has the accent color and a line under it.
 - The Send page sends the signal of the sidebar. The signal dropdown is
@@ -189,7 +189,7 @@ You can upgrade without changes to the config. The UI changes are:
 
 - The demo has profiles: CPU profiles of the `checkout` and `payment`
   services.
-- Each signal page has one [rate chart](docs/rate-chart.md): items, errors
+- Each signal page has one [rate chart](rate-chart.md): items, errors
   and drops per second on one scale, marks for config reloads, faults and
   destinations down or up, and the key numbers (rate now, peak, p95 send
   latency, error %). `GET /api/v1/stats/{signal}` and the MCP tool
@@ -259,7 +259,7 @@ You can upgrade without changes to the config. The UI changes are:
   `destination_histograms`, `transforms` and more). `destination_stats.export`
   still works, as the group `destination_histograms`. Rejected requests have
   a `reason` label. The proxy dashboard has one row for each group. See
-  [docs/self-metrics.md](docs/self-metrics.md).
+  [docs/self-metrics.md](self-metrics.md).
 - The MCP call duration is a histogram. Its dashboard shows p50 and p95 by
   tool.
 - A receiver without tokens or mTLS on a non-loopback address logs a
@@ -271,7 +271,7 @@ You can upgrade without changes to the config. The UI changes are:
   gRPC, HTTP and Arrow receivers, from the config file. The receiver card
   shows the state, or an "Unauthenticated" warning. CORS on OTLP/HTTP, which
   you can change in the UI, the API and the MCP tool `update_receiver`. See
-  [docs/receiver-auth.md](docs/receiver-auth.md).
+  [docs/receiver-auth.md](receiver-auth.md).
 - MCP: choose the tools at the start with `tools.allow` and `tools.deny`
   (names or groups such as `read`, `write`, `destructive`, `capture`), the
   flags `--tools-allow` and `--tools-deny`, or `OSK_MCP_TOOLS_ALLOW` and
@@ -294,7 +294,7 @@ You can upgrade without changes to the config. The UI changes are:
   bar wraps, and touch targets are at least 40 px high.
 - Accessibility: keyboard use of all pages, focus rings, a skip link, and a
   contrast of 4.5:1 or more in both themes. See
-  [docs/accessibility.md](docs/accessibility.md).
+  [docs/accessibility.md](accessibility.md).
 - Wide screens use the full width of the window.
 - Pages that you do not open do not load their code: the first load is
   140 KB instead of 204 KB. A `bench` CI job runs the Go benchmarks.
@@ -362,7 +362,7 @@ You can upgrade without changes to the config. The UI changes are:
   the counters of each step. The load generator and the MCP tool
   `send_otlp` accept the same steps.
 - A public demo with synthetic data at <https://otel-swissknife.evgeni.dev>
-  (see [docs/demo.md](docs/demo.md)).
+  (see [docs/demo.md](demo.md)).
 
 ## chart 0.0.3
 
@@ -403,7 +403,7 @@ You can upgrade without changes to the config. The UI changes are:
   from captured spans: one row per series with calls, errors, error rate,
   p50/p95/p99 from the buckets, the series count with a cardinality
   warning, and the connector YAML. API `POST /api/v1/traces/spanmetrics`,
-  MCP tool `preview_span_metrics`. See [docs/span-metrics.md](docs/span-metrics.md)
+  MCP tool `preview_span_metrics`. See [docs/span-metrics.md](span-metrics.md)
   and `examples/span-metrics`.
 - OTel Arrow receiver: `receivers.arrow.max_streams` (default 32, `-1`: no
   limit, flag `--arrow-max-streams`, chart `arrow.maxStreams`) limits the
@@ -416,17 +416,17 @@ You can upgrade without changes to the config. The UI changes are:
   It shows the attribute keys (resource, scope, item), the names and the
   scopes that are missing in B or new in B, and the changes of distinct
   values per key and of series per metric. API `POST /api/v1/captures/diff`,
-  MCP tool `diff_captures`. See [docs/capture-diff.md](docs/capture-diff.md)
+  MCP tool `diff_captures`. See [docs/capture-diff.md](capture-diff.md)
   and `examples/capture-diff`.
 - Collector config generator: the **Collector** tab, `GET
   /api/v1/collector-config` and the MCP tool `get_collector_config` turn the
   live settings into an OpenTelemetry Collector (contrib) config, with notes
   on what has no Collector equivalent and the lint findings. Secrets become
   `${env:...}` placeholders. See
-  [docs/collector-config-generator.md](docs/collector-config-generator.md).
+  [docs/collector-config-generator.md](collector-config-generator.md).
 - Code editors: the Composer, Transforms, Lint, tail-sampling and Agents
   editors color the syntax (JSON, YAML, OTTL) and have a **Format** button
-  (Shift+Alt+F). See [docs/code-editors.md](docs/code-editors.md).
+  (Shift+Alt+F). See [docs/code-editors.md](code-editors.md).
 - Config download: **Settings > Download (secrets redacted)** gives the
   config file as Save writes it, with the UI changes, and with each secret
   value replaced by `<redacted>` (`${env:}` and `${file:}` references
@@ -441,7 +441,7 @@ You can upgrade without changes to the config. The UI changes are:
   `list_opamp_agents`, `get_opamp_agent`, `set_opamp_remote_config` and
   `restart_opamp_agent`, metrics `otel_swissknife_opamp_agents` and
   `otel_swissknife_opamp_messages_total`, and the dashboard row OpAMP
-  agents. See [OpAMP agents](docs/opamp.md) and `examples/opamp`.
+  agents. See [OpAMP agents](opamp.md) and `examples/opamp`.
 - OTel Arrow: an optional OTel Arrow receiver (`receivers.arrow`, also takes
   plain OTLP/gRPC) and an optional Arrow destination (`type: arrow`). The
   OTel Arrow tab of each signal shows the Arrow bytes and the OTLP bytes of
@@ -449,20 +449,20 @@ You can upgrade without changes to the config. The UI changes are:
   tools `get_arrow_sizes` and `reset_arrow_sizes`, metrics
   `otel_swissknife_arrow_batches_total` and
   `otel_swissknife_arrow_bytes_total`, and the dashboard row OTel Arrow.
-  See [OTel Arrow](docs/arrow.md) and `examples/arrow`.
+  See [OTel Arrow](arrow.md) and `examples/arrow`.
 - The proxy receives, forwards and captures the development OTLP
   profiles signal, on gRPC and on OTLP/HTTP at `/v1development/profiles`.
   A new **Profiles** page has a **Functions** tab with the hot functions.
   Capture filters have `function`, `sample_type` and other profile fields.
   The API has `GET /api/v1/profiles/functions` and the MCP server has
-  `get_profile_functions`. See [docs/profiles.md](docs/profiles.md).
+  `get_profile_functions`. See [docs/profiles.md](profiles.md).
 - Capture bundles: **Export bundle** downloads one JSON file with the
   items of a capture, its filter, its counters and stats, with sensitive
   values masked (secret keys, e-mails, tokens, IP addresses and more).
   **Import bundle** shows the items of a bundle again as a new paused
   capture. API `GET /api/v1/captures/{id}/bundle` and
   `POST /api/v1/captures/import`, MCP tools `get_capture_bundle` and
-  `import_capture_bundle`. See [Capture bundles](docs/bundles.md) and
+  `import_capture_bundle`. See [Capture bundles](bundles.md) and
   `examples/bundles`.
 - The OTel Arrow tab also shows the OTLP bytes after zstd compression and
   the ratio to them. The Arrow library compresses its records with zstd, so
@@ -501,7 +501,7 @@ You can upgrade without changes to the config. The UI changes are:
 - Security: a bad OTel Arrow batch could make the Arrow library panic and
   stop the proxy. The receiver now answers `INVALID_ARGUMENT`. A panic in
   any gRPC request, Jaeger UDP datagram or Kafka message is now logged and
-  does not stop the proxy. See [security](docs/security.md#bad-requests).
+  does not stop the proxy. See [security](security.md#bad-requests).
 - Security: a small gRPC message with zstd compression could ask for a
   512 MiB window. The window is now at most 8 MiB.
 - Security: the OpAMP server had no header timeout (slow clients could
@@ -578,7 +578,7 @@ You can upgrade without changes to the config. The UI changes are:
   changes data (403). When the UI listens on a loopback address, a `Host`
   header that is not `localhost` or a loopback address gets 403. Use
   `localhost` or `127.0.0.1` in the address. See
-  [docs/security.md](docs/security.md).
+  [docs/security.md](security.md).
 - A destination endpoint with a user name or password in the URL is an
   error. Put credentials in `headers`.
 - Without `--config`, Save to file writes only a new `.yaml` or `.yml` file.
@@ -591,21 +591,21 @@ You can upgrade without changes to the config. The UI changes are:
   `gzip` (default `none`). The receivers also accept zstd and snappy.
 - Optional batching for each destination (`batch`, off by default, editable
   in the UI, default timeout 500ms). Each request, captured item and trace span shows the answer of
-  each backend for its batch. See [Compression and batching](docs/batching.md).
+  each backend for its batch. See [Compression and batching](batching.md).
 - MCP server: the resource `otel-swissknife://api/openapi.json` gives the
   OpenAPI schema of the proxy API. The tool `get_api_schema` gives an index of
-  it, the operations of one path, or one schema. See [docs/mcp.md](docs/mcp.md).
+  it, the operations of one path, or one schema. See [docs/mcp.md](mcp.md).
 - OpenAPI schema: `GET /api/v1/openapi.json` gives an OpenAPI 3.1 document of
   the REST API, with a schema for each request and answer. The proxy makes it
   from its routes and Go types. `api/openapi.json` is in the repository, and
-  CI fails when it is not up to date. See [docs/openapi.md](docs/openapi.md).
+  CI fails when it is not up to date. See [docs/openapi.md](openapi.md).
 - Pipeline map: the new Map page shows a live graph of the data flows, from
   the services (`service.name`, `service.namespace`, SDK language), through
   the senders (user agent and peer host, for example a Collector), to the
   receivers and the destinations, with a table of the flows and their rates.
   New self-metric `otel_swissknife_active_services` and a dashboard row. MCP
   tools `get_pipeline_map` and `reset_pipeline_map`. See
-  [docs/pipeline-map.md](docs/pipeline-map.md).
+  [docs/pipeline-map.md](pipeline-map.md).
 - Duplicate detector: the Duplicates tab of each signal page shows the
   services that send the same spans (trace and span ID), log records or data
   points (same content and resource) more than one time in a window, and if
@@ -613,39 +613,39 @@ You can upgrade without changes to the config. The UI changes are:
   in the config or in the tab. New self-metric
   `otel_swissknife_duplicate_items_total` and a dashboard row. MCP tools
   `get_duplicates`, `set_duplicate_settings` and `reset_duplicates`. See
-  [docs/duplicates.md](docs/duplicates.md).
+  [docs/duplicates.md](duplicates.md).
 - PII scanner: the PII tab of each signal page shows the keys whose values
   look like personal data or secrets (e-mail, card number, US SSN, IBAN, JWT,
   bearer token, API key, IP address, secret keys), with a masked example and
   the services. Click Redact to add a transform step that replaces them with
   `***`. New self-metric `otel_swissknife_pii_findings_total` and a dashboard
   row. MCP tools `get_pii_findings`, `redact_pii` and `reset_pii`. See
-  [docs/pii.md](docs/pii.md).
+  [docs/pii.md](pii.md).
 - Clock-skew detector: the Clock skew tab of each signal page shows the
   services that send items with a time in the future (ahead) or much older
   than their arrival (late), with the offsets. Set the thresholds in
   `clock_skew` or in the tab. New self-metric
   `otel_swissknife_clock_skew_items_total` and a dashboard row. MCP tools
   `get_clock_skew`, `set_clock_skew_settings` and `reset_clock_skew`. See
-  [docs/clock-skew.md](docs/clock-skew.md).
+  [docs/clock-skew.md](clock-skew.md).
 - Sampling of the forwarded traces: opt-in head sampling (a percentage of
   traces, by trace ID) and tail sampling (Collector `tail_sampling` policies,
   after `decision_wait`). Set it in the `sampling` section or in Traces >
   Tail sampling. New self-metrics and a Sampling dashboard row. The MCP server
   has the tools `get_sampling` and `set_sampling`. See
-  [docs/sampling.md](docs/sampling.md).
+  [docs/sampling.md](sampling.md).
 - Tail-sampling simulator: the Traces page has a Tail sampling tab. Paste
   the policies of a Collector `tail_sampling` processor, and see which
   captured traces the Collector would keep, and the decision of each policy.
   The MCP server has the tool `simulate_tail_sampling`. See
-  [docs/tail-sampling.md](docs/tail-sampling.md).
+  [docs/tail-sampling.md](tail-sampling.md).
 - Backend limits: set the limits of your backend in the `limits` section or
   in the Checks tab. The proxy shows requests that are too large, attribute
   names and values that are too long, too many attributes or labels, and log
   bodies that are too large, before the backend rejects them. The new
   self-metric `otel_swissknife_limit_violations_total` counts them. The MCP
   server has the tools `get_limits` and `set_limits`. See
-  [docs/limits.md](docs/limits.md).
+  [docs/limits.md](limits.md).
 - The MCP server is released with the proxy, with the same version: the image
   `ghcr.io/eenchev/otel-swissknife-mcp` and the archives
   `otel-swissknife-mcp-<version>-<os>-<arch>`.

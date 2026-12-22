@@ -1,10 +1,9 @@
 // Package ingest is the common ingestion boundary of the proxy. Each
 // receiver (an adapter) turns what it receives into one IngressEvent. In
-// the distributed ingestor role, the Boundary publishes each event to the
-// internal Kafka audit stream before the receiver accepts the request. A
-// worker consumes the stream, archives the events and gives them to its
-// pipeline. In the standalone role (the default) the boundary does
-// nothing.
+// the ingestor role, the Boundary writes each event to the ingress archive
+// in the shared storage before the receiver accepts the request; the
+// analyzers read the archive. In the standalone role (the default) the
+// boundary does nothing.
 //
 // The wire format of an event is protobuf, written with protowire. The
 // schema is api/ingress/v1/event.proto (docs/ingest.md).
@@ -84,7 +83,7 @@ type Raw struct {
 }
 
 // Ref points to a payload that is too large for the event: an object in
-// the payload store (ingest.payload_store).
+// the payload store (the payloads of the ingress archive).
 type Ref struct {
 	Store  string // file | s3
 	Key    string
@@ -163,6 +162,11 @@ type Event struct {
 	SelfTelemetry bool
 	Kafka         *KafkaSource
 	Arrow         *ArrowSource
+	// Queued is called when the event has its place in the archive, before
+	// it is committed (nil: not called). An adapter that must keep an order
+	// then sends its next event, and the two share one commit. It is not
+	// part of the wire format.
+	Queued func()
 }
 
 // Source is the provenance of the event for the request record of a

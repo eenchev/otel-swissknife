@@ -179,7 +179,9 @@ describe("Cluster", () => {
 
   it("opens the tab of the link", async () => {
     stub();
-    render(<Cluster live={false} tab="partitions" />);
+    const { rerender } = render(<Cluster live={false} tab="instances" />);
+    expect(await screen.findByRole("switch", { name: "Current boots only" })).toBeTruthy();
+    rerender(<Cluster live={false} tab="partitions" />);
     expect(await screen.findByText("leased")).toBeTruthy();
   });
 });

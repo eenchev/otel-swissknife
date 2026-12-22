@@ -68,7 +68,7 @@ The releases from 0.1.0 to 0.1.6, newest first. For newer releases, see [CHANGEL
   `make build` build the UI (Node). A binary from a plain `go build` shows
   a page that tells how to build the UI.
 - `cmd/otlpgen` is now `otel-swissknife loadgen` (same flags). See
-  [operations](docs/operations.md#test-traffic).
+  [operations](operations.md#test-traffic).
 - Config: `destination_stats` is removed. The self-metric group
   `self_metrics.groups.destination_histograms` is now the only switch of
   the destination histograms (UI, API and self-metrics).
@@ -88,7 +88,7 @@ The releases from 0.1.0 to 0.1.6, newest first. For newer releases, see [CHANGEL
 
 ### New
 
-- Item list at high rates ([docs/item-feed.md](docs/item-feed.md)): the
+- Item list at high rates ([docs/item-feed.md](item-feed.md)): the
   list gets short rows on a live stream (server-sent events), with a poll
   as fallback, and loads the full item only when you open it. Above
   `ui.list_rate_limit` (default 50 items/s) the list shows the largest
@@ -127,7 +127,7 @@ The releases from 0.1.0 to 0.1.6, newest first. For newer releases, see [CHANGEL
 - New Collector releases: the weekly `otelcol-update` workflow adds each
   new release to the conformance versions, the compatibility catalog and
   the field schema. It merges its pull request when CI passes
-  ([Collector compatibility](docs/collector-compatibility.md#update-policy)).
+  ([Collector compatibility](collector-compatibility.md#update-policy)).
 
 ## chart 0.1.5
 
@@ -325,14 +325,14 @@ The releases from 0.1.0 to 0.1.6, newest first. For newer releases, see [CHANGEL
 - New OTLP conformance suite. CI tests each receiver transport, payload
   form, compression and signal, the refused requests, partial success and
   retries. It also sends data through real Collectors of several versions.
-  The support matrix is in [docs/conformance.md](docs/conformance.md).
+  The support matrix is in [docs/conformance.md](conformance.md).
 - New **Simulation** tile on the **Pipeline** page. It runs captured data
   through a draft pipeline and through the live one: transforms and
   filters, sampling, routing, load balancing, batching and backend limits.
   It shows the counts and the reasons of each stage and destination, and
   sends no data. API `POST /api/v1/pipeline/simulate`, MCP tools
   `simulate_pipeline` and `get_pipeline_draft`. See
-  [docs/pipeline-simulation.md](docs/pipeline-simulation.md).
+  [docs/pipeline-simulation.md](pipeline-simulation.md).
 - New: check a Collector config for one Collector release. On the
   Collector page, select a distribution (otelcol, otelcol-contrib,
   otelcol-k8s or otelcol-otlp) and a version in "Check for". The lint
@@ -505,7 +505,7 @@ The releases from 0.1.0 to 0.1.6, newest first. For newer releases, see [CHANGEL
 
 ### New
 
-- [examples/protocol-bridges](examples/protocol-bridges/config.yaml):
+- [examples/protocol-bridges](../examples/protocol-bridges/config.yaml):
   Zipkin, Jaeger and Prometheus remote write into OTLP.
 
 ### Fixed
@@ -560,7 +560,7 @@ The releases from 0.1.0 to 0.1.6, newest first. For newer releases, see [CHANGEL
   A config with lint errors gets HTTP 422 with the errors, and the proxy
   does not send it. In the UI, **Apply** is off while the config has lint
   errors. Warnings do not stop the send. This applies to the UI, the API
-  and the MCP tool `set_opamp_remote_config` ([docs/opamp.md](docs/opamp.md)).
+  and the MCP tool `set_opamp_remote_config` ([docs/opamp.md](opamp.md)).
 - Env refs in an OpAMP remote config (`${env:VAR}`, `${VAR}`,
   `${VAR:-default}`) are for the remote Collector. The proxy sends them as
   they are: it does not expand them from its own environment, and the lint

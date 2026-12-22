@@ -2,6 +2,7 @@ package forwarder
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -207,5 +208,27 @@ func TestLBRestNilWhenNothingWentThrough(t *testing.T) {
 	outs[1].out.State, outs[0].out.Retryable = flow.StateOK, false
 	if r := rest(tracesPayload(2), outs, groups); r != nil {
 		t.Error("rest for a failure that is not retryable")
+	}
+}
+
+// Keys that differ only at the end spread over all backends.
+func TestPickSpreadsSimilarKeys(t *testing.T) {
+	for _, n := range []int{2, 3, 5} {
+		for port := range 50 {
+			var order []string
+			for i := range n {
+				order = append(order, fmt.Sprintf("10.0.0.%d:%d", i+1, 4317+port))
+			}
+			got := map[string]int{}
+			const keys = 1000
+			for i := range keys {
+				got[pick(order, fmt.Sprintf("service-%d", i))]++
+			}
+			for _, e := range order {
+				if want := keys / n; got[e] < want*7/10 || got[e] > want*13/10 {
+					t.Errorf("%d backends: %s has %d of %d keys", n, e, got[e], keys)
+				}
+			}
+		}
 	}
 }

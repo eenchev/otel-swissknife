@@ -28,6 +28,12 @@ shared_storage:
   # Reads the sends of Main (Send a sample) each second; the ingestor
   # sends them with its own destinations (docs/cluster.md#commands-from-main).
   command_poll: 1s
+  # An ingestor that runs no commands of Main, or that uses only this file
+  # and not the settings from Main:
+  # disable_commands: true
+  # disable_settings: true
+  # For a key rotation: the old keys, only to decrypt.
+  # previous_encryption_keys: ["${OSK_OLD_KEY}"]
   s3:
     endpoint: minio:9000
     bucket: otel-swissknife
