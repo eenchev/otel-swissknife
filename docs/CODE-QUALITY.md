@@ -72,6 +72,10 @@ Each new feature must come with tests that keep the total at or above the minimu
 
 To measure the coverage on your computer, run `make cover`. To see each function, run `go tool cover -func=coverage.out`.
 
+## Standalone and distributed parity
+
+A change must not remove a feature of the standalone role without a reason, and the distributed setup must give the same results. CI checks the two ([parity-tests.md](parity-tests.md)). After a change of the API, the MCP tools, the configuration keys, the flags, the pages or the metrics, run `make surface`.
+
 ## Documents
 
 A Markdown document has a maximum of 800 lines (`DOC_MAX_LINES` in the `Makefile`). The CI job `docs` checks each `.md` file that git tracks, also `CHANGELOG.md`. When a document is longer, make it shorter or divide it into more documents. When `CHANGELOG.md` is too long, move the sections of its oldest minor version to `docs/changelog-X.Y.md` (for example [docs/changelog-0.0.md](changelog-0.0.md)). To run the check on your computer, run `make doc-length`.

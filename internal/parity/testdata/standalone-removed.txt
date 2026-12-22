@@ -1,0 +1,4 @@
+# The lines of standalone-surface.txt that were removed on purpose, with the
+# reason after " # " (docs/parity-tests.md). Example:
+#   api GET /api/v1/old # replaced by GET /api/v1/new
+#   response GET /api/v1/old * # replaced by GET /api/v1/new

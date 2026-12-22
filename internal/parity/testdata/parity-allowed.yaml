@@ -1,0 +1,37 @@
+# The known differences between the standalone role and the distributed
+# setup (docs/parity-tests.md). gap is the number of the gap in the parity
+# plan, or by-design. TestParity fails on a difference that is not here, and
+# on an entry with no difference left: remove the entry when you close a gap.
+
+- {scenario: capture, field: backend answer, gap: G1, reason: captured items on Main do not get the answer of the backend}
+- {scenario: composer-proxy, field: in the capture, gap: G4, reason: a proxy-route send from Main does not go through the ingest boundary}
+
+- {scenario: destination-disable, field: code, gap: G3, reason: Main cannot manage the destinations of the ingestors}
+- {scenario: destination-disable, field: traffic stops, gap: G3, reason: Main cannot manage the destinations of the ingestors}
+- {scenario: errors, field: unknown destination, gap: G3, reason: "Main asks for an ingestor that has the destination: 400, not 404"}
+
+- {scenario: service-attributes, field: code, gap: G5, reason: Main cannot change them for the other roles}
+- {scenario: service-attributes, field: service, gap: G5, reason: Main cannot change them for the other roles}
+
+- {scenario: without-capture, field: preview, gap: G6, reason: Main has no live tail}
+- {scenario: without-capture, field: simulate, gap: G6, reason: Main has no live tail}
+- {scenario: without-capture, field: span metrics, gap: G6, reason: Main has no live tail}
+- {scenario: pages, field: profiles/*/code, gap: G6, reason: Main has no live tail}
+- {scenario: pages, field: profiles/*/fields, gap: G6, reason: Main has no live tail}
+- {scenario: mcp, field: fails/get_profile_*, gap: G6, reason: Main has no live tail}
+- {scenario: mcp, field: fails/preview_span_metrics, gap: G6, reason: Main has no live tail}
+- {scenario: mcp, field: fails/simulate_pipeline, gap: G6, reason: Main has no live tail}
+
+- {scenario: pages, field: arrow/*, gap: G7, reason: only the metrics of each ingestor have the Arrow sizes}
+- {scenario: mcp, field: fails/get_arrow_sizes, gap: G7, reason: only the metrics of each ingestor have the Arrow sizes}
+
+- {scenario: pages, field: collector-config/*, gap: G8, reason: Main has no pipeline to make the config from}
+- {scenario: mcp, field: fails/get_collector_config, gap: G8, reason: Main has no pipeline to make the config from}
+
+- {scenario: pages, field: captures/all/export/fields, gap: by-design, reason: an item of the archive also has the id of its event}
+- {scenario: mcp, field: fails/get_analyzer_settings, gap: by-design, reason: a tool for the cluster}
+- {scenario: mcp, field: fails/list_command_audit, gap: by-design, reason: a tool for the cluster}
+- {scenario: mcp, field: fails/list_finding_snapshots, gap: by-design, reason: a tool for the cluster}
+- {scenario: mcp, field: fails/list_instances, gap: by-design, reason: a tool for the cluster}
+- {scenario: mcp, field: fails/list_partitions, gap: by-design, reason: a tool for the cluster}
+- {scenario: mcp, field: fails/list_settings_changes, gap: by-design, reason: a tool for the cluster}

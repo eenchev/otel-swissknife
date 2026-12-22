@@ -6,7 +6,7 @@ CI (`.github/workflows/ci.yml`) runs for each push to `main` and for each pull r
 
 | Job | What it checks |
 | --- | --- |
-| `test` | Format, `go mod tidy`, `go vet`, the tests (step *Run the tests*) and the total coverage |
+| `test` | The check of the standalone surface ([parity-tests.md](parity-tests.md)), format, `go mod tidy`, `go vet`, the tests (step *Run the tests*) and the total coverage |
 | `race` | The tests with the race detector |
 | `lint` | golangci-lint with `.golangci.yml` |
 | `web-lint` | Lint, format, type check, tests and build of the front end |

@@ -23,9 +23,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # HEAD^1 is the main branch before this change
       - uses: ./.github/actions/setup-go
         with:
           cache: test
+      - name: Check that no standalone feature goes away without a reason
+        run: |
+          set -eu
+          dir=internal/parity/testdata
+          if git cat-file -e "HEAD^1:$dir/standalone-surface.txt"; then
+            git show "HEAD^1:$dir/standalone-surface.txt" > "$RUNNER_TEMP/surface.txt"
+            sh tools/check-surface.sh "$RUNNER_TEMP/surface.txt" $dir/standalone-surface.txt $dir/standalone-removed.txt
+          else
+            echo "the main branch has no $dir/standalone-surface.txt yet"
+          fi
       - name: Check formatting
         run: make fmt-check
       - name: Check go.mod and go.sum are tidy
