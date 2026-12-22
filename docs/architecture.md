@@ -51,6 +51,12 @@ flowchart LR
 | `internal/checks`, `internal/cardinality`, `internal/clockskew`, `internal/duplicates`, `internal/pii`, `internal/pipemap` | The checks and detectors on the live data |
 | `internal/transform`, `internal/sampling` | OTTL transforms and filters, tail-sampling policies |
 | `internal/compose`, `internal/replay`, `internal/loadgen` | Edit and resend, the Composer, replay, the load generator |
+| `internal/ingest`, `internal/archive`, `internal/objstore` | The [distributed setup](roles.md): the ingress event and its boundary, the shared archive (segments, manifests, leases, checkpoints), the object store (S3 or a folder) |
+| `internal/analyzer`, `internal/findstore` | The analyzer role: the work on the archive partitions, and the saved findings of each partition |
+| `internal/cluster`, `internal/registry` | The status of each process, the commands and the settings from Main, the consolidated views of Main |
+| `internal/history` | The [stats history](stats-history.md) that stays longer than the raw items |
+| `internal/arrow`, `internal/opamp` | OTel Arrow, and the OpAMP server for Collectors and SDKs |
+| `internal/mcpserver`, `internal/dashgen` | The tools of the MCP server, and the generator of the Grafana dashboards |
 | `internal/selftel` | Logs and metrics of the proxy |
 | `internal/app` | The core of a running process, for all roles: the live config and its changes, the settings and commands from Main, the pipeline state for Main, the self-metrics, the health. It has no REST API |
 | `internal/api`, `internal/auth`, `internal/ui` | The REST API on top of `internal/app`, the UI sign-in, and the embedded UI files from `web/` |

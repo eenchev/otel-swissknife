@@ -2786,9 +2786,13 @@ tr.spacer td {
     grid-template-columns: 1fr;
   }
 }
+.hint + .group-grid {
+  margin-top: var(--sp-3);
+}
 .group-grid label.group-row {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   align-items: baseline;
 }
 .group-grid label.group-row .hint {

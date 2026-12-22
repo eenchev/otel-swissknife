@@ -15,6 +15,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/auth"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
@@ -238,6 +239,94 @@ func TestPickSettledIngestor(t *testing.T) {
 	if _, err := pickIngestor(snap, req("c"), settled); err == nil {
 		t.Error("no ingestor has c")
 	}
+	// An ingestor with disable_commands gets no command.
+	snap.Instances[1].Details.Ingestor.CommandsDisabled = true
+	if got, err := pickIngestor(snap, req("a"), settled); err != nil || got != "fresh" {
+		t.Errorf("a with old off: %s %v, want fresh", got, err)
+	}
+	snap.Instances[0].Details.Ingestor.CommandsDisabled = true
+	if _, err := pickIngestor(snap, req("a"), settled); err == nil || !strings.Contains(err.Error(), "disable_commands") {
+		t.Errorf("all off: %v", err)
+	}
+	if !snap.commandsOff("old") || snap.commandsOff("gone") {
+		t.Error("commandsOff")
+	}
+}
+
+// A storage that fails for a moment, or loses the answer of a write, does
+// not lose a command and does not run it two times.
+func TestCommandStorageTrouble(t *testing.T) {
+	now := time.Now()
+	once := func(op, part string) func(string, string) error {
+		var n atomic.Int32
+		return func(o, key string) error {
+			if o == op && strings.HasPrefix(key, part) && n.Add(1) == 1 {
+				return objstoretest.ErrInjected
+			}
+			return nil
+		}
+	}
+	for name, set := range map[string]func(*objstoretest.Faulty){
+		"submit fails":       func(f *objstoretest.Faulty) { f.SetFail(once("create", "cmd/")) },
+		"submit answer lost": func(f *objstoretest.Faulty) { f.SetLose(once("create", "cmd/")) },
+		"command read fails": func(f *objstoretest.Faulty) { f.SetFail(once("get", "cmd/")) },
+		"claim fails":        func(f *objstoretest.Faulty) { f.SetFail(once("create", "res/")) },
+		"claim answer lost":  func(f *objstoretest.Faulty) { f.SetLose(once("create", "res/")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			st := &objstoretest.Faulty{Store: store(t)}
+			set(st)
+			c, _ := NewCommands(st, "default")
+			id, err := c.Submit(t.Context(), "ing-a", sendCmd("a"), now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := &fakeSender{}
+			r := &Runner{C: c, Ingestor: "ing-a", Boot: "b1", Exec: f}
+			for range 3 {
+				if err := r.Step(t.Context(), now); err != nil {
+					t.Fatal(err)
+				}
+			}
+			st.SetFail(once("get", "res/")) // one read of Main fails too
+			res, err := c.Wait(t.Context(), "ing-a", id, time.Millisecond)
+			if err != nil || res.Status != StatusOK || f.n.Load() != 1 {
+				t.Errorf("%+v, %v, %d runs", res, err, f.n.Load())
+			}
+		})
+	}
+}
+
+// A command that ends when the ingestor stops still gets its result and
+// its audit record.
+func TestCommandResultAtStop(t *testing.T) {
+	c, _ := NewCommands(store(t), "default")
+	now := time.Now()
+	id, err := c.Submit(t.Context(), "ing-a", sendCmd("a"), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	r := &Runner{C: c, Ingestor: "ing-a", Exec: stopSender{&fakeSender{err: context.Canceled}, cancel}}
+	_ = r.Step(ctx, now)
+	res, err := c.Result(t.Context(), "ing-a", id)
+	if err != nil || res.Status != StatusFailed {
+		t.Errorf("%+v %v, want failed", res, err)
+	}
+	if a, err := c.Audit(t.Context(), "ing-a", 10); err != nil || len(a) != 1 {
+		t.Errorf("audit %v %v", a, err)
+	}
+}
+
+// stopSender stops the ingestor during a send.
+type stopSender struct {
+	*fakeSender
+	stop context.CancelFunc
+}
+
+func (s stopSender) Send(ctx context.Context, req compose.SendRequest) (*compose.Result, error) {
+	s.stop()
+	return s.fakeSender.Send(ctx, req)
 }
 
 // A command runs once: also when Main writes it again, or a new boot of

@@ -182,6 +182,9 @@ func (w *Writer) Append(ctx context.Context, ev *ingest.Event) error {
 		*ev = whole
 		return err
 	}
+	if ev.Queued != nil {
+		ev.Queued()
+	}
 	select {
 	case <-b.done:
 		return b.err

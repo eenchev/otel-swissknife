@@ -23,7 +23,7 @@ The roles communicate only through the shared storage ([shared storage](shared-s
 
 Each distributed process publishes its status to the shared storage, and Main shows the status of all processes ([cluster status](cluster.md)).
 
-Main has the Cluster page, the cluster API and the MCP tools. The other pages of Main show the data of the other processes: the traffic and the requests of the ingestors, the findings of the analyzers, and the pipeline of each ingestor (read-only). **Send a sample** on Main sends through an ingestor ([cluster status](cluster.md#traffic-on-main)). Main owns the capture definitions. The analyzers apply them, and Main shows the items that the analyzers saved ([capture definitions](cluster.md#capture-definitions)).
+Main has the Cluster page, the cluster API and the MCP tools. The other pages of Main show the data of the other processes: the traffic and the requests of the ingestors, the findings of the analyzers, and the pipeline of each ingestor. The transforms, the sampling and the answer mode can be changed there for all ingestors ([pipeline on Main](cluster.md#pipeline-on-main)). **Send a sample** on Main sends through an ingestor ([cluster status](cluster.md#traffic-on-main)). Main owns the capture definitions. The analyzers apply them, and Main shows the items that the analyzers saved ([capture definitions](cluster.md#capture-definitions)).
 
 ## Shared storage
 

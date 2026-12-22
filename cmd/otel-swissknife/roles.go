@@ -149,7 +149,7 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 	a.dist.writer = w
 	a.recv.SetBoundary(ingest.NewBoundary(w, in.RawOn(), in.Timeout.D()))
 	if !cfg.SharedStorage.DisableCommands {
-		a.startCommands(cmds, id.Ingestor, cfg.SharedStorage.CommandPoll.D())
+		a.startCommands(cmds, id, cfg.SharedStorage.CommandPoll.D())
 	}
 	a.startSettings(cfg.SharedStorage, id, a.dist.desired, a.dist.preflight)
 	return nil
@@ -205,8 +205,10 @@ const commandWait = 200 * time.Millisecond
 
 // startCommands runs the commands of Main in an ingestor: it sends each
 // request to its own destinations (docs/cluster.md).
-func (a *proc) startCommands(c *cluster.Commands, ingestor string, poll time.Duration) {
-	r := &cluster.Runner{C: c, Ingestor: ingestor, Exec: app.NewExecutor(a.ready.Load), Poll: poll}
+func (a *proc) startCommands(c *cluster.Commands, id storage.Identity, poll time.Duration) {
+	r := &cluster.Runner{
+		C: c, Ingestor: id.Ingestor, Boot: id.Boot, Exec: app.NewExecutor(a.ready.Load), Poll: poll,
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.dist.stop, a.dist.done = cancel, make(chan struct{})
 	go func() {

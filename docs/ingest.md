@@ -45,6 +45,7 @@ The `s3` settings are the same as for the [capture store](storage.md). The examp
 The ingestor puts the events in open segments, one for each archive partition. A segment is sealed at `segment.max_size`, `segment.max_events` or `segment.max_age`, whichever is first. The writer uploads the segment, then writes its manifest. The manifest is the commit marker. The ingestor answers a client only after the manifest of the segment of its event is written. The archive contract is in [shared storage](shared-storage.md).
 
 - Many requests share one segment write (group commit), thus the latency of the storage adds up one time for each segment, not for each request.
+- The Kafka source and the Jaeger agent UDP receiver also wait for many commits at the same time (up to 1000), thus their records and datagrams share the segments too.
 - When the storage fails, the writer tries again with a wait that increases to 5 s. A client that waits more than `ingest.timeout` gets a retryable error. The event can still be committed later: a retry of the client then makes a duplicate.
 - When more than `max_pending` bytes wait, a new request gets a retryable error at once (backpressure). No queue grows without a limit.
 
@@ -55,14 +56,14 @@ The ingestor puts the events in open segments, one for each archive partition. A
 | OTLP/gRPC, Jaeger gRPC | After the commit and the pipeline answer | `UNAVAILABLE` (retryable) |
 | OTLP/HTTP, Zipkin, Jaeger HTTP, remote write | After the commit and the pipeline answer | `503` with `Retry-After: 1` |
 | OTel Arrow | The batch status, after the commit of the event of the batch | Batch status `UNAVAILABLE` |
-| Kafka source | The source offset is committed after the commit | The record is written again, with a backoff (200 ms to 10 s), until it works. The consumer does not commit |
+| Kafka source | The source offset is committed after the commit of the record and of all records before it | The record is written again, with a backoff (200 ms to 10 s), until it works. The consumer does not commit |
 | Jaeger agent UDP | No answer is possible | The datagram is lost (see below) |
 
 An event that is too large, also without its payloads, gets `INVALID_ARGUMENT` (gRPC and Arrow) or `413` (HTTP): a retry cannot help. The ingestor counts it in `otel_swissknife_ingest_too_large_total` and logs it.
 
 ### Jaeger agent UDP
 
-UDP has no answer to the sender. A datagram that the boundary cannot write is lost. The ingestor logs each loss and counts it in `otel_swissknife_ingest_failures_total{protocol="jaeger_udp"}`. UDP ingestion cannot guarantee durable acceptance. Use Jaeger gRPC or HTTP, or OTLP, when you need it. The UDP receiver writes one datagram at a time, thus the commit wait limits its rate.
+UDP has no answer to the sender. A datagram that the boundary cannot write is lost. The ingestor logs each loss and counts it in `otel_swissknife_ingest_failures_total{protocol="jaeger_udp"}`. UDP ingestion cannot guarantee durable acceptance. Use Jaeger gRPC or HTTP, or OTLP, when you need it. At a normal stop, the receiver waits for the commits of the datagrams that it read.
 
 ## Delivery guarantee
 
@@ -139,7 +140,7 @@ An analyzer reads `otlp_payload_ref` and checks its sha256. It does not read `ra
 
 ## Ordering
 
-The partition of an event comes from its key. The events of one Arrow stream, and of one source Kafka partition, go to one partition and keep their order. The events of other inputs spread over the partitions and have no order. No key keeps the spans of one trace together: the proxy does not guarantee trace affinity in the archive. A load balancer in front of many ingestors can keep a trace on one ingestor ([load balancing](roles.md#load-balancing)).
+The partition of an event comes from its key. The events of one Arrow stream, and of one source Kafka partition, go to one partition and keep their order. There is one exception: when the storage fails, a source Kafka record that is written again can come after the records that follow it. The events of other inputs spread over the partitions and have no order. No key keeps the spans of one trace together: the proxy does not guarantee trace affinity in the archive. A load balancer in front of many ingestors can keep a trace on one ingestor ([load balancing](roles.md#load-balancing)).
 
 ## Provenance
 

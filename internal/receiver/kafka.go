@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -209,7 +210,7 @@ func (r *Receivers) consume(c *kafkaConsumer) {
 		if !c.manual {
 			fetches.EachRecord(func(rec *kgo.Record) {
 				c.setErr("")
-				_ = r.handleKafka(c, rec)
+				_ = r.handleKafka(c, rec, nil)
 			})
 			continue
 		}
@@ -250,32 +251,67 @@ func (c *kafkaConsumer) findCluster() bool {
 // doubles up to 10 s.
 var sourceRetry = 200 * time.Millisecond
 
-// consumeManual writes each record, with retries, and then commits
+// maxWaiting is the most records of a fetch, or datagrams of a listener,
+// that wait for their commit at the same time. They share the commits: one
+// commit for each would limit the rate to a few in one second.
+const maxWaiting = 1000
+
+// consumeManual writes the records, with retries, and then commits
 // them all. A record is never committed before its event crossed the
-// boundary. False when the consumer stops first.
+// boundary. The records get their place in the archive in order; only a
+// record that is written again can come later. False when the consumer
+// stops first.
 func (r *Receivers) consumeManual(c *kafkaConsumer, recs []*kgo.Record) bool {
 	defer c.client.AllowRebalance()
+	ok := make([]bool, len(recs))
+	sem := make(chan struct{}, maxWaiting)
+	var wg sync.WaitGroup
 	for i, rec := range recs {
-		if !r.admitRecord(c, rec) {
-			// Commit the records that crossed the boundary: fewer
-			// duplicates after the restart.
-			c.commit(recs[:i])
-			return false
+		if c.stopping() {
+			break
 		}
+		sem <- struct{}{}
+		queued := make(chan struct{})
+		next := sync.OnceFunc(func() { close(queued) })
+		wg.Go(func() {
+			defer func() { <-sem }()
+			defer next()
+			ok[i] = r.admitRecord(c, rec, next)
+		})
+		<-queued
+	}
+	wg.Wait()
+	if i := slices.Index(ok, false); i >= 0 {
+		// Commit the records before the first one that did not cross the
+		// boundary: fewer duplicates after the restart.
+		c.commit(recs[:i])
+		return false
 	}
 	c.setErr("")
 	c.commit(recs)
 	return true
 }
 
+// stopping reports whether stop was called.
+func (c *kafkaConsumer) stopping() bool {
+	select {
+	case <-c.quit:
+		return true
+	default:
+		return false
+	}
+}
+
 // admitRecord sends one record through the boundary, with retries;
-// false when the consumer stops first.
-func (r *Receivers) admitRecord(c *kafkaConsumer, rec *kgo.Record) bool {
+// false when the consumer stops first. It calls next when the next record
+// can start: this one has its place, or its first try failed.
+func (r *Receivers) admitRecord(c *kafkaConsumer, rec *kgo.Record, next func()) bool {
 	for wait := sourceRetry; ; wait = min(2*wait, 10*time.Second) {
-		err := r.handleKafka(c, rec)
+		err := r.handleKafka(c, rec, next)
 		if err == nil || errors.Is(err, ingest.ErrTooLarge) {
 			return true
 		}
+		next()
 		c.setErr(err.Error())
 		select {
 		case <-c.quit:
@@ -306,8 +342,9 @@ const maxKafkaMessage = 16 << 20
 
 // handleKafka decodes one record and sends it through the boundary. An
 // error is a boundary error: the record was not accepted. A record that
-// cannot be read is counted as rejected and skipped (nil).
-func (r *Receivers) handleKafka(c *kafkaConsumer, rec *kgo.Record) error {
+// cannot be read is counted as rejected and skipped (nil). queued is
+// ingest.Event.Queued.
+func (r *Receivers) handleKafka(c *kafkaConsumer, rec *kgo.Record, queued func()) error {
 	defer logPanic("a Kafka message", rec.Topic)
 	sig := c.signal(rec.Topic)
 	if len(rec.Value) > maxKafkaMessage {
@@ -347,6 +384,7 @@ func (r *Receivers) handleKafka(c *kafkaConsumer, rec *kgo.Record) error {
 	in := &intake{sig: sig, msg: msg, raw: raw, meta: meta}
 	if r.boundary.Active() {
 		in.ev = kafkaEvent(c.cfg, c.cluster, rec)
+		in.ev.Queued = queued
 	}
 	_, err = r.ingest(context.Background(), in)
 	return err

@@ -2,6 +2,8 @@ package objstore_test
 
 import (
 	"fmt"
+	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/eenchev/otel-swissknife/internal/objstore"
@@ -48,4 +50,30 @@ func TestListAll(t *testing.T) {
 	if len(objs) != n || objs[0].Key != "p/00000" || objs[n-1].Key != fmt.Sprintf("p/%05d", n-1) {
 		t.Fatalf("%d objects, first %s", len(objs), objs[0].Key)
 	}
+}
+
+// A delete that empties a folder does not break a write to it at the same
+// moment.
+func TestFileWriteDuringDelete(t *testing.T) {
+	st, err := objstore.NewFile(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for w := range 4 {
+		wg.Go(func() {
+			key := "a/b/" + strconv.Itoa(w)
+			for range 500 {
+				if _, err := st.Create(t.Context(), key, []byte("x")); err != nil {
+					t.Errorf("create: %v", err)
+					return
+				}
+				if err := st.Delete(t.Context(), key); err != nil {
+					t.Errorf("delete: %v", err)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
 }

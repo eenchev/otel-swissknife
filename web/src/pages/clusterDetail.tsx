@@ -12,6 +12,9 @@ function IngestorPart({ d }: { d: IngestorDetails }): JSX.Element {
   const protocols = Object.entries(d.protocols ?? {});
   return (
     <>
+      {d.commands_disabled && (
+        <div class="hint">Runs no commands from Main (shared_storage.disable_commands).</div>
+      )}
       <div class="section-title">Receivers</div>
       <div class="kv">
         {(d.receivers ?? []).map((r) => [
