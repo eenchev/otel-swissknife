@@ -28,14 +28,14 @@ type fakeResults struct {
 
 func newResults() *fakeResults { return &fakeResults{marks: map[int]map[archive.Stream]uint64{}} }
 
-func (r *fakeResults) Claim(_ context.Context, l *archive.Lease) (map[archive.Stream]uint64, error) {
+func (r *fakeResults) Claim(_ context.Context, l *archive.Lease) (marks map[archive.Stream]uint64, lost bool, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.failClaim {
-		return nil, errors.New("storage down")
+		return nil, false, errors.New("storage down")
 	}
 	r.claims++
-	return maps.Clone(r.marks[l.Partition]), nil
+	return maps.Clone(r.marks[l.Partition]), false, nil
 }
 
 func (r *fakeResults) Commit(_ context.Context, l *archive.Lease, pos map[archive.Stream]uint64) error {

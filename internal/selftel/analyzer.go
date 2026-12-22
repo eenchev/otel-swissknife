@@ -41,6 +41,10 @@ func AnalyzerFamilies(s *analyzer.Stats) []*Family {
 			"Partition claims: each one starts the duplicate window of the partition empty.", s.Claims.Load(),
 		},
 		{
+			"otel_swissknife_analyzer_findings_lost_total",
+			"Losses of committed findings: a snapshot or a commit record was gone or damaged.", s.Lost.Load(),
+		},
+		{
 			"otel_swissknife_analyzer_replayed_segments_total",
 			"Segments processed again after a restart or a takeover that the committed findings had already.",
 			s.Replayed.Load(),

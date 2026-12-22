@@ -52,8 +52,8 @@ var clusterTools = []tool{
 	{
 		name: "list_finding_snapshots", title: "Committed findings", method: http.MethodGet, path: "/cluster/findings",
 		desc: "Main only: the committed findings snapshot of each partition, which the findings on Main come " +
-			"from. state is ok, empty (no commit yet), stale (segments wait and no commit came for stale_after), " +
-			"missing or bad (a missing partition has no findings; it is not zero). Also the snapshot time, the " +
+			"from. state is ok, empty (no commit yet), stale (events of a stream wait and its mark did not move for " +
+			"stale_after), missing or bad (a missing partition has no findings; it is not zero), and lost (the last loss). Also the snapshot time, the " +
 			"writer, the mark and checkpoint of each stream, and the rows, cap and overflow of each detector.",
 	},
 	{

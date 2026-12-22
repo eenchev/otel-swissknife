@@ -15,10 +15,17 @@ export type FindingList = components["schemas"]["api.findingList"];
 export type FindingPartition = components["schemas"]["findstore.Partition"];
 
 const problems: Record<string, string> = {
-  stale: "stale: segments wait and no commit came",
+  stale: "stale: events wait and the analyzer makes no progress on them",
   missing: "missing: the snapshot or the storage cannot be read",
-  bad: "bad: the snapshot does not decode",
+  bad: "bad: the snapshot or its commit record cannot be decoded",
 };
+
+// LOSS_SHOWN is how long the note tells a loss of findings.
+const LOSS_SHOWN = 24 * 3600 * 1000;
+
+function lostLately(p: FindingPartition, now = Date.now()): boolean {
+  return !!p.lost && now - Date.parse(p.lost.time) < LOSS_SHOWN;
+}
 
 /** SnapshotNote is nothing outside Main. */
 export function SnapshotNote(): JSX.Element | null {
@@ -46,6 +53,7 @@ export function SnapshotSummary(props: {
     .filter((t): t is string => !!t)
     .sort()[0];
   const bad = props.parts.filter((p) => p.state in problems);
+  const lost = props.parts.filter((p) => lostLately(p, props.now));
   return (
     <>
       <div class="hint pad">
@@ -59,6 +67,16 @@ export function SnapshotSummary(props: {
             <div key={p.partition}>
               Partition {p.partition} is {problems[p.state]}
               {p.committed ? ` (last commit ${ago(p.committed, props.now)})` : ""}.
+            </div>
+          ))}
+        </Banner>
+      )}
+      {lost.length > 0 && (
+        <Banner>
+          {lost.map((p) => (
+            <div key={p.partition}>
+              Partition {p.partition} lost its findings {ago(p.lost?.time, props.now)} and started
+              empty: {p.lost?.reason}
             </div>
           ))}
         </Banner>

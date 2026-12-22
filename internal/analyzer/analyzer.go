@@ -57,8 +57,10 @@ type Work struct {
 type Results interface {
 	// Claim loads the committed findings of a partition for a new lease
 	// and fences the older holders. It returns the watermark of each
-	// stream: the last seq that the committed findings have.
-	Claim(ctx context.Context, l *archive.Lease) (map[archive.Stream]uint64, error)
+	// stream: the last seq that the committed findings have. lost tells
+	// that the committed findings could not be read: the partition starts
+	// with empty findings.
+	Claim(ctx context.Context, l *archive.Lease) (marks map[archive.Stream]uint64, lost bool, err error)
 	// Commit makes the findings of the partition durable, with the
 	// positions of its streams. It runs after Handler.Sync and before the
 	// checkpoint moves.
@@ -147,6 +149,10 @@ type Stats struct {
 	// loaded. Each claim starts the duplicate window of the partition
 	// empty.
 	Claims atomic.Uint64
+	// Lost counts the losses of findings: a claim whose committed snapshot
+	// was gone or bad, and a stream whose checkpoint is after its mark (the
+	// commit record was gone), so the findings miss the events between them.
+	Lost atomic.Uint64
 	// Replayed counts the segments that the committed findings had: only
 	// the captures processed them again.
 	Replayed atomic.Uint64
@@ -218,6 +224,7 @@ func (a *Analyzer) Run(ctx context.Context) {
 // Step takes and renews leases, processes the new segments of the held
 // partitions, and compacts and expires them when it is time.
 func (a *Analyzer) Step(parent context.Context, now time.Time) {
+	start := time.Now()
 	ctx, cancel := context.WithTimeout(parent, a.cfg.StepTimeout)
 	defer cancel()
 	a.lease(ctx, now)
@@ -233,6 +240,20 @@ func (a *Analyzer) Step(parent context.Context, now time.Time) {
 		}
 	}
 	a.Stats.Lag.Store(int64(lag.Seconds()))
+	a.commitStep(parent, now, now.Add(time.Since(start)))
+	a.Stats.Leases.Store(int64(len(a.held)))
+	a.publish()
+}
+
+// commitStep is the second part of a step that began at now: the commit,
+// the leases to give back and the maintenance. It has its own time limit:
+// a slow storage or a long backlog can use all the time of the first part,
+// and must not stop the checkpoints. It renews the leases first when they
+// are due at later, the time now.
+func (a *Analyzer) commitStep(parent context.Context, now, later time.Time) {
+	ctx, cancel := context.WithTimeout(parent, a.cfg.StepTimeout)
+	defer cancel()
+	a.renew(ctx, later)
 	if now.Sub(a.commit) >= a.cfg.CommitEvery {
 		a.flush(ctx)
 	}
@@ -241,8 +262,6 @@ func (a *Analyzer) Step(parent context.Context, now time.Time) {
 		a.maint = now
 		a.maintain(ctx)
 	}
-	a.Stats.Leases.Store(int64(len(a.held)))
-	a.publish()
 }
 
 // share is how many leases the analyzer may hold: its fair share of the
@@ -330,14 +349,18 @@ func (a *Analyzer) Leases() []archive.Lease {
 	return nil
 }
 
-// lease renews the held leases after a third of their TTL, and takes free
-// partitions up to the share.
-func (a *Analyzer) lease(ctx context.Context, now time.Time) {
+// renew renews the held leases after a third of their TTL.
+func (a *Analyzer) renew(ctx context.Context, now time.Time) {
 	for _, l := range a.held {
 		if now.Sub(l.Renewed) >= a.cfg.LeaseTTL/3 {
 			a.fail("renew", l, a.ar.Renew(ctx, l, a.cfg.LeaseTTL, now))
 		}
 	}
+}
+
+// lease renews the held leases and takes free partitions up to the share.
+func (a *Analyzer) lease(ctx context.Context, now time.Time) {
+	a.renew(ctx, now)
 	limit := a.share(ctx, now)
 	for p := range a.ar.Partitions() {
 		if len(a.held) >= limit {
@@ -386,12 +409,15 @@ func (a *Analyzer) claim(ctx context.Context, l *archive.Lease) bool {
 		a.marks[l.Partition] = nil
 		return true
 	}
-	wm, err := a.cfg.Results.Claim(ctx, l)
+	wm, lost, err := a.cfg.Results.Claim(ctx, l)
 	if err != nil {
 		a.fail("claim findings", l, err)
 		return false
 	}
 	a.Stats.Claims.Add(1)
+	if lost {
+		a.Stats.Lost.Add(1)
+	}
 	a.gen++
 	a.gens[l.Partition] = a.gen
 	a.marks[l.Partition] = wm
@@ -458,6 +484,13 @@ func (a *Analyzer) after(ctx context.Context, k streamKey) (uint64, error) {
 	cp, err := a.ar.Checkpoint(ctx, k.p, k.s)
 	if err != nil {
 		return 0, err
+	}
+	if mark := a.marks[k.p][k.s]; a.cfg.Results != nil && cp.Seq > mark {
+		// The checkpoint moves only after the findings commit: the commit
+		// record of the partition was lost.
+		a.Stats.Lost.Add(1)
+		slog.WarnContext(ctx, "analyzer: the findings miss processed segments", "partition", k.p,
+			"stream", k.s.String(), "mark", mark, "checkpoint", cp.Seq)
 	}
 	a.pos[k] = cp.Seq
 	return cp.Seq, nil
@@ -648,13 +681,17 @@ func (a *Analyzer) commitResults(ctx context.Context) map[int]bool {
 	return ok
 }
 
-// mergeMarks is a copy of marks with the positions of pos.
+// mergeMarks is a copy of marks with the positions of pos. A mark never
+// moves back: during a replay the position is behind the mark, and the
+// findings have the events up to the mark already.
 func mergeMarks(marks, pos map[archive.Stream]uint64) map[archive.Stream]uint64 {
 	out := maps.Clone(marks)
 	if out == nil {
 		out = map[archive.Stream]uint64{}
 	}
-	maps.Copy(out, pos)
+	for s, seq := range pos {
+		out[s] = max(out[s], seq)
+	}
 	return out
 }
 

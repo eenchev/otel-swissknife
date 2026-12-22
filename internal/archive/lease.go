@@ -104,32 +104,52 @@ func (a *Archive) Renew(ctx context.Context, l *Lease, ttl time.Duration, now ti
 	}
 	next := *l
 	next.Renewed, next.Expires = now.UTC(), now.Add(ttl).UTC()
-	data, err := jsonBytes(next)
-	if err != nil {
-		return err
-	}
-	o, err := a.st.Replace(ctx, a.leaseKey(l.Partition), data, l.etag)
-	if errors.Is(err, objstore.ErrConflict) {
-		return fmt.Errorf("%w: another analyzer took it", ErrLeaseLost)
-	}
+	etag, err := a.replaceLease(ctx, next)
 	if err != nil {
 		return err
 	}
 	*l = next
-	l.etag = o.ETag
+	l.etag = etag
 	return nil
+}
+
+// replaceLease writes next, the new record of a held lease, and returns
+// its ETag. A conflict can come from a write of this holder whose answer
+// was lost: the stored lease is then next itself, or an earlier record
+// that next replaces. Else another analyzer has the lease (ErrLeaseLost).
+func (a *Archive) replaceLease(ctx context.Context, next Lease) (string, error) {
+	key := a.leaseKey(next.Partition)
+	data, err := jsonBytes(next)
+	if err != nil {
+		return "", err
+	}
+	o, err := a.st.Replace(ctx, key, data, next.etag)
+	if !errors.Is(err, objstore.ErrConflict) {
+		return o.ETag, err
+	}
+	var cur Lease
+	etag, err := a.getJSONTag(ctx, key, &cur)
+	if err != nil && !errors.Is(err, objstore.ErrNotFound) {
+		return "", err
+	}
+	if err == nil && cur.Epoch == next.Epoch && cur.Analyzer == next.Analyzer {
+		if cur.Renewed.Equal(next.Renewed) && cur.Expires.Equal(next.Expires) {
+			return etag, nil
+		}
+		o, err = a.st.Replace(ctx, key, data, etag)
+		if !errors.Is(err, objstore.ErrConflict) {
+			return o.ETag, err
+		}
+	}
+	return "", fmt.Errorf("%w: another analyzer took it", ErrLeaseLost)
 }
 
 // Release gives the lease up: it expires now.
 func (a *Archive) Release(ctx context.Context, l *Lease, now time.Time) error {
 	next := *l
 	next.Expires = now.UTC()
-	data, err := jsonBytes(next)
-	if err != nil {
-		return err
-	}
-	_, err = a.st.Replace(ctx, a.leaseKey(l.Partition), data, l.etag)
-	if errors.Is(err, objstore.ErrConflict) {
+	_, err := a.replaceLease(ctx, next)
+	if errors.Is(err, ErrLeaseLost) {
 		return nil // somebody else has it already
 	}
 	return err
@@ -230,7 +250,20 @@ func (a *Archive) Advance(ctx context.Context, l *Lease, s Stream, seq, events u
 		_, err = a.st.Replace(ctx, a.cpKey(l.Partition, s), data, etag)
 	}
 	if errors.Is(err, objstore.ErrExists) || errors.Is(err, objstore.ErrConflict) {
-		return fmt.Errorf("%w: another analyzer moved the checkpoint", ErrLeaseLost)
+		return a.moved(ctx, l, s, seq)
 	}
 	return err
+}
+
+// moved handles a conflict of a checkpoint move to seq: no error when this
+// holder did the move already and only its answer was lost.
+func (a *Archive) moved(ctx context.Context, l *Lease, s Stream, seq uint64) error {
+	cp, err := a.Checkpoint(ctx, l.Partition, s)
+	if err != nil {
+		return err
+	}
+	if cp.Seq == seq && cp.Epoch == l.Epoch && cp.Analyzer == l.Analyzer {
+		return nil
+	}
+	return fmt.Errorf("%w: another analyzer moved the checkpoint", ErrLeaseLost)
 }

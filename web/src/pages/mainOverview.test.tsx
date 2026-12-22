@@ -51,6 +51,7 @@ const list = [
       findings_commits: 0,
       duplicate_window_resets: 0,
       replayed_segments: 0,
+      findings_lost: 0,
       events: 9,
       duplicates: 0,
       bad_events: 2,

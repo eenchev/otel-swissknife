@@ -872,3 +872,48 @@ func TestExpireCompacted(t *testing.T) {
 		}
 	})
 }
+
+// The storage did the commit of a compaction, but the answer was a
+// conflict (the S3 client repeated the write): the run is good, and the
+// holder keeps its lease.
+func TestCompactionWithLostAnswer(t *testing.T) {
+	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
+		t.Helper()
+		a := open(t, st, 1)
+		w, _ := a.NewWriter(ingA, fastCfg)
+		ids := appendAll(t, w, 60)
+		w.Close(ctx)
+		s := Stream{"ing-a", "boot-1"}
+		now := time.Now()
+		l, err := a.Acquire(ctx, 0, anaX, time.Hour, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ms, _ := a.Committed(ctx, 0, s, 0, 100)
+		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, now); err != nil {
+			t.Fatal(err)
+		}
+		commit := stateWrite(2)
+		st.SetLose(func(op, key string) error {
+			if commit(op, key) {
+				return objstore.ErrConflict
+			}
+			return nil
+		})
+		n, err := a.Compact(ctx, l, s, CompactLimits{MaxBytes: 1 << 20, MaxSegments: 3}, now)
+		if err != nil || n < 2 {
+			t.Fatalf("compacted %d segments, %v", n, err)
+		}
+		hist, err := a.History(ctx, 0, s, 0, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := 0
+		for _, m := range hist {
+			got += m.Events
+		}
+		if got != len(ids) {
+			t.Errorf("%d events in the history, want %d", got, len(ids))
+		}
+	})
+}

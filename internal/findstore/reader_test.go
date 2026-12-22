@@ -1,6 +1,7 @@
 package findstore
 
 import (
+	"encoding/json"
 	"strings"
 	"sync"
 	"testing"
@@ -62,7 +63,7 @@ func TestReaderStates(t *testing.T) {
 	// waiting segments and an old commit (stale); p2: its snapshot is gone
 	// (missing); p3: no commit (empty, also with waiting segments).
 	for p := range 3 {
-		if _, err := a.Claim(t.Context(), lease(p, 1, "an-a")); err != nil {
+		if _, _, err := a.Claim(t.Context(), lease(p, 1, "an-a")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -117,7 +118,7 @@ func TestReaderStates(t *testing.T) {
 
 	// A bad snapshot is bad, not zero.
 	b, _ := e.store(t)
-	if _, err := b.Claim(t.Context(), lease(3, 1, "an-b")); err != nil {
+	if _, _, err := b.Claim(t.Context(), lease(3, 1, "an-b")); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.Commit(t.Context(), lease(3, 1, "an-b"), last[3]); err != nil {
@@ -148,7 +149,7 @@ func TestReaderDuringCommit(t *testing.T) {
 	}
 	a, pa := e.store(t)
 	l := lease(0, 1, "an-a")
-	if _, err := a.Claim(t.Context(), l); err != nil {
+	if _, _, err := a.Claim(t.Context(), l); err != nil {
 		t.Fatal(err)
 	}
 	feed(t, pa, a, 0)
@@ -173,5 +174,137 @@ func TestReaderDuringCommit(t *testing.T) {
 	parts, sets := r.Read(t.Context(), time.Now())
 	if parts[0].State != StateOK || len(sets) != 1 {
 		t.Errorf("state %s (%s), want ok", parts[0].State, parts[0].Error)
+	}
+}
+
+// staleReader is a reader over one partition with two ingestor boots, an
+// analyzer that claimed the partition, and the last seq of each stream.
+func staleReader(t *testing.T) (*env, *Reader, *Store, map[archive.Stream]uint64) {
+	t.Helper()
+	e := newEnv(t)
+	ar, err := archive.Open(t.Context(), e.st, "default", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := writeEvents(t, ar, 3)[0]
+	r, err := NewReader(e.st, ar, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.StaleAfter = time.Minute
+	a, _ := e.store(t)
+	if _, _, err := a.Claim(t.Context(), lease(0, 1, "an-a")); err != nil {
+		t.Fatal(err)
+	}
+	return e, r, a, last
+}
+
+func readState(t *testing.T, r *Reader, now time.Time) Partition {
+	t.Helper()
+	r.last.Forget()
+	parts, _ := r.Read(t.Context(), now)
+	return parts[0]
+}
+
+// rewrite changes the commit record of partition 0.
+func (e *env) rewrite(t *testing.T, a *Store, change func(*Commit)) {
+	t.Helper()
+	c := e.commit(t)
+	change(&c)
+	b, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.put(t, a.commitKey(0), b)
+}
+
+// A partition was idle for long, then an event arrives: its findings are
+// not stale before the event waits for the stale time.
+func TestIdlePartitionIsNotStale(t *testing.T) {
+	e, r, a, last := staleReader(t)
+	for s := range last {
+		last[s]-- // one segment waits, it arrived now
+	}
+	if err := a.Commit(t.Context(), lease(0, 1, "an-a"), last); err != nil {
+		t.Fatal(err)
+	}
+	e.rewrite(t, a, func(c *Commit) {
+		c.Committed = c.Committed.Add(-time.Hour)
+		c.Marks[0].Moved = c.Committed
+	})
+	if p := readState(t, r, time.Now()); p.State != StateOK || !p.Positions[0].Waiting || p.Positions[0].Since.IsZero() {
+		t.Errorf("a new event in an idle partition: %s, %+v", p.State, p.Positions)
+	}
+	if p := readState(t, r, time.Now().Add(2*time.Minute)); p.State != StateStale {
+		t.Errorf("the event waits for 2 minutes: %s, want stale", p.State)
+	}
+}
+
+// One stream stands still while the commits of the others go on: the
+// partition is stale.
+func TestStuckStreamIsStale(t *testing.T) {
+	e, r, a, last := staleReader(t)
+	other := archive.Stream{Ingestor: "ing-2", Boot: "b"}
+	l := lease(0, 1, "an-a")
+	for s := range last {
+		last[s] = 1
+	}
+	for i := range 2 {
+		last[other] = uint64(i + 1)
+		if err := a.Commit(t.Context(), l, last); err != nil {
+			t.Fatal(err)
+		}
+	}
+	later := time.Now().Add(2 * time.Minute)
+	// The last commit was just before later, but only the other stream
+	// moved.
+	e.rewrite(t, a, func(c *Commit) {
+		c.Committed = later
+		for i := range c.Marks {
+			if c.Marks[i].Stream == other {
+				c.Marks[i].Moved = later
+			}
+		}
+	})
+	if p := readState(t, r, later); p.State != StateStale {
+		t.Errorf("one stream stands still: %s, want stale", p.State)
+	}
+	// A record of an older version has no Moved: its commit time counts.
+	e.rewrite(t, a, func(c *Commit) {
+		for i := range c.Marks {
+			c.Marks[i].Moved = time.Time{}
+		}
+	})
+	if p := readState(t, r, later); p.State != StateOK {
+		t.Errorf("a record without moves: %s, want ok", p.State)
+	}
+}
+
+// Main tells a damaged commit record as bad, not as missing, and tells a
+// loss also after the next commit.
+func TestReaderTellsLossAndBadRecord(t *testing.T) {
+	e, r, a, last := staleReader(t)
+	l := lease(0, 1, "an-a")
+	if err := a.Commit(t.Context(), l, last); err != nil {
+		t.Fatal(err)
+	}
+	if p := readState(t, r, time.Now()); p.State != StateOK || p.Lost != nil {
+		t.Fatalf("%s, lost %+v", p.State, p.Lost)
+	}
+	e.put(t, e.commit(t).Snapshot, []byte("x"))
+	b, _ := e.store(t)
+	l = lease(0, 2, "an-b")
+	if _, lost, err := b.Claim(t.Context(), l); err != nil || !lost {
+		t.Fatalf("lost %v, %v", lost, err)
+	}
+	if err := b.Commit(t.Context(), l, last); err != nil {
+		t.Fatal(err)
+	}
+	if p := readState(t, r, time.Now()); p.State != StateOK || p.Lost == nil || p.Lost.Count != 1 {
+		t.Errorf("after the next commit: %s, lost %+v", p.State, p.Lost)
+	}
+	e.put(t, a.commitKey(0), []byte("{"))
+	if p := readState(t, r, time.Now()); p.State != StateBad || p.Error == "" {
+		t.Errorf("a damaged commit record: %s", p.State)
 	}
 }

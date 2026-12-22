@@ -9,7 +9,7 @@ At each `poll_interval`, the analyzer does these steps:
 1. **Leases.** It renews the leases that it holds after a third of `lease_ttl`. It takes the lease of each free or expired partition, up to its share (see [Many analyzers](#many-analyzers)).
 2. **Read.** For each stream (`<ingestor>.<boot>`) of a held partition, it reads at most `batch_segments` committed segments after its position. It reads at most `read_parallelism` segments at the same time. At start, the position is the checkpoint.
 3. **Handle.** It gives each event to the pipeline and waits until the inspection and the capture of the event are complete.
-4. **Commit.** After each `checkpoint_interval`, it saves the captures (the capture store, [storage](storage.md)), then it commits the findings of each partition ([durable findings](#durable-findings)), then it moves the checkpoint of each stream. A failed save moves no checkpoint; the next commit tries again.
+4. **Commit.** This part has its own time limit (half of `lease_ttl`), and the analyzer renews its leases first. Thus slow reads or a long backlog do not stop the checkpoints. After each `checkpoint_interval`, the analyzer saves the captures (the capture store, [storage](storage.md)), then it commits the findings of each partition ([durable findings](#durable-findings)), then it moves the checkpoint of each stream. A failed save moves no checkpoint; the next commit tries again.
 5. **Maintenance.** After each `compaction.interval`, it compacts the processed segments of each held stream, and removes the processed segments that are older than `retention.max_age`.
 
 When it stops, the analyzer commits, then it releases its leases. Another analyzer can take them at once.
@@ -63,12 +63,31 @@ The findings (checks, PII, duplicates, clock skew, cardinality) of each partitio
 - **Caps.** Each set keeps a share of the rows of the standalone detectors: the row cap divided by `shared_storage.partitions`, rounded up. Example: with 4 partitions, each set keeps at most 125 checks issues, 125 PII findings, 125 duplicate and clock-skew sources and 500 metrics. Thus all sets together use at most the memory of one standalone set plus one row for each partition, also when one analyzer holds all partitions. The series cap of one metric (10000) and the attribute caps do not change. A set does not take free rows of another set: a hot partition stops at its share and counts the rest as overflow, also when the other partitions are idle.
 - **Commit.** At each checkpoint interval, after the captures are saved, the analyzer writes a snapshot of each set with new events: the detector rows and the position (seq) of each stream. Then it writes the commit record of the partition, which points to the snapshot. Only then does it move the checkpoints. A failed snapshot or commit moves no checkpoint.
 - **Claim.** A new lease holder reads the commit record, loads the snapshot into a new set, and writes the commit record again with its lease epoch. After that, an older holder cannot commit: it gets "the lease is lost".
-- **Lost answer.** When the storage does a commit but its answer is lost (for example a timeout), the holder finds its own epoch in the commit record and goes on.
-- **Replay.** After a crash between a commit and the checkpoint moves, the next holder processes the segments after the checkpoint again. The captures get them again (see above). The detectors skip a segment that the committed snapshot has (its seq is at or before the stream position of the snapshot).
-- **Lost snapshot.** When the snapshot of a commit is gone or cannot be decoded, the partition starts with empty findings. The positions of the commit stay, so its events are not counted again.
-- **Clean-up.** A commit removes the snapshot before it. A claim removes the snapshots that no commit points to and that are older than 1 hour.
+- **Lost answer.** When the storage does a write but its answer is lost (for example a timeout), the holder finds its own record and goes on. This applies to the claim, the commit, the lease renewal and the checkpoint move. A claim with a lost answer counts as one claim.
+- **Replay.** After a crash between a commit and the checkpoint moves, the next holder processes the segments after the checkpoint again. The captures get them again (see above). The detectors skip a segment that the committed snapshot has (its seq is at or before the stream position of the snapshot). A stream position of the findings never moves back, also when the replay takes many commits.
+- **Lost snapshot.** The analyzer checks the checksum, the version and the partition of a snapshot. When the snapshot of a commit is gone or damaged (also after a second read), the partition starts with empty findings. The positions of the commit stay, so its events are not counted again. See [Lost findings](#lost-findings).
+- **Clean-up.** A commit removes the snapshot before it. A claim removes the snapshots that no commit points to and that are older than 1 hour. A damaged snapshot stays for 7 days.
 
 Keys, under `findings/v1/<tenant>/p<NNN>/`: `commit.json` (the commit record, written with a compare-and-swap) and `snap/<epoch>-<time>.json.gz` (the snapshots). The [encryption](shared-storage.md) of `shared_storage` applies to them.
+
+### Lost findings
+
+The analyzer never writes over findings that it can read later. It starts a partition with empty findings only when the committed snapshot is gone or damaged. A loss is visible in these places:
+
+- The commit record keeps the last loss in `lost`: the time, the key of the snapshot, its commit time, the reason and the count of the losses. The note stays after the next commits.
+- Main shows the loss in `GET /api/v1/cluster/findings` and, for 24 hours, on the findings pages.
+- The counter `otel_swissknife_analyzer_findings_lost_total` and `findings_lost` in the analyzer status count it. The analyzer writes a warning to its log.
+
+| Problem | What the analyzer does | What to do |
+|---|---|---|
+| The snapshot is gone | It starts empty and notes the loss. | Find what removed the object, for example a lifecycle rule of the bucket. |
+| The snapshot is damaged | It starts empty, notes the loss and keeps the damaged object for 7 days. | Look at the object with the key in `lost.snapshot`. |
+| The commit record does not decode | It does not process the partition, and tries again at each step. Main shows `bad`. | Delete `commit.json` of the partition. The analyzer then uses the newest snapshot, with the positions of that snapshot. |
+| The commit record is gone | It uses the newest snapshot. Without a good snapshot, it starts empty. When a checkpoint is after the position of the findings, it counts a loss: the findings miss the events between them. | Find what removed the object. |
+| A record is from a newer version | It does not process the partition and does not change the record. Main shows `bad`. | Update the analyzer (and Main). |
+| The storage fails, or the encryption key is wrong | It does not process the partition, and tries again at each step. | Correct the storage or the key. |
+
+Do not delete the lease records in `ingress/v1/<tenant>/leases/`: the epochs start again at 1, and the findings refuse the older epoch.
 
 ### On Main
 
@@ -76,13 +95,13 @@ Main shows only committed findings: the Insights pages (checks, PII, duplicates,
 
 | State | Meaning |
 |---|---|
-| `ok` | Main has the committed snapshot, and no segment waits after its marks for longer than the stale time. |
+| `ok` | Main has the committed snapshot, and no event waits longer than the stale time without progress. |
 | `empty` | No analyzer committed findings for the partition yet. |
-| `stale` | Segments wait after the marks, and no commit came for the stale time: `max(2m, 3 × shared_storage.status_interval)`. Main still shows the old findings, with this warning. |
+| `stale` | Events of a stream wait, and the mark of that stream did not move for the stale time: `max(2m, 3 × shared_storage.status_interval)`. The time starts when the oldest waiting event arrived, if that is later. Commits of other streams do not hide a stream that stands still. Main still shows the old findings, with this warning. |
 | `missing` | The commit points to a snapshot that is gone, or the storage cannot be read. The partition has no findings on Main. It does not count as zero. |
-| `bad` | The snapshot does not decode. The partition has no findings on Main. |
+| `bad` | The snapshot or the commit record does not decode, or is from a newer version. The partition has no findings on Main ([Lost findings](#lost-findings)). |
 
-`GET /api/v1/cluster/findings` (MCP `list_finding_snapshots`) lists each partition: the state, the snapshot time, the writer (analyzer, boot, epoch), the mark and the checkpoint of each stream, and the rows, the cap and the overflow of each detector. A mark can be ahead of the checkpoint for a short time, because the analyzer commits the findings before it moves the checkpoints. The live records of the analyzers give only the backend limits to Main.
+`GET /api/v1/cluster/findings` (MCP `list_finding_snapshots`) lists each partition: the state, the snapshot time, the writer (analyzer, boot, epoch), the mark and the checkpoint of each stream, the start of the wait (`waiting_since`), the last loss (`lost`), and the rows, the cap and the overflow of each detector. A mark can be ahead of the checkpoint for a short time, because the analyzer commits the findings before it moves the checkpoints. The live records of the analyzers give only the backend limits to Main.
 
 ### Duplicate window
 
@@ -122,6 +141,7 @@ The `analyzer` [self-metrics group](self-metrics.md) has these metrics, and the 
 | `otel_swissknife_analyzer_lag_seconds` | gauge | Age of the oldest event in the last step. It grows when the analyzers are slower than the ingestors. |
 | `otel_swissknife_analyzer_findings_commits_total` | counter | Findings snapshots committed ([durable findings](#durable-findings)). |
 | `otel_swissknife_analyzer_duplicate_window_resets_total` | counter | Partition claims. Each claim starts the duplicate window of the partition empty. |
+| `otel_swissknife_analyzer_findings_lost_total` | counter | Losses of committed findings ([Lost findings](#lost-findings)). |
 | `otel_swissknife_analyzer_replayed_segments_total` | counter | Segments processed again that the committed findings had. Only the captures processed them. |
 
 ## Limits

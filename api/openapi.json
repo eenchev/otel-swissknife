@@ -3583,6 +3583,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "findings_lost": {
+            "type": "integer",
+            "minimum": 0
+          },
           "duplicate_window_resets": {
             "type": "integer",
             "minimum": 0
@@ -3624,6 +3628,7 @@
           "expired_segments",
           "lag_seconds",
           "findings_commits",
+          "findings_lost",
           "duplicate_window_resets",
           "replayed_segments",
           "definitions_revision",
@@ -5890,6 +5895,36 @@
         ],
         "additionalProperties": false
       },
+      "findstore.Loss": {
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snapshot": {
+            "type": "string"
+          },
+          "committed": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "time",
+          "snapshot",
+          "reason",
+          "count"
+        ],
+        "additionalProperties": false
+      },
       "findstore.Partition": {
         "type": "object",
         "properties": {
@@ -5939,6 +5974,16 @@
           "duplicate_window_resets": {
             "type": "integer",
             "minimum": 0
+          },
+          "lost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/findstore.Loss"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5970,6 +6015,10 @@
           },
           "waiting": {
             "type": "boolean"
+          },
+          "waiting_since": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
