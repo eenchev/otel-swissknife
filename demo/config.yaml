@@ -48,13 +48,17 @@ self_metrics:
     destination_histograms: true
     runtime: true
     api: true
+    cardinality: true
 
 # Backend limits (docs/limits.md). The SQL text of a demo span is longer
-# than max_attribute_value_length, so Insights > Checks shows it.
+# than max_attribute_value_length, and the metric payment.amount has the id
+# of each order as an attribute: Insights > Checks shows both.
 limits:
   max_request_size: 4MiB
   max_attribute_value_length: 256
   max_metric_labels: 27
+  max_metric_series: 100
+  max_attribute_values: 100
 
 processors:
   - name: drop-health-checks

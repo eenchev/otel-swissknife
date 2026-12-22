@@ -52,6 +52,7 @@ var MetricGroups = []MetricGroup{
 	{"sampling", true, false, "Spans and traces that the head and tail samplers kept or dropped.", traffic},
 	{"checks", true, false, "Schema and semantic-convention problems, by signal, rule and level.", traffic},
 	{"limits", true, false, "Items and requests over a backend limit.", traffic},
+	{"cardinality", false, false, "Metrics and attributes over a cardinality limit, with their names.", traffic},
 	{"clock_skew", true, false, "Items ahead of the proxy clock, or late.", traffic},
 	{"pii", true, false, "Values that look like personal data or secrets.", traffic},
 	{"duplicates", true, false, "Items received again in the duplicate window.", traffic},

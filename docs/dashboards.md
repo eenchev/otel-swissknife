@@ -33,11 +33,12 @@ The proxy shows the problems that it finds as metrics, when their group is on:
 |---|---|---|
 | Schema and semantic-convention problems (missing `service.name`, wrong types, deprecated or bad names, invalid ids) | `otel_swissknife_check_issues_total{signal, rule, level}` | `checks` |
 | Data over a backend limit | `otel_swissknife_limit_violations_total{signal, rule}` | `limits` |
+| High cardinality | `otel_swissknife_cardinality_over_limit{rule, metric, attribute}` | `cardinality` (off by default) |
 | Clock skew | `otel_swissknife_clock_skew_items_total{signal, kind}` | `clock_skew` |
 | Personal data or secrets | `otel_swissknife_pii_findings_total{signal, kind}` | `pii` |
 | Duplicate items | `otel_swissknife_duplicate_items_total{signal}` | `duplicates` |
 
-The labels have a fixed set of values: no service names, attribute keys or values. A contract check (`otel-swissknife contract`, or the contract API on a capture) runs on request, not on the live data, so it has no metric.
+The labels have a fixed set of values: no service names, attribute keys or values. The one exception is the group `cardinality`: it has the names of metrics and attribute keys, in at most 100 series. A contract check (`otel-swissknife contract`, or the contract API on a capture) runs on request, not on the live data, so it has no metric.
 
 | Row | Panels |
 |---|---|
@@ -51,6 +52,7 @@ The labels have a fixed set of values: no service names, attribute keys or value
 | `sampling` | Spans kept and dropped by the head and tail samplers, tail-sampled traces, traces that wait for a decision. Needs the `sampling` section (see [Sampling](sampling.md)). |
 | `checks` | Schema and semantic-convention problems by rule and level, and by signal (the Checks tab). |
 | `limits` | Limit violations by rule and by signal. Needs the `limits` section (see [Backend limits](limits.md)). |
+| `cardinality` (off by default) | Metrics with too many series and attributes with too many values, by name. Needs the group `cardinality` and the [cardinality limits](limits.md#cardinality-limits). |
 | `clock_skew` | Items ahead of the proxy clock, and late items, by signal |
 | `pii` | PII findings by signal and kind |
 | `duplicates` | Duplicate items and the duplicate ratio, by signal |

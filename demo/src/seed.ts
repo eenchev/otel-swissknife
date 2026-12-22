@@ -324,6 +324,17 @@ function metrics(step: number, now: number) {
               },
             },
             {
+              // The id of each order makes a new series (Insights > Checks,
+              // max_attribute_values of demo/config.yaml).
+              name: "payment.amount",
+              unit: "{EUR}",
+              gauge: {
+                dataPoints: Array.from({ length: LINKED }, (_, i) =>
+                  point(20 + ((orders - i) % 80), [int("app.order.id", orders - i)]),
+                ),
+              },
+            },
+            {
               name: "process.memory.usage",
               unit: "By",
               gauge: { dataPoints: [point(48_000_000 + 4_000_000 * Math.sin(step / 3), [])] },
@@ -518,7 +529,7 @@ export function waveRate(mean: number, phase: number, step: number): number {
 const hex = (n: number): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, "0")).join("");
 
-/** LINKED is the number of orders (each a trace with its logs) that linked() sends at each step. */
+/** LINKED is the number of orders (each a trace with its logs) that linked() sends at each step, and the metric payment.amount shows. */
 export const LINKED = (WAVE_STEP_S * 1000) / ORDER_MS;
 
 // fresh gives the ids of a body new values (the same new value for the same

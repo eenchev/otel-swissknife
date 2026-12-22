@@ -59,6 +59,7 @@ func (p *Pipeline) AddDetectors(d *Detectors) {
 	p.setsMu.Lock()
 	defer p.setsMu.Unlock()
 	d.Checks.SetLimits(p.Checks.Limits())
+	d.Checks.ShareWindow(p.Checks)
 	_ = d.Clock.SetSettings(p.Clock.Settings()) // valid: the pipeline has them
 	_ = d.Dups.SetSettings(p.Dups.Settings())
 	p.sets = append(p.sets, d)

@@ -54,6 +54,26 @@ describe("Cardinality", () => {
     expect(screen.getByText("resource")).toBeTruthy();
   });
 
+  it("flags only the attributes over the limit, when it is set", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        const body = url.includes("metric?") ? detail : ov;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify(url.includes("limits") ? { max_attribute_values: 120 } : body),
+          ),
+        );
+      }),
+    );
+    render(<Cardinality live={false} />);
+    fireEvent.click(await screen.findByText("http.requests"));
+    await screen.findByText("user_id");
+    await waitFor(() => {
+      expect(screen.queryByText("high")).toBeNull();
+    });
+  });
+
   it("marks capped counts", () => {
     expect(count(10000, true)).toBe("10.0k+");
     expect(count(3, false)).toBe("3");

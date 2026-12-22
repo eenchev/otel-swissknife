@@ -1,0 +1,11 @@
+# Prometheus alert rule for the cardinality limits of config.yaml. Add the
+# file to rule_files of Prometheus. See docs/limits.md#alert.
+groups:
+  - name: otel-swissknife-cardinality
+    rules:
+      - alert: HighCardinality
+        expr: max by (rule, metric, attribute) (otel_swissknife_cardinality_over_limit) > 0
+        annotations:
+          summary: >-
+            {{ if $labels.metric }}Metric {{ $labels.metric }} has {{ $value }} series or more, most values: {{
+            $labels.attribute }}{{ else }}Attribute {{ $labels.attribute }} has {{ $value }} values or more{{ end }}

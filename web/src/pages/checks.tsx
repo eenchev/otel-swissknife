@@ -19,6 +19,8 @@ const RULES: Record<string, string> = {
   too_many_attributes: "too many attributes",
   too_many_labels: "too many labels",
   log_body_too_large: "log body too large",
+  too_many_series: "too many series",
+  too_many_attribute_values: "too many values",
 };
 
 const PILL: Record<string, string> = { error: "error", warning: "warn", limit: "failing" };
@@ -33,6 +35,11 @@ function IssueRow({ is }: { is: CheckIssue }): JSX.Element {
       <td class="mono trunc">{is.subject}</td>
       <td class="small">
         {is.detail}
+        {is.cause && (
+          <div>
+            most values: <span class="mono">{is.cause}</span>
+          </div>
+        )}
         {is.max ? <div class="hint">largest: {fmtNum(is.max)}</div> : null}
       </td>
       <td class="small trunc">
