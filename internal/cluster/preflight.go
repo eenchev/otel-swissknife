@@ -60,9 +60,11 @@ type Candidate struct {
 	Created     time.Time              `json:"created"`
 	Deadline    time.Time              `json:"deadline"`
 	// Members are the running instances when Main made the candidate;
-	// Offline are the known instances that do not run.
-	Members []Member `json:"members"`
-	Offline []string `json:"offline,omitempty"`
+	// Offline are the known instances that do not run; Disabled run, but
+	// use only their config file (shared_storage.disable_settings).
+	Members  []Member `json:"members"`
+	Offline  []string `json:"offline,omitempty"`
+	Disabled []string `json:"disabled,omitempty"`
 }
 
 // Answer is the result of a preflight on one instance boot.
@@ -96,7 +98,9 @@ type Preflight struct {
 	Passed  bool           `json:"passed"`
 	Done    bool           `json:"done"`
 	Members []MemberResult `json:"members"`
-	Offline []string       `json:"offline,omitempty"`
+	// Offline and Disabled are the instances that were not checked.
+	Offline  []string `json:"offline,omitempty"`
+	Disabled []string `json:"disabled,omitempty"`
 }
 
 // Failing is the members that did not say ok.
@@ -146,7 +150,7 @@ func (p *PreflightStore) answerKey(id, instance, boot string) string {
 }
 
 // NewCandidate makes a candidate with a new id.
-func NewCandidate(base uint64, s config.DesiredSettings, actor string, members []Member, offline []string,
+func NewCandidate(base uint64, s config.DesiredSettings, actor string, m Membership,
 	now time.Time, timeout time.Duration,
 ) Candidate {
 	var r [4]byte
@@ -154,7 +158,8 @@ func NewCandidate(base uint64, s config.DesiredSettings, actor string, members [
 	return Candidate{
 		ID:          fmt.Sprintf("%019d-%s", math.MaxInt64-now.UnixNano(), hex.EncodeToString(r[:])),
 		BaseVersion: base, Hash: HashSettings(s),
-		Settings: s, Actor: actor, Created: now, Deadline: now.Add(timeout), Members: members, Offline: offline,
+		Settings: s, Actor: actor, Created: now, Deadline: now.Add(timeout), Members: m.Members, Offline: m.Offline,
+		Disabled: m.Disabled,
 	}
 }
 
@@ -271,7 +276,7 @@ func (p *PreflightStore) Cleanup(ctx context.Context, now time.Time) (int, error
 // maps an instance to the boot that runs now; a member that is not in it
 // keeps its boot of the candidate).
 func Evaluate(c Candidate, answers []Answer, current map[string]string, now time.Time) Preflight {
-	p := Preflight{ID: c.ID, Hash: c.Hash, Offline: c.Offline, Passed: true, Done: true}
+	p := Preflight{ID: c.ID, Hash: c.Hash, Offline: c.Offline, Disabled: c.Disabled, Passed: true, Done: true}
 	late := now.After(c.Deadline)
 	for _, m := range c.Members {
 		boot := m.Boot
@@ -390,28 +395,45 @@ func (v *Validator) Run(ctx context.Context, poll time.Duration) {
 	}
 }
 
-// Members are the running instances of a role in snap (the newest boot
-// of each), the offline ones, and the boot of each running instance. An
-// instance whose status Main cannot read is also a member, unless an
-// other boot of it runs: it can be a running one.
-func Members(snap *Snapshot, role string) (members []Member, offline []string, current map[string]string) {
-	current = map[string]string{}
+// Membership is the instances of a role at one time.
+type Membership struct {
+	Members  []Member
+	Offline  []string
+	Disabled []string
+	// Current is the boot of each member.
+	Current map[string]string
+}
+
+// MembersOf returns the members of a preflight of role in snap: the
+// running instances that apply the settings of Main (the newest boot of
+// each). An instance whose status Main cannot read is also a member,
+// unless an other boot of it runs: it can be a running one.
+func MembersOf(snap *Snapshot, role string) Membership {
+	m := Membership{Current: map[string]string{}}
+	readable := map[string]bool{} // running
 	for _, in := range snap.Instances {
-		if in.Role != role || in.Older {
-			continue
+		switch {
+		case in.Role != role || in.Older:
+		case in.Health == registry.HealthOffline || in.State == registry.StateStopped:
+			m.Offline = append(m.Offline, in.Instance)
+		case settingsDisabled(in.Details):
+			readable[in.Instance] = true
+			m.Disabled = append(m.Disabled, in.Instance)
+		default:
+			readable[in.Instance] = true
+			m.add(Member{Instance: in.Instance, Boot: in.Boot})
 		}
-		if in.Health == registry.HealthOffline || in.State == registry.StateStopped {
-			offline = append(offline, in.Instance)
-			continue
-		}
-		members = append(members, Member{Instance: in.Instance, Boot: in.Boot})
-		current[in.Instance] = in.Boot
 	}
 	for _, u := range snap.Unreadable {
-		if _, ok := current[u.Instance]; u.Role == role && !ok {
-			members = append(members, Member{Instance: u.Instance, Boot: u.Boot, Error: "status: " + capText(u.Error())})
-			current[u.Instance] = u.Boot
+		if u.Role == role && !readable[u.Instance] {
+			readable[u.Instance] = true
+			m.add(Member{Instance: u.Instance, Boot: u.Boot, Error: "status: " + capText(u.Error())})
 		}
 	}
-	return members, offline, current
+	return m
+}
+
+func (m *Membership) add(x Member) {
+	m.Members = append(m.Members, x)
+	m.Current[x.Instance] = x.Boot
 }

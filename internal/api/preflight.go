@@ -44,9 +44,8 @@ func (s *Server) preflight(r *http.Request, set settingsSet, b desiredBody) (clu
 	if _, err := set.pf.Cleanup(r.Context(), time.Now()); err != nil {
 		return cluster.Preflight{}, err
 	}
-	members, offline, _ := cluster.Members(snap, set.role)
-	c := cluster.NewCandidate(b.Version, b.Settings, cluster.Actor(r.Context()), members, offline, time.Now(),
-		s.preflightTimeout())
+	c := cluster.NewCandidate(b.Version, b.Settings, cluster.Actor(r.Context()), cluster.MembersOf(snap, set.role),
+		time.Now(), s.preflightTimeout())
 	if err := set.pf.Create(r.Context(), c); err != nil {
 		return cluster.Preflight{}, err
 	}
@@ -97,8 +96,7 @@ func (*Server) evaluate(r *http.Request, set settingsSet, c cluster.Candidate,
 	if err != nil {
 		return cluster.Preflight{}, err
 	}
-	_, _, current := cluster.Members(snap, set.role)
-	return cluster.Evaluate(c, as, current, time.Now()), nil
+	return cluster.Evaluate(c, as, cluster.MembersOf(snap, set.role).Current, time.Now()), nil
 }
 
 // forcedNote is the audit of a publish anyway: the members of the failed

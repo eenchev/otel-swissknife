@@ -385,6 +385,7 @@ const (
 	ConvPending  = "pending"
 	ConvRejected = "rejected"
 	ConvOffline  = "offline"
+	ConvDisabled = "disabled" // shared_storage.disable_settings
 )
 
 // Convergence is the state of the settings of one ingestor.
@@ -413,11 +414,19 @@ func Converge(snap *Snapshot, role string, cluster uint64, overrides map[string]
 			Instance: in.Instance, Health: string(in.Health), WantCluster: cluster, WantInstance: overrides[in.Instance],
 		}
 		c.Applied = appliedOf(in.Details)
-
 		c.State, c.Error = convergence(in.Health == registry.HealthOffline || in.State == registry.StateStopped, c)
+		if c.State != ConvOffline && settingsDisabled(in.Details) {
+			c.State, c.Error = ConvDisabled, ""
+		}
 		out = append(out, c)
 	}
 	return out
+}
+
+// settingsDisabled tells whether an instance uses only its config file.
+func settingsDisabled(d *Details) bool {
+	return d != nil && ((d.Ingestor != nil && d.Ingestor.SettingsDisabled) ||
+		(d.Analyzer != nil && d.Analyzer.SettingsDisabled))
 }
 
 // appliedOf is the desired state in the details of an ingestor or an

@@ -45,6 +45,9 @@ type IngestorDetails struct {
 	// Desired are the versions of the desired settings that the ingestor
 	// applied (docs/cluster.md#settings-from-main).
 	Desired *DesiredState `json:"desired,omitempty"`
+	// SettingsDisabled is shared_storage.disable_settings: the process
+	// uses only its config file.
+	SettingsDisabled bool `json:"settings_disabled,omitempty"`
 }
 
 // Receiver is the state of one receiver, without its settings.
@@ -112,6 +115,9 @@ type AnalyzerDetails struct {
 	// Desired are the versions of the desired settings that the analyzer
 	// applied.
 	Desired *DesiredState `json:"desired,omitempty"`
+	// SettingsDisabled is shared_storage.disable_settings: the process
+	// uses only its config file.
+	SettingsDisabled bool `json:"settings_disabled,omitempty"`
 }
 
 // Lease is a partition lease that an analyzer holds.

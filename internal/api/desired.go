@@ -61,7 +61,7 @@ func (s *Server) analyzerSettings() settingsSet {
 func (s *Server) settingsRoutes(h route) {
 	ing, an := s.ingestorSettings, s.analyzerSettings
 	h("GET /api/v1/cluster/settings", do("Get the cluster-wide desired settings of the ingestors and the state "+
-		"of each ingestor: applied, pending, rejected or offline (Main only)", s.desiredSettings(ing)))
+		"of each ingestor: applied, pending, rejected, disabled or offline (Main only)", s.desiredSettings(ing)))
 	h("PUT /api/v1/cluster/settings", withBody[desiredBody](do("Publish a new version of the cluster-wide "+
 		"settings: response mode, processors, sampling, self-metric groups (Main only)", s.putSettings(ing))))
 	h("GET /api/v1/cluster/settings/changes", do("List the changes of the desired settings of the ingestors "+
@@ -73,7 +73,7 @@ func (s *Server) settingsRoutes(h route) {
 		"overrides of one ingestor: receivers on or off, destination tuning, faults (Main only)",
 		s.putInstanceSettings(ing))))
 	h("GET /api/v1/cluster/analyzer-settings", do("Get the cluster-wide detector settings of the analyzers and "+
-		"the state of each analyzer: applied, pending, rejected or offline (Main only)", s.desiredSettings(an)))
+		"the state of each analyzer: applied, pending, rejected, disabled or offline (Main only)", s.desiredSettings(an)))
 	h("PUT /api/v1/cluster/analyzer-settings", withBody[desiredBody](do("Publish a new version of the "+
 		"cluster-wide detector settings: limits, duplicates, clock skew (Main only)", s.putSettings(an))))
 	h("GET /api/v1/cluster/analyzer-settings/{instance}", do("Get the overrides of one analyzer (Main only)",
@@ -202,7 +202,9 @@ func (s *Server) publishClusterBody(r *http.Request, set settingsSet, b desiredB
 		return cluster.Desired{}, err
 	}
 	for _, c := range cluster.Converge(snap, set.role, 0, nil) {
-		note.Affected = append(note.Affected, c.Instance)
+		if c.State != cluster.ConvDisabled {
+			note.Affected = append(note.Affected, c.Instance)
+		}
 	}
 	return s.writeNoted(r, set, "", b, note)
 }

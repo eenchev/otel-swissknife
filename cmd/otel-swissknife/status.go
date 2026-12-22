@@ -131,6 +131,7 @@ func (a *proc) snapshot(role string, s *status) registry.Status {
 			st := a.dist.applier.State()
 			d.Ingestor.Desired = &st
 		}
+		d.Ingestor.SettingsDisabled = a.dist.applier == nil
 		errs = d.Ingestor.Writer.Failed
 	case config.RoleAnalyzer:
 		d.Analyzer = cluster.AnalyzerOf(a.dist.analyzer)
@@ -140,6 +141,7 @@ func (a *proc) snapshot(role string, s *status) registry.Status {
 			st := a.dist.applier.State()
 			d.Analyzer.Desired = &st
 		}
+		d.Analyzer.SettingsDisabled = a.dist.applier == nil
 		errs = d.Analyzer.Errors
 	}
 	if errs > s.errs {

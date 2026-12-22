@@ -358,7 +358,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the cluster-wide detector settings of the analyzers and the state of each analyzer: applied, pending, rejected or offline (Main only) */
+        /** Get the cluster-wide detector settings of the analyzers and the state of each analyzer: applied, pending, rejected, disabled or offline (Main only) */
         get: operations["getClusterAnalyzerSettings"];
         /** Publish a new version of the cluster-wide detector settings: limits, duplicates, clock skew (Main only) */
         put: operations["putClusterAnalyzerSettings"];
@@ -479,7 +479,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the cluster-wide desired settings of the ingestors and the state of each ingestor: applied, pending, rejected or offline (Main only) */
+        /** Get the cluster-wide desired settings of the ingestors and the state of each ingestor: applied, pending, rejected, disabled or offline (Main only) */
         get: operations["getClusterSettings"];
         /** Publish a new version of the cluster-wide settings: response mode, processors, sampling, self-metric groups (Main only) */
         put: operations["putClusterSettings"];
@@ -2487,6 +2487,7 @@ export interface components {
             captures: number;
             definitions_error?: string;
             desired?: components["schemas"]["cluster.DesiredState"] | null;
+            settings_disabled?: boolean;
         };
         "cluster.AuditRecord": {
             id: string;
@@ -2561,6 +2562,7 @@ export interface components {
             destinations: null | components["schemas"]["cluster.Destination"][];
             writer: components["schemas"]["cluster.Writer"];
             desired?: components["schemas"]["cluster.DesiredState"] | null;
+            settings_disabled?: boolean;
         };
         "cluster.Instance": {
             version: number;

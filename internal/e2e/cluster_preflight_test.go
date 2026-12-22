@@ -27,6 +27,7 @@ type fakeIngestor struct {
 
 	mu     sync.Mutex
 	refuse string // an answer mode that this ingestor refuses
+	off    bool   // disable_settings
 }
 
 func (f *fakeIngestor) check(c, _ config.DesiredSettings) (string, error) {
@@ -65,7 +66,7 @@ func newFakeIngestor(t *testing.T, sh *shared, ds *cluster.DesiredStore, pf *clu
 
 func (f *fakeIngestor) status() registry.Status {
 	st := f.app.State()
-	b, err := json.Marshal(cluster.Details{Ingestor: &cluster.IngestorDetails{Desired: &st}})
+	b, err := json.Marshal(cluster.Details{Ingestor: &cluster.IngestorDetails{Desired: &st, SettingsDisabled: f.off}})
 	if err != nil {
 		panic(err)
 	}
@@ -395,4 +396,35 @@ func TestPreflightAnswerOfAnOldBoot(t *testing.T) {
 	if code != http.StatusUnprocessableEntity || !strings.Contains(string(out), "ing-a (timed_out)") {
 		t.Fatalf("the answer of the old boot: %d %s", code, out)
 	}
+}
+
+// An ingestor with disable_settings never answers: the publish does not
+// wait for it, and Main does not show it as pending.
+func TestPreflightWithoutDisabledInstances(t *testing.T) {
+	sh := newShared(t)
+	url, ds, pf := preflightMain(t, sh, 5*time.Second)
+	newFakeIngestor(t, sh, ds, pf, "ing-a", "async").run(t)
+	off := newFakeIngestor(t, sh, ds, pf, "ing-off", "")
+	off.off = true
+	off.pub.Update(off.status())
+	waitStateOf(t, url, "ing-off", cluster.ConvDisabled)
+	waitMembers(t, url, 2)
+
+	code, out := putJSON(t, url, map[string]any{"version": 0, "settings": map[string]any{"response_mode": "async"}})
+	var ans preflightAnswer
+	if err := json.Unmarshal(out, &ans); err != nil {
+		t.Fatal(err)
+	}
+	if p := ans.Preflight; code != http.StatusUnprocessableEntity || len(p.Members) != 1 || p.Members[0].Instance != "ing-a" ||
+		len(p.Disabled) != 1 || p.Disabled[0] != "ing-off" {
+		t.Fatalf("one rejects, one is disabled: %d %s", code, out)
+	}
+	if code, out := putJSON(t, url, map[string]any{"version": 0, "settings": map[string]any{}}); code != http.StatusOK {
+		t.Fatalf("publish: %d %s", code, out)
+	}
+	ch, err := ds.Changes(t.Context(), 1, time.Now())
+	if err != nil || len(ch) != 1 || ch[0].Forced || len(ch[0].Affected) != 1 || ch[0].Affected[0] != "ing-a" {
+		t.Fatalf("audit %+v %v", ch, err)
+	}
+	waitStateOf(t, url, "ing-off", cluster.ConvDisabled)
 }
