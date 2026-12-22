@@ -32,6 +32,7 @@ In the UI, open **Settings** from the ⚙ menu. In **Service name**, type the ke
 ## API
 
 - `GET /api/v1/settings` gives `service_attributes` (`null` when only `service.name` is used).
+- On Main, the change gives the error 400: the attributes apply where the items are read. Set `service_attributes` in the config of each ingestor and analyzer.
 - `PUT /api/v1/settings` with `{"service_attributes": ["app.name"]}` sets them. An empty list goes back to `service.name` only. A body without `service_attributes` keeps them.
 
 ## MCP

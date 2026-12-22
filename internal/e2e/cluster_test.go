@@ -28,7 +28,9 @@ func mainAPI(t *testing.T, sh *shared, mut ...func(*api.Server)) *httptest.Serve
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := pipeline.New(stats.NewRegistry(), capture.NewManager(10, ""), fwd, 10, 1)
+	caps := capture.NewManager(10, "")
+	caps.DropTails()
+	p := pipeline.New(stats.NewRegistry(), caps, fwd, 10, 1)
 	t.Cleanup(func() { p.Close(); fwd.Close() })
 	reg, err := registry.NewRegistry(sh.st, "default")
 	if err != nil {

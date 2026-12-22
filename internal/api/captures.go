@@ -5,13 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
-	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -44,18 +42,7 @@ func (s *Server) listCaptures(r *http.Request) (capturesAnswer, error) {
 			return capturesAnswer{}, badRequest(err)
 		}
 	}
-	return capturesAnswer{Captures: s.captureList(sig)}, nil
-}
-
-// captureList lists the captures of sig (all signals when empty). Main
-// receives nothing, thus it has no live tails to show: the analyzers fill
-// its captures.
-func (s *Server) captureList(sig model.Signal) []capture.Info {
-	list := s.P.Captures.List(sig)
-	if s.Role() != config.RoleMain {
-		return list
-	}
-	return slices.DeleteFunc(list, func(c capture.Info) bool { return c.Tail })
+	return capturesAnswer{Captures: s.P.Captures.List(sig)}, nil
 }
 
 func (s *Server) createCapture(r *http.Request) (capture.Info, error) {

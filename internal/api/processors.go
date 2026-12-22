@@ -77,7 +77,7 @@ func (s *Server) previewProcessors(r *http.Request) (previewResult, error) {
 	}
 	sess, err := s.P.Captures.Session(b.Capture)
 	if err != nil {
-		return previewResult{}, httpError{http.StatusNotFound, err.Error()}
+		return previewResult{}, err
 	}
 	if b.Limit <= 0 || b.Limit > 200 {
 		b.Limit = 20

@@ -6,8 +6,10 @@ import { useState } from "preact/hooks";
 import { FindingsCard, useReport, Waiting } from "../components/findings";
 import { Pill } from "../components/ui";
 import { api, message } from "../lib/api";
+import { onMain } from "../lib/features";
 import { ago, fmtNum } from "../lib/format";
 import type { Signal } from "../lib/types";
+import { PublishState } from "./clusterPublish";
 
 interface PIIFinding {
   kind: string;
@@ -73,15 +75,22 @@ export function PII(props: { signal: Signal; live: boolean }): JSX.Element {
   const { signal } = props;
   const { rep, err, clear } = useReport<PIIReport>("/pii", signal, props.live);
   const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
+  // On Main, the version of the cluster settings that has the step.
+  const [version, setVersion] = useState(0);
   if (!rep) {
     return <Waiting err={err} />;
   }
   const redact = async (f: PIIFinding): Promise<void> => {
+    setVersion(0);
+    if (onMain()) {
+      setMsg({ error: false, text: "Checking the step on the running ingestors…" });
+    }
     try {
-      const r = await api<{ step: { name: string }; added: boolean }>("/pii/redact", {
-        method: "POST",
-        body: { signal, where: f.where, key: f.key, kind: f.kind },
-      });
+      const r = await api<{ step: { name: string }; added: boolean; version?: number }>(
+        "/pii/redact",
+        { method: "POST", body: { signal, where: f.where, key: f.key, kind: f.kind } },
+      );
+      setVersion(r.version ?? 0);
       setMsg({
         error: false,
         text: r.added
@@ -122,6 +131,7 @@ export function PII(props: { signal: Signal; live: boolean }): JSX.Element {
           {msg.text} <a href="#/pipeline?stage=transforms">Open Transforms</a>
         </div>
       )}
+      {version > 0 && <PublishState version={version} />}
     </FindingsCard>
   );
 }

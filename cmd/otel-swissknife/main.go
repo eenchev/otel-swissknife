@@ -242,6 +242,9 @@ type proc struct {
 // and the stats history are there (docs/roles.md#capture-store).
 func startCaptures(cfg *config.Config, shared objstore.Store) (*capture.Manager, error) {
 	caps := capture.NewManager(cfg.Capture.TailSize, "")
+	if cfg.Runtime.Role == config.RoleMain {
+		caps.DropTails()
+	}
 	sc := cfg.Storage.Config
 	if m := int64(cfg.Storage.Raw.MaxSize); m > 0 {
 		sc.MaxObject = m + storage.ObjectSlack // a capture is at most the retention size

@@ -9,7 +9,8 @@ import (
 func (s *Server) collectorRoutes(h route) {
 	h("GET /api/v1/collector-config", do(
 		"Make an OpenTelemetry Collector config from the live settings, with notes and lint findings",
-		s.collectorConfig))
+		notOnMain(s, "main has no pipeline to make a Collector config from: the receivers and destinations are in "+
+			"the config of each ingestor", s.collectorConfig)))
 }
 
 // collectorConfig turns the live settings into a Collector config. Header

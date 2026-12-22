@@ -147,7 +147,7 @@ func (s *Server) simRecords(id string) (recs []*capture.Record, capped bool, err
 	for _, id := range ids {
 		sess, err := s.P.Captures.Session(id)
 		if err != nil {
-			return nil, false, httpError{http.StatusNotFound, err.Error()}
+			return nil, false, err
 		}
 		page := sess.Find(capture.Query{Limit: 1000})
 		for {

@@ -308,6 +308,21 @@ func requestID(instance, boot string, id uint64) uint64 {
 	return h.Sum64() & (1<<53 - 1)
 }
 
+// Pipelines is one part of the pipeline of each running ingestor.
+func (v *LiveView) Pipelines(ctx context.Context, part string) ([]json.RawMessage, error) {
+	lives, err := v.Get(ctx, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	var out []json.RawMessage
+	for i := range lives {
+		if raw, ok := lives[i].Pipeline[part]; ok {
+			out = append(out, raw)
+		}
+	}
+	return out, nil
+}
+
 // Pipeline is part of the pipeline of the ingestor instance ("" is the
 // first ingestor).
 func (v *LiveView) Pipeline(ctx context.Context, instance, part string) (json.RawMessage, error) {

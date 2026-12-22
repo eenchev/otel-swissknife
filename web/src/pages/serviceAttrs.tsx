@@ -7,6 +7,7 @@ import { useState } from "preact/hooks";
 import { Help } from "../components/popover";
 import { ErrorBanner, Loading } from "../components/ui";
 import { api, message } from "../lib/api";
+import { onMain } from "../lib/features";
 import { inputValue, usePoll } from "../lib/hooks";
 
 interface ServiceSettings {
@@ -21,7 +22,24 @@ export function parseKeys(text: string): string[] {
     .filter(Boolean);
 }
 
-export function ServiceCard({ live }: { live: boolean }): JSX.Element {
+// MainNote is the card on Main: the attributes apply where the items are read.
+function MainNote(): JSX.Element {
+  return (
+    <div class="card">
+      <h2>Service name</h2>
+      <p class="hint">
+        Set <code>service_attributes</code> in the config of each ingestor and analyzer. Main cannot
+        change it.
+      </p>
+    </div>
+  );
+}
+
+export function ServiceCard(props: { live: boolean }): JSX.Element {
+  return onMain() ? <MainNote /> : <ServiceForm live={props.live} />;
+}
+
+function ServiceForm({ live }: { live: boolean }): JSX.Element {
   const [data, err, reload] = usePoll(() => api<ServiceSettings>("/settings"), [], 10000, live);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
