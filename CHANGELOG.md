@@ -8,6 +8,168 @@ that are not released yet are in [changes/](changes/README.md).
 The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md), and the
 releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
+## chart 0.3.0
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.3.0 and the MCP server 0.3.0.
+- The MCP config of the chart now has a role for each token. An older image
+  in `mcp.image.tag` cannot read it.
+- In `mode: distributed`, set `sharedStorage.partitions` before the first
+  start, to the largest number of analyzers that you plan. You cannot change
+  it later for the same storage
+  ([docs/roles.md](docs/roles.md#how-many-instances)).
+
+### New
+
+- An example for each deployment flavor, listed in the chart README: one pod
+  with files, SQLite or S3, a distributed setup with static keys or with AWS
+  IAM roles, ingestors on each node, a sidecar, an Ingress and a Gateway.
+- `main.replicas`: more than one Main with a leader election. The Service of
+  Main sends only to the leader.
+- `main.enabled`, `ingestor.enabled` and `analyzer.enabled`: leave a role out
+  of the release, for one release for each role or cluster.
+- `ingestor.kind: DaemonSet`: one ingestor on each node.
+- `serviceAccount` in `main`, `ingestor` and `analyzer`: a role gets its own
+  ServiceAccount, for example with its own IAM role.
+- `httpRoute`: the UI on a Gateway API Gateway. The paths of `ingress` and
+  `httpRoute` can also go to the `mcp` and `opamp` ports.
+- `service.extraSpec`: more fields of the Service spec, for example
+  `internalTrafficPolicy` or `loadBalancerSourceRanges`.
+- `serviceMonitor.authorization` and `serviceMonitor.basicAuth` for a metrics
+  path with authentication. The ServiceMonitor and the probes use HTTPS when
+  `telemetry.metrics.prometheus.tls` is set.
+- `mcp.tokensSecret.readKeys`, `mcp.basicAuth`, `mcp.oauth.roles` and
+  `mcp.oauth.userClaim` set the roles of the MCP clients.
+- `mcp.logs`, `mcp.metrics.groups` and `mcp.metrics.tokensSecret`.
+
+## app 0.3.0
+
+### What changed for you
+
+- **Distributed setup: scrape the pipeline metrics from Main.** Main now
+  exports the metrics of the telemetry (received requests, destinations,
+  transforms, sampling, captures and detected problems) for all ingestors and
+  analyzers, with the label `instance_id`. The ingestors and the analyzers
+  export only the metrics of their own health. Scrape all roles, and change
+  the alerts that read the pipeline metrics from an ingestor or an analyzer.
+  Update all roles together
+  ([docs/self-metrics.md](docs/self-metrics.md#pipeline-metrics-on-main)).
+- **Import the Grafana dashboards again.** Their rows and queries changed
+  ([docs/dashboards.md](docs/dashboards.md)).
+- **Set the partition count before the first start of a distributed setup.**
+  At most one analyzer works on each partition of `shared_storage.partitions`
+  (default 8), and you cannot change the count later for the same storage
+  ([docs/roles.md](docs/roles.md#how-many-instances)).
+- Two self-metric groups are new because they were split: `received` (was in
+  `core`) and `persistence` (was in `captures`). Both are on by default. If
+  you turned `captures` off, turn `persistence` off too.
+- The MCP server lists only the tools that its client can use. To change the
+  cluster through MCP, add the user of the MCP server (for example
+  `basic:mcp`) to `shared_storage.settings_editors` and `traffic_editors`
+  ([docs/mcp.md](docs/mcp.md#tools-and-rights)).
+- The MCP server gives each client a role, `read` or `write`. Tokens and OAuth
+  clients without a role keep `write`
+  ([docs/mcp-roles.md](docs/mcp-roles.md)).
+- **Cluster** (Main) and **Health** (standalone) are now the first tab of the
+  top bar. Overview stays the page that opens by default.
+- **Cluster › Settings** shows a revision for the settings of each instance,
+  in place of a version pair ([docs/cluster.md](docs/cluster.md#revisions)).
+  On Main, `POST /api/v1/pii/redact` answers `revision` in place of `version`.
+- `GET /api/v1/cluster/partitions` and the MCP tool `list_partitions` give at
+  most 10 streams for each partition. `?partition=N` gives all streams of one
+  partition.
+- When you switch `persist` off for a capture, the next save removes its
+  stored copy. Before, the capture came back at the next start
+  ([docs/storage.md](docs/storage.md)).
+- Stored captures are about 27% smaller. Release 0.2.0 reads them too, but
+  0.1.x does not.
+- The proxy sets the Go memory limit to 90% of the memory limit of its
+  container. Set `GOMEMLIMIT` to use another value.
+
+### New
+
+- **Highly available Main**: with `leader_election.enabled`, one replica leads
+  and the standbys take over in 2 to 11 seconds. `GET /leaderz` tells a load
+  balancer which one serves the UI
+  ([docs/high-availability.md](docs/high-availability.md)).
+- **Config from an OpAMP server**: with `opamp.client.enabled`, SwissKnife
+  gets a part of its config over the standard protocol. A config is applied
+  all or nothing, and the managed settings are read-only in the UI, the API
+  and MCP. In a distributed setup, Main is the agent for the complete
+  cluster. The Agents page can send a config to another SwissKnife. Off by
+  default ([docs/opamp-client.md](docs/opamp-client.md)).
+- **High cardinality check**: set `limits.max_metric_series` and
+  `limits.max_attribute_values`. A finding names the metric and the attribute
+  that causes the series. The opt-in metric
+  `otel_swissknife_cardinality_over_limit` is for alerts
+  ([docs/limits.md](docs/limits.md#cardinality-limits)).
+- **Cluster diagram**: Cluster › Health shows Main, the ingestors, the
+  analyzers and the shared storage, with their state and last heartbeat.
+  Processes that went away stay for `shared_storage.show_gone` (default 1h)
+  ([docs/cluster.md](docs/cluster.md#diagram)).
+- **Pipeline in the Data flow map**: the switch **Include OTEL Pipeline**
+  shows the transforms, filters and sampling of each signal, and the items
+  that each step dropped
+  ([docs/pipeline-map.md](docs/pipeline-map.md#pipelines)).
+- **MCP sign-in**: basic auth with a list of users, roles from a claim of the
+  OAuth token, and SAML through an identity provider, with a Keycloak example
+  ([docs/mcp-roles.md](docs/mcp-roles.md#saml)). The MCP server logs each
+  change with the tool and the client.
+- **Self-metrics**: the opt-in groups `shared_storage`, `control_plane`, `api`,
+  `leader_election` and `opamp_client`, each with its own dashboard row, and
+  `otel_swissknife_settings_revision_info` on the ingestors and the analyzers
+  ([docs/self-metrics.md](docs/self-metrics.md#groups)).
+- **Protected metrics**: the metrics path of all roles and of the MCP server
+  can have authentication, and the metrics listener can have HTTPS and mTLS.
+  Off by default
+  ([docs/self-metrics.md](docs/self-metrics.md#authentication-of-the-metrics-path)).
+- **Logs**: the MCP server has `logs.level` and `logs.format`. The lines of
+  the distributed roles name their role and instance. The level `debug` shows
+  each API request, periodic task and command.
+- The Cluster page has a **Refresh** button and an **Auto-refresh** list.
+- Less work on large setups: an ingestor writes fewer and larger segments,
+  and a refresh of Main does not grow with the partitions times the
+  ingestors. `analyzer.compaction.parallelism` (default 2) sets how many
+  partitions an analyzer compacts at the same time
+  ([docs/analyzer.md](docs/analyzer.md#configuration)).
+- Less CPU and memory for compression and for OTLP/JSON.
+
+### Fixed
+
+- A change of `encryption_key` now writes all stored data again at the start,
+  also the captures of older starts and the stats history. Before, you could
+  not read them after you removed the old key
+  ([docs/storage.md](docs/storage.md#encryption)).
+- A stored item no longer keeps the status `pending` after a restart when the
+  answer of the destination came after the save. Without an answer, the
+  status is `unknown`.
+- A SQLite database without `data_dir` no longer grows at each restart: the
+  retention removes the items of older starts. SQLite also keeps the counters
+  of a capture without items.
+- The file store waits for the disk at each write, and removes the temporary
+  files of a write that did not finish.
+- The stats history has the rows of the hours in which the proxy stopped.
+- A metrics or reload path that SwissKnife uses itself, such as `/livez`,
+  gives a clear error at the start. Before, the process stopped with a panic.
+- The step editor (Pipeline › Transforms) no longer breaks the page when you
+  choose the Profiles signal.
+- In a distributed setup, the Duplicates and Clock skew views show the
+  settings that the analyzers use, and Duplicates shows the number of items
+  in memory.
+- An analyzer with a long backlog on a very slow storage could stop to make
+  progress.
+- The Cluster page no longer fails with a timeout when many ingestors and
+  partitions make the read of the backlog longer than 30 seconds.
+- With `log-format json`, an error that stops the start and the errors of the
+  own OTLP export are JSON too.
+- On Main, the page does not flicker when you select another process in
+  **Cluster › Logs and metrics** or another ingestor in **Pipeline**.
+- In the diagrams, a box that you drag stays under the pointer when new data
+  comes. **Fit** puts the boxes back.
+- The Cluster page shows `stale` in yellow and `offline` in red.
+- The buttons, tables and chart axes are aligned better.
+
 ## chart 0.2.0
 
 ### What changed for you
