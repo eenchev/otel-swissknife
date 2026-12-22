@@ -149,7 +149,10 @@ describe("Cluster", () => {
     render(<Cluster live={false} tab="instances" />);
     expect(await screen.findByText("some without an analyzer")).toBeTruthy();
     expect(screen.getByText("1/2")).toBeTruthy();
-    expect(screen.getByText("1 stale")).toBeTruthy();
+    expect(screen.getByText("1 stale").className).toBe("sub text-warn");
+    // The filter has the colors of the pills.
+    expect(screen.getByRole("button", { name: "Stale" }).className).toBe("warn");
+    expect(screen.getByRole("button", { name: "Offline" }).className).toBe("bad");
     expect(screen.getByText("registry: status/v1/x.json: bad")).toBeTruthy();
     fireEvent.click(await screen.findByText("ing-a"));
     expect(await screen.findByText(/42 accepted · 1 failed/)).toBeTruthy();
@@ -216,7 +219,7 @@ describe("cluster helpers", () => {
   it("maps health, notes and queries", () => {
     expect(healthState("up")).toBe("ok");
     expect(healthState("stale")).toBe("warn");
-    expect(healthState("offline")).toBe("disabled");
+    expect(healthState("offline")).toBe("error");
     expect(stateNote(ingestor)).toBeNull();
     expect(stateNote({ ...ingestor, health: "offline", state: "stopped" })).toBe(
       "The process stopped.",

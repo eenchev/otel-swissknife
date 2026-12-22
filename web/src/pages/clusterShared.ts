@@ -9,9 +9,9 @@ export const PAGE_SIZE = 50;
 // most this often, so a faster poll shows nothing new.
 export const STATUS_POLL = 10_000;
 
-// healthState is the pill class of a health.
+// healthState is the pill class of a health: green, yellow or red.
 export function healthState(h: string): string {
-  return h === "up" ? "ok" : h === "stale" ? "warn" : "disabled";
+  return h === "up" ? "ok" : h === "stale" ? "warn" : "error";
 }
 
 // stateNote tells that the state of a stale or offline boot can be old.

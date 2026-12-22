@@ -172,11 +172,23 @@ function Chip(props: {
   );
 }
 
+const SELF_KEY = "osk-self";
+
+// selfPage is the page about SwissKnife itself. Until the role is known it
+// is the one of the last visit, so the tabs after it do not move.
+function selfPage(known: SelfPage | null | undefined): SelfPage {
+  if (known) {
+    localStorage.setItem(SELF_KEY, known);
+    return known;
+  }
+  return localStorage.getItem(SELF_KEY) === "cluster" ? "cluster" : "health";
+}
+
 /**
- * SignalChips are the top tabs: Overview and the signals for the OTLP data,
- * then, set apart, the page about SwissKnife itself (Health, or Cluster on
- * Main). A dot on that tab says that the page has a problem to show. The
- * view stays when the next signal has it.
+ * SignalChips are the top tabs: first, set apart, the page about SwissKnife
+ * itself (Health, or Cluster on Main), then Overview and the signals for the
+ * OTLP data. A dot on the first tab says that the page has a problem to
+ * show. The view stays when the next signal has it.
  */
 export function SignalChips(props: {
   page: string;
@@ -184,9 +196,14 @@ export function SignalChips(props: {
   tab: string;
   self?: SelfPage | null;
 }): JSX.Element {
-  const { page, self } = props;
+  const { page } = props;
+  const self = selfPage(props.self);
   return (
-    <nav class="signal-chips" aria-label="Signal" ref={useActiveInView(page + (self ?? ""))}>
+    <nav class="signal-chips" aria-label="Signal" ref={useActiveInView(page + self)}>
+      <Chip href={"#/" + self} on={page === self} cls=" self-link">
+        {SELF_TITLES[self]}
+        {props.self && <LookDot self={props.self} />}
+      </Chip>
       <Chip href="#/overview" on={page === "overview"}>
         Overview
       </Chip>
@@ -198,12 +215,6 @@ export function SignalChips(props: {
           </Chip>
         );
       })}
-      {self && (
-        <Chip href={"#/" + self} on={page === self} cls=" self-link">
-          {SELF_TITLES[self]}
-          <LookDot self={self} />
-        </Chip>
-      )}
     </nav>
   );
 }

@@ -5,6 +5,7 @@ import { fmtBytes } from "../lib/format";
 import {
   TimeChart,
   axisTicks,
+  niceMax,
   publishCursor,
   shortDur,
   timeText,
@@ -121,6 +122,26 @@ describe("TimeChart width", () => {
     expect(chart().querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 800 160");
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width") }));
     expect(chart().querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 400 160");
+  });
+});
+
+describe("niceMax", () => {
+  it("is close above the peak and round in the unit of the label", () => {
+    expect([0, 1, 22, 26, 45, 70, 90].map((v) => niceMax(v))).toEqual([1, 1, 30, 30, 50, 80, 100]);
+    expect(niceMax(26.3 * 1024, true)).toBe(30 * 1024);
+    expect(niceMax(700, true)).toBe(800);
+    expect(niceMax(1010 * 1024, true)).toBe(1024 * 1024);
+    expect(niceMax(3.2 * 1024 * 1024, true)).toBe(4 * 1024 * 1024);
+  });
+
+  it("starts the labels at the left edge and the line after them", () => {
+    const c = render(
+      <TimeChart points={pts} value={() => 26.3 * 1024} unit="bytes/s" bytes />,
+    ).container;
+    const labels = [...c.querySelectorAll(".axis-label")].slice(0, 3);
+    expect(labels.map((l) => l.textContent)).toEqual(["0 B/s", "15 KiB/s", "30 KiB/s"]);
+    expect(labels.map((l) => l.getAttribute("x"))).toEqual(["0", "0", "0"]);
+    expect(c.querySelector(".gridline")?.getAttribute("x1")).toBe("64");
   });
 });
 

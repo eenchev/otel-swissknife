@@ -1,8 +1,9 @@
 // The Pipeline page: receivers → transforms → sampling → destinations as
 // one flow. Each stage shows a summary; click it to edit the stage below.
-import { Fragment, type JSX } from "preact";
+import type { JSX } from "preact";
 
 import { IngestorSelect, useIngestor } from "../components/ingestorSelect";
+import { Swap } from "../components/swap";
 import { useActiveInView } from "../components/ui";
 import { api } from "../lib/api";
 import { ofIngestor, onMain } from "../lib/features";
@@ -146,13 +147,17 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
         })}
       </nav>
       {/* Another ingestor: open forms of the last one must close. */}
-      <Fragment key={ing}>
-        {stage === "receivers" && <Receivers live={live} />}
-        {stage === "transforms" && <Processors live={live} />}
-        {stage === "sampling" && <ForwardSampling />}
-        {stage === "destinations" && <Destinations live={live} />}
-      </Fragment>
-      {stage === "simulate" && <PipelineSim key={ing} />}
+      <Swap id={ing}>
+        {() => (
+          <>
+            {stage === "receivers" && <Receivers live={live} />}
+            {stage === "transforms" && <Processors live={live} />}
+            {stage === "sampling" && <ForwardSampling />}
+            {stage === "destinations" && <Destinations live={live} />}
+            {stage === "simulate" && <PipelineSim />}
+          </>
+        )}
+      </Swap>
     </div>
   );
 }
