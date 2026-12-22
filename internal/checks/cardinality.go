@@ -194,6 +194,12 @@ func (a attrID) order() string {
 	return "0" + a.key
 }
 
+// ShareWindow makes c count the cardinality together with o. The partitions
+// of an analyzer do so: the requests go to the partitions in turn, so the
+// count of one partition misses most values that never repeat. Call it
+// before the first Begin.
+func (c *Checker) ShareWindow(o *Checker) { c.window = o.window }
+
 // reset starts a new window.
 func (w *window) reset() {
 	w.mu.Lock()

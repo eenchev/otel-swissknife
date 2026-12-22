@@ -49,7 +49,7 @@ Prometheus-type backends add labels to each series, for example `__name__`, `job
 - **Clear** in the Checks lens also starts the counts again. Use it after you correct the problem. On Main, **Clear** hides the findings, but the counts of the analyzers continue until the end of the hour.
 - **Maximum values:** the proxy refuses a limit above 10000 series or 1000 values, because it counts no more than this. A larger count shows as 10001 or 1001.
 - **Memory:** the proxy counts only when one of these limits is on. It counts at most 2,000 metrics in an hour, and 100 attributes of each metric.
-- **Distributed setup:** each partition counts its own data. The requests go to all partitions in turn, so data that repeats gives the full count in each partition. Values that never repeat, for example request IDs, are spread: with 8 partitions, a finding can need up to 8 times the limit. Set lower limits there.
+- **Distributed setup:** each analyzer counts the data of all its partitions together. The requests go to the partitions in turn, so data that repeats gives the full count in each analyzer. Values that never repeat, for example request IDs, are spread: with 3 analyzers, a finding can need up to 3 times the limit. A restart of an analyzer starts its counts again.
 
 When `max_attribute_values` is set, the explorer shows the tag **high** on the attributes over this limit.
 

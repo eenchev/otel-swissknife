@@ -15,12 +15,10 @@ type State struct {
 	Checked map[model.Signal]uint64       `json:"checked"`
 }
 
-// NewSized returns an empty checker that keeps at most rows issues. The
-// cardinality limits count the same share of the metrics.
+// NewSized returns an empty checker that keeps at most rows issues.
 func NewSized(rows int) *Checker {
 	c := New()
 	c.issues = findings.New[string, Issue](max(rows, 1))
-	c.window.rows = max(rows*maxWindowMetrics/maxIssues, 1)
 	return c
 }
 

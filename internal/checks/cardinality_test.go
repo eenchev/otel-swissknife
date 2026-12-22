@@ -118,12 +118,13 @@ func TestCardinalityWindowStartsAgain(t *testing.T) {
 }
 
 func TestCardinalityWindowIsBounded(t *testing.T) {
-	c := NewSized(1) // 1/500 of the issues, 1/500 of the metrics
+	c := New()
+	c.window.rows = 4
 	c.SetLimits(config.Limits{MaxMetricSeries: 1})
 	for i := range 10 {
 		runSized(c, pointsFrom("shop", fmt.Sprint("m", i), 0, 1), 1)
 	}
-	if n := len(c.window.metrics); n != maxWindowMetrics/maxIssues {
+	if n := len(c.window.metrics); n != 4 {
 		t.Errorf("%d metrics", n)
 	}
 	req := pointsFrom("shop", "m0", 0, 1)
@@ -134,6 +135,21 @@ func TestCardinalityWindowIsBounded(t *testing.T) {
 	runSized(c, req, 1)
 	if n := len(c.window.metrics["m0"].values); n != maxWindowKeys {
 		t.Errorf("%d keys", n)
+	}
+}
+
+// The partitions of an analyzer count together: no one sees all series.
+func TestPartitionsShareTheWindow(t *testing.T) {
+	p, a, b := New(), NewSized(10), NewSized(10)
+	for _, c := range []*Checker{a, b} {
+		c.ShareWindow(p)
+		c.SetLimits(config.Limits{MaxMetricSeries: 5})
+	}
+	runSized(a, pointsFrom("shop", "m", 0, 4), 1)
+	runSized(b, pointsFrom("shop", "m", 4, 4), 1)
+	r := Merge([]Report{a.Report(""), b.Report("")})
+	if is := find(r, TooManySeries, "m"); is == nil || is.Max != 8 {
+		t.Errorf("issues %+v", r.Issues)
 	}
 }
 
