@@ -3,11 +3,10 @@
 Each release's GitHub Release description is its section here
 ([docs/RELEASING.md](docs/RELEASING.md#release-notes)). The application's
 sections are headed `## app MAJOR.MINOR.PATCH` and the chart's
-`## chart MAJOR.MINOR.PATCH`, newest first, below `## Unreleased`.
+`## chart MAJOR.MINOR.PATCH`, newest first. The changes
+that are not released yet are in [changes/](changes/README.md).
 The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md), and the
 releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
-
-## Unreleased
 
 ## chart 0.2.0
 

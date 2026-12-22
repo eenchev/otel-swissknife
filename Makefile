@@ -19,7 +19,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
 OTELCOL_VERSION ?= $(shell awk '!/^\#/ && NF { print $$1; exit }' tools/otelcol-versions.txt)
 
-.PHONY: build run test bench conformance spanmetrics-parity semconv-latest openapi surface parity dashboards api-types openapi-lint catalog otelcol-update schema cover doc-length race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
+.PHONY: build run test bench conformance spanmetrics-parity semconv-latest openapi surface parity dashboards api-types openapi-lint catalog otelcol-update schema cover doc-length changelog-check race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 # The binary with the UI: web-build first (needs Node).
 build: web-build
@@ -122,6 +122,12 @@ cover:
 # Fails when a Markdown document has more than DOC_MAX_LINES lines.
 doc-length:
 	sh tools/check-doc-length.sh $(DOC_MAX_LINES)
+
+# Checks the changelog files in changes/ and tests the script that combines
+# them at a release (docs/RELEASING.md).
+changelog-check:
+	python3 tools/test_changelog.py
+	python3 tools/changelog.py check
 
 race:
 	go test -race ./...
@@ -251,7 +257,7 @@ helm-test:
 docker:
 	docker build --build-arg VERSION=$(VERSION) --build-arg REVISION=$(REVISION) -t $(IMAGE):dev .
 
-ci: fmt-check vet lint cover race helm-test doc-length
+ci: fmt-check vet lint cover race helm-test doc-length changelog-check
 
 clean:
 	rm -rf bin dist
