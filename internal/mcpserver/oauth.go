@@ -2,9 +2,7 @@ package mcpserver
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -31,6 +29,12 @@ type OAuth struct {
 	Audience string `yaml:"audience"`
 	// Scopes must all be in a token. Empty: no scope check.
 	Scopes []string `yaml:"scopes"`
+	// Roles maps a claim to the read and the write role. Empty: every
+	// valid token has the write role.
+	Roles *OAuthRoles `yaml:"roles"`
+	// UserClaim is the claim with the user name for the audit, for example
+	// email. Empty: sub.
+	UserClaim string `yaml:"user_claim"`
 }
 
 const wellKnownPRM = "/.well-known/oauth-protected-resource"
@@ -45,6 +49,9 @@ func (o *OAuth) validate() error {
 	}
 	if o.Audience == "" {
 		o.Audience = o.Resource
+	}
+	if o.Roles != nil {
+		return o.Roles.validate()
 	}
 	return nil
 }
@@ -67,7 +74,7 @@ func (o *OAuth) serveMetadata(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	err := json.NewEncoder(w).Encode(resourceMetadata{
-		Resource: o.Resource, AuthorizationServers: []string{o.Issuer}, ScopesSupported: o.Scopes,
+		Resource: o.Resource, AuthorizationServers: []string{o.Issuer}, ScopesSupported: o.allScopes(),
 		BearerMethodsSupported: []string{"header"}, ResourceName: "OTEL SwissKnife MCP server",
 	})
 	if err != nil {
@@ -105,121 +112,40 @@ func (j *jwtVerifier) verifier(ctx context.Context) (*oidc.IDTokenVerifier, erro
 	return j.v, nil
 }
 
-var (
-	errNoToken      = errors.New("a valid bearer token is necessary")
-	errInvalidToken = errors.New("the bearer token is not valid")
-	errScope        = errors.New("the bearer token does not have the necessary scopes")
-)
-
 // verify checks a JWT access token: signature, issuer, audience, expiry
-// and scopes.
-func (j *jwtVerifier) verify(ctx context.Context, raw string) error {
+// and scopes. It gives the user and the role of the token.
+func (j *jwtVerifier) verify(ctx context.Context, raw string) (identity, error) {
 	v, err := j.verifier(ctx)
 	if err != nil {
-		return err
+		return identity{}, err
 	}
 	tok, err := v.Verify(ctx, raw)
 	if err != nil {
-		return fmt.Errorf("%w: %w", errInvalidToken, err)
+		return identity{}, fmt.Errorf("%w: %w", errInvalidToken, err)
 	}
-	var claims struct {
-		Scope string `json:"scope"`
-		Scp   any    `json:"scp"`
-	}
+	var claims map[string]any
 	if err := tok.Claims(&claims); err != nil {
-		return fmt.Errorf("%w: %w", errInvalidToken, err)
+		return identity{}, fmt.Errorf("%w: %w", errInvalidToken, err)
 	}
-	have := strings.Fields(claims.Scope)
-	switch s := claims.Scp.(type) {
-	case string:
-		have = append(have, strings.Fields(s)...)
-	case []any:
-		for _, x := range s {
-			if str, ok := x.(string); ok {
-				have = append(have, str)
-			}
-		}
-	}
+	have := scopesOf(claims)
 	for _, want := range j.cfg.Scopes {
 		if !slices.Contains(have, want) {
-			return errScope
+			return identity{}, errScope
 		}
 	}
-	return nil
-}
-
-// auth checks the bearer token of MCP clients. Without tokens and OAuth,
-// it lets all requests through.
-func (s *Server) auth(next http.Handler) http.Handler {
-	return s.guard(s.cfg.Auth.Tokens, s.cfg.Auth.OAuth, next)
-}
-
-// metricsHandler is the metrics path, behind metrics.auth when it is set.
-func (s *Server) metricsHandler() http.Handler {
-	var tokens []string
-	if a := s.cfg.Metrics.Auth; a != nil {
-		tokens = a.Tokens
-	}
-	return s.guard(tokens, nil, http.HandlerFunc(s.metrics.serve))
-}
-
-func (s *Server) guard(tokens []string, oauth *OAuth, next http.Handler) http.Handler {
-	if len(tokens) == 0 && oauth == nil {
-		return next
-	}
-	var jwt *jwtVerifier
-	if oauth != nil {
-		jwt = &jwtVerifier{cfg: *oauth}
-	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		err := checkToken(r, tokens, jwt)
-		if err == nil {
-			next.ServeHTTP(w, r)
-			return
-		}
-		s.metrics.unauthorized.Add(1)
-		code := http.StatusUnauthorized
-		switch {
-		case errors.Is(err, errScope):
-			code = http.StatusForbidden
-		case !errors.Is(err, errNoToken) && !errors.Is(err, errInvalidToken):
-			code = http.StatusServiceUnavailable // the issuer cannot be reached
-		}
-		w.Header().Set("WWW-Authenticate", challenge(err, oauth))
-		http.Error(w, err.Error(), code)
-	})
-}
-
-func checkToken(r *http.Request, tokens []string, jwt *jwtVerifier) error {
-	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok || got == "" {
-		return errNoToken
-	}
-	for _, t := range tokens {
-		if subtle.ConstantTimeCompare([]byte(got), []byte(t)) == 1 {
-			return nil
+	id := identity{"oauth:" + j.cfg.user(tok.Subject, claims), RoleWrite}
+	if j.cfg.Roles != nil {
+		if id.role = j.cfg.Roles.role(claims); id.role == "" {
+			return identity{}, errRole
 		}
 	}
-	if jwt == nil {
-		return errInvalidToken
-	}
-	return jwt.verify(r.Context(), got)
+	return id, nil
 }
 
-// challenge is the WWW-Authenticate header (RFC 6750 3, RFC 9728 5.1).
-func challenge(err error, oauth *OAuth) string {
-	parts := []string{`Bearer realm="otel-swissknife-mcp"`}
-	switch {
-	case errors.Is(err, errScope):
-		parts = append(parts, `error="insufficient_scope"`)
-	case errors.Is(err, errInvalidToken):
-		parts = append(parts, `error="invalid_token"`)
+// user is the name of the user for the audit: UserClaim, or the subject.
+func (o *OAuth) user(sub string, claims map[string]any) string {
+	if s, ok := claim(claims, o.UserClaim).(string); ok && s != "" {
+		return s
 	}
-	if oauth != nil {
-		parts = append(parts, fmt.Sprintf("resource_metadata=%q", oauth.metadataURL()))
-		if len(oauth.Scopes) > 0 {
-			parts = append(parts, fmt.Sprintf("scope=%q", strings.Join(oauth.Scopes, " ")))
-		}
-	}
-	return strings.Join(parts, ", ")
+	return sub
 }

@@ -151,7 +151,7 @@ func TestRuntimeGroup(t *testing.T) {
 func TestMetricsAuth(t *testing.T) {
 	const scrape, client = "a-token-of-the-scraper", "a-token-of-the-client"
 	cfg := DefaultConfig()
-	cfg.Auth.Tokens = []string{client}
+	cfg.Auth.Tokens = []Token{{Token: client, Role: RoleWrite}}
 	get := func(path, token string) int {
 		s, err := New(cfg, "v")
 		if err != nil {

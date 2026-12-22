@@ -28,7 +28,7 @@ func (bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 func mcpClient(t *testing.T, url string) *mcp.ClientSession {
 	t.Helper()
 	cfg := mcpserver.DefaultConfig()
-	cfg.Auth.Tokens = []string{mcpToken}
+	cfg.Auth.Tokens = []mcpserver.Token{{Token: mcpToken, Role: mcpserver.RoleWrite}}
 	cfg.Proxy.URL = url
 	if err := cfg.Validate(false); err != nil {
 		t.Fatal(err)

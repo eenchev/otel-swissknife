@@ -70,7 +70,7 @@ func (is *issuer) token(t *testing.T, aud string, claims map[string]any) string 
 
 const resourceURL = "http://127.0.0.1:8090/mcp"
 
-func oauthServer(t *testing.T, is *issuer, tokens []string) http.Handler {
+func oauthServer(t *testing.T, is *issuer, tokens ...Token) http.Handler {
 	t.Helper()
 	cfg := DefaultConfig()
 	cfg.Auth.Tokens = tokens
@@ -104,7 +104,7 @@ func post(h http.Handler, token string) *httptest.ResponseRecorder {
 func TestOAuth(t *testing.T) {
 	is := newIssuer(t)
 	static := "static-token-0123456789"
-	h := oauthServer(t, is, []string{static})
+	h := oauthServer(t, is, Token{Token: static, Role: RoleWrite})
 	cases := []struct {
 		name, token string
 		code        int
@@ -136,7 +136,7 @@ func TestOAuth(t *testing.T) {
 
 func TestOAuthMetadata(t *testing.T) {
 	is := newIssuer(t)
-	h := oauthServer(t, is, nil)
+	h := oauthServer(t, is)
 	for _, path := range []string{"/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource"} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
@@ -155,7 +155,7 @@ func TestOAuthMetadata(t *testing.T) {
 // An issuer that does not answer is 503, not a refused token.
 func TestOAuthIssuerDown(t *testing.T) {
 	is := newIssuer(t)
-	h := oauthServer(t, is, nil)
+	h := oauthServer(t, is)
 	is.srv.Close()
 	if rec := post(h, "a.b.c"); rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("issuer down: %d %s", rec.Code, rec.Body)
@@ -175,6 +175,14 @@ func TestOAuthValidate(t *testing.T) {
 	o := OAuth{Issuer: "https://idp.example.com", Resource: "https://mcp.example.com/"}
 	if err := o.validate(); err != nil || o.Audience != o.Resource || o.metadataPath() != wellKnownPRM {
 		t.Errorf("%+v %v %s", o, err, o.metadataPath())
+	}
+	o.Roles = &OAuthRoles{}
+	if err := o.validate(); err == nil {
+		t.Error("roles without values are accepted")
+	}
+	o.Roles.Read = []string{""}
+	if err := o.validate(); err == nil {
+		t.Error("an empty role value is accepted")
 	}
 	// OAuth alone is enough client auth on a public address.
 	c := DefaultConfig()

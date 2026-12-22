@@ -239,6 +239,11 @@ spec:
               mountPath: /secrets/mcp-tokens
               readOnly: true
             {{- end }}
+            {{- if $m.basicAuth.users }}
+            - name: mcp-users
+              mountPath: /secrets/mcp-users
+              readOnly: true
+            {{- end }}
             {{- if $m.metrics.tokensSecret.name }}
             - name: mcp-metrics
               mountPath: /secrets/mcp-metrics
@@ -312,6 +317,11 @@ spec:
         - name: mcp-tokens
           secret:
             secretName: {{ . }}
+        {{- end }}
+        {{- if .Values.mcp.basicAuth.users }}
+        - name: mcp-users
+          secret:
+            secretName: {{ .Values.mcp.basicAuth.secret }}
         {{- end }}
         {{- with .Values.mcp.metrics.tokensSecret.name }}
         - name: mcp-metrics

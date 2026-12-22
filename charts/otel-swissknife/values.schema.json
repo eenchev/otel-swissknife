@@ -407,7 +407,30 @@
           "additionalProperties": false,
           "properties": {
             "name": { "type": "string" },
-            "keys": { "type": "array", "items": { "$ref": "#/$defs/secretKey" } }
+            "keys": { "type": "array", "items": { "$ref": "#/$defs/secretKey" } },
+            "readKeys": { "type": "array", "items": { "$ref": "#/$defs/secretKey" } }
+          }
+        },
+        "basicAuth": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "secret": { "type": "string" },
+            "users": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["username", "role"],
+                "properties": {
+                  "username": { "type": "string", "pattern": "^[^:]+$" },
+                  "role": { "enum": ["read", "write"] },
+                  "passwordKey": { "$ref": "#/$defs/secretKey" },
+                  "passwordHashKey": { "$ref": "#/$defs/secretKey" }
+                },
+                "oneOf": [{ "required": ["passwordKey"] }, { "required": ["passwordHashKey"] }]
+              }
+            }
           }
         },
         "allowedHosts": { "type": "array", "items": { "type": "string", "pattern": "^(\\*\\.)?[^:/*@ ]+$" } },
@@ -418,7 +441,17 @@
             "issuer": { "type": "string", "pattern": "^(https?://.+)?$" },
             "resource": { "type": "string", "pattern": "^(https?://.+)?$" },
             "audience": { "type": "string" },
-            "scopes": { "type": "array", "items": { "type": "string" } }
+            "scopes": { "type": "array", "items": { "type": "string" } },
+            "roles": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "claim": { "type": "string" },
+                "read": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+                "write": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+              }
+            },
+            "userClaim": { "type": "string" }
           }
         },
         "noAuth": { "type": "boolean" },

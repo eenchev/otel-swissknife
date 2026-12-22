@@ -114,7 +114,7 @@ func (s *Server) desiredView(r *http.Request, set settingsSet) (desiredView, err
 		out.Overrides[id], own[id] = d.Version, d
 	}
 	out.Instances = cluster.Converge(snap, set.role, c, own)
-	a := cluster.Actor(r.Context())
+	a := cluster.SignedIn(r.Context())
 	out.TrafficEditor = slices.Contains(s.sharedStorage().TrafficEditors, a)
 	out.Editor = out.TrafficEditor || slices.Contains(s.sharedStorage().SettingsEditors, a)
 	return out, nil
@@ -163,7 +163,7 @@ func (s *Server) mayChange(r *http.Request, set config.DesiredSettings) error {
 	if set.Disruptive() {
 		return s.trafficEditor(r)
 	}
-	a, ss := cluster.Actor(r.Context()), s.sharedStorage()
+	a, ss := cluster.SignedIn(r.Context()), s.sharedStorage()
 	if !slices.Contains(ss.SettingsEditors, a) && !slices.Contains(ss.TrafficEditors, a) {
 		return httpError{http.StatusForbidden, a + " is not in shared_storage.settings_editors"}
 	}
@@ -172,7 +172,7 @@ func (s *Server) mayChange(r *http.Request, set config.DesiredSettings) error {
 
 // trafficEditor refuses a user that is not a traffic editor.
 func (s *Server) trafficEditor(r *http.Request) error {
-	if a := cluster.Actor(r.Context()); !slices.Contains(s.sharedStorage().TrafficEditors, a) {
+	if a := cluster.SignedIn(r.Context()); !slices.Contains(s.sharedStorage().TrafficEditors, a) {
 		return httpError{http.StatusForbidden, a + " is not in shared_storage.traffic_editors: only they can " +
 			"change receivers, switch destinations, change what they get, inject faults and reload a process"}
 	}

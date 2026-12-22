@@ -26,7 +26,7 @@ const (
 		"get_cluster_settings and get_analyzer_settings show if each instance applied it."
 	textUnknown = " When the role in get_overview is main, the proxy is the Main role of a distributed setup: " +
 		"use get_cluster and list_instances, and create a capture for all items, because the live tail is a sample."
-	textReadOnly = " This server is read-only: it cannot change the proxy."
+	textReadOnly = " These tools are read-only: they cannot change the proxy."
 	textWrite    = " Tools that change the proxy are marked as not read-only."
 )
 
@@ -59,8 +59,8 @@ func (a access) rightsText() string {
 	return ""
 }
 
-func (s *Server) readOnly() bool {
-	return !slices.ContainsFunc(s.tools, func(t tool) bool { return t.write })
+func readOnly(tools []tool) bool {
+	return !slices.ContainsFunc(tools, func(t tool) bool { return t.write })
 }
 
 // role asks the proxy for its role. It is empty when the proxy does not
@@ -81,18 +81,20 @@ func (s *Server) role(ctx context.Context) string {
 
 // roleInstructions gives a new client the instructions for the role that
 // the proxy has at that time.
-func (s *Server) roleInstructions(next mcp.MethodHandler) mcp.MethodHandler {
-	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
-		res, err := next(ctx, method, req)
-		if err != nil {
-			return res, err
+func (s *Server) roleInstructions(readOnly bool) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			res, err := next(ctx, method, req)
+			if err != nil {
+				return res, err
+			}
+			switch r := res.(type) {
+			case *mcp.InitializeResult:
+				r.Instructions = instructions(s.access(ctx), readOnly)
+			case *mcp.DiscoverResult:
+				r.Instructions = instructions(s.access(ctx), readOnly)
+			}
+			return res, nil
 		}
-		switch r := res.(type) {
-		case *mcp.InitializeResult:
-			r.Instructions = instructions(s.access(ctx), s.readOnly())
-		case *mcp.DiscoverResult:
-			r.Instructions = instructions(s.access(ctx), s.readOnly())
-		}
-		return res, nil
 	}
 }

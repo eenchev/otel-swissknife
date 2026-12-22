@@ -1,0 +1,128 @@
+{
+  "realm": "otel",
+  "enabled": true,
+  "displayName": "OAuth for OTEL SwissKnife",
+  "roles": {
+    "realm": [
+      {
+        "name": "swissknife-read",
+        "description": "MCP tools that read"
+      },
+      {
+        "name": "swissknife-write",
+        "description": "All MCP tools"
+      }
+    ]
+  },
+  "identityProviders": [
+    {
+      "alias": "company",
+      "displayName": "Company login (SAML)",
+      "providerId": "saml",
+      "enabled": true,
+      "trustEmail": true,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "idpEntityId": "http://localhost:8081/realms/company",
+        "entityId": "http://localhost:8081/realms/otel",
+        "singleSignOnServiceUrl": "http://localhost:8081/realms/company/protocol/saml",
+        "useMetadataDescriptorUrl": "true",
+        "metadataDescriptorUrl": "http://localhost:8081/realms/company/protocol/saml/descriptor",
+        "validateSignature": "true",
+        "wantAssertionsSigned": "true",
+        "wantAuthnRequestsSigned": "false",
+        "postBindingResponse": "true",
+        "postBindingAuthnRequest": "true",
+        "nameIDPolicyFormat": "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+        "principalType": "SUBJECT",
+        "syncMode": "FORCE"
+      }
+    }
+  ],
+  "identityProviderMappers": [
+    {
+      "name": "email",
+      "identityProviderAlias": "company",
+      "identityProviderMapper": "saml-user-attribute-idp-mapper",
+      "config": {
+        "syncMode": "FORCE",
+        "attribute.name": "email",
+        "attribute.name.format": "ATTRIBUTE_FORMAT_BASIC",
+        "user.attribute": "email"
+      }
+    },
+    {
+      "name": "firstName",
+      "identityProviderAlias": "company",
+      "identityProviderMapper": "saml-user-attribute-idp-mapper",
+      "config": {
+        "syncMode": "FORCE",
+        "attribute.name": "firstName",
+        "attribute.name.format": "ATTRIBUTE_FORMAT_BASIC",
+        "user.attribute": "firstName"
+      }
+    },
+    {
+      "name": "lastName",
+      "identityProviderAlias": "company",
+      "identityProviderMapper": "saml-user-attribute-idp-mapper",
+      "config": {
+        "syncMode": "FORCE",
+        "attribute.name": "lastName",
+        "attribute.name.format": "ATTRIBUTE_FORMAT_BASIC",
+        "user.attribute": "lastName"
+      }
+    },
+    {
+      "name": "otel-admins",
+      "identityProviderAlias": "company",
+      "identityProviderMapper": "saml-role-idp-mapper",
+      "config": {
+        "syncMode": "FORCE",
+        "attribute.name": "groups",
+        "attribute.value": "otel-admins",
+        "role": "swissknife-write"
+      }
+    },
+    {
+      "name": "otel-viewers",
+      "identityProviderAlias": "company",
+      "identityProviderMapper": "saml-role-idp-mapper",
+      "config": {
+        "syncMode": "FORCE",
+        "attribute.name": "groups",
+        "attribute.value": "otel-viewers",
+        "role": "swissknife-read"
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "mcp-client",
+      "name": "MCP clients",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1/*",
+        "http://localhost/*"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "http://localhost:8090/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+
+	"github.com/eenchev/otel-swissknife/internal/caller"
 )
 
 // maxResponse caps what one API call may return to the agent.
@@ -69,6 +71,9 @@ func (c *client) newRequest(ctx context.Context, method, path string, q url.Valu
 	}
 	if c.user != "" {
 		req.SetBasicAuth(c.user, c.pass)
+	}
+	if who := caller.Of(ctx); who != "" {
+		req.Header.Set(caller.Header, who)
 	}
 	for k, v := range traceHeaders(ctx) {
 		req.Header[k] = v

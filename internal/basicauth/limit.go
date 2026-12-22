@@ -1,4 +1,4 @@
-package auth
+package basicauth
 
 import (
 	"net"
@@ -66,7 +66,8 @@ func (l *limiter) fail(addr string, now time.Time) {
 	f.count++
 }
 
-func tooMany(w http.ResponseWriter, wait time.Duration) {
+// TooMany answers 429 with the time to wait.
+func TooMany(w http.ResponseWriter, wait time.Duration) {
 	w.Header().Set(retryHeader, strconv.Itoa(int(wait.Seconds())+1))
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusTooManyRequests)
