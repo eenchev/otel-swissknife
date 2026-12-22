@@ -73,12 +73,15 @@ proxy:
     key_file: ""
     insecure_skip_verify: false
 auth:
-  tokens: []                   # bearer tokens of the MCP clients
+  tokens: []                   # bearer tokens of the MCP clients, with a role
+  basic: { users: [] }         # users with a password and a role (basic auth)
   oauth:                       # optional: OAuth 2.1 access tokens (see "OAuth")
     issuer: ""                 # the authorization server
     resource: ""               # the URL that the clients use for the MCP endpoint
     audience: ""               # empty: resource
     scopes: []                 # a token must have all of them
+    roles: {}                  # a claim of the token gives the role
+    user_claim: ""             # the user name for the audit (empty: sub)
   no_auth: false
 tls:                           # optional: serve MCP over HTTPS
   cert_file: /secrets/mcp/tls.crt
@@ -147,10 +150,13 @@ To see all tools with their groups, run `otel-swissknife-mcp --list-tools` witho
 
 ### MCP clients to the MCP server
 
+Each client has a role: `read` (only the read tools) or `write` (all tools). See [Roles of the MCP clients](mcp-roles.md), also for sign-in with SAML.
+
 - **Bearer tokens**: A client sends `Authorization: Bearer <token>`. Write the tokens in `auth.tokens`, as references to files or environment variables. A token must have at least 16 characters. A request without a valid token gets 401.
+- **Basic auth**: A client sends a user name and a password. Write the users in `auth.basic.users` (see [Basic auth](mcp-roles.md#basic-auth)). Use it only with HTTPS.
 - **OAuth**: Set `auth.oauth`. The MCP server then accepts the JWT access tokens of an authorization server (see [OAuth](#oauth)). The tokens of `auth.tokens` also stay valid.
 - **mTLS**: Set `tls.client_ca_file`. A client must then show a certificate that this CA signed.
-- **No authentication**: The MCP server does not start on an address that is not on the loopback interface (`127.0.0.1`, `::1`, `localhost`) without tokens or OAuth. To accept this, set `auth.no_auth: true`. Use it only when a network policy keeps other clients out.
+- **No authentication**: The MCP server does not start on an address that is not on the loopback interface (`127.0.0.1`, `::1`, `localhost`) without tokens, users or OAuth. To accept this, set `auth.no_auth: true`. Use it only when a network policy keeps other clients out.
 
 The stdio transport has no client authentication, because only the program that starts the MCP server can use it.
 
@@ -171,6 +177,7 @@ auth:
 1. The MCP server shows the protected resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource` and at the same path followed by the path of `resource` (for example `/.well-known/oauth-protected-resource/mcp`). The metadata gives `resource`, the issuer and the scopes.
 2. A request without a valid token gets 401. The `WWW-Authenticate` header gives the URL of the metadata (`resource_metadata`) and the scopes.
 3. The MCP server checks each token: the signature (with the keys of the issuer, from OIDC discovery), the issuer, the audience (`aud` must contain `audience`), the expiry and the scopes (`scope` or `scp`). A token without a necessary scope gets 403 with `error="insufficient_scope"`.
+4. `roles` gives the token the `read` or the `write` role from a claim (see [OAuth roles](mcp-roles.md#oauth-roles)). Without `roles`, every valid token has the `write` role.
 
 - `issuer` and `resource` must be `https` URLs. `http` is possible only on the loopback interface, for tests.
 - `resource` is the URL that the clients use, also when a load balancer or an ingress is in front of the MCP server.
@@ -273,7 +280,7 @@ Read tools (always available):
 | `list_collector_targets` | The Collector distributions and releases that `lint_collector_config` can check for, and if `validate` is available (see [Collector compatibility](collector-compatibility.md)). |
 | `test_destination` | Check the connection to a destination (see [Connection test](connection-test.md)). |
 
-Write tools (not available when `read_only: true`, or when `tools.deny` contains `write`):
+Write tools (only for clients with the [`write` role](mcp-roles.md); not available when `read_only: true`, or when `tools.deny` contains `write`):
 
 | Tool | Function |
 |---|---|
@@ -350,7 +357,7 @@ The MCP server shows Prometheus metrics on `/metrics`. The dashboard [`mcp/otel-
 | `otel_swissknife_mcp_tool_calls_total` | `tool`, `result` | Tool calls. A read of the OpenAPI resource has `tool="resource:openapi"`. `result` is `ok`, `rejected` (the proxy answered 4xx), `proxy_err` (5xx) or `error` (no answer, or bad arguments). |
 | `otel_swissknife_mcp_tool_call_duration_seconds` | `tool`, `result` | A histogram of the call durations (`_bucket`, `_sum` and `_count`). The bounds are 5 ms, 10 ms, 25 ms, 50 ms, 100 ms, 250 ms, 500 ms, 1 s, 2.5 s, 5 s, 10 s and 30 s. |
 | `otel_swissknife_mcp_requests_total` | `method`, `protocol_version` | MCP requests, for example `tools/call` and `server/discover`. An unknown method or version is `other`. |
-| `otel_swissknife_mcp_unauthorized_requests_total` | | Requests without a valid bearer token (401), or with a token that does not have the necessary scopes (403). |
+| `otel_swissknife_mcp_unauthorized_requests_total` | | Requests without valid credentials (401), with a token that does not have the necessary scopes or a role (403), or after too many wrong passwords (429). |
 
 `metrics.groups.runtime: true` adds the metrics of the Go runtime and the process (`go_*`, `process_*`), as the `runtime` group of the [proxy](self-metrics.md).
 

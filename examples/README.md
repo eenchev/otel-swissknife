@@ -24,7 +24,8 @@
 | [span-metrics](span-metrics/preview.sh) | Previews the metrics of the Collector spanmetrics connector on the traces live tail, with an extra dimension. [limits.sh](span-metrics/limits.sh) adds a cardinality limit, scope dimensions and the sampling method. |
 | [limits](limits/config.yaml) | Flags data over the limits of Grafana Mimir and Loki before they reject it. |
 | [storage](storage/config.yaml) | Keeps captures across restarts in an S3-compatible bucket, with retention caps. |
-| [mcp](mcp/mcp.yaml) | The MCP server as a sidecar, with bearer tokens, basic auth and mTLS to the proxy. [config.yaml](mcp/config.yaml) is the proxy side, with HTTPS and mTLS on the UI. |
+| [mcp](mcp/mcp.yaml) | The MCP server as a sidecar, with clients of the read and the write role, basic auth and mTLS to the proxy. [config.yaml](mcp/config.yaml) is the proxy side, with HTTPS and mTLS on the UI. |
+| [mcp/saml-keycloak](mcp/saml-keycloak/compose.yaml) | SAML sign-in for the MCP server: Keycloak does the SAML login and gives OAuth tokens with a role. `try.py` tests it. |
 | [receiver-auth](receiver-auth/config.yaml) | Requires a bearer token, TLS and mTLS on the OTLP receivers, and allows browser apps of one origin (CORS). |
 | [ui-auth](ui-auth/config.yaml) | Protects the UI and the API with OpenID Connect sign-in and basic auth. |
 | [docker-compose](docker-compose/compose.yaml) | Full demonstration: telemetrygen sends data through OTEL SwissKnife to an OpenTelemetry Collector. Prometheus and Grafana show the self-metrics dashboards. |

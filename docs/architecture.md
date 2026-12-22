@@ -56,6 +56,7 @@ flowchart LR
 | `internal/cluster`, `internal/registry` | The status of each process, the commands and the settings from Main, the consolidated views of Main |
 | `internal/history` | The [stats history](stats-history.md) that stays longer than the raw items |
 | `internal/arrow`, `internal/opamp` | OTel Arrow, and the OpAMP server for Collectors and SDKs |
+| `internal/basicauth`, `internal/caller` | The basic auth check of the UI and the MCP server, and the name of the MCP client for the audit |
 | `internal/mcpserver`, `internal/dashgen` | The tools of the MCP server, and the generator of the Grafana dashboards |
 | `internal/selftel` | Logs and metrics of the proxy |
 | `internal/app` | The core of a running process, for all roles: the live config and its changes, the settings and commands from Main, the pipeline state for Main, the self-metrics, the health. It has no REST API |

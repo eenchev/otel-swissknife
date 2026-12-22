@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/auth"
+	"github.com/eenchev/otel-swissknife/internal/caller"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
@@ -707,8 +708,18 @@ type Remote struct {
 	results []*compose.Result
 }
 
-// Actor is the signed-in user of the request of Main.
+// Actor is who the audit shows for a request of Main: the signed-in user
+// and, when it is the MCP server, the caller that it acts for. Use SignedIn
+// to check permissions, because a client can write any caller.
 func Actor(ctx context.Context) string {
+	if c := caller.Of(ctx); c != "" {
+		return SignedIn(ctx) + " for " + c
+	}
+	return SignedIn(ctx)
+}
+
+// SignedIn is the signed-in user of the request of Main.
+func SignedIn(ctx context.Context) string {
 	if u := auth.UserOf(ctx); u != nil {
 		return u.Method + ":" + u.Name
 	}

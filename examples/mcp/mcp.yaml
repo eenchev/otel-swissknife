@@ -25,16 +25,28 @@ proxy:
     cert_file: /secrets/mcp-tls/tls.crt
     key_file: /secrets/mcp-tls/tls.key
 auth:
-  # Bearer tokens of the MCP clients (at least 16 characters each).
+  # Bearer tokens of the MCP clients (at least 16 characters each). A token
+  # without a role has the write role (docs/mcp-roles.md).
   tokens:
     - ${file:/secrets/mcp/token}
-    - ${env:MCP_TOKEN_CI}
+    - { name: ci, role: read, token: "${env:MCP_TOKEN_CI}" }
+  # Users with a password or a bcrypt hash, and a role. Use HTTPS.
+  basic:
+    users:
+      - { username: ann, role: read, password: "${file:/secrets/mcp/ann-password}" }
+      - { username: bob, role: write, password_hash: "$2a$10$9gwg1B/o5JBGHIYnVH3.E.FhPpiiBvYXxuj74APm4ZqdlcelZ1Klq" }
   # Optional: also accept OAuth 2.1 access tokens of an authorization
   # server (docs/mcp.md, "OAuth"). resource is the URL that the clients use.
   oauth:
     issuer: https://idp.example.com/realms/otel
     resource: https://mcp.example.com/mcp
     scopes: [osk:mcp]
+    # The groups of the token give the role. A token with none gets 403.
+    roles:
+      claim: groups
+      read: [otel-viewers]
+      write: [otel-admins]
+    user_claim: email   # the name in the audit
 metrics:
   path: /metrics
   # The credentials of the scraper. Without auth, the path is open.

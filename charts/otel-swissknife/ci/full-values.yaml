@@ -103,6 +103,20 @@ mcp:
   tokensSecret:
     name: mcp-tokens
     keys: [token]
+    readKeys: [read-token]
+  basicAuth:
+    secret: mcp-users
+    users:
+      - { username: ann, role: read, passwordKey: ann }
+      - { username: bob, role: write, passwordHashKey: bob-hash }
+  oauth:
+    issuer: https://idp.example.com/realms/otel
+    resource: https://mcp.example.com/mcp
+    roles:
+      claim: groups
+      read: [otel-viewers]
+      write: [otel-admins]
+    userClaim: email
   proxyAuth:
     username: mcp
     passwordSecret:

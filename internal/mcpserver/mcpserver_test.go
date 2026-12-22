@@ -37,7 +37,7 @@ func TestLoadConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.Proxy.URL != "http://proxy:8080" || cfg.Proxy.Password != "pw" || cfg.Path != DefaultPath ||
-		cfg.Auth.Tokens[0] != "abcdefghijklmnopqrstuvwxyz" || !cfg.ReadOnly {
+		cfg.Auth.Tokens[0].Token != "abcdefghijklmnopqrstuvwxyz" || !cfg.ReadOnly {
 		t.Errorf("config: %+v", cfg)
 	}
 	if err := os.WriteFile(f, []byte("bogus: 1\n"), 0o600); err != nil {
@@ -54,16 +54,29 @@ func TestLoadConfig(t *testing.T) {
 	}
 }
 
+func basicUsers(users ...BasicUser) func(*Config) {
+	return func(c *Config) { c.Auth.Basic = &BasicAuth{Users: users} }
+}
+
 func TestValidate(t *testing.T) {
 	cases := map[string]func(*Config){
 		"bad url":           func(c *Config) { c.Proxy.URL = "proxy:8080" },
 		"user only":         func(c *Config) { c.Proxy.Username = "u" },
 		"no auth on public": func(c *Config) { c.Listen = "0.0.0.0:8090" },
-		"short token":       func(c *Config) { c.Auth.Tokens = []string{"short"} },
-		"bad path":          func(c *Config) { c.Path = "mcp" },
-		"same paths":        func(c *Config) { c.Metrics.Path = c.Path },
-		"cert only":         func(c *Config) { c.Proxy.TLS.CertFile = "x" },
-		"tls no key":        func(c *Config) { c.TLS = &confval.ServerTLS{CertFile: "x"} },
+		"short token":       func(c *Config) { c.Auth.Tokens = []Token{{Token: "short", Role: RoleWrite}} },
+		"bad token role":    func(c *Config) { c.Auth.Tokens = []Token{{Token: "0123456789abcdef", Role: "admin"}} },
+		"no basic users":    func(c *Config) { c.Auth.Basic = &BasicAuth{} },
+		"basic no role":     basicUsers(BasicUser{Username: "u", Password: "p"}),
+		"basic no password": basicUsers(BasicUser{Username: "u", Role: RoleRead}),
+		"basic two secrets": basicUsers(BasicUser{Username: "u", Password: "p", PasswordHash: "h", Role: RoleRead}),
+		"basic bad hash":    basicUsers(BasicUser{Username: "u", PasswordHash: "h", Role: RoleRead}),
+		"basic colon":       basicUsers(BasicUser{Username: "u:v", Password: "p", Role: RoleRead}),
+		"basic same name": basicUsers(BasicUser{Username: "u", Password: "p", Role: RoleRead},
+			BasicUser{Username: "u", Password: "q", Role: RoleWrite}),
+		"bad path":   func(c *Config) { c.Path = "mcp" },
+		"same paths": func(c *Config) { c.Metrics.Path = c.Path },
+		"cert only":  func(c *Config) { c.Proxy.TLS.CertFile = "x" },
+		"tls no key": func(c *Config) { c.TLS = &confval.ServerTLS{CertFile: "x"} },
 	}
 	for name, mut := range cases {
 		c := DefaultConfig()
@@ -75,8 +88,12 @@ func TestValidate(t *testing.T) {
 	ok := map[string]func(*Config){
 		"loopback":  func(*Config) {},
 		"localhost": func(c *Config) { c.Listen = "localhost:1" },
-		"no_auth":   func(c *Config) { c.Listen = ":8090"; c.Auth.NoAuth = true },
-		"stdio":     func(c *Config) { c.Listen = "0.0.0.0:1"; c.Proxy.Timeout = 0 },
+		"basic": func(c *Config) {
+			c.Listen = ":8090"
+			basicUsers(BasicUser{Username: "u", Password: "p", Role: RoleRead})(c)
+		},
+		"no_auth": func(c *Config) { c.Listen = ":8090"; c.Auth.NoAuth = true },
+		"stdio":   func(c *Config) { c.Listen = "0.0.0.0:1"; c.Proxy.Timeout = 0 },
 	}
 	for name, mut := range ok {
 		c := DefaultConfig()
@@ -242,12 +259,23 @@ func TestExampleConfig(t *testing.T) {
 	if err := cfg.Validate(false); err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Auth.Tokens) != 2 || cfg.Proxy.TLS.CAFile == "" {
+	if len(cfg.Auth.Tokens) != 2 || cfg.Auth.Tokens[0].Role != RoleWrite || cfg.Auth.Tokens[1].Role != RoleRead ||
+		len(cfg.Auth.Basic.Users) != 2 || cfg.Auth.OAuth.Roles == nil || cfg.Proxy.TLS.CAFile == "" {
 		t.Errorf("example: %+v", cfg)
 	}
 }
 
 // A web page in a browser must not call the MCP server.
+func TestSAMLExampleConfig(t *testing.T) {
+	cfg, err := LoadConfig("../../examples/mcp/saml-keycloak/mcp.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Validate(false); err != nil || cfg.Auth.OAuth.Roles.Claim != "realm_access.roles" {
+		t.Errorf("%v %+v", err, cfg.Auth.OAuth)
+	}
+}
+
 func TestCrossOrigin(t *testing.T) {
 	s, err := New(DefaultConfig(), "v")
 	if err != nil {

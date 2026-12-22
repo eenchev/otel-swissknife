@@ -310,15 +310,32 @@ files that the chart mounts, never values.
 {{- $tokens := list -}}
 {{- if $m.tokensSecret.name -}}
 {{- range $m.tokensSecret.keys -}}
-{{- $tokens = append $tokens (printf "${file:/secrets/mcp-tokens/%s}" .) -}}
+{{- $tokens = append $tokens (dict "name" . "role" "write" "token" (printf "${file:/secrets/mcp-tokens/%s}" .)) -}}
+{{- end -}}
+{{- range $m.tokensSecret.readKeys -}}
+{{- $tokens = append $tokens (dict "name" . "role" "read" "token" (printf "${file:/secrets/mcp-tokens/%s}" .)) -}}
 {{- end -}}
 {{- end -}}
 {{- $auth := dict "tokens" $tokens -}}
+{{- if $m.basicAuth.users -}}
+{{- $users := list -}}
+{{- range $m.basicAuth.users -}}
+{{- $u := dict "username" .username "role" .role -}}
+{{- with .passwordKey }}{{ $_ := set $u "password" (printf "${file:/secrets/mcp-users/%s}" .) }}{{ end -}}
+{{- with .passwordHashKey }}{{ $_ := set $u "password_hash" (printf "${file:/secrets/mcp-users/%s}" .) }}{{ end -}}
+{{- $users = append $users $u -}}
+{{- end -}}
+{{- $_ := set $auth "basic" (dict "users" $users) -}}
+{{- end -}}
 {{- if $m.noAuth }}{{ $_ := set $auth "no_auth" true }}{{ end -}}
 {{- with $m.oauth.issuer -}}
 {{- $oauth := dict "issuer" . "resource" $m.oauth.resource -}}
 {{- with $m.oauth.audience }}{{ $_ := set $oauth "audience" . }}{{ end -}}
 {{- with $m.oauth.scopes }}{{ $_ := set $oauth "scopes" . }}{{ end -}}
+{{- with $m.oauth.userClaim }}{{ $_ := set $oauth "user_claim" . }}{{ end -}}
+{{- if or $m.oauth.roles.read $m.oauth.roles.write -}}
+{{- $_ := set $oauth "roles" (dict "claim" $m.oauth.roles.claim "read" $m.oauth.roles.read "write" $m.oauth.roles.write) -}}
+{{- end -}}
 {{- $_ := set $auth "oauth" $oauth -}}
 {{- end -}}
 {{- $cfg := dict "listen" (printf "0.0.0.0:%v" $m.port) "path" $m.path "read_only" $m.readOnly "proxy" $proxy "auth" $auth "metrics" (dict "path" $m.metrics.path "disabled" $m.metrics.disabled) -}}

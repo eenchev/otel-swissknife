@@ -195,6 +195,9 @@ helm-test:
 	helm template test $(CHART) --set mcp.enabled=true --set mcp.noAuth=true > /dev/null
 	@# Without tokensSecret, the MCP config refers to no token file.
 	! helm template test $(CHART) --set mcp.enabled=true --set mcp.noAuth=true | grep -q 'mcp-tokens'
+	# Basic auth users need their Secret; the roles are in the MCP config.
+	! helm template test $(CHART) --set mcp.enabled=true --set-json 'mcp.basicAuth.users=[{"username":"a","role":"read","passwordKey":"a"}]' > /dev/null 2>&1
+	helm template test $(CHART) -f $(CHART)/ci/full-values.yaml | grep -q 'password_hash: $${file:/secrets/mcp-users/bob-hash}'
 	@# mcp.allowedHosts goes to the MCP config.
 	helm template test $(CHART) --set mcp.enabled=true --set mcp.noAuth=true \
 		--set 'mcp.allowedHosts={mcp.example.com}' | grep -q -- '- mcp.example.com'

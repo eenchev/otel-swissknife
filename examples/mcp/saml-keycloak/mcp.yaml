@@ -1,0 +1,16 @@
+# The MCP server of the SAML example. Keycloak signs people in over SAML and
+# gives OAuth tokens. See docs/mcp-roles.md.
+listen: 0.0.0.0:8090
+proxy:
+  url: http://127.0.0.1:8080
+auth:
+  oauth:
+    issuer: http://localhost:8081/realms/otel
+    resource: http://localhost:8090/mcp
+    # The claim with the roles of Keycloak, and the values that give a role
+    # of the MCP server. A person with none of them gets 403.
+    roles:
+      claim: realm_access.roles
+      read: [swissknife-read]
+      write: [swissknife-write]
+    user_claim: email

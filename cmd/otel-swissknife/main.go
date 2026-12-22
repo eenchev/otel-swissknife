@@ -22,6 +22,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/api"
 	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/auth"
+	"github.com/eenchev/otel-swissknife/internal/caller"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/compose"
@@ -470,7 +471,7 @@ func (a *proc) startOpAMP(c config.OpAMP) error {
 // startUI serves the UI and the API on ui.listen.
 func (a *proc) startUI(cfg *config.Config, val *lint.Validator) error {
 	srv := a.newAPI(cfg, val)
-	handler := srv.Handler()
+	handler := caller.Wrap(srv.Handler())
 	if cfg.UI.Auth != nil {
 		open := []string{"/livez", "/readyz", srv.MetricsPath}
 		if r := cfg.File.Reload; r != nil && r.NoAuth {

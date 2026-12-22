@@ -369,8 +369,9 @@ mcp:
   # rebinding, for example [mcp.example.com]. IP addresses (probes,
   # scrapers) are always accepted. Empty: all names.
   allowedHosts: []
-  # true: only the tools that read. false: also the tools that change the
-  # proxy (captures, destinations, processors, replays).
+  # true: only the tools that read, also for clients with the write role.
+  # false: also the tools that change the proxy (captures, destinations,
+  # processors, replays), for clients with the write role.
   readOnly: true
   # Choose the tools by name or by group (docs/mcp.md, "Choose the tools").
   # Groups: read, write, destructive, network, stats, capture, pipeline,
@@ -387,6 +388,18 @@ mcp:
     name: ""
     keys:
       - token
+    # Keys with tokens of the read role (docs/mcp-roles.md). The tokens of
+    # `keys` have the write role.
+    readKeys: []
+  # Basic auth: users with a password and a role, read or write. The secret
+  # has the password (passwordKey) or a bcrypt hash (passwordHashKey) of each
+  # user. Use HTTPS (mcp.tls or an ingress), because basic auth sends the
+  # password in each request. Example of users:
+  #   - { username: ann, role: read, passwordKey: ann }
+  #   - { username: bob, role: write, passwordHashKey: bob-hash }
+  basicAuth:
+    secret: ""
+    users: []
   # OAuth 2.1 access tokens (JWT) of an authorization server, as the MCP
   # authorization spec tells (docs/mcp.md, "OAuth"). Set issuer and
   # resource to turn it on. resource is the URL that the clients use, for
@@ -398,6 +411,16 @@ mcp:
     resource: ""
     audience: ""
     scopes: []
+    # The roles of the clients, from a claim of the token: a list of groups,
+    # roles or scopes. A dot goes into an object (realm_access.roles). Empty
+    # claim: the scopes. A token with no value of read or write gets 403.
+    # With empty read and write, every valid token has the write role.
+    roles:
+      claim: ""
+      read: []
+      write: []
+    # The claim with the user name for the audit, for example email. Empty: sub.
+    userClaim: ""
   # true: no client authentication. The MCP server then accepts every client
   # that can reach the port: use it only with a NetworkPolicy.
   noAuth: false

@@ -25,7 +25,7 @@ const mcpToken = "0123456789abcdef-token"
 func mcpServer(t *testing.T, mut func(*mcpserver.Config)) (hs *httptest.Server, s *mcpserver.Server) {
 	t.Helper()
 	cfg := mcpserver.DefaultConfig()
-	cfg.Auth.Tokens = []string{mcpToken}
+	cfg.Auth.Tokens = []mcpserver.Token{{Token: mcpToken, Role: mcpserver.RoleWrite}}
 	mut(&cfg)
 	if err := cfg.Validate(false); err != nil {
 		t.Fatal(err)

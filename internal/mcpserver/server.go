@@ -15,6 +15,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/eenchev/otel-swissknife/internal/caller"
 	"github.com/eenchev/otel-swissknife/internal/hostguard"
 )
 
@@ -22,7 +23,9 @@ import (
 type Server struct {
 	cfg     Config
 	api     *client
-	mcp     *mcp.Server
+	mcp     *mcp.Server // all tools
+	read    *mcp.Server // the tools of RoleRead
+	auth    *authenticator
 	metrics *metrics
 	tools   []tool
 }
@@ -37,22 +40,38 @@ func New(cfg Config, version string) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{cfg: cfg, api: api, metrics: newMetrics(version, cfg.Metrics.Groups[groupRuntime]), tools: tools}
-	s.mcp = mcp.NewServer(&mcp.Implementation{
+	auth, err := newAuthenticator(cfg.Auth)
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{
+		cfg: cfg, api: api, auth: auth, tools: tools,
+		metrics: newMetrics(version, cfg.Metrics.Groups[groupRuntime]),
+	}
+	s.mcp = s.newMCP(tools, version)
+	s.read = s.newMCP(onlyRead(tools), version)
+	return s, nil
+}
+
+// newMCP makes an MCP server with these tools. A client never sees another
+// tool, and a call of it is an unknown tool.
+func (s *Server) newMCP(tools []tool, version string) *mcp.Server {
+	readOnly := readOnly(tools)
+	srv := mcp.NewServer(&mcp.Implementation{
 		Name: "otel-swissknife", Title: "OTEL SwissKnife", Version: version,
 		Description: "Inspect and troubleshoot the OTLP traffic of an otel-swissknife proxy.",
 		WebsiteURL:  websiteURL,
 		Icons:       []mcp.Icon{{Source: iconURL, MIMEType: "image/png", Sizes: []string{"512x512"}}},
 	}, &mcp.ServerOptions{
-		Instructions: instructions(access{}, s.readOnly()),
+		Instructions: instructions(access{}, readOnly),
 		SetCacheable: setCacheable,
 	})
-	s.mcp.AddReceivingMiddleware(s.countRequests, s.roleInstructions, s.listTools)
-	for _, t := range s.tools {
-		mcp.AddTool(s.mcp, mcpTool(t), s.handler(t))
+	srv.AddReceivingMiddleware(s.countRequests, s.roleInstructions(readOnly), s.listTools)
+	for _, t := range tools {
+		mcp.AddTool(srv, mcpTool(t), s.handler(t))
 	}
-	s.mcp.AddResource(apiSchemaResource, s.readAPISchema)
-	return s, nil
+	srv.AddResource(apiSchemaResource, s.readAPISchema)
+	return srv
 }
 
 // The project page and its logo, for the server info of MCP clients.
@@ -103,13 +122,20 @@ func mcpTool(t tool) *mcp.Tool {
 func (s *Server) handler(t tool) mcp.ToolHandlerFor[map[string]any, any] {
 	return func(ctx context.Context, req *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 		ctx = withTrace(ctx, req.Params.GetMeta())
+		if req.Extra != nil {
+			ctx = caller.With(ctx, req.Extra.Header.Get(caller.Header)) // from authenticator.wrap
+		}
 		t0 := time.Now()
 		out, err := s.call(ctx, t, args)
 		d := time.Since(t0)
 		s.metrics.observe(t.name, err, d)
 		if err != nil {
-			slog.InfoContext(ctx, "tool failed", "tool", t.name, "err", err, "trace_id", traceID(ctx))
+			slog.InfoContext(ctx, "tool failed", "tool", t.name, "caller", caller.Of(ctx), "err", err,
+				"trace_id", traceID(ctx))
 			return nil, nil, err
+		}
+		if t.write {
+			slog.InfoContext(ctx, "tool changed the proxy", "tool", t.name, "caller", caller.Of(ctx))
 		}
 		slog.DebugContext(ctx, "tool call", "tool", t.name, "duration", d, "bytes", len(out), "trace_id", traceID(ctx))
 		return toolResult(out)
@@ -202,8 +228,16 @@ func (s *Server) Serve(ctx context.Context, t mcp.Transport) error {
 	return s.mcp.Run(ctx, t)
 }
 
+// forRole gives the MCP server with the tools of the client's role.
+func (s *Server) forRole(r *http.Request) *mcp.Server {
+	if roleOf(r.Context()) == RoleWrite {
+		return s.mcp
+	}
+	return s.read
+}
+
 // Handler is the HTTP handler: the MCP endpoint (streamable HTTP) behind
-// the bearer token, the OAuth metadata, the metrics (behind metrics.auth
+// the client authentication, the OAuth metadata, the metrics (behind metrics.auth
 // when it is set) and a health check.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -213,10 +247,10 @@ func (s *Server) Handler() http.Handler {
 	// loopback listener (DNS rebinding). Cross-origin protection also
 	// refuses browser requests from other web pages.
 	h := http.NewCrossOriginProtection().Handler(
-		mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s.mcp }, &mcp.StreamableHTTPOptions{
+		mcp.NewStreamableHTTPHandler(s.forRole, &mcp.StreamableHTTPOptions{
 			Stateless: true, PropagateRequestCancellation: true,
 		}))
-	mux.Handle(s.cfg.Path, s.auth(h))
+	mux.Handle(s.cfg.Path, s.auth.wrap(s.metrics, h))
 	if o := s.cfg.Auth.OAuth; o != nil {
 		mux.HandleFunc("GET "+o.metadataPath(), o.serveMetadata)
 		if o.metadataPath() != wellKnownPRM {

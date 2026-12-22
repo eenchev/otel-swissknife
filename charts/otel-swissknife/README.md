@@ -239,7 +239,7 @@ serviceMonitor:
 
 The chart can add the MCP server ([docs/mcp.md](../../docs/mcp.md)) as a second container in the pod. AI agents (MCP clients) then connect to the `mcp` port (8090) of the Service, at the path `/mcp`. The MCP server calls the API of the proxy on `127.0.0.1`. The sidecar is off by default.
 
-The MCP server does not start without client authentication: bearer tokens, OAuth (`mcp.oauth`) or both. For bearer tokens, make a Secret with one bearer token (16 or more characters) in each key, and give its name:
+The MCP server does not start without client authentication: bearer tokens, basic auth (`mcp.basicAuth`), OAuth (`mcp.oauth`) or more than one of them. For bearer tokens, make a Secret with one bearer token (16 or more characters) in each key, and give its name:
 
 ```sh
 kubectl create secret generic mcp-tokens --from-literal=token="$(openssl rand -hex 24)"
@@ -257,17 +257,38 @@ mcp:
     keys: [token]
 ```
 
+Each MCP client has the `read` or the `write` role (see [Roles of the MCP clients](../../docs/mcp-roles.md)). A client with the `read` role gets only the tools that read. Set `mcp.readOnly: false`, or no client gets the write tools:
+
+```yaml
+mcp:
+  enabled: true
+  readOnly: false
+  tokensSecret:
+    name: mcp-tokens
+    keys: [token]             # the write role
+    readKeys: [read-token]    # the read role
+  basicAuth:
+    secret: mcp-users         # one key for each password or bcrypt hash
+    users:
+      - { username: ann, role: read, passwordKey: ann }
+      - { username: bob, role: write, passwordHashKey: bob-hash }
+```
+
 The chart writes the MCP config to the ConfigMap `<release>-otel-swissknife-mcp`. The config contains only `${file:...}` references to the mounted Secrets, not the secrets. To add or replace keys of the config, use `mcp.extraConfig`. `mcp.noAuth: true` turns off the client authentication. Use it only with a NetworkPolicy.
 
 | Value | Default | Description |
 |---|---|---|
 | `mcp.enabled` | `false` | Adds the MCP server container and the `mcp` Service port. |
 | `mcp.image.*` | `ghcr.io/eenchev/otel-swissknife-mcp`, chart `appVersion` | |
-| `mcp.readOnly` | `true` | Only the tools that read. |
+| `mcp.readOnly` | `true` | Only the tools that read, for all roles. |
 | `mcp.tools.allow`, `.deny` | `[]` | Tool names or groups to keep and to remove (see [Choose the tools](../../docs/mcp.md#choose-the-tools)). Empty `allow`: all tools. |
 | `mcp.tokensSecret.name`, `.keys` | `""`, `[token]` | The Secret with the bearer tokens of the MCP clients. It is mounted in `/secrets/mcp-tokens`. |
+| `mcp.tokensSecret.readKeys` | `[]` | Keys of the same Secret with tokens of the `read` role. The tokens of `keys` have the `write` role. |
+| `mcp.basicAuth.secret`, `.users` | off | Users with a `username`, a `role` (`read` or `write`) and the key of their password (`passwordKey`) or bcrypt hash (`passwordHashKey`) in the Secret, mounted in `/secrets/mcp-users`. |
 | `mcp.allowedHosts` | `[]` | Host names that the MCP server accepts, against DNS rebinding (see [DNS rebinding](../../docs/security.md#dns-rebinding)). IP addresses are always accepted. |
 | `mcp.oauth.issuer`, `.resource`, `.audience`, `.scopes` | off | OAuth 2.1 access tokens of an authorization server (see [OAuth](../../docs/mcp.md#oauth)). Set `issuer` and `resource` (the URL that the clients use). |
+| `mcp.oauth.roles.claim`, `.read`, `.write` | off | The claim of the token and its values that give the `read` and the `write` role (see [OAuth roles](../../docs/mcp-roles.md#oauth-roles)). |
+| `mcp.oauth.userClaim` | `""` (`sub`) | The claim with the user name for the audit. |
 | `mcp.proxyAuth.username`, `.passwordSecret` | `""` | Basic auth to the proxy. The password Secret is mounted in `/secrets/mcp-proxy-auth`. |
 | `mcp.proxyTLS.*` | off | TLS and mTLS to the proxy: a Secret with `ca.crt`, `tls.crt` and `tls.key`, mounted in `/secrets/mcp-proxy-tls`. |
 | `mcp.tls.*` | off | HTTPS for the MCP clients: a Secret with `tls.crt` and `tls.key` (for example from cert-manager). Set `clientCAKey` for mTLS. |

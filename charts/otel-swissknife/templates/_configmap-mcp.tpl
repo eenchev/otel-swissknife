@@ -1,7 +1,10 @@
 {{- define "otel-swissknife.configmap-mcp.yaml" -}}
 {{- if .Values.mcp.enabled }}
-{{- if and (not .Values.mcp.tokensSecret.name) (not .Values.mcp.oauth.issuer) (not .Values.mcp.noAuth) }}
-{{- fail "mcp.enabled needs mcp.tokensSecret (bearer tokens for the MCP clients), mcp.oauth or mcp.noAuth: true (see the chart README)" }}
+{{- if and (not .Values.mcp.tokensSecret.name) (not .Values.mcp.basicAuth.users) (not .Values.mcp.oauth.issuer) (not .Values.mcp.noAuth) }}
+{{- fail "mcp.enabled needs mcp.tokensSecret (bearer tokens for the MCP clients), mcp.basicAuth, mcp.oauth or mcp.noAuth: true (see the chart README)" }}
+{{- end }}
+{{- if and .Values.mcp.basicAuth.users (not .Values.mcp.basicAuth.secret) }}
+{{- fail "mcp.basicAuth.users needs mcp.basicAuth.secret: the Secret with the passwords" }}
 {{- end }}
 {{- if and .Values.mcp.oauth.issuer (not .Values.mcp.oauth.resource) }}
 {{- fail "mcp.oauth.issuer needs mcp.oauth.resource: the URL that the MCP clients use" }}

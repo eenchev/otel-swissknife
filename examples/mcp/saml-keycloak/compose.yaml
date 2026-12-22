@@ -1,0 +1,36 @@
+# SAML sign-in for the MCP server (docs/mcp-roles.md#saml). For tests only:
+# the passwords are in this folder and nothing uses HTTPS.
+#
+#   MCP client --OAuth token--> otel-swissknife-mcp --> otel-swissknife
+#        |
+#        +--sign-in--> Keycloak realm "otel" --SAML--> realm "company"
+#
+# The realm "company" is the SAML login of the company. In production, it
+# is your own identity provider.
+#
+#   docker compose -f examples/mcp/saml-keycloak/compose.yaml up -d
+#   python3 examples/mcp/saml-keycloak/try.py
+#
+# All containers share the network of Keycloak. Thus http://localhost:8081
+# is the same address for the MCP server and for the browser.
+services:
+  keycloak:
+    image: keycloak/keycloak:26.7
+    command: [start-dev, --http-port=8081, --import-realm]
+    volumes:
+      - ./realms:/opt/keycloak/data/import:ro
+    ports:
+      - 127.0.0.1:8080:8080   # the UI of SwissKnife
+      - 127.0.0.1:8081:8081   # Keycloak
+      - 127.0.0.1:8090:8090   # the MCP server
+
+  otel-swissknife:
+    image: ghcr.io/eenchev/otel-swissknife:latest
+    network_mode: service:keycloak
+
+  mcp:
+    image: ghcr.io/eenchev/otel-swissknife-mcp:latest
+    command: [--config=/etc/mcp.yaml]
+    network_mode: service:keycloak
+    volumes:
+      - ./mcp.yaml:/etc/mcp.yaml:ro

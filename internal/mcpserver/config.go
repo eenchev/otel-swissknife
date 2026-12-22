@@ -62,12 +62,14 @@ type Proxy struct {
 	TLS confval.TLS `yaml:"tls"`
 }
 
-// Auth is the authentication of MCP clients: a bearer token, static or
-// an OAuth 2.1 access token.
+// Auth is the authentication of MCP clients: a bearer token (static or an
+// OAuth 2.1 access token), or basic auth. Each client has a Role.
 type Auth struct {
 	// Tokens are the accepted bearer tokens. Use ${file:/path} or
 	// ${env:VAR} for them.
-	Tokens []string `yaml:"tokens"`
+	Tokens []Token `yaml:"tokens"`
+	// Basic accepts a list of users with passwords.
+	Basic *BasicAuth `yaml:"basic"`
 	// OAuth accepts JWT access tokens of an authorization server, as the
 	// MCP authorization spec tells.
 	OAuth *OAuth `yaml:"oauth"`
@@ -215,15 +217,26 @@ func (c *Config) validateHTTP() error {
 	if err := errors.Join(c.Auth.validate(), c.Metrics.Auth.validate()); err != nil {
 		return err
 	}
-	if len(c.Auth.Tokens) == 0 && c.Auth.OAuth == nil && !c.Auth.NoAuth && !loopback(c.Listen) {
-		return fmt.Errorf("listen %s is not on the loopback interface: set auth.tokens or auth.oauth (or auth.no_auth)",
+	if !c.Auth.on() && !c.Auth.NoAuth && !loopback(c.Listen) {
+		return fmt.Errorf("listen %s is not on the loopback interface: set auth.tokens, "+
+			"auth.basic or auth.oauth (or auth.no_auth)",
 			c.Listen)
 	}
 	return nil
 }
 
+// on is true when clients must sign in.
+func (a *Auth) on() bool { return len(a.Tokens) > 0 || a.Basic != nil || a.OAuth != nil }
+
 func (a *Auth) validate() error {
-	if err := validateTokens("auth.tokens", a.Tokens); err != nil {
+	raw := make([]string, len(a.Tokens))
+	for i, t := range a.Tokens {
+		raw[i] = t.Token
+		if err := t.Role.validate("auth.tokens " + t.name(i)); err != nil {
+			return err
+		}
+	}
+	if err := errors.Join(validateTokens("auth.tokens", raw), a.Basic.validate()); err != nil {
 		return err
 	}
 	if a.OAuth != nil {

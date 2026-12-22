@@ -139,11 +139,13 @@ Each stream can use up to 70 MiB. Thus the receiver opens at most `receivers.arr
 
 ## MCP server
 
-- On a non-loopback address, the MCP server needs `auth.tokens` (at least 16 characters each), `auth.oauth` (OAuth 2.1 access tokens, see [OAuth](mcp.md#oauth)), or `auth.no_auth: true`.
+- On a non-loopback address, the MCP server needs `auth.tokens` (at least 16 characters each), `auth.basic` (users with a password), `auth.oauth` (OAuth 2.1 access tokens, see [OAuth](mcp.md#oauth)), or `auth.no_auth: true`.
 - With `auth.oauth`, the MCP server checks the signature, issuer, audience, expiry and scopes of each token. It does not send the token of a client to the proxy.
 - On a loopback address, the MCP server refuses a `Host` that is not a loopback name (DNS rebinding). On other addresses, `allowed_hosts` keeps only your names. See [DNS rebinding](#dns-rebinding).
 - Browser requests from other web pages get 403.
-- `read_only: true` removes the tools that change the proxy.
+- Each MCP client has the `read` or the `write` role. The MCP server checks the role at each request. A client with the `read` role does not see the write tools and cannot call them. See [Roles of the MCP clients](mcp-roles.md).
+- Basic auth compares bcrypt hashes or passwords in constant time. After 10 wrong passwords in one minute, a client address gets 429 until the minute ends.
+- `read_only: true` removes the tools that change the proxy, for all roles.
 - `tools.allow` and `tools.deny` keep only the tools that an agent needs, for example `deny: [destructive, network]`. See [Choose the tools](mcp.md#choose-the-tools).
 - `metrics.auth.tokens` protects the metrics path with its own tokens. By default, the path is open.
 - On Main, the tool list shows a tool that changes the other processes only when the user of the MCP server has the right for it. Main checks each call. See [Tools and rights](mcp.md#tools-and-rights).

@@ -7,7 +7,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -17,8 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
-
+	"github.com/eenchev/otel-swissknife/internal/basicauth"
 	"github.com/eenchev/otel-swissknife/internal/config"
 )
 
@@ -36,12 +34,8 @@ type Auth struct {
 	oidc   *oidcFlow
 	now    func() time.Time
 	// open are paths that need no sign-in (health checks, metrics).
-	open map[string]bool
-	// limit stops password guessing with basic auth.
-	limit limiter
-	// dummyHash is checked when no user has the name, so a wrong name
-	// takes as long as a wrong password (no user name discovery).
-	dummyHash []byte
+	open  map[string]bool
+	basic *basicauth.Checker // nil: no basic auth
 }
 
 // New sets up auth; open lists the paths that stay public.
@@ -59,8 +53,15 @@ func New(cfg config.UIAuth, open ...string) (*Auth, error) {
 	if cfg.OIDC != nil {
 		a.oidc = newOIDCFlow(*cfg.OIDC)
 	}
-	if err := a.makeDummyHash(); err != nil {
-		return nil, err
+	if cfg.Basic != nil {
+		users := make([]basicauth.User, len(cfg.Basic.Users))
+		for i, u := range cfg.Basic.Users {
+			users[i] = basicauth.User{Name: u.Username, Password: u.Password, Hash: u.PasswordHash}
+		}
+		var err error
+		if a.basic, err = basicauth.New(users); err != nil {
+			return nil, err
+		}
 	}
 	return a, nil
 }
@@ -114,7 +115,7 @@ func (a *Auth) guard(w http.ResponseWriter, r *http.Request, ok func(*User)) {
 	u, wait := a.user(r)
 	switch {
 	case wait > 0:
-		tooMany(w, wait)
+		basicauth.TooMany(w, wait)
 	case u != nil:
 		ok(u)
 	default:
@@ -144,54 +145,14 @@ func (a *Auth) user(r *http.Request) (u *User, wait time.Duration) {
 			return &User{Name: name, Method: "oidc"}, 0
 		}
 	}
-	name, pass, ok := r.BasicAuth()
-	if !ok || a.cfg.Basic == nil {
+	if a.basic == nil {
 		return nil, 0
 	}
-	addr, now := clientAddr(r), a.now()
-	if wait := a.limit.blocked(addr, now); wait > 0 {
+	name, ok, wait := a.basic.Check(r)
+	if !ok {
 		return nil, wait
 	}
-	if a.checkBasic(name, pass) {
-		return &User{Name: name, Method: "basic"}, 0
-	}
-	a.limit.fail(addr, now)
-	return nil, 0
-}
-
-// makeDummyHash makes a bcrypt hash with the cost of the users' hashes.
-func (a *Auth) makeDummyHash() error {
-	if a.cfg.Basic == nil {
-		return nil
-	}
-	for _, u := range a.cfg.Basic.Users {
-		cost, err := bcrypt.Cost([]byte(u.PasswordHash))
-		if u.PasswordHash == "" || err != nil {
-			continue
-		}
-		a.dummyHash, err = bcrypt.GenerateFromPassword([]byte("no user has this name"), cost)
-		return err
-	}
-	return nil
-}
-
-func (a *Auth) checkBasic(name, pass string) bool {
-	if a.cfg.Basic == nil {
-		return false
-	}
-	for _, u := range a.cfg.Basic.Users {
-		if subtle.ConstantTimeCompare([]byte(u.Username), []byte(name)) != 1 {
-			continue
-		}
-		if u.PasswordHash != "" {
-			return bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(pass)) == nil
-		}
-		return subtle.ConstantTimeCompare([]byte(u.Password), []byte(pass)) == 1
-	}
-	if a.dummyHash != nil {
-		_ = bcrypt.CompareHashAndPassword(a.dummyHash, []byte(pass))
-	}
-	return false
+	return &User{Name: name, Method: "basic"}, 0
 }
 
 func (a *Auth) me(w http.ResponseWriter, r *http.Request) {

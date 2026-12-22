@@ -87,7 +87,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 
 - [Security](docs/security.md): localhost by default, secrets redacted, [UI sign-in](docs/ui-auth.md), [receiver tokens, TLS and CORS](docs/receiver-auth.md), [HTTPS and mTLS](docs/mcp.md#mcp-server-to-the-proxy)
 - [Config reload](docs/config-reload.md), [credentials from variables and files](docs/credentials.md)
-- [MCP server](docs/mcp.md) for AI agents, [OpenAPI schema](docs/openapi.md), [Grafana dashboards](docs/dashboards.md)
+- [MCP server](docs/mcp.md) for AI agents, with [read and write roles](docs/mcp-roles.md), [OpenAPI schema](docs/openapi.md), [Grafana dashboards](docs/dashboards.md)
 - [One binary, Docker or Kubernetes](docs/operations.md), a [health page](docs/health.md) of the tool itself, [OTLP conformance](docs/conformance.md) tested against several Collector versions
 
 ## Quick start
