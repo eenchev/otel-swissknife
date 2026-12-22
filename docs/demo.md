@@ -111,6 +111,9 @@ steps as for the standalone demo, with these differences:
 - The recorder opens Main. It also records the filters of the **Cluster**
   page, and the pipeline, the settings and the stats history of each
   ingestor.
+- `demo/start.sh` publishes settings from Main, so the **Settings** tab of
+  the **Cluster** page shows [revisions](cluster.md#revisions). `ingestor-2`
+  has an override, thus its own revision.
 - `status_interval` and `checkpoint_interval` are short, so the data on
   Main changes more often than with the default settings.
 

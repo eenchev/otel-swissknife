@@ -115,7 +115,13 @@ describe("ForwardSampling", () => {
         puts.push(init.body as string);
       }
       const body = url.includes("/cluster/settings")
-        ? { version: 3, cluster: { version: 3, settings: {} }, overrides: {}, instances: [] }
+        ? {
+            version: 3,
+            revision: "8117cfab0434",
+            cluster: { version: 3, settings: {} },
+            overrides: {},
+            instances: [],
+          }
         : {};
       return Promise.resolve(new Response(JSON.stringify(body)));
     });
@@ -125,7 +131,7 @@ describe("ForwardSampling", () => {
     await vi.waitFor(async () => {
       // Until the page has the version of the cluster settings, Apply says so.
       fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-      await screen.findByText(/Published version/, undefined, { timeout: 100 });
+      await screen.findByText(/Published revision/, undefined, { timeout: 100 });
     });
     const sent = JSON.parse(puts[0] ?? "{}") as { settings: { sampling: { tail: object } } };
     expect(sent.settings.sampling.tail).toEqual({

@@ -1489,9 +1489,8 @@
               "$ref": "#/components/schemas/transform.StepStatus"
             }
           },
-          "version": {
-            "type": "integer",
-            "minimum": 0
+          "revision": {
+            "type": "string"
           }
         },
         "required": [
@@ -3773,6 +3772,9 @@
             "type": "integer",
             "minimum": 0
           },
+          "revision": {
+            "type": "string"
+          },
           "actor": {
             "type": "string"
           },
@@ -3837,6 +3839,9 @@
           "state": {
             "type": "string"
           },
+          "want_revision": {
+            "type": "string"
+          },
           "want_cluster_version": {
             "type": "integer",
             "minimum": 0
@@ -3863,6 +3868,7 @@
           "instance",
           "health",
           "state",
+          "want_revision",
           "want_cluster_version",
           "want_instance_version"
         ],
@@ -3890,6 +3896,9 @@
           },
           "settings": {
             "$ref": "#/components/schemas/config.DesiredSettings"
+          },
+          "revision": {
+            "type": "string"
           }
         },
         "required": [
@@ -3902,6 +3911,9 @@
       "cluster.DesiredState": {
         "type": "object",
         "properties": {
+          "revision": {
+            "type": "string"
+          },
           "cluster_version": {
             "type": "integer",
             "minimum": 0
@@ -4278,6 +4290,9 @@
       "cluster.Rejection": {
         "type": "object",
         "properties": {
+          "revision": {
+            "type": "string"
+          },
           "cluster_version": {
             "type": "integer",
             "minimum": 0

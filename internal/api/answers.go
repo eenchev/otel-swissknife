@@ -81,9 +81,9 @@ type redactAnswer struct {
 	Step       config.Processor       `json:"step"`
 	Added      bool                   `json:"added"`
 	Processors []transform.StepStatus `json:"processors"`
-	// Version is the version of the cluster settings that has the step
+	// Revision is the revision of the cluster settings that has the step
 	// (Main only).
-	Version uint64 `json:"version,omitempty"`
+	Revision string `json:"revision,omitempty"`
 }
 
 type templateAnswer struct {
