@@ -27,12 +27,12 @@ export function ClusterTiles({ s }: { s: ClusterSummary }): JSX.Element {
       {ROLES.map(([r, label]) => {
         const c = s.instances?.[r] ?? {};
         const sub = roleSub(c);
-        const bad = sub !== "all up" && sub !== "none";
+        const tone = c.offline ? "sub text-bad" : c.stale ? "sub text-warn" : "sub";
         return (
           <div key={r} class="tile">
             <div class="label">{label}</div>
             <div class="value">{fmtNum(c.up ?? 0, 0)} up</div>
-            <div class={bad ? "sub text-bad" : "sub"}>{sub}</div>
+            <div class={tone}>{sub}</div>
           </div>
         );
       })}

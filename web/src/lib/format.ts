@@ -48,6 +48,11 @@ export function fmtBytes(bytes: number | undefined): string {
   return (i === 0 ? String(Math.round(n)) : n.toFixed(1)) + " " + (units[i] ?? "");
 }
 
+// fmtBytesAxis writes a byte rate for a chart axis: 30 KiB/s, not 30.0 KiB/s.
+export function fmtBytesAxis(bytes: number): string {
+  return fmtBytes(bytes).replace(".0 ", " ") + "/s";
+}
+
 export function fmtTime(t: string | undefined): string {
   if (!t) {
     return "–";

@@ -25,6 +25,9 @@ type clusterSummary struct {
 	Errors        []string `json:"errors,omitempty"`
 	// Warnings tell of a role that has no running instance.
 	Warnings []string `json:"warnings,omitempty"`
+	// StatusInterval is the shortest heartbeat interval of the running
+	// instances: a refresh that is faster shows nothing new.
+	StatusInterval time.Duration `json:"status_interval_ns,omitempty"`
 }
 
 // instancePage is one page of instances.
@@ -132,6 +135,9 @@ func (s *Server) clusterSummary(r *http.Request) (clusterSummary, error) {
 			out.Instances[in.Role] = map[string]int{}
 		}
 		out.Instances[in.Role][string(in.Health)]++
+		if in.Health != registry.HealthOffline && (out.StatusInterval == 0 || in.Interval < out.StatusInterval) {
+			out.StatusInterval = in.Interval
+		}
 	}
 	for _, p := range snap.Partitions {
 		if p.Leased {

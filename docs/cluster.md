@@ -37,6 +37,8 @@ Main decides the health of each snapshot from the age of its last heartbeat:
 | `stale` | The heartbeat is 3 to 10 intervals old. The state can be old. |
 | `offline` | The heartbeat is more than 10 intervals old, or the process stopped. |
 
+The Cluster page shows `up` in green, `stale` in yellow and `offline` in red.
+
 A boot of an instance that has a newer boot has `older_boot: true`. Main removes the offline snapshots that are older than 24 hours.
 
 Main reads the registry and the archive at most once each 10 seconds (or each `status_interval`, when it is shorter). Many API calls share one read. When a read fails, Main keeps the last view, adds the error to `errors`, and reads again after the same time. When a read is slow, a caller waits at most 2 seconds and then gets the last view, so Main stays fast when the shared storage does not. The traffic, the findings and the resets on Main obey the same rules.
@@ -45,7 +47,7 @@ When no ingestor or no analyzer runs (up or stale), the summary (`GET /api/v1/cl
 
 ## UI
 
-The **Overview** and the signal pages of Main show only the OTLP data, as in the standalone role. The **Cluster** tab, the last tab of the top bar, shows the distributed setup. A red dot on it shows a [problem](health.md). The top of the page has tiles (the running processes of each role with the stale and offline ones, the leased partitions and the pending events), the time of the last read, and the read errors. Below are these tabs:
+The **Overview** and the signal pages of Main show only the OTLP data, as in the standalone role. The **Cluster** tab, the first tab of the top bar, shows the distributed setup. A red dot on it shows a [problem](health.md). The top of the page has tiles (the running processes of each role with the stale and offline ones, the leased partitions and the pending events), the [refresh controls](#ui-refresh), and the read errors. Below are these tabs:
 
 - **Health** (`#/cluster`): for each ingestor, the health, the written events per second (from two heartbeats), the failed events and the pending bytes. For each analyzer, the health, the handled events per second, the lag, the bad events, the errors and the leased partitions.
 - **Instances**: a table of the boots, one page of 50 at a time from the server, with filters for the role and the health, and "Current boots only". Click a row to open its detail: the identity, the state, the heartbeat, the self-metrics groups, and the details of the role. The detail of an ingestor has a link to its receivers and destinations on the **Pipeline** page. A stale or offline boot has a note that its state can be old.
@@ -59,7 +61,7 @@ These endpoints are only in the `main` role. The other roles answer 404.
 
 | Endpoint | Answer |
 |---|---|
-| `GET /api/v1/cluster` | The count of the current boots by role and health, the partition count, the leased partitions and the pending events. |
+| `GET /api/v1/cluster` | The count of the current boots by role and health, the partition count, the leased partitions, the pending events, and the shortest heartbeat interval of the running instances (`status_interval_ns`). |
 | `GET /api/v1/cluster/instances` | The boots, a page at a time: `offset` and `limit` (default 50, at most 500), with `total`. Filters: `role`, `health`, `instance`, `current=true` (no older boots). |
 | `GET /api/v1/cluster/instances/{instance}` | All boots of one instance, newest first. |
 | `GET /api/v1/cluster/partitions` | Each partition with its lease holder (analyzer id and boot, epoch, expiry, `leased`) and the backlog of each ingestor stream (checkpoint, pending segments, events and bytes, oldest pending event). |
@@ -353,7 +355,15 @@ The **Simulation** stage works on Main: it runs the consolidated captures throug
 
 ## UI refresh
 
-The views of Main refresh at most each 5 seconds when they are live, and the Cluster page each 10 seconds (the default `status_interval`). The data of Main comes from the shared storage, which the other processes write each few seconds: a faster refresh shows nothing new. A standalone process refreshes each view at its own rate (1 to 5 seconds).
+The views of Main refresh at most each 5 seconds when they are live, and the **Cluster** page at its own interval (below). The data of Main comes from the shared storage, which the other processes write each few seconds: a faster refresh shows nothing new. A standalone process refreshes each view at its own rate (1 to 5 seconds).
+
+The **Cluster** page has these refresh controls at the top right:
+
+- **Refresh** reads the state now, also when the pages are paused. Main reads the shared storage at most each 10 seconds, so a second click in that time shows the same data.
+- **Auto-refresh** is `Off`, `10s`, `30s` (the default), `1m`, `5m` or `15m`. The browser keeps the choice. The page does not offer an interval that is shorter than the heartbeat of the processes (`status_interval_ns` in `GET /api/v1/cluster`): with a `status_interval` of 60s, the shortest choice is `1m`.
+- **As of** is the time when Main read the shared storage. When a refresh fails, the page keeps the data and shows the error.
+
+The **Live** switch of the top bar stops the refresh of all pages. While it shows **Paused**, the Auto-refresh list is disabled. `Off` stops the Cluster page only. The **Logs and metrics** tab, and the state of a change that you published, refresh faster than this interval, so that you can follow a change.
 
 ## Identities
 

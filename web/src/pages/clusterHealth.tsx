@@ -8,7 +8,7 @@ import { api } from "../lib/api";
 import type { Instance, InstancePage } from "../lib/clusterTypes";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
-import { STATUS_POLL, healthState } from "./clusterShared";
+import { type Refresh, healthState } from "./clusterShared";
 
 interface Sample {
   t: number; // the heartbeat time, ms
@@ -172,11 +172,11 @@ function Analyzers(props: { list: Instance[]; rates: Map<string, number | null> 
   );
 }
 
-export function ClusterHealth({ live }: { live: boolean }): JSX.Element {
+export function ClusterHealth({ live, every }: Refresh): JSX.Element {
   const [page, err] = usePoll(
     () => api<InstancePage>("/cluster/instances?current=true&limit=500"),
     [],
-    STATUS_POLL,
+    every,
     live,
   );
   const list = page?.instances ?? [];

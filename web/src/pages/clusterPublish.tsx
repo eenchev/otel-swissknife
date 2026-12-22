@@ -29,7 +29,7 @@ const pills: Record<string, string> = {
   applied: "ok",
   pending: "warn",
   rejected: "error",
-  offline: "disabled",
+  offline: "error",
   disabled: "disabled",
 };
 
@@ -256,7 +256,14 @@ export function InstanceState(props: {
   saved: number;
 }): JSX.Element | null {
   const { id, role, saved } = props;
-  const [v] = usePoll(() => api<DesiredView>(settingsPath(role)), [id, role, saved], OVERRIDE_POLL);
+  const [v, err] = usePoll(
+    () => api<DesiredView>(settingsPath(role)),
+    [id, role, saved],
+    OVERRIDE_POLL,
+  );
+  if (!v && !err) {
+    return <span class="loading" hidden />; // Swap waits for it
+  }
   const c = v?.instances?.find((x) => x.instance === id);
   if (!c || (c.want_instance_version === 0 && c.state !== "rejected")) {
     return null;

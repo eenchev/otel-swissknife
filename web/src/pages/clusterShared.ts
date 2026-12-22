@@ -4,14 +4,14 @@ import { ago, fmtTime } from "../lib/format";
 
 export const PAGE_SIZE = 50;
 
-// STATUS_POLL is the poll of the Cluster page: the default heartbeat
-// (shared_storage.status_interval). Main reads the registry at most this
-// often, so a faster poll shows nothing new.
+// STATUS_POLL is the shortest refresh of the Cluster page: the default
+// heartbeat (shared_storage.status_interval). Main reads the registry at
+// most this often, so a faster poll shows nothing new.
 export const STATUS_POLL = 10_000;
 
-// healthState is the pill class of a health.
+// healthState is the pill class of a health: green, yellow or red.
 export function healthState(h: string): string {
-  return h === "up" ? "ok" : h === "stale" ? "warn" : "disabled";
+  return h === "up" ? "ok" : h === "stale" ? "warn" : "error";
 }
 
 // stateNote tells that the state of a stale or offline boot can be old.
@@ -45,4 +45,10 @@ export function instancesQuery(
     q.set("current", "true");
   }
   return "/cluster/instances?" + q.toString();
+}
+
+/** Refresh is how a part of the Cluster page polls: each `every` ms while `live`. */
+export interface Refresh {
+  live: boolean;
+  every: number;
 }
