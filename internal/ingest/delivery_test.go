@@ -9,6 +9,7 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+	"unicode/utf8"
 
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -111,5 +112,22 @@ func TestDeliveriesDropWhenFull(t *testing.T) {
 		if n := Stats.DeliveriesDropped.Load() - before; n != maxDeliveries+10 {
 			t.Errorf("%d dropped after Close, want all %d", n, maxDeliveries+10)
 		}
+	})
+}
+
+// A long error text is cut between two characters.
+func TestDeliveryErrorCut(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := NewDeliveries(&fakeAppender{block: true}, time.Hour)
+		r := settled("a", 0, "")
+		r.Set("main", flow.Result{State: flow.StateError, Error: "x" + strings.Repeat("é", maxDeliveryError)})
+		d.add(r)
+		got := d.waiting[0][0].Results
+		if e := got[len(got)-1].Error; !utf8.ValidString(e) || len(e) < maxDeliveryError-1 || len(e) > maxDeliveryError+3 {
+			t.Errorf("the error has %d bytes, valid: %v", len(e), utf8.ValidString(e))
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		d.Close(ctx)
 	})
 }

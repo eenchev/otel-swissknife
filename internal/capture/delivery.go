@@ -52,16 +52,30 @@ type deliveries struct {
 	stats    DeliveryStats
 }
 
-// awaited is an event with captured items. first are the first items of
-// the event in each session.
+// awaited is an event with captured items, in each of its sessions.
 type awaited struct {
 	req   *flow.Request
-	first []sessionRecord
+	items []*awaitedItems
 }
 
-type sessionRecord struct {
-	s *Session
-	r *Record
+// awaitedItems are the items of an event in one session. An event can have
+// more items than the buffer: the first ones can leave it before a save,
+// thus saved keeps what a save did with the items before last.
+type awaitedItems struct {
+	s     *Session
+	last  *Record
+	saved bool
+}
+
+// add notes one more item of the event.
+func (a *awaitedItems) add(r *Record) {
+	a.saved = a.wasSaved()
+	a.last = r
+}
+
+// wasSaved reports whether a save encoded an item without the answer.
+func (a *awaitedItems) wasSaved() bool {
+	return a.saved || (a.last != nil && atomic.LoadInt32(&a.last.size) != 0)
 }
 
 // update is a stored delivery. The key delivery comes first in its JSON:
@@ -105,9 +119,12 @@ func (d *deliveries) wait(s *Session, r *Record, req *flow.Request) {
 	if s.tail {
 		return // never saved
 	}
-	if !slices.ContainsFunc(a.first, func(f sessionRecord) bool { return f.s == s }) {
-		a.first = append(a.first, sessionRecord{s, r})
+	i := slices.IndexFunc(a.items, func(x *awaitedItems) bool { return x.s == s })
+	if i < 0 {
+		i = len(a.items)
+		a.items = append(a.items, &awaitedItems{s: s})
 	}
+	a.items[i].add(r)
 }
 
 // take returns the event that waits for dl, or nil. The event stops to
@@ -144,9 +161,9 @@ func (m *Manager) Deliver(ds []flow.Delivery, seen func(eventID string) bool) {
 		case a != nil:
 			d.stats.Joined.Add(1)
 			a.req.Deliver(dl)
-			for _, f := range a.first {
-				if atomic.LoadInt32(&f.r.size) != 0 { // saved without the answer
-					f.s.addUpdate(&update{Delivery: dl, Seq: m.seq.Add(1), Captured: time.Now()})
+			for _, x := range a.items {
+				if x.wasSaved() {
+					x.s.addUpdate(&update{Delivery: dl, Seq: m.seq.Add(1), Captured: time.Now()})
 				}
 			}
 		case !seen(dl.EventID):
@@ -174,11 +191,21 @@ func (s *Session) addUpdate(u *update) {
 
 // updateItems encodes the updates for the store, newest first. It drops
 // those whose items left the buffer: an update is newer than its items,
-// thus older than oldest (the first seq in the buffer) means gone.
+// thus older than oldest (the first seq in the buffer) means gone. The
+// items of an orphan are in the partition of another process: when a full
+// buffer has only newer items, Main does not show them. An orphan that
+// stays longer would also keep all the segments after it in the store.
 func (s *Session) updateItems(oldest uint64, cutoff time.Time) []storage.Item {
 	s.mu.Lock()
+	var full time.Time // the capture time of the oldest item in a full buffer
+	if s.size > 0 && s.size == len(s.ring) {
+		full = s.at(s.size - 1).Captured
+	}
 	s.updates = slices.DeleteFunc(s.updates, func(u *update) bool {
-		return u.Captured.Before(cutoff) || (!u.orphan && u.Seq < oldest)
+		if u.orphan {
+			return u.Captured.Before(cutoff) || u.Captured.Before(full)
+		}
+		return u.Captured.Before(cutoff) || u.Seq < oldest
 	})
 	us := slices.Clone(s.updates)
 	s.mu.Unlock()

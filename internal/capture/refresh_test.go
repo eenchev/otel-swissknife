@@ -1,6 +1,8 @@
 package capture
 
 import (
+	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -8,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -328,4 +331,57 @@ type itemsStore struct {
 func (s *itemsStore) Save(c storage.Capture) error {
 	s.last = c.Items
 	return s.Store.Save(c)
+}
+
+// flaky is a store whose Load leaves out a partition with an error.
+type flaky struct {
+	storage.Store
+	bad string // the instance
+}
+
+func (f *flaky) Load() ([]storage.Capture, error) {
+	caps, err := f.Store.Load()
+	if f.bad == "" || err != nil {
+		return caps, err
+	}
+	return slices.DeleteFunc(caps, func(c storage.Capture) bool { return c.Origin.Ingestor == f.bad }), errors.New("no answer")
+}
+
+// A storage error for one partition does not remove its items from Main, and
+// they keep their numbers and their answers.
+func TestRefreshKeepsUnread(t *testing.T) {
+	dir := t.TempDir()
+	open := func(id storage.Identity) storage.Store { return storage.NewFile(dir, id) }
+	a, b := ingestor(t, open, "an-a"), ingestor(t, open, "an-b")
+	fill(t, a, "c")
+	fill(t, b, "c", "c-b1")
+	offerEvent(a, "c-a1")
+	mustSave(t, a)
+	a.Deliver(delivery("c-a1", flow.StateOK), all)
+	mustSave(t, a)
+	mustSave(t, b)
+	main := NewManager(100, "")
+	st := &flaky{Store: open(testID(t, "main"))}
+	main.SetStore(st)
+	mustSync(t, main, catalogDef("c", 1))
+	mustRefresh(t, main)
+	s, _ := main.Session("c")
+	seqs := func() map[string]uint64 {
+		out := map[string]uint64{}
+		for _, r := range s.Records() {
+			out[r.Name+" "+r.Status()] = r.Seq
+		}
+		return out
+	}
+	want := seqs()
+	if len(want) != 2 || want["c-a1 ok"] == 0 {
+		t.Fatalf("items = %v", want)
+	}
+	for _, bad := range []string{"an-a", "an-a", ""} {
+		st.bad = bad
+		mustRefresh(t, main)
+		if got := seqs(); !maps.Equal(got, want) {
+			t.Errorf("with an error for %q: %v, want %v", bad, got, want)
+		}
+	}
 }

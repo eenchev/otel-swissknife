@@ -63,7 +63,7 @@ func proxyQueue(p *pipeline.Pipeline, sig model.Signal, meta pipeline.Meta, lane
 		return nil
 	}
 	if p.Durable() {
-		q.lanes, q.slots = make([]chan struct{}, max(lanes, 1)), make(chan struct{}, maxAdmitting)
+		q.lanes, q.slots = make([]chan struct{}, max(lanes, 1)), make(chan struct{}, maxQueued)
 		q.admit = func(ctx context.Context, msg proto.Message, raw []byte) (*flow.Source, error) {
 			return p.Admit(ctx, sig, msg, raw, meta)
 		}

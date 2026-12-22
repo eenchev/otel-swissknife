@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"math"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -170,7 +171,7 @@ func (d *Deliveries) add(req *flow.Request) {
 	r := req.Delivery()
 	for i := range r.Results {
 		if e := r.Results[i].Error; len(e) > maxDeliveryError {
-			r.Results[i].Error = e[:maxDeliveryError] + "…"
+			r.Results[i].Error = strings.ToValidUTF8(e[:maxDeliveryError], "") + "…"
 		}
 	}
 	d.mu.Lock()
