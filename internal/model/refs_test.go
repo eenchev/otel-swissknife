@@ -20,7 +20,7 @@ func ref(i int32) *commonpb.AnyValue {
 func refProfiles(t *testing.T, service string) *colprofilespb.ExportProfilesServiceRequest {
 	t.Helper()
 	req := testutil.Profiles(service, "cpu", 1, testutil.Stack{Frames: []string{"main"}, Value: 1})
-	n := int32(len(req.Dictionary.StringTable)) //nolint:gosec // a small table
+	n := int32(len(req.Dictionary.StringTable))
 	req.Dictionary.StringTable = append(req.Dictionary.StringTable, "service.name", service, "tags")
 	req.ResourceProfiles[0].Resource.Attributes = []*commonpb.KeyValue{
 		{KeyStrindex: n, Value: ref(n + 1)},

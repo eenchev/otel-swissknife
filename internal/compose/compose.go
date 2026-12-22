@@ -274,16 +274,20 @@ func (x *IDMap) Apply(msg proto.Message) {
 			}
 		}
 	case *colmetricspb.ExportMetricsServiceRequest:
-		for _, rm := range m.GetResourceMetrics() {
-			for _, sm := range rm.GetScopeMetrics() {
-				for _, met := range sm.GetMetrics() {
-					exemplars(met, func(e *metricspb.Exemplar) { x.replace(&e.TraceId, &e.SpanId) })
-				}
-			}
-		}
+		x.applyExemplars(m)
 	case *colprofilespb.ExportProfilesServiceRequest:
 		for _, l := range m.GetDictionary().GetLinkTable() {
 			x.replace(&l.TraceId, &l.SpanId)
+		}
+	}
+}
+
+func (x *IDMap) applyExemplars(m *colmetricspb.ExportMetricsServiceRequest) {
+	for _, rm := range m.GetResourceMetrics() {
+		for _, sm := range rm.GetScopeMetrics() {
+			for _, met := range sm.GetMetrics() {
+				exemplars(met, func(e *metricspb.Exemplar) { x.replace(&e.TraceId, &e.SpanId) })
+			}
 		}
 	}
 }

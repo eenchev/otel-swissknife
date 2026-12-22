@@ -102,8 +102,10 @@ func New(reg *stats.Registry, store storage.History, levels []Level, topN int, s
 	if err := Validate(levels); err != nil {
 		return nil, err
 	}
-	e := &Engine{reg: reg, store: store, levels: levels, topN: topN, srcs: srcs, prev: tops{},
-		unsaved: map[time.Duration][]storage.HistoryRow{}}
+	e := &Engine{
+		reg: reg, store: store, levels: levels, topN: topN, srcs: srcs, prev: tops{},
+		unsaved: map[time.Duration][]storage.HistoryRow{},
+	}
 	for _, l := range levels[1:] {
 		e.acc = append(e.acc, newAccum(l))
 	}

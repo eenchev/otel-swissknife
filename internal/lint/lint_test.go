@@ -225,7 +225,7 @@ service:
 	for _, d := range Lint(src) {
 		t.Errorf("%+v", d)
 	}
-	ds := Lint(strings.Replace(src, "compression: gzip", "compresion: gzip", 1))
+	ds := Lint(strings.Replace(src, "compression: gzip", "compressionn: gzip", 1))
 	if len(ds) != 3 || ds[0].Line != 10 || ds[2].Line != 10 { // one for each exporter
 		t.Errorf("a wrong key in an anchor: %+v", ds)
 	}
