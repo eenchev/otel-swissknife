@@ -3,6 +3,7 @@ package parity
 import (
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -128,4 +129,31 @@ func TestOwnSettingsOfInstances(t *testing.T) {
 	}
 	d.restart(partAPI)
 	d.wait("Main to use the attributes again", func() bool { return d.runs("", "service_attributes") })
+}
+
+// Main renews the lease of a replay without an end, also after a restart.
+func TestReplayLease(t *testing.T) {
+	if testing.Short() || raceEnabled {
+		t.Skip("runs the real binary: not with -short, and the race detector does not see it")
+	}
+	t.Parallel()
+	d := newCluster(t)
+	d.send(traces(1, "GET /again"))
+	d.captured("GET /again")
+	id, _ := d.startReplay()
+	lease := filepath.Join(d.dir("shared"), "store", "cmd", "v1", "default", "replay-lease.json")
+	renewed := func() string {
+		b, _ := os.ReadFile(lease) // not there before the first renewal
+		return string(b)
+	}
+	d.wait("the lease", func() bool { return renewed() != "" })
+	d.restart(partAPI)
+	old := renewed()
+	d.wait("a renewal by the new Main", func() bool { return renewed() != old })
+	if r := d.replay(id); r.State != "running" {
+		t.Errorf("after the restart of Main: %+v", r)
+	}
+	if code := d.code(http.MethodPost, "/replays/"+id+"/stop", nil); code != http.StatusOK {
+		t.Errorf("stop: %d", code)
+	}
 }

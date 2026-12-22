@@ -172,8 +172,8 @@ To make an instance read its config file again, click **Reload the file** (`POST
 A load, a replay and a compare run on the ingestor that Main selects, with the destinations of that ingestor:
 
 1. For a replay or a compare, Main reads the items from the consolidated captures (the `capture`, `from`, `to` and `limit` of the spec) and puts them in the command. The items of one command are at most 24 MiB: use a smaller time range or `limit` for more items.
-2. The ingestor keeps the items as a temporary paused capture, runs the replay or the compare on it, and removes the capture when the run stops.
-3. A replay from Main needs `loops` from 1 to 1000. Main refuses a replay without an end.
+2. The ingestor runs the replay or the compare on these items. The run shows the capture of Main.
+3. A replay that repeats until stopped (`loops` 0, or more than 1000) must not run on when Main is gone, because then nobody can stop it. While such a replay runs, Main renews a lease (`cmd/v1/<tenant>/replay-lease.json`) each `status_interval`. When the ingestor sees no renewal for 3 times `status_interval` (at least 1 minute), it stops the replay and tells the reason in its `error`. A restart of Main that is shorter does not stop the replay. A replay that ends by itself needs no lease.
 4. A load and a replay run on after the command. Each ingestor adds its runs to its live record each `status_interval`. `GET /api/v1/loads` and `GET /api/v1/replays` on Main list the runs of all ingestors, each with its `ingestor`. A stop goes to the ingestor of the run.
 
 The answers have the `ingestor` field. Use `?instance=<ingestor_id>` to select the ingestor.

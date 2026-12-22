@@ -35,6 +35,10 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   Settings page of Main changes the log level, the OTLP export and the
   self-metric groups of each process
   ([docs/cluster.md](docs/cluster.md#own-logs-and-metrics-of-each-process)).
+- **Replay from Main as in the standalone role**: a replay can repeat
+  until stopped, and shows the capture that you selected. The ingestor
+  stops it when Main is gone
+  ([docs/cluster.md](docs/cluster.md#runs-on-an-ingestor)).
 - **Config of each instance on Main**: the detail of an ingestor or an
   analyzer shows its live config (redacted) and can reload its config
   file. The Collector config page makes a config from the selected

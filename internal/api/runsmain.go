@@ -22,10 +22,6 @@ var errNoCommands = badRequest(errors.New("main has no destinations, and it cann
 // maxItemBytes caps the items that Main sends with one command.
 const maxItemBytes = 24 << 20
 
-// maxRemoteLoops is the most passes of a replay that Main starts: a
-// remote replay must end.
-const maxRemoteLoops = 1000
-
 // mainRuns are the runs of one kind on the ingestors.
 type mainRuns struct {
 	s    *Server
@@ -41,7 +37,6 @@ type runSpec struct {
 	To           time.Time `json:"to"`
 	Destination  string    `json:"destination"`
 	Destinations []string  `json:"destinations"`
-	Loops        *int      `json:"loops"`
 	Limit        int       `json:"limit"`
 	// Target is the target of a load (compose.SendRequest).
 	Target struct {
@@ -82,9 +77,6 @@ func (m mainRuns) start(r *http.Request, typed any) (report json.RawMessage, ing
 	}
 	cmd := cluster.Command{Kind: m.kind, Spec: spec}
 	if m.kind == cluster.KindReplayStart {
-		if rs.Loops == nil || *rs.Loops < 1 || *rs.Loops > maxRemoteLoops {
-			return nil, "", badRequest(fmt.Errorf("on main, a replay needs loops from 1 to %d", maxRemoteLoops))
-		}
 		if cmd.Items, err = m.s.itemSet(rs, 0); err != nil {
 			return nil, "", err
 		}

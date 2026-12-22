@@ -35,6 +35,7 @@ var scenarios = []scenario{
 	{"pages", pages},
 	{"pii-redact", piiRedact},
 	{"receivers", receiverStory},
+	{"replay", replayStory},
 	{"resets", resetStory},
 	{"restart", restartStory},
 	{"sampling", samplingStory},
@@ -275,6 +276,51 @@ func receiverStory(d *deployment) any {
 }
 
 // resetStory: the clears empty the pages, and new traffic shows again.
+// replayStory repeats a capture until stopped.
+func replayStory(d *deployment) any {
+	d.send(traces(1, "GET /again"))
+	d.captured("GET /again")
+	id, first := d.startReplay()
+	d.wait("two passes", func() bool { return d.replay(id).Pass >= 2 })
+	code := d.code(http.MethodPost, "/replays/"+id+"/stop", nil)
+	d.wait("the stop", func() bool { return d.replay(id).State != "running" })
+	return m{"start": first, "stop": code, "state": d.replay(id).State, "errors": d.replay(id).Errors}
+}
+
+type replayRun struct {
+	ID     string         `json:"id"`
+	State  string         `json:"state"`
+	Pass   int            `json:"pass"`
+	Errors int            `json:"errors"`
+	Spec   map[string]any `json:"spec"`
+}
+
+// startReplay starts a replay of the capture "all" that does not end.
+func (d *deployment) startReplay() (id string, started m) {
+	d.t.Helper()
+	var r replayRun
+	code, b := d.call(http.MethodPost, "/replays", m{"capture": "all", "destination": "backend", "speed": 0, "rate": 5, "loops": 0})
+	if err := json.Unmarshal(b, &r); err != nil {
+		d.t.Fatalf("%s: %v", b, err)
+	}
+	return r.ID, m{"code": code, "spec": r.Spec}
+}
+
+// replay is the replay id in the list; without one, an empty run.
+func (d *deployment) replay(id string) replayRun {
+	d.t.Helper()
+	var l struct {
+		Replays []replayRun `json:"replays"`
+	}
+	d.get("/replays", &l)
+	for _, r := range l.Replays {
+		if r.ID == id {
+			return r
+		}
+	}
+	return replayRun{}
+}
+
 func resetStory(d *deployment) any {
 	type seen struct {
 		Items    int   `json:"items"`

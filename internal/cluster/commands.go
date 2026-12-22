@@ -429,15 +429,16 @@ type Executor interface {
 	TestDestination(ctx context.Context, name string) (any, error)
 	DestinationBatches(name string) (any, error)
 	// StartLoad, StartReplay and Compare take the spec of the API call,
-	// StopRun a run of RunLoads or RunReplays; they return its answer.
+	// StopRun a run of RunLoads or RunReplays; they return its answer. The
+	// items are the ones that the spec names on Main.
 	StartLoad(spec json.RawMessage) (any, error)
-	StartReplay(spec json.RawMessage) (any, error)
-	Compare(ctx context.Context, spec json.RawMessage) (any, error)
+	StartReplay(spec json.RawMessage, items ItemSet) (any, error)
+	Compare(ctx context.Context, spec json.RawMessage, items ItemSet) (any, error)
 	StopRun(run, id string) (any, error)
-	// Import keeps items as a new paused capture and returns its id; Drop
-	// removes it.
-	Import(items ItemSet) (string, error)
-	Drop(id string)
+	// Endless tells whether a replay that repeats until stopped runs;
+	// StopEndless stops these replays.
+	Endless() bool
+	StopEndless(why string)
 	// Reload reads the config file again and returns a ReloadReport.
 	Reload() (any, error)
 }
@@ -459,6 +460,10 @@ type Runner struct {
 	Poll time.Duration
 	// Only are the kinds that the process runs; empty is all.
 	Only []string
+	// LeaseTTL is how long a replay that repeats until stopped runs after
+	// the last renewal of Main; 0 is MinRunLease.
+	LeaseTTL time.Duration
+	lease    leaseWatch
 	// done are the commands that this process ran or skipped, with the
 	// time, to read each one once.
 	done map[string]time.Time
@@ -488,6 +493,7 @@ func (r *Runner) Step(ctx context.Context, now time.Time) error {
 	if r.done == nil {
 		r.done = map[string]time.Time{}
 	}
+	r.watchLease(ctx, now)
 	ids, err := r.C.pending(ctx, r.Ingestor)
 	if err != nil {
 		return err
@@ -636,41 +642,16 @@ func (r *Runner) exec(ctx context.Context, cmd Command, out *CommandResult) erro
 		rep, err = r.Exec.StopRun(cmd.Run, cmd.RunID)
 	case KindReload:
 		rep, err = r.Exec.Reload()
-	case KindReplayStart, KindCompare:
-		rep, err = r.onItems(ctx, cmd)
+	case KindReplayStart:
+		rep, err = r.Exec.StartReplay(cmd.Spec, *cmd.Items)
+	case KindCompare:
+		rep, err = r.Exec.Compare(ctx, cmd.Spec, *cmd.Items)
 	}
 	if err != nil {
 		return err
 	}
 	out.Report, err = json.Marshal(rep)
 	return err
-}
-
-// onItems keeps the items of the command as a capture of the ingestor
-// for the call of a replay or a compare, then removes it: the replay
-// reads its items when it starts.
-func (r *Runner) onItems(ctx context.Context, cmd Command) (any, error) {
-	id, err := r.Exec.Import(*cmd.Items)
-	if err != nil {
-		return nil, err
-	}
-	defer r.Exec.Drop(id)
-	var spec map[string]any
-	if err := json.Unmarshal(cmd.Spec, &spec); err != nil {
-		return nil, fmt.Errorf("spec: %w", err)
-	}
-	// The items are the range of Main: the ingestor reads all of them.
-	spec["capture"], spec["source"] = id, "memory"
-	delete(spec, "from")
-	delete(spec, "to")
-	body, err := json.Marshal(spec)
-	if err != nil {
-		return nil, err
-	}
-	if cmd.Kind == KindReplayStart {
-		return r.Exec.StartReplay(body)
-	}
-	return r.Exec.Compare(ctx, body)
 }
 
 // finish writes the result and the audit record, also when the ingestor

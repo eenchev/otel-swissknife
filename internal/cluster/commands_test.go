@@ -24,6 +24,10 @@ import (
 type fakeSender struct {
 	n   atomic.Int32
 	err error
+	// endless is set while an endless replay runs; why is the reason of
+	// its stop.
+	endless bool
+	why     string
 }
 
 func (f *fakeSender) Send(_ context.Context, req compose.SendRequest) (*compose.Result, error) {
@@ -49,17 +53,20 @@ func (f *fakeSender) called(call string, body any) (any, error) {
 	return map[string]any{"call": call, "body": body}, f.err
 }
 
-func (f *fakeSender) StartLoad(b json.RawMessage) (any, error)   { return f.called("load", b) }
-func (f *fakeSender) StartReplay(b json.RawMessage) (any, error) { return f.called("replay", b) }
-func (f *fakeSender) StopRun(run, id string) (any, error)        { return f.called("stop", run+"/"+id) }
-
-func (f *fakeSender) Compare(_ context.Context, b json.RawMessage) (any, error) {
-	return f.called("compare", b)
+func (f *fakeSender) StartLoad(b json.RawMessage) (any, error) { return f.called("load", b) }
+func (f *fakeSender) StartReplay(b json.RawMessage, _ ItemSet) (any, error) {
+	return f.called("replay", b)
 }
 
-func (*fakeSender) Import(ItemSet) (string, error) { return "imp-1", nil }
+func (f *fakeSender) Endless() bool { return f.endless }
 
-func (*fakeSender) Drop(string) {}
+func (f *fakeSender) StopEndless(why string) { f.endless, f.why = false, why }
+
+func (f *fakeSender) StopRun(run, id string) (any, error) { return f.called("stop", run+"/"+id) }
+
+func (f *fakeSender) Compare(_ context.Context, b json.RawMessage, _ ItemSet) (any, error) {
+	return f.called("compare", b)
+}
 
 func (f *fakeSender) Reload() (any, error) { return ReloadReport{Fingerprint: "f1"}, f.err }
 
@@ -465,8 +472,8 @@ func TestRemoteDestination(t *testing.T) {
 	}
 }
 
-// Each run kind calls its own function of the ingestor, with the items as
-// a capture of the ingestor.
+// Each run kind calls its own function of the ingestor, with the spec of
+// the user.
 func TestRunKinds(t *testing.T) {
 	st := store(t)
 	c, _ := NewCommands(st, "default")
@@ -501,8 +508,8 @@ func TestRunKinds(t *testing.T) {
 	}
 	for kind, want := range map[string]string{
 		KindLoadStart:   `"call":"load"`,
-		KindReplayStart: `"body":{"capture":"imp-1","source":"memory"},"call":"replay"`,
-		KindCompare:     `"body":{"capture":"imp-1","source":"memory"},"call":"compare"`,
+		KindReplayStart: `"body":{"capture":"c","from":"2026-01-01T00:00:00Z"},"call":"replay"`,
+		KindCompare:     `"body":{"capture":"c"},"call":"compare"`,
 		KindRunStop:     `"body":"loads/7","call":"stop"`,
 	} {
 		res, err := c.Result(t.Context(), "ing-a", ids[kind])

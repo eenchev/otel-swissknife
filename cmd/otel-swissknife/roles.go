@@ -221,6 +221,7 @@ func (a *proc) startCommands(c *cluster.Commands, id storage.Identity, ss *confi
 	}
 	r := &cluster.Runner{
 		C: c, Ingestor: id.Ingestor, Boot: id.Boot, Exec: app.NewExecutor(a.ready.Load), Poll: ss.CommandPoll.D(), Only: only,
+		LeaseTTL: cluster.RunLease(ss.StatusInterval.D()),
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.dist.cmdStop, a.dist.cmdDone = cancel, make(chan struct{})

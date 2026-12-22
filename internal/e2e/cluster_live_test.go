@@ -390,8 +390,8 @@ func TestMainRunsOnIngestor(t *testing.T) {
 	if code != http.StatusOK || json.Unmarshal(out, &rep) != nil || rep.Ingestor != "ing-a" {
 		t.Fatalf("replay %d %s", code, out)
 	}
-	if code, out := postJSON(t, base+"/replays", map[string]any{"capture": info.ID, "destination": "sink"}); code != http.StatusBadRequest {
-		t.Errorf("a replay without end: %d %s", code, out)
+	if rep.Spec.Capture != info.ID {
+		t.Errorf("the replay shows the capture %q, want the one of Main", rep.Spec.Capture)
 	}
 	code, out = postJSON(t, base+"/compare", map[string]any{"capture": info.ID, "destinations": []string{"sink", "sink2"}})
 	var cmp compare.Result

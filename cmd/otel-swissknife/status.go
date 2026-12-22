@@ -10,6 +10,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 
+	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/config"
@@ -109,6 +110,7 @@ func (a *proc) startStatus(cfg *config.Config, id storage.Identity) error {
 			a.syncDefinitions(role, every)
 			a.stepDesired(every)
 			a.followAttributes(role, every)
+			a.renewReplays(role, every)
 			a.publishLive(role, id, every)
 			pub.Update(a.snapshot(role, s))
 			select {
@@ -233,6 +235,23 @@ func (a *proc) followAttributes(role string, every time.Duration) {
 		return
 	}
 	a.core.FollowAttributes(d.Settings.ServiceAttributes)
+}
+
+// renewReplays renews the lease of the replays that repeat until stopped,
+// while an ingestor shows one: also the ones from before a restart of Main.
+func (a *proc) renewReplays(role string, every time.Duration) {
+	if role != config.RoleMain {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), every)
+	defer cancel()
+	lives, err := a.dist.liveView.Get(ctx, time.Now())
+	if err == nil && app.EndlessReplay(lives) {
+		err = a.dist.remote.C.RenewRuns(ctx, time.Now())
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "replays: renew the lease", "err", err)
+	}
 }
 
 // publishLive writes the live record of an ingestor (its traffic and

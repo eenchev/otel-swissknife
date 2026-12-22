@@ -756,7 +756,7 @@ var writeTools = []tool{
 			{name: "destination", typ: tString, in: inBody, desc: "A configured destination. Empty: the pipeline."},
 			{name: "speed", typ: "number", in: inBody, desc: "1 is real time, 0 is as fast as possible."},
 			{name: "rate", typ: "number", in: inBody, desc: "The maximum requests per second (0: no limit)."},
-			{name: "loops", typ: tInt, in: inBody, desc: "The number of passes; 0 repeats until stopped (Main: 1 to 1000)."},
+			{name: "loops", typ: tInt, in: inBody, desc: "The number of passes; 0 repeats until stopped."},
 			{name: "time_shift", typ: tBool, in: inBody, desc: "Move the timestamps to the send time."},
 			{name: "new_ids", typ: tBool, in: inBody, desc: "New trace and span ids for each pass."},
 			instanceOfDest(),

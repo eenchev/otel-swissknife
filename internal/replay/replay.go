@@ -43,6 +43,19 @@ type Spec struct {
 	Loops int `json:"loops"`
 }
 
+func (s Spec) check() error {
+	if s.Speed < 0 || s.Rate < 0 || s.Loops < 0 {
+		return errors.New("speed, rate and loops must not be negative")
+	}
+	return nil
+}
+
+// manyLoops is the most passes of a replay that ends in a useful time.
+const manyLoops = 1000
+
+// endless tells whether the replay repeats until stopped, or nearly so.
+func (s Spec) endless() bool { return s.Loops == 0 || s.Loops > manyLoops }
+
 // States of a replay.
 const (
 	StateRunning = "running"
@@ -70,6 +83,9 @@ type Status struct {
 	Error    string `json:"error,omitempty"` // the last error
 }
 
+// Endless tells whether the replay runs now and repeats until stopped.
+func (s Status) Endless() bool { return s.State == StateRunning && s.Spec.endless() }
+
 // Manager runs replays.
 type Manager struct {
 	P    *pipeline.Pipeline
@@ -92,11 +108,20 @@ type batch struct {
 
 // Start validates the spec, reads the items and starts the replay.
 func (m *Manager) Start(spec Spec) (Status, error) {
-	if spec.Speed < 0 || spec.Rate < 0 || spec.Loops < 0 {
-		return Status{}, errors.New("speed, rate and loops must not be negative")
+	if err := spec.check(); err != nil {
+		return Status{}, err
 	}
 	sig, recs, err := m.Caps.Items(spec.Capture, spec.Source, spec.From, spec.To)
 	if err != nil {
+		return Status{}, err
+	}
+	return m.StartItems(spec, sig, recs)
+}
+
+// StartItems starts the replay of recs (oldest first): the items of the
+// spec, which another process read.
+func (m *Manager) StartItems(spec Spec, sig model.Signal, recs []*capture.Record) (Status, error) {
+	if err := spec.check(); err != nil {
 		return Status{}, err
 	}
 	if len(recs) == 0 {
@@ -243,6 +268,17 @@ func (m *Manager) Stop(id string) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// StopEndless stops the running replays that repeat until stopped, and
+// notes why.
+func (m *Manager) StopEndless(why string) {
+	for _, st := range m.List() {
+		if st.Endless() {
+			m.runs.Update(st.ID, func(s *Status) { s.Error = why })
+			m.runs.Stop(st.ID)
+		}
+	}
 }
 
 // Close stops every replay and waits until the replays end.

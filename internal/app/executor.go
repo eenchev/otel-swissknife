@@ -27,16 +27,24 @@ var ErrComparing = errors.New("a comparison is running; try again when it ends")
 // the answers. A comparison sends up to 10000 items to each of 8
 // backends: one at a time.
 func (c *Core) Compare(ctx context.Context, spec compare.Spec) (compare.Result, error) {
+	return c.compare(ctx, spec, nil)
+}
+
+// compare reads the items with items; nil reads the captures.
+func (c *Core) compare(ctx context.Context, spec compare.Spec, items compare.Items) (compare.Result, error) {
 	if !c.comparing.CompareAndSwap(false, true) {
 		return compare.Result{}, ErrComparing
 	}
 	defer c.comparing.Store(false)
-	return compare.Run(ctx, spec, c.P.Captures.Items, c.P.Forward.Config)
+	if items == nil {
+		items = c.P.Captures.Items
+	}
+	return compare.Run(ctx, spec, items, c.P.Forward.Config)
 }
 
 // NewExecutor returns the executor of the commands of Main in an
-// ingestor or an analyzer (cluster.Runner): it runs them with the config destinations of
-// the ingestor. get returns the core of the ingestor; nil while it starts.
+// ingestor or an analyzer (cluster.Runner): it runs them with the config
+// destinations of the process. get returns its core; nil while it starts.
 func NewExecutor(get func() *Core) cluster.Executor { return executor{get} }
 
 type executor struct{ get func() *Core }
@@ -109,7 +117,7 @@ func (e executor) StartLoad(raw json.RawMessage) (any, error) {
 	return c.Loads.Start(spec)
 }
 
-func (e executor) StartReplay(raw json.RawMessage) (any, error) {
+func (e executor) StartReplay(raw json.RawMessage, items cluster.ItemSet) (any, error) {
 	c, err := e.core()
 	if err != nil {
 		return nil, err
@@ -121,10 +129,14 @@ func (e executor) StartReplay(raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return c.Replays.Start(spec)
+	sig, recs, err := recordsOf(items)
+	if err != nil {
+		return nil, err
+	}
+	return c.Replays.StartItems(spec, sig, recs)
 }
 
-func (e executor) Compare(ctx context.Context, raw json.RawMessage) (any, error) {
+func (e executor) Compare(ctx context.Context, raw json.RawMessage, items cluster.ItemSet) (any, error) {
 	c, err := e.core()
 	if err != nil {
 		return nil, err
@@ -133,7 +145,13 @@ func (e executor) Compare(ctx context.Context, raw json.RawMessage) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	return c.Compare(ctx, spec)
+	sig, recs, err := recordsOf(items)
+	if err != nil {
+		return nil, err
+	}
+	return c.compare(ctx, spec, func(string, string, time.Time, time.Time) (model.Signal, []*capture.Record, error) {
+		return sig, recs, nil
+	})
 }
 
 func (e executor) StopRun(run, id string) (any, error) {
@@ -167,32 +185,44 @@ func specOf[T any](raw json.RawMessage) (spec T, err error) {
 	return spec, nil
 }
 
-// Import keeps the items (oldest first) as a paused capture.
-func (e executor) Import(items cluster.ItemSet) (string, error) {
-	c, err := e.core()
-	if err != nil {
-		return "", err
-	}
-	sig := model.Signal(items.Signal)
+// recordsOf decodes the items of a command, oldest first.
+func recordsOf(items cluster.ItemSet) (model.Signal, []*capture.Record, error) {
 	recs := make([]*capture.Record, 0, len(items.Records))
 	for i, raw := range items.Records {
 		r := &capture.Record{}
 		if err := json.Unmarshal(raw, r); err != nil {
-			return "", fmt.Errorf("item %d: %w", i+1, err)
+			return "", nil, fmt.Errorf("item %d: %w", i+1, err)
 		}
 		if _, err := r.OTLP(); err != nil {
-			return "", fmt.Errorf("item %d: %w", i+1, err)
+			return "", nil, fmt.Errorf("item %d: %w", i+1, err)
 		}
 		recs = append(recs, r)
 	}
-	slices.Reverse(recs) // Import takes the newest first
-	info, err := c.P.Captures.Import(capture.Definition{Name: "Command of Main", Signal: sig}, recs, capture.Counts{},
-		capture.Imported{Bundled: time.Now()})
-	return info.ID, err
+	return model.Signal(items.Signal), recs, nil
 }
 
-func (e executor) Drop(id string) {
-	if c := e.get(); c != nil {
-		_ = c.P.Captures.Delete(id)
+// Endless tells whether a replay that repeats until stopped runs.
+func (e executor) Endless() bool {
+	c := e.get()
+	return c != nil && c.Replays != nil && slices.ContainsFunc(c.Replays.List(), replay.Status.Endless)
+}
+
+// StopEndless stops these replays.
+func (e executor) StopEndless(why string) {
+	if c := e.get(); c != nil && c.Replays != nil {
+		c.Replays.StopEndless(why)
 	}
+}
+
+// EndlessReplay tells whether an ingestor shows a running replay that
+// repeats until stopped: Main then renews the lease of the replays.
+func EndlessReplay(lives []cluster.Live) bool {
+	for i := range lives {
+		var runs []replay.Status
+		raw := lives[i].Pipeline[cluster.RunReplays]
+		if len(raw) > 0 && json.Unmarshal(raw, &runs) == nil && slices.ContainsFunc(runs, replay.Status.Endless) {
+			return true
+		}
+	}
+	return false
 }
