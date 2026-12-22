@@ -92,6 +92,12 @@ var moreReadTools = []tool{
 		params: []param{ownInstance()},
 	},
 	{
+		name: "get_health", title: "Process health", method: http.MethodGet, path: "/health",
+		desc: "The health of the proxy process itself, not of the traffic: ready and the reason, the role, version, " +
+			"start time, memory, goroutines, and the inspection queue (dropped: requests that were forwarded but " +
+			"not inspected). For the other processes of a distributed setup, use list_instances.",
+	},
+	{
 		name: "get_readiness", title: "Readiness", method: http.MethodGet, path: "/readyz", root: true,
 		desc: "If the proxy accepts OTLP: ready is true when every enabled receiver listens. reason tells what " +
 			"is wrong, and receivers gives the state of each receiver.",

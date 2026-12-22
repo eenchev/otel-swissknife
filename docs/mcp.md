@@ -258,6 +258,7 @@ Read tools (always available):
 | `list_compose_templates`, `get_compose_template`, `compose_from_capture`, `list_compose_results` | The Composer: OTLP/JSON from a template or from captured items, to change and give to `send_otlp`, and the results of the newest sends (see [Resend and composer](resend-and-composer.md)). |
 | `get_self_metric_groups` | The self-metric groups, and if each group is on (see [Self-metrics](self-metrics.md)). |
 | `get_self_telemetry` | The log level and format, the OTLP export switches and interval, and the export targets of the config (see [Operations](operations.md#change-the-settings-while-the-proxy-runs)). |
+| `get_health` | The health of the proxy process itself: ready, version, start time, memory and the inspection queue (see [Health](health.md)). |
 | `get_readiness` | If the proxy accepts OTLP (`/readyz`): `ready`, the reason, and the state of each receiver. |
 | `get_config_file_redacted` | The config file as `save_config` writes it, with the secrets redacted. |
 | `get_collector_config` | An OpenTelemetry Collector config made from the live settings, with notes and lint findings (see [Collector config generator](collector-config-generator.md)). |

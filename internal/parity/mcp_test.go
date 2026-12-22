@@ -153,7 +153,7 @@ func (a *aiAgent) reads() {
 		"get_limits", "get_processors", "get_settings", "get_config_file", "get_config_file_redacted",
 		"get_collector_config", "list_replays", "list_loads", "list_collector_targets", "get_contract_registry",
 		"list_compose_templates", "list_compose_results", "get_live_config", "get_self_metric_groups",
-		"get_self_telemetry", "get_readiness",
+		"get_self_telemetry", "get_readiness", "get_health",
 	} {
 		a.use(tool, "", nil)
 	}

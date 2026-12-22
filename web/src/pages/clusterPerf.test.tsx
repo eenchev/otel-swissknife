@@ -1,6 +1,6 @@
 // The Cluster page stays fast with a large setup: one page of 500 boots
 // (the largest API page) and 1024 partitions.
-import { fireEvent, render, screen } from "@testing-library/preact";
+import { render, screen } from "@testing-library/preact";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Instance } from "../lib/clusterTypes";
@@ -68,11 +68,11 @@ describe("Cluster page with a large setup", () => {
       }),
     );
     let t0 = performance.now();
-    render(<Cluster live={false} />);
+    const { rerender } = render(<Cluster live={false} tab="instances" />);
     expect(await screen.findByText("an-499")).toBeTruthy();
     const list = performance.now() - t0;
     t0 = performance.now();
-    fireEvent.click(screen.getByRole("button", { name: "Partitions" }));
+    rerender(<Cluster live={false} tab="partitions" />);
     expect(await screen.findByText("1023")).toBeTruthy();
     const parts = performance.now() - t0;
     // jsdom is slower than a browser: these bounds catch a regression to

@@ -8,19 +8,26 @@ import type { Overview } from "./types";
 export interface Features {
   arrow: boolean;
   opamp: boolean;
-  // cluster is the Cluster page of Main (the main role only).
-  cluster: boolean;
+  // self is the page about SwissKnife itself: Cluster on Main, else Health.
+  // It is null until the role is known.
+  self: SelfPage | null;
 }
 
-export const ALL_ON: Features = { arrow: true, opamp: true, cluster: true };
+export type SelfPage = "health" | "cluster";
+
+export const ALL_ON: Features = { arrow: true, opamp: true, self: null };
 
 export function featuresOf(ov: Overview | null, op: OpAMPAgents | null): Features {
   if (!ov || !op) {
-    return { ...ALL_ON, cluster: false };
+    return ALL_ON;
   }
   const arrowRx = ov.receivers.some((r) => r.kind === "arrow" && Boolean(r.config.listen));
   const arrowDest = ov.destinations.some((d) => d.config.type === "arrow");
-  return { arrow: arrowRx || arrowDest, opamp: op.enabled, cluster: ov.role === "main" };
+  return {
+    arrow: arrowRx || arrowDest,
+    opamp: op.enabled,
+    self: ov.role === "main" ? "cluster" : "health",
+  };
 }
 
 let mainRole = false;

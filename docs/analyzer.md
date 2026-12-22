@@ -101,7 +101,7 @@ Do not delete the lease records in `ingress/v1/<tenant>/leases/`: the epochs sta
 
 ### On Main
 
-Main shows only committed findings: the Insights pages (checks, PII, duplicates, clock skew, cardinality) merge the committed snapshots of all partitions. A snapshot is complete when Main reads it: the analyzer saved the captures of its events before the commit. Main reads the commit records each 5 s and decodes a snapshot only when its key changes. Each page tells the age of the oldest snapshot, and each partition with a problem:
+Main shows only committed findings: the Insights pages (checks, PII, duplicates, clock skew, cardinality) merge the committed snapshots of all partitions. A snapshot is complete when Main reads it: the analyzer saved the captures of its events before the commit. Main reads the commit records each 5 s and decodes a snapshot only when its key changes. **Cluster** > **Partitions** tells the age of the oldest snapshot, and each partition with a problem (a red dot on the **Cluster** tab shows it on all pages):
 
 | State | Meaning |
 |---|---|

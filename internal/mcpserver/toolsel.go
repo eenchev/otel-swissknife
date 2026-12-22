@@ -27,7 +27,7 @@ const (
 // areaGroups give the area groups, each with the first segments of the
 // API paths of its tools.
 var areaGroups = map[string][]string{
-	"stats":      {"stats", "requests", "meta", "readyz"},
+	"stats":      {"stats", "requests", "meta", "readyz", "health"},
 	"capture":    {"captures", "traces", "profiles", "storage"},
 	"pipeline":   {"receivers", "destinations", "map", "ingest"},
 	"analysis":   {"cardinality", "checks", "contracts", "clockskew", "duplicates", "arrow", "pii"},

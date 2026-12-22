@@ -33,7 +33,7 @@ Destinations:
 
 At start, the proxy loads the configuration file. You can then edit the settings in the UI, and you can **save them back to the file**.
 
-- UI edits apply immediately, but they are not saved at first. The Settings page shows the configuration as modified, with a diff against the file. It has the buttons **Save to config file** and **Reload from file**.
+- UI edits apply immediately, but they are not saved at first. The Settings page (on Main: **Cluster** > **Logs and metrics**) shows the configuration as modified, with a diff against the file. It has the buttons **Save to config file** and **Reload from file**.
 - Save writes the YAML atomically (a temporary file, then a rename). It keeps the previous version as `<config>.bak`. It edits the YAML node tree. Thus comments, the sequence of keys and `${env:VAR}` references do not change. The proxy never writes expanded secret values into the file.
 - **Autosave** (off by default): Use the switch in the UI or `config: { autosave: true }` in the file. Then the proxy saves each change immediately after it applies the change. When you change the autosave setting, the proxy saves immediately, thus the file keeps the setting. Autosave never writes over edits that a person made to the file on disk. If this conflict occurs, autosave stops and the UI shows the reason until you save or reload. When an autosave fails, the live change stays.
 - If the file changed on disk after the proxy loaded it, Save shows the conflict. You can then write over the file or reload it.

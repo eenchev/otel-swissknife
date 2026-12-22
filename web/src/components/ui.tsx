@@ -377,7 +377,7 @@ export function scrollRegion(label: string): {
 
 /** showActive scrolls a sideways-scrolling row to center its active link. */
 export function showActive(row: HTMLElement | null): void {
-  const a = row?.querySelector<HTMLElement>("a.active");
+  const a = row?.querySelector<HTMLElement>('a[aria-current="page"]');
   if (!row || !a || row.scrollWidth <= row.clientWidth) {
     return;
   }
@@ -391,6 +391,23 @@ export function useActiveInView(key: string): RefObject<HTMLElement | null> {
     showActive(row.current);
   }, [key]);
   return row;
+}
+
+/** PageTabs is the row of tabs of a page. Each tab is [key, label, link]. */
+export function PageTabs(props: {
+  label: string;
+  value: string;
+  tabs: (readonly [string, string, string])[];
+}): JSX.Element {
+  return (
+    <nav class="page-tabs" aria-label={props.label} ref={useActiveInView(props.value)}>
+      {props.tabs.map(([key, label, href]) => (
+        <a key={key} href={href} aria-current={key === props.value ? "page" : undefined}>
+          {label}
+        </a>
+      ))}
+    </nav>
+  );
 }
 
 /**

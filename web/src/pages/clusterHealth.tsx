@@ -1,19 +1,13 @@
-// The Overview of Main (the main role): the overview of a standalone
-// process with the sums of all ingestors, and the distributed setup as the status snapshots tell it
-// (docs/cluster.md): the processes, the ingestion and the processing rates,
-// the backlog and the captures that the analyzers fill.
+// The Health tab of the Cluster page (docs/cluster.md): how the ingestors
+// write and how the analyzers keep up, as the status snapshots tell it.
 import type { JSX } from "preact";
 import { useRef } from "preact/hooks";
 
-import { CaptureTable } from "../components/tables";
-import { ErrorBanner, HeadAction, Loading, Pill } from "../components/ui";
+import { ErrorBanner, Loading, Pill } from "../components/ui";
 import { api } from "../lib/api";
-import type { ClusterSummary, Instance, InstancePage } from "../lib/clusterTypes";
+import type { Instance, InstancePage } from "../lib/clusterTypes";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
-import type { CaptureInfo } from "../lib/types";
-import { ClusterTiles } from "./clusterTiles";
-import { PipelineMap } from "./pipelineMap";
 import { STATUS_POLL, healthState } from "./clusterShared";
 
 interface Sample {
@@ -83,14 +77,11 @@ function Ingestors(props: { list: Instance[]; rates: Map<string, number | null> 
                 <th class="num">Events/s</th>
                 <th class="num">Failed</th>
                 <th class="num narrow-hide">Pending</th>
-                <th>Destinations</th>
               </tr>
             </thead>
             <tbody>
               {props.list.map((i) => {
                 const d = i.details?.ingestor;
-                const dests = d?.destinations ?? [];
-                const down = dests.filter((x) => x.health === "failing");
                 return (
                   <tr key={keyOf(i)}>
                     <td class="mono trunc">{i.instance_id}</td>
@@ -100,13 +91,6 @@ function Ingestors(props: { list: Instance[]; rates: Map<string, number | null> 
                       {fmtNum(d?.writer.failed_events ?? 0, 0)}
                     </td>
                     <td class="num narrow-hide">{fmtBytes(d?.writer.pending_bytes ?? 0)}</td>
-                    <td class="small">
-                      {dests.length === 0
-                        ? "–"
-                        : down.length === 0
-                          ? `${String(dests.length)} ok`
-                          : down.map((x) => `${x.name}: ${x.health}`).join(", ")}
-                    </td>
                   </tr>
                 );
               })}
@@ -167,15 +151,8 @@ function Analyzers(props: { list: Instance[]; rates: Map<string, number | null> 
   );
 }
 
-export function MainOverview(props: {
-  live: boolean;
-  captures: CaptureInfo[];
-  signals: JSX.Element;
-  pipeline: JSX.Element;
-}): JSX.Element {
-  const { live } = props;
-  const [sum, err] = usePoll(() => api<ClusterSummary>("/cluster"), [], STATUS_POLL, live);
-  const [page] = usePoll(
+export function ClusterHealth({ live }: { live: boolean }): JSX.Element {
+  const [page, err] = usePoll(
     () => api<InstancePage>("/cluster/instances?current=true&limit=500"),
     [],
     STATUS_POLL,
@@ -183,38 +160,15 @@ export function MainOverview(props: {
   );
   const list = page?.instances ?? [];
   const rates = useRates(list);
+  if (!page) {
+    return err ? <ErrorBanner text={err} /> : <Loading />;
+  }
   const running = (role: string): Instance[] =>
     list.filter((i) => i.role === role && i.health !== "offline");
   return (
-    <div class="stack">
-      <div class="card stack">
-        <div class="head">
-          <h2 class="lead">Distributed setup</h2>
-          <HeadAction icon="expand" label="Cluster" href="#/cluster" />
-        </div>
-        {sum ? <ClusterTiles s={sum} /> : err ? <ErrorBanner text={err} /> : <Loading />}
-      </div>
-      <div class="row">
-        <Ingestors list={running("ingestor")} rates={rates} />
-        <Analyzers list={running("analyzer")} rates={rates} />
-      </div>
-      {props.signals}
-      <PipelineMap live={props.live} />
-      {props.pipeline}
-      <div class="card flush">
-        <div class="head">
-          <h2 class="lead">Captures</h2>
-          <HeadAction icon="manage" label="Manage" href="#/traces?tab=captures" />
-        </div>
-        {props.captures.length === 0 ? (
-          <div class="empty">
-            No capture filter yet. Make one on the Items page of a signal: the analyzers capture the
-            items that match it.
-          </div>
-        ) : (
-          <CaptureTable caps={props.captures} />
-        )}
-      </div>
+    <div class="row">
+      <Ingestors list={running("ingestor")} rates={rates} />
+      <Analyzers list={running("analyzer")} rates={rates} />
     </div>
   );
 }

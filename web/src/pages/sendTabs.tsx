@@ -3,7 +3,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { CapturePicker } from "../components/capturePicker";
-import { useActiveInView } from "../components/ui";
+import { PageTabs } from "../components/ui";
 import { api } from "../lib/api";
 import { usePoll } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
@@ -12,18 +12,11 @@ import { SEND_MODES, type SendMode, sendHref } from "../lib/sendMode";
 
 export function SendTabs({ signal, mode }: { signal: Signal; mode: SendMode }): JSX.Element {
   return (
-    <nav class="page-tabs" aria-label="Send a sample" ref={useActiveInView(mode)}>
-      {SEND_MODES.map(([k, l]) => (
-        <a
-          key={k}
-          href={sendHref(signal, k)}
-          class={k === mode ? "on" : ""}
-          aria-current={k === mode ? "page" : undefined}
-        >
-          {l}
-        </a>
-      ))}
-    </nav>
+    <PageTabs
+      label="Send a sample"
+      value={mode}
+      tabs={SEND_MODES.map(([k, l]) => [k, l, sendHref(signal, k)] as const)}
+    />
   );
 }
 

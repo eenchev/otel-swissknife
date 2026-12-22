@@ -26,14 +26,14 @@ import { ColumnPicker } from "./columnPicker";
 import { ItemBrowser } from "./items";
 import { sendHref } from "../lib/sendMode";
 
-// tailText says what the live tail has. On Main, it is a sample that is as
-// old as the last records of the analyzers.
+// tailText says what the live tail has. On Main, it is a sample that is some
+// seconds old.
 function tailText(c: CaptureInfo, signal: Signal): string {
   if (!onMain()) {
     return `The last ${String(c.capacity)} ${ITEM_NOUN[signal]}, no filter.`;
   }
   const newest = c.newest ? ` The newest is from ${fmtTime(c.newest)}.` : "";
-  return `A sample of the last ${ITEM_NOUN[signal]} from all analyzers, no filter.${newest}`;
+  return `A sample of the last ${ITEM_NOUN[signal]}, no filter.${newest}`;
 }
 
 function summary(c: CaptureInfo, signal: Signal): string {

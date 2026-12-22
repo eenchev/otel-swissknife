@@ -26,6 +26,7 @@ const CollectorConfigPage = lazyPage(() =>
   import("./pages/collectorConfig").then((m) => m.CollectorConfigPage),
 );
 const Composer = lazyPage(() => import("./pages/composer").then((m) => m.Composer));
+const Health = lazyPage(() => import("./pages/health").then((m) => m.Health));
 const Pipeline = lazyPage(() => import("./pages/pipeline").then((m) => m.Pipeline));
 const Settings = lazyPage(() => import("./pages/settings").then((m) => m.Settings));
 
@@ -60,6 +61,8 @@ function Page(props: {
       return <Agents live={live} />;
     case "cluster":
       return <Cluster live={live} tab={query.get("tab")} />;
+    case "health":
+      return <Health live={live} tab={query.get("tab")} />;
     case "settings":
       return <Settings live={live} />;
     default:
@@ -237,7 +240,7 @@ export function App(): JSX.Element {
           <img src="/logo.svg" alt="" width="24" height="24" />
           OTEL SwissKnife
         </a>
-        <SignalChips page={page} signal={signal} tab={tab} cluster={features.cluster} />
+        <SignalChips page={page} signal={signal} tab={tab} self={features.self} />
         <div class="top-controls">
           <UnsavedPill live={live} />
           <LiveSwitch

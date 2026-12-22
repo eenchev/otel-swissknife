@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"slices"
@@ -179,4 +180,13 @@ func clone(c *Config) (*Config, error) {
 		return nil, err
 	}
 	return &out, nil
+}
+
+// Same tells whether two settings are the same in the config file. An
+// empty list or map is the same as none: a clone has the empty form, and
+// a live destination or listener must not restart for that.
+func Same[T any](a, b T) bool {
+	x, errX := yaml.Marshal(a)
+	y, errY := yaml.Marshal(b)
+	return errX == nil && errY == nil && bytes.Equal(x, y)
 }

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"reflect"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
@@ -149,13 +148,13 @@ func (c *Core) applyOrRestore(cfg *config.Config) error {
 // self-metrics.
 func (c *Core) applyRuntime(cfg *config.Config) error {
 	for kind, l := range cfg.Receivers.Listeners() {
-		if !reflect.DeepEqual(c.Receivers.Config(kind), *l) {
+		if !config.Same(c.Receivers.Config(kind), *l) {
 			if err := c.Receivers.Apply(kind, *l); err != nil {
 				return err
 			}
 		}
 	}
-	if !reflect.DeepEqual(c.Receivers.KafkaConfig(), cfg.Receivers.Kafka) {
+	if !config.Same(c.Receivers.KafkaConfig(), cfg.Receivers.Kafka) {
 		if err := c.Receivers.ApplyKafka(cfg.Receivers.Kafka); err != nil {
 			return err
 		}
@@ -215,7 +214,7 @@ func (c *Core) syncDestinations(want []config.Destination) error {
 		switch {
 		case !ok:
 			_, err = c.P.Forward.Add(d)
-		case !reflect.DeepEqual(cur, d):
+		case !config.Same(cur, d):
 			_, err = c.P.Forward.Update(d.Name, d)
 		}
 		if err != nil {

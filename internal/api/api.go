@@ -96,7 +96,7 @@ func (s *Server) Handler() http.Handler {
 		s.insightRoutes, s.piiRoutes, s.mapRoutes, s.composeRoutes, s.replayRoutes,
 		s.loadRoutes, s.settingsRoutes, s.lintRoutes, s.configFileRoutes, s.arrowRoutes, s.profileRoutes, s.bundleRoutes,
 		s.opampRoutes, s.diffRoutes, s.collectorRoutes, s.spanMetricsRoutes, s.contractRoutes, s.compareRoutes,
-		s.clusterRoutes,
+		s.clusterRoutes, s.healthRoutes,
 	} {
 		add(h)
 	}
@@ -268,14 +268,11 @@ func intParam(r *http.Request, name string, def int) int {
 // --- stats ---
 
 func (s *Server) overview(r *http.Request) (overviewAnswer, error) {
-	depth, capacity := s.P.InspectionQueue()
 	out := overviewAnswer{
 		Role: s.Role(), Version: s.Version, Revision: s.Revision, Started: s.started,
-		Signals:  make([]stats.Detail, 0, len(model.AllSignals)),
-		Captures: s.P.Captures.List(""),
-		Inspection: inspection{
-			Dropped: s.P.InspectionDropped(), QueueDepth: depth, QueueCapacity: capacity,
-		},
+		Signals:    make([]stats.Detail, 0, len(model.AllSignals)),
+		Captures:   s.P.Captures.List(""),
+		Inspection: s.inspection(),
 	}
 	for _, sig := range model.AllSignals {
 		d, err := s.detail(r, sig, 5)

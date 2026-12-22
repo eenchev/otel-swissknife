@@ -9,26 +9,27 @@ import { DetailPane } from "../components/detailPane";
 import { ErrorBanner, Pill } from "../components/ui";
 import type { AnalyzerDetails, IngestorDetails, Instance, MainDetails } from "../lib/clusterTypes";
 import { api, message } from "../lib/api";
+import { setPipelineIngestor } from "../lib/features";
 import { fmtBytes, fmtNum, fmtTime, orDash } from "../lib/format";
 import { healthState, stateNote } from "./clusterShared";
 
-function IngestorPart({ d }: { d: IngestorDetails }): JSX.Element {
+// IngestorPart is how the ingestor accepts and stores events. Its receivers
+// and destinations are on the Pipeline page.
+function IngestorPart({ d, id }: { d: IngestorDetails; id: string }): JSX.Element {
   const protocols = Object.entries(d.protocols ?? {});
   return (
     <>
       {d.commands_disabled && (
         <div class="hint">Runs no commands from Main (shared_storage.disable_commands).</div>
       )}
-      <div class="section-title">Receivers</div>
-      <div class="kv">
-        {(d.receivers ?? []).map((r) => [
-          <span key={r.kind}>{r.kind}</span>,
-          <span key={r.kind + "="}>
-            {r.running ? orDash(r.address) : "not running"}
-            {r.tls ? " · TLS" : ""}
-          </span>,
-        ])}
-      </div>
+      <a
+        href="#/pipeline?stage=receivers"
+        onClick={() => {
+          setPipelineIngestor(id);
+        }}
+      >
+        Receivers and destinations of this ingestor
+      </a>
       <div class="section-title">Events by protocol</div>
       {protocols.length === 0 ? (
         <div class="hint">No events yet.</div>
@@ -42,19 +43,6 @@ function IngestorPart({ d }: { d: IngestorDetails }): JSX.Element {
           ])}
         </div>
       )}
-      <div class="section-title">Destinations</div>
-      <div class="kv">
-        {(d.destinations ?? []).map((x) => [
-          <span key={x.name}>
-            {x.name}
-            {x.primary ? " (primary)" : ""}
-          </span>,
-          <span key={x.name + "="}>
-            {x.health} · {fmtNum(x.sent_requests, 0)} sent · {fmtNum(x.failed_requests, 0)} failed ·
-            queue {x.queue_depth}
-          </span>,
-        ])}
-      </div>
       <div class="section-title">Archive writes</div>
       <div class="kv">
         <span>Events</span>
@@ -270,7 +258,7 @@ export function InstanceDetail(props: { i: Instance; onClose: () => void }): JSX
         <span>Self-metrics</span>
         <span class="break-normal">{groups.join(", ") || "–"}</span>
       </div>
-      {i.details?.ingestor && <IngestorPart d={i.details.ingestor} />}
+      {i.details?.ingestor && <IngestorPart d={i.details.ingestor} id={i.instance_id} />}
       {i.details?.analyzer && <AnalyzerPart d={i.details.analyzer} />}
       <ConfigPart i={i} />
       {i.details?.main && <MainPart d={i.details.main} />}

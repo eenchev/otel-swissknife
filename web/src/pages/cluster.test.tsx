@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
 import type { Instance } from "../lib/clusterTypes";
+import { pipelineIngestor, setMain } from "../lib/features";
 import { Cluster, healthState, instancesQuery, stateNote } from "./cluster";
 import { InstanceDetail } from "./clusterDetail";
 
@@ -98,6 +99,8 @@ function stub(): string[] {
       let body: unknown;
       if (url.includes("/cluster/instances")) {
         body = { total: 120, offset: 0, limit: 50, instances: [ingestor, analyzer], read: now };
+      } else if (url.includes("/cluster/findings")) {
+        body = { partitions: [{ partition: 0, state: "bad" }] };
       } else if (url.includes("/cluster/partitions")) {
         body = {
           read: now,
@@ -143,14 +146,17 @@ function stub(): string[] {
 describe("Cluster", () => {
   it("shows the summary, the instances, one detail and pages", async () => {
     const urls = stub();
-    render(<Cluster live={false} />);
+    render(<Cluster live={false} tab="instances" />);
     expect(await screen.findByText("some without an analyzer")).toBeTruthy();
     expect(screen.getByText("1/2")).toBeTruthy();
     expect(screen.getByText("1 stale")).toBeTruthy();
     expect(screen.getByText("registry: status/v1/x.json: bad")).toBeTruthy();
     fireEvent.click(await screen.findByText("ing-a"));
     expect(await screen.findByText(/42 accepted · 1 failed/)).toBeTruthy();
-    expect(screen.getByText("backend (primary)")).toBeTruthy();
+    // The receivers and the destinations are on the Pipeline page.
+    expect(screen.queryByText(/backend/)).toBeNull();
+    fireEvent.click(screen.getByText("Receivers and destinations of this ingestor"));
+    expect(pipelineIngestor()).toBe("ing-a");
     fireEvent.click(screen.getByText("ana-x"));
     expect(await screen.findByText(/this state can be old/)).toBeTruthy();
     expect(screen.getByText("partition 0")).toBeTruthy();
@@ -170,8 +176,7 @@ describe("Cluster", () => {
 
   it("shows the partitions with their holder and the stream backlog", async () => {
     stub();
-    render(<Cluster live={false} />);
-    fireEvent.click(await screen.findByText("Partitions"));
+    render(<Cluster live={false} tab="partitions" />);
     expect(await screen.findByText("leased")).toBeTruthy();
     expect(screen.getByText("free")).toBeTruthy();
     expect(screen.getByText(/cp 7 · 2 segments/)).toBeTruthy();
@@ -183,6 +188,27 @@ describe("Cluster", () => {
     expect(await screen.findByRole("switch", { name: "Current boots only" })).toBeTruthy();
     rerender(<Cluster live={false} tab="partitions" />);
     expect(await screen.findByText("leased")).toBeTruthy();
+  });
+});
+
+describe("Cluster tabs", () => {
+  it("starts with the health of the ingestors and the analyzers", async () => {
+    stub();
+    render(<Cluster live={false} />);
+    expect(await screen.findByRole("heading", { name: "Ingestors" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Health" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe(
+      "#/cluster?tab=settings",
+    );
+  });
+
+  it("has the state of the findings snapshots", async () => {
+    setMain(true);
+    stub();
+    render(<Cluster live={false} tab="partitions" />);
+    expect(await screen.findByText("Findings of the analyzers")).toBeTruthy();
+    expect(await screen.findByText(/Partition 0 is bad/)).toBeTruthy();
+    setMain(false);
   });
 });
 
