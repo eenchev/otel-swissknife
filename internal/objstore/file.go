@@ -93,15 +93,18 @@ func (f *File) Head(ctx context.Context, key string) (Object, error) {
 func (f *File) newFile(key, name string) (*os.File, error) {
 	dir := filepath.Dir(f.path(key))
 	for try := 1; ; try++ {
+		// MkdirAll gives ErrExist when the folder goes away while it looks.
 		err := os.MkdirAll(dir, 0o750)
+		gone := errors.Is(err, os.ErrNotExist) || errors.Is(err, os.ErrExist)
 		if err == nil {
 			var fh *os.File
 			fh, err = os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 			if err == nil {
 				return fh, nil
 			}
+			gone = errors.Is(err, os.ErrNotExist)
 		}
-		if !errors.Is(err, os.ErrNotExist) || try == 100 {
+		if !gone || try == 100 {
 			return nil, err
 		}
 	}
