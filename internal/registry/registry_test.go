@@ -139,8 +139,9 @@ func TestStoreFailure(t *testing.T) {
 		p.mu.Lock()
 		fails := p.Stats.Failures
 		p.mu.Unlock()
-		if fails == 0 || fails > 5 {
-			t.Fatalf("%d failures: no bounded backoff", fails)
+		// One write at the start, then one after each backoff of 20 ms.
+		if most := int64(time.Since(start)/(20*time.Millisecond)) + 1; fails == 0 || fails > most {
+			t.Fatalf("%d failures, want 1 to %d: no bounded backoff", fails, most)
 		}
 		st.SetFail(nil)
 		waitWrites(t, p, 1)
