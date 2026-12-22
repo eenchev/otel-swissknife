@@ -78,6 +78,11 @@ type Config struct {
 	LeaseTTL time.Duration
 	// Poll is the time between two steps.
 	Poll time.Duration
+	// Rare is the time between two looks for something that seldom changes:
+	// new streams, free leases, and new segments of streams that were quiet
+	// for coldAfter (0: at each step). These looks cost most of the storage
+	// calls of an idle analyzer.
+	Rare time.Duration
 	// Batch is the most segments of one stream in one step.
 	Batch int
 	// Parallel is the most segment reads, and the most streams, at the
@@ -100,6 +105,8 @@ type Config struct {
 	// CompactEvery is the time between two compaction and retention runs
 	// (0: never).
 	CompactEvery time.Duration
+	// NoCompact leaves out the compaction: only the retention runs.
+	NoCompact bool
 	// Compact bounds one compacted segment.
 	Compact archive.CompactLimits
 	// MaxAge removes the processed segments that are older (0: keep).
@@ -180,6 +187,19 @@ type Analyzer struct {
 	gen    uint64
 	gens   map[int]uint64
 	commit time.Time
+	// streams are the known streams of each claimed partition.
+	streams map[int]*partStreams
+	// active is when each stream last had a new segment.
+	active map[streamKey]time.Time
+	// looked is the last look for free leases that found not enough of
+	// them for the share lookedFor.
+	looked    time.Time
+	lookedFor int
+	// compacted is the position of each stream at the end of its last
+	// complete compaction, and expired the last retention run. Only the
+	// maintenance uses them.
+	compacted map[streamKey]compactedAt
+	expired   time.Time
 	// maint is the start of the last maintenance run; upkeep is the run
 	// itself, beside the steps.
 	maint  time.Time
@@ -209,6 +229,7 @@ func New(ar *archive.Archive, id archive.Instance, h Handler, cfg Config) *Analy
 		ar: ar, id: id, cfg: cfg, h: h, seen: newWindow(cfg.Dedup), held: map[int]*archive.Lease{},
 		pos: map[streamKey]uint64{}, pending: map[streamKey]*advance{}, commit: time.Now(),
 		marks: map[int]map[archive.Stream]uint64{}, gens: map[int]uint64{},
+		streams: map[int]*partStreams{}, active: map[streamKey]time.Time{}, compacted: map[streamKey]compactedAt{},
 	}
 }
 
@@ -271,9 +292,10 @@ func (a *Analyzer) commitStep(parent context.Context, now, later time.Time) {
 	if a.cfg.CompactEvery > 0 && now.Sub(a.maint) >= a.cfg.CompactEvery && a.busy.CompareAndSwap(false, true) {
 		a.maint = now
 		a.publish()
+		todo := a.compactable()
 		a.upkeep.Go(func() {
 			defer a.busy.Store(false)
-			a.maintain(parent)
+			a.maintain(parent, todo)
 		})
 	}
 }
@@ -386,6 +408,10 @@ func (a *Analyzer) renew(ctx context.Context, now time.Time) {
 func (a *Analyzer) lease(ctx context.Context, now time.Time) {
 	a.renew(ctx, now)
 	limit := a.share(ctx, now)
+	if limit <= a.lookedFor && now.Sub(a.looked) < a.cfg.Rare {
+		return
+	}
+	a.lookedFor = 0
 	for p := range a.ar.Partitions() {
 		if len(a.held) >= limit {
 			return
@@ -404,6 +430,9 @@ func (a *Analyzer) lease(ctx context.Context, now time.Time) {
 		}
 		slog.InfoContext(ctx, "analyzer: lease taken", "partition", p, "epoch", l.Epoch)
 		a.held[p] = l
+	}
+	if len(a.held) < limit {
+		a.looked, a.lookedFor = now, limit
 	}
 }
 
@@ -457,9 +486,11 @@ func (a *Analyzer) drop(p int) {
 	}
 	delete(a.marks, p)
 	delete(a.gens, p)
+	delete(a.streams, p)
 	for k := range a.pos {
 		if k.p == p {
 			delete(a.pos, k)
+			delete(a.active, k)
 			delete(a.pending, k)
 		}
 	}
@@ -497,7 +528,7 @@ func (a *Analyzer) process(ctx context.Context) time.Time {
 	a.full = false
 	errs := map[int][]error{}
 	batches := make(chan *batch)
-	todo := a.streams(ctx, errs)
+	todo := a.batches(ctx, errs)
 	reads := make(chan struct{}, a.cfg.Parallel)
 	go func() {
 		defer close(batches)
@@ -532,26 +563,88 @@ func (a *Analyzer) process(ctx context.Context) time.Time {
 	return oldest
 }
 
-// streams claims the held partitions and returns an empty batch for each of
-// their streams, in random order: when the time of a step is over before
+// partStreams are the known streams of a claimed partition.
+type partStreams struct {
+	ss []archive.Stream
+	// next is when the analyzer lists the streams again.
+	next time.Time
+}
+
+// coldAfter is how long a stream has no new segment before the analyzer
+// looks at it only when it lists the streams (Config.Rare). Most of these
+// streams are of ingestor boots that ended.
+const coldAfter = 5 * time.Minute
+
+func (a *Analyzer) cold(k streamKey, now time.Time) bool { return now.Sub(a.active[k]) > coldAfter }
+
+// list lists the streams of those partitions of ps whose time has come. A new
+// stream is a new start of an ingestor, which writes to more partitions:
+// the next step then lists all of them.
+func (a *Analyzer) list(ctx context.Context, ps []int, now time.Time, errs map[int][]error) (listed map[int]bool) {
+	var due []int
+	for _, p := range ps {
+		if s := a.streams[p]; s == nil || !now.Before(s.next) {
+			due = append(due, p)
+		}
+	}
+	found, ferrs := make([][]archive.Stream, len(due)), make([]error, len(due))
+	par.Each(len(due), a.cfg.Parallel, func(i int) { found[i], ferrs[i] = a.ar.Written(ctx, due[i]) })
+	listed = map[int]bool{}
+	fresh := false
+	for i, p := range due {
+		if ferrs[i] != nil {
+			errs[p] = append(errs[p], ferrs[i])
+			continue
+		}
+		listed[p] = true
+		ss := found[i]
+		if old := a.streams[p]; old != nil {
+			fresh = fresh || slices.ContainsFunc(ss, func(s archive.Stream) bool { return !slices.Contains(old.ss, s) })
+			// The compaction can have taken all segments of an active stream.
+			for _, s := range old.ss {
+				if !slices.Contains(ss, s) && !a.cold(streamKey{p, s}, now) {
+					ss = append(ss, s)
+				}
+			}
+		}
+		// Not all partitions at the same time: a new ingestor then shows
+		// sooner.
+		wait := a.cfg.Rare/2 + time.Duration(rand.Int64N(int64(a.cfg.Rare/2)+1)) //nolint:gosec // no secret
+		a.streams[p] = &partStreams{ss: ss, next: now.Add(wait)}
+	}
+	if fresh {
+		for p, s := range a.streams {
+			if !listed[p] {
+				s.next = now
+			}
+		}
+	}
+	return listed
+}
+
+// batches claims the held partitions and returns an empty batch for each of
+// their streams that can have new segments, in random order: when the time of a step is over before
 // its last stream, it is not the same stream each time.
-func (a *Analyzer) streams(ctx context.Context, errs map[int][]error) []*batch {
+func (a *Analyzer) batches(ctx context.Context, errs map[int][]error) []*batch {
 	var ps []int
 	for p, l := range a.held {
 		if a.claim(ctx, l) {
 			ps = append(ps, p)
 		}
 	}
-	found, ferrs := make([][]archive.Stream, len(ps)), make([]error, len(ps))
-	par.Each(len(ps), a.cfg.Parallel, func(i int) { found[i], ferrs[i] = a.ar.Written(ctx, ps[i]) })
+	now := time.Now()
+	listed := a.list(ctx, ps, now, errs)
 	var out []*batch
-	for i, p := range ps {
-		if ferrs[i] != nil {
-			errs[p] = append(errs[p], ferrs[i])
+	for _, p := range ps {
+		if a.streams[p] == nil {
+			continue // the first listing failed
 		}
-		for _, s := range found[i] {
+		for _, s := range a.streams[p].ss {
 			k := streamKey{p, s}
 			seq, ok := a.pos[k]
+			if ok && !listed[p] && a.cold(k, now) {
+				continue
+			}
 			out = append(out, &batch{k: k, after: seq, first: !ok})
 		}
 	}
@@ -576,7 +669,7 @@ func (a *Analyzer) fetch(ctx context.Context, b *batch, reads chan struct{}) {
 		}
 		b.after = cp.Seq
 	}
-	if b.ms, b.err = a.ar.Committed(ctx, b.k.p, b.k.s, b.after, a.cfg.Batch); b.err != nil {
+	if b.ms, b.err = a.ar.Next(ctx, b.k.p, b.k.s, b.after, a.cfg.Batch); b.err != nil {
 		return
 	}
 	b.full = len(b.ms) == a.cfg.Batch
@@ -642,7 +735,7 @@ func (a *Analyzer) handle(ctx context.Context, b *batch) error {
 	wg.Wait()
 	a.Stats.Segments.Add(uint64(len(b.ms)))
 	last := b.ms[len(b.ms)-1].Last
-	a.pos[k] = last
+	a.pos[k], a.active[k] = last, time.Now()
 	ad := a.pending[k]
 	if ad == nil {
 		ad = &advance{l: l}
@@ -663,7 +756,7 @@ func (a *Analyzer) start(ctx context.Context, k streamKey, seq uint64) {
 		slog.WarnContext(ctx, "analyzer: the findings miss processed segments", "partition", k.p,
 			"stream", k.s.String(), "mark", mark, "checkpoint", seq)
 	}
-	a.pos[k] = seq
+	a.pos[k], a.active[k] = seq, time.Now()
 }
 
 // resolve reads the payloads of the events that the window does not have.
@@ -848,19 +941,56 @@ func mergeMarks(marks, pos map[archive.Stream]uint64) map[archive.Stream]uint64 
 // memory.
 const maintParallel = 2
 
+// compactedAt is a position under a lease.
+type compactedAt struct{ epoch, seq uint64 }
+
+// compactable are the streams with checkpoints that the analyzer moved or
+// read under its leases, for the maintenance. A stream whose checkpoint did
+// not move since its last complete compaction has nothing to merge.
+func (a *Analyzer) compactable() map[streamKey]compactedAt {
+	out := map[streamKey]compactedAt{}
+	for k, seq := range a.pos {
+		if l := a.held[k.p]; l != nil && a.pending[k] == nil {
+			out[k] = compactedAt{l.Epoch, seq}
+		} else if l != nil {
+			out[k] = compactedAt{} // the checkpoint moves soon: compact again
+		}
+	}
+	return out
+}
+
+// retentionRuns is how many times the retention runs in one MaxAge: a
+// segment stays at most 1% longer.
+const retentionRuns = 100
+
 // maintain compacts the processed segments of each held stream and
 // removes the expired ones. It runs beside the steps: on a slow storage it
 // takes longer than a step. It uses the published leases, and each durable
 // step of the archive checks the lease again. A lost lease only ends its
 // work on the partition: the steps find the loss on their own.
-func (a *Analyzer) maintain(ctx context.Context) {
+func (a *Analyzer) maintain(ctx context.Context, todo map[streamKey]compactedAt) {
 	ls := a.Leases()
+	expire := a.cfg.MaxAge > 0 && time.Since(a.expired) >= a.cfg.MaxAge/retentionRuns
+	if expire {
+		a.expired = time.Now()
+	}
+	maps.DeleteFunc(a.compacted, func(k streamKey, _ compactedAt) bool { _, ok := todo[k]; return !ok })
+	work := map[int][]archive.Stream{}
+	for k, at := range todo {
+		if at.epoch == 0 || a.compacted[k] != at {
+			work[k.p] = append(work[k.p], k.s)
+		}
+	}
+	var mu sync.Mutex
+	done := func(k streamKey) { mu.Lock(); a.compacted[k] = todo[k]; mu.Unlock() }
 	par.Each(len(ls), maintParallel, func(i int) {
 		p := ls[i].Partition
-		if err := a.compact(ctx, p); err != nil {
-			a.upkeepFailed(ctx, "compact", p, err)
+		if !a.cfg.NoCompact {
+			if err := a.compact(ctx, p, work[p], done); err != nil {
+				a.upkeepFailed(ctx, "compact", p, err)
+			}
 		}
-		if a.cfg.MaxAge <= 0 {
+		if !expire {
 			return
 		}
 		if err := a.expire(ctx, p); err != nil {
@@ -900,21 +1030,21 @@ func (a *Analyzer) expire(parent context.Context, p int) error {
 	return err
 }
 
-// compact merges the processed segments of each stream of partition p, in
-// as many runs as the limits of one compacted segment need. A stream that fails does not stop the others.
-func (a *Analyzer) compact(ctx context.Context, p int) error {
-	streams, err := a.ar.Written(ctx, p)
-	if err != nil {
-		return err
-	}
+// compact merges the processed segments of the streams of partition p, in
+// as many runs as the limits of one compacted segment need. A stream that fails
+// does not stop the others; done gets each other one.
+func (a *Analyzer) compact(ctx context.Context, p int, streams []archive.Stream, done func(streamKey)) error {
 	var errs []error
 	for _, s := range streams {
-		for more := true; more; {
-			if more, err = a.compactOnce(ctx, p, s); err != nil {
-				errs = append(errs, fmt.Errorf("stream %s: %w", s, err))
-				break
-			}
+		more, err := true, error(nil)
+		for more && err == nil {
+			more, err = a.compactOnce(ctx, p, s)
 		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("stream %s: %w", s, err))
+			continue
+		}
+		done(streamKey{p, s})
 	}
 	return errors.Join(errs...)
 }

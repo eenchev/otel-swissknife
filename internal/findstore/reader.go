@@ -75,7 +75,9 @@ type Reader struct {
 	// StaleAfter is how long the segments of a stream can wait without
 	// progress before the findings of the partition are stale.
 	StaleAfter time.Duration
-	last       cached.Value[reading]
+	// Streams keeps the stream names of each partition.
+	Streams archive.StreamCache
+	last    cached.Value[reading]
 	// cacheMu guards cache: the partitions are read in parallel.
 	cacheMu sync.Mutex
 	cache   map[int]decoded
@@ -201,7 +203,7 @@ func (r *Reader) commit(ctx context.Context, p int) (c Commit, found bool, snap 
 // counts alone: the commits of the other streams do not hide a stream
 // that stands still.
 func (r *Reader) positions(ctx context.Context, p int, c Commit, out *Partition) (since time.Time, err error) {
-	streams, err := r.ar.Streams(ctx, p)
+	streams, err := r.Streams.Get(ctx, r.ar, p)
 	if err != nil {
 		return since, err
 	}
@@ -234,7 +236,9 @@ func (r *Reader) position(ctx context.Context, p int, m Mark, s archive.Stream) 
 	if err != nil {
 		return Position{}, err
 	}
-	next, err := r.ar.Committed(ctx, p, s, m.Seq, 1)
+	// The segments up to the checkpoint are processed, also when the commit
+	// record was lost and the mark is behind it.
+	next, err := r.ar.Next(ctx, p, s, max(m.Seq, cp.Seq), 1)
 	if err != nil {
 		return Position{}, err
 	}

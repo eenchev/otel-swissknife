@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/ingest"
@@ -238,6 +239,42 @@ func (a *Archive) Streams(ctx context.Context, p int) ([]Stream, error) {
 	return a.streams(ctx, p, "man", "cmp")
 }
 
+// StreamCache keeps the result of Streams for TTL: new streams are rare,
+// they come with the start of an ingestor. The zero value lists each time.
+type StreamCache struct {
+	TTL time.Duration
+	mu  sync.Mutex
+	m   map[int]cachedStreams
+}
+
+type cachedStreams struct {
+	at time.Time
+	ss []Stream
+}
+
+// Get returns the streams of partition p of a. The caller must not change
+// them.
+func (c *StreamCache) Get(ctx context.Context, a *Archive, p int) ([]Stream, error) {
+	c.mu.Lock()
+	got, ok := c.m[p]
+	c.mu.Unlock()
+	now := time.Now()
+	if ok && now.Sub(got.at) < c.TTL {
+		return got.ss, nil
+	}
+	ss, err := a.Streams(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil {
+		c.m = map[int]cachedStreams{}
+	}
+	c.m[p] = cachedStreams{now, ss}
+	return ss, nil
+}
+
 // Written returns the streams of partition p with original (not compacted)
 // segments. Only these can have segments after the checkpoint: the
 // compaction takes processed segments only. It is one listing less than
@@ -279,6 +316,38 @@ func (a *Archive) Committed(ctx context.Context, p int, s Stream, after uint64, 
 		return nil, err
 	}
 	return a.manifests(ctx, objs)
+}
+
+// Next is Committed for a caller that knows the last segment that it read.
+// The sequence numbers of a stream have no gaps, thus it reads the next
+// manifests by their keys, without a listing: a listing costs more than ten
+// times a read on S3, and an idle stream needs only one read. It reads one
+// manifest first, then more and more at the same time while it finds them.
+// after must be a processed segment (a checkpoint or a later position): with
+// 0, the retention can have removed the first segments, and Next lists.
+func (a *Archive) Next(ctx context.Context, p int, s Stream, after uint64, limit int) ([]Manifest, error) {
+	if after == 0 {
+		return a.Committed(ctx, p, s, 0, limit)
+	}
+	var out []Manifest
+	for n := 1; len(out) < limit; n = min(2*n, ioParallel) {
+		ms := make([]Manifest, min(n, limit-len(out)))
+		errs := make([]error, len(ms))
+		first := after + uint64(len(out)) + 1
+		par.Each(len(ms), ioParallel, func(i int) {
+			errs[i] = a.getJSON(ctx, a.manKey(p, s, first+uint64(i)), &ms[i]) //nolint:gosec // i >= 0
+		})
+		for i, err := range errs {
+			if errors.Is(err, objstore.ErrNotFound) {
+				return out, nil // the end of the stream
+			}
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, ms[i])
+		}
+	}
+	return out, nil
 }
 
 // ioParallel is how many objects one call reads or deletes at the same

@@ -29,13 +29,13 @@ type Backlog struct {
 }
 
 // Backlog reads the pending segments of stream s in partition p, at
-// most limit of them: it lists only from the checkpoint.
+// most limit of them, from the checkpoint.
 func (a *Archive) Backlog(ctx context.Context, p int, s Stream, limit int) (Backlog, error) {
 	cp, err := a.Checkpoint(ctx, p, s)
 	if err != nil {
 		return Backlog{}, err
 	}
-	ms, err := a.Committed(ctx, p, s, cp.Seq, limit+1)
+	ms, err := a.Next(ctx, p, s, cp.Seq, limit+1)
 	if err != nil {
 		return Backlog{}, err
 	}

@@ -150,7 +150,7 @@ func TestMaintenanceWithoutLease(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.leases.Store(old)
-	a.maintain(t.Context())
+	a.maintain(t.Context(), a.compactable())
 	if a.Stats.Compacted.Load() != 0 || a.Stats.Errors.Load() == 0 {
 		t.Errorf("compacted %d segments, %d errors", a.Stats.Compacted.Load(), a.Stats.Errors.Load())
 	}
