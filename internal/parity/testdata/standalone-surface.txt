@@ -1,0 +1,2895 @@
+api DELETE /api/v1/arrow
+api DELETE /api/v1/captures/{id}
+api DELETE /api/v1/cardinality
+api DELETE /api/v1/checks
+api DELETE /api/v1/clockskew
+api DELETE /api/v1/destinations/{name}
+api DELETE /api/v1/duplicates
+api DELETE /api/v1/map
+api DELETE /api/v1/pii
+api DELETE /api/v1/requests/{signal}
+api DELETE /api/v1/stats/history
+api GET /api/v1/arrow
+api GET /api/v1/captures
+api GET /api/v1/captures/{id}
+api GET /api/v1/captures/{id}/bundle
+api GET /api/v1/captures/{id}/export
+api GET /api/v1/captures/{id}/groups
+api GET /api/v1/captures/{id}/items
+api GET /api/v1/captures/{id}/items/{seq}
+api GET /api/v1/captures/{id}/rows
+api GET /api/v1/captures/{id}/stream
+api GET /api/v1/cardinality
+api GET /api/v1/cardinality/metric
+api GET /api/v1/checks
+api GET /api/v1/clockskew
+api GET /api/v1/collector-config
+api GET /api/v1/compose/results
+api GET /api/v1/compose/template
+api GET /api/v1/compose/templates
+api GET /api/v1/config
+api GET /api/v1/config/file
+api GET /api/v1/config/file/download
+api GET /api/v1/contracts/registry
+api GET /api/v1/destinations
+api GET /api/v1/destinations/{name}/batches
+api GET /api/v1/duplicates
+api GET /api/v1/limits
+api GET /api/v1/lint/collector/targets
+api GET /api/v1/loads
+api GET /api/v1/loads/{id}
+api GET /api/v1/map
+api GET /api/v1/meta/{signal}
+api GET /api/v1/opamp/agents
+api GET /api/v1/opamp/agents/{id}
+api GET /api/v1/openapi.json
+api GET /api/v1/pii
+api GET /api/v1/pipeline/simulate/draft
+api GET /api/v1/processors
+api GET /api/v1/profiles/flame
+api GET /api/v1/profiles/functions
+api GET /api/v1/receivers
+api GET /api/v1/replays
+api GET /api/v1/replays/{id}
+api GET /api/v1/requests/{signal}
+api GET /api/v1/sampling
+api GET /api/v1/self-metrics
+api GET /api/v1/self-telemetry
+api GET /api/v1/settings
+api GET /api/v1/stats/overview
+api GET /api/v1/stats/{signal}
+api GET /api/v1/stats/{signal}/attributes
+api GET /api/v1/stats/{signal}/history
+api GET /api/v1/storage
+api GET /api/v1/traces/{traceId}
+api GET /livez
+api GET /metrics
+api GET /readyz
+api POST /-/reload
+api POST /api/v1/captures
+api POST /api/v1/captures/diff
+api POST /api/v1/captures/import
+api POST /api/v1/captures/{id}/{action}
+api POST /api/v1/compare
+api POST /api/v1/compose/from-capture
+api POST /api/v1/compose/send
+api POST /api/v1/config/reload
+api POST /api/v1/config/save
+api POST /api/v1/contracts/check
+api POST /api/v1/destinations
+api POST /api/v1/destinations/{name}/test
+api POST /api/v1/destinations/{name}/{action}
+api POST /api/v1/lint/collector
+api POST /api/v1/lint/ottl
+api POST /api/v1/loads
+api POST /api/v1/loads/{id}/stop
+api POST /api/v1/opamp/agents/{id}/restart
+api POST /api/v1/pii/redact
+api POST /api/v1/pipeline/simulate
+api POST /api/v1/processors/preview
+api POST /api/v1/receivers/{kind}/{action}
+api POST /api/v1/replays
+api POST /api/v1/replays/{id}/stop
+api POST /api/v1/sampling/simulate
+api POST /api/v1/stats/{signal}/reset
+api POST /api/v1/traces/spanmetrics
+api PUT /api/v1/captures/{id}
+api PUT /api/v1/clockskew/settings
+api PUT /api/v1/config/autosave
+api PUT /api/v1/destinations/{name}
+api PUT /api/v1/duplicates/settings
+api PUT /api/v1/limits
+api PUT /api/v1/opamp/agents/{id}/config
+api PUT /api/v1/processors
+api PUT /api/v1/receivers/{kind}
+api PUT /api/v1/sampling
+api PUT /api/v1/self-metrics
+api PUT /api/v1/self-telemetry
+api PUT /api/v1/settings
+config capture
+config capture.request_log_size
+config capture.tail_size
+config captures
+config captures.any
+config captures.any.field
+config captures.any.op
+config captures.any.value
+config captures.any.values
+config captures.id
+config captures.limits
+config captures.limits.max_items
+config captures.limits.stop_when_full
+config captures.match
+config captures.match.field
+config captures.match.op
+config captures.match.value
+config captures.match.values
+config captures.name
+config captures.paused
+config captures.persist
+config captures.sampling
+config captures.sampling.burst
+config captures.sampling.key
+config captures.sampling.max_items_per_request
+config captures.sampling.max_per_key
+config captures.sampling.mode
+config captures.sampling.per_second
+config captures.sampling.percent
+config captures.sampling.window
+config captures.signal
+config clock_skew
+config clock_skew.future_tolerance
+config clock_skew.max_delay
+config config
+config config.autosave
+config config.reload
+config config.reload.method
+config config.reload.no_auth
+config config.reload.path
+config contracts
+config contracts.registry
+config destinations
+config destinations.batch
+config destinations.batch.enabled
+config destinations.batch.max_bytes
+config destinations.batch.max_items
+config destinations.batch.timeout
+config destinations.compression
+config destinations.disabled
+config destinations.endpoint
+config destinations.faults
+config destinations.faults.disabled
+config destinations.faults.error_code
+config destinations.faults.error_percent
+config destinations.faults.jitter
+config destinations.faults.latency
+config destinations.faults.partial_percent
+config destinations.faults.partial_rejected
+config destinations.faults.timeout_percent
+config destinations.forward_headers
+config destinations.headers
+config destinations.kafka
+config destinations.kafka.brokers
+config destinations.kafka.client_id
+config destinations.kafka.encoding
+config destinations.kafka.sasl
+config destinations.kafka.sasl.mechanism
+config destinations.kafka.sasl.password
+config destinations.kafka.sasl.username
+config destinations.kafka.tls
+config destinations.kafka.tls.ca_file
+config destinations.kafka.tls.cert_file
+config destinations.kafka.tls.insecure
+config destinations.kafka.tls.insecure_skip_verify
+config destinations.kafka.tls.key_file
+config destinations.kafka.topics
+config destinations.kafka.topics.all
+config destinations.kafka.topics.logs
+config destinations.kafka.topics.metrics
+config destinations.kafka.topics.profiles
+config destinations.kafka.topics.traces
+config destinations.loadbalance
+config destinations.loadbalance.dns
+config destinations.loadbalance.dns_interval
+config destinations.loadbalance.endpoints
+config destinations.loadbalance.routing
+config destinations.name
+config destinations.primary
+config destinations.protocol
+config destinations.queue
+config destinations.queue.size
+config destinations.queue.workers
+config destinations.retry
+config destinations.retry.enabled
+config destinations.retry.initial
+config destinations.retry.max
+config destinations.retry.max_elapsed
+config destinations.signals
+config destinations.timeout
+config destinations.tls
+config destinations.tls.ca_file
+config destinations.tls.cert_file
+config destinations.tls.insecure
+config destinations.tls.insecure_skip_verify
+config destinations.tls.key_file
+config destinations.type
+config duplicates
+config duplicates.max_items
+config duplicates.window
+config ingest
+config ingest.max_event_size
+config ingest.max_pending
+config ingest.raw
+config ingest.segment
+config ingest.segment.max_age
+config ingest.segment.max_events
+config ingest.segment.max_size
+config ingest.timeout
+config limits
+config limits.max_attribute_name_length
+config limits.max_attribute_value_length
+config limits.max_attributes
+config limits.max_log_body_size
+config limits.max_metric_labels
+config limits.max_request_size
+config opamp
+config opamp.forget_after
+config opamp.listen
+config opamp.max_agents
+config opamp.tls
+config opamp.tls.cert_file
+config opamp.tls.client_ca_file
+config opamp.tls.client_cert
+config opamp.tls.key_file
+config opamp.tokens
+config processors
+config processors.conditions
+config processors.context
+config processors.disabled
+config processors.name
+config processors.signal
+config processors.statements
+config processors.type
+config receivers
+config receivers.arrow
+config receivers.arrow.cors
+config receivers.arrow.cors.allowed_headers
+config receivers.arrow.cors.allowed_origins
+config receivers.arrow.cors.max_age
+config receivers.arrow.disabled
+config receivers.arrow.listen
+config receivers.arrow.max_request_mib
+config receivers.arrow.max_streams
+config receivers.arrow.tls
+config receivers.arrow.tls.cert_file
+config receivers.arrow.tls.client_ca_file
+config receivers.arrow.tls.client_cert
+config receivers.arrow.tls.key_file
+config receivers.arrow.tokens
+config receivers.grpc
+config receivers.grpc.cors
+config receivers.grpc.cors.allowed_headers
+config receivers.grpc.cors.allowed_origins
+config receivers.grpc.cors.max_age
+config receivers.grpc.disabled
+config receivers.grpc.listen
+config receivers.grpc.max_request_mib
+config receivers.grpc.max_streams
+config receivers.grpc.tls
+config receivers.grpc.tls.cert_file
+config receivers.grpc.tls.client_ca_file
+config receivers.grpc.tls.client_cert
+config receivers.grpc.tls.key_file
+config receivers.grpc.tokens
+config receivers.http
+config receivers.http.cors
+config receivers.http.cors.allowed_headers
+config receivers.http.cors.allowed_origins
+config receivers.http.cors.max_age
+config receivers.http.disabled
+config receivers.http.listen
+config receivers.http.max_request_mib
+config receivers.http.max_streams
+config receivers.http.tls
+config receivers.http.tls.cert_file
+config receivers.http.tls.client_ca_file
+config receivers.http.tls.client_cert
+config receivers.http.tls.key_file
+config receivers.http.tokens
+config receivers.jaeger_binary
+config receivers.jaeger_binary.cors
+config receivers.jaeger_binary.cors.allowed_headers
+config receivers.jaeger_binary.cors.allowed_origins
+config receivers.jaeger_binary.cors.max_age
+config receivers.jaeger_binary.disabled
+config receivers.jaeger_binary.listen
+config receivers.jaeger_binary.max_request_mib
+config receivers.jaeger_binary.max_streams
+config receivers.jaeger_binary.tls
+config receivers.jaeger_binary.tls.cert_file
+config receivers.jaeger_binary.tls.client_ca_file
+config receivers.jaeger_binary.tls.client_cert
+config receivers.jaeger_binary.tls.key_file
+config receivers.jaeger_binary.tokens
+config receivers.jaeger_compact
+config receivers.jaeger_compact.cors
+config receivers.jaeger_compact.cors.allowed_headers
+config receivers.jaeger_compact.cors.allowed_origins
+config receivers.jaeger_compact.cors.max_age
+config receivers.jaeger_compact.disabled
+config receivers.jaeger_compact.listen
+config receivers.jaeger_compact.max_request_mib
+config receivers.jaeger_compact.max_streams
+config receivers.jaeger_compact.tls
+config receivers.jaeger_compact.tls.cert_file
+config receivers.jaeger_compact.tls.client_ca_file
+config receivers.jaeger_compact.tls.client_cert
+config receivers.jaeger_compact.tls.key_file
+config receivers.jaeger_compact.tokens
+config receivers.kafka
+config receivers.kafka.brokers
+config receivers.kafka.client_id
+config receivers.kafka.disabled
+config receivers.kafka.encoding
+config receivers.kafka.group_id
+config receivers.kafka.initial_offset
+config receivers.kafka.sasl
+config receivers.kafka.sasl.mechanism
+config receivers.kafka.sasl.password
+config receivers.kafka.sasl.username
+config receivers.kafka.tls
+config receivers.kafka.tls.ca_file
+config receivers.kafka.tls.cert_file
+config receivers.kafka.tls.insecure
+config receivers.kafka.tls.insecure_skip_verify
+config receivers.kafka.tls.key_file
+config receivers.kafka.topics
+config receivers.kafka.topics.all
+config receivers.kafka.topics.logs
+config receivers.kafka.topics.metrics
+config receivers.kafka.topics.profiles
+config receivers.kafka.topics.traces
+config response_mode
+config runtime
+config runtime.role
+config sampling
+config sampling.head
+config sampling.head.hash_salt
+config sampling.head.sampling_percentage
+config sampling.tail
+config sampling.tail.decision_wait
+config sampling.tail.num_traces
+config sampling.tail.policies
+config self_metrics
+config self_metrics.groups
+config service_attributes
+config storage
+config storage.data_dir
+config storage.encryption_allow_plaintext
+config storage.encryption_key
+config storage.instance_id
+config storage.previous_encryption_keys
+config storage.raw
+config storage.raw.max_age
+config storage.raw.max_size
+config storage.s3
+config storage.s3.access_key
+config storage.s3.bucket
+config storage.s3.endpoint
+config storage.s3.insecure
+config storage.s3.path_style
+config storage.s3.prefix
+config storage.s3.region
+config storage.s3.secret_key
+config storage.s3.sse
+config storage.s3.sse_kms_key_id
+config storage.save_interval
+config storage.sqlite_path
+config storage.stats
+config storage.stats.enabled
+config storage.stats.resolutions
+config storage.stats.resolutions.keep
+config storage.stats.resolutions.step
+config storage.stats.top_keys
+config storage.type
+config telemetry
+config telemetry.logs
+config telemetry.logs.format
+config telemetry.logs.level
+config telemetry.logs.otlp
+config telemetry.logs.otlp.batch
+config telemetry.logs.otlp.batch.enabled
+config telemetry.logs.otlp.batch.max_bytes
+config telemetry.logs.otlp.batch.max_items
+config telemetry.logs.otlp.batch.timeout
+config telemetry.logs.otlp.compression
+config telemetry.logs.otlp.disabled
+config telemetry.logs.otlp.endpoint
+config telemetry.logs.otlp.faults
+config telemetry.logs.otlp.faults.disabled
+config telemetry.logs.otlp.faults.error_code
+config telemetry.logs.otlp.faults.error_percent
+config telemetry.logs.otlp.faults.jitter
+config telemetry.logs.otlp.faults.latency
+config telemetry.logs.otlp.faults.partial_percent
+config telemetry.logs.otlp.faults.partial_rejected
+config telemetry.logs.otlp.faults.timeout_percent
+config telemetry.logs.otlp.forward_headers
+config telemetry.logs.otlp.headers
+config telemetry.logs.otlp.kafka
+config telemetry.logs.otlp.kafka.brokers
+config telemetry.logs.otlp.kafka.client_id
+config telemetry.logs.otlp.kafka.encoding
+config telemetry.logs.otlp.kafka.sasl
+config telemetry.logs.otlp.kafka.sasl.mechanism
+config telemetry.logs.otlp.kafka.sasl.password
+config telemetry.logs.otlp.kafka.sasl.username
+config telemetry.logs.otlp.kafka.tls
+config telemetry.logs.otlp.kafka.tls.ca_file
+config telemetry.logs.otlp.kafka.tls.cert_file
+config telemetry.logs.otlp.kafka.tls.insecure
+config telemetry.logs.otlp.kafka.tls.insecure_skip_verify
+config telemetry.logs.otlp.kafka.tls.key_file
+config telemetry.logs.otlp.kafka.topics
+config telemetry.logs.otlp.kafka.topics.all
+config telemetry.logs.otlp.kafka.topics.logs
+config telemetry.logs.otlp.kafka.topics.metrics
+config telemetry.logs.otlp.kafka.topics.profiles
+config telemetry.logs.otlp.kafka.topics.traces
+config telemetry.logs.otlp.loadbalance
+config telemetry.logs.otlp.loadbalance.dns
+config telemetry.logs.otlp.loadbalance.dns_interval
+config telemetry.logs.otlp.loadbalance.endpoints
+config telemetry.logs.otlp.loadbalance.routing
+config telemetry.logs.otlp.name
+config telemetry.logs.otlp.primary
+config telemetry.logs.otlp.protocol
+config telemetry.logs.otlp.queue
+config telemetry.logs.otlp.queue.size
+config telemetry.logs.otlp.queue.workers
+config telemetry.logs.otlp.retry
+config telemetry.logs.otlp.retry.enabled
+config telemetry.logs.otlp.retry.initial
+config telemetry.logs.otlp.retry.max
+config telemetry.logs.otlp.retry.max_elapsed
+config telemetry.logs.otlp.signals
+config telemetry.logs.otlp.timeout
+config telemetry.logs.otlp.tls
+config telemetry.logs.otlp.tls.ca_file
+config telemetry.logs.otlp.tls.cert_file
+config telemetry.logs.otlp.tls.insecure
+config telemetry.logs.otlp.tls.insecure_skip_verify
+config telemetry.logs.otlp.tls.key_file
+config telemetry.logs.otlp.type
+config telemetry.logs.otlp_disabled
+config telemetry.metrics
+config telemetry.metrics.interval
+config telemetry.metrics.otlp
+config telemetry.metrics.otlp.batch
+config telemetry.metrics.otlp.batch.enabled
+config telemetry.metrics.otlp.batch.max_bytes
+config telemetry.metrics.otlp.batch.max_items
+config telemetry.metrics.otlp.batch.timeout
+config telemetry.metrics.otlp.compression
+config telemetry.metrics.otlp.disabled
+config telemetry.metrics.otlp.endpoint
+config telemetry.metrics.otlp.faults
+config telemetry.metrics.otlp.faults.disabled
+config telemetry.metrics.otlp.faults.error_code
+config telemetry.metrics.otlp.faults.error_percent
+config telemetry.metrics.otlp.faults.jitter
+config telemetry.metrics.otlp.faults.latency
+config telemetry.metrics.otlp.faults.partial_percent
+config telemetry.metrics.otlp.faults.partial_rejected
+config telemetry.metrics.otlp.faults.timeout_percent
+config telemetry.metrics.otlp.forward_headers
+config telemetry.metrics.otlp.headers
+config telemetry.metrics.otlp.kafka
+config telemetry.metrics.otlp.kafka.brokers
+config telemetry.metrics.otlp.kafka.client_id
+config telemetry.metrics.otlp.kafka.encoding
+config telemetry.metrics.otlp.kafka.sasl
+config telemetry.metrics.otlp.kafka.sasl.mechanism
+config telemetry.metrics.otlp.kafka.sasl.password
+config telemetry.metrics.otlp.kafka.sasl.username
+config telemetry.metrics.otlp.kafka.tls
+config telemetry.metrics.otlp.kafka.tls.ca_file
+config telemetry.metrics.otlp.kafka.tls.cert_file
+config telemetry.metrics.otlp.kafka.tls.insecure
+config telemetry.metrics.otlp.kafka.tls.insecure_skip_verify
+config telemetry.metrics.otlp.kafka.tls.key_file
+config telemetry.metrics.otlp.kafka.topics
+config telemetry.metrics.otlp.kafka.topics.all
+config telemetry.metrics.otlp.kafka.topics.logs
+config telemetry.metrics.otlp.kafka.topics.metrics
+config telemetry.metrics.otlp.kafka.topics.profiles
+config telemetry.metrics.otlp.kafka.topics.traces
+config telemetry.metrics.otlp.loadbalance
+config telemetry.metrics.otlp.loadbalance.dns
+config telemetry.metrics.otlp.loadbalance.dns_interval
+config telemetry.metrics.otlp.loadbalance.endpoints
+config telemetry.metrics.otlp.loadbalance.routing
+config telemetry.metrics.otlp.name
+config telemetry.metrics.otlp.primary
+config telemetry.metrics.otlp.protocol
+config telemetry.metrics.otlp.queue
+config telemetry.metrics.otlp.queue.size
+config telemetry.metrics.otlp.queue.workers
+config telemetry.metrics.otlp.retry
+config telemetry.metrics.otlp.retry.enabled
+config telemetry.metrics.otlp.retry.initial
+config telemetry.metrics.otlp.retry.max
+config telemetry.metrics.otlp.retry.max_elapsed
+config telemetry.metrics.otlp.signals
+config telemetry.metrics.otlp.timeout
+config telemetry.metrics.otlp.tls
+config telemetry.metrics.otlp.tls.ca_file
+config telemetry.metrics.otlp.tls.cert_file
+config telemetry.metrics.otlp.tls.insecure
+config telemetry.metrics.otlp.tls.insecure_skip_verify
+config telemetry.metrics.otlp.tls.key_file
+config telemetry.metrics.otlp.type
+config telemetry.metrics.otlp_disabled
+config telemetry.metrics.prometheus
+config telemetry.metrics.prometheus.disabled
+config telemetry.metrics.prometheus.listen
+config telemetry.metrics.prometheus.path
+config ui
+config ui.allowed_hosts
+config ui.auth
+config ui.auth.basic
+config ui.auth.basic.users
+config ui.auth.basic.users.password
+config ui.auth.basic.users.password_hash
+config ui.auth.basic.users.username
+config ui.auth.oidc
+config ui.auth.oidc.allowed_domains
+config ui.auth.oidc.allowed_emails
+config ui.auth.oidc.client_id
+config ui.auth.oidc.client_secret
+config ui.auth.oidc.issuer
+config ui.auth.oidc.redirect_url
+config ui.auth.oidc.scopes
+config ui.auth.session_secret
+config ui.auth.session_ttl
+config ui.list_rate_limit
+config ui.listen
+config ui.tls
+config ui.tls.cert_file
+config ui.tls.client_ca_file
+config ui.tls.client_cert
+config ui.tls.key_file
+flag arrow-listen
+flag arrow-max-streams
+flag config
+flag data-dir
+flag forward
+flag grpc-listen
+flag http-listen
+flag log-format
+flag log-level
+flag metrics-listen
+flag metrics-path
+flag opamp-listen
+flag otelcol-validate
+flag otelcol-validate-timeout
+flag response-mode
+flag role
+flag ui-listen
+flag version
+mcp add_blackhole
+mcp capture_action
+mcp check_contract
+mcp compare_destinations
+mcp compose_from_capture
+mcp create_capture
+mcp delete_capture
+mcp delete_destination
+mcp delete_stats_history
+mcp destination_action
+mcp diff_captures
+mcp get_analyzer_overrides
+mcp get_analyzer_settings
+mcp get_api_schema
+mcp get_arrow_sizes
+mcp get_attribute_stats
+mcp get_capture_bundle
+mcp get_capture_groups
+mcp get_capture_item
+mcp get_capture_items
+mcp get_capture_rows
+mcp get_cardinality
+mcp get_cardinality_metric
+mcp get_checks
+mcp get_clock_skew
+mcp get_cluster
+mcp get_cluster_settings
+mcp get_collector_config
+mcp get_compose_template
+mcp get_config_file
+mcp get_config_file_redacted
+mcp get_contract_registry
+mcp get_destination_batches
+mcp get_duplicates
+mcp get_ingestor_settings
+mcp get_instance
+mcp get_limits
+mcp get_live_config
+mcp get_load
+mcp get_opamp_agent
+mcp get_overview
+mcp get_pii_findings
+mcp get_pipeline_draft
+mcp get_pipeline_map
+mcp get_processors
+mcp get_profile_flame
+mcp get_profile_functions
+mcp get_readiness
+mcp get_replay
+mcp get_sampling
+mcp get_self_metric_groups
+mcp get_self_telemetry
+mcp get_settings
+mcp get_signal_meta
+mcp get_signal_stats
+mcp get_stats_history
+mcp get_storage
+mcp get_trace
+mcp import_capture_bundle
+mcp lint_collector_config
+mcp lint_ottl
+mcp list_captures
+mcp list_collector_targets
+mcp list_command_audit
+mcp list_compose_results
+mcp list_compose_templates
+mcp list_destinations
+mcp list_finding_snapshots
+mcp list_instances
+mcp list_loads
+mcp list_opamp_agents
+mcp list_partitions
+mcp list_receivers
+mcp list_replays
+mcp list_requests
+mcp list_settings_changes
+mcp preview_processors
+mcp preview_span_metrics
+mcp receiver_action
+mcp redact_pii
+mcp reload_config
+mcp reset_arrow_sizes
+mcp reset_cardinality
+mcp reset_checks
+mcp reset_clock_skew
+mcp reset_duplicates
+mcp reset_pii
+mcp reset_pipeline_map
+mcp reset_requests
+mcp reset_stats
+mcp restart_opamp_agent
+mcp save_config
+mcp send_otlp
+mcp set_analyzer_overrides
+mcp set_analyzer_settings
+mcp set_clock_skew_settings
+mcp set_cluster_settings
+mcp set_config_autosave
+mcp set_duplicate_settings
+mcp set_ingestor_settings
+mcp set_limits
+mcp set_opamp_remote_config
+mcp set_processors
+mcp set_sampling
+mcp set_self_metric_groups
+mcp set_self_telemetry
+mcp simulate_pipeline
+mcp simulate_tail_sampling
+mcp start_load
+mcp start_replay
+mcp stop_load
+mcp stop_replay
+mcp test_destination
+mcp update_capture
+mcp update_destination
+mcp update_receiver
+mcp update_settings
+metric otel_swissknife_active_services
+metric otel_swissknife_arrow_batches_total
+metric otel_swissknife_arrow_bytes_total
+metric otel_swissknife_arrow_streams
+metric otel_swissknife_arrow_streams_refused_total
+metric otel_swissknife_build_info
+metric otel_swissknife_capture_buffered_items
+metric otel_swissknife_capture_feed_rate
+metric otel_swissknife_capture_matched_total
+metric otel_swissknife_capture_store_saves_total
+metric otel_swissknife_check_issues_total
+metric otel_swissknife_clock_skew_items_total
+metric otel_swissknife_destination_avg_latency_seconds
+metric otel_swissknife_destination_batches_total
+metric otel_swissknife_destination_dropped_requests_total
+metric otel_swissknife_destination_failed_items_total
+metric otel_swissknife_destination_failed_requests_total
+metric otel_swissknife_destination_health
+metric otel_swissknife_destination_injected_faults_total
+metric otel_swissknife_destination_queue_depth
+metric otel_swissknife_destination_rejected_items_total
+metric otel_swissknife_destination_retries_total
+metric otel_swissknife_destination_sent_items_total
+metric otel_swissknife_destination_sent_requests_total
+metric otel_swissknife_duplicate_items_total
+metric otel_swissknife_inspection_dropped_total
+metric otel_swissknife_limit_violations_total
+metric otel_swissknife_opamp_agents
+metric otel_swissknife_opamp_messages_total
+metric otel_swissknife_pii_findings_total
+metric otel_swissknife_processor_dropped_items_total
+metric otel_swissknife_processor_errors_total
+metric otel_swissknife_processor_items_total
+metric otel_swissknife_received_bytes_total
+metric otel_swissknife_received_error_items_total
+metric otel_swissknife_received_items_total
+metric otel_swissknife_received_requests_total
+metric otel_swissknife_rejected_requests_total
+metric otel_swissknife_role
+metric otel_swissknife_sampling_spans_total
+metric otel_swissknife_stats_history_bytes
+metric otel_swissknife_stats_history_writes_total
+metric otel_swissknife_tail_sampling_buffered_traces
+metric otel_swissknife_tail_sampling_traces_total
+metric-group analyzer
+metric-group arrow
+metric-group captures
+metric-group checks
+metric-group clock_skew
+metric-group cluster
+metric-group core
+metric-group destination_histograms
+metric-group destinations
+metric-group duplicates
+metric-group ingest
+metric-group limits
+metric-group opamp
+metric-group pii
+metric-group pipeline_map
+metric-group runtime
+metric-group sampling
+metric-group transforms
+param DELETE /api/v1/captures/{id} id
+param DELETE /api/v1/checks signal
+param DELETE /api/v1/clockskew signal
+param DELETE /api/v1/destinations/{name} name
+param DELETE /api/v1/duplicates signal
+param DELETE /api/v1/map signal
+param DELETE /api/v1/pii signal
+param DELETE /api/v1/requests/{signal} signal
+param GET /api/v1/arrow signal
+param GET /api/v1/captures signal
+param GET /api/v1/captures/{id} id
+param GET /api/v1/captures/{id}/bundle download
+param GET /api/v1/captures/{id}/bundle id
+param GET /api/v1/captures/{id}/bundle keys
+param GET /api/v1/captures/{id}/bundle limit
+param GET /api/v1/captures/{id}/bundle redact
+param GET /api/v1/captures/{id}/export id
+param GET /api/v1/captures/{id}/export seq
+param GET /api/v1/captures/{id}/groups errors
+param GET /api/v1/captures/{id}/groups id
+param GET /api/v1/captures/{id}/groups limit
+param GET /api/v1/captures/{id}/groups name
+param GET /api/v1/captures/{id}/groups q
+param GET /api/v1/captures/{id}/groups service
+param GET /api/v1/captures/{id}/groups status
+param GET /api/v1/captures/{id}/groups trace_id
+param GET /api/v1/captures/{id}/items after
+param GET /api/v1/captures/{id}/items before
+param GET /api/v1/captures/{id}/items errors
+param GET /api/v1/captures/{id}/items from
+param GET /api/v1/captures/{id}/items id
+param GET /api/v1/captures/{id}/items limit
+param GET /api/v1/captures/{id}/items name
+param GET /api/v1/captures/{id}/items q
+param GET /api/v1/captures/{id}/items service
+param GET /api/v1/captures/{id}/items status
+param GET /api/v1/captures/{id}/items to
+param GET /api/v1/captures/{id}/items trace_id
+param GET /api/v1/captures/{id}/items/{seq} id
+param GET /api/v1/captures/{id}/items/{seq} seq
+param GET /api/v1/captures/{id}/rows after
+param GET /api/v1/captures/{id}/rows before
+param GET /api/v1/captures/{id}/rows errors
+param GET /api/v1/captures/{id}/rows from
+param GET /api/v1/captures/{id}/rows id
+param GET /api/v1/captures/{id}/rows limit
+param GET /api/v1/captures/{id}/rows name
+param GET /api/v1/captures/{id}/rows q
+param GET /api/v1/captures/{id}/rows service
+param GET /api/v1/captures/{id}/rows status
+param GET /api/v1/captures/{id}/rows to
+param GET /api/v1/captures/{id}/rows trace_id
+param GET /api/v1/captures/{id}/stream errors
+param GET /api/v1/captures/{id}/stream from
+param GET /api/v1/captures/{id}/stream id
+param GET /api/v1/captures/{id}/stream limit
+param GET /api/v1/captures/{id}/stream name
+param GET /api/v1/captures/{id}/stream q
+param GET /api/v1/captures/{id}/stream service
+param GET /api/v1/captures/{id}/stream status
+param GET /api/v1/captures/{id}/stream trace_id
+param GET /api/v1/cardinality/metric name
+param GET /api/v1/checks signal
+param GET /api/v1/clockskew signal
+param GET /api/v1/compose/template kind
+param GET /api/v1/compose/template signal
+param GET /api/v1/config download
+param GET /api/v1/destinations instance
+param GET /api/v1/destinations/{name}/batches instance
+param GET /api/v1/destinations/{name}/batches name
+param GET /api/v1/duplicates signal
+param GET /api/v1/loads instance
+param GET /api/v1/loads/{id} id
+param GET /api/v1/loads/{id} instance
+param GET /api/v1/map signal
+param GET /api/v1/meta/{signal} signal
+param GET /api/v1/opamp/agents/{id} id
+param GET /api/v1/pii signal
+param GET /api/v1/pipeline/simulate/draft instance
+param GET /api/v1/processors instance
+param GET /api/v1/profiles/flame capture
+param GET /api/v1/profiles/flame sample_type
+param GET /api/v1/profiles/flame seq
+param GET /api/v1/profiles/functions capture
+param GET /api/v1/profiles/functions limit
+param GET /api/v1/profiles/functions sample_type
+param GET /api/v1/receivers instance
+param GET /api/v1/replays instance
+param GET /api/v1/replays/{id} id
+param GET /api/v1/replays/{id} instance
+param GET /api/v1/requests/{signal} limit
+param GET /api/v1/requests/{signal} signal
+param GET /api/v1/requests/{signal} status
+param GET /api/v1/sampling instance
+param GET /api/v1/settings instance
+param GET /api/v1/stats/{signal} signal
+param GET /api/v1/stats/{signal} top
+param GET /api/v1/stats/{signal}/attributes signal
+param GET /api/v1/stats/{signal}/history from
+param GET /api/v1/stats/{signal}/history instance
+param GET /api/v1/stats/{signal}/history range
+param GET /api/v1/stats/{signal}/history signal
+param GET /api/v1/stats/{signal}/history step
+param GET /api/v1/stats/{signal}/history to
+param GET /api/v1/stats/{signal}/history top
+param GET /api/v1/traces/{traceId} traceId
+param POST /api/v1/captures/{id}/{action} action
+param POST /api/v1/captures/{id}/{action} id
+param POST /api/v1/destinations/{name}/test instance
+param POST /api/v1/destinations/{name}/test name
+param POST /api/v1/destinations/{name}/{action} action
+param POST /api/v1/destinations/{name}/{action} name
+param POST /api/v1/loads instance
+param POST /api/v1/loads/{id}/stop id
+param POST /api/v1/loads/{id}/stop instance
+param POST /api/v1/opamp/agents/{id}/restart id
+param POST /api/v1/pipeline/simulate instance
+param POST /api/v1/receivers/{kind}/{action} action
+param POST /api/v1/receivers/{kind}/{action} kind
+param POST /api/v1/replays instance
+param POST /api/v1/replays/{id}/stop id
+param POST /api/v1/replays/{id}/stop instance
+param POST /api/v1/stats/{signal}/reset signal
+param PUT /api/v1/captures/{id} id
+param PUT /api/v1/destinations/{name} name
+param PUT /api/v1/opamp/agents/{id}/config id
+param PUT /api/v1/receivers/{kind} kind
+request POST /api/v1/captures any
+request POST /api/v1/captures any.field
+request POST /api/v1/captures any.op
+request POST /api/v1/captures any.value
+request POST /api/v1/captures any.values
+request POST /api/v1/captures cleared
+request POST /api/v1/captures id
+request POST /api/v1/captures limits
+request POST /api/v1/captures limits.max_items
+request POST /api/v1/captures limits.stop_when_full
+request POST /api/v1/captures match
+request POST /api/v1/captures match.field
+request POST /api/v1/captures match.op
+request POST /api/v1/captures match.value
+request POST /api/v1/captures match.values
+request POST /api/v1/captures name
+request POST /api/v1/captures paused
+request POST /api/v1/captures persist
+request POST /api/v1/captures sampling
+request POST /api/v1/captures signal
+request POST /api/v1/captures version
+request POST /api/v1/captures/diff a
+request POST /api/v1/captures/diff a.capture
+request POST /api/v1/captures/diff a.from
+request POST /api/v1/captures/diff a.source
+request POST /api/v1/captures/diff a.to
+request POST /api/v1/captures/diff b
+request POST /api/v1/captures/diff b.capture
+request POST /api/v1/captures/diff b.from
+request POST /api/v1/captures/diff b.source
+request POST /api/v1/captures/diff b.to
+request POST /api/v1/captures/diff signal
+request POST /api/v1/captures/import capture
+request POST /api/v1/captures/import capture.any
+request POST /api/v1/captures/import capture.any.field
+request POST /api/v1/captures/import capture.any.op
+request POST /api/v1/captures/import capture.any.value
+request POST /api/v1/captures/import capture.any.values
+request POST /api/v1/captures/import capture.cleared
+request POST /api/v1/captures/import capture.id
+request POST /api/v1/captures/import capture.limits
+request POST /api/v1/captures/import capture.limits.max_items
+request POST /api/v1/captures/import capture.limits.stop_when_full
+request POST /api/v1/captures/import capture.match
+request POST /api/v1/captures/import capture.match.field
+request POST /api/v1/captures/import capture.match.op
+request POST /api/v1/captures/import capture.match.value
+request POST /api/v1/captures/import capture.match.values
+request POST /api/v1/captures/import capture.name
+request POST /api/v1/captures/import capture.paused
+request POST /api/v1/captures/import capture.persist
+request POST /api/v1/captures/import capture.sampling
+request POST /api/v1/captures/import capture.signal
+request POST /api/v1/captures/import capture.version
+request POST /api/v1/captures/import counts
+request POST /api/v1/captures/import counts.created
+request POST /api/v1/captures/import counts.matched
+request POST /api/v1/captures/import counts.skipped
+request POST /api/v1/captures/import counts.stored
+request POST /api/v1/captures/import created
+request POST /api/v1/captures/import format
+request POST /api/v1/captures/import from
+request POST /api/v1/captures/import items
+request POST /api/v1/captures/import redaction
+request POST /api/v1/captures/import redaction.enabled
+request POST /api/v1/captures/import redaction.keys
+request POST /api/v1/captures/import redaction.masked
+request POST /api/v1/captures/import stats
+request POST /api/v1/captures/import stats.errors
+request POST /api/v1/captures/import stats.first
+request POST /api/v1/captures/import stats.items
+request POST /api/v1/captures/import stats.last
+request POST /api/v1/captures/import stats.requests
+request POST /api/v1/captures/import stats.services
+request POST /api/v1/captures/import stats.services.items
+request POST /api/v1/captures/import stats.services.value
+request POST /api/v1/captures/import stats.statuses
+request POST /api/v1/captures/import stats.statuses.items
+request POST /api/v1/captures/import stats.statuses.value
+request POST /api/v1/captures/import stats.types
+request POST /api/v1/captures/import stats.types.items
+request POST /api/v1/captures/import stats.types.value
+request POST /api/v1/captures/import version
+request POST /api/v1/compare batch_size
+request POST /api/v1/compare capture
+request POST /api/v1/compare destinations
+request POST /api/v1/compare from
+request POST /api/v1/compare limit
+request POST /api/v1/compare source
+request POST /api/v1/compare to
+request POST /api/v1/compose/from-capture all
+request POST /api/v1/compose/from-capture capture
+request POST /api/v1/compose/from-capture seqs
+request POST /api/v1/compose/from-capture trace_id
+request POST /api/v1/compose/send edits
+request POST /api/v1/compose/send edits.new_ids
+request POST /api/v1/compose/send edits.set_resource
+request POST /api/v1/compose/send edits.shift_to_now
+request POST /api/v1/compose/send origin
+request POST /api/v1/compose/send otlp
+request POST /api/v1/compose/send processors
+request POST /api/v1/compose/send processors.conditions
+request POST /api/v1/compose/send processors.context
+request POST /api/v1/compose/send processors.disabled
+request POST /api/v1/compose/send processors.name
+request POST /api/v1/compose/send processors.signal
+request POST /api/v1/compose/send processors.statements
+request POST /api/v1/compose/send processors.type
+request POST /api/v1/compose/send repeat
+request POST /api/v1/compose/send route
+request POST /api/v1/compose/send signal
+request POST /api/v1/compose/send target
+request POST /api/v1/compose/send target.destination
+request POST /api/v1/config/save force
+request POST /api/v1/config/save path
+request POST /api/v1/contracts/check capture
+request POST /api/v1/contracts/check contract
+request POST /api/v1/contracts/check from
+request POST /api/v1/contracts/check source
+request POST /api/v1/contracts/check to
+request POST /api/v1/destinations batch
+request POST /api/v1/destinations compression
+request POST /api/v1/destinations disabled
+request POST /api/v1/destinations endpoint
+request POST /api/v1/destinations faults
+request POST /api/v1/destinations forward_headers
+request POST /api/v1/destinations headers
+request POST /api/v1/destinations kafka
+request POST /api/v1/destinations kafka.brokers
+request POST /api/v1/destinations kafka.client_id
+request POST /api/v1/destinations kafka.encoding
+request POST /api/v1/destinations kafka.sasl
+request POST /api/v1/destinations kafka.tls
+request POST /api/v1/destinations kafka.topics
+request POST /api/v1/destinations kafka.topics.all
+request POST /api/v1/destinations kafka.topics.logs
+request POST /api/v1/destinations kafka.topics.metrics
+request POST /api/v1/destinations kafka.topics.profiles
+request POST /api/v1/destinations kafka.topics.traces
+request POST /api/v1/destinations loadbalance
+request POST /api/v1/destinations name
+request POST /api/v1/destinations primary
+request POST /api/v1/destinations protocol
+request POST /api/v1/destinations queue
+request POST /api/v1/destinations queue.size
+request POST /api/v1/destinations queue.workers
+request POST /api/v1/destinations retry
+request POST /api/v1/destinations retry.enabled
+request POST /api/v1/destinations retry.initial
+request POST /api/v1/destinations retry.max
+request POST /api/v1/destinations retry.max_elapsed
+request POST /api/v1/destinations signals
+request POST /api/v1/destinations timeout
+request POST /api/v1/destinations tls
+request POST /api/v1/destinations tls.ca_file
+request POST /api/v1/destinations tls.cert_file
+request POST /api/v1/destinations tls.insecure
+request POST /api/v1/destinations tls.insecure_skip_verify
+request POST /api/v1/destinations tls.key_file
+request POST /api/v1/destinations type
+request POST /api/v1/lint/collector config
+request POST /api/v1/lint/collector target
+request POST /api/v1/lint/collector validate
+request POST /api/v1/lint/ottl context
+request POST /api/v1/lint/ottl exprs
+request POST /api/v1/lint/ottl signal
+request POST /api/v1/lint/ottl type
+request POST /api/v1/loads capture
+request POST /api/v1/loads duration_s
+request POST /api/v1/loads edits
+request POST /api/v1/loads edits.new_ids
+request POST /api/v1/loads edits.set_resource
+request POST /api/v1/loads edits.shift_to_now
+request POST /api/v1/loads origin
+request POST /api/v1/loads otlp
+request POST /api/v1/loads processors
+request POST /api/v1/loads processors.conditions
+request POST /api/v1/loads processors.context
+request POST /api/v1/loads processors.disabled
+request POST /api/v1/loads processors.name
+request POST /api/v1/loads processors.signal
+request POST /api/v1/loads processors.statements
+request POST /api/v1/loads processors.type
+request POST /api/v1/loads rate
+request POST /api/v1/loads repeat
+request POST /api/v1/loads requests
+request POST /api/v1/loads route
+request POST /api/v1/loads signal
+request POST /api/v1/loads target
+request POST /api/v1/loads target.destination
+request POST /api/v1/loads workers
+request POST /api/v1/pii/redact key
+request POST /api/v1/pii/redact kind
+request POST /api/v1/pii/redact signal
+request POST /api/v1/pii/redact where
+request POST /api/v1/pipeline/simulate capture
+request POST /api/v1/pipeline/simulate draft
+request POST /api/v1/processors/preview capture
+request POST /api/v1/processors/preview limit
+request POST /api/v1/processors/preview processors
+request POST /api/v1/processors/preview processors.conditions
+request POST /api/v1/processors/preview processors.context
+request POST /api/v1/processors/preview processors.disabled
+request POST /api/v1/processors/preview processors.name
+request POST /api/v1/processors/preview processors.signal
+request POST /api/v1/processors/preview processors.statements
+request POST /api/v1/processors/preview processors.type
+request POST /api/v1/processors/preview q
+request POST /api/v1/processors/preview signal
+request POST /api/v1/replays capture
+request POST /api/v1/replays destination
+request POST /api/v1/replays from
+request POST /api/v1/replays loops
+request POST /api/v1/replays new_ids
+request POST /api/v1/replays rate
+request POST /api/v1/replays source
+request POST /api/v1/replays speed
+request POST /api/v1/replays time_shift
+request POST /api/v1/replays to
+request POST /api/v1/sampling/simulate capture
+request POST /api/v1/sampling/simulate limit
+request POST /api/v1/sampling/simulate only
+request POST /api/v1/sampling/simulate policies
+request POST /api/v1/traces/spanmetrics capture
+request POST /api/v1/traces/spanmetrics from
+request POST /api/v1/traces/spanmetrics limit
+request POST /api/v1/traces/spanmetrics settings
+request POST /api/v1/traces/spanmetrics settings.add_resource_attributes
+request POST /api/v1/traces/spanmetrics settings.aggregation_cardinality_limit
+request POST /api/v1/traces/spanmetrics settings.calls_dimensions
+request POST /api/v1/traces/spanmetrics settings.calls_dimensions.default
+request POST /api/v1/traces/spanmetrics settings.calls_dimensions.glob
+request POST /api/v1/traces/spanmetrics settings.calls_dimensions.name
+request POST /api/v1/traces/spanmetrics settings.dimensions
+request POST /api/v1/traces/spanmetrics settings.dimensions.default
+request POST /api/v1/traces/spanmetrics settings.dimensions.glob
+request POST /api/v1/traces/spanmetrics settings.dimensions.name
+request POST /api/v1/traces/spanmetrics settings.enable_metrics_sampling_method
+request POST /api/v1/traces/spanmetrics settings.events
+request POST /api/v1/traces/spanmetrics settings.events.dimensions
+request POST /api/v1/traces/spanmetrics settings.events.enabled
+request POST /api/v1/traces/spanmetrics settings.exclude_dimensions
+request POST /api/v1/traces/spanmetrics settings.exemplars
+request POST /api/v1/traces/spanmetrics settings.exemplars.enabled
+request POST /api/v1/traces/spanmetrics settings.exemplars.max_per_data_point
+request POST /api/v1/traces/spanmetrics settings.histogram
+request POST /api/v1/traces/spanmetrics settings.histogram.buckets
+request POST /api/v1/traces/spanmetrics settings.histogram.dimensions
+request POST /api/v1/traces/spanmetrics settings.histogram.disable
+request POST /api/v1/traces/spanmetrics settings.histogram.max_size
+request POST /api/v1/traces/spanmetrics settings.histogram.self_time
+request POST /api/v1/traces/spanmetrics settings.histogram.type
+request POST /api/v1/traces/spanmetrics settings.histogram.unit
+request POST /api/v1/traces/spanmetrics settings.include_instrumentation_scope
+request POST /api/v1/traces/spanmetrics settings.namespace
+request POST /api/v1/traces/spanmetrics settings.resource_metrics_key_attributes
+request POST /api/v1/traces/spanmetrics source
+request POST /api/v1/traces/spanmetrics to
+request PUT /api/v1/captures/{id} any
+request PUT /api/v1/captures/{id} any.field
+request PUT /api/v1/captures/{id} any.op
+request PUT /api/v1/captures/{id} any.value
+request PUT /api/v1/captures/{id} any.values
+request PUT /api/v1/captures/{id} cleared
+request PUT /api/v1/captures/{id} id
+request PUT /api/v1/captures/{id} limits
+request PUT /api/v1/captures/{id} limits.max_items
+request PUT /api/v1/captures/{id} limits.stop_when_full
+request PUT /api/v1/captures/{id} match
+request PUT /api/v1/captures/{id} match.field
+request PUT /api/v1/captures/{id} match.op
+request PUT /api/v1/captures/{id} match.value
+request PUT /api/v1/captures/{id} match.values
+request PUT /api/v1/captures/{id} name
+request PUT /api/v1/captures/{id} paused
+request PUT /api/v1/captures/{id} persist
+request PUT /api/v1/captures/{id} sampling
+request PUT /api/v1/captures/{id} signal
+request PUT /api/v1/captures/{id} version
+request PUT /api/v1/clockskew/settings future_tolerance
+request PUT /api/v1/clockskew/settings max_delay
+request PUT /api/v1/config/autosave enabled
+request PUT /api/v1/destinations/{name} batch
+request PUT /api/v1/destinations/{name} compression
+request PUT /api/v1/destinations/{name} disabled
+request PUT /api/v1/destinations/{name} endpoint
+request PUT /api/v1/destinations/{name} faults
+request PUT /api/v1/destinations/{name} forward_headers
+request PUT /api/v1/destinations/{name} headers
+request PUT /api/v1/destinations/{name} kafka
+request PUT /api/v1/destinations/{name} kafka.brokers
+request PUT /api/v1/destinations/{name} kafka.client_id
+request PUT /api/v1/destinations/{name} kafka.encoding
+request PUT /api/v1/destinations/{name} kafka.sasl
+request PUT /api/v1/destinations/{name} kafka.tls
+request PUT /api/v1/destinations/{name} kafka.topics
+request PUT /api/v1/destinations/{name} kafka.topics.all
+request PUT /api/v1/destinations/{name} kafka.topics.logs
+request PUT /api/v1/destinations/{name} kafka.topics.metrics
+request PUT /api/v1/destinations/{name} kafka.topics.profiles
+request PUT /api/v1/destinations/{name} kafka.topics.traces
+request PUT /api/v1/destinations/{name} loadbalance
+request PUT /api/v1/destinations/{name} name
+request PUT /api/v1/destinations/{name} primary
+request PUT /api/v1/destinations/{name} protocol
+request PUT /api/v1/destinations/{name} queue
+request PUT /api/v1/destinations/{name} queue.size
+request PUT /api/v1/destinations/{name} queue.workers
+request PUT /api/v1/destinations/{name} retry
+request PUT /api/v1/destinations/{name} retry.enabled
+request PUT /api/v1/destinations/{name} retry.initial
+request PUT /api/v1/destinations/{name} retry.max
+request PUT /api/v1/destinations/{name} retry.max_elapsed
+request PUT /api/v1/destinations/{name} signals
+request PUT /api/v1/destinations/{name} timeout
+request PUT /api/v1/destinations/{name} tls
+request PUT /api/v1/destinations/{name} tls.ca_file
+request PUT /api/v1/destinations/{name} tls.cert_file
+request PUT /api/v1/destinations/{name} tls.insecure
+request PUT /api/v1/destinations/{name} tls.insecure_skip_verify
+request PUT /api/v1/destinations/{name} tls.key_file
+request PUT /api/v1/destinations/{name} type
+request PUT /api/v1/duplicates/settings max_items
+request PUT /api/v1/duplicates/settings window
+request PUT /api/v1/limits max_attribute_name_length
+request PUT /api/v1/limits max_attribute_value_length
+request PUT /api/v1/limits max_attributes
+request PUT /api/v1/limits max_log_body_size
+request PUT /api/v1/limits max_metric_labels
+request PUT /api/v1/limits max_request_size
+request PUT /api/v1/opamp/agents/{id}/config config
+request PUT /api/v1/processors processors
+request PUT /api/v1/processors processors.conditions
+request PUT /api/v1/processors processors.context
+request PUT /api/v1/processors processors.disabled
+request PUT /api/v1/processors processors.name
+request PUT /api/v1/processors processors.signal
+request PUT /api/v1/processors processors.statements
+request PUT /api/v1/processors processors.type
+request PUT /api/v1/receivers/{kind} cors
+request PUT /api/v1/receivers/{kind} disabled
+request PUT /api/v1/receivers/{kind} listen
+request PUT /api/v1/receivers/{kind} max_request_mib
+request PUT /api/v1/receivers/{kind} max_streams
+request PUT /api/v1/receivers/{kind} tls
+request PUT /api/v1/sampling head
+request PUT /api/v1/sampling stats
+request PUT /api/v1/sampling tail
+request PUT /api/v1/self-metrics groups
+request PUT /api/v1/self-telemetry log_format
+request PUT /api/v1/self-telemetry log_level
+request PUT /api/v1/self-telemetry logs_export
+request PUT /api/v1/self-telemetry metrics_export
+request PUT /api/v1/self-telemetry metrics_interval
+request PUT /api/v1/settings response_mode
+request PUT /api/v1/settings service_attributes
+response DELETE /api/v1/arrow ok
+response DELETE /api/v1/captures/{id} ok
+response DELETE /api/v1/cardinality ok
+response DELETE /api/v1/checks ok
+response DELETE /api/v1/clockskew ok
+response DELETE /api/v1/destinations/{name} ok
+response DELETE /api/v1/duplicates ok
+response DELETE /api/v1/map ok
+response DELETE /api/v1/pii ok
+response DELETE /api/v1/requests/{signal} ok
+response DELETE /api/v1/stats/history ok
+response GET /api/v1/arrow rows
+response GET /api/v1/arrow rows.arrow_bytes
+response GET /api/v1/arrow rows.batches
+response GET /api/v1/arrow rows.name
+response GET /api/v1/arrow rows.otlp_bytes
+response GET /api/v1/arrow rows.otlp_zstd_bytes
+response GET /api/v1/arrow rows.ratio
+response GET /api/v1/arrow rows.ratio_zstd
+response GET /api/v1/arrow rows.side
+response GET /api/v1/arrow rows.signal
+response GET /api/v1/arrow streams
+response GET /api/v1/arrow streams.max
+response GET /api/v1/arrow streams.open
+response GET /api/v1/arrow streams.refused
+response GET /api/v1/captures captures
+response GET /api/v1/captures captures.any
+response GET /api/v1/captures captures.any.field
+response GET /api/v1/captures captures.any.op
+response GET /api/v1/captures captures.any.value
+response GET /api/v1/captures captures.any.values
+response GET /api/v1/captures captures.buffered
+response GET /api/v1/captures captures.capacity
+response GET /api/v1/captures captures.cleared
+response GET /api/v1/captures captures.created
+response GET /api/v1/captures captures.id
+response GET /api/v1/captures captures.imported
+response GET /api/v1/captures captures.kept_ratio
+response GET /api/v1/captures captures.limits
+response GET /api/v1/captures captures.limits.max_items
+response GET /api/v1/captures captures.limits.stop_when_full
+response GET /api/v1/captures captures.match
+response GET /api/v1/captures captures.match.field
+response GET /api/v1/captures captures.match.op
+response GET /api/v1/captures captures.match.value
+response GET /api/v1/captures captures.match.values
+response GET /api/v1/captures captures.matched
+response GET /api/v1/captures captures.name
+response GET /api/v1/captures captures.paused
+response GET /api/v1/captures captures.persist
+response GET /api/v1/captures captures.sampling
+response GET /api/v1/captures captures.signal
+response GET /api/v1/captures captures.skipped
+response GET /api/v1/captures captures.stored
+response GET /api/v1/captures captures.tail
+response GET /api/v1/captures captures.version
+response GET /api/v1/captures/{id} any
+response GET /api/v1/captures/{id} any.field
+response GET /api/v1/captures/{id} any.op
+response GET /api/v1/captures/{id} any.value
+response GET /api/v1/captures/{id} any.values
+response GET /api/v1/captures/{id} buffered
+response GET /api/v1/captures/{id} capacity
+response GET /api/v1/captures/{id} cleared
+response GET /api/v1/captures/{id} created
+response GET /api/v1/captures/{id} id
+response GET /api/v1/captures/{id} imported
+response GET /api/v1/captures/{id} kept_ratio
+response GET /api/v1/captures/{id} limits
+response GET /api/v1/captures/{id} limits.max_items
+response GET /api/v1/captures/{id} limits.stop_when_full
+response GET /api/v1/captures/{id} match
+response GET /api/v1/captures/{id} match.field
+response GET /api/v1/captures/{id} match.op
+response GET /api/v1/captures/{id} match.value
+response GET /api/v1/captures/{id} match.values
+response GET /api/v1/captures/{id} matched
+response GET /api/v1/captures/{id} name
+response GET /api/v1/captures/{id} paused
+response GET /api/v1/captures/{id} persist
+response GET /api/v1/captures/{id} sampling
+response GET /api/v1/captures/{id} signal
+response GET /api/v1/captures/{id} skipped
+response GET /api/v1/captures/{id} stored
+response GET /api/v1/captures/{id} tail
+response GET /api/v1/captures/{id} version
+response GET /api/v1/captures/{id}/groups groups
+response GET /api/v1/captures/{id}/groups groups.count
+response GET /api/v1/captures/{id}/groups groups.errors
+response GET /api/v1/captures/{id}/groups groups.name
+response GET /api/v1/captures/{id}/groups groups.rate
+response GET /api/v1/captures/{id}/groups groups.service
+response GET /api/v1/captures/{id}/groups more
+response GET /api/v1/captures/{id}/groups notes
+response GET /api/v1/captures/{id}/groups rate
+response GET /api/v1/captures/{id}/groups rate_limit
+response GET /api/v1/captures/{id}/groups raw_horizon
+response GET /api/v1/captures/{id}/groups window
+response GET /api/v1/captures/{id}/items items
+response GET /api/v1/captures/{id}/items next_before
+response GET /api/v1/captures/{id}/items notes
+response GET /api/v1/captures/{id}/items rate
+response GET /api/v1/captures/{id}/items rate_limit
+response GET /api/v1/captures/{id}/items raw_horizon
+response GET /api/v1/captures/{id}/items total
+response GET /api/v1/captures/{id}/rows items
+response GET /api/v1/captures/{id}/rows items.captured
+response GET /api/v1/captures/{id}/rows items.error
+response GET /api/v1/captures/{id}/rows items.item
+response GET /api/v1/captures/{id}/rows items.name
+response GET /api/v1/captures/{id}/rows items.seq
+response GET /api/v1/captures/{id}/rows items.service
+response GET /api/v1/captures/{id}/rows items.signal
+response GET /api/v1/captures/{id}/rows items.status
+response GET /api/v1/captures/{id}/rows items.trace_id
+response GET /api/v1/captures/{id}/rows items.type
+response GET /api/v1/captures/{id}/rows next_before
+response GET /api/v1/captures/{id}/rows notes
+response GET /api/v1/captures/{id}/rows rate
+response GET /api/v1/captures/{id}/rows rate_limit
+response GET /api/v1/captures/{id}/rows raw_horizon
+response GET /api/v1/captures/{id}/rows total
+response GET /api/v1/cardinality dropped
+response GET /api/v1/cardinality metrics
+response GET /api/v1/cardinality metrics.attributes
+response GET /api/v1/cardinality metrics.last_seen
+response GET /api/v1/cardinality metrics.name
+response GET /api/v1/cardinality metrics.points
+response GET /api/v1/cardinality metrics.series
+response GET /api/v1/cardinality metrics.series_capped
+response GET /api/v1/cardinality metrics.type
+response GET /api/v1/cardinality reset_at
+response GET /api/v1/cardinality since
+response GET /api/v1/cardinality/metric attributes
+response GET /api/v1/cardinality/metric keys
+response GET /api/v1/cardinality/metric keys.capped
+response GET /api/v1/cardinality/metric keys.distinct
+response GET /api/v1/cardinality/metric keys.key
+response GET /api/v1/cardinality/metric keys.resource
+response GET /api/v1/cardinality/metric keys.top
+response GET /api/v1/cardinality/metric keys.top.points
+response GET /api/v1/cardinality/metric keys.top.value
+response GET /api/v1/cardinality/metric last_seen
+response GET /api/v1/cardinality/metric name
+response GET /api/v1/cardinality/metric points
+response GET /api/v1/cardinality/metric series
+response GET /api/v1/cardinality/metric series_capped
+response GET /api/v1/cardinality/metric type
+response GET /api/v1/checks checked
+response GET /api/v1/checks issues
+response GET /api/v1/checks issues.count
+response GET /api/v1/checks issues.detail
+response GET /api/v1/checks issues.example
+response GET /api/v1/checks issues.first_seen
+response GET /api/v1/checks issues.last_seen
+response GET /api/v1/checks issues.level
+response GET /api/v1/checks issues.max
+response GET /api/v1/checks issues.rule
+response GET /api/v1/checks issues.services
+response GET /api/v1/checks issues.signal
+response GET /api/v1/checks issues.subject
+response GET /api/v1/checks issues.where
+response GET /api/v1/checks overflow
+response GET /api/v1/checks reset_at
+response GET /api/v1/clockskew no_time
+response GET /api/v1/clockskew overflow
+response GET /api/v1/clockskew reset_at
+response GET /api/v1/clockskew settings
+response GET /api/v1/clockskew settings.future_tolerance
+response GET /api/v1/clockskew settings.max_delay
+response GET /api/v1/clockskew sources
+response GET /api/v1/clockskew sources.ahead
+response GET /api/v1/clockskew sources.avg_offset_ms
+response GET /api/v1/clockskew sources.example
+response GET /api/v1/clockskew sources.items
+response GET /api/v1/clockskew sources.last_seen
+response GET /api/v1/clockskew sources.late
+response GET /api/v1/clockskew sources.max_offset_ms
+response GET /api/v1/clockskew sources.min_offset_ms
+response GET /api/v1/clockskew sources.service
+response GET /api/v1/clockskew sources.signal
+response GET /api/v1/clockskew sources.status
+response GET /api/v1/collector-config diagnostics
+response GET /api/v1/collector-config diagnostics.col
+response GET /api/v1/collector-config diagnostics.end_col
+response GET /api/v1/collector-config diagnostics.end_line
+response GET /api/v1/collector-config diagnostics.line
+response GET /api/v1/collector-config diagnostics.message
+response GET /api/v1/collector-config diagnostics.severity
+response GET /api/v1/collector-config notes
+response GET /api/v1/collector-config yaml
+response GET /api/v1/compose/results results
+response GET /api/v1/compose/template otlp
+response GET /api/v1/compose/template signal
+response GET /api/v1/config/file autosave
+response GET /api/v1/config/file autosave_error
+response GET /api/v1/config/file changed_on_disk
+response GET /api/v1/config/file diff
+response GET /api/v1/config/file diff.op
+response GET /api/v1/config/file diff.text
+response GET /api/v1/config/file modified
+response GET /api/v1/config/file path
+response GET /api/v1/config/file reason
+response GET /api/v1/config/file writable
+response GET /api/v1/contracts/registry loaded
+response GET /api/v1/contracts/registry paths
+response GET /api/v1/contracts/registry summary
+response GET /api/v1/contracts/registry summary.attributes
+response GET /api/v1/contracts/registry summary.events
+response GET /api/v1/contracts/registry summary.files
+response GET /api/v1/contracts/registry summary.metrics
+response GET /api/v1/contracts/registry summary.spans
+response GET /api/v1/contracts/registry summary.templates
+response GET /api/v1/destinations destinations
+response GET /api/v1/destinations destinations.avg_latency_ms
+response GET /api/v1/destinations destinations.backends
+response GET /api/v1/destinations destinations.batches
+response GET /api/v1/destinations destinations.config
+response GET /api/v1/destinations destinations.config.batch
+response GET /api/v1/destinations destinations.config.compression
+response GET /api/v1/destinations destinations.config.disabled
+response GET /api/v1/destinations destinations.config.endpoint
+response GET /api/v1/destinations destinations.config.faults
+response GET /api/v1/destinations destinations.config.forward_headers
+response GET /api/v1/destinations destinations.config.headers
+response GET /api/v1/destinations destinations.config.kafka
+response GET /api/v1/destinations destinations.config.loadbalance
+response GET /api/v1/destinations destinations.config.name
+response GET /api/v1/destinations destinations.config.primary
+response GET /api/v1/destinations destinations.config.protocol
+response GET /api/v1/destinations destinations.config.queue
+response GET /api/v1/destinations destinations.config.retry
+response GET /api/v1/destinations destinations.config.signals
+response GET /api/v1/destinations destinations.config.timeout
+response GET /api/v1/destinations destinations.config.tls
+response GET /api/v1/destinations destinations.config.type
+response GET /api/v1/destinations destinations.dropped_requests
+response GET /api/v1/destinations destinations.failed_items
+response GET /api/v1/destinations destinations.failed_requests
+response GET /api/v1/destinations destinations.health
+response GET /api/v1/destinations destinations.histograms
+response GET /api/v1/destinations destinations.in_flight
+response GET /api/v1/destinations destinations.injected_faults
+response GET /api/v1/destinations destinations.last_error
+response GET /api/v1/destinations destinations.last_error_at
+response GET /api/v1/destinations destinations.last_ok_at
+response GET /api/v1/destinations destinations.queue_capacity
+response GET /api/v1/destinations destinations.queue_depth
+response GET /api/v1/destinations destinations.rejected_items
+response GET /api/v1/destinations destinations.retries
+response GET /api/v1/destinations destinations.sent_items
+response GET /api/v1/destinations destinations.sent_requests
+response GET /api/v1/destinations mode
+response GET /api/v1/destinations/{name}/batches batches
+response GET /api/v1/destinations/{name}/batches batches.bytes
+response GET /api/v1/destinations/{name}/batches batches.id
+response GET /api/v1/destinations/{name}/batches batches.items
+response GET /api/v1/destinations/{name}/batches batches.request_ids
+response GET /api/v1/destinations/{name}/batches batches.requests
+response GET /api/v1/destinations/{name}/batches batches.result
+response GET /api/v1/destinations/{name}/batches batches.result.at
+response GET /api/v1/destinations/{name}/batches batches.result.attempts
+response GET /api/v1/destinations/{name}/batches batches.result.batch
+response GET /api/v1/destinations/{name}/batches batches.result.code
+response GET /api/v1/destinations/{name}/batches batches.result.error
+response GET /api/v1/destinations/{name}/batches batches.result.latency_ms
+response GET /api/v1/destinations/{name}/batches batches.result.rejected
+response GET /api/v1/destinations/{name}/batches batches.result.state
+response GET /api/v1/destinations/{name}/batches batches.signal
+response GET /api/v1/destinations/{name}/batches ingestor
+response GET /api/v1/duplicates forgotten
+response GET /api/v1/duplicates overflow
+response GET /api/v1/duplicates remembered
+response GET /api/v1/duplicates reset_at
+response GET /api/v1/duplicates settings
+response GET /api/v1/duplicates settings.max_items
+response GET /api/v1/duplicates settings.window
+response GET /api/v1/duplicates sources
+response GET /api/v1/duplicates sources.duplicates
+response GET /api/v1/duplicates sources.example
+response GET /api/v1/duplicates sources.items
+response GET /api/v1/duplicates sources.last_seen
+response GET /api/v1/duplicates sources.same_request
+response GET /api/v1/duplicates sources.service
+response GET /api/v1/duplicates sources.signal
+response GET /api/v1/limits max_attribute_name_length
+response GET /api/v1/limits max_attribute_value_length
+response GET /api/v1/limits max_attributes
+response GET /api/v1/limits max_log_body_size
+response GET /api/v1/limits max_metric_labels
+response GET /api/v1/limits max_request_size
+response GET /api/v1/lint/collector/targets distributions
+response GET /api/v1/lint/collector/targets distributions.name
+response GET /api/v1/lint/collector/targets distributions.versions
+response GET /api/v1/lint/collector/targets validate
+response GET /api/v1/lint/collector/targets validator
+response GET /api/v1/loads loads
+response GET /api/v1/loads loads.bytes
+response GET /api/v1/loads loads.error
+response GET /api/v1/loads loads.errors
+response GET /api/v1/loads loads.finished
+response GET /api/v1/loads loads.id
+response GET /api/v1/loads loads.ingestor
+response GET /api/v1/loads loads.items
+response GET /api/v1/loads loads.latency_avg_ms
+response GET /api/v1/loads loads.latency_max_ms
+response GET /api/v1/loads loads.rate_actual
+response GET /api/v1/loads loads.sent
+response GET /api/v1/loads loads.spec
+response GET /api/v1/loads loads.spec.capture
+response GET /api/v1/loads loads.spec.duration_s
+response GET /api/v1/loads loads.spec.edits
+response GET /api/v1/loads loads.spec.origin
+response GET /api/v1/loads loads.spec.otlp
+response GET /api/v1/loads loads.spec.processors
+response GET /api/v1/loads loads.spec.rate
+response GET /api/v1/loads loads.spec.repeat
+response GET /api/v1/loads loads.spec.requests
+response GET /api/v1/loads loads.spec.route
+response GET /api/v1/loads loads.spec.signal
+response GET /api/v1/loads loads.spec.target
+response GET /api/v1/loads loads.spec.workers
+response GET /api/v1/loads loads.started
+response GET /api/v1/loads loads.state
+response GET /api/v1/loads/{id} bytes
+response GET /api/v1/loads/{id} error
+response GET /api/v1/loads/{id} errors
+response GET /api/v1/loads/{id} finished
+response GET /api/v1/loads/{id} id
+response GET /api/v1/loads/{id} ingestor
+response GET /api/v1/loads/{id} items
+response GET /api/v1/loads/{id} latency_avg_ms
+response GET /api/v1/loads/{id} latency_max_ms
+response GET /api/v1/loads/{id} rate_actual
+response GET /api/v1/loads/{id} sent
+response GET /api/v1/loads/{id} spec
+response GET /api/v1/loads/{id} spec.capture
+response GET /api/v1/loads/{id} spec.duration_s
+response GET /api/v1/loads/{id} spec.edits
+response GET /api/v1/loads/{id} spec.edits.new_ids
+response GET /api/v1/loads/{id} spec.edits.set_resource
+response GET /api/v1/loads/{id} spec.edits.shift_to_now
+response GET /api/v1/loads/{id} spec.origin
+response GET /api/v1/loads/{id} spec.otlp
+response GET /api/v1/loads/{id} spec.processors
+response GET /api/v1/loads/{id} spec.processors.conditions
+response GET /api/v1/loads/{id} spec.processors.context
+response GET /api/v1/loads/{id} spec.processors.disabled
+response GET /api/v1/loads/{id} spec.processors.name
+response GET /api/v1/loads/{id} spec.processors.signal
+response GET /api/v1/loads/{id} spec.processors.statements
+response GET /api/v1/loads/{id} spec.processors.type
+response GET /api/v1/loads/{id} spec.rate
+response GET /api/v1/loads/{id} spec.repeat
+response GET /api/v1/loads/{id} spec.requests
+response GET /api/v1/loads/{id} spec.route
+response GET /api/v1/loads/{id} spec.signal
+response GET /api/v1/loads/{id} spec.target
+response GET /api/v1/loads/{id} spec.target.destination
+response GET /api/v1/loads/{id} spec.workers
+response GET /api/v1/loads/{id} started
+response GET /api/v1/loads/{id} state
+response GET /api/v1/map destinations
+response GET /api/v1/map destinations.disabled
+response GET /api/v1/map destinations.dropped_requests
+response GET /api/v1/map destinations.failed_items
+response GET /api/v1/map destinations.health
+response GET /api/v1/map destinations.name
+response GET /api/v1/map destinations.protocol
+response GET /api/v1/map destinations.sent_items
+response GET /api/v1/map destinations.signals
+response GET /api/v1/map flows
+response GET /api/v1/map flows.active
+response GET /api/v1/map flows.agent
+response GET /api/v1/map flows.first_seen
+response GET /api/v1/map flows.items
+response GET /api/v1/map flows.last_seen
+response GET /api/v1/map flows.namespace
+response GET /api/v1/map flows.peer
+response GET /api/v1/map flows.rate
+response GET /api/v1/map flows.requests
+response GET /api/v1/map flows.sdk
+response GET /api/v1/map flows.service
+response GET /api/v1/map flows.signal
+response GET /api/v1/map flows.transport
+response GET /api/v1/map overflow
+response GET /api/v1/meta/{signal} fields
+response GET /api/v1/meta/{signal} item_noun
+response GET /api/v1/meta/{signal} ops
+response GET /api/v1/meta/{signal} persist
+response GET /api/v1/meta/{signal} signal
+response GET /api/v1/meta/{signal} types
+response GET /api/v1/opamp/agents address
+response GET /api/v1/opamp/agents agents
+response GET /api/v1/opamp/agents agents.accepts_remote_config
+response GET /api/v1/opamp/agents agents.accepts_restart
+response GET /api/v1/opamp/agents agents.capabilities
+response GET /api/v1/opamp/agents agents.components
+response GET /api/v1/opamp/agents agents.components.healthy
+response GET /api/v1/opamp/agents agents.components.last_error
+response GET /api/v1/opamp/agents agents.components.name
+response GET /api/v1/opamp/agents agents.components.start_time
+response GET /api/v1/opamp/agents agents.components.status
+response GET /api/v1/opamp/agents agents.components.status_time
+response GET /api/v1/opamp/agents agents.connected
+response GET /api/v1/opamp/agents agents.connected_at
+response GET /api/v1/opamp/agents agents.effective_config
+response GET /api/v1/opamp/agents agents.effective_config.body
+response GET /api/v1/opamp/agents agents.effective_config.content_type
+response GET /api/v1/opamp/agents agents.effective_config.name
+response GET /api/v1/opamp/agents agents.health
+response GET /api/v1/opamp/agents agents.health.healthy
+response GET /api/v1/opamp/agents agents.health.last_error
+response GET /api/v1/opamp/agents agents.health.start_time
+response GET /api/v1/opamp/agents agents.health.status
+response GET /api/v1/opamp/agents agents.health.status_time
+response GET /api/v1/opamp/agents agents.host
+response GET /api/v1/opamp/agents agents.id
+response GET /api/v1/opamp/agents agents.identifying_attributes
+response GET /api/v1/opamp/agents agents.identifying_attributes.key
+response GET /api/v1/opamp/agents agents.identifying_attributes.value
+response GET /api/v1/opamp/agents agents.last_seen
+response GET /api/v1/opamp/agents agents.messages
+response GET /api/v1/opamp/agents agents.name
+response GET /api/v1/opamp/agents agents.non_identifying_attributes
+response GET /api/v1/opamp/agents agents.non_identifying_attributes.key
+response GET /api/v1/opamp/agents agents.non_identifying_attributes.value
+response GET /api/v1/opamp/agents agents.os
+response GET /api/v1/opamp/agents agents.remote_address
+response GET /api/v1/opamp/agents agents.remote_config
+response GET /api/v1/opamp/agents agents.remote_config_status
+response GET /api/v1/opamp/agents agents.restart_pending
+response GET /api/v1/opamp/agents agents.transport
+response GET /api/v1/opamp/agents agents.version
+response GET /api/v1/opamp/agents enabled
+response GET /api/v1/opamp/agents/{id} accepts_remote_config
+response GET /api/v1/opamp/agents/{id} accepts_restart
+response GET /api/v1/opamp/agents/{id} capabilities
+response GET /api/v1/opamp/agents/{id} components
+response GET /api/v1/opamp/agents/{id} components.healthy
+response GET /api/v1/opamp/agents/{id} components.last_error
+response GET /api/v1/opamp/agents/{id} components.name
+response GET /api/v1/opamp/agents/{id} components.start_time
+response GET /api/v1/opamp/agents/{id} components.status
+response GET /api/v1/opamp/agents/{id} components.status_time
+response GET /api/v1/opamp/agents/{id} connected
+response GET /api/v1/opamp/agents/{id} connected_at
+response GET /api/v1/opamp/agents/{id} effective_config
+response GET /api/v1/opamp/agents/{id} effective_config.body
+response GET /api/v1/opamp/agents/{id} effective_config.content_type
+response GET /api/v1/opamp/agents/{id} effective_config.name
+response GET /api/v1/opamp/agents/{id} health
+response GET /api/v1/opamp/agents/{id} health.healthy
+response GET /api/v1/opamp/agents/{id} health.last_error
+response GET /api/v1/opamp/agents/{id} health.start_time
+response GET /api/v1/opamp/agents/{id} health.status
+response GET /api/v1/opamp/agents/{id} health.status_time
+response GET /api/v1/opamp/agents/{id} host
+response GET /api/v1/opamp/agents/{id} id
+response GET /api/v1/opamp/agents/{id} identifying_attributes
+response GET /api/v1/opamp/agents/{id} identifying_attributes.key
+response GET /api/v1/opamp/agents/{id} identifying_attributes.value
+response GET /api/v1/opamp/agents/{id} last_seen
+response GET /api/v1/opamp/agents/{id} messages
+response GET /api/v1/opamp/agents/{id} name
+response GET /api/v1/opamp/agents/{id} non_identifying_attributes
+response GET /api/v1/opamp/agents/{id} non_identifying_attributes.key
+response GET /api/v1/opamp/agents/{id} non_identifying_attributes.value
+response GET /api/v1/opamp/agents/{id} os
+response GET /api/v1/opamp/agents/{id} remote_address
+response GET /api/v1/opamp/agents/{id} remote_config
+response GET /api/v1/opamp/agents/{id} remote_config_status
+response GET /api/v1/opamp/agents/{id} restart_pending
+response GET /api/v1/opamp/agents/{id} transport
+response GET /api/v1/opamp/agents/{id} version
+response GET /api/v1/pii findings
+response GET /api/v1/pii findings.count
+response GET /api/v1/pii findings.example
+response GET /api/v1/pii findings.first_seen
+response GET /api/v1/pii findings.key
+response GET /api/v1/pii findings.kind
+response GET /api/v1/pii findings.last_seen
+response GET /api/v1/pii findings.level
+response GET /api/v1/pii findings.services
+response GET /api/v1/pii findings.signal
+response GET /api/v1/pii findings.where
+response GET /api/v1/pii overflow
+response GET /api/v1/pii reset_at
+response GET /api/v1/pii scanned
+response GET /api/v1/pipeline/simulate/draft draft
+response GET /api/v1/processors contexts
+response GET /api/v1/processors processors
+response GET /api/v1/processors processors.conditions
+response GET /api/v1/processors processors.context
+response GET /api/v1/processors processors.disabled
+response GET /api/v1/processors processors.dropped
+response GET /api/v1/processors processors.errors
+response GET /api/v1/processors processors.items
+response GET /api/v1/processors processors.last_error
+response GET /api/v1/processors processors.name
+response GET /api/v1/processors processors.signal
+response GET /api/v1/processors processors.statements
+response GET /api/v1/processors processors.type
+response GET /api/v1/profiles/flame capture
+response GET /api/v1/profiles/flame frames
+response GET /api/v1/profiles/flame frames.depth
+response GET /api/v1/profiles/flame frames.name
+response GET /api/v1/profiles/flame frames.self
+response GET /api/v1/profiles/flame frames.total
+response GET /api/v1/profiles/flame profiles
+response GET /api/v1/profiles/flame sample_type
+response GET /api/v1/profiles/flame sample_types
+response GET /api/v1/profiles/functions capture
+response GET /api/v1/profiles/functions functions
+response GET /api/v1/profiles/functions functions.function
+response GET /api/v1/profiles/functions functions.self
+response GET /api/v1/profiles/functions functions.total
+response GET /api/v1/profiles/functions profiles
+response GET /api/v1/profiles/functions sample_type
+response GET /api/v1/profiles/functions sample_types
+response GET /api/v1/receivers receivers
+response GET /api/v1/receivers receivers.address
+response GET /api/v1/receivers receivers.config
+response GET /api/v1/receivers receivers.config.cors
+response GET /api/v1/receivers receivers.config.disabled
+response GET /api/v1/receivers receivers.config.listen
+response GET /api/v1/receivers receivers.config.max_request_mib
+response GET /api/v1/receivers receivers.config.max_streams
+response GET /api/v1/receivers receivers.config.tls
+response GET /api/v1/receivers receivers.error
+response GET /api/v1/receivers receivers.kafka
+response GET /api/v1/receivers receivers.kind
+response GET /api/v1/receivers receivers.running
+response GET /api/v1/receivers receivers.security
+response GET /api/v1/receivers receivers.security.mtls
+response GET /api/v1/receivers receivers.security.tls
+response GET /api/v1/receivers receivers.security.tokens
+response GET /api/v1/receivers receivers.since
+response GET /api/v1/replays replays
+response GET /api/v1/replays replays.error
+response GET /api/v1/replays replays.errors
+response GET /api/v1/replays replays.finished
+response GET /api/v1/replays replays.id
+response GET /api/v1/replays replays.ingestor
+response GET /api/v1/replays replays.items
+response GET /api/v1/replays replays.pass
+response GET /api/v1/replays replays.requests
+response GET /api/v1/replays replays.signal
+response GET /api/v1/replays replays.spec
+response GET /api/v1/replays replays.spec.capture
+response GET /api/v1/replays replays.spec.destination
+response GET /api/v1/replays replays.spec.from
+response GET /api/v1/replays replays.spec.loops
+response GET /api/v1/replays replays.spec.new_ids
+response GET /api/v1/replays replays.spec.rate
+response GET /api/v1/replays replays.spec.source
+response GET /api/v1/replays replays.spec.speed
+response GET /api/v1/replays replays.spec.time_shift
+response GET /api/v1/replays replays.spec.to
+response GET /api/v1/replays replays.started
+response GET /api/v1/replays replays.state
+response GET /api/v1/replays replays.total
+response GET /api/v1/replays/{id} error
+response GET /api/v1/replays/{id} errors
+response GET /api/v1/replays/{id} finished
+response GET /api/v1/replays/{id} id
+response GET /api/v1/replays/{id} ingestor
+response GET /api/v1/replays/{id} items
+response GET /api/v1/replays/{id} pass
+response GET /api/v1/replays/{id} requests
+response GET /api/v1/replays/{id} signal
+response GET /api/v1/replays/{id} spec
+response GET /api/v1/replays/{id} spec.capture
+response GET /api/v1/replays/{id} spec.destination
+response GET /api/v1/replays/{id} spec.from
+response GET /api/v1/replays/{id} spec.loops
+response GET /api/v1/replays/{id} spec.new_ids
+response GET /api/v1/replays/{id} spec.rate
+response GET /api/v1/replays/{id} spec.source
+response GET /api/v1/replays/{id} spec.speed
+response GET /api/v1/replays/{id} spec.time_shift
+response GET /api/v1/replays/{id} spec.to
+response GET /api/v1/replays/{id} started
+response GET /api/v1/replays/{id} state
+response GET /api/v1/replays/{id} total
+response GET /api/v1/requests/{signal} requests
+response GET /api/v1/requests/{signal} requests.bytes
+response GET /api/v1/requests/{signal} requests.destinations
+response GET /api/v1/requests/{signal} requests.destinations.at
+response GET /api/v1/requests/{signal} requests.destinations.attempts
+response GET /api/v1/requests/{signal} requests.destinations.batch
+response GET /api/v1/requests/{signal} requests.destinations.code
+response GET /api/v1/requests/{signal} requests.destinations.destination
+response GET /api/v1/requests/{signal} requests.destinations.error
+response GET /api/v1/requests/{signal} requests.destinations.latency_ms
+response GET /api/v1/requests/{signal} requests.destinations.rejected
+response GET /api/v1/requests/{signal} requests.destinations.state
+response GET /api/v1/requests/{signal} requests.forwarded_items
+response GET /api/v1/requests/{signal} requests.headers
+response GET /api/v1/requests/{signal} requests.id
+response GET /api/v1/requests/{signal} requests.items
+response GET /api/v1/requests/{signal} requests.peer
+response GET /api/v1/requests/{signal} requests.received
+response GET /api/v1/requests/{signal} requests.signal
+response GET /api/v1/requests/{signal} requests.source
+response GET /api/v1/requests/{signal} requests.status
+response GET /api/v1/requests/{signal} requests.transport
+response GET /api/v1/requests/{signal} requests.user_agent
+response GET /api/v1/sampling head
+response GET /api/v1/sampling stats
+response GET /api/v1/sampling tail
+response GET /api/v1/self-metrics groups
+response GET /api/v1/self-metrics groups.always
+response GET /api/v1/self-metrics groups.default
+response GET /api/v1/self-metrics groups.enabled
+response GET /api/v1/self-metrics groups.help
+response GET /api/v1/self-metrics groups.name
+response GET /api/v1/self-telemetry log_format
+response GET /api/v1/self-telemetry log_level
+response GET /api/v1/self-telemetry logs_export
+response GET /api/v1/self-telemetry logs_otlp
+response GET /api/v1/self-telemetry metrics_export
+response GET /api/v1/self-telemetry metrics_interval
+response GET /api/v1/self-telemetry metrics_otlp
+response GET /api/v1/self-telemetry metrics_path
+response GET /api/v1/settings response_mode
+response GET /api/v1/settings service_attributes
+response GET /api/v1/stats/overview captures
+response GET /api/v1/stats/overview captures.any
+response GET /api/v1/stats/overview captures.any.field
+response GET /api/v1/stats/overview captures.any.op
+response GET /api/v1/stats/overview captures.any.value
+response GET /api/v1/stats/overview captures.any.values
+response GET /api/v1/stats/overview captures.buffered
+response GET /api/v1/stats/overview captures.capacity
+response GET /api/v1/stats/overview captures.cleared
+response GET /api/v1/stats/overview captures.created
+response GET /api/v1/stats/overview captures.id
+response GET /api/v1/stats/overview captures.imported
+response GET /api/v1/stats/overview captures.kept_ratio
+response GET /api/v1/stats/overview captures.limits
+response GET /api/v1/stats/overview captures.limits.max_items
+response GET /api/v1/stats/overview captures.limits.stop_when_full
+response GET /api/v1/stats/overview captures.match
+response GET /api/v1/stats/overview captures.match.field
+response GET /api/v1/stats/overview captures.match.op
+response GET /api/v1/stats/overview captures.match.value
+response GET /api/v1/stats/overview captures.match.values
+response GET /api/v1/stats/overview captures.matched
+response GET /api/v1/stats/overview captures.name
+response GET /api/v1/stats/overview captures.paused
+response GET /api/v1/stats/overview captures.persist
+response GET /api/v1/stats/overview captures.sampling
+response GET /api/v1/stats/overview captures.signal
+response GET /api/v1/stats/overview captures.skipped
+response GET /api/v1/stats/overview captures.stored
+response GET /api/v1/stats/overview captures.tail
+response GET /api/v1/stats/overview captures.version
+response GET /api/v1/stats/overview destinations
+response GET /api/v1/stats/overview destinations.avg_latency_ms
+response GET /api/v1/stats/overview destinations.backends
+response GET /api/v1/stats/overview destinations.batches
+response GET /api/v1/stats/overview destinations.config
+response GET /api/v1/stats/overview destinations.config.batch
+response GET /api/v1/stats/overview destinations.config.compression
+response GET /api/v1/stats/overview destinations.config.disabled
+response GET /api/v1/stats/overview destinations.config.endpoint
+response GET /api/v1/stats/overview destinations.config.faults
+response GET /api/v1/stats/overview destinations.config.forward_headers
+response GET /api/v1/stats/overview destinations.config.headers
+response GET /api/v1/stats/overview destinations.config.kafka
+response GET /api/v1/stats/overview destinations.config.loadbalance
+response GET /api/v1/stats/overview destinations.config.name
+response GET /api/v1/stats/overview destinations.config.primary
+response GET /api/v1/stats/overview destinations.config.protocol
+response GET /api/v1/stats/overview destinations.config.queue
+response GET /api/v1/stats/overview destinations.config.retry
+response GET /api/v1/stats/overview destinations.config.signals
+response GET /api/v1/stats/overview destinations.config.timeout
+response GET /api/v1/stats/overview destinations.config.tls
+response GET /api/v1/stats/overview destinations.config.type
+response GET /api/v1/stats/overview destinations.dropped_requests
+response GET /api/v1/stats/overview destinations.failed_items
+response GET /api/v1/stats/overview destinations.failed_requests
+response GET /api/v1/stats/overview destinations.health
+response GET /api/v1/stats/overview destinations.histograms
+response GET /api/v1/stats/overview destinations.in_flight
+response GET /api/v1/stats/overview destinations.injected_faults
+response GET /api/v1/stats/overview destinations.last_error
+response GET /api/v1/stats/overview destinations.last_error_at
+response GET /api/v1/stats/overview destinations.last_ok_at
+response GET /api/v1/stats/overview destinations.queue_capacity
+response GET /api/v1/stats/overview destinations.queue_depth
+response GET /api/v1/stats/overview destinations.rejected_items
+response GET /api/v1/stats/overview destinations.retries
+response GET /api/v1/stats/overview destinations.sent_items
+response GET /api/v1/stats/overview destinations.sent_requests
+response GET /api/v1/stats/overview inspection
+response GET /api/v1/stats/overview inspection.dropped
+response GET /api/v1/stats/overview inspection.queue_capacity
+response GET /api/v1/stats/overview inspection.queue_depth
+response GET /api/v1/stats/overview mode
+response GET /api/v1/stats/overview receivers
+response GET /api/v1/stats/overview receivers.address
+response GET /api/v1/stats/overview receivers.config
+response GET /api/v1/stats/overview receivers.config.cors
+response GET /api/v1/stats/overview receivers.config.disabled
+response GET /api/v1/stats/overview receivers.config.listen
+response GET /api/v1/stats/overview receivers.config.max_request_mib
+response GET /api/v1/stats/overview receivers.config.max_streams
+response GET /api/v1/stats/overview receivers.config.tls
+response GET /api/v1/stats/overview receivers.error
+response GET /api/v1/stats/overview receivers.kafka
+response GET /api/v1/stats/overview receivers.kind
+response GET /api/v1/stats/overview receivers.running
+response GET /api/v1/stats/overview receivers.security
+response GET /api/v1/stats/overview receivers.security.mtls
+response GET /api/v1/stats/overview receivers.security.tls
+response GET /api/v1/stats/overview receivers.security.tokens
+response GET /api/v1/stats/overview receivers.since
+response GET /api/v1/stats/overview revision
+response GET /api/v1/stats/overview role
+response GET /api/v1/stats/overview signals
+response GET /api/v1/stats/overview signals.by_transport
+response GET /api/v1/stats/overview signals.bytes
+response GET /api/v1/stats/overview signals.bytes_per_sec
+response GET /api/v1/stats/overview signals.destinations
+response GET /api/v1/stats/overview signals.destinations.failed
+response GET /api/v1/stats/overview signals.destinations.items
+response GET /api/v1/stats/overview signals.destinations.name
+response GET /api/v1/stats/overview signals.error_items
+response GET /api/v1/stats/overview signals.events
+response GET /api/v1/stats/overview signals.events.kind
+response GET /api/v1/stats/overview signals.events.t
+response GET /api/v1/stats/overview signals.events.text
+response GET /api/v1/stats/overview signals.history
+response GET /api/v1/stats/overview signals.history.bytes
+response GET /api/v1/stats/overview signals.history.duration_p50_ms
+response GET /api/v1/stats/overview signals.history.duration_p95_ms
+response GET /api/v1/stats/overview signals.history.duration_p99_ms
+response GET /api/v1/stats/overview signals.history.errors
+response GET /api/v1/stats/overview signals.history.failed
+response GET /api/v1/stats/overview signals.history.items
+response GET /api/v1/stats/overview signals.history.rejected
+response GET /api/v1/stats/overview signals.history.requests
+response GET /api/v1/stats/overview signals.history.samples
+response GET /api/v1/stats/overview signals.history.t
+response GET /api/v1/stats/overview signals.item_noun
+response GET /api/v1/stats/overview signals.items
+response GET /api/v1/stats/overview signals.items_per_sec
+response GET /api/v1/stats/overview signals.last_seen
+response GET /api/v1/stats/overview signals.latency_p95_ms
+response GET /api/v1/stats/overview signals.rejected
+response GET /api/v1/stats/overview signals.rejected_by_reason
+response GET /api/v1/stats/overview signals.requests
+response GET /api/v1/stats/overview signals.requests_per_sec
+response GET /api/v1/stats/overview signals.reset
+response GET /api/v1/stats/overview signals.signal
+response GET /api/v1/stats/overview signals.span_duration
+response GET /api/v1/stats/overview signals.top_names
+response GET /api/v1/stats/overview signals.top_names.count
+response GET /api/v1/stats/overview signals.top_names.key
+response GET /api/v1/stats/overview signals.top_services
+response GET /api/v1/stats/overview signals.top_services.count
+response GET /api/v1/stats/overview signals.top_services.key
+response GET /api/v1/stats/overview signals.types
+response GET /api/v1/stats/overview signals.types.count
+response GET /api/v1/stats/overview signals.types.key
+response GET /api/v1/stats/overview started
+response GET /api/v1/stats/overview version
+response GET /api/v1/stats/{signal} by_transport
+response GET /api/v1/stats/{signal} bytes
+response GET /api/v1/stats/{signal} bytes_per_sec
+response GET /api/v1/stats/{signal} destinations
+response GET /api/v1/stats/{signal} destinations.failed
+response GET /api/v1/stats/{signal} destinations.items
+response GET /api/v1/stats/{signal} destinations.name
+response GET /api/v1/stats/{signal} error_items
+response GET /api/v1/stats/{signal} events
+response GET /api/v1/stats/{signal} events.kind
+response GET /api/v1/stats/{signal} events.t
+response GET /api/v1/stats/{signal} events.text
+response GET /api/v1/stats/{signal} history
+response GET /api/v1/stats/{signal} history.bytes
+response GET /api/v1/stats/{signal} history.duration_p50_ms
+response GET /api/v1/stats/{signal} history.duration_p95_ms
+response GET /api/v1/stats/{signal} history.duration_p99_ms
+response GET /api/v1/stats/{signal} history.errors
+response GET /api/v1/stats/{signal} history.failed
+response GET /api/v1/stats/{signal} history.items
+response GET /api/v1/stats/{signal} history.rejected
+response GET /api/v1/stats/{signal} history.requests
+response GET /api/v1/stats/{signal} history.samples
+response GET /api/v1/stats/{signal} history.t
+response GET /api/v1/stats/{signal} item_noun
+response GET /api/v1/stats/{signal} items
+response GET /api/v1/stats/{signal} items_per_sec
+response GET /api/v1/stats/{signal} last_seen
+response GET /api/v1/stats/{signal} latency_p95_ms
+response GET /api/v1/stats/{signal} rejected
+response GET /api/v1/stats/{signal} rejected_by_reason
+response GET /api/v1/stats/{signal} requests
+response GET /api/v1/stats/{signal} requests_per_sec
+response GET /api/v1/stats/{signal} reset
+response GET /api/v1/stats/{signal} signal
+response GET /api/v1/stats/{signal} span_duration
+response GET /api/v1/stats/{signal} top_names
+response GET /api/v1/stats/{signal} top_names.count
+response GET /api/v1/stats/{signal} top_names.key
+response GET /api/v1/stats/{signal} top_services
+response GET /api/v1/stats/{signal} top_services.count
+response GET /api/v1/stats/{signal} top_services.key
+response GET /api/v1/stats/{signal} types
+response GET /api/v1/stats/{signal} types.count
+response GET /api/v1/stats/{signal} types.key
+response GET /api/v1/stats/{signal}/attributes item
+response GET /api/v1/stats/{signal}/attributes item.count
+response GET /api/v1/stats/{signal}/attributes item.key
+response GET /api/v1/stats/{signal}/attributes item.values
+response GET /api/v1/stats/{signal}/attributes item.values.count
+response GET /api/v1/stats/{signal}/attributes item.values.key
+response GET /api/v1/stats/{signal}/attributes resource
+response GET /api/v1/stats/{signal}/attributes resource.count
+response GET /api/v1/stats/{signal}/attributes resource.key
+response GET /api/v1/stats/{signal}/attributes resource.values
+response GET /api/v1/stats/{signal}/attributes resource.values.count
+response GET /api/v1/stats/{signal}/attributes resource.values.key
+response GET /api/v1/stats/{signal}/history from
+response GET /api/v1/stats/{signal}/history history_from
+response GET /api/v1/stats/{signal}/history instances
+response GET /api/v1/stats/{signal}/history missing
+response GET /api/v1/stats/{signal}/history points
+response GET /api/v1/stats/{signal}/history points.bytes
+response GET /api/v1/stats/{signal}/history points.duration_p50_ms
+response GET /api/v1/stats/{signal}/history points.duration_p95_ms
+response GET /api/v1/stats/{signal}/history points.duration_p99_ms
+response GET /api/v1/stats/{signal}/history points.errors
+response GET /api/v1/stats/{signal}/history points.failed
+response GET /api/v1/stats/{signal}/history points.items
+response GET /api/v1/stats/{signal}/history points.rejected
+response GET /api/v1/stats/{signal}/history points.requests
+response GET /api/v1/stats/{signal}/history points.samples
+response GET /api/v1/stats/{signal}/history points.t
+response GET /api/v1/stats/{signal}/history raw_horizon
+response GET /api/v1/stats/{signal}/history signal
+response GET /api/v1/stats/{signal}/history step_seconds
+response GET /api/v1/stats/{signal}/history to
+response GET /api/v1/stats/{signal}/history top
+response GET /api/v1/stats/{signal}/history totals
+response GET /api/v1/stats/{signal}/history totals.bytes
+response GET /api/v1/stats/{signal}/history totals.destinations
+response GET /api/v1/stats/{signal}/history totals.destinations.failed
+response GET /api/v1/stats/{signal}/history totals.destinations.items
+response GET /api/v1/stats/{signal}/history totals.destinations.name
+response GET /api/v1/stats/{signal}/history totals.errors
+response GET /api/v1/stats/{signal}/history totals.events
+response GET /api/v1/stats/{signal}/history totals.events.kind
+response GET /api/v1/stats/{signal}/history totals.events.t
+response GET /api/v1/stats/{signal}/history totals.events.text
+response GET /api/v1/stats/{signal}/history totals.failed
+response GET /api/v1/stats/{signal}/history totals.items
+response GET /api/v1/stats/{signal}/history totals.latency_p95_ms
+response GET /api/v1/stats/{signal}/history totals.rejected
+response GET /api/v1/stats/{signal}/history totals.requests
+response GET /api/v1/stats/{signal}/history totals.samples
+response GET /api/v1/stats/{signal}/history totals.span_duration
+response GET /api/v1/storage captures
+response GET /api/v1/storage captures.bytes
+response GET /api/v1/storage captures.error
+response GET /api/v1/storage captures.from
+response GET /api/v1/storage captures.id
+response GET /api/v1/storage captures.items
+response GET /api/v1/storage captures.partitions
+response GET /api/v1/storage captures.partitions.boot_id
+response GET /api/v1/storage captures.partitions.bytes
+response GET /api/v1/storage captures.partitions.error
+response GET /api/v1/storage captures.partitions.from
+response GET /api/v1/storage captures.partitions.ingestor_id
+response GET /api/v1/storage captures.partitions.items
+response GET /api/v1/storage captures.partitions.modified
+response GET /api/v1/storage captures.partitions.no_manifest
+response GET /api/v1/storage captures.partitions.segments
+response GET /api/v1/storage captures.partitions.tenant_id
+response GET /api/v1/storage captures.partitions.to
+response GET /api/v1/storage captures.segments
+response GET /api/v1/storage captures.to
+response GET /api/v1/storage encrypted
+response GET /api/v1/storage history
+response GET /api/v1/storage raw
+response GET /api/v1/storage raw.horizon
+response GET /api/v1/storage raw.max_age
+response GET /api/v1/storage raw.max_size
+response GET /api/v1/storage type
+response GET /api/v1/storage writer
+response GET /api/v1/storage writer.boot_id
+response GET /api/v1/storage writer.ingestor_id
+response GET /api/v1/storage writer.tenant_id
+response GET /api/v1/traces/{traceId} items
+response GET /api/v1/traces/{traceId} trace_id
+response POST /api/v1/captures any
+response POST /api/v1/captures any.field
+response POST /api/v1/captures any.op
+response POST /api/v1/captures any.value
+response POST /api/v1/captures any.values
+response POST /api/v1/captures buffered
+response POST /api/v1/captures capacity
+response POST /api/v1/captures cleared
+response POST /api/v1/captures created
+response POST /api/v1/captures id
+response POST /api/v1/captures imported
+response POST /api/v1/captures kept_ratio
+response POST /api/v1/captures limits
+response POST /api/v1/captures limits.max_items
+response POST /api/v1/captures limits.stop_when_full
+response POST /api/v1/captures match
+response POST /api/v1/captures match.field
+response POST /api/v1/captures match.op
+response POST /api/v1/captures match.value
+response POST /api/v1/captures match.values
+response POST /api/v1/captures matched
+response POST /api/v1/captures name
+response POST /api/v1/captures paused
+response POST /api/v1/captures persist
+response POST /api/v1/captures sampling
+response POST /api/v1/captures signal
+response POST /api/v1/captures skipped
+response POST /api/v1/captures stored
+response POST /api/v1/captures tail
+response POST /api/v1/captures version
+response POST /api/v1/captures/diff a
+response POST /api/v1/captures/diff a.items
+response POST /api/v1/captures/diff a.keys
+response POST /api/v1/captures/diff a.names
+response POST /api/v1/captures/diff a.scopes
+response POST /api/v1/captures/diff attributes
+response POST /api/v1/captures/diff attributes.capped
+response POST /api/v1/captures/diff attributes.change
+response POST /api/v1/captures/diff attributes.delta
+response POST /api/v1/captures/diff attributes.distinct_a
+response POST /api/v1/captures/diff attributes.distinct_b
+response POST /api/v1/captures/diff attributes.items_a
+response POST /api/v1/captures/diff attributes.items_b
+response POST /api/v1/captures/diff attributes.key
+response POST /api/v1/captures/diff attributes.level
+response POST /api/v1/captures/diff b
+response POST /api/v1/captures/diff b.items
+response POST /api/v1/captures/diff b.keys
+response POST /api/v1/captures/diff b.names
+response POST /api/v1/captures/diff b.scopes
+response POST /api/v1/captures/diff name_kind
+response POST /api/v1/captures/diff names
+response POST /api/v1/captures/diff names.capped
+response POST /api/v1/captures/diff names.change
+response POST /api/v1/captures/diff names.count_a
+response POST /api/v1/captures/diff names.count_b
+response POST /api/v1/captures/diff names.delta
+response POST /api/v1/captures/diff names.missing_keys
+response POST /api/v1/captures/diff names.name
+response POST /api/v1/captures/diff names.new_keys
+response POST /api/v1/captures/diff names.series_a
+response POST /api/v1/captures/diff names.series_b
+response POST /api/v1/captures/diff scopes
+response POST /api/v1/captures/diff scopes.capped
+response POST /api/v1/captures/diff scopes.change
+response POST /api/v1/captures/diff scopes.count_a
+response POST /api/v1/captures/diff scopes.count_b
+response POST /api/v1/captures/diff scopes.delta
+response POST /api/v1/captures/diff scopes.missing_keys
+response POST /api/v1/captures/diff scopes.name
+response POST /api/v1/captures/diff scopes.new_keys
+response POST /api/v1/captures/diff scopes.series_a
+response POST /api/v1/captures/diff scopes.series_b
+response POST /api/v1/captures/diff signal
+response POST /api/v1/captures/diff truncated
+response POST /api/v1/captures/import capture
+response POST /api/v1/captures/import capture.any
+response POST /api/v1/captures/import capture.any.field
+response POST /api/v1/captures/import capture.any.op
+response POST /api/v1/captures/import capture.any.value
+response POST /api/v1/captures/import capture.any.values
+response POST /api/v1/captures/import capture.buffered
+response POST /api/v1/captures/import capture.capacity
+response POST /api/v1/captures/import capture.cleared
+response POST /api/v1/captures/import capture.created
+response POST /api/v1/captures/import capture.id
+response POST /api/v1/captures/import capture.imported
+response POST /api/v1/captures/import capture.kept_ratio
+response POST /api/v1/captures/import capture.limits
+response POST /api/v1/captures/import capture.limits.max_items
+response POST /api/v1/captures/import capture.limits.stop_when_full
+response POST /api/v1/captures/import capture.match
+response POST /api/v1/captures/import capture.match.field
+response POST /api/v1/captures/import capture.match.op
+response POST /api/v1/captures/import capture.match.value
+response POST /api/v1/captures/import capture.match.values
+response POST /api/v1/captures/import capture.matched
+response POST /api/v1/captures/import capture.name
+response POST /api/v1/captures/import capture.paused
+response POST /api/v1/captures/import capture.persist
+response POST /api/v1/captures/import capture.sampling
+response POST /api/v1/captures/import capture.signal
+response POST /api/v1/captures/import capture.skipped
+response POST /api/v1/captures/import capture.stored
+response POST /api/v1/captures/import capture.tail
+response POST /api/v1/captures/import capture.version
+response POST /api/v1/captures/import stats
+response POST /api/v1/captures/import stats.errors
+response POST /api/v1/captures/import stats.first
+response POST /api/v1/captures/import stats.items
+response POST /api/v1/captures/import stats.last
+response POST /api/v1/captures/import stats.requests
+response POST /api/v1/captures/import stats.services
+response POST /api/v1/captures/import stats.services.items
+response POST /api/v1/captures/import stats.services.value
+response POST /api/v1/captures/import stats.statuses
+response POST /api/v1/captures/import stats.statuses.items
+response POST /api/v1/captures/import stats.statuses.value
+response POST /api/v1/captures/import stats.types
+response POST /api/v1/captures/import stats.types.items
+response POST /api/v1/captures/import stats.types.value
+response POST /api/v1/captures/{id}/{action} any
+response POST /api/v1/captures/{id}/{action} any.field
+response POST /api/v1/captures/{id}/{action} any.op
+response POST /api/v1/captures/{id}/{action} any.value
+response POST /api/v1/captures/{id}/{action} any.values
+response POST /api/v1/captures/{id}/{action} buffered
+response POST /api/v1/captures/{id}/{action} capacity
+response POST /api/v1/captures/{id}/{action} cleared
+response POST /api/v1/captures/{id}/{action} created
+response POST /api/v1/captures/{id}/{action} id
+response POST /api/v1/captures/{id}/{action} imported
+response POST /api/v1/captures/{id}/{action} kept_ratio
+response POST /api/v1/captures/{id}/{action} limits
+response POST /api/v1/captures/{id}/{action} limits.max_items
+response POST /api/v1/captures/{id}/{action} limits.stop_when_full
+response POST /api/v1/captures/{id}/{action} match
+response POST /api/v1/captures/{id}/{action} match.field
+response POST /api/v1/captures/{id}/{action} match.op
+response POST /api/v1/captures/{id}/{action} match.value
+response POST /api/v1/captures/{id}/{action} match.values
+response POST /api/v1/captures/{id}/{action} matched
+response POST /api/v1/captures/{id}/{action} name
+response POST /api/v1/captures/{id}/{action} paused
+response POST /api/v1/captures/{id}/{action} persist
+response POST /api/v1/captures/{id}/{action} sampling
+response POST /api/v1/captures/{id}/{action} signal
+response POST /api/v1/captures/{id}/{action} skipped
+response POST /api/v1/captures/{id}/{action} stored
+response POST /api/v1/captures/{id}/{action} tail
+response POST /api/v1/captures/{id}/{action} version
+response POST /api/v1/compare at
+response POST /api/v1/compare destinations
+response POST /api/v1/compare destinations.accepted
+response POST /api/v1/compare destinations.codes
+response POST /api/v1/compare destinations.codes.count
+response POST /api/v1/compare destinations.codes.value
+response POST /api/v1/compare destinations.endpoint
+response POST /api/v1/compare destinations.errors
+response POST /api/v1/compare destinations.errors.count
+response POST /api/v1/compare destinations.errors.value
+response POST /api/v1/compare destinations.failed
+response POST /api/v1/compare destinations.latency_ms
+response POST /api/v1/compare destinations.latency_ms.avg
+response POST /api/v1/compare destinations.latency_ms.max
+response POST /api/v1/compare destinations.latency_ms.p50
+response POST /api/v1/compare destinations.name
+response POST /api/v1/compare destinations.ok
+response POST /api/v1/compare destinations.partial
+response POST /api/v1/compare destinations.protocol
+response POST /api/v1/compare destinations.rejected
+response POST /api/v1/compare differences
+response POST /api/v1/compare duration_ms
+response POST /api/v1/compare ingestor
+response POST /api/v1/compare items
+response POST /api/v1/compare requests
+response POST /api/v1/compare signal
+response POST /api/v1/compare skipped
+response POST /api/v1/compose/from-capture items
+response POST /api/v1/compose/from-capture otlp
+response POST /api/v1/compose/from-capture signal
+response POST /api/v1/config/reload autosave
+response POST /api/v1/config/reload autosave_error
+response POST /api/v1/config/reload changed_on_disk
+response POST /api/v1/config/reload diff
+response POST /api/v1/config/reload diff.op
+response POST /api/v1/config/reload diff.text
+response POST /api/v1/config/reload modified
+response POST /api/v1/config/reload path
+response POST /api/v1/config/reload reason
+response POST /api/v1/config/reload writable
+response POST /api/v1/config/save autosave
+response POST /api/v1/config/save autosave_error
+response POST /api/v1/config/save changed_on_disk
+response POST /api/v1/config/save diff
+response POST /api/v1/config/save diff.op
+response POST /api/v1/config/save diff.text
+response POST /api/v1/config/save modified
+response POST /api/v1/config/save path
+response POST /api/v1/config/save reason
+response POST /api/v1/config/save writable
+response POST /api/v1/contracts/check contract
+response POST /api/v1/contracts/check errors
+response POST /api/v1/contracts/check items
+response POST /api/v1/contracts/check passed
+response POST /api/v1/contracts/check rules
+response POST /api/v1/contracts/check rules.checked
+response POST /api/v1/contracts/check rules.description
+response POST /api/v1/contracts/check rules.failed
+response POST /api/v1/contracts/check rules.known
+response POST /api/v1/contracts/check rules.name
+response POST /api/v1/contracts/check rules.problems
+response POST /api/v1/contracts/check rules.problems.check
+response POST /api/v1/contracts/check rules.problems.count
+response POST /api/v1/contracts/check rules.problems.detail
+response POST /api/v1/contracts/check rules.problems.field
+response POST /api/v1/contracts/check rules.problems.item
+response POST /api/v1/contracts/check rules.problems.seq
+response POST /api/v1/contracts/check rules.problems.service
+response POST /api/v1/contracts/check rules.problems.source
+response POST /api/v1/contracts/check rules.problems.trace_id
+response POST /api/v1/contracts/check rules.severity
+response POST /api/v1/contracts/check rules.signal
+response POST /api/v1/contracts/check rules.status
+response POST /api/v1/contracts/check rules.violations
+response POST /api/v1/contracts/check warnings
+response POST /api/v1/destinations avg_latency_ms
+response POST /api/v1/destinations backends
+response POST /api/v1/destinations batches
+response POST /api/v1/destinations config
+response POST /api/v1/destinations config.batch
+response POST /api/v1/destinations config.compression
+response POST /api/v1/destinations config.disabled
+response POST /api/v1/destinations config.endpoint
+response POST /api/v1/destinations config.faults
+response POST /api/v1/destinations config.forward_headers
+response POST /api/v1/destinations config.headers
+response POST /api/v1/destinations config.kafka
+response POST /api/v1/destinations config.kafka.brokers
+response POST /api/v1/destinations config.kafka.client_id
+response POST /api/v1/destinations config.kafka.encoding
+response POST /api/v1/destinations config.kafka.sasl
+response POST /api/v1/destinations config.kafka.tls
+response POST /api/v1/destinations config.kafka.topics
+response POST /api/v1/destinations config.loadbalance
+response POST /api/v1/destinations config.name
+response POST /api/v1/destinations config.primary
+response POST /api/v1/destinations config.protocol
+response POST /api/v1/destinations config.queue
+response POST /api/v1/destinations config.queue.size
+response POST /api/v1/destinations config.queue.workers
+response POST /api/v1/destinations config.retry
+response POST /api/v1/destinations config.retry.enabled
+response POST /api/v1/destinations config.retry.initial
+response POST /api/v1/destinations config.retry.max
+response POST /api/v1/destinations config.retry.max_elapsed
+response POST /api/v1/destinations config.signals
+response POST /api/v1/destinations config.timeout
+response POST /api/v1/destinations config.tls
+response POST /api/v1/destinations config.tls.ca_file
+response POST /api/v1/destinations config.tls.cert_file
+response POST /api/v1/destinations config.tls.insecure
+response POST /api/v1/destinations config.tls.insecure_skip_verify
+response POST /api/v1/destinations config.tls.key_file
+response POST /api/v1/destinations config.type
+response POST /api/v1/destinations dropped_requests
+response POST /api/v1/destinations failed_items
+response POST /api/v1/destinations failed_requests
+response POST /api/v1/destinations health
+response POST /api/v1/destinations histograms
+response POST /api/v1/destinations in_flight
+response POST /api/v1/destinations injected_faults
+response POST /api/v1/destinations last_error
+response POST /api/v1/destinations last_error_at
+response POST /api/v1/destinations last_ok_at
+response POST /api/v1/destinations queue_capacity
+response POST /api/v1/destinations queue_depth
+response POST /api/v1/destinations rejected_items
+response POST /api/v1/destinations retries
+response POST /api/v1/destinations sent_items
+response POST /api/v1/destinations sent_requests
+response POST /api/v1/destinations/{name}/test destination
+response POST /api/v1/destinations/{name}/test ingestor
+response POST /api/v1/destinations/{name}/test ok
+response POST /api/v1/destinations/{name}/test steps
+response POST /api/v1/destinations/{name}/test steps.detail
+response POST /api/v1/destinations/{name}/test steps.hint
+response POST /api/v1/destinations/{name}/test steps.ms
+response POST /api/v1/destinations/{name}/test steps.name
+response POST /api/v1/destinations/{name}/test steps.status
+response POST /api/v1/destinations/{name}/test steps.target
+response POST /api/v1/destinations/{name}/test steps.tls
+response POST /api/v1/destinations/{name}/{action} ok
+response POST /api/v1/lint/collector diagnostics
+response POST /api/v1/lint/collector diagnostics.col
+response POST /api/v1/lint/collector diagnostics.end_col
+response POST /api/v1/lint/collector diagnostics.end_line
+response POST /api/v1/lint/collector diagnostics.line
+response POST /api/v1/lint/collector diagnostics.message
+response POST /api/v1/lint/collector diagnostics.severity
+response POST /api/v1/lint/ottl diagnostics
+response POST /api/v1/lint/ottl diagnostics.index
+response POST /api/v1/lint/ottl diagnostics.message
+response POST /api/v1/lint/ottl diagnostics.severity
+response POST /api/v1/loads bytes
+response POST /api/v1/loads error
+response POST /api/v1/loads errors
+response POST /api/v1/loads finished
+response POST /api/v1/loads id
+response POST /api/v1/loads ingestor
+response POST /api/v1/loads items
+response POST /api/v1/loads latency_avg_ms
+response POST /api/v1/loads latency_max_ms
+response POST /api/v1/loads rate_actual
+response POST /api/v1/loads sent
+response POST /api/v1/loads spec
+response POST /api/v1/loads spec.capture
+response POST /api/v1/loads spec.duration_s
+response POST /api/v1/loads spec.edits
+response POST /api/v1/loads spec.edits.new_ids
+response POST /api/v1/loads spec.edits.set_resource
+response POST /api/v1/loads spec.edits.shift_to_now
+response POST /api/v1/loads spec.origin
+response POST /api/v1/loads spec.otlp
+response POST /api/v1/loads spec.processors
+response POST /api/v1/loads spec.processors.conditions
+response POST /api/v1/loads spec.processors.context
+response POST /api/v1/loads spec.processors.disabled
+response POST /api/v1/loads spec.processors.name
+response POST /api/v1/loads spec.processors.signal
+response POST /api/v1/loads spec.processors.statements
+response POST /api/v1/loads spec.processors.type
+response POST /api/v1/loads spec.rate
+response POST /api/v1/loads spec.repeat
+response POST /api/v1/loads spec.requests
+response POST /api/v1/loads spec.route
+response POST /api/v1/loads spec.signal
+response POST /api/v1/loads spec.target
+response POST /api/v1/loads spec.target.destination
+response POST /api/v1/loads spec.workers
+response POST /api/v1/loads started
+response POST /api/v1/loads state
+response POST /api/v1/loads/{id}/stop bytes
+response POST /api/v1/loads/{id}/stop error
+response POST /api/v1/loads/{id}/stop errors
+response POST /api/v1/loads/{id}/stop finished
+response POST /api/v1/loads/{id}/stop id
+response POST /api/v1/loads/{id}/stop ingestor
+response POST /api/v1/loads/{id}/stop items
+response POST /api/v1/loads/{id}/stop latency_avg_ms
+response POST /api/v1/loads/{id}/stop latency_max_ms
+response POST /api/v1/loads/{id}/stop rate_actual
+response POST /api/v1/loads/{id}/stop sent
+response POST /api/v1/loads/{id}/stop spec
+response POST /api/v1/loads/{id}/stop spec.capture
+response POST /api/v1/loads/{id}/stop spec.duration_s
+response POST /api/v1/loads/{id}/stop spec.edits
+response POST /api/v1/loads/{id}/stop spec.edits.new_ids
+response POST /api/v1/loads/{id}/stop spec.edits.set_resource
+response POST /api/v1/loads/{id}/stop spec.edits.shift_to_now
+response POST /api/v1/loads/{id}/stop spec.origin
+response POST /api/v1/loads/{id}/stop spec.otlp
+response POST /api/v1/loads/{id}/stop spec.processors
+response POST /api/v1/loads/{id}/stop spec.processors.conditions
+response POST /api/v1/loads/{id}/stop spec.processors.context
+response POST /api/v1/loads/{id}/stop spec.processors.disabled
+response POST /api/v1/loads/{id}/stop spec.processors.name
+response POST /api/v1/loads/{id}/stop spec.processors.signal
+response POST /api/v1/loads/{id}/stop spec.processors.statements
+response POST /api/v1/loads/{id}/stop spec.processors.type
+response POST /api/v1/loads/{id}/stop spec.rate
+response POST /api/v1/loads/{id}/stop spec.repeat
+response POST /api/v1/loads/{id}/stop spec.requests
+response POST /api/v1/loads/{id}/stop spec.route
+response POST /api/v1/loads/{id}/stop spec.signal
+response POST /api/v1/loads/{id}/stop spec.target
+response POST /api/v1/loads/{id}/stop spec.target.destination
+response POST /api/v1/loads/{id}/stop spec.workers
+response POST /api/v1/loads/{id}/stop started
+response POST /api/v1/loads/{id}/stop state
+response POST /api/v1/opamp/agents/{id}/restart accepts_remote_config
+response POST /api/v1/opamp/agents/{id}/restart accepts_restart
+response POST /api/v1/opamp/agents/{id}/restart capabilities
+response POST /api/v1/opamp/agents/{id}/restart components
+response POST /api/v1/opamp/agents/{id}/restart components.healthy
+response POST /api/v1/opamp/agents/{id}/restart components.last_error
+response POST /api/v1/opamp/agents/{id}/restart components.name
+response POST /api/v1/opamp/agents/{id}/restart components.start_time
+response POST /api/v1/opamp/agents/{id}/restart components.status
+response POST /api/v1/opamp/agents/{id}/restart components.status_time
+response POST /api/v1/opamp/agents/{id}/restart connected
+response POST /api/v1/opamp/agents/{id}/restart connected_at
+response POST /api/v1/opamp/agents/{id}/restart effective_config
+response POST /api/v1/opamp/agents/{id}/restart effective_config.body
+response POST /api/v1/opamp/agents/{id}/restart effective_config.content_type
+response POST /api/v1/opamp/agents/{id}/restart effective_config.name
+response POST /api/v1/opamp/agents/{id}/restart health
+response POST /api/v1/opamp/agents/{id}/restart health.healthy
+response POST /api/v1/opamp/agents/{id}/restart health.last_error
+response POST /api/v1/opamp/agents/{id}/restart health.start_time
+response POST /api/v1/opamp/agents/{id}/restart health.status
+response POST /api/v1/opamp/agents/{id}/restart health.status_time
+response POST /api/v1/opamp/agents/{id}/restart host
+response POST /api/v1/opamp/agents/{id}/restart id
+response POST /api/v1/opamp/agents/{id}/restart identifying_attributes
+response POST /api/v1/opamp/agents/{id}/restart identifying_attributes.key
+response POST /api/v1/opamp/agents/{id}/restart identifying_attributes.value
+response POST /api/v1/opamp/agents/{id}/restart last_seen
+response POST /api/v1/opamp/agents/{id}/restart messages
+response POST /api/v1/opamp/agents/{id}/restart name
+response POST /api/v1/opamp/agents/{id}/restart non_identifying_attributes
+response POST /api/v1/opamp/agents/{id}/restart non_identifying_attributes.key
+response POST /api/v1/opamp/agents/{id}/restart non_identifying_attributes.value
+response POST /api/v1/opamp/agents/{id}/restart os
+response POST /api/v1/opamp/agents/{id}/restart remote_address
+response POST /api/v1/opamp/agents/{id}/restart remote_config
+response POST /api/v1/opamp/agents/{id}/restart remote_config_status
+response POST /api/v1/opamp/agents/{id}/restart restart_pending
+response POST /api/v1/opamp/agents/{id}/restart transport
+response POST /api/v1/opamp/agents/{id}/restart version
+response POST /api/v1/pii/redact added
+response POST /api/v1/pii/redact processors
+response POST /api/v1/pii/redact processors.conditions
+response POST /api/v1/pii/redact processors.context
+response POST /api/v1/pii/redact processors.disabled
+response POST /api/v1/pii/redact processors.dropped
+response POST /api/v1/pii/redact processors.errors
+response POST /api/v1/pii/redact processors.items
+response POST /api/v1/pii/redact processors.last_error
+response POST /api/v1/pii/redact processors.name
+response POST /api/v1/pii/redact processors.signal
+response POST /api/v1/pii/redact processors.statements
+response POST /api/v1/pii/redact processors.type
+response POST /api/v1/pii/redact step
+response POST /api/v1/pii/redact step.conditions
+response POST /api/v1/pii/redact step.context
+response POST /api/v1/pii/redact step.disabled
+response POST /api/v1/pii/redact step.name
+response POST /api/v1/pii/redact step.signal
+response POST /api/v1/pii/redact step.statements
+response POST /api/v1/pii/redact step.type
+response POST /api/v1/pii/redact version
+response POST /api/v1/pipeline/simulate capped
+response POST /api/v1/pipeline/simulate capture
+response POST /api/v1/pipeline/simulate current
+response POST /api/v1/pipeline/simulate draft
+response POST /api/v1/pipeline/simulate items
+response POST /api/v1/processors/preview items
+response POST /api/v1/processors/preview items.after
+response POST /api/v1/processors/preview items.before
+response POST /api/v1/processors/preview items.dropped
+response POST /api/v1/processors/preview items.error
+response POST /api/v1/processors/preview items.seq
+response POST /api/v1/processors/preview processors
+response POST /api/v1/processors/preview processors.conditions
+response POST /api/v1/processors/preview processors.context
+response POST /api/v1/processors/preview processors.disabled
+response POST /api/v1/processors/preview processors.dropped
+response POST /api/v1/processors/preview processors.errors
+response POST /api/v1/processors/preview processors.items
+response POST /api/v1/processors/preview processors.last_error
+response POST /api/v1/processors/preview processors.name
+response POST /api/v1/processors/preview processors.signal
+response POST /api/v1/processors/preview processors.statements
+response POST /api/v1/processors/preview processors.type
+response POST /api/v1/receivers/{kind}/{action} receivers
+response POST /api/v1/receivers/{kind}/{action} receivers.address
+response POST /api/v1/receivers/{kind}/{action} receivers.config
+response POST /api/v1/receivers/{kind}/{action} receivers.config.cors
+response POST /api/v1/receivers/{kind}/{action} receivers.config.disabled
+response POST /api/v1/receivers/{kind}/{action} receivers.config.listen
+response POST /api/v1/receivers/{kind}/{action} receivers.config.max_request_mib
+response POST /api/v1/receivers/{kind}/{action} receivers.config.max_streams
+response POST /api/v1/receivers/{kind}/{action} receivers.config.tls
+response POST /api/v1/receivers/{kind}/{action} receivers.error
+response POST /api/v1/receivers/{kind}/{action} receivers.kafka
+response POST /api/v1/receivers/{kind}/{action} receivers.kind
+response POST /api/v1/receivers/{kind}/{action} receivers.running
+response POST /api/v1/receivers/{kind}/{action} receivers.security
+response POST /api/v1/receivers/{kind}/{action} receivers.security.mtls
+response POST /api/v1/receivers/{kind}/{action} receivers.security.tls
+response POST /api/v1/receivers/{kind}/{action} receivers.security.tokens
+response POST /api/v1/receivers/{kind}/{action} receivers.since
+response POST /api/v1/replays error
+response POST /api/v1/replays errors
+response POST /api/v1/replays finished
+response POST /api/v1/replays id
+response POST /api/v1/replays ingestor
+response POST /api/v1/replays items
+response POST /api/v1/replays pass
+response POST /api/v1/replays requests
+response POST /api/v1/replays signal
+response POST /api/v1/replays spec
+response POST /api/v1/replays spec.capture
+response POST /api/v1/replays spec.destination
+response POST /api/v1/replays spec.from
+response POST /api/v1/replays spec.loops
+response POST /api/v1/replays spec.new_ids
+response POST /api/v1/replays spec.rate
+response POST /api/v1/replays spec.source
+response POST /api/v1/replays spec.speed
+response POST /api/v1/replays spec.time_shift
+response POST /api/v1/replays spec.to
+response POST /api/v1/replays started
+response POST /api/v1/replays state
+response POST /api/v1/replays total
+response POST /api/v1/replays/{id}/stop error
+response POST /api/v1/replays/{id}/stop errors
+response POST /api/v1/replays/{id}/stop finished
+response POST /api/v1/replays/{id}/stop id
+response POST /api/v1/replays/{id}/stop ingestor
+response POST /api/v1/replays/{id}/stop items
+response POST /api/v1/replays/{id}/stop pass
+response POST /api/v1/replays/{id}/stop requests
+response POST /api/v1/replays/{id}/stop signal
+response POST /api/v1/replays/{id}/stop spec
+response POST /api/v1/replays/{id}/stop spec.capture
+response POST /api/v1/replays/{id}/stop spec.destination
+response POST /api/v1/replays/{id}/stop spec.from
+response POST /api/v1/replays/{id}/stop spec.loops
+response POST /api/v1/replays/{id}/stop spec.new_ids
+response POST /api/v1/replays/{id}/stop spec.rate
+response POST /api/v1/replays/{id}/stop spec.source
+response POST /api/v1/replays/{id}/stop spec.speed
+response POST /api/v1/replays/{id}/stop spec.time_shift
+response POST /api/v1/replays/{id}/stop spec.to
+response POST /api/v1/replays/{id}/stop started
+response POST /api/v1/replays/{id}/stop state
+response POST /api/v1/replays/{id}/stop total
+response POST /api/v1/stats/{signal}/reset ok
+response PUT /api/v1/captures/{id} any
+response PUT /api/v1/captures/{id} any.field
+response PUT /api/v1/captures/{id} any.op
+response PUT /api/v1/captures/{id} any.value
+response PUT /api/v1/captures/{id} any.values
+response PUT /api/v1/captures/{id} buffered
+response PUT /api/v1/captures/{id} capacity
+response PUT /api/v1/captures/{id} cleared
+response PUT /api/v1/captures/{id} created
+response PUT /api/v1/captures/{id} id
+response PUT /api/v1/captures/{id} imported
+response PUT /api/v1/captures/{id} kept_ratio
+response PUT /api/v1/captures/{id} limits
+response PUT /api/v1/captures/{id} limits.max_items
+response PUT /api/v1/captures/{id} limits.stop_when_full
+response PUT /api/v1/captures/{id} match
+response PUT /api/v1/captures/{id} match.field
+response PUT /api/v1/captures/{id} match.op
+response PUT /api/v1/captures/{id} match.value
+response PUT /api/v1/captures/{id} match.values
+response PUT /api/v1/captures/{id} matched
+response PUT /api/v1/captures/{id} name
+response PUT /api/v1/captures/{id} paused
+response PUT /api/v1/captures/{id} persist
+response PUT /api/v1/captures/{id} sampling
+response PUT /api/v1/captures/{id} signal
+response PUT /api/v1/captures/{id} skipped
+response PUT /api/v1/captures/{id} stored
+response PUT /api/v1/captures/{id} tail
+response PUT /api/v1/captures/{id} version
+response PUT /api/v1/clockskew/settings future_tolerance
+response PUT /api/v1/clockskew/settings max_delay
+response PUT /api/v1/config/autosave autosave
+response PUT /api/v1/config/autosave autosave_error
+response PUT /api/v1/config/autosave changed_on_disk
+response PUT /api/v1/config/autosave diff
+response PUT /api/v1/config/autosave diff.op
+response PUT /api/v1/config/autosave diff.text
+response PUT /api/v1/config/autosave modified
+response PUT /api/v1/config/autosave path
+response PUT /api/v1/config/autosave reason
+response PUT /api/v1/config/autosave writable
+response PUT /api/v1/destinations/{name} avg_latency_ms
+response PUT /api/v1/destinations/{name} backends
+response PUT /api/v1/destinations/{name} batches
+response PUT /api/v1/destinations/{name} config
+response PUT /api/v1/destinations/{name} config.batch
+response PUT /api/v1/destinations/{name} config.compression
+response PUT /api/v1/destinations/{name} config.disabled
+response PUT /api/v1/destinations/{name} config.endpoint
+response PUT /api/v1/destinations/{name} config.faults
+response PUT /api/v1/destinations/{name} config.forward_headers
+response PUT /api/v1/destinations/{name} config.headers
+response PUT /api/v1/destinations/{name} config.kafka
+response PUT /api/v1/destinations/{name} config.kafka.brokers
+response PUT /api/v1/destinations/{name} config.kafka.client_id
+response PUT /api/v1/destinations/{name} config.kafka.encoding
+response PUT /api/v1/destinations/{name} config.kafka.sasl
+response PUT /api/v1/destinations/{name} config.kafka.tls
+response PUT /api/v1/destinations/{name} config.kafka.topics
+response PUT /api/v1/destinations/{name} config.loadbalance
+response PUT /api/v1/destinations/{name} config.name
+response PUT /api/v1/destinations/{name} config.primary
+response PUT /api/v1/destinations/{name} config.protocol
+response PUT /api/v1/destinations/{name} config.queue
+response PUT /api/v1/destinations/{name} config.queue.size
+response PUT /api/v1/destinations/{name} config.queue.workers
+response PUT /api/v1/destinations/{name} config.retry
+response PUT /api/v1/destinations/{name} config.retry.enabled
+response PUT /api/v1/destinations/{name} config.retry.initial
+response PUT /api/v1/destinations/{name} config.retry.max
+response PUT /api/v1/destinations/{name} config.retry.max_elapsed
+response PUT /api/v1/destinations/{name} config.signals
+response PUT /api/v1/destinations/{name} config.timeout
+response PUT /api/v1/destinations/{name} config.tls
+response PUT /api/v1/destinations/{name} config.tls.ca_file
+response PUT /api/v1/destinations/{name} config.tls.cert_file
+response PUT /api/v1/destinations/{name} config.tls.insecure
+response PUT /api/v1/destinations/{name} config.tls.insecure_skip_verify
+response PUT /api/v1/destinations/{name} config.tls.key_file
+response PUT /api/v1/destinations/{name} config.type
+response PUT /api/v1/destinations/{name} dropped_requests
+response PUT /api/v1/destinations/{name} failed_items
+response PUT /api/v1/destinations/{name} failed_requests
+response PUT /api/v1/destinations/{name} health
+response PUT /api/v1/destinations/{name} histograms
+response PUT /api/v1/destinations/{name} in_flight
+response PUT /api/v1/destinations/{name} injected_faults
+response PUT /api/v1/destinations/{name} last_error
+response PUT /api/v1/destinations/{name} last_error_at
+response PUT /api/v1/destinations/{name} last_ok_at
+response PUT /api/v1/destinations/{name} queue_capacity
+response PUT /api/v1/destinations/{name} queue_depth
+response PUT /api/v1/destinations/{name} rejected_items
+response PUT /api/v1/destinations/{name} retries
+response PUT /api/v1/destinations/{name} sent_items
+response PUT /api/v1/destinations/{name} sent_requests
+response PUT /api/v1/duplicates/settings max_items
+response PUT /api/v1/duplicates/settings window
+response PUT /api/v1/limits max_attribute_name_length
+response PUT /api/v1/limits max_attribute_value_length
+response PUT /api/v1/limits max_attributes
+response PUT /api/v1/limits max_log_body_size
+response PUT /api/v1/limits max_metric_labels
+response PUT /api/v1/limits max_request_size
+response PUT /api/v1/opamp/agents/{id}/config accepts_remote_config
+response PUT /api/v1/opamp/agents/{id}/config accepts_restart
+response PUT /api/v1/opamp/agents/{id}/config capabilities
+response PUT /api/v1/opamp/agents/{id}/config components
+response PUT /api/v1/opamp/agents/{id}/config components.healthy
+response PUT /api/v1/opamp/agents/{id}/config components.last_error
+response PUT /api/v1/opamp/agents/{id}/config components.name
+response PUT /api/v1/opamp/agents/{id}/config components.start_time
+response PUT /api/v1/opamp/agents/{id}/config components.status
+response PUT /api/v1/opamp/agents/{id}/config components.status_time
+response PUT /api/v1/opamp/agents/{id}/config connected
+response PUT /api/v1/opamp/agents/{id}/config connected_at
+response PUT /api/v1/opamp/agents/{id}/config effective_config
+response PUT /api/v1/opamp/agents/{id}/config effective_config.body
+response PUT /api/v1/opamp/agents/{id}/config effective_config.content_type
+response PUT /api/v1/opamp/agents/{id}/config effective_config.name
+response PUT /api/v1/opamp/agents/{id}/config health
+response PUT /api/v1/opamp/agents/{id}/config health.healthy
+response PUT /api/v1/opamp/agents/{id}/config health.last_error
+response PUT /api/v1/opamp/agents/{id}/config health.start_time
+response PUT /api/v1/opamp/agents/{id}/config health.status
+response PUT /api/v1/opamp/agents/{id}/config health.status_time
+response PUT /api/v1/opamp/agents/{id}/config host
+response PUT /api/v1/opamp/agents/{id}/config id
+response PUT /api/v1/opamp/agents/{id}/config identifying_attributes
+response PUT /api/v1/opamp/agents/{id}/config identifying_attributes.key
+response PUT /api/v1/opamp/agents/{id}/config identifying_attributes.value
+response PUT /api/v1/opamp/agents/{id}/config last_seen
+response PUT /api/v1/opamp/agents/{id}/config messages
+response PUT /api/v1/opamp/agents/{id}/config name
+response PUT /api/v1/opamp/agents/{id}/config non_identifying_attributes
+response PUT /api/v1/opamp/agents/{id}/config non_identifying_attributes.key
+response PUT /api/v1/opamp/agents/{id}/config non_identifying_attributes.value
+response PUT /api/v1/opamp/agents/{id}/config os
+response PUT /api/v1/opamp/agents/{id}/config remote_address
+response PUT /api/v1/opamp/agents/{id}/config remote_config
+response PUT /api/v1/opamp/agents/{id}/config remote_config_status
+response PUT /api/v1/opamp/agents/{id}/config restart_pending
+response PUT /api/v1/opamp/agents/{id}/config transport
+response PUT /api/v1/opamp/agents/{id}/config version
+response PUT /api/v1/processors contexts
+response PUT /api/v1/processors processors
+response PUT /api/v1/processors processors.conditions
+response PUT /api/v1/processors processors.context
+response PUT /api/v1/processors processors.disabled
+response PUT /api/v1/processors processors.dropped
+response PUT /api/v1/processors processors.errors
+response PUT /api/v1/processors processors.items
+response PUT /api/v1/processors processors.last_error
+response PUT /api/v1/processors processors.name
+response PUT /api/v1/processors processors.signal
+response PUT /api/v1/processors processors.statements
+response PUT /api/v1/processors processors.type
+response PUT /api/v1/receivers/{kind} receivers
+response PUT /api/v1/receivers/{kind} receivers.address
+response PUT /api/v1/receivers/{kind} receivers.config
+response PUT /api/v1/receivers/{kind} receivers.config.cors
+response PUT /api/v1/receivers/{kind} receivers.config.disabled
+response PUT /api/v1/receivers/{kind} receivers.config.listen
+response PUT /api/v1/receivers/{kind} receivers.config.max_request_mib
+response PUT /api/v1/receivers/{kind} receivers.config.max_streams
+response PUT /api/v1/receivers/{kind} receivers.config.tls
+response PUT /api/v1/receivers/{kind} receivers.error
+response PUT /api/v1/receivers/{kind} receivers.kafka
+response PUT /api/v1/receivers/{kind} receivers.kind
+response PUT /api/v1/receivers/{kind} receivers.running
+response PUT /api/v1/receivers/{kind} receivers.security
+response PUT /api/v1/receivers/{kind} receivers.security.mtls
+response PUT /api/v1/receivers/{kind} receivers.security.tls
+response PUT /api/v1/receivers/{kind} receivers.security.tokens
+response PUT /api/v1/receivers/{kind} receivers.since
+response PUT /api/v1/sampling head
+response PUT /api/v1/sampling stats
+response PUT /api/v1/sampling tail
+response PUT /api/v1/self-metrics groups
+response PUT /api/v1/self-metrics groups.always
+response PUT /api/v1/self-metrics groups.default
+response PUT /api/v1/self-metrics groups.enabled
+response PUT /api/v1/self-metrics groups.help
+response PUT /api/v1/self-metrics groups.name
+response PUT /api/v1/self-telemetry log_format
+response PUT /api/v1/self-telemetry log_level
+response PUT /api/v1/self-telemetry logs_export
+response PUT /api/v1/self-telemetry logs_otlp
+response PUT /api/v1/self-telemetry metrics_export
+response PUT /api/v1/self-telemetry metrics_interval
+response PUT /api/v1/self-telemetry metrics_otlp
+response PUT /api/v1/self-telemetry metrics_path
+response PUT /api/v1/settings response_mode
+response PUT /api/v1/settings service_attributes
+ui insight arrow
+ui insight backends
+ui insight checks
+ui insight clock
+ui insight contracts
+ui insight diff
+ui insight duplicates
+ui insight pii
+ui page agents
+ui page collector
+ui page composer
+ui page pipeline
+ui page settings
+ui page trace
+ui pipeline destinations
+ui pipeline receivers
+ui pipeline sampling
+ui pipeline simulate
+ui pipeline transforms
+ui view agents
+ui view breakdown
+ui view captures
+ui view collector
+ui view composer
+ui view functions
+ui view insights
+ui view pipeline
+ui view requests
+ui view settings
+ui view spanmetrics
