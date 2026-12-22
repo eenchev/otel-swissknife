@@ -516,7 +516,7 @@ export interface paths {
         };
         /** Get the overrides of one ingestor (Main only) */
         get: operations["getClusterSettingsInstance"];
-        /** Publish a new version of the overrides of one ingestor: receivers on or off, destination tuning, faults (Main only) */
+        /** Publish a new version of the overrides of one ingestor: receivers, destinations, faults, added black holes (Main only) */
         put: operations["putClusterSettingsInstance"];
         post?: never;
         delete?: never;
@@ -790,7 +790,7 @@ export interface paths {
         /** List the destinations and the answer mode */
         get: operations["getDestinations"];
         put?: never;
-        /** Add a black hole destination */
+        /** Add a black hole destination. On Main: to the ingestor in instance */
         post: operations["postDestinations"];
         delete?: never;
         options?: never;
@@ -806,10 +806,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change a destination (not its address or credentials) */
+        /** Change a destination (not its address or credentials). On Main: of the ingestor in instance */
         put: operations["putDestinationsName"];
         post?: never;
-        /** Remove a destination */
+        /** Remove a destination. On Main: only a black hole that Main added to the ingestor in instance */
         delete: operations["deleteDestinationsName"];
         options?: never;
         head?: never;
@@ -859,7 +859,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Enable or disable a destination (action: enable, disable) */
+        /** Enable or disable a destination (action: enable, disable). On Main: of the ingestor in instance */
         post: operations["postDestinationsNameAction"];
         delete?: never;
         options?: never;
@@ -1306,7 +1306,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change a receiver, not its address (Kafka: a config.KafkaReceiver body) */
+        /** Change a receiver, not its address (Kafka: a config.KafkaReceiver body). On Main: of the ingestor in instance */
         put: operations["putReceiversKind"];
         post?: never;
         delete?: never;
@@ -1324,7 +1324,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Enable or disable a receiver (action: enable, disable) */
+        /** Enable or disable a receiver (action: enable, disable). On Main: of the ingestor in instance */
         post: operations["postReceiversKindAction"];
         delete?: never;
         options?: never;
@@ -2765,9 +2765,12 @@ export interface components {
             sampling?: components["schemas"]["config.Sampling"] | null;
             self_metrics?: components["schemas"]["config.SelfMetrics"] | null;
             receivers?: null | {
-                [key: string]: components["schemas"]["config.ReceiverSwitch"];
+                [key: string]: components["schemas"]["config.ReceiverTuning"];
             };
             destinations?: null | {
+                [key: string]: components["schemas"]["config.DestinationTuning"];
+            };
+            blackholes?: null | {
                 [key: string]: components["schemas"]["config.DestinationTuning"];
             };
             limits?: components["schemas"]["config.Limits"] | null;
@@ -2806,6 +2809,9 @@ export interface components {
         };
         "config.DestinationTuning": {
             disabled?: null | boolean;
+            signals?: null | string[];
+            primary?: null | boolean;
+            forward_headers?: null | string[];
             /** @description a duration, for example 10s or 5m */
             timeout?: null | string;
             compression?: null | string;
@@ -2813,6 +2819,11 @@ export interface components {
             queue?: components["schemas"]["config.Queue"] | null;
             batch?: components["schemas"]["config.Batch"] | null;
             faults?: components["schemas"]["config.Faults"] | null;
+            routing?: null | string;
+            /** @description a duration, for example 10s or 5m */
+            dns_interval?: null | string;
+            topics?: components["schemas"]["config.KafkaTopics"] | null;
+            encoding?: null | string;
         };
         "config.Duplicates": {
             /** @description a duration, for example 10s or 5m */
@@ -2887,8 +2898,15 @@ export interface components {
             size: number;
             workers: number;
         };
-        "config.ReceiverSwitch": {
-            disabled: boolean;
+        "config.ReceiverTuning": {
+            disabled?: null | boolean;
+            max_request_mib?: null | number;
+            max_streams?: null | number;
+            cors?: components["schemas"]["config.CORS"] | null;
+            topics?: components["schemas"]["config.KafkaTopics"] | null;
+            encoding?: null | string;
+            group_id?: null | string;
+            initial_offset?: null | string;
         };
         "config.Retry": {
             enabled: null | boolean;
@@ -6064,7 +6082,9 @@ export interface operations {
     };
     postDestinations: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6106,7 +6126,9 @@ export interface operations {
     };
     putDestinationsName: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 name: string;
@@ -6150,7 +6172,9 @@ export interface operations {
     };
     deleteDestinationsName: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 name: string;
@@ -6274,7 +6298,9 @@ export interface operations {
     };
     postDestinationsNameAction: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 name: string;
@@ -7572,7 +7598,9 @@ export interface operations {
     };
     putReceiversKind: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 kind: string;
@@ -7616,7 +7644,9 @@ export interface operations {
     };
     postReceiversKindAction: {
         parameters: {
-            query?: never;
+            query?: {
+                instance?: string;
+            };
             header?: never;
             path: {
                 kind: string;

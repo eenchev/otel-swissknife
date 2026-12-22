@@ -6,6 +6,7 @@ import { useState } from "preact/hooks";
 import { Help, Lock } from "../components/popover";
 import { Pill } from "../components/ui";
 import { api, message } from "../lib/api";
+import { ofIngestor } from "../lib/features";
 import { inputValue } from "../lib/hooks";
 import type { ReceiverStatus } from "../lib/types";
 import { FROM_FILE } from "./kafkaFields";
@@ -119,7 +120,7 @@ export function ReceiverCard({
       cors: r.kind === "http" ? cors.body() : undefined,
       disabled,
     };
-    api(`/receivers/${r.kind}`, { method: "PUT", body }).then(onDone, (e: unknown) => {
+    api(ofIngestor(`/receivers/${r.kind}`), { method: "PUT", body }).then(onDone, (e: unknown) => {
       setError(message(e));
       onDone();
     });

@@ -43,8 +43,10 @@ type DesiredSettings struct {
 	Sampling     *Sampling    `json:"sampling,omitempty"`
 	SelfMetrics  *SelfMetrics `json:"self_metrics,omitempty"`
 	// Instance overrides of one ingestor.
-	Receivers    map[string]ReceiverSwitch    `json:"receivers,omitempty"`
+	Receivers    map[string]ReceiverTuning    `json:"receivers,omitempty"`
 	Destinations map[string]DestinationTuning `json:"destinations,omitempty"`
+	// Blackholes are the black hole destinations that Main adds.
+	Blackholes map[string]DestinationTuning `json:"blackholes,omitempty"`
 	// Detector settings of the analyzers: the cluster-wide defaults and
 	// the overrides of one analyzer.
 	Limits     *Limits     `json:"limits,omitempty"`
@@ -52,27 +54,13 @@ type DesiredSettings struct {
 	ClockSkew  *ClockSkew  `json:"clock_skew,omitempty"`
 }
 
-// ReceiverSwitch turns a receiver of the deployment config on or off. Its
-// address and TLS stay locked.
-type ReceiverSwitch struct {
-	Disabled bool `json:"disabled"`
-}
-
-// DestinationTuning changes the tuning of a destination of the
-// deployment config. Its type, endpoint, headers and TLS stay locked.
-type DestinationTuning struct {
-	Disabled    *bool     `json:"disabled,omitempty"`
-	Timeout     *Duration `json:"timeout,omitempty"`
-	Compression *string   `json:"compression,omitempty"`
-	Retry       *Retry    `json:"retry,omitempty"`
-	Queue       *Queue    `json:"queue,omitempty"`
-	Batch       *Batch    `json:"batch,omitempty"`
-	Faults      *Faults   `json:"faults,omitempty"`
-}
-
 // Empty tells whether the settings change nothing.
 func (s DesiredSettings) Empty() bool {
-	return !s.ingestorWide() && len(s.Receivers) == 0 && len(s.Destinations) == 0 && !s.detectors()
+	return !s.ingestorWide() && !s.overrides() && !s.detectors()
+}
+
+func (s DesiredSettings) overrides() bool {
+	return len(s.Receivers) > 0 || len(s.Destinations) > 0 || len(s.Blackholes) > 0
 }
 
 func (s DesiredSettings) ingestorWide() bool {
@@ -83,15 +71,18 @@ func (s DesiredSettings) detectors() bool {
 	return s.Limits != nil || s.Duplicates != nil || s.ClockSkew != nil
 }
 
-// Disruptive tells whether the settings switch receivers or destinations
-// or inject faults: changes that can stop production traffic.
+// Disruptive tells whether the settings change receivers, switch
+// destinations, change what they get or inject faults: changes that can
+// stop production traffic.
 func (s DesiredSettings) Disruptive() bool {
 	if len(s.Receivers) > 0 {
 		return true
 	}
-	for _, t := range s.Destinations {
-		if t.Disabled != nil || t.Faults != nil {
-			return true
+	for _, m := range []map[string]DestinationTuning{s.Destinations, s.Blackholes} {
+		for _, t := range m {
+			if t.disruptive() {
+				return true
+			}
 		}
 	}
 	return false
@@ -102,7 +93,7 @@ func (s DesiredSettings) Disruptive() bool {
 // overrides of one ingestor have only those, and the analyzer scopes have
 // only the detector settings.
 func (s DesiredSettings) Check(scope string) error {
-	overrides := len(s.Receivers) > 0 || len(s.Destinations) > 0
+	overrides := s.overrides()
 	switch scope {
 	case ScopeCluster, ScopeInstance:
 		if s.detectors() {
@@ -172,54 +163,6 @@ func (s DesiredSettings) applyDetectors(c *Config) {
 	}
 }
 
-// applyOverrides applies the receiver switches and the destination tuning
-// of one ingestor. A name that the deployment config does not have is an
-// error.
-func applyOverrides(c *Config, s DesiredSettings) error {
-	ls := c.Receivers.Listeners()
-	for _, kind := range slices.Sorted(maps.Keys(s.Receivers)) {
-		l, ok := ls[kind]
-		if !ok || l.Listen == "" {
-			return fmt.Errorf("receivers: %q is not a receiver of the ingestor config", kind)
-		}
-		l.Disabled = s.Receivers[kind].Disabled
-	}
-	for _, name := range slices.Sorted(maps.Keys(s.Destinations)) {
-		i := slices.IndexFunc(c.Destinations, func(d Destination) bool { return d.Name == name })
-		if i < 0 {
-			return fmt.Errorf("destinations: %q is not a destination of the ingestor config", name)
-		}
-		s.Destinations[name].applyTo(&c.Destinations[i])
-	}
-	return nil
-}
-
-func (t DestinationTuning) applyTo(d *Destination) {
-	if t.Disabled != nil {
-		d.Disabled = *t.Disabled
-	}
-	if t.Timeout != nil {
-		d.Timeout = *t.Timeout
-	}
-	if t.Compression != nil {
-		d.Compression = *t.Compression
-	}
-	if t.Retry != nil {
-		d.Retry = *t.Retry
-	}
-	if t.Queue != nil {
-		d.Queue = *t.Queue
-	}
-	if t.Batch != nil {
-		b := *t.Batch
-		d.Batch = &b
-	}
-	if t.Faults != nil {
-		f := *t.Faults
-		d.Faults = &f
-	}
-}
-
 // clone is a deep copy of c, through YAML: the YAML fields include the
 // credentials, which the JSON form leaves out.
 func clone(c *Config) (*Config, error) {
@@ -232,12 +175,4 @@ func clone(c *Config) (*Config, error) {
 		return nil, err
 	}
 	return &out, nil
-}
-
-// CheckTuning validates the tuning of one destination as far as it can
-// without the destination: Main checks it before it publishes.
-func CheckTuning(name string, t DestinationTuning) error {
-	d := Destination{Name: name, Type: TypeBlackhole}
-	t.applyTo(&d)
-	return d.Normalize()
 }

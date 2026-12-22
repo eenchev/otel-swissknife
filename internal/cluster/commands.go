@@ -15,6 +15,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/auth"
 	"github.com/eenchev/otel-swissknife/internal/compose"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
@@ -844,7 +845,7 @@ func pickIngestor(s *Snapshot, req compose.SendRequest, settled time.Time) (stri
 	if dest == "" {
 		return "", errors.New("no running ingestor")
 	}
-	return "", fmt.Errorf("no running ingestor has the destination %q", dest)
+	return "", fmt.Errorf("no running ingestor has the destination %q: %w", dest, forwarder.ErrNotFound)
 }
 
 func errCommandsOff(ingestor string) error {

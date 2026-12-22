@@ -43,6 +43,13 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   sizes, the Collector config and the service attributes gave a wrong
   answer. The pages select the newest capture on Main
   ([docs/cluster.md](docs/cluster.md#what-main-cannot-do)).
+- **Receivers and destinations from Main**: in the distributed setup, the
+  **Pipeline** page of Main (and the same API routes and MCP tools as in
+  the standalone role) now changes the receivers and the destinations of
+  the selected ingestor: switch them on or off, change all fields that are
+  not locked, and add, change or remove a black hole. The page shows if
+  the ingestor applied or rejected the change
+  ([docs/cluster.md](docs/cluster.md#receivers-and-destinations-of-an-ingestor)).
 - **Durable findings**: in the distributed setup, the findings of the
   analyzers (checks, PII, duplicates, clock skew, cardinality) are in
   `shared_storage`, one snapshot for each partition. A restart, a lease

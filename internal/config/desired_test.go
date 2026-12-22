@@ -35,7 +35,7 @@ func TestApplyDesired(t *testing.T) {
 		Processors:   &[]Processor{{Name: "p", Type: "transform", Signal: "traces", Statements: []string{`set(name, "x")`}}},
 	}
 	own := DesiredSettings{
-		Receivers: map[string]ReceiverSwitch{"http": {Disabled: true}},
+		Receivers: map[string]ReceiverTuning{"http": {Disabled: new(true)}},
 		Destinations: map[string]DestinationTuning{
 			"a": {Timeout: ptr(Duration(3 * time.Second)), Faults: &Faults{ErrorPercent: 10}},
 			"b": {Disabled: ptr(true)},
@@ -68,14 +68,14 @@ func TestApplyDesiredRefuses(t *testing.T) {
 		want    string
 	}{
 		"receivers cluster-wide": {
-			cl: DesiredSettings{Receivers: map[string]ReceiverSwitch{"http": {}}}, want: "overrides of one ingestor",
+			cl: DesiredSettings{Receivers: map[string]ReceiverTuning{"http": {}}}, want: "overrides of one ingestor",
 		},
 		"sampling as override": {own: DesiredSettings{Sampling: &Sampling{}}, want: "cluster-wide"},
 		"unknown destination": {
 			own: DesiredSettings{Destinations: map[string]DestinationTuning{"x": {}}}, want: `"x" is not a destination`,
 		},
 		"unknown receiver": {
-			own: DesiredSettings{Receivers: map[string]ReceiverSwitch{"arrow": {}}}, want: `"arrow" is not a receiver`,
+			own: DesiredSettings{Receivers: map[string]ReceiverTuning{"arrow": {}}}, want: `"arrow" is not a receiver`,
 		},
 		"bad faults": {
 			own:  DesiredSettings{Destinations: map[string]DestinationTuning{"a": {Faults: &Faults{ErrorPercent: 300}}}},
@@ -104,9 +104,10 @@ func TestDesiredFlags(t *testing.T) {
 		t.Error("tuning is not disruptive")
 	}
 	for _, s := range []DesiredSettings{
-		{Receivers: map[string]ReceiverSwitch{"http": {}}},
+		{Receivers: map[string]ReceiverTuning{"http": {}}},
 		{Destinations: map[string]DestinationTuning{"a": {Disabled: ptr(false)}}},
 		{Destinations: map[string]DestinationTuning{"a": {Faults: &Faults{}}}},
+		{Blackholes: map[string]DestinationTuning{"a": {Primary: ptr(true)}}},
 	} {
 		if !s.Disruptive() {
 			t.Errorf("%+v is disruptive", s)
@@ -141,7 +142,7 @@ func TestApplyDesiredAnalyzer(t *testing.T) {
 		want    string
 	}{
 		"ingestor field": {RoleAnalyzer, DesiredSettings{ResponseMode: ptr(ModeAsync)}, DesiredSettings{}, "only limits"},
-		"receivers":      {RoleAnalyzer, DesiredSettings{}, DesiredSettings{Receivers: map[string]ReceiverSwitch{"http": {}}}, "only limits"},
+		"receivers":      {RoleAnalyzer, DesiredSettings{}, DesiredSettings{Receivers: map[string]ReceiverTuning{"http": {}}}, "only limits"},
 		"limits on ingestors": {
 			RoleIngestor, DesiredSettings{Limits: &Limits{}}, DesiredSettings{}, "settings of the analyzers",
 		},

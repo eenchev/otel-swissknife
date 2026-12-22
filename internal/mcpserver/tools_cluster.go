@@ -65,7 +65,7 @@ var clusterTools = []tool{
 	{
 		name: "get_ingestor_settings", title: "Ingestor overrides", method: http.MethodGet,
 		path:   "/cluster/settings/{instance}",
-		desc:   "Main only: the overrides of one ingestor (receivers on or off, destination tuning and faults).",
+		desc:   "Main only: the overrides of one ingestor (receivers, destinations, faults and added black holes).",
 		params: []param{{name: paramInstance, typ: tString, in: inPath, required: true, desc: "The ingestor id."}},
 	},
 	{
@@ -106,8 +106,9 @@ var clusterWriteTools = []tool{
 		name: "set_ingestor_settings", title: "Publish ingestor overrides", write: true, destructive: true,
 		method: http.MethodPut, path: "/cluster/settings/{instance}",
 		desc: "Main only: publish the next version of the overrides of one ingestor. settings: receivers " +
-			"{kind: {disabled}}, destinations {name: {disabled, timeout, compression, retry, queue, batch, faults}}. " +
-			"Switches and faults can stop traffic: they need shared_storage.traffic_editors.",
+			"{kind: fields}, destinations {name: fields}, blackholes {name: fields} to add. The fields are those " +
+			"of update_receiver and update_destination, which publish one change. Switches and " +
+			"faults can stop traffic: they need shared_storage.traffic_editors.",
 		params: []param{
 			{name: paramInstance, typ: tString, in: inPath, required: true, desc: "The ingestor id."},
 			bodyParam("version (the current version) and settings."),

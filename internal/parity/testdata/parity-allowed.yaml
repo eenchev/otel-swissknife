@@ -6,10 +6,6 @@
 - {scenario: capture, field: backend answer, gap: G1, reason: captured items on Main do not get the answer of the backend}
 - {scenario: composer-proxy, field: in the capture, gap: G4, reason: a proxy-route send from Main does not go through the ingest boundary}
 
-- {scenario: destination-disable, field: code, gap: G3, reason: Main cannot manage the destinations of the ingestors}
-- {scenario: destination-disable, field: traffic stops, gap: G3, reason: Main cannot manage the destinations of the ingestors}
-- {scenario: errors, field: unknown destination, gap: G3, reason: "Main asks for an ingestor that has the destination: 400, not 404"}
-
 - {scenario: service-attributes, field: code, gap: G5, reason: Main cannot change them for the other roles}
 - {scenario: service-attributes, field: service, gap: G5, reason: Main cannot change them for the other roles}
 

@@ -1,7 +1,7 @@
 // The Pipeline page: receivers → transforms → sampling → destinations as
 // one flow. Each stage shows a summary; click it to edit the stage below.
-import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { Fragment, type JSX } from "preact";
+import { useCallback, useEffect, useState } from "preact/hooks";
 
 import { Select } from "../components/select";
 import { useActiveInView } from "../components/ui";
@@ -99,7 +99,7 @@ function useData(live: boolean, ing: string): Data {
   };
 }
 
-/** IngestorPick selects the ingestor whose pipeline Main shows, read-only. */
+/** IngestorPick selects the ingestor whose pipeline Main shows and changes. */
 function IngestorPick(props: {
   value: string;
   set: (v: string) => void;
@@ -114,7 +114,14 @@ function IngestorPick(props: {
   const ids = (page?.instances ?? [])
     .filter((i) => i.health !== "offline")
     .map((i) => i.instance_id);
-  const value = props.value || (ids[0] ?? "");
+  const first = ids[0] ?? "";
+  const { value, set } = props;
+  // A change must name its ingestor, so the first one is selected too.
+  useEffect(() => {
+    if (!value && first) {
+      set(first);
+    }
+  }, [value, first, set]);
   return (
     <div class="card inline pad">
       <span>Pipeline of ingestor</span>
@@ -122,7 +129,7 @@ function IngestorPick(props: {
         aria-label="Ingestor"
         value={value}
         options={ids.map((id) => ({ value: id, label: id }))}
-        onChange={props.set}
+        onChange={set}
         disabled={ids.length === 0}
       />
       <span class="hint">
@@ -131,8 +138,8 @@ function IngestorPick(props: {
         ) : (
           <>
             Changes of the transforms, the sampling and the answer mode go to all ingestors (
-            <a href="#/cluster?tab=settings">Cluster settings</a>). The rest comes from the ingestor
-            config.
+            <a href="#/cluster?tab=settings">Cluster settings</a>). Changes of the receivers and the
+            destinations go to this ingestor only.
           </>
         )}
       </span>
@@ -143,21 +150,13 @@ function IngestorPick(props: {
 export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
   const { stage, live } = props;
   const [ing, setIng] = useState(pipelineIngestor());
-  const pick = (v: string): void => {
+  const pick = useCallback((v: string): void => {
     setPipelineIngestor(v);
     setIng(v);
-  };
+  }, []);
   const data = useData(live, ing);
   const nav = useActiveInView(stage);
   const main = onMain();
-  const stages = (
-    <>
-      {stage === "receivers" && <Receivers live={live} />}
-      {stage === "transforms" && <Processors live={live} />}
-      {stage === "sampling" && <ForwardSampling />}
-      {stage === "destinations" && <Destinations live={live} />}
-    </>
-  );
   return (
     <div class="stack">
       {main && <IngestorPick value={ing} set={pick} live={live} />}
@@ -185,21 +184,13 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
           );
         })}
       </nav>
-      {main && stage === "receivers" ? (
-        // A disabled fieldset turns off every control of the stage. On
-        // Main, the transforms, the sampling and the answer mode publish
-        // the cluster settings; the destinations keep Test and Batches.
-        <fieldset
-          key={ing}
-          class="plain"
-          disabled
-          aria-label={`Pipeline of ingestor ${ing}, read-only`}
-        >
-          {stages}
-        </fieldset>
-      ) : (
-        stages
-      )}
+      {/* Another ingestor: open forms of the last one must close. */}
+      <Fragment key={ing}>
+        {stage === "receivers" && <Receivers live={live} />}
+        {stage === "transforms" && <Processors live={live} />}
+        {stage === "sampling" && <ForwardSampling />}
+        {stage === "destinations" && <Destinations live={live} />}
+      </Fragment>
       {stage === "simulate" && <PipelineSim key={ing} />}
     </div>
   );

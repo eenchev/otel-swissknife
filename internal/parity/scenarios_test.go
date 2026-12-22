@@ -28,11 +28,12 @@ type m = map[string]any
 var scenarios = []scenario{
 	{"capture", captureStory},
 	{"composer-proxy", composerProxy},
-	{"destination-disable", destinationDisable},
+	{"destinations", destinationStory},
 	{"errors", errorAnswers},
 	{"mcp", mcpStory},
 	{"pages", pages},
 	{"pii-redact", piiRedact},
+	{"receivers", receiverStory},
 	{"restart", restartStory},
 	{"sampling", samplingStory},
 	{"service-attributes", serviceAttributes},
@@ -132,17 +133,138 @@ func composerProxy(d *deployment) any {
 	return m{"code": code, "in the capture": poll(absent, func() bool { return slices.Contains(names(d.items("")), "composed") })}
 }
 
-func destinationDisable(d *deployment) any {
-	off := d.code(http.MethodPost, "/destinations/backend/disable", nil)
+// target selects the ingestor that gets the traffic. A standalone process
+// ignores it.
+const target = "?instance=ing-1"
+
+type destination struct {
+	Config struct {
+		Name     string `json:"name"`
+		Timeout  string `json:"timeout"`
+		Disabled bool   `json:"disabled"`
+		Primary  bool   `json:"primary"`
+		Faults   *struct {
+			ErrorCode string `json:"error_code"`
+		} `json:"faults"`
+	} `json:"config"`
+	Health string `json:"health"`
+}
+
+func (d *deployment) destinations() map[string]destination {
+	d.t.Helper()
+	var list struct {
+		Destinations []destination `json:"destinations"`
+	}
+	d.get("/destinations"+target, &list)
+	out := map[string]destination{}
+	for _, x := range list.Destinations {
+		out[x.Config.Name] = x
+	}
+	return out
+}
+
+// destinationStory: switch a destination off and on, tune it, and add,
+// change and remove a black hole that takes over as primary.
+func destinationStory(d *deployment) any {
+	out := m{"disable": d.code(http.MethodPost, "/destinations/backend/disable"+target, nil)}
 	id := byte(0)
-	stopped := off == http.StatusOK && poll(absent, func() bool {
+	d.wait("the traffic to stop", func() bool {
 		id++
 		before := len(d.backend.spans())
 		d.send(traces(id, "while disabled"))
 		time.Sleep(100 * time.Millisecond)
 		return len(d.backend.spans()) == before
 	})
-	return m{"code": off, "traffic stops": stopped}
+	out["enable"] = d.code(http.MethodPost, "/destinations/backend/enable"+target, nil)
+	d.wait("the traffic to come back", func() bool {
+		id++
+		d.send(traces(id, "enabled again"))
+		_, ok := d.backend.named("enabled again")
+		return ok
+	})
+	_, body := d.call(http.MethodGet, "/destinations"+target, nil)
+	var list struct {
+		Destinations []struct {
+			Config m `json:"config"`
+		} `json:"destinations"`
+	}
+	if err := json.Unmarshal(body, &list); err != nil || len(list.Destinations) != 1 {
+		d.t.Fatalf("destinations: %v %s", err, body)
+	}
+	cfg := list.Destinations[0].Config
+	cfg["timeout"] = "3s"
+	out["tune"] = d.code(http.MethodPut, "/destinations/backend"+target, cfg)
+	d.wait("the timeout", func() bool { return d.destinations()["backend"].Config.Timeout == "3s" })
+	cfg["endpoint"] = "http://127.0.0.1:1"
+	out["other endpoint"] = d.code(http.MethodPut, "/destinations/backend"+target, cfg)
+
+	hole := m{"name": "hole", "type": "blackhole", "primary": true, "faults": m{"error_percent": 100, "error_code": "invalid_argument"}}
+	out["add"] = d.code(http.MethodPost, "/destinations"+target, hole)
+	d.wait("the new primary to answer", func() bool { id++; return d.send(traces(id, "to the hole")) == http.StatusBadRequest })
+	out["add two times"] = d.code(http.MethodPost, "/destinations"+target, hole)
+	delete(hole, "faults")
+	out["change"] = d.code(http.MethodPut, "/destinations/hole"+target, hole)
+	d.wait("no faults", func() bool { id++; return d.send(traces(id, "no faults")) == http.StatusOK })
+	d.wait("the list", func() bool { return len(d.destinations()) == 2 })
+	out["primary"] = m{"backend": d.destinations()["backend"].Config.Primary, "hole": d.destinations()["hole"].Config.Primary}
+	out["remove"] = d.code(http.MethodDelete, "/destinations/hole"+target, nil)
+	d.wait("the black hole to go away", func() bool { return len(d.destinations()) == 1 })
+	return out
+}
+
+// receiverStory: change a receiver, and switch it off and on.
+func receiverStory(d *deployment) any {
+	type listener struct {
+		Kind    string `json:"kind"`
+		Running bool   `json:"running"`
+		Config  struct {
+			MaxRequestMiB int `json:"max_request_mib"`
+		} `json:"config"`
+	}
+	get := func() listener {
+		var list struct {
+			Receivers []listener `json:"receivers"`
+		}
+		d.get("/receivers"+target, &list)
+		for _, r := range list.Receivers {
+			if r.Kind == "http" {
+				return r
+			}
+		}
+		return listener{}
+	}
+	out := m{"change": d.code(http.MethodPut, "/receivers/http"+target,
+		m{"max_request_mib": 5, "cors": m{"allowed_origins": []string{"https://app.example.com"}}})}
+	d.wait("the new limit", func() bool { return get().Config.MaxRequestMiB == 5 })
+	d.wait("CORS", func() bool { return d.preflight() == "https://app.example.com" })
+	out["other address"] = d.code(http.MethodPut, "/receivers/http"+target, m{"listen": "127.0.0.1:1"})
+	out["unknown kind"] = d.code(http.MethodPost, "/receivers/smoke/disable"+target, nil)
+	out["not in the config"] = d.code(http.MethodPost, "/receivers/kafka/disable"+target, nil)
+	out["disable"] = d.code(http.MethodPost, "/receivers/http/disable"+target, nil)
+	d.wait("the receiver to stop", func() bool { code, _ := request(d.t, http.MethodGet, d.otlp, nil); return code == 0 })
+	d.wait("the list to show it", func() bool { return !get().Running })
+	out["enable"] = d.code(http.MethodPost, "/receivers/http/enable"+target, nil)
+	d.wait("the receiver to start", func() bool { code, _ := request(d.t, http.MethodGet, d.otlp, nil); return code != 0 })
+	out["export"] = d.send(traces(1, "after"))
+	out["max_request_mib"] = get().Config.MaxRequestMiB
+	return out
+}
+
+// preflight is the origin that the receiver allows a browser app.
+func (d *deployment) preflight() string {
+	d.t.Helper()
+	req, err := http.NewRequestWithContext(d.t.Context(), http.MethodOptions, d.otlp+"/v1/traces", http.NoBody)
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	req.Header.Set("Origin", "https://app.example.com")
+	req.Header.Set("Access-Control-Request-Method", http.MethodPost)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return ""
+	}
+	resp.Body.Close()
+	return resp.Header.Get("Access-Control-Allow-Origin")
 }
 
 func errorAnswers(d *deployment) any {
@@ -165,7 +287,7 @@ func errorAnswers(d *deployment) any {
 		"unknown destination": {http.MethodPost, "/destinations/none/test", nil},
 		"capture, bad signal": {http.MethodPost, "/captures", m{"id": "x", "name": "x", "signal": "smells"}},
 		"capture, two times":  {http.MethodPost, "/captures", m{"id": "all", "name": "all", "signal": "traces"}},
-		"sampling, bad":       {http.MethodPut, "/sampling", m{"head": m{"traces": m{"percent": 300}}}},
+		"sampling, bad":       {http.MethodPut, "/sampling", m{"head": m{"sampling_percentage": 300}}},
 		"limits, bad":         {http.MethodPut, "/limits", m{"max_attribute_length": -1}},
 		"unknown template":    {http.MethodGet, "/compose/template?signal=traces&kind=none", nil},
 	} {
@@ -226,8 +348,8 @@ func piiRedact(d *deployment) any {
 		} `json:"findings"`
 	}
 	d.wait("the finding", func() bool { d.get("/pii", &report); return len(report.Findings) == 1 })
-	target := m{"signal": "traces", "where": "span", "key": "user.email", "kind": "email"}
-	code, body := d.call(http.MethodPost, "/pii/redact", target)
+	finding := m{"signal": "traces", "where": "span", "key": "user.email", "kind": "email"}
+	code, body := d.call(http.MethodPost, "/pii/redact", finding)
 	var ans struct {
 		Added bool `json:"added"`
 	}
@@ -242,7 +364,7 @@ func piiRedact(d *deployment) any {
 	})
 	return m{
 		"finding": report.Findings, "code": code, "added": ans.Added, "backend gets": last,
-		"second time": d.code(http.MethodPost, "/pii/redact", target),
+		"second time": d.code(http.MethodPost, "/pii/redact", finding),
 	}
 }
 
@@ -261,7 +383,7 @@ func restartStory(d *deployment) any {
 }
 
 func samplingStory(d *deployment) any {
-	code := d.code(http.MethodPut, "/sampling", m{"head": m{"traces": m{"percent": 0}}})
+	code := d.code(http.MethodPut, "/sampling", m{"head": m{"sampling_percentage": 0}})
 	id := byte(0)
 	dropped := poll(absent, func() bool {
 		id++

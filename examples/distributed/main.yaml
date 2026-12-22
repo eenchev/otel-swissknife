@@ -22,8 +22,8 @@ shared_storage:
     path_style: true
     sse: AES256
   # The users that can change the desired settings of the ingestors
-  # (docs/cluster.md#settings-from-main). traffic_editors can also switch
-  # receivers and destinations and inject faults. Empty: read-only.
+  # (docs/cluster.md#settings-from-main). traffic_editors can also change
+  # receivers, switch destinations and inject faults. Empty: read-only.
   settings_editors: ["basic:admin"]
   traffic_editors: []
   # How long Main waits for the running ingestors to check cluster-wide

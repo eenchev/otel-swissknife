@@ -8,6 +8,7 @@ import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
 import { APIError, api, message } from "../lib/api";
 import { ofIngestor } from "../lib/features";
 import { inputValue, usePoll } from "../lib/hooks";
+import { OverrideState } from "./clusterPublish";
 import { KafkaReceiverCard } from "./kafkaFields";
 import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
 import { ReceiverSummary, receiverTitle } from "./receiverSummary";
@@ -26,13 +27,18 @@ export function Receivers({ live }: { live: boolean }): JSX.Element {
     live,
   );
   const [editing, setEditing] = useState<string | null>(null);
+  const [saved, setSaved] = useState(0);
   if (!data) {
     return <Loading />;
   }
+  const changed = (): void => {
+    setSaved(saved + 1);
+    reload();
+  };
   const on = data.receivers.filter(configured);
   const done = (): void => {
     setEditing(null);
-    reload();
+    changed();
   };
   const cancel = (): void => {
     setEditing(null);
@@ -41,6 +47,7 @@ export function Receivers({ live }: { live: boolean }): JSX.Element {
   return (
     <div class="stack">
       <ErrorBanner text={err} />
+      <OverrideState saved={saved} />
       <div class="card-grid">
         {on.map((r) => {
           if (editing !== r.kind) {
@@ -52,7 +59,7 @@ export function Receivers({ live }: { live: boolean }): JSX.Element {
                 onEdit={() => {
                   setEditing(r.kind);
                 }}
-                onDone={reload}
+                onDone={changed}
               />
             );
           }

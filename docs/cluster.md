@@ -172,9 +172,9 @@ Main publishes the desired settings of the ingestors in the shared storage. Each
 | Scope | Key | Fields |
 |---|---|---|
 | Cluster-wide defaults | `desired/v1/<tenant>/cluster.json` | `response_mode`, `processors`, `sampling`, `self_metrics` |
-| Overrides of one ingestor | `desired/v1/<tenant>/ingestor/<ingestor_id>.json` | `receivers` (`disabled`), `destinations` (`disabled`, `timeout`, `compression`, `retry`, `queue`, `batch`, `faults`) |
+| Overrides of one ingestor | `desired/v1/<tenant>/ingestor/<ingestor_id>.json` | `receivers`, `destinations` and `blackholes` by name ([fields](#receivers-and-destinations-of-an-ingestor)) |
 
-The precedence is: the cluster-wide defaults, then the overrides of the ingestor, then the deployment config. The fields are a closed list: the addresses, the credentials, the TLS settings, the storage, the role and the topology come only from the deployment config. An override names only a receiver or a destination of the ingestor config, and the overrides of one ingestor never change another ingestor.
+The precedence is: the cluster-wide defaults, then the overrides of the ingestor, then the deployment config. The fields are a closed list: the addresses, the credentials, the TLS settings, the storage, the role and the topology come only from the deployment config. An override changes only a receiver or a destination of the ingestor config, or adds a black hole. The overrides of one ingestor never change another ingestor.
 
 1. A change gives the version that it changes (`PUT /api/v1/cluster/settings` and `PUT /api/v1/cluster/settings/{instance}`, body `{"version": n, "settings": {...}}`). Main writes version n+1 only when the stored version is n (else 409: read again). Thus two users do not lose a change.
 2. Main checks the settings before it writes them: the fields of the scope, the OTTL of the processors, the sampling, the self-metric groups, the receivers and destinations of the ingestor and the tuning values.
@@ -184,7 +184,7 @@ The precedence is: the cluster-wide defaults, then the overrides of the ingestor
 
 `GET /api/v1/cluster/settings` (Cluster page, **Settings**) shows the state of each ingestor: `applied`, `pending` (a newer version is not applied yet), `rejected` (the newest version failed; the previous settings stay active), `disabled` (it uses only its config file) or `offline`. A rejected ingestor never shows as applied.
 
-Only some users can change the settings. Set them on Main: `shared_storage.settings_editors` can change the settings; `shared_storage.traffic_editors` can also switch receivers and destinations on or off and inject faults, which can stop production traffic. The names are `basic:<name>`, `oidc:<email>` or `anonymous` (no UI auth). Empty lists (the default) make the settings read-only. A change that has a switch or a fault in it needs a traffic editor.
+Only some users can change the settings. Set them on Main: `shared_storage.settings_editors` can change the settings; `shared_storage.traffic_editors` can also change receivers, switch destinations on or off, change their signals, topics, forwarded headers and primary, and inject faults, which can stop production traffic. The names are `basic:<name>`, `oidc:<email>` or `anonymous` (no UI auth). Empty lists (the default) make the settings read-only. A change with one of these fields needs a traffic editor.
 
 Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. It returns an error when Main cannot read a part of the audit. Set `shared_storage.disable_settings: true` on an ingestor or an analyzer that must use only its config file. It tells this in its status. Main shows it as `disabled`, does not wait for it in the preflight and does not list it in the audit as affected.
 
@@ -269,11 +269,30 @@ A clear of the findings does not mean that an issue is resolved: it only hides t
 
 ## Pipeline on Main
 
-The pipeline of a distributed setup is the one of each ingestor: its receivers, transforms, sampling and destinations come from the ingestor config. The backend limits are settings of the analyzers, which run the checks. The **Pipeline** page of Main shows the pipeline of one ingestor, read-only. Select the ingestor at the top of the page.
+The pipeline of a distributed setup is the one of each ingestor: its receivers, transforms, sampling and destinations come from the ingestor config. The backend limits are settings of the analyzers, which run the checks. The **Pipeline** page of Main shows the pipeline of one ingestor. Select the ingestor at the top of the page.
 
 1. Each ingestor adds the API answers of `GET /api/v1/receivers`, `/processors`, `/sampling` and `/destinations` to its live record. The answers are redacted as in the API: no header values, tokens or passwords.
 2. On Main, these routes take `?instance=<ingestor_id>` (default: the first running ingestor) and return 404 for an ingestor that does not run.
-3. On Main, the **Transforms** and **Sampling** stages and the answer mode (`PUT /api/v1/processors`, `/sampling`, `/settings` with `response_mode`) publish a new version of the cluster-wide desired settings, as `PUT /api/v1/cluster/settings` does: the same editors (`settings_editors`), checks and audit (see [Settings from Main](#settings-from-main)). All ingestors apply it. The UI pages keep the version of the cluster settings that they loaded, change only their field, and publish with `PUT /api/v1/cluster/settings` and that version. If an other change was published first (409), the page loads the new settings again and asks you to apply your change again. After a publish, the page shows the state of each ingestor: a version that only some ingestors applied shows how many applied it and which rejected it, with the error. The API routes read the newest version when they get the request. The other routes that change the pipeline return 400: switch receivers and tune destinations in **Cluster** > **Settings** (`#/cluster?tab=settings`), and change the rest in the ingestor config.
+3. On Main, the **Transforms** and **Sampling** stages and the answer mode (`PUT /api/v1/processors`, `/sampling`, `/settings` with `response_mode`) publish a new version of the cluster-wide desired settings, as `PUT /api/v1/cluster/settings` does: the same editors (`settings_editors`), checks and audit (see [Settings from Main](#settings-from-main)). All ingestors apply it. The UI pages keep the version of the cluster settings that they loaded, change only their field, and publish with `PUT /api/v1/cluster/settings` and that version. If an other change was published first (409), the page loads the new settings again and asks you to apply your change again. After a publish, the page shows the state of each ingestor: a version that only some ingestors applied shows how many applied it and which rejected it, with the error. The API routes read the newest version when they get the request. 
+4. The **Receivers** and **Destinations** stages change the selected ingestor only, see below.
+
+### Receivers and destinations of an ingestor
+
+On Main, the routes that change a receiver or a destination work as in the standalone role, for one ingestor. Each one publishes a new version of the overrides of that ingestor:
+
+| Route | Override |
+|---|---|
+| `PUT /api/v1/receivers/{kind}`, `POST /api/v1/receivers/{kind}/{disable or enable}` | `receivers.<kind>`: `disabled`, `max_request_mib`, `max_streams`, `cors`; for Kafka `disabled`, `topics`, `encoding`, `group_id`, `initial_offset` |
+| `PUT /api/v1/destinations/{name}`, `POST /api/v1/destinations/{name}/{disable or enable}` | `destinations.<name>`: `disabled`, `signals`, `primary`, `forward_headers`, `timeout`, `compression`, `retry`, `queue`, `batch`, `faults`, `routing`, `dns_interval`, `topics`, `encoding` |
+| `POST /api/v1/destinations` (type `blackhole`), `DELETE /api/v1/destinations/{name}` | `blackholes.<name>`: the same fields |
+
+- Give the ingestor in `?instance=<ingestor_id>`. You can leave it out only when one ingestor runs. Main never sends a change to more than one ingestor.
+- An override has only the fields that you changed. The other fields continue to come from the ingestor config.
+- The addresses, the credentials and the brokers stay locked (403), as in the standalone role.
+- When an override makes a destination primary, it replaces the primary of the ingestor config.
+- `DELETE` removes only a black hole that Main added (else 400). Disable the other destinations, or remove them from the ingestor config.
+- The answer has the wanted config. The ingestor applies it in one `status_interval`. The page shows what the ingestor runs now, and the state of the change: `pending`, `applied` or `rejected` with the error.
+- To go back to the ingestor config, remove the override in **Cluster** > **Settings** (`#/cluster?tab=settings`).
 
 The **Simulation** stage works on Main: it runs the consolidated captures through the pipeline of the selected ingestor and through a draft pipeline, and sends nothing. The ingestor adds its draft YAML (`GET /api/v1/pipeline/simulate/draft`, no secrets) to its live record; on Main, `/pipeline/simulate/draft` and `POST /pipeline/simulate` take `?instance=`.
 

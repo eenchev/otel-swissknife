@@ -115,6 +115,9 @@ func fieldMap(s config.DesiredSettings) map[string]string {
 	for k, v := range s.Destinations {
 		put("destinations."+k, v)
 	}
+	for k, v := range s.Blackholes {
+		put("blackholes."+k, v)
+	}
 	if s.Limits != nil {
 		put("limits", s.Limits)
 	}

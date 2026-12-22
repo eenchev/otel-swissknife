@@ -134,7 +134,7 @@ type Lease struct {
 func IngestorOf(recv []receiver.Status, dests []forwarder.Status, w *archive.WriterStats) *IngestorDetails {
 	d := &IngestorDetails{Protocols: map[string]ProtocolCount{}, Receivers: []Receiver{}, Destinations: []Destination{}}
 	for _, r := range recv {
-		if r.Config.Listen == "" && !r.Running {
+		if r.Config.Listen == "" && r.Kafka == nil && !r.Running {
 			continue
 		}
 		d.Receivers = append(d.Receivers, Receiver{

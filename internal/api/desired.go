@@ -70,7 +70,7 @@ func (s *Server) settingsRoutes(h route) {
 	h("GET /api/v1/cluster/settings/{instance}", do("Get the overrides of one ingestor (Main only)",
 		s.instanceSettings(ing)))
 	h("PUT /api/v1/cluster/settings/{instance}", withBody[desiredBody](do("Publish a new version of the "+
-		"overrides of one ingestor: receivers on or off, destination tuning, faults (Main only)",
+		"overrides of one ingestor: receivers, destinations, faults, added black holes (Main only)",
 		s.putInstanceSettings(ing))))
 	h("GET /api/v1/cluster/analyzer-settings", do("Get the cluster-wide detector settings of the analyzers and "+
 		"the state of each analyzer: applied, pending, rejected, disabled or offline (Main only)", s.desiredSettings(an)))
@@ -158,7 +158,7 @@ func (s *Server) mayChange(r *http.Request, set config.DesiredSettings) error {
 	if set.Disruptive() {
 		if !slices.Contains(ss.TrafficEditors, a) {
 			return httpError{http.StatusForbidden, a + " is not in shared_storage.traffic_editors: only they can " +
-				"switch receivers or destinations and inject faults"}
+				"change receivers, switch destinations, change what they get and inject faults"}
 		}
 		return nil
 	}
@@ -245,27 +245,33 @@ func (s *Server) putInstanceSettings(of func() settingsSet) func(*http.Request) 
 		if err := decode(r, &b); err != nil {
 			return cluster.Desired{}, err
 		}
-		if err := s.mayChange(r, b.Settings); err != nil {
-			return cluster.Desired{}, err
-		}
-		_, scope := config.ScopesOf(set.role)
-		if err := b.Settings.Check(scope); err != nil {
-			return cluster.Desired{}, badRequest(err)
-		}
-		snap, err := s.snapshot(r)
-		if err != nil {
-			return cluster.Desired{}, err
-		}
-		if set.role == registry.RoleAnalyzer {
-			err = checkAnalyzer(snap, id, b.Settings)
-		} else {
-			err = checkOverrides(snap, id, b.Settings)
-		}
-		if err != nil {
-			return cluster.Desired{}, err
-		}
-		return s.writeNoted(r, set, id, b, cluster.Note{Affected: []string{id}})
+		return s.publishInstance(r, set, id, b)
 	}
+}
+
+// publishInstance checks and publishes a version of the overrides of one
+// instance.
+func (s *Server) publishInstance(r *http.Request, set settingsSet, id string, b desiredBody) (cluster.Desired, error) {
+	if err := s.mayChange(r, b.Settings); err != nil {
+		return cluster.Desired{}, err
+	}
+	_, scope := config.ScopesOf(set.role)
+	if err := b.Settings.Check(scope); err != nil {
+		return cluster.Desired{}, badRequest(err)
+	}
+	snap, err := s.snapshot(r)
+	if err != nil {
+		return cluster.Desired{}, err
+	}
+	if set.role == registry.RoleAnalyzer {
+		err = checkAnalyzer(snap, id, b.Settings)
+	} else {
+		err = checkOverrides(snap, id, b.Settings)
+	}
+	if err != nil {
+		return cluster.Desired{}, err
+	}
+	return s.writeNoted(r, set, id, b, cluster.Note{Affected: []string{id}})
 }
 
 // checkAnalyzer checks the overrides of an analyzer that has a status.
@@ -297,6 +303,12 @@ func checkOverrides(snap *cluster.Snapshot, id string, set config.DesiredSetting
 			continue
 		}
 		errs = append(errs, config.CheckTuning(name, set.Destinations[name]))
+	}
+	for _, name := range slices.Sorted(maps.Keys(set.Blackholes)) {
+		if _, twice := set.Destinations[name]; twice {
+			errs = append(errs, fmt.Errorf("%q is in destinations and in blackholes", name))
+		}
+		errs = append(errs, config.CheckTuning(name, set.Blackholes[name]))
 	}
 	if err := errors.Join(errs...); err != nil {
 		return badRequest(err)

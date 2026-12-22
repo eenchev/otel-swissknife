@@ -217,8 +217,8 @@ export function ClusterSettings({ live }: { live: boolean }): JSX.Element {
       <div class="card">
         <h2>Overrides of one ingestor</h2>
         <div class="hint">
-          receivers (disabled), destinations (disabled, timeout, compression, retry, queue, batch,
-          faults).
+          The <a href="#/pipeline?stage=receivers">Pipeline</a> page changes these for you:
+          receivers and destinations by name with the changed fields, and blackholes to add.
         </div>
         <Overrides ids={rows.map((c) => c.instance)} canEdit={v.editor} onDone={reload} />
       </div>

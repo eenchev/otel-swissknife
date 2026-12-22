@@ -4819,10 +4819,19 @@
               "object"
             ],
             "additionalProperties": {
-              "$ref": "#/components/schemas/config.ReceiverSwitch"
+              "$ref": "#/components/schemas/config.ReceiverTuning"
             }
           },
           "destinations": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/config.DestinationTuning"
+            }
+          },
+          "blackholes": {
             "type": [
               "null",
               "object"
@@ -5037,6 +5046,30 @@
               "boolean"
             ]
           },
+          "signals": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "primary": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "forward_headers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
           "timeout": {
             "type": [
               "null",
@@ -5088,6 +5121,35 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "routing": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dns_interval": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "a duration, for example 10s or 5m"
+          },
+          "topics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.KafkaTopics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "encoding": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         },
@@ -5368,16 +5430,66 @@
         ],
         "additionalProperties": false
       },
-      "config.ReceiverSwitch": {
+      "config.ReceiverTuning": {
         "type": "object",
         "properties": {
           "disabled": {
-            "type": "boolean"
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "max_request_mib": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "max_streams": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "cors": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.CORS"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/config.KafkaTopics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "encoding": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "group_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "initial_offset": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
-        "required": [
-          "disabled"
-        ],
         "additionalProperties": false
       },
       "config.Retry": {
@@ -11380,7 +11492,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Publish a new version of the overrides of one ingestor: receivers on or off, destination tuning, faults (Main only)"
+        "summary": "Publish a new version of the overrides of one ingestor: receivers, destinations, faults, added black holes (Main only)"
       }
     },
     "/api/v1/collector-config": {
@@ -12160,6 +12272,15 @@
       },
       "post": {
         "operationId": "postDestinations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -12202,7 +12323,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Add a black hole destination"
+        "summary": "Add a black hole destination. On Main: to the ingestor in instance"
       }
     },
     "/api/v1/destinations/{name}": {
@@ -12213,6 +12334,13 @@
             "in": "path",
             "name": "name",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
             "schema": {
               "type": "string"
             }
@@ -12250,7 +12378,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Remove a destination"
+        "summary": "Remove a destination. On Main: only a black hole that Main added to the ingestor in instance"
       },
       "put": {
         "operationId": "putDestinationsName",
@@ -12259,6 +12387,13 @@
             "in": "path",
             "name": "name",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
             "schema": {
               "type": "string"
             }
@@ -12306,7 +12441,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Change a destination (not its address or credentials)"
+        "summary": "Change a destination (not its address or credentials). On Main: of the ingestor in instance"
       }
     },
     "/api/v1/destinations/{name}/batches": {
@@ -12438,6 +12573,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12472,7 +12614,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Enable or disable a destination (action: enable, disable)"
+        "summary": "Enable or disable a destination (action: enable, disable). On Main: of the ingestor in instance"
       }
     },
     "/api/v1/duplicates": {
@@ -13966,6 +14108,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -14010,7 +14159,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Change a receiver, not its address (Kafka: a config.KafkaReceiver body)"
+        "summary": "Change a receiver, not its address (Kafka: a config.KafkaReceiver body). On Main: of the ingestor in instance"
       }
     },
     "/api/v1/receivers/{kind}/{action}": {
@@ -14029,6 +14178,13 @@
             "in": "path",
             "name": "action",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
             "schema": {
               "type": "string"
             }
@@ -14066,7 +14222,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Enable or disable a receiver (action: enable, disable)"
+        "summary": "Enable or disable a receiver (action: enable, disable). On Main: of the ingestor in instance"
       }
     },
     "/api/v1/replays": {

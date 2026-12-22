@@ -28,7 +28,7 @@ let mainRole = false;
 /**
  * onMain tells if the UI is the one of Main (the main role). Main receives
  * nothing: its views of traffic show the ingestors and analyzers, and its
- * pipeline is the one of an ingestor, read-only.
+ * pipeline is the one of an ingestor.
  */
 export function onMain(): boolean {
   return mainRole;

@@ -759,6 +759,7 @@ metric-group transforms
 param DELETE /api/v1/captures/{id} id
 param DELETE /api/v1/checks signal
 param DELETE /api/v1/clockskew signal
+param DELETE /api/v1/destinations/{name} instance
 param DELETE /api/v1/destinations/{name} name
 param DELETE /api/v1/duplicates signal
 param DELETE /api/v1/map signal
@@ -864,9 +865,11 @@ param GET /api/v1/stats/{signal}/history top
 param GET /api/v1/traces/{traceId} traceId
 param POST /api/v1/captures/{id}/{action} action
 param POST /api/v1/captures/{id}/{action} id
+param POST /api/v1/destinations instance
 param POST /api/v1/destinations/{name}/test instance
 param POST /api/v1/destinations/{name}/test name
 param POST /api/v1/destinations/{name}/{action} action
+param POST /api/v1/destinations/{name}/{action} instance
 param POST /api/v1/destinations/{name}/{action} name
 param POST /api/v1/loads instance
 param POST /api/v1/loads/{id}/stop id
@@ -874,14 +877,17 @@ param POST /api/v1/loads/{id}/stop instance
 param POST /api/v1/opamp/agents/{id}/restart id
 param POST /api/v1/pipeline/simulate instance
 param POST /api/v1/receivers/{kind}/{action} action
+param POST /api/v1/receivers/{kind}/{action} instance
 param POST /api/v1/receivers/{kind}/{action} kind
 param POST /api/v1/replays instance
 param POST /api/v1/replays/{id}/stop id
 param POST /api/v1/replays/{id}/stop instance
 param POST /api/v1/stats/{signal}/reset signal
 param PUT /api/v1/captures/{id} id
+param PUT /api/v1/destinations/{name} instance
 param PUT /api/v1/destinations/{name} name
 param PUT /api/v1/opamp/agents/{id}/config id
+param PUT /api/v1/receivers/{kind} instance
 param PUT /api/v1/receivers/{kind} kind
 request POST /api/v1/captures any
 request POST /api/v1/captures any.field

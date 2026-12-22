@@ -257,8 +257,8 @@ func TestMainShowsPipelineOfIngestors(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(string(resp), `"current"`) {
 		t.Fatalf("simulation on Main: %d %s", code, resp)
 	}
-	if code, _ := deleteReq(t, ts.URL+"/api/v1/destinations/backend"); code != http.StatusBadRequest {
-		t.Fatalf("a change on Main: %d", code)
+	if code, _ := deleteReq(t, ts.URL+"/api/v1/destinations/backend"); code != http.StatusNotFound {
+		t.Fatalf("a change on Main without settings: %d", code)
 	}
 	// Main forwards nothing: its answer mode is the one of the ingestor.
 	var st struct {

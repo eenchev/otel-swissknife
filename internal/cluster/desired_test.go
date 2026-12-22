@@ -29,7 +29,7 @@ func TestDesiredStoreVersions(t *testing.T) {
 	if _, err := ds.Write(t.Context(), "", 0, mode("primary"), "basic:bob", nil, now); !errors.Is(err, ErrStale) {
 		t.Fatalf("stale base: %v", err)
 	}
-	if _, err := ds.Write(t.Context(), "", 1, config.DesiredSettings{Receivers: map[string]config.ReceiverSwitch{
+	if _, err := ds.Write(t.Context(), "", 1, config.DesiredSettings{Receivers: map[string]config.ReceiverTuning{
 		"http": {},
 	}}, "basic:ann", nil, now); err == nil {
 		t.Fatal("receivers are not cluster-wide")
@@ -46,7 +46,7 @@ func TestDesiredStoreVersions(t *testing.T) {
 	if (errs[0] == nil) == (errs[1] == nil) {
 		t.Fatalf("concurrent writes: %v", errs)
 	}
-	own := config.DesiredSettings{Receivers: map[string]config.ReceiverSwitch{"http": {Disabled: true}}}
+	own := config.DesiredSettings{Receivers: map[string]config.ReceiverTuning{"http": {Disabled: new(true)}}}
 	if _, err := ds.Write(t.Context(), "ing-a", 0, own, "basic:ann", []string{"ing-a"}, now.Add(2*time.Second)); err != nil {
 		t.Fatal(err)
 	}
