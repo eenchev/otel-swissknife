@@ -6,14 +6,25 @@ import type { components } from "./api.gen";
 type Schemas = components["schemas"];
 
 export type ClusterSummary = Schemas["api.clusterSummary"];
-export type Instance = Schemas["cluster.Instance"];
-export type InstancePage = Schemas["api.instancePage"];
+/**
+ * standby is true on a Main that waits for the leader to go away. With
+ * leader election, each new leader has a higher leader_epoch.
+ */
+export type MainDetails = Schemas["cluster.MainDetails"] & {
+  standby?: boolean;
+  leader_epoch?: number;
+};
+export type Instance = Omit<Schemas["cluster.Instance"], "details"> & {
+  details?: Omit<Schemas["cluster.Details"], "main"> & { main?: MainDetails };
+};
+export type InstancePage = Omit<Schemas["api.instancePage"], "instances"> & {
+  instances: Instance[] | null;
+};
 export type Partition = Schemas["cluster.Partition"];
 export type PartitionList = Schemas["api.partitionList"];
 export type Backlog = Schemas["archive.Backlog"];
 export type IngestorDetails = Schemas["cluster.IngestorDetails"];
 export type AnalyzerDetails = Schemas["cluster.AnalyzerDetails"];
-export type MainDetails = Schemas["cluster.MainDetails"];
 export type DesiredView = Schemas["api.desiredView"];
 export type Desired = Schemas["cluster.Desired"];
 export type Convergence = Schemas["cluster.Convergence"];

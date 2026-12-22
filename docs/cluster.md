@@ -49,11 +49,24 @@ When no ingestor or no analyzer runs (up or stale), the summary (`GET /api/v1/cl
 
 The **Overview** and the signal pages of Main show only the OTLP data, as in the standalone role. The **Cluster** tab, the first tab of the top bar, shows the distributed setup. A red dot on it shows a [problem](health.md). The top of the page has tiles (the running processes of each role with the stale and offline ones, the leased partitions and the pending events), the [refresh controls](#ui-refresh), and the read errors. Below are these tabs:
 
-- **Health** (`#/cluster`): for each ingestor, the health, the written events per second (from two heartbeats), the failed events and the pending bytes. For each analyzer, the health, the handled events per second, the lag, the bad events, the errors and the leased partitions.
+- **Health** (`#/cluster`): the [diagram](#diagram) of the processes. Below it, for each ingestor, the health, the written events per second (from two heartbeats), the failed events and the pending bytes. For each analyzer, the health, the handled events per second, the lag, the bad events, the errors and the leased partitions.
 - **Instances**: a table of the boots, one page of 50 at a time from the server, with filters for the role and the health, and "Current boots only". Click a row to open its detail: the identity, the state, the heartbeat, the self-metrics groups, and the details of the role. The detail of an ingestor has a link to its receivers and destinations on the **Pipeline** page. A stale or offline boot has a note that its state can be old.
 - **Partitions**: each partition with its lease (leased or free), its analyzer (the processing identity, with the epoch and the expiry), its pending events, and the backlog of each ingestor stream (the source identity). Above the table is the state of the [committed findings](analyzer.md#durable-findings) that **Insights** shows.
 - **Logs and metrics**: the [own logs and metrics of each process](#own-logs-and-metrics-of-each-process), and the config file of Main.
 - **Settings**: the [settings from Main](#settings-from-main).
+
+### Diagram
+
+The diagram shows Main, the ingestors, the analyzers and the shared storage. Each process has one line to the shared storage, because no process calls another one. The dots on a line show the direction of the data: an ingestor writes events, an analyzer reads them, and Main reads the results. The analyzers also write captures and findings, and Main also writes settings, but the diagram does not show this.
+
+- A box shows the instance, its work (the events per second, the leased partitions, or the version of Main) and its state with the age of the last heartbeat. The box of the shared storage shows the leased partitions and the pending events.
+- A `stale` process is yellow and an `offline` one is red, both with a dashed line. A `degraded` process is yellow. A process that stopped normally is not in the diagram.
+- With more than one Main, the box shows `leader`, `standby` or `former leader` (a leader that went away and that has a newer leader). Only the leader has dots on its line.
+- Click a box to open the detail of the instance. Click the shared storage to open **Partitions**.
+- Drag a box to move it (on a touch screen, hold it first). A reload puts the boxes back. The buttons below the diagram zoom it.
+- The diagram has at most 4 Main processes, 10 ingestors and 10 analyzers. When there are more, the ones with a problem come first, and a link opens **Instances**.
+
+On a phone, the ingestors and the analyzers are below the shared storage, so the text stays large.
 
 ## API
 
