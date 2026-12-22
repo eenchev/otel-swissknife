@@ -24,7 +24,7 @@
     {
       "type": "row",
       "id": 1,
-      "title": "core: received data (always on)",
+      "title": "core: version and inspection (always on)",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -83,96 +83,6 @@
     },
     {
       "type": "stat",
-      "title": "Received items/s",
-      "description": "Spans, data points, log records and profiles received each second, all signals.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum(rate(otel_swissknife_received_items_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-          "legendFormat": ""
-        }
-      ],
-      "id": 3,
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 4,
-        "y": 1
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Rejected requests/s",
-      "description": "Requests that the proxy could not decode.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum(rate(otel_swissknife_rejected_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-          "legendFormat": ""
-        }
-      ],
-      "id": 4,
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 8,
-        "y": 1
-      }
-    },
-    {
-      "type": "stat",
       "title": "Not inspected/s",
       "description": "Requests forwarded but not inspected, because the inspection queue was full.",
       "datasource": {
@@ -212,233 +122,8 @@
       "gridPos": {
         "h": 4,
         "w": 4,
-        "x": 12,
+        "x": 4,
         "y": 1
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Requests by transport",
-      "description": "Export requests received. Kafka and the protocol bridges show as transports.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "fillOpacity": 10
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum by (signal, transport) (rate(otel_swissknife_received_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-          "legendFormat": "{{signal}} {{transport}}"
-        }
-      ],
-      "id": 6,
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 16,
-        "y": 1
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Items by signal",
-      "description": "Spans, data points, log records and profiles received.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "custom": {
-            "fillOpacity": 10
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum by (signal) (rate(otel_swissknife_received_items_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-          "legendFormat": "{{signal}}"
-        }
-      ],
-      "id": 7,
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 0,
-        "y": 9
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Bytes by signal",
-      "description": "Payload bytes received, not compressed.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps",
-          "custom": {
-            "fillOpacity": 10
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum by (signal) (rate(otel_swissknife_received_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-          "legendFormat": "{{signal}}"
-        }
-      ],
-      "id": 8,
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 8,
-        "y": 9
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Error items",
-      "description": "Spans with status ERROR and log records with severity ERROR or higher.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "custom": {
-            "fillOpacity": 10
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum by (signal) (rate(otel_swissknife_received_error_items_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-          "legendFormat": "{{signal}}"
-        }
-      ],
-      "id": 9,
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 16,
-        "y": 9
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Rejected requests by reason",
-      "description": "Requests that the proxy refused: decode (not readable), too_large (over the size limit) or unauthenticated (no valid bearer token).",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "fillOpacity": 10
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum by (signal, reason) (rate(otel_swissknife_rejected_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-          "legendFormat": "{{signal}} {{reason}}"
-        }
-      ],
-      "id": 10,
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 0,
-        "y": 17
       }
     },
     {
@@ -481,99 +166,9 @@
       "id": 11,
       "gridPos": {
         "h": 8,
-        "w": 8,
+        "w": 16,
         "x": 8,
-        "y": 17
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Profile requests",
-      "description": "Export requests of the development OTLP profiles signal received each second, by transport.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "fillOpacity": 10
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum by (transport) (rate(otel_swissknife_received_requests_total{signal=\"profiles\", job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-          "legendFormat": "{{transport}}"
-        }
-      ],
-      "id": 12,
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 25
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Profile bytes",
-      "description": "Bytes of profile requests received each second. Profiles are large: compare with the other signals.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps",
-          "custom": {
-            "fillOpacity": 10
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum(rate(otel_swissknife_received_bytes_total{signal=\"profiles\", job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-          "legendFormat": "bytes"
-        }
-      ],
-      "id": 13,
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 25
+        "y": 1
       }
     },
     {
@@ -585,7 +180,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 33
+        "y": 9
       },
       "panels": [
         {
@@ -629,7 +224,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 34
+            "y": 10
           },
           "id": 15
         },
@@ -701,7 +296,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 34
+            "y": 10
           },
           "id": 16
         },
@@ -746,7 +341,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 34
+            "y": 10
           },
           "id": 17
         },
@@ -800,7 +395,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 42
+            "y": 18
           },
           "id": 18
         },
@@ -845,11 +440,429 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 42
+            "y": 18
           },
           "id": 19
         }
       ]
+    },
+    {
+      "type": "row",
+      "id": 108,
+      "title": "received: received data",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Received items/s",
+      "description": "Spans, data points, log records and profiles received each second, all signals.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(otel_swissknife_received_items_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": ""
+        }
+      ],
+      "id": 3,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 27
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Rejected requests/s",
+      "description": "Requests that the proxy could not decode.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(otel_swissknife_rejected_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": ""
+        }
+      ],
+      "id": 4,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 27
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Requests by transport",
+      "description": "Export requests received. Kafka and the protocol bridges show as transports.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (signal, transport) (rate(otel_swissknife_received_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{signal}} {{transport}}"
+        }
+      ],
+      "id": 6,
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 27
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Items by signal",
+      "description": "Spans, data points, log records and profiles received.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (signal) (rate(otel_swissknife_received_items_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{signal}}"
+        }
+      ],
+      "id": 7,
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 27
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Bytes by signal",
+      "description": "Payload bytes received, not compressed.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (signal) (rate(otel_swissknife_received_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{signal}}"
+        }
+      ],
+      "id": 8,
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 35
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Error items",
+      "description": "Spans with status ERROR and log records with severity ERROR or higher.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (signal) (rate(otel_swissknife_received_error_items_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{signal}}"
+        }
+      ],
+      "id": 9,
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 35
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Rejected requests by reason",
+      "description": "Requests that the proxy refused: decode (not readable), too_large (over the size limit) or unauthenticated (no valid bearer token).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (signal, reason) (rate(otel_swissknife_rejected_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{signal}} {{reason}}"
+        }
+      ],
+      "id": 10,
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 35
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Profile requests",
+      "description": "Export requests of the development OTLP profiles signal received each second, by transport.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (transport) (rate(otel_swissknife_received_requests_total{signal=\"profiles\", job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{transport}}"
+        }
+      ],
+      "id": 12,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 43
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Profile bytes",
+      "description": "Bytes of profile requests received each second. Profiles are large: compare with the other signals.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(otel_swissknife_received_bytes_total{signal=\"profiles\", job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "bytes"
+        }
+      ],
+      "id": 13,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 43
+      }
     },
     {
       "type": "row",
@@ -860,7 +873,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 50
+        "y": 51
       },
       "panels": []
     },
@@ -906,7 +919,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 51
+        "y": 52
       }
     },
     {
@@ -951,7 +964,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 51
+        "y": 52
       }
     },
     {
@@ -996,7 +1009,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 51
+        "y": 52
       }
     },
     {
@@ -1050,7 +1063,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 51
+        "y": 52
       }
     },
     {
@@ -1095,7 +1108,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 59
+        "y": 60
       }
     },
     {
@@ -1140,7 +1153,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 59
+        "y": 60
       }
     },
     {
@@ -1194,7 +1207,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 59
+        "y": 60
       }
     },
     {
@@ -1239,7 +1252,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 67
+        "y": 68
       }
     },
     {
@@ -1284,7 +1297,7 @@
         "h": 8,
         "w": 12,
         "x": 8,
-        "y": 67
+        "y": 68
       }
     },
     {
@@ -1329,7 +1342,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 75
+        "y": 76
       }
     },
     {
@@ -1373,7 +1386,7 @@
         "h": 8,
         "w": 8,
         "x": 12,
-        "y": 75
+        "y": 76
       },
       "id": 31
     },
@@ -1418,7 +1431,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 83
+        "y": 84
       },
       "id": 32
     },
@@ -1474,7 +1487,7 @@
         "h": 8,
         "w": 16,
         "x": 8,
-        "y": 83
+        "y": 84
       },
       "id": 71
     },
@@ -1487,7 +1500,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 91
+        "y": 92
       },
       "panels": [
         {
@@ -1550,7 +1563,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 92
+            "y": 93
           }
         },
         {
@@ -1604,7 +1617,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 92
+            "y": 93
           }
         },
         {
@@ -1658,7 +1671,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 92
+            "y": 93
           }
         },
         {
@@ -1703,7 +1716,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 100
+            "y": 101
           }
         },
         {
@@ -1748,7 +1761,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 100
+            "y": 101
           }
         },
         {
@@ -1793,7 +1806,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 100
+            "y": 101
           }
         }
       ]
@@ -1807,7 +1820,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 108
+        "y": 109
       },
       "panels": [
         {
@@ -1851,7 +1864,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 109
+            "y": 110
           },
           "id": 41
         },
@@ -1896,7 +1909,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 109
+            "y": 110
           },
           "id": 42
         },
@@ -1941,7 +1954,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 109
+            "y": 110
           },
           "id": 43
         }
@@ -1956,7 +1969,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 117
+        "y": 118
       },
       "panels": [
         {
@@ -2001,7 +2014,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 118
+            "y": 119
           }
         },
         {
@@ -2046,52 +2059,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 118
-          }
-        },
-        {
-          "type": "timeseries",
-          "title": "Store saves",
-          "description": "Saves of the persisted captures to the capture store, by result. An error rate above zero: see the proxy log.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "ops",
-              "custom": {
-                "fillOpacity": 10
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom"
-            },
-            "tooltip": {
-              "mode": "multi"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "sum by (result) (rate(otel_swissknife_capture_store_saves_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "{{result}}"
-            }
-          ],
-          "id": 72,
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 126
+            "y": 119
           }
         },
         {
@@ -2135,98 +2103,8 @@
           "gridPos": {
             "h": 8,
             "w": 12,
-            "x": 12,
-            "y": 126
-          }
-        },
-        {
-          "type": "timeseries",
-          "title": "Stats history writes",
-          "description": "Rows written to the stats history (1m and 1h steps), by result. An error rate above zero: see the proxy log.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "ops",
-              "custom": {
-                "fillOpacity": 10
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom"
-            },
-            "tooltip": {
-              "mode": "multi"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "sum by (result) (rate(otel_swissknife_stats_history_writes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "{{result}}"
-            }
-          ],
-          "id": 74,
-          "gridPos": {
-            "h": 8,
-            "w": 12,
             "x": 0,
-            "y": 134
-          }
-        },
-        {
-          "type": "timeseries",
-          "title": "Stats history size",
-          "description": "Stored size of the stats history, by step. It grows with the signals, destinations and top keys, not with the traffic.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "bytes",
-              "custom": {
-                "fillOpacity": 10
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom"
-            },
-            "tooltip": {
-              "mode": "multi"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "sum by (step) (otel_swissknife_stats_history_bytes{job=~\"$job\", instance=~\"$instance\"})",
-              "legendFormat": "{{step}}"
-            }
-          ],
-          "id": 75,
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 134
+            "y": 127
           }
         }
       ]
@@ -2240,7 +2118,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 134
+        "y": 135
       },
       "panels": [
         {
@@ -2285,7 +2163,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 135
+            "y": 136
           }
         },
         {
@@ -2330,7 +2208,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 135
+            "y": 136
           }
         },
         {
@@ -2375,7 +2253,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 135
+            "y": 136
           }
         }
       ]
@@ -2389,7 +2267,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 143
+        "y": 144
       },
       "panels": [
         {
@@ -2434,7 +2312,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 144
+            "y": 145
           }
         },
         {
@@ -2479,7 +2357,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 144
+            "y": 145
           }
         }
       ]
@@ -2493,7 +2371,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 152
+        "y": 153
       },
       "panels": [
         {
@@ -2538,7 +2416,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 153
+            "y": 154
           }
         },
         {
@@ -2583,7 +2461,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 153
+            "y": 154
           }
         }
       ]
@@ -2597,7 +2475,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 161
+        "y": 162
       },
       "panels": [
         {
@@ -2642,7 +2520,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 162
+            "y": 163
           }
         }
       ]
@@ -2656,7 +2534,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 170
+        "y": 171
       },
       "panels": [
         {
@@ -2701,7 +2579,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 171
+            "y": 172
           }
         }
       ]
@@ -2715,7 +2593,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 179
+        "y": 180
       },
       "panels": [
         {
@@ -2760,7 +2638,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 180
+            "y": 181
           }
         },
         {
@@ -2805,7 +2683,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 180
+            "y": 181
           }
         }
       ]
@@ -2819,7 +2697,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 188
+        "y": 189
       },
       "panels": [
         {
@@ -2864,7 +2742,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 189
+            "y": 190
           }
         }
       ]
@@ -2878,7 +2756,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 197
+        "y": 198
       },
       "panels": [
         {
@@ -2923,7 +2801,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 198
+            "y": 199
           }
         },
         {
@@ -2977,7 +2855,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 198
+            "y": 199
           }
         },
         {
@@ -3022,7 +2900,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 198
+            "y": 199
           }
         },
         {
@@ -3076,7 +2954,156 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 206
+            "y": 207
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 109,
+      "title": "persistence: capture store and stats history",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 215
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Store saves",
+          "description": "Saves of the persisted captures to the capture store, by result. An error rate above zero: see the proxy log.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (result) (rate(otel_swissknife_capture_store_saves_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{result}}"
+            }
+          ],
+          "id": 72,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 216
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Stats history writes",
+          "description": "Rows written to the stats history (1m and 1h steps), by result. An error rate above zero: see the proxy log.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (result) (rate(otel_swissknife_stats_history_writes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{result}}"
+            }
+          ],
+          "id": 74,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 216
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Stats history size",
+          "description": "Stored size of the stats history, by step. It grows with the signals, destinations and top keys, not with the traffic.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (step) (otel_swissknife_stats_history_bytes{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{step}}"
+            }
+          ],
+          "id": 75,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 224
           }
         }
       ]
@@ -3090,7 +3117,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 214
+        "y": 232
       },
       "panels": [
         {
@@ -3135,7 +3162,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 215
+            "y": 233
           }
         },
         {
@@ -3189,7 +3216,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 215
+            "y": 233
           }
         },
         {
@@ -3234,7 +3261,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 215
+            "y": 233
           }
         },
         {
@@ -3297,7 +3324,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 223
+            "y": 241
           }
         },
         {
@@ -3360,7 +3387,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 223
+            "y": 241
           }
         },
         {
@@ -3405,7 +3432,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 223
+            "y": 241
           }
         },
         {
@@ -3459,7 +3486,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 231
+            "y": 249
           }
         },
         {
@@ -3513,7 +3540,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 231
+            "y": 249
           }
         },
         {
@@ -3558,7 +3585,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 231
+            "y": 249
           }
         },
         {
@@ -3603,12 +3630,12 @@
               }
             }
           ],
-          "id": 108,
+          "id": 127,
           "gridPos": {
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 239
+            "y": 257
           }
         }
       ]
@@ -3622,7 +3649,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 247
+        "y": 265
       },
       "panels": [
         {
@@ -3685,7 +3712,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 248
+            "y": 266
           }
         },
         {
@@ -3730,7 +3757,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 248
+            "y": 266
           }
         },
         {
@@ -3784,7 +3811,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 248
+            "y": 266
           }
         },
         {
@@ -3847,7 +3874,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 256
+            "y": 274
           }
         },
         {
@@ -3892,7 +3919,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 256
+            "y": 274
           }
         },
         {
@@ -3964,7 +3991,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 256
+            "y": 274
           }
         },
         {
@@ -4009,7 +4036,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 264
+            "y": 282
           }
         },
         {
@@ -4054,7 +4081,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 264
+            "y": 282
           }
         },
         {
@@ -4099,12 +4126,12 @@
               }
             }
           ],
-          "id": 109,
+          "id": 128,
           "gridPos": {
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 272
+            "y": 290
           }
         }
       ]
@@ -4118,7 +4145,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 281
+        "y": 298
       },
       "panels": [
         {
@@ -4163,7 +4190,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 282
+            "y": 299
           }
         },
         {
@@ -4208,7 +4235,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 282
+            "y": 299
           }
         },
         {
@@ -4262,7 +4289,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 290
+            "y": 307
           }
         },
         {
@@ -4307,7 +4334,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 290
+            "y": 307
           }
         },
         {
@@ -4352,7 +4379,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 290
+            "y": 307
           }
         },
         {
@@ -4397,7 +4424,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 298
+            "y": 315
           }
         },
         {
@@ -4442,7 +4469,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 298
+            "y": 315
           }
         },
         {
@@ -4487,7 +4514,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 298
+            "y": 315
           }
         },
         {
@@ -4541,7 +4568,724 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 306
+            "y": 323
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 115,
+      "title": "shared_storage: requests to the shared storage (off by default)",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 331
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Storage requests by operation",
+          "description": "Requests to the shared storage, by operation and result. not_found and conflict are normal answers.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (op, result) (rate(otel_swissknife_shared_storage_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{op}} {{result}}"
+            }
+          ],
+          "id": 110,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 332
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Storage errors",
+          "description": "Shared-storage requests that failed, by instance.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (instance, op) (rate(otel_swissknife_shared_storage_requests_total{job=~\"$job\", instance=~\"$instance\", result=\"error\"}[$__rate_interval]))",
+              "legendFormat": "{{instance}} {{op}}"
+            }
+          ],
+          "id": 111,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 332
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Storage request duration p50, p95",
+          "description": "Duration of the requests to the shared storage, by operation.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "histogram_quantile(0.5, sum by (op, le) (rate(otel_swissknife_shared_storage_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+              "legendFormat": "{{op}} p50"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "histogram_quantile(0.95, sum by (op, le) (rate(otel_swissknife_shared_storage_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+              "legendFormat": "{{op}} p95"
+            }
+          ],
+          "id": 112,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 340
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Storage bytes",
+          "description": "Object bytes read from and written to the shared storage.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (direction) (rate(otel_swissknife_shared_storage_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{direction}}"
+            }
+          ],
+          "id": 113,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 340
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Storage requests in flight",
+          "description": "Shared-storage requests that run now.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (instance) (otel_swissknife_shared_storage_in_flight_requests{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "id": 114,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 340
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 122,
+      "title": "control_plane: tasks, commands and settings (off by default)",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 348
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Tasks by result",
+          "description": "Runs of the periodic tasks of the process.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (task, result) (rate(otel_swissknife_control_tasks_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{task}} {{result}}"
+            }
+          ],
+          "id": 116,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 349
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Task duration p50, p95",
+          "description": "Duration of the periodic tasks, by task.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "histogram_quantile(0.5, sum by (task, le) (rate(otel_swissknife_control_task_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+              "legendFormat": "{{task}} p50"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "histogram_quantile(0.95, sum by (task, le) (rate(otel_swissknife_control_task_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+              "legendFormat": "{{task}} p95"
+            }
+          ],
+          "id": 117,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 349
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Time since the last good run",
+          "description": "Seconds since each periodic task last succeeded, for the instance that waits longest.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (task) (time() - otel_swissknife_control_task_last_success_timestamp_seconds{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{task}}"
+            }
+          ],
+          "id": 118,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 349
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Commands of Main",
+          "description": "Commands by kind and status: sent on Main, run on the ingestors and the analyzers.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (kind, status) (rate(otel_swissknife_control_commands_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{kind}} {{status}}"
+            }
+          ],
+          "id": 119,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 357
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Command duration p50, p95",
+          "description": "Duration of the commands, by kind.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "histogram_quantile(0.5, sum by (kind, le) (rate(otel_swissknife_control_command_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+              "legendFormat": "{{kind}} p50"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "histogram_quantile(0.95, sum by (kind, le) (rate(otel_swissknife_control_command_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+              "legendFormat": "{{kind}} p95"
+            }
+          ],
+          "id": 120,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 357
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Settings published and checked",
+          "description": "Settings that Main published, and settings candidates that the instances checked.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (role, result) (rate(otel_swissknife_control_settings_publishes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "published {{role}} {{result}}"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (result) (rate(otel_swissknife_control_preflights_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "checked {{result}}"
+            }
+          ],
+          "id": 121,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 357
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 126,
+      "title": "api: HTTP API requests (off by default)",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 365
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "API requests by area",
+          "description": "Requests to the HTTP API, by area.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqps",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (area) (rate(otel_swissknife_api_requests_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{area}}"
+            }
+          ],
+          "id": 123,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 366
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "API errors by code",
+          "description": "API requests with a 4xx or 5xx answer.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqps",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (area, code) (rate(otel_swissknife_api_requests_total{job=~\"$job\", instance=~\"$instance\", code=~\"[45]..\"}[$__rate_interval]))",
+              "legendFormat": "{{area}} {{code}}"
+            }
+          ],
+          "id": 124,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 366
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "API request duration p50, p95",
+          "description": "Duration of the API requests, by area. The item streams are the area \"stream\".",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "histogram_quantile(0.5, sum by (area, le) (rate(otel_swissknife_api_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+              "legendFormat": "{{area}} p50"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "histogram_quantile(0.95, sum by (area, le) (rate(otel_swissknife_api_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+              "legendFormat": "{{area}} p95"
+            }
+          ],
+          "id": 125,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 366
           }
         }
       ]
@@ -4555,7 +5299,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 306
+        "y": 374
       },
       "panels": [
         {
@@ -4600,7 +5344,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 307
+            "y": 375
           }
         },
         {
@@ -4645,7 +5389,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 307
+            "y": 375
           }
         }
       ]

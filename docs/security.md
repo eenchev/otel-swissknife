@@ -53,6 +53,12 @@ The [reload endpoint](config-reload.md) can use `GET`. A cross-site `GET` is not
 - The session cookie is signed (HMAC-SHA256) and has an expiry. It is `HttpOnly`, `SameSite=Lax`, and `Secure` on HTTPS. The signature covers the name of the cookie, thus the short sign-in cookie cannot be used as a session.
 - Set `ui.auth.session_secret` to keep sessions after a restart. Without it, the proxy makes a random secret at each start.
 
+## Metrics path
+
+- The metrics path has no authentication by default. The metrics contain no telemetry payloads and no secrets, but they show the names of destinations, processors and captures.
+- `telemetry.metrics.prometheus.auth` protects it in all roles with bearer tokens or basic auth, and `telemetry.metrics.prometheus.tls` adds HTTPS and mTLS to the separate listener. The proxy compares the tokens in constant time. See [Authentication of the metrics path](self-metrics.md#authentication-of-the-metrics-path).
+- The ingestors and the analyzers have no API: their listener serves only the metrics and the health checks.
+
 ## Endpoint lock
 
 The UI, the API and the MCP server cannot send data to an address that is not in the configuration file. Resend, the Composer, replay, the load generator and the connection test use only configured destinations and black holes. An edit cannot change the address or the credentials of a destination or a receiver. An edit also cannot change a destination from the file into a black hole. You can edit all the other settings in the UI, the API and the MCP server: request size limits, Arrow streams, CORS, signals, protocol options, compression, timeout, queue, retry times, load-balancing routing and DNS interval, forwarded headers, batching and fault injection. See [config reload and endpoint lock](config-reload.md).
@@ -139,6 +145,8 @@ Each stream can use up to 70 MiB. Thus the receiver opens at most `receivers.arr
 - Browser requests from other web pages get 403.
 - `read_only: true` removes the tools that change the proxy.
 - `tools.allow` and `tools.deny` keep only the tools that an agent needs, for example `deny: [destructive, network]`. See [Choose the tools](mcp.md#choose-the-tools).
+- `metrics.auth.tokens` protects the metrics path with its own tokens. By default, the path is open.
+- On Main, the tool list shows a tool that changes the other processes only when the user of the MCP server has the right for it. Main checks each call. See [Tools and rights](mcp.md#tools-and-rights).
 - The MCP server can use basic auth and mTLS to the proxy. See [MCP server](mcp.md).
 
 ## Checks in CI

@@ -19,6 +19,7 @@ func TestExamplesLoad(t *testing.T) {
 	t.Setenv("KAFKA_PASSWORD", "test")
 	t.Setenv("S3_SECRET_KEY", "test")
 	t.Setenv("OSK_ADMIN_PASSWORD", "test")
+	t.Setenv("OSK_METRICS_TOKEN", "a-token-of-the-scraper")
 	t.Setenv("OSK_SESSION_SECRET", "0123456789abcdef0123456789abcdef")
 	t.Setenv("OSK_STORAGE_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 	files := []string{
@@ -84,7 +85,7 @@ func replaceFileRefs(t *testing.T, raw []byte) []byte {
 	t.Helper()
 	return fileRef.ReplaceAllFunc(raw, func([]byte) []byte {
 		p := filepath.Join(t.TempDir(), "secret")
-		if err := os.WriteFile(p, []byte("test\n"), 0o600); err != nil {
+		if err := os.WriteFile(p, []byte("a-secret-of-the-test\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return []byte("${file:" + p + "}")
@@ -99,6 +100,7 @@ func TestHelmExampleConfigsLoad(t *testing.T) {
 	for _, k := range []string{"VENDOR_API_KEY", "S3_ACCESS_KEY", "S3_SECRET_KEY", "OSK_ADMIN_PASSWORD"} {
 		t.Setenv(k, "test-password")
 	}
+	t.Setenv("OSK_METRICS_TOKEN", "a-token-of-the-scraper")
 	t.Setenv("OSK_SHARED_KEY", "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=")
 	files, _ := filepath.Glob("../../examples/kubernetes/*.yaml")
 	distributed, _ := filepath.Glob("../../examples/distributed/values*.yaml")

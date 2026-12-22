@@ -68,7 +68,7 @@ These endpoints are only in the `main` role. The other roles answer 404.
 
 The backlog of one stream reads at most 100 pending segments. `more: true` tells that the stream has more.
 
-The MCP tools `get_cluster`, `list_instances`, `get_instance`, `list_partitions` and `list_command_audit` (group `cluster`) call these endpoints ([MCP](mcp.md)).
+The MCP tools `get_cluster`, `list_instances`, `get_instance`, `list_partitions` and `list_command_audit` (group `cluster`) call these endpoints. The tools that change settings are there when the user of the MCP server is an editor ([MCP](mcp.md#tools-and-rights)).
 
 ## Metrics
 
@@ -88,7 +88,7 @@ The `cluster` self-metrics group (on by default, `main` role only) exports the v
 | `otel_swissknife_cluster_finding_partitions` | Partitions by the state of their committed findings (`state`: ok, empty, stale, missing, bad; see [On Main](analyzer.md#on-main)). |
 | `otel_swissknife_cluster_findings_age_seconds` | Age of the oldest committed findings snapshot that Main shows. |
 
-A scrape uses the same cached view as the API: it does not read the shared storage more than once each view interval. The `main` dashboard has the `cluster` row ([dashboards](dashboards.md)). The per-process metrics stay in the groups of each role (`ingest`, `analyzer`).
+A scrape uses the same cached view as the API: it does not read the shared storage more than once each view interval. The `main` dashboard has the `cluster` row ([dashboards](dashboards.md)). The health metrics of each process stay in the groups of its role (`ingest`, `analyzer`). Main also exports the pipeline metrics of all ingestors and analyzers ([Pipeline metrics on Main](self-metrics.md#pipeline-metrics-on-main)).
 
 The state that Main shows does not come from the self-metrics. The status snapshots, the health and the backlog are always there. If you turn off self-metric groups (for example the histograms or the `analyzer` group), the Cluster page and the API still show the backlog, the bad events, the errors and the health of each process.
 

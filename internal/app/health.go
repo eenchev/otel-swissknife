@@ -16,14 +16,14 @@ func (c *Core) SetDraining() { c.draining.Store(true) }
 // OpsHandler serves only /livez, /readyz and the metrics on metricsPath
 // (empty: no metrics). It is the handler of the separate metrics listener
 // (telemetry.metrics.prometheus.listen), the only HTTP server of the
-// ingestor and analyzer roles: no UI, no API.
+// ingestor and analyzer roles: no UI, no API. The probes are always open.
 func (c *Core) OpsHandler(metricsPath string) http.Handler {
 	c.Init()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /livez", c.ServeLive)
 	mux.HandleFunc("GET /readyz", c.ServeReady)
 	if metricsPath != "" {
-		mux.HandleFunc("GET "+metricsPath, c.ServeMetrics)
+		mux.Handle("GET "+metricsPath, c.MetricsHandler())
 	}
 	return mux
 }

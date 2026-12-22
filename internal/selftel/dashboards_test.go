@@ -21,6 +21,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/mcpserver"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
+	"github.com/eenchev/otel-swissknife/internal/procstat"
 	"github.com/eenchev/otel-swissknife/internal/stats"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -82,7 +83,12 @@ func selfMetricNames(t *testing.T) map[string]bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fams := append(Collect(p, "v", "r"), OpAMPFamilies(nil)...)
+	fams := append(ProcessFamilies(p, "v", "r"), OpAMPFamilies(nil)...)
+	fams = append(fams, TrafficFamilies([]Traffic{LocalTraffic(p)})...)
+	fams = append(fams, ServicesFamily(nil, time.Now()))
+	fams = append(fams, StorageFamilies()...)
+	fams = append(fams, ControlFamilies()...)
+	fams = append(fams, APIFamilies()...)
 	fams = append(fams, IngestFamilies(&archive.WriterStats{})...)
 	fams = append(fams, AnalyzerFamilies(&analyzer.Stats{})...)
 	fams = append(fams, DeliveryFamilies(&capture.DeliveryStats{}, 0)...)
@@ -99,7 +105,7 @@ func selfMetricNames(t *testing.T) map[string]bool {
 			names[f.Name+s] = true
 		}
 	}
-	for _, n := range OnlyOnLinux {
+	for _, n := range procstat.OnlyOnLinux {
 		names[n] = true
 	}
 	return names
@@ -111,6 +117,9 @@ func mcpMetricNames() map[string]bool {
 	names := map[string]bool{}
 	for _, n := range mcpserver.MetricNames() {
 		names[n] = true
+	}
+	for _, f := range runtimeFamilies() { // the opt-in group runtime
+		names[f.Name] = true
 	}
 	return names
 }
@@ -286,7 +295,7 @@ func checkPanel(t *testing.T, file string, p dashPanel) {
 // TestDashboardRowsAreGroups checks that each row of the source of the
 // proxy dashboards (internal/dashgen) is one self-metric group: its title
 // starts with "<group>:", and its panels use only the metrics of that
-// group. Each group has a row.
+// group (a ratio can use the received items). Each group has a row.
 func TestDashboardRowsAreGroups(t *testing.T) {
 	d := decodeDashboard(t, "source.json", dashgen.Source())
 	seen := map[string]bool{}
@@ -294,7 +303,7 @@ func TestDashboardRowsAreGroups(t *testing.T) {
 	check := func(p dashPanel) {
 		for _, tg := range p.Targets {
 			for _, m := range metricName.FindAllString(tg.Expr, -1) {
-				if g := GroupOf(m); g != group && g != config.GroupCore {
+				if g := GroupOf(m); g != group && g != config.GroupCore && g != "received" {
 					t.Errorf("row %s: panel %q uses %s of the group %s", group, p.Title, m, g)
 				}
 			}

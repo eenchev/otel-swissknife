@@ -10,6 +10,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
+	"github.com/eenchev/otel-swissknife/internal/opstat"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
@@ -31,6 +32,47 @@ func TestSealedConformance(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			objstoretest.Run(t, func() objstore.Store { return objstore.Seal(open(), c) })
 		})
+	}
+}
+
+// A metered store keeps the contract, and counts each request.
+func TestMeteredConformance(t *testing.T) {
+	for name, open := range objstoretest.Backends(t) {
+		t.Run(name, func(t *testing.T) {
+			objstoretest.Run(t, func() objstore.Store { return objstore.Meter(open()) })
+		})
+	}
+	f, err := objstore.NewFile(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := &objstoretest.Faulty{Store: f}
+	st := objstore.Meter(broken)
+	count := func(op, res string) uint64 {
+		for _, p := range opstat.Storage.Points() {
+			if p.Labels[0] == op && p.Labels[1] == res {
+				return p.Count
+			}
+		}
+		return 0
+	}
+	ctx := t.Context()
+	put, missing, conflict := count("put", "ok"), count("get", "not_found"), count("create", "conflict")
+	failed, written, read := count("get", "error"), opstat.StorageWritten.Load(), opstat.StorageRead.Load()
+	if _, err := st.Put(ctx, "a", []byte("12345")); err != nil {
+		t.Fatal(err)
+	}
+	_, _, _ = st.Get(ctx, "a", 100)
+	_, _, _ = st.Get(ctx, "b", 100)
+	_, _ = st.Create(ctx, "a", []byte("x"))
+	broken.SetFail(func(string, string) error { return errors.New("down") })
+	_, _, _ = st.Get(ctx, "a", 100)
+	if count("put", "ok") != put+1 || count("get", "not_found") != missing+1 || count("create", "conflict") != conflict+1 ||
+		count("get", "error") != failed+1 {
+		t.Errorf("counts %+v", opstat.Storage.Points())
+	}
+	if opstat.StorageWritten.Load() != written+5 || opstat.StorageRead.Load() != read+5 || opstat.StorageInFlight.Load() != 0 {
+		t.Error("bytes or requests in flight")
 	}
 }
 

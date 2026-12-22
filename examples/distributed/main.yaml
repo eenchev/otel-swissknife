@@ -3,7 +3,7 @@
 # ingestors and analyzers do not need it to work.
 #
 # To start:
-#   export S3_SECRET_KEY=... OSK_ADMIN_PASSWORD=...
+#   export S3_SECRET_KEY=... OSK_ADMIN_PASSWORD=... OSK_METRICS_TOKEN=...
 #   otel-swissknife --config examples/distributed/main.yaml
 
 runtime:
@@ -25,7 +25,9 @@ shared_storage:
   # analyzers (docs/cluster.md#settings-from-main): transforms, sampling,
   # service attributes, logs and own metrics. traffic_editors can also change
   # receivers, switch destinations, add black holes, inject faults and make a
-  # process read its config file again. Empty: read-only.
+  # process read its config file again. Empty: read-only. The MCP server
+  # shows the tools for these changes when its user is in the lists, for
+  # example "basic:mcp" (docs/mcp.md#tools-and-rights).
   settings_editors: ["basic:admin"]
   traffic_editors: []
   # How long Main waits for the running ingestors to check cluster-wide
@@ -52,3 +54,19 @@ ui:
     basic:
       users:
         - { username: admin, password: "${OSK_ADMIN_PASSWORD}" }
+
+# Main exports the metrics of the telemetry of all ingestors and analyzers,
+# with the label instance_id (docs/self-metrics.md#pipeline-metrics-on-main).
+self_metrics:
+  groups:
+    destination_histograms: true   # latency, payload and batch histograms
+    shared_storage: true           # requests to the shared storage
+    control_plane: true            # periodic tasks, commands and publishes
+    api: true                      # API requests by area
+
+telemetry:
+  logs: { level: info, format: json }
+  metrics:
+    prometheus:
+      path: /metrics               # on the UI port
+      auth: { tokens: ["${OSK_METRICS_TOKEN}"] }

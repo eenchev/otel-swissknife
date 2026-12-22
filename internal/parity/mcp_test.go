@@ -64,8 +64,8 @@ func toolNames(t *testing.T, cs *mcp.ClientSession) []string {
 	return out
 }
 
-// clusterTools are the tools for the cluster itself. On a standalone process
-// they tell that there is no cluster.
+// clusterTools are the tools for the cluster itself. A standalone process
+// does not list them.
 var clusterTools = []string{
 	"get_cluster", "list_instances", "get_instance", "list_command_audit", "list_partitions",
 	"list_finding_snapshots", "get_cluster_settings", "get_ingestor_settings", "list_settings_changes",
@@ -132,9 +132,17 @@ func mcpStory(d *deployment) any {
 	a.reads()
 	a.writes()
 	names := toolNames(d.t, a.cs)
+	inCluster := 0
+	names = slices.DeleteFunc(names, func(n string) bool {
+		if slices.Contains(clusterTools, n) {
+			inCluster++
+			return true
+		}
+		return false
+	})
 	for _, n := range names {
 		used := func(k string) bool { return k == n || strings.HasPrefix(k, n+" ") }
-		if !slices.Contains(clusterTools, n) && !slices.ContainsFunc(slices.Collect(maps.Keys(a.out)), used) {
+		if !slices.ContainsFunc(slices.Collect(maps.Keys(a.out)), used) {
 			d.t.Errorf("no scenario uses the tool %s: add it to mcpStory", n)
 		}
 	}
@@ -142,6 +150,9 @@ func mcpStory(d *deployment) any {
 		Role string `json:"role"`
 	}
 	d.get("/stats/overview", &ov)
+	if want := map[string]int{"main": len(clusterTools)}[ov.Role]; inCluster != want {
+		d.t.Errorf("role %s: %d cluster tools, want %d", ov.Role, inCluster, want)
+	}
 	text := a.cs.InitializeResult().Instructions
 	return m{"tools": names, "answers": a.out, "instructions fit": strings.Contains(text, "list_instances") == (ov.Role == "main")}
 }

@@ -30,13 +30,13 @@ const (
 	textWrite    = " Tools that change the proxy are marked as not read-only."
 )
 
-// instructions tells an agent how to use the tools. role is the role of
-// the proxy, or empty when the proxy did not tell it.
-func instructions(role string, readOnly bool) string {
+// instructions tells an agent how to use the tools. a is the role of
+// the proxy and the rights of the user.
+func instructions(a access, readOnly bool) string {
 	s := textIntro
-	switch role {
-	case "main":
-		s += textMain
+	switch a.Role {
+	case roleMain:
+		s += textMain + a.rightsText()
 	case "":
 		s += textUnknown
 	}
@@ -44,6 +44,19 @@ func instructions(role string, readOnly bool) string {
 		return s + textReadOnly
 	}
 	return s + textWrite
+}
+
+// rightsText tells which changes the user can make on Main.
+func (a access) rightsText() string {
+	switch {
+	case !a.Settings:
+		return " The user of this server cannot change the settings of the instances (shared_storage.settings_editors " +
+			"and traffic_editors of Main): the tools for that are not in the list."
+	case !a.Traffic:
+		return " The user of this server can publish settings, but not change receivers, switch destinations or " +
+			"reload an instance (shared_storage.traffic_editors of Main)."
+	}
+	return ""
 }
 
 func (s *Server) readOnly() bool {
@@ -76,9 +89,9 @@ func (s *Server) roleInstructions(next mcp.MethodHandler) mcp.MethodHandler {
 		}
 		switch r := res.(type) {
 		case *mcp.InitializeResult:
-			r.Instructions = instructions(s.role(ctx), s.readOnly())
+			r.Instructions = instructions(s.access(ctx), s.readOnly())
 		case *mcp.DiscoverResult:
-			r.Instructions = instructions(s.role(ctx), s.readOnly())
+			r.Instructions = instructions(s.access(ctx), s.readOnly())
 		}
 		return res, nil
 	}

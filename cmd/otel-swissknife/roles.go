@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -93,8 +94,12 @@ func openStore(c *config.SharedStorage) (objstore.Store, error) {
 	} else {
 		st, err = objstore.NewFile(c.Dir)
 	}
-	if err != nil || ci == nil {
-		return st, err
+	if err != nil {
+		return nil, err
+	}
+	st = objstore.Meter(st)
+	if ci == nil {
+		return st, nil
 	}
 	return objstore.Seal(st, ci), nil
 }
@@ -376,13 +381,22 @@ func (a *proc) startOps(cfg *config.Config) error {
 	if err != nil {
 		return fmt.Errorf("telemetry.metrics.prometheus.listen: %w", err)
 	}
+	if p.TLS != nil {
+		tc, err := p.TLS.ServerConfig()
+		if err != nil {
+			_ = ln.Close()
+			return fmt.Errorf("telemetry.metrics.prometheus.tls: %w", err)
+		}
+		ln = tls.NewListener(ln, tc)
+	}
 	a.ops = &http.Server{Handler: a.core.OpsHandler(path), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := a.ops.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("metrics server", "err", err)
 		}
 	}()
-	slog.Info("metrics listener started", "address", ln.Addr().String(), "path", path)
+	slog.Info("metrics listener started", "address", ln.Addr().String(), "path", path,
+		"tls", p.TLS != nil, "auth", a.core.GuardMetrics != nil)
 	return nil
 }
 

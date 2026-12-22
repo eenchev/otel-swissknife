@@ -3,7 +3,8 @@
 # two analyzers. They share only the S3 storage. Install:
 #
 #   kubectl -n observability create secret generic osk-shared \
-#     --from-literal=OSK_SHARED_KEY=$(openssl rand -base64 32)
+#     --from-literal=OSK_SHARED_KEY=$(openssl rand -base64 32) \
+#     --from-literal=OSK_METRICS_TOKEN=$(openssl rand -hex 24)
 #   kubectl -n observability create secret generic osk-main \
 #     --from-literal=S3_SECRET_KEY=... --from-literal=OSK_ADMIN_PASSWORD=...
 #   kubectl -n observability create secret generic osk-ingestor --from-literal=S3_SECRET_KEY=...
@@ -29,6 +30,21 @@ sharedStorage:
     secret_key: ${S3_SECRET_KEY}
     path_style: true
     sse: AES256
+
+# The config of all roles: the token of the scraper, JSON logs, and the
+# opt-in metrics of the shared storage and the control plane.
+config:
+  self_metrics: { groups: { shared_storage: true, control_plane: true } }
+  telemetry:
+    logs: { level: info, format: json }
+    metrics:
+      prometheus:
+        auth: { tokens: ["${OSK_METRICS_TOKEN}"] }
+
+# With the Prometheus Operator: collects the metrics of all roles.
+# serviceMonitor:
+#   enabled: true
+#   authorization: { credentials: { name: osk-shared, key: OSK_METRICS_TOKEN } }
 
 main:
   envFrom:

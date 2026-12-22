@@ -37,12 +37,12 @@ func TestInstructionsForTheRole(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := cs.InitializeResult().Instructions; got != instructions(c.role, true) {
+		if got := cs.InitializeResult().Instructions; got != instructions(access{Role: c.role, Settings: true, Traffic: true}, true) {
 			t.Errorf("role %q: %s", c.role, got)
 		}
 		_ = cs.Close()
 	}
-	if s := instructions("standalone", false); strings.Contains(s, "Main") || strings.Contains(s, "instance") {
+	if s := instructions(access{Role: "standalone"}, false); strings.Contains(s, "Main") || strings.Contains(s, "instance") {
 		t.Errorf("standalone: %s", s)
 	}
 }

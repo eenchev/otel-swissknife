@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/eenchev/otel-swissknife/internal/selftel"
+	"github.com/eenchev/otel-swissknife/internal/procstat"
 )
 
 // healthAnswer is the health of the process itself. It has nothing about the
@@ -17,7 +17,7 @@ type healthAnswer struct {
 	Version  string    `json:"version"`
 	Revision string    `json:"revision"`
 	Started  time.Time `json:"started"`
-	selftel.Usage
+	procstat.Usage
 	Inspection inspection `json:"inspection"`
 }
 
@@ -30,7 +30,7 @@ func (s *Server) health(*http.Request) (healthAnswer, error) {
 	ready, reason := s.Ready()
 	return healthAnswer{
 		Ready: ready, Reason: reason, Role: s.Role(), Version: s.Version, Revision: s.Revision, Started: s.started,
-		Usage: selftel.UsageNow(), Inspection: s.inspection(),
+		Usage: procstat.UsageNow(), Inspection: s.inspection(),
 	}, nil
 }
 

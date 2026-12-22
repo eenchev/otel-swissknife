@@ -8,6 +8,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/pipeline"
 	"github.com/eenchev/otel-swissknife/internal/selftel"
 )
 
@@ -38,8 +39,8 @@ func TestSelfTelemetryNoLoop(t *testing.T) {
 	}
 
 	// Own metrics over OTLP.
-	fams := selftel.Collect(proxy.p, "test", "abc")
-	req := selftel.ToOTLP(fams, time.Now().Add(-time.Minute), time.Now(), "test")
+	fams := selfFamilies(proxy.p)
+	req := selftel.ToOTLP(fams, time.Now().Add(-time.Minute), time.Now(), "test", nil)
 	names := map[string]bool{}
 	for _, m := range req.ResourceMetrics[0].ScopeMetrics[0].Metrics {
 		names[m.Name] = true
@@ -56,4 +57,9 @@ func TestSelfTelemetryNoLoop(t *testing.T) {
 		t.Error("bad level accepted")
 	}
 	_ = slog.LevelInfo
+}
+
+func selfFamilies(p *pipeline.Pipeline) []*selftel.Family {
+	return append(selftel.ProcessFamilies(p, "test", "abc"),
+		selftel.TrafficFamilies([]selftel.Traffic{selftel.LocalTraffic(p)})...)
 }

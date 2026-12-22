@@ -91,6 +91,37 @@ func TestRowsOfTheRole(t *testing.T) {
 	}
 }
 
+// Main can show one ingestor or analyzer; the roles without destinations
+// have no variable for them.
+func TestVariables(t *testing.T) {
+	got, _ := Generate()
+	for path, want := range map[string]string{
+		"standalone/otel-swissknife.json": "datasource job instance destination",
+		"distributed/main.json":           "datasource job instance process destination",
+		"distributed/ingestor.json":       "datasource job instance",
+		"distributed/analyzer.json":       "datasource job instance",
+	} {
+		var d struct {
+			Templating struct {
+				List []struct{ Name string } `json:"list"`
+			} `json:"templating"`
+		}
+		if err := json.Unmarshal(got[path], &d); err != nil {
+			t.Fatal(err)
+		}
+		names := make([]string, 0, len(d.Templating.List))
+		for _, v := range d.Templating.List {
+			names = append(names, v.Name)
+		}
+		if s := strings.Join(names, " "); s != want {
+			t.Errorf("%s: variables %q, want %q", path, s, want)
+		}
+		if has := bytes.Contains(got[path], []byte("$process")); has != (path == "distributed/main.json") {
+			t.Errorf("%s: uses $process: %v", path, has)
+		}
+	}
+}
+
 func TestMissingGroup(t *testing.T) {
 	d := Dashboard{Path: "x.json", Groups: []string{"nope"}}
 	if _, err := d.build(source); err == nil {

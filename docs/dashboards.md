@@ -5,9 +5,9 @@ The folder [`dashboards/`](../dashboards/) contains Grafana dashboards for the s
 | File | Contents |
 |---|---|
 | [`standalone/otel-swissknife.json`](../dashboards/standalone/otel-swissknife.json) | The `standalone` role: all groups of a standalone process. |
-| [`distributed/main.json`](../dashboards/distributed/main.json) | The `main` role of a distributed setup ([roles](roles.md)). |
-| [`distributed/ingestor.json`](../dashboards/distributed/ingestor.json) | The `ingestor` role: receivers, destinations, forwarding and the durable ingestion. |
-| [`distributed/analyzer.json`](../dashboards/distributed/analyzer.json) | The `analyzer` role: captures, the detected problems and the archive processing. |
+| [`distributed/main.json`](../dashboards/distributed/main.json) | The `main` role of a distributed setup ([roles](roles.md)): the pipeline of all ingestors and analyzers ([Pipeline metrics on Main](self-metrics.md#pipeline-metrics-on-main)) and the state of the cluster. |
+| [`distributed/ingestor.json`](../dashboards/distributed/ingestor.json) | The health of the ingestors: the process, the durable ingestion and its storage. |
+| [`distributed/analyzer.json`](../dashboards/distributed/analyzer.json) | The health of the analyzers: the process, the archive processing and its storage. |
 | [`mcp/otel-swissknife-mcp.json`](../dashboards/mcp/otel-swissknife-mcp.json) | The MCP server (all setups): tool calls by tool and result, call duration percentiles, refused requests, and requests by method and protocol version (see [MCP server](mcp.md)). |
 
 The `job` and `instance` variables of a distributed dashboard show only the processes of its role (`otel_swissknife_role`).
@@ -20,10 +20,10 @@ A dashboard has only the rows of the groups that its role has:
 
 | Dashboard | Rows |
 |---|---|
-| standalone | All rows, but not `ingest`, `analyzer` and `cluster` |
-| main | `core`, `runtime`, `captures`, `cluster`, `opamp` |
-| ingestor | `core`, `runtime`, `destinations`, `destination_histograms`, `transforms`, `sampling`, `arrow`, `ingest` |
-| analyzer | `core`, `runtime`, `captures`, `checks`, `limits`, `clock_skew`, `pii`, `duplicates`, `pipeline_map`, `analyzer` |
+| standalone | All rows, but not `ingest`, `analyzer`, `cluster`, `shared_storage` and `control_plane` |
+| main | All rows, but not `persistence`, `ingest` and `analyzer` |
+| ingestor | `core`, `runtime`, `persistence`, `ingest`, `shared_storage`, `control_plane` |
+| analyzer | `core`, `runtime`, `persistence`, `analyzer`, `shared_storage`, `control_plane` |
 
 ## Detected problems
 
@@ -41,12 +41,13 @@ The labels have a fixed set of values: no service names, attribute keys or value
 
 | Row | Panels |
 |---|---|
-| `core` (always on) | Version, received items, rejected requests by reason, requests not inspected, requests by transport, items, bytes and error items by signal, profile requests and bytes |
+| `core` (always on) | Version, role and requests not inspected |
 | `runtime` | Goroutines, memory, CPU, allocations and GC cycles, uptime |
+| `received` | Received items, rejected requests by reason, requests by transport, items, bytes and error items by signal, profile requests and bytes |
 | `destinations` | Failed and dropped requests, sent requests, retries, sent, failed and rejected items, failed items % per destination and in total, queue depth, average latency, batches, destination health, injected faults |
 | `destination_histograms` (off by default) | p50, p95 and p99 of the send latency, the payload size and the items for each request. Needs the group `destination_histograms` (see [Destination stats](destination-stats.md)). |
 | `transforms` | Items, dropped items and errors of each transform and filter step |
-| `captures` | Matched items and buffered items for each capture, saves to the capture store by result, and the writes and the size of the [stats history](stats-history.md) |
+| `captures` | Matched items and buffered items for each capture |
 | `sampling` | Spans kept and dropped by the head and tail samplers, tail-sampled traces, traces that wait for a decision. Needs the `sampling` section (see [Sampling](sampling.md)). |
 | `checks` | Schema and semantic-convention problems by rule and level, and by signal (the Checks tab). |
 | `limits` | Limit violations by rule and by signal. Needs the `limits` section (see [Backend limits](limits.md)). |
@@ -58,6 +59,10 @@ The labels have a fixed set of values: no service names, attribute keys or value
 | `ingest` | Accepted events and failures by source protocol, the commit wait, offloaded payloads, the archive segments, retries and backpressure, the pending bytes and the source offset commits. Only the `ingestor` role has these metrics. See [distributed ingestion](ingest.md). |
 | `analyzer` | Handled, duplicate and bad events, the processing lag of each analyzer, the leases held and lost, the processed, compacted and expired segments, and the failed steps. Only the `analyzer` role has these metrics. See [analyzer processing](analyzer.md). |
 | `cluster` | The processes by role and health, the oldest heartbeat, the partitions and the leased partitions, the pending events and bytes, the oldest pending event, the analyzers behind the capture catalog and the read errors. Only the `main` role has these metrics. See [cluster status](cluster.md#metrics). |
+| `persistence` | Saves to the capture store by result, and the writes and the size of the [stats history](stats-history.md) |
+| `shared_storage` (off by default) | Requests by operation and result, errors, duration percentiles, bytes and requests in flight. Needs the group `shared_storage`. |
+| `control_plane` (off by default) | Runs and failures of the periodic tasks, the age of the last good run, the commands, the preflight checks and the published settings. Needs the group `control_plane`. |
+| `api` (off by default) | API requests by area and status code, errors and duration percentiles. Needs the group `api`. |
 | `opamp` | Connected and disconnected agents, and the OpAMP messages. Needs `opamp.listen`. |
 
 To hide a row that you do not use, collapse it and save the dashboard. To remove a row, open the row menu and select **Remove**.
@@ -66,13 +71,14 @@ To hide a row that you do not use, collapse it and save the dashboard. To remove
 
 - `datasource`: the Prometheus data source.
 - `job` and `instance`: the scrape targets of the proxy. The default is all targets.
-- `destination`: the destinations. The default is all destinations.
+- `destination`: the destinations (standalone and Main). The default is all destinations.
+- `process` (**Ingestor or analyzer**, on the dashboard of Main only): the `instance_id` of the pipeline metrics. The default is all processes.
 
-The MCP dashboard has `job` and `instance` variables for the scrape targets of the MCP server.
+The MCP dashboard has `job` and `instance` variables for the scrape targets of the MCP server. Its `runtime` row needs `metrics.groups.runtime: true` in the MCP config.
 
 ## Install
 
-1. Make Prometheus scrape `/metrics` of the proxy.
+1. Make Prometheus scrape `/metrics` of the proxy. In a distributed setup, scrape each process. If the metrics path has [authentication](self-metrics.md#authentication-of-the-metrics-path), give Prometheus the credentials.
 2. In Grafana, select **Dashboards > New > Import**.
 3. Upload a JSON file from the folder of your setup in `dashboards/`.
 

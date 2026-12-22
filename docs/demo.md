@@ -108,6 +108,8 @@ steps as for the standalone demo, with these differences:
   two ingestors in turn (`OTLP_URLS`), as a load balancer does. Main has no
   receivers, and it runs a load on one ingestor only.
 - The two ingestors read the Kafka topics in one consumer group.
+- All processes send their own metrics to an ingestor. Main sends the metrics of
+  the pipeline, and the opt-in metric groups are on ([self-metrics](self-metrics.md)).
 - The recorder opens Main. It also records the filters of the **Cluster**
   page, and the pipeline, the settings and the stats history of each
   ingestor.

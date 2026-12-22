@@ -76,7 +76,8 @@ func TestMap(t *testing.T) {
 	if got := len(m.Report(model.Logs, base).Flows); got != 2 {
 		t.Errorf("logs only: %d", got)
 	}
-	if m.Services(model.Traces, base) != 1 || m.Services(model.Traces, base.Add(2*time.Minute)) != 0 {
+	flows := m.Report("", base).Flows
+	if Services(flows, model.Traces, base) != 1 || Services(flows, model.Traces, base.Add(2*time.Minute)) != 0 {
 		t.Error("services")
 	}
 	if m.Report("", base.Add(2*time.Minute)).Flows[0].Active {

@@ -37,17 +37,17 @@ func New(cfg Config, version string) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{cfg: cfg, api: api, metrics: newMetrics(version), tools: tools}
+	s := &Server{cfg: cfg, api: api, metrics: newMetrics(version, cfg.Metrics.Groups[groupRuntime]), tools: tools}
 	s.mcp = mcp.NewServer(&mcp.Implementation{
 		Name: "otel-swissknife", Title: "OTEL SwissKnife", Version: version,
 		Description: "Inspect and troubleshoot the OTLP traffic of an otel-swissknife proxy.",
 		WebsiteURL:  websiteURL,
 		Icons:       []mcp.Icon{{Source: iconURL, MIMEType: "image/png", Sizes: []string{"512x512"}}},
 	}, &mcp.ServerOptions{
-		Instructions: instructions("", s.readOnly()),
+		Instructions: instructions(access{}, s.readOnly()),
 		SetCacheable: setCacheable,
 	})
-	s.mcp.AddReceivingMiddleware(s.countRequests, s.roleInstructions)
+	s.mcp.AddReceivingMiddleware(s.countRequests, s.roleInstructions, s.listTools)
 	for _, t := range s.tools {
 		mcp.AddTool(s.mcp, mcpTool(t), s.handler(t))
 	}
@@ -105,11 +105,13 @@ func (s *Server) handler(t tool) mcp.ToolHandlerFor[map[string]any, any] {
 		ctx = withTrace(ctx, req.Params.GetMeta())
 		t0 := time.Now()
 		out, err := s.call(ctx, t, args)
-		s.metrics.observe(t.name, err, time.Since(t0))
+		d := time.Since(t0)
+		s.metrics.observe(t.name, err, d)
 		if err != nil {
 			slog.InfoContext(ctx, "tool failed", "tool", t.name, "err", err, "trace_id", traceID(ctx))
 			return nil, nil, err
 		}
+		slog.DebugContext(ctx, "tool call", "tool", t.name, "duration", d, "bytes", len(out), "trace_id", traceID(ctx))
 		return toolResult(out)
 	}
 }
@@ -201,7 +203,8 @@ func (s *Server) Serve(ctx context.Context, t mcp.Transport) error {
 }
 
 // Handler is the HTTP handler: the MCP endpoint (streamable HTTP) behind
-// the bearer token, the OAuth metadata, the metrics and a health check.
+// the bearer token, the OAuth metadata, the metrics (behind metrics.auth
+// when it is set) and a health check.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	// Stateless: no sessions, each POST is one whole request. This is the
@@ -221,7 +224,7 @@ func (s *Server) Handler() http.Handler {
 		}
 	}
 	if !s.cfg.Metrics.Disabled {
-		mux.HandleFunc("GET "+s.cfg.Metrics.Path, s.metrics.serve)
+		mux.Handle("GET "+s.cfg.Metrics.Path, s.metricsHandler())
 	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok\n"))

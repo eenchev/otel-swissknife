@@ -20,6 +20,8 @@ self_metrics:
 
 The self-metric group `destination_histograms` is the only switch. See [Self-metrics](self-metrics.md). A change of the group in the UI or the API applies at once, and **Reload from file** applies it too. When you add or edit a destination, its histograms start empty. When you turn the histograms off, the proxy deletes their values.
 
+In a distributed setup, the ingestors always keep the histograms, and the UI of Main shows them. The group on Main sets only if Main exports them as self-metrics.
+
 ## The UI
 
 Open **Pipeline** → **Destinations**. The **Latency, payload and batch size** table shows these values for each destination:

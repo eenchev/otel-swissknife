@@ -266,7 +266,7 @@ func AnalyzerLive(p *pipeline.Pipeline, now time.Time) *Live {
 	}
 	f := MergeFindings(fs)
 	f.Limits = new(p.Limits())
-	return &Live{Updated: now.UTC(), Findings: f}
+	return &Live{Updated: now.UTC(), Findings: f, Captures: p.Captures.Traffic(), Totals: p.Totals()}
 }
 
 // FindingsOf are the findings of one detector set.

@@ -158,3 +158,42 @@ func (s *detecting) done() {
 	s.scan.Done()
 	s.dup.Done()
 }
+
+// Totals are the counters of the findings of each signal since the start
+// of the process, for the self-metrics. A reset does not change them.
+type Totals map[model.Signal]SignalTotals
+
+// SignalTotals are the findings of one signal: by kind (PII) and by rule.
+type SignalTotals struct {
+	PII    map[string]uint64 `json:"pii,omitempty"`
+	Limits map[string]uint64 `json:"limits,omitempty"`
+	Checks map[string]uint64 `json:"checks,omitempty"`
+	// Ahead and Late are the items with a clock skew.
+	Ahead      uint64 `json:"ahead,omitempty"`
+	Late       uint64 `json:"late,omitempty"`
+	Duplicates uint64 `json:"duplicates,omitempty"`
+}
+
+// Totals sums the totals of all detector sets.
+func (p *Pipeline) Totals() Totals {
+	out := Totals{}
+	sets := p.AllDetectors()
+	for _, sig := range model.AllSignals {
+		t := SignalTotals{PII: map[string]uint64{}, Limits: map[string]uint64{}, Checks: map[string]uint64{}}
+		for _, d := range sets {
+			for k, n := range d.PII.Totals(sig) {
+				t.PII[k] += n
+			}
+			for k, n := range d.Checks.LimitCounts(sig) {
+				t.Limits[k] += n
+			}
+			for k, n := range d.Checks.CheckCounts(sig) {
+				t.Checks[k] += n
+			}
+			a, l := d.Clock.Totals(sig)
+			t.Ahead, t.Late, t.Duplicates = t.Ahead+a, t.Late+l, t.Duplicates+d.Dups.Total(sig)
+		}
+		out[sig] = t
+	}
+	return out
+}

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -28,9 +30,16 @@ const (
 	envDeny  = "OSK_MCP_TOOLS_DENY"
 )
 
+// jsonLogs is set when the logs are JSON: the last error is then too.
+var jsonLogs bool
+
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "otel-swissknife-mcp:", err)
+		if jsonLogs {
+			slog.Error("otel-swissknife-mcp stopped", "err", err)
+		} else {
+			fmt.Fprintln(os.Stderr, "otel-swissknife-mcp:", err)
+		}
 		os.Exit(1)
 	}
 }
@@ -45,6 +54,8 @@ func run(args []string) error {
 	allow := fs.String("tools-allow", os.Getenv(envAllow),
 		"keep only these tools or groups, comma-separated (env "+envAllow+")")
 	deny := fs.String("tools-deny", os.Getenv(envDeny), "remove these tools or groups, comma-separated (env "+envDeny+")")
+	logLevel := fs.String("log-level", "", "own log level: debug, info, warn or error (default info)")
+	logFormat := fs.String("log-format", "", "own log format: text or json (default text)")
 	listTools := fs.Bool("list-tools", false, "print the tools that the config keeps, with their groups, and stop")
 	showVersion := fs.Bool("version", false, "print the version")
 	if err := fs.Parse(args); err != nil {
@@ -64,6 +75,7 @@ func run(args []string) error {
 	if *proxy != "" {
 		cfg.Proxy.URL = *proxy
 	}
+	cfg.Logs.Level, cfg.Logs.Format = cmp.Or(*logLevel, cfg.Logs.Level), cmp.Or(*logFormat, cfg.Logs.Format)
 	cfg.ReadOnly = cfg.ReadOnly || *readOnly
 	if l := mcpserver.SplitList(*allow); l != nil {
 		cfg.Tools.Allow = l
@@ -74,11 +86,16 @@ func run(args []string) error {
 	if *listTools {
 		return printTools(cfg)
 	}
+	// Logs go to stderr: with --stdio, stdout is the protocol.
+	logger, err := cfg.Logs.Logger(os.Stderr)
+	if err != nil {
+		return err
+	}
+	slog.SetDefault(logger)
+	jsonLogs = strings.EqualFold(cfg.Logs.Format, "json")
 	if err := cfg.Validate(*stdio); err != nil {
 		return err
 	}
-	// Logs go to stderr: with --stdio, stdout is the protocol.
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
 	srv, err := mcpserver.New(cfg, version)
 	if err != nil {
 		return err

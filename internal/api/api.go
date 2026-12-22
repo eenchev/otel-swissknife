@@ -170,7 +170,7 @@ func (s *Server) processorRoutes(h route) {
 func (s *Server) extraRoutes(raw func(rawRoute, http.HandlerFunc)) {
 	if s.MetricsPath != "" {
 		raw(rawRoute{"GET " + s.MetricsPath, "Get the self-metrics in the Prometheus text format", "text/plain", nil},
-			s.ServeMetrics)
+			s.MetricsHandler().ServeHTTP)
 	}
 	if e := s.ReloadEndpoint; e != nil {
 		raw(rawRoute{e.Method + " " + e.Path, "Read the config file again (config.reload)", mimeJSON, nil},

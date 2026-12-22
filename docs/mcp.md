@@ -42,13 +42,13 @@ The MCP server uses MCP protocol version `2026-07-28`, the newest version of the
 - **Stateless HTTP**: The HTTP transport has no sessions and no `Mcp-Session-Id` header. Each POST is one full request. A GET to the MCP path gets 405. A client of version `2026-07-28` can call `server/discover` to find the versions and the capabilities. A client of an older version connects with `initialize`.
 - **Structured results**: A tool that gets a JSON object from the API gives it as `structuredContent` and as text. A tool that gets a JSON array gives it as text only, because older clients accept only an object in `structuredContent`.
 - **Strict arguments**: The input schema of each tool refuses arguments that the tool does not know. Such a call is a tool error.
-- **Cache hints**: The lists (`tools/list`, `resources/list`, `server/discover`) have `ttlMs` 300000 (5 minutes). A read of the OpenAPI resource has `ttlMs` 60000. The `cacheScope` is `private`, because the results are behind the client authentication.
+- **Cache hints**: The lists `resources/list` and `server/discover` have `ttlMs` 300000 (5 minutes). `tools/list` and a read of the OpenAPI resource have `ttlMs` 60000 (1 minute), because the tools change with the [rights](#tools-and-rights). The `cacheScope` is `private`, because the results are behind the client authentication.
 - **Trace context**: When a request has `traceparent` in `_meta` (and optionally `tracestate` and `baggage`), the MCP server sends these values as HTTP headers to the API of the proxy. The log line of a failed tool shows the `trace_id`.
 - **Server info**: The server gives its name, title, version, website and icon.
 
 The MCP server does not use the deprecated features of `2026-07-28`: logging, sampling, roots and the HTTP+SSE transport.
 
-The flags `--listen`, `--proxy-url`, `--read-only`, `--tools-allow` and `--tools-deny` replace the values of the config file. `--list-tools` shows the tools that the configuration keeps, and their groups. `--version` shows the version.
+The flags `--listen`, `--proxy-url`, `--read-only`, `--tools-allow`, `--tools-deny`, `--log-level` and `--log-format` replace the values of the config file. `--list-tools` shows the tools that the configuration keeps, and their groups. `--version` shows the version.
 
 ## Configuration
 
@@ -88,6 +88,13 @@ tls:                           # optional: serve MCP over HTTPS
 metrics:
   path: /metrics
   disabled: false
+  auth:                        # optional: credentials of the scraper
+    tokens: []                 # bearer tokens, only for the metrics path
+  groups:
+    runtime: false             # true: also the go_ and process_ metrics
+logs:                          # on stderr
+  level: info                  # debug, info, warn or error
+  format: text                 # text or json
 ```
 
 The example [`examples/mcp/mcp.yaml`](../examples/mcp/mcp.yaml) is a sidecar configuration.
@@ -147,7 +154,7 @@ To see all tools with their groups, run `otel-swissknife-mcp --list-tools` witho
 
 The stdio transport has no client authentication, because only the program that starts the MCP server can use it.
 
-`/healthz`, the metrics path and the OAuth metadata do not need a token.
+`/healthz` and the OAuth metadata do not need a token. The metrics path needs one when `metrics.auth` is set (see [Metrics](#metrics)).
 
 ### OAuth
 
@@ -302,6 +309,31 @@ When a client connects, the MCP server reads the role of the proxy. The instruct
 
 The tools have MCP annotations. Read tools are `readOnlyHint`. Tools that remove data or stop a flow are `destructiveHint`. Tools that connect to systems outside the proxy are `openWorldHint`. A client can ask the user before it calls such a tool.
 
+## Tools and rights
+
+The tool list shows only the tools that work for the MCP server:
+
+- **Standalone**: no tools of the group `cluster`, because the proxy has no cluster.
+- **Main**: all tools that read, the cluster tools too. A tool that changes the ingestors or the analyzers is in the list only when the user of `proxy.username` has the right for it:
+
+| Right in the config of Main | Tools |
+|---|---|
+| `shared_storage.settings_editors` | `set_cluster_settings`, `set_ingestor_settings`, `set_analyzer_settings`, `set_analyzer_overrides`, `set_processors`, `set_sampling`, `set_limits`, `set_clock_skew_settings`, `set_duplicate_settings`, `update_settings`, `redact_pii`, `add_blackhole`, `update_destination`, `delete_destination` |
+| `shared_storage.traffic_editors` | `update_receiver`, `receiver_action`, `destination_action`, `reload_instance` |
+
+To give the rights to the basic-auth user `mcp`:
+
+```yaml
+runtime: { role: main }
+shared_storage:
+  type: s3
+  s3: { bucket: otel-swissknife }
+  settings_editors: ["basic:admin", "basic:mcp"]
+  traffic_editors: ["basic:mcp"]
+```
+
+The list changes with the rights: a client sees the change after 1 minute or less. `read_only: true` and `tools.deny` remove tools also when the user has the right. When the MCP server cannot read the role or the rights, it shows all tools. The proxy checks each call. Thus the list is only a help for the agent, and it is not the protection.
+
 ## Resources
 
 The resource `otel-swissknife://api/openapi.json` is the full [OpenAPI schema](openapi.md) of the API (about 150 KiB of JSON). The MCP server gets it from the proxy at each read, thus it agrees with the version of the proxy. The resource is available also when `read_only: true`. To read one part only, use the tool `get_api_schema`.
@@ -319,6 +351,14 @@ The MCP server shows Prometheus metrics on `/metrics`. The dashboard [`mcp/otel-
 | `otel_swissknife_mcp_tool_call_duration_seconds` | `tool`, `result` | A histogram of the call durations (`_bucket`, `_sum` and `_count`). The bounds are 5 ms, 10 ms, 25 ms, 50 ms, 100 ms, 250 ms, 500 ms, 1 s, 2.5 s, 5 s, 10 s and 30 s. |
 | `otel_swissknife_mcp_requests_total` | `method`, `protocol_version` | MCP requests, for example `tools/call` and `server/discover`. An unknown method or version is `other`. |
 | `otel_swissknife_mcp_unauthorized_requests_total` | | Requests without a valid bearer token (401), or with a token that does not have the necessary scopes (403). |
+
+`metrics.groups.runtime: true` adds the metrics of the Go runtime and the process (`go_*`, `process_*`), as the `runtime` group of the [proxy](self-metrics.md).
+
+By default, the metrics path has no authentication. Set `metrics.auth.tokens` to protect it. A scraper then sends `Authorization: Bearer <token>`. These tokens open only the metrics path, and the tokens of the MCP clients do not open it. `/healthz` stays open.
+
+## Logs
+
+The MCP server writes its logs to stderr. `logs.level` and `logs.format` (or `--log-level` and `--log-format`) set the level and the format. A tool call that fails has a line with the error. With the level `debug`, each tool call has a line with the tool, the duration and the size of the result. The logs do not contain arguments, results or tokens.
 
 ## Container and sidecar
 

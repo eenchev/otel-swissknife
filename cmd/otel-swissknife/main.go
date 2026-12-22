@@ -66,8 +66,9 @@ func main() {
 			os.Exit(otlpgen.Main(os.Args[2:], os.Stderr))
 		}
 	}
-	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "otel-swissknife:", err)
+	f := parseFlags()
+	if err := run(f); err != nil {
+		f.fatal(err)
 		os.Exit(1)
 	}
 }
@@ -82,6 +83,23 @@ type flags struct {
 	version                                                     bool
 	arrowMaxStreams                                             int
 	forwards                                                    multiFlag
+	// logging is set when the logger of the config is in use.
+	logging bool
+}
+
+// fatal reports the error that stops the process: as a log line in the
+// configured format, or as plain text when the config did not load and no
+// flag asks for JSON.
+func (f *flags) fatal(err error) {
+	switch {
+	case f.logging:
+	case strings.EqualFold(f.logFormat, "json"):
+		slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
+	default:
+		fmt.Fprintln(os.Stderr, "otel-swissknife:", err)
+		return
+	}
+	slog.Error("otel-swissknife stopped", "err", err)
 }
 
 func parseFlags() *flags {
@@ -152,8 +170,7 @@ func versionString() string {
 	return "otel-swissknife " + version
 }
 
-func run() error {
-	f := parseFlags()
+func run(f *flags) error {
 	if f.version {
 		fmt.Println(versionString())
 		return nil
@@ -172,13 +189,13 @@ func run() error {
 	}
 	defer stopLogs()
 	slog.SetDefault(logger)
+	f.logging = true
 	if n := memlimit.Set("/sys/fs/cgroup"); n > 0 {
 		slog.Info("memory limit from the container", "go_limit_bytes", n)
 	}
 
 	val, err := validator(f)
 	if err != nil {
-		slog.Error("bad Collector binary", "error", err)
 		return err
 	}
 	a, err := start(cfg, f, val, live)
@@ -319,6 +336,9 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	if err != nil {
 		return nil, err
 	}
+	if cfg.Runtime.Distributed() {
+		live.Identify(selftel.Process{Role: cfg.Runtime.Role, Instance: caps.Identity().Ingestor})
+	}
 	model.SetServiceAttributes(cfg.ServiceAttributes)
 	fwd, err := forwarder.NewManager(cfg.ResponseMode, cfg.Destinations)
 	if err != nil {
@@ -394,6 +414,11 @@ func (a *proc) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live
 		Writer: a.dist.writerStats(), Analyzer: a.dist.analyzerStats(), Settings: a.dist.applier,
 		Cluster: a.dist.view, Live: a.dist.liveView,
 	}
+	guard, err := auth.Metrics(cfg.Telemetry.Metrics.Prometheus)
+	if err != nil {
+		return err
+	}
+	a.core.GuardMetrics = guard
 	a.core.Init()
 	a.ready.Store(a.core)
 	if !cfg.Runtime.Headless() {
@@ -459,7 +484,7 @@ func (a *proc) startUI(cfg *config.Config, val *lint.Validator) error {
 	} else {
 		handler = auth.Off(handler)
 	}
-	handler = api.Protect(handler, srv.UI, cfg.UI.AllowedHosts)
+	handler = srv.Meter(api.Protect(handler, srv.UI, cfg.UI.AllowedHosts))
 	a.ui = &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	a.ui.RegisterOnShutdown(srv.CloseStreams)
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", cfg.UI.Listen)

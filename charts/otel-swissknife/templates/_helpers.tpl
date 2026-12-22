@@ -216,8 +216,25 @@ The TLS mode of the UI port, from ui.tls in config: "" (plain HTTP), "tls",
 "require" (clients need a certificate) or "optional".
 */}}
 {{- define "otel-swissknife.uiTLSMode" -}}
-{{- $ui := .Values.config.ui | default dict -}}
-{{- $tls := $ui.tls | default dict -}}
+{{- include "otel-swissknife.tlsMode" (dig "ui" "tls" dict (.Values.config | default dict)) -}}
+{{- end }}
+
+{{/*
+The TLS mode of the port of the health probes and the metrics: the UI port,
+or the metrics port of an ingestor or an analyzer
+(telemetry.metrics.prometheus.tls in config).
+*/}}
+{{- define "otel-swissknife.healthTLSMode" -}}
+{{- if include "otel-swissknife.hasUI" . -}}
+{{- include "otel-swissknife.uiTLSMode" . -}}
+{{- else -}}
+{{- include "otel-swissknife.tlsMode" (dig "telemetry" "metrics" "prometheus" "tls" dict (.Values.config | default dict)) -}}
+{{- end -}}
+{{- end }}
+
+{{/* The TLS mode of a tls block of config. */}}
+{{- define "otel-swissknife.tlsMode" -}}
+{{- $tls := . | default dict -}}
 {{- if $tls.cert_file -}}
 {{- if $tls.client_ca_file -}}
 {{- $tls.client_cert | default "require" -}}
@@ -305,6 +322,14 @@ files that the chart mounts, never values.
 {{- $_ := set $auth "oauth" $oauth -}}
 {{- end -}}
 {{- $cfg := dict "listen" (printf "0.0.0.0:%v" $m.port) "path" $m.path "read_only" $m.readOnly "proxy" $proxy "auth" $auth "metrics" (dict "path" $m.metrics.path "disabled" $m.metrics.disabled) -}}
+{{- if $m.metrics.tokensSecret.name -}}
+{{- $_ := set $cfg.metrics "auth" (dict "tokens" (list (printf "${file:/secrets/mcp-metrics/%s}" $m.metrics.tokensSecret.key))) -}}
+{{- end -}}
+{{- with $m.metrics.groups }}{{ $_ := set $cfg.metrics "groups" . }}{{ end -}}
+{{- $logs := dict -}}
+{{- with $m.logs.level }}{{ $_ := set $logs "level" . }}{{ end -}}
+{{- with $m.logs.format }}{{ $_ := set $logs "format" . }}{{ end -}}
+{{- if $logs }}{{ $_ := set $cfg "logs" $logs }}{{ end -}}
 {{- with $m.allowedHosts }}{{ $_ := set $cfg "allowed_hosts" . }}{{ end -}}
 {{- if or $m.tools.allow $m.tools.deny -}}
 {{- $_ := set $cfg "tools" (dict "allow" $m.tools.allow "deny" $m.tools.deny) -}}

@@ -10,6 +10,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -93,7 +94,7 @@ func (d Dashboard) build(src []byte) ([]byte, error) {
 			"(docs/roles.md). Each row is one self-metric group (self_metrics.groups); a row of a group " +
 			"that is off stays empty. See docs/self-metrics.md and docs/dashboards.md."
 		dash["tags"] = []any{"otel-swissknife", "distributed", d.Role}
-		d.filterTargets(dash)
+		d.variables(dash)
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -111,7 +112,7 @@ func (d Dashboard) build(src []byte) ([]byte, error) {
 func (d Dashboard) rows(panels []any) ([]any, error) {
 	var out []any
 	seen := map[string]bool{}
-	keep, delta, bottom := false, 0, 0
+	keep, process, delta, bottom := false, false, 0, 0
 	for _, p := range panels {
 		po, _ := p.(object)
 		if po["type"] == "row" {
@@ -121,12 +122,15 @@ func (d Dashboard) rows(panels []any) ([]any, error) {
 			if !keep {
 				continue
 			}
-			seen[group] = true
+			seen[group], process = true, slices.Contains(byProcess, group)
 			delta = bottom - y(po)
 			bottom++
 		}
 		if !keep {
 			continue
+		}
+		if d.Role == config.RoleMain && process {
+			selectProcess(po)
 		}
 		for _, c := range append(children(po), po) {
 			move(c, delta)
@@ -178,26 +182,67 @@ func move(p object, delta int) {
 	}
 }
 
-// filterTargets makes the job and instance variables list only the
-// processes of the role.
-func (d Dashboard) filterTargets(dash object) {
+// byProcess are the groups whose series have the label instance_id on Main:
+// the ingestor or the analyzer that counted them.
+var byProcess = []string{
+	"received", "destinations", "destination_histograms", "transforms", "captures", "sampling", "checks",
+	"limits", "clock_skew", "pii", "duplicates", "arrow",
+}
+
+// selectProcess puts the variable $process in the queries of a panel of
+// Main, so that it can show one ingestor or analyzer.
+func selectProcess(p object) {
+	for _, c := range append(children(p), p) {
+		targets, _ := c["targets"].([]any)
+		for _, t := range targets {
+			if to, ok := t.(object); ok {
+				expr, _ := to["expr"].(string)
+				to["expr"] = strings.ReplaceAll(expr, `instance=~"$instance"`,
+					`instance=~"$instance", instance_id=~"$process"`)
+			}
+		}
+	}
+}
+
+// variables makes the job and instance variables list only the processes
+// of the role. Main gets the variable $process, and the roles without
+// destinations lose $destination.
+func (d Dashboard) variables(dash object) {
 	tmpl, _ := dash["templating"].(object)
 	list, _ := tmpl["list"].([]any)
 	role := `otel_swissknife_role{role="` + d.Role + `"`
+	var out []any
 	for _, v := range list {
 		vo, _ := v.(object)
-		var def string
 		switch vo["name"] {
 		case "job":
-			def = "label_values(" + role + "}, job)"
+			setQuery(vo, "label_values("+role+"}, job)")
 		case "instance":
-			def = "label_values(" + role + `, job=~"$job"}, instance)`
-		default:
-			continue
+			setQuery(vo, "label_values("+role+`, job=~"$job"}, instance)`)
+			if d.Role == config.RoleMain {
+				process := maps.Clone(vo)
+				process["name"], process["label"] = "process", "Ingestor or analyzer"
+				query, _ := vo["query"].(object)
+				process["query"] = maps.Clone(query)
+				setQuery(process, `label_values({__name__=~"otel_swissknife_(received_items|capture_matched)_total", `+
+					`job=~"$job", instance=~"$instance"}, instance_id)`)
+				out = append(out, vo, process)
+				continue
+			}
+		case "destination":
+			if !slices.Contains(d.Groups, "destinations") {
+				continue
+			}
 		}
-		vo["definition"] = def
-		if q, ok := vo["query"].(object); ok {
-			q["query"] = def
-		}
+		out = append(out, vo)
+	}
+	tmpl["list"] = out
+}
+
+// setQuery sets the query of a variable.
+func setQuery(v object, def string) {
+	v["definition"] = def
+	if q, ok := v["query"].(object); ok {
+		q["query"] = def
 	}
 }

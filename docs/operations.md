@@ -27,6 +27,7 @@ telemetry:
     prometheus:
       disabled: false
       path: /metrics            # on the UI listener
+      # auth, tls: see Self-metrics, "Authentication of the metrics path"
     otlp:                       # optional: also push the metrics over OTLP
       endpoint: collector:4317
       protocol: grpc
@@ -52,10 +53,13 @@ Logs:
 - The proxy writes structured logs with `log/slog`, in text or JSON, always to the console (stderr). Optionally, it also sends them as OTLP logs.
 - The configuration or a flag (`--log-level`, `--log-format`) sets the level and the format. The UI can change the level and the format while the proxy runs.
 - The proxy logs these events: start and stop, changes to listeners and destinations, backend errors, drops and configuration reloads. It never logs telemetry payloads or secret header values.
+- With the level `debug`, the proxy also logs each API request, each periodic task and each command. The level `warn` has the failures of the periodic tasks (`task failed`).
+- In the distributed roles, each line has `process_role` and `process_instance`. The OTLP logs and metrics have `service.instance.id` and `otel_swissknife.role` as resource attributes.
+- When the OTLP export of the own logs fails, the error is on the console in the same format. An error that stops the start is JSON too when the format is JSON.
 
 Metrics:
 
-- The Prometheus endpoint is on the UI listener, at `telemetry.metrics.prometheus.path` (or the flag `--metrics-path`). With `telemetry.metrics.prometheus.listen` (or `--metrics-listen`), it is on a separate listener with `/livez` and `/readyz`; the `ingestor` and `analyzer` [roles](roles.md) have only this listener. It does not need a sign-in. The optional OTLP export pushes the same metrics each `interval`.
+- The Prometheus endpoint is on the UI listener, at `telemetry.metrics.prometheus.path` (or the flag `--metrics-path`). With `telemetry.metrics.prometheus.listen` (or `--metrics-listen`), it is on a separate listener with `/livez` and `/readyz`; the `ingestor` and `analyzer` [roles](roles.md) have only this listener. It does not need a sign-in, but you can [protect it](self-metrics.md#authentication-of-the-metrics-path) with a token, basic auth or mTLS. The optional OTLP export pushes the same metrics each `interval`.
 - All metric names start with `otel_swissknife_`. They count the received requests, items and bytes by signal and transport; the forwarded requests and items, the failures, retries and drops by destination; the queue depth; the captures; and the results of the checks and detectors.
 - The attributes have a limit, for example signal, transport, destination name and result. There are no client or service names.
 - The metrics are in groups that you can turn on and off. See [Self-metrics](self-metrics.md).

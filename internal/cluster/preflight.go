@@ -17,6 +17,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/opstat"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
@@ -341,6 +342,7 @@ func (v *Validator) Step(ctx context.Context, now time.Time) error {
 		if v.done[c.ID] || !slices.ContainsFunc(c.Members, func(m Member) bool { return m.Instance == v.Instance }) {
 			continue
 		}
+		start := time.Now()
 		a, err := v.answer(ctx, c, now)
 		if err != nil {
 			return err
@@ -349,6 +351,7 @@ func (v *Validator) Step(ctx context.Context, now time.Time) error {
 			return err
 		}
 		v.done[c.ID] = true
+		opstat.Preflights.Observe(time.Since(start), a.Result)
 		slog.InfoContext(ctx, "preflight answered", "candidate", c.ID, "result", a.Result)
 	}
 	return nil
@@ -384,7 +387,8 @@ func (v *Validator) Run(ctx context.Context, poll time.Duration) {
 	t := time.NewTicker(poll)
 	defer t.Stop()
 	for {
-		if err := v.Step(ctx, time.Now()); err != nil && ctx.Err() == nil {
+		err := opstat.Task(ctx, "preflight", func() error { return v.Step(ctx, time.Now()) })
+		if err != nil && ctx.Err() == nil {
 			slog.WarnContext(ctx, "preflight", "err", err)
 		}
 		select {

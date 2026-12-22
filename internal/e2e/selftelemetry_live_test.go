@@ -34,7 +34,7 @@ func TestSelfTelemetryAppliesAtOnce(t *testing.T) {
 	proxy := startWith(t, "primary", func(s *api.Server) { s.Telemetry = live })
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go selftel.ExportMetrics(ctx, live, func() []*selftel.Family { return selftel.Collect(proxy.p, "test", "") }, "test")
+	go selftel.ExportMetrics(ctx, live, func() []*selftel.Family { return selfFamilies(proxy.p) }, "test")
 
 	base := proxy.api.URL + "/api/v1/self-telemetry"
 	var got struct {

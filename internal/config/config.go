@@ -117,6 +117,31 @@ type Prometheus struct {
 	// the metrics are then not on the UI port. The ingestor and analyzer
 	// roles have no UI port: they have only this listener.
 	Listen string `yaml:"listen,omitempty" json:"listen,omitempty"`
+	// Auth protects the metrics path, on this listener and on the UI
+	// port; off when nil.
+	Auth *MetricsAuth `yaml:"auth,omitempty" json:"auth,omitempty"`
+	// TLS serves the separate listener over HTTPS, with optional mTLS.
+	TLS *ServerTLS `yaml:"tls,omitempty" json:"tls,omitempty"`
+}
+
+func (p *Prometheus) validate() error {
+	const where = "telemetry.metrics.prometheus"
+	if p.Path == "" {
+		p.Path = "/metrics"
+	}
+	if !strings.HasPrefix(p.Path, "/") || strings.HasPrefix(p.Path, "/api/") {
+		return errors.New(where + ".path must start with / and not be under /api/")
+	}
+	if err := checkListen(where+".listen", p.Listen); err != nil {
+		return err
+	}
+	if p.TLS != nil && p.Listen == "" {
+		return errors.New(where + ".tls needs listen: without it, the metrics are on the UI port (ui.tls)")
+	}
+	if err := p.TLS.Validate(where); err != nil {
+		return err
+	}
+	return p.Auth.validate(where + ".auth")
 }
 
 // Receivers configures the OTLP listeners.
@@ -452,13 +477,7 @@ func (t *Telemetry) validate() error {
 	if t.Logs.Format != "text" && t.Logs.Format != "json" {
 		return errors.New("telemetry.logs.format must be text or json")
 	}
-	if t.Metrics.Prometheus.Path == "" {
-		t.Metrics.Prometheus.Path = "/metrics"
-	}
-	if !strings.HasPrefix(t.Metrics.Prometheus.Path, "/") || strings.HasPrefix(t.Metrics.Prometheus.Path, "/api/") {
-		return errors.New("telemetry.metrics.prometheus.path must start with / and not be under /api/")
-	}
-	if err := checkListen("telemetry.metrics.prometheus.listen", t.Metrics.Prometheus.Listen); err != nil {
+	if err := t.Metrics.Prometheus.validate(); err != nil {
 		return err
 	}
 	orDefault(&t.Metrics.Interval, Duration(30*time.Second))
@@ -535,6 +554,7 @@ func (c *Config) Redacted() *Config {
 	}
 	cp.Telemetry.Logs.OTLP = redact(c.Telemetry.Logs.OTLP)
 	cp.Telemetry.Metrics.OTLP = redact(c.Telemetry.Metrics.OTLP)
+	cp.Telemetry.Metrics.Prometheus.Auth = c.Telemetry.Metrics.Prometheus.Auth.redacted()
 	cp.UI.Auth = c.UI.Auth.redacted()
 	cp.OpAMP = c.OpAMP.redacted()
 	if s3 := c.Storage.S3; s3 != nil && s3.SecretKey != "" {

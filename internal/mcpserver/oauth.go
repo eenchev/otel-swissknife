@@ -151,7 +151,19 @@ func (j *jwtVerifier) verify(ctx context.Context, raw string) error {
 // auth checks the bearer token of MCP clients. Without tokens and OAuth,
 // it lets all requests through.
 func (s *Server) auth(next http.Handler) http.Handler {
-	tokens, oauth := s.cfg.Auth.Tokens, s.cfg.Auth.OAuth
+	return s.guard(s.cfg.Auth.Tokens, s.cfg.Auth.OAuth, next)
+}
+
+// metricsHandler is the metrics path, behind metrics.auth when it is set.
+func (s *Server) metricsHandler() http.Handler {
+	var tokens []string
+	if a := s.cfg.Metrics.Auth; a != nil {
+		tokens = a.Tokens
+	}
+	return s.guard(tokens, nil, http.HandlerFunc(s.metrics.serve))
+}
+
+func (s *Server) guard(tokens []string, oauth *OAuth, next http.Handler) http.Handler {
 	if len(tokens) == 0 && oauth == nil {
 		return next
 	}

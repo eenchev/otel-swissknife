@@ -128,7 +128,7 @@ func (a *Auth) deny(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.cfg.Basic != nil {
-		w.Header().Set("WWW-Authenticate", `Basic realm="otel-swissknife", charset="UTF-8"`)
+		w.Header().Add("WWW-Authenticate", `Basic realm="otel-swissknife", charset="UTF-8"`)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusUnauthorized)

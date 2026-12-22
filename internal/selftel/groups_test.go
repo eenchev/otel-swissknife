@@ -16,7 +16,12 @@ func TestGroupOf(t *testing.T) {
 		"otel_swissknife_destination_sent_items_total": "destinations",
 		"otel_swissknife_processor_items_total":        "transforms",
 		"otel_swissknife_tail_sampling_traces_total":   "sampling",
-		"otel_swissknife_received_items_total":         config.GroupCore,
+		"otel_swissknife_received_items_total":         "received",
+		"otel_swissknife_rejected_requests_total":      "received",
+		"otel_swissknife_capture_store_saves_total":    "persistence",
+		"otel_swissknife_capture_matched_total":        "captures",
+		"otel_swissknife_control_tasks_total":          "control_plane",
+		"otel_swissknife_inspection_dropped_total":     config.GroupCore,
 	} {
 		if got := GroupOf(name); got != want {
 			t.Errorf("%s: %s, want %s", name, got, want)
@@ -36,8 +41,10 @@ func TestGroupsFilter(t *testing.T) {
 	if err := g.Set(config.SelfMetrics{Groups: map[string]bool{"runtime": false}}); err != nil {
 		t.Fatal(err)
 	}
-	fams := []*Family{{Name: "go_goroutines"}, {Name: "otel_swissknife_build_info"}}
-	got := Filter(fams, g.Get())
+	fams := []*Family{
+		{Name: "go_goroutines"}, {Name: "otel_swissknife_build_info"}, {Name: "otel_swissknife_ingest_wait_seconds_total"},
+	}
+	got := Filter(fams, config.RoleStandalone, g.Get())
 	if len(got) != 1 || got[0].Name != "otel_swissknife_build_info" {
 		t.Errorf("filter %v", got)
 	}

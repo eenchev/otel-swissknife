@@ -18,6 +18,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/opstat"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
@@ -476,7 +477,8 @@ func (r *Runner) Run(ctx context.Context) {
 	t := time.NewTicker(r.Poll)
 	defer t.Stop()
 	for {
-		if err := r.Step(ctx, time.Now()); err != nil && ctx.Err() == nil {
+		err := opstat.Task(ctx, "commands", func() error { return r.Step(ctx, time.Now()) })
+		if err != nil && ctx.Err() == nil {
 			slog.WarnContext(ctx, "commands: read", "err", err)
 		}
 		select {
@@ -660,6 +662,7 @@ func (r *Runner) finish(parent context.Context, cmd Command, out CommandResult, 
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
 	defer cancel()
 	out.Version, out.Status, out.Done = CommandVersion, status, time.Now().UTC()
+	observeCommand(out.Kind, status, out.Done.Sub(out.Started))
 	if err != nil {
 		out.Error = err.Error()
 	}
@@ -715,8 +718,10 @@ func Actor(ctx context.Context) string {
 // Do writes cmd for ingestor ing and waits for its result. A failed
 // command is an error.
 func (m *Remote) Do(ctx context.Context, ing string, cmd Command) (CommandResult, error) {
+	start, status := time.Now(), opstat.Error
+	defer func() { observeCommand(cmd.Kind, status, time.Since(start)) }()
 	cmd.Actor = Actor(ctx)
-	id, err := m.C.Submit(ctx, ing, cmd, time.Now())
+	id, err := m.C.Submit(ctx, ing, cmd, start)
 	if err != nil {
 		return CommandResult{}, err
 	}
@@ -726,10 +731,20 @@ func (m *Remote) Do(ctx context.Context, ing string, cmd Command) (CommandResult
 	if err != nil {
 		return out, err
 	}
-	if out.Status != StatusOK {
+	status = out.Status
+	if status != StatusOK {
 		return out, fmt.Errorf("instance %s: %s: %s", ing, out.Status, out.Error)
 	}
 	return out, nil
+}
+
+// observeCommand counts a command. The kind can come from the shared
+// storage: an unknown one is "other".
+func observeCommand(kind, status string, d time.Duration) {
+	if _, ok := kindDeadline[kind]; !ok {
+		kind = "other"
+	}
+	opstat.Commands.Observe(max(d, 0), kind, status)
 }
 
 // Send runs req on an ingestor.

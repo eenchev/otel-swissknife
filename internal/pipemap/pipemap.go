@@ -220,17 +220,15 @@ func (m *Map) Report(sig model.Signal, now time.Time) Report {
 	return Report{Flows: flows, Overflow: m.flows.Overflow()}
 }
 
-// Services returns the number of services with an active flow of a
-// signal.
-func (m *Map) Services(sig model.Signal, now time.Time) int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+// Services counts the services of the flows that sent items of sig in the
+// last minute.
+func Services(flows []Flow, sig model.Signal, now time.Time) int {
 	seen := map[string]bool{}
-	m.flows.Each(func(f *Flow) {
-		if f.Signal == sig && now.Sub(f.LastSeen) < Active {
+	for i := range flows {
+		if f := &flows[i]; f.Signal == sig && now.Sub(f.LastSeen) < Active {
 			seen[f.Namespace+"/"+f.Service] = true
 		}
-	})
+	}
 	return len(seen)
 }
 
