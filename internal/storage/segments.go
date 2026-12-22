@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/klauspost/compress/gzip"
+
+	"github.com/eenchev/otel-swissknife/internal/par"
 )
 
 // blob is one stored object: a file or an S3 object.
@@ -115,18 +117,28 @@ type Segments struct {
 	max     int64 // the read cap of one read (the items, uncompressed)
 	segSize int64
 	mu      sync.Mutex
+	// knownMu guards known in LoadNew, which reads partitions at the same time.
+	knownMu sync.Mutex
 	known   map[pkey]*capState
-	// given are the segments of each partition that LoadNew gave to its
-	// caller, by name: their items without the data.
-	given map[pkey]map[string][]Item
+	// given is what LoadNew gave to its caller of each partition.
+	given map[pkey]*given
 	// loaded are the blobs of the last LoadNew without an error.
 	loaded []blob
+}
+
+// given is a partition that LoadNew gave to its caller.
+type given struct {
+	blobs []blob // its blobs in the list
+	c     Capture
+	// segs are the items of each segment, by name. They and the items of c
+	// have no data.
+	segs map[string][]Item
 }
 
 func newSegments(b blobs, kind string, w Identity) *Segments {
 	return &Segments{
 		b: b, kind: kind, w: w, max: DefaultMaxObject, segSize: DefaultSegmentSize, known: map[pkey]*capState{},
-		given: map[pkey]map[string][]Item{},
+		given: map[pkey]*given{},
 	}
 }
 
@@ -194,7 +206,10 @@ func (s *Segments) putSealed(key string, data []byte) error {
 
 // state returns what is stored for the partition; the caller holds s.mu.
 func (s *Segments) state(k pkey) (*capState, error) {
-	if st, ok := s.known[k]; ok {
+	s.knownMu.Lock()
+	st, ok := s.known[k]
+	s.knownMu.Unlock()
+	if ok {
 		return st, nil
 	}
 	if err := checkID(k.id); err != nil {
@@ -205,7 +220,7 @@ func (s *Segments) state(k pkey) (*capState, error) {
 			return nil, err
 		}
 	}
-	st := &capState{}
+	st = &capState{}
 	key := manifestKey(k.id, k.p)
 	data, current, err := s.getOpen(key, ObjectSlack) // the metadata
 	switch {
@@ -221,7 +236,9 @@ func (s *Segments) state(k pkey) (*capState, error) {
 		}
 		st.found, st.rewrite = true, !current
 	}
+	s.knownMu.Lock()
 	s.known[k] = st
+	s.knownMu.Unlock()
 	return st, nil
 }
 
@@ -389,6 +406,7 @@ func (s *Segments) writeSegment(k pkey, items []Item, size int64) (segment, erro
 // partFolder is what a list shows of one partition.
 type partFolder struct {
 	k           pkey
+	blobs       []blob
 	hasManifest bool
 	bytes       int64
 	segments    int
@@ -411,6 +429,7 @@ func folders(list []blob) []*partFolder {
 			byKey[k] = f
 			out = append(out, f)
 		}
+		f.blobs = append(f.blobs, b)
 		f.bytes += b.size
 		f.mod = maxTime(f.mod, b.mod)
 		if name == manifestName {
@@ -473,39 +492,67 @@ func (s *Segments) LoadNew() ([]Capture, error) {
 		return nil, ErrUnchanged
 	}
 	old := s.given
-	s.given = map[pkey]map[string][]Item{}
-	var out []Capture
-	var errs []error
+	s.given = map[pkey]*given{}
+	var todo []*partFolder
 	for _, f := range folders(list) {
-		if !f.hasManifest {
-			continue
+		if f.hasManifest {
+			todo = append(todo, f)
 		}
-		next := map[string][]Item{}
-		c, err := s.readTry(f.k, time.Time{}, time.Time{}, func(g segment) ([]Item, bool, error) {
-			items, ok := old[f.k][g.Name]
-			if ok {
-				next[g.Name] = items
-				return slices.Clone(items), true, nil
-			}
-			items, current, err := s.readSegment(g)
-			if err == nil {
-				next[g.Name] = withoutData(items)
-			}
-			return items, current, err
-		})
-		if err != nil {
-			errs = append(errs, fmt.Errorf("capture %s partition %s: %w", f.k.id, f.k.p, err))
-			continue
-		}
-		s.given[f.k] = next
-		out = append(out, c)
 	}
+	// Each analyzer that runs or ran has a partition of each capture. Only the
+	// changed ones are read, at the same time.
+	caps, errs := make([]Capture, len(todo)), make([]error, len(todo))
+	news := make([]*given, len(todo))
+	par.Each(len(todo), loadParallel, func(i int) {
+		f, had := todo[i], old[todo[i].k]
+		if had != nil && slices.Equal(had.blobs, f.blobs) {
+			caps[i], news[i] = had.c, had
+			caps[i].Items = slices.Clone(had.c.Items)
+			return
+		}
+		caps[i], news[i], errs[i] = s.loadChanged(f, had)
+	})
+	var out []Capture
+	for i, f := range todo {
+		if errs[i] != nil {
+			errs[i] = fmt.Errorf("capture %s partition %s: %w", f.k.id, f.k.p, errs[i])
+			continue
+		}
+		s.given[f.k] = news[i]
+		out = append(out, caps[i])
+	}
+	err = errors.Join(errs...)
 	// The list is older than the reads: a later change shows in the next
 	// list.
-	if s.loaded = nil; len(errs) == 0 {
+	if s.loaded = nil; err == nil {
 		s.loaded = list
 	}
-	return out, errors.Join(errs...)
+	return out, err
+}
+
+// loadParallel is the most partitions that LoadNew reads at the same time.
+const loadParallel = 32
+
+// loadChanged reads the manifest of a partition, and the segments that had
+// does not have.
+func (s *Segments) loadChanged(f *partFolder, had *given) (Capture, *given, error) {
+	g := &given{blobs: f.blobs, segs: map[string][]Item{}}
+	c, err := s.readTry(f.k, time.Time{}, time.Time{}, func(sg segment) ([]Item, bool, error) {
+		if had != nil {
+			if items, ok := had.segs[sg.Name]; ok {
+				g.segs[sg.Name] = items
+				return slices.Clone(items), true, nil
+			}
+		}
+		items, current, err := s.readSegment(sg)
+		if err == nil {
+			g.segs[sg.Name] = withoutData(items)
+		}
+		return items, current, err
+	})
+	g.c = c
+	g.c.Items = withoutData(c.Items)
+	return c, g, err
 }
 
 // Forget makes the next LoadNew give all items of a capture with data.
@@ -513,13 +560,15 @@ func (s *Segments) Forget(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loaded = nil
-	maps.DeleteFunc(s.given, func(k pkey, _ map[string][]Item) bool { return k.id == id })
+	maps.DeleteFunc(s.given, func(k pkey, _ *given) bool { return k.id == id })
 }
 
 func withoutData(items []Item) []Item {
 	out := make([]Item, len(items))
 	for i, it := range items {
-		out[i] = Item{Seq: it.Seq, Time: it.Time, Size: len(it.Data)}
+		if out[i] = (Item{Seq: it.Seq, Time: it.Time, Size: it.Size}); it.Data != nil {
+			out[i].Size = len(it.Data)
+		}
 	}
 	return out
 }
@@ -595,7 +644,9 @@ type readSeg func(g segment) (items []Item, current bool, err error)
 func (s *Segments) readOnce(k pkey, from, to time.Time, get readSeg) (Capture, error) {
 	if k.p != s.w.Part {
 		// Another writer changes its manifest: read it again.
+		s.knownMu.Lock()
 		delete(s.known, k)
+		s.knownMu.Unlock()
 	}
 	st, err := s.state(k)
 	if err != nil {

@@ -32,6 +32,8 @@ type distributed struct {
 	store   objstore.Store
 	archive *archive.Archive
 	writer  *archive.Writer
+	// progress is the backlog of writer. Only the status loop uses it.
+	progress []archive.Progress
 	// deliveries sends the answers of the destinations of an ingestor to
 	// the analyzers.
 	deliveries *ingest.Deliveries
@@ -296,8 +298,9 @@ func (a *proc) startAnalyzer(
 		CommitEvery:  c.CheckpointInterval.D(),
 		Rare:         rareLook * c.PollInterval.D(),
 		CompactEvery: c.Compaction.Interval.D(), NoCompact: c.Compaction.Disabled, MaxAge: c.Retention.MaxAge.D(),
-		Compact: archive.CompactLimits{MaxBytes: int64(c.Compaction.MaxSize), MaxSegments: c.Compaction.MaxSegments},
-		Results: sets,
+		Compact:         archive.CompactLimits{MaxBytes: int64(c.Compaction.MaxSize), MaxSegments: c.Compaction.MaxSegments},
+		CompactParallel: c.Compaction.Parallelism,
+		Results:         sets,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	d.stop, d.done = cancel, make(chan struct{})
@@ -315,13 +318,13 @@ func (a *proc) startAnalyzer(
 // the partitions of the ones that are gone.
 func liveAnalyzers(reg *registry.Registry, self string) func(context.Context) (int, error) {
 	return func(ctx context.Context) (int, error) {
-		es, _, err := reg.Load(ctx, time.Now())
+		es, _, err := reg.LoadRole(ctx, registry.RoleAnalyzer, time.Now())
 		if err != nil {
 			return 0, err
 		}
 		n, seen := 0, false
 		for _, e := range es {
-			if e.Role == config.RoleAnalyzer && e.Health == registry.HealthUp && !e.Older {
+			if e.Health == registry.HealthUp && !e.Older {
 				n++
 				seen = seen || e.Instance == self
 			}

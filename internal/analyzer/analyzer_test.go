@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -352,6 +353,58 @@ func TestCompactAndExpire(t *testing.T) {
 	}
 	if h.count() != 30 {
 		t.Errorf("handled %d, want 30", h.count())
+	}
+}
+
+// gate counts the compactions that run at the same time. Each one waits
+// until want of them are there, or until ctx ends.
+type gate struct {
+	objstore.Store
+	want    int
+	mu      sync.Mutex
+	now     int
+	most    int
+	reached chan struct{}
+}
+
+func (g *gate) Get(ctx context.Context, key string, maxBytes int64) ([]byte, objstore.Object, error) {
+	if !strings.Contains(key, "/cmpstate/") {
+		return g.Store.Get(ctx, key, maxBytes)
+	}
+	g.mu.Lock()
+	g.now++
+	if g.now > g.most {
+		if g.most = g.now; g.most == g.want {
+			close(g.reached)
+		}
+	}
+	g.mu.Unlock()
+	select {
+	case <-g.reached:
+	case <-ctx.Done():
+	}
+	b, o, err := g.Store.Get(context.WithoutCancel(ctx), key, maxBytes)
+	g.mu.Lock()
+	g.now--
+	g.mu.Unlock()
+	return b, o, err
+}
+
+func TestCompactParallel(t *testing.T) {
+	for _, c := range []struct{ set, want int }{{0, 2}, {1, 1}, {4, 4}} {
+		f := newFixture(t, 4)
+		f.write(t, 80)
+		a := New(f.ar, anaX, &handler{}, Config{CommitEvery: time.Nanosecond, Batch: 100, CompactParallel: c.set})
+		a.Step(t.Context(), time.Now())
+		g := &gate{Store: f.st.Store, want: c.want, reached: make(chan struct{})}
+		f.st.Store = g
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		a.maintain(ctx, a.compactable())
+		cancel()
+		if g.most != c.want || a.Stats.Compacted.Load() < 8 {
+			t.Errorf("parallelism %d: %d compactions at the same time, want %d; %d segments compacted",
+				c.set, g.most, c.want, a.Stats.Compacted.Load())
+		}
 	}
 }
 

@@ -3,6 +3,7 @@ package leader
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -81,6 +82,9 @@ func TestNeverTwoLeaders(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			st := newStore(t)
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Minute)
+			// No write must run when the test removes the folder of st.
+			var wg sync.WaitGroup
+			defer wg.Wait()
 			defer cancel()
 			all := make([]*Elector, 0, n)
 			terms := make(chan struct{}, 100000)
@@ -89,20 +93,20 @@ func TestNeverTwoLeaders(t *testing.T) {
 				e := candidate(t, own, string(rune('a'+i)))
 				all = append(all, e)
 				// Each candidate loses its own way to the storage at its own times.
-				go func() {
+				wg.Go(func() {
 					for sleep(ctx, time.Duration(20+13*i)*time.Second) == nil {
 						own.SetFail(func(string, string) error { return objstoretest.ErrInjected })
 						_ = sleep(ctx, time.Duration(8+4*i)*time.Second)
 						own.SetFail(nil)
 						own.SetDelay(time.Duration(i*400) * time.Millisecond)
 					}
-				}()
-				go func() {
+				})
+				wg.Go(func() {
 					for e.Acquire(ctx) == nil {
 						terms <- struct{}{}
 						_ = e.Hold(ctx)
 					}
-				}()
+				})
 			}
 			led, looks := 0, 0
 			for ; ctx.Err() == nil; looks++ {

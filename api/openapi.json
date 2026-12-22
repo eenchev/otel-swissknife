@@ -2058,6 +2058,36 @@
         ],
         "additionalProperties": false
       },
+      "archive.Progress": {
+        "type": "object",
+        "properties": {
+          "p": {
+            "type": "integer"
+          },
+          "cp": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "seg": {
+            "type": "integer"
+          },
+          "ev": {
+            "type": "integer"
+          },
+          "by": {
+            "type": "integer"
+          },
+          "old": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "p",
+          "cp"
+        ],
+        "additionalProperties": false
+      },
       "arrow.Report": {
         "type": "object",
         "properties": {
@@ -4062,6 +4092,15 @@
           "writer": {
             "$ref": "#/components/schemas/cluster.Writer"
           },
+          "progress": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/archive.Progress"
+            }
+          },
           "desired": {
             "anyOf": [
               {
@@ -4262,6 +4301,9 @@
               "$ref": "#/components/schemas/archive.Backlog"
             }
           },
+          "stream_count": {
+            "type": "integer"
+          },
           "pending_events": {
             "type": "integer"
           }
@@ -4270,6 +4312,7 @@
           "partition",
           "leased",
           "streams",
+          "stream_count",
           "pending_events"
         ],
         "additionalProperties": false
@@ -6299,6 +6342,9 @@
               "$ref": "#/components/schemas/findstore.Position"
             }
           },
+          "position_count": {
+            "type": "integer"
+          },
           "usage": {
             "anyOf": [
               {
@@ -6330,6 +6376,7 @@
           "analyzer",
           "epoch",
           "positions",
+          "position_count",
           "duplicate_window_resets"
         ],
         "additionalProperties": false
@@ -11356,7 +11403,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "List the committed findings of each partition: the state (ok, empty, stale, missing, bad), the snapshot time, the stream marks and checkpoints, and the usage of the detector caps (Main only)"
+        "summary": "List the committed findings of each partition: the state (ok, empty, stale, missing, bad), the snapshot time, the marks and checkpoints of at most 10 streams (the ones that wait first), and the usage of the detector caps (Main only)"
       }
     },
     "/api/v1/cluster/instances": {
@@ -11546,6 +11593,15 @@
     "/api/v1/cluster/partitions": {
       "get": {
         "operationId": "getClusterPartitions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "partition",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11578,7 +11634,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "List the archive partitions with their lease holder and the backlog of each stream (Main only)"
+        "summary": "List the archive partitions with their lease holder and the backlog of its streams: the 10 with the most pending events, or all of them with partition (Main only)"
       }
     },
     "/api/v1/cluster/settings": {

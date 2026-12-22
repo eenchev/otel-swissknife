@@ -19,6 +19,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/opstat"
+	"github.com/eenchev/otel-swissknife/internal/par"
 )
 
 // Version is the schema version of a status snapshot.
@@ -317,6 +318,16 @@ type Registry struct {
 	StaleAfter, OfflineAfter float64
 	// Max limits the snapshots that one Load reads.
 	Max int
+
+	mu sync.Mutex
+	// seen are the snapshots of the last Load, by key: Load reads a snapshot
+	// again only when it changed. Most boots that ended stay for a day.
+	seen map[string]seen
+}
+
+type seen struct {
+	version string
+	status  *Status
 }
 
 // NewRegistry returns the registry of tenant.
@@ -330,35 +341,54 @@ func NewRegistry(st objstore.Store, tenant string) (*Registry, error) {
 // loadParallel is how many snapshots Load reads at the same time.
 const loadParallel = 16
 
-// Load reads all snapshots and judges their health at now. A snapshot
+// Load reads the snapshots that changed since the last call and judges the
+// health of all of them at now. A snapshot
 // that cannot be read is left out, with its error in the second result.
 func (r *Registry) Load(ctx context.Context, now time.Time) ([]Entry, []error, error) {
-	objs, err := r.st.List(ctx, "status/v1/"+r.tenant+"/", "", r.Max)
+	return r.load(ctx, "", now)
+}
+
+// LoadRole is Load for the snapshots of one role only.
+func (r *Registry) LoadRole(ctx context.Context, role string, now time.Time) ([]Entry, []error, error) {
+	return r.load(ctx, role+"/", now)
+}
+
+func (r *Registry) load(ctx context.Context, sub string, now time.Time) ([]Entry, []error, error) {
+	objs, err := r.st.List(ctx, "status/v1/"+r.tenant+"/"+sub, "", r.Max)
 	if err != nil {
 		return nil, nil, err
 	}
-	entries := make([]*Entry, len(objs))
+	r.mu.Lock()
+	old := r.seen
+	r.mu.Unlock()
+	entries := make([]*Status, len(objs))
 	errs := make([]error, len(objs))
-	sem := make(chan struct{}, loadParallel)
-	var wg sync.WaitGroup
-	for i, o := range objs {
-		sem <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-sem }()
-			entries[i], errs[i] = r.read(ctx, o.Key, now)
-		})
-	}
-	wg.Wait()
+	par.Each(len(objs), loadParallel, func(i int) {
+		if s, ok := old[objs[i].Key]; ok && s.version == objs[i].Version() {
+			entries[i] = s.status
+			return
+		}
+		entries[i], errs[i] = r.read(ctx, objs[i].Key)
+	})
+	next := make(map[string]seen, len(objs))
 	var out []Entry
 	var bad []error
-	for i, e := range entries {
+	for i, s := range entries {
 		switch {
 		case errs[i] != nil && !errors.Is(errs[i], objstore.ErrNotFound):
 			bad = append(bad, unreadable(objs[i].Key, errs[i]))
-		case e != nil:
-			out = append(out, *e)
+		case s != nil:
+			next[objs[i].Key] = seen{objs[i].Version(), s}
+			out = append(out, r.judge(*s, now))
 		}
 	}
+	if len(objs) == r.Max {
+		bad = append(bad, fmt.Errorf(
+			"registry: more than %d process starts in the last day: the other ones do not show", r.Max))
+	}
+	r.mu.Lock()
+	r.seen = next
+	r.mu.Unlock()
 	markOlder(out)
 	return out, bad, nil
 }
@@ -384,7 +414,7 @@ func unreadable(k string, err error) error {
 	return &UnreadableError{Role: p[3], Instance: p[4], Boot: p[5], Err: err}
 }
 
-func (r *Registry) read(ctx context.Context, k string, now time.Time) (*Entry, error) {
+func (r *Registry) read(ctx context.Context, k string) (*Status, error) {
 	data, _, err := r.st.Get(ctx, k, MaxSnapshot)
 	if err != nil {
 		return nil, err
@@ -401,7 +431,12 @@ func (r *Registry) read(ctx context.Context, k string, now time.Time) (*Entry, e
 		// speak for another one.
 		return nil, fmt.Errorf("registry: %s holds the status of %s/%s/%s", k, s.Role, s.Instance, s.Boot)
 	}
-	e := &Entry{Status: s, Age: now.Sub(s.Updated)}
+	return &s, nil
+}
+
+// judge is the snapshot s with its health at now.
+func (r *Registry) judge(s Status, now time.Time) Entry {
+	e := Entry{Status: s, Age: now.Sub(s.Updated)}
 	interval := max(s.Interval, time.Second)
 	switch {
 	case s.State == StateStopped || e.Age > time.Duration(r.OfflineAfter*float64(interval)):
@@ -411,7 +446,7 @@ func (r *Registry) read(ctx context.Context, k string, now time.Time) (*Entry, e
 	default:
 		e.Health = HealthUp
 	}
-	return e, nil
+	return e
 }
 
 // markOlder marks the boots of an instance that has a newer boot, and

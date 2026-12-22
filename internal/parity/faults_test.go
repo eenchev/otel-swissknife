@@ -180,7 +180,9 @@ func TestMainFaults(t *testing.T) {
 	if err := mains[old].cmd.Process.Signal(syscall.SIGCONT); err != nil {
 		t.Fatal(err)
 	}
-	if got := <-late; got.code != http.StatusTeapot {
+	// It gets the answer of the standby or of the storage, or no answer when
+	// the server stops first: only a success is wrong.
+	if got := <-late; got.code == http.StatusOK {
 		t.Errorf("the old leader answered %d %s", got.code, got.body)
 	}
 	if s := d.attributes(mains[next]); !strings.Contains(s, "before") || strings.Contains(s, "late") {

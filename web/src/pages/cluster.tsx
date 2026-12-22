@@ -298,6 +298,12 @@ function Partitions({ live, every }: Refresh): JSX.Element {
                       </div>
                     ))
                   )}
+                  {p.stream_count > (p.streams ?? []).length && (
+                    <div class="hint">
+                      and {fmtNum(p.stream_count - (p.streams ?? []).length, 0)} more with less
+                      pending
+                    </div>
+                  )}
                 </td>
               </tr>
             ))}

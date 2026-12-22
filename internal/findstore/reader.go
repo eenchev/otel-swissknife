@@ -59,6 +59,8 @@ type Partition struct {
 	Committed time.Time  `json:"committed,omitzero"`
 	Claimed   time.Time  `json:"claimed,omitzero"`
 	Positions []Position `json:"positions"`
+	// PositionCount is the count of all positions: the API gives some of them.
+	PositionCount int `json:"position_count"`
 	// Usage tells how full the detectors of the partition are.
 	Usage  *Usage `json:"usage,omitempty"`
 	Resets uint64 `json:"duplicate_window_resets"`
@@ -75,9 +77,10 @@ type Reader struct {
 	// StaleAfter is how long the segments of a stream can wait without
 	// progress before the findings of the partition are stale.
 	StaleAfter time.Duration
-	// Streams keeps the stream names of each partition.
-	Streams archive.StreamCache
-	last    cached.Value[reading]
+	// Backlogs gives the backlog of the streams of each partition: Main has
+	// it from its view of the cluster. The default reads the archive.
+	Backlogs func(ctx context.Context, now time.Time) func(p int) ([]archive.Backlog, error)
+	last     cached.Value[reading]
 	// cacheMu guards cache: the partitions are read in parallel.
 	cacheMu sync.Mutex
 	cache   map[int]decoded
@@ -86,9 +89,8 @@ type Reader struct {
 // readTTL is how long a read stays current.
 const readTTL = 5 * time.Second
 
-// readParallel is the most partitions, and the most streams of each, read
-// at the same time.
-const readParallel = 8
+// readParallel is the most partitions read at the same time.
+const readParallel = 32
 
 // reading is one read of all partitions.
 type reading struct {
@@ -110,6 +112,9 @@ func NewReader(st objstore.Store, ar *archive.Archive, tenant string) (*Reader, 
 	return &Reader{
 		st: st, ar: ar, prefix: Prefix(tenant), StaleAfter: 2 * time.Minute, last: cached.Value[reading]{TTL: readTTL},
 		cache: map[int]decoded{},
+		Backlogs: func(ctx context.Context, _ time.Time) func(int) ([]archive.Backlog, error) {
+			return func(p int) ([]archive.Backlog, error) { return ar.Backlogs(ctx, p, 100) }
+		},
 	}, nil
 }
 
@@ -126,7 +131,8 @@ func (r *Reader) Read(ctx context.Context, now time.Time) ([]Partition, []*pipel
 func (r *Reader) read(ctx context.Context, now time.Time) reading {
 	parts := make([]Partition, r.ar.Partitions())
 	dets := make([]*pipeline.Detectors, len(parts))
-	par.Each(len(parts), readParallel, func(p int) { parts[p], dets[p] = r.partition(ctx, p, now) })
+	backlogs := r.Backlogs(ctx, now)
+	par.Each(len(parts), readParallel, func(p int) { parts[p], dets[p] = r.partition(ctx, p, now, backlogs) })
 	var sets []*pipeline.Detectors
 	for _, d := range dets {
 		if d != nil {
@@ -136,7 +142,9 @@ func (r *Reader) read(ctx context.Context, now time.Time) reading {
 	return reading{parts, sets}
 }
 
-func (r *Reader) partition(ctx context.Context, p int, now time.Time) (Partition, *pipeline.Detectors) {
+func (r *Reader) partition(
+	ctx context.Context, p int, now time.Time, backlogs func(int) ([]archive.Backlog, error),
+) (Partition, *pipeline.Detectors) {
 	out := Partition{Partition: p, Positions: []Position{}}
 	c, found, snap, snapErr, err := r.commit(ctx, p)
 	if err != nil {
@@ -145,11 +153,12 @@ func (r *Reader) partition(ctx context.Context, p int, now time.Time) (Partition
 	}
 	out.Analyzer, out.Epoch, out.Committed, out.Claimed, out.Resets = c.Analyzer, c.Epoch, c.Committed, c.Claimed, c.Resets
 	out.Lost = c.Lost
-	since, err := r.positions(ctx, p, c, &out)
+	bs, err := backlogs(p)
 	if err != nil {
 		out.State, out.Error = StateMissing, err.Error()
 		return out, nil
 	}
+	since := out.positions(c, bs)
 	stale := !since.IsZero() && now.Sub(since) > r.StaleAfter
 	if !found || c.Snapshot == "" {
 		out.State = StateEmpty
@@ -198,15 +207,11 @@ func (r *Reader) commit(ctx context.Context, p int) (c Commit, found bool, snap 
 	return c, found, snap, snapErr, nil
 }
 
-// positions fills the positions of the streams of partition p. since is
-// the start of the longest wait; zero when no segment waits. Each stream
-// counts alone: the commits of the other streams do not hide a stream
-// that stands still.
-func (r *Reader) positions(ctx context.Context, p int, c Commit, out *Partition) (since time.Time, err error) {
-	streams, err := r.Streams.Get(ctx, r.ar, p)
-	if err != nil {
-		return since, err
-	}
+// positions fills the positions of the streams with the backlogs bs. since
+// is the start of the longest wait; zero when no segment waits. Each stream
+// counts alone: the commits of the other streams do not hide a stream that
+// stands still.
+func (p *Partition) positions(c Commit, bs []archive.Backlog) (since time.Time) {
 	marks := make(map[archive.Stream]Mark, len(c.Marks))
 	for _, m := range c.Marks {
 		if m.Moved.IsZero() { // a commit of an older version
@@ -214,42 +219,26 @@ func (r *Reader) positions(ctx context.Context, p int, c Commit, out *Partition)
 		}
 		marks[m.Stream] = m
 	}
-	ps, errs := make([]Position, len(streams)), make([]error, len(streams))
-	par.Each(len(streams), readParallel, func(i int) {
-		ps[i], errs[i] = r.position(ctx, p, marks[streams[i]], streams[i])
-	})
-	if err := errors.Join(errs...); err != nil {
-		return since, err
-	}
-	out.Positions = append(out.Positions, ps...)
-	for _, pos := range ps {
-		if pos.Waiting && (since.IsZero() || pos.Since.Before(since)) {
-			since = pos.Since
+	for _, b := range bs {
+		m := marks[b.Stream]
+		// The segments up to the checkpoint are processed, also when the
+		// commit record was lost and the mark is behind it.
+		pos := Position{
+			Stream: b.Stream, Mark: m.Seq, Checkpoint: b.Checkpoint, Waiting: b.Pending(max(m.Seq, b.Checkpoint)),
 		}
-	}
-	return since, nil
-}
-
-// position is the position of the stream s of partition p with mark m.
-func (r *Reader) position(ctx context.Context, p int, m Mark, s archive.Stream) (Position, error) {
-	cp, err := r.ar.Checkpoint(ctx, p, s)
-	if err != nil {
-		return Position{}, err
-	}
-	// The segments up to the checkpoint are processed, also when the commit
-	// record was lost and the mark is behind it.
-	next, err := r.ar.Next(ctx, p, s, max(m.Seq, cp.Seq), 1)
-	if err != nil {
-		return Position{}, err
-	}
-	pos := Position{Stream: s, Mark: m.Seq, Checkpoint: cp.Seq, Waiting: len(next) > 0}
-	if pos.Waiting {
-		pos.Since = m.Moved
-		if first := next[0].FirstReceived; first.After(pos.Since) {
-			pos.Since = first
+		if pos.Waiting {
+			pos.Since = m.Moved
+			if b.Oldest.After(pos.Since) {
+				pos.Since = b.Oldest
+			}
+			if since.IsZero() || pos.Since.Before(since) {
+				since = pos.Since
+			}
 		}
+		p.Positions = append(p.Positions, pos)
 	}
-	return pos, nil
+	p.PositionCount = len(p.Positions)
+	return since
 }
 
 // snapshot is the decoded snapshot key of partition p, from the cache

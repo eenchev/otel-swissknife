@@ -129,7 +129,7 @@ func (s *RecentStore) Load(ctx context.Context, now time.Time) ([]storage.Captur
 			continue
 		}
 		stored[o.Key] = true
-		if tag := version(o); s.etags[o.Key] != tag {
+		if tag := o.Version(); s.etags[o.Key] != tag {
 			todo = append(todo, o)
 		}
 	}
@@ -144,7 +144,7 @@ func (s *RecentStore) Load(ctx context.Context, now time.Time) ([]storage.Captur
 	changed := false
 	for i, o := range todo {
 		if errs[i] == nil {
-			s.etags[o.Key], s.parts[o.Key], changed = version(o), read[i], true
+			s.etags[o.Key], s.parts[o.Key], changed = o.Version(), read[i], true
 		}
 	}
 	var out []storage.Capture
@@ -154,12 +154,6 @@ func (s *RecentStore) Load(ctx context.Context, now time.Time) ([]storage.Captur
 		}
 	}
 	return out, errors.Join(errs...)
-}
-
-// version tells the versions of an object apart, also when the list has no
-// ETags.
-func version(o objstore.Object) string {
-	return fmt.Sprintf("%s/%d/%d", o.ETag, o.Size, o.Modified.UnixNano())
 }
 
 func (s *RecentStore) read(ctx context.Context, key string) ([]storage.Capture, error) {

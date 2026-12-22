@@ -14,6 +14,7 @@ function part(p: number, state: string, committed?: string): FindingPartition {
     analyzer: { id: "an-1", boot_id: "b1" },
     epoch: 1,
     positions: [],
+    position_count: 0,
     duplicate_window_resets: 1,
   };
 }

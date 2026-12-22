@@ -72,7 +72,7 @@ func topSources(p *pipeline.Pipeline) []history.TopSource {
 			}
 			return out
 		}},
-		{Dim: "metric_series", Gauge: true, Read: func(sig model.Signal) map[string]uint64 {
+		{Dim: history.SeriesDim, Gauge: true, Read: func(sig model.Signal) map[string]uint64 {
 			out := map[string]uint64{}
 			if sig != model.Metrics {
 				return out

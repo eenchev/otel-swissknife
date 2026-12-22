@@ -348,7 +348,7 @@ func TestCommandResultAtStop(t *testing.T) {
 	if err != nil || res.Status != StatusFailed {
 		t.Errorf("%+v %v, want failed", res, err)
 	}
-	if a, err := c.Audit(t.Context(), "ing-a", 10); err != nil || len(a) != 1 {
+	if a, err := c.Audit(t.Context(), []string{"ing-a"}, 10); err != nil || len(a) != 1 {
 		t.Errorf("audit %v %v", a, err)
 	}
 }
@@ -428,7 +428,7 @@ func TestCommandLimitsAndAudit(t *testing.T) {
 	if f.n.Load() != 1 {
 		t.Errorf("%d runs, want 1", f.n.Load())
 	}
-	recs, err := c.Audit(t.Context(), "ing-a", 10)
+	recs, err := c.Audit(t.Context(), []string{"ing-a"}, 10)
 	if err != nil || len(recs) != 3 {
 		t.Fatalf("audit %+v %v", recs, err)
 	}

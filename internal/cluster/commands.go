@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/opstat"
+	"github.com/eenchev/otel-swissknife/internal/par"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
@@ -367,27 +369,49 @@ func (c *Commands) Result(ctx context.Context, ingestor, id string) (CommandResu
 	return r, nil
 }
 
-// Audit reads the audit records of ingestor, newest first, at most limit.
-func (c *Commands) Audit(ctx context.Context, ingestor string, limit int) ([]AuditRecord, error) {
-	keys, err := c.keys(ctx, c.auditPrefix(ingestor))
-	if err != nil {
-		return nil, err
-	}
-	out := []AuditRecord{}
-	for i := len(keys) - 1; i >= 0 && len(out) < limit; i-- {
-		data, _, err := c.st.Get(ctx, c.auditPrefix(ingestor)+keys[i]+".json", 64<<10)
-		if errors.Is(err, objstore.ErrNotFound) {
-			continue
-		}
+// auditParallel is the most ingestors, and the most records, that Audit reads
+// at the same time.
+const auditParallel = 32
+
+// Audit reads the newest audit records of the ingestors together, newest
+// first, at most limit. The error names the ingestors that it could not read;
+// the records of the others are in the result.
+func (c *Commands) Audit(ctx context.Context, ingestors []string, limit int) ([]AuditRecord, error) {
+	keys, errs := make([][]string, len(ingestors)), make([]error, len(ingestors))
+	par.Each(len(ingestors), auditParallel, func(i int) {
+		ids, err := c.keys(ctx, c.auditPrefix(ingestors[i]))
 		if err != nil {
-			return out, err
+			errs[i] = fmt.Errorf("%s: %w", ingestors[i], err)
+		}
+		for _, id := range ids[max(len(ids)-limit, 0):] {
+			keys[i] = append(keys[i], c.auditPrefix(ingestors[i])+id+".json")
+		}
+	})
+	// An id starts with its time: the newest ones are the last ones.
+	all := slices.Concat(keys...)
+	slices.SortFunc(all, func(a, b string) int { return strings.Compare(path.Base(b), path.Base(a)) })
+	all = all[:min(len(all), limit)]
+	recs, rerrs := make([]*AuditRecord, len(all)), make([]error, len(all))
+	par.Each(len(all), auditParallel, func(i int) {
+		data, _, err := c.st.Get(ctx, all[i], 64<<10)
+		if err != nil {
+			if !errors.Is(err, objstore.ErrNotFound) {
+				rerrs[i] = err
+			}
+			return
 		}
 		var a AuditRecord
 		if json.Unmarshal(data, &a) == nil {
-			out = append(out, a)
+			recs[i] = &a
+		}
+	})
+	out := []AuditRecord{}
+	for _, r := range recs {
+		if r != nil {
+			out = append(out, *r)
 		}
 	}
-	return out, nil
+	return out, errors.Join(errors.Join(errs...), errors.Join(rerrs...))
 }
 
 // pendingMax is the most commands that one read of an ingestor lists.

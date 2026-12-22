@@ -114,6 +114,10 @@ type Config struct {
 	NoCompact bool
 	// Compact bounds one compacted segment.
 	Compact archive.CompactLimits
+	// CompactParallel is how many partitions the compaction and the
+	// retention work on at the same time. Each can hold two times the
+	// largest compacted segment in memory.
+	CompactParallel int
 	// MaxAge removes the processed segments that are older (0: keep).
 	MaxAge time.Duration
 	// CommitEvery is the time between two saves of the results, each
@@ -136,6 +140,7 @@ func (c *Config) defaults() {
 	orDefault(&c.StepTimeout, c.LeaseTTL/2)
 	orDefault(&c.Compact.MaxBytes, 64<<20)
 	orDefault(&c.Compact.MaxSegments, 100)
+	orDefault(&c.CompactParallel, 2)
 }
 
 func orDefault[T comparable](v *T, d T) {
@@ -985,11 +990,6 @@ func mergeMarks(marks, pos map[archive.Stream]uint64) map[archive.Stream]uint64 
 	return out
 }
 
-// maintParallel is the most partitions that the maintenance works on at
-// the same time. Each can hold two times the largest compacted segment in
-// memory.
-const maintParallel = 2
-
 // compactedAt is a position under a lease.
 type compactedAt struct{ epoch, seq uint64 }
 
@@ -1032,7 +1032,7 @@ func (a *Analyzer) maintain(ctx context.Context, todo map[streamKey]compactedAt)
 	}
 	var mu sync.Mutex
 	done := func(k streamKey) { mu.Lock(); a.compacted[k] = todo[k]; mu.Unlock() }
-	par.Each(len(ls), maintParallel, func(i int) {
+	par.Each(len(ls), a.cfg.CompactParallel, func(i int) {
 		p := ls[i].Partition
 		if !a.cfg.NoCompact {
 			if err := a.compact(ctx, p, work[p], done); err != nil {
