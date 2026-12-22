@@ -112,7 +112,7 @@ const (
 	ReasonDecode          = "decode"          // the request could not be read or decoded
 	ReasonTooLarge        = "too_large"       // over the size limit of the receiver
 	ReasonUnauthenticated = "unauthenticated" // no valid bearer token
-	ReasonIngest          = "ingest"          // not published to the internal Kafka (ingestor role)
+	ReasonIngest          = "ingest"          // not committed to the ingress archive (ingestor role)
 )
 
 // RejectReasons are all reasons, in a fixed order.

@@ -3,10 +3,10 @@
 // calls the other processes: a late heartbeat makes an instance stale, and
 // its state can be old.
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
-import { ErrorBanner, Loading, Pill, Seg } from "../components/ui";
+import { Check, ErrorBanner, Loading, Pill, Seg } from "../components/ui";
 import { api } from "../lib/api";
 import type { ClusterSummary, Instance, InstancePage, PartitionList } from "../lib/clusterTypes";
 import { ago, fmtBytes, fmtNum, fmtTime, orDash } from "../lib/format";
@@ -127,16 +127,9 @@ function Filters(props: {
           ["offline", "Offline"],
         ]}
       />
-      <label class="inline small">
-        <input
-          type="checkbox"
-          checked={props.current}
-          onChange={(e) => {
-            props.onCurrent(e.currentTarget.checked);
-          }}
-        />
+      <Check checked={props.current} onChange={props.onCurrent}>
         Current boots only
-      </label>
+      </Check>
     </div>
   );
 }
@@ -320,6 +313,10 @@ export function Cluster(props: { live: boolean; tab?: string | null }): JSX.Elem
   const first: ClusterTab =
     props.tab === "partitions" || props.tab === "settings" ? props.tab : "instances";
   const [tab, setTab] = useState<ClusterTab>(first);
+  // A link to another tab works when the page is already open.
+  useEffect(() => {
+    setTab(first);
+  }, [first]);
   const [sum, err] = usePoll(() => api<ClusterSummary>("/cluster"), [], STATUS_POLL, props.live);
   return (
     <div class="stack">

@@ -132,6 +132,7 @@ func (a *proc) snapshot(role string, s *status) registry.Status {
 			d.Ingestor.Desired = &st
 		}
 		d.Ingestor.SettingsDisabled = a.dist.applier == nil
+		d.Ingestor.CommandsDisabled = a.dist.done == nil // no command runner
 		errs = d.Ingestor.Writer.Failed
 	case config.RoleAnalyzer:
 		d.Analyzer = cluster.AnalyzerOf(a.dist.analyzer)

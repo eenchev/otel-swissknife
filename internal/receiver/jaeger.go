@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"sync"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -70,8 +71,13 @@ func (r *Receivers) jaegerPostSpans(ctx context.Context, dec func(any) error) (a
 }
 
 // serveUDP reads Jaeger agent datagrams (emitBatch, compact or binary
-// Thrift). UDP has no answer, so nothing waits for the primary.
+// Thrift). UDP has no answer, so nothing waits for the primary. In the
+// ingestor role, the datagrams wait for their commit in the background and
+// share it; serveUDP returns after the last one.
 func (r *Receivers) serveUDP(kind string, conn net.PacketConn, compact bool) {
+	sem := make(chan struct{}, maxWaiting)
+	var wg sync.WaitGroup
+	defer wg.Wait()
 	transport := map[bool]string{true: "jaeger-udp-compact", false: "jaeger-udp-binary"}[compact]
 	buf := make([]byte, 65536)
 	for {
@@ -83,7 +89,16 @@ func (r *Receivers) serveUDP(kind string, conn net.PacketConn, compact bool) {
 			}
 			return
 		}
-		r.datagram(transport, buf[:n], addr, compact)
+		if !r.boundary.Active() {
+			r.datagram(transport, buf[:n], addr, compact)
+			continue
+		}
+		b := bytes.Clone(buf[:n]) // the next read uses buf again
+		sem <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-sem }()
+			r.datagram(transport, b, addr, compact)
+		})
 	}
 }
 
@@ -102,8 +117,7 @@ func (r *Receivers) datagram(transport string, b []byte, addr net.Addr, compact 
 	in := &intake{sig: model.Traces, msg: msg, meta: meta}
 	in.ev = ingest.Event{Protocol: ingest.ProtocolJaeger, Transport: ingest.TransportUDP, Encoding: enc}
 	if r.boundary.KeepsRaw() {
-		// The read buffer is used again for the next datagram.
-		in.ev.Raw = &ingest.Raw{Data: bytes.Clone(b), Boundary: ingest.BoundaryUDPDatagram}
+		in.ev.Raw = &ingest.Raw{Data: b, Boundary: ingest.BoundaryUDPDatagram}
 	}
 	// UDP has no answer: a datagram that the boundary refuses is lost. The
 	// boundary counts it (protocol jaeger_udp) and logs it.
@@ -122,6 +136,14 @@ func (r *Receivers) startUDP(kind, listen string) (stop func(context.Context) er
 	if err != nil {
 		return nil, "", err
 	}
-	go r.serveUDP(kind, conn, kind == JaegerCompact)
-	return func(context.Context) error { return conn.Close() }, conn.LocalAddr().String(), nil
+	done := make(chan struct{})
+	go func() { defer close(done); r.serveUDP(kind, conn, kind == JaegerCompact) }()
+	return func(ctx context.Context) error {
+		err := conn.Close()
+		select {
+		case <-done:
+		case <-ctx.Done():
+		}
+		return err
+	}, conn.LocalAddr().String(), nil
 }

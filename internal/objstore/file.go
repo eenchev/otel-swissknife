@@ -88,16 +88,32 @@ func (f *File) Head(ctx context.Context, key string) (Object, error) {
 	return o, err
 }
 
+// newFile makes a new file next to the key, and its folder. A Delete can
+// remove the folder while it is empty: newFile then makes it again.
+func (f *File) newFile(key, name string) (*os.File, error) {
+	dir := filepath.Dir(f.path(key))
+	for try := 1; ; try++ {
+		err := os.MkdirAll(dir, 0o750)
+		if err == nil {
+			var fh *os.File
+			fh, err = os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+			if err == nil {
+				return fh, nil
+			}
+		}
+		if !errors.Is(err, os.ErrNotExist) || try == 100 {
+			return nil, err
+		}
+	}
+}
+
 // temp writes data to a new temporary file next to the key.
 func (f *File) temp(key string, data []byte) (string, error) {
-	p := f.path(key)
-	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
-		return "", err
-	}
 	var b [8]byte
 	_, _ = rand.Read(b[:])
-	tmp := filepath.Join(filepath.Dir(p), tempMark+hex.EncodeToString(b[:])+".tmp")
-	fh, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	name := tempMark + hex.EncodeToString(b[:]) + ".tmp"
+	tmp := filepath.Join(filepath.Dir(f.path(key)), name)
+	fh, err := f.newFile(key, name)
 	if err != nil {
 		return "", err
 	}
@@ -175,13 +191,10 @@ func (f *File) Replace(ctx context.Context, key string, data []byte, etag string
 // lock makes the lock file of key, and waits while another process has
 // it. A lock file older than staleLock is from a stopped process.
 func (f *File) lock(ctx context.Context, key string) (func(), error) {
-	p := f.path(key)
-	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
-		return nil, err
-	}
-	lock := filepath.Join(filepath.Dir(p), tempMark+filepath.Base(p)+".lock")
+	name := tempMark + filepath.Base(f.path(key)) + ".lock"
+	lock := filepath.Join(filepath.Dir(f.path(key)), name)
 	for {
-		fh, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		fh, err := f.newFile(key, name)
 		if err == nil {
 			_ = fh.Close()
 			return func() { _ = os.Remove(lock) }, nil

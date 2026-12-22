@@ -1,6 +1,6 @@
 # Distributed capture: design note
 
-> **Design note.** This note tells how the split of capture definitions from sessions (step 1) and the partitioned storage (step 2) prepare more than one ingestor. Step 3, the common [distributed ingestion](ingest.md), is done; the shared storage ([roles](roles.md)) replaced its internal Kafka. The synchronization of definitions between processes (the model below) is not done yet.
+> **Design note.** This note tells how the split of capture definitions from sessions (step 1) and the partitioned storage (step 2) prepare more than one ingestor. Step 3, the common [distributed ingestion](ingest.md), is done; the shared storage ([roles](roles.md)) replaced its internal Kafka. The synchronization of the definitions is done too: Main owns them in a catalog, and the analyzers apply them ([capture definitions](cluster.md#capture-definitions)).
 
 ## What the split gives
 

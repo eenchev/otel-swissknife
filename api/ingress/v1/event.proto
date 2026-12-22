@@ -1,14 +1,13 @@
 // The ingress event of OTEL SwissKnife, version 1 (docs/ingest.md).
 //
 // An ingestor writes one event for each accepted request (one for each
-// batch of an OTel Arrow stream) to the internal Kafka topic
-// <ingest.topic_prefix>.<signal>. The code writes and reads this schema with
+// batch of an OTel Arrow stream) to the ingress archive in the shared
+// storage (docs/shared-storage.md). The code writes and reads this schema with
 // protowire (internal/ingest/wire.go); this file is the reference.
 //
 // Compatibility: a new field in version 1 gets a new number, and readers
 // skip the fields that they do not know. A change that old readers cannot
-// read gets a new major version: a new `version` value and a new topic
-// prefix (otel-swissknife.ingress.v2). Field numbers are never used again.
+// read gets a new major version: a new `version` value. Field numbers are never used again.
 syntax = "proto3";
 
 package otelswissknife.ingress.v1;
