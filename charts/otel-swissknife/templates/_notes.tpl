@@ -47,6 +47,10 @@ Open the web UI:
 {{- range .Values.ingress.hosts }}
   http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
 {{- end }}
+{{- else if and (.Values.httpRoute | default dict).enabled .Values.httpRoute.hostnames }}
+{{- range .Values.httpRoute.hostnames }}
+  https://{{ . }} (http:// when the listener of the Gateway has no TLS)
+{{- end }}
 {{- else }}
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "otel-swissknife.fullname" . }} {{ .Values.service.uiPort }}:{{ .Values.service.uiPort }}
   then http://127.0.0.1:{{ .Values.service.uiPort }}

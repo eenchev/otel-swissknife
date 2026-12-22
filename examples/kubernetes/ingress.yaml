@@ -1,0 +1,44 @@
+# Helm values: the UI and the MCP server behind an Ingress with TLS, with a
+# sign-in (docs/ui-auth.md, docs/mcp.md).
+#
+#   kubectl -n observability create secret generic osk-login --from-literal=password=...
+#   kubectl -n observability create secret generic mcp-tokens \
+#     --from-literal=token=$(openssl rand -hex 24)
+#   helm install otel-swissknife oci://ghcr.io/eenchev/charts/otel-swissknife \
+#     -n observability --create-namespace -f examples/kubernetes/ingress.yaml
+#
+# The Secret osk-tls has the certificate, for example from cert-manager.
+config:
+  ui:
+    # Against DNS rebinding (docs/security.md#dns-rebinding).
+    allowed_hosts: [osk.example.com]
+    auth:
+      basic:
+        users:
+          - { username: admin, password: "${file:/secrets/login/password}" }
+  destinations:
+    - name: collector
+      endpoint: otel-collector.observability:4317
+      protocol: grpc
+      tls: { insecure: true }
+
+mountFiles:
+  - { name: login, secret: osk-login, mountPath: /secrets/login }
+
+mcp:
+  enabled: true
+  tokensSecret: { name: mcp-tokens }
+  # The MCP server signs in to the proxy as this user.
+  proxyAuth: { username: admin, passwordSecret: { name: osk-login, key: password } }
+  allowedHosts: [osk.example.com]
+
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: osk.example.com
+      paths:
+        - { path: /, pathType: Prefix } # the UI
+        - { path: /mcp, pathType: Prefix, port: mcp }
+  tls:
+    - { secretName: osk-tls, hosts: [osk.example.com] }

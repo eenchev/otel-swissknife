@@ -67,6 +67,18 @@ ingress:
     - secretName: swissknife-tls
       hosts:
         - swissknife.example.com
+httpRoute:
+  enabled: true
+  annotations: { example.com/team: observability }
+  parentRefs: [{ name: shared, namespace: gateways }]
+  hostnames: [swissknife.example.com]
+  paths:
+    - { path: / }
+    - { path: /mcp, port: mcp }
+    - { path: /v1/opamp, port: opamp }
+service:
+  type: LoadBalancer
+  extraSpec: { loadBalancerSourceRanges: [10.0.0.0/8] }
 serviceMonitor:
   enabled: true
 podAnnotations:

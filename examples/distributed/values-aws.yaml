@@ -1,0 +1,47 @@
+# Helm values: the distributed setup on EKS with S3 and no static keys. Each
+# role has its own ServiceAccount with its own IAM role (IRSA), thus each one
+# has only the permissions that it needs (docs/shared-storage.md#security).
+#
+#   kubectl -n observability create secret generic osk-shared \
+#     --from-literal=OSK_SHARED_KEY=$(openssl rand -base64 32)
+#   helm install osk oci://ghcr.io/eenchev/charts/otel-swissknife \
+#     -n observability -f examples/distributed/values-aws.yaml
+#
+# The trust policy of each IAM role names its ServiceAccount, for example
+# system:serviceaccount:observability:osk-otel-swissknife-main.
+# With EKS Pod Identity, remove the annotations, set serviceAccount.name for
+# each role, and associate each name with its IAM role.
+mode: distributed
+
+sharedStorage:
+  type: s3
+  encryption_key: ${OSK_SHARED_KEY}
+  # No access_key: the pods use the IAM role of their ServiceAccount.
+  s3:
+    endpoint: s3.eu-west-1.amazonaws.com
+    region: eu-west-1
+    bucket: osk-shared
+    sse: aws:kms
+
+envFrom:
+  - secretRef: { name: osk-shared }
+
+main:
+  serviceAccount:
+    annotations: { eks.amazonaws.com/role-arn: "arn:aws:iam::111122223333:role/osk-main" }
+
+ingestor:
+  replicas: 3
+  serviceAccount:
+    annotations: { eks.amazonaws.com/role-arn: "arn:aws:iam::111122223333:role/osk-ingestor" }
+  config:
+    destinations:
+      - name: backend
+        protocol: grpc
+        endpoint: collector:4317
+        primary: true
+
+analyzer:
+  replicas: 2
+  serviceAccount:
+    annotations: { eks.amazonaws.com/role-arn: "arn:aws:iam::111122223333:role/osk-analyzer" }

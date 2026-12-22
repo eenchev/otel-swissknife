@@ -47,7 +47,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "enabled": { "type": "boolean", "description": "false leaves the role out of the release." },
         "config": { "$ref": "#/properties/config" },
+        "serviceAccount": { "$ref": "#/properties/serviceAccount" },
         "existingConfigMap": { "$ref": "#/properties/existingConfigMap" },
         "resources": { "$ref": "#/properties/resources" },
         "env": { "$ref": "#/properties/env" },
@@ -66,6 +68,7 @@
         "affinity": { "$ref": "#/properties/affinity" },
         "topologySpreadConstraints": { "$ref": "#/properties/topologySpreadConstraints" },
         "ingress": { "$ref": "#/properties/ingress" },
+        "httpRoute": { "$ref": "#/properties/httpRoute" },
         "mcp": { "$ref": "#/properties/mcp" },
         "opamp": { "$ref": "#/properties/opamp" }
       }
@@ -74,7 +77,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "enabled": { "type": "boolean", "description": "false leaves the role out of the release." },
         "config": { "$ref": "#/properties/config" },
+        "serviceAccount": { "$ref": "#/properties/serviceAccount" },
         "existingConfigMap": { "$ref": "#/properties/existingConfigMap" },
         "resources": { "$ref": "#/properties/resources" },
         "env": { "$ref": "#/properties/env" },
@@ -95,6 +100,7 @@
         "arrow": { "$ref": "#/properties/arrow" },
         "jaeger": { "$ref": "#/properties/jaeger" },
         "replicas": { "type": "integer", "minimum": 1, "description": "The pod count of the role." },
+        "kind": { "type": "string", "enum": ["Deployment", "DaemonSet"], "description": "DaemonSet: one ingestor on each node." },
         "headlessService": {
           "type": "boolean",
           "description": "Adds a headless Service for the dns resolver of the Collector loadbalancing exporter."
@@ -105,7 +111,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "enabled": { "type": "boolean", "description": "false leaves the role out of the release." },
         "config": { "$ref": "#/properties/config" },
+        "serviceAccount": { "$ref": "#/properties/serviceAccount" },
         "existingConfigMap": { "$ref": "#/properties/existingConfigMap" },
         "resources": { "$ref": "#/properties/resources" },
         "env": { "$ref": "#/properties/env" },
@@ -193,6 +201,7 @@
       "properties": {
         "type": { "type": "string", "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
         "annotations": { "$ref": "#/$defs/stringMap" },
+        "extraSpec": { "type": "object", "description": "More fields of the Service spec." },
         "otlpGrpcPort": { "$ref": "#/$defs/port" },
         "otlpHttpPort": { "$ref": "#/$defs/port" },
         "arrowPort": { "$ref": "#/$defs/port" },
@@ -227,7 +236,8 @@
                   "required": ["path"],
                   "properties": {
                     "path": { "type": "string" },
-                    "pathType": { "type": "string", "enum": ["Prefix", "Exact", "ImplementationSpecific"] }
+                    "pathType": { "type": "string", "enum": ["Prefix", "Exact", "ImplementationSpecific"] },
+                    "port": { "$ref": "#/$defs/routePort" }
                   }
                 }
               }
@@ -235,6 +245,33 @@
           }
         },
         "tls": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "httpRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Exposes the UI (or mcp, opamp) with a Gateway API HTTPRoute.",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "annotations": { "$ref": "#/$defs/stringMap" },
+        "parentRefs": {
+          "type": "array",
+          "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } } }
+        },
+        "hostnames": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path"],
+            "properties": {
+              "path": { "type": "string", "pattern": "^/" },
+              "port": { "$ref": "#/$defs/routePort" }
+            }
+          }
+        }
       }
     },
     "serviceMonitor": {
@@ -446,6 +483,7 @@
   "$defs": {
     "stringMap": { "type": "object", "additionalProperties": { "type": "string" } },
     "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "routePort": { "type": "string", "enum": ["ui", "mcp", "opamp"], "description": "The port that a path exposes." },
     "secretKey": { "type": "string", "pattern": "^[-._a-zA-Z0-9]+$" },
     "duration": { "type": "string", "pattern": "^([0-9]+(ms|s|m|h))+$" },
     "probe": { "description": "A Kubernetes probe. null removes it.", "type": ["object", "null"] }
