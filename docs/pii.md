@@ -41,6 +41,8 @@ Click **Redact** on a row to add a transform step to [Transforms & filters](tran
 
 The step name is `redact <kind> in <place> <key>`. When a step with this name is already there, the proxy does not add it again. The step applies to the data that arrives after it. To keep the step after a restart, save the config file in **Settings**.
 
+In a distributed setup, **Redact** on Main publishes the step to all ingestors, as the **Transforms** page does ([settings from Main](cluster.md#settings-from-main)): the same editors, check and audit. The page shows which ingestors applied it. The published transforms replace the transforms of the config files. Thus, when no transforms are published yet, Main starts from the transforms of the running ingestors. If they are not the same on all ingestors, or if no ingestor runs, Main changes nothing and returns 409: publish one list of transforms first.
+
 ## Configuration
 
 The scanner has no settings. It is always on. A redact step is a usual transform step:
@@ -59,7 +61,7 @@ processors:
 
 - `GET /api/v1/pii?signal=traces` gives the rows of one signal (without `signal`, of all signals), the number of scanned items, and the number of findings over the row limit.
 - `DELETE /api/v1/pii?signal=traces` forgets the rows of one signal. Without `signal`, it forgets all rows.
-- `POST /api/v1/pii/redact` with `{"signal", "where", "key", "kind"}` adds the redact step. It gives `{"step", "added", "processors"}`. An unknown kind or place gives the error 400.
+- `POST /api/v1/pii/redact` with `{"signal", "where", "key", "kind"}` adds the redact step. It gives `{"step", "added", "processors"}`, and on Main also the `version` of the cluster settings that has the step. An unknown kind or place gives the error 400.
 
 ## MCP
 

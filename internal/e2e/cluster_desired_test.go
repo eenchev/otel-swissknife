@@ -185,6 +185,81 @@ func TestDesiredSettings(t *testing.T) {
 	}
 }
 
+// On Main, a redact of a PII finding publishes the chain of the ingestors
+// with the step: it never removes a step of their config files.
+func TestMainRedactsPII(t *testing.T) {
+	sh := newShared(t)
+	ds, err := cluster.NewDesiredStore(sh.st, "default", registry.RoleIngestor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ls, err := cluster.NewLiveStore(sh.st, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ing := newDesiredIngestor(t, sh, ds)
+	mainWith := func(editors ...string) string {
+		return mainAPI(t, sh, func(s *api.Server) {
+			s.Desired, s.Live = ds, cluster.NewLiveView(ls, time.Millisecond, time.Minute)
+			s.Config.SharedStorage = &config.SharedStorage{SettingsEditors: editors}
+		}).URL + "/api/v1/pii/redact"
+	}
+	url := mainWith("anonymous")
+	target := map[string]any{"signal": "traces", "where": "span", "key": "user.email", "kind": "email"}
+	redact := func(url string, want int) redactResult {
+		t.Helper()
+		var got redactResult
+		code, out := postJSON(t, url, target)
+		if code != want {
+			t.Fatalf("redact: %d %s, want %d", code, out, want)
+		}
+		_ = json.Unmarshal(out, &got)
+		return got
+	}
+
+	redact(url, http.StatusConflict) // no ingestor shows its transforms
+
+	own := []config.Processor{{
+		Name: "own", Type: "transform", Signal: "traces",
+		Statements: []string{`set(attributes["x"], "1")`},
+	}}
+	if err := ing.n.p.SetProcessors(own); err != nil {
+		t.Fatal(err)
+	}
+	publish := func(id string, parts map[string]json.RawMessage) {
+		t.Helper()
+		if err := ls.Publish(t.Context(), &cluster.Live{Instance: id, Boot: "b1", Updated: time.Now(), Pipeline: parts}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	publish("ing-a", ing.srv.PipelineParts())
+	publish("ing-b", map[string]json.RawMessage{"processors": json.RawMessage(`{"processors":[]}`)})
+	time.Sleep(5 * time.Millisecond) // the view of Main keeps the records for 1 ms
+	redact(url, http.StatusConflict) // the ingestors differ
+	publish("ing-b", ing.srv.PipelineParts())
+	time.Sleep(5 * time.Millisecond)
+
+	redact(mainWith(), http.StatusForbidden)
+	if got := redact(url, http.StatusOK); !got.Added || got.Version != 1 || len(got.Processors) != 2 {
+		t.Fatalf("redact: %+v", got)
+	}
+	ing.step(t)
+	if got := ing.n.p.Processors().Config(); len(got) != 2 || got[0].Name != "own" || got[1].Name != "redact email in span user.email" {
+		t.Fatalf("the ingestor has %+v", got)
+	}
+	if got := redact(url, http.StatusOK); got.Added || got.Version != 1 {
+		t.Errorf("a second redact: %+v", got)
+	}
+	target["kind"] = "x"
+	redact(url, http.StatusBadRequest)
+}
+
+type redactResult struct {
+	Added      bool               `json:"added"`
+	Processors []config.Processor `json:"processors"`
+	Version    uint64             `json:"version"`
+}
+
 // Without editors, the settings are read-only.
 func TestDesiredSettingsReadOnly(t *testing.T) {
 	sh := newShared(t)
