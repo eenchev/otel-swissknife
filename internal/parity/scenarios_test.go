@@ -31,6 +31,7 @@ type m = map[string]any
 
 var scenarios = []scenario{
 	{"capture", captureStory},
+	{"cardinality", cardinalityLimits},
 	{"composer-proxy", composerProxy},
 	{"destinations", destinationStory},
 	{"errors", errorAnswers},

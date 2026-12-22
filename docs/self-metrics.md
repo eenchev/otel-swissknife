@@ -18,6 +18,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 | `sampling` | On | Spans and traces that the head and tail samplers kept or dropped |
 | `checks` | On | Schema and semantic-convention problems by signal, rule and level (`otel_swissknife_check_issues_total`; see [Detected problems](dashboards.md#detected-problems)) |
 | `limits` | On | Items and requests over a backend limit |
+| `cardinality` | Off | The metrics and the attributes over a [cardinality limit](limits.md#alert), with their names (`otel_swissknife_cardinality_over_limit`) |
 | `clock_skew` | On | Items ahead of the proxy clock, and late items |
 | `pii` | On | Values that look like personal data or secrets |
 | `duplicates` | On | Items that the proxy received again in the duplicate window |
@@ -47,14 +48,14 @@ In a [distributed setup](roles.md), the ingestors and the analyzers export only 
 | Ingestor | `core`, `runtime`, `persistence`, `ingest`, `shared_storage`, `control_plane` |
 | Analyzer | `core`, `runtime`, `persistence`, `analyzer`, `shared_storage`, `control_plane` |
 | Main, for all ingestors | `received`, `destinations`, `destination_histograms`, `transforms`, `sampling`, `arrow` |
-| Main, for all analyzers | `captures`, `checks`, `limits`, `clock_skew`, `pii`, `duplicates` |
+| Main, for all analyzers | `captures`, `checks`, `limits`, `cardinality`, `clock_skew`, `pii`, `duplicates` |
 | Main | `core`, `runtime`, `pipeline_map`, `cluster`, `shared_storage`, `control_plane`, `api`, `opamp` |
 
-- Each pipeline metric on Main has the label `instance_id`: the ingestor or the analyzer that counted it. To get the value of the cluster, use `sum without (instance_id)`. The metric `otel_swissknife_active_services` of the group `pipeline_map` has no such label, because Main merges the maps.
+- Each pipeline metric on Main has the label `instance_id`: the ingestor or the analyzer that counted it. To get the value of the cluster, use `sum without (instance_id)`. The metric `otel_swissknife_active_services` of the group `pipeline_map` has no such label, because Main merges the maps. The metric of the group `cardinality` has no such label too, because Main merges the findings.
 - Main reads the counters from the live records in the shared storage. Thus the values are some seconds old: `status_interval` plus the time of one read.
 - The counters are of the ingestors and the analyzers. When Main starts again, it shows the same values: there is no counter reset. While Main is down, there is a gap in the metrics, but no counts are lost.
 - When an ingestor or an analyzer starts again, its counters start at 0, as each Prometheus counter does. When it is offline, its series go away.
-- **Reset** in the UI of Main does not change the metrics ([Reset on Main](cluster.md#reset-on-main)).
+- **Reset** in the UI of Main does not change the metrics ([Reset on Main](cluster.md#reset-on-main)). One exception: **Clear** in the Checks lens also removes the series of the group `cardinality`.
 - To turn a pipeline group off, change the groups of Main. The groups of the ingestors and the analyzers have no effect on it.
 
 Scrape all processes: Main for the pipeline, and each ingestor and analyzer for its health.

@@ -22,7 +22,7 @@
 | [composer-steps](composer-steps/send.sh) | Sends a Composer template to one destination through a custom filter and transform, for this send only. |
 | [pipeline-simulation](pipeline-simulation/simulate.sh) | Runs the live tails through a [draft pipeline](pipeline-simulation/draft.yaml) (filters, sampling, load balancing, batching, limits) and through the live one. Sends nothing. |
 | [span-metrics](span-metrics/preview.sh) | Previews the metrics of the Collector spanmetrics connector on the traces live tail, with an extra dimension. [limits.sh](span-metrics/limits.sh) adds a cardinality limit, scope dimensions and the sampling method. |
-| [limits](limits/config.yaml) | Flags data over the limits of Grafana Mimir and Loki before they reject it. |
+| [limits](limits/config.yaml) | Flags data over the limits of Grafana Mimir and Loki before they reject it, and metrics with high cardinality. [alerts.yaml](limits/alerts.yaml) is the Prometheus alert. |
 | [storage](storage/config.yaml) | Keeps captures across restarts in an S3-compatible bucket, with retention caps. |
 | [mcp](mcp/mcp.yaml) | The MCP server as a sidecar, with clients of the read and the write role, basic auth and mTLS to the proxy. [config.yaml](mcp/config.yaml) is the proxy side, with HTTPS and mTLS on the UI. |
 | [mcp/saml-keycloak](mcp/saml-keycloak/compose.yaml) | SAML sign-in for the MCP server: Keycloak does the SAML login and gives OAuth tokens with a role. `try.py` tests it. |

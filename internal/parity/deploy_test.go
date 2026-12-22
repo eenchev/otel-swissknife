@@ -316,11 +316,17 @@ func (d *deployment) get(path string, v any) {
 // send exports traces to the receiver, and returns the HTTP code.
 func (d *deployment) send(req *coltracepb.ExportTraceServiceRequest) int {
 	d.t.Helper()
+	return d.export("/v1/traces", req)
+}
+
+// export sends an OTLP request to a path of the receiver.
+func (d *deployment) export(path string, req proto.Message) int {
+	d.t.Helper()
 	b, err := proto.Marshal(req)
 	if err != nil {
 		d.t.Fatal(err)
 	}
-	r, err := http.NewRequestWithContext(d.t.Context(), http.MethodPost, d.otlp+"/v1/traces", bytes.NewReader(b))
+	r, err := http.NewRequestWithContext(d.t.Context(), http.MethodPost, d.otlp+path, bytes.NewReader(b))
 	if err != nil {
 		d.t.Fatal(err)
 	}

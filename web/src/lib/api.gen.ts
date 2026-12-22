@@ -2485,6 +2485,7 @@ export interface components {
             detail: string;
             example: string;
             services: null | string[];
+            cause?: string;
             max?: number;
             count: number;
             /** Format: date-time */
@@ -2943,6 +2944,8 @@ export interface components {
             max_metric_labels?: number;
             /** @description a size, for example 512KiB or 16MiB */
             max_log_body_size?: string;
+            max_metric_series?: number;
+            max_attribute_values?: number;
         };
         "config.Listener": {
             disabled: boolean;

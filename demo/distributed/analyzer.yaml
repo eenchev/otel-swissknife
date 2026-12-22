@@ -20,11 +20,13 @@ analyzer:
   checkpoint_interval: 1s
 
 # The backend limits of demo/config.yaml (docs/limits.md): Insights >
-# Checks shows the long SQL text of a demo span.
+# Checks shows the long SQL text of a demo span and the order ids of a metric.
 limits:
   max_request_size: 4MiB
   max_attribute_value_length: 256
   max_metric_labels: 27
+  max_metric_series: 200
+  max_attribute_values: 100
 
 self_metrics:
   groups:

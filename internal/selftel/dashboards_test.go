@@ -85,7 +85,7 @@ func selfMetricNames(t *testing.T) map[string]bool {
 	}
 	fams := append(ProcessFamilies(p, "v", "r"), OpAMPFamilies(nil)...)
 	fams = append(fams, TrafficFamilies([]Traffic{LocalTraffic(p)})...)
-	fams = append(fams, ServicesFamily(nil, time.Now()))
+	fams = append(fams, ServicesFamily(nil, time.Now()), CardinalityFamily(nil, time.Now()))
 	fams = append(fams, StorageFamilies()...)
 	fams = append(fams, ControlFamilies()...)
 	fams = append(fams, APIFamilies()...)

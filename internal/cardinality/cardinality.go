@@ -13,16 +13,17 @@ import (
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
+	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
 // Limits keep memory bounded; a capped count reads as "at least".
 const (
-	maxMetrics = 2000  // metric names tracked
-	maxSeries  = 10000 // distinct series counted per metric
-	maxKeys    = 100   // attribute keys tracked per metric
-	maxValues  = 1000  // distinct values counted per attribute
-	topValues  = 10    // values listed per attribute
+	maxMetrics = 2000                      // metric names tracked
+	maxSeries  = config.MaxMetricSeries    // distinct series counted per metric
+	maxKeys    = 100                       // attribute keys tracked per metric
+	maxValues  = config.MaxAttributeValues // distinct values counted per attribute
+	topValues  = 10                        // values listed per attribute
 )
 
 type keyID struct {

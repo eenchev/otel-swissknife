@@ -2460,6 +2460,110 @@
         "x": 0,
         "y": 162
       },
+      "id": 129,
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "The most series in 1 hour of each metric over limits.max_metric_series, and the attribute with the most values. Needs the self_metrics group cardinality.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 10
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 163
+          },
+          "id": 130,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (metric, attribute) (otel_swissknife_cardinality_over_limit{job=~\"$job\", instance=~\"$instance\", rule=\"too_many_series\"})",
+              "legendFormat": "{{metric}} ({{attribute}})",
+              "refId": "A"
+            }
+          ],
+          "title": "Metrics with too many series",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "The most values in 1 hour of each attribute over limits.max_attribute_values. Needs the self_metrics group cardinality.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 10
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 163
+          },
+          "id": 131,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max by (attribute) (otel_swissknife_cardinality_over_limit{job=~\"$job\", instance=~\"$instance\", rule=\"too_many_attribute_values\"})",
+              "legendFormat": "{{attribute}}",
+              "refId": "A"
+            }
+          ],
+          "title": "Attributes with too many values",
+          "type": "timeseries"
+        }
+      ],
+      "title": "cardinality: metrics and attributes over a limit (off by default)",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 171
+      },
       "id": 54,
       "panels": [
         {
@@ -2481,7 +2585,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 163
+            "y": 172
           },
           "id": 55,
           "options": {
@@ -2517,7 +2621,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 171
+        "y": 180
       },
       "id": 56,
       "panels": [
@@ -2540,7 +2644,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 172
+            "y": 181
           },
           "id": 57,
           "options": {
@@ -2576,7 +2680,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 180
+        "y": 189
       },
       "id": 58,
       "panels": [
@@ -2599,7 +2703,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 181
+            "y": 190
           },
           "id": 59,
           "options": {
@@ -2644,7 +2748,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 181
+            "y": 190
           },
           "id": 60,
           "options": {
@@ -2680,7 +2784,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 189
+        "y": 198
       },
       "id": 61,
       "panels": [
@@ -2703,7 +2807,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 190
+            "y": 199
           },
           "id": 62,
           "options": {
@@ -2739,7 +2843,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 198
+        "y": 207
       },
       "id": 63,
       "panels": [
@@ -2762,7 +2866,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 199
+            "y": 208
           },
           "id": 64,
           "options": {
@@ -2807,7 +2911,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 199
+            "y": 208
           },
           "id": 65,
           "options": {
@@ -2861,7 +2965,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 199
+            "y": 208
           },
           "id": 66,
           "options": {
@@ -2906,7 +3010,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 207
+            "y": 216
           },
           "id": 67,
           "options": {
@@ -2951,7 +3055,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 215
+        "y": 224
       },
       "id": 109,
       "panels": [
@@ -2974,7 +3078,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 216
+            "y": 225
           },
           "id": 72,
           "options": {
@@ -3019,7 +3123,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 216
+            "y": 225
           },
           "id": 74,
           "options": {
@@ -3064,7 +3168,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 224
+            "y": 233
           },
           "id": 75,
           "options": {
@@ -3100,7 +3204,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 232
+        "y": 241
       },
       "id": 126,
       "panels": [
@@ -3123,7 +3227,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 233
+            "y": 242
           },
           "id": 123,
           "options": {
@@ -3168,7 +3272,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 233
+            "y": 242
           },
           "id": 124,
           "options": {
@@ -3213,7 +3317,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 233
+            "y": 242
           },
           "id": 125,
           "options": {
@@ -3258,7 +3362,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 241
+        "y": 250
       },
       "id": 68,
       "panels": [
@@ -3281,7 +3385,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 242
+            "y": 251
           },
           "id": 69,
           "options": {
@@ -3326,7 +3430,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 242
+            "y": 251
           },
           "id": 70,
           "options": {

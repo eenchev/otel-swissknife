@@ -230,9 +230,11 @@ config ingest.timeout
 config limits
 config limits.max_attribute_name_length
 config limits.max_attribute_value_length
+config limits.max_attribute_values
 config limits.max_attributes
 config limits.max_log_body_size
 config limits.max_metric_labels
+config limits.max_metric_series
 config limits.max_request_size
 config opamp
 config opamp.forget_after
@@ -742,6 +744,7 @@ metric-group analyzer
 metric-group api
 metric-group arrow
 metric-group captures
+metric-group cardinality
 metric-group checks
 metric-group clock_skew
 metric-group cluster
@@ -1228,9 +1231,11 @@ request PUT /api/v1/duplicates/settings max_items
 request PUT /api/v1/duplicates/settings window
 request PUT /api/v1/limits max_attribute_name_length
 request PUT /api/v1/limits max_attribute_value_length
+request PUT /api/v1/limits max_attribute_values
 request PUT /api/v1/limits max_attributes
 request PUT /api/v1/limits max_log_body_size
 request PUT /api/v1/limits max_metric_labels
+request PUT /api/v1/limits max_metric_series
 request PUT /api/v1/limits max_request_size
 request PUT /api/v1/opamp/agents/{id}/config config
 request PUT /api/v1/processors processors
@@ -1410,6 +1415,7 @@ response GET /api/v1/cardinality/metric series_capped
 response GET /api/v1/cardinality/metric type
 response GET /api/v1/checks checked
 response GET /api/v1/checks issues
+response GET /api/v1/checks issues.cause
 response GET /api/v1/checks issues.count
 response GET /api/v1/checks issues.detail
 response GET /api/v1/checks issues.example
@@ -1561,9 +1567,11 @@ response GET /api/v1/health started
 response GET /api/v1/health version
 response GET /api/v1/limits max_attribute_name_length
 response GET /api/v1/limits max_attribute_value_length
+response GET /api/v1/limits max_attribute_values
 response GET /api/v1/limits max_attributes
 response GET /api/v1/limits max_log_body_size
 response GET /api/v1/limits max_metric_labels
+response GET /api/v1/limits max_metric_series
 response GET /api/v1/limits max_request_size
 response GET /api/v1/lint/collector/targets distributions
 response GET /api/v1/lint/collector/targets distributions.name
@@ -2824,9 +2832,11 @@ response PUT /api/v1/duplicates/settings max_items
 response PUT /api/v1/duplicates/settings window
 response PUT /api/v1/limits max_attribute_name_length
 response PUT /api/v1/limits max_attribute_value_length
+response PUT /api/v1/limits max_attribute_values
 response PUT /api/v1/limits max_attributes
 response PUT /api/v1/limits max_log_body_size
 response PUT /api/v1/limits max_metric_labels
+response PUT /api/v1/limits max_metric_series
 response PUT /api/v1/limits max_request_size
 response PUT /api/v1/opamp/agents/{id}/config accepts_remote_config
 response PUT /api/v1/opamp/agents/{id}/config accepts_restart

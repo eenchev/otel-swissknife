@@ -23,3 +23,13 @@ limits:
   max_metric_labels: 27
   # Loki: 256 KB for each log line.
   max_log_body_size: 256KB
+  # High cardinality, in 1 hour. Not a backend default: use values that are
+  # normal for your metrics. At most 10000 series and 1000 values.
+  max_metric_series: 5000
+  max_attribute_values: 500
+
+# otel_swissknife_cardinality_over_limit names the metrics and the
+# attributes over these two limits. alerts.yaml has the alert.
+self_metrics:
+  groups:
+    cardinality: true
