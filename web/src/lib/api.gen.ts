@@ -919,6 +919,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the health of the process: readiness, version, start time, memory and the inspection queue */
+        get: operations["getHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/limits": {
         parameters: {
             query?: never;
@@ -1833,6 +1850,19 @@ export interface components {
             seqs?: null | number[];
             trace_id?: string;
             all?: boolean;
+        };
+        "api.healthAnswer": {
+            ready: boolean;
+            reason?: string;
+            role: string;
+            version: string;
+            revision: string;
+            /** Format: date-time */
+            started: string;
+            goroutines: number;
+            heap_bytes: number;
+            resident_bytes?: number;
+            inspection: components["schemas"]["api.inspection"];
         };
         "api.historyAnswer": {
             signal: string;
@@ -6517,6 +6547,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["config.Duplicates"];
+                };
+            };
+            /** @description A wrong request, no access, or not found */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An error of the proxy or of a backend */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api.healthAnswer"];
                 };
             };
             /** @description A wrong request, no access, or not found */

@@ -9,7 +9,6 @@ import { ago, fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { Overview as OverviewData, ReceiverStatus, SignalSummary } from "../lib/types";
 import { SIGNAL_TITLES } from "../lib/types";
-import { MainOverview } from "./mainOverview";
 import { PipelineMap } from "./pipelineMap";
 import { ResponseMode } from "./responseMode";
 
@@ -147,6 +146,8 @@ function PipelineState(props: { data: OverviewData; reload: () => void }): JSX.E
   );
 }
 
+// Overview is the OTLP data flow only, the same in all roles. The state of
+// SwissKnife itself is on the Health page, and on the Cluster page of Main.
 export function Overview({ live }: { live: boolean }): JSX.Element {
   const [data, err, reload] = usePoll(() => api<OverviewData>("/stats/overview"), [], 2000, live);
   if (err) {
@@ -155,36 +156,21 @@ export function Overview({ live }: { live: boolean }): JSX.Element {
   if (!data) {
     return <Loading />;
   }
-  const signals = (
-    <div class="signal-row">
-      {data.signals.map((s) => (
-        <SignalCard key={s.signal} s={s} />
-      ))}
-    </div>
-  );
-  const pipeline = <PipelineState data={data} reload={reload} />;
-  if (data.role === "main") {
-    return (
-      <MainOverview live={live} captures={data.captures} signals={signals} pipeline={pipeline} />
-    );
-  }
   return (
     <div class="stack">
-      {data.destinations.length === 0 && (
+      {data.destinations.length === 0 && data.receivers.length > 0 && (
         <Banner>
           No destinations configured: received data is inspected and then dropped (sink mode).{" "}
           <a href="#/pipeline?stage=destinations">Add a destination</a>.
         </Banner>
       )}
-      {data.inspection.dropped > 0 && (
-        <Banner>
-          {fmtNum(data.inspection.dropped)} requests were forwarded but not inspected because the
-          inspection queue was full.
-        </Banner>
-      )}
-      {signals}
+      <div class="signal-row">
+        {data.signals.map((s) => (
+          <SignalCard key={s.signal} s={s} />
+        ))}
+      </div>
       <PipelineMap live={live} />
-      {pipeline}
+      <PipelineState data={data} reload={reload} />
       <div class="card flush">
         <div class="head">
           <h2 class="lead">Captures</h2>

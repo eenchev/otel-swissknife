@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 
+import { forgetAnswers } from "../lib/api";
 import { ALL_ON, featuresOf } from "../lib/features";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { Overview } from "../lib/types";
@@ -62,26 +63,50 @@ describe("SignalChips", () => {
     expect(screen.queryByText("Cluster")).toBeNull();
   });
 
-  it("puts Cluster after Overview on Main", () => {
-    render(<SignalChips page="cluster" signal="logs" tab="" cluster />);
-    const links = screen.getAllByRole("link");
-    expect(links[1]?.textContent).toBe("Cluster");
-    expect(links[1]?.getAttribute("aria-current")).toBe("page");
+  it("puts the page about SwissKnife itself last, with a dot on a problem", async () => {
+    let dropped = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json({ ready: true, inspection: { dropped } }))),
+    );
+    const { unmount } = render(<SignalChips page="health" signal="logs" tab="" self="health" />);
+    const last = (): HTMLElement | undefined => screen.getAllByRole("link").at(-1);
+    expect(last()?.textContent).toBe("Health");
+    expect(last()?.getAttribute("aria-current")).toBe("page");
+    expect(pageTitle("health", "")).toBe("Health");
+    unmount();
+    dropped = 3;
+    forgetAnswers();
+    render(<SignalChips page="overview" signal="logs" tab="" self="health" />);
+    await vi.waitFor(() => {
+      expect(last()?.textContent).toBe("Health (needs a look)");
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("names the page Cluster on Main", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json({}))),
+    );
+    render(<SignalChips page="cluster" signal="logs" tab="" self="cluster" />);
+    expect(screen.getByText("Cluster").getAttribute("href")).toBe("#/cluster");
     expect(pageTitle("cluster", "")).toBe("Cluster");
+    vi.unstubAllGlobals();
   });
 });
 
 describe("featuresOf", () => {
   it("turns on Arrow and OpAMP from the config", () => {
-    expect(featuresOf(null, null)).toEqual({ ...ALL_ON, cluster: false });
+    expect(featuresOf(null, null)).toEqual(ALL_ON);
     const ov = {
       receivers: [{ kind: "arrow", running: false, config: { listen: "" } }],
       destinations: [{ config: { type: "arrow" } }],
     } as unknown as Overview;
     const op = { enabled: false, agents: [] } as OpAMPAgents;
-    expect(featuresOf(ov, op)).toEqual({ arrow: true, opamp: false, cluster: false });
+    expect(featuresOf(ov, op)).toEqual({ arrow: true, opamp: false, self: "health" });
     expect(featuresOf({ ...ov, destinations: [] }, op).arrow).toBe(false);
-    expect(featuresOf({ ...ov, role: "main" }, op).cluster).toBe(true);
+    expect(featuresOf({ ...ov, role: "main" }, op).self).toBe("cluster");
   });
 });
 
@@ -91,7 +116,7 @@ describe("SettingsMenu", () => {
       <SettingsMenu
         page="settings"
         signal="logs"
-        features={{ arrow: false, opamp: true, cluster: false }}
+        features={{ arrow: false, opamp: true, self: "health" }}
       />,
     );
     const cog = screen.getByRole("button", { name: "Settings menu" });
@@ -111,7 +136,7 @@ describe("SettingsMenu", () => {
       <SettingsMenu
         page="overview"
         signal="traces"
-        features={{ arrow: false, opamp: false, cluster: false }}
+        features={{ arrow: false, opamp: false, self: "health" }}
       />,
     );
     const cog = screen.getByRole("button", { name: "Settings menu" });

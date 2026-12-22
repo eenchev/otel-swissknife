@@ -73,3 +73,20 @@ func residentBytes() (float64, bool) {
 	}
 	return pages * float64(os.Getpagesize()), true
 }
+
+// Usage is what the process uses now.
+type Usage struct {
+	Goroutines int `json:"goroutines"`
+	// HeapBytes are the heap bytes in use; the captures in memory are in it.
+	HeapBytes uint64 `json:"heap_bytes"`
+	// ResidentBytes is the resident memory (Linux only).
+	ResidentBytes uint64 `json:"resident_bytes,omitempty"`
+}
+
+// UsageNow reads the usage of the process.
+func UsageNow() Usage {
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	rss, _ := residentBytes()
+	return Usage{Goroutines: runtime.NumGoroutine(), HeapBytes: ms.HeapAlloc, ResidentBytes: uint64(rss)}
+}

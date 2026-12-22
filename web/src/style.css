@@ -203,9 +203,19 @@ header.top .brand {
   header.top .signal-chips {
     order: 3;
     width: 100%;
-    /* Main has one more tab: the row scrolls sideways when it is full. */
+    /* All tabs fit on a phone. A narrower screen scrolls the row sideways. */
+    gap: 0;
     overflow-x: auto;
     scrollbar-width: none;
+  }
+  header.top .chip-link {
+    padding-inline: 6px;
+  }
+  header.top .self-link {
+    margin-left: 9px;
+  }
+  header.top .self-link::before {
+    left: -5px;
   }
   /* A smaller logo, in line with the name. */
   header.top .brand {
@@ -406,6 +416,30 @@ header.top .brand {
   text-decoration: none;
   background: var(--surface-2);
   color: var(--text-primary);
+}
+/* The page about SwissKnife itself stands apart from the OTLP data. */
+.chip-link.self-link {
+  position: relative;
+  margin-left: 17px;
+}
+.chip-link.self-link::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--border);
+}
+/* Something on that page needs a look. */
+.look-dot {
+  position: absolute;
+  top: 3px;
+  right: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bad);
 }
 /* The chosen signal: accent text and an accent line under it, as the sidebar marks its page. */
 .chip-link.on {
@@ -783,6 +817,9 @@ button.copy-btn {
   color: var(--text-muted);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
+}
+.tile .sub.text-bad {
+  color: var(--bad);
 }
 
 table {

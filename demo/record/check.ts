@@ -64,7 +64,10 @@ export function routes(cluster: boolean): string[] {
     "#/profiles?tab=functions",
   ];
   if (cluster) {
-    out.push(...["instances", "partitions", "settings"].map((t) => `#/cluster?tab=${t}`));
+    out.push("#/cluster");
+    out.push(...["instances", "partitions", "telemetry", "settings"].map((t) => `#/cluster?tab=${t}`));
+  } else {
+    out.push("#/health", "#/health?tab=telemetry");
   }
   for (const st of ["receivers", "transforms", "sampling", "destinations", "simulate"]) {
     out.push(`#/pipeline?stage=${st}`);

@@ -615,7 +615,9 @@ func transforms(d *deployment) any {
 	d.wait("a marked span", func() bool {
 		id++
 		name := "marked " + string(rune('a'+id))
-		d.send(traces(id, name))
+		if code := d.send(traces(id, name)); code != http.StatusOK {
+			d.t.Fatalf("the change of the transforms stopped an export: %d", code)
+		}
 		var s span
 		d.wait("the span", func() bool { got, ok := d.backend.named(name); s = got; return ok })
 		return s.Attrs["mark"] == "yes"

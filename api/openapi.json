@@ -490,6 +490,55 @@
         ],
         "additionalProperties": false
       },
+      "api.healthAnswer": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "started": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "goroutines": {
+            "type": "integer"
+          },
+          "heap_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resident_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "inspection": {
+            "$ref": "#/components/schemas/api.inspection"
+          }
+        },
+        "required": [
+          "ready",
+          "role",
+          "version",
+          "revision",
+          "started",
+          "goroutines",
+          "heap_bytes",
+          "inspection"
+        ],
+        "additionalProperties": false
+      },
       "api.historyAnswer": {
         "type": "object",
         "properties": {
@@ -12901,6 +12950,44 @@
           }
         },
         "summary": "Set the duplicate detector"
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.healthAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A wrong request, no access, or not found"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error of the proxy or of a backend"
+          }
+        },
+        "summary": "Get the health of the process: readiness, version, start time, memory and the inspection queue"
       }
     },
     "/api/v1/limits": {

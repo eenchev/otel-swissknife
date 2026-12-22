@@ -51,7 +51,7 @@ describe("showActive", () => {
   it("centers the active link of a row that scrolls", () => {
     const row = document.createElement("nav");
     const a = document.createElement("a");
-    a.className = "active";
+    a.setAttribute("aria-current", "page");
     row.append(a);
     const set = (el: HTMLElement, props: Record<string, number>): void => {
       for (const [k, v] of Object.entries(props)) {

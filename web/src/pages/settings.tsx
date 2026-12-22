@@ -6,13 +6,12 @@ import { useState } from "preact/hooks";
 import { Help, More } from "../components/popover";
 import { Banner, ErrorBanner, Loading, Pill } from "../components/ui";
 import { APIError, api, message } from "../lib/api";
-import { ofIngestor } from "../lib/features";
+import { ofIngestor, onMain } from "../lib/features";
 import { inputValue, usePoll } from "../lib/hooks";
 import { OverrideState } from "./clusterPublish";
 import { KafkaReceiverCard } from "./kafkaFields";
 import { OffReceivers, ReceiverCard, configured } from "./receiverInfo";
 import { ReceiverSummary, receiverTitle } from "./receiverSummary";
-import { OwnSettings } from "./ownSettings";
 import { ServiceCard } from "./serviceAttrs";
 import type { OpAMPAgents } from "../lib/opampTypes";
 import type { ConfigFile, ReceiverStatus } from "../lib/types";
@@ -74,8 +73,9 @@ export function Receivers({ live }: { live: boolean }): JSX.Element {
   );
 }
 
-// Settings are the self-metric groups and the config file, and how to
-// turn OpAMP on when it is off. The receivers are on the Pipeline page.
+// Settings are the service name and the config file, and how to turn OpAMP
+// on when it is off. The receivers are on the Pipeline page, and the own logs
+// and metrics on the Health page (on Main, the Cluster page).
 export function Settings({ live }: { live: boolean }): JSX.Element {
   const [opamp] = usePoll(() => api<OpAMPAgents>("/opamp/agents"), [], 5000, live);
   return (
@@ -83,13 +83,15 @@ export function Settings({ live }: { live: boolean }): JSX.Element {
       {/* When the OpAMP server is on, the Agents page shows it. */}
       {opamp && !opamp.enabled && <OffReceivers kinds={["opamp"]} />}
       <ServiceCard live={live} />
-      <OwnSettings live={live} />
-      <ConfigFileCard
-        live={live}
-        onReloaded={() => {
-          location.reload();
-        }}
-      />
+      {/* The file of Main has no pipeline: it is on the Cluster page. */}
+      {!onMain() && (
+        <ConfigFileCard
+          live={live}
+          onReloaded={() => {
+            location.reload();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -280,7 +282,6 @@ function FileButtons(props: ButtonsProps): JSX.Element {
             title:
               "The file as Save writes it, with the UI changes. Secret values are replaced by <redacted>.",
           },
-          { label: "Prometheus /metrics", href: "/metrics", newTab: true },
         ]}
       />
     </div>

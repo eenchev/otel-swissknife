@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/preact";
 
 import type { Instance } from "../lib/clusterTypes";
 import { roleSub } from "./clusterTiles";
-import { MainOverview, rateOf } from "./mainOverview";
+import { ClusterHealth, rateOf } from "./clusterHealth";
 import { ingestorDests } from "./composer";
 
 const now = new Date().toISOString();
@@ -67,44 +67,20 @@ const list = [
   }),
 ];
 
-function stub(): void {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((url: string) => {
-      const body = url.includes("/cluster/instances")
-        ? { total: 2, offset: 0, limit: 500, instances: list, read: now }
-        : url.includes("/map")
-          ? { flows: [], overflow: 0, destinations: [] }
-          : {
-              read: now,
-              instances: { main: { up: 1 }, ingestor: { up: 1 }, analyzer: { up: 1, offline: 1 } },
-              partitions: 4,
-              leased_partitions: 4,
-              pending_events: 7,
-            };
-      return Promise.resolve(new Response(JSON.stringify(body)));
-    }),
-  );
-}
-
-describe("MainOverview", () => {
-  it("shows the processes, the ingestors, the analyzers and no capture", async () => {
-    stub();
-    render(
-      <MainOverview
-        live={false}
-        captures={[]}
-        signals={<i>signals</i>}
-        pipeline={<i>pipeline</i>}
-      />,
+describe("ClusterHealth", () => {
+  it("shows how the ingestors and the analyzers work, and nothing of the pipeline", async () => {
+    const page = { total: 2, offset: 0, limit: 500, instances: list, read: now };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json(page))),
     );
-    expect(await screen.findByText("1 offline")).toBeTruthy();
-    expect(screen.getByText("all leased")).toBeTruthy();
+    render(<ClusterHealth live={false} />);
     expect(await screen.findByText("ing-a")).toBeTruthy();
-    expect(screen.getByText("backend: failing")).toBeTruthy();
+    expect(screen.getByText("2.0 KiB")).toBeTruthy();
     expect(screen.getByText("ana-a")).toBeTruthy();
     expect(screen.getByText("4 s")).toBeTruthy();
-    expect(screen.getByText(/No capture filter yet/)).toBeTruthy();
+    // The destinations are on the Overview and the Pipeline page.
+    expect(screen.queryByText(/backend/)).toBeNull();
   });
 
   it("works out the rate from two heartbeats", () => {

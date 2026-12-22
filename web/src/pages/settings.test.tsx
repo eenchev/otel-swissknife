@@ -58,7 +58,6 @@ describe("ConfigFileCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     const a = screen.getByText("Download (secrets redacted)");
     expect(a.getAttribute("href")).toBe("/api/v1/config/file/download");
-    expect(screen.getByText("Prometheus /metrics").getAttribute("target")).toBe("_blank");
     expect(screen.getByText("Discard (reload from file)")).toBeTruthy();
   });
 
