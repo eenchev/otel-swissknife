@@ -451,7 +451,9 @@ releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
   analyzers, at <https://otel-swissknife-distributed.interesting.services>
   ([demo](docs/demo.md#the-distributed-demo)).
 - Fix: the note about the findings snapshots on Main asked for a wrong
-  address, so it never showed.
+  address, so it never showed. A standalone process no longer asks for it.
+- Fix: a short page no longer has an empty strip at the right of the header,
+  where the scroll bar of a long page is.
 
 ### Upgrade
 
