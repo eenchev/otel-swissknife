@@ -166,7 +166,7 @@ func TestPerformance(t *testing.T) {
 		t.Skip("set OSK_PERF to the time of each workload")
 	}
 	hole := func(otlp string) string {
-		return fmt.Sprintf("receivers: {grpc: {disabled: true}, http: {listen: %q}}\n"+
+		return fmt.Sprintf("receivers: {grpc: {enabled: false}, http: {listen: %q}}\n"+
 			"destinations: [{name: hole, type: blackhole, primary: true}]\n", otlp)
 	}
 	const caps = "captures: [{id: all, name: all, signal: traces, persist: true, limits: {max_items: 100000}}]\n"

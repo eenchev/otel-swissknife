@@ -21,7 +21,7 @@ message IngressEvent {
   string event_id = 2;
   string tenant_id = 3;
   // The identity of the ingestor that received the request (its
-  // storage.instance_id) and of its process start.
+  // instance_id) and of its process start.
   string source_ingestor_id = 4;
   string source_boot_id = 5;
   // The request: "<stream id>/<batch seq>" for Arrow,

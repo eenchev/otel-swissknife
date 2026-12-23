@@ -60,7 +60,7 @@ func TestGRPCToken(t *testing.T) {
 func TestHTTPSecurity(t *testing.T) {
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	cfg := config.Listener{Tokens: []string{"t"}, CORS: &config.CORS{
-		AllowedOrigins: []string{"https://app.example"}, AllowedHeaders: []string{"X-Tenant"}, MaxAge: 600,
+		AllowedOrigins: []string{"https://app.example"}, AllowedHeaders: []string{"X-Tenant"}, MaxAge: config.Duration(10 * time.Minute),
 	}}
 	h := httpSecurity(ok, cfg, nil)
 	do := func(method, origin, auth string) *httptest.ResponseRecorder {

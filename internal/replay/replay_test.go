@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -38,27 +39,29 @@ func records(t *testing.T, n int, dt time.Duration) []*capture.Record {
 }
 
 func TestSpeedAndShift(t *testing.T) {
-	recs := records(t, 3, time.Second)
-	var sent []time.Time
-	send := func(context.Context, proto.Message, []byte, int) error {
-		sent = append(sent, time.Now())
-		return errors.New("refused")
-	}
-	r := run{jobs.NewRun("1", Status{Spec: Spec{Speed: 20, TimeShift: true, NewIDs: true}}, nil)}
-	t0 := time.Now()
-	if err := r.pass(t.Context(), model.Traces, group(recs), compose.SyncQueue(send)); err != nil {
-		t.Fatal(err)
-	}
-	// 2 s of capture at 20x: about 100 ms.
-	if d := time.Since(t0); d < 90*time.Millisecond || d > time.Second {
-		t.Errorf("pass took %s", d)
-	}
-	if st := r.Status(); st.Requests != 3 || st.Errors != 3 || st.Error != "refused" {
-		t.Errorf("status %+v", st)
-	}
-	if len(sent) != 3 {
-		t.Errorf("%d sends", len(sent))
-	}
+	synctest.Test(t, func(t *testing.T) {
+		recs := records(t, 3, time.Second)
+		var sent []time.Time
+		send := func(context.Context, proto.Message, []byte, int) error {
+			sent = append(sent, time.Now())
+			return errors.New("refused")
+		}
+		r := run{jobs.NewRun("1", Status{Spec: Spec{Speed: 20, TimeShift: true, NewIDs: true}}, nil)}
+		t0 := time.Now()
+		if err := r.pass(t.Context(), model.Traces, group(recs), compose.SyncQueue(send)); err != nil {
+			t.Fatal(err)
+		}
+		// 2 s of capture at 20x.
+		if d := time.Since(t0); d != 100*time.Millisecond {
+			t.Errorf("pass took %s", d)
+		}
+		if st := r.Status(); st.Requests != 3 || st.Errors != 3 || st.Error != "refused" {
+			t.Errorf("status %+v", st)
+		}
+		if len(sent) != 3 {
+			t.Errorf("%d sends", len(sent))
+		}
+	})
 }
 
 func TestGroupAndStop(t *testing.T) {

@@ -27,7 +27,7 @@ Browser apps (for example the OpenTelemetry JS SDK) need CORS to send to the OTL
 
 - `allowed_origins`: the origins that can send, for example `https://app.example.com`. `*` allows all origins.
 - `allowed_headers`: request headers in addition to `Content-Type`, `Content-Encoding` and `Authorization`.
-- `max_age`: how long, in seconds, a browser keeps the preflight answer.
+- `max_age`: how long a browser keeps the preflight answer.
 
 A preflight (`OPTIONS`) request needs no token. You can change CORS in the UI, with the API (`PUT /api/v1/receivers/http`) and with the MCP tool `update_receiver`.
 
@@ -44,5 +44,5 @@ receivers:
   http:
     listen: 0.0.0.0:4318
     tokens: ["${env:OTLP_TOKEN}"]
-    cors: { allowed_origins: ["https://app.example.com"], max_age: 600 }
+    cors: { allowed_origins: ["https://app.example.com"], max_age: 10m }
 ```

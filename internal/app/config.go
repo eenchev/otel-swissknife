@@ -75,9 +75,9 @@ func (c *Core) LiveConfig() *config.Config {
 	cfg.ClockSkew = c.P.Clock.Settings()
 	cfg.Duplicates = c.P.Dups.Settings()
 	if c.Registry != nil {
-		cfg.Contracts.Registry = c.Registry.Paths()
+		cfg.Contracts.Registries = c.Registry.Paths()
 	}
-	cfg.SelfMetrics = c.SelfMetrics.Get()
+	cfg.Telemetry.Metrics.SelfMetrics = c.SelfMetrics.Get()
 	c.Telemetry.Get().Apply(&cfg.Telemetry)
 	if smp := c.P.Sampler(); smp != nil {
 		cfg.Sampling = smp.Config()
@@ -107,9 +107,9 @@ func (c *Core) Reload() error {
 
 // checkRole refuses a reloaded config with another role.
 func (c *Core) checkRole(cfg *config.Config) error {
-	if c.Config != nil && cfg.Runtime.Role != c.Config.Runtime.Role {
-		return fmt.Errorf("runtime.role changed from %s to %s: a role change needs a restart",
-			c.Config.Runtime.Role, cfg.Runtime.Role)
+	if c.Config != nil && cfg.Role != c.Config.Role {
+		return fmt.Errorf("role changed from %s to %s: a role change needs a restart",
+			c.Config.Role, cfg.Role)
 	}
 	return nil
 }
@@ -195,7 +195,7 @@ func (c *Core) applyRuntime(cfg *config.Config) error {
 			return err
 		}
 	}
-	if err := errors.Join(c.Registry.Set(cfg.Contracts.Registry),
+	if err := errors.Join(c.Registry.Set(cfg.Contracts.Registries),
 		c.P.SetClockSkew(cfg.ClockSkew), c.P.SetDuplicates(cfg.Duplicates)); err != nil {
 		return err
 	}
@@ -206,7 +206,7 @@ func (c *Core) applyRuntime(cfg *config.Config) error {
 // reloaded config.
 func (c *Core) applyStats(cfg *config.Config) error {
 	if c.SelfMetrics != nil {
-		if err := c.SelfMetrics.Set(cfg.SelfMetrics); err != nil {
+		if err := c.SelfMetrics.Set(cfg.Telemetry.Metrics.SelfMetrics); err != nil {
 			return err
 		}
 	}

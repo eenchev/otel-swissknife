@@ -96,7 +96,7 @@ func TestToolsFollowTheRights(t *testing.T) {
 		}
 	}
 	a := access{Role: roleMain}
-	if txt := instructions(a, false); !strings.Contains(txt, "settings_editors") {
+	if txt := instructions(a, false); !strings.Contains(txt, "cluster.settings.editors") {
 		t.Errorf("instructions without a right: %s", txt)
 	}
 	a.Settings = true

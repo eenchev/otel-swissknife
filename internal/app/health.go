@@ -74,7 +74,7 @@ func (c *Core) readiness() readiness {
 	}
 	st := c.Receivers.Status()
 	for i := range st {
-		enabled := !st[i].Config.Disabled && st[i].Config.Listen != ""
+		enabled := !bool(st[i].Config.Disabled) && st[i].Config.Listen != ""
 		if enabled && !st[i].Running {
 			return readiness{Reason: st[i].Kind + " receiver is not listening", Receivers: st}
 		}

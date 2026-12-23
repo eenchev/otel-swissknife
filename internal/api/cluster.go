@@ -37,7 +37,7 @@ type clusterSummary struct {
 	// StatusInterval is the shortest heartbeat interval of the running
 	// instances: a refresh that is faster shows nothing new.
 	StatusInterval time.Duration `json:"status_interval_ns,omitempty"`
-	// ShowGone is shared_storage.show_gone: how long the diagram shows a
+	// ShowGone is cluster.show_gone: how long the diagram shows a
 	// process that stopped or went away.
 	ShowGone time.Duration `json:"show_gone_ns"`
 }
@@ -167,7 +167,7 @@ func (s *Server) clusterSummary(r *http.Request) (clusterSummary, error) {
 	}
 	out := clusterSummary{
 		Read: snap.Read, Instances: map[string]map[string]int{}, Partitions: len(snap.Partitions), Errors: snap.Errors,
-		ShowGone: s.sharedStorage().ShowGone.D(), Storage: s.sharedStorage().Identity(),
+		ShowGone: s.clusterConfig().ShowGone.D(), Storage: s.sharedStorage().Identity(),
 	}
 	for _, in := range snap.Instances {
 		if in.Older {

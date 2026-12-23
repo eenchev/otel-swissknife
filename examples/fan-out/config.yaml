@@ -34,16 +34,16 @@ destinations:
     headers:
       # OTEL SwissKnife reads this value from the environment at start.
       api-key: ${env:VENDOR_API_KEY}
-    retry: { initial: 1s, max: 30s, max_elapsed: 5m }
+    retry: { initial_interval: 1s, max_interval: 30s, max_elapsed_time: 5m }
     # Optional: compress the requests and send them in batches, to use
     # less network to the vendor. Both are off by default.
     compression: zstd       # none | gzip | zstd | snappy
     # A request larger than a limit goes alone, whole (docs/batching.md).
-    batch: { enabled: true, max_items: 8192, max_bytes: 4MiB, timeout: 500ms }
+    batch: { max_items: 8192, max_size: 4MiB, timeout: 500ms }
 
   - name: staging-collector
     endpoint: http://staging-collector:4318
     protocol: http/protobuf
     # Set to true to stop a mirror and keep its configuration. You can enable
     # it again in the UI.
-    disabled: false
+    enabled: true

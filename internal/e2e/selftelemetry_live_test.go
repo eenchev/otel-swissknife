@@ -10,6 +10,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/selftel"
+	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
 // The log level and the own OTLP export change at once from the API, and
@@ -32,9 +33,9 @@ func TestSelfTelemetryAppliesAtOnce(t *testing.T) {
 	}
 	defer stop()
 	proxy := startWith(t, "primary", func(s *api.Server) { s.Telemetry = live })
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go selftel.ExportMetrics(ctx, live, func() []*selftel.Family { return selfFamilies(proxy.p) }, "test")
+	testutil.Background(t, func(ctx context.Context) {
+		selftel.ExportMetrics(ctx, live, func() []*selftel.Family { return selfFamilies(proxy.p) }, "test")
+	})
 
 	base := proxy.api.URL + "/api/v1/self-telemetry"
 	var got struct {
@@ -49,13 +50,13 @@ func TestSelfTelemetryAppliesAtOnce(t *testing.T) {
 
 	// A shorter interval applies at once, without waiting the hour.
 	putOK(t, base, map[string]any{"metrics_interval": "1s"})
-	eventuallyWithin(t, 5*time.Second, "own metrics with the new interval", func() bool { return items(model.Metrics) > 0 })
+	eventually(t, "own metrics with the new interval", func() bool { return items(model.Metrics) > 0 })
 
 	// Debug logs go out once the level is debug.
 	logger.Debug("before")
 	putOK(t, base, map[string]any{"log_level": "debug"})
 	logger.Debug("after")
-	eventuallyWithin(t, 5*time.Second, "debug log exported", func() bool { return items(model.Logs) == 1 })
+	eventually(t, "debug log exported", func() bool { return items(model.Logs) == 1 })
 
 	// Export off: the log goes to the console only.
 	putOK(t, base, map[string]any{"logs_export": false, "metrics_export": false})

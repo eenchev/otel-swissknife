@@ -150,6 +150,7 @@ func newSpecBuilder(roots []reflect.Type) (*specBuilder, error) {
 	base := map[reflect.Type]*jsonschema.Schema{
 		reflect.TypeFor[config.Duration](): {Type: typeString, Description: "a duration, for example 10s or 5m"},
 		reflect.TypeFor[config.ByteSize](): {Type: typeString, Description: "a size, for example 512KiB or 16MiB"},
+		reflect.TypeFor[config.Disabled](): {Type: "boolean", Description: onByDefault},
 		reflect.TypeFor[json.RawMessage](): {},
 		reflect.TypeFor[time.Time]():       {Type: typeString, Format: "date-time"},
 	}
@@ -193,10 +194,14 @@ func newSpecBuilder(roots []reflect.Type) (*specBuilder, error) {
 	return b, nil
 }
 
-// fixNullRefs corrects two things that the schema library writes:
+// onByDefault describes a config.Disabled.
+const onByDefault = "on or off; on when it is not set"
+
+// fixNullRefs corrects three things that the schema library writes:
 //   - {"$ref": X, "type": ["null"]} for a pointer to a named type, which no
 //     value can match, becomes {"anyOf": [{"$ref": X}, {"type": "null"}]};
-//   - a Go map is null in JSON when it is nil, thus its schema allows null.
+//   - a Go map is null in JSON when it is nil, thus its schema allows null;
+//   - a request can leave out a switch that is on by default.
 func fixNullRefs(s *jsonschema.Schema) {
 	if s == nil {
 		return
@@ -210,6 +215,10 @@ func fixNullRefs(s *jsonschema.Schema) {
 	for _, p := range s.Properties {
 		fixNullRefs(p)
 	}
+	s.Required = slices.DeleteFunc(s.Required, func(name string) bool {
+		p := s.Properties[name]
+		return p != nil && p.Description == onByDefault
+	})
 	for _, x := range s.AnyOf {
 		fixNullRefs(x)
 	}

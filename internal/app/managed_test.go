@@ -25,7 +25,7 @@ func remoteCore(t *testing.T, file string) *Core {
 	c := newCore(t)
 	t.Cleanup(func() { c.Receivers.Close(t.Context()); model.SetServiceAttributes(nil) })
 	path := c.File.Status().Path
-	if err := os.WriteFile(path, []byte("receivers: {grpc: {disabled: true}, http: {disabled: true}}\n"+file), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("receivers: {grpc: {enabled: false}, http: {enabled: false}}\n"+file), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Reload(); err != nil {

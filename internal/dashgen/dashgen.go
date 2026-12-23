@@ -93,7 +93,7 @@ func (d Dashboard) build(src []byte) ([]byte, error) {
 	d.variables(dash)
 	if d.Role != config.RoleStandalone {
 		dash["description"] = "Self-metrics of the " + d.Role + " role of a distributed setup " +
-			"(docs/roles.md). Each row is one self-metric group (self_metrics.groups); a row of a group " +
+			"(docs/roles.md). Each row is one self-metric group (telemetry.metrics.groups); a row of a group " +
 			"that is off stays empty. See docs/self-metrics.md and docs/dashboards.md."
 		dash["tags"] = []any{"otel-swissknife", "distributed", d.Role}
 	}

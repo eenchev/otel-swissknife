@@ -1352,8 +1352,9 @@
                     "type": "string"
                   }
                 },
-                "disabled": {
-                  "type": "boolean"
+                "enabled": {
+                  "type": "boolean",
+                  "description": "on or off; on when it is not set"
                 }
               },
               "required": [
@@ -1487,8 +1488,9 @@
                     "type": "string"
                   }
                 },
-                "disabled": {
-                  "type": "boolean"
+                "enabled": {
+                  "type": "boolean",
+                  "description": "on or off; on when it is not set"
                 }
               },
               "required": [
@@ -1564,8 +1566,9 @@
                   "type": "string"
                 }
               },
-              "disabled": {
-                "type": "boolean"
+              "enabled": {
+                "type": "boolean",
+                "description": "on or off; on when it is not set"
               }
             },
             "required": [
@@ -4911,12 +4914,13 @@
         "type": "object",
         "properties": {
           "enabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "on or off; on when it is not set"
           },
           "max_items": {
             "type": "integer"
           },
-          "max_bytes": {
+          "max_size": {
             "type": "string",
             "description": "a size, for example 512KiB or 16MiB"
           },
@@ -4925,9 +4929,6 @@
             "description": "a duration, for example 10s or 5m"
           }
         },
-        "required": [
-          "enabled"
-        ],
         "additionalProperties": false
       },
       "config.CORS": {
@@ -4952,7 +4953,8 @@
             }
           },
           "max_age": {
-            "type": "integer"
+            "type": "string",
+            "description": "a duration, for example 10s or 5m"
           }
         },
         "required": [
@@ -5054,8 +5056,9 @@
                     "type": "string"
                   }
                 },
-                "disabled": {
-                  "type": "boolean"
+                "enabled": {
+                  "type": "boolean",
+                  "description": "on or off; on when it is not set"
                 }
               },
               "required": [
@@ -5145,13 +5148,14 @@
           "type": {
             "type": "string"
           },
-          "disabled": {
-            "type": "boolean"
+          "enabled": {
+            "type": "boolean",
+            "description": "on or off; on when it is not set"
           },
           "endpoint": {
             "type": "string"
           },
-          "loadbalance": {
+          "load_balance": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/config.LoadBalance"
@@ -5288,7 +5292,6 @@
         },
         "required": [
           "name",
-          "disabled",
           "endpoint",
           "protocol",
           "signals",
@@ -5306,11 +5309,12 @@
       "config.DestinationTuning": {
         "type": "object",
         "properties": {
-          "disabled": {
+          "enabled": {
             "type": [
               "null",
               "boolean"
-            ]
+            ],
+            "description": "on or off; on when it is not set"
           },
           "signals": {
             "type": [
@@ -5441,8 +5445,9 @@
       "config.Faults": {
         "type": "object",
         "properties": {
-          "disabled": {
-            "type": "boolean"
+          "enabled": {
+            "type": "boolean",
+            "description": "on or off; on when it is not set"
           },
           "latency": {
             "type": "string",
@@ -5488,8 +5493,9 @@
       "config.KafkaReceiver": {
         "type": "object",
         "properties": {
-          "disabled": {
-            "type": "boolean"
+          "enabled": {
+            "type": "boolean",
+            "description": "on or off; on when it is not set"
           },
           "brokers": {
             "type": [
@@ -5621,14 +5627,16 @@
       "config.Listener": {
         "type": "object",
         "properties": {
-          "disabled": {
-            "type": "boolean"
+          "enabled": {
+            "type": "boolean",
+            "description": "on or off; on when it is not set"
           },
           "listen": {
             "type": "string"
           },
-          "max_request_mib": {
-            "type": "integer"
+          "max_request_size": {
+            "type": "string",
+            "description": "a size, for example 512KiB or 16MiB"
           },
           "max_streams": {
             "type": "integer"
@@ -5655,9 +5663,8 @@
           }
         },
         "required": [
-          "disabled",
           "listen",
-          "max_request_mib"
+          "max_request_size"
         ],
         "additionalProperties": false
       },
@@ -5705,17 +5712,19 @@
       "config.ReceiverTuning": {
         "type": "object",
         "properties": {
-          "disabled": {
+          "enabled": {
             "type": [
               "null",
               "boolean"
-            ]
+            ],
+            "description": "on or off; on when it is not set"
           },
-          "max_request_mib": {
+          "max_request_size": {
             "type": [
               "null",
-              "integer"
-            ]
+              "string"
+            ],
+            "description": "a size, for example 512KiB or 16MiB"
           },
           "max_streams": {
             "type": [
@@ -5773,24 +5782,24 @@
               "boolean"
             ]
           },
-          "initial": {
+          "initial_interval": {
             "type": "string",
             "description": "a duration, for example 10s or 5m"
           },
-          "max": {
+          "max_interval": {
             "type": "string",
             "description": "a duration, for example 10s or 5m"
           },
-          "max_elapsed": {
+          "max_elapsed_time": {
             "type": "string",
             "description": "a duration, for example 10s or 5m"
           }
         },
         "required": [
           "enabled",
-          "initial",
-          "max",
-          "max_elapsed"
+          "initial_interval",
+          "max_interval",
+          "max_elapsed_time"
         ],
         "additionalProperties": false
       },
@@ -7267,8 +7276,9 @@
                     "type": "string"
                   }
                 },
-                "disabled": {
-                  "type": "boolean"
+                "enabled": {
+                  "type": "boolean",
+                  "description": "on or off; on when it is not set"
                 }
               },
               "required": [
@@ -9531,8 +9541,9 @@
               "type": "string"
             }
           },
-          "disabled": {
-            "type": "boolean"
+          "enabled": {
+            "type": "boolean",
+            "description": "on or off; on when it is not set"
           },
           "items": {
             "type": "integer",
@@ -9605,7 +9616,7 @@
             "description": "A wrong request, no access, or not found"
           }
         },
-        "summary": "Read the config file again (config.reload)"
+        "summary": "Read the config file again (config_file.reload)"
       }
     },
     "/api/v1/arrow": {
@@ -12207,8 +12218,9 @@
                             "type": "string"
                           }
                         },
-                        "disabled": {
-                          "type": "boolean"
+                        "enabled": {
+                          "type": "boolean",
+                          "description": "on or off; on when it is not set"
                         }
                       },
                       "required": [
@@ -12700,7 +12712,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Get the Weaver registry that registry rules without a path use (contracts.registry)"
+        "summary": "Get the Weaver registry that registry rules without a path use (contracts.registries)"
       }
     },
     "/api/v1/destinations": {

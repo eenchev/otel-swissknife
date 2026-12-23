@@ -19,10 +19,9 @@ sampling: {head: {sampling_percentage: 50}}
 limits: {max_attributes: 5}
 duplicates: {window: 1m}
 clock_skew: {future_tolerance: 2s}
-self_metrics: {groups: {api: true}}
 telemetry:
-  logs: {level: debug, otlp_disabled: true}
-  metrics: {interval: 20s}
+  logs: {level: debug, otlp: {enabled: false}}
+  metrics: {interval: 20s, groups: {api: true}}
 `
 
 func TestParseRemote(t *testing.T) {
@@ -40,11 +39,13 @@ func TestParseRemote(t *testing.T) {
 	if *tel.LogLevel != "debug" || *tel.LogsExport || tel.MetricsExport != nil || tel.MetricsInterval.D() != 20*time.Second {
 		t.Errorf("telemetry %+v", tel)
 	}
-	c, err := ApplyDesired(Default(), RoleStandalone, d, DesiredSettings{})
+	base := Default()
+	base.Telemetry.Logs.OTLP = &Destination{Endpoint: "c:4317"}
+	c, err := ApplyDesired(base, RoleStandalone, d, DesiredSettings{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.ResponseMode != "async" || c.Limits.MaxAttributes != 5 || len(c.Processors) != 1 || !c.Telemetry.Logs.OTLPDisabled {
+	if c.ResponseMode != "async" || c.Limits.MaxAttributes != 5 || len(c.Processors) != 1 || !c.Telemetry.Logs.OTLP.Disabled {
 		t.Errorf("applied: %+v", c)
 	}
 	for _, empty := range []string{"", "# only a comment\n", "null", "{}"} {
@@ -59,8 +60,8 @@ func TestParseRemoteRefuses(t *testing.T) {
 		"collector":       {"receivers: {otlp: {}}\nexporters: {debug: {}}\nservice: {}\n", "OpenTelemetry Collector"},
 		"collector chain": {"processors:\n  batch: {}\n", "OpenTelemetry Collector"},
 		"destinations":    {"destinations: []\nresponse_mode: async\n", "cannot set destinations: only the config file"},
-		"opamp":           {"opamp: {client: {enabled: false}}\n", "cannot set opamp"},
-		"export target":   {"telemetry: {logs: {otlp: {endpoint: http://x}}}\n", "otlp"},
+		"opamp":           {"opamp: {client: {endpoint: 'ws://x'}}\n", "cannot set opamp"},
+		"export target":   {"telemetry: {logs: {otlp: {endpoint: http://x}}}\n", `unknown key "endpoint"`},
 		"env reference":   {"service_attributes: ['${env:HOME}']\n", "line 1: a remote config cannot have references such as ${env:HOME}"},
 		"file reference":  {"processors:\n  - name: ${file:/etc/hostname}\n", "references"},
 		"unknown field":   {"limits: {max_magic: 1}\n", "max_magic"},
@@ -78,20 +79,20 @@ func TestParseRemoteRefuses(t *testing.T) {
 // A role gets only its sections; a section that the new config does not
 // have goes away only when the OpAMP server managed it before.
 func TestOverlay(t *testing.T) {
-	d, err := ParseRemote([]byte("response_mode: async\nlimits: {max_attributes: 5}\nself_metrics: {groups: {api: true}}\n"))
+	d, err := ParseRemote([]byte("response_mode: async\nlimits: {max_attributes: 5}\ntelemetry: {metrics: {groups: {api: true}}}\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ing, an := DesiredSettings{}.Overlay(RoleIngestor, d, nil), DesiredSettings{}.Overlay(RoleAnalyzer, d, nil)
-	if got := strings.Join(ing.Sections(), " "); got != "response_mode self_metrics" {
+	if got := strings.Join(ing.Sections(), " "); got != "response_mode telemetry" {
 		t.Errorf("ingestor: %s", got)
 	}
-	if got := strings.Join(an.Sections(), " "); got != "limits self_metrics" {
+	if got := strings.Join(an.Sections(), " "); got != "limits telemetry" {
 		t.Errorf("analyzer: %s", got)
 	}
 	ing.Processors = &[]Processor{}
 	next := ing.Overlay(RoleIngestor, DesiredSettings{}, []string{"response_mode"})
-	if got := strings.Join(next.Sections(), " "); got != "processors self_metrics" {
+	if got := strings.Join(next.Sections(), " "); got != "processors telemetry" {
 		t.Errorf("after a drop: %s", got)
 	}
 }
@@ -116,7 +117,7 @@ func TestRestored(t *testing.T) {
 		back.Limits != file.Limits || back.Telemetry.Logs.Level != file.Telemetry.Logs.Level {
 		t.Errorf("restored %+v", back)
 	}
-	if p := file.Published(d); p.Limits.MaxAttributes != 5 || p.ServiceAttributes[0] != "app.name" || p.SelfMetrics.Enabled("api") {
+	if p := file.Published(d); p.Limits.MaxAttributes != 5 || p.ServiceAttributes[0] != "app.name" || p.Telemetry.Metrics.Enabled("api") {
 		t.Errorf("published %+v", p)
 	}
 }

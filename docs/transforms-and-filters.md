@@ -14,7 +14,7 @@ The chain changes only the data that goes to the destinations. The stats, the ch
 | `context` | The OTTL context. See the table below. The first context in each row is the default. |
 | `statements` | The OTTL statements of a transform. The proxy runs them in sequence. |
 | `conditions` | The OTTL conditions of a filter. |
-| `disabled` | `true` keeps the step but does not run it. |
+| `enabled` | `false` keeps the step but does not run it. The default is `true`. |
 
 | Signal | Contexts |
 |---|---|

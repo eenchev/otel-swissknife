@@ -2,7 +2,7 @@
   "annotations": {
     "list": []
   },
-  "description": "Self-metrics of the ingestor role of a distributed setup (docs/roles.md). Each row is one self-metric group (self_metrics.groups); a row of a group that is off stays empty. See docs/self-metrics.md and docs/dashboards.md.",
+  "description": "Self-metrics of the ingestor role of a distributed setup (docs/roles.md). Each row is one self-metric group (telemetry.metrics.groups); a row of a group that is off stays empty. See docs/self-metrics.md and docs/dashboards.md.",
   "editable": true,
   "graphTooltip": 1,
   "links": [],

@@ -4,8 +4,8 @@
 # standby (docs/high-availability.md). All data is made up, and all
 # addresses are 127.0.0.1 of the CI runner. demo/start.sh starts it.
 
-runtime:
-  role: main
+role: main
+instance_id: ${OSK_ID}
 
 # The in-memory S3 server of demofeed (cmd/demofeed). It accepts all
 # credentials. The short intervals make the recording move at each frame.
@@ -20,19 +20,21 @@ shared_storage:
     insecure: true
     path_style: true
   partitions: 8
+
+cluster:
   status_interval: 2s
   settle_time: 5s
-  # The Cluster page shows its editors. The demo refuses each change.
-  settings_editors: [anonymous]
-  traffic_editors: [anonymous]
+  settings:
+    # The Cluster page shows its editors. The demo refuses each change.
+    editors: [anonymous]
+    traffic_editors: [anonymous]
 
-# The first Main leads; the second one shows as a standby in the diagram of
-# the Cluster page.
-leader_election:
-  enabled: true
+  # The first Main leads; the second one shows as a standby in the diagram of
+  # the Cluster page.
+  leader_election:
+    enabled: true
 
 storage:
-  instance_id: ${OSK_ID}
   data_dir: ${OSK_DEMO_DIR}/${OSK_ID}
 
 ui:
@@ -40,21 +42,20 @@ ui:
 
 # The fake agents of demofeed connect here (docs/opamp.md).
 opamp:
-  listen: 127.0.0.1:4320
-
-self_metrics:
-  groups:
-    destination_histograms: true
-    runtime: true
-    shared_storage: true
-    control_plane: true
-    api: true
-    cardinality: true
+  server:
+    listen: 127.0.0.1:4320
 
 # Main exports the metrics of the pipeline of all processes; the first
 # ingestor receives them, so the Metrics page shows them.
 telemetry:
   metrics:
+    groups:
+      destination_histograms: true
+      runtime: true
+      shared_storage: true
+      control_plane: true
+      api: true
+      cardinality: true
     otlp: { endpoint: "http://127.0.0.1:14321", protocol: http/protobuf }
     interval: 30s
 
@@ -94,4 +95,4 @@ captures:
 
 # The Weaver registry of examples/contracts, relative to the repository.
 contracts:
-  registry: [examples/contracts/registry]
+  registries: [examples/contracts/registry]

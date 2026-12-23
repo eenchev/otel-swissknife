@@ -3,7 +3,7 @@ import type { DestConfig } from "../lib/types";
 import { QueueRetry } from "./otlpFields";
 
 const dest = (enabled: boolean | null): DestConfig =>
-  ({ queue: { size: 1, workers: 1 }, retry: { enabled, initial: "5s" } }) as DestConfig;
+  ({ queue: { size: 1, workers: 1 }, retry: { enabled, initial_interval: "5s" } }) as DestConfig;
 
 describe("QueueRetry", () => {
   it("edits the back-off times while retries can run", () => {
@@ -11,7 +11,7 @@ describe("QueueRetry", () => {
     render(<QueueRetry f={dest(true)} set={set} />);
     fireEvent.input(screen.getByPlaceholderText("5m"), { target: { value: "2m" } });
     expect(set).toHaveBeenCalledWith({
-      retry: { enabled: true, initial: "5s", max_elapsed: "2m" },
+      retry: { enabled: true, initial_interval: "5s", max_elapsed_time: "2m" },
     });
   });
 

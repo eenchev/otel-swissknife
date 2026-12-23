@@ -2,7 +2,7 @@
   "annotations": {
     "list": []
   },
-  "description": "Self-metrics of the main role of a distributed setup (docs/roles.md). Each row is one self-metric group (self_metrics.groups); a row of a group that is off stays empty. See docs/self-metrics.md and docs/dashboards.md.",
+  "description": "Self-metrics of the main role of a distributed setup (docs/roles.md). Each row is one self-metric group (telemetry.metrics.groups); a row of a group that is off stays empty. See docs/self-metrics.md and docs/dashboards.md.",
   "editable": true,
   "graphTooltip": 1,
   "links": [],
@@ -4045,7 +4045,7 @@
           "type": "timeseries"
         }
       ],
-      "title": "leader_election: replicas of Main (needs leader_election.enabled)",
+      "title": "leader_election: replicas of Main (needs cluster.leader_election.enabled)",
       "type": "row"
     },
     {
@@ -4870,7 +4870,7 @@
           "type": "timeseries"
         }
       ],
-      "title": "opamp: OpAMP agents (needs opamp.listen)",
+      "title": "opamp: OpAMP agents (needs opamp.server.listen)",
       "type": "row"
     },
     {

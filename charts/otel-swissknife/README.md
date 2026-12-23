@@ -25,7 +25,7 @@ Each flavor has an example that you can use as your values:
 
 You can combine them. For example, `ingress`, `httpRoute` and `mcp` also work with Main in the distributed mode.
 
-- **Separate releases**: `main.enabled`, `ingestor.enabled` and `analyzer.enabled` leave a role out of a release. Give all releases of one setup the same `sharedStorage` bucket, `prefix`, `partitions` and `encryption_key`.
+- **Separate releases**: `main.enabled`, `ingestor.enabled` and `analyzer.enabled` leave a role out of a release. Give all releases of one setup the same `sharedStorage` bucket, `prefix`, `partitions` and `encryption.key`.
 - **Cloud identity**: a role with a `serviceAccount` gets its own ServiceAccount, `<release>-otel-swissknife-<role>`. Without it, all roles use the ServiceAccount of the release. Leave out `access_key` in the S3 settings to use the identity of the pod (IRSA or EKS Pod Identity on AWS).
 - **Senders outside the cluster**: set `service.type: LoadBalancer` (for the ingestors, `ingestor.service.type`), and turn on [receiver authentication](#receiver-authentication). Use `service.extraSpec` for the other Service fields, for example `loadBalancerSourceRanges`.
 - **OpenShift**: the cluster selects the user id. Set `podSecurityContext.runAsUser`, `runAsGroup` and `fsGroup` to `null`.
@@ -42,7 +42,7 @@ The `standalone` role always runs one replica, and you cannot change this. Each 
 - `main.replicas` runs more than one Main. The pods elect a leader, and the Service of Main sends only to it. The chart adds a Role to patch pods, for the label of the leader, and the headless Service `<release>-otel-swissknife-main-replicas` ([high availability](../../docs/high-availability.md#kubernetes)).
 - `ingestor.replicas` and `analyzer.replicas` set the pod counts. Put a load balancer in front of the ingestors ([load balancing](../../docs/roles.md#load-balancing)). `ingestor.headlessService: true` adds the Service `<release>-otel-swissknife-ingestor-headless` for the `dns` resolver of the Collector `loadbalancing` exporter.
 - `ingestor.kind: DaemonSet` runs one ingestor on each node. `ingestor.replicas` has no effect then.
-- With more than one replica or a DaemonSet, the chart refuses `persistence.enabled` and `config.storage.instance_id`: each pod must have its own instance id.
+- With more than one replica or a DaemonSet, the chart refuses `persistence.enabled` and `config.instance_id`: each pod must have its own instance id.
 - The ingestors and the analyzers have no UI port: the chart opens `ports.metrics` (9464) for `/metrics`, `/livez` and `/readyz`, and the probes and the ServiceMonitor use it.
 - Only Main has `ingress`, `httpRoute`, `mcp` and `opamp`. Only the ingestors have `arrow` and `jaeger`.
 
@@ -199,8 +199,8 @@ Most features need only keys in `config`. Some features also need files or ports
 
 - **Zipkin, Jaeger and Prometheus remote write**: These use the OTLP ports. Send Zipkin, Jaeger Thrift HTTP and remote write to port 4318, and Jaeger gRPC to port 4317. For the Jaeger agent UDP ports, set `jaeger.enabled: true`. UDP has no authentication: limit the senders with a NetworkPolicy.
 - **Kafka**: Set `config.receivers.kafka` or a destination of type `kafka` ([docs/kafka.md](../../docs/kafka.md)). No port is necessary.
-- **Capture storage**: `persistence.enabled` keeps the `file` store (captures and [stats history](../../docs/stats-history.md)) on a volume. For the `s3` store, no volume is necessary. Put the S3 keys and the `encryption_key` in a Secret, and read them with `extraEnv` and `${env:...}` ([docs/storage.md](../../docs/storage.md)).
-- **Contract registries**: Mount the Weaver registry directories with `mountFiles` or `extraVolumes`, and give the paths in `config.contracts.registry` ([docs/contracts.md](../../docs/contracts.md)). The proxy does not download registries.
+- **Capture storage**: `persistence.enabled` keeps the `file` store (captures and [stats history](../../docs/stats-history.md)) on a volume. For the `s3` store, no volume is necessary. Put the S3 keys and the `encryption.key` in a Secret, and read them with `extraEnv` and `${env:...}` ([docs/storage.md](../../docs/storage.md)).
+- **Contract registries**: Mount the Weaver registry directories with `mountFiles` or `extraVolumes`, and give the paths in `config.contracts.registries` ([docs/contracts.md](../../docs/contracts.md)). The proxy does not download registries.
 - **Collector validate**: Put a Collector binary in a volume, and add `--otelcol-validate=<path>` to `extraArgs` ([docs/collector-lint.md](../../docs/collector-lint.md)). For example, on clusters with image volumes:
 
   ```yaml
@@ -214,7 +214,7 @@ Most features need only keys in `config`. Some features also need files or ports
 
   On other clusters, copy the binary into an `emptyDir` volume with an init container (`initContainers`).
 - **Busy pipelines**: Above `config.ui.list_rate_limit` items per second (default 50), the item list asks for a filter and shows the largest groups. The counters still count every item. A stream of the item list is one long HTTP request: if an Ingress is in front of the UI, let it keep connections open and not buffer `text/event-stream` answers. Otherwise, the UI polls ([docs/item-feed.md](../../docs/item-feed.md)).
-- **Config changes in the UI**: The ConfigMap is read-only, thus **Save** is not available. Use **Download (secrets redacted)** and put the changes in your values ([docs/configuration.md](../../docs/configuration.md)). To reload a changed ConfigMap without a restart, turn on `config.config.reload` and call the endpoint after the kubelet updates the file ([docs/config-reload.md](../../docs/config-reload.md)).
+- **Config changes in the UI**: The ConfigMap is read-only, thus **Save** is not available. Use **Download (secrets redacted)** and put the changes in your values ([docs/configuration.md](../../docs/configuration.md)). To reload a changed ConfigMap without a restart, turn on `config.config_file.reload` and call the endpoint after the kubelet updates the file ([docs/config-reload.md](../../docs/config-reload.md)).
 
 ## Metrics
 

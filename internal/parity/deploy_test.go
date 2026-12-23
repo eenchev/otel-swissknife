@@ -100,7 +100,7 @@ func freeAddr(t *testing.T) string {
 // pipelineConfig is the part of the config that both deployments share.
 const pipelineConfig = `
 receivers:
-  grpc: {disabled: true}
+  grpc: {enabled: false}
   http: {listen: %q}
 destinations:
   - {name: backend, endpoint: %q, protocol: http/protobuf, primary: true, retry: {enabled: false}}
@@ -108,10 +108,10 @@ destinations:
 
 // mainConfig is the part of the config that Main has.
 const mainConfig = `
-opamp: {listen: %q}
+opamp: {server: {listen: %q}}
 captures:
   - {id: all, name: all, signal: traces, persist: true}
-contracts: {registry: [%q]}
+contracts: {registries: [%q]}
 `
 
 // registry is the folder with the semantic conventions of the deployments.
@@ -149,15 +149,16 @@ func newClusterOf(t *testing.T, analyzers int) *deployment {
 	d := &deployment{t: t, backend: newBackend(t), procs: map[string]*process{}}
 	role := func(name string) string {
 		return fmt.Sprintf(`
-runtime: {role: %s}
-shared_storage: {type: file, dir: %q, partitions: 2, status_interval: 1s, settle_time: 1s, command_poll: 100ms,
-  settings_editors: [anonymous], traffic_editors: [anonymous]}
+role: %s
+shared_storage: {type: file, dir: %q, partitions: 2}
+cluster: {status_interval: 1s, settle_time: 1s, commands: {poll_interval: 100ms},
+  settings: {editors: [anonymous], traffic_editors: [anonymous]}}
 `, name, filepath.Join(d.shared(), "store"))
 	}
 	headless := func(kind, id, more string) *process {
 		ops := freeAddr(t)
 		return d.run(id, "http://"+ops, role(kind)+fmt.Sprintf(
-			"storage: {data_dir: %q, instance_id: %s}\ntelemetry: {metrics: {prometheus: {listen: %q}}}\n",
+			"storage: {data_dir: %q}\ninstance_id: %s\ntelemetry: {metrics: {prometheus: {listen: %q}}}\n",
 			t.TempDir(), id, ops)+more)
 	}
 	otlp, ui := freeAddr(t), freeAddr(t)
@@ -166,7 +167,7 @@ shared_storage: {type: file, dir: %q, partitions: 2, status_interval: 1s, settle
 	d.procs[partData] = headless("ingestor", "ing-1", fmt.Sprintf(pipelineConfig, otlp, d.backend.url))
 	headless("ingestor", "ing-2", fmt.Sprintf(pipelineConfig, freeAddr(t), d.backend.url))
 	d.procs[partAPI] = d.run("main", d.api, role("main")+
-		fmt.Sprintf("ui: {listen: %q}\nstorage: {data_dir: %q, instance_id: main-1}\n", ui, t.TempDir())+fmt.Sprintf(mainConfig, d.opamp, registry(t)))
+		fmt.Sprintf("ui: {listen: %q}\ninstance_id: main-1\nstorage: {data_dir: %q}\n", ui, t.TempDir())+fmt.Sprintf(mainConfig, d.opamp, registry(t)))
 	const analyzer = "analyzer: {checkpoint_interval: 200ms, poll_interval: 100ms}\n"
 	d.procs[partAnalysis] = headless("analyzer", "an-1", analyzer)
 	for i := 2; i <= analyzers; i++ {

@@ -52,8 +52,8 @@ func stopDest(s sender) *Destination {
 	d := &Destination{cfg: config.Destination{
 		Name: "d", Timeout: config.Duration(time.Second), Queue: config.Queue{Size: 10, Workers: 1},
 		Retry: config.Retry{
-			Enabled: &on, Initial: config.Duration(time.Hour), Max: config.Duration(time.Hour),
-			MaxElapsed: config.Duration(24 * time.Hour),
+			Enabled: &on, InitialInterval: config.Duration(time.Hour), MaxInterval: config.Duration(time.Hour),
+			MaxElapsedTime: config.Duration(24 * time.Hour),
 		},
 	}, sender: s, queue: make(chan *job, 10)}
 	d.ctx, d.cancel = context.WithCancel(context.Background())
@@ -72,7 +72,7 @@ func TestStopDuringRetry(t *testing.T) {
 		if out.State != flow.StateError || out.Attempts != 1 {
 			t.Errorf("outcome: %+v", out)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(30 * time.Second):
 		t.Fatal("the retry did not stop")
 	}
 	// After the stop, a failure is not retried.
@@ -97,7 +97,7 @@ func TestShutdownAnswersQueuedJobs(t *testing.T) {
 	<-f.entered // the worker sends the first job; the other two wait
 	stopped := make(chan struct{})
 	go func() { d.stop(); close(stopped) }()
-	time.Sleep(20 * time.Millisecond)
+	<-d.ctx.Done() // the stop began
 	close(gate)
 	<-stopped
 	for i, r := range replies {

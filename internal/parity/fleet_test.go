@@ -169,34 +169,41 @@ func newFleet(t *testing.T, partitions int) *fleet {
 	return f
 }
 
-// base is the config that all roles have.
-func (f *fleet) base(role, id string) string {
+// base is the config that all roles have; more goes below cluster.
+func (f *fleet) base(role, id, more string) string {
 	return fmt.Sprintf(`
-runtime: {role: %s}
+role: %s
 shared_storage:
   type: s3
   partitions: %d
+  s3: {endpoint: %q, bucket: osk, access_key: k, secret_key: s, insecure: true, path_style: true, region: us-east-1}
+instance_id: %s
+storage: {data_dir: %q}
+cluster:
   status_interval: 1s
   settle_time: 2s
-  command_poll: 200ms
-  settings_editors: [anonymous]
-  traffic_editors: [anonymous]
-  s3: {endpoint: %q, bucket: osk, access_key: k, secret_key: s, insecure: true, path_style: true, region: us-east-1}
-storage: {instance_id: %s, data_dir: %q}
-`, role, f.partitions, f.path(id), id, f.t.TempDir())
+  commands: {poll_interval: 200ms}
+  settings: {editors: [anonymous], traffic_editors: [anonymous]}
+%s`, role, f.partitions, f.path(id), id, f.t.TempDir(), more)
 }
 
 func (f *fleet) headless(role, id, more string) {
 	ops := freeAddr(f.t)
-	f.nodes[id] = f.run(id, "http://"+ops, f.base(role, id)+
+	f.nodes[id] = f.run(id, "http://"+ops, f.base(role, id, "")+
 		fmt.Sprintf("telemetry: {metrics: {prometheus: {listen: %q}}}\n", ops)+more)
 }
 
 // ingestor starts an ingestor; more goes below receivers.
+// fleetQueue is more than the requests of a burst.
+const fleetQueue = 25_000
+
 func (f *fleet) ingestor(id, more string) {
 	otlp := freeAddr(f.t)
 	f.otlps[id] = "http://" + otlp
 	cfg := fmt.Sprintf(pipelineConfig, otlp, f.backend.url)
+	// The tests expect an answer of the backend for each request: a burst on
+	// a busy machine must not fill the queue, because a full queue drops.
+	cfg = strings.Replace(cfg, "retry: {", fmt.Sprintf("queue: {size: %d}, retry: {", fleetQueue), 1)
 	f.headless("ingestor", id, strings.Replace(cfg, "receivers:\n", "receivers:\n"+more, 1))
 }
 
@@ -210,14 +217,15 @@ func (f *fleet) analyzer(id string) {
 
 func (f *fleet) main(id string, election bool) {
 	ui := freeAddr(f.t)
-	cfg := f.base("main", id) + fmt.Sprintf(`
+	more := ""
+	if election {
+		more = "  leader_election: {enabled: true, " + quick + "}\n"
+	}
+	cfg := f.base("main", id, more) + fmt.Sprintf(`
 ui: {listen: %q}
 captures:
   - {id: all, name: all, signal: traces, persist: true, limits: {max_items: 100000}}
 `, ui)
-	if election {
-		cfg += "leader_election: {enabled: true, " + quick + "}\n"
-	}
 	f.nodes[id] = f.run(id, "http://"+ui, cfg)
 	if f.api == "" {
 		f.api = "http://" + ui

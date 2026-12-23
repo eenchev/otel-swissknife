@@ -1,5 +1,5 @@
 # A remote config for SwissKnife (docs/opamp-client.md): an OpAMP server sends
-# this text to a SwissKnife with opamp.client.enabled. It has only sections of
+# this text to a SwissKnife with opamp.client. It has only sections of
 # the SwissKnife config file that a server can set. These sections are then
 # read-only in the UI, the API and the MCP tools.
 #

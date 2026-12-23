@@ -55,10 +55,10 @@ type IngestorDetails struct {
 	// Desired are the versions of the desired settings that the ingestor
 	// applied (docs/cluster.md#settings-from-main).
 	Desired *DesiredState `json:"desired,omitempty"`
-	// SettingsDisabled is shared_storage.disable_settings: the process
+	// SettingsDisabled is cluster.settings.enabled: false: the process
 	// uses only its config file.
 	SettingsDisabled bool `json:"settings_disabled,omitempty"`
-	// CommandsDisabled is shared_storage.disable_commands: the ingestor
+	// CommandsDisabled is cluster.commands.enabled: false: the ingestor
 	// runs no commands of Main.
 	CommandsDisabled bool `json:"commands_disabled,omitempty"`
 }
@@ -128,10 +128,10 @@ type AnalyzerDetails struct {
 	// Desired are the versions of the desired settings that the analyzer
 	// applied.
 	Desired *DesiredState `json:"desired,omitempty"`
-	// SettingsDisabled is shared_storage.disable_settings: the process
+	// SettingsDisabled is cluster.settings.enabled: false: the process
 	// uses only its config file.
 	SettingsDisabled bool `json:"settings_disabled,omitempty"`
-	// CommandsDisabled is shared_storage.disable_commands.
+	// CommandsDisabled is cluster.commands.enabled: false.
 	CommandsDisabled bool `json:"commands_disabled,omitempty"`
 }
 

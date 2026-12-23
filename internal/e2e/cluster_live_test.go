@@ -337,9 +337,7 @@ func TestMainRunsOnIngestor(t *testing.T) {
 		C: cmds, Ingestor: "ing-a", Exec: app.NewExecutor(func() *app.Core { return ingSrv.Core }),
 		Poll: 5 * time.Millisecond,
 	}
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	go r.Run(ctx)
+	testutil.Background(t, r.Run)
 	ls, err := cluster.NewLiveStore(sh.st, "default")
 	if err != nil {
 		t.Fatal(err)

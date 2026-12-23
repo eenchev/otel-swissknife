@@ -75,8 +75,8 @@ func target(d *config.Destination) *config.Destination {
 // SettingsOf takes the settings out of a config.
 func SettingsOf(t config.Telemetry) Settings {
 	return Settings{
-		LogLevel: t.Logs.Level, LogFormat: t.Logs.Format, LogsExport: !t.Logs.OTLPDisabled,
-		MetricsExport: !t.Metrics.OTLPDisabled, MetricsInterval: t.Metrics.Interval,
+		LogLevel: t.Logs.Level, LogFormat: t.Logs.Format, LogsExport: t.LogsExport(),
+		MetricsExport: t.MetricsExport(), MetricsInterval: t.Metrics.Interval,
 	}
 }
 
@@ -84,8 +84,7 @@ func SettingsOf(t config.Telemetry) Settings {
 func (s Settings) Apply(t *config.Telemetry) {
 	t.Logs.Level = s.LogLevel
 	t.Logs.Format = s.LogFormat
-	t.Logs.OTLPDisabled = !s.LogsExport
-	t.Metrics.OTLPDisabled = !s.MetricsExport
+	t.SetExports(s.LogsExport, s.MetricsExport)
 	t.Metrics.Interval = s.MetricsInterval
 }
 

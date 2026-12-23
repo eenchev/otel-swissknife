@@ -121,14 +121,14 @@ export function KafkaReceiverCard({
     r.kafka ? structuredClone(r.kafka) : null,
   );
   const [error, setError] = useState<string | null>(null);
-  const apply = (disabled: boolean): void => {
+  const apply = (enabled: boolean): void => {
     setError(null);
     if (!k) {
       return;
     }
     api(ofIngestor("/receivers/kafka"), {
       method: "PUT",
-      body: { ...cleanKafka(k), disabled },
+      body: { ...cleanKafka(k), enabled },
     }).then(onDone, (e: unknown) => {
       setError(message(e));
     });
@@ -160,7 +160,7 @@ export function KafkaReceiverCard({
             <button
               class="primary"
               onClick={() => {
-                apply(false);
+                apply(true);
               }}
             >
               {r.running ? "Apply" : "Start"}

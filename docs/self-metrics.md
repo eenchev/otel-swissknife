@@ -28,12 +28,12 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 | `ingest` | On | Ingestor role only: accepted and failed events by source protocol, the commit wait, archive segments, retries, backpressure and source offset commits (see [distributed ingestion](ingest.md)) |
 | `analyzer` | On | Analyzer role only: handled, duplicate and bad events, processed, compacted and expired segments, leases, lost leases, failed steps and the processing lag (see [analyzer processing](analyzer.md)) |
 | `cluster` | On | Main role only: the processes by role and health, the heartbeat age, the archive backlog and the capture catalog sync (see [cluster status](cluster.md#metrics)) |
-| `leader_election` | On | Main role with `leader_election.enabled` only: which replica leads, the age of the lease, the new leaders and the failed requests (see [High availability](high-availability.md#metrics)) |
+| `leader_election` | On | Main role with `cluster.leader_election.enabled` only: which replica leads, the age of the lease, the new leaders and the failed requests (see [High availability](high-availability.md#metrics)) |
 | `shared_storage` | Off | Distributed roles only: the requests to the [shared storage](shared-storage.md) by operation and result, their duration, the bytes and the requests in flight |
 | `control_plane` | Off | Distributed roles only: the periodic tasks, the commands of Main, the preflight checks and the published settings (see [Control plane](#control-plane)) |
 | `api` | Off | Standalone and Main only: the requests to the HTTP API by area, method and status code, and their duration |
 | `opamp` | On | OpAMP agents and messages |
-| `opamp_client` | Off | Standalone and Main with `opamp.client.enabled` only: the connection to the OpAMP server, the configs by result and the number of managed sections (see [OpAMP client](opamp-client.md#metrics)) |
+| `opamp_client` | Off | Standalone and Main with `opamp.client` only: the connection to the OpAMP server, the configs by result and the number of managed sections (see [OpAMP client](opamp-client.md#metrics)) |
 
 A group shows only the metrics of the features that you use. For example, the `sampling` group has no series if there is no `sampling` section.
 
@@ -129,10 +129,11 @@ The metrics path of the MCP server has its own setting ([MCP server](mcp.md#metr
 ## Configuration
 
 ```yaml
-self_metrics:
-  groups:
-    runtime: false                 # no go_ and process_ metrics
-    destination_histograms: true   # off by default
+telemetry:
+  metrics:
+    groups:
+      runtime: false                 # no go_ and process_ metrics
+      destination_histograms: true   # off by default
 ```
 
 Set only the groups that you want to change. The proxy refuses an unknown group and `core: false`.
@@ -143,7 +144,7 @@ Set only the groups that you want to change. The proxy refuses an unknown group 
 - **API**: `GET /api/v1/self-metrics` gives each group of the role of the process (the other groups have no series there) with `name`, `default`, `always`, `help` and `enabled`. `PUT /api/v1/self-metrics` with `{"groups": {"runtime": false}}` replaces the settings. A group that is not in the body goes back to its default.
 - **MCP**: the tools `get_self_metric_groups` and `set_self_metric_groups` (see [MCP server](mcp.md)).
 - **Distributed setup**: Main can change the groups of [each process](cluster.md#own-logs-and-metrics-of-each-process).
-- **Reload**: a config reload applies the `self_metrics` section of the file (see [Config reload](config-reload.md)).
+- **Reload**: a config reload applies the `telemetry.metrics.groups` of the file (see [Config reload](config-reload.md)).
 
 ## Metrics in this group set
 

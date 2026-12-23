@@ -64,8 +64,8 @@ func runElected(ctx context.Context, cfg *config.Config, f *flags, val *lint.Val
 	if err != nil {
 		return err
 	}
-	live.Identify(selftel.Process{Role: cfg.Runtime.Role, Instance: id.Ingestor})
-	c := cfg.LeaderElection
+	live.Identify(selftel.Process{Role: cfg.Role, Instance: id.Ingestor})
+	c := cfg.Cluster.LeaderElection
 	el, err := leader.New(st, id.Tenant, config.RoleMain, id.Ingestor, id.Boot, leader.Timing{
 		Interval: c.CheckInterval.D(), Timeout: c.CheckTimeout.D(), Threshold: c.FailureThreshold,
 	})
@@ -96,7 +96,7 @@ func runElected(ctx context.Context, cfg *config.Config, f *flags, val *lint.Val
 		// The file can have changed since the start of the standby.
 		if next, err := config.LoadWith(f.config, f.configFlags()); err != nil {
 			slog.ErrorContext(ctx, "the config file is not good; the last good config stays", "err", err)
-		} else if next.LeaderElection.Enabled {
+		} else if next.Cluster.LeaderElection.Enabled {
 			cfg = next
 		}
 		t := &term{el: el, id: id, takeOver: sb.stop, standby: sb.ui}
@@ -161,9 +161,9 @@ func startStandby(
 		return nil, err
 	}
 	metrics := func() []*selftel.Family {
-		return selftel.StandbyFamilies(version, revision, el.Stats(), cfg.SelfMetrics)
+		return selftel.StandbyFamilies(version, revision, el.Stats(), cfg.Telemetry.Metrics.SelfMetrics)
 	}
-	h := &app.Standby{Page: cfg.LeaderElection.Standby, Metrics: metrics, GuardMetrics: guard}
+	h := &app.Standby{Page: cfg.Cluster.LeaderElection.Standby, Metrics: metrics, GuardMetrics: guard}
 	path := p.Path
 	if p.Disabled {
 		path = ""
@@ -206,10 +206,10 @@ func publishStandby(cfg *config.Config, st objstore.Store, id storage.Identity) 
 		return nil, err
 	}
 	return registry.NewPublisher(st, registry.Status{
-		Tenant: id.Tenant, Instance: id.Ingestor, Role: cfg.Runtime.Role, Boot: id.Boot, AppVersion: version,
+		Tenant: id.Tenant, Instance: id.Ingestor, Role: cfg.Role, Boot: id.Boot, AppVersion: version,
 		Revision: revision, Started: time.Now().UTC(), Live: true, Ready: true, State: registry.StateReady,
-		SelfMetrics: groupsOn(cfg.SelfMetrics, true), Details: details,
-	}, cfg.SharedStorage.StatusInterval.D())
+		SelfMetrics: groupsOn(cfg.Telemetry.Metrics.SelfMetrics, true), Details: details,
+	}, cfg.Cluster.StatusInterval.D())
 }
 
 func (s *standby) close() {

@@ -26,7 +26,7 @@ Set a listen address to start the receiver. The usual port is 4319.
 ```yaml
 receivers:
   grpc: { listen: 0.0.0.0:4317 }
-  arrow: { listen: 0.0.0.0:4319, max_request_mib: 16, max_streams: 32 }
+  arrow: { listen: 0.0.0.0:4319, max_request_size: 16MiB, max_streams: 32 }
 ```
 
 - The receiver serves the OTel Arrow services of traces, metrics and logs. It also serves plain OTLP/gRPC. Thus an `otelarrow` exporter that falls back to OTLP still works.

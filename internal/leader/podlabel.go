@@ -41,19 +41,19 @@ type PodLabel struct {
 func NewPodLabel(key, dir string) (*PodLabel, error) {
 	host := os.Getenv("KUBERNETES_SERVICE_HOST")
 	if host == "" {
-		return nil, errors.New("leader_election.pod_label: this process does not run in Kubernetes")
+		return nil, errors.New("cluster.leader_election.pod_label: this process does not run in Kubernetes")
 	}
 	ns, err := os.ReadFile(filepath.Join(dir, "namespace"))
 	if err != nil {
-		return nil, fmt.Errorf("leader_election.pod_label: the pod needs its service account token: %w", err)
+		return nil, fmt.Errorf("cluster.leader_election.pod_label: the pod needs its service account token: %w", err)
 	}
 	ca, err := os.ReadFile(filepath.Join(dir, "ca.crt"))
 	if err != nil {
-		return nil, fmt.Errorf("leader_election.pod_label: %w", err)
+		return nil, fmt.Errorf("cluster.leader_election.pod_label: %w", err)
 	}
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(ca) {
-		return nil, errors.New("leader_election.pod_label: no certificate in ca.crt")
+		return nil, errors.New("cluster.leader_election.pod_label: no certificate in ca.crt")
 	}
 	// The host name of a pod is cut to 63 characters: POD_NAME wins.
 	hostname, _ := os.Hostname()

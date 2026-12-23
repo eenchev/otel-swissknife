@@ -24,6 +24,7 @@ captures:
 
 # Keep the destination histograms, and put them in /metrics. The Grafana
 # dashboard shows them in the row "destination_histograms".
-self_metrics:
-  groups:
-    destination_histograms: true
+telemetry:
+  metrics:
+    groups:
+      destination_histograms: true

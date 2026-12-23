@@ -9,7 +9,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/selftel"
 )
 
-// defaultStandbyPage is the page without leader_election.standby.page. It
+// defaultStandbyPage is the page without cluster.leader_election.standby.page. It
 // loads itself again, thus a browser gets the UI after a failover.
 const defaultStandbyPage = `<!doctype html>
 <html lang="en">

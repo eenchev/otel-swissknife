@@ -60,6 +60,6 @@ processors:
     type: filter
     signal: traces
     context: resource
-    disabled: true
+    enabled: false
     conditions:
       - 'resource.attributes["service.name"] != "checkout"'

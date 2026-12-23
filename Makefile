@@ -136,7 +136,7 @@ changelog-check:
 	python3 tools/changelog.py check
 
 race:
-	go test -race ./...
+	go test -race -shuffle=on ./...
 
 vet:
 	go vet ./...
@@ -271,12 +271,12 @@ helm-test:
 	test "$$(helm template test $(CHART) $(DIST) --set main.replicas=2 | grep -c 'automountServiceAccountToken: true')" = 1
 	helm template test $(CHART) $(DIST) --set main.replicas=2 --set serviceMonitor.enabled=true | grep -A60 'kind: ServiceMonitor' | grep -q 'otel-swissknife.io/service: replicas'
 	! helm template test $(CHART) $(DIST) | grep -Eq 'leader|RoleBinding|main-replicas'
-	helm template test $(CHART) $(DIST) --set main.config.leader_election.enabled=true | grep -q 'otel-swissknife.io/leader: "true"'
-	! helm template test $(CHART) $(DIST) --set main.replicas=2 --set main.config.leader_election.enabled=false > /dev/null 2>&1
+	helm template test $(CHART) $(DIST) --set main.config.cluster.leader_election.enabled=true | grep -q 'otel-swissknife.io/leader: "true"'
+	! helm template test $(CHART) $(DIST) --set main.replicas=2 --set main.config.cluster.leader_election.enabled=false > /dev/null 2>&1
 	! helm template test $(CHART) $(DIST) --set main.replicas=2 --set main.persistence.enabled=true > /dev/null 2>&1
 	! helm template test $(CHART) --set main.replicas=2 > /dev/null 2>&1
 	! helm template test $(CHART) $(DIST) --set ingestor.replicas=2 --set persistence.enabled=true > /dev/null 2>&1
-	! helm template test $(CHART) $(DIST) --set analyzer.replicas=2 --set config.storage.instance_id=a > /dev/null 2>&1
+	! helm template test $(CHART) $(DIST) --set analyzer.replicas=2 --set config.instance_id=a > /dev/null 2>&1
 	helm template test $(CHART) $(DIST) --set main.persistence.enabled=true | grep -q 'claimName: test-otel-swissknife-main'
 	helm template test $(CHART) $(DIST) --set ingestor.headlessService=true | grep -q 'name: test-otel-swissknife-ingestor-headless'
 	! helm template test $(CHART) | grep -q 'clusterIP: None'

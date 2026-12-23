@@ -18,12 +18,13 @@ var secretKeys = map[string]bool{
 	"client_secret":  true,
 	"session_secret": true,
 	"secret_key":     true,
-	"encryption_key": true,
-	// previous_encryption_keys is a list: each item is a secret.
-	"previous_encryption_keys": true,
-	"tokens":                   true,
-	"token":                    true,
+	"tokens":         true,
+	"token":          true,
 }
+
+// encryptionKeys are the secrets in an "encryption" mapping. Other
+// mappings have keys with these names that are not secrets.
+var encryptionKeys = map[string]bool{"key": true, "previous_keys": true}
 
 // refOnly matches a value that is only a reference, for example
 // ${env:TOKEN} or ${file:/secrets/key}. A reference is not a secret, so it
@@ -38,7 +39,7 @@ func RedactYAML(src []byte) ([]byte, error) {
 	if err := yaml.Unmarshal(src, &doc); err != nil {
 		return nil, err
 	}
-	redactNode(&doc, false)
+	redactNode(&doc, "", false)
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
@@ -48,8 +49,9 @@ func RedactYAML(src []byte) ([]byte, error) {
 	return buf.Bytes(), enc.Close()
 }
 
-// redactNode walks n; secret tells that n is the value of a secret key.
-func redactNode(n *yaml.Node, secret bool) {
+// redactNode walks n, the value of the key in; secret tells that in is a
+// secret key.
+func redactNode(n *yaml.Node, in string, secret bool) {
 	switch n.Kind {
 	case yaml.ScalarNode:
 		if secret && n.Value != "" && !refOnly.MatchString(n.Value) {
@@ -58,11 +60,11 @@ func redactNode(n *yaml.Node, secret bool) {
 	case yaml.MappingNode:
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			k := n.Content[i].Value
-			redactNode(n.Content[i+1], secret || secretKeys[k] || k == "headers")
+			redactNode(n.Content[i+1], k, secret || secretKeys[k] || k == "headers" || (in == "encryption" && encryptionKeys[k]))
 		}
 	case yaml.DocumentNode, yaml.SequenceNode:
 		for _, c := range n.Content {
-			redactNode(c, secret)
+			redactNode(c, in, secret)
 		}
 	case yaml.AliasNode:
 	}

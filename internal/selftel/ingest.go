@@ -9,7 +9,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 )
 
-// RoleFamily is the role of the process (runtime.role): 1 for its role.
+// RoleFamily is the role of the process (role): 1 for its role.
 func RoleFamily(role string) *Family {
 	f := &Family{Name: "otel_swissknife_role", Help: "The runtime role of the process: 1 for the role it has."}
 	f.add(1, "role", role)

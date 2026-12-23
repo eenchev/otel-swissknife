@@ -42,7 +42,7 @@ describe("Managed", () => {
     const group = { name: "api", default: false, enabled: true, help: "x" };
     stub({ "/self-metrics": { groups: [group] } });
     render(
-      <ManagedSections.Provider value={["response_mode", "self_metrics"]}>
+      <ManagedSections.Provider value={["response_mode", "telemetry"]}>
         <ResponseMode mode="async" onChange={() => undefined} />
         <SelfMetricsCard live={false} />
       </ManagedSections.Provider>,

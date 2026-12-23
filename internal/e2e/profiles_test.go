@@ -53,7 +53,7 @@ type functionsPage struct {
 func TestProfiles(t *testing.T) {
 	backend := start(t, "async")
 	h := withProfiles(httpDest("http-backend", "http://"+backend.httpAddr))
-	h.Batch = &config.Batch{Enabled: true, MaxItems: 2, Timeout: config.Duration(time.Minute)}
+	h.Batch = &config.Batch{MaxItems: 2, Timeout: config.Duration(time.Minute)}
 	proxy := start(t, "primary", withProfiles(grpcDest("grpc-backend", backend.grpcAddr)), h)
 
 	if err := exportProfiles(t, proxy.grpcAddr, sampleProfiles("api", 1)); err != nil {

@@ -124,7 +124,7 @@ func (r *replay) add(w int, at time.Time, in Input) {
 	n, size := model.CountItems(in.Msg), proto.Size(in.Msg)
 	k := batchKey(in, r.keys)
 	end := at
-	if ob := r.open[k]; ob != nil && (ob.items+n > b.MaxItems || ob.bytes+size > int(b.MaxBytes)) {
+	if ob := r.open[k]; ob != nil && (ob.items+n > b.MaxItems || ob.bytes+size > int(b.MaxSize)) {
 		delete(r.open, k)
 		end = r.send(w, end, ob)
 	}
@@ -178,7 +178,7 @@ func (r *replay) send(w int, start time.Time, s *sent) time.Time {
 func (r *replay) attempts(s *sent) time.Duration {
 	retry := r.cfg.Retry
 	on := retry.On(r.cfg.Primary)
-	backoff := retry.Initial.D()
+	backoff := retry.InitialInterval.D()
 	var took time.Duration
 	for n := 1; ; n++ {
 		a := r.answer(s, n)
@@ -193,12 +193,12 @@ func (r *replay) attempts(s *sent) time.Duration {
 		if a.ok {
 			return took
 		}
-		if !on || !a.retryable || took+backoff > retry.MaxElapsed.D() {
+		if !on || !a.retryable || took+backoff > retry.MaxElapsedTime.D() {
 			r.del.Failed += s.items
 			return took
 		}
 		took += backoff
-		backoff = min(backoff*2, retry.Max.D())
+		backoff = min(backoff*2, retry.MaxInterval.D())
 	}
 }
 

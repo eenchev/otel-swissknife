@@ -61,8 +61,10 @@ jobs:
       - uses: ./.github/actions/setup-go
         with:
           cache: race
+      # In a random order, which finds tests that depend on each other. The log
+      # of a failure has the seed: run again with -shuffle=<seed>.
       - name: Run the tests with the race detector
-        run: go test -race -count=1 ./...
+        run: go test -race -shuffle=on -count=1 ./...
 
   lint:
     runs-on: ubuntu-latest

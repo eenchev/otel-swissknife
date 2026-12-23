@@ -27,14 +27,14 @@ export function Actions(props: {
   onBatches: () => void;
 }): JSX.Element {
   const name = props.d.config.name;
-  const toggle = props.d.config.disabled ? "enable" : "disable";
+  const toggle = props.d.config.enabled === false ? "enable" : "disable";
   return (
     <div class="inline actions">
       <button onClick={props.onEdit}>Edit</button>
       <More
         actions={[
           {
-            label: props.d.config.disabled ? "Enable" : "Disable",
+            label: props.d.config.enabled === false ? "Enable" : "Disable",
             onClick: () => {
               props.run(() =>
                 api(ofIngestor(`/destinations/${encodeURIComponent(name)}/${toggle}`), {

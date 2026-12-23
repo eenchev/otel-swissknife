@@ -116,7 +116,7 @@ describe("Settings", () => {
       receivers: [
         {
           kind: "arrow",
-          config: { listen: "0.0.0.0:4319", max_request_mib: 16, max_streams: 32 },
+          config: { listen: "0.0.0.0:4319", max_request_size: "16MiB", max_streams: 32 },
           running: true,
           address: "[::]:4319",
         },
@@ -144,7 +144,7 @@ describe("Settings", () => {
     fireEvent.input(input, { target: { value: "8" } });
     fireEvent.click(screen.getByText("Apply"));
     await waitFor(() => {
-      expect(bodies[0]).toMatchObject({ max_streams: 8, max_request_mib: 16 });
+      expect(bodies[0]).toMatchObject({ max_streams: 8, max_request_size: "16MiB" });
     });
   });
 });

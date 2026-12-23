@@ -32,7 +32,7 @@ describe("StepCard", () => {
       context: undefined,
     });
     fireEvent.click(screen.getByRole("switch", { name: "enabled" }));
-    expect(props.onChange).toHaveBeenLastCalledWith(expect.objectContaining({ disabled: true }));
+    expect(props.onChange).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }));
     // A step of the config with a signal without contexts does not break the page.
     rerender(
       <StepCard

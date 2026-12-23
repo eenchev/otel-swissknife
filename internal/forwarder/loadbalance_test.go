@@ -3,6 +3,7 @@ package forwarder
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -102,13 +103,13 @@ func TestLBRemovedBackendWaitsForSends(t *testing.T) {
 	<-a.entered
 	removed := make(chan error, 1)
 	go func() { removed <- l.setEndpoints([]string{"b"}) }()
+	for !slices.Equal(l.Backends(), []string{"b"}) { // the new set is live during the send
+		time.Sleep(time.Millisecond)
+	}
 	select {
 	case <-removed:
 		t.Fatal("the backend closed during a send")
 	case <-time.After(50 * time.Millisecond):
-	}
-	if got := l.Backends(); len(got) != 1 || got[0] != "b" {
-		t.Errorf("backends: %v", got) // the new set is live during the send
 	}
 	close(a.gate)
 	if out := <-sent; out.State != flow.StateOK {
@@ -171,8 +172,8 @@ func TestLBRetryNoDuplicates(t *testing.T) {
 	d := &Destination{cfg: config.Destination{
 		Name: "lb", Timeout: config.Duration(time.Second),
 		Retry: config.Retry{
-			Enabled: &on, Initial: config.Duration(time.Millisecond), Max: config.Duration(time.Millisecond),
-			MaxElapsed: config.Duration(5 * time.Second),
+			Enabled: &on, InitialInterval: config.Duration(time.Millisecond), MaxInterval: config.Duration(time.Millisecond),
+			MaxElapsedTime: config.Duration(5 * time.Second),
 		},
 	}, sender: l}
 	d.ctx, d.cancel = context.WithCancel(context.Background())

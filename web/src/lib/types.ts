@@ -66,10 +66,10 @@ export interface AttrStats {
 
 interface Listener {
   listen: string;
-  max_request_mib: number;
+  max_request_size: string;
   // max_streams is the limit of open OTel Arrow streams (Arrow only; -1 is no limit).
   max_streams?: number;
-  disabled?: boolean;
+  enabled?: boolean;
   cors?: CORS;
 }
 
@@ -93,7 +93,7 @@ export interface Kafka {
 }
 
 export interface KafkaReceiver extends Kafka {
-  disabled?: boolean;
+  enabled?: boolean;
   group_id: string;
   initial_offset: string;
 }
@@ -105,15 +105,20 @@ export interface DestConfig {
   protocol: string;
   signals: Signal[];
   primary: boolean;
-  disabled?: boolean;
+  enabled?: boolean;
   tls: { insecure?: boolean; insecure_skip_verify?: boolean };
   headers: Record<string, string>;
   forward_headers: string[] | string;
   compression: string;
   timeout: string;
   queue: { size: number; workers: number };
-  retry: { enabled: boolean | null; initial?: string; max?: string; max_elapsed?: string };
-  loadbalance?: LoadBalance;
+  retry: {
+    enabled: boolean | null;
+    initial_interval?: string;
+    max_interval?: string;
+    max_elapsed_time?: string;
+  };
+  load_balance?: LoadBalance;
   faults?: Faults;
   kafka?: Kafka;
   batch?: Batch;

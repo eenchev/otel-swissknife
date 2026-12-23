@@ -100,9 +100,7 @@ func TestMainPublishesAnalyzerSettings(t *testing.T) {
 	ts := mainAPI(t, sh, func(s *api.Server) {
 		s.AnalyzerDesired, s.AnalyzerPreflight = ds, pf
 		s.Live = cluster.NewLiveView(ls, time.Millisecond, time.Minute)
-		s.Config.SharedStorage = &config.SharedStorage{
-			SettingsEditors: []string{"anonymous"}, PreflightTimeout: config.Duration(5 * time.Second),
-		}
+		s.Config.Cluster.Settings = config.ClusterSettings{Editors: []string{"anonymous"}, PreflightTimeout: config.Duration(5 * time.Second)}
 	})
 	url := ts.URL + "/api/v1/cluster/analyzer-settings"
 	eventually(t, "the analyzer in the registry", func() bool {

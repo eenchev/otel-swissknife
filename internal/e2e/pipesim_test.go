@@ -54,7 +54,7 @@ func TestPipelineSimulation(t *testing.T) {
 	var tmpl struct{ Draft string }
 	getJSON(t, n.api.URL+"/api/v1/pipeline/simulate/draft", &tmpl)
 	if !strings.Contains(tmpl.Draft, "name: backend") || strings.Contains(tmpl.Draft, "secret") ||
-		!strings.Contains(tmpl.Draft, "max_elapsed:") || !strings.Contains(tmpl.Draft, "workers:") {
+		!strings.Contains(tmpl.Draft, "max_elapsed_time:") || !strings.Contains(tmpl.Draft, "workers:") {
 		t.Fatalf("draft template:\n%s", tmpl.Draft)
 	}
 

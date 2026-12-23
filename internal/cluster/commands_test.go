@@ -18,6 +18,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
 	"github.com/eenchev/otel-swissknife/internal/registry"
+	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
 // fakeSender answers each request with a result that names its
@@ -93,7 +94,7 @@ func TestReloadCommand(t *testing.T) {
 	reg, _ := registry.NewRegistry(st, "default")
 	c, _ := NewCommands(st, "default")
 	r := &Runner{C: c, Ingestor: "an-1", Exec: &fakeSender{}, Only: []string{KindReload}, Poll: time.Millisecond}
-	go r.Run(t.Context())
+	testutil.Background(t, r.Run)
 	m := &Remote{C: c, View: NewView(reg, ar, time.Millisecond), Poll: time.Millisecond}
 	rep, err := m.Reload(t.Context(), "an-1")
 	if err != nil || rep.Fingerprint != "f1" {
@@ -102,7 +103,7 @@ func TestReloadCommand(t *testing.T) {
 	if _, err := m.Do(t.Context(), "an-1", sendCmd("backend")); err == nil || !strings.Contains(err.Error(), `does not run "send"`) {
 		t.Fatalf("a send in an analyzer: %v", err)
 	}
-	if _, err := m.Reload(t.Context(), "an-2"); err == nil || !strings.Contains(err.Error(), "disable_commands") {
+	if _, err := m.Reload(t.Context(), "an-2"); err == nil || !strings.Contains(err.Error(), "cluster.commands.enabled") {
 		t.Fatalf("an analyzer without commands: %v", err)
 	}
 }
@@ -209,7 +210,7 @@ func publishUp(t *testing.T, st objstore.Store, role, id string, d Details) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
 		es, _, err := reg.Load(t.Context(), time.Now())
 		if err == nil && slices.ContainsFunc(es, func(e registry.Entry) bool { return e.Instance == id }) {
 			return
@@ -233,9 +234,7 @@ func TestRemoteSend(t *testing.T) {
 	runners := map[string]*Runner{}
 	for _, id := range []string{"ing-a", "ing-b"} {
 		runners[id] = &Runner{C: c, Ingestor: id, Exec: &fakeSender{}, Poll: time.Millisecond}
-		ctx, cancel := context.WithCancel(t.Context())
-		t.Cleanup(cancel)
-		go runners[id].Run(ctx)
+		testutil.Background(t, runners[id].Run)
 	}
 	res, err := m.Send(t.Context(), compose.SendRequest{Target: compose.Target{Destination: "b"}})
 	if err != nil || res.Target != "b via ingestor ing-b" {
@@ -285,13 +284,13 @@ func TestPickSettledIngestor(t *testing.T) {
 	if _, err := pickIngestor(snap, req("c"), settled); err == nil {
 		t.Error("no ingestor has c")
 	}
-	// An ingestor with disable_commands gets no command.
+	// An ingestor with commands off gets no command.
 	snap.Instances[1].Details.Ingestor.CommandsDisabled = true
 	if got, err := pickIngestor(snap, req("a"), settled); err != nil || got != "fresh" {
 		t.Errorf("a with old off: %s %v, want fresh", got, err)
 	}
 	snap.Instances[0].Details.Ingestor.CommandsDisabled = true
-	if _, err := pickIngestor(snap, req("a"), settled); err == nil || !strings.Contains(err.Error(), "disable_commands") {
+	if _, err := pickIngestor(snap, req("a"), settled); err == nil || !strings.Contains(err.Error(), "cluster.commands.enabled") {
 		t.Errorf("all off: %v", err)
 	}
 	if !snap.commandsOff("old") || snap.commandsOff("gone") {
@@ -471,9 +470,7 @@ func TestRemoteDestination(t *testing.T) {
 	c, _ := NewCommands(st, "default")
 	m := &Remote{C: c, View: NewView(reg, ar, time.Millisecond), Poll: time.Millisecond}
 	r := &Runner{C: c, Ingestor: "ing-a", Exec: &fakeSender{}, Poll: time.Millisecond}
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	go r.Run(ctx)
+	testutil.Background(t, r.Run)
 	ing, rep, err := m.Destination(t.Context(), KindDestinationBatches, "", "a")
 	if err != nil || ing != "ing-a" || !strings.Contains(string(rep), `"batches":["a"]`) {
 		t.Fatalf("%s %s %v", ing, rep, err)

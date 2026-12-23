@@ -9,7 +9,7 @@ const http: ReceiverStatus = {
   address: "127.0.0.1:4318",
   config: {
     listen: "127.0.0.1:4318",
-    max_request_mib: 16,
+    max_request_size: "16MiB",
     cors: { allowed_origins: ["https://a"] },
   },
 };
@@ -22,7 +22,7 @@ describe("summaryRows", () => {
   it("has the listen address, the size limit and CORS", () => {
     expect(summaryRows(http)).toEqual([
       ["Listen", "127.0.0.1:4318"],
-      ["Max request", "16 MiB"],
+      ["Max request", "16MiB"],
       ["CORS", "https://a"],
     ]);
   });
@@ -31,7 +31,7 @@ describe("summaryRows", () => {
     const k = {
       kind: "kafka",
       running: true,
-      config: { listen: "", max_request_mib: 0 },
+      config: { listen: "", max_request_size: "0MiB" },
       kafka: {
         brokers: ["b:9092"],
         topics: { traces: "t", logs: "l" },
@@ -52,13 +52,13 @@ describe("summaryRows", () => {
     const udp = {
       ...http,
       kind: "jaeger_compact",
-      config: { listen: ":6831", max_request_mib: 0 },
+      config: { listen: ":6831", max_request_size: "0MiB" },
     };
     expect(summaryRows(udp)).toEqual([["Listen", ":6831"]]);
     const arrow = {
       ...http,
       kind: "arrow",
-      config: { listen: ":4319", max_request_mib: 1, max_streams: -1 },
+      config: { listen: ":4319", max_request_size: "1MiB", max_streams: -1 },
     };
     expect(summaryRows(arrow)).toContainEqual(["Max streams", "no limit"]);
   });
@@ -85,7 +85,7 @@ describe("ReceiverSummary", () => {
     await waitFor(() => {
       expect(onDone).toHaveBeenCalled();
     });
-    expect(bodies[0]).toMatchObject({ listen: "127.0.0.1:4318", disabled: true });
+    expect(bodies[0]).toMatchObject({ listen: "127.0.0.1:4318", enabled: false });
   });
 
   it("starts a stopped receiver", async () => {

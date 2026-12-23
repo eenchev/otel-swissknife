@@ -18,7 +18,7 @@ const testKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 
 func cipher(t *testing.T, key string, previous ...string) *storage.Cipher {
 	t.Helper()
-	c, err := storage.NewCipher("shared_storage", key, previous, false)
+	c, err := storage.NewCipher("shared_storage", storage.Encryption{Key: key, PreviousKeys: previous})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestSealedAtRest(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, _, err := st.Get(ctx, "plain", 10); err == nil {
-		t.Error("plaintext read without encryption_allow_plaintext")
+		t.Error("plaintext read without allow_plaintext")
 	}
 	if _, _, err := st.Get(ctx, "a/b", 3); !errors.Is(err, objstore.ErrTooLarge) {
 		t.Errorf("size limit: %v", err)

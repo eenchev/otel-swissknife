@@ -48,7 +48,7 @@ func perInstance[A any](s *Server, other func(*http.Request, *config.Config) (A,
 // request, which runs cfg.
 func (s *Server) publishOwn(r *http.Request, cfg *config.Config, change func(*config.DesiredSettings)) error {
 	set := s.ingestorSettings()
-	if cfg.Runtime.Role == config.RoleAnalyzer {
+	if cfg.Role == config.RoleAnalyzer {
 		set = s.analyzerSettings()
 	}
 	return s.publishTo(r, set, r.URL.Query().Get("instance"), func(d *config.DesiredSettings) error {
@@ -82,7 +82,7 @@ func (s *Server) publishSelfTelemetry(r *http.Request, cfg *config.Config) (self
 }
 
 func (*Server) selfMetricsOf(_ *http.Request, cfg *config.Config) (selfMetricsBody, error) {
-	return groupsBody(cfg.Runtime.Role, cfg.SelfMetrics), nil
+	return groupsBody(cfg.Role, cfg.Telemetry.Metrics.SelfMetrics), nil
 }
 
 func (s *Server) publishSelfMetrics(r *http.Request, cfg *config.Config) (selfMetricsBody, error) {
@@ -93,5 +93,5 @@ func (s *Server) publishSelfMetrics(r *http.Request, cfg *config.Config) (selfMe
 	if err := s.publishOwn(r, cfg, func(d *config.DesiredSettings) { d.SelfMetrics = &m }); err != nil {
 		return selfMetricsBody{}, err
 	}
-	return groupsBody(cfg.Runtime.Role, m), nil
+	return groupsBody(cfg.Role, m), nil
 }

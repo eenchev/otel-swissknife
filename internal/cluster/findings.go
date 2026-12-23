@@ -285,7 +285,7 @@ func MapDestinations(list []forwarder.Status) []pipemap.Destination {
 	for _, d := range list {
 		out = append(out, pipemap.Destination{
 			Name: d.Config.Name, Protocol: d.Config.Protocol, Signals: d.Config.Signals,
-			Disabled: d.Config.Disabled, Health: d.Health, SentItems: d.SentItems,
+			Disabled: bool(d.Config.Disabled), Health: d.Health, SentItems: d.SentItems,
 			FailedItems: d.FailedItems, Dropped: d.DroppedReqs, Steps: destSteps(d.Config),
 		})
 	}

@@ -223,7 +223,8 @@ function RegistryNote(): JSX.Element | null {
   if (!info.loaded) {
     return (
       <span class="hint">
-        No semantic convention registry. Set contracts.registry in the config to use registry rules.
+        No semantic convention registry. Set contracts.registries in the config to use registry
+        rules.
       </span>
     );
   }
@@ -320,7 +321,7 @@ export function Contracts({ signal }: { signal: Signal }): JSX.Element {
             <Help doc="contracts.md">
               A contract has rules that your telemetry must obey: required, forbidden and allowed
               attributes, types, expected values and cardinality limits. A registry rule checks the
-              items against the Weaver registry of the proxy (contracts.registry): deprecated
+              items against the Weaver registry of the proxy (contracts.registries): deprecated
               attributes, types, enums, metric instruments and units. The same file runs in CI with
               otel-swissknife contract check. The text stays in this browser.
             </Help>

@@ -213,7 +213,7 @@ export function ClusterSettings({ live, every }: Refresh): JSX.Element {
     ? "You can change all settings."
     : v.editor
       ? "You can change the settings, but not switch receivers or destinations or inject faults."
-      : "Read-only: you are not in shared_storage.settings_editors.";
+      : "Read-only: you are not in cluster.settings.editors.";
   return (
     <div class="stack">
       <ManagedNote />

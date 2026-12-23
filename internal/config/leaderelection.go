@@ -56,16 +56,16 @@ func (l *LeaderElection) validate() error {
 	l.Standby.ContentType = cmp.Or(l.Standby.ContentType, "text/html; charset=utf-8")
 	switch {
 	case l.CheckInterval.D() < 500*time.Millisecond || l.CheckInterval.D() > time.Minute:
-		return errors.New("leader_election.check_interval must be from 500ms to 1m")
+		return errors.New("cluster.leader_election.check_interval must be from 500ms to 1m")
 	case l.CheckTimeout.D() < 100*time.Millisecond || l.CheckTimeout >= l.CheckInterval:
-		return errors.New("leader_election.check_timeout must be from 100ms to less than check_interval")
+		return errors.New("cluster.leader_election.check_timeout must be from 100ms to less than check_interval")
 	case l.FailureThreshold < 2 || l.FailureThreshold > 20:
 		// With 1, one slow renewal would end the term of the leader.
-		return errors.New("leader_election.failure_threshold must be from 2 to 20")
+		return errors.New("cluster.leader_election.failure_threshold must be from 2 to 20")
 	case l.Standby.Status < 200 || l.Standby.Status > 599:
-		return errors.New("leader_election.standby.status must be an HTTP status code from 200 to 599")
+		return errors.New("cluster.leader_election.standby.status must be an HTTP status code from 200 to 599")
 	case l.PodLabel != "" && !labelKey.MatchString(l.PodLabel):
-		return fmt.Errorf("leader_election.pod_label: %q is not a Kubernetes label key", l.PodLabel)
+		return fmt.Errorf("cluster.leader_election.pod_label: %q is not a Kubernetes label key", l.PodLabel)
 	}
 	return nil
 }

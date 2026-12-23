@@ -70,6 +70,21 @@ The `test` job measures the total statement coverage of all Go packages with `-c
 
 Each new feature must come with tests that keep the total at or above the minimum. Increase `COVERAGE_MIN` in steps to the target when the total increases. Do not decrease it.
 
+## Tests that always give the same result
+
+A test must pass on a busy computer, at each time and date, and in each order:
+
+- Do not use a short sleep to wait for a result. Wait for the condition, with a limit of 30 seconds or more. A long limit costs time only when the test fails.
+- Do not set a small maximum time for an operation. If the time is important, use a fake clock (`testing/synctest`).
+- Stop the background work before the test ends. `testutil.Background` runs a function and waits for its end. Without the wait, the function can write to a folder that the test removes.
+- Do not let the result depend on the current hour or date. Use a fake clock, or calculate the time from the start of a segment.
+- Reset the counters of the process, or use new names. Another test, or the same test with `-count=2`, can change them.
+- Make the queues of a destination larger than the traffic of the test. A full queue drops requests.
+
+The `race` job and the UI tests run in a random order. The log shows the seed. To get the same order again, use `go test -shuffle=<seed>` or `npx vitest run --sequence.seed=<seed>`.
+
+To find a test that is not stable, run it many times on a busy computer: `go test -race -count=20 -cpu=1,4 ./internal/cluster`.
+
 To measure the coverage on your computer, run `make cover`. To see each function, run `go tool cover -func=coverage.out`.
 
 ## Standalone and distributed parity

@@ -45,7 +45,7 @@ export function SelfMetricsCard(props: OwnProps): JSX.Element {
           </Help>
         </h2>
       </div>
-      <Managed section="self_metrics" class="group-grid">
+      <Managed section="telemetry" class="group-grid">
         {data.groups.map((g) => (
           <label key={g.name} class="check group-row">
             <input

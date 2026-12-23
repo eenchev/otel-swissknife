@@ -441,7 +441,7 @@ const (
 	ConvPending  = "pending"
 	ConvRejected = "rejected"
 	ConvOffline  = "offline"
-	ConvDisabled = "disabled" // shared_storage.disable_settings
+	ConvDisabled = "disabled" // cluster.settings.enabled: false
 )
 
 // Convergence is the state of the settings of one ingestor.

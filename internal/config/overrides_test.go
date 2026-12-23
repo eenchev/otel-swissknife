@@ -18,7 +18,7 @@ func overridesBase(t *testing.T) *Config {
 	}}}
 	c.Destinations = []Destination{
 		{Name: "a", Endpoint: "a:4317", Primary: true, Headers: map[string]string{"k": "v"}},
-		{Name: "lb", LoadBalance: &LoadBalance{Endpoints: []string{"b:4317", "c:4317"}}, Batch: &Batch{Enabled: true}},
+		{Name: "lb", LoadBalance: &LoadBalance{Endpoints: []string{"b:4317", "c:4317"}}, Batch: &Batch{}},
 		{Name: "k", Type: TypeKafka, Kafka: &Kafka{Brokers: []string{"k:9092"}}},
 	}
 	if err := c.Validate(); err != nil {
@@ -63,7 +63,7 @@ func TestTuningRoundTrip(t *testing.T) {
 		}),
 	}
 	l := base.Receivers.HTTP
-	l.Disabled, l.MaxRequestMiB, l.CORS = true, 9, nil
+	l.Disabled, l.MaxRequestSize, l.CORS = true, 9, nil
 	k := *base.Receivers.Kafka
 	k.Disabled, k.GroupID, k.InitialOffset = true, "g2", "earliest"
 	s.Receivers = map[string]ReceiverTuning{
@@ -89,7 +89,7 @@ func TestTuningRoundTrip(t *testing.T) {
 	if d := (DestinationTuning{}).Change(base.Destinations[1], base.Destinations[1]); d != (DestinationTuning{}) {
 		t.Errorf("tuning without a change: %+v", d)
 	}
-	old := DestinationTuning{Disabled: new(true)}
+	old := DestinationTuning{Disabled: new(Disabled(true))}
 	if d := old.Change(base.Destinations[0], base.Destinations[0]); d.Disabled != old.Disabled {
 		t.Error("the earlier tuning is gone")
 	}
@@ -108,7 +108,7 @@ func TestOverridesRefuse(t *testing.T) {
 		"both primary":          {Destinations: map[string]DestinationTuning{"a": {Primary: new(true)}, "k": {Primary: new(true)}}},
 		"has a destination":     {Blackholes: map[string]DestinationTuning{"a": {}}},
 		"only for the kafka":    recv("http", ReceiverTuning{GroupID: new("g")}),
-		"has no max_request":    recv("kafka", ReceiverTuning{MaxRequestMiB: new(3)}),
+		"has no max_request":    recv("kafka", ReceiverTuning{MaxRequestSize: new(ByteSize(3 << 20))}),
 		"only the http":         recv("grpc", ReceiverTuning{CORS: &CORS{AllowedOrigins: []string{"*"}}}),
 		"initial_offset must":   recv("kafka", ReceiverTuning{InitialOffset: new("middle")}),
 		"routing must be trace": dest("lb", DestinationTuning{Routing: new("random")}),

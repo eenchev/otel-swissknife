@@ -307,7 +307,7 @@ func render(src []byte, live *Config) ([]byte, error) {
 		return nil, errors.New("config file is not a YAML mapping")
 	}
 	def := Default()
-	def.Receivers = DefaultFor(live.Runtime.Role).Receivers // Main has none
+	def.Receivers = DefaultFor(live.Role).Receivers // Main has none
 	if err := def.Validate(); err != nil {
 		return nil, err
 	}
@@ -338,14 +338,13 @@ func savedSections(live, def *Config) []section {
 		{"receivers", live.Receivers, def.Receivers},
 		{"response_mode", live.ResponseMode, ModePrimary},
 		{"service_attributes", live.ServiceAttributes, nil},
-		{"config", live.File, def.File},
+		{"config_file", live.File, def.File},
 		{"destinations", live.Destinations, destinationDefaults(live.Destinations)},
 		{"processors", live.Processors, nil},
 		{"limits", live.Limits, Limits{}},
 		{"sampling", live.Sampling, Sampling{}},
 		{"clock_skew", live.ClockSkew, DefaultClockSkew()},
 		{"duplicates", live.Duplicates, DefaultDuplicates()},
-		{"self_metrics", live.SelfMetrics, SelfMetrics{}},
 		{"telemetry", live.Telemetry, telemetryDefaults(live.Telemetry, def.Telemetry)},
 	}
 }
@@ -401,7 +400,7 @@ func destinationDefaults(ds []Destination) *yaml.Node {
 		}
 		// Identity is always written; a load-balanced or Kafka endpoint is
 		// derived.
-		keep := []string{"name", "type", "loadbalance", "kafka"}
+		keep := []string{"name", "type", "load_balance", "kafka"}
 		if d.LoadBalance == nil && (d.Type == "" || d.Type == TypeArrow) && d.Endpoint != "" {
 			keep = append(keep, "endpoint")
 		}
@@ -555,12 +554,13 @@ func isEmpty(n *yaml.Node) bool {
 	}
 }
 
-// telemetryDefaults is live with the default log level, OTLP switches and
-// interval. Thus a save adds only the settings that the UI changed, and
+// telemetryDefaults is live with the default log level, OTLP switches,
+// interval and metric groups. Thus a save adds only the settings that the UI changed, and
 // keeps the rest of the section as the file has it.
 func telemetryDefaults(live, def Telemetry) Telemetry {
 	out := live
-	out.Logs.Level, out.Logs.Format, out.Logs.OTLPDisabled = def.Logs.Level, def.Logs.Format, false
-	out.Metrics.Interval, out.Metrics.OTLPDisabled = def.Metrics.Interval, false
+	out.Logs.Level, out.Logs.Format = def.Logs.Level, def.Logs.Format
+	out.Metrics.Interval, out.Metrics.SelfMetrics = def.Metrics.Interval, SelfMetrics{}
+	out.SetExports(true, true)
 	return out
 }

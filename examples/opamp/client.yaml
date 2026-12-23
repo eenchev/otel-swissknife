@@ -16,7 +16,6 @@ ui:
   listen: 127.0.0.1:8080
 opamp:
   client:
-    enabled: true
     endpoint: wss://opamp.example.com/v1/opamp
     headers: { authorization: "Bearer ${env:OPAMP_TOKEN}" }
     # tls: { ca_file: /certs/ca.crt }

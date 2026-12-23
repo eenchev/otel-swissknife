@@ -288,7 +288,10 @@ func TestClusterHistoryInProgress(t *testing.T) {
 // a removed ingestor changes them.
 func TestClusterHistoryKeepsSums(t *testing.T) {
 	st := newMemStore()
-	day := time.Now().Truncate(24 * time.Hour).Add(-48 * time.Hour)
+	// The day is at the start of a segment of 60 hours: the query then reads
+	// one segment of each ingestor on every date.
+	week := time.Now().Add(-7 * 24 * time.Hour)
+	day := time.Unix(storage.HistorySegmentStarts(time.Hour, week, week.Add(time.Second))[0], 0)
 	add := func(id string, items uint64) {
 		b, err := StatsBlobs(st, "default", registry.RoleIngestor, id)
 		if err != nil {
@@ -337,15 +340,13 @@ func TestClusterHistoryKeepsSums(t *testing.T) {
 			t.Errorf("%s: %v, want %d reads of the history", what, calls, reads)
 		}
 	}
-	// The range is in one or two segments of 60 hours.
-	segs := len(storage.HistorySegmentStarts(time.Hour, day, day.Add(24*time.Hour)))
-	check("first", 7, 4, 2*segs)
+	check("first", 7, 4, 2)
 	check("again", 7, 4, 0)
 	now = now.Add(2 * time.Minute)
 	check("later", 7, 4, 0)
 	add("ing-c", 5)
 	now = now.Add(2 * time.Minute) // the list of the ingestors is older than a minute
-	check("a new ingestor", 12, 5, segs)
+	check("a new ingestor", 12, 5, 1)
 	objs, err := objstore.ListAll(t.Context(), st, StatsPrefix("default", registry.RoleIngestor)+"ing-c/")
 	if err != nil {
 		t.Fatal(err)
@@ -356,7 +357,7 @@ func TestClusterHistoryKeepsSums(t *testing.T) {
 		}
 	}
 	now = now.Add(2 * time.Minute)
-	check("a removed ingestor", 7, 4, 2*segs)
+	check("a removed ingestor", 7, 4, 2)
 }
 
 // In the first minute after a step, and one step after the end of a segment,

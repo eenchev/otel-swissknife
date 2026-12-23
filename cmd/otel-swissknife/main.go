@@ -107,7 +107,7 @@ func (f *flags) fatal(err error) {
 func parseFlags() *flags {
 	f := &flags{}
 	flag.StringVar(&f.config, "config", "", "path to the YAML config file")
-	flag.StringVar(&f.role, "role", "", "runtime role, over runtime.role of the config: standalone, main, ingestor "+
+	flag.StringVar(&f.role, "role", "", "role of the process, over role of the config: standalone, main, ingestor "+
 		"or analyzer")
 	flag.StringVar(&f.metricsListen, "metrics-listen", "",
 		"separate listener for /metrics, /livez and /readyz (default for the ingestor and analyzer roles 0.0.0.0:9464)")
@@ -155,7 +155,7 @@ func (f *flags) apply(cfg *config.Config) error {
 		cfg.Receivers.Arrow.MaxStreams = f.arrowMaxStreams
 	}
 	override(&cfg.UI.Listen, f.uiListen)
-	override(&cfg.OpAMP.Listen, f.opampListen)
+	override(&cfg.OpAMP.Server.Listen, f.opampListen)
 	override(&cfg.ResponseMode, f.mode)
 	override(&cfg.Storage.DataDir, f.dataDir)
 	override(&cfg.Telemetry.Logs.Level, f.logLevel)
@@ -202,7 +202,7 @@ func run(f *flags) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if cfg.LeaderElection.Enabled {
+	if cfg.Cluster.LeaderElection.Enabled {
 		return runElected(ctx, cfg, f, val, live)
 	}
 	a, err := start(cfg, f, val, live, nil)
@@ -245,7 +245,7 @@ type proc struct {
 	ready atomic.Pointer[app.Core]
 	// ops is the separate metrics listener; nil when it is off.
 	ops *http.Server
-	// opamp is the OpAMP server; nil when opamp.listen is empty.
+	// opamp is the OpAMP server; nil when opamp.server.listen is empty.
 	opamp *opamp.Server
 	// opampClient is the OpAMP client; empty when opamp.client is off.
 	opampClient atomic.Pointer[opampclient.Client]
@@ -275,13 +275,13 @@ func newIdentity(cfg *config.Config) (storage.Identity, error) {
 // In the distributed roles, shared is the shared storage: the captures
 // and the stats history are there (docs/roles.md#capture-store).
 func startCaptures(cfg *config.Config, id storage.Identity, shared objstore.Store) (*capture.Manager, error) {
-	caps := capture.NewManager(cfg.Capture.TailSize, "")
-	if cfg.Runtime.Role == config.RoleAnalyzer {
+	caps := capture.NewManager(cfg.Buffers.TailItems, "")
+	if cfg.Role == config.RoleAnalyzer {
 		n := cfg.Analyzer.Tail.MaxItems
 		if cfg.Analyzer.Tail.Disabled {
 			n = 0
 		}
-		if err := caps.SampleTails(n, cfg.SharedStorage.StatusInterval.D()); err != nil {
+		if err := caps.SampleTails(n, cfg.Cluster.StatusInterval.D()); err != nil {
 			return nil, err
 		}
 	}
@@ -292,14 +292,14 @@ func startCaptures(cfg *config.Config, id storage.Identity, shared objstore.Stor
 	caps.SetIdentity(id)
 	var store storage.Store
 	var err error
-	if cfg.Runtime.Role != config.RoleIngestor { // an ingestor captures nothing
+	if cfg.Role != config.RoleIngestor { // an ingestor captures nothing
 		if store, err = openCaptureStore(sc, cfg.Storage.DataDir, id, shared); err != nil {
 			return nil, fmt.Errorf("storage: %w", err)
 		}
 	}
 	caps.SetStore(store)
 	// Durable before the checkpoint: an analyzer saves all its results.
-	caps.SetPersistAll(cfg.Runtime.Role == config.RoleAnalyzer)
+	caps.SetPersistAll(cfg.Role == config.RoleAnalyzer)
 	caps.SetRetention(cfg.Storage.Raw.MaxAge.D(), int64(cfg.Storage.Raw.MaxSize))
 	for _, spec := range cfg.Captures {
 		if _, err := caps.Create(spec); err != nil {
@@ -307,7 +307,7 @@ func startCaptures(cfg *config.Config, id storage.Identity, shared objstore.Stor
 		}
 	}
 	// Main takes its captures from the shared catalog (startView).
-	if cfg.Runtime.Role == config.RoleMain {
+	if cfg.Role == config.RoleMain {
 		return caps, nil
 	}
 	if err := caps.Load(); err != nil {
@@ -334,7 +334,7 @@ func openCaptureStore(
 // openStorage opens the shared storage of a distributed role; nil in the
 // standalone role.
 func openStorage(cfg *config.Config) (objstore.Store, error) {
-	if !cfg.Runtime.Distributed() {
+	if !cfg.Distributed() {
 		return nil, nil //nolint:nilnil // nil: no shared storage
 	}
 	st, err := openStore(cfg.SharedStorage)
@@ -368,8 +368,8 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	if err != nil {
 		return nil, err
 	}
-	if cfg.Runtime.Distributed() {
-		live.Identify(selftel.Process{Role: cfg.Runtime.Role, Instance: caps.Identity().Ingestor})
+	if cfg.Distributed() {
+		live.Identify(selftel.Process{Role: cfg.Role, Instance: caps.Identity().Ingestor})
 	}
 	rem, run, err := loadRemote(cfg, caps.Identity(), shared)
 	if err != nil {
@@ -382,13 +382,13 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 	}
 	st := stats.NewRegistry()
 	fwd.SetStats(st)
-	a := &proc{caps: caps, fwd: fwd, role: cfg.Runtime.Role, term: t}
-	a.pipe = pipeline.New(st, caps, fwd, cfg.Capture.RequestLogSize, 0)
+	a := &proc{caps: caps, fwd: fwd, role: cfg.Role, term: t}
+	a.pipe = pipeline.New(st, caps, fwd, cfg.Buffers.Requests, 0)
 	if err := setPipeline(a.pipe, run); err != nil {
 		return nil, err
 	}
 	sc := cfg.Storage
-	sc.InstanceStats = cfg.Runtime.Distributed()
+	sc.InstanceStats = cfg.Distributed()
 	if a.hist, err = a.startHistory(sc, shared); err != nil {
 		return nil, err
 	}
@@ -413,7 +413,7 @@ func start(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live
 }
 
 func warnNoDestinations(cfg *config.Config) {
-	role := cfg.Runtime.Role
+	role := cfg.Role
 	if len(cfg.Destinations) == 0 && (role == config.RoleStandalone || role == config.RoleIngestor) {
 		slog.Warn("no destinations configured: clients get OK and data is only inspected (implicit black hole)")
 	}
@@ -439,11 +439,11 @@ func (a *proc) startReceivers(c config.Receivers) error {
 // (the standalone and main roles) and the separate metrics listener (when
 // set).
 func (a *proc) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live *selftel.Live) error {
-	if err := a.startOpAMP(cfg.OpAMP); err != nil {
+	if err := a.startOpAMP(cfg.OpAMP.Server); err != nil {
 		return err
 	}
 	reg := &semconv.Store{}
-	if err := reg.Set(cfg.Contracts.Registry); err != nil {
+	if err := reg.Set(cfg.Contracts.Registries); err != nil {
 		return err
 	}
 	file := config.NewFile(f.config)
@@ -453,11 +453,11 @@ func (a *proc) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live
 		P: a.pipe, Receivers: a.recv, Config: cfg, File: file, Version: version, Revision: revision,
 		Composer: &compose.Sender{P: a.pipe}, Replays: &replay.Manager{P: a.pipe, Caps: a.caps},
 		Loads: &loadgen.Manager{P: a.pipe}, OpAMP: a.opamp, History: a.hist, Registry: reg,
-		SelfMetrics: selftel.NewGroups(cfg.SelfMetrics), Telemetry: live,
+		SelfMetrics: selftel.NewGroups(cfg.Telemetry.Metrics.SelfMetrics), Telemetry: live,
 		Writer: a.dist.writerStats(), Analyzer: a.dist.analyzerStats(), Settings: a.dist.applier,
 		Cluster: a.dist.view, Live: a.dist.liveView,
 	}
-	if cfg.OpAMP.Client.Enabled {
+	if cfg.OpAMP.Client.On() {
 		a.core.OpAMPClient = func() opampclient.Status { return a.opampClient.Load().Status() }
 	}
 	guard, err := auth.Metrics(cfg.Telemetry.Metrics.Prometheus)
@@ -471,7 +471,7 @@ func (a *proc) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live
 	}
 	a.core.Init()
 	a.ready.Store(a.core)
-	if !cfg.Runtime.Headless() {
+	if !cfg.Headless() {
 		if err := a.startUI(cfg, val); err != nil {
 			return err
 		}
@@ -479,7 +479,7 @@ func (a *proc) startHTTP(cfg *config.Config, f *flags, val *lint.Validator, live
 	if err := a.startOps(cfg); err != nil {
 		return err
 	}
-	slog.Info("otel-swissknife started", "version", version, "role", cfg.Runtime.Role,
+	slog.Info("otel-swissknife started", "version", version, "role", cfg.Role,
 		"destinations", len(cfg.Destinations), "response_mode", cfg.ResponseMode)
 	return nil
 }
@@ -496,8 +496,8 @@ func (a *proc) newAPI(cfg *config.Config, val *lint.Validator) *api.Server {
 	return srv
 }
 
-// startOpAMP starts the OpAMP server when opamp.listen is set.
-func (a *proc) startOpAMP(c config.OpAMP) error {
+// startOpAMP starts the OpAMP server when opamp.server.listen is set.
+func (a *proc) startOpAMP(c config.OpAMPServer) error {
 	if c.Listen == "" {
 		return nil
 	}
@@ -505,7 +505,7 @@ func (a *proc) startOpAMP(c config.OpAMP) error {
 	if c.TLS != nil {
 		var err error
 		if tc, err = c.TLS.ServerConfig(); err != nil {
-			return fmt.Errorf("opamp.tls: %w", err)
+			return fmt.Errorf("opamp.server.tls: %w", err)
 		}
 	}
 	srv := opamp.New(opamp.Settings{Tokens: c.Tokens, MaxAgents: c.MaxAgents, ForgetAfter: c.ForgetAfter.D()})
@@ -581,7 +581,7 @@ const mainRefresh = 10 * time.Second
 // saveEvery is the save interval, or the refresh of Main, which saves
 // nothing.
 func saveEvery(cfg *config.Config) time.Duration {
-	if cfg.Runtime.Role == config.RoleMain {
+	if cfg.Role == config.RoleMain {
 		return mainRefresh
 	}
 	return cfg.Storage.SaveInterval.D()

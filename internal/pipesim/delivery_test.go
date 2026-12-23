@@ -45,7 +45,7 @@ func TestDeliveryNoAnswers(t *testing.T) {
 func TestDeliveryCapturedRetries(t *testing.T) {
 	in := withResult(inputs(), flow.Result{State: flow.StateOK, Attempts: 3, LatencyMs: 10})
 	d := grpcDest("main", model.Traces)
-	d.Retry = config.Retry{Enabled: on(), Initial: ms(100), Max: ms(1000), MaxElapsed: ms(10000)}
+	d.Retry = config.Retry{Enabled: on(), InitialInterval: ms(100), MaxInterval: ms(1000), MaxElapsedTime: ms(10000)}
 	got := runOne(t, d, in).Delivery
 	// 8 sends: 3 attempts each, 10 ms each, waits 100 + 200 ms.
 	if got.Answers != "capture" || got.Attempts != 24 || got.Retried != 8 || got.Failed != 0 || got.MaxDelayMs < 330 {
@@ -56,10 +56,10 @@ func TestDeliveryCapturedRetries(t *testing.T) {
 	if dest.Delivery.Failed != 8 || reasonItems(dest.Reasons, "send failed") != 8 {
 		t.Errorf("retries off: %+v %+v", dest.Delivery, dest.Reasons)
 	}
-	// A short max_elapsed stops the retries.
-	d.Retry = config.Retry{Enabled: on(), Initial: ms(100), Max: ms(1000), MaxElapsed: ms(150)}
+	// A short max_elapsed_time stops the retries.
+	d.Retry = config.Retry{Enabled: on(), InitialInterval: ms(100), MaxInterval: ms(1000), MaxElapsedTime: ms(150)}
 	if got := runOne(t, d, in).Delivery; got.Failed != 8 || got.Attempts != 16 {
-		t.Errorf("max_elapsed: %+v", got)
+		t.Errorf("max_elapsed_time: %+v", got)
 	}
 }
 
@@ -99,7 +99,7 @@ func TestDeliveryQueueFull(t *testing.T) {
 func TestDeliveryFaults(t *testing.T) {
 	d := grpcDest("main", model.Traces)
 	d.Faults = &config.Faults{ErrorPercent: 100, ErrorCode: "unavailable", Latency: ms(5)}
-	d.Retry = config.Retry{Enabled: on(), Initial: ms(10), Max: ms(10), MaxElapsed: ms(35)}
+	d.Retry = config.Retry{Enabled: on(), InitialInterval: ms(10), MaxInterval: ms(10), MaxElapsedTime: ms(35)}
 	got := runOne(t, d, inputs()).Delivery
 	if got.Answers != "faults" || got.Failed != 8 || got.Attempts != 8*3 {
 		t.Errorf("faults: %+v", got)

@@ -14,7 +14,7 @@ mode: distributed
 # The same values in all releases of one setup.
 sharedStorage:
   type: s3
-  encryption_key: ${OSK_SHARED_KEY}
+  encryption: { key: "${OSK_SHARED_KEY}" }
   s3:
     endpoint: minio:9000
     bucket: otel-swissknife

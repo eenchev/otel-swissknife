@@ -7,7 +7,7 @@ config:
       tls: { cert_file: /secrets/tls/tls.crt, key_file: /secrets/tls/tls.key, client_ca_file: /secrets/ca.crt }
     http:
       tokens: ["${env:OTLP_TOKEN}"]
-      cors: { allowed_origins: ["https://app.example.com"], max_age: 600 }
+      cors: { allowed_origins: ["https://app.example.com"], max_age: 10m }
   destinations:
     - name: prod-collector
       endpoint: collector.prod:4317

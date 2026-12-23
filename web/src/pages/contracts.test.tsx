@@ -180,6 +180,6 @@ describe("Contracts", () => {
   it("tells when the proxy has no registry", async () => {
     stub(new Response("{}"));
     render(<Contracts signal="traces" />);
-    await screen.findByText(/Set contracts.registry in the config/);
+    await screen.findByText(/Set contracts.registries in the config/);
   });
 });

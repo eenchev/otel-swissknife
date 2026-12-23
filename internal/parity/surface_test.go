@@ -196,7 +196,7 @@ func addConfig(s surface, t reflect.Type, at string, seen []reflect.Type) {
 		name, opts, _ := strings.Cut(f.Tag.Get("yaml"), ",")
 		switch {
 		case !f.IsExported() || name == "-":
-		case at == "" && (name == "shared_storage" || name == "analyzer"): // not standalone
+		case at == "" && slices.Contains([]string{"shared_storage", "analyzer", "cluster"}, name): // not standalone
 		case opts == "inline":
 			addConfig(s, f.Type, at, seen)
 		case name != "":

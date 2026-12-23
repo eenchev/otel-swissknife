@@ -92,8 +92,8 @@ func (r *Receivers) SetOff(reason string) { r.off = reason }
 // listenerDefaults sets the request size limit and the Arrow stream
 // limit.
 func listenerDefaults(kind string, cfg config.Listener) config.Listener {
-	if cfg.MaxRequestMiB <= 0 && kind != JaegerCompact && kind != JaegerBinary {
-		cfg.MaxRequestMiB = 16
+	if cfg.MaxRequestSize <= 0 && kind != JaegerCompact && kind != JaegerBinary {
+		cfg.MaxRequestSize = config.DefaultMaxRequest
 	}
 	if kind == Arrow && cfg.MaxStreams == 0 {
 		cfg.MaxStreams = arrow.DefaultMaxStreams
@@ -220,7 +220,7 @@ func (r *Receivers) start(kind string, cfg config.Listener) (stop func(context.C
 	if err != nil {
 		return nil, "", err
 	}
-	maxBytes := cfg.MaxRequestMiB << 20
+	maxBytes := int(cfg.MaxRequestSize)
 	if kind == HTTP {
 		deny := func(path string) { r.denied(kind, path) }
 		srv := &http.Server{

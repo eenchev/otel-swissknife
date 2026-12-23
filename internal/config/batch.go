@@ -6,13 +6,13 @@ import (
 )
 
 // Batch groups the requests to one destination into fewer, bigger
-// requests. It is off by default. A batch is sent when it has MaxItems
-// items or MaxBytes bytes, or Timeout after its first request. The proxy
+// requests. A destination without this section does not batch. A batch is sent when it has MaxItems
+// items or MaxSize bytes, or Timeout after its first request. The proxy
 // does not split a request: a request bigger than the limits goes alone.
 type Batch struct {
-	Enabled  bool     `yaml:"enabled" json:"enabled"`
+	Disabled Disabled `yaml:"enabled" json:"enabled"`
 	MaxItems int      `yaml:"max_items,omitempty" json:"max_items,omitempty"`
-	MaxBytes ByteSize `yaml:"max_bytes,omitempty" json:"max_bytes,omitempty"`
+	MaxSize  ByteSize `yaml:"max_size,omitempty" json:"max_size,omitempty"`
 	Timeout  Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
 }
 
@@ -29,20 +29,20 @@ const (
 )
 
 // Active reports whether batching is on.
-func (b *Batch) Active() bool { return b != nil && b.Enabled }
+func (b *Batch) Active() bool { return b != nil && !bool(b.Disabled) }
 
 func (b *Batch) normalize(dest string) error {
 	if b == nil {
 		return nil
 	}
 	orDefault(&b.MaxItems, BatchDefaultItems)
-	orDefault(&b.MaxBytes, BatchDefaultBytes)
+	orDefault(&b.MaxSize, BatchDefaultBytes)
 	orDefault(&b.Timeout, BatchDefaultWait)
 	switch {
 	case b.MaxItems > BatchMaxItems:
 		return fmt.Errorf("destination %q: batch.max_items must be at most %d", dest, BatchMaxItems)
-	case b.MaxBytes < BatchMinBytes || b.MaxBytes > BatchMaxBytes:
-		return fmt.Errorf("destination %q: batch.max_bytes must be between %s and %s", dest, BatchMinBytes, BatchMaxBytes)
+	case b.MaxSize < BatchMinBytes || b.MaxSize > BatchMaxBytes:
+		return fmt.Errorf("destination %q: batch.max_size must be between %s and %s", dest, BatchMinBytes, BatchMaxBytes)
 	case b.Timeout < BatchMinWait || b.Timeout > BatchMaxWait:
 		return fmt.Errorf("destination %q: batch.timeout must be between %s and %s", dest, BatchMinWait, BatchMaxWait)
 	}

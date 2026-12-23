@@ -19,6 +19,9 @@ destinations:
     headers: { authorization: "Bearer secret" }
   - name: b
     type: blackhole
+telemetry:
+  logs: { otlp: { endpoint: c:4317 } }
+  metrics: { otlp: { endpoint: c:4317 } }
 `))
 	if err != nil {
 		t.Fatal(err)
@@ -35,10 +38,10 @@ func TestApplyDesired(t *testing.T) {
 		Processors:   &[]Processor{{Name: "p", Type: "transform", Signal: "traces", Statements: []string{`set(name, "x")`}}},
 	}
 	own := DesiredSettings{
-		Receivers: map[string]ReceiverTuning{"http": {Disabled: new(true)}},
+		Receivers: map[string]ReceiverTuning{"http": {Disabled: new(Disabled(true))}},
 		Destinations: map[string]DestinationTuning{
 			"a": {Timeout: ptr(Duration(3 * time.Second)), Faults: &Faults{ErrorPercent: 10}},
-			"b": {Disabled: ptr(true)},
+			"b": {Disabled: ptr(Disabled(true))},
 		},
 	}
 	got, err := ApplyDesired(base, RoleIngestor, cl, own)
@@ -79,11 +82,11 @@ func TestApplyDesiredOwnSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 		l, m := got.Telemetry.Logs, got.Telemetry.Metrics
-		if l.Level != "warn" || l.Format != "json" || !l.OTLPDisabled || m.OTLPDisabled || m.Interval.D() != time.Minute {
+		if l.Level != "warn" || l.Format != "json" || !l.OTLP.Disabled || m.OTLP.Disabled || m.Interval.D() != time.Minute {
 			t.Errorf("%s: telemetry %+v %+v", role, l, m)
 		}
-		if len(got.ServiceAttributes) != 1 || len(got.SelfMetrics.Groups) != 0 {
-			t.Errorf("%s: %v %v", role, got.ServiceAttributes, got.SelfMetrics)
+		if len(got.ServiceAttributes) != 1 || len(got.Telemetry.Metrics.Groups) != 0 {
+			t.Errorf("%s: %v %v", role, got.ServiceAttributes, got.Telemetry.Metrics.SelfMetrics)
 		}
 		if _, err := ApplyDesired(desiredBase(t), role, DesiredSettings{}, cl); err == nil {
 			t.Errorf("%s: service_attributes as an override", role)
@@ -139,7 +142,7 @@ func TestDesiredFlags(t *testing.T) {
 	}
 	for _, s := range []DesiredSettings{
 		{Receivers: map[string]ReceiverTuning{"http": {}}},
-		{Destinations: map[string]DestinationTuning{"a": {Disabled: ptr(false)}}},
+		{Destinations: map[string]DestinationTuning{"a": {Disabled: ptr(Disabled(false))}}},
 		{Destinations: map[string]DestinationTuning{"a": {Faults: &Faults{}}}},
 		{Blackholes: map[string]DestinationTuning{"a": {Primary: ptr(true)}}},
 	} {
@@ -150,7 +153,7 @@ func TestDesiredFlags(t *testing.T) {
 	if err := CheckTuning("a", DestinationTuning{Faults: &Faults{Latency: -1}}); err == nil {
 		t.Error("CheckTuning")
 	}
-	if err := CheckTuning("a", DestinationTuning{Batch: &Batch{Enabled: true}}); err != nil {
+	if err := CheckTuning("a", DestinationTuning{Batch: &Batch{}}); err != nil {
 		t.Error(err)
 	}
 }

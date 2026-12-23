@@ -10,7 +10,7 @@ describe("KafkaReceiverCard", () => {
     const r: ReceiverStatus = {
       kind: "kafka",
       running: false,
-      config: { listen: "", max_request_mib: 0 },
+      config: { listen: "", max_request_size: "0MiB" },
       kafka: {
         brokers: ["k:9092"],
         topics: { traces: "otlp_spans" },
@@ -32,18 +32,18 @@ describe("KafkaReceiverCard", () => {
     ) as {
       brokers: string[];
       topics: Record<string, string>;
-      disabled: boolean;
+      enabled: boolean;
     };
     expect(body.brokers).toEqual(["k:9092"]);
     expect(body.topics.traces).toBe("otlp_spans");
-    expect(body.disabled).toBe(false);
+    expect(body.enabled).toBe(true);
   });
 
   it("puts the details in the help popup of the title, not inline", () => {
     const r: ReceiverStatus = {
       kind: "kafka",
       running: true,
-      config: { listen: "", max_request_mib: 0 },
+      config: { listen: "", max_request_size: "0MiB" },
       kafka: {
         brokers: ["k:9092"],
         topics: {},
@@ -67,7 +67,7 @@ describe("KafkaReceiverCard", () => {
     const r: ReceiverStatus = {
       kind: "kafka",
       running: false,
-      config: { listen: "", max_request_mib: 0 },
+      config: { listen: "", max_request_size: "0MiB" },
     };
     render(<KafkaReceiverCard r={r} onDone={vi.fn()} />);
     expect(screen.getByText(/has no Kafka receiver/)).toBeTruthy();

@@ -109,9 +109,9 @@ api PUT /api/v1/sampling
 api PUT /api/v1/self-metrics
 api PUT /api/v1/self-telemetry
 api PUT /api/v1/settings
-config capture
-config capture.request_log_size
-config capture.tail_size
+config buffers
+config buffers.requests
+config buffers.tail_items
 config captures
 config captures.any
 config captures.any.field
@@ -143,25 +143,25 @@ config captures.signal
 config clock_skew
 config clock_skew.future_tolerance
 config clock_skew.max_delay
-config config
-config config.autosave
-config config.reload
-config config.reload.method
-config config.reload.no_auth
-config config.reload.path
+config config_file
+config config_file.autosave
+config config_file.reload
+config config_file.reload.method
+config config_file.reload.no_auth
+config config_file.reload.path
 config contracts
-config contracts.registry
+config contracts.registries
 config destinations
 config destinations.batch
 config destinations.batch.enabled
-config destinations.batch.max_bytes
 config destinations.batch.max_items
+config destinations.batch.max_size
 config destinations.batch.timeout
 config destinations.compression
-config destinations.disabled
+config destinations.enabled
 config destinations.endpoint
 config destinations.faults
-config destinations.faults.disabled
+config destinations.faults.enabled
 config destinations.faults.error_code
 config destinations.faults.error_percent
 config destinations.faults.jitter
@@ -191,11 +191,11 @@ config destinations.kafka.topics.logs
 config destinations.kafka.topics.metrics
 config destinations.kafka.topics.profiles
 config destinations.kafka.topics.traces
-config destinations.loadbalance
-config destinations.loadbalance.dns
-config destinations.loadbalance.dns_interval
-config destinations.loadbalance.endpoints
-config destinations.loadbalance.routing
+config destinations.load_balance
+config destinations.load_balance.dns
+config destinations.load_balance.dns_interval
+config destinations.load_balance.endpoints
+config destinations.load_balance.routing
 config destinations.name
 config destinations.primary
 config destinations.protocol
@@ -204,9 +204,9 @@ config destinations.queue.size
 config destinations.queue.workers
 config destinations.retry
 config destinations.retry.enabled
-config destinations.retry.initial
-config destinations.retry.max
-config destinations.retry.max_elapsed
+config destinations.retry.initial_interval
+config destinations.retry.max_elapsed_time
+config destinations.retry.max_interval
 config destinations.signals
 config destinations.timeout
 config destinations.tls
@@ -229,16 +229,7 @@ config ingest.segment.max_age
 config ingest.segment.max_events
 config ingest.segment.max_size
 config ingest.timeout
-config leader_election
-config leader_election.check_interval
-config leader_election.check_timeout
-config leader_election.enabled
-config leader_election.failure_threshold
-config leader_election.pod_label
-config leader_election.standby
-config leader_election.standby.content_type
-config leader_election.standby.page
-config leader_election.standby.status
+config instance_id
 config limits
 config limits.max_attribute_name_length
 config limits.max_attribute_value_length
@@ -260,19 +251,20 @@ config opamp.client.tls.cert_file
 config opamp.client.tls.insecure
 config opamp.client.tls.insecure_skip_verify
 config opamp.client.tls.key_file
-config opamp.forget_after
-config opamp.listen
-config opamp.max_agents
-config opamp.tls
-config opamp.tls.cert_file
-config opamp.tls.client_ca_file
-config opamp.tls.client_cert
-config opamp.tls.key_file
-config opamp.tokens
+config opamp.server
+config opamp.server.forget_after
+config opamp.server.listen
+config opamp.server.max_agents
+config opamp.server.tls
+config opamp.server.tls.cert_file
+config opamp.server.tls.client_ca_file
+config opamp.server.tls.client_cert
+config opamp.server.tls.key_file
+config opamp.server.tokens
 config processors
 config processors.conditions
 config processors.context
-config processors.disabled
+config processors.enabled
 config processors.name
 config processors.signal
 config processors.statements
@@ -283,9 +275,9 @@ config receivers.arrow.cors
 config receivers.arrow.cors.allowed_headers
 config receivers.arrow.cors.allowed_origins
 config receivers.arrow.cors.max_age
-config receivers.arrow.disabled
+config receivers.arrow.enabled
 config receivers.arrow.listen
-config receivers.arrow.max_request_mib
+config receivers.arrow.max_request_size
 config receivers.arrow.max_streams
 config receivers.arrow.tls
 config receivers.arrow.tls.cert_file
@@ -298,9 +290,9 @@ config receivers.grpc.cors
 config receivers.grpc.cors.allowed_headers
 config receivers.grpc.cors.allowed_origins
 config receivers.grpc.cors.max_age
-config receivers.grpc.disabled
+config receivers.grpc.enabled
 config receivers.grpc.listen
-config receivers.grpc.max_request_mib
+config receivers.grpc.max_request_size
 config receivers.grpc.max_streams
 config receivers.grpc.tls
 config receivers.grpc.tls.cert_file
@@ -313,9 +305,9 @@ config receivers.http.cors
 config receivers.http.cors.allowed_headers
 config receivers.http.cors.allowed_origins
 config receivers.http.cors.max_age
-config receivers.http.disabled
+config receivers.http.enabled
 config receivers.http.listen
-config receivers.http.max_request_mib
+config receivers.http.max_request_size
 config receivers.http.max_streams
 config receivers.http.tls
 config receivers.http.tls.cert_file
@@ -328,9 +320,9 @@ config receivers.jaeger_binary.cors
 config receivers.jaeger_binary.cors.allowed_headers
 config receivers.jaeger_binary.cors.allowed_origins
 config receivers.jaeger_binary.cors.max_age
-config receivers.jaeger_binary.disabled
+config receivers.jaeger_binary.enabled
 config receivers.jaeger_binary.listen
-config receivers.jaeger_binary.max_request_mib
+config receivers.jaeger_binary.max_request_size
 config receivers.jaeger_binary.max_streams
 config receivers.jaeger_binary.tls
 config receivers.jaeger_binary.tls.cert_file
@@ -343,9 +335,9 @@ config receivers.jaeger_compact.cors
 config receivers.jaeger_compact.cors.allowed_headers
 config receivers.jaeger_compact.cors.allowed_origins
 config receivers.jaeger_compact.cors.max_age
-config receivers.jaeger_compact.disabled
+config receivers.jaeger_compact.enabled
 config receivers.jaeger_compact.listen
-config receivers.jaeger_compact.max_request_mib
+config receivers.jaeger_compact.max_request_size
 config receivers.jaeger_compact.max_streams
 config receivers.jaeger_compact.tls
 config receivers.jaeger_compact.tls.cert_file
@@ -356,7 +348,7 @@ config receivers.jaeger_compact.tokens
 config receivers.kafka
 config receivers.kafka.brokers
 config receivers.kafka.client_id
-config receivers.kafka.disabled
+config receivers.kafka.enabled
 config receivers.kafka.encoding
 config receivers.kafka.group_id
 config receivers.kafka.initial_offset
@@ -377,8 +369,7 @@ config receivers.kafka.topics.metrics
 config receivers.kafka.topics.profiles
 config receivers.kafka.topics.traces
 config response_mode
-config runtime
-config runtime.role
+config role
 config sampling
 config sampling.head
 config sampling.head.hash_salt
@@ -387,15 +378,13 @@ config sampling.tail
 config sampling.tail.decision_wait
 config sampling.tail.num_traces
 config sampling.tail.policies
-config self_metrics
-config self_metrics.groups
 config service_attributes
 config storage
 config storage.data_dir
-config storage.encryption_allow_plaintext
-config storage.encryption_key
-config storage.instance_id
-config storage.previous_encryption_keys
+config storage.encryption
+config storage.encryption.allow_plaintext
+config storage.encryption.key
+config storage.encryption.previous_keys
 config storage.raw
 config storage.raw.max_age
 config storage.raw.max_size
@@ -426,14 +415,14 @@ config telemetry.logs.level
 config telemetry.logs.otlp
 config telemetry.logs.otlp.batch
 config telemetry.logs.otlp.batch.enabled
-config telemetry.logs.otlp.batch.max_bytes
 config telemetry.logs.otlp.batch.max_items
+config telemetry.logs.otlp.batch.max_size
 config telemetry.logs.otlp.batch.timeout
 config telemetry.logs.otlp.compression
-config telemetry.logs.otlp.disabled
+config telemetry.logs.otlp.enabled
 config telemetry.logs.otlp.endpoint
 config telemetry.logs.otlp.faults
-config telemetry.logs.otlp.faults.disabled
+config telemetry.logs.otlp.faults.enabled
 config telemetry.logs.otlp.faults.error_code
 config telemetry.logs.otlp.faults.error_percent
 config telemetry.logs.otlp.faults.jitter
@@ -463,11 +452,11 @@ config telemetry.logs.otlp.kafka.topics.logs
 config telemetry.logs.otlp.kafka.topics.metrics
 config telemetry.logs.otlp.kafka.topics.profiles
 config telemetry.logs.otlp.kafka.topics.traces
-config telemetry.logs.otlp.loadbalance
-config telemetry.logs.otlp.loadbalance.dns
-config telemetry.logs.otlp.loadbalance.dns_interval
-config telemetry.logs.otlp.loadbalance.endpoints
-config telemetry.logs.otlp.loadbalance.routing
+config telemetry.logs.otlp.load_balance
+config telemetry.logs.otlp.load_balance.dns
+config telemetry.logs.otlp.load_balance.dns_interval
+config telemetry.logs.otlp.load_balance.endpoints
+config telemetry.logs.otlp.load_balance.routing
 config telemetry.logs.otlp.name
 config telemetry.logs.otlp.primary
 config telemetry.logs.otlp.protocol
@@ -476,9 +465,9 @@ config telemetry.logs.otlp.queue.size
 config telemetry.logs.otlp.queue.workers
 config telemetry.logs.otlp.retry
 config telemetry.logs.otlp.retry.enabled
-config telemetry.logs.otlp.retry.initial
-config telemetry.logs.otlp.retry.max
-config telemetry.logs.otlp.retry.max_elapsed
+config telemetry.logs.otlp.retry.initial_interval
+config telemetry.logs.otlp.retry.max_elapsed_time
+config telemetry.logs.otlp.retry.max_interval
 config telemetry.logs.otlp.signals
 config telemetry.logs.otlp.timeout
 config telemetry.logs.otlp.tls
@@ -488,20 +477,20 @@ config telemetry.logs.otlp.tls.insecure
 config telemetry.logs.otlp.tls.insecure_skip_verify
 config telemetry.logs.otlp.tls.key_file
 config telemetry.logs.otlp.type
-config telemetry.logs.otlp_disabled
 config telemetry.metrics
+config telemetry.metrics.groups
 config telemetry.metrics.interval
 config telemetry.metrics.otlp
 config telemetry.metrics.otlp.batch
 config telemetry.metrics.otlp.batch.enabled
-config telemetry.metrics.otlp.batch.max_bytes
 config telemetry.metrics.otlp.batch.max_items
+config telemetry.metrics.otlp.batch.max_size
 config telemetry.metrics.otlp.batch.timeout
 config telemetry.metrics.otlp.compression
-config telemetry.metrics.otlp.disabled
+config telemetry.metrics.otlp.enabled
 config telemetry.metrics.otlp.endpoint
 config telemetry.metrics.otlp.faults
-config telemetry.metrics.otlp.faults.disabled
+config telemetry.metrics.otlp.faults.enabled
 config telemetry.metrics.otlp.faults.error_code
 config telemetry.metrics.otlp.faults.error_percent
 config telemetry.metrics.otlp.faults.jitter
@@ -531,11 +520,11 @@ config telemetry.metrics.otlp.kafka.topics.logs
 config telemetry.metrics.otlp.kafka.topics.metrics
 config telemetry.metrics.otlp.kafka.topics.profiles
 config telemetry.metrics.otlp.kafka.topics.traces
-config telemetry.metrics.otlp.loadbalance
-config telemetry.metrics.otlp.loadbalance.dns
-config telemetry.metrics.otlp.loadbalance.dns_interval
-config telemetry.metrics.otlp.loadbalance.endpoints
-config telemetry.metrics.otlp.loadbalance.routing
+config telemetry.metrics.otlp.load_balance
+config telemetry.metrics.otlp.load_balance.dns
+config telemetry.metrics.otlp.load_balance.dns_interval
+config telemetry.metrics.otlp.load_balance.endpoints
+config telemetry.metrics.otlp.load_balance.routing
 config telemetry.metrics.otlp.name
 config telemetry.metrics.otlp.primary
 config telemetry.metrics.otlp.protocol
@@ -544,9 +533,9 @@ config telemetry.metrics.otlp.queue.size
 config telemetry.metrics.otlp.queue.workers
 config telemetry.metrics.otlp.retry
 config telemetry.metrics.otlp.retry.enabled
-config telemetry.metrics.otlp.retry.initial
-config telemetry.metrics.otlp.retry.max
-config telemetry.metrics.otlp.retry.max_elapsed
+config telemetry.metrics.otlp.retry.initial_interval
+config telemetry.metrics.otlp.retry.max_elapsed_time
+config telemetry.metrics.otlp.retry.max_interval
 config telemetry.metrics.otlp.signals
 config telemetry.metrics.otlp.timeout
 config telemetry.metrics.otlp.tls
@@ -556,7 +545,6 @@ config telemetry.metrics.otlp.tls.insecure
 config telemetry.metrics.otlp.tls.insecure_skip_verify
 config telemetry.metrics.otlp.tls.key_file
 config telemetry.metrics.otlp.type
-config telemetry.metrics.otlp_disabled
 config telemetry.metrics.prometheus
 config telemetry.metrics.prometheus.auth
 config telemetry.metrics.prometheus.auth.basic
@@ -565,7 +553,7 @@ config telemetry.metrics.prometheus.auth.basic.users.password
 config telemetry.metrics.prometheus.auth.basic.users.password_hash
 config telemetry.metrics.prometheus.auth.basic.users.username
 config telemetry.metrics.prometheus.auth.tokens
-config telemetry.metrics.prometheus.disabled
+config telemetry.metrics.prometheus.enabled
 config telemetry.metrics.prometheus.listen
 config telemetry.metrics.prometheus.path
 config telemetry.metrics.prometheus.tls
@@ -1032,7 +1020,7 @@ request POST /api/v1/compose/send otlp
 request POST /api/v1/compose/send processors
 request POST /api/v1/compose/send processors.conditions
 request POST /api/v1/compose/send processors.context
-request POST /api/v1/compose/send processors.disabled
+request POST /api/v1/compose/send processors.enabled
 request POST /api/v1/compose/send processors.name
 request POST /api/v1/compose/send processors.signal
 request POST /api/v1/compose/send processors.statements
@@ -1052,7 +1040,7 @@ request POST /api/v1/contracts/check to
 request POST /api/v1/destinations added_by_main
 request POST /api/v1/destinations batch
 request POST /api/v1/destinations compression
-request POST /api/v1/destinations disabled
+request POST /api/v1/destinations enabled
 request POST /api/v1/destinations endpoint
 request POST /api/v1/destinations faults
 request POST /api/v1/destinations forward_headers
@@ -1069,7 +1057,7 @@ request POST /api/v1/destinations kafka.topics.logs
 request POST /api/v1/destinations kafka.topics.metrics
 request POST /api/v1/destinations kafka.topics.profiles
 request POST /api/v1/destinations kafka.topics.traces
-request POST /api/v1/destinations loadbalance
+request POST /api/v1/destinations load_balance
 request POST /api/v1/destinations name
 request POST /api/v1/destinations primary
 request POST /api/v1/destinations protocol
@@ -1078,9 +1066,9 @@ request POST /api/v1/destinations queue.size
 request POST /api/v1/destinations queue.workers
 request POST /api/v1/destinations retry
 request POST /api/v1/destinations retry.enabled
-request POST /api/v1/destinations retry.initial
-request POST /api/v1/destinations retry.max
-request POST /api/v1/destinations retry.max_elapsed
+request POST /api/v1/destinations retry.initial_interval
+request POST /api/v1/destinations retry.max_elapsed_time
+request POST /api/v1/destinations retry.max_interval
 request POST /api/v1/destinations signals
 request POST /api/v1/destinations timeout
 request POST /api/v1/destinations tls
@@ -1108,7 +1096,7 @@ request POST /api/v1/loads otlp
 request POST /api/v1/loads processors
 request POST /api/v1/loads processors.conditions
 request POST /api/v1/loads processors.context
-request POST /api/v1/loads processors.disabled
+request POST /api/v1/loads processors.enabled
 request POST /api/v1/loads processors.name
 request POST /api/v1/loads processors.signal
 request POST /api/v1/loads processors.statements
@@ -1132,7 +1120,7 @@ request POST /api/v1/processors/preview limit
 request POST /api/v1/processors/preview processors
 request POST /api/v1/processors/preview processors.conditions
 request POST /api/v1/processors/preview processors.context
-request POST /api/v1/processors/preview processors.disabled
+request POST /api/v1/processors/preview processors.enabled
 request POST /api/v1/processors/preview processors.name
 request POST /api/v1/processors/preview processors.signal
 request POST /api/v1/processors/preview processors.statements
@@ -1215,7 +1203,7 @@ request PUT /api/v1/config/autosave enabled
 request PUT /api/v1/destinations/{name} added_by_main
 request PUT /api/v1/destinations/{name} batch
 request PUT /api/v1/destinations/{name} compression
-request PUT /api/v1/destinations/{name} disabled
+request PUT /api/v1/destinations/{name} enabled
 request PUT /api/v1/destinations/{name} endpoint
 request PUT /api/v1/destinations/{name} faults
 request PUT /api/v1/destinations/{name} forward_headers
@@ -1232,7 +1220,7 @@ request PUT /api/v1/destinations/{name} kafka.topics.logs
 request PUT /api/v1/destinations/{name} kafka.topics.metrics
 request PUT /api/v1/destinations/{name} kafka.topics.profiles
 request PUT /api/v1/destinations/{name} kafka.topics.traces
-request PUT /api/v1/destinations/{name} loadbalance
+request PUT /api/v1/destinations/{name} load_balance
 request PUT /api/v1/destinations/{name} name
 request PUT /api/v1/destinations/{name} primary
 request PUT /api/v1/destinations/{name} protocol
@@ -1241,9 +1229,9 @@ request PUT /api/v1/destinations/{name} queue.size
 request PUT /api/v1/destinations/{name} queue.workers
 request PUT /api/v1/destinations/{name} retry
 request PUT /api/v1/destinations/{name} retry.enabled
-request PUT /api/v1/destinations/{name} retry.initial
-request PUT /api/v1/destinations/{name} retry.max
-request PUT /api/v1/destinations/{name} retry.max_elapsed
+request PUT /api/v1/destinations/{name} retry.initial_interval
+request PUT /api/v1/destinations/{name} retry.max_elapsed_time
+request PUT /api/v1/destinations/{name} retry.max_interval
 request PUT /api/v1/destinations/{name} signals
 request PUT /api/v1/destinations/{name} timeout
 request PUT /api/v1/destinations/{name} tls
@@ -1267,15 +1255,15 @@ request PUT /api/v1/opamp/agents/{id}/config config
 request PUT /api/v1/processors processors
 request PUT /api/v1/processors processors.conditions
 request PUT /api/v1/processors processors.context
-request PUT /api/v1/processors processors.disabled
+request PUT /api/v1/processors processors.enabled
 request PUT /api/v1/processors processors.name
 request PUT /api/v1/processors processors.signal
 request PUT /api/v1/processors processors.statements
 request PUT /api/v1/processors processors.type
 request PUT /api/v1/receivers/{kind} cors
-request PUT /api/v1/receivers/{kind} disabled
+request PUT /api/v1/receivers/{kind} enabled
 request PUT /api/v1/receivers/{kind} listen
-request PUT /api/v1/receivers/{kind} max_request_mib
+request PUT /api/v1/receivers/{kind} max_request_size
 request PUT /api/v1/receivers/{kind} max_streams
 request PUT /api/v1/receivers/{kind} tls
 request PUT /api/v1/sampling head
@@ -1513,13 +1501,13 @@ response GET /api/v1/destinations destinations.config
 response GET /api/v1/destinations destinations.config.added_by_main
 response GET /api/v1/destinations destinations.config.batch
 response GET /api/v1/destinations destinations.config.compression
-response GET /api/v1/destinations destinations.config.disabled
+response GET /api/v1/destinations destinations.config.enabled
 response GET /api/v1/destinations destinations.config.endpoint
 response GET /api/v1/destinations destinations.config.faults
 response GET /api/v1/destinations destinations.config.forward_headers
 response GET /api/v1/destinations destinations.config.headers
 response GET /api/v1/destinations destinations.config.kafka
-response GET /api/v1/destinations destinations.config.loadbalance
+response GET /api/v1/destinations destinations.config.load_balance
 response GET /api/v1/destinations destinations.config.name
 response GET /api/v1/destinations destinations.config.primary
 response GET /api/v1/destinations destinations.config.protocol
@@ -1655,7 +1643,7 @@ response GET /api/v1/loads/{id} spec.otlp
 response GET /api/v1/loads/{id} spec.processors
 response GET /api/v1/loads/{id} spec.processors.conditions
 response GET /api/v1/loads/{id} spec.processors.context
-response GET /api/v1/loads/{id} spec.processors.disabled
+response GET /api/v1/loads/{id} spec.processors.enabled
 response GET /api/v1/loads/{id} spec.processors.name
 response GET /api/v1/loads/{id} spec.processors.signal
 response GET /api/v1/loads/{id} spec.processors.statements
@@ -1828,8 +1816,8 @@ response GET /api/v1/processors contexts
 response GET /api/v1/processors processors
 response GET /api/v1/processors processors.conditions
 response GET /api/v1/processors processors.context
-response GET /api/v1/processors processors.disabled
 response GET /api/v1/processors processors.dropped
+response GET /api/v1/processors processors.enabled
 response GET /api/v1/processors processors.errors
 response GET /api/v1/processors processors.items
 response GET /api/v1/processors processors.last_error
@@ -1858,9 +1846,9 @@ response GET /api/v1/receivers receivers
 response GET /api/v1/receivers receivers.address
 response GET /api/v1/receivers receivers.config
 response GET /api/v1/receivers receivers.config.cors
-response GET /api/v1/receivers receivers.config.disabled
+response GET /api/v1/receivers receivers.config.enabled
 response GET /api/v1/receivers receivers.config.listen
-response GET /api/v1/receivers receivers.config.max_request_mib
+response GET /api/v1/receivers receivers.config.max_request_size
 response GET /api/v1/receivers receivers.config.max_streams
 response GET /api/v1/receivers receivers.config.tls
 response GET /api/v1/receivers receivers.error
@@ -2001,13 +1989,13 @@ response GET /api/v1/stats/overview destinations.config
 response GET /api/v1/stats/overview destinations.config.added_by_main
 response GET /api/v1/stats/overview destinations.config.batch
 response GET /api/v1/stats/overview destinations.config.compression
-response GET /api/v1/stats/overview destinations.config.disabled
+response GET /api/v1/stats/overview destinations.config.enabled
 response GET /api/v1/stats/overview destinations.config.endpoint
 response GET /api/v1/stats/overview destinations.config.faults
 response GET /api/v1/stats/overview destinations.config.forward_headers
 response GET /api/v1/stats/overview destinations.config.headers
 response GET /api/v1/stats/overview destinations.config.kafka
-response GET /api/v1/stats/overview destinations.config.loadbalance
+response GET /api/v1/stats/overview destinations.config.load_balance
 response GET /api/v1/stats/overview destinations.config.name
 response GET /api/v1/stats/overview destinations.config.primary
 response GET /api/v1/stats/overview destinations.config.protocol
@@ -2042,9 +2030,9 @@ response GET /api/v1/stats/overview receivers
 response GET /api/v1/stats/overview receivers.address
 response GET /api/v1/stats/overview receivers.config
 response GET /api/v1/stats/overview receivers.config.cors
-response GET /api/v1/stats/overview receivers.config.disabled
+response GET /api/v1/stats/overview receivers.config.enabled
 response GET /api/v1/stats/overview receivers.config.listen
-response GET /api/v1/stats/overview receivers.config.max_request_mib
+response GET /api/v1/stats/overview receivers.config.max_request_size
 response GET /api/v1/stats/overview receivers.config.max_streams
 response GET /api/v1/stats/overview receivers.config.tls
 response GET /api/v1/stats/overview receivers.error
@@ -2471,7 +2459,7 @@ response POST /api/v1/destinations config
 response POST /api/v1/destinations config.added_by_main
 response POST /api/v1/destinations config.batch
 response POST /api/v1/destinations config.compression
-response POST /api/v1/destinations config.disabled
+response POST /api/v1/destinations config.enabled
 response POST /api/v1/destinations config.endpoint
 response POST /api/v1/destinations config.faults
 response POST /api/v1/destinations config.forward_headers
@@ -2483,7 +2471,7 @@ response POST /api/v1/destinations config.kafka.encoding
 response POST /api/v1/destinations config.kafka.sasl
 response POST /api/v1/destinations config.kafka.tls
 response POST /api/v1/destinations config.kafka.topics
-response POST /api/v1/destinations config.loadbalance
+response POST /api/v1/destinations config.load_balance
 response POST /api/v1/destinations config.name
 response POST /api/v1/destinations config.primary
 response POST /api/v1/destinations config.protocol
@@ -2492,9 +2480,9 @@ response POST /api/v1/destinations config.queue.size
 response POST /api/v1/destinations config.queue.workers
 response POST /api/v1/destinations config.retry
 response POST /api/v1/destinations config.retry.enabled
-response POST /api/v1/destinations config.retry.initial
-response POST /api/v1/destinations config.retry.max
-response POST /api/v1/destinations config.retry.max_elapsed
+response POST /api/v1/destinations config.retry.initial_interval
+response POST /api/v1/destinations config.retry.max_elapsed_time
+response POST /api/v1/destinations config.retry.max_interval
 response POST /api/v1/destinations config.signals
 response POST /api/v1/destinations config.timeout
 response POST /api/v1/destinations config.tls
@@ -2566,7 +2554,7 @@ response POST /api/v1/loads spec.otlp
 response POST /api/v1/loads spec.processors
 response POST /api/v1/loads spec.processors.conditions
 response POST /api/v1/loads spec.processors.context
-response POST /api/v1/loads spec.processors.disabled
+response POST /api/v1/loads spec.processors.enabled
 response POST /api/v1/loads spec.processors.name
 response POST /api/v1/loads spec.processors.signal
 response POST /api/v1/loads spec.processors.statements
@@ -2604,7 +2592,7 @@ response POST /api/v1/loads/{id}/stop spec.otlp
 response POST /api/v1/loads/{id}/stop spec.processors
 response POST /api/v1/loads/{id}/stop spec.processors.conditions
 response POST /api/v1/loads/{id}/stop spec.processors.context
-response POST /api/v1/loads/{id}/stop spec.processors.disabled
+response POST /api/v1/loads/{id}/stop spec.processors.enabled
 response POST /api/v1/loads/{id}/stop spec.processors.name
 response POST /api/v1/loads/{id}/stop spec.processors.signal
 response POST /api/v1/loads/{id}/stop spec.processors.statements
@@ -2663,8 +2651,8 @@ response POST /api/v1/pii/redact added
 response POST /api/v1/pii/redact processors
 response POST /api/v1/pii/redact processors.conditions
 response POST /api/v1/pii/redact processors.context
-response POST /api/v1/pii/redact processors.disabled
 response POST /api/v1/pii/redact processors.dropped
+response POST /api/v1/pii/redact processors.enabled
 response POST /api/v1/pii/redact processors.errors
 response POST /api/v1/pii/redact processors.items
 response POST /api/v1/pii/redact processors.last_error
@@ -2676,7 +2664,7 @@ response POST /api/v1/pii/redact revision
 response POST /api/v1/pii/redact step
 response POST /api/v1/pii/redact step.conditions
 response POST /api/v1/pii/redact step.context
-response POST /api/v1/pii/redact step.disabled
+response POST /api/v1/pii/redact step.enabled
 response POST /api/v1/pii/redact step.name
 response POST /api/v1/pii/redact step.signal
 response POST /api/v1/pii/redact step.statements
@@ -2695,8 +2683,8 @@ response POST /api/v1/processors/preview items.seq
 response POST /api/v1/processors/preview processors
 response POST /api/v1/processors/preview processors.conditions
 response POST /api/v1/processors/preview processors.context
-response POST /api/v1/processors/preview processors.disabled
 response POST /api/v1/processors/preview processors.dropped
+response POST /api/v1/processors/preview processors.enabled
 response POST /api/v1/processors/preview processors.errors
 response POST /api/v1/processors/preview processors.items
 response POST /api/v1/processors/preview processors.last_error
@@ -2708,9 +2696,9 @@ response POST /api/v1/receivers/{kind}/{action} receivers
 response POST /api/v1/receivers/{kind}/{action} receivers.address
 response POST /api/v1/receivers/{kind}/{action} receivers.config
 response POST /api/v1/receivers/{kind}/{action} receivers.config.cors
-response POST /api/v1/receivers/{kind}/{action} receivers.config.disabled
+response POST /api/v1/receivers/{kind}/{action} receivers.config.enabled
 response POST /api/v1/receivers/{kind}/{action} receivers.config.listen
-response POST /api/v1/receivers/{kind}/{action} receivers.config.max_request_mib
+response POST /api/v1/receivers/{kind}/{action} receivers.config.max_request_size
 response POST /api/v1/receivers/{kind}/{action} receivers.config.max_streams
 response POST /api/v1/receivers/{kind}/{action} receivers.config.tls
 response POST /api/v1/receivers/{kind}/{action} receivers.error
@@ -2819,7 +2807,7 @@ response PUT /api/v1/destinations/{name} config
 response PUT /api/v1/destinations/{name} config.added_by_main
 response PUT /api/v1/destinations/{name} config.batch
 response PUT /api/v1/destinations/{name} config.compression
-response PUT /api/v1/destinations/{name} config.disabled
+response PUT /api/v1/destinations/{name} config.enabled
 response PUT /api/v1/destinations/{name} config.endpoint
 response PUT /api/v1/destinations/{name} config.faults
 response PUT /api/v1/destinations/{name} config.forward_headers
@@ -2831,7 +2819,7 @@ response PUT /api/v1/destinations/{name} config.kafka.encoding
 response PUT /api/v1/destinations/{name} config.kafka.sasl
 response PUT /api/v1/destinations/{name} config.kafka.tls
 response PUT /api/v1/destinations/{name} config.kafka.topics
-response PUT /api/v1/destinations/{name} config.loadbalance
+response PUT /api/v1/destinations/{name} config.load_balance
 response PUT /api/v1/destinations/{name} config.name
 response PUT /api/v1/destinations/{name} config.primary
 response PUT /api/v1/destinations/{name} config.protocol
@@ -2840,9 +2828,9 @@ response PUT /api/v1/destinations/{name} config.queue.size
 response PUT /api/v1/destinations/{name} config.queue.workers
 response PUT /api/v1/destinations/{name} config.retry
 response PUT /api/v1/destinations/{name} config.retry.enabled
-response PUT /api/v1/destinations/{name} config.retry.initial
-response PUT /api/v1/destinations/{name} config.retry.max
-response PUT /api/v1/destinations/{name} config.retry.max_elapsed
+response PUT /api/v1/destinations/{name} config.retry.initial_interval
+response PUT /api/v1/destinations/{name} config.retry.max_elapsed_time
+response PUT /api/v1/destinations/{name} config.retry.max_interval
 response PUT /api/v1/destinations/{name} config.signals
 response PUT /api/v1/destinations/{name} config.timeout
 response PUT /api/v1/destinations/{name} config.tls
@@ -2922,8 +2910,8 @@ response PUT /api/v1/processors contexts
 response PUT /api/v1/processors processors
 response PUT /api/v1/processors processors.conditions
 response PUT /api/v1/processors processors.context
-response PUT /api/v1/processors processors.disabled
 response PUT /api/v1/processors processors.dropped
+response PUT /api/v1/processors processors.enabled
 response PUT /api/v1/processors processors.errors
 response PUT /api/v1/processors processors.items
 response PUT /api/v1/processors processors.last_error
@@ -2935,9 +2923,9 @@ response PUT /api/v1/receivers/{kind} receivers
 response PUT /api/v1/receivers/{kind} receivers.address
 response PUT /api/v1/receivers/{kind} receivers.config
 response PUT /api/v1/receivers/{kind} receivers.config.cors
-response PUT /api/v1/receivers/{kind} receivers.config.disabled
+response PUT /api/v1/receivers/{kind} receivers.config.enabled
 response PUT /api/v1/receivers/{kind} receivers.config.listen
-response PUT /api/v1/receivers/{kind} receivers.config.max_request_mib
+response PUT /api/v1/receivers/{kind} receivers.config.max_request_size
 response PUT /api/v1/receivers/{kind} receivers.config.max_streams
 response PUT /api/v1/receivers/{kind} receivers.config.tls
 response PUT /api/v1/receivers/{kind} receivers.error

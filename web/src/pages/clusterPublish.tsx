@@ -252,7 +252,7 @@ export function PublishState({
   const rows = v?.instances ?? [];
   const n = (s: string): number => rows.filter((c) => c.state === s).length;
   const done = n("applied");
-  const total = rows.length - n("disabled"); // shared_storage.disable_settings
+  const total = rows.length - n("disabled"); // cluster.settings.enabled: false
   const rejected = n("rejected");
   const what =
     revision === noRevision

@@ -23,8 +23,8 @@ For each destination, the simulation also does these steps:
 
 | Step | What the simulation does |
 |---|---|
-| Load balancing | Splits the items over the backends of `loadbalance.endpoints`, with the same hash and routing (`trace_id`, `service`, `round_robin`) as the destination. For `loadbalance.dns`, it uses the backends of the [DNS answers](#dns-answers). |
-| Batching | Groups the requests as the batcher does: one open batch for each signal and each set of values of the `forward_headers`, closed at `max_items`, `max_bytes` or `timeout`. The receive times of the capture are the arrival times. The headers are the headers that the capture recorded. |
+| Load balancing | Splits the items over the backends of `load_balance.endpoints`, with the same hash and routing (`trace_id`, `service`, `round_robin`) as the destination. For `load_balance.dns`, it uses the backends of the [DNS answers](#dns-answers). |
+| Batching | Groups the requests as the batcher does: one open batch for each signal and each set of values of the `forward_headers`, closed at `max_items`, `max_size` or `timeout`. The receive times of the capture are the arrival times. The headers are the headers that the capture recorded. |
 | Queue and retries | Replays the requests in time through the queue (`queue.size`, `queue.workers`), the batcher and the retries (`retry`), with the answers of the backend. See [Queue and retries](#queue-and-retries). |
 | Backend limits | Counts the items that the [backend limits](limits.md) would refuse, for each rule. A request (or batch) over `max_request_size` counts all its items. |
 
@@ -68,9 +68,9 @@ The draft is YAML with one or more of these sections. A section that is not in t
 |---|---|
 | `processors` | The [transforms and filters](transforms-and-filters.md#configuration) section of the config file. |
 | `sampling` | The [sampling](sampling.md) section of the config file. |
-| `destinations` | The `destinations` section of the config file. The simulation uses the routing and sending fields: `name`, `type`, `disabled`, `signals`, `primary`, `loadbalance`, `batch`, `forward_headers`, `queue`, `retry`, `timeout` and `faults`. |
+| `destinations` | The `destinations` section of the config file. The simulation uses the routing and sending fields: `name`, `type`, `enabled`, `signals`, `primary`, `load_balance`, `batch`, `forward_headers`, `queue`, `retry`, `timeout` and `faults`. |
 | `limits` | The [backend limits](limits.md) section of the config file. |
-| `resolve` | The DNS answers: for each `loadbalance.dns` name, the list of backends. Only the simulation uses this section. |
+| `resolve` | The DNS answers: for each `load_balance.dns` name, the list of backends. Only the simulation uses this section. |
 
 ### Queue and retries
 
@@ -82,13 +82,13 @@ The answers of each send come from one of these sources, in this sequence:
 2. The answers of the capture for a destination with the same name. A send that took 3 attempts in the live flow fails 2 times, then gets its last answer.
 3. No answers: each send is OK at once.
 
-The retries follow `retry` of the draft: `initial`, `max` and `max_elapsed`, and `enabled` (by default off for the primary destination). The simulation does not add jitter. A send fails in the end (**send failed**) when the answer is not retryable, the retries are off, or the next wait goes over `max_elapsed`. A send that takes longer than `timeout` is a timeout, which is retryable.
+The retries follow `retry` of the draft: `initial_interval`, `max_interval` and `max_elapsed_time`, and `enabled` (by default off for the primary destination). The simulation does not add jitter. A send fails in the end (**send failed**) when the answer is not retryable, the retries are off, or the next wait goes over `max_elapsed_time`. A send that takes longer than `timeout` is a timeout, which is retryable.
 
 The **Destinations** table shows for each destination the attempts, the retried sends, the largest number of waiting requests, the longest delay from the arrival of a request to the end of its send, and the source of the answers.
 
 ### DNS answers
 
-The simulation does not do DNS lookups. For a load balancer with `loadbalance.dns`, it uses the answer in `resolve`. The live pipeline has the backends that the live load balancers have now. The draft template shows them. A draft with `resolve` replaces all live answers. To test a scale-up, add backends to the answer. When `resolve` has no answer for a name, a note tells you to add it.
+The simulation does not do DNS lookups. For a load balancer with `load_balance.dns`, it uses the answer in `resolve`. The live pipeline has the backends that the live load balancers have now. The draft template shows them. A draft with `resolve` replaces all live answers. To test a scale-up, add backends to the answer. When `resolve` has no answer for a name, a note tells you to add it.
 
 An empty draft compares the live pipeline with itself. The live draft does not show headers, TLS settings or credentials. See the [example draft](../examples/pipeline-simulation/draft.yaml).
 

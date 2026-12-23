@@ -14,7 +14,7 @@ sharedStorage:
   s3: { bucket: otel-swissknife }
 
 main:
-  # The chart sets leader_election.enabled and the pod label of the leader.
+  # The chart sets cluster.leader_election.enabled and the pod label of the leader.
   # The Service sends only to the leader.
   replicas: 2
   # The leader sets a label on its pod. With its own service account, only
@@ -28,12 +28,13 @@ main:
       labelSelector:
         matchLabels: { app.kubernetes.io/component: main }
   config:
-    leader_election:
-      check_interval: 2s     # the leader renews its lease, a standby looks at it
-      check_timeout: 1s
-      failure_threshold: 3   # a takeover after 3 x (2s + 1s)
-      # What a standby answers when somebody opens its UI directly.
-      standby:
-        status: 503
-        content_type: text/plain; charset=utf-8
-        page: This Main is a standby. Open the address of the Service.
+    cluster:
+      leader_election:
+        check_interval: 2s     # the leader renews its lease, a standby looks at it
+        check_timeout: 1s
+        failure_threshold: 3   # a takeover after 3 x (2s + 1s)
+        # What a standby answers when somebody opens its UI directly.
+        standby:
+          status: 503
+          content_type: text/plain; charset=utf-8
+          page: This Main is a standby. Open the address of the Service.

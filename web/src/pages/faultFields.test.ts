@@ -18,9 +18,9 @@ describe("cleanFaults", () => {
   });
 
   it("keeps paused faults", () => {
-    expect(cleanFaults({ timeout_percent: 50, disabled: true })).toEqual({
+    expect(cleanFaults({ timeout_percent: 50, enabled: false })).toEqual({
       timeout_percent: 50,
-      disabled: true,
+      enabled: false,
     });
   });
 });

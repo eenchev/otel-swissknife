@@ -63,7 +63,7 @@ func (b *batcher) key(p *Payload) string {
 
 // add puts j in its open batch. It returns the batches that are ready
 // to send now: the open batch when j would make it go over max_items or
-// max_bytes, and the batch of j when it is full. A batch thus never goes
+// max_size, and the batch of j when it is full. A batch thus never goes
 // over a limit, except a single request that is over it alone: that
 // request goes alone in its batch, not split and not dropped.
 func (b *batcher) add(j *job) [][]*job {
@@ -73,7 +73,7 @@ func (b *batcher) add(j *job) [][]*job {
 	defer b.mu.Unlock()
 	var ready [][]*job
 	ob := b.open[k]
-	if ob != nil && (ob.bytes+size > int(b.cfg.MaxBytes) || ob.items+j.p.Items > b.cfg.MaxItems) {
+	if ob != nil && (ob.bytes+size > int(b.cfg.MaxSize) || ob.items+j.p.Items > b.cfg.MaxItems) {
 		ready = append(ready, b.takeLocked(k, ob))
 		ob = nil
 	}
@@ -85,7 +85,7 @@ func (b *batcher) add(j *job) [][]*job {
 	ob.jobs = append(ob.jobs, j)
 	ob.items += j.p.Items
 	ob.bytes += size
-	if ob.items >= b.cfg.MaxItems || ob.bytes >= int(b.cfg.MaxBytes) {
+	if ob.items >= b.cfg.MaxItems || ob.bytes >= int(b.cfg.MaxSize) {
 		ready = append(ready, b.takeLocked(k, ob))
 	}
 	return ready
