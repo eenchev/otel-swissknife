@@ -1,7 +1,7 @@
 // The Health page of a standalone process: only the state of the process
 // itself. The OTLP data has its own pages. On Main, the Cluster page is the
 // page for this.
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 
 import { Help } from "../components/popover";
 import { Banner, ErrorBanner, Loading, PageTabs } from "../components/ui";
@@ -9,9 +9,15 @@ import { api } from "../lib/api";
 import { duration, fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { ProcessHealth, StorageInfo } from "../lib/selfHealth";
+import { Revision } from "./clusterPublish";
 import { OwnSettings } from "./ownSettings";
 
-function Tile(p: { label: string; value: string; sub: string; bad?: boolean }): JSX.Element {
+function Tile(p: {
+  label: string;
+  value: string;
+  sub: ComponentChildren;
+  bad?: boolean;
+}): JSX.Element {
   return (
     <div class="tile">
       <div class="label">{p.label}</div>
@@ -55,7 +61,11 @@ export function ProcessCard({ h }: { h: ProcessHealth }): JSX.Element {
           sub={`requests · queue ${fmtNum(q.queue_depth, 0)}/${fmtNum(q.queue_capacity, 0)}`}
           bad={q.dropped > 0}
         />
-        <Tile label="Version" value={h.version} sub={h.revision || "no revision"} />
+        <Tile
+          label="Version"
+          value={h.version}
+          sub={h.revision ? <Revision rev={h.revision} /> : "no revision"}
+        />
       </div>
       {q.dropped > 0 && (
         <Banner>
